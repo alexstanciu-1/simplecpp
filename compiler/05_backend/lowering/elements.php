@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Shared physical contract for both targets. */
 final class lowered_element_layout extends lowered_slot_layout
 {
+	/** PROPERTIES */
 	public private(set) int $low;
 	public private(set) int $high;
 	public private(set) string $copy;
@@ -13,11 +14,12 @@ final class lowered_element_layout extends lowered_slot_layout
 	public private(set) bool $aggregate;
 	public private(set) bool $owner;
 
+	/** CONSTRUCTOR */
 	/** Reuse the canonical slot and copy representation for every descriptor view. */
 	public function __construct(string $word)
 	{
 		$this->aggregate = str_starts_with($word, 'r_') || str_starts_with($word, 'ir_nullable_');
-		$this->owner = $word === 'shared' || $word === 'weak';
+		$this->owner = self::owner_slot($word);
 		if ($this->aggregate || $this->owner) {
 			parent::__construct($this->owner ? 8 : shared_generic_plan::SLOT_BYTES, 8);
 			$this->copy = $word;
@@ -32,12 +34,25 @@ final class lowered_element_layout extends lowered_slot_layout
 			$this->low = $this->high = 0;
 			return;
 		}
+		if (str_starts_with($word, 'compact_')) {
+			parent::__construct(generic_collection_layout::compact->stride(), 8);
+			$this->copy = $word;
+			$this->native = null;
+			$this->low = $this->high = 0;
+			return;
+		}
 		$collection = generic_collection_layout::tryFrom($word);
 		$this->native = $word === 'string' ? 'scpp::string' : $collection?->cpp();
 		$bytes = $collection?->stride() ?? ($word === 'string' ? self::TEXT_STRIDE : self::width($word));
 		parent::__construct($bytes, min(8, $bytes));
 		$this->copy = $this->native ? $word : self::physical_copy($bytes);
 		[$this->low, $this->high] = $this->native || $word === 'f64' ? [0, 0] : Lowered_Declarations::integer_bounds($word);
+	}
+
+	/** STATIC METHODS */
+	public static function owner_slot(string $word): bool
+	{
+		return $word === 'shared' || $word === 'weak';
 	}
 }
 

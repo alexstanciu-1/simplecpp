@@ -49,7 +49,11 @@ static void test() {
     Item::countdown = 0;
     try { buffer_append(l, a, a.data); assert(false); } catch (int error) { assert(error == 42); }
     assert(a.live == 4 && Item::live == 5);
+    try { buffer_write(l, a, 1, a.data); assert(false); } catch (int error) { assert(error == 42); }
+    assert(reinterpret_cast<Item*>(a.data)[1].value == 1 && Item::live == 5);
     Item::countdown = -1;
+    buffer_write(l, a, 1, a.data);
+    assert(reinterpret_cast<Item*>(a.data)[1].value == 0 && Item::live == 5);
     auto& alias = a;
     a = alias;
     b = a;

@@ -50,3 +50,26 @@ python3 -B "$qa/compact_bench.py" "$out/bench" "$REF"
 ```
 
 Compare `results.csv`, the per-arm `stack.su` reports and `opt.ll`. The two byte loops distinguish computing a checked byte on every iteration from appending a previously converted byte. All four timings include reserve, fill, scan and release. The managed case also takes a whole copy and clears the original.
+
+## Goal B2.5
+
+Use B2 at `1cf257c0f` in REF. Keep its three matching native archives under `$REF/libs` for the comparison. Run from the project root using the profile above and an empty output directory. Leave the policy unset for the retained controls.
+
+```bash
+unset SCPP_COMPACT_BUFFER SCPP_SHARED_GENERICS SCPP_GENERIC_VISIBILITY
+mkdir -p "$REF/libs"
+cp "$REF"/build/clang/libscpp_{llvm_support,json,runtime}.a "$REF/libs/"
+bash "$qa/compact_check.sh" "$out/check"
+php "$qa/compact_matrix.php" "$out/matrix"
+cp -r "$out/matrix" "$out/matrix-forced"
+SCPP_COMPACT_BUFFER=1 bash "$qa/../native.sh" "$out/matrix" >"$out/matrix.log"
+SCPP_COMPACT_BUFFER=1 SCPP_SHARED_GENERICS=0 bash "$qa/../native.sh" "$out/matrix-forced" >"$out/matrix-forced.log"
+bash "$qa/compact_review.sh" "$out/matrix" >"$out/eligibility.csv"
+bash "$qa/buffer_check.sh" "$out/control"
+bash "$qa/replay.sh" "$out/regression" "$REF"
+python3 -B "$qa/compact_bench.py" "$out/timing" "$REF" --baseline-compact
+```
+
+The review checks successful executions, counts shared and concrete definitions in each defining unit and verifies forwarding of the second layout in LLVM. Keep the two generated source trees outside Git. Run timings alone.
+
+For the LLVM placement control, run `python3 -B "$qa/compact_alignment.py" "$out/timing" "$REF"` after the benchmark. This relinks separate copies with the first function aligned to 64 bytes. Check that the four reported offsets match across the two aligned executables before interpreting the comparison.

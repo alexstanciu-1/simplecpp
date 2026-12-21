@@ -370,6 +370,7 @@ final class scalar_signature
 	{
 		if (!$this->shared || $this->fresh_result || $place->type !== $this->output || $place->aggregate || $place->global)
 			throw new \LogicException('Invalid fresh result binding');
+		if (isset($this->buffers['result'])) $place->bind_buffer($this->buffers['result']);
 		$this->fresh_result = $place;
 	}
 
@@ -449,6 +450,12 @@ final class scalar_signature
 	/** Free calls and record projections share one physical provider selection. */
 	private function bind_projection(generic_projection $projection, type_definition $type, bool $result): void
 	{
+		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()
+			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery], true)) {
+			$kind = 'compact_' . compact_buffer::slot($type->element_type);
+			$this->descriptors[] = $projection === generic_projection::storage ? $kind : 'element_' . $kind;
+			return;
+		}
 		$this->descriptors[] = match ($projection) {
 			generic_projection::equality => 'equal_' . ($type instanceof nullable_type_definition
 				? carrier_storage::direct_name($type) : generic_call_binding::equality_provider($type)),
@@ -652,7 +659,7 @@ final class scalar_function
 		}
 		$result = new scalar_place('v' . $this->next_value++, $layout->fields[$field], aggregate: $base->aggregate ?? $base,
 			union_selection: $selection);
-		if (isset($layout->buffers[$field])) $result->bind_buffer($layout->buffers[$field]);
+		if ($slot = $layout->buffer_slot($field)) $result->bind_buffer($slot);
 		$this->instructions[] = new lowered_projection($base, $layout, $index, $field, $result, $activate);
 		return $result;
 	}

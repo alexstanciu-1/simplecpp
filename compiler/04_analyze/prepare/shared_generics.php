@@ -82,7 +82,7 @@ final class shared_generic_plan
 	/** @return array<string,array{int|string,generic_projection}> */
 	public function value_projections(): array
 	{
-		$layouts = isset($this->uses['buffer']) ? ['layout0' => [$this->result, generic_projection::buffer]] : [];
+		$layouts = isset($this->uses['buffer']) ? ['layout' . $this->result => [$this->result, generic_projection::buffer]] : [];
 		return $layouts + $this->value_arguments();
 	}
 

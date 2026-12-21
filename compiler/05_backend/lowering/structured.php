@@ -96,7 +96,7 @@ final class structured_unit
 			$this->descriptors[$kind] = new lowered_slot_layout($bytes, $bytes);
 			return;
 		}
-		$layout = generic_collection_layout::tryFrom($kind);
+		$layout = str_starts_with($kind, 'compact_') ? generic_collection_layout::compact : generic_collection_layout::tryFrom($kind);
 		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->descriptor('word');
 		foreach ($layout?->children() ?? [] as $child) $this->descriptor($child);
 		$this->descriptors[$kind] = $layout ?? true;

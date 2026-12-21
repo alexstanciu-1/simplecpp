@@ -477,6 +477,10 @@ trait Lowered_Carriers
 				$this->function->instructions[] = new lowered_nullable_string_write($destination, $selected);
 				return;
 			}
+			if (self::buffer_read($source)) {
+				$this->buffer_operation($source, $destination);
+				return;
+			}
 			if ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration) {
 				$this->call($source, $destination);
 				return;

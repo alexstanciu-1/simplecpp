@@ -1,11 +1,15 @@
+#include <scpp/carriers.hpp>
 #include "../../native/sequence.hpp"
 #include "../../native/compact_buffer.hpp"
 using scpp_ir::sequence_layout;
 using scpp_ir::buffer_header;
+// Only the native provider boundary names the nontrivial range policies.
+extern "C" const sequence_layout g_buffer_shared = scpp_ir::shared_elements;
+extern "C" const sequence_layout g_buffer_weak = scpp_ir::weak_elements;
+extern "C" const sequence_layout g_buffer_string = scpp::detail::vector_element_layout<scpp::string>;
+extern "C" const sequence_layout g_buffer_nullable_string = scpp::detail::vector_element_layout<scpp::nullable_string>;
 extern "C" {
-extern const sequence_layout g_buffer_i64 = scpp::detail::vector_element_layout<int64_t>;
-extern const sequence_layout g_buffer_u8 = scpp::detail::vector_element_layout<uint8_t>;
-extern const sequence_layout g_buffer_string = scpp::detail::vector_element_layout<scpp::string>;
+void scpp_buffer_write(const sequence_layout* l, buffer_header* b, uint64_t i, const void* src) { buffer_write(*l, *b, i, src); }
 void scpp_buffer_grow(const sequence_layout* l, buffer_header* b, uint64_t n) { buffer_grow(*l, *b, n); }
 void scpp_buffer_truncate(const sequence_layout* l, buffer_header* b, uint64_t n) { buffer_truncate(*l, *b, n); }
 void scpp_buffer_append(const sequence_layout* l, buffer_header* b, const void* p) { buffer_append(*l, *b, p); }
@@ -14,4 +18,3 @@ void scpp_buffer_copy(const sequence_layout* l, void* dst, const buffer_header* 
 void scpp_buffer_assign(const sequence_layout* l, buffer_header* dst, const buffer_header* src) { buffer_assign(*l, *dst, *src); }
 void scpp_buffer_replace(const sequence_layout* l, buffer_header* dst, buffer_header* src) noexcept { buffer_replace(*l, *dst, *src); }
 }
-extern "C" void scpp_buffer_set_string(scpp::string* dst, const scpp::string* src) { *dst = *src; }

@@ -96,7 +96,7 @@ trait Lowered_Record_Values
 			}
 			if ($kind === 'sequence') {
 				$member = $this->function->field($slot, $field);
-				$this->function->instructions[] = new lowered_member_init($member, $layout->sequence_elements[$field]);
+				$this->function->instructions[] = new lowered_member_init($member, $layout->sequence_element($field));
 				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member);
 				++$this->next_guard;
 				continue;
@@ -160,7 +160,7 @@ trait Lowered_Record_Values
 		}
 		// Commit the nonthrowing transfer only after every potentially throwing copy succeeded.
 		if ($move_sequence !== null) {
-			$element = $this->function->layouts[$target->type]->sequence_elements[$move_sequence];
+			$element = $this->function->layouts[$target->type]->sequence_element($move_sequence);
 			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $element,
 				$this->function->field($target, $move_sequence), $this->function->field($source, $move_sequence));
 		}
@@ -180,7 +180,7 @@ trait Lowered_Record_Values
 		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, $transfer_members ? owner_opcode::take : owner_opcode::retain, $from, null, false);
 		elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
 		elseif ($kind === 'exception') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
-		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($transfer_members ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
+		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($transfer_members ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_element($field), $to, $from);
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
 		elseif ($transfer_members && ($kind === 'nullable_string' || isset(type_registry::NATIVE_STORAGE[$kind]) || in_array($kind, lowered_layout::VECTOR_MEMBERS, true))) $this->function->define(scalar_opcode::collection_move_replace, [$to, $from]);
 		elseif ($kind === 'nullable_string') $this->function->instructions[] = new lowered_nullable_string_write($to, $from);

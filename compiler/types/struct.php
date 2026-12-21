@@ -505,6 +505,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		foreach ($this->pending_arguments as $pending) {
 			$pending->layout->prepare_layout($symbols, $active, $work, $failed, generic_argument: true);
 			Generic_Capabilities::require_argument($pending->argument, $pending->site, $pending->flags, 'Generic record argument', $pending->flavor);
+			if ($pending->buffer) generic_call_binding::require_buffer_provider($pending->argument, $pending->site);
 		}
 		// Nested authored bodies share one presence guard only when no managed
 		// siblings require interleaved release or throwing acquisition.

@@ -33,9 +33,48 @@ CPP;
 	}
 }
 
+/** The retained owner has an additional leading layout pointer. */
+enum sequence_header: int
+{
+	case retained = 24;
+	case compact = 16;
+
+	public function storage(): string
+	{
+		return '[' . intdiv($this->value, 8) . ' x i64]';
+	}
+
+	public function initialize(string $slot): string
+	{
+		return '  store ' . $this->storage() . " zeroinitializer, ptr $slot, align 8\n";
+	}
+
+	public function data(): int
+	{
+		return $this->value - 16;
+	}
+
+	public function counter(bool $capacity): int
+	{
+		return $this->data() + ($capacity ? 12 : 8);
+	}
+}
+
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	/** A checked slot has either a static stride or the forwarded range layout. */
+	private static function slot_address(string $layout, string $base, string $address, string $index, string $id, ?string $kind): string
+	{
+		$load = "  %$id.data = load ptr, ptr $base\n";
+		if ($kind !== null && compact_buffer::trivial($kind)) {
+			$ir = self::sequence_ir_type($kind);
+			return $load . "  $address = getelementptr $ir, ptr %$id.data, i64 $index\n";
+		}
+		return "  %$id.width = load i64, $layout\n  %$id.offset = mul i64 %$id.width, $index\n"
+			. $load . "  $address = getelementptr i8, ptr %$id.data, i64 %$id.offset\n";
+	}
+
 	/** Project existing native assignment functions onto live element addresses. */
 	private function replacement_symbol(string $type): string
 	{
@@ -61,7 +100,7 @@ trait Llvm_Sequences
 	/** Read a checked native header field. Both ordinary and shared operations use this ABI. */
 	public static function vector_header(string $slot, string $word, bool $capacity, bool $compact = false): string
 	{
-		$offset = ($capacity ? 20 : 16) - ($compact ? 8 : 0);
+		$offset = ($compact ? sequence_header::compact : sequence_header::retained)->counter($capacity);
 		return "  %$word.ptr = getelementptr i8, ptr $slot, i64 $offset\n  %$word.raw = load i32, ptr %$word.ptr\n"
 			. "  %$word = zext i32 %$word.raw to i64\n";
 	}
@@ -118,11 +157,44 @@ trait Llvm_Sequences
 		};
 	}
 
+	/** One shared set of lifetime callbacks. The final field carries the static range provider. */
+	private function buffer_descriptor(string $kind): void
+	{
+		$slot = substr($kind, 8);
+		$this->buffer_provider($slot);
+		$width = sequence_header::compact->value;
+		$this->definitions .= "@g_$kind = private constant %g.buffer { %g.desc { i64 $width, i64 8, ptr @g.buffer.copy, ptr @g.buffer.drop, ptr null },"
+			. " i64 0, i64 0, ptr @g.buffer.replace, ptr @g.buffer.assign, ptr @g_buffer_$slot }\n";
+		if (isset($this->scalar_helpers['buffer_descriptor'])) return;
+		$this->scalar_helpers['buffer_descriptor'] = "%g.buffer = type { %g.desc, i64, i64, ptr, ptr, ptr }\n";
+		foreach (['copy', 'drop', 'replace', 'assign'] as $op) {
+			$source = $op === 'drop' ? '' : ', ptr %src';
+			$effect = in_array($op, ['drop', 'replace'], true) ? ' nounwind' : '';
+			$this->definitions .= "define internal void @g.buffer.$op(ptr %d, ptr %dst$source)$effect {\n"
+				. "  %p = getelementptr %g.buffer, ptr %d, i32 0, i32 5\n  %layout = load ptr, ptr %p\n"
+				. "  call void @scpp_buffer_$op(ptr %layout, ptr %dst$source)\n  ret void\n}\n";
+		}
+	}
+
+	/** Intern physical range operations only for slots actually referenced in this unit. */
+	private function buffer_provider(string $type): void
+	{
+		$name = "@g_buffer_$type";
+		if (isset($this->scalar_helpers[$name])) return;
+		$record = $this->layouts[$type] ?? null;
+		if ($record?->managed_value) $this->stored_value_functions($type);
+		elseif (self::sequence_runtime_kind($type) === 'record') {
+			$this->record_elements($type, 'null', $name);
+			return;
+		}
+		$this->scalar_helpers[$name] = "$name = external constant [6 x i64]\n";
+	}
+
 	/** Describe trivially copied vector elements using their target size and alignment. */
-	private function record_elements(string $type, string $destroy): string
+	private function record_elements(string $type, string $destroy, ?string $layout = null): string
 	{
 		if (($this->layouts[$type] ?? null)?->managed_value) throw new \LogicException("LLVM vector element lifetime is unavailable for $type");
-		$layout = "@elements_$type";
+		$layout ??= "@elements_$type";
 		$ir_type = self::sequence_ir_type($type);
 		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
 		$alignment = "ptrtoint (ptr getelementptr ({ i8, $ir_type }, ptr null, i32 0, i32 1) to i64)";
@@ -224,25 +296,21 @@ trait Llvm_Sequences
 		$compact = $s->container->buffer !== null;
 		if ($compact) {
 			$layout = "ptr @g_buffer_$type, ptr $slot";
-			if ($s->action === sequence_action::initialize) return "  store [2 x i64] zeroinitializer, ptr $slot, align 8\n";
+			if ($s->action === sequence_action::initialize) return sequence_header::compact->initialize($slot);
 			if ($s->action === sequence_action::copy) return $flow->call("void @scpp_buffer_copy($layout, ptr $item)", '', $actions);
-			if ($type === 'string') {
-				if ($s->action === sequence_action::append) return $flow->call("void @scpp_buffer_append($layout, ptr $item)", '', $actions);
-				$id = $flow->name('buffer.text');
-				$at = $s->action === sequence_action::select ? $item : "%$id.slot";
-				$text = "  %$id.data = load ptr, ptr $slot\n  $at = getelementptr [3 x i64], ptr %$id.data, i64 $index\n";
-				if ($s->action === sequence_action::select) return $text;
-				$this->scalar_helpers['buffer_string_set'] = "declare void @scpp_buffer_set_string(ptr, ptr)\n";
-				return $text . $flow->call("void @scpp_buffer_set_string(ptr $at, ptr $item)", '', $actions);
+			if ($s->action === sequence_action::select) {
+				$id = $flow->name('buffer.slot');
+				return self::slot_address("ptr @g_buffer_$type", $slot, $item, $index, $id, $type);
 			}
+			throw new \LogicException("Unplanned compact sequence operation {$s->action->name}");
 		}
 		// The preceding guard dominates this access. No user operation runs between them.
-		if ($s->checked_slot && in_array($type, ['i64', 'f64', ...lowered_layout::NARROW_WORDS], true)
+		if ($s->checked_slot && compact_buffer::trivial($type)
 			&& in_array($s->action, [sequence_action::select, sequence_action::set, sequence_action::append], true)) {
 			$id = $flow->name('checked.slot');
 			$ir = self::sequence_ir_type($type);
 			$append = $s->action === sequence_action::append;
-			$data_offset = $compact ? 0 : 8;
+			$data_offset = sequence_header::retained->data();
 			$text = $append ? self::vector_header($slot, $id, false, $compact) : '';
 			$at = $append ? "%$id" : $index;
 			$address = $s->action === sequence_action::select ? $item : "%$id.slot";

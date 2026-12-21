@@ -175,7 +175,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return new callback_type_definition($result, $inputs, $modes, $type->reference_origin, $type->variadic_slot);
 		}
-		if ($type instanceof buffer_type_definition) return $this->substitute($binders, $type->element_type)?->buffer_type();
+		if ($type instanceof buffer_type_definition) {
+			$element = $this->substitute($binders, $type->element_type);
+			if (!$element || (Generic_Policy::compact_buffers() && !self::buffer_provider($element))) return null;
+			return $element->buffer_type();
+		}
 		if ($type instanceof vector_type_definition) {
 			$value = $this->substitute($binders, $type->element_type);
 			return $value === null ? null : Type_Resolution::collection('vector', $value, null);
@@ -213,7 +217,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
 				if (!vector_storage_kind::of($this->parameters[0])
-					|| !self::vector_operations($this->generic_arguments[0], $plan->uses, $plan->collection === 'vector')) return false;
+					|| !self::vector_operations($this->parameters[0] instanceof buffer_type_definition
+						? $this->parameters[0]->element_type : $this->generic_arguments[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
 			}
 			return array_all($this->generic_arguments, self::element_provider(...));
@@ -255,7 +260,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
 		$reference = $unified && Element_Contract::has_destination($fn);
 		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def() === type_void::instance()) || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
-			&& array_all($arguments, self::element_provider(...));
+			&& (array_all($arguments, self::element_provider(...))
+				|| ($collection instanceof buffer_type_definition && Generic_Policy::compact_buffers()
+					&& array_all($arguments, self::buffer_provider(...))));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
 		// Header observations borrow the receiver. Its element never crosses the call boundary.
@@ -377,6 +384,32 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (count($fields) === 1 && current($fields)->type_def() === type_string::instance()) return true;
 		return count($fields) > 0 && count($fields) <= 3 && array_all($fields, static fn($f): bool =>
 			$f->type_def() === type_bool::instance() || type_registry::is_numeric_scalar($f->type_def()));
+	}
+
+	/** Check the physical boundary after semantic eligibility, including deferred record fields. */
+	public static function require_buffer_provider(type_definition $element, ast_type_reference $site): void
+	{
+		if (Generic_Policy::compact_buffers() && !self::buffer_provider($element))
+			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
+	}
+
+	/** A compact owner needs a complete element lifetime independent of its own address. */
+	private static function buffer_provider(type_definition $type): bool
+	{
+		if (self::collection($type) || $type instanceof native_module_value) return false;
+		if ($type instanceof nullable_type_definition) {
+			if (!$type->supports_collection_copy()) return false;
+			if ($type->operand_payload()->scalar_kind() === value_kind::string) return true;
+		}
+		// Native range providers can own a flat record larger than the generic scratch convention.
+		if ($type instanceof record_type_definition && $type->supports_inline_layout() && !$type->base()
+			&& !$type->declaration->is_restricted_union && !$type->declaration instanceof ast_payload_enum_declaration
+			&& !$type->declaration->method('__destruct') && $type->declaration->fields) {
+			return array_all($type->declaration->fields, static fn($f): bool =>
+				in_array($f->type_def()->scalar_kind(), [value_kind::boolean, value_kind::string], true)
+				|| type_registry::is_numeric_scalar($f->type_def()));
+		}
+		return self::element_provider($type);
 	}
 
 	public static function collection(type_definition $type): bool
@@ -666,7 +699,8 @@ final class Generic_Functions
 final class pending_generic_argument
 {
 	public function __construct(public private(set) record_type_definition $layout, public private(set) type_definition $argument,
-		public private(set) ast_type_reference $site, public private(set) int $flags /** uint8 */, public private(set) flavor $flavor)
+		public private(set) ast_type_reference $site, public private(set) int $flags /** uint8 */, public private(set) flavor $flavor,
+		public private(set) bool $buffer = false)
 	{
 	}
 }

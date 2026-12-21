@@ -8,7 +8,9 @@ import time
 sys.path.insert(0, 'experiments/generic_visibility')
 from run import cc, libs, measure, root, run
 
-cc += ['-Icompiler/05_backend/native']
+previous = '--baseline-compact' in sys.argv
+reference = Path(sys.argv[2])
+baseline = 'previous' if previous else 'retained'
 app = root/'app'
 app.mkdir()
 (app/'module.json').write_text((Path(__file__).parent/'compact/module.json').read_text())
@@ -90,24 +92,27 @@ int main() {
 keys = []
 for backend in ['cpp','llvm']:
     run(cc + (['-DCPP'] if backend=='cpp' else []) + ['-c',driver,'-o',root/(backend+'.o')])
-    for name in ['retained','compact']:
+    for name in [baseline,'compact']:
         keys.append(name+'-'+backend)
 
 def compile_one(key, iteration):
     name,backend = key.split('-')
     dest = root/key
     dest.mkdir(exist_ok=True)
-    compiler = Path(sys.argv[2] if name=='retained' else '.')/'compiler/tools/lowered_ir.php'
-    env = dict(os.environ,SCPP_COMPACT_BUFFER=str(int(name=='compact')))
+    checkout = reference if name == baseline else Path('.')
+    compiler = checkout/'compiler/tools/lowered_ir.php'
+    flags = cc + ['-I'+str(checkout/'compiler/05_backend/native')]
+    archives = [checkout/'libs'/Path(x).name for x in libs] if previous and name == baseline else libs
+    env = dict(os.environ,SCPP_COMPACT_BUFFER=str(int(previous or name=='compact')))
     start = time.perf_counter()
     info = json.loads(run(['php',compiler,backend,app/'module.json',dest/'out'],env=env))
     file = next((dest/'out').glob('*/ops.'+('cpp' if backend=='cpp' else 'll')))
     emitted = time.perf_counter()
-    run(cc+['-fuse-ld=lld','-Wl,--threads=1',root/(backend+'.o'),file,*list((dest/'out').glob('*.cpp')),*libs,'-o',dest/'run'])
+    run(flags+['-fuse-ld=lld','-Wl,--threads=1',root/(backend+'.o'),file,*list((dest/'out').glob('*.cpp')),*archives,'-o',dest/'run'])
     end = time.perf_counter()
     if iteration == 0:
-        run(cc+['-S','-emit-llvm',file,'-o',dest/'opt.ll'])
-        run(cc+['-fstack-usage','-c',file,'-o',dest/'stack.o'])
+        run(flags+['-S','-emit-llvm',file,'-o',dest/'opt.ll'])
+        run(flags+['-fstack-usage','-c',file,'-o',dest/'stack.o'])
         run(['strip','-o',dest/'stripped',dest/'run'])
     return [(emitted-start)*1000,info['total_ns']/1e6,(end-emitted)*1000,info['process_peak_bytes'],
             file.stat().st_size,(dest/'opt.ll').stat().st_size,(dest/'stripped').stat().st_size]

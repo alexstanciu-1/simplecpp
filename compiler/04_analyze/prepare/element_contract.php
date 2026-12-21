@@ -522,7 +522,9 @@ final class Element_Contract
 			$type = $target->parameter_type($slot);
 			if ($type !== $argument->type_def() || $value->conversion($i) !== value_conversion::identity) return false;
 			if ($forward && $type === $this->collection) {
-				if (!$this->receiver_name($argument) || $fn->parameters[$slot]->mode !== passing_mode::readonly_reference) return false;
+				$mode = $fn->parameters[$slot]->mode;
+				if (!$this->receiver_name($argument) || ($mode !== passing_mode::readonly_reference
+					&& !($type instanceof buffer_type_definition && $mode === passing_mode::reference))) return false;
 				continue;
 			}
 			if ($fn->parameters[$slot]->mode === passing_mode::reference) {
@@ -534,6 +536,8 @@ final class Element_Contract
 			if (!$forward && $type !== $this->element && $type instanceof generic_parameter_type
 				&& $argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_parameter_declaration
 				&& $fn->parameters[$slot]->mode === passing_mode::readonly_reference) continue;
+			if ($forward && $this->collection instanceof buffer_type_definition && $type === type_registry::integer()
+				&& $fn->parameters[$slot]->mode === passing_mode::value && $this->index($argument)) continue;
 			if ($forward && $this->collection instanceof hash_type_definition && $type === $this->collection->key_type) {
 				if (!$this->index($argument)) return false;
 				if ($fn->parameters[$slot]->mode === passing_mode::value) $this->key_snapshot = true;
@@ -686,9 +690,10 @@ final class Element_Contract
 		}
 		$collection = self::receiver($fn);
 		$binders = array_values($fn->generic_arguments);
-		$element = $collection instanceof hash_type_definition ? $collection->value_type
+		$element = $collection instanceof buffer_type_definition ? $collection->element_type
+			: ($collection instanceof hash_type_definition ? $collection->value_type
 			: ($collection || (count($binders) === 1 && (in_array($fn->return_type_def(), [type_bool::instance(), type_void::instance()], true)
-				|| ($fn->return_type_def() === type_registry::integer() && $binders[0]->promises(Generic_Capabilities::INTEGER)))) ? $binders[0] : $fn->return_type_def());
+				|| ($fn->return_type_def() === type_registry::integer() && $binders[0]->promises(Generic_Capabilities::INTEGER)))) ? $binders[0] : $fn->return_type_def()));
 		$result = $fn->return_type_def();
 		$contract = new self($element, $binders, $collection);
 		if ($collection instanceof vector_type_definition && $result instanceof vector_type_definition
@@ -725,6 +730,7 @@ final class Element_Contract
 		if (!$first || $first->mode === passing_mode::value) return null;
 		$type = $first->type_def();
 		$args = array_values($fn->generic_arguments);
+		if ($type instanceof buffer_type_definition && in_array($type->element_type, $args, true)) return $type;
 		if ($type instanceof dense_storage_type && $type->element_type === ($args[0] ?? null)
 			&& (count($args) === 1 || self::has_callback($fn) || $fn->return_type_def() instanceof vector_type_definition)) return $type;
 		if ($type instanceof vector_type_definition && $type->element_type instanceof vector_type_definition

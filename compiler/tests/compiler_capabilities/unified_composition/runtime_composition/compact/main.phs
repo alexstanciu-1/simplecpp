@@ -1,3 +1,21 @@
+struct Rows { public buffer<Entry> $items; }
+struct Entry { public string $text; public int $index; }
+function row_lifetime():int {
+    $rows Rows;
+    $entry Entry;
+    $entry->text = "a record with managed storage beyond the inline limit";
+    $entry->index = 7;
+    $rows->items->grow_to(1);
+    $rows->items->construct_next($entry);
+    $entry->text = "replacement";
+    $rows->items->grow_to(2);
+    $copy = $rows->items;
+    $rows->items->replace_initialized(0,$entry);
+    $saved = $copy->read_initialized(0);
+    $copy->clear();
+    if ($saved->index !== 7 || $saved->text !== "a record with managed storage beyond the inline limit") {return 18;}
+    return 0;
+}
 class Hold {public buffer<string> $items;}
 class Interrupted {
     public buffer<string> $items;
@@ -30,6 +48,9 @@ function failures():int {
     return 0;
 }
 function test():int {
+    $batch Batch<int,string>;
+    if ($batch->add<bool>("check the second physical provider",true) !== true) {return 16;}
+    if ($batch->items->read_initialized(0) !== "check the second physical provider") {return 17;}
     $bytes = make_bytes();
     if ((int)$bytes->read_initialized(0) !== 255) {return 1;}
     $b buffer<int>;
@@ -111,4 +132,4 @@ function lifetime():int {
     try { $broken = new Interrupted(); } catch (Exception $e) { return 0; }
     return 15;
 }
-return failures()+test()+lifetime();
+return failures()+test()+lifetime()+row_lifetime();

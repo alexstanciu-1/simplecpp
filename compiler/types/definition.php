@@ -449,6 +449,7 @@ enum vector_storage_kind: string
 /** Published native lifetime adapters available for whole-value generic delivery. */
 enum generic_collection_layout: string
 {
+	case compact = 'compact';
 	case sequence = 'sequence';
 	case vector = 'vector';
 	case vector_string = 'vector_string';
@@ -462,7 +463,7 @@ enum generic_collection_layout: string
 	/** Resolve only existing private ABI adapters. The sequence provider stores a native int vector here. */
 	public static function of(type_definition $type): ?self
 	{
-		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) return null;
+		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) return self::compact;
 		if ($type instanceof dense_storage_type) {
 			return match (vector_storage_kind::of($type)) {
 				vector_storage_kind::integers => self::vector,
@@ -488,7 +489,7 @@ enum generic_collection_layout: string
 	{
 		return match ($this) {
 			// Application sequences retain their element operations in the storage header.
-			self::sequence => [],
+			self::sequence, self::compact => [],
 			self::vector => ['word'],
 			self::vector_string => ['string'],
 			self::vector_bool => ['copy_1'],
@@ -516,6 +517,7 @@ enum generic_collection_layout: string
 	public function stride(): int /** uint32 */
 	{
 		return match ($this) {
+			self::compact => 16,
 			self::sequence, self::vector, self::vector_string, self::vector_bool => 24,
 			default => 8,
 		};

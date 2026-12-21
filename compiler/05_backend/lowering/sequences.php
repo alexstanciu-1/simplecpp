@@ -3,25 +3,22 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical layouts qualified for the compact owner experiment. */
+/** Static projection of the same physical slot used by a dense sequence. */
 final class compact_buffer
 {
-	/** Match only slots with both native and direct IR support. */
-	public static function slot(type_definition $type): string
+	public function __construct(public private(set) string $element)
 	{
-		return match ($type) {
-			type_registry::integer() => 'i64',
-			type_uint8::instance() => 'u8',
-			type_string::instance() => 'string',
-			default => throw new \RuntimeException("Unavailable experimental buffer layout: $type->name"),
-		};
 	}
 
-	public static function cpp(string $slot): string
+	public static function slot(type_definition $type): string
 	{
-		return match ($slot) {
-			'i64' => 'int64_t', 'u8' => 'uint8_t', 'string' => 'scpp::string',
-		};
+		return Scalar_Function_Lowering::dense_slot($type->buffer_type())
+			?? throw new \LogicException("Missing physical provider for $type->name");
+	}
+
+	public static function trivial(string $slot): bool
+	{
+		return in_array($slot, lowered_layout::DIRECT_WORDS, true);
 	}
 }
 
@@ -167,10 +164,8 @@ trait Lowered_Sequences
 	{
 		$element = $type->element_type;
 		if ($type instanceof buffer_type_definition) {
-			if ($element === type_string::instance()) return 'string';
-			if ($element === type_int64::instance()) return 'i64';
-			if ($element === type_uint8::instance()) return 'u8';
-			if ($word = self::vector_word($element)) return $word;
+			if ($kind = self::vector_word($element) ?? Lowered_Declarations::integer_layout_kind($element)) return $kind;
+			if ($kind = Lowered_Declarations::owned_text_storage($element)) return $kind;
 		}
 		return self::sequence_slot_kind($element);
 	}
@@ -352,7 +347,7 @@ trait Lowered_Sequences
 	/** Select or materialize sequence storage for a prepared expression. */
 	private function sequence_source(ast_expression $e): scalar_place
 	{
-		if ($e instanceof ast_call_expression && $e->runtime_binding()?->receiver_method && $e->receiver?->type_def() instanceof buffer_type_definition && $e->name === 'read_initialized') {
+		if (self::buffer_read($e)) {
 			$base = $this->sequence_source($e->receiver);
 			$slot = $this->function->temporary_place('sequence');
 			$index = $this->value($e->arguments[0]);

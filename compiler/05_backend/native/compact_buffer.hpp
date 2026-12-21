@@ -58,6 +58,31 @@ inline void buffer_append(const sequence_layout& l, buffer_header& b, const void
     else std::memcpy(p, input, l.width);
     ++b.live;
 }
+// Acquire before destroying the live destination. The source may alias it.
+// Range moves leave an object to destroy, unlike consuming descriptor relocation.
+inline void buffer_write(const sequence_layout& l, buffer_header& b, uint64_t index, const void* input) {
+    if (index >= b.live) buffer_failure(1);
+    auto* dst = b.data + index * l.width;
+    if (dst == input) return;
+    if (!l.copy) {
+        std::memmove(dst, input, l.width);
+        return;
+    }
+    alignas(std::max_align_t) unsigned char local[64];
+    auto* tmp = l.width <= sizeof(local) && l.alignment <= alignof(std::max_align_t) ? local : buffer_allocate(l, 1);
+    try {
+        l.copy(tmp, static_cast<const unsigned char*>(input), 1);
+    } catch (...) {
+        if (tmp != local) buffer_free(l, tmp);
+        throw;
+    }
+    if (l.destroy) l.destroy(dst, 1);
+    if (l.move) {
+        l.move(dst, tmp, 1);
+        if (l.destroy) l.destroy(tmp, 1);
+    } else std::memcpy(dst, tmp, l.width);
+    if (tmp != local) buffer_free(l, tmp);
+}
 inline buffer_header buffer_copy(const sequence_layout& l, const buffer_header& src) {
     if (!src.live) return {};
     auto* p = buffer_allocate(l, src.live);
@@ -83,8 +108,9 @@ inline void buffer_assign(const sequence_layout& l, buffer_header& dst, const bu
 }
 
 // Static C++ scope binding. The same layout-free header crosses generic boundaries.
-template<class T> struct buffer_owner final : buffer_header {
-    static constexpr auto& layout = scpp::detail::vector_element_layout<T>;
+template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
+struct buffer_owner final : buffer_header {
+    static constexpr auto& layout = Layout;
     buffer_owner() noexcept = default;
     buffer_owner(const buffer_owner& b) : buffer_header(buffer_copy(layout, b)) {}
     buffer_owner(buffer_owner&& b) noexcept : buffer_header(b) { static_cast<buffer_header&>(b) = {}; }

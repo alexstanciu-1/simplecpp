@@ -131,14 +131,25 @@ trait Scalar_Calls
 					$providers = [];
 					foreach ($plan->needs as $i) $providers[] = $this->function->signature->shared->whole
 						? $this->descriptor_for($target->descriptor_type($plan, $i)) : 'd0';
-				} else $providers = array_keys($plan->value_projections());
+				} else {
+					$providers = [];
+					foreach ($plan->value_projections() as $name => [$i, $projection]) {
+						$providers[] = $projection === generic_projection::buffer
+							? $this->buffer_layout($target->descriptor_type($plan, $i)) : $name;
+					}
+				}
 				if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 				$signature->forward_providers($plan, $providers);
 				return $signature;
 			}
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? 'i64';
 			if ($result instanceof native_module_value) $output = self::native_value_name($result);
-			$signature = new scalar_signature($plan->name, $inputs, null, $result === type_void::instance(), $types, $output);
+			$buffers = [];
+			if ($output === generic_collection_layout::compact->value) {
+				$output = 'sequence';
+				$buffers['result'] = compact_buffer::slot($result->element_type);
+			}
+			$signature = new scalar_signature($plan->name, $inputs, null, $result === type_void::instance(), $types, $output, buffers: $buffers);
 			$signature->bind_shared($plan, $target);
 			return $signature;
 		}

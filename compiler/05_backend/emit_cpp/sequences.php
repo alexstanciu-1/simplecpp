@@ -6,6 +6,23 @@ namespace scpp\compiler;
 /** Select the native vector storage descriptor once per concrete element type. */
 trait Cpp_Sequences
 {
+	/** A raw handle needs retain/release even when the pointer itself is trivially copyable. */
+	public static function buffer_type(string $slot): string
+	{
+		return lowered_element_layout::owner_slot($slot)
+			? "scpp_ir::sequence_owner, scpp_ir::{$slot}_elements" : Scalar_Cpp::result_type($slot);
+	}
+
+	public static function owner_type(string $slot): string
+	{
+		return 'scpp_ir::buffer_owner<' . self::buffer_type($slot) . '>';
+	}
+
+	public static function buffer_layout(string $slot): string
+	{
+		return self::owner_type($slot) . '::layout';
+	}
+
 	/** Use the same concrete element type for embedded fields, locals and checked selections. */
 	private function sequence_record_type(string $type): string
 	{
@@ -26,18 +43,16 @@ trait Cpp_Sequences
 		}
 		if ($s instanceof lowered_sequence_op && $s->container->buffer !== null) {
 			$slot = $s->container->name;
-			$type = compact_buffer::cpp($s->container->buffer);
+			$kind = $s->container->buffer;
+			$type = self::buffer_type($kind);
+			$value = lowered_element_layout::owner_slot($kind) ? 'scpp_ir::sequence_owner' : self::result_type($kind);
 			$item = $s->item?->name;
 			$index = $this->value($s->index);
-			$layout = "scpp::detail::vector_element_layout<$type>";
-			$at = "reinterpret_cast<$type*>($slot.data)[$index]";
 			$op = match ($s->action) {
 				sequence_action::initialize => "scpp_ir::buffer_owner<$type> $slot",
 				sequence_action::copy => "scpp_ir::buffer_owner<$type> $slot($item)",
-				sequence_action::select => "auto& $item = $at",
-				sequence_action::append => "scpp_ir::buffer_append($layout, $slot, &$item)",
-				sequence_action::set => "$at = $item",
-				sequence_action::clear => "scpp_ir::buffer_shrink($layout, $slot, 0)",
+				sequence_action::select => "auto& $item = reinterpret_cast<$value*>($slot.data)[$index]",
+				sequence_action::clear => "scpp_ir::buffer_shrink($slot.layout, $slot, 0)",
 			};
 			return "    $op;\n";
 		}

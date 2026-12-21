@@ -428,11 +428,11 @@ final class Type_Resolution
 		if ($family === 'buffer') {
 			$element = $element->default_type();
 			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
-				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor));
-			} else Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
-			if (Generic_Policy::compact_buffers() && !$element instanceof generic_parameter_type
-				&& !in_array($element, [type_registry::integer(), type_uint8::instance(), type_string::instance()], true))
-				throw new diagnostic($child->source(), $child->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
+				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true));
+			} else {
+				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
+				generic_call_binding::require_buffer_provider($element, $child);
+			}
 			return $element->buffer_type();
 		}
 		if ($record_family !== null) {

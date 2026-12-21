@@ -385,7 +385,7 @@ trait Lowered_Records
 			}
 			if ($place->type === 'sequence') {
 				if (isset($values[$field->short_name])) {
-					$element = $this->function->layouts[$base->type]->sequence_elements[$field->short_name];
+					$element = $this->function->layouts[$base->type]->sequence_element($field->short_name);
 					$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $element, $place, $values[$field->short_name]);
 				} elseif ($field->initializer instanceof ast_collection_expression && $field->initializer->elements) {
 					$this->scoped(function () use ($field, $place) {

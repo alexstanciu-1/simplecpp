@@ -61,6 +61,12 @@ final class lowered_slot_input implements lowered_operation
 /** Keep all algorithm control flow and temporary lifetimes in the ordinary function. */
 trait Element_Collections
 {
+	private static function buffer_read(ast_expression $e): bool
+	{
+		return $e instanceof ast_call_expression && $e->runtime_binding()?->receiver_method
+			&& $e->receiver?->type_def() instanceof buffer_type_definition && $e->name === 'read_initialized';
+	}
+
 	/** Select the policy for the prepared table place, independent of the order of its type parameters. */
 	private function table_policy(ast_expression $base): ?string
 	{
@@ -76,7 +82,8 @@ trait Element_Collections
 		if (!Generic_Policy::compact_buffers()) return null;
 		$plan = $this->function->signature->shared;
 		if (!$plan) return 'buffer_' . compact_buffer::slot($element);
-		return $plan->record ? 'layout' . record_projection::position($element, $this->binders) : 'layout0';
+		return 'layout' . (record_projection::position($element, $this->binders)
+			?? throw new \LogicException("Unbound buffer layout $element->name"));
 	}
 
 	/** Vector slots can be wider than their standalone values, in particular integer enums. */
@@ -161,7 +168,9 @@ trait Element_Collections
 				: ($rhs instanceof ast_name_expression ? $this->slot_input($this->reference($rhs), $element)
 					: $this->element_acquire($rhs, target: $element, vector_slot: true));
 			$this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index, buffer: $layout);
-			if (!$shared) $this->sequence_op($append ? sequence_action::append : sequence_action::set, $type, $base, $input, $index);
+			if ($layout !== null) {
+				$this->function->instructions[] = new collection_leaf($append ? 'append' : 'replace', $base, $index, input: $input, buffer: $layout);
+			} elseif (!$shared) $this->sequence_op($append ? sequence_action::append : sequence_action::set, $type, $base, $input, $index);
 			elseif ($append) $this->function->instructions[] = new collection_leaf('append', $base, input: $input, buffer: $layout);
 			else {
 				$slot = $this->function->temporary_place('element');

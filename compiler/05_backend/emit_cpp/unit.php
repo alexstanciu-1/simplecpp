@@ -317,8 +317,8 @@ final class Scalar_Cpp
 					$text .= '    ' . self::result_type($type) . ' ' . self::field_name($field) . "{};\n";
 				} elseif (str_starts_with($type, 'bytes_')) {
 					$text .= '    unsigned char ' . self::field_name($field) . '[' . substr($type, 6) . "];\n";
-				} elseif (isset($layout->buffers[$field])) {
-					$text .= '    scpp_ir::buffer_owner<' . compact_buffer::cpp($layout->buffers[$field]) . '> ' . self::field_name($field) . "{};\n";
+				} elseif ($compact = $layout->buffer_slot($field)) {
+					$text .= '    ' . self::owner_type($compact) . ' ' . self::field_name($field) . "{};\n";
 				} elseif ($type === 'sequence') {
 					$element = $layout->sequence_elements[$field];
 					$descriptor = match (true) {
@@ -513,7 +513,7 @@ final class Scalar_Cpp
 			if (in_array('nullable_string', $layout->fields, true)) $this->uses_carriers = true;
 			if (in_array('optional_owner_hash', $layout->fields, true)) $this->uses_application_hashes = true;
 			if (in_array('optional_sequence', $layout->fields, true) || $layout->sequence_elements || array_intersect(['hash_integer_sequence', 'hash_string_sequence'], $layout->fields)) $this->uses_sequences = true;
-			if (array_intersect($layout->sequence_elements, lowered_layout::APPLICATION_HASH_MEMBERS)) $this->uses_application_hashes = true;
+			if (array_any($layout->sequence_elements, static fn($slot): bool => in_array($slot, lowered_layout::APPLICATION_HASH_MEMBERS, true))) $this->uses_application_hashes = true;
 			foreach ($layout->fields as $kind) {
 				if (($header = lowered_layout::NATIVE_FIELDS[$kind] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";
 				if (field_lifetime::guarded($kind)) $this->module_headers['inactive_field'] ??= file_get_contents(__DIR__ . '/../native/inactive_field.hpp');

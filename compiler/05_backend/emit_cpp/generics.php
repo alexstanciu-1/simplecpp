@@ -47,8 +47,10 @@ final class Cpp_Generics
 		}
 		if ($s->buffer !== null) {
 			$b = $s->receiver->type === 'sequence' ? "(&$base)" : "static_cast<scpp_ir::buffer_header*>(const_cast<void*>(static_cast<const void*>($base)))";
-			$l = str_starts_with($s->buffer, 'buffer_') ? 'scpp::detail::vector_element_layout<' . compact_buffer::cpp(substr($s->buffer, 7)) . '>' : "*$s->buffer";
+			$l = str_starts_with($s->buffer, 'buffer_') ? Scalar_Cpp::buffer_layout(substr($s->buffer, 7)) : "*$s->buffer";
+			if ($s->receiver->type === 'sequence') $input = "&$input";
 			$op = match ($s->op) {
+				'replace' => "scpp_ir::buffer_write($l, *$b, $index, $input)",
 				'count' => "$out = {$b}->live", 'capacity' => "$out = {$b}->limit",
 				'buffer_spare' => "if ({$b}->live >= {$b}->limit) scpp_ir::buffer_failure(0)",
 				'buffer_index' => "if (uint64_t($index) >= {$b}->live) scpp_ir::buffer_failure(1)",
@@ -148,7 +150,7 @@ final class Cpp_Generics
 		}
 		foreach ($kinds as $kind => $layout) {
 			if (!$layout instanceof generic_collection_layout) continue;
-			$type = $layout->cpp();
+			$type = $layout === generic_collection_layout::compact ? Scalar_Cpp::owner_type(substr($kind, 8)) : $layout->cpp();
 			$args = implode(', ', array_map(static fn(string $child): string => "&g_$child", $layout->children()));
 			$args = $args === '' ? 'nullptr' : $args;
 			$text .= "static_assert(sizeof($type) == {$layout->stride()} && alignof($type) == 8);\n"
@@ -177,8 +179,9 @@ final class Cpp_Generics
 				continue;
 			}
 			$min = $layout->low === PHP_INT_MIN ? 'INT64_MIN' : (string)$layout->low;
-			$move = $layout->native ? "commit<$layout->native>" : 'relocate_bytes';
-			$assign = $layout->native ? "replace<$layout->native>" : 'replace_bytes';
+			$native = str_starts_with($copy, 'compact_') ? Scalar_Cpp::owner_type(substr($copy, 8)) : $layout->native;
+			$move = $native ? "commit<$native>" : 'relocate_bytes';
+			$assign = $native ? "replace<$native>" : 'replace_bytes';
 			$text .= "static constexpr scpp_generic::element_descriptor g_$kind{g_{$layout->copy}, $min, $layout->high, scpp_generic::$move, scpp_generic::$assign};\n";
 		}
 		if (isset($kinds['element_required'])) {
@@ -220,7 +223,7 @@ final class Cpp_Generics
 		$forward = $step->callee->forwarded;
 		$args = $forward ? $step->callee->descriptors : array_map(static function (?string $provider): string {
 			if ($provider === null) return 'nullptr';
-			if (str_starts_with($provider, 'buffer_')) return '&scpp::detail::vector_element_layout<' . compact_buffer::cpp(substr($provider, 7)) . '>';
+			if (str_starts_with($provider, 'buffer_')) return '&' . Scalar_Cpp::buffer_layout(substr($provider, 7));
 			if (str_starts_with($provider, 'init_')) return '&scpp_generic::construct<' . generic_collection_layout::from(substr($provider, 5))->cpp() . '>';
 			return "&g_$provider";
 		}, $step->callee->descriptors);
@@ -235,7 +238,12 @@ final class Cpp_Generics
 				$args[] = "&cb$i";
 			} else $args[] = $forward && $step->arguments[$i]->type !== 'i64' ? $input : "&($input)";
 		}
+		$owner = $step->callee->buffers['result'] ?? null;
 		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();
+		if ($owner !== null) {
+			$type = Scalar_Cpp::owner_type($owner);
+			$kind = 'compact_' . $owner;
+		}
 		if (isset(type_registry::NATIVE_STORAGE[$kind])) $type = "scpp::$kind";
 		if ($kind === 'element') $args[] = $step->result;
 		elseif ($step->callee->void) $args[] = 'nullptr';

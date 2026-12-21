@@ -392,7 +392,7 @@ trait Lowered_Owners
 	/** Determine the source, retain policy and the concrete payload's destructor. */
 	private function write_owner(scalar_place $slot, ast_expression $e, bool $initialize): void
 	{
-		if ($e instanceof ast_call_expression && $e->runtime_binding()?->receiver_method && $e->receiver?->type_def() instanceof buffer_type_definition && $e->name === 'read_initialized') {
+		if (self::buffer_read($e)) {
 			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 			$this->buffer_operation($e, $slot);
 			return;

@@ -1,3 +1,11 @@
+data struct Batch<A,B> {
+    public buffer<B> $items;
+    public function add<C>(B $value, C $token):C {
+        $this->items->grow_to(1);
+        $this->items->construct_next($value);
+        return $token;
+    }
+}
 function push<T>(buffer<T> &$b, T $v):void { $b->construct_next($v); }
 function get_at<T>(const buffer<T> &$b, int $i):T { return $b->read_initialized($i); }
 function change<T>(buffer<T> &$b, int $i, T $x):void { $b->replace_initialized($i, $x); }

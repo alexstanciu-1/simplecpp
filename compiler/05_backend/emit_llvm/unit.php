@@ -110,8 +110,7 @@ final class Scalar_Llvm
 	public function unit(structured_unit $unit): void
 	{
 		if (Generic_Policy::compact_buffers()) {
-			foreach (['i64', 'u8', 'string'] as $kind)
-				$this->scalar_helpers["buffer_$kind"] = "@g_buffer_$kind = external constant [6 x i64]\n";
+			$this->scalar_helpers['buffer_write'] = "declare void @scpp_buffer_write(ptr, ptr, i64, ptr)\n";
 			foreach (['copy', 'assign', 'replace', 'append', 'grow', 'truncate', 'drop'] as $op) {
 				$arg = match ($op) {
 					'drop' => '', 'grow', 'truncate' => ', i64', default => ', ptr',
@@ -143,6 +142,14 @@ final class Scalar_Llvm
 		$external = [];
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
+			if ($projection === generic_collection_layout::compact) {
+				$this->buffer_descriptor($kind);
+				continue;
+			}
+			if ($projection instanceof lowered_element_layout && str_starts_with($projection->copy, 'compact_')) {
+				$this->definitions .= "@g_$kind = internal alias %g.buffer, ptr @g_{$projection->copy}\n";
+				continue;
+			}
 			if ($kind === 'element_required') {
 				$this->definitions .= "define internal void @g.copy.required(ptr %d, ptr %dst, ptr %src) {\n"
 					. "  call ptr @{$this->owner('require')}(ptr %src)\n  call void @g.copy.shared(ptr %d, ptr %dst, ptr %src)\n  ret void\n}\n"
@@ -289,6 +296,14 @@ final class Scalar_Llvm
 		$this->implementations += $fn->implementations;
 		$this->owned_layouts += $fn->owned_layouts;
 		$this->imports += $fn->globals;
+		if (Generic_Policy::compact_buffers()) {
+			foreach ($fn->signature->buffers as $slot) $this->buffer_provider($slot);
+			foreach ($fn->places as $place) if ($place->buffer !== null) $this->buffer_provider($place->buffer);
+			foreach ($fn->shared_calls as $call) {
+				if (!$call->forwarded) foreach ($call->descriptors as $name)
+					if ($name !== null && str_starts_with($name, 'buffer_')) $this->buffer_provider(substr($name, 7));
+			}
+		}
 		$this->definitions .= $this->definition($fn);
 	}
 
@@ -326,8 +341,8 @@ final class Scalar_Llvm
 			elseif ($layout->native_field($previous)) $drop = $this->field_drop($layout, $type);
 			else continue;
 			$j = $layout->indices[$previous];
-			$drops = (isset($layout->buffers[$previous])
-				? "  call void @scpp_buffer_drop(ptr @g_buffer_{$layout->buffers[$previous]}, ptr %f$j)\n"
+			$drops = (($compact = $layout->buffer_slot($previous)) !== null
+				? "  call void @scpp_buffer_drop(ptr @g_buffer_$compact, ptr %f$j)\n"
 				: "  call void @$drop(ptr %f$j)\n") . $drops;
 		}
 		if ($drops === '') return $text . "  call void $call\n";
@@ -355,7 +370,11 @@ final class Scalar_Llvm
 		foreach ($this->layouts as $layout) {
 			$members = $layout->union_words !== 0 ? ['i64', "[$layout->union_words x i64]"]
 				: array_map(static fn(string $type): string => self::layout_member_type($layout, $type), $layout->fields);
-			foreach ($layout->buffers as $field => $_) $members[$field] = '[2 x i64]';
+			foreach ($layout->sequence_elements as $field => $slot) {
+				if (!$slot instanceof compact_buffer) continue;
+				$this->buffer_provider($slot->element);
+				$members[$field] = sequence_header::compact->storage();
+			}
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
 		foreach ($this->owned_layouts as $layout) {
@@ -394,8 +413,8 @@ final class Scalar_Llvm
 						$i = $layout->indices[$field];
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
-						if (isset($layout->buffers[$field])) {
-							$text .= "  store [2 x i64] zeroinitializer, ptr %f$i, align 8\n";
+						if (($compact = $layout->buffer_slot($field)) !== null) {
+							$text .= sequence_header::compact->initialize("%f$i");
 							continue;
 						}
 						if ($this->uses_native_sequence_policy($element)) {
@@ -483,9 +502,9 @@ final class Scalar_Llvm
 					$text .= "  call void @destroy_fields_$type(ptr %f$i)\n";
 					continue;
 				}
-				if (isset($layout->buffers[$field])) {
+				if (($compact = $layout->buffer_slot($field)) !== null) {
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n"
-						. "  call void @scpp_buffer_drop(ptr @g_buffer_{$layout->buffers[$field]}, ptr %f$i)\n";
+						. "  call void @scpp_buffer_drop(ptr @g_buffer_$compact, ptr %f$i)\n";
 					continue;
 				}
 				$drop = $this->field_drop($layout, $type);

@@ -49,7 +49,8 @@ trait Scalar_Cpp_Function
 		foreach ($fn->shared_calls as $call) {
 			if (!$call->fresh_result) continue;
 			$name = $call->fresh_result->name;
-			$type = generic_collection_layout::from($call->output)->cpp();
+			$type = $call->fresh_result->buffer ? self::owner_type($call->fresh_result->buffer)
+				: generic_collection_layout::from($call->output)->cpp();
 			$text .= "    alignas($type) unsigned char storage_$name" . "[sizeof($type)];\n";
 		}
 		foreach ($fn->places as $place) {
@@ -492,6 +493,10 @@ trait Scalar_Cpp_Function
 				if ($step->activate_result) {
 					$kind = $step->receiver->type;
 					$type = generic_collection_layout::from($kind)->cpp();
+					if ($slot = $step->receiver->buffer) {
+						$kind = 'compact_' . $slot;
+						$type = self::owner_type($slot);
+					}
 					$text .= "    [[maybe_unused]] auto& $step->name = *reinterpret_cast<$type*>(storage_$step->name);\n"
 						. "    scpp_generic::live result_$step->name{&g_$kind, storage_$step->name};\n";
 					continue;
@@ -1014,13 +1019,13 @@ trait Scalar_Cpp_Function
 	{
 		$name = $signature->name === '@entry' ? 'int entry'
 			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
-		if (isset($signature->buffers['result'])) $name = 'scpp_ir::buffer_owner<' . compact_buffer::cpp($signature->buffers['result']) . '> fn_' . $signature->name;
+		if (isset($signature->buffers['result'])) $name = self::owner_type($signature->buffers['result']) . ' fn_' . $signature->name;
 		if ($blocking) $name = 'int64_t wait_' . $signature->name;
 		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ',
 			static fn(string $kind, string $type): string => self::record_parameter($kind, $type, $signature->async), self::callback_parameter(...));
 		foreach ($signature->buffers as $i => $slot) {
 			if ($i === 'result') continue;
-			$params[$i] = ($signature->inputs[$i] === 'view' ? 'const ' : '') . 'scpp_ir::buffer_owner<' . compact_buffer::cpp($slot) . ">& p$i";
+			$params[$i] = ($signature->inputs[$i] === 'view' ? 'const ' : '') . self::owner_type($slot) . "& p$i";
 		}
 		if ($signature->record_result || $signature->task_slot) array_unshift($params, self::result_type($signature->output) . '& result');
 		if ($definition) foreach ($params as $i => $parameter) $params[$i] = '[[maybe_unused]] ' . $parameter;

@@ -14,7 +14,7 @@ for backend in cpp llvm; do
     mkdir "$out/reject-$backend"
     cp "$qa/compact/module.json" "$out/reject-$backend/"
     echo 'function unrelated():int {return 1;}' >"$out/reject-$backend/ops.phs"
-    for type in 'buffer<int>' 'float'; do
+    for type in 'buffer<int>' 'vector<int>'; do
         echo "\$b buffer<$type>;" >"$out/reject-$backend/main.phs"
         if php compiler/tools/lowered_ir.php "$backend" "$out/reject-$backend/module.json" "$out/error" >"$out/diag" 2>&1 ||
             ! grep -Fq 'Unavailable experimental buffer layout' "$out/diag"; then cat "$out/diag"; exit 1; fi

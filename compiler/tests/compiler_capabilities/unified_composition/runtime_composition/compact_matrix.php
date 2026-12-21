@@ -1,0 +1,72 @@
+<?php
+declare(strict_types=1);
+
+// Generate disposable applications from independent expected values. Run through native.sh.
+$root = $argv[1];
+mkdir($root);
+$cases = [];
+foreach (['int8','byte','int16','uint16','int32','uint32','int'] as $type) {
+	$cases[$type] = [$type, '17', '23', '(int)$v !== 23'];
+	$cases['maybe_'.$type] = ["nullable<$type>", 'null', '23', '(int)($v ?? ('.$type.')0) !== 23'];
+}
+$cases += [
+	'floating' => ['float', '1.5', '2.75', '$v !== 2.75'],
+	'flag' => ['bool', 'false', 'true', '!$v'],
+	'text' => ['string', '"first"', '"an independently owned heap string"', '$v !== "an independently owned heap string"'],
+	'tag' => ['Tag', 'Tag::First', 'Tag::Next', '$v !== Tag::Next', 'enum Tag:uint16 { case First=17; case Next=23; }'],
+	'point' => ['Point', '$first', '$second', '$v->n !== 23', 'struct Point {public int $n;}', '$first Point; $first->n=17; $second Point; $second->n=23;'],
+	'label' => ['Label', '$first', '$second', '$v->s !== "a long enough string to be owned"', 'struct Label {public string $s;}', '$first Label; $first->s="one"; $second Label; $second->s="a long enough string to be owned";'],
+	'shared' => ['shared<Node>', 'new Node()', '$owner', '$v->n !== 23', 'struct Node {public int $n;}', '$owner shared<Node> = new Node(); $owner->n=23;'],
+	'weak' => ['weak<Node>', 'weak($owner)', 'weak($owner)', 'lock($v)->n !== 23', 'struct Node {public int $n;}', '$owner shared<Node> = new Node(); $owner->n=23;'],
+	'implicit' => ['Node', 'new Node()', '$owner', '$v->n !== 23', 'class Node {public int $n;}', '$owner = new Node(); $owner->n=23;'],
+	'tiny_tag' => ['Tiny', 'Tiny::First', 'Tiny::Next', '$v !== Tiny::Next', 'enum Tiny:int8 { case First=17; case Next=23; }'],
+	'optional_text' => ['nullable<string>', 'null', '"a non-inline string with independent ownership"', '($v ?? "absent") !== "a non-inline string with independent ownership"'],
+	'entry' => ['Entry','$first','$second','$v->n !== 23 || $v->s !== "a non-inline string with independent ownership"',
+		'struct Entry { public string $s; public int $n; }', '$first Entry;$second Entry;$second->n=23;$second->s="a non-inline string with independent ownership";'],
+	'optional_flag' => ['nullable<bool>', 'null', 'true', '!($v ?? false)'],
+	'optional_float' => ['nullable<float>', 'null', '2.75', '($v ?? 0.0) !== 2.75'],
+];
+$ops = <<<'PHS'
+function identity<T>(T $x):T { return $x; }
+function replace<T>(T &$x, T $y):void { $x = $y; }
+function relay_two<A,B>(buffer<B> &$b, int $n):void { grow<B>($b, $n); }
+function grow<T>(buffer<T> &$b, int $n):void { $b->grow_to($n); }
+function relay<T>(buffer<T> &$b, int $n):void { grow<T>($b, $n); }
+function put<T>(buffer<T> &$b,T $v):void { $b->construct_next($v); }
+function change<T>(buffer<T> &$b,T $v):void { $b->replace_initialized(0,$v); }
+function get<T>(const buffer<T> &$b):T { return $b->read_initialized(0); }
+PHS;
+foreach ($cases as $name => $case) {
+	[$type,$a,$b,$wrong,$decl,$setup] = $case + [4 => '', 5 => ''];
+	$body = <<<'PHS'
+DECL
+function verify():int {
+	SETUP
+	$a TYPE = FIRST;
+	$b TYPE = SECOND;
+	$x buffer<TYPE>;
+	$x->grow_to(1);
+	$x->construct_next($a);
+	$x->replace_initialized(0,$b);
+	$c = identity<buffer<TYPE>>($x);
+	replace<buffer<TYPE>>($c,$x);
+	$x->clear();
+	$v TYPE = $c->read_initialized(0);
+	if (WRONG) {return 1;}
+	relay<TYPE>($x,2);
+	put<TYPE>($x,$a);
+	change<TYPE>($x,$b);
+	relay_two<string,TYPE>($x,4);
+	if ($x->capacity() < 4) {return 3;}
+	$v=get<TYPE>($x);
+	$x->truncate(0);
+	if (WRONG) {return 2;}
+	return 0;
+}
+return verify();
+PHS;
+	mkdir("$root/$name");
+	copy(__DIR__ . '/compact/module.json', "$root/$name/module.json");
+	file_put_contents("$root/$name/ops.phs", $ops);
+	file_put_contents("$root/$name/main.phs", strtr($body, ['TYPE'=>$type,'FIRST'=>$a,'SECOND'=>$b,'DECL'=>$decl,'SETUP'=>$setup,'WRONG'=>$wrong]));
+}

@@ -47,6 +47,7 @@ final class lowered_layout
 	public const string BASE = '@base';
 	public const string COMPLETE = '@complete_';
 	public const string UNION_ACTIVE = '@union_active';
+	public const array DIRECT_WORDS = ['i64', 'u64', 'f64', ...self::NARROW_WORDS];
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
 	/** Packed payloads use the same checked conversion and word load as their scalar type. */
 	public const array NARROW_NULLABLE_PAYLOADS = [
@@ -92,7 +93,7 @@ final class lowered_layout
 	public private(set) array $fields;
 	/** @var array<string,scalar_signature> */
 	public private(set) array $slots;
-	/** @var array<string,string> */
+	/** @var array<string,string|compact_buffer> */
 	public private(set) array $sequence_elements;
 	public private(set) bool $managed_value;
 	/** @var list<lowered_subobject_drop> */
@@ -117,7 +118,7 @@ final class lowered_layout
 	/** CONSTRUCTOR */
 	/**
 	 * @param array<string,string> $fields @param array<string,scalar_signature> $slots
-	 * @param array<string,string> $buffers @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops
+	 * @param array<string,string|compact_buffer> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops
 	 * @param array<string,array<string,string>> $completed_members
 	 * @param array<string,lowered_record_table> $record_tables Storage contracts keyed by lowered table type.
 	 * @param array<string,string> $owned_subobjects Tracked heap subobjects and their completion slots.
@@ -127,7 +128,7 @@ final class lowered_layout
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
 		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
-		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false, public private(set) array $buffers = [])
+		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false)
 	{
 		$this->name = $name;
 		$this->fields = $fields;
@@ -150,6 +151,17 @@ final class lowered_layout
 	}
 
 	/** METHODS */
+	public function buffer_slot(string $field): ?string
+	{
+		$element = $this->sequence_elements[$field] ?? null;
+		return $element instanceof compact_buffer ? $element->element : null;
+	}
+
+	public function sequence_element(string $field): string
+	{
+		return $this->buffer_slot($field) ?? $this->sequence_elements[$field];
+	}
+
 	/** Native element policy for a scalar record containing owning or observing handle slots. */
 	public function owner_element_type(): ?string
 	{
@@ -158,7 +170,7 @@ final class lowered_layout
 			if ($kind === 'weak' || $kind === 'shared') {
 				$weak = $kind === 'weak' ? 'true' : 'false';
 				$members[] = "scpp_ir::record_owner_member<&$this->name::f_$field, $weak>";
-			} elseif (!in_array($kind, ['i64', 'u64', 'f64', ...self::NARROW_WORDS], true)) return null;
+			} elseif (!in_array($kind, self::DIRECT_WORDS, true)) return null;
 		}
 		return $members ? "scpp_ir::owned_record_element<$this->name, " . implode(', ', $members) . '>' : null;
 	}
@@ -167,7 +179,7 @@ final class lowered_layout
 	public function native_sequence_element(): ?string
 	{
 		if (!in_array('string', $this->fields, true)) return $this->owner_element_type();
-		return array_diff($this->fields, ['string', 'i64', 'u64', 'f64', ...self::NARROW_WORDS]) ? null : $this->name;
+		return array_diff($this->fields, ['string', ...self::DIRECT_WORDS]) ? null : $this->name;
 	}
 
 	/** Native value fields whose lifetimes begin in the owned payload. */
@@ -226,7 +238,7 @@ final class lowered_layout
 	{
 		if (!$this->fields || $this->subobject_drops || $this->optional_payload !== null) return false;
 		foreach ($this->fields as $type) {
-			if (in_array($type, ['i64', 'u64', 'f64', ...self::NARROW_WORDS], true)) continue;
+			if (in_array($type, self::DIRECT_WORDS, true)) continue;
 			if (!isset($layouts[$type]) || !$layouts[$type]->scalar_fields_only($layouts)) return false;
 		}
 		return true;
@@ -684,8 +696,10 @@ final class Lowered_Declarations
 			if ($t instanceof dense_storage_type && ($word = $t instanceof buffer_type_definition && !$t->element_type instanceof record_type_definition
 				? Scalar_Function_Lowering::dense_slot($t) : Scalar_Function_Lowering::sequence_word_kind($t->element_type)) !== null) {
 				if ($field->initializer !== null && !$field->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($field);
-				if ($t instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers[$field->short_name] = compact_buffer::slot($t->element_type);
-				$elements[$field->short_name] = $word;
+				if ($t instanceof buffer_type_definition && lowered_layout::carrier_layout_name($word))
+					$layouts[$word] ??= lowered_layout::scalar_carrier($word);
+				$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()
+					? new compact_buffer($word) : $word;
 				$fields[$field->short_name] = 'sequence';
 				continue;
 			}
@@ -714,7 +728,8 @@ final class Lowered_Declarations
 					$nested = $this->collect_layout($element, $layouts);
 					if ($nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
 						|| $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($field);
-					$elements[$field->short_name] = $nested->name;
+					$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()
+						? new compact_buffer($nested->name) : $nested->name;
 				} else $elements[$field->short_name] = match (true) {
 					($handle = self::sequence_handle($element)) !== null => $handle->value,
 					default => Scalar_Function_Lowering::sequence_collection_element($element) ?? Scalar_Lowering::unsupported($field),
@@ -771,7 +786,7 @@ final class Lowered_Declarations
 		}
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
-			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup, buffers: $buffers ?? []);
+			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup);
 	}
 
 	/** STATIC METHODS */
