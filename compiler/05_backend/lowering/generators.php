@@ -33,8 +33,7 @@ final class lowered_cursor_contract
 		$this->capture_types = $capture_types;
 		foreach ($capture_types as $kind) {
 			$this->capture_offsets[] = $this->capture_words;
-			// Addressable strings occupy three words in the native storage layout.
-			$this->capture_words += $kind === 'string' ? 3 : 1;
+			$this->capture_words += $kind === 'string' ? lowered_slot_layout::TEXT_WORDS : 1;
 		}
 		$this->record_collection = $record_collection;
 	}

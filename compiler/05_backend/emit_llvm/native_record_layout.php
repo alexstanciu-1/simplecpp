@@ -40,10 +40,12 @@ final class Llvm_Native_Record_Layout
 			$member_name = str_starts_with($field, lowered_layout::COMPLETE) ? substr($field, 1) : 'f_' . $field;
 			$text .= "    $type $member_name;\n";
 			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.
-			if ($member !== null) {
+			if ($kind === 'string') {
+				$text .= "    static_assert(sizeof($type) == " . lowered_slot_layout::TEXT_STRIDE . " && alignof($type) == " . lowered_slot_layout::TEXT_ALIGNMENT . ");\n";
+			} elseif ($member !== null) {
 				$text .= "    static_assert(sizeof($type) == 24 && alignof($type) == 8);\n";
 			}
-			if (($member[1] ?? 3) === 4) $text .= "    uint64_t : 64;\n";
+			if ($kind !== 'string' && ($member[1] ?? 3) === 4) $text .= "    uint64_t : 64;\n";
 		}
 		$rows[$name] = $text . "};\n";
 	}

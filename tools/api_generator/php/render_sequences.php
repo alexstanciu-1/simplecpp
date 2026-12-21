@@ -193,7 +193,7 @@ function renderString(array $plan, array &$groups): array {
     $n = $s['name'];
     $count = $s['count_representation'];
     $lh = template('core/lifecycle_declaration', ['n' => $n]);
-    $vars = compact('n', 'count', 'lh') + ['inline_capacity' => $s['inline_capacity']];
+    $vars = compact('n', 'count', 'lh') + $s['storage'];
     $read = $plan['string_index_read'] ?? null;
     $h = template('strings/string_declaration', $vars + ['view_forward' => $read ? ' class checked_byte_view;' : '']);
     $inputs = [];

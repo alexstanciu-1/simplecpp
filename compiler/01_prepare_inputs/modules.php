@@ -77,10 +77,10 @@ final class compilation_session
 		$this->type_availability = $this->type_availability->with_library($owner, $imports);
 	}
 
-	public function binding_digest(): ?string
+	public function binding_digest(): string
 	{
 		$api = $this->type_availability->interface_digest;
-		return $api === null ? $this->native_abi?->fingerprint : $api . $this->native_abi?->fingerprint;
+		return type_registry::STRING_PROVIDER['fingerprint'] . $api . $this->native_abi?->fingerprint;
 	}
 
 	public function availability_for(source_unit $unit): type_availability

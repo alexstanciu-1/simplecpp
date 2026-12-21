@@ -42,9 +42,9 @@ final class lowered_element_layout extends lowered_slot_layout
 			return;
 		}
 		$collection = generic_collection_layout::tryFrom($word);
-		$this->native = $word === 'string' ? 'scpp::string' : $collection?->cpp();
+		$this->native = $word === 'string' ? self::TEXT_TYPE : $collection?->cpp();
 		$bytes = $collection?->stride() ?? ($word === 'string' ? self::TEXT_STRIDE : self::width($word));
-		parent::__construct($bytes, min(8, $bytes));
+		parent::__construct($bytes, $word === 'string' ? self::TEXT_ALIGNMENT : min(8, $bytes));
 		$this->copy = $this->native ? $word : self::physical_copy($bytes);
 		[$this->low, $this->high] = $this->native || $word === 'f64' ? [0, 0] : Lowered_Declarations::integer_bounds($word);
 	}

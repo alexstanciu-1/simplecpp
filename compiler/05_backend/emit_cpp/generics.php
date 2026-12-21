@@ -143,10 +143,11 @@ final class Cpp_Generics
 			$text .= "static constexpr scpp_generic::integer_descriptor g_$kind{g_word, $min, $high};\n";
 		}
 		if (isset($kinds['string'])) {
-			$text .= "static_assert(sizeof(scpp::string) == " . lowered_slot_layout::TEXT_STRIDE . " && alignof(scpp::string) == " . lowered_slot_layout::TEXT_ALIGNMENT . ");\n";
-			$text .= "static constexpr scpp_generic::descriptor g_string{sizeof(scpp::string), alignof(scpp::string),\n"
-				. "    [](auto*, void* dst, const void* src) { ::new (dst) scpp::string(*static_cast<const scpp::string*>(src)); },\n"
-				. "    [](auto*, void* p) noexcept { static_cast<scpp::string*>(p)->~string(); }, nullptr};\n";
+			$text_type = lowered_slot_layout::TEXT_TYPE;
+			$text .= "static_assert(sizeof($text_type) == " . lowered_slot_layout::TEXT_STRIDE . " && alignof($text_type) == " . lowered_slot_layout::TEXT_ALIGNMENT . ");\n";
+			$text .= "static constexpr scpp_generic::descriptor g_string{sizeof($text_type), alignof($text_type),\n"
+				. "    [](auto*, void* dst, const void* src) { ::new (dst) $text_type(*static_cast<const $text_type*>(src)); },\n"
+				. "    [](auto*, void* p) noexcept { static_cast<$text_type*>(p)->~string(); }, nullptr};\n";
 		}
 		foreach ($kinds as $kind => $layout) {
 			if (!$layout instanceof generic_collection_layout) continue;
@@ -255,7 +256,7 @@ final class Cpp_Generics
 			} else $args[] = $forward && $step->arguments[$i]->type !== 'i64' ? $input : "&($input)";
 		}
 		$owner = $step->callee->buffers['result'] ?? null;
-		$type = $step->callee->string_result() ? 'scpp::string' : generic_collection_layout::tryFrom($kind)?->cpp();
+		$type = $step->callee->string_result() ? lowered_slot_layout::TEXT_TYPE : generic_collection_layout::tryFrom($kind)?->cpp();
 		if ($owner !== null) {
 			$type = Scalar_Cpp::owner_type($owner);
 			$kind = 'compact_' . $owner;

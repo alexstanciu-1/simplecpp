@@ -82,7 +82,7 @@ final class Library_Build
 			}
 			$name = $session->entry->name;
 			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target(),
-				'functions'=>$exports, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+				'value_abis'=>library_package::VALUE_ABIS, 'functions'=>$exports, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 			$digest = hash('sha256', $bytes);
 			$generation = self::directory("$root/$digest");
 			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));

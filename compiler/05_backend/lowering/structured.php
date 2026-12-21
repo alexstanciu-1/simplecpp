@@ -6,13 +6,18 @@ namespace scpp\compiler;
 /** Physical slot dimensions are independent of normalized call words and live assignment. */
 class lowered_slot_layout
 {
-	public const int TEXT_STRIDE = 24;
-	public const int TEXT_ALIGNMENT = 8;
+	/** CONSTANTS */
+	public const int TEXT_STRIDE = type_registry::STRING_PROVIDER['size'];
+	public const int TEXT_ALIGNMENT = type_registry::STRING_PROVIDER['alignment'];
+	public const int TEXT_WORDS = type_registry::STRING_PROVIDER['words'];
+	public const string TEXT_TYPE = type_registry::STRING_PROVIDER['symbol'];
 
+	/** CONSTRUCTOR */
 	public function __construct(public private(set) int $stride, public private(set) int $alignment)
 	{
 	}
 
+	/** STATIC METHODS */
 	protected static function width(string $word): int
 	{
 		return intdiv((int)substr($word, 1), 8);

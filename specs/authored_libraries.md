@@ -21,3 +21,21 @@ An individual generic export publishes one independently callable shared definit
 The first profile targets synchronous free functions over Element and Integer with required positional operands. Apply the [shared generic rules](metaprogramming_contract.md#shared-generic-implementations). The consumer owns concrete descriptors and result storage. Pass only needed projections in declaration order, followed by operand addresses and the destination. A descriptor slot is identified by its binder and projection, even when two slots have the same physical pointer type. Preserve checked conversion, evaluation order, independent value semantics, nonescaping borrows, result activation and cleanup on failure. No descriptor escapes the call in this profile.
 
 A published Element promise covers every semantically eligible Element, including types unknown when the provider was built. Physical limitations cannot silently narrow that promise. Reject an unsupported algorithm at publication. Never require consumer specialization, provider source, a sample instantiation or optional inlining. Qualify generic symbols by owning module, including private shared helpers. Revalidate dependent calls and forwarders when requirements change. Generic records, exported methods and escaping callbacks remain separate work.
+
+## Canonical type providers
+
+The SDK selects one physical provider per canonical type for the complete target
+and link closure. Namespace declarations, source aliases and application manifests
+cannot replace it. A provider supplies representation and operations. Source
+identity, conversions, capability admission and evaluation order remain common
+to all consumers. Bind statically and preserve ordinary descriptor passing when
+an algorithm requires it. Do not retain provider selection on a mutable type
+singleton or store a provider pointer in each object.
+
+The first binding is the native [string ABI](runtime_public_headers.md#string-storage-abi).
+Validate the provider, public type binding, physical layout and lifetime contract
+before publication. Consumers must reject incompatible provider contracts before
+linking. Include the physical contract in incremental compatibility checks.
+A change confined to implementation bytes with the same contract needs relinking,
+without a new source identity. The current binding grants no public record exports
+or additional native privileges.

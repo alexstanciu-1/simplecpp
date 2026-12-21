@@ -150,10 +150,11 @@ final class Llvm_Generics
 		}
 		$word = $kind === 'word';
 		$size = $word ? 8 : lowered_slot_layout::TEXT_STRIDE;
+		$alignment = $word ? 8 : lowered_slot_layout::TEXT_ALIGNMENT;
 		$copy = $word ? "  %v = load i64, ptr %src, align 1\n  store i64 %v, ptr %dst, align 1\n"
 			: "  call void @scpp_string_copy(ptr %dst, ptr %src)\n";
-		$drop = $word ? '' : "  call void @scpp_string_drop(ptr %value)\n";
-		return "@g_$kind = private constant %g.desc { i64 $size, i64 8, ptr @g.copy.$kind, ptr @g.drop.$kind, ptr null }\n"
+		$drop = $word ? '' : '  call void @' . type_registry::STRING_PROVIDER['drop'] . "(ptr %value)\n";
+		return "@g_$kind = private constant %g.desc { i64 $size, i64 $alignment, ptr @g.copy.$kind, ptr @g.drop.$kind, ptr null }\n"
 			. "define internal void @g.copy.$kind(ptr %d, ptr %dst, ptr %src) {\n{$copy}  ret void\n}\n"
 			. "define internal void @g.drop.$kind(ptr %d, ptr %value) nounwind {\n{$drop}  ret void\n}\n";
 	}

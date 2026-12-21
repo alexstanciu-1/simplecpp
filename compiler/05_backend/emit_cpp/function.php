@@ -247,8 +247,9 @@ trait Scalar_Cpp_Function
 					$text .= "    static_assert(sizeof(scpp_ir::control*) == sizeof(int64_t) && alignof(scpp_ir::control*) <= alignof(int64_t));\n";
 					if (in_array('string', $step->contract->capture_types, true)) {
 						$this->module_headers['type_traits'] = "#include <type_traits>\n";
-						$text .= "    static_assert(sizeof(scpp::string) == 3 * sizeof(int64_t) && alignof(scpp::string) <= alignof(int64_t));\n"
-							. "    static_assert(std::is_nothrow_move_constructible_v<scpp::string>);\n";
+						$text_type = lowered_slot_layout::TEXT_TYPE;
+						$text .= "    static_assert(sizeof($text_type) == " . lowered_slot_layout::TEXT_STRIDE . " && alignof($text_type) == " . lowered_slot_layout::TEXT_ALIGNMENT . ");\n"
+							. "    static_assert(std::is_nothrow_move_constructible_v<$text_type>);\n";
 					}
 					$text .= "    auto* $parameters = new unsigned char[{$step->contract->capture_words} * sizeof(int64_t)];\n";
 					foreach ($step->arguments as $i => $argument) {

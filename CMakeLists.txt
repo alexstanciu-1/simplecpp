@@ -435,6 +435,8 @@ if(BUILD_TESTING)
   add_executable(checked_conversions_test tests/checked_conversions.cpp)
   target_link_libraries(checked_conversions_test PRIVATE checked_conversion_runtime)
   add_test(NAME checked_conversions COMMAND checked_conversions_test)
+  add_test(NAME canonical_string_provider COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/string_provider.php)
   add_test(NAME checked_conversion_generation COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/checked_conversions.php ${native_facts} ${native_context})
   add_executable(byte_consumer_test tests/byte_consumer.cpp)

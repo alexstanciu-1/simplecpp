@@ -39,12 +39,20 @@ final class library_function extends runtime_function
 /** A checked immutable generation. Only the direct owner contributes source names. */
 final class library_package
 {
+	/** CONSTANTS */
+	/** R2/R3 archives predate explicit value ABI requirements. Their physical contract is frozen. */
+	private const string LEGACY_STRING_ABI = '740a7bef808d194be55a7abb29dc40243d0e2b87e120a24bfc574fe0d378ef27';
+
+	public const array VALUE_ABIS = ['string' => type_registry::STRING_PROVIDER['fingerprint']];
+
+	/** CONSTRUCTOR */
 	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers */
 	private function __construct(public private(set) array $exports, public private(set) array $artifacts,
 		public private(set) array $providers)
 	{
 	}
 
+	/** STATIC METHODS */
 	public static function target(): string
 	{
 		return PHP_OS_FAMILY . '-' . php_uname('m') . '-lp64-c-i64-v1';
@@ -70,6 +78,8 @@ final class library_package
 		if (($meta['schema'] ?? null) !== 1 || $meta['module'] !== $name || $meta['target'] !== self::target()
 			|| empty($meta['archives']) || !is_array($meta['archives']) || !array_is_list($meta['archives'])
 			|| empty($meta['functions']) || !is_array($meta['functions'])) throw new \RuntimeException("Incompatible library: $name");
+		$required = array_key_exists('value_abis', $meta) ? $meta['value_abis'] : ['string' => self::LEGACY_STRING_ABI];
+		if ($required !== self::VALUE_ABIS) throw new \RuntimeException("Incompatible canonical value ABI: $name");
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
 			if (!is_string($key) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*(?:\\\\[a-zA-Z_][a-zA-Z_0-9]*)*$/D', $key)

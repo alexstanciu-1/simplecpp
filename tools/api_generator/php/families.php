@@ -176,9 +176,9 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     if ($m === null) {
         return;
     }
-    fields($m, ['access_contracts', 'type', 'source_type', 'storage', 'count_type', 'construction', 'null_pointer', 'text_casts', 'operations', 'provider', 'library_provider', 'functions', 'trim_defaults', 'search_policy_provider', 'search_offsets', 'explicit_formatters', 'index_read', 'index_write', 'transfer_assignment', 'lifetime']);
+    fields($m, ['access_contracts', 'type', 'source_type', 'count_type', 'construction', 'null_pointer', 'text_casts', 'operations', 'provider', 'library_provider', 'functions', 'trim_defaults', 'search_policy_provider', 'search_offsets', 'explicit_formatters', 'index_read', 'index_write', 'transfer_assignment', 'lifetime']);
     $transfer = privateValueTransfer($m);
-    literals($m, ['type' => 'string', 'source_type' => 'string', 'storage' => 'inline_22_private_std_string', 'construction' => 'explicit', 'null_pointer' => 'reject']);
+    literals($m, ['type' => 'string', 'source_type' => 'string', 'construction' => 'explicit', 'null_pointer' => 'reject']);
     $count = textValue(at($m, 'count_type'));
     requireThat($registry[$count]['signed'] ?? false, 'String count requires a signed integer type');
     $caps = names(at($m, 'operations'), 'Duplicate string operation');
@@ -189,19 +189,15 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     foreach ($casts as $cast) {
         requireThat(in_array($cast, ['decimal_integer', 'decimal_float', 'boolean_words'], true), 'Unsupported text cast policy');
     }
-    $lifetime = at($m, 'lifetime');
-    fields($lifetime, ['destruction', 'llvm_drop_binding']);
-    literals($lifetime, ['destruction' => 'native_destructor']);
-    $drop = textValue(at($lifetime, 'llvm_drop_binding'));
-    requireThat(preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $drop) === 1, 'Invalid native destructor binding');
+    $abi = $plan['submodules']['value_abi']['string'];
     if (!property_exists($publication, 'string')) {
         return;
     }
-    $plan['native_destructors'][$m->source_type] = $drop;
+    $plan['native_destructors'][$m->source_type] = $abi['drop'];
     $p = $publication->string;
     fields($p, ['header', 'operations', 'casts', 'functions', 'explicit_formatters', 'index_read', 'index_write']);
-    $provider = textValue(at($m, 'provider'));
-    $header = providerHeader($plan['submodules'], $provider);
+    $provider = $abi['owner'];
+    $header = $abi['header'];
     $libraryProvider = textValue($m->library_provider ?? $provider);
     $libraryHeader = providerHeader($plan['submodules'], $libraryProvider);
     if (isset($p->header)) requireThat(in_array(headerPath($p->header), [$header, $libraryHeader], true), 'String publication header conflicts with provider');
@@ -511,7 +507,7 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     if (isset($plan['search_policy'])) $libraryRequires[] = $plan['search_policy']['provider'];
     if (isset($plan['string_view'])) $libraryRequires[] = $plan['string_view']['provider'];
     $plan['string_library'] = ['provider' => $libraryProvider, 'requires' => $libraryRequires];
-    $plan['string'] = ['provider' => $provider, 'requires' => $requirements, 'name' => 'string', 'count_type' => $count, 'count_representation' => $countRepresentation, 'header' => $header, 'storage' => 'inline_22_private_std_string', 'lifecycle' => 'owned_copy_noexcept_move', 'inline_capacity' => 22, 'empty_state' => 'inline', 'operations' => $operations, 'methods' => $methods, 'construction' => [['arguments' => ['const char*'], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true], ['arguments' => ['const char*', $countRepresentation], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true]]];
+    $plan['string'] = ['provider' => $provider, 'requires' => $requirements, 'name' => 'string', 'count_type' => $count, 'count_representation' => $countRepresentation, 'header' => $header, 'storage' => $abi, 'operations' => $operations, 'methods' => $methods, 'construction' => [['arguments' => ['const char*'], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true], ['arguments' => ['const char*', $countRepresentation], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true]]];
     if ($transfer) $plan['string']['transfer_assignment'] = true;
 }
 

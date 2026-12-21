@@ -13,4 +13,4 @@ private:
     union representation { short_form small{}; long_form large; } rep_;
     friend struct detail::string_access;
 };
-static_assert(sizeof(@n@) == 24);
+static_assert(sizeof(@n@) == @size@ && alignof(@n@) == @alignment@);

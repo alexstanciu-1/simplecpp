@@ -102,17 +102,32 @@ for backend in cpp llvm; do
     reject 'Incompatible library target' app bad-facts "negative-$backend" "$backend"
     # A complete generation for a different target must fail even with a valid content digest.
     package=installed-$backend/math
-    cp "$package/module.json" installed.json
-    php -r '
-        $root=$argv[1];$m=json_decode(file_get_contents("$root/module.json"),true);
-        $api=json_decode(file_get_contents("$root/".$m["publication"]."/interface.json"),true);
-        $api["target"]="unavailable";$bytes=json_encode($api);
-        $hash=$m["publication"]=hash("sha256",$bytes);
-        mkdir("$root/$hash");file_put_contents("$root/$hash/interface.json",$bytes);
-        file_put_contents("$root/module.json",json_encode($m));
-    ' "$package"
-    reject 'Incompatible library:' app "$facts" "negative-$backend" "$backend"
-    mv installed.json "$package/module.json"
+    for mismatch in target provider legacy; do
+        cp "$package/module.json" installed.json
+        php -r '
+            $root=$argv[1];$m=json_decode(file_get_contents("$root/module.json"),true);
+            $api=json_decode(file_get_contents("$root/".$m["publication"]."/interface.json"),true);
+            if ($argv[2]==="legacy") unset($api["value_abis"]);
+            elseif ($argv[2]==="target") $api["target"]="unavailable";
+            else {
+                if (strlen($api["value_abis"]["string"] ?? "") !== 64) exit(1);
+                $api["value_abis"]["string"]=str_repeat("0",64);
+            }
+            $bytes=json_encode($api);
+            $hash=$m["publication"]=hash("sha256",$bytes);
+            mkdir("$root/$hash");file_put_contents("$root/$hash/interface.json",$bytes);
+            if ($argv[2]==="legacy" && !copy($argv[3],"$root/$hash/".basename($argv[3]))) exit(1);
+            file_put_contents("$root/module.json",json_encode($m));
+        ' "$package" "$mismatch" "${suspect[0]}"
+        message='Incompatible library:'
+        if [[ $mismatch == provider ]]; then message='Incompatible canonical value ABI:'; fi
+        if [[ $mismatch == legacy ]]; then
+            consumer "legacy-$backend" "$backend"
+        else
+            reject "$message" app "$facts" "negative-$backend" "$backend"
+        fi
+        mv installed.json "$package/module.json"
+    done
     # Simulate interruption before the manifest rename. The old generation remains selected.
     echo incomplete >"$package/module.json.pending"
     build app "negative-$backend" "$backend"

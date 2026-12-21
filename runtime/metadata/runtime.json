@@ -666,7 +666,6 @@
     "provider": "core.string", "library_provider": "str.library",
     "type": "string",
     "source_type": "string",
-    "storage": "inline_22_private_std_string",
     "count_type": "int64",
     "construction": "explicit",
     "null_pointer": "reject",
@@ -2479,6 +2478,12 @@
     "str.prefix": {"module": "core", "header": "scpp/str/starts_with.hpp", "requires": [], "requires_exports": ["bool_t"]},
     "str.library": {"module": "core", "header": "scpp/string.hpp", "requires": [], "requires_exports": ["string"]},
     "core.string": {
+      "value_abi": {
+        "identity": "string",
+        "profile": "native_owned_bytes_v1",
+        "size": 24, "alignment": 8, "inline_capacity": 22,
+        "empty_state": "inline", "lifecycle": "owned_copy_noexcept_move"
+      },
       "module": "core",
       "header": "scpp/string/type.hpp",
       "requires": [],

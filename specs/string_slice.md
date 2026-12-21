@@ -68,7 +68,7 @@ focused UBSan proof; public consumer checks now cover generated behavior as well
 
 ## Metadata and generated public API
 
-The `string` record in runtime.json owns the byte-storage binding, signed count
+The `string` record in runtime.json selects a canonical SDK provider and owns the signed count
 identity (currently int64), explicit pointer construction, null rejection,
 operator capabilities and text-cast policies. The optional publication `string`
 record requests a header, operator names and scalar cast peers. Each requested
@@ -77,6 +77,12 @@ Preparation resolves the native count representation from target facts and check
 published boolean dependencies, permitted cast families,
 header conflicts and duplicate/unknown requests. Absence of the publication record
 emits no string class or text conversions.
+
+The provider publishes the native storage contract separately from the semantic
+operations. The compiler consumes validated size, alignment, representation and
+lifetime facts. The allocator and private long-string algorithm are implementation
+details. Preserve the published inline capacity, binary data, trailing zero,
+borrow stability and checked failures.
 
 The prepared artifact records operator symbols, execution/result identities,
 implementation bindings, result categories, text conversion algorithms/failure

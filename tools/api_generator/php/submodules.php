@@ -97,13 +97,36 @@ function typeExport(array $plan, string $identity): array {
     return $plan['type_exports'][$identity];
 }
 
+/**
+ * The native owned-byte ABI has a length tag, payload and trailing zero.
+ * The private long representation never crosses this boundary.
+ */
+function nativeStringAbi(object $abi, string $owner, string $symbol, string $header, object $semantic): array {
+    literals($abi, ['profile' => 'native_owned_bytes_v1', 'lifecycle' => 'owned_copy_noexcept_move', 'empty_state' => 'inline']);
+    $size = at($abi, 'size');
+    $alignment = at($abi, 'alignment');
+    $capacity = at($abi, 'inline_capacity');
+    requireThat(is_int($size) && $size >= 16 && $alignment === 8 && $size % $alignment === 0
+        && is_int($capacity) && $capacity < 255 && $size === $capacity + 2, 'Invalid native string ABI dimensions');
+    $lifetime = at($semantic, 'lifetime');
+    fields($lifetime, ['destruction', 'llvm_drop_binding']);
+    literals($lifetime, ['destruction' => 'native_destructor']);
+    $drop = textValue(at($lifetime, 'llvm_drop_binding'));
+    requireThat(preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $drop) === 1, 'Invalid native destructor binding');
+    $contract = ['owner' => $owner, 'symbol' => $symbol, 'profile' => $abi->profile, 'size' => $size,
+        'alignment' => $alignment, 'inline_capacity' => $capacity, 'empty_state' => $abi->empty_state,
+        'lifecycle' => $abi->lifecycle, 'drop' => $drop];
+    return $contract + ['header' => $header, 'words' => intdiv($size, 8),
+        'fingerprint' => hash('sha256', json_encode($contract, JSON_THROW_ON_ERROR))];
+}
+
 /** Resolve catalog providers; publication demand never grants source-language admission. */
 function submodulePlan(mixed $metadata): array {
     $nodes = [];
     $paths = [];
     foreach (object(at($metadata, 'submodules')) as $id => $row) {
         requireThat(preg_match('/^[a-z][a-z0-9_.]*$/D', $id) === 1, 'Invalid submodule identity');
-        fields($row, ['module', 'header', 'requires', 'requires_exports']);
+        fields($row, ['module', 'header', 'requires', 'requires_exports', 'value_abi']);
         // Catalog presence does not activate optional publication or source availability.
         requireThat(in_array(textValue(at($row, 'module')), ['core', 'numeric', 'runtime-filesystem', 'runtime-regex'], true), 'Unavailable submodule module');
         $header = textValue(at($row, 'header'));
@@ -115,6 +138,18 @@ function submodulePlan(mixed $metadata): array {
     $groups = declarationGroups($metadata);
     $exports = typeExports($metadata, $nodes, $groups);
     $plan = ['nodes' => $nodes, 'groups' => $groups, 'type_exports' => $exports];
+    foreach (object($metadata->submodules) as $id => $row) {
+        if (!property_exists($row, 'value_abi')) continue;
+        $abi = $row->value_abi;
+        fields($abi, ['identity', 'profile', 'size', 'alignment', 'inline_capacity', 'empty_state', 'lifecycle']);
+        $identity = textValue(at($abi, 'identity'));
+        // Scalar-only publication retains the provider catalog but omits the string declaration.
+        if ($identity === 'string' && !isset($groups[$identity])) continue;
+        requireThat($identity === 'string' && $id === ($groups[$identity]['provider'] ?? null)
+            && typeExport($plan, $identity)['provider'] === $id, 'Mismatched canonical provider: ' . $id);
+        $plan['value_abi'][$identity] = nativeStringAbi($abi, $id, $exports[$identity]['symbol'], $nodes[$id]['header'], $metadata->string);
+    }
+    if (isset($groups['string'])) requireThat(isset($plan['value_abi']['string']), 'Missing canonical string provider ABI');
     foreach (object(at($metadata, 'submodules')) as $id => $row) {
         foreach (names($row->requires_exports ?? [], 'Duplicate export dependency') as $identity) {
             $provider = typeExport($plan, $identity)['provider'];

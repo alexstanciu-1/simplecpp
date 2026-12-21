@@ -25,6 +25,10 @@ final class Scalar_Llvm
 	use Llvm_Sequences, Llvm_Hashes, Llvm_Fields;
 	use Scalar_Llvm_Function, Scalar_Llvm_Packs, Llvm_Cleanup_Unit, Llvm_Owners, Llvm_Generators, Llvm_Tasks;
 
+	/** CONSTANTS */
+	private const string TEXT_STORAGE = '[' . lowered_slot_layout::TEXT_WORDS . ' x i64]';
+	private const string TEXT_SLOT = self::TEXT_STORAGE . ', align ' . lowered_slot_layout::TEXT_ALIGNMENT;
+
 	/** PROPERTIES */
 	/** @var array<string,bool> */
 	private array $defined = [];
@@ -537,7 +541,8 @@ final class Scalar_Llvm
 		}
 		foreach (array_diff_key($this->imports, $this->storage) as $place) {
 			$type = match ($place->type) {
-				'dynamic', 'string' => '[3 x i64]',
+				'dynamic' => '[3 x i64]',
+				'string' => self::TEXT_STORAGE,
 				'vector' => '[4 x i64]',
 				'shared', 'nullable_string' => 'ptr',
 				default => lowered_layout::carrier_layout_name($place->type) ? '%' . $place->type
@@ -565,7 +570,7 @@ final class Scalar_Llvm
 					$drop = $this->declare_native_drop(type_registry::native_destructor('string'));
 					$literal = $this->literal($global->initial);
 					$length = strlen($global->initial);
-					$constructors[] = "%$global->name.text = alloca [3 x i64], align 8";
+					$constructors[] = "%$global->name.text = alloca " . self::TEXT_SLOT;
 					$constructors[] = "call void @scpp_string_bytes(ptr %$global->name.text, ptr $literal, i64 $length)";
 					$constructors[] = "call void @scpp_nullable_string_wrap(ptr @$global->name, ptr %$global->name.text)";
 					$constructors[] = "call void @$drop(ptr %$global->name.text)";
@@ -589,7 +594,7 @@ final class Scalar_Llvm
 				$constructors[] = "call void @scpp_vec_from_pack(ptr @$global->name, ptr $data, i64 $count)";
 				$destructors[] = "call void @scpp_vec_drop(ptr @$global->name)";
 			} elseif ($global->type === 'string') {
-				$text .= "@$global->name = global [3 x i64] zeroinitializer, align 8\n";
+				$text .= "@$global->name = global " . self::TEXT_STORAGE . " zeroinitializer, align " . lowered_slot_layout::TEXT_ALIGNMENT . "\n";
 				$literal = $this->literal($global->initial);
 				$length = strlen($global->initial);
 				$constructors[] = "call void @scpp_string_bytes(ptr @$global->name, ptr $literal, i64 $length)";

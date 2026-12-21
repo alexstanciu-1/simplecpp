@@ -984,6 +984,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,
         '@position_keys@' => var_export(array_fill_keys(positionIndexKeys($runtime), true), true),
+        '@string_provider@' => var_export($providers['value_abi']['string'], true),
         '@native_storage@' => var_export($runtime['native_storage'] ?? [], true),
         '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $runtime['text_builders'] ?? []), true),
         '@module_value_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $moduleTypes), true),

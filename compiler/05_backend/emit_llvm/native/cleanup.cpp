@@ -58,8 +58,6 @@ extern "C" void scpp_output_repeat(const char* bytes, int64_t size, int64_t coun
     scpp::echo_string(scpp::str::repeat(scpp::string{bytes, size}, count));
 }
 
-static_assert(sizeof(scpp::string) == 24 && alignof(scpp::string) == 8);
-
 extern "C" void scpp_string_bytes(void* slot, const char* bytes, int64_t size) {
     new (slot) scpp::string{bytes, size};
 }

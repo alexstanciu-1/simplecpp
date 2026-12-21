@@ -8,7 +8,7 @@ final readonly class lowered_stored_value
 {
 	/** Lowered storage kind => [native spelling, reserved 64-bit words]. */
 	public const array NATIVE_MEMBERS = [
-		'string' => ['scpp::string', 3],
+		'string' => [lowered_slot_layout::TEXT_TYPE, lowered_slot_layout::TEXT_WORDS],
 		'vector' => ['scpp::vector_int64', 4],
 		'vector_string' => ['scpp::vector_string', 4],
 		'vector_bool_t' => ['scpp::vector_bool_t', 3],
