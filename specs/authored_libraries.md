@@ -342,3 +342,28 @@ lookup result types. Integer-key append on hash with canonical int keys
 evaluates the value once then uses the [live maximum rule](hash_slice.md#append-and-ordering).
 No other Map inherits append. Preserve standard failure categories and
 canonical source diagnostics across both backends.
+
+### Scoped collection storage
+
+An installed provider may grant internal ElementAccess by publishing a
+validated projection to initialized value storage. The projection identifies
+the private buffer field, its element binder and the checked position rule.
+List uses a checked integer index. Map resolves a saved key through the
+provider's position operation and checks for a miss before projecting.
+Validate the field, binder, role and method contracts at publication and load.
+No source access to private fields or general element references follows.
+
+IndexReplaceable guarantees checked existing-slot replacement. IndexInsertable
+permits insertion or replacement. The standard Map supplies both. A compound
+write must never insert. Use the evaluation and failure rules of
+[array semantics](array_semantics.md#indexed-compound-updates), including
+reselecting by the saved key after RHS effects. A nested destination saves
+the root and evaluated selectors, never an address across invalidating effects.
+Preserve existing conditional-store permissions and lazy fallback evaluation.
+
+ElementAccess and WritableIteration are independent of replacement. The
+standard List and Map providers opt into both. Preserve the existing
+[traversal rules](collection_traversal.md), including source flavor,
+destination, alias and suspension restrictions. The initial named traversal
+profile above remains the default for other authored collections. Neither
+internal observation is a new public generic constraint.

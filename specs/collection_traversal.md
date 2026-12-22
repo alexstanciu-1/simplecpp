@@ -387,3 +387,18 @@ whose keys have expired. An idle map can retain those values until the next
 operation, an explicit `prune_expired()`, or destruction. A strong path from
 a value back to its key keeps that key alive. By-value foreach snapshots weak
 keys in insertion order and reads the current value for each surviving key.
+
+### Shared standard collection providers
+
+For value traversal evaluate the source once and retain the selected owner
+or temporary. Bound visits by the initial extent and recheck the current
+live extent at each step. Dense deletion may shift later positions. Key-only
+traversal need not copy a value. Deliver requested bindings through ordinary
+typed initialization or assignment and clean up on every control-flow edge.
+
+Writable traversal requires a validated scoped projection and structural
+mutation exclusion for the whole loop. Bind the actual slot for each body.
+Completed writes are observable immediately through aliases and survive
+exceptional exit. Never defer changes to a write-back at iteration end.
+Apply the same protection during argument evaluation and callback re-entry.
+The existing source restrictions on borrowing, transforms and suspension apply.

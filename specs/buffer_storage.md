@@ -142,3 +142,13 @@ inline storage when the target fits. A heap transition uses nonthrowing
 relocation with the same element lifetime evidence as growth. Never introduce
 observable element copies. An allocation failure leaves the owner unchanged.
 Apply ordinary writable receiver and outstanding borrow restrictions.
+
+### Compiler-scoped selection
+
+A validated collection projection may bind an existing initialized slot as
+a scoped place. Check the current live prefix and use the exact physical
+element descriptor. Keep the owner alive. No address may survive storage
+relocation, erasure, reset, owner replacement or suspension. Protect aliases
+and unwind the borrow on every exit. A saved path must perform fresh checked
+selection after any potentially invalidating user operation. Ordinary
+read_initialized still delivers an independent value and exposes no address.
