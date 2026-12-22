@@ -13,6 +13,27 @@
 #include <utility>
 
 namespace scpp::detail {
+template<bool raw>
+std::string encode_url_bytes(std::string_view input) {
+    constexpr char digits[] = "0123456789ABCDEF";
+    std::string output;
+    output.reserve(input.size());
+    for (const unsigned char byte : input) {
+        if ((byte >= 'A' && byte <= 'Z') || (byte >= 'a' && byte <= 'z') ||
+            (byte >= '0' && byte <= '9') || byte == '-' || byte == '_' || byte == '.' ||
+            (raw && byte == '~')) {
+            output += static_cast<char>(byte);
+        } else if (!raw && byte == ' ') {
+            output += '+';
+        } else {
+            output += '%';
+            output += digits[byte >> 4];
+            output += digits[byte & 15];
+        }
+    }
+    return output;
+}
+
 inline constexpr unsigned char fold_ascii_byte(unsigned char byte) noexcept {
     return byte >= 'A' && byte <= 'Z' ? static_cast<unsigned char>(byte + ('a' - 'A')) : byte;
 }

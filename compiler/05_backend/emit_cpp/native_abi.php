@@ -49,7 +49,7 @@ trait Cpp_Native_Abi
 				'int' => $value,
 				'omitted' => 'nullptr',
 				'sequence' => "static_cast<const scpp_ir::buffer_header*>(&($value))",
-				'string' => "&($value)",
+				'string', 'nullable_string' => "&($value)",
 			};
 		}
 		if (in_array('int64_t', $types, true)) {

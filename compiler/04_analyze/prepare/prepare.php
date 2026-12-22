@@ -3641,11 +3641,19 @@ final class Preparation
 				$selection_index = $runtime->argument_index;
 				$selected = $operands[$selection_index];
 				if ($selected !== $prepared) {
-					$this->value($selected, destination: $selected instanceof ast_collection_expression ? $runtime->list_context : null);
+					$context = $selected instanceof ast_collection_expression ? $runtime->list_context : null;
+					if ($availability->collection_io && $context === type_vector_string::instance()
+						&& isset($variants[$context::class]) && Collection_IO::operation($variants[$context::class], $availability) !== null) {
+						$context = Type_Resolution::standard_collection('vector', $context->element_type, null, $call,
+							$this->symbols, $this->owner, $this->dependencies);
+					}
+					$this->value($selected, destination: $context);
 					$prepared = $selected;
 				}
 				$selector = $runtime->selector_type($selected->type_def(), $variants, $call->source()->flavor);
-				$runtime = $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
+				$binding = $availability->collection_io && $selector instanceof record_type_definition
+					? Collection_IO::select($selector, $runtime, $arity, $availability) : null;
+				$runtime = $binding ?? $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
 					? $this->record_encoder($runtime, $selector, $selected) : null);
 				if ($runtime === null) {
 					throw new diagnostic($selected->source(), $selected->byte_start(), ($selection_index === 0 ? 'Unsupported first argument type for ' : 'Unsupported argument type for ') . $call->name);

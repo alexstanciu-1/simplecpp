@@ -8,6 +8,7 @@ enum collection_abi
 {
 	case arguments;
 	case join;
+	case query;
 	case split_php;
 	case split_cpp;
 	case split_js;
@@ -20,9 +21,18 @@ enum collection_abi
 		$text = type_string::instance();
 		$params = $fn->parameters;
 		$result = $fn->return_type_def();
-		if (($result === $text) && ($fn->required_parameters === 2)
-			&& in_array($params, [[$text, $vector], [$vector, $text]], true)) {
-			return self::join;
+		$source = $params[0] ?? null;
+		if ($result === $text && $fn->required_parameters === 2) {
+			$values = $source === $text ? ($params[1] ?? null) : $source;
+			if (count($params) === 2 && ($source === $text || $params[1] === $text)
+				&& ($values === $vector || ($values instanceof hash_type_definition && $values->value_type === $text))) {
+				return self::join;
+			}
+		}
+		if ($result === $text && $fn->name() === 'http_build_query' && $fn->required_parameters === 1
+			&& ($source instanceof vector_type_definition || $source instanceof hash_type_definition)
+			&& array_slice($params, 1) === [$text, type_nullable_string::instance(), type_int64::instance()]) {
+			return self::query;
 		}
 		if ($result === $vector)
 		{
@@ -54,17 +64,17 @@ final class Collection_IO extends runtime_function
 	public private(set) collection_abi $abi;
 
 	/** Preserve the generated source contract while replacing native collection storage and dispatch. */
-	private function __construct(runtime_function $binding, record_type_definition $vector, string $symbol)
+	private function __construct(runtime_function $binding, record_type_definition $record, string $symbol)
 	{
 		$this->abi = collection_abi::signature($binding);
 		$params = $binding->parameters;
 		foreach ($params as $i => $type) {
-			if ($type === type_vector_string::instance()) {
-				$params[$i] = $vector;
+			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
+				$params[$i] = $record;
 			}
 		}
 		$result = $binding->return_type_def();
-		parent::__construct($binding->name(), $params, $result === type_vector_string::instance() ? $vector : $result,
+		parent::__construct($binding->name(), $params, $result === type_vector_string::instance() ? $record : $result,
 			$symbol, '', $binding->adapter_flavor, $binding->required_parameters,
 			const_reference_mask: $binding->const_reference_mask, retains_receiver: false,
 			parameter_names: $binding->parameter_names, exact_arguments: $binding->exact_arguments,
@@ -83,19 +93,31 @@ final class Collection_IO extends runtime_function
 		foreach ($native as $key => $symbol)
 		{
 			$fn = is_string($key) ? runtime_functions::resolve($key) : null;
-			if ($fn instanceof runtime_overloads) {
-				$fn = $fn->by_arity[2][type_vector_string::class] ?? null;
-			}
-			if (!($fn instanceof runtime_function) || !is_string($symbol)
-				|| !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $symbol)) {
+			if (!is_string($symbol) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $symbol)) {
 				throw new \RuntimeException('Invalid collection ABI operation');
 			}
-			$abi = collection_abi::signature($fn);
-			if ((($signatures[$symbol] ?? $abi) !== $abi) || isset($operations[$fn->symbol])) {
-				throw new \RuntimeException('Incompatible collection ABI signature');
+			$variants = [];
+			if ($fn instanceof runtime_overloads) {
+				foreach ($fn->by_arity as $group) {
+					foreach ($group as $variant) {
+						$selector = $variant->parameters[$fn->argument_index];
+						if ($selector instanceof vector_type_definition || $selector instanceof hash_type_definition) {
+							$variants[$selector::class] = $variant;
+						}
+					}
+				}
+			} elseif ($fn instanceof runtime_function) {
+				$variants[] = $fn;
 			}
-			$signatures[$symbol] = $abi;
-			$operations[$fn->symbol] = $symbol;
+			if (!$variants) throw new \RuntimeException('Invalid collection ABI operation');
+			foreach ($variants as $variant) {
+				$abi = collection_abi::signature($variant);
+				if (($signatures[$symbol] ?? $abi) !== $abi || ($operations[$variant->symbol] ?? $symbol) !== $symbol) {
+					throw new \RuntimeException('Incompatible collection ABI signature');
+				}
+				$signatures[$symbol] = $abi;
+				$operations[$variant->symbol] = $symbol;
+			}
 		}
 		if (!in_array(collection_abi::arguments, $signatures, true) || !in_array(collection_abi::join, $signatures, true)) {
 			throw new \RuntimeException('Incomplete collection ABI');
@@ -105,24 +127,26 @@ final class Collection_IO extends runtime_function
 
 	public static function operation(published_runtime_call $binding, type_availability $availability): ?string
 	{
-		if ($binding instanceof runtime_overloads) {
-			$binding = $binding->by_arity[2][type_vector_string::class] ?? null;
-		}
 		return $binding instanceof runtime_function ? ($availability->collection_io[$binding->symbol] ?? null) : null;
 	}
 
-	/** Preserve the written operand order. Only the SDK boundary receives a normalized order. */
-	public static function bind(published_runtime_call $binding, record_type_definition $vector, string $symbol): published_runtime_call
+	/** Select a published overload by the complete application. All applied records share one PHP class. */
+	public static function select(record_type_definition $record, runtime_overloads $group, int $arity,
+		type_availability $availability): ?self
 	{
-		if ($binding instanceof runtime_overloads)
-		{
-			$variants = $binding->by_arity;
-			$source = $variants[2][type_vector_string::class];
-			unset($variants[2][type_vector_string::class]);
-			$variants[2][$vector::class] = self::bind($source, $vector, $symbol);
-			return new runtime_overloads($variants, $binding->argument_index, $binding->receiver_method,
-				$vector, $binding->required_module, $binding->project_selector, $binding->fixed);
-		}
-		return new self($binding, $vector, $symbol);
+		$application = $record->application;
+		$family = $application?->origin->standard_family;
+		if ($family === null) return null;
+		$native = type_registry::specialize($family, ...$application->arguments);
+		if ($native === null) return null;
+		$binding = $group->by_arity[$arity][$native::class] ?? null;
+		if ($binding === null || $binding->parameters[$group->argument_index] !== $native) return null;
+		$symbol = self::operation($binding, $availability);
+		return $symbol === null ? null : new self($binding, $record, $symbol);
+	}
+
+	public static function bind(runtime_function $binding, record_type_definition $record, string $symbol): self
+	{
+		return new self($binding, $record, $symbol);
 	}
 }

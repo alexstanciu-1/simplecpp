@@ -201,13 +201,19 @@ trait Lowered_Runtime_Calls
 			$type = $fn->parameters[$slot];
 			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {
 				$owner = $this->record_source($argument);
-				// Preserve the earlier value when a later separator expression can change its owner.
-				if ($i === 0 && !$operands[1]->is_effect_free_literal() && ($argument instanceof ast_name_expression || $argument instanceof ast_field_expression)) {
+				// A later operand can replace the source. Finish the snapshot at its written position.
+				if ($i !== array_key_last($operands)
+					&& array_any(array_slice($operands, $i + 1), static fn(ast_expression $arg): bool => !$arg->is_effect_free_literal())) {
 					$snapshot = $this->record_slot($type);
 					$this->copy_record($snapshot, $owner, fresh: true);
 					$owner = $snapshot;
 				}
-				$args[$slot] = new lowered_runtime_argument('sequence', $this->collection_prefix($owner));
+				$profile = $site->root()->type_availability->collection_projections[$type->application->origin->standard_family];
+				$values = $this->function->field($owner, $profile['values']);
+				$args[$slot] = new lowered_runtime_argument('sequence', $values);
+				if ($fn->abi === collection_abi::query && isset($profile['keys'])) {
+					$keys = $this->function->field($owner, $profile['keys']);
+				}
 				continue;
 			}
 			if ($fn instanceof collection_transform_function && $type instanceof fixed_array_type) {
@@ -397,7 +403,7 @@ trait Lowered_Runtime_Calls
 		}
 		ksort($args);
 		if ($fn instanceof Collection_IO) {
-			return $this->collection_output_call($fn, $args, $destination);
+			return $this->collection_output_call($fn, $args, $destination, $keys ?? null);
 		}
 		if ($fn instanceof native_abi_function) {
 			return new lowered_runtime_call($fn->symbol, $fn->header, $args, $destination,
@@ -413,14 +419,31 @@ trait Lowered_Runtime_Calls
 			policy_argument: count($args) === count($fn->parameters) ? $fn->full_arity_argument : null);
 	}
 
+	/** The compact query boundary receives independent physical kinds for keys and values. */
+	private static function query_kind(?scalar_place $field): lowered_runtime_argument
+	{
+		return new lowered_runtime_argument('int', match ($field?->buffer) {
+			null => 0, 'string' => 1, 'i64' => 2, 'u8' => 3, 'f64' => 4,
+			default => throw new \LogicException('Unpublished query field representation'),
+		});
+	}
+
 	/**
 	 * Normalize only completed operands. A missing CSV control is distinct from an explicit empty escape.
 	 * @param lowered_runtime_argument[] $args
 	 */
 	private function collection_output_call(Collection_IO $fn, array $args /** list<lowered_runtime_argument> */,
-		scalar_place $destination): lowered_runtime_call
+		scalar_place $destination, ?scalar_place $keys): lowered_runtime_call
 	{
-		if ($fn->abi === collection_abi::join) {
+		if ($fn->abi === collection_abi::query) {
+			$absent = new lowered_runtime_argument('omitted', 0);
+			$args = [
+				$keys === null ? $absent : new lowered_runtime_argument('sequence', $keys), self::query_kind($keys),
+				$args[0], self::query_kind($args[0]->value), $args[1] ?? $absent, $args[2] ?? $absent,
+				$args[3] ?? new lowered_runtime_argument('int', 1),
+			];
+		}
+		elseif ($fn->abi === collection_abi::join) {
 			if ($args[0]->kind === 'string') {
 				$args = array_reverse($args);
 			}
