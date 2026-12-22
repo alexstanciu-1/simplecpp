@@ -218,11 +218,25 @@ trait Lowered_Closures
 				$captures[] = $this->value($capture->initializer);
 			}
 		}
+		$worker = new self($this->signatures, $this->declarations);
+		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
+			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {
+			// Borrow the method's selected record and its existing ownership control for synchronous calls.
+			if ($this->receiver_control) {
+				$worker->receiver_control = new scalar_place('p' . count($inputs), 'shared');
+				$types[count($inputs)] = 'shared';
+				$inputs[] = 'view';
+				$captures[] = $this->receiver_control;
+			}
+			$worker->receiver = new scalar_place('p' . count($inputs), $receiver->type);
+			$types[count($inputs)] = $receiver->type;
+			$inputs[] = 'place';
+			$captures[] = $receiver;
+		}
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output,
 			variadic: $contract->variadic, owner_payloads: $contract->owner_payloads,
 			owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result);
-		$worker = new self($this->signatures, $this->declarations);
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
 		return new lowered_closure($entry, $contract, $captures);
@@ -442,6 +456,7 @@ trait Lowered_Closures
 	private function closure_body(ast_lambda_expression $e, scalar_signature $entry, ?lowered_layout $env = null, ?lowered_layout $header = null): scalar_function
 	{
 		$this->function = new scalar_function($entry);
+		if ($this->receiver) $this->declarations->use_layout($this->receiver->type, $this->function);
 		$result_type = $e->type_def()->signature->result;
 		if (lowered_layout::carrier_layout_name($entry->output)) $this->carrier_layout($entry->output);
 		if ($entry->return_origin === null && Lowered_Declarations::word_value($result_type)) $this->word_result = $result_type;

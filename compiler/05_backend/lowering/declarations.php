@@ -553,6 +553,12 @@ final class Lowered_Declarations
 			&& ($type->declaration->method('__destruct') !== null || in_array('shared', $this->layouts[$name]->fields ?? [], true))) Scalar_Lowering::unsupported($type->declaration);
 		if ($type->declaration->generic_origin !== null) $this->require_generic_layout($type);
 		if (!isset($this->required_layouts[$name])) Scalar_Lowering::unsupported($type->declaration);
+		return $this->use_layout($name, $fn);
+	}
+
+	/** A child body borrowing a previously selected receiver needs the same embedded layouts. */
+	public function use_layout(string $name, scalar_function $fn): lowered_layout
+	{
 		$fn->layouts += $this->required_layouts[$name];
 		foreach ($this->required_layouts[$name] as $layout) {
 			$fn->record_tables += $layout->record_tables;

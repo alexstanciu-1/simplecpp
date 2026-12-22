@@ -1,0 +1,53 @@
+class Lookup {
+    public vector<string> $words;
+    private function name(int $key):string {return $this->words[$key];}
+    public function render():string {
+        $prefix="item ";
+        $get=fn(int $id):string=>$prefix . $this->name($id);
+        $this->words[0]="an independently allocated name";
+        $ids vector<int>=[1,0];
+        $found=array_map($get,$ids);
+        if ($found[1]!=="item an independently allocated name") {return "bad";}
+        $edit=function() use ($this):string {
+            $update=function() use ($this):string {
+                $this->words[1].="!";
+                return $this->words[1];
+            };
+            return $update();
+        };
+        return $found[0] . $edit();
+    }
+}
+$lookup=new Lookup();
+$lookup->words=["old","second"];
+if ($lookup->render()!=="item secondsecond!" || $lookup->words[1]!=="second!") {return 1;}
+$data value<Lookup>=new Lookup();
+$data->words=["old","inline"];
+if ($data->render()!=="item inlineinline!" || $data->words[1]!=="inline!") {return 2;}
+struct Numbers {
+    public vector<int> $data;
+    public function map():int {
+        $step=3;
+        $indices vector<int>=[1,0];
+        $mapped=array_map(fn(int $i):int=>$this->data[$i]+$step,$indices);
+        $bump=function(int $i) use ($this):void { $this->data[$i]++; };
+        $bump(0);
+        return $mapped[0]*10+$mapped[1];
+    }
+}
+$n Numbers;
+$n->data=[2,4];
+if ($n->map()!==75 || $n->data[0]!==3) {return 3;}
+class Retained {
+    public vector<string> $words;
+    public function read():string {
+        $self=$this;
+        $first=fn():string=>$this->words[0];
+        $self->words[0]="updated after capture";
+        return $first();
+    }
+}
+$held=new Retained();
+$held->words=["initial"];
+if ($held->read()!=="updated after capture") {return 4;}
+echo "ok";

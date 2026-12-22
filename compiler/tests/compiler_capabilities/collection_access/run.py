@@ -29,6 +29,7 @@ GROUPS = {
         'arrays': 'SarraysR',
         'nested_callbacks': 'ok',
         'collection_captures': 'ADok',
+        'receiver_captures': 'ok',
         'nullable_callbacks': '01lastok',
         'scalar_transforms': 'ok',
     },
@@ -129,6 +130,12 @@ def exercise(client, groups, symbols, sanitized):
             client.build('readonly-capture', '$xs vector<int> = [2]; '
                          '$f=function() use ($xs):void {$xs[0]=1;}; $f();',
                          error='Cannot write to by-value capture')
+            client.build('missing-receiver', 'class Reader {public vector<int> $v; public function read():int {'
+                         '$get=function():int{return $this->v[0];};return $get();}}',
+                         error='Closure must capture this receiver')
+            client.build('escape-receiver', 'class Reader {public vector<int> $v; public function read():function<int()> {'
+                         'return fn():int=>$this->v[0];}}',
+                         error='Owned callable cannot erase a borrowed environment')
             print(client.name, 'transform callback denial passed', flush=True)
             continue
         for index, (code, before, message) in enumerate(FAILURES[group]):
