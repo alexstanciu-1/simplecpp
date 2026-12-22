@@ -1108,6 +1108,7 @@ final class Lowered_Declarations
 	/** These results use the same return convention for a direct call and a dispatch slot. */
 	public static function dispatch_result(type_definition $type): bool
 	{
+		$type = Type_Resolution::published_collection($type) ?? $type;
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(),
 			type_vector_int64::instance(), type_vector_string::instance()], true)
 			|| Scalar_Function_Lowering::stored_native_handle($type) || Scalar_Function_Lowering::native_module_carrier($type)
@@ -1123,7 +1124,7 @@ final class Lowered_Declarations
 	public static function dispatch_parameter(ast_parameter_declaration $parameter): bool
 	{
 		$type = $parameter->type_def();
-		if (Scalar_Function_Lowering::word_hash_storage($type) !== null) return true;
+		if (Scalar_Function_Lowering::word_hash_storage(Type_Resolution::published_collection($type) ?? $type) !== null) return true;
 		if ($parameter->type_reference instanceof ast_variadic_type_reference && self::managed_record($type)) return true;
 		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
 			|| Scalar_Function_Lowering::stored_native_handle($type)
