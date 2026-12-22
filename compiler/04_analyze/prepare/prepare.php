@@ -5254,12 +5254,15 @@ final class Preparation
 			$output = $input->subset_result_type();
 			if (!($output instanceof keyed_result_builder)) throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable keyed filter result');
 		}
+		// Fixed bytes retain their provider's result permission. Only the installed result storage changes.
+		$fixed = $input instanceof fixed_array_type
+			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		if ($implicit_filter) {
 			if (!$element->supports_scalar_condition()) {
 				throw new diagnostic($source->source(), $source->byte_start(), 'array_filter requires a callback for this element type');
 			}
 			$this->retain_member_place($source);
-			if ($family) {
+			if ($family || $fixed) {
 				$this->standard_scan($call, $source, $operation, null, true);
 				return;
 			}
@@ -5291,12 +5294,7 @@ final class Preparation
 		} else {
 			$this->dependencies?->callable_site($this->owner, $call);
 		}
-		if ($family) {
-			$this->retain_member_place($source);
-			$this->standard_scan($call, $source, $operation, $signature, $filter);
-			return;
-		}
-		if (!$filter) {
+		if (!$filter && !$family) {
 			$output = $input->mapped_result_type($signature->result);
 			if (!($output instanceof entry_result_builder)) {
 				$message = $callback_first ? 'Unavailable mapped result builder for array_map' : 'Unavailable collection result for ' . $operation->name;
@@ -5304,6 +5302,10 @@ final class Preparation
 			}
 		}
 		$this->retain_member_place($source);
+		if ($family || $fixed) {
+			$this->standard_scan($call, $source, $operation, $signature, $filter);
+			return;
+		}
 		$call->settle_runtime(new collection_transform_function($operation, $input, $type, $output, $filter));
 	}
 
@@ -5311,7 +5313,9 @@ final class Preparation
 	private function standard_scan(ast_call_expression $site, ast_expression $source, ?runtime_factory $operation,
 		?callback_type_definition $signature, bool $filter): void
 	{
-		[$element, $key_type] = $source->type_def()->application->arguments + [1=>null];
+		$input = $source->type_def();
+		$fixed = $input instanceof fixed_array_type;
+		[$element, $key_type] = $fixed ? [$input->element, null] : $input->application->arguments + [1=>null];
 		$read = function (string $method) use ($site, $source): ast_collection_call {
 			$args = [];
 			if ($method !== 'size') {
@@ -5335,8 +5339,8 @@ final class Preparation
 			$expr->settle_local($binding);
 			return $expr;
 		};
-		$limit = $read('size');
-		$value = $read($key_type ? 'value_at' : 'at');
+		$limit = $fixed ? null : $read('size');
+		$value = $fixed ? null : $read($key_type ? 'value_at' : 'at');
 		$item = $local('item', $element);
 		$read_key = $key = $callback = $predicate = $needle = $literal = null;
 		if (!$operation) {
@@ -5376,7 +5380,7 @@ final class Preparation
 			$this->literal($literal, $output, null);
 			self::initializer_call($literal, $keyed ? 'put' : 'append', $arguments, $this->symbols, $this->owner, $this->dependencies);
 		}
-		$site->settle_runtime(new prepared_collection_scan($site, $limit, $value, $item, $read_key, $key, $callback, $predicate, $needle, $literal));
+		$site->settle_runtime(new prepared_collection_scan($site, $source, $limit, $value, $item, $read_key, $key, $callback, $predicate, $needle, $literal));
 	}
 
 	/** Watch both missing and existing targets without inspecting their bodies. */

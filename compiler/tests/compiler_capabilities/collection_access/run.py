@@ -17,6 +17,7 @@ GROUPS = {
     'writes': {'writes': 'IVKMwrites', 'nested': 'BKIR687'},
     'conditional': {'conditional': 'IKRIK47KFKF11011'},
     'borrows': {'borrows': '67'},
+    'fixed': {'fixed_arrays': 'R02255RRok'},
     'traversal': {
         'traversal': 'T0x1y02177a1c5b4FT49',
         'writable': '11201220321a11c13b14424',
@@ -34,6 +35,10 @@ GROUPS = {
 # Expected stdout records selector order, RHS effects and exceptional cleanup.
 PROBE = 'function unexpected():int {echo "unexpected"; return 1;} '
 FAILURES = {
+    'fixed': [
+        ('$a fixed_array<fixed_array<byte,1>,1> = [[1]]; $i=1; '
+         '$bad=array_map(fn(byte $x):int=>(int)$x,$a[$i]);', '', 'sequence_index_out_of_range'),
+    ],
     'writes': [
         (PROBE + '$xs vector<int> = []; $xs[-1] += unexpected();', '', 'sequence_index_out_of_range'),
         (PROBE + '$m hash<int,string> = []; $m["k"] *= unexpected();', '', 'hash_missing_key'),
@@ -111,6 +116,12 @@ def exercise(client, groups, symbols, sanitized):
         if group == 'traversal':
             guards(client)
             continue
+        if group == 'fixed':
+            source = '$a fixed_array<byte,2>=[1,2]; '
+            client.build('fixed-general', source + '$bad=collection_filter($a,fn($x)=>true);',
+                         error='Unsupported collection for collection_filter')
+            client.build('fixed-builder', source + '$bad=array_map(fn(byte $x):byte=>$x,$a);',
+                         error='Unavailable mapped result builder')
         if group == 'transforms':
             client.build('bad-filter', '$v vector<int> = [2]; '
                          '$bad=collection_filter($v,fn(int &$n):bool=>true);', error='Invalid callback')

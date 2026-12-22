@@ -39,6 +39,7 @@ $report = $builder->publish($session, $work, $output,
         bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode), $collections);
         $tasks = $collections && type_registry::HAS_ASYNC_FRAMES;
         $headers = $tasks ? [...Installed_Sdk::HEADERS, ...Installed_Sdk::TASK_HEADERS] : Installed_Sdk::HEADERS;
+        if ($collections) $headers[] = 'fixed_array.hpp';
         foreach ($headers as $name) {
             $dest = "$dir/scpp/$name";
             if (!is_dir(dirname($dest))) mkdir(dirname($dest), 0777, true);
@@ -103,7 +104,7 @@ $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
-foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES, cli: true) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES, cli: true, fixed: true) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];

@@ -53,10 +53,7 @@ extern "C" void scpp_vec_read_all(const vector_i64* v, int64_t* out, int64_t siz
     for (int64_t i = 0; i < size; ++i) out[i] = v->at(i);
 }
 
-#include <scpp/fixed_array.hpp>
-extern "C" int64_t scpp_fixed_index(int64_t index, int64_t limit) {
-    return scpp::fixed_array_index(index, limit);
-}
+#include "fixed_index.inc"
 
 #include "../../native/sequence.hpp"
 using scpp_ir::sequence;

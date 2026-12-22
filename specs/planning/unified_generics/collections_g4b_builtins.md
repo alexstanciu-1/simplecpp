@@ -52,3 +52,26 @@ Native SDK checks then exposed references to the legacy collection map/filter
 headers and result builders, as well as a missing scpp_fixed_index helper.
 Treat these separately from the emission totals. The general collection helpers
 exclude fixed arrays under the current traversal contract.
+
+### Fixed array follow-up
+
+Resolved the four observed installed-SDK failures without changing builder
+admission. Fixed arrays select their checked byte source once, including a row
+of a retained shared field. The prepared scan uses the logical extent and reuses
+the ordinary callback, predicate and provider insertion. The native profile
+keeps its existing transform adapters. Both paths use the generated fixed-index
+header and LLVM shim. Older SDK pins still validate and must be republished for
+the newly linked operations.
+
+On dev002 all 310 rows were byte-for-byte identical to the pre-fix stage report
+for each publication. The dedicated native fixture
+[fixed_arrays.phs](../../../compiler/tests/compiler_capabilities/collection_access/fixed_arrays.phs)
+checked managed map rollback, original filter keys, zero extent, strict membership,
+row selection and replacement of a shared owner during a callback. Production
+C++ and LLVM executed the grouped fixture with sanitizers. The installed gate also
+checks an invalid index and the two preparation denials for general filtering and
+an unavailable mapping result. The following command creates a fresh publication.
+
+```sh
+python3 -B compiler/tests/compiler_capabilities/collection_access/run.py OUT --group fixed --sanitize
+```

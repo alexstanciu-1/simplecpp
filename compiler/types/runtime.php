@@ -341,8 +341,10 @@ final class prepared_map_lookup extends runtime_function
 /** Ordinary provider calls and per-visit values selected for a synchronous transform or membership test. */
 final class prepared_collection_scan extends runtime_function
 {
-	public function __construct(ast_call_expression $site, public private(set) ast_collection_call $limit,
-		public private(set) ast_collection_call $read, public private(set) ast_produced_binding $item,
+	/** Fixed byte arrays supply their own logical extent and indexed read. */
+	public function __construct(ast_call_expression $site, public private(set) ast_expression $source,
+		public private(set) ?ast_collection_call $limit, public private(set) ?ast_collection_call $read,
+		public private(set) ast_produced_binding $item,
 		public private(set) ?ast_collection_call $read_key, public private(set) ?ast_produced_binding $key,
 		public private(set) ?ast_produced_binding $callback, public private(set) ?ast_expression $predicate,
 		public private(set) ?ast_produced_binding $needle, public private(set) ?ast_collection_literal $output)

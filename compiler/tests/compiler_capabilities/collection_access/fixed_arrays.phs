@@ -1,0 +1,40 @@
+function row(int &$visits):int { $visits++; echo "R"; return 1; }
+function probe(byte $x):string {
+    echo (int)$x;
+    return (int)$x===0 ? "zero" : "a long string that requires allocated storage";
+}
+$rows fixed_array<fixed_array<byte,3>,2>=[[7,8,9],[0,2,255]];
+$visits=0;
+$labels=array_map(probe(...),$rows[row($visits)]);
+if ($visits!==1 || count($labels)!==3 || $labels[0]!=="zero" || $labels[2]!=="a long string that requires allocated storage") {return 1;}
+$selected=array_filter($rows[row($visits)],fn(byte $x):bool=>(int)$x>1);
+if ($visits!==2 || count($selected)!==2 || (int)$selected[1]!==2 || (int)$selected[2]!==255) {return 2;}
+$truth=array_filter($rows[1]);
+if (count($truth)!==2 || (int)$truth[2]!==255) {return 3;}
+if (!in_array((byte)255,$rows[row($visits)],true) || $visits!==3 || in_array((byte)42,$rows[1])) {return 4;}
+$empty fixed_array<byte,0>=[];
+$never function<int(byte)>;
+$none=array_map($never,$empty);
+if (count($none)!==0 || count(array_filter($empty))!==0 || in_array((byte)0,$empty)) {return 5;}
+$seen=0;
+try {
+    $labels=array_map(function(byte $x) use (&$seen):string {
+        $seen++;
+        if ((int)$x===2) {throw new Exception("stop");}
+        return "temporary text with allocated storage";
+    },$rows[1]);
+    return 6;
+} catch(Exception $e) {
+    if ($seen!==2 || count($labels)!==3 || $labels[0]!=="zero") {return 7;}
+}
+class Grid {public fixed_array<fixed_array<byte,3>,2> $rows;}
+$grid=new Grid();
+$grid->rows[1][2]=201;
+$visits=0;
+$held=array_filter($grid->rows[1],function(byte $x) use (&$grid,&$visits):bool {
+    $visits++;
+    if ($visits===1) {$grid=new Grid();}
+    return (int)$x!==0;
+});
+if ($visits!==3 || count($held)!==1 || (int)$held[2]!==201 || (int)$grid->rows[1][2]!==0) {return 8;}
+echo "ok";

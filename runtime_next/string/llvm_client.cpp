@@ -7,6 +7,12 @@ extern "C" void scpp_output_php_bool(int64_t value) {
 }
 #include "../../compiler/05_backend/emit_llvm/native/string_operations.inc"
 #include "../../compiler/05_backend/emit_llvm/native/pending.inc"
+#include "../../compiler/05_backend/emit_llvm/native/fixed_index.inc"
+
+void scpp::throw_fixed_array_bounds() {
+    scpp_ir::buffer_failure(4);
+}
+
 #include <scpp/detail/vector_application_storage.hpp>
 
 // Compact buffers borrow the SDK's own canonical string lifetime operations.

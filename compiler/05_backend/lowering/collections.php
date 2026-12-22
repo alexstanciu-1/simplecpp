@@ -1226,7 +1226,7 @@ trait Lowered_Collections
 	private function collection_loop(ast_foreach_statement $s): void
 	{
 		$this->begin_flow();
-		$this->scoped(fn() => $this->bounded_collection_loop($s->limit_call, $s, function (string $index, scalar_place $owner) use ($s) {
+		$this->scoped(fn() => $this->bounded_collection_loop($s->limit_call->receiver, $s->limit_call, $s, function (string $index, scalar_place $owner) use ($s) {
 			$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
 			if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
 			if ($s->key && $s->key_call) $this->iteration_result($s->key, $s->key_call);
@@ -1245,11 +1245,12 @@ trait Lowered_Collections
 	}
 
 	/** Cap visits at the initial count and recheck the live prefix after each body. */
-	private function bounded_collection_loop(ast_call_expression $limit, ?ast_node $loop, \Closure $visit, ?\Closure $after_source = null): void
+	private function bounded_collection_loop(ast_expression $source, ?ast_call_expression $limit, ast_node $loop,
+		\Closure $visit, ?\Closure $after_source = null): void
 	{
-		$source = $limit->receiver;
 		$key = spl_object_id($source);
-		if ($limit->receiver_access === record_access::checked_inline) {
+		if (!$limit) $owner = $this->fixed_source($source);
+		elseif ($limit->receiver_access === record_access::checked_inline) {
 			// Retain the selected carrier, including call results and shared fields.
 			// Each method rechecks presence before projecting the live payload.
 			$slot = $this->optional_collection_receiver($source);
@@ -1257,20 +1258,22 @@ trait Lowered_Collections
 			$owner = $slot->payload;
 		} else $this->guarded_receivers[$key] = $owner = $this->inline_receiver($source);
 		if ($after_source) $after_source();
-		$extent = $this->value($limit);
+		$extent = $limit ? $this->value($limit) : $source->type_def()->extent;
 		$position = $this->function->place();
 		$this->function->store($position, 0);
-		$id = spl_object_id($loop ?? $limit);
+		$id = spl_object_id($loop);
 		$test = $this->continues[$id] = $this->label('next');
-		$check = $this->label('live_size');
+		$check = $limit ? $this->label('live_size') : null;
 		$body = $this->label('item');
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$this->function->instructions[] = $test;
 		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end) {
 			$index = $this->function->load($position);
-			$this->function->instructions[] = new lowered_branch('slt', $index, $extent, $check, $end);
-			$this->function->instructions[] = $check;
-			$this->function->instructions[] = new lowered_branch('slt', $index, $this->value($limit), $body, $end);
+			$this->function->instructions[] = new lowered_branch('slt', $index, $extent, $check ?? $body, $end);
+			if ($limit) {
+				$this->function->instructions[] = $check;
+				$this->function->instructions[] = new lowered_branch('slt', $index, $this->value($limit), $body, $end);
+			}
 			$this->function->instructions[] = $body;
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 			$visit($index, $owner, $end);

@@ -133,7 +133,7 @@ trait Lowered_Collection_Algorithms
 		} else {
 			$out = $destination ?? $this->record_slot($site->type_def());
 			if ($scan->callback) {
-				$first = $scan->limit->receiver !== $site->arguments[0];
+				$first = $scan->source !== $site->arguments[0];
 				$operand = $site->arguments[$first ? 0 : 1];
 				$capture = function () use ($scan, $operand) {
 					$this->locals[spl_object_id($scan->callback)] = match (true) {
@@ -148,13 +148,18 @@ trait Lowered_Collection_Algorithms
 				else $after = $capture;
 			}
 		}
-		$this->bounded_collection_loop($scan->limit, null, function (string $index, scalar_place $owner, lowered_label $end) use ($scan, $out) {
-			$this->locals[spl_object_id($scan->read->arguments[0])] = $index;
+		$this->bounded_collection_loop($scan->source, $scan->limit, $site, function (string $index, scalar_place $owner, lowered_label $end) use ($scan, $out) {
 			if ($scan->read_key) {
 				$this->locals[spl_object_id($scan->read_key->arguments[0])] = $index;
 				$this->iteration_result($scan->key, $scan->read_key);
 			} elseif ($scan->key) $this->initialize($scan->key, $index);
-			$this->iteration_result($scan->item, $scan->read);
+			if ($scan->read) {
+				$this->locals[spl_object_id($scan->read->arguments[0])] = $index;
+				$this->iteration_result($scan->item, $scan->read);
+			} else {
+				$slot = $this->fixed_element($owner, $scan->source->type_def(), $index);
+				$this->initialize($scan->item, $this->function->define(scalar_opcode::byte_load, [$slot]));
+			}
 			if ($scan->predicate) {
 				$keep = $this->label('matched');
 				$next = $this->label('rejected');
