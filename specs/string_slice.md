@@ -371,3 +371,33 @@ checked views and errors. Native pointer construction rejects null even at
 length zero. Private bootstrap failures must not cross this boundary as new
 application exception types. Keep checked acquisition and cleanup independent
 of a functioning high-level string implementation.
+
+## Capturing synchronous string inputs
+
+An earlier identity-converted string argument may use its stable source
+storage for a synchronous non-retaining read when preparation establishes
+that later argument evaluation and the call cannot invalidate or change the
+observed value. Preserve source evaluation, conversion, failure and cleanup
+rules. A const reference parameter alone does not establish this proof.
+Keep the independent value when later effects, writable aliases, callbacks,
+suspension or retention may affect it. This grants no additional reference
+permissions to callers.
+
+## Private contiguous observations
+
+Only compiler-authorized runtime code may explicitly bind an immutable byte
+view of a stable named string. Its representation is the contiguous address
+and logical element count of a read view, with no ownership or storage
+obligation of its own. Exclude the terminator and include embedded zero bytes.
+The initial element domain is unsigned bytes. No public pointer, view type
+constructor or general borrowing permission is introduced.
+
+Bind a view at most for the lexical scope of its owner and local binding.
+Reject escape, retention, rebinding, mutation of the owner, unproven aliases
+or calls that could invalidate the view, callback capture, suspension and
+worker transfer. Independent local output construction is permitted when
+proven disjoint. Subranges inherit the same restrictions. Require checked
+indices and ranges unless already proven in bounds. Read-only traversal
+cannot publish writable slots. A materialized string owns its bytes.
+Use the provider's checked push and range operations for separate output.
+Preserve existing public byte helper bounds, failure and result contracts.

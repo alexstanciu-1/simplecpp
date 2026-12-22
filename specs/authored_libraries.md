@@ -367,3 +367,22 @@ standard List and Map providers opt into both. Preserve the existing
 destination, alias and suspension restrictions. The initial named traversal
 profile above remains the default for other authored collections. Neither
 internal observation is a new public generic constraint.
+
+## Optional optimizer visibility
+
+The library publisher may select small implementation bodies explicitly in
+provider metadata. Publish information derived from the actual implementation
+and its dependencies, including private constants and failure edges. Both native
+and authored implementations use the same physical contract. The callable ABI
+entry remains available even if no body participates. The optimizer decides
+whether to inline. No source keyword, whole-program optimization or particular
+execution worker is required.
+
+Bind optional artifacts to the target, compatible toolchain, storage profile
+and package generation. Check artifact integrity before consumption. Missing
+optional information uses the ordinary linked entry. Reject corrupt pinned
+publications. Expose only selected direct dependencies of a compilation unit.
+Track the bodies and dependencies actually supplied to optimization when
+reusing emitted code and objects. Relink archive changes even if the body
+selection is unchanged. An implementation body grants no source visibility,
+privileges or stronger assumptions about effects.
