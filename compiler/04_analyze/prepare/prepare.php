@@ -2116,13 +2116,19 @@ final class Preparation
 		$syntax->settle_collection($type, $conversions);
 	}
 
+	/** Only published typed lists and maps support collection literals in declaration defaults. */
+	public static function collection_default_type(type_definition $type): bool
+	{
+		return ($type instanceof record_type_definition && $type->application?->origin->standard_family !== null)
+			|| ($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type)
+				&& !($type instanceof boxed_type_definition));
+	}
+
 	/** Field defaults have no local scope. Resolve scalar leaves and watch constants on the declaring layout. */
 	public static function field_collection(ast_collection_expression|ast_keyed_collection_expression $syntax,
 		type_definition $type, dependency_watcher $watcher, scope $symbols, ?Dependency_Watches $dependencies): void
 	{
-		$standard = $type instanceof record_type_definition && $type->application?->origin->standard_family !== null;
-		if (!$standard && (!($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type))
-			|| $type instanceof boxed_type_definition || $syntax instanceof ast_tuple_expression)) {
+		if (!self::collection_default_type($type) || $syntax instanceof ast_tuple_expression) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Collection field default requires a typed vector or hash');
 		}
 		$prepare = static function (ast_expression $element) use ($watcher, $symbols, $dependencies): void {
@@ -2156,7 +2162,7 @@ final class Preparation
 			}
 			throw new diagnostic($element->source(), $element->byte_start(), 'Collection field default requires scalar literals or constants');
 		};
-		if ($standard) self::standard_literal($syntax, $type, $prepare, $symbols, $watcher, $dependencies);
+		if ($type instanceof record_type_definition) self::standard_literal($syntax, $type, $prepare, $symbols, $watcher, $dependencies);
 		elseif ($syntax instanceof ast_collection_expression) self::collection($syntax, $type, $prepare);
 		elseif ($type instanceof keyed_initializer_type) self::keyed_collection($syntax, $type, $prepare);
 		else throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');

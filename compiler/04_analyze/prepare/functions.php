@@ -492,9 +492,8 @@ final class Function_Preparation
 			return;
 		}
 		if ($default instanceof ast_collection_expression && !($default instanceof ast_tuple_expression) && $default->elements === []
-			&& ($parameter_type instanceof sequence_initializer_type || $parameter_type instanceof keyed_initializer_type)
-			&& $parameter_type instanceof indexed_collection_type && !($parameter_type instanceof boxed_type_definition)) {
-			$default->settle_collection($parameter_type);
+			&& Preparation::collection_default_type($parameter_type)) {
+			Preparation::field_collection($default, $parameter_type, $watcher, $symbols, $dependencies);
 			$parameter->settle_default(value_conversion::identity);
 			return;
 		}

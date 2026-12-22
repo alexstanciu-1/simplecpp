@@ -56,7 +56,8 @@ final class Scalar_Lowering
 				continue;
 			}
 			$default = $p->effective_default();
-			if ($default instanceof ast_collection_expression && (!$default->elements || $type === type_vector_int64::instance())
+			if ($default instanceof ast_collection_literal && $default->record_call !== null) $defaults[$i] = null;
+			elseif ($default instanceof ast_collection_expression && (!$default->elements || $type === type_vector_int64::instance())
 				&& ($type instanceof dense_storage_type || $type instanceof hash_type_definition)) $defaults[$i] = null;
 			if ($type instanceof callback_view_type) {
 				$parameter_types[$i] = 'callback_view';

@@ -575,6 +575,18 @@ trait Scalar_Calls
 		return $this->bound_call($site, $signature, $destination);
 	}
 
+	/** Detach the count before releasing a computed collection or its retained field owner. */
+	private function selected_collection_count(ast_expression $source, ?vector_storage_kind $kind): string
+	{
+		$out = $this->function->place();
+		$this->scoped(function () use ($source, $kind, $out) {
+			$slot = $kind === null ? $this->collection_place($source) : $this->vector_address($source, $kind);
+			$operation = $kind === null ? scalar_opcode::hash_size : scalar_opcode::sequence_size;
+			$this->function->store($out, $this->function->define($operation, [$slot]));
+		});
+		return $this->function->load($out);
+	}
+
 	/** Consume the prepared collection operand for count and empty. */
 	private function collection_count(ast_expression $source): int|string
 	{
@@ -589,14 +601,7 @@ trait Scalar_Calls
 				$slot = $this->pack($source);
 				if (is_string($slot)) return $this->function->define(scalar_opcode::pack_size, [$slot]);
 			} elseif ($source instanceof ast_name_expression) $slot = $this->reference($source);
-			else {
-				$out = $this->function->place();
-				$this->scoped(function () use ($source, $kind, $out) {
-					$slot = $this->vector_address($source, $kind);
-					$this->function->store($out, $this->function->define(scalar_opcode::sequence_size, [$slot]));
-				});
-				return $this->function->load($out);
-			}
+			else return $this->selected_collection_count($source, $kind);
 			return $this->function->define(scalar_opcode::sequence_size, [$slot]);
 		}
 		if ($source instanceof ast_call_expression && $source->runtime_binding() instanceof collection_transform_function) {
@@ -627,8 +632,10 @@ trait Scalar_Calls
 			$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($source, 'size', null, $out));
 			return $this->function->load($out);
 		}
-		if ($source->type_def() instanceof hash_type_definition)
+		if ($source->type_def() instanceof hash_type_definition) {
+			if (!$source instanceof ast_name_expression) return $this->selected_collection_count($source, null);
 			return $this->function->define(scalar_opcode::hash_size, [$this->collection_place($source)]);
+		}
 		if ($source->type_def() instanceof constant_table_type) {
 			$this->constant_table_source($source);
 			return $source->type_def()->extent;
@@ -1207,7 +1214,11 @@ trait Scalar_Calls
 			&& ($default = $parameter->effective_default()) !== null) {
 			return $this->boxed_input($kind, $default, value_conversion::box_scalar);
 		}
-		if ($parameter !== null && ($default = $parameter->effective_default()) instanceof ast_collection_expression && (!$default->elements || $parameter->type_def() === type_vector_int64::instance())) {
+		$default = $parameter?->effective_default();
+		if ($default instanceof ast_collection_literal && $default->record_call !== null) {
+			return $this->snapshot_record($parameter->type_def(), $default);
+		}
+		if ($default instanceof ast_collection_expression && (!$default->elements || $parameter->type_def() === type_vector_int64::instance())) {
 			$type = $parameter->type_def();
 			$kind = $signature->parameter_types[$slot];
 			if ($kind === 'sequence') return $this->sequence_snapshot($type, $default);
