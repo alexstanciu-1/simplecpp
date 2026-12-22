@@ -1,0 +1,131 @@
+// A bucket holds the dense position plus one. Zero terminates a miss.
+function runtime_hash_position<K>(const buffer<K> &$keys, const buffer<int> &$hashes,
+    const buffer<int> &$buckets, K $key, int $hash):int where K:HashKey {
+    $count = $buckets->initialized_count();
+    $size = $keys->initialized_count();
+    if ($size === 0) { return 0; }
+    $bucket = $hash % $count;
+    $steps = 0;
+    while ($steps < $count) {
+        $entry = $buckets->read_initialized($bucket);
+        if ($entry === 0) { return $size; }
+        $i = $entry - 1;
+        if ($hashes->read_initialized($i) === $hash) {
+            $candidate = $keys->read_initialized($i);
+            if (__scpp_key_equal($candidate, $key)) { return $i; }
+        }
+        $bucket = ($bucket + 1) % $count;
+        $steps = $steps + 1;
+    }
+    return $size;
+}
+
+// At most one occupied bucket per live key, even during a rebuild.
+// With at least one spare bucket, the next position after that many hits is free.
+function runtime_hash_vacancy<K>(const buffer<K> &$keys, const buffer<int> &$buckets,
+    int $hash):int where K:HashKey {
+    $count = $buckets->initialized_count();
+    $bucket = $hash % $count;
+    $steps = 0;
+    while ($steps < $keys->initialized_count()) {
+        if ($buckets->read_initialized($bucket) === 0) { return $bucket; }
+        $bucket = ($bucket + 1) % $count;
+        $steps = $steps + 1;
+    }
+    return $bucket;
+}
+
+// Rebuild using cached words in storage already reserved by the caller.
+function runtime_hash_rebuild<K>(const buffer<K> &$keys, buffer<int> &$buckets,
+    const buffer<int> &$hashes, int $count):void where K:HashKey {
+    $buckets->clear();
+    $i = 0;
+    while ($i < $count) {
+        $buckets->construct_next(0);
+        $i = $i + 1;
+    }
+    $i = 0;
+    while ($i < $keys->initialized_count()) {
+        $bucket = runtime_hash_vacancy<K>($keys, $buckets, $hashes->read_initialized($i));
+        $i = $i + 1;
+        $buckets->replace_initialized($bucket, $i);
+    }
+}
+
+export data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertable<V,K> {
+    private buffer<K> $keys;
+    private buffer<V> $values;
+    private buffer<int> $hashes;
+    private buffer<int> $buckets;
+
+    public function size():int { return $this->keys->initialized_count(); }
+    public function key_at(int $i):K { return $this->keys->read_initialized($i); }
+    public function value_at(int $i):V { return $this->values->read_initialized($i); }
+
+    public function has(K $key):bool {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        return $i < $this->keys->initialized_count();
+    }
+
+    public function at(K $key):V {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        return $this->values->read_initialized($i);
+    }
+
+    public function reserve(int $expected):void {
+        // Check before doubling so even the largest input cannot overflow.
+        if ($expected < 0 || $expected > 2147483647) {
+            $this->buckets->grow_to(4294967296);
+        }
+        $this->keys->grow_to($expected);
+        $this->values->grow_to($expected);
+        $this->hashes->grow_to($expected);
+        $count = $expected * 2;
+        if ($count > $this->buckets->initialized_count()) {
+            $this->buckets->grow_to($count);
+            runtime_hash_rebuild<K>($this->keys, $this->buckets, $this->hashes, $count);
+        }
+    }
+
+    public function put(K $key, V $value):void {
+        $hash = __scpp_key_hash($key);
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, $hash);
+        if ($i < $this->keys->initialized_count()) {
+            $this->values->replace_initialized($i, $value);
+            return;
+        }
+        // A copy may have retained only the live prefix of each payload buffer.
+        $expected = $i + 1;
+        if ($expected * 2 > $this->buckets->initialized_count() && $i < 1073741824) {
+            $expected = $i * 2 + 1;
+        }
+        $this->reserve($expected);
+        $bucket = runtime_hash_vacancy<K>($this->keys, $this->buckets, $hash);
+        // The key and value are the only fallible acquisitions after reserve.
+        $this->keys->construct_next($key);
+        try {
+            $this->values->construct_next($value);
+        } finally {
+            $this->keys->truncate($this->values->initialized_count());
+        }
+        $this->hashes->construct_next($hash);
+        $this->buckets->replace_initialized($bucket, $i + 1);
+    }
+
+    public function remove(K $key):bool {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        if ($i === $this->keys->initialized_count()) { return false; }
+        $this->keys->erase($i);
+        $this->values->erase($i);
+        $this->hashes->erase($i);
+        runtime_hash_rebuild<K>($this->keys, $this->buckets, $this->hashes, $this->buckets->initialized_count());
+        return true;
+    }
+
+    public function clear():void {
+        $this->keys->reset();
+        $this->values->reset();
+        $this->hashes->reset();
+        $this->buckets->reset();
+    }
+}
