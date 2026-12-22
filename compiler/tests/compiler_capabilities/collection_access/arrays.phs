@@ -1,3 +1,4 @@
+function strictFlag():bool {echo "S";return true;}
 $xs vector<int> = [10,20,30];
 $mapped=array_map(fn($x):int=>$x+1,$xs);
 $dense=sequence_filter($xs,fn($x)=>$x!==20);
@@ -10,4 +11,5 @@ $h hash<int,int> = [9=>3,2=>8];
 $values=array_map(fn($x):int=>$x*2,$h);
 $even=array_filter($values,fn($x)=>$x>8);
 if (count($even)!==1 || $even[2]!==16) {return 3;}
+if (!in_array(30,$xs,strictFlag()) || in_array(11,$xs) || !in_array(16,$values) || in_array(2,$values,true)) {return 4;}
 echo "arrays";

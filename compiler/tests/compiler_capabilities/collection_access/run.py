@@ -21,7 +21,7 @@ GROUPS = {
         'writable': '11201220321a11c13b14424',
         'records': '4before9afterbeforenew',
     },
-    'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'arrays'},
+    'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'Sarrays'},
 }
 # Expected stdout records selector order, RHS effects and exceptional cleanup.
 PROBE = 'function unexpected():int {echo "unexpected"; return 1;} '
