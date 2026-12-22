@@ -62,7 +62,29 @@ if (db_connect_errno($db) === 0) {
 }
 echo db_connect_error($db);
 '''
+# C++ and JS flavors admit strict comparisons with the declared literal
+# alternatives of an opaque handle result. PHP requires explicit observation.
+SENTINELS = r'''
+$db = new mysqli("invalid\0host");
+echo failed_db_js($db), failed_db_cpp($db);
+'''
+HELPERS = (
+    ('checks.cpp', '''
+bool failed_db_cpp(mysqli db) {
+    return !(db_prepare(db, "SELECT 1") !== false) && !(false !== db_prepare(db, "SELECT 1"))
+        && true !== db_query(db, "SELECT 1") && db_query(db, "SELECT 1") === false;
+}
+'''),
+    ('checks.js', '''
+function failed_db_js(db: mysqli): bool {
+    return false === db_prepare(db, "SELECT 1") && db_prepare(db, "SELECT 1") === false
+        && false === db_query(db, "SELECT 1") && db_query(db, "SELECT 1") !== true;
+}
+'''),
+)
 REJECTIONS = (
+    (r'$db = new mysqli("invalid\0host"); echo db_prepare($db,"SELECT 1") === false;', 'Unsupported binary operands or operator'),
+    (r'$db = new mysqli("invalid\0host"); echo db_query($db,"SELECT 1") === true;', 'Unsupported binary operands or operator'),
     (r'$db = new mysqli("invalid\0host"); take($s,$ok) = $db->prepare("SELECT 1"); $v vector<int> = [2,3]; echo $s->execute_id_slice($v,0,2,"i",2);', 'Check take success before using fresh output'),
     (r'$s mysqli_stmt; $v vector<int>=[1]; echo $s->execute_id_slice($v,0,1,"");', 'Local type requires an initializer'),
     (r'function bind_now(mysqli_stmt $s):bool { return $s->bind_param("i",17); } echo 1;', 'Retaining call requires a fresh local owner'),
@@ -91,6 +113,10 @@ def check(client, sanitized):
     client.build('db', 'db_batch();', error='requires module runtime-mysqli')
     for source, error in REJECTIONS:
         client.build('rejected', source, modules=MODULES, error=error)
+    out, _, paths = client.build('sentinels', SENTINELS, modules=MODULES, helpers=HELPERS)
+    execute(out / 'bin/program', 'truetrue')
+    if sanitized:
+        client.sanitize(out, paths, sanitized, 'truetrue')
     for i, (source, expected) in enumerate(((BATCH, 'batchmethods0'), (STATEMENT, 'invalid connection arguments' * 2))):
         out, _, paths = client.build('db', source, modules=MODULES)
         assert archive in paths and dep in paths

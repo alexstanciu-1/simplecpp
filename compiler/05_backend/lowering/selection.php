@@ -364,20 +364,20 @@ trait Lowered_Selection
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
 					return;
 				}
-				if (($left_type instanceof type_result_or_bool_mysqli_result || $right_type instanceof type_result_or_bool_mysqli_result)
+				// Preparation selected a literal alternative of an opaque handle result.
+				$type = $e->execution_type();
+				if ($type instanceof result_type_definition && $type->payload_type instanceof runtime_handle_type
+					&& $type->projection->has_sentinel() && $e->peer_equality === null
 					&& in_array($e->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
-					$first = $left_type instanceof type_result_or_bool_mysqli_result;
+					$first = $left_type === $type;
 					$carrier = $first ? $e->left : $e->right;
 					$literal = $first ? $e->right : $e->left;
-					if (!$literal instanceof ast_keyword_expression || !in_array($literal->word, ['true', 'false'], true)) Scalar_Lowering::unsupported($e);
-					$type = $carrier->type_def();
-					$observed = $e->peer_equality?->observation;
-					$operand = $observed === null ? 'carrier' : $type->lower_result_observation($observed, 'carrier');
-					$body = $type->lower_prepared_binary($e, $first ? $operand : $literal->word, $first ? $literal->word : $operand);
+					if (!$literal instanceof ast_keyword_expression) Scalar_Lowering::unsupported($e);
+					$body = $type->lower_prepared_binary($e, $first ? 'carrier' : $literal->word, $first ? $literal->word : 'carrier');
 					$recipe = new cpp_inline_adapter('carrier_compare', [new cpp_adapter_parameter($type, 'carrier', cpp_adapter_mode::const_reference)],
 						type_bool::instance(), "return $body;", false, headers: $type->cpp_headers());
 					$out = $this->function->place();
-					$this->numeric_recipe($recipe, [new lowered_runtime_argument('result_or_bool_mysqli_result', $this->runtime_carrier_operand($carrier))], $out);
+					$this->numeric_recipe($recipe, [new lowered_runtime_argument('native_result', $this->runtime_carrier_operand($carrier))], $out);
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
 					return;
 				}
