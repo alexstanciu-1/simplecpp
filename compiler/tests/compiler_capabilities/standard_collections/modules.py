@@ -63,6 +63,27 @@ if (take($none, $why) = fs_scan("emptydir")) {
     if (count($none) !== 0) { return 19; }
 } else { return 20; }
 if (!rmdir("emptydir")) { return 21; }
+$bytes = "contents with embedded\0bytes and heap storage";
+$written int = -1;
+take($written, $error, $ok) = fs_put("dir/a", $bytes);
+if (!$ok || $written !== strlen($bytes)) { return 22; }
+$contents string = "unchanged";
+take($contents, $error, $ok) = fs_get("dir/a");
+if (!$ok || $contents !== $bytes) { return 23; }
+take($contents, $error, $ok) = fs_get("dir/a\0suffix");
+if ($ok || $contents !== $bytes || $error->get_message() !== "fs_get: path contains a NUL byte") { return 24; }
+if (file_get_contents("missing") !== false || file_put_contents("dir/missing/child","x") !== false) { return 25; }
+if (!(take($n) = file_put_contents("dir/c", $bytes))) { return 26; }
+if (!(take($copy) = file_get_contents("dir/c"))) { return 27; }
+if ($copy !== $bytes || $n !== $written) { return 28; }
+if (!(take($mtime) = filemtime("dir/a"))) { return 29; }
+if (!(take($size) = filesize("dir/a"))) { return 30; }
+if (!(take($full) = realpath("dir/a"))) { return 31; }
+if ($size !== $written || fs_size($full) !== $size || fs_mtime($full) !== $mtime) { return 32; }
+if (!(take($snapshot) = fs_read_snapshot($full, $mtime, $size))) { return 33; }
+if ($snapshot !== $bytes || is_success(fs_read_snapshot($full, $mtime, $size + 1))) { return 34; }
+if (!(take($reserved) = fs_stage("dir"))) { return 35; }
+if (!is_file($reserved) || !unlink($reserved)) { return 36; }
 if (!unlink("dir/a") || !fs_remove("dir/c") || !rmdir("dir")) { return 6; }
 echo fs_basename("abc/def");
 return 0;
@@ -150,8 +171,7 @@ def exercise(client, sanitized):
     fresh, _, _ = check('clean', changed, 'edited')
 
     assert generated(fresh) and generated(fresh) == generated(recovered)
-    for bad in ['echo file_get_contents("a");', 'echo fs_lock_empty();',
-                'use function fs_get as read; echo 1;']:
+    for bad in ['echo fs_lock_empty();', 'use function fs_lock_empty as lock_file; echo 1;']:
         client.build('module', bad, modules=FS, error='not published by installed module runtime-filesystem')
     client.build('module', 'function leak(file_lock_handle $h): int {return 1;} echo 1;', modules=FS,
                  error='requires module runtime-filesystem')

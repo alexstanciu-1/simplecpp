@@ -1,4 +1,3 @@
-#include "filesystem/scan.inc"
 #include <scpp/exception.hpp>
 #include "storage.hpp"
 #include "compact_buffer.hpp"

@@ -9,6 +9,7 @@ function label(bool $bad): result<string> {
 function flag(): result<bool> { return false; }
 function ratio(): result<float> { return 1.25; }
 function absent(): result_or_false<int> { return false_sentinel; }
+function alternate(): result_or_bool<string> { return true_sentinel; }
 function optional(): result<?string> { return null; }
 function verify(): int {
     $items vector<string> = [];
@@ -26,7 +27,7 @@ function verify(): int {
     if ($ok) { return 8; }
     if (!(take($f) = ratio())) { return 9; }
     if ($f !== 1.25) { return 9; }
-    $alt result_or_bool<string> = true_sentinel;
+    $alt = alternate();
     if (absent() !== false || $alt !== true) { return 10; }
     if (!(take($s) = optional())) { return 11; }
     if (isset($s)) { return 11; }

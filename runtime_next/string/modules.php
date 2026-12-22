@@ -11,11 +11,15 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
     $modules = [];
     $providers = [
         'process'=>['process/memory.inc', ['php:func:memory_get_usage', 'php:func:memory_get_peak_usage']],
-        'filesystem'=>['filesystem/scalar.inc', [
+        'filesystem'=>['filesystem/values.inc', [
             'general:func:fs_exists', 'general:func:fs_is_file', 'general:func:fs_is_dir', 'general:func:fs_is_link',
             'general:func:fs_is_windows', 'general:func:fs_basename', 'general:func:fs_dirname', 'general:func:fs_rename',
             'general:func:fs_remove', 'general:func:fs_mkdir', 'general:func:fs_rmdir', 'general:func:fs_copy',
             'general:func:fs_touch', 'php:func:unlink',
+            'general:func:fs_get', 'general:func:fs_put', 'general:func:fs_stage', 'general:func:fs_realpath',
+            'general:func:fs_size', 'general:func:fs_mtime', 'general:func:fs_read_snapshot',
+            'php:func:file_get_contents', 'php:func:file_put_contents', 'php:func:realpath',
+            'php:func:filesize', 'php:func:filemtime',
         ]],
     ];
     $bridges = [
