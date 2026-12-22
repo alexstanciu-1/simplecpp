@@ -135,6 +135,20 @@ trait Scalar_Cpp_Function
 				$text .= $this->buffer_range($step);
 				continue;
 			}
+			if ($step instanceof append_window) {
+				$b = $step->owner->name;
+				$i = $step->index->name;
+				$text .= $step->publish
+					? "    tail_$i.live = $i;\n    $b.ref().publish(tail_$i);\n    }\n"
+					: "    {\n    auto tail_$i = $b.ref().view();\n";
+				continue;
+			}
+			if ($step instanceof collection_leaf && $step->window) {
+				$i = $step->window->name;
+				$v = $step->input->name;
+				$text .= "    std::memcpy(tail_$i.data + $i * sizeof($v), &$v, sizeof($v));\n";
+				continue;
+			}
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
 				if ($step->receiver->inline_slots) $this->uses_inline_buffers = true;

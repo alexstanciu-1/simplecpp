@@ -147,6 +147,90 @@ final class structured_function_symbol
 	}
 }
 
+/** A fresh local with a proven reservation. No selected address escapes the loop. */
+final class append_window implements lowered_operation
+{
+	public function may_throw(): bool
+	{
+		return false;
+	}
+
+	public function __construct(public private(set) scalar_place $owner, public private(set) scalar_place $index,
+		public private(set) bool $publish = false)
+	{
+	}
+
+	/** @param object[] $prefix */
+	public static function prove(structured_for $loop, array $prefix, ?scalar_place $scratch): ?self
+	{
+		if ($loop->initial !== 0 || !$scratch || $loop->limit === $loop->index) return null;
+		$leaf = null;
+		$stored = false;
+		$bounds = [];
+		foreach ($loop->body as $s) {
+			if ($s instanceof lowered_region || $s instanceof lowered_scope) continue;
+			if ($leaf) return null;
+			if ($s instanceof scalar_load && $s->place === $loop->index) continue;
+			if ($s instanceof scalar_instruction && $s->op === scalar_opcode::bit_and) {
+				$mask = $s->arguments[1];
+				if (is_int($mask) && $mask >= 0) $bounds[$s->result] = $mask;
+				continue;
+			}
+			if ($s instanceof scalar_instruction && $s->op === scalar_opcode::checked_integer) {
+				[$value, $bits, $signed] = $s->arguments;
+				[, $max] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
+				if (!isset($bounds[$value]) || $bounds[$value] > $max) return null;
+				continue;
+			}
+			if ($s instanceof scalar_store && $s->place === $scratch && !$stored) {
+				$stored = true;
+				continue;
+			}
+			if (!$s instanceof collection_leaf || $s->op !== 'append' || !$stored || $s->input !== $scratch) return null;
+			$leaf = $s;
+		}
+		if (!$leaf) return null;
+		$b = $leaf->receiver;
+		if (!$b->inline_slots || !$b->buffer || $b->global || $b->aggregate
+			|| $scratch->type !== compact_buffer::child($b->buffer) || !compact_buffer::trivial($scratch->type)) return null;
+
+		// Walk only the straight-line suffix back to construction. A successful grow_to(limit+k)
+		// covers every positive trip. An overflowing positive sum cannot pass the capacity check.
+		$need = $loop->limit;
+		$covered = is_int($need) && $need <= $b->inline_slots;
+		$reserved = null;
+		$offset = false;
+		for ($i = count($prefix) - 1; $i >= 0; --$i) {
+			$s = $prefix[$i];
+			if ($s instanceof lowered_sequence_op && $s->action === sequence_action::initialize && $s->container === $b) {
+				if (!$covered) return null;
+				$leaf->bind_window($loop->index);
+				return new self($b, $loop->index);
+			}
+			if ($s instanceof lowered_cleanup_local || $s instanceof lowered_region) continue;
+			if ($s instanceof collection_leaf && $s->receiver === $b) {
+				if ($s->op === 'buffer_capacity') continue;
+				if ($s->op !== 'reserve' || $reserved !== null) return null;
+				$reserved = $s->index;
+				if (is_int($need) && is_int($reserved) && $reserved >= $need) $covered = true;
+				continue;
+			}
+			if ($s instanceof scalar_load) {
+				if ($s->result === $reserved && $s->place === $need) $covered = true;
+				continue;
+			}
+			if ($s instanceof scalar_instruction && $s->op === scalar_opcode::add && !$offset && $s->result === $reserved
+				&& is_int($s->arguments[1]) && $s->arguments[1] >= 0) {
+				$offset = true;
+				$reserved = $s->arguments[0];
+				continue;
+			}
+			return null;
+		}
+		return null;
+	}
+}
+
 /** Count up by one while the current index is less than the current bound, all in signed i64. */
 final class structured_for
 {
@@ -235,8 +319,12 @@ trait Structured_Lowering
 		$id = spl_object_id($s);
 		$this->active_loops[$id] = $loop;
 		$this->continues[$id] = $loop->update;
+		$first = count($this->function->places);
 		$loop->body = $this->structured_body($s->body);
+		$window = append_window::prove($loop, $this->function->instructions, $this->function->places[$first] ?? null);
+		if ($window) $this->function->instructions[] = $window;
 		$this->function->instructions[] = $loop;
+		if ($window) $this->function->instructions[] = new append_window($window->owner, $index, true);
 		if (isset($this->breaks[$id])) $this->function->instructions[] = $this->breaks[$id];
 		unset($this->breaks[$id], $this->active_loops[$id], $this->continues[$id]);
 		$this->aliases = $aliases;

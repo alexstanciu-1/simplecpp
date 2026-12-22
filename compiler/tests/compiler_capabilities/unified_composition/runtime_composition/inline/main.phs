@@ -50,4 +50,5 @@ function verify():int {
     if ($one->capacity()!==2 || $one->initialized_count()!==0) {return 10;}
     return 0;
 }
+if (bytes128(0)!==0 || bytes128(128)!==0 || bytes128(4096)!==0 || fixed127()!==253 || controls(4)!==0) { return 12; }
 return verify();

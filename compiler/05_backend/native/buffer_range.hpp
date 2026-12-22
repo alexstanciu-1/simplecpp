@@ -45,7 +45,7 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
 // The compiler establishes exact element identity. All counts are in elements.
 // Validate before converting to byte offsets, including on an empty allocation.
 template<class Count>
-inline void buffer_range(const sequence_layout& l, unsigned char*& dst, Count& live, Count& capacity,
+[[gnu::always_inline]] inline void buffer_range(const sequence_layout& l, unsigned char*& dst, Count& live, Count& capacity,
                          uint64_t at, const unsigned char* src, uint64_t available, uint64_t start, uint64_t count,
                          uint64_t minimum = 0, bool grow = false, const void* embedded = nullptr) {
     if (at > live || start > available || count > available - start) buffer_failure(1);

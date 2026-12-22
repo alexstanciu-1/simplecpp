@@ -18,3 +18,52 @@ function duplicate<T>(T $x):T {return $x;}
 function used<T>(const buffer<T,23,64> &$x):int {return $x->initialized_count();}
 function snapshot<T>(T $x):T { $copy=$x; return $copy; }
 function save<T>(T &$a,T $b):T { $x=$a; $a=$b; return $x; }
+
+function bytes128(int $n):int {
+    $b buffer<byte,128,64>;
+    $b->grow_to($n);
+    for ($i=0;$i<$n;++$i) { $b->construct_next((byte)($i & 255)); }
+    if ($b->initialized_count()!==$n) { return 1; }
+    for ($i=0;$i<$n;++$i) {
+        if ((int)$b->read_initialized($i)!==($i & 255)) { return 2; }
+    }
+    return 0;
+}
+function fixed127():int {
+    $b buffer<int,127>;
+    for ($i=0;$i<127;++$i) { $b->construct_next($i); }
+    return $b->initialized_count()+$b->read_initialized(126);
+}
+function feed(buffer<int,4> &$out,const buffer<int,4> &$src):void {
+    for ($i=0;$i<3;++$i) { $out->construct_next($src->read_initialized($i)); }
+}
+function next_byte(int $i):byte {
+    if ($i===1) { throw new Exception("stop"); }
+    return (byte)255;
+}
+function controls(int $n):int {
+    $a buffer<int,4>;
+    $a->construct_next(7);
+    feed($a,$a);
+    if ($a->read_initialized(3)!==7) { return 1; }
+    $b buffer<int,1>;
+    $caught=0;
+    try {
+        for ($i=0;$i<2;++$i) { $b->construct_next($i); }
+    } catch (Exception $e) { ++$caught; }
+    if ($caught!==1 || $b->initialized_count()!==1 || $b->read_initialized(0)!==0) { return 2; }
+    $c buffer<byte,4>;
+    try {
+        for ($i=0;$i<4;++$i) { $c->construct_next(next_byte($i)); }
+    } catch (Exception $e) { ++$caught; }
+    if ($caught!==2 || $c->initialized_count()!==1 || (int)$c->read_initialized(0)!==255) { return 3; }
+    $d buffer<int,4>;
+    for ($i=0;$i<$n;++$i) { $d->construct_next($i); --$n; }
+    if ($d->initialized_count()!==2) { return 4; }
+    $f buffer<int,4>;
+    for ($i=0;$i<4;++$i) { if ($i===1) { break; } $f->construct_next($i); }
+    if ($f->initialized_count()!==1) { return 5; }
+    $g buffer<int,4>;
+    for ($i=0;$i< -1;++$i) { $g->construct_next($i); }
+    return $g->initialized_count();
+}

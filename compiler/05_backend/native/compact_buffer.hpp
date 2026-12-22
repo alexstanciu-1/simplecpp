@@ -74,7 +74,7 @@ inline void buffer_relocate(const sequence_layout& l, unsigned char* dst, unsign
     if (l.move) l.move(dst, src, n);
     else buffer_bytes(dst, src, n * l.width);
 }
-template<class Count>
+template<class Count, bool Embedded = false>
 inline void buffer_grow(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) {
     if (n <= b.limit) return;
     auto* p = buffer_allocate<Count>(l, n);
@@ -83,7 +83,7 @@ inline void buffer_grow(const sequence_layout& l, basic_buffer_header<Count>& b,
         buffer_relocate(l, p, b.data, b.live);
         if (l.destroy) l.destroy(b.data, b.live);
     }
-    buffer_free(l, b.data);
+    if constexpr (!Embedded) buffer_free(l, b.data);
     b.data = p;
     b.limit = static_cast<Count>(n);
 }

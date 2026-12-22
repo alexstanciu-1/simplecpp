@@ -45,6 +45,13 @@ final class lowered_buffer_range implements lowered_operation
 /** Prepared physical leaf. A selected address never survives a structural mutation. */
 final class collection_leaf implements lowered_operation
 {
+	public private(set) ?scalar_place $window = null;
+
+	public function bind_window(scalar_place $index): void
+	{
+		$this->window = $index;
+	}
+
 	public function __construct(public private(set) string $op, public private(set) scalar_place $receiver,
 		public private(set) int|string $index = 0, public private(set) ?scalar_place $key = null,
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
@@ -56,7 +63,7 @@ final class collection_leaf implements lowered_operation
 
 	public function may_throw(): bool
 	{
-		return true;
+		return $this->window === null;
 	}
 }
 

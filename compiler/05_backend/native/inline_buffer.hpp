@@ -52,8 +52,8 @@ struct inline_access {
     [[gnu::always_inline]] void grow(uint64_t n) const {
         auto h = view();
         if (n <= h.limit) return;
-        // Reserving is a promotion with an empty incoming range at the live end.
-        buffer_grow_range(l, h.data, h.live, h.limit, h.live, h.data, 0, 0, n, raw);
+        if (h.data == raw) buffer_grow<Count, true>(l, h, n);
+        else buffer_grow(l, h, n);
         publish(h);
     }
     [[gnu::always_inline]] void append(const void* src) const {
@@ -70,7 +70,7 @@ struct inline_access {
         buffer_truncate(l,h,n);
         publish(h);
     }
-    void transfer(uint64_t at, const void* src, uint64_t start, uint64_t n,
+    [[gnu::always_inline]] void transfer(uint64_t at, const void* src, uint64_t start, uint64_t n,
                   uint64_t minimum = 0, bool reserve = false) const {
         auto h = view();
         const auto from = inline_access(l,src,slots).view();

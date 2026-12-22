@@ -283,6 +283,25 @@ trait Scalar_Llvm_Function
 				$text .= $this->buffer_range($step, $flow, $actions);
 				continue;
 			}
+			if ($step instanceof append_window) {
+				$b = $step->owner;
+				$id = 'tail.' . $step->index->name;
+				$base = self::operand($b);
+				$text .= $step->publish
+					? "  %$id.total = load i64, ptr " . self::operand($step->index) . "\n"
+						. self::inline_publish($base, $b->inline_slots, $b->wide_header, $id, "%$id.total")
+					: self::inline_view($base, '', $b->inline_slots, $b->wide_header, $id, $b->buffer);
+				continue;
+			}
+			if ($step instanceof collection_leaf && $step->window) {
+				$id = 'tail.' . $step->window->name;
+				$ir = self::sequence_ir_type(compact_buffer::child($step->receiver->buffer));
+				$text .= "  %$id.index = load i64, ptr " . self::operand($step->window) . "\n"
+					. "  %$id.slot = getelementptr $ir, ptr %$id.data, i64 %$id.index\n"
+					. "  %$id.value = load $ir, ptr " . self::operand($step->input) . "\n"
+					. "  store $ir %$id.value, ptr %$id.slot\n";
+				continue;
+			}
 			if ($step instanceof collection_leaf) {
 				$text .= $this->collection_leaf($step, $flow, $actions);
 				continue;
