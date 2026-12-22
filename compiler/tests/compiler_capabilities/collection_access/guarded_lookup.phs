@@ -1,0 +1,16 @@
+class Data {
+    public vector<int> $scores;
+    public hash<string,string> $names;
+}
+function index():int {echo "I"; return 0;}
+function key():string {echo "K"; return "id";}
+function fetch(?Data $data):?Data {echo "F"; return $data;}
+function display(?Data $data):void {
+    echo fetch($data)?->scores[index()] ?? -1;
+    echo fetch($data)?->names[key()] ?? "-";
+}
+display(null);
+$d=new Data();
+$d->scores=[9];
+$d->names=["id"=>"name"];
+display($d);

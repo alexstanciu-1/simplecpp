@@ -1833,15 +1833,21 @@ final class Preparation
 		$place->retain_member_borrow = true;
 	}
 
+	/** Both native and standard providers supply a checked, by-value indexed read. */
+	private static function checked_indexed_read(ast_index_expression $read): bool
+	{
+		$type = $read->receiver->type_def();
+		return $type instanceof readonly_index_lookup_type
+			|| ($read->collection_call instanceof ast_collection_call && $type instanceof record_type_definition
+				&& $type->application?->origin->standard_family !== null);
+	}
+
 	/** A checked lookup yields an independent handle that field lowering retains through the write. */
 	private function check_indexed_field_owner(ast_field_expression $field): bool
 	{
 		$owner = $field->receiver;
 		if (!($owner instanceof ast_index_expression) || $field->source()->flavor !== flavor::php) return false;
-		$type = $owner->receiver->type_def();
-		if (!($type instanceof readonly_index_lookup_type)
-			&& !($owner->collection_call instanceof ast_collection_call && $type instanceof record_type_definition
-				&& $type->application?->origin->standard_family !== null)) return false;
+		if (!self::checked_indexed_read($owner)) return false;
 		if (!$owner->type_def()->mutates_referenced_value()) {
 			throw new diagnostic($field->source(), $field->byte_start(), 'Field assignment requires writable local storage');
 		}
@@ -2783,7 +2789,7 @@ final class Preparation
 			}
 			$payload = $member->type_def();
 			for ($hop = $member; $hop !== $guarded->receiver; $hop = $hop->receiver) {
-				if ($hop instanceof ast_index_expression && !($hop->receiver->type_def() instanceof readonly_index_lookup_type)) {
+				if ($hop instanceof ast_index_expression && !self::checked_indexed_read($hop)) {
 					throw new diagnostic($hop->source(), $hop->byte_start(), 'Nullsafe indexed read requires a typed vector or hash');
 				}
 				if ($hop instanceof ast_call_expression) $this->check_nullsafe_call($hop);
