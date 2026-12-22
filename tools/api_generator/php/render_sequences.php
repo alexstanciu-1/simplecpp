@@ -580,7 +580,7 @@ function renderVectors(array $plan, string $access = 'vector_access'): array {
     return [$h . "}\n", $d];
 }
 
-function renderCarriers(array $plan, array &$groups): array {
+function renderCarriers(array $plan, array &$groups, ?string $literalFailure = null): array {
     $h = '';
     $payloadHeaders = [];
     foreach ($plan['carriers'] as $carrier) {
@@ -595,7 +595,7 @@ function renderCarriers(array $plan, array &$groups): array {
     $d = '';
     foreach($plan['carriers'] as $c) {
         $n = $c['name'];
-        [$class, $implementation] = renderCarrier($plan, $c);
+        [$class, $implementation] = renderCarrier($plan, $c, $literalFailure);
         $d .= $implementation;
         $provider = typeExport($plan['submodules'], $n)['provider'];
         if ($provider === $plan['carrier_publication']['provider']) $h .= $class;

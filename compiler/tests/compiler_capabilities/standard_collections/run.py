@@ -276,6 +276,7 @@ def exercise(client, symbols, sanitized):
     if sanitized:
         client.sanitize(bundle, links, sanitized, output)
     for label, code, expected, failure in [
+        ('results', (TESTS / 'results.phs').read_text(), '0', False),
         ('fresh', (TESTS / 'fresh.phs').read_text(), 'ok', False),
         ('foreach', (TESTS / 'foreach.phs').read_text(), 'ok', False),
         ('foreach-bounds', '$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; '

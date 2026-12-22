@@ -1,0 +1,35 @@
+function amount(bool $bad): result<int> {
+    if ($bad) { return new Exception("integer failed"); }
+    return 17;
+}
+function label(bool $bad): result<string> {
+    if ($bad) { return new Exception("string failed"); }
+    return "a string large enough to require allocation";
+}
+function flag(): result<bool> { return false; }
+function ratio(): result<float> { return 1.25; }
+function absent(): result_or_false<int> { return false_sentinel; }
+function optional(): result<?string> { return null; }
+function verify(): int {
+    $items vector<string> = [];
+    $r = label(false);
+    if (!(take($a) = $r)) { return 1; }
+    $items[] = $a;
+    $a = "modified";
+    if (!(take($b) = $r)) { return 2; }
+    if ($b !== $items[0]) { return 3; }
+    if (take($bad, $e) = label(true)) { return 4; }
+    if ($e->get_message() !== "string failed") { return 5; }
+    if (take($n, $err) = amount(true)) { return 6; }
+    if ($err->get_message() !== "integer failed") { return 7; }
+    if (!(take($ok) = flag())) { return 8; }
+    if ($ok) { return 8; }
+    if (!(take($f) = ratio())) { return 9; }
+    if ($f !== 1.25) { return 9; }
+    $alt result_or_bool<string> = true_sentinel;
+    if (absent() !== false || $alt !== true) { return 10; }
+    if (!(take($s) = optional())) { return 11; }
+    if (isset($s)) { return 11; }
+    return amount(false) - 17;
+}
+echo verify();

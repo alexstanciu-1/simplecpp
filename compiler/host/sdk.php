@@ -39,13 +39,14 @@ final class Installed_Sdk
 	}
 
 	/** @param array<string,array> $modules @return list<string> */
-	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = []): array
+	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = [], bool $carriers = false): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
 		foreach (self::HEADERS as $name) $files[] = 'scpp/' . $name;
 		if ($collections) array_push($files, 'scpp/owner_access.hpp', 'scpp/carriers.hpp', 'scpp/exception.hpp');
 		if ($collections && $views) array_push($files, 'scpp/str/checked_byte_view.hpp', 'scpp/str/string_byte_slice.hpp');
+		if ($collections && $carriers) $files[] = 'scpp/carriers/result_or_false_int64.hpp';
 		if ($optimization) $files[] = 'optimization.json';
 		return [...$files, ...Sdk_Modules::files($modules)];
 	}
@@ -72,7 +73,8 @@ final class Installed_Sdk
 			|| ($api['functions'] ?? null) !== [] || ($api['module'] ?? null) !== 'runtime'
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
 			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']),
-				isset($api['files']['optimization.json']), isset($api['files']['scpp/str/checked_byte_view.hpp']), $modules)) {
+				isset($api['files']['optimization.json']), isset($api['files']['scpp/str/checked_byte_view.hpp']), $modules,
+				isset($api['files']['scpp/carriers/result_or_false_int64.hpp']))) {
 			throw new \RuntimeException('Incompatible string SDK');
 		}
 		foreach ($api['files'] as $name => $hash) {

@@ -1,0 +1,49 @@
+<?php
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/sdk_plan.php';
+
+/** Keep the configured source families and error identities. Applications supply
+ * their own aggregate layout for collection payloads. Boxed providers are separate.
+ * @return array<string,string>
+ */
+function publish_value_carriers(string $dir, string $root): array
+{
+    [$plan] = sdk_runtime_plan($root);
+    $active = [];
+    foreach ($plan['carriers'] as $row) {
+        $kind = \Scpp\Api\carrierPayload($plan, $row['payload'])['kind'];
+        if ($kind === 'scalar' || $kind === 'string') $active[$row['name']] = $row;
+    }
+    foreach ($active as $name => $row) {
+        if (isset($row['error_identity_peers'])) {
+            $active[$name]['error_identity_peers'] = array_intersect($row['error_identity_peers'], array_keys($active));
+        }
+    }
+    $plan['carriers'] = array_values($active);
+    $groups = [];
+    [$header, $body] = \Scpp\Api\renderCarriers($plan, $groups, literalFailure: 'scpp_boot::raise');
+    $includes = "#pragma once\n#include <scpp/core/scalars.hpp>\n#include <scpp/numeric/scalars.hpp>\n#include <scpp/string.hpp>\n";
+    foreach ($groups as $group) {
+        $path = \Scpp\Api\providerHeader($plan['submodules'], $group['provider']);
+        if (!is_dir(dirname("$dir/$path"))) mkdir(dirname("$dir/$path"), 0777, true);
+        Library_Build::write("$dir/$path", file_get_contents("$root/runtime/generated/public/$path"));
+        $includes .= "#include <$path>\n";
+    }
+    Library_Build::write("$dir/scpp/carriers.hpp", $includes . $header);
+    $source = <<<CPP
+#include "boot.hpp"
+#include <scpp/carriers.hpp>
+#include <sequence/carrier_semantics.hpp>
+namespace scpp {
+$body
+}
+#include "$root/compiler/05_backend/emit_llvm/native/nullable_string.inc"
+extern "C" {
+#include "$root/compiler/05_backend/emit_llvm/native/scalar_results.inc"
+}
+CPP;
+    Library_Build::write("$dir/value_carriers.cpp", $source);
+    return ['value_carriers.o'=>'value_carriers.cpp'];
+}

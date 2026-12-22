@@ -48,7 +48,7 @@ $report = $builder->publish($session, $work, $output,
         $objects = ['provider.o'=>'provider.cpp', 'client.o'=>__DIR__.'/llvm_client.cpp',
             'arithmetic.o'=>"$root/runtime/src/numeric/arithmetic.cpp",
             'key_hash.o'=>"$root/runtime/src/hash/key_hash.cpp",
-            'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp',
+            'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp', 'entry_exit.o'=>"$root/runtime/src/entry/entry.cpp",
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
         $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp'];
         if ($collections) {
@@ -56,21 +56,8 @@ $report = $builder->publish($session, $work, $output,
             foreach (['checked_byte_view', 'string_byte_slice'] as $name) {
                 Library_Build::write("$dir/scpp/str/$name.hpp", file_get_contents(__DIR__ . "/$name.hpp"));
             }
-            // Publish the ordinary pinned nullable carrier without importing the legacy runtime.
-            foreach (['input', 'render', 'render_sequences'] as $part) require_once "$root/tools/api_generator/php/$part.php";
-            $header = $body = '';
-            $native = json_decode(file_get_contents($facts), true, flags: JSON_THROW_ON_ERROR)['fixed_integers']['int64'];
-            foreach (['string','int64'] as $payload) {
-                [$decl, $impl] = \Scpp\Api\renderCarrier(['types'=>[['name'=>'int64'] + $native]],
-                    ['name'=>'nullable_' . $payload, 'payload'=>$payload, 'family'=>'nullable', 'extraction'=>'implicit'],
-                    literalFailure: 'scpp_boot::raise');
-                $header .= $decl;
-                $body .= $impl;
-            }
-            Library_Build::write("$dir/scpp/carriers.hpp", "#pragma once\n#include <scpp/core/scalars.hpp>\n#include <scpp/string.hpp>\nnamespace scpp {\n$header}\n");
-            Library_Build::write("$dir/nullable.cpp", "#include \"boot.hpp\"\n#include <scpp/carriers.hpp>\n#include <sequence/carrier_semantics.hpp>\n"
-                . "namespace scpp {\n$body}\n#include \"$root/compiler/05_backend/emit_llvm/native/nullable_string.inc\"\n");
-            $objects['nullable.o'] = 'nullable.cpp';
+            require_once __DIR__ . '/carriers.php';
+            $objects += publish_value_carriers($dir, $root);
             $objects += bind_ordinal($dir, $root, $facts, $mode);
             Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
             Library_Build::write("$dir/scpp/exception.hpp", "#include \"../boot.hpp\"\n" . file_get_contents("$root/runtime/generated/public/scpp/exception.hpp"));
@@ -91,7 +78,7 @@ $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
-foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];
