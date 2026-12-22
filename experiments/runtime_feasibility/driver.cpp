@@ -9,6 +9,21 @@
 #include <new>
 #ifdef COUNT
 static size_t allocs, bytes;
+#ifdef DELIVERY
+// Only the counter executable wraps the SDK entry points. These counters
+// describe calls crossing the SDK boundary, including inline string values.
+static size_t copies, assignments, moves, replacements;
+extern "C" {
+void __real_sdk_text_copy(void*, const void*);
+void __real_sdk_text_assign(void*, const void*);
+void __real_sdk_text_move(void*, void*) noexcept;
+void __real_sdk_text_replace(void*, void*) noexcept;
+void __wrap_sdk_text_copy(void* dst, const void* src) { ++copies; __real_sdk_text_copy(dst, src); }
+void __wrap_sdk_text_assign(void* dst, const void* src) { ++assignments; __real_sdk_text_assign(dst, src); }
+void __wrap_sdk_text_move(void* dst, void* src) noexcept { ++moves; __real_sdk_text_move(dst, src); }
+void __wrap_sdk_text_replace(void* dst, void* src) noexcept { ++replacements; __real_sdk_text_replace(dst, src); }
+}
+#endif
 void* operator new(size_t n) {
     ++allocs;
     bytes+=n;
@@ -42,8 +57,16 @@ static void run(int kind,const std::string& text) {
     const auto value=RUN(kind,s);
 #ifdef COUNT
     allocs=bytes=0;
+#ifdef DELIVERY
+    copies=assignments=moves=replacements=0;
+#endif
     if (RUN(kind,s)!=value) std::abort();
+#ifdef DELIVERY
+    std::printf("%d,%zu,%lld,%zu,%zu,%zu,%zu,%zu,%zu\n",kind,text.size(),(long long)value,
+                allocs,bytes,copies,assignments,moves,replacements);
+#else
     std::printf("%d,%zu,%lld,%zu,%zu\n",kind,text.size(),(long long)value,allocs,bytes);
+#endif
 #else
     using clock=std::chrono::steady_clock;
     unsigned reps=1;
@@ -81,7 +104,14 @@ int main() {
         if (RUN(1,input)!=1) std::abort();
     }
 #endif
+#ifdef DELIVERY
+    for(int k:{2,4,8}) {
+        auto run = [](int kind,const std::string& text) {
+            for(int offset:{0,10,20}) ::run(kind+offset,text);
+        };
+#else
     for(int k=1;k<=9;++k) {
+#endif
 #ifndef AUTHORED
         if(k>7) break;
 #endif

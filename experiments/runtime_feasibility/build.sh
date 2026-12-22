@@ -14,8 +14,15 @@ cpp|ll)
     pkg=$(realpath "$sdk/$(cat "$sdk/current")")
     defs=(-DAUTHORED)
     if [[ $arm = ll ]];then defs+=(-DLLVM);fi
-    if [[ ${BYTE_VIEWS:-0} = 1 ]]; then defs+=(-DTEST_VIEWS)
+    if [[ ${BYTE_VIEWS:-0} != 0 ]]; then defs+=(-DTEST_VIEWS)
     elif [[ ${CHECK_LIFETIME:-0} = 1 ]]; then flags+=(-I"$src/include");fi
+    if [[ ${DELIVERY:-0} = 1 ]]; then
+        if [[ ${CHECK_LIFETIME:-0} = 1 ]]; then
+            echo "Run the sanitizer and delivery harnesses separately" >&2
+            exit 1
+        fi
+        defs+=(-DDELIVERY)
+    fi
     flags+=(-I"$pkg" -I"$src/include")
     php "$src/emit.php" "$sdk" "$out" "$arm"
     libs=(-Wl,--start-group "$pkg"/collections/*/*.a "$pkg"/libscpp_llvm_support.a "$pkg"/provider.a -Wl,--end-group)
@@ -45,7 +52,12 @@ for file in "${units[@]}"; do
     objects+=("$obj")
 done
 for mode in time count;do
-    if [[ $mode = count ]];then defs+=(-DCOUNT);fi
+    if [[ $mode = count ]];then
+        defs+=(-DCOUNT)
+        if [[ ${DELIVERY:-0} = 1 && ( $arm = cpp || $arm = ll ) ]]; then
+            libs+=(-Wl,--wrap=sdk_text_{copy,assign,move,replace})
+        fi
+    fi
     clang++ "${flags[@]}" "${defs[@]}" "$src/driver.cpp" "${objects[@]}" "${libs[@]}" -o "$out/$mode"
     CHECK_ONLY=1 "$out/$mode" >"$out/$mode.csv"
     if [[ ${CHECK_LIFETIME:-0} = 1 ]]; then break; fi

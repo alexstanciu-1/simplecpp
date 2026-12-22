@@ -14,6 +14,7 @@ file_put_contents("$out/module.json",'{"name":"app","general_api":true,"sources"
 $source = file_get_contents(__DIR__.'/algorithms.phs');
 if (getenv('BYTE_VIEWS')) {
     $variants = file_get_contents(__DIR__.'/views.phs');
+    if (getenv('BYTE_VIEWS') === '2') $variants .= "\n" . file_get_contents(__DIR__.'/output.phs');
     preg_match_all('/function view_(\w+)(\(.*?\n})/s', $variants, $matches, PREG_SET_ORDER);
     foreach ($matches as [, $name, $body]) {
         $source = preg_replace_callback("/function $name\\(.*?\\n}/s", static fn() => "function $name$body", $source);
@@ -21,6 +22,28 @@ if (getenv('BYTE_VIEWS')) {
     if (getenv('CHECK_LIFETIME')) {
         $source = str_replace('if ($kind === 1)', 'if ($kind >= 10) { return checked_bytes($kind, $input); } if ($kind === 1)', $source);
         $source .= "\n" . file_get_contents(__DIR__.'/bounds.phs');
+    }
+}
+// Vary only the number of observations after construction. Retain the same
+// field producer and ordinary input/cleanup paths for all three measurements.
+if (getenv('DELIVERY') === '1') {
+    $source = str_replace('return field_checksum($fields);', <<<'PHS'
+if ($passes === 0) { return count($fields); }
+    $score = 0;
+    for ($pass = 0; $pass < $passes; ++$pass) {
+        $score += field_checksum($fields);
+    }
+    return $score;
+PHS, $source, $replacements);
+    if ($replacements !== 3) throw new \RuntimeException('Expected three measured field producers');
+    foreach ([2=>'split_fields', 4=>'csv_fields', 8=>'split_ranges'] as $kind => $name) {
+        $source = str_replace("function $name(", "function $name(int \$passes, ", $source);
+        $dispatch = [];
+        foreach ([0=>1, 10=>0, 20=>8] as $offset => $passes) {
+            $id = $kind + $offset;
+            $dispatch[] = "if (\$kind === $id) { return $name($passes, \$input); }";
+        }
+        $source = str_replace("if (\$kind === $kind) { return $name(\$input); }", implode("\n    ", $dispatch), $source);
     }
 }
 file_put_contents("$out/main.phs",$source.' return 0;');
