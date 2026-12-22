@@ -41,4 +41,32 @@ export data struct RuntimeVector<T> implements List<T>, Appendable<T>, IndexRepl
     public function clear():void {
         $this->items->clear();
     }
+
+    public function resize(int $count, T $fill):void {
+        $old = $this->items->initialized_count();
+        if ($count <= $old) {
+            $this->items->truncate($count);
+            return;
+        }
+
+        $this->items->grow_to($count);
+        try {
+            while ($this->items->initialized_count() < $count) {
+                $this->items->construct_next($fill);
+            }
+        } finally {
+            // A failed copy owns no slot. Only the completed suffix needs rollback.
+            if ($this->items->initialized_count() !== $count) {
+                $this->items->truncate($old);
+            }
+        }
+    }
+
+    public function remove(int $index):bool {
+        if ($index < 0 || $index >= $this->items->initialized_count()) {
+            return false;
+        }
+        $this->items->erase($index);
+        return true;
+    }
 }
