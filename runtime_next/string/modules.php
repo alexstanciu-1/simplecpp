@@ -91,7 +91,10 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             $native += $bridges[$alias];
             $profile += Sdk_Modules::profile($alias, array_keys($bridges[$alias]));
             $extra = "#include \"$alias.inc\"\n";
-            if ($boxedRegex) $extra .= "#include <regex/boxed.inc>\n";
+            if ($boxedRegex) {
+                $extra .= "#include <regex/boxed.inc>\n";
+                if ($plan['regex_modes'] ?? []) $extra .= "#include \"callbacks.inc\"\n";
+            }
             if ($alias === 'regex') {
                 $extra .= implode('', $rewrites) . "#include \"rules.inc\"\n";
                 $profile += Sdk_Modules::profile($alias, ['rules:php:func:preg_filter', 'rules:php:func:preg_replace']);
