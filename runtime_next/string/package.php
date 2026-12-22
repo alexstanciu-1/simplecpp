@@ -121,6 +121,15 @@ if ($collections) {
 }
 require_once __DIR__ . '/generated_modules.php';
 $modules = $collections ? publish_modules($builder, $dir, $root, $bridges, $map) + publish_generated_modules($builder, $dir, $root, $bridges) : [];
+foreach (array_keys($modules) as $alias) {
+    foreach (Sdk_Modules::dependencies($alias) as $dependency) {
+        if (!is_dir(dirname("$dir/$dependency"))) mkdir(dirname("$dir/$dependency"), 0777, true);
+        // Materialize the configured artifact, never its build-tree symlink.
+        $bytes = file_get_contents("$root/build/clang/$dependency");
+        if ($bytes === false) throw new \RuntimeException("Missing configured SDK dependency $dependency");
+        Library_Build::write("$dir/$dependency", $bytes);
+    }
+}
 Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest($modules), JSON_THROW_ON_ERROR));
 $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'

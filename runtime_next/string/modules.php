@@ -107,12 +107,6 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
                     'constant:const:PREG_UNMATCHED_AS_NULL', 'constant:const:PREG_SPLIT_OFFSET_CAPTURE']);
             }
             $objects['graphemes.o'] = "$root/runtime/src/regex/graphemes.cpp";
-            $dependency = Sdk_Modules::PCRE2;
-            if (!is_dir(dirname("$dir/$dependency"))) mkdir(dirname("$dir/$dependency"), 0777, true);
-            // Copy the selected shared object, never its build-tree symlink.
-            $bytes = file_get_contents("$root/build/clang/$dependency");
-            if ($bytes === false) throw new \RuntimeException('Missing configured PCRE2 dependency');
-            Library_Build::write("$dir/$dependency", $bytes);
         }
         $builder->archive($work, $objects);
         Library_Build::write("$dir/$alias.module.json", json_encode(Sdk_Modules::manifest($alias), JSON_THROW_ON_ERROR));

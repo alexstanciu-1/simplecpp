@@ -41,6 +41,17 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
         $modules['datetime'] = publish_generated_provider($builder, $dir, 'datetime', $keys, $files,
             $sources, $manifest['dependencies']['runtime']['modules'], ['-DHAVE_STRTOLL=1']);
     }
+    if (isset($plan['resource_modules']['ui'])) {
+        [$files, $keys] = sdk_resource_files($plan, 'ui', ['ui_app', 'ui_window', 'ui_event'], [
+            'ui_app_create', 'ui_window_create', 'ui_window_show', 'ui_window_close', 'ui_app_poll', 'ui_app_exit',
+            'ui_app_next_event', 'ui_event_type', 'ui_event_text', 'ui_event_message', 'ui_event_url', 'ui_event_window',
+        ]);
+        $flags = file("$root/build/clang/ui-deps/provider-flags.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (!$flags) throw new \RuntimeException('Missing configured GTK compile flags');
+        array_push($flags, '-iquote', "$dir/modules/ui");
+        $files['src/provider.cpp'] = "#include \"boot.hpp\"\n#include <ui/ui.cpp>\n";
+        $modules['ui'] = publish_generated_provider($builder, $dir, 'ui', $keys, $files, cxx_flags: $flags);
+    }
     if (isset($plan['resource_modules']['process'])) {
         [$files, $keys] = sdk_resource_files($plan, 'process', ['process_channel', 'process_handle', 'process_output',
             'fragment_session', 'function_fragment'], [
@@ -145,10 +156,10 @@ CPP;
 }
 
 /** @param string[] $keys @param array<string,string> $files @param array<string,string> $objects
- * @param string[] $requires @param string[] $c_flags @return array<string,array>
+ * @param string[] $requires @param string[] $c_flags @param string[] $cxx_flags @return array<string,array>
  */
 function publish_generated_provider(Library_Build $builder, string $dir, string $alias, array $keys, array $files,
-    array $objects = [], array $requires = [], array $c_flags = []): array
+    array $objects = [], array $requires = [], array $c_flags = [], array $cxx_flags = []): array
 {
     $profile = Sdk_Modules::profile($alias, $keys);
     $work = "$dir/modules/$alias";
@@ -159,7 +170,7 @@ function publish_generated_provider(Library_Build $builder, string $dir, string 
         Library_Build::write($path, $bytes);
         if (!$header && str_ends_with($name, '.cpp')) $objects[basename($name, '.cpp') . '.o'] = basename($name);
     }
-    $builder->archive($work, $objects, c_flags: $c_flags);
+    $builder->archive($work, $objects, c_flags: $c_flags, cxx_flags: $cxx_flags);
     Library_Build::write("$dir/$alias.module.json", json_encode(Sdk_Modules::manifest($alias, $requires), JSON_THROW_ON_ERROR));
     return $profile;
 }

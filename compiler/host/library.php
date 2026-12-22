@@ -134,13 +134,14 @@ final class Library_Build
 		}
 	}
 
-	/** @param array<string,string> $objects @param string[] $support @param string[] $c_flags */
-	public function archive(string $dir, array $objects, array $support /** list<string> */ = [], array $c_flags = []): bool
+	/** @param array<string,string> $objects @param string[] $support @param string[] $c_flags @param string[] $cxx_flags */
+	public function archive(string $dir, array $objects, array $support /** list<string> */ = [], array $c_flags = [], array $cxx_flags = []): bool
 	{
 		$config = $this->config;
 		$cxx = Native_Build::executable($config->cxx);
 		$compile = Native_Build::shell([$cxx, ...$config->flags, '-I', dirname(__DIR__) . '/05_backend/native']);
-		$lines = ['rule compile', '  command = ' . $compile . ' -MD -MF $out.d -c $in -o $out',
+		$cpp = $cxx_flags ? $compile . ' ' . Native_Build::shell($cxx_flags) : $compile;
+		$lines = ['rule compile', '  command = ' . $cpp . ' -MD -MF $out.d -c $in -o $out',
 			'  depfile = $out.d', '  deps = gcc', 'rule ir', '  command = ' . $compile . ' -c $in -o $out'];
 		if (array_any($objects, static fn(string $source): bool => str_ends_with($source, '.c'))) {
 			$common = array_filter($config->flags, static fn(string $flag): bool =>

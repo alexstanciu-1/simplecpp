@@ -6,14 +6,22 @@ namespace scpp\compiler;
 /** Partial native providers use ordinary module activation and the compiler's existing call bindings. */
 final class Sdk_Modules
 {
-	public const PCRE2 = 'regex-deps/libpcre2-8.so';
+	/** Only configured native link inputs, in the same order as the runtime manifests.
+	 * @return list<string>
+	 */
+	public static function dependencies(string $alias): array
+	{
+		return match ($alias) {
+			'regex' => ['regex-deps/libpcre2-8.so'],
+			'ui' => ['ui-deps/libgtk-3.so', 'ui-deps/libgobject-2.0.so', 'ui-deps/libglib-2.0.so'],
+			default => [],
+		};
+	}
 
 	/** @return list<string> */
 	private static function artifacts(string $alias): array
 	{
-		$files = ["modules/$alias/provider.a"];
-		if ($alias === 'regex') $files[] = self::PCRE2;
-		return $files;
+		return ["modules/$alias/provider.a", ...self::dependencies($alias)];
 	}
 
 	/** @param list<string> $keys @return array<string,array> */

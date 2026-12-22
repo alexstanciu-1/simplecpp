@@ -108,3 +108,31 @@ dependencies must agree across publication, validation, linking and incremental
 invalidation. Check missing and altered assets and preserve the ordinary
 disabled-module diagnostics. No external provider has been activated by this
 audit.
+
+## UI qualification after the inventory
+
+The installed collections SDK now selects UI only when the generated
+publication includes it. The original UI translation unit consumes the
+SDK-generated private access and value headers. The CMake-selected GTK
+include paths and compile options apply to that C++ edge alone. Neither
+the application nor the rest of the provider needs GTK headers. The SDK
+pins the same three shared libraries selected by the production module
+manifest. The host still needs compatible shared-library sonames and their
+transitive dependencies, as with the existing PCRE2 link contract.
+
+Both production emitters on dev002 linked the existing window fixture
+and returned the expected error through `take` with no display. All four
+installed provider and consumer pairings linked the same fixture and
+passed the headless error check, sanitizer run, incremental edit, clean
+equivalence, dependency withdrawal and recovery, rejection of missing or
+altered artifacts and removal of the UI link inputs after an ordinary edit.
+The installed profile includes three named types and twelve operations.
+With UI disabled, all four import rejection checks passed and both SDK
+providers reproduced their earlier package pins.
+No window was opened. Window creation, event delivery and final release
+with a working display still need a graphical run.
+
+Run `compiler/tests/compiler_capabilities/standard_collections/ui.py`
+with the same isolated publications as `fields.py`. Use `--sanitize` for the
+headless run, `--display` to also run the window fixture in a graphical
+session, or `--disabled` with an SDK built using `SCPP_ENABLE_UI=OFF`.
