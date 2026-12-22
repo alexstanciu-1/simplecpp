@@ -214,7 +214,9 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	public static function collection_storage_root(ast_expression $root): ?ast_storage_root
 	{
 		$base = $root instanceof ast_field_expression && $root->member_borrow !== null
-			&& $root->member_type() instanceof indexed_collection_type && !$root->receiver->member_type() instanceof runtime_field_type
+			&& ($root->member_type() instanceof indexed_collection_type
+				|| (Collection_Roles::mask($root->member_type()) & Generic_Capabilities::ELEMENT_ACCESS))
+			&& !$root->receiver->member_type() instanceof runtime_field_type
 			? $root->receiver : $root;
 		while ($base instanceof ast_field_expression && $base->shares_receiver_storage()) {
 			$base = $base->receiver;

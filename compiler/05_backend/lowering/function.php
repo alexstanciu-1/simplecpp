@@ -575,7 +575,8 @@ final class Scalar_Function_Lowering
 					&& !$this->function->signature->shared && Generic_Policy::compact_buffers()
 					&& ($reader = $this->runtime_binding($statement->value, $statement->value->type_def()))) {
 					$this->fresh_append($statement, $reader);
-				} elseif ($call->receiver instanceof ast_index_expression && (Collection_Roles::mask($call->receiver->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) {
+				} elseif (($call->receiver instanceof ast_index_expression || $call->receiver->member_borrow !== null)
+					&& (Collection_Roles::mask($call->receiver->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) {
 					$this->scoped(function () use ($call) {
 						$select = $this->collection_destination($call->receiver);
 						$signature = $this->published_direct_signature($call);

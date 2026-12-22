@@ -35,14 +35,28 @@ trait Lowered_Collections
 	private function collection_destination(ast_expression $receiver): \Closure
 	{
 		[$receiver, $path] = $this->collection_path($receiver);
-		$root = $receiver->member_borrow ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
+		$root = $receiver->member_borrow && $receiver->type_def() instanceof nullable_record_type_definition
+			? $this->optional_collection_receiver($receiver)
+			: ($receiver->member_borrow ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver));
 		$saved = [];
 		foreach ($path as $entry) $saved[] = [$entry, $this->hash_key($entry->index)];
 		return function () use ($root, $saved) {
-			$owner = $root;
-			foreach ($saved as [$entry, $key]) $owner = $this->provider_slot($owner, $entry, $key);
+			$owner = $root instanceof lowered_optional_record ? $this->live_collection($root) : $root;
+			foreach ($saved as [$entry, $key]) {
+				$owner = $this->provider_slot($owner, $entry, $key);
+				if ($entry->member_borrow && $entry->type_def() instanceof nullable_record_type_definition) {
+					$owner = $this->live_collection($this->optional_record_parts($owner));
+				}
+			}
 			return $owner;
 		};
+	}
+
+	/** A later key or value expression can reset the selected slot. */
+	private function live_collection(lowered_optional_record $slot): scalar_place
+	{
+		$this->function->define(scalar_opcode::carrier_checked, [$this->function->load($slot->present), 0]);
+		return $slot->payload;
 	}
 
 	/** Project the validated live buffer. Map position is one-based, with zero denoting a miss. */
