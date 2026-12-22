@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/resources.php';
+require_once __DIR__ . '/regex_cells.php';
 
 /** Select qualified leaves from the configured compiler publication. Compile the same OS operations
  * against the SDK's own headers. An absent optional binding set contributes no module.
@@ -32,12 +33,22 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         ]],
     ];
     $bridges = [
-        'regex'=>['general:func:regex_match'=>'scpp_regex_match', 'general:func:regex_split'=>'scpp_regex_split',
+        'regex'=>['general:func:regex_match_all'=>'scpp_regex_rows',
+            'general:func:regex_match_all_pattern_order'=>'scpp_regex_columns',
+            'general:func:regex_match'=>'scpp_regex_match', 'general:func:regex_split'=>'scpp_regex_split',
             'php:func:preg_split'=>'scpp_regex_split', 'general:func:regex_grep'=>'scpp_regex_grep',
             'general:func:regex_filter'=>'scpp_regex_filter'],
         'filesystem'=>['general:func:fs_scan'=>'scpp_scan', 'php:func:scandir'=>'scpp_scan'],
     ];
     foreach ([3, 4, 5] as $arity) $bridges['regex']["overload:$arity:vector<string>:php:func:preg_match"] = 'scpp_regex_capture';
+    foreach ([3, 4, 5] as $arity) {
+        $bridges['regex']["overload:$arity:vector<vector<string>>:php:func:preg_match_all"] = 'scpp_regex_matrix';
+    }
+    foreach (['set', 'pattern'] as $order) {
+        foreach ([3, 4] as $arity) {
+            $bridges['regex']["overload:$arity:vector<vector<string>>:php:func:preg_match_all_{$order}_order"] = 'scpp_regex_matrix';
+        }
+    }
     foreach ($providers as $alias => [$source, $keys]) {
         if (!runtime_functions::resolve($keys[0])) continue;
         $profile = Sdk_Modules::profile($alias, $keys);
@@ -72,7 +83,8 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             }
         }
         if ($alias === 'regex') {
-            $profile += Sdk_Modules::profile($alias, ['constant:const:PREG_SPLIT_NO_EMPTY', 'constant:const:PREG_SPLIT_DELIM_CAPTURE']);
+            $profile += Sdk_Modules::profile($alias, publish_regex_cells($dir, $root));
+            $profile += Sdk_Modules::profile($alias, ['constant:const:PREG_SET_ORDER', 'constant:const:PREG_PATTERN_ORDER', 'constant:const:PREG_SPLIT_NO_EMPTY', 'constant:const:PREG_SPLIT_DELIM_CAPTURE']);
             $objects['graphemes.o'] = "$root/runtime/src/regex/graphemes.cpp";
             $dependency = Sdk_Modules::PCRE2;
             if (!is_dir(dirname("$dir/$dependency"))) mkdir(dirname("$dir/$dependency"), 0777, true);

@@ -30,6 +30,7 @@ class string_rows {
     scpp_ir::buffer_owner<string> staged;
 public:
     int64 size() const noexcept { return staged.live; }
+    scpp_ir::buffer_header& storage() noexcept { return staged; }
     void reserve(uint64_t count) { scpp_ir::buffer_grow(staged.layout, staged, count); }
     void append(string value) {
         if (staged.live == staged.limit) {

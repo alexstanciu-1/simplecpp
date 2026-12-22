@@ -3578,7 +3578,11 @@ final class Preparation
 	private function runtime_collection(vector_type_definition|hash_type_definition $type, ast_node $site): record_type_definition
 	{
 		$map = $type instanceof hash_type_definition;
-		return Type_Resolution::standard_collection($map ? 'hash' : 'vector', $map ? $type->value_type : $type->element_type,
+		$element = $map ? $type->value_type : $type->element_type;
+		if ($element instanceof vector_type_definition || $element instanceof hash_type_definition) {
+			$element = $this->runtime_collection($element, $site);
+		}
+		return Type_Resolution::standard_collection($map ? 'hash' : 'vector', $element,
 			$map ? $type->key_type : null, $site, $this->symbols, $this->owner, $this->dependencies);
 	}
 

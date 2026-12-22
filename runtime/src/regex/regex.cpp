@@ -348,26 +348,11 @@ result_or_false_int64 preg_match_numbered(const string& pattern, const string& s
 namespace {
 result_or_false_int64 collect_numbered_matches(const string& pattern, const string& subject, vector_vector_string& matches,
                                                bool columns, int64 offset) {
-    capture_pattern compiled(pattern);
     vector_vector_string output;
-    if (compiled.data && columns) {
-        uint32_t groups = 0;
-        pcre2_pattern_info(compiled.code.get(), PCRE2_INFO_CAPTURECOUNT, &groups);
-        for (uint32_t i = 0; i <= groups; ++i) output.append(vector_string{});
-    }
-    auto text = bytes(subject);
-    int64 hits = 0;
-    const bool ok = compiled.data && compiled.each(text, capture_offset(offset, subject.size()), [&](int count, size_t, size_t) {
-        ++hits;
-        if (columns) {
-            for (int64 i = 0; i < output.size(); ++i) {
-                output.iteration_reference(i).append(i < count ? owned(compiled.capture(text, static_cast<int>(i))) : string{});
-            }
-        } else output.append(numbered_row(compiled, text, count));
-        return true;
-    });
-    matches = ok ? std::move(output) : vector_vector_string{};
-    return ok ? result_or_false_int64{hits} : result_or_false_int64::from_false();
+    auto result = numbered_matrix<vector_string>(pattern, subject, offset,
+        columns ? matrix_order::declared_columns : matrix_order::rows, output);
+    matches = result.has_value() ? std::move(output) : vector_vector_string{};
+    return result;
 }
 
 } // namespace
@@ -558,29 +543,16 @@ result_or_false_vector_hash_string_string match_all_named(const string& pattern,
         });
 }
 result_or_false_vector_vector_string match_all(const string& pattern, const string& subject, int64 offset) {
-    return collect_matches<result_or_false_vector_vector_string, vector_vector_string>(pattern, subject, offset,
-        [](auto& rows, const auto& compiled, auto text, int count) {
-            rows.append(numbered_row(compiled, text, count));
-            return true;
-        });
+    vector_vector_string output;
+    if (!numbered_matrix<vector_string>(pattern, subject, offset, matrix_order::rows, output).has_value())
+        return result_or_false_vector_vector_string::from_false();
+    return result_or_false_vector_vector_string{std::move(output)};
 }
 result_or_false_vector_vector_string match_all_pattern_order(const string& pattern, const string& subject, int64 offset) {
-    auto matches = match_all(pattern, subject, offset);
-    if (!matches.has_value()) return result_or_false_vector_vector_string::from_false();
-    auto rows = matches.value();
-    std::vector<vector_string> columns;
-    for (int64 i = 0; i < rows.size(); ++i) {
-        auto row = rows.at(i);
-        while (columns.size() < static_cast<size_t>(row.size())) {
-            auto& column = columns.emplace_back();
-            for (int64 previous = 0; previous < i; ++previous) column.append(string{});
-        }
-        for (size_t j = 0; j < columns.size(); ++j)
-            columns[j].append(j < static_cast<size_t>(row.size()) ? row.at(static_cast<int64>(j)) : string{});
-    }
-    vector_vector_string result;
-    for (auto& column : columns) result.append(std::move(column));
-    return result_or_false_vector_vector_string{std::move(result)};
+    vector_vector_string output;
+    if (!numbered_matrix<vector_string>(pattern, subject, offset, matrix_order::observed_columns, output).has_value())
+        return result_or_false_vector_vector_string::from_false();
+    return result_or_false_vector_vector_string{std::move(output)};
 }
 result_or_false_hash_string_string match_named(const string& pattern, const string& subject) {
     return match_named(pattern, subject, 0);

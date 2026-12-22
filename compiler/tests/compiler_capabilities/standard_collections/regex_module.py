@@ -63,9 +63,12 @@ def exercise_regex(client, sanitized, generated):
     captures, _, links = check('outputs', Path(__file__).with_name('regex_outputs.phs').read_text(), 'ok')
     if sanitized:
         client.sanitize(captures, links, sanitized, 'ok')
+    nested, _, links = check('nested', Path(__file__).with_name('regex_nested.phs').read_text(), 'ok')
+    if sanitized:
+        client.sanitize(nested, links, sanitized, 'ok')
     for omitted in [
         '$row hash<string,string>=[];preg_match("/a/","a",$row);',
-        '$rows vector<vector<string>>=[];preg_match_all("/a/","a",$rows);',
+        '$rows vector<hash<string,string>>=[];preg_match_all("/a/","a",$rows);',
         '$words vector<string>=["a"];preg_replace("/a/","x",$words);',
     ]:
         client.build('overloads', omitted, modules=REGEX, error='not published by installed module runtime-regex|Unsupported argument type')

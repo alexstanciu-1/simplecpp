@@ -301,7 +301,8 @@ final class Type_Resolution
 	{
 		if (!$type instanceof record_type_definition || !($kind = $type->application?->origin->standard_family)) return null;
 		$arguments = $type->application->arguments;
-		return self::collection($kind, $arguments[0], $arguments[1] ?? null);
+		$element = self::published_collection($arguments[0]) ?? $arguments[0];
+		return self::collection($kind, $element, $arguments[1] ?? null);
 	}
 
 	/** Read source admission from the active publication. Preserve the applied record identity for storage. */

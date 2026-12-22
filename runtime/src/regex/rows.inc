@@ -282,3 +282,45 @@ nullable_string preg_filter_string(const string& pattern, const string& replacem
     return preg_filter_string(pattern, replacement, subject, -1);
 }
 }
+
+namespace scpp::regex {
+namespace {
+// PHP initializes all declared columns. The general pattern-order API only
+// emits participating columns, padding earlier matches when a column appears.
+enum class matrix_order { rows, declared_columns, observed_columns };
+
+template<class Row, class Output>
+result_or_false_int64 numbered_matrix(const string& pattern, const string& subject,
+    int64 offset, matrix_order order, Output& output) {
+    capture_pattern compiled(pattern);
+    if (!compiled.data) return result_or_false_int64::from_false();
+    std::vector<Row> columns;
+    if (order == matrix_order::declared_columns) {
+        uint32_t groups = 0;
+        pcre2_pattern_info(compiled.code.get(), PCRE2_INFO_CAPTURECOUNT, &groups);
+        columns.resize(static_cast<size_t>(groups) + 1);
+    }
+    const auto text = bytes(subject);
+    int64 hits = 0;
+    const bool ok = compiled.each(text, capture_offset(offset, subject.size()), [&](int count, size_t, size_t) {
+        if (order == matrix_order::rows) {
+            Row row;
+            for (int i = 0; i < count; ++i) row.append(owned(compiled.capture(text, i)));
+            output.append(std::move(row));
+        } else {
+            while (columns.size() < static_cast<size_t>(count)) {
+                auto& column = columns.emplace_back();
+                for (int64 i = 0; i < hits; ++i) column.append(string{});
+            }
+            for (size_t i = 0; i < columns.size(); ++i)
+                columns[i].append(i < static_cast<size_t>(count) ? owned(compiled.capture(text, static_cast<int>(i))) : string{});
+        }
+        ++hits;
+        return true;
+    });
+    if (!ok) return result_or_false_int64::from_false();
+    for (auto& column : columns) output.append(std::move(column));
+    return result_or_false_int64{hits};
+}
+}
+}

@@ -672,6 +672,12 @@ trait Scalar_Llvm_Function
 				$types = $arguments ? ['ptr'] : [];
 				foreach ($step->arguments as $arg)
 				{
+					if ($arg->kind === 'sequence_layout') {
+						$this->buffer_provider($arg->value);
+						$types[] = 'ptr';
+						$arguments[] = "ptr @g_buffer_$arg->value";
+						continue;
+					}
 					if ($arg->kind === 'omitted' || $arg->kind === 'omitted_out') {
 						$types[] = 'ptr';
 						$arguments[] = 'ptr null';

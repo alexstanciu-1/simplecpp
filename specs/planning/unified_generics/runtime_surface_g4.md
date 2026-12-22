@@ -89,3 +89,9 @@ source or architectural decision separately and continue other work.
   must survive until launch. Process output and handle results survive ordinary
   forwarding. Fragment parsing retains a vector inside its published return
   record and remains outside this module profile.
+* The optional regex provider uses the production numbered collector. The
+  caller supplies its inner record layout for a table of lists. The standalone
+  row, column, order, replacement, failure and retained-copy fixtures passed
+  all four installed combinations with ASan, UBSan and incremental recovery.
+  The same run passed stream tests, JSON documents and scalar encoders. The
+  production flag-dependent and named variants need separate admission tests.

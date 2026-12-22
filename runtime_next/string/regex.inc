@@ -40,3 +40,61 @@ extern "C" void scpp_regex_capture(void* present, void* payload, const void* pat
     *static_cast<scpp::int64*>(payload) = hit.has_value() ? hit.value() : 0;
     *static_cast<scpp::int64*>(present) = hit.has_value();
 }
+
+namespace {
+// The destination is a vector of single-field records. Its provider owns
+// C++ shell construction and field transfer, including rollback on failure.
+class capture_table {
+    const scpp_ir::sequence_layout& layout;
+    scpp_ir::buffer_header rows;
+public:
+    explicit capture_table(const void* provider)
+        : layout(*static_cast<const scpp_ir::sequence_layout*>(provider)) {
+        if (layout.width != sizeof(rows) || layout.alignment != alignof(scpp_ir::buffer_header)
+                || !layout.move || !layout.destroy) scpp_ir::buffer_failure(3);
+    }
+    capture_table(const capture_table&) = delete;
+    ~capture_table() { scpp_ir::buffer_drop(layout, rows); }
+    void append(scpp::sdk_detail::string_rows row) {
+        if (rows.live == rows.limit) {
+            if (rows.live == UINT32_MAX) scpp_ir::buffer_failure(3);
+            scpp_ir::buffer_grow(layout, rows, std::min<uint64_t>(UINT32_MAX, uint64_t(rows.live) * 2 + 1));
+        }
+        scpp_ir::buffer_append(layout, rows, &row.storage(), &layout);
+    }
+    void publish(void* out, bool success) {
+        if (!success) scpp_ir::buffer_shrink(layout, rows, 0);
+        scpp_ir::buffer_replace(layout, *static_cast<scpp_ir::buffer_header*>(out), rows);
+    }
+};
+
+void make_table(void* present, void* output, const void* pattern, const void* subject, scpp::int64 offset,
+                const void* layout, scpp::regex::matrix_order order) {
+    capture_table rows(layout);
+    auto result = scpp::regex::numbered_matrix<scpp::sdk_detail::string_rows>(
+        input_text(pattern), input_text(subject), offset, order, rows);
+    if (result.has_value()) rows.publish(output, true);
+    *static_cast<scpp::int64*>(present) = result.has_value();
+}
+}
+
+extern "C" void scpp_regex_rows(void* present, void* output, void*, const void* pattern, const void* subject,
+    scpp::int64 offset, const void* layout) {
+    make_table(present, output, pattern, subject, offset, layout, scpp::regex::matrix_order::rows);
+}
+
+extern "C" void scpp_regex_columns(void* present, void* output, void*, const void* pattern, const void* subject,
+    scpp::int64 offset, const void* layout) {
+    make_table(present, output, pattern, subject, offset, layout, scpp::regex::matrix_order::observed_columns);
+}
+
+extern "C" void scpp_regex_matrix(void* present, void* payload, const void* pattern, const void* subject,
+    void* output, scpp::int64 flags, scpp::int64 offset, const void* layout) {
+    validate_match_flags(flags, true);
+    capture_table rows(layout);
+    auto result = scpp::regex::numbered_matrix<scpp::sdk_detail::string_rows>(input_text(pattern), input_text(subject),
+        offset, flags == 2 ? scpp::regex::matrix_order::rows : scpp::regex::matrix_order::declared_columns, rows);
+    rows.publish(output, result.has_value());
+    *static_cast<scpp::int64*>(payload) = result.has_value() ? result.value() : 0;
+    *static_cast<scpp::int64*>(present) = result.has_value();
+}

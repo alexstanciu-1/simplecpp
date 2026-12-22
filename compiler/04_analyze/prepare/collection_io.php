@@ -12,6 +12,11 @@ enum collection_abi
 	case scan;
 	case match_row;
 	case capture_row;
+	case capture_matrix;
+	case capture_rows;
+	case capture_columns;
+	case match_rows;
+	case match_columns;
 	case split_rows;
 	case filter_rows;
 	case grep_rows;
@@ -46,6 +51,28 @@ enum collection_abi
 		if ($result->result_protocol()?->payload_type === $vector && $params === [$text] && $fn->required_parameters === 1
 			&& in_array($result->family, ['result', 'result_or_false'], true)) {
 			return self::scan;
+		}
+		if ($fn->required_module === 'runtime-regex') {
+			$integer = type_int64::instance();
+			$rows = $result->result_protocol()?->payload_type;
+			if ($rows instanceof vector_type_definition && $rows->element_type === $vector
+				&& $result->family === 'result_or_false' && $params === [$text, $text, $integer] && $fn->required_parameters === 2) {
+				return match ($fn->name()) {
+					'regex_match_all' => self::match_rows,
+					'regex_match_all_pattern_order' => self::match_columns,
+					default => throw new \RuntimeException('Unknown nested match producer'),
+				};
+			}
+			$rows = $params[2] ?? null;
+			if ($result === type_result_or_false_int64::instance() && $fn->required_parameters === 3 && $fn->is_reference(2)
+				&& $rows instanceof vector_type_definition && $rows->element_type === $vector && $params[0] === $text && $params[1] === $text) {
+				if (array_slice($params, 3) === [$integer, $integer]) return self::capture_matrix;
+				if (array_slice($params, 3) === [$integer]) return match ($fn->name()) {
+					'preg_match_all_set_order' => self::capture_rows,
+					'preg_match_all_pattern_order' => self::capture_columns,
+					default => throw new \RuntimeException('Unknown nested capture order'),
+				};
+			}
 		}
 		if ($fn->required_module === 'runtime-regex' && $result === type_result_or_false_int64::instance()
 			&& $fn->required_parameters === 3 && $fn->is_reference(2)
@@ -155,6 +182,8 @@ final class Collection_IO extends runtime_function
 			if (!$variants) throw new \RuntimeException('Invalid collection ABI operation');
 			foreach ($variants as $variant) {
 				$abi = collection_abi::signature($variant);
+				// Explicit row or column order becomes a flag before the native call.
+				if ($abi === collection_abi::capture_rows || $abi === collection_abi::capture_columns) $abi = collection_abi::capture_matrix;
 				if (($signatures[$symbol] ?? $abi) !== $abi || ($operations[$variant->symbol] ?? $symbol) !== $symbol) {
 					throw new \RuntimeException('Incompatible collection ABI signature');
 				}

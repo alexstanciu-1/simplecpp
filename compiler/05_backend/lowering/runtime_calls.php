@@ -104,13 +104,14 @@ trait Lowered_Runtime_Calls
 	use Lowered_Native_Fields, Lowered_Native_Values, Lowered_Collection_Algorithms;
 
 	/** SDK validation proves that the list record consists of one compact field. */
-	private function collection_prefix(scalar_place $owner): scalar_place
+	private function collection_prefix(scalar_place $owner, ?record_type_definition $type = null): scalar_place
 	{
 		$layout = $this->function->layouts[$owner->type];
 		$field = array_key_first($layout->fields);
+		$element = $type?->application->arguments[0] ?? type_string::instance();
 		if (count($layout->fields) !== 1 || $layout->fields[$field] !== 'sequence'
-			|| $layout->buffer_slot($field) !== compact_buffer::slot(type_string::instance())) {
-			throw new \LogicException('Expected one compact string buffer at the SDK boundary');
+			|| $layout->buffer_slot($field) !== compact_buffer::slot($element)) {
+			throw new \LogicException('Expected one compact buffer at the SDK boundary');
 		}
 		return $this->function->field($owner, $field);
 	}
@@ -208,7 +209,7 @@ trait Lowered_Runtime_Calls
 			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {
 				if ($fn->is_reference($slot)) {
 					// Reference binding selected a stable owner. Later arguments can replace its contents.
-					$args[$slot] = new lowered_runtime_argument('sequence_ref', $this->collection_prefix($this->reference($argument)));
+					$args[$slot] = new lowered_runtime_argument('sequence_ref', $this->collection_prefix($this->reference($argument), $type));
 					continue;
 				}
 				$owner = ($site->conversion($i) & value_conversion::EXTRACT)
@@ -454,7 +455,7 @@ trait Lowered_Runtime_Calls
 	{
 		if ($fn->return_type_def()->result_protocol()?->payload_type instanceof record_type_definition) {
 			// A producer writes a fresh list and publishes its presence only on success.
-			if ($fn->abi === collection_abi::match_row) $args[2] ??= new lowered_runtime_argument('int', 0);
+			if (in_array($fn->abi, [collection_abi::match_row, collection_abi::match_rows, collection_abi::match_columns], true)) $args[2] ??= new lowered_runtime_argument('int', 0);
 			if ($fn->abi === collection_abi::split_rows) {
 				$args[2] ??= new lowered_runtime_argument('int', -1);
 				$args[3] ??= new lowered_runtime_argument('int', 0);
@@ -462,12 +463,25 @@ trait Lowered_Runtime_Calls
 			if ($fn->abi === collection_abi::filter_rows) $args[3] ??= new lowered_runtime_argument('int', -1);
 			$slot = $this->optional_record_parts($destination);
 			$destination = $slot->present;
-			$args = [new lowered_runtime_argument('sequence_ref', $this->collection_prefix($slot->payload)),
+			$prefix = $this->collection_prefix($slot->payload, $fn->return_type_def()->result_protocol()->payload_type);
+			if (in_array($fn->abi, [collection_abi::match_rows, collection_abi::match_columns], true)) {
+				$args[] = new lowered_runtime_argument('sequence_layout', $prefix->buffer);
+			}
+			$args = [new lowered_runtime_argument('sequence_ref', $prefix),
 				new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
 		}
-		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::capture_row, collection_abi::start_process, collection_abi::open_channel], true)) {
+		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::capture_row,
+			collection_abi::capture_matrix, collection_abi::capture_rows, collection_abi::capture_columns, collection_abi::start_process, collection_abi::open_channel], true)) {
 			// The providers distinguish omitted trailing text from an explicitly empty string.
-			$args = array_pad($args, count($fn->parameters), new lowered_runtime_argument($fn->abi === collection_abi::capture_row ? 'int' : 'omitted', 0));
+			$capturing = $fn->is_reference(2);
+			$args = array_pad($args, count($fn->parameters), new lowered_runtime_argument($capturing ? 'int' : 'omitted', 0));
+			if ($capturing && $fn->abi !== collection_abi::capture_row) {
+				if ($fn->abi !== collection_abi::capture_matrix) {
+					$args[4] = $args[3];
+					$args[3] = new lowered_runtime_argument('int', $fn->abi === collection_abi::capture_rows ? 2 : 1);
+				}
+				$args[] = new lowered_runtime_argument('sequence_layout', $args[2]->value->buffer);
+			}
 			if ($fn->return_type_def() === type_result_or_false_int64::instance()) {
 				array_unshift($args, new lowered_runtime_argument('payload_out', $this->function->field($destination, 'payload')));
 				$destination = $this->function->field($destination, 'present');

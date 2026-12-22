@@ -52,6 +52,7 @@ trait Cpp_Native_Abi
 			$args[] = match ($argument->kind) {
 				'int' => $value,
 				'omitted', 'omitted_out' => 'nullptr',
+				'sequence_layout' => '&' . self::buffer_layout($argument->value),
 				'sequence_ref' => "static_cast<scpp_ir::buffer_header*>(&($value))",
 				'error_out', 'payload_out' => "&($value)",
 				'sequence' => "static_cast<const scpp_ir::buffer_header*>(&($value))",
