@@ -7,32 +7,32 @@ function check_rewrite_rules(): int {
     $integerRules hash<string,int> = [9 => "/a/", 2 => "/b/"];
     $namedRules hash<string,string> = ["late" => "/a/", "early" => "/b/"];
     $changes = 1;
-    $rewritten = preg_replace($rules, $replacements, "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 151; }
+    take($rewritten, $valid) = preg_replace($rules, $replacements, "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 151; }
     $changes = 1;
-    $rewritten = preg_replace($rules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 152; }
+    take($rewritten, $valid) = preg_replace($rules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 152; }
     $changes = 1;
-    $rewritten = preg_replace($rules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 153; }
+    take($rewritten, $valid) = preg_replace($rules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 153; }
     $changes = 1;
-    $rewritten = preg_replace($integerRules, $replacements, "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 154; }
+    take($rewritten, $valid) = preg_replace($integerRules, $replacements, "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 154; }
     $changes = 1;
-    $rewritten = preg_replace($integerRules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 155; }
+    take($rewritten, $valid) = preg_replace($integerRules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 155; }
     $changes = 1;
-    $rewritten = preg_replace($integerRules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 156; }
+    take($rewritten, $valid) = preg_replace($integerRules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 156; }
     $changes = 1;
-    $rewritten = preg_replace($namedRules, $replacements, "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 157; }
+    take($rewritten, $valid) = preg_replace($namedRules, $replacements, "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 157; }
     $changes = 1;
-    $rewritten = preg_replace($namedRules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 158; }
+    take($rewritten, $valid) = preg_replace($namedRules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 158; }
     $changes = 1;
-    $rewritten = preg_replace($namedRules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
-    if ($rewritten !== "Za" || $changes !== 2) { return 159; }
+    take($rewritten, $valid) = preg_replace($namedRules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if (!$valid || $rewritten !== "Za" || $changes !== 2) { return 159; }
     $changes = 1;
     $rewritten = preg_filter($rules, $replacements, "aa", $changes, $changes);
     if ($rewritten !== "Za" || $changes !== 2) { return 160; }

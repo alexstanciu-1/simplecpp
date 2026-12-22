@@ -25,22 +25,22 @@ else { if (preg_jit_available()) { return 9; } }
 $row result_or_false<vector<string>> = regex_match("/(a)?(b)(z)?/", "xxb", -1);
 $v vector<string> = $row;
 if (count($v) !== 3 || $v[0] !== "b" || $v[1] !== "" || $v[2] !== "b") { return 10; }
-$row = regex_match("/[/", "B");
-if (isset($row)) { return 11; }
+$badRow result_or_false<vector<string>> = regex_match("/[/", "B");
+if (is_success($badRow)) { return 11; }
 take($v, $ok) = regex_match("/[/", "B");
 if ($ok || count($v) !== 3) { return 12; }
-$v = regex_match("/x/", "B");
-if (count($v) !== 0) { return 13; }
+take($v, $ok) = regex_match("/x/", "B");
+if (!$ok || count($v) !== 0) { return 13; }
 $input vector<string> = ["aa", "!", "ba"];
-$v = regex_grep("/a/", $input);
-if (count($v) !== 2 || $v[1] !== "ba") { return 14; }
-$v = regex_filter("/a/", "*", $input, 1);
-if (count($v) !== 2 || $v[0] !== "*a" || $v[1] !== "b*") { return 15; }
-$v = regex_split("/(,)/", ",a,b,", -1, 3);
-if (count($v) !== 5 || $v[0] !== "," || $v[3] !== "b") { return 16; }
+take($v, $ok) = regex_grep("/a/", $input);
+if (!$ok || count($v) !== 2 || $v[1] !== "ba") { return 14; }
+take($v, $ok) = regex_filter("/a/", "*", $input, 1);
+if (!$ok || count($v) !== 2 || $v[0] !== "*a" || $v[1] !== "b*") { return 15; }
+take($v, $ok) = regex_split("/(,)/", ",a,b,", -1, 3);
+if (!$ok || count($v) !== 5 || $v[0] !== "," || $v[3] !== "b") { return 16; }
 $count int = 0;
-$v = preg_replace("/a/", "X", $input, 1, $count);
-if (count($v) !== 3 || $v[0] !== "Xa" || $v[1] !== "!" || $v[2] !== "bX" || $count !== 2) { return 17; }
+take($v, $ok) = preg_replace("/a/", "X", $input, 1, $count);
+if (!$ok || count($v) !== 3 || $v[0] !== "Xa" || $v[1] !== "!" || $v[2] !== "bX" || $count !== 2) { return 17; }
 if ($input[0] !== "aa") { return 18; }
 echo "|", $v[2], ":", $count;
 $status int = 0;
@@ -67,22 +67,22 @@ take($status, $ok) = preg_match("/(?<other>b)/", "ab", $named);
 if (!$ok || $status !== 1 || $named["other"] !== "b" || $named->has("tag") || $copy["tag"] !== "A\0B") { return 28; }
 $keys hash<string,int> = preg_grep("/^b/", $input);
 if (count($keys) !== 1 || !$keys->has(2) || $keys->has(0) || $keys[2] !== "ba") { return 29; }
-$keys = preg_filter("/a/", "Z", $input, 1, $count);
-if ($count !== 2 || count($keys) !== 2 || $keys->has(1) || $keys[0] !== "Za" || $keys[2] !== "bZ") { return 30; }
-$keys = preg_replace("/Z/", "!", $keys);
-if ($keys[2] !== "b!" || $keys[0] !== "!a") { return 31; }
-$keys = preg_filter("/b/", "B", $keys);
-if (count($keys) !== 1 || $keys[2] !== "B!") { return 32; }
-$copy = preg_replace("/B/", "b", $copy);
-if ($copy["tag"] !== "A\0b") { return 33; }
-$copy = preg_filter("/b/", "z", $copy);
-if ($copy["tag"] !== "A\0z") { return 34; }
+take($keys, $ok) = preg_filter("/a/", "Z", $input, 1, $count);
+if (!$ok || $count !== 2 || count($keys) !== 2 || $keys->has(1) || $keys[0] !== "Za" || $keys[2] !== "bZ") { return 30; }
+take($keys, $ok) = preg_replace("/Z/", "!", $keys);
+if (!$ok || $keys[2] !== "b!" || $keys[0] !== "!a") { return 31; }
+take($keys, $ok) = preg_filter("/b/", "B", $keys);
+if (!$ok || count($keys) !== 1 || $keys[2] !== "B!") { return 32; }
+take($copy, $ok) = preg_replace("/B/", "b", $copy);
+if (!$ok || $copy["tag"] !== "A\0b") { return 33; }
+take($copy, $ok) = preg_filter("/b/", "z", $copy);
+if (!$ok || $copy["tag"] !== "A\0z") { return 34; }
 $rows vector<vector<string>> = regex_match_all("/(a)?b/", "bab");
 $captureRow vector<string> = $rows[1];
 if (count($rows) !== 2 || $captureRow[0] !== "ab" || $captureRow[1] !== "a") { return 35; }
-$rows = regex_match_all_pattern_order("/(a)?b/", "bab");
+take($rows, $ok) = regex_match_all_pattern_order("/(a)?b/", "bab");
 $captureRow = $rows[1];
-if ($captureRow[0] !== "" || $captureRow[1] !== "a") { return 36; }
+if (!$ok || $captureRow[0] !== "" || $captureRow[1] !== "a") { return 36; }
 $namedRows vector<hash<string,string>> = regex_match_all_named("/(?<tag>a)/", "aa");
 $named = $namedRows[0];
 if (count($namedRows) !== 2 || $named["tag"] !== "a") { return 37; }
@@ -129,14 +129,14 @@ $piece = $pieces[2];
 if ($piece->text !== "A\0B" || $piece->byte_offset !== 3 || $pieces[4]->text !== "" || $pieces[4]->byte_offset !== 7) { return 53; }
 take($pieces, $ok) = preg_split_offsets("/[/", "bad");
 if ($ok || count($pieces) !== 5) { return 54; }
-$pieces = preg_split_offsets("/,/", "");
-if (count($pieces) !== 1 || $piece->text !== "A\0B") { return 55; }
-if (!isset($selected)) { return 56; }
+take($pieces, $ok) = preg_split_offsets("/,/", "");
+if (!$ok || count($pieces) !== 1 || $piece->text !== "A\0B") { return 55; }
+if (!is_success($selected)) { return 56; }
 take($kept, $ok) = $selected;
 if (!$ok || (string)$kept[4] !== "126") { return 57; }
-$selected = preg_grep("/[/", $entries);
-take($kept, $ok) = $selected;
-if ($ok || isset($selected) || (string)$kept[4] !== "126") { return 58; }
+$badSelection result_or_false<mixed> = preg_grep("/[/", $entries);
+take($kept, $ok) = $badSelection;
+if ($ok || is_success($badSelection) || (string)$kept[4] !== "126") { return 58; }
 $optionalPattern string = "/(?<pre>x)?(?<empty>)(é)(?<tail>z)?/u";
 $capturesNumberedOffset vector<regex_offset_capture> = [];
 take($status, $ok) = preg_match($optionalPattern, "αé", $capturesNumberedOffset, PREG_OFFSET_CAPTURE, 2);
@@ -314,7 +314,7 @@ if (cli_argc() > 2) {
     finally { echo "|empty-invoked"; }
 }
 if (cli_argc() > 1) {
-    try { $input = regex_match("/[/", "bad"); }
+    try { $checked vector<string> = regex_match("/[/", "bad"); $input = $checked; }
     finally { echo "|retained:", $input[0]; }
 }
 return 0;
