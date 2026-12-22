@@ -32,12 +32,20 @@ function publish_boxes(string $dir, string $root): array
     $plan['cli_helpers'] = array_intersect_key($plan['cli_helpers'], ['mixed_arguments'=>true]);
     $files['src/runtime.cpp'] = '';
     \Scpp\Api\renderCliHelpers($plan, $files);
+    // Typed overloads consume SDK list/map projections in collection_io.cpp. Generate only the boxed table walk.
+    $plan['query_builder']['inputs'] = array_filter($plan['query_builder']['inputs'], static fn(array $shape): bool => !$shape);
+    $plan['query_builder']['includes'] = ['scpp/mixed.hpp', $plan['carriers_header']];
+    \Scpp\Api\renderQueryBuilder($plan, $files);
+    Library_Build::write("$dir/http_build_query.cpp", $files['src/http_build_query.cpp']);
+    $files['public/scpp/php/parse_str.hpp'] = file_get_contents("$root/runtime/generated/public/scpp/php/parse_str.hpp");
     foreach (Sdk_Text::BOXED_HEADERS as $path) {
         Library_Build::write("$dir/$path", $files["public/$path"]);
     }
     Library_Build::write("$dir/boxed.cpp", $files['src/boxed.cpp']);
     return [
         'boxed.o'=>'boxed.cpp',
+        'http_build_query.o'=>'http_build_query.cpp',
+        'parse_str.o'=>"$root/runtime/src/boxed/parse_str.cpp",
         'boxed_value.o'=>"$root/runtime/src/boxed/boxed_value.cpp",
         'boxed_conversion.o'=>"$root/runtime/src/boxed/boxed_conversion.cpp",
         'packed_key.o'=>"$root/runtime/src/hash/packed_key.cpp",

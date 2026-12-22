@@ -6,10 +6,11 @@ import tempfile
 
 from census import census
 from fields import clients, observe
-from run import run, TARGETS
+from run import ROOT, run, TARGETS
 
 
-BODY = r'''
+BODY = (ROOT/'compiler/tests/fixtures/lowered_ir/runtime_module/predicates.phs').read_text() + r'''
+if (check_predicates() !== 0) { return 61; }
 data struct Packet { public vector<string> $words; }
 function once():vector<int> {echo "!"; return [3,5];}
 $ints vector<int> = [2,3];
@@ -31,6 +32,21 @@ echo (string)($l.$r);
 $x dynamic=3;
 $y dynamic=4;
 echo (int)($x+$y);
+$point Point={id:12};
+$points vector<Point> = [$point];
+$pointBox mixed=(mixed)$points;
+echo (int)$pointBox[0]["id"];
+$empty vector<int> = [];
+$emptyBox mixed=(mixed)$empty;
+echo count($emptyBox);
+$shared dynamic=$b;
+$copy mixed=$a;
+$shared[0]=42;
+$copy[0]=11;
+echo (int)$b[0],(int)$a[0];
+$number mixed=1234.125;
+$whole dynamic=5678;
+if (number_format($number,2,".",",") !== "1,234.13" || number_format($whole) !== "5,678") { return 62; }
 var_dump($s);
 var_dump($t);
 '''

@@ -19,6 +19,7 @@ from run import FLAGS, ROOT, TARGETS, run
 # Keep the admission set explicit. The SDK must neither drop an overload nor
 # widen it to every collection whose elements happen to be Stringable.
 QUERIES = {
+    'table': ('mixed', '[7 => "a b", "label" => 17]', '7=a+b&label=17'),
     'numbers': ('vector<int>', '[17,-8]', '0=17&1=-8'),
     'flags': ('vector<bool>', '[true,false]', '0=1&1=0'),
     'floats': ('vector<float>', '[1.25,-0.5]', '0=1.25&1=-0.5'),
@@ -79,6 +80,18 @@ $map_optional ?hash<string,string> = ["k"=>"item"];
 echo implode(",", $optional), ":", http_build_query($optional), ":", http_build_query($numbers_optional), "\n";
 echo implode(",", $map_optional), ":", http_build_query($map_optional), "\n";
 echo is_array($labels),is_array($names),is_string($ints),is_array(explode(",", "a,b")), "\n";
+$table["tags"]=(mixed)$labels;
+$table["present"]=true;
+$table["empty"]=null;
+echo http_build_query($table, "q", ";", PHP_QUERY_RFC3986), "\n";
+parse_str("x%5B%5D=a+b&x%5B%5D=A%00B&1=one&v=old&v=new", $table);
+echo http_build_query($table), "\n";
+try {
+    parse_str("ok=new&a[-1]=x", $table);
+    return 32;
+} catch (Exception $failure) { echo http_build_query($table,"n"), "\n"; }
+parse_str("", $table);
+if (count($table) !== 0) { return 33; }
 $edit vector<int> = [17,-8];
 echo http_build_query($edit), "\n";
 '''
@@ -138,6 +151,8 @@ def main():
     expected, edited = references[0]
     for _, _, anchor in QUERIES.values():
         assert anchor.encode() in expected[1].splitlines(), anchor
+    assert b'q7=a%20b;label=17;tags%5B0%5D=two%20words;tags%5B1%5D=a%2Bb~%25;tags%5B2%5D=;tags%5B3%5D=%C3%A9%00;present=1\n' in expected[1]
+    assert b'x%5B0%5D=a+b&x%5B1%5D=A%00B&1=one&v=new\nx%5B0%5D=a+b&x%5B1%5D=A%00B&n1=one&v=new\n' in expected[1]
     assert b'ABCDn0=2;n1=3\nEFa|b\n' in expected[1], expected
     assert b'AXcaught\nXcaught\n' in expected[1], expected
     assert b'%C3%BF%20~%00=%C3%AB%2F%3F%26%3D%00' in expected[1], expected
@@ -167,7 +182,7 @@ def main():
         for body, error in INVALID:
             client.build('queries', body, error=error)
         verify('queries', original, expected)
-        print(client.name, '9 queries, 2 joins, effects, edits and', len(INVALID), 'rejections passed', flush=True)
+        print(client.name, '10 queries, 2 joins, effects, edits and', len(INVALID), 'rejections passed', flush=True)
 
 
 if __name__ == '__main__':
