@@ -154,6 +154,7 @@ final class Element_Contract
 		if ($call->name === 'remove') $this->removal = true;
 		if (in_array($call->name, ['has', 'remove'], true)) return count($args) === 1 && $this->index($args[0], $receiver);
 		if ($receiver instanceof buffer_type_definition) {
+			if ($this->record && $call->runtime_binding()?->is_reference(0)) $this->record->write_receiver();
 			if (in_array($call->name, ['capacity', 'initialized_count'], true)) {
 				if (!$receiver->inline) return !$args;
 				if ($this->record) return !$args && $this->record->require_buffer($receiver->element_type, $this->binders);
@@ -212,6 +213,9 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if (($s instanceof ast_index_assignment || $s instanceof ast_append_statement) && $s->collection_call) {
+			return $this->expression($s->collection_call);
+		}
 		if ($this->vector_output) {
 			if ($s::class === ast_local_declaration::class && $s->type_def() === $this->vector_output) {
 				++$this->slots;
@@ -324,6 +328,8 @@ final class Element_Contract
 		}
 		// Prepared loop transfers and fixed scalar locals use the ordinary control-flow and storage paths.
 		if ($s instanceof ast_loop_transfer) return true;
+		// Nested statements were checked individually by ordinary preparation.
+		if ($this->record && $s instanceof ast_try_statement && !$s->handlers) return true;
 		if ($this->record && ($s::class === ast_local_declaration::class || $s::class === ast_assignment_statement::class)) {
 			$local = $s instanceof ast_local_declaration ? $s : $s->local_def();
 			if ($local instanceof ast_local_declaration && in_array($local->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
@@ -389,6 +395,9 @@ final class Element_Contract
 	private function expression(ast_expression $value): bool
 	{
 		++$this->cost;
+		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call) {
+			return $this->expression($value->collection_call);
+		}
 		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding()) instanceof ast_parameter_declaration) {
 			$type = $callback->type_def();
 			if (!$type instanceof callback_type_definition || count($value->arguments) !== 1 || $this->record) return false;

@@ -231,7 +231,7 @@ final class Shared_Generics
 			}
 			if (isset($active[$name]) && $mapping !== $active[$name]) return null;
 			if (isset($pending[$name]) || isset($this->plans[$name])) continue;
-			if ($fn instanceof library_generic) {
+			if ($fn instanceof library_generic || ($fn->generic_method_origin && $fn->parent->generic_origin->installed)) {
 				$this->plans[$name] = $summary;
 				continue;
 			}
@@ -282,7 +282,7 @@ final class Shared_Generics
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
 		if ($binding instanceof ast_function_declaration) {
 			if (!$root->record?->supplies($binding, $root->uses)) return null;
-		} elseif ($root->record || ($binding && !$binding->supplies($root))) return null;
+		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return null;
 		$this->plans += $pending;
 		$this->owners += $owners;
 		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = true;

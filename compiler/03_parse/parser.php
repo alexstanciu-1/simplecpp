@@ -223,6 +223,13 @@ final class Parser
 				$this->lexical = $collector = new Body_Collection($root->scope, $parameters);
 				continue;
 			}
+			$export_record = $word === 'export' && isset($this->cursor->tokens->tokens[$this->cursor->position() + 1])
+				&& $this->cursor->tokens->text_at($this->cursor->position() + 1) === 'data';
+			if ($export_record) {
+				if ($root->type_availability->library === null) throw new diagnostic($source, $this->cursor->offset(), 'Expected a library module for export');
+				$this->cursor->take(token_kind::identifier, 'export');
+				$word = 'data';
+			}
 			$record_modifier = ($word === 'data' || ($word === 'readonly' && $this->cursor->tokens->source->flavor === flavor::php))
 				&& isset($this->cursor->tokens->tokens[$this->cursor->position() + 1])
 				&& in_array($this->cursor->tokens->text_at($this->cursor->position() + 1), ['class', 'struct', 'abstract', 'final', 'readonly', 'data', 'interface', 'trait'], true);
@@ -235,6 +242,10 @@ final class Parser
 					'global' => Global_Syntax::read($this),
 				};
 				$node->attach($root);
+				if ($export_record) {
+					if (!$node instanceof ast_generic_record_declaration) throw new diagnostic($source, $node->byte_start(), 'Expected generic data struct export');
+					$node->mark_exported();
+				}
 				if ($attributes) $this->attach_attributes($node, $attributes);
 				if ($node instanceof ast_trait_declaration) {
 					$context = $root->trait_context ??= new trait_file_context();
@@ -1347,6 +1358,9 @@ final class Parser
 		$args = $this->arguments(allow_labels: true, allow_unpack: true);
 		if ($args->labels !== []) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked);
 		if ($args->unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
+		if (!$receiver && $name === '__scpp_key_equal' && count($args->operands) === 2 && $qualifier === call_qualifier::ordinary) {
+			return new ast_key_equivalence($args->operands[0], binary_operator::identical, $args->operands[1]);
+		}
 		return new ast_call_expression($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
 	}
 

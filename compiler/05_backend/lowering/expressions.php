@@ -119,6 +119,12 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value instanceof ast_collection_position) return $this->locals[spl_object_id($value)];
+		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call) {
+			$size = $this->value($value->collection_call);
+			return $value instanceof ast_call_expression && $value->cardinality === collection_cardinality::empty
+				? $this->function->define(scalar_opcode::is_zero, [$size]) : $size;
+		}
 		if ($this->function->signature->shared?->record && ($value instanceof ast_field_expression
 			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration))
 			&& in_array($value->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
@@ -151,6 +157,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_binary_expression && $value->numeric_execution !== null) {
 			return $value->numeric_execution === numeric_execution::predicate ? $this->truth_word($value) : $this->numeric_binary($value);
 		}
+		if ($value instanceof ast_isset_expression && $value->indexed_entry?->collection_call) return $this->value($value->indexed_entry->collection_call);
 		if ($value instanceof ast_isset_expression && $value->success_query) return $this->observe_success($value->operand);
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {
 			return $this->function->load($this->payload_enum_value($value->payload_case, null));

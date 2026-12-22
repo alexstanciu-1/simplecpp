@@ -603,6 +603,8 @@ trait Scalar_Calls
 	private function deliver_element(scalar_signature $signature, array $ordered, ?scalar_place $destination): string
 	{
 		if ($signature->managed_output) {
+			// A shared declaration can deliver into a different fresh slot at every call.
+			$signature = clone $signature;
 			$fresh = $this->function->place($signature->output);
 			$signature->construct_into($fresh);
 			$this->function->define(scalar_opcode::call, $ordered, $signature, $fresh);

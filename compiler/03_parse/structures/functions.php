@@ -259,6 +259,8 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 /** A named invocation owns arguments and their conversion facts; example: identity("hello"). */
 class ast_call_expression extends ast_invocation_expression implements ast_member_site, prepared_call_target
 {
+	use prepared_collection_site;
+
 	use indirect_call_target;
 
 	/** PROPERTIES */
@@ -509,6 +511,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	/** Clear invocation binding, dispatch and conversions together after invalidation. */
 	public function reset_preparation(): void
 	{
+		$this->collection_call = null;
 		parent::reset_preparation();
 		$this->function_symbol = null;
 		$this->payload_case = null;
@@ -537,6 +540,15 @@ final class ast_job_repetition extends ast_call_expression
 	public function __construct(ast_expression $bound, ast_expression $workers)
 	{
 		parent::__construct($bound->start, $workers->end, 'each', null, [$bound, $workers]);
+	}
+}
+
+/** Prepared view of an operation on a statically conforming receiver. */
+final class ast_collection_call extends ast_call_expression
+{
+	/** Original syntax retains ownership of both receiver and arguments. @param list<ast_expression> $arguments */
+	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
+	{
 	}
 }
 

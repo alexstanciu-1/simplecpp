@@ -112,6 +112,8 @@ enum byte_index_access
 /** Value-copy indexed read, e.g. values[0]; owns its receiver and index, never represents mutable element storage. */
 class ast_index_expression extends ast_index_path implements boxed_key_site, ast_chain_site
 {
+	use prepared_collection_site;
+
 	/** PROPERTIES */
 	/** Native owning receiver expression. */
 	public private(set) ast_expression $receiver;
@@ -137,6 +139,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	/** METHODS */
 	public function reset_preparation(): void
 	{
+		$this->collection_call = null;
 		parent::reset_preparation();
 		$this->coalescing_lookup = null;
 		$this->byte_access = null;
@@ -220,6 +223,8 @@ final class ast_computed_member_read extends ast_index_expression
 /** Append statement, e.g. values[] = 8; owns operands and caches the approved element conversion. */
 final class ast_append_statement extends ast_statement
 {
+	use prepared_collection_site;
+
 	/** PROPERTIES */
 	/** Native owning receiver; preparation requires a writable local, field or indexed local path. */
 	public private(set) ast_index_path $receiver;
@@ -256,6 +261,7 @@ final class ast_append_statement extends ast_statement
 
 	public function reset_preparation(): void
 	{
+		$this->collection_call = null;
 		$this->conversion = null;
 		$this->prepared_root = null;
 	}
@@ -264,6 +270,8 @@ final class ast_append_statement extends ast_statement
 /** Keyed store, e.g. values["count"] = 8; owns syntax and retains the approved value conversion. */
 class ast_index_assignment extends ast_statement implements boxed_key_site
 {
+	use prepared_collection_site;
+
 	/** PROPERTIES */
 	/** Native owning writable storage expression. */
 	public private(set) ast_index_path $receiver;
@@ -306,6 +314,7 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 
 	public function reset_preparation(): void
 	{
+		$this->collection_call = null;
 		$this->conversion = null;
 		$this->prepared_root = null;
 		$this->byte_access = null;

@@ -401,7 +401,7 @@ final class scalar_signature
 		foreach ($fn->shared_body->parameters as $i => $parameter) {
 			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
 			$type = $fn->parameters[$i]->type_def();
-			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type))
+			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && !generic_call_binding::buffer_record($type))
 				$physical->input_members[$i] = current($type->declaration->fields)->short_name;
 		}
 		$this->projected = $physical;
@@ -500,7 +500,7 @@ final class scalar_signature
 		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return $kind;
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return $owner->value;
 		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
-			if ($this->shared->storage_only) {
+			if ($this->shared->storage_only || generic_call_binding::buffer_record($type)) {
 				$kind = 'r_' . Lowered_Declarations::symbol($type->declaration->name());
 				if ($result) {
 					$this->managed_output = true;

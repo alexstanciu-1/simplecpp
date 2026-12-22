@@ -138,6 +138,10 @@ final class Incremental_Frontend
 			if ($previous !== null) {
 				$candidate->dependency_watches = $previous->dependency_watches;
 			}
+			if ($candidate->type_availability->records) {
+				$candidate->library_headers = $previous?->library_headers ?? Library_Record::collect($candidate);
+				if (!$previous) $changed += $candidate->library_headers;
+			}
 			$candidate->scope = Symbol_Publication::changes($changed, $retired, $previous?->scope ?? new scope(), $candidate->dependency_watches);
 			Source_Frontend::prepare_core_interfaces($candidate->scope, $changed);
 			// Publication has succeeded; only now adopt the live queue and replace source-owned membership.

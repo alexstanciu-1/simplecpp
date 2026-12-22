@@ -19,8 +19,22 @@ final class record_projection
 	public private(set) array $tables = [];
 	/** @var array<int|string,int|string> Map declared vector parameters and receiver fields to their element binders. */
 	private array $vectors = [];
+	public private(set) bool $mutates_receiver = false;
 
 	/** METHODS */
+	public function write_receiver(): void
+	{
+		$this->mutates_receiver = true;
+	}
+
+	/** @return array<string,mixed> Only physical evidence, never expressions or source objects. */
+	public function interface_data(): array
+	{
+		$providers = [];
+		foreach ($this->providers as $name => [$slot, $kind]) $providers[$name] = [$slot, $kind->name];
+		return ['mutates_receiver'=>$this->mutates_receiver, 'places'=>$this->places, 'providers'=>$providers, 'vectors'=>$this->vectors, 'exact'=>$this->exact];
+	}
+
 	/** Select only the receiver and input fields actually read by the prepared operations. */
 	public function read(ast_expression $base, ?string $field = null): void
 	{
@@ -41,7 +55,7 @@ final class record_projection
 
 	public function demand_count(): int
 	{
-		return count($this->providers) + count($this->exact);
+		return count($this->providers) + count($this->exact) + (int)$this->mutates_receiver;
 	}
 
 	/** Loop bodies may be prepared before their enclosing traversal is observed. */
@@ -154,6 +168,7 @@ final class record_projection
 	/** A shared caller can forward only the providers available in its own convention. */
 	public function forwards(shared_generic_plan $child, generic_call_edge $edge): bool
 	{
+		if ($edge->same_receiver && $child->record?->mutates_receiver) $this->write_receiver();
 		foreach ($child->record?->exact ?? [] as $slot => $_) {
 			$parent = $edge->arguments[$slot] ?? null;
 			if (is_int($parent)) $this->exact[$parent] = true;
@@ -202,7 +217,7 @@ final class record_projection
 				if (!generic_call_binding::table_policy($type)) return false;
 			} elseif ($kind === generic_projection::equality) {
 				if (!generic_call_binding::equality_provider($type)) return false;
-			} elseif (!generic_call_binding::element_provider($type)) return false;
+			} elseif (!generic_call_binding::element_provider($type) && !generic_call_binding::buffer_record($type)) return false;
 		}
 		foreach ($this->vectors as $i => $slot) {
 			if (is_string($i) && str_contains($i, '/')) {
@@ -210,12 +225,30 @@ final class record_projection
 				$type = $header->parameters[(int)$parameter]->type_def()->declaration->fields[$field]->type_def();
 			} else $type = is_int($i) ? $header->parameters[$i]->type_def() : $header->parent->fields[$i]->type_def();
 			if (!vector_storage_kind::of($type)) return false;
+			if ($type instanceof buffer_type_definition && generic_call_binding::buffer_record($type->element_type)) continue;
 			if (!generic_call_binding::vector_operations($type->element_type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}
 		return true;
 	}
 
 	/** STATIC METHODS */
+	/** @param array<string,mixed> $data */
+	public static function installed(array $data): self
+	{
+		$p = new self();
+		$p->mutates_receiver = $data['mutates_receiver'];
+		$p->places = $data['places'];
+		$p->vectors = $data['vectors'];
+		$p->exact = $data['exact'];
+		$kinds = array_column(generic_projection::cases(), null, 'name');
+		foreach ($data['providers'] as $name => [$slot, $kind]) {
+			if (!isset($kinds[$kind]) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $name))
+				throw new \RuntimeException('Invalid member projection');
+			$p->providers[$name] = [$slot, $kinds[$kind]];
+		}
+		return $p;
+	}
+
 	/** Select independently projected places when a single collection receiver cannot describe the inputs. */
 	public static function applies(ast_function_declaration $fn): bool
 	{

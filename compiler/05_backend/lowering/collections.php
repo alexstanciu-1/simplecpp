@@ -1053,6 +1053,47 @@ trait Lowered_Collections
 	}
 
 	/** Lower indexed traversal while preserving its transfer destinations. */
+	private function iteration_result(ast_produced_binding $binding, ast_call_expression $call): void
+	{
+		$type = $binding->type_def();
+		$id = spl_object_id($binding);
+		if ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
+		elseif ($type instanceof record_type_definition) $this->locals[$id] = $this->record_source($call);
+		else $this->initialize($binding, $this->value($call));
+	}
+
+	/** Cap visits at the initial count and recheck the live prefix after each body. */
+	private function collection_loop(ast_foreach_statement $s): void
+	{
+		$limit = $this->value($s->limit_call);
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		$id = spl_object_id($s);
+		$test = $this->continues[$id] = $this->label('next');
+		$check = $this->label('live_size');
+		$body = $this->label('item');
+		$end = $this->breaks[$id] = $this->label('exhausted');
+		$this->function->instructions[] = $test;
+		$index = $this->function->load($position);
+		$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $end);
+		$this->function->instructions[] = $check;
+		$this->function->instructions[] = new lowered_branch('slt', $index, $this->value($s->limit_call), $body, $end);
+		$this->function->instructions[] = $body;
+		$this->scoped(function () use ($s, $index, $position) {
+			$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
+			if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
+			if ($s->key_call) $this->iteration_result($s->key, $s->key_call);
+			elseif ($s->key) $this->initialize($s->key, $index);
+			$this->iteration_result($s->value, $s->item_call);
+			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+			$this->block_statements($s->body);
+		});
+		$this->jump($test);
+		$this->function->instructions[] = $end;
+		unset($this->breaks[$id], $this->continues[$id]);
+	}
+
+	/** Lower indexed traversal while preserving its transfer destinations. */
 	private function scalar_vector_loop(ast_foreach_statement $s, string|scalar_place $source, ?\Closure $select = null): void
 	{
 		if ($s->keys_only || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);

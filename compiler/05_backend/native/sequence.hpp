@@ -1,5 +1,8 @@
 #ifndef SCPP_IR_SEQUENCE_HPP
 #define SCPP_IR_SEQUENCE_HPP
+#if __has_include(<scpp/detail/buffer_boot.hpp>)
+#include <scpp/detail/buffer_boot.hpp>
+#else
 #include <scpp/detail/vector_application_storage.hpp>
 #include <scpp/vectors.hpp>
 #include <scpp/owner_access.hpp>
@@ -171,4 +174,5 @@ template<class T> inline void set_sequence(sequence& dst, scpp::int64 index, T v
     *reinterpret_cast<T*>(dst.slot(index, sizeof(T))) = static_cast<T&&>(value);
 }
 }
+#endif
 #endif

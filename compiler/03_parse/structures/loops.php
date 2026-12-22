@@ -120,7 +120,16 @@ final class ast_continue_statement extends ast_loop_transfer
 {
 }
 
-/** foreach (items as key => value) owns its source, produced bindings and braced body. */
+/** Compiler-owned index for a prepared traversal call. */
+final class ast_collection_position extends ast_expression
+{
+	public function prepare_position(): void
+	{
+		$this->settle_value(type_registry::integer(), null);
+	}
+}
+
+/** Traversal owns its source, produced bindings and braced body. */
 final class ast_foreach_statement extends ast_repeating_statement
 {
 	/** PROPERTIES */
@@ -132,6 +141,13 @@ final class ast_foreach_statement extends ast_repeating_statement
 	public private(set) scope $scope;
 
 	/** PREP FACTS */
+	/** Prepared fact: count, value and optional key calls for a static collection. */
+	public private(set) ?ast_collection_call $limit_call = null;
+	/** Prepared fact: value observation for the current position. */
+	public private(set) ?ast_collection_call $item_call = null;
+	/** Prepared fact: keyed traversal only. */
+	public private(set) ?ast_collection_call $key_call = null;
+
 	/** Prepared fact: non-owning existing local/parameter or this header's value; null until prepared. */
 	public ?ast_local_binding $destination = null;
 	/** Prepared fact: approved per-element assignment; null until prepared. */
@@ -153,4 +169,11 @@ final class ast_foreach_statement extends ast_repeating_statement
 		$this->attach_children([$body, $source, $key, $value]);
 	}
 
+	/** METHODS */
+	public function traversal(?ast_collection_call $limit, ?ast_collection_call $item, ?ast_collection_call $key): void
+	{
+		$this->limit_call = $limit;
+		$this->item_call = $item;
+		$this->key_call = $key;
+	}
 }

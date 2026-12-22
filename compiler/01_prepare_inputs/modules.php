@@ -38,6 +38,8 @@ final class compilation_session
 	public ?compilation_session $previous = null;
 	/** @var array<string,ast_file_node> Compiler-owned virtual companion sources. */
 	public array $companions /** array<string,ast_file_node> */ = [];
+	/** @var array<string,ast_file_node> Provider headers have independent invalidation from expression companions. */
+	public array $library_headers = [];
 	/** Published generator directory and its target at discovery time. */
 	public ?string $generated_directory = null;
 	public ?string $generated_target = null;
@@ -71,16 +73,21 @@ final class compilation_session
 	}
 
 	/** METHODS */
-	/** @param array<string,library_function|library_generic> $imports @param array<string,string> $providers */
-	public function configure_library(?string $owner, array $imports, array $providers = []): void
+	/** @param array<string,library_function|library_generic> $imports @param array<string,string> $providers @param array<string,array> $records */
+	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = []): void
 	{
 		$this->library_providers = $providers;
-		$this->type_availability = $this->type_availability->with_library($owner, $imports);
+		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records);
 	}
 
 	public function bind_value_abi(string $fingerprint): void
 	{
 		$this->value_abi = $fingerprint;
+	}
+
+	public function value_abi(): string
+	{
+		return $this->value_abi;
 	}
 
 	public function binding_digest(): string
@@ -139,7 +146,7 @@ final class compilation_session
 			}
 			$result[$key] = $source->ast ?? throw new \LogicException('Incomplete source frontend: ' . $key);
 		}
-		return $result + $this->companions;
+		return $result + $this->library_headers + $this->companions;
 	}
 }
 

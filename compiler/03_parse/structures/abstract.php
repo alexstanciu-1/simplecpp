@@ -3,6 +3,17 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Ordinary method selected for a syntax operation during preparation. */
+trait prepared_collection_site
+{
+	public private(set) ?ast_call_expression $collection_call = null;
+
+	public function select_collection_call(ast_call_expression $call): void
+	{
+		$this->collection_call = $call;
+	}
+}
+
 /** A contributed member observes its authored declaration for token and import lookup. */
 trait trait_member_origin
 {

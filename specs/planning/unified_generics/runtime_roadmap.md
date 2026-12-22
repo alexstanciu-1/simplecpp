@@ -17,11 +17,14 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 | A | Recover the parked experiment as reference, map runtime dependencies, qualify and implement safe fresh-slot append. | Reproducible reference, inventory and disposition for every provider family, alias and failure tests, both backends and repeated-growth measurements. Complete append before string work. |
 | B | Introduce the minimum safe buffer intrinsic using ordinary preparation, lowering and physical descriptors. | Empty, live and inactive storage, capacity checks, over-alignment, nontrivial copy, relocation, rollback and final release. Demonstrate recursive cleanup after escape. |
 | C | Migrate string storage and algorithms first. [C8 audit](string_c8_audit.md) and [C8A width results](string_c8a_results.md). | Preserve 24 bytes, 22 inline payload bytes, terminator, embedded zeros, borrowing, pinning and native calls. Compare allocations, compile and execution costs. |
-| D | Implement vector with ordinary authored generics and Element. | Nested vectors of records, strings and handles, indexed writes, traversal, growth, aliases, exceptions and shared implementation checks. |
-| E | Implement insertion-ordered hash with Element values and HashKey keys. | Nested vectors and hashes in both directions, key equality, missing entries, erase and reinsert, order and lifetime. |
-| F | Complete runtime migration and retire superseded publication paths. | Rebuild every module, validate consuming APIs and old diagnostics, inventory remaining concrete adapters and demonstrate no delivered generic depends on imported specialization lists. |
+| D | [Shared library and collection foundation](goal_d_results.md). | Verify bootstrap, source-free generic record methods, nested ownership, static contracts and the two mutation proofs. |
+| E | Implement vector with ordinary authored generics and Element. | Nested vectors of records, strings and handles, indexed writes, traversal, growth, aliases, exceptions and shared implementation checks. |
+| F | Implement insertion-ordered hash with Element values and HashKey keys. | Nested vectors and hashes in both directions, key equality, missing entries, erase and reinsert, order and lifetime. |
+| G | Complete runtime migration and retire superseded publication paths. | Rebuild every module, validate consuming APIs and old diagnostics, inventory remaining concrete adapters and demonstrate no delivered generic depends on imported specialization lists. |
 
 ## Current priority — language surface
+
+[Goal D audit](goal_d_audit.md) and [results](goal_d_results.md). Next is the authored list provider.
 
 Establish bootstrap, runtime preparation and loading, application compilation and lowering through working shared library calls. Exercise the same source behavior on both backends. Defer performance parity, probing strategy and sustained benchmarks until the vector and hash surfaces stabilize. Keep correctness, ownership and failure tests in the implementation loop.
 

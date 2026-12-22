@@ -732,6 +732,10 @@ final class Scalar_Llvm
 				continue;
 			}
 			if ($binding instanceof Llvm_Stored_Value) {
+				if ($binding->layout->sequence_elements) {
+					$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
+					$headers['compact_buffer'] ??= file_get_contents(__DIR__ . '/../native/compact_buffer.hpp');
+				}
 				$headers['stored_value'] ??= "#include <scpp/string/type.hpp>\n" . file_get_contents(__DIR__ . '/../native/stored_value.hpp');
 				if ($binding->layout->optional_payload !== null) $headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');

@@ -454,7 +454,8 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement instanceof ast_foreach_statement) {
-				$this->foreach_statement($statement);
+				if ($statement->item_call) $this->collection_loop($statement);
+				else $this->foreach_statement($statement);
 				continue;
 			}
 			if ($statement instanceof ast_assignment_statement && $statement->replacement === replacement_mode::unchanged) continue;
@@ -535,6 +536,10 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement instanceof ast_reset_statement) {
 				$this->reset_local($statement);
+				continue;
+			}
+			if (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement) && $statement->collection_call) {
+				$this->scoped_call_statement($statement->collection_call);
 				continue;
 			}
 			if (($statement::class === ast_index_assignment::class || $statement instanceof ast_append_statement)

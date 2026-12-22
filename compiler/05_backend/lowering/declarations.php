@@ -178,6 +178,7 @@ final class lowered_layout
 	/** Select a native sequence policy only when the complete member layout is known. */
 	public function native_sequence_element(): ?string
 	{
+		if ($this->fields && array_all(array_keys($this->fields), fn($field) => $this->buffer_slot($field) !== null)) return $this->name;
 		if (!in_array('string', $this->fields, true)) return $this->owner_element_type();
 		return array_diff($this->fields, ['string', ...self::DIRECT_WORDS]) ? null : $this->name;
 	}
@@ -726,7 +727,7 @@ final class Lowered_Declarations
 				if ($element instanceof record_type_definition) {
 					if ($element->declaration->kind !== record_kind::structure) Scalar_Lowering::unsupported($field);
 					$nested = $this->collect_layout($element, $layouts);
-					if ($nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
+					if (!($t instanceof buffer_type_definition && generic_call_binding::buffer_record($element)) && $nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
 						|| $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($field);
 					$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()
 						? new compact_buffer(compact_buffer::owner($t, $nested->name)) : $nested->name;

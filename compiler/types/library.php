@@ -46,9 +46,9 @@ final class library_package
 	public const array VALUE_ABIS = ['string' => type_registry::STRING_PROVIDER['fingerprint']];
 
 	/** CONSTRUCTOR */
-	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers */
+	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers @param array<string,array> $records */
 	private function __construct(public private(set) array $exports, public private(set) array $artifacts,
-		public private(set) array $providers)
+		public private(set) array $providers, public private(set) array $records)
 	{
 	}
 
@@ -69,7 +69,7 @@ final class library_package
 	}
 
 	/** Load without consulting the provider checkout or its private bindings. */
-	public static function load(string $root, string $name, string $digest): self
+	public static function load(string $root, string $name, string $digest, ?string $string_abi = null): self
 	{
 		if (!preg_match('/^[a-f0-9]{64}$/D', $digest)) throw new \RuntimeException("Invalid library generation: $name");
 		$bytes = @file_get_contents("$root/$digest/interface.json");
@@ -77,9 +77,9 @@ final class library_package
 		$meta = json_decode($bytes, true);
 		if (($meta['schema'] ?? null) !== 1 || $meta['module'] !== $name || $meta['target'] !== self::target()
 			|| empty($meta['archives']) || !is_array($meta['archives']) || !array_is_list($meta['archives'])
-			|| empty($meta['functions']) || !is_array($meta['functions'])) throw new \RuntimeException("Incompatible library: $name");
+			|| (empty($meta['functions']) && empty($meta['records'])) || !is_array($meta['functions'])) throw new \RuntimeException("Incompatible library: $name");
 		$required = array_key_exists('value_abis', $meta) ? $meta['value_abis'] : ['string' => self::LEGACY_STRING_ABI];
-		if ($required !== self::VALUE_ABIS) throw new \RuntimeException("Incompatible canonical value ABI: $name");
+		if ($required !== ['string'=>$string_abi ?? self::VALUE_ABIS['string']]) throw new \RuntimeException("Incompatible canonical value ABI: $name");
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
 			if (!is_string($key) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*(?:\\\\[a-zA-Z_][a-zA-Z_0-9]*)*$/D', $key)
@@ -118,6 +118,8 @@ final class library_package
 			}
 			$providers[$owner] = $generation;
 		}
-		return new self($exports, $artifacts, $providers);
+		$records = $meta['records'] ?? [];
+		if ($records) require_once __DIR__ . '/library_record.php';
+		return new self($exports, $artifacts, $providers, $records);
 	}
 }

@@ -185,6 +185,7 @@ final class Lowering_Publication
 						if ($abstract = $fn->shared_body) {
 							$plan = $abstract->shared_plan;
 							$signature->project_fields($plan, $fn);
+							if ($abstract->parent->generic_origin->installed) continue;
 							$unit->algorithms[$plan->name] = $plan;
 							$this->shared[$plan->name] = $abstract;
 							continue;

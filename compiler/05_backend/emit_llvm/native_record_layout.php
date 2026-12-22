@@ -28,7 +28,10 @@ final class Llvm_Native_Record_Layout
 	{
 		if (isset($rows[$name])) return;
 		$layout = $layouts[$name];
-		foreach ($layout->fields as $kind) if (isset($layouts[$kind])) self::collect($kind, $layouts, $rows);
+		foreach ($layout->fields as $field => $kind) {
+			if ($owner = $layout->buffer_slot($field)) $kind = compact_buffer::child($owner);
+			if (isset($layouts[$kind])) self::collect($kind, $layouts, $rows);
+		}
 		if ($layout->union_words !== 0) {
 			$rows[$name] = Cpp_Restricted_Union::declaration($layout, static fn(string $kind): string => self::member_type($kind, $layouts));
 			return;
@@ -36,7 +39,10 @@ final class Llvm_Native_Record_Layout
 		$text = "struct $name {\n";
 		foreach ($layout->fields as $field => $kind) {
 			$member = lowered_stored_value::NATIVE_MEMBERS[$kind] ?? null;
-			$type = self::member_type($kind, $layouts);
+			if ($owner = $layout->buffer_slot($field)) {
+				require_once __DIR__ . '/../emit_cpp/unit.php';
+				$type = Scalar_Cpp::owner_type($owner);
+			} else $type = self::member_type($kind, $layouts);
 			$member_name = str_starts_with($field, lowered_layout::COMPLETE) ? substr($field, 1) : 'f_' . $field;
 			$text .= "    $type $member_name;\n";
 			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.

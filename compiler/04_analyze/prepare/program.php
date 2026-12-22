@@ -124,7 +124,10 @@ final class Program_Preparation
 				if ($record instanceof ast_record_declaration) {
 					$record->definition->bind_layout((string) $key, $symbols->entry($record->symbol_key()), $dependencies);
 					if (!$record instanceof ast_generic_record_declaration) $layouts[] = $record->definition;
-					else $method_families[] = $record;
+					else {
+						if ($record->adoptions) Collection_Roles::bind($record, $record->adoptions, $record->source(), $record->byte_start());
+						$method_families[] = $record;
+					}
 				}
 			}
 		}
@@ -172,7 +175,14 @@ final class Program_Preparation
 				require_once __DIR__ . '/shared_generics.php';
 				$graph = new Shared_Generics($methods?->templates() ?? []);
 			}
-			foreach ($exports as $export) {
+			$roots = $exports;
+			foreach ($methods?->templates() ?? [] as $template) {
+				if ($template->parent->generic_origin->exported) {
+					$template->mark_exported();
+					$roots[] = $template;
+				}
+			}
+			foreach ($roots as $export) {
 				if (!$graph?->demand($export, $symbols, $export->dependency_source_key(), null)) {
 					throw new diagnostic($export->source(), $export->byte_start(), 'Unsupported generic export: ' . $export->name());
 				}

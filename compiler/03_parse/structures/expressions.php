@@ -389,6 +389,11 @@ class ast_binary_expression extends ast_expression
 	}
 }
 
+/** Key policy equality is distinct from general source equality. */
+final class ast_key_equivalence extends ast_binary_expression
+{
+}
+
 /** Its left operand is a non-owning link to the previous comparison's right operand. */
 final class ast_continued_comparison extends ast_binary_expression {
 }

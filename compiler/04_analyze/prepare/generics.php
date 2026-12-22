@@ -217,7 +217,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($plan->vector_output && $this->generic_arguments[0] instanceof record_type_definition) return false;
 		if ($plan->vector_output && !in_array(generic_collection_layout::of($this->output),
 			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
-		if ($plan->equality && self::equality_provider($this->generic_arguments[$plan->result]) === null) return false;
+		if (!$plan->record && $plan->equality && self::equality_provider($this->generic_arguments[$plan->result]) === null) return false;
 		if (!$plan->whole || !$plan->shapes) {
 			if ($plan->collection === 'hash' && !self::table_policy($this->parameters[0])) return false;
 			if ($plan->collection === 'rows') return self::element_provider($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
@@ -418,10 +418,23 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
 	}
 
+	/** Fixed records whose fields each own a descriptor-free heap header. */
+	public static function buffer_record(type_definition $type): bool
+	{
+		if (!$type instanceof record_type_definition || !$type->declaration->generic_origin
+			|| !$type->declaration->fields || !Generic_Policy::compact_buffers()) return false;
+		foreach ($type->declaration->fields as $field) {
+			$owner = $field->type_def();
+			if (!$owner instanceof buffer_type_definition || $owner->inline || $owner->wide) return false;
+		}
+		return Generic_Capabilities::supports_element($type);
+	}
+
 	/** A compact owner needs a complete element lifetime independent of its own address. */
 	private static function buffer_provider(type_definition $type): bool
 	{
 		if (self::collection($type) || $type instanceof native_module_value) return false;
+		if (self::buffer_record($type)) return true;
 		if ($type instanceof nullable_type_definition) {
 			if (!$type->supports_collection_copy()) return false;
 			if ($type->operand_payload()->scalar_kind() === value_kind::string) return true;
@@ -956,6 +969,14 @@ final class Generic_Record_Methods
 	{
 		$prepared = 0;
 		foreach ($this->templates() as $method) {
+			$installed = $method->parent->generic_origin->installed;
+			if ($installed) {
+				$plan = $installed[$method->short_name];
+				$method->summarize_generic($plan);
+				$method->publish_shared_plan($plan);
+				$method->generic_method_origin->bind_shared_body($method);
+				continue;
+			}
 			if ($method->optional_body() === null) Parser::generic_body($method);
 			if (!$method->body()->is_prepared()) {
 				(new Preparation())->function_body($method->body(), $symbols, null, $dependencies);
@@ -1004,6 +1025,7 @@ final class Generic_Record_Methods
 				$origin->root()->publish_generic_method($method);
 				continue;
 			}
+			if ($family->installed) throw new diagnostic($origin->source(), $origin->byte_start(), 'Unavailable installed member storage: ' . $origin->name());
 			$method->bind_shared_body(null);
 			if ($method->optional_body() === null) Parser::generic_body($method);
 			$body = $method->body();

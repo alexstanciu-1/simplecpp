@@ -42,11 +42,13 @@ $report = $builder->publish($session, $work, $output,
         if (!is_dir("$dir/native-layout")) mkdir("$dir/native-layout");
         Library_Build::write("$dir/native-layout/facts.json", file_get_contents($facts));
         Library_Build::write("$dir/boot.hpp", file_get_contents(__DIR__ . '/boot.hpp'));
+        Library_Build::write("$dir/scpp/detail/buffer_boot.hpp", file_get_contents(__DIR__ . '/storage.hpp'));
         Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest(), JSON_THROW_ON_ERROR));
         $objects = ['provider.o'=>'provider.cpp', 'client.o'=>__DIR__.'/llvm_client.cpp',
             'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp',
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
-        if ($mode === 'llvm') $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp',  'storage.o'=>'storage.ll'];
+        $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp'];
+        if ($mode === 'llvm') $objects['storage.o'] = 'storage.ll';
         return ['objects'=>$objects, 'support'=>['main.o'], 'interface'=>Installed_Sdk::contract()];
     });
 $contract = $report['interface'];

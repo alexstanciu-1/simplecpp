@@ -217,6 +217,11 @@ final class ast_generic_record_declaration extends ast_record_declaration
 {
 	/** @var \WeakMap<type_definition,\WeakMap<type_definition,\WeakReference<ast_record_declaration>>> */
 	private \WeakMap $specializations;
+	public private(set) bool $exported = false;
+	/** @var array<string,list<string>> */
+	public private(set) array $roles = [];
+	/** @var array<string,shared_generic_plan> Installed member contracts without executable bodies. */
+	public private(set) array $installed = [];
 
 	/** @var generic_parameter_type[] One abstract argument for each receiver binder. */
 	private array $abstract_arguments /** list<generic_parameter_type> */ = [];
@@ -228,14 +233,33 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	 * @param array<string,ast_instance_field> $fields
 	 * @param array<string,int> $generic_parameters
 	 * @param list<ast_record_member> $members
+	 * @param list<ast_type_reference> $adoptions
 	 */
 	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
 		int $start /** uint32 */, int $end /** uint32 */, array $generic_parameters /** array<string,int> */,
-		int $name_at /** uint32 */, array $members /** list<ast_record_member> */)
+		int $name_at /** uint32 */, array $members /** list<ast_record_member> */, public private(set) array $adoptions /** list<ast_type_reference> */ = [])
 	{
 		parent::__construct($name, $namespace, $fields, $start, $end, $members, name_at: $name_at);
+		$this->attach_children($adoptions);
 		$this->generic_parameters = $generic_parameters;
 		$this->specializations = new \WeakMap();
+	}
+
+	/** @param array<string,list<string>> $roles */
+	public function adopt(array $roles): void
+	{
+		$this->roles = $roles;
+	}
+
+	public function mark_exported(): void
+	{
+		$this->exported = true;
+	}
+
+	/** @param array<string,shared_generic_plan> $plans */
+	public function install(array $plans): void
+	{
+		$this->installed = $plans;
 	}
 
 	/** Check receiver-bound methods with the declared abstract capabilities. @return generic_parameter_type[] */

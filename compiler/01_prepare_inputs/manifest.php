@@ -58,7 +58,7 @@ final class Module_Loader
 	private ?string $output_directory = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(?string $runtime = null, private ?\Closure $source_library = null)
+	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null)
 	{
 		$this->runtime = $runtime ?? dirname(__DIR__, 2) . '/runtime';
 	}
@@ -129,8 +129,12 @@ final class Module_Loader
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection, $library);
 		if ($library || $this->packages) {
-			$imports = [];
+			$imports = $records = [];
 			foreach ($session->entry->dependencies as $name => $dependency) {
+				foreach ($this->packages[$name]->records ?? [] as $key => $row) {
+					if (isset($records[$key])) throw new \RuntimeException("Conflicting library record: $key");
+					$records[$key] = [$name, $row];
+				}
 				foreach ($this->packages[$name]->exports ?? [] as $key => $function) {
 					if (isset($imports[$key]) || $session->type_availability->runtime_function($key, flavor::php)) throw new \RuntimeException("Conflicting library export: $key");
 					$imports[$key] = $function;
@@ -145,7 +149,7 @@ final class Module_Loader
 				$providers[$owner] = $generation;
 			}
 			ksort($providers);
-			$session->configure_library($library ? $entry : null, $imports, $providers);
+			$session->configure_library($library ? $entry : null, $imports, $providers, $records);
 		}
 		if (isset($app['generator'])) {
 			$session->generated_directory = $definition->root . '/' . $app['generator']->output_dir;
@@ -286,7 +290,7 @@ final class Module_Loader
 		if ($kind === 'archive' && $path === $this->entry_manifest) throw new \RuntimeException('An installed archive is a dependency only');
 		if ($kind && $path !== $this->entry_manifest) {
 			if ($artifacts || $document['defaults'] || get_object_vars($document['modules'])) throw new \RuntimeException('Authored dependencies require a single published interface');
-			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '')
+			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '', $this->value_abi)
 				: ($this->source_library ?? throw new \RuntimeException('Use build for source library dependencies'))($path, $name);
 			$this->packages[$name] = $package;
 			$artifacts = $package->artifacts;

@@ -120,12 +120,9 @@ for backend in cpp llvm; do
             file_put_contents("$root/module.json",json_encode($m));
         ' "$package" "$mismatch" "${suspect[0]}"
         message='Incompatible library:'
-        if [[ $mismatch == provider ]]; then message='Incompatible canonical value ABI:'; fi
-        if [[ $mismatch == legacy ]]; then
-            consumer "legacy-$backend" "$backend"
-        else
-            reject "$message" app "$facts" "negative-$backend" "$backend"
-        fi
+        # A missing fingerprint denotes the former string layout, incompatible with the active ABI.
+        if [[ $mismatch != target ]]; then message='Incompatible canonical value ABI:'; fi
+        reject "$message" app "$facts" "negative-$backend" "$backend"
         mv installed.json "$package/module.json"
     done
     # Simulate interruption before the manifest rename. The old generation remains selected.

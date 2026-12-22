@@ -14,6 +14,36 @@ Publish complete generations. Reject missing, stale or incompatible artifacts be
 
 Each installed package identifies its complete static dependency closure. A final link must select one generation per module, including private dependencies. Reject conflicting selections before linking. Consumers may distribute the selected generation without provider work directories. Integrity checks assume a trusted native package producer.
 
+## Compiler knowledge and type descriptions
+
+Resolve a type's identity separately from the operations and representation its
+description supplies. Preserve nominal identity for binding, visibility, exact
+matches and diagnostics. Choose ordinary library behavior from declared
+contracts. A name, matching layout or familiar method spelling alone grants
+no capability. The categories below describe responsibilities. They do not
+reserve new source names, publish types or extend the set of supported exports.
+
+| Responsibility | What the compiler may rely on |
+|---|---|
+| Language roles | Resolve the canonical boolean, integer and floating families and string roles for literals, conditions, calculations and text contexts. Keep the distinct semantics of `null`, `void` and `never`. A role identifies the expected contract without selecting its implementation. |
+| Semantic protocols | Apply the [carrier rules](type_use_modifiers.md#carrier-capability-responsibilities) for shared, unique, weak, value, nullable and result families. Delegate payload operations where permitted. Binding, borrowing, active alternatives, runtime kinds, suspension and unwinding retain their own language rules. |
+| Capabilities | Use declared or derived requirements for storage, lifetime, conversions, operations and calls. Respect the [generic implications](metaprogramming_contract.md) of Element, Integer and HashKey. Treat Collection, HashCollection, Iterable and Stringable as descriptions of behavior. Check the specific operation, access mode and effects needed at the use site. Traversal alone grants neither indexing nor insertion. |
+| Physical intrinsics | The compiler may directly implement [buffer storage](buffer_storage.md), fixed layouts, references, calls and descriptor operations. It may use proven physical facts to optimize them while preserving evaluation, aliasing, failure and lifetime rules. |
+
+Source and installed declarations enter the same binding, preparation and
+lowering contracts. Preparation selects an operation and verifies its
+requirements. Lowering consumes that selection and its physical evidence.
+An installed shared body supplies a link target. Callers need no knowledge
+of its algorithm. For example, an append requires the destination's append
+contract, the prepared element transfer and the selected implementation.
+No specific collection name implies that append is legal.
+
+Library implementations own text algorithms, collection growth policy,
+key lookup strategy and insertion order. A new library type expressible with
+existing contracts must be consumable through its description without a
+compiler branch for that type. Keep privileged bindings confined to their
+authorized owners. A library declaration cannot grant itself intrinsic status.
+
 ## Canonical library interface
 
 The machine-readable interface is the declaration header for Simple C++. Generate it from prepared declarations and their validated physical bindings. An installed consumer must be able to resolve, prepare, lower and link a supported use using only the verified package and its declared dependencies. Ordinary and shared exports require no implementation source. A source-based export includes its required specialization inputs in the package. Source and installed imports must give the same admission decisions and observable behavior.
@@ -116,3 +146,82 @@ requires declarations and target facts only. Neither provider emission nor
 bootstrap diagnostics may depend on the completed runtime archive.
 
 Existing shared descriptor-based generic exports remain supported. Generic exports requiring monomorphization and other currently unsupported generic forms may remain at the design and experiment stage throughout v0.2. Preserve the two generic publication strategies above for broader support.
+
+## Shared collection record profile
+
+An individual exported generic data struct may publish synchronous public
+instance methods. The owner exports its public methods together. Private
+storage participates in layout and cleanup without granting field access.
+The initial profile covers fixed-layout value owners with zero-inline buffer
+fields. A package supplies ordered constraints, member signatures, receiver
+and operand modes, results, shared symbols and the physical projections needed
+at each call. Include fixed int, bool and void results as well as binder
+results. Validate every public operation without a sample consumer. Unsupported
+shared implementations fail publication. Never reconstruct a provider body
+or instantiate a concrete algorithm in a client.
+
+Derive the owner's Element evidence from its children, including independent
+copy, replacement, relocation, exceptional rollback and destruction. A nested
+owner may outlive its creating call. No borrowed descriptor pointer escapes.
+Source dependencies and installed packages must resolve the same declarations
+and one compatible runtime closure. No dependency receives private SDK access.
+
+### Static collection contracts
+
+Explicit adoption with `implements` on a data struct binds trusted capability
+descriptions to compatible public instance methods. Check visibility, argument
+and result types, modes and receiver permissions before use. This is static
+conformance. It introduces no interface object, implicit boxing or virtual
+dispatch. Ordinary class interfaces retain their existing rules.
+
+- `Collection<V>` combines counting and value traversal.
+- `List<V>` adds integer positional reads and indexed traversal.
+- `Map<V,K>` adds keyed reads, key presence, lookup and keyed traversal.
+  The implementation chooses key requirements and traversal order. A hash
+  implementation may require HashKey. Key equivalence is independent of
+  ordinary equality.
+- Append, replacement of an existing entry and insertion or replacement
+  are independent promises. A writable receiver remains necessary for each
+  mutation. No promise of writable iteration follows from readable traversal.
+
+Select operations during ordinary preparation. Evaluate receiver, key and
+value once in source order. Secure aliased inputs before mutation. Preserve
+checked bounds, missing-key semantics, independent copies, traversal lifetime
+and rollback of incomplete insertion. A failed operation cannot expose a
+partially initialized entry. Public syntax invokes the same implementation
+as the corresponding explicit call. An implementation name alone grants no
+syntax. These rules extend the initial free-function publication profile.
+
+#### Initial method bindings
+
+The first PHS profile uses the following fixed member names. Parameter type
+letters refer to the arguments of the adopted capability, in written order.
+A key type parameter used for hashing must declare the HashKey constraint.
+Declarations use the existing placement of `where` before `implements`.
+
+| Adoption | Required member signatures | Source operations |
+|---|---|---|
+| `Collection<V>` | `size():int`, `value_at(int):V` | `count`, `empty`, value traversal |
+| `List<V>` | `size():int`, `at(int):V` | Collection observations, positional reads and traversal with an optional integer index |
+| `Map<V,K>` | `size():int`, `at(K):V`, `has(K):bool`, `key_at(int):K`, `value_at(int):V` | Collection observations, checked keyed reads, `isset` and traversal with an optional key |
+| `Appendable<V>` | `append(V):void` | `$items[] = $value` |
+| `IndexReplaceable<V,K>` | `replace(K,V):void` | Checked replacement of an existing slot |
+| `IndexInsertable<V,K>` | `put(K,V):void` | Insert or replace through keyed assignment |
+
+If a provider offers both write modes, ordinary indexed assignment selects
+insert or replace. A checked replacement remains separately callable.
+The observational methods of an exported collection cannot require a
+writable receiver. Propagate that requirement through sibling calls. A
+presence test uses the key policy without constructing a missing value.
+The internal intrinsic `__scpp_key_equal` requires two operands of the same
+HashKey binder. It does not grant ordinary equality to the binder.
+
+The first traversal profile requires a named local or parameter in a
+synchronous PHS body and a fresh value binding. Capture the initial count
+and check live size before each visit. Growth cannot extend this traversal.
+A copied key and value stay live through the iteration body and unwind
+through ordinary cleanup.
+
+The initial exported storage profile uses compact zero-inline buffers with
+32-bit counters, one 16-byte header per field on the qualified LP64 target.
+An incompatible storage convention must fail before calling the provider.

@@ -228,6 +228,7 @@ trait Lowered_Sequences
 	{
 		$element = $type->element_type;
 		if ($type instanceof buffer_type_definition) {
+			if (generic_call_binding::buffer_record($element)) return 'r_' . Lowered_Declarations::symbol($element->name);
 			if ($kind = self::vector_word($element) ?? Lowered_Declarations::integer_layout_kind($element)) return $kind;
 			if ($kind = Lowered_Declarations::owned_text_storage($element)) return $kind;
 		}

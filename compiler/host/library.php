@@ -22,10 +22,14 @@ final class Library_Build
 	public function session(string $path, string $output): compilation_session
 	{
 		$sdk = $this->config->sdk;
-		$session = (new Module_Loader($sdk, source_library: $this->dependency(...)))->load($path, $output);
+		$abi = $sdk === null ? null : Installed_Sdk::fingerprint();
+		$session = (new Module_Loader($sdk, $this->dependency(...), $abi))->load($path, $output);
 		if ($sdk !== null) {
-			if ($session->type_availability->library !== null || $session->library_providers || $session->native_abi
-				|| count($session->modules) !== 2 || $session->entry->artifacts || $session->modules['runtime']->root !== $sdk) {
+			$application = $session->type_availability->library === null;
+			$allowed = [$session->entry->name=>true] + $session->library_providers;
+			if ($application) $allowed['runtime'] = true;
+			if ($session->native_abi || $session->entry->artifacts || array_diff_key($session->modules, $allowed)
+				|| ($application && ($session->modules['runtime']->root ?? null) !== $sdk)) {
 				throw new \RuntimeException('Incompatible SDK dependency closure');
 			}
 			$session->bind_value_abi(Installed_Sdk::fingerprint());
@@ -63,11 +67,13 @@ final class Library_Build
 		if (!$lock || !flock($lock, LOCK_EX)) throw new \RuntimeException('Cannot lock library build');
 		try {
 			$program = (new Program_Frontend())->prepare($session, Native_Target::load($this->facts));
-			$exports = self::declarations($program, $provider !== null);
+			require_once __DIR__ . '/../types/library_record.php';
+			$records = Library_Record::headers($program);
+			$exports = self::declarations($program, $provider !== null || $records !== []);
 			$units = (new Lowering_Publication($program))->finish();
 			// Only the SDK build tool supplies a binding. No manifest can request private publication.
 			if ($provider !== null) {
-				if ($exports || count($units) !== 1 || $session->entry->dependencies || $session->native_abi !== null) {
+				if ($exports || $records || count($units) !== 1 || $session->entry->dependencies || $session->native_abi !== null) {
 					throw new \RuntimeException('Expected an independent private provider');
 				}
 				$unit = reset($units);
@@ -95,6 +101,8 @@ final class Library_Build
 			$rebuilt = $this->archive($dir, $objects);
 			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
 			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
+			// A C++ consumer also needs the native operations referenced by an LLVM provider.
+			if ($this->llvm && $records) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
 			$archives = [];
 			foreach ($files as $file) {
 				if (!is_file($file) || !str_ends_with($file, '.a')) throw new \RuntimeException('Only static library dependencies supported');
@@ -102,15 +110,15 @@ final class Library_Build
 			}
 			$name = $session->entry->name;
 			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target(),
-				'value_abis'=>library_package::VALUE_ABIS, 'functions'=>$exports, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+				'value_abis'=>['string'=>$session->value_abi()], 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 			$digest = hash('sha256', $bytes);
 			$generation = self::directory("$root/$digest");
 			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));
 			self::write("$generation/interface.json", $bytes);
-			$package = library_package::load($root, $name, $digest);
+			$package = library_package::load($root, $name, $digest, $session->value_abi());
 			self::write("$root/module.json", json_encode(['name'=>$name,'kind'=>'archive','publication'=>$digest], JSON_THROW_ON_ERROR));
 			$this->built[$session->entry->manifest] = $package;
-			return ['module'=>$name,'exports'=>count($exports),'units'=>count($units),'emitted_bytes'=>$bytes_emitted,'rebuilt'=>$rebuilt,
+			return ['module'=>$name,'exports'=>count($exports) + count($records),'units'=>count($units),'emitted_bytes'=>$bytes_emitted,'rebuilt'=>$rebuilt,
 				'interface'=>"$generation/interface.json",'archive'=>$package->artifacts[0]];
 		} finally {
 			fclose($lock);
@@ -122,7 +130,7 @@ final class Library_Build
 	{
 		$config = $this->config;
 		$cxx = Native_Build::executable($config->cxx);
-		$compile = Native_Build::shell([$cxx, ...$config->flags]);
+		$compile = Native_Build::shell([$cxx, ...$config->flags, '-I', dirname(__DIR__) . '/05_backend/native']);
 		$lines = ['rule compile', '  command = ' . $compile . ' -MD -MF $out.d -c $in -o $out',
 			'  depfile = $out.d', '  deps = gcc', 'rule ir', '  command = ' . $compile . ' -c $in -o $out'];
 		foreach ($objects as $object => $source) {

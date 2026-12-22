@@ -123,6 +123,11 @@ final class Record_Syntax
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
 		}
+		$roles = [];
+		if ($generic && $interfaces) {
+			$roles = $interfaces;
+			$interfaces = [];
+		}
 		if ($generic !== [] && ($base !== null || $interfaces !== [] || $uses !== [])) {
 			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$name_at]->offset,
 				'Generic data structs do not support inheritance or traits');
@@ -155,7 +160,7 @@ final class Record_Syntax
 			}
 		}
 		if ($generic !== [] && $specialized_name === null) {
-			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members);
+			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members, $roles);
 			$members = [];
 			return $template;
 		}

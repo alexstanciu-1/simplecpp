@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/collection_roles.php';
+
 /** Chooses the entry return conversion from known value facts and the native target range. */
 final class Exit_Preparation
 {
@@ -445,21 +447,26 @@ final class Preparation
 					|| ($receiver instanceof ast_name_expression && $prepared_root === null && !($binding instanceof ast_local_binding)))) {
 					throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Computed member assignment requires a dynamic local, writable instance field or named static property');
 				}
-				if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
-					throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires a string, vector, hash or boxed container');
+				$roles = Collection_Roles::of($type);
+				if ($statement::class === ast_index_assignment::class && (isset($roles['IndexInsertable']) || isset($roles['IndexReplaceable']))) {
+					$this->collection_call($statement, $receiver, isset($roles['IndexInsertable']) ? 'put' : 'replace', [$statement->index, $statement->value]);
+				} else {
+					if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
+						throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires a string, vector, hash or boxed container');
+					}
+					if (!($type instanceof vector_type_definition || $type instanceof hash_type_definition || $type instanceof segment_type || $type instanceof boxed_type_definition) && $source->flavor === flavor::python) {
+						throw new diagnostic($source, $statement->byte_start(), 'Python indexed write requires a typed vector or hash, or a boxed collection');
+					}
+					$this->value($statement->index);
+					if ($statement instanceof ast_computed_member_assignment && $statement->index->type_def() !== type_string::instance()) {
+						throw new diagnostic($statement->source(), $statement->index->byte_start(), 'Computed member name requires a string');
+					}
+					$type->prepare_key($statement->index);
+					$this->collection_element($statement->value, $type->write_type(), null);
+					$this->retain_member_place($receiver);
+					$statement->settle_write($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination),
+						$prepared_root, $type->byte_replace_access());
 				}
-				if (!($type instanceof vector_type_definition || $type instanceof hash_type_definition || $type instanceof segment_type || $type instanceof boxed_type_definition) && $source->flavor === flavor::python) {
-					throw new diagnostic($source, $statement->byte_start(), 'Python indexed write requires a typed vector or hash, or a boxed collection');
-				}
-				$this->value($statement->index);
-				if ($statement instanceof ast_computed_member_assignment && $statement->index->type_def() !== type_string::instance()) {
-					throw new diagnostic($statement->source(), $statement->index->byte_start(), 'Computed member name requires a string');
-				}
-				$type->prepare_key($statement->index);
-				$this->collection_element($statement->value, $type->write_type(), null);
-				$this->retain_member_place($receiver);
-				$statement->settle_write($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination),
-					$prepared_root, $type->byte_replace_access());
 				if ($binding instanceof ast_local_binding) $this->latest_writes[$binding->storage_id()] = null;
 			}
 			elseif ($statement instanceof ast_append_statement) {
@@ -483,12 +490,16 @@ final class Preparation
 					Readonly_Access::write($root, true);
 				}
 				$type = $statement->receiver->prepare_collection_borrow();
-				if (!($type instanceof appendable_collection_type)) {
-					throw new diagnostic($statement->source(), $statement->byte_start(), 'Append requires an appendable collection');
+				if (isset(Collection_Roles::of($type)['Appendable'])) {
+					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
+				} else {
+					if (!($type instanceof appendable_collection_type)) {
+						throw new diagnostic($statement->source(), $statement->byte_start(), 'Append requires an appendable collection');
+					}
+					$this->collection_element($statement->value, $type->write_type(), null);
+					$this->retain_member_place($statement->receiver);
+					$statement->settle_append($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination), $prepared_root);
 				}
-				$this->collection_element($statement->value, $type->write_type(), null);
-				$this->retain_member_place($statement->receiver);
-				$statement->settle_append($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination), $prepared_root);
 			}
 			elseif ($statement instanceof ast_storage_write) {
 				$this->write($statement);
@@ -1218,6 +1229,23 @@ final class Preparation
 		}
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
 		$type = $source_type->iteration();
+		$roles = Collection_Roles::of($source_type);
+		$statement->traversal(null, null, null);
+		if (isset($roles['List']) || isset($roles['Map']) || isset($roles['Collection'])) {
+			$input = $statement->source_value;
+			if (!$input instanceof ast_name_expression || !$input->local_binding() || $function->is_async
+				|| generator_type_definition::produces($function) || $source->flavor !== flavor::php) {
+				throw new diagnostic($source, $input->byte_start(), 'Static traversal requires a synchronous named PHS collection');
+			}
+			$position = new ast_collection_position($input->start, $input->end);
+			$position->attach($statement);
+			$second = new ast_collection_position($input->start, $input->end);
+			$second->attach($statement);
+			$limit = $this->collection_call($statement, $input, 'size', []);
+			$item = $this->collection_call($statement, $input, isset($roles['List']) ? 'at' : 'value_at', [$position]);
+			$key = $statement->key && isset($roles['Map']) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
+			$statement->traversal($limit, $item, $key);
+		}
 		$python = $source->flavor === flavor::python;
 		$paired = $python && $statement->key !== null;
 		$hash = ($python || $statement->requires_key) && ($type instanceof key_iterable_type || $segment);
@@ -1229,7 +1257,7 @@ final class Preparation
 		if ($python && !$hash && !($source_type instanceof vector_type_definition || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
-		if ($type === null && !$segment) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
+		if ($type === null && !$segment && !$statement->item_call) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
 		if ($function->is_async || generator_type_definition::produces($function)) {
 			$receiver = $statement->source_value;
 			if ($source_type instanceof generator_type_definition) {
@@ -1256,8 +1284,9 @@ final class Preparation
 		}
 		if ($segment && $destination !== null) throw new diagnostic($source, $statement->value->byte_start(), 'Hash segment traversal requires a fresh loop binding');
 		Readonly_Access::require_writable($statement->value, $destination);
-		$output = $segment ? ($statement->keys_only ? $source_type->key : $source_type->element)
-			: ($statement->keys_only ? $type->iteration_key_type() : $type->iteration_value_type());
+		if ($statement->item_call && $destination) throw new diagnostic($source, $statement->value->byte_start(), 'Static traversal requires a fresh value binding');
+		$output = $statement->item_call?->type_def() ?? ($segment ? ($statement->keys_only ? $source_type->key : $source_type->element)
+			: ($statement->keys_only ? $type->iteration_key_type() : $type->iteration_value_type()));
 		if ($output instanceof record_type_definition) {
 			$this->dependencies?->watch($this->symbols->entry($output->declaration->symbol_key()), $this->owner);
 			$this->reserve_array_bytes($output->array_bytes(), $statement->value);
@@ -1275,7 +1304,8 @@ final class Preparation
 		try {
 			if ($destination === null) $this->local_frames[count($this->local_frames) - 1][$statement->value->short_name] = $statement->value;
 			if ($statement->key !== null) {
-				$key_type = $segment ? $source_type->key : $type->iteration_key_type();
+				$key_type = $statement->item_call ? ($statement->key_call?->type_def() ?? (isset($roles['List']) ? type_registry::integer() : null))
+					: ($segment ? $source_type->key : $type->iteration_key_type());
 				if ($key_type === null) throw new diagnostic($source, $statement->key->byte_start(), 'Foreach key binding is unavailable for this traversal');
 				$key_type->require_value_copy($statement->key);
 				$statement->key->settle_type($key_type);
@@ -2384,6 +2414,10 @@ final class Preparation
 			$this->prepare_take($syntax, $initializing);
 			return;
 		}
+		if ($syntax instanceof ast_collection_position) {
+			$syntax->prepare_position();
+			return;
+		}
 		if ($syntax instanceof ast_field_selector) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Selector requires a projection consumer');
 		if ($syntax instanceof ast_type_marker) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type marker is only valid as an enum lookup or object_cast target');
 		$this->expression_visits++;
@@ -2684,6 +2718,15 @@ final class Preparation
 			if ($syntax instanceof ast_computed_member_read) {
 				if (!($type instanceof type_dynamic)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
 			}
+			$roles = Collection_Roles::of($type);
+			if ($syntax::class === ast_index_expression::class && (isset($roles['List']) || isset($roles['Map']))) {
+				$probe = $syntax->parent;
+				if (isset($roles['Map']) && $probe instanceof ast_isset_expression && !$probe->success_query) {
+					$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
+					$syntax->settle_element($type->declaration->generic_arguments[$roles['Map'][0]]);
+				} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
+				return;
+			}
 			if (!($type instanceof index_read_type)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Indexed read requires a vector, hash, boxed container or readable string');
 			}
@@ -2761,6 +2804,10 @@ final class Preparation
 				$syntax->settle_presence();
 				return;
 			}
+			if ($entry instanceof ast_index_expression && $entry->collection_call?->name === 'has') {
+				$syntax->settle_presence($entry);
+				return;
+			}
 			$type = $entry->project_result_payload();
 			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type) $this->retain_member_place($entry);
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
@@ -2811,6 +2858,15 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_binary_expression) {
 			if (!($syntax instanceof ast_continued_comparison)) $this->value($syntax->left, $initializing);
+			if ($syntax instanceof ast_key_equivalence) {
+				$this->value($syntax->right, $initializing);
+				$key = $syntax->left->type_def();
+				if (!$key instanceof generic_parameter_type || !$key->has_hash_policy() || $key !== $syntax->right->type_def()) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Key equivalence requires the same HashKey binder');
+				}
+				$syntax->settle_binary(type_bool::instance(), $key);
+				return;
+			}
 			// A lazy RHS is still checked; any reference-call invalidation conservatively survives the join.
 			if ($syntax instanceof ast_key_comparison) {
 				$this->expression_visits++;
@@ -3930,6 +3986,17 @@ final class Preparation
 		});
 	}
 
+	/** Reuse the prepared receiver and bind the original operands in written order.
+	 * @param list<ast_expression> $arguments */
+	private function collection_call(ast_node $site, ast_expression $receiver, string $method, array $arguments, ?string $initializing = null): ast_call_expression
+	{
+		$call = new ast_collection_call($site->start, $site->end, $method, token_kind::member, $arguments, $receiver);
+		$call->attach($site);
+		$this->call($call, $initializing);
+		if (!$site instanceof ast_foreach_statement) $site->select_collection_call($call);
+		return $call;
+	}
+
 	/** Resolve only the published signature, then validate and convert arguments in source order. */
 	private function call(ast_call_expression $call, ?string $initializing = null, ?dependency_use $async_use = null): void
 	{
@@ -4035,7 +4102,7 @@ final class Preparation
 				$static = $call->expression_qualified();
 				if ($static) $record = $this->static_qualifier($receiver, $initializing, $call->source()->flavor === flavor::php);
 				else {
-					$this->value($receiver, $initializing);
+					if (!$call instanceof ast_collection_call) $this->value($receiver, $initializing);
 					$type = $receiver->type_def();
 					if ($call->member_separator === token_kind::member
 						&& !($name === 'error' && $type->result_protocol()?->has_error_alternative())) {
@@ -4089,7 +4156,8 @@ final class Preparation
 					}
 					if (!$static) {
 						$this->retain_member_place($receiver);
-						Readonly_Access::write($receiver, true);
+						$projection = $record instanceof record_type_definition ? ($record->declaration->generic_origin->installed[$name]->record ?? null) : null;
+						if (!$projection || $projection->mutates_receiver) Readonly_Access::write($receiver, true);
 						if ($receiver instanceof ast_this_expression) $this->constructor_initialization?->complete($call);
 					}
 					$this->source_call($call, $symbol, $method, $initializing,
@@ -4326,6 +4394,12 @@ final class Preparation
 			if (Resolved_Value::implicit_nullable_payload($type) instanceof counted_collection_type) {
 				$receiver->prepare_member_borrow();
 				$type = $receiver->member_type();
+			}
+			$roles = Collection_Roles::of($type);
+			if (isset($roles['List']) || isset($roles['Map']) || isset($roles['Collection'])) {
+				$this->collection_call($call, $receiver, 'size', [], $initializing);
+				$call->settle_cardinality($operation, $operation === collection_cardinality::empty ? type_bool::instance() : type_registry::integer());
+				return;
 			}
 			$result = $type instanceof counted_collection_type ? $type->cardinality_result($operation) : null;
 			if ($result === null) {

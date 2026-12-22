@@ -12,7 +12,7 @@ final class Installed_Sdk
 	private const array BRIDGES = ['empty'=>'f', 'bytes'=>'fpn', 'join'=>'fpnpn', 'append_literal'=>'wpn',
 		'copy'=>'fr', 'move'=>'fm', 'drop'=>'w', 'assign'=>'wr', 'replace'=>'wm', 'data'=>'r'];
 	public const array HEADERS = ['entry.hpp', 'output.hpp', 'vectors.hpp', 'core/scalars.hpp',
-		'detail/shared_vector_storage.hpp', 'detail/collection_operations.hpp'];
+		'detail/vector_application_storage.hpp', 'detail/shared_vector_storage.hpp', 'detail/collection_operations.hpp'];
 
 	/** @return array<string,mixed> */
 	public static function contract(): array
@@ -35,7 +35,7 @@ final class Installed_Sdk
 	public static function files(): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
-			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
+			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
 		foreach (self::HEADERS as $name) $files[] = 'scpp/' . $name;
 		return $files;
 	}

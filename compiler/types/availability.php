@@ -11,6 +11,8 @@ final class type_availability
 	public private(set) ?string $library = null;
 	/** @var array<string,library_function|library_generic> */
 	private array $imports = [];
+	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
+	public private(set) array $records = [];
 	public private(set) ?string $interface_digest = null;
 
 	/** @var bool[] Native owning membership index; no module or session references. */
@@ -26,13 +28,14 @@ final class type_availability
 	}
 
 	/** METHODS */
-	/** @param array<string,library_function|library_generic> $imports */
-	public function with_library(?string $library, array $imports): self
+	/** @param array<string,library_function|library_generic> $imports @param array<string,array> $records */
+	public function with_library(?string $library, array $imports, array $records = []): self
 	{
 		$copy = clone $this;
 		$copy->library = $library;
 		$copy->imports = $imports;
-		$copy->interface_digest = hash('sha256', json_encode([$library, array_map(static fn($fn) => $fn instanceof library_generic
+		$copy->records = $records;
+		$copy->interface_digest = hash('sha256', json_encode([$library, $records, array_map(static fn($fn) => $fn instanceof library_generic
 			? [$fn->semantic_digest, $fn->physical_digest] : [$fn->symbol, $fn->labels], $imports)], JSON_THROW_ON_ERROR));
 		return $copy;
 	}
