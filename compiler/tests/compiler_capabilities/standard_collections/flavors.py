@@ -179,7 +179,7 @@ def main():
         shutil.copytree(ROOT/name, consumer/name, ignore=shutil.ignore_patterns('tests', 'examples', 'docs'))
     (consumer/'app').mkdir()
     for mode in TARGETS:
-        sdk = package(work, mode, False, args.reuse)
+        sdk = package(work, mode, False, args.reuse).resolve()
         sanitized = package(work, mode, True, args.reuse) if args.sanitize else None
         base = trial/mode
         base.mkdir()
