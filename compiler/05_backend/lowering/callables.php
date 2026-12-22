@@ -213,15 +213,26 @@ trait Lowered_Closures
 		return $this->function->layouts[$id] ??= new lowered_layout($id, ['@method_invoke' => 'method'], ['@method_invoke' => $call]);
 	}
 
+	/** A synchronous named callback needs only its existing entry. */
+	private function named_closure(ast_callable_reference $reference): lowered_closure
+	{
+		[$entry] = $this->record_callback($reference);
+		return new lowered_closure($entry, $entry, []);
+	}
+
 	/** A named function has no captures. Its adapter consumes the callable header receiver. */
 	private function owned_function_reference(scalar_place $slot, ast_callable_reference $reference, bool $initialize): void
 	{
 		$target = $this->signatures[spl_object_id($reference->implementation())] ?? Scalar_Lowering::unsupported($reference);
-		if ($target->async || $target->variadic !== null || ($target->output !== 'i64' && $target->owner_result_payload === null)
+		$renderer = $target->string_result() && $target->inputs === ['snapshot']
+			&& Lowered_Callables::capture_row($target->parameter_types[0] ?? null);
+		if ($target->async || $target->variadic !== null || (!$renderer && $target->output !== 'i64' && $target->owner_result_payload === null)
 			|| $target->callbacks) Scalar_Lowering::unsupported($reference);
-		$header = $this->callable_header($target);
+		// A callback owns the incoming row. The named target borrows that private snapshot.
+		$contract = $renderer ? Lowered_Callables::signature($reference->type_def(), $reference, closure: true) : $target;
+		$header = $this->callable_header($contract);
 		$name = 'Q_named_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
-		$entry = new scalar_signature($name, [...$target->inputs, 'place'], $target->return_origin, $target->void,
+		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $target->return_origin, $target->void,
 			$target->parameter_types + [count($target->inputs) => $header->name], $target->output,
 			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload);
 		$adapter = new scalar_function($entry);
@@ -229,7 +240,7 @@ trait Lowered_Closures
 		$args = [];
 		foreach ($target->inputs as $i => $mode) {
 			$type = $target->parameter_types[$i] ?? 'i64';
-			if (isset($target->owner_payloads[$i])) {
+			if ($renderer || isset($target->owner_payloads[$i])) {
 				$args[] = new scalar_place("p$i", $type);
 				continue;
 			}
@@ -240,13 +251,13 @@ trait Lowered_Closures
 			}
 			$args[] = $mode === 'value' ? "p$i" : new scalar_place("p$i", $type);
 		}
-		if ($target->owner_result()) {
+		if ($target->owner_result() || $renderer) {
 			$adapter->instructions[] = new lowered_region();
 			$result = $adapter->place($target->output);
-			$adapter->instructions[] = new lowered_owner_write($result, owner_opcode::empty, null, null, true);
+			$adapter->instructions[] = $renderer ? new lowered_string_result($result) : new lowered_owner_write($result, owner_opcode::empty, null, null, true);
 			$adapter->define(scalar_opcode::call, $args, $target, $result);
-			$adapter->instructions[] = new lowered_cleanup_local(builtin_drop::from($target->output), $result);
-			$adapter->instructions[] = new lowered_exit(scalar_return::owner, $result);
+			$adapter->instructions[] = $renderer ? lowered_cleanup_local::owned_storage($result) : new lowered_cleanup_local(builtin_drop::from($target->output), $result);
+			$adapter->instructions[] = new lowered_exit($renderer ? scalar_return::string : scalar_return::owner, $result);
 			$adapter->instructions[] = lowered_scope::leave;
 			$adapter->return_kind = scalar_return::unreachable;
 			$adapter->instructions = (new Cleanup_Planner())->body($adapter->instructions);

@@ -25,12 +25,8 @@ trait Lowered_Collection_Algorithms
 				$first = $scan->limit->receiver !== $site->arguments[0];
 				$operand = $site->arguments[$first ? 0 : 1];
 				$capture = function () use ($scan, $operand) {
-					if ($operand instanceof ast_callable_reference) {
-						[$entry] = $this->record_callback($operand);
-						$this->locals[spl_object_id($scan->callback)] = new lowered_closure($entry, $entry, []);
-						return;
-					}
 					$this->locals[spl_object_id($scan->callback)] = match (true) {
+						$operand instanceof ast_callable_reference => $this->named_closure($operand),
 						$operand instanceof ast_lambda_expression => $this->closure($operand),
 						$operand->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($operand->local_binding())],
 						$operand->type_def() instanceof owned_callable_type => $this->owner_snapshot(builtin_drop::shared, $operand),

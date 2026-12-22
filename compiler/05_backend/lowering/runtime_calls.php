@@ -155,7 +155,10 @@ trait Lowered_Runtime_Calls
 			if (!isset($fn->parameters[$slot]) || $slot >= count($operands)) return null;
 			$type = $fn->parameters[$slot];
 			if ($fn instanceof regex_callback_function && $type instanceof hash_type_definition && $type->value_type === $fn->callback && $site->conversion($i) === value_conversion::identity) continue;
-			if ($fn instanceof regex_callback_function && $type === $fn->callback && (($argument instanceof ast_call_expression && $argument->type_def() instanceof owned_callable_type) || $argument instanceof ast_lambda_expression || ($argument instanceof ast_name_expression && $argument->local_binding() !== null))) continue;
+			if ($fn instanceof regex_callback_function && $type === $fn->callback
+				&& ($argument instanceof ast_callable_reference || $argument instanceof ast_lambda_expression
+					|| ($argument instanceof ast_call_expression && $argument->type_def() instanceof owned_callable_type)
+					|| ($argument instanceof ast_name_expression && $argument->local_binding() !== null))) continue;
 			if ($type instanceof callback_type_definition && $type->result === type_bool::instance() && $type->inputs === [type_int64::instance()] && $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null && !$fn->is_reference($slot)) continue;
 			if ($this->declarations->carrier($type)?->native_input !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot) && !$fn->is_reference($slot) && self::native_extract($type, $argument, $site->conversion($i))) continue;
@@ -282,6 +285,7 @@ trait Lowered_Runtime_Calls
 			}
 			if ($fn instanceof regex_callback_function && $type === $fn->callback) {
 				$closure = match (true) {
+					$argument instanceof ast_callable_reference => $this->named_closure($argument),
 					$argument instanceof ast_lambda_expression => $this->closure($argument),
 					$argument->type_def() instanceof owned_callable_type => $this->runtime_renderer($argument, $argument->type_def()),
 					default => $this->locals[spl_object_id($argument->local_binding())] ?? null,
