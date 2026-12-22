@@ -75,3 +75,26 @@ The copied values are those at operation entry, including for overlapping self-c
 `grow_and_copy_from(int minimumCapacity, int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` is a writable void operation. It uses the same exact borrow, evaluation order, overlap semantics and live-count rule as `copy_from`. Observe both owners after evaluating all arguments. Validate destination position, source position and length as for range transfer. Then require a nonnegative minimum and a representable required capacity, reporting `buffer_capacity_out_of_range` otherwise. Required capacity is the greater of the minimum and destination index plus count. Even an empty transfer validates both positions and honors the minimum.
 
 Retain sufficient capacity. Otherwise acquire the incoming values while the original source is live, preserve unaffected values and commit the new allocation only after acquisition succeeds. Validation, allocation or acquisition failure leaves destination capacity, live count and values unchanged from operation entry after argument effects. Atomicity describes failure within this operation and supplies no cross-thread synchronization. Separate growth and transfer retain their distinct failure behavior.
+
+## Composed range lifetime
+
+The physical element layout supplies width, alignment and four optional range
+operations. Copy, move, destroy and shift-left receive their own immutable
+layout first. A missing operation selects the corresponding trivial operation.
+On LP64 the common prefix occupies six words. Extended layouts may carry
+child layouts and field offsets. The compiler pairs each operation with its
+matching description and guarantees that the complete description outlives
+every use. No extra pointer is stored in a buffer.
+
+Copy constructs independent values in fresh storage and unwinds the completed
+prefix in reverse order on failure, including completed fields of a partial
+element. Move constructs into fresh storage without throwing and leaves live,
+destructible sources. Shift-left assigns into live storage and leaves the
+last slot live for destruction by the caller. Destruction cannot throw.
+These range operations are distinct from consuming single-value relocation.
+
+Records composed entirely of independently owned compact buffer fields may
+share lifetime implementations using their physical field descriptions.
+Preserve field order, alignment, cleanup, aliasing and ordinary replacement
+guarantees. Eligibility depends on the physical contract and the absence of
+custom lifetime behavior. No collection name or role grants eligibility.

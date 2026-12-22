@@ -85,7 +85,7 @@ struct inline_access {
             return;
         }
         if (from.live) {
-            if (l.copy) l.copy(raw,from.data,from.live);
+            if (l.copy) l.copy(&l, raw,from.data,from.live);
             else buffer_bytes(raw,from.data,from.live * l.width);
         }
         count(from.live);
@@ -97,7 +97,7 @@ struct inline_access {
         if (h.data == src) {
             if (h.live) {
                 buffer_relocate(l,raw,h.data,h.live);
-                if (l.destroy) l.destroy(h.data,h.live);
+                if (l.destroy) l.destroy(&l, h.data,h.live);
             }
             count(h.live);
         } else publish(h);

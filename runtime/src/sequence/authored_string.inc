@@ -115,7 +115,7 @@ inline void buffer_free(const sequence_layout& l, unsigned char* p) noexcept {
 }
 template<class Count>
 inline void buffer_shrink(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) noexcept {
-    if (l.destroy && n < b.live) l.destroy(b.data + n * l.width, b.live - n);
+    if (l.destroy && n < b.live) l.destroy(&l, b.data + n * l.width, b.live - n);
     b.live = n;
 }
 template<class Count>
@@ -153,7 +153,7 @@ inline void buffer_bytes(unsigned char* dst, const unsigned char* src, size_t by
     std::memcpy(dst, src, bytes);
 }
 inline void buffer_relocate(const sequence_layout& l, unsigned char* dst, unsigned char* src, size_t n) noexcept {
-    if (l.move) l.move(dst, src, n);
+    if (l.move) l.move(&l, dst, src, n);
     else buffer_bytes(dst, src, n * l.width);
 }
 template<class Count, bool Embedded = false>
@@ -163,7 +163,7 @@ inline void buffer_grow(const sequence_layout& l, basic_buffer_header<Count>& b,
     // The range provider leaves moved-from elements live. Consume them here, exactly once.
     if (b.live) {
         buffer_relocate(l, p, b.data, b.live);
-        if (l.destroy) l.destroy(b.data, b.live);
+        if (l.destroy) l.destroy(&l, b.data, b.live);
     }
     if constexpr (!Embedded) buffer_free(l, b.data);
     b.data = p;
@@ -173,7 +173,7 @@ template<class Count>
 inline void buffer_append(const sequence_layout& l, basic_buffer_header<Count>& b, const void* input) {
     if (b.live >= b.limit) buffer_failure(0);
     auto* p = b.data + b.live * l.width;
-    if (l.copy) l.copy(p, static_cast<const unsigned char*>(input), 1);
+    if (l.copy) l.copy(&l, p, static_cast<const unsigned char*>(input), 1);
     else std::memcpy(p, input, l.width);
     ++b.live;
 }
@@ -186,20 +186,20 @@ inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, con
         ? local : buffer_allocate<uint64_t>(l, replaced);
     bool staged = false;
     try {
-        l.copy(tmp, in, replaced);
+        l.copy(&l, tmp, in, replaced);
         staged = true;
         if (count > replaced) {
             auto bytes = replaced * l.width;
-            l.copy(out + bytes, in + bytes, count - replaced);
+            l.copy(&l, out + bytes, in + bytes, count - replaced);
         }
     } catch (...) {
-        if (staged && l.destroy) l.destroy(tmp, replaced);
+        if (staged && l.destroy) l.destroy(&l, tmp, replaced);
         if (tmp != local) buffer_free(l, tmp);
         throw;
     }
-    if (l.destroy) l.destroy(out, replaced);
+    if (l.destroy) l.destroy(&l, out, replaced);
     buffer_relocate(l, out, tmp, replaced);
-    if (l.move && l.destroy) l.destroy(tmp, replaced);
+    if (l.move && l.destroy) l.destroy(&l, tmp, replaced);
     if (tmp != local) buffer_free(l, tmp);
 }
 // Acquire before destroying the live destination. The source may alias it.
@@ -220,7 +220,7 @@ inline basic_buffer_header<Count> buffer_copy(const sequence_layout& l, const ba
     if (!src.live) return {};
     auto* p = buffer_allocate<Count>(l, src.live);
     try {
-        if (l.copy) l.copy(p, src.data, src.live);
+        if (l.copy) l.copy(&l, p, src.data, src.live);
         else buffer_bytes(p, src.data, l.width * src.live);
     } catch (...) {
         buffer_free(l, p);
@@ -245,7 +245,10 @@ inline void buffer_assign(const sequence_layout& l, basic_buffer_header<Count>& 
 // Static C++ scope binding. The same layout-free header crosses generic boundaries.
 template<class Count, class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
 struct basic_buffer_owner final : basic_buffer_header<Count> {
-    static constexpr auto& layout = Layout;
+    static constexpr const sequence_layout& layout = []() -> const sequence_layout& {
+        if constexpr (requires { T::scpp_range; }) return T::scpp_range.range;
+        else return Layout;
+    }();
     basic_buffer_owner() noexcept = default;
     basic_buffer_owner(const basic_buffer_owner& b) : basic_buffer_header<Count>(buffer_copy(layout, b)) {}
     basic_buffer_owner(basic_buffer_owner&& b) noexcept : basic_buffer_header<Count>(b) { static_cast<basic_buffer_header<Count>&>(b) = {}; }
@@ -288,7 +291,7 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
         auto* out = next + at * l.width;
         const auto* in = src + start * l.width;
         try {
-            if (l.copy) l.copy(out, in, count);
+            if (l.copy) l.copy(&l, out, in, count);
             else buffer_bytes(out, in, count * l.width);
         } catch (...) {
             buffer_free(l, next);
@@ -298,7 +301,7 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
     const auto end = at + count;
     if (at) buffer_relocate(l, next, dst, at);
     if (end < live) buffer_relocate(l, next + end * l.width, dst + end * l.width, live - end);
-    if (live && l.destroy) l.destroy(dst, live);
+    if (live && l.destroy) l.destroy(&l, dst, live);
     if (dst != embedded) buffer_free(l, dst);
     dst = next;
     capacity = static_cast<Count>(required);
@@ -325,7 +328,7 @@ template<class Count>
         else buffer_bytes(out, in, count * l.width);
     } else if (at == live) {
         // Fresh destination and live source cannot overlap, even in the same owner.
-        l.copy(out, in, count);
+        l.copy(&l, out, in, count);
     } else {
         buffer_stage_range(l, out, in, count, count < live - at ? count : live - at);
     }
@@ -439,7 +442,7 @@ struct inline_access {
             return;
         }
         if (from.live) {
-            if (l.copy) l.copy(raw,from.data,from.live);
+            if (l.copy) l.copy(&l, raw,from.data,from.live);
             else buffer_bytes(raw,from.data,from.live * l.width);
         }
         count(from.live);
@@ -451,7 +454,7 @@ struct inline_access {
         if (h.data == src) {
             if (h.live) {
                 buffer_relocate(l,raw,h.data,h.live);
-                if (l.destroy) l.destroy(h.data,h.live);
+                if (l.destroy) l.destroy(&l, h.data,h.live);
             }
             count(h.live);
         } else publish(h);

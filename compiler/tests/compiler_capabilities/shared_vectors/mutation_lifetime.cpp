@@ -12,15 +12,15 @@ extern "C" void scpp_g_vresize(const scpp_generic::descriptor*, const scpp_gener
 
 static int live, until_failure;
 static constexpr scpp::detail::element_layout layout{8, 8,
-    [](unsigned char* dst, const unsigned char* src, size_t n) {
+    [](const scpp::detail::element_layout*, unsigned char* dst, const unsigned char* src, size_t n) {
         assert(n == 1);
         if (--until_failure == 0) throw 17;
         std::memcpy(dst, src, 8);
         ++live;
-    }, [](unsigned char* dst, unsigned char* src, size_t n) noexcept {
+    }, [](const scpp::detail::element_layout*, unsigned char* dst, unsigned char* src, size_t n) noexcept {
         std::memcpy(dst, src, n * 8);
         live += n;
-    }, [](unsigned char*, size_t n) noexcept { live -= n; }, nullptr};
+    }, [](const scpp::detail::element_layout*, unsigned char*, size_t n) noexcept { live -= n; }, nullptr};
 
 int main(int argc, char**) {
     scpp::detail::vector_storage a(layout);

@@ -94,3 +94,9 @@ covers invalid uses. [Carrier types](../carrier_types.php) checks canonical
 identity and publication boundaries. [Carrier values](../carrier_values.php)
 edits and deletes the provider and compares incremental recovery with a
 fresh compilation.
+
+[Buffer-backed record lifetime](libraries/nesting.sh) runs on demand from the
+repository root with Clang, libc++, the LLVM support and runtime archives and
+JSON enabled. It checks context-aware range operations, rollback, nested
+collection counts and execution through both emitters under sanitizers.
+The [library matrix](libraries/records.sh) uses the same provider fixture.

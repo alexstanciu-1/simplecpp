@@ -23,7 +23,7 @@ export data struct Values<T> implements List<T>,Appendable<T> {
     public function at(int $i):T {return $this->items->read_initialized($i);}
 }
 ''')
-(app/'main.phs').write_text('$v Values<int>; $v[]=identity<int>(42); $text Values<string>; $text[]=(string)$v[0]; echo $text[0];')
+(app/'main.phs').write_text('$v Values<int>; $v[]=identity<int>(42); $text Values<string>; $text[]=(string)$v[0]; $rows Values<Values<string>>; $rows[]=$text; $copy=$rows[0]; echo $copy[0];')
 def compile_project(path, out, mode):
     cmd = ['php','compiler/main.php','build',path,pkg/'native-layout/facts.json',
            work/out/'gen',work/out/'bin',config,'--ir-'+mode]

@@ -63,14 +63,14 @@ struct alignas(64) Item { int64_t n; };
 
 static void check_alias() {
     static constexpr element_layout layout{sizeof(Item), alignof(Item),
-        [](unsigned char* dst, const unsigned char* src, size_t count) {
+        [](const scpp::detail::element_layout*, unsigned char* dst, const unsigned char* src, size_t count) {
             assert(count == 1 && reinterpret_cast<uintptr_t>(dst) % alignof(Item) == 0);
             ++copies;
             if (fail_copy) throw 17;
             ::new (dst) Item{*reinterpret_cast<const Item*>(src)};
             ++live;
         },
-        [](unsigned char* dst, unsigned char* src, size_t count) noexcept {
+        [](const scpp::detail::element_layout*, unsigned char* dst, unsigned char* src, size_t count) noexcept {
             for (size_t i = 0; i < count; ++i) {
                 auto* old = reinterpret_cast<Item*>(src + i * sizeof(Item));
                 ::new (dst + i * sizeof(Item)) Item{*old};
@@ -78,7 +78,7 @@ static void check_alias() {
                 ++live;
             }
         },
-        [](unsigned char*, size_t count) noexcept { live -= static_cast<int>(count); }, nullptr};
+        [](const scpp::detail::element_layout*, unsigned char*, size_t count) noexcept { live -= static_cast<int>(count); }, nullptr};
     static constexpr descriptor item{sizeof(Item), alignof(Item), nullptr, nullptr, nullptr};
     vector_storage v(layout);
     Item first{73};

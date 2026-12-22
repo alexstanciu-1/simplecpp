@@ -338,7 +338,8 @@ final class Lowering_Publication
 			foreach ($_unit->descriptors as $descriptor) {
 				if (!$descriptor instanceof lowered_element_layout || !$descriptor->aggregate) continue;
 				$name = $descriptor->copy;
-				if (!($_unit->provider_layouts[$name] ?? null)?->managed_value) continue;
+				$layout = $_unit->provider_layouts[$name] ?? null;
+				if (!$layout?->managed_value || $layout->buffer_fields()) continue;
 				foreach ([true, false] as $copy) {
 					$_unit->record_providers[$name][] = (new Scalar_Function_Lowering([], $this->layouts))
 						->record_provider($_unit->provider_layouts, $name, $copy);

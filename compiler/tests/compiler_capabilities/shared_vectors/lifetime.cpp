@@ -19,13 +19,13 @@ static void acquire(void* dst, const void* src) {
 
 int main(int argc, char**) {
     static constexpr scpp::detail::element_layout native{8, 8,
-        [](unsigned char* dst, const unsigned char* src, size_t n) {
+        [](const scpp::detail::element_layout*, unsigned char* dst, const unsigned char* src, size_t n) {
             assert(n == 1);
             acquire(dst, src);
-        }, [](unsigned char* dst, unsigned char* src, size_t n) noexcept {
+        }, [](const scpp::detail::element_layout*, unsigned char* dst, unsigned char* src, size_t n) noexcept {
             std::memcpy(dst, src, n * 8);
             live += n;
-        }, [](unsigned char*, size_t n) noexcept { live -= n; }, nullptr};
+        }, [](const scpp::detail::element_layout*, unsigned char*, size_t n) noexcept { live -= n; }, nullptr};
     static constexpr descriptor element{8, 8,
         [](const descriptor*, void* dst, const void* src) { acquire(dst, src); },
         [](const descriptor*, void*) noexcept { --live; }, nullptr};

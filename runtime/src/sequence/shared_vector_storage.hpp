@@ -16,11 +16,13 @@ struct vector_cursor_access;
 // fresh storage and leaves live moved-from objects. erase shifts by assignment.
 struct element_layout {
     size_t width, alignment;
-    void (*copy)(unsigned char*, const unsigned char*, size_t);
-    void (*move)(unsigned char*, unsigned char*, size_t) noexcept;
-    void (*destroy)(unsigned char*, size_t) noexcept;
-    void (*shift_left)(unsigned char*, size_t) noexcept;
+    void (*copy)(const element_layout*, unsigned char*, const unsigned char*, size_t);
+    void (*move)(const element_layout*, unsigned char*, unsigned char*, size_t) noexcept;
+    void (*destroy)(const element_layout*, unsigned char*, size_t) noexcept;
+    void (*shift_left)(const element_layout*, unsigned char*, size_t) noexcept;
 };
+
+static_assert(sizeof(element_layout) == 6 * sizeof(void*));
 
 class vector_storage {
 public:

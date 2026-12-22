@@ -10,3 +10,17 @@
 #include "buffer_policy.inc"
 #undef BUFFER_NAME
 #undef Header
+
+#include "../../native/buffer_record.hpp"
+extern "C" void scpp_record_copy(const sequence_layout* l, unsigned char* dst, const unsigned char* src, size_t n) {
+    scpp_ir::buffer_record_layout::copy(l, dst, src, n);
+}
+extern "C" void scpp_record_move(const sequence_layout* l, unsigned char* dst, unsigned char* src, size_t n) noexcept {
+    scpp_ir::buffer_record_layout::move(l, dst, src, n);
+}
+extern "C" void scpp_record_destroy(const sequence_layout* l, unsigned char* data, size_t n) noexcept {
+    scpp_ir::buffer_record_layout::destroy(l, data, n);
+}
+extern "C" void scpp_record_shift(const sequence_layout* l, unsigned char* data, size_t n) noexcept {
+    scpp_ir::buffer_record_layout::shift(l, data, n);
+}

@@ -28,7 +28,7 @@ sequence rows();
 #ifdef PROVIDER
 Compact compact(const element_layout& layout, const void* input) {
     auto data = static_cast<unsigned char*>(::operator new(layout.width, std::align_val_t(layout.alignment)));
-    try { layout.copy(data, static_cast<const unsigned char*>(input), 1); }
+    try { layout.copy(&layout, data, static_cast<const unsigned char*>(input), 1); }
     catch (...) { ::operator delete(data, std::align_val_t(layout.alignment)); throw; }
     return {data, 1, 1};
 }
@@ -54,7 +54,7 @@ extern "C" void* __wrap__Znwm(size_t size) {
     return __real__Znwm(size);
 }
 static void release(Compact value, const element_layout& layout) {
-    layout.destroy(value.data, value.live);
+    layout.destroy(&layout, value.data, value.live);
     ::operator delete(value.data, std::align_val_t(layout.alignment));
 }
 static void check() {

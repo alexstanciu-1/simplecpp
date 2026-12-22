@@ -160,7 +160,7 @@ trait Cpp_Sequences
 		if ($s->action === sequence_action::initialize && $s->drop !== null) {
 			$layout = 'elements_' . $type;
 			$this->sequence_layouts[$type] = "inline constexpr scpp_ir::sequence_layout $layout{sizeof($type), alignof($type), nullptr, nullptr, "
-				. "+[](unsigned char* data, size_t count) noexcept { while (count) $drop(data + --count * sizeof($type)); }, nullptr};\n";
+				. "+[](const scpp_ir::sequence_layout*, unsigned char* data, size_t count) noexcept { while (count) $drop(data + --count * sizeof($type)); }, nullptr};\n";
 		}
 		return match ($s->action) {
 			sequence_action::initialize => "    scpp_ir::sequence $slot($layout);\n",

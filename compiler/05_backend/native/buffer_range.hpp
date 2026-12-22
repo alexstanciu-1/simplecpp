@@ -25,7 +25,7 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
         auto* out = next + at * l.width;
         const auto* in = src + start * l.width;
         try {
-            if (l.copy) l.copy(out, in, count);
+            if (l.copy) l.copy(&l, out, in, count);
             else buffer_bytes(out, in, count * l.width);
         } catch (...) {
             buffer_free(l, next);
@@ -35,7 +35,7 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
     const auto end = at + count;
     if (at) buffer_relocate(l, next, dst, at);
     if (end < live) buffer_relocate(l, next + end * l.width, dst + end * l.width, live - end);
-    if (live && l.destroy) l.destroy(dst, live);
+    if (live && l.destroy) l.destroy(&l, dst, live);
     if (dst != embedded) buffer_free(l, dst);
     dst = next;
     capacity = static_cast<Count>(required);
@@ -62,7 +62,7 @@ template<class Count>
         else buffer_bytes(out, in, count * l.width);
     } else if (at == live) {
         // Fresh destination and live source cannot overlap, even in the same owner.
-        l.copy(out, in, count);
+        l.copy(&l, out, in, count);
     } else {
         buffer_stage_range(l, out, in, count, count < live - at ? count : live - at);
     }

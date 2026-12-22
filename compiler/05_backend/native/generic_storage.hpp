@@ -45,6 +45,21 @@ struct descriptor {
     const descriptor* const* arguments;
 };
 
+// All composed values of a range ABI share these two single-value projections.
+template<class Layout> struct range_value : descriptor {
+    const Layout* layout;
+    static void acquire(const descriptor* d, void* dst, const void* src) {
+        auto l = static_cast<const range_value*>(d)->layout;
+        l->copy(l, static_cast<unsigned char*>(dst), static_cast<const unsigned char*>(src), 1);
+    }
+    static void release(const descriptor* d, void* dst) noexcept {
+        auto l = static_cast<const range_value*>(d)->layout;
+        l->destroy(l, static_cast<unsigned char*>(dst), 1);
+    }
+    constexpr explicit range_value(const Layout& l)
+        : descriptor{l.width, l.alignment, acquire, release, nullptr}, layout(&l) {}
+};
+
 // Only materialize these callbacks at native lifetime boundaries.
 template<class T> inline void copy(const descriptor*, void* dst, const void* src) {
     ::new (dst) T(*static_cast<const T*>(src));

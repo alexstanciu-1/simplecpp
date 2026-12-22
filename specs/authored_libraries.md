@@ -225,3 +225,12 @@ through ordinary cleanup.
 The initial exported storage profile uses compact zero-inline buffers with
 32-bit counters, one 16-byte header per field on the qualified LP64 target.
 An incompatible storage convention must fail before calling the provider.
+
+### Physical range callback agreement
+
+Providers and consumers use the same [range callback contract](buffer_storage.md#composed-range-lifetime).
+The context-first convention replaces the former convention directly. Rebuild
+affected archives, generated bindings, native support and cached objects
+together. Equal header sizes do not establish callback compatibility. There
+is no compatibility mode for previous development builds. A shared client
+may supply composed immutable layout data without specializing provider code.

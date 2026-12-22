@@ -187,6 +187,10 @@ final class Cpp_Generics
 					. "static constexpr scpp_generic::descriptor g_$copy{sizeof($native), alignof($native), scpp_generic::copy<$native>, scpp_generic::drop<$native>, nullptr};\n";
 			}
 			if ($layout->aggregate) {
+				if (($unit->provider_layouts[$copy] ?? null)?->buffer_fields()) {
+					$text .= "static constexpr scpp_generic::range_value g_{$kind}{ {$copy}::scpp_range.range };\n";
+					continue;
+				}
 				if (isset($unit->record_providers[$copy])) {
 					[$acquire, $release] = $unit->record_providers[$copy];
 					// The native object owns its members. One catch releases the complete initialized shell.

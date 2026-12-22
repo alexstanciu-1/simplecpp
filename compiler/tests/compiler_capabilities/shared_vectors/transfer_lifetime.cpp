@@ -76,15 +76,15 @@ int main(int argc, char**) {
         assert(!std::memcmp(v.data(), &value, 8) && !std::memcmp(v.data() + 16, &value, 8));
     }
     static constexpr element_layout tracked{8, 8,
-        [](unsigned char* dst, const unsigned char* src, size_t n) {
+        [](const scpp::detail::element_layout*, unsigned char* dst, const unsigned char* src, size_t n) {
             if (fail) throw 17;
             std::memcpy(dst, src, n * 8);
             live += n;
-        }, [](unsigned char* dst, unsigned char* src, size_t n) noexcept {
+        }, [](const scpp::detail::element_layout*, unsigned char* dst, unsigned char* src, size_t n) noexcept {
             std::memcpy(dst, src, n * 8);
             live += n;
-        }, [](unsigned char*, size_t n) noexcept { live -= n; },
-        [](unsigned char* first, size_t n) noexcept {
+        }, [](const scpp::detail::element_layout*, unsigned char*, size_t n) noexcept { live -= n; },
+        [](const scpp::detail::element_layout*, unsigned char* first, size_t n) noexcept {
             shifted += n;
             std::memmove(first, first + 8, n * 8);
         }};

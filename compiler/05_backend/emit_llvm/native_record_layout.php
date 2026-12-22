@@ -14,9 +14,19 @@ final class Llvm_Native_Record_Layout
 	 */
 	public static function declarations(array $names, array $layouts): string
 	{
+		return implode('', self::rows($names, $layouts));
+	}
+
+	/** Return children before parents for deduplication across retained source units.
+	 * @param list<string> $names
+	 * @param array<string,lowered_layout> $layouts
+	 * @return array<string,string>
+	 */
+	public static function rows(array $names, array $layouts): array
+	{
 		$rows = [];
 		foreach ($names as $name) self::collect($name, $layouts, $rows);
-		return implode('', $rows);
+		return $rows;
 	}
 
 	/**

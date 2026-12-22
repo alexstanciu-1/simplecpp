@@ -151,6 +151,23 @@ final class lowered_layout
 	}
 
 	/** METHODS */
+	/** Ordered layout evidence for a dense row of independently owned compact headers.
+	 * @return list<string>|null
+	 */
+	public function buffer_fields(): ?array
+	{
+		if (!$this->fields || count($this->sequence_elements) !== count($this->fields) || $this->stored_value
+			|| $this->optional_payload || $this->union_words || $this->owned_base || $this->owned_member
+			|| $this->subobject_drops || $this->ordered_inline_cleanup) return null;
+		$children = [];
+		foreach ($this->fields as $field => $_) {
+			$slot = $this->buffer_slot($field);
+			if ($slot === null || compact_buffer::wide($slot) || compact_buffer::extent($slot)) return null;
+			$children[] = $slot;
+		}
+		return $children;
+	}
+
 	public function buffer_slot(string $field): ?string
 	{
 		$element = $this->sequence_elements[$field] ?? null;

@@ -189,6 +189,10 @@ final class Scalar_Llvm
 				if ($projection->aggregate) {
 					$size = "ptrtoint (ptr getelementptr (%$copy, ptr null, i32 1) to i64)";
 					$alignment = "ptrtoint (ptr getelementptr ({ i8, %$copy }, ptr null, i32 0, i32 1) to i64)";
+					if (($unit->provider_layouts[$copy] ?? null)?->buffer_fields()) {
+						$this->buffer_record_value($kind, $copy, $size, $alignment);
+						continue;
+					}
 					if (isset($unit->record_providers[$copy])) {
 						[$acquire, $release] = $unit->record_providers[$copy];
 						$this->definitions .= $this->definition($acquire, "define internal void @g.copy.$copy(ptr %d, ptr %dst, ptr %src)")
@@ -739,7 +743,8 @@ final class Scalar_Llvm
 				$headers['stored_value'] ??= "#include <scpp/string/type.hpp>\n" . file_get_contents(__DIR__ . '/../native/stored_value.hpp');
 				if ($binding->layout->optional_payload !== null) $headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
-				$bodies .= $binding->adapter();
+				$binding->declarations($headers);
+				$bodies .= $binding->adapter(str_starts_with($symbol, 'g_buffer_'));
 				continue;
 			}
 			if ($binding instanceof Llvm_Record_Table) {

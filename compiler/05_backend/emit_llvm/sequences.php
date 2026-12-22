@@ -380,6 +380,47 @@ trait Llvm_Sequences
 		}
 	}
 
+	/** One pair of value callbacks delegates to the same range provider as buffer operations. */
+	private function buffer_record_value(string $kind, string $type, string $size, string $alignment): void
+	{
+		$this->buffer_provider($type);
+		$this->definitions .= "@g_$kind = private constant { %g.desc, ptr } { %g.desc { i64 $size, i64 $alignment,"
+			. " ptr @g.record.copy, ptr @g.record.drop, ptr null }, ptr @g_buffer_$type }\n";
+		$this->scalar_helpers['record.value'] ??= <<<'IR'
+define internal void @g.record.copy(ptr %d, ptr %dst, ptr %src) {
+  %p = getelementptr { %g.desc, ptr }, ptr %d, i32 0, i32 1
+  %layout = load ptr, ptr %p
+  call void @scpp_record_copy(ptr %layout, ptr %dst, ptr %src, i64 1)
+  ret void
+}
+define internal void @g.record.drop(ptr %d, ptr %dst) nounwind {
+  %p = getelementptr { %g.desc, ptr }, ptr %d, i32 0, i32 1
+  %layout = load ptr, ptr %p
+  call void @scpp_record_destroy(ptr %layout, ptr %dst, i64 1)
+  ret void
+}
+
+IR;
+	}
+
+	/** LLVM storage consists of headers directly. Only the C++ projection needs a typed constructor.
+	 * @param list<string> $children
+	 */
+	private function buffer_record_range(string $name, array $children): void
+	{
+		foreach ($children as $child) $this->buffer_provider($child);
+		$this->scalar_helpers['record.range'] ??= "declare void @scpp_record_copy(ptr, ptr, ptr, i64)\n"
+			. "declare void @scpp_record_move(ptr, ptr, ptr, i64) nounwind\n"
+			. "declare void @scpp_record_destroy(ptr, ptr, i64) nounwind\n"
+			. "declare void @scpp_record_shift(ptr, ptr, i64) nounwind\n";
+		$count = count($children);
+		$width = $count * sequence_header::compact->size();
+		$fields = implode(', ', array_map(static fn(string $child): string => "ptr @g_buffer_$child", $children));
+		$this->scalar_helpers[$name] = "$name.fields = private constant [$count x ptr] [$fields]\n"
+			. "$name = private constant { i64, i64, ptr, ptr, ptr, ptr, ptr, ptr } { i64 $width, i64 8, "
+			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @scpp_record_destroy, ptr @scpp_record_shift, ptr $name.fields, ptr null }\n";
+	}
+
 	/** Intern physical range operations only for slots actually referenced in this unit. */
 	private function buffer_provider(string $type): void
 	{
@@ -387,7 +428,11 @@ trait Llvm_Sequences
 		$name = "@g_buffer_$type";
 		if (isset($this->scalar_helpers[$name])) return;
 		$record = $this->layouts[$type] ?? null;
-		if ($record?->managed_value) $this->stored_value_functions($type);
+		if ($children = $record?->buffer_fields()) {
+			$this->buffer_record_range($name, $children);
+			return;
+		}
+		if ($record?->managed_value) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Stored_Value($record, $this->layouts);
 		elseif (self::sequence_runtime_kind($type) === 'record') {
 			$this->record_elements($type, 'null', $name);
 			return;
@@ -578,7 +623,7 @@ trait Llvm_Sequences
 					$destroy = 'null';
 					if ($s->drop !== null) {
 						$destroy = "@drop_elements_$type";
-						$this->scalar_helpers[$destroy] = "define linkonce_odr void $destroy(ptr %data, i64 %count) nounwind {\nentry:\n  br label %test\ntest:\n  %n = phi i64 [%count, %entry], [%next, %body]\n  %empty = icmp eq i64 %n, 0\n  br i1 %empty, label %done, label %body\nbody:\n  %next = sub i64 %n, 1\n  %element = getelementptr %$type, ptr %data, i64 %next\n  call void $drop(ptr %element)\n  br label %test\ndone:\n  ret void\n}\n";
+						$this->scalar_helpers[$destroy] = "define linkonce_odr void $destroy(ptr %layout, ptr %data, i64 %count) nounwind {\nentry:\n  br label %test\ntest:\n  %n = phi i64 [%count, %entry], [%next, %body]\n  %empty = icmp eq i64 %n, 0\n  br i1 %empty, label %done, label %body\nbody:\n  %next = sub i64 %n, 1\n  %element = getelementptr %$type, ptr %data, i64 %next\n  call void $drop(ptr %element)\n  br label %test\ndone:\n  ret void\n}\n";
 					}
 					$layout = $this->record_elements($type, $destroy);
 				}

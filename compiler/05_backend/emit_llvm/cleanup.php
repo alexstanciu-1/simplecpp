@@ -31,7 +31,7 @@ trait Llvm_Cleanup
 			$args = "ptr @g_buffer_$kind, ptr %$local->name";
 			return '  call ' . $this->buffer_call($local->receiver, 'drop', $args) . "\n";
 		}
-		if ($local->destructor instanceof lowered_descriptor_drop) return Llvm_Generic_Lifetime::drop($local);
+		if ($local->destructor instanceof lowered_descriptor_drop) return Llvm_Generic_Lifetime::drop($local, $local->activate_result ? $this->name('drop.result') : '');
 		if ($local->destructor instanceof native_destructor) {
 			if ($local->receiver->aggregate !== null && field_lifetime::guarded($local->receiver->type)) {
 				$live = $this->field_live($local->name);

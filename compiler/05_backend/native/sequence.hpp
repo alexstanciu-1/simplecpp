@@ -37,7 +37,7 @@ using sequence_drop = void (*)(const void*) noexcept;
 using sequence_owner = scpp::application_control*;
 template<auto Retain, auto Release> inline constexpr sequence_layout handle_elements{
     sizeof(sequence_owner), alignof(sequence_owner),
-    [](unsigned char* dest, const unsigned char* src, size_t count) {
+    [](const scpp::detail::element_layout*, unsigned char* dest, const unsigned char* src, size_t count) {
         while (count--) {
             auto owner = *reinterpret_cast<const sequence_owner*>(src);
             if (owner) (owner->*Retain)();
@@ -46,16 +46,16 @@ template<auto Retain, auto Release> inline constexpr sequence_layout handle_elem
             dest += sizeof(owner);
         }
     },
-    [](unsigned char* dest, unsigned char* src, size_t count) noexcept {
+    [](const scpp::detail::element_layout*, unsigned char* dest, unsigned char* src, size_t count) noexcept {
         __builtin_memcpy(dest, src, count * sizeof(sequence_owner));
         auto owners = reinterpret_cast<sequence_owner*>(src);
         while (count) owners[--count] = nullptr;
     },
-    [](unsigned char* data, size_t count) noexcept {
+    [](const scpp::detail::element_layout*, unsigned char* data, size_t count) noexcept {
         auto owners = reinterpret_cast<sequence_owner*>(data);
         while (count) if (auto owner = owners[--count]) (owner->*Release)();
     },
-    [](unsigned char* data, size_t suffix) noexcept {
+    [](const scpp::detail::element_layout*, unsigned char* data, size_t suffix) noexcept {
         auto owners = reinterpret_cast<sequence_owner*>(data);
         if (auto old = *owners) (old->*Release)();
         __builtin_memmove(owners, owners + 1, suffix * sizeof(sequence_owner));

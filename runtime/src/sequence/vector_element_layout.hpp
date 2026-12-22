@@ -17,7 +17,7 @@ inline constexpr element_layout vector_element_layout = [] {
     static_assert(__is_nothrow_destructible(T));
     element_layout layout{sizeof(T), alignof(T), nullptr, nullptr, nullptr, nullptr};
     if constexpr (!__is_trivially_copyable(T)) {
-        layout.copy = [](unsigned char* dst, const unsigned char* src, ::size_t count) {
+        layout.copy = [](const element_layout*, unsigned char* dst, const unsigned char* src, ::size_t count) {
             ::size_t live = 0;
             try {
                 for (; live < count; ++live)
@@ -27,18 +27,18 @@ inline constexpr element_layout vector_element_layout = [] {
                 throw;
             }
         };
-        layout.move = [](unsigned char* dst, unsigned char* src, ::size_t count) noexcept {
+        layout.move = [](const element_layout*, unsigned char* dst, unsigned char* src, ::size_t count) noexcept {
             for (::size_t i = 0; i < count; ++i)
                 ::new (::scpp::detail::collection_slot{dst + i * sizeof(T)}) T(static_cast<T&&>(*reinterpret_cast<T*>(src + i * sizeof(T))));
         };
-        layout.shift_left = [](unsigned char* first, ::size_t suffix) noexcept {
+        layout.shift_left = [](const element_layout*, unsigned char* first, ::size_t suffix) noexcept {
             for (::size_t i = 0; i < suffix; ++i)
                 *reinterpret_cast<T*>(first + i * sizeof(T)) =
                     static_cast<T&&>(*reinterpret_cast<T*>(first + (i + 1) * sizeof(T)));
         };
     }
     if constexpr (!__is_trivially_destructible(T)) {
-        layout.destroy = [](unsigned char* data, ::size_t count) noexcept {
+        layout.destroy = [](const element_layout*, unsigned char* data, ::size_t count) noexcept {
             while (count) reinterpret_cast<T*>(data + --count * sizeof(T))->~T();
         };
     }
