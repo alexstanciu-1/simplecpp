@@ -1,1 +1,1 @@
-{"name":"sdktext","kind":"library","sources":["storage.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}
+{"name":"sdktext","kind":"library","sources":["storage.phs"],"general_api":true}

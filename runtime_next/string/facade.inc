@@ -42,3 +42,8 @@ inline int64_t compare_bytes(const string& a,const string& b,bool insensitive) {
 }
 }
 }
+#define SCPP_STRING_INDEX_READ_MEMBER byte_at
+#define SCPP_STRING_INDEX_WRITE_MEMBER set_byte
+namespace scpp::str {
+string format_int64(int64_t);
+}

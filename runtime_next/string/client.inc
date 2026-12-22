@@ -1,16 +1,4 @@
 #include <string_view>
-extern "C" {
-void sdk_text_empty(void*) noexcept;
-void sdk_text_bytes(void*,const char*,size_t);
-void sdk_text_join(void*,const char*,size_t,const char*,size_t);
-void sdk_text_append_literal(void*,const char*,size_t);
-void sdk_text_copy(void*,const void*);
-void sdk_text_move(void*,void*) noexcept;
-void sdk_text_drop(void*) noexcept;
-void sdk_text_assign(void*,const void*);
-void sdk_text_replace(void*,void*) noexcept;
-const char* sdk_text_data(const void*) noexcept;
-}
 namespace sdk {
 class string {
     alignas(@alignment@) unsigned char slot[@size@];

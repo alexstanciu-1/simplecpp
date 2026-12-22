@@ -18,9 +18,19 @@ final class Library_Build
 	}
 
 	/** METHODS */
+	/** Select a single runtime closure before admitting application declarations. */
 	public function session(string $path, string $output): compilation_session
 	{
-		return (new Module_Loader(source_library: $this->dependency(...)))->load($path, $output);
+		$sdk = $this->config->sdk;
+		$session = (new Module_Loader($sdk, source_library: $this->dependency(...)))->load($path, $output);
+		if ($sdk !== null) {
+			if ($session->type_availability->library !== null || $session->library_providers || $session->native_abi
+				|| count($session->modules) !== 2 || $session->entry->artifacts || $session->modules['runtime']->root !== $sdk) {
+				throw new \RuntimeException('Incompatible SDK dependency closure');
+			}
+			$session->bind_value_abi(Installed_Sdk::fingerprint());
+		}
+		return $session;
 	}
 
 	/** Resolve each source package once and retain the same interface as an installed consumer. */
@@ -37,7 +47,7 @@ final class Library_Build
 	}
 
 	/** @return array<string,mixed> */
-	public function publish(compilation_session $session, string $work, string $output): array
+	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null): array
 	{
 		require_once __DIR__ . '/../05_backend/lowering/scalars.php';
 		if ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
@@ -53,8 +63,18 @@ final class Library_Build
 		if (!$lock || !flock($lock, LOCK_EX)) throw new \RuntimeException('Cannot lock library build');
 		try {
 			$program = (new Program_Frontend())->prepare($session, Native_Target::load($this->facts));
-			$exports = self::declarations($program);
+			$exports = self::declarations($program, $provider !== null);
 			$units = (new Lowering_Publication($program))->finish();
+			// Only the SDK build tool supplies a binding. No manifest can request private publication.
+			if ($provider !== null) {
+				if ($exports || count($units) !== 1 || $session->entry->dependencies || $session->native_abi !== null) {
+					throw new \RuntimeException('Expected an independent private provider');
+				}
+				$unit = reset($units);
+				$plan = $provider($program, $unit, $dir);
+				$rebuilt = $this->archive($dir, $plan['objects'], $plan['support']);
+				return ['rebuilt'=>$rebuilt, 'directory'=>$dir, 'interface'=>$plan['interface']];
+			}
 			$objects = [];
 			$bytes_emitted = 0;
 			foreach ($units as $path => $unit) {
@@ -97,20 +117,28 @@ final class Library_Build
 		}
 	}
 
-	/** @param array<string,string> $objects */
-	private function archive(string $dir, array $objects): bool
+	/** @param array<string,string> $objects @param list<string> $support */
+	private function archive(string $dir, array $objects, array $support /** list<string> */ = []): bool
 	{
 		$config = $this->config;
 		$cxx = Native_Build::executable($config->cxx);
 		$compile = Native_Build::shell([$cxx, ...$config->flags]);
-		$lines = ['rule compile', '  command = ' . $compile . ($this->llvm ? '' : ' -MD -MF $out.d') . ' -c $in -o $out'];
-		if (!$this->llvm) array_push($lines, '  depfile = $out.d', '  deps = gcc');
-		foreach ($objects as $object => $source) $lines[] = "build $object: compile $source | " . Native_Build::ninja_path($cxx);
+		$lines = ['rule compile', '  command = ' . $compile . ' -MD -MF $out.d -c $in -o $out',
+			'  depfile = $out.d', '  deps = gcc', 'rule ir', '  command = ' . $compile . ' -c $in -o $out'];
+		foreach ($objects as $object => $source) {
+			$rule = str_ends_with($source, '.ll') ? 'ir' : 'compile';
+			$lines[] = "build $object: $rule " . Native_Build::ninja_path($source) . ' | ' . Native_Build::ninja_path($cxx);
+		}
 		$lines[] = 'rule archive';
-		$lines[] = '  command = rm -f provider.tmp && ar rcs provider.tmp $in && mv provider.tmp $out';
-		$lines[] = 'build provider.a: archive ' . implode(' ', array_keys($objects));
+		$lines[] = '  command = rm -f $out.tmp && ar rcs $out.tmp $in && mv $out.tmp $out';
+		$targets = ['provider.a'];
+		$lines[] = 'build provider.a: archive ' . implode(' ', array_diff(array_keys($objects), $support));
+		if ($support) {
+			$targets[] = 'libscpp_llvm_support.a';
+			$lines[] = 'build libscpp_llvm_support.a: archive ' . implode(' ', $support);
+		}
 		self::write("$dir/build.ninja", implode("\n", $lines) . "\n");
-		$result = Native_Build::execute([$config->ninja, '-j', (string)$config->jobs, 'provider.a'], $dir);
+		$result = Native_Build::execute([$config->ninja, '-j', (string)$config->jobs, ...$targets], $dir);
 		if ($result->exit_code) throw new \RuntimeException($result->stdout . $result->stderr);
 		return !str_contains($result->stdout, 'no work to do');
 	}
@@ -122,7 +150,7 @@ final class Library_Build
 		return realpath($path);
 	}
 
-	private static function write(string $path, string $bytes): void
+	public static function write(string $path, string $bytes): void
 	{
 		if (is_file($path) && file_get_contents($path) === $bytes) return;
 		$tmp = $path . '.' . bin2hex(random_bytes(6));
@@ -130,7 +158,7 @@ final class Library_Build
 	}
 
 	/** @return array<string,mixed> */
-	private static function declarations(prepared_program $program): array
+	private static function declarations(prepared_program $program, bool $private): array
 	{
 		$exports = [];
 		foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
@@ -148,7 +176,7 @@ final class Library_Build
 			$exports[$name] = ['parameters'=>$parameters, 'result'=>'int64',
 				'symbol'=>'fn_' . library_function::identity($file->type_availability->library, $name)];
 		}
-		if (!$exports) throw new \RuntimeException('Library requires at least one export');
+		if (!$private && !$exports) throw new \RuntimeException('Library requires at least one export');
 		ksort($exports);
 		return $exports;
 	}

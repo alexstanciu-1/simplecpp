@@ -37,6 +37,7 @@ final class Program_Command
 		require_once __DIR__ . '/native_build.php';
 		$config = Native_Build::configuration($arguments[6]);
 		require_once __DIR__ . '/library.php';
+		$config->bind_sdk($arguments[3], $arguments[5]);
 		$libraries = new Library_Build($config, $arguments[3], $arguments[4] . '/dependencies', $options->llvm);
 		$session = $libraries->session($arguments[2], $arguments[4]);
 		if ($session->type_availability->library !== null) {
@@ -49,7 +50,7 @@ final class Program_Command
 			require_once __DIR__ . '/llvm_build.php';
 			$report = Project_Compiler::llvm_report($arguments[2], $arguments[3], $arguments[4], false, $options->functions, $session);
 			$fields = $report->fields(json_changes: true);
-			$fields['native'] = Llvm_Build::run($arguments[4], $arguments[5], $config, $arguments[3], $report->llvm_identity);
+			$fields['native'] = Llvm_Build::run($arguments[4], $arguments[5], $config, $arguments[3], $report->llvm_identity, $config->sdk);
 			fwrite(\STDOUT, json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n");
 			return 0;
 		}

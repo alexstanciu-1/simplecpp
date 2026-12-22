@@ -101,3 +101,13 @@ with bounded source information. An allocation failure unwinds without trying
 to create a language string. Keep recoverable errors distinct from allocation
 failure. Translate at a language boundary only when safe, without recursive
 translation. Ordinary application exception behavior is unchanged.
+
+## Installed canonical string qualification
+
+A trusted SDK build may publish a private canonical provider without public exports. Only the SDK build owner can select this profile. An application manifest cannot grant this authority or import its private declarations. The ordinary library publisher prepares the provider against declarations and target facts before native implementation linkage. A provider cannot depend on the implementation it supplies. Bootstrap must work without the production runtime archive.
+
+For compact string qualification the provider owns one terminated byte buffer (16 bytes, alignment 8). The consumer reserves 24 bytes at alignment 8. Padding has no value semantics. Bind prepared read and mutation roles, native lifetime and literal bridges, internal C declarations, C++ facade and LLVM calls to the same checked physical contract. Record argument modes, failure, storage and activation duties. Private bootstrap failures use bounded static diagnostics and compatible native unwinding. One program selects exactly one definition for every required operation, including failure and cleanup support.
+
+Install an immutable generation with its interface, headers, native support and archive. Verify the selected generation against a SHA-256 pin supplied separately by the trusted build configuration. Verify every consumed artifact before reuse. Reject missing or conflicting dependencies, incompatible target, storage, operation or failure conventions and stale generations. A changed implementation with the same interface requires relinking. Changes to declarations, layout or inline code invalidate affected consumers. A relocated consumer requires no provider source. Qualification remains isolated from production selection until complete API and lifetime compatibility is established.
+
+Existing shared descriptor-based generic exports remain supported. Generic exports requiring monomorphization and other currently unsupported generic forms may remain at the design and experiment stage throughout v0.2. Preserve the two generic publication strategies above for broader support.

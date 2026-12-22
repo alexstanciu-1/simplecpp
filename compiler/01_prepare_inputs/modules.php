@@ -30,6 +30,7 @@ final class compilation_session
 	public private(set) ?native_abi_package $native_abi;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
+	private string $value_abi = type_registry::STRING_PROVIDER['fingerprint'];
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
 	 * Native shared-owning; retains prior syntax generations.
@@ -77,10 +78,15 @@ final class compilation_session
 		$this->type_availability = $this->type_availability->with_library($owner, $imports);
 	}
 
+	public function bind_value_abi(string $fingerprint): void
+	{
+		$this->value_abi = $fingerprint;
+	}
+
 	public function binding_digest(): string
 	{
 		$api = $this->type_availability->interface_digest;
-		return type_registry::STRING_PROVIDER['fingerprint'] . $api . $this->native_abi?->fingerprint;
+		return $this->value_abi . $api . $this->native_abi?->fingerprint;
 	}
 
 	public function availability_for(source_unit $unit): type_availability

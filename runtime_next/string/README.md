@@ -5,38 +5,72 @@ This experiment uses the current compiler and a private library record in
 still `string`. Do not mix this archive or its headers with native string,
 exception, carrier or collection implementations from the production SDK.
 
-Run from the repository root with the default CMake preset already built.
+Run from the repository root. For a declaration-only bootstrap run
+`cmake --preset default` followed by
+`cmake --build --preset default --target scpp_compiler_publication scpp_runtime_publication`.
+The SDK does not require the production runtime archive. The production comparison
+requires the complete default build.
 Run the complete checks and measurements only on dev002. Use a fresh directory
 under the user's home for each run.
 
 ```bash
 export TMPDIR="$HOME/tmp"
-work=$(mktemp -d "$TMPDIR/c2.XXXXXXXX")
+work=$(mktemp -d "$TMPDIR/c7.XXXXXXXX")
 sdk=runtime_next/string
 bash "$sdk/tests/boot.sh"
+python3 "$sdk/tests/installed.py" "$work/installed-test"
 bash "$sdk/tests/run.sh" "$work/release"
 SANITIZE=1 bash "$sdk/tests/run.sh" "$work/sanitized"
 bash "$sdk/tests/recovery.sh"
 taskset -c 6 python3 "$sdk/tests/bench.py" "$work/release"
 ```
 
-To build one provider use `bash runtime_next/string/build.sh llvm "$work/pkg"`
-or select `cpp`. Resolve and verify the installed generation with
-`php runtime_next/string/package.php check "$work/pkg"`. Use the printed
-directory first on the consumer include path and link its provider.a alone
-with the standard native toolchain. The test scripts show the complete calls.
+## Installed application
+
+Build one provider with `bash runtime_next/string/build.sh llvm "$work/pkg"`
+or select `cpp`. The output is the immutable generation directory. Copy this
+directory under an installation root without renaming it. Record its basename
+as the SHA-256 pin in the trusted toolchain configuration at publication time.
+The `package.php check` command inspects a local publication via `current`.
+Consumers ignore that pointer and verify the external pin on every build.
+
+```json
+{
+  "cxx": "clang++",
+  "flags": ["-std=c++23", "-stdlib=libc++", "-O2"],
+  "sdk": {"root": "/absolute/installation", "sha256": "<64 lowercase hex digits>"}
+}
+```
+
+With `generation` set to the installed directory, use the normal driver.
+
+```bash
+php compiler/main.php build runtime_next/string/tests/installed \
+  "$generation/native-layout/facts.json" "$work/gen" "$work/bin" "$work/toolchain.json" --ir-llvm
+"$work/bin/program"
+```
+
+Use separate output directories for `--ir-cpp`. The consumer needs the compiler,
+its generated registry, the PHP API generator helpers and the toolchain qualification
+probe. The installation includes the scalar header used by that probe.
+The isolation test copies just these tools and an application, with no runtime
+checkout. It also checks C17 and C++ header isolation, link maps, sanitizer
+replays, stale artifacts, relinking and fresh-build equivalence.
 
 The isolated header implements only the tested operations. The 16-byte
 private object lives inside a 24-byte consumer slot. Both dimensions are
 checked independently. The slot is not a legacy string. Built-in literal
 diagnostics and buffer checks in this link closure use static failures.
-There is no application option to enable this profile.
+Only the build toolchain selects the profile. For qualification, use an
+application and the installed runtime alone, ordinary Clang and no extra
+link flags. Production remains the default.
 
 The fast isolated_string_publication CTest exercises both emitters.
 The on-demand tests additionally compile the archives and consumers, check
-failure paths and rebuild edited and invalid packages. Each SDK publication
-currently recompiles one source unit. Immutable generation reuse only
-deduplicates installed artifacts.
+failure paths and rebuild edited and invalid packages. The publisher prepares one source
+unit per invocation. Ninja reuses unchanged native objects and archives.
+The application caches headers by physical contract and content so a body-only
+edit changes the link input without changing the include path.
 
 The private SDK publishes both `scpp/string.hpp` and `scpp/string/type.hpp`.
 Rebuild existing packages before linking a client that uses literal append or

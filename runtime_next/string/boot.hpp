@@ -1,4 +1,5 @@
-#pragma once
+#ifndef SCPP_SDK_BOOT_HPP
+#define SCPP_SDK_BOOT_HPP
 #include <cstdint>
 #include <cstddef>
 
@@ -28,3 +29,4 @@ namespace scpp_ir {
     throw errors[static_cast<unsigned>(code) < 3 ? code : 3];
 }
 }
+#endif

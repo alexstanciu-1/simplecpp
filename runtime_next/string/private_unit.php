@@ -25,6 +25,11 @@ function private_unit(string $source, string $facts, string $mode): array
     $units = (new Lowering_Publication($program))->finish();
     check(count($units) === 1, 'one private unit');
     $unit = reset($units);
+    return emit_storage($program, $unit, $mode);
+}
+
+function emit_storage(prepared_program $program, structured_unit $unit, string $mode): array
+{
     $emitter = $mode === 'cpp'
         ? new Scalar_Cpp(true, sequence_header: "#include \"storage.hpp\"\n", literal_failure: 'scpp_boot::raise')
         : new Scalar_Llvm(true);

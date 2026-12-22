@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Validated toolchain options. Relative cache and flag paths are interpreted in the native build directory. */
 final class native_toolchain_configuration
 {
+	/** PROPERTIES */
 	public private(set) string $cxx;
 	/** @var string[] */
 	public private(set) array $flags /** list<string> */;
@@ -17,7 +18,9 @@ final class native_toolchain_configuration
 	public private(set) int $jobs /** uint32 */;
 	public private(set) string $llvm_executor;
 	public private(set) ?string $llvm_imports;
+	public private(set) ?string $sdk = null;
 
+	/** CONSTRUCTOR */
 	/**
 	 * @param string[] $flags
 	 * @param string[] $link_flags
@@ -41,11 +44,20 @@ final class native_toolchain_configuration
 		$this->llvm_imports = $imports;
 	}
 
+	/** METHODS */
+	public function bind_sdk(string $facts, string $directory): void
+	{
+		if ($this->sdk === null) return;
+		Installed_Sdk::check_layout($this->sdk, $facts);
+		$this->flags = ['-I', Installed_Sdk::headers($this->sdk, $directory), ...$this->flags];
+	}
+
+	/** STATIC METHODS */
 	/** Validate the decoded host input before publishing a reusable configuration. */
 	public static function from_fields(mixed $config): native_toolchain_configuration
 	{
 		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
-		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs', 'llvm_executor', 'llvm_imports']) !== []) {
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs', 'llvm_executor', 'llvm_imports', 'sdk']) !== []) {
 			throw new \RuntimeException('Unknown native toolchain configuration field');
 		}
 		$flags = self::string_list($config['flags'] ?? null, 'flags');
@@ -63,9 +75,15 @@ final class native_toolchain_configuration
 		if (!in_array($executor, ['clang', 'threaded'], true)) throw new \RuntimeException('Expected clang or threaded LLVM executor');
 		$imports = array_key_exists('llvm_imports', $config) ? self::string($config['llvm_imports'], 'llvm_imports') : null;
 		if ($imports !== null && $executor !== 'threaded') throw new \RuntimeException('LLVM imports require the threaded executor');
-		return new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
+		$toolchain = new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
 			isset($config['cache']) ? self::string($config['cache'], 'cache') : null, self::string($config['ninja'] ?? 'ninja', 'ninja'),
 			self::string($config['python'] ?? 'python3', 'python'), $jobs, $executor, $imports);
+		if (array_key_exists('sdk', $config)) {
+			require_once __DIR__ . '/sdk.php';
+			if ($executor !== 'clang' || $link_flags) throw new \RuntimeException('Expected an isolated SDK link with ordinary Clang');
+			$toolchain->sdk = Installed_Sdk::resolve($config['sdk']);
+		}
+		return $toolchain;
 	}
 
 	private static function string(mixed $value, string $name): string

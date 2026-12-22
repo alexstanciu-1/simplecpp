@@ -1,40 +1,70 @@
 <?php
 declare(strict_types=1);
-// Only SDK tooling loads this internal header. It grants no source imports.
-[, $action, $root] = $argv;
-$publication = "$root/current";
-$publish = $action === 'publish';
-if ($publish) {
-    $dir = $argv[3];
-    $contract = json_decode(file_get_contents($argv[5]), true, flags: JSON_THROW_ON_ERROR);
-} else {
-    $hash = trim(file_get_contents($publication));
-    if (!preg_match('/^[a-f0-9]{64}$/D', $hash)) throw new RuntimeException('Invalid SDK generation');
-    $dir = "$root/$hash";
-    $contract = json_decode(file_get_contents(__DIR__ . '/provider.json'), true, flags: JSON_THROW_ON_ERROR);
+namespace scpp\compiler;
+
+require_once dirname(__DIR__, 2) . '/compiler/boot.php';
+require_once dirname(__DIR__, 2) . '/compiler/host/sdk.php';
+
+[, $action, $output] = $argv;
+if ($action === 'check') {
+    // Diagnostic inspection of a local publication. The build driver always requires its own pin.
+    echo Installed_Sdk::resolve(['root'=>realpath($output), 'sha256'=>trim(file_get_contents("$output/current"))]), "\n";
+    exit;
 }
+require_once __DIR__ . '/publish.php';
+require_once "$root/compiler/host/native_build.php";
+[, , , $mode, $source, $metadata] = $argv;
+check($action === 'publish' && in_array($mode, ['cpp','llvm'], true) && Generic_Policy::compact_buffers(), 'build');
+if (!is_dir($output)) mkdir($output, 0777, true);
+$output = realpath($output);
+$lock = fopen("$output/publish.lock", 'c');
+if (!$lock || !flock($lock, LOCK_EX)) throw new \RuntimeException('SDK lock failed');
+$facts = "$root/build/clang/native-layout/facts.json";
+$work = "$output/work";
+$dir = "$work/library-$mode";
+$flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
+    "-I$dir", '-I' . __DIR__, "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
+    "-I$root/runtime/generated/public"];
+if (getenv('SANITIZE') === '1') array_push($flags, '-fsanitize=address,undefined', '-fno-sanitize-recover=all');
+$config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=>$flags]);
+$builder = new Library_Build($config, $facts, $work, $mode === 'llvm');
+$session = (new Module_Loader())->load("$source/module.json");
+check($session->type_availability->library === 'sdktext', 'SDK module');
+$report = $builder->publish($session, $work, $output,
+    function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts) {
+        bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode));
+        foreach (Installed_Sdk::HEADERS as $name) {
+            $dest = "$dir/scpp/$name";
+            if (!is_dir(dirname($dest))) mkdir(dirname($dest), 0777, true);
+            Library_Build::write($dest, file_get_contents("$root/runtime/generated/public/scpp/$name"));
+        }
+        Library_Build::write("$dir/scpp/detail/qualification_scalar.hpp", file_get_contents("$root/runtime/src/numeric/scalar_semantics.hpp"));
+        if (!is_dir("$dir/native-layout")) mkdir("$dir/native-layout");
+        Library_Build::write("$dir/native-layout/facts.json", file_get_contents($facts));
+        Library_Build::write("$dir/boot.hpp", file_get_contents(__DIR__ . '/boot.hpp'));
+        Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest(), JSON_THROW_ON_ERROR));
+        $objects = ['provider.o'=>'provider.cpp', 'client.o'=>__DIR__.'/llvm_client.cpp',
+            'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp',
+            'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
+        if ($mode === 'llvm') $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'storage.o'=>'storage.ll'];
+        return ['objects'=>$objects, 'support'=>['main.o'], 'interface'=>Installed_Sdk::contract()];
+    });
+$contract = $report['interface'];
 $files = [];
-foreach (['provider.a','string.hpp','boot.hpp','scpp/string.hpp','scpp/string/type.hpp'] as $name) {
-    if (!is_file("$dir/$name")) throw new RuntimeException("Missing SDK file $name");
-    $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files() as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+$bytes = json_encode(['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
+    'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
+    'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files], JSON_THROW_ON_ERROR);
+$hash = hash('sha256', $bytes);
+if (!is_dir("$output/$hash")) {
+    $stage = "$output/.pending-" . bin2hex(random_bytes(6));
+    foreach (array_keys($files) as $name) {
+        if (!is_dir(dirname("$stage/$name"))) mkdir(dirname("$stage/$name"), 0777, true);
+        if (!copy("$dir/$name", "$stage/$name")) throw new \RuntimeException("Cannot stage $name");
+    }
+    Library_Build::write("$stage/interface.json", $bytes);
+    if (!rename($stage, "$output/$hash")) throw new \RuntimeException('SDK rename failed');
 }
-$interface = "$dir/interface.json";
-$target = PHP_OS_FAMILY . '-' . php_uname('m') . '-lp64';
-if ($publish) {
-    $bytes = json_encode(['schema'=>1,'target'=>$target,'contract'=>$contract,'backend'=>$argv[4],'files'=>$files], JSON_THROW_ON_ERROR);
-    $hash = hash('sha256', $bytes);
-    file_put_contents($interface, $bytes);
-    $lock = fopen("$root/publish.lock", 'c');
-    if (!flock($lock, LOCK_EX)) throw new RuntimeException('SDK lock failed');
-    if (!is_dir("$root/$hash") && !rename($dir,"$root/$hash")) throw new RuntimeException('SDK rename failed');
-    $dir = "$root/$hash";
-    $interface = "$dir/interface.json";
-}
-$bytes = file_get_contents($interface);
-$api = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
-if ($hash !== hash('sha256',$bytes) || $api['schema'] !== 1 || $api['target'] !== $target
-    || $api['contract'] !== $contract || $files !== $api['files']) throw new RuntimeException('Incompatible string SDK');
-if ($publish) {
-    if (file_put_contents("$root/pending",$hash) !== 64 || !rename("$root/pending",$publication)) throw new RuntimeException('SDK publication failed');
-}
-echo "$dir\n";
+$generation = Installed_Sdk::resolve(['root'=>$output,'sha256'=>$hash]);
+Library_Build::write("$output/current", $hash);
+echo "$generation\n";

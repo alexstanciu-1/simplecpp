@@ -1,0 +1,15 @@
+extern "C" void scpp_output_bytes(const char* bytes, size_t size) {
+    scpp::echo_bytes(bytes, size);
+}
+
+extern "C" void scpp_output_int(int64_t value) {
+    scpp::echo_int(value);
+}
+
+extern "C" void scpp_string_echo(const scpp::string* value) {
+    scpp::echo_string(*value);
+}
+
+extern "C" void scpp_string_format_int64(void* slot, int64_t value) {
+    new (slot) scpp::string(scpp::str::format_int64(value));
+}

@@ -1,5 +1,9 @@
 // Exercise the by-value helper calls used in emitted C++ before runtime publication.
+#if __has_include("../../runtime/src/numeric/scalar_semantics.hpp")
 #include "../../runtime/src/numeric/scalar_semantics.hpp"
+#else
+#include <scpp/detail/qualification_scalar.hpp>
+#endif
 #include <cstdio>
 #include <cstring>
 
