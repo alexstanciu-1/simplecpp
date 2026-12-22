@@ -120,9 +120,15 @@ final class ast_continue_statement extends ast_loop_transfer
 {
 }
 
-/** Compiler-owned index for a prepared traversal call. */
+/** Compiler-owned index for traversal, lookup or a deferred append key. */
 final class ast_collection_position extends ast_expression
 {
+	/** @param array<string,string> $append Only an integer-key append needs the provider projection. */
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) array $append = [])
+	{
+		parent::__construct($start, $end);
+	}
+
 	public function prepare_position(): void
 	{
 		$this->settle_value(type_registry::integer(), null);

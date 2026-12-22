@@ -42,7 +42,7 @@ final class Installed_Sdk
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
 		foreach (self::HEADERS as $name) $files[] = 'scpp/' . $name;
-		if ($collections) $files[] = 'scpp/owner_access.hpp';
+		if ($collections) array_push($files, 'scpp/owner_access.hpp', 'scpp/carriers.hpp');
 		return $files;
 	}
 
@@ -119,14 +119,24 @@ final class Installed_Sdk
 				|| !is_array($row['binders'] ?? null) || array_values($row['binders']) !== $constraints
 				|| !is_array($row['fields'] ?? null) || !is_array($required['fields'] ?? null)
 				|| !is_array($required['operations'] ?? null)) throw new \RuntimeException("Invalid SDK record for $family");
+			if ($family === 'hash' && (($required['internal']['position'] ?? null) !== ['int', 1]
+				|| isset($required['operations']['position']))) throw new \RuntimeException('Invalid SDK hash position contract');
 			$binders = array_keys($row['binders']);
 			$resolve = static fn(int|string $t): string => is_int($t) ? ($binders[$t] ?? throw new \RuntimeException('Unknown binder')) : $t;
+			if ($family === 'hash') {
+				$projection = $required['projection'] ?? [];
+				if (($row['fields'][$projection['keys'] ?? ''] ?? null) !== $binders[1]
+					|| ($row['fields'][$projection['values'] ?? ''] ?? null) !== $binders[0]
+					|| ($projection['next_index'] ?? null) !== 'scpp_next_index') {
+					throw new \RuntimeException('Incompatible SDK hash storage projection');
+				}
+			}
 			if (array_values($row['fields']) !== array_map($resolve, $required['fields'])) throw new \RuntimeException("Invalid SDK layout: $name");
 			foreach ($roles as $role => $arguments) {
 				if (($row['roles'][$role] ?? null) !== array_map($resolve, $arguments)) throw new \RuntimeException("Invalid SDK role: $role");
 			}
 			// Collection_Roles binds the adopted methods. The SDK can require additional operations.
-			foreach ($required['operations'] as $method => $signature) {
+			foreach ($required['operations'] + ($required['internal'] ?? []) as $method => $signature) {
 				$api = $row['methods'][$method] ?? [];
 				$parameters = $api['parameters'] ?? null;
 				$expected = array_map($resolve, $signature);

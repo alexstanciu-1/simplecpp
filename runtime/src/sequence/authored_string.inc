@@ -168,9 +168,7 @@ inline void buffer_relocate(const sequence_layout& l, unsigned char* dst, unsign
     else buffer_bytes(dst, src, n * l.width);
 }
 template<class Count, bool Embedded = false>
-inline void buffer_grow(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) {
-    if (n <= b.limit) return;
-    auto* p = buffer_allocate<Count>(l, n);
+inline void buffer_rehome(const sequence_layout& l, basic_buffer_header<Count>& b, unsigned char* p, uint64_t n) noexcept {
     // The range provider leaves moved-from elements live. Consume them here, exactly once.
     if (b.live) {
         buffer_relocate(l, p, b.data, b.live);
@@ -179,6 +177,15 @@ inline void buffer_grow(const sequence_layout& l, basic_buffer_header<Count>& b,
     if constexpr (!Embedded) buffer_free(l, b.data);
     b.data = p;
     b.limit = static_cast<Count>(n);
+}
+template<class Count, bool Embedded = false>
+inline void buffer_grow(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) {
+    if (n > b.limit) buffer_rehome<Count, Embedded>(l, b, buffer_allocate<Count>(l, n), n);
+}
+template<class Count>
+inline void buffer_compact(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t floor) {
+    const auto target = floor < b.live ? b.live : floor;
+    if (target != b.limit) buffer_rehome(l, b, buffer_allocate<Count>(l, target), target);
 }
 template<class Count>
 inline void buffer_append(const sequence_layout& l, basic_buffer_header<Count>& b, const void* input) {
@@ -422,6 +429,17 @@ struct inline_access {
         if (n <= h.limit) return;
         if (h.data == raw) buffer_grow<Count, true>(l, h, n);
         else buffer_grow(l, h, n);
+        publish(h);
+    }
+    void compact(uint64_t floor) const {
+        auto h = view();
+        if (h.data == raw) {
+            if (floor <= slots) return;
+            buffer_grow<Count, true>(l, h, floor);
+        } else if (floor <= slots && h.live <= slots) {
+            // h snapshots the heap header before the inline elements take its place.
+            buffer_rehome(l, h, raw, slots);
+        } else buffer_compact(l, h, floor);
         publish(h);
     }
     [[gnu::always_inline]] void append(const void* src) const {

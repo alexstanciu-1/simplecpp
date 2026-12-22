@@ -17,6 +17,10 @@ final class type_availability
 	public private(set) array $standard_collections = [];
 	/** @var array<string,string> Qualified output-slot symbols indexed by source binding. */
 	public private(set) array $collection_io = [];
+	/** @var array<string,array<string,list<string|int>>> Source-visible operations from the selected profile. */
+	public private(set) array $collection_methods = [];
+	/** @var array<string,string> Validated storage roles used by standard map operations. */
+	public private(set) array $map_projection = [];
 	public private(set) bool $explicit_collections = false;
 	public private(set) ?string $interface_digest = null;
 
@@ -51,9 +55,11 @@ final class type_availability
 		$bindings = $profile['bindings'];
 		if (!$bindings || $this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->collection_io = Collection_IO::operations($profile['native']);
+		foreach ($profile['requirements'] as $family => $contract) $this->collection_methods[$family] = $contract['operations'];
+		$this->map_projection = $profile['requirements']['hash']['projection'];
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->collection_io], JSON_THROW_ON_ERROR));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->collection_io, $this->collection_methods, $this->map_projection], JSON_THROW_ON_ERROR));
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */

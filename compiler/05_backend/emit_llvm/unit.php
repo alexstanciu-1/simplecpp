@@ -121,9 +121,9 @@ final class Scalar_Llvm
 		if (Generic_Policy::compact_buffers()) {
 			foreach (['', '64'] as $suffix) {
 				$this->scalar_helpers["buffer_write$suffix"] = "declare void @scpp_buffer{$suffix}_write(ptr, ptr, i64, ptr)\n";
-				foreach (['copy', 'assign', 'replace', 'append', 'grow', 'erase', 'truncate', 'drop'] as $op) {
+				foreach (['copy', 'assign', 'replace', 'append', 'grow', 'compact', 'erase', 'truncate', 'drop'] as $op) {
 					$arg = match ($op) {
-						'drop' => '', 'grow', 'erase', 'truncate' => ', i64', default => ', ptr',
+						'drop' => '', 'grow', 'compact', 'erase', 'truncate' => ', i64', default => ', ptr',
 					};
 					$this->scalar_helpers["buffer_op_{$suffix}_$op"] = "declare void @scpp_buffer{$suffix}_$op(ptr, ptr$arg)\n";
 				}

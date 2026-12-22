@@ -74,8 +74,8 @@ trait Llvm_Sequences
 		if (!isset($this->scalar_helpers[$prefix])) {
 			$decl = "declare void @scpp_{$prefix}_write(ptr, i64, ptr, i64, ptr)\n"
 				. "declare void @scpp_{$prefix}_range(ptr, i64, ptr, i64, ptr, i64, i64, i64, i1 zeroext)\n";
-			foreach (['copy', 'assign', 'replace', 'append', 'grow', 'erase', 'truncate', 'drop'] as $op) {
-				$tail = match ($op) { 'drop' => '', 'grow', 'erase', 'truncate' => ', i64', default => ', ptr' };
+			foreach (['copy', 'assign', 'replace', 'append', 'grow', 'compact', 'erase', 'truncate', 'drop'] as $op) {
+				$tail = match ($op) { 'drop' => '', 'grow', 'compact', 'erase', 'truncate' => ', i64', default => ', ptr' };
 				$decl .= "declare void @scpp_{$prefix}_$op(ptr, i64, ptr$tail)\n";
 			}
 			$this->scalar_helpers[$prefix] = $decl;

@@ -14,6 +14,8 @@ export data struct RuntimeVector<T> implements List<T>, Appendable<T>, IndexRepl
     }
 
     public function reserve(int $count):void {
+        if ($count < 0) { throw new Exception("negative_vector_capacity"); }
+        if ($count > 4294967295) { throw new Exception("vector_too_large"); }
         $this->items->grow_to($count);
     }
 
@@ -31,11 +33,19 @@ export data struct RuntimeVector<T> implements List<T>, Appendable<T>, IndexRepl
     }
 
     public function at(int $index):T {
+        if ($index < 0 || $index >= $this->items->initialized_count()) { throw new Exception("sequence_index_out_of_range"); }
         return $this->items->read_initialized($index);
     }
 
     public function replace(int $index, T $value):void {
+        if ($index < 0 || $index >= $this->items->initialized_count()) { throw new Exception("sequence_index_out_of_range"); }
         $this->items->replace_initialized($index, $value);
+    }
+
+    public function compact(int $minimumCapacity):void {
+        if ($minimumCapacity < 0) { throw new Exception("negative_vector_capacity"); }
+        if ($minimumCapacity > 4294967295) { throw new Exception("vector_too_large"); }
+        $this->items->compact($minimumCapacity);
     }
 
     public function clear():void {
@@ -43,6 +53,8 @@ export data struct RuntimeVector<T> implements List<T>, Appendable<T>, IndexRepl
     }
 
     public function resize(int $count, T $fill):void {
+        if ($count < 0) { throw new Exception("negative_vector_size"); }
+        if ($count > 4294967295) { throw new Exception("vector_too_large"); }
         $old = $this->items->initialized_count();
         if ($count <= $old) {
             $this->items->truncate($count);

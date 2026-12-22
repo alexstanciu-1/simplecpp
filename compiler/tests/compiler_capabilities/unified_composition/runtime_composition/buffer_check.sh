@@ -21,6 +21,7 @@ for backend in cpp llvm; do
 must satisfy Element|struct S {public int $x;} $x buffer<unique<S>>;
 must satisfy Element|function test<T>(buffer<T> &$x):void where T:Copyable {$x->clear();}
 Expected inline element count|$x buffer<int,int>;
+read-only reference|function reject_compact(const buffer<int> &$x):void {$x->compact(0);}
 read-only reference|function nope(const buffer<int> &$x):void {$x->clear();}
 Indexed read requires|$x buffer<int>;echo $x[0];
 no published collection initialization|$x buffer<int>=[1,2];

@@ -10,10 +10,7 @@ extern "C" int64_t scpp_coalesce_checked(int64_t present, int64_t value) {
     return value;
 }
 
-extern "C" int64_t scpp_carrier_checked(int64_t present, int64_t value) {
-    if (!present) return scpp::nullable_int64{}.value();
-    return value;
-}
+#include "carrier_checked.inc"
 
 // These stack slots are part of the private x86-64 LLVM entry ABI.
 #define SCPP_BOX_BINDINGS(T) \

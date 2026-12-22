@@ -50,9 +50,9 @@ echo $h["k"][0]; $h->clear(); echo count($h);
             assert subprocess.check_output([out / 'program']) == b'world0'
             print('SDK', provider, target, 'passed')
             for body, message in (
-                    ('$v RuntimeVector<int>; echo $v[0];', b'buffer_index_out_of_range'),
-                    ('$h RuntimeHash<int,int>; echo $h[9];', b'buffer_index_out_of_range'),
-                    ('$h RuntimeHash<int,int>; $h->reserve(-1);', b'buffer_capacity_out_of_range')):
+                    ('$v RuntimeVector<int>; echo $v[0];', b'sequence_index_out_of_range'),
+                    ('$h RuntimeHash<int,int>; echo $h[9];', b'hash_missing_key'),
+                    ('$h RuntimeHash<int,int>; $h->reserve(-1);', b'hash_reserve_size_limit')):
                 (app / 'main.phs').write_text(body)
                 out = build(app, provider + '-' + target, target)
                 run = subprocess.run([out / 'program'], capture_output=True)

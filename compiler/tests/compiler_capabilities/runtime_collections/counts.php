@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 // List the reviewed API, independently of provider metadata and helper symbols.
 $api = [
-	'RuntimeVector' => ['size', 'capacity', 'has', 'reserve', 'append', 'at', 'replace', 'clear', 'resize', 'remove'],
-	'RuntimeHash' => ['size', 'key_at', 'value_at', 'has', 'at', 'reserve', 'put', 'remove', 'clear'],
+	'RuntimeVector' => ['size', 'capacity', 'has', 'reserve', 'append', 'at', 'replace', 'compact', 'clear', 'resize', 'remove'],
+	'RuntimeHash' => ['size', 'key_at', 'value_at', 'position', 'has', 'at', 'reserve', 'put', 'remove', 'clear'],
 ];
 
 [, $publication, $symbols, $label] = $argv;

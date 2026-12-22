@@ -15,6 +15,8 @@ trait Cpp_Errors
 		$type = $step->arguments[0]->type;
 		if ($type === 'pending' && $step->op !== scalar_opcode::pending_matches) {
 			$this->module_headers['pending'] = "#include <exception>\n";
+		} elseif ($type === 'nullable_string' || ($step->op === scalar_opcode::result_copy_payload && $step->arguments[1]->type === 'nullable_string')) {
+			$this->uses_carriers = true;
 		} else $this->uses_errors = true;
 		$optional = in_array($type, ['optional_sequence', 'optional_owner_hash'], true);
 		if ($type === 'optional_sequence') $this->uses_sequences = true;

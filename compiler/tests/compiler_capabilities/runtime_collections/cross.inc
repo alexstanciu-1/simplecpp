@@ -36,6 +36,8 @@ $backup=$v;
 $v[0]="changed";
 $v->clear();
 if (!empty($v) || $v->capacity()!==$cap || $backup[0]!==$backup[8]) {return 10;}
+$backup->compact(0);
+if ($backup->capacity()!==9 || $backup[0]!==$backup[8]) {return 41;}
 
 $m RuntimeHash<string,string>;
 $m["a"]="plain";
@@ -44,6 +46,7 @@ $m["a\0c"]=$m["a\0b"];
 $m[""]="";
 $m["a\0b"]=$m["a"];
 $m->reserve(96);
+if ($m->position("a\0c")!==3 || $m->position("missing")!==0) {return 42;}
 if ($m->size()!==4 || $m->at("a\0c")!=="a long managed string owned by the map" || !isset($m[""])) {return 11;}
 if (!$m->remove("a\0b") || $m->has("a\0b") || $m->key_at(1)!=="a\0c") {return 12;}
 $m["a\0b"]="last";

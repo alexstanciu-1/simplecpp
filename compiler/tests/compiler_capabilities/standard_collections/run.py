@@ -1,4 +1,4 @@
-"""On-demand G1 gate. Run from the repository root with a fresh scratch path.
+"""On-demand G1/G2 gate. Run from the repository root with a fresh scratch path.
 
     python3 compiler/tests/compiler_capabilities/standard_collections/run.py OUT --sanitize
 
@@ -25,8 +25,8 @@ ENV = {key: value for key, value in os.environ.items()
        if not key.startswith('SCPP_') and key != 'SANITIZE'}
 ENV.update(XDEBUG_MODE='off', ASAN_OPTIONS='detect_leaks=1')
 OPERATIONS = {
-    'RuntimeVector': 'size capacity has reserve append at replace clear resize remove',
-    'RuntimeHash': 'size key_at value_at has at reserve put remove clear',
+    'RuntimeVector': 'size capacity compact has reserve append at replace clear resize remove',
+    'RuntimeHash': 'size key_at value_at position has at reserve put remove clear',
 }
 
 
@@ -66,8 +66,8 @@ def archive_symbols(pkg):
         expected.update({method['symbol']: f'{family}::{name}' for name, method in methods.items()})
     symbols = run('nm', '-g', '--defined-only', *folder.glob('*.a')).stdout
     defined = re.findall(r'\bT (scpp_g_\w+)$', symbols, re.M)
-    assert len(expected) == 19 and all(defined.count(name) == 1 for name in expected)
-    assert len(defined) == 22 and len(set(defined)) == 22, defined
+    assert len(expected) == 21 and all(defined.count(name) == 1 for name in expected)
+    assert len(defined) == 24 and len(set(defined)) == 24, defined
     return expected
 
 
@@ -87,6 +87,11 @@ def counts(out, expected, scale=None):
                     'RuntimeHash::at': 10, 'RuntimeHash::put': 8, 'RuntimeHash::clear': 1}
         assert Counter(calls) == required, Counter(calls)
         assert {'scpp_g_copy_value', 'scpp_g_forward'} <= set(sites), sites
+    if out.name.endswith('-surface'):
+        # Eight presence-only observations must never acquire a payload.
+        expected_sites = {'RuntimeHash::position': 18, 'RuntimeHash::value_at': 10,
+                          'RuntimeHash::has': 4, 'RuntimeVector::compact': 2}
+        assert all(calls.count(name) == n for name, n in expected_sites.items()), Counter(calls)
     if out.name.endswith('-forward'):
         # These are user-authored free functions. Their specialization is a
         # separate observation from specialization of the provider methods.
@@ -116,12 +121,13 @@ class Client:
                                                 sdk=dict(root=str(pkg.parent), sha256=pkg.name))))
         self.base = base
 
-    def build(self, label, source, alias=False, error=None):
+    def build(self, label, source, alias=False, error=None, suffix='phs'):
         out = self.base / f'{self.name}-{label}'
-        manifest = dict(name='app', general_api=True, sources=['main.phs'])
+        entry = 'main.' + suffix
+        manifest = dict(name='app', general_api=True, sources=[entry])
         if alias:
             manifest['dependencies'] = dict(collections=dict(path=os.path.relpath(self.pkg / 'collections', self.app)))
-        for name, text in [('module.json', json.dumps(manifest)), ('main.phs', source)]:
+        for name, text in [('module.json', json.dumps(manifest)), (entry, source)]:
             file = self.app / name
             if not file.exists() or file.read_text() != text:
                 file.write_text(text)
@@ -163,7 +169,7 @@ class Client:
         self.check('main', source, expected)
         return out, paths
 
-    def sanitize(self, out, paths, sanitized, expected):
+    def sanitize(self, out, paths, sanitized, expected, *, failure=False):
         staging = out / 'instrument'
         staging.mkdir()
         sources = list((out / 'gen').rglob('*.cpp'))
@@ -194,7 +200,7 @@ class Client:
         run('clang++', *FLAGS, *CHECK, '-Wno-override-module', '-I', sanitized, '-I', out / 'gen',
             *sources, '-Wl,--start-group', *dict.fromkeys(libraries), '-Wl,--end-group',
             '-o', staging / 'program', cwd=self.consumer)
-        execute(staging / 'program', expected)
+        execute(staging / 'program', expected, failure=failure)
         print(self.name, 'sanitized', flush=True)
 
 
@@ -205,7 +211,29 @@ def exercise(client, symbols, sanitized):
     print(client.name, 'standard names, six shapes, no-op and layout edit passed', flush=True)
     if sanitized:
         client.sanitize(out, paths, sanitized, '101ok')
+    surface = (TESTS / 'surface.phs').read_text()
+    output = '1213050fallback19missabc1falseok'
+    bundle, _, links = client.check('surface', surface, output)
+    counts(bundle, symbols)
+    if sanitized:
+        client.sanitize(bundle, links, sanitized, output)
+    for flavor, code in [
+        ('cpp', 'vector<int> v=[1,2];v->compact();hash<int,int> h=[1=>2];h[]=v[1];echo h[2];return 0;'),
+        ('js', 'let v:vector<int> = [1,2];v.compact();let h:hash<int,int> = [1=>2];h[]=v[1];echo h[2];return 0;'),
+    ]:
+        app, _, _ = client.build('flavor-' + flavor, code, suffix=flavor)
+        execute(app / 'bin/program', '2')
     client.check('names', (TESTS / 'names.phs').read_text(), '4')
+    # Optional copied lookup for this nested payload is published with regex.
+    nested = ('$groups hash<vector<string>,string> = ["k"=>["a"]]; $group=hash_find($groups,"k"); '
+              '$groups->clear(); if (!isset($group)) {return 1;} echo $group[0];')
+    published = (client.consumer / 'compiler/generated/types/hashes.php').read_text()
+    if 'class type_hash_vector_string_string ' in published:
+        client.check('nested-find', nested, 'a')
+    else:
+        client.build('nested-find', nested, error='published optional lookup')
+    client.check('indices', '$i ?int = 1; $v vector<int> = [2,3]; $v[$i]=5; echo $v[$i]; '
+                 '$h hash<int,int> = [$i=>8]; echo $h[$i] ?? 2; $h[$i]=10; echo $h[(int)1.0];', '5810')
     client.check('hidden', (TESTS / 'hidden.phs').read_text(), '1923')
     client.check('alias', (TESTS / 'aliases.phs').read_text(), '98', alias=True)
     # Private spellings must disappear when the dependency is removed,
@@ -215,6 +243,18 @@ def exercise(client, symbols, sanitized):
     client.check('alias', (TESTS / 'aliases.phs').read_text(), '98', alias=True)
     for code, error in [
         ("namespace Client { use RuntimeVector as Leaked; echo 3; }", "unknown .*import"),
+        ('$v vector<int> = []; $v->append(1);', 'Unknown method vector'),
+        ('$h hash<int,int> = []; echo $h->position(0);', 'Unknown method hash'),
+        ('$h hash<int,string> = []; $h[]=1;', 'appendable'),
+        ('$v vector<int> = [1=>2];', 'Invalid initializer'),
+        ('$h hash<int,int> = []; $bad=hash_find($h,1.5);', 'requires int64'),
+        ('$h hash<int,int> = []; $h[1.5]=7;', 'Hash key requires int64'),
+        ('$h hash<int,int> = []; echo $h[1.5];', 'Hash key requires int64'),
+        ('$h hash<int,int> = []; echo $h[1.5] ?? 2;', 'Hash key requires int64'),
+        ('$h hash<int,int> = []; echo isset($h[1.5]);', 'Hash key requires int64'),
+        ('$v vector<int> = []; echo $v[1.5];', 'Vector index requires int64'),
+        ('$v vector<int> = []; $v[1.5]=2;', 'Vector index requires int64'),
+        ('struct P {public int $x;} $h hash<P,int> = []; $bad=hash_find($h,1);', 'published optional lookup'),
         ('$bad hash<int,float> = [];', 'HashKey'),
         ('struct Token {public int $id;} $bad vector<unique<Token>> = [];', 'Element|move-only'),
         ('function deny(const vector<int> &$x):void {$x[]=1;}', 'read-only|writable'),
@@ -222,9 +262,18 @@ def exercise(client, symbols, sanitized):
         ('$v vector<int> = []; $v->items->clear();', 'private|visibility|inaccessible'),
     ]:
         client.build('denied', code, error=error)
-    for name, code in [('missing', '$h hash<int,string> = []; echo $h["absent"];'),
-                       ('bounds', '$v vector<int> = []; echo $v[-1];')]:
-        client.check(name, code, 'buffer_index_out_of_range', failure=True)
+    for code, error in [
+        ('$h hash<int,string> = []; echo $h["absent"];', 'hash_missing_key'),
+        ('$v vector<int> = []; echo $v[-1];', 'sequence_index_out_of_range'),
+        ('$i ?int = null; $v vector<int> = [2,3]; echo $v[$i];', 'carrier_no_value'),
+        ('$v vector<int> = []; $v->compact(-1);', 'negative_vector_capacity'),
+        ('$v vector<int> = []; $v->resize(-1,4);', 'negative_vector_size'),
+        ('$h hash<int,int> = []; $h->reserve(-1);', 'hash_reserve_size_limit'),
+        ('$h hash<int,int> = [9223372036854775807=>1]; $h[]=2;', 'hash_append_key_overflow'),
+    ]:
+        failed, _, links = client.check('failure', code, error, failure=True)
+        if sanitized and error == 'carrier_no_value':
+            client.sanitize(failed, links, sanitized, error, failure=True)
     print(client.name, 'aliases, checked failures and diagnostics passed', flush=True)
     # Reuse the E/F independent layouts and expected outcomes verbatim. Change
     # only type spellings, leaving all operations and assertions untouched.
@@ -260,7 +309,7 @@ def main():
         shutil.copytree(published, pkg)
         assert not list(pkg.rglob('*.phs'))
         symbols = archive_symbols(pkg)
-        print(mode, '19 public methods, 3 private helpers', flush=True)
+        print(mode, '21 provider methods, 3 private helpers', flush=True)
         sanitized = package(work, mode, True, args.reuse) if args.sanitize else None
         base = trial / mode
         base.mkdir()

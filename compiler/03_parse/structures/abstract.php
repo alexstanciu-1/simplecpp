@@ -484,7 +484,9 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function prepare_collection_borrow(): type_definition
 	{
 		$type = $this->type_def();
-		if (Resolved_Value::implicit_nullable_payload($type) instanceof index_read_type) {
+		$payload = Resolved_Value::implicit_nullable_payload($type);
+		if ($payload instanceof index_read_type || ($payload instanceof record_type_definition
+			&& $payload->application?->origin->standard_family !== null)) {
 			$this->prepare_member_borrow();
 		}
 		return $this->member_type();

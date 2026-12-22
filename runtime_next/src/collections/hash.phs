@@ -62,6 +62,13 @@ export data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexIn
     public function key_at(int $i):K { return $this->keys->read_initialized($i); }
     public function value_at(int $i):V { return $this->values->read_initialized($i); }
 
+    // A hit is consumed within one observation. The position never escapes a source operation.
+    public function position(K $key):int {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        if ($i === $this->keys->initialized_count()) { return 0; }
+        return $i + 1;
+    }
+
     public function has(K $key):bool {
         $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
         return $i < $this->keys->initialized_count();
@@ -69,13 +76,14 @@ export data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexIn
 
     public function at(K $key):V {
         $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        if ($i === $this->keys->initialized_count()) { throw new Exception("hash_missing_key"); }
         return $this->values->read_initialized($i);
     }
 
     public function reserve(int $expected):void {
         // Check before doubling so even the largest input cannot overflow.
         if ($expected < 0 || $expected > 2147483647) {
-            $this->buckets->grow_to(4294967296);
+            throw new Exception("hash_reserve_size_limit");
         }
         $this->keys->grow_to($expected);
         $this->values->grow_to($expected);

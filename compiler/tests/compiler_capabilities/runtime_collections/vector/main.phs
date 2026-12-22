@@ -67,4 +67,11 @@ $tail = $received[23];
 if ($tail->id !== 0 || $tail->text !== $original->text) {return 22;}
 $received->clear();
 if (!empty($received) || count($old) !== 9) {return 23;}
+$old->compact(0);
+$before = $old[8];
+if ($old->capacity() < 9 || $before->id !== 8 || $before->text !== $original->text) {return 24;}
+$old->compact(36);
+if ($old->capacity() < 36 || count($old) !== 9) {return 25;}
+try {$old->compact(-1); return 26;} catch (Exception $e) {}
+if ($old->capacity() < 36 || count($old) !== 9) {return 27;}
 echo "vector passed";

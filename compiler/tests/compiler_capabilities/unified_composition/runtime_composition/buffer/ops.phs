@@ -2,6 +2,7 @@ function push<T>(buffer<T> &$b, T $v):void { $b->construct_next($v); }
 function get_at<T>(const buffer<T> &$b, int $i):T { return $b->read_initialized($i); }
 function change<T>(buffer<T> &$b, int $i, T $x):void { $b->replace_initialized($i, $x); }
 function len<T>(const buffer<T> &$b):int { return $b->initialized_count(); }
+function reclaim<T>(buffer<T> &$b, int $n):void { $b->compact($n); }
 function grow<T>(buffer<T> &$b, int $n):void { $b->grow_to($n); }
 
 data struct Box<T> {

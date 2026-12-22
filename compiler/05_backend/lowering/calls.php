@@ -59,6 +59,10 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
+		if ($site->collection_call) {
+			$this->scoped(fn() => $this->call($site->collection_call));
+			return;
+		}
 		if ($this->function->signature->shared?->collection) {
 			$this->scoped(fn() => $this->call($site));
 			return;
@@ -88,7 +92,11 @@ trait Scalar_Calls
 			});
 			return;
 		}
-		if ($this->copied_hash_binding($site) !== null) {
+		if ($site->runtime_binding() instanceof prepared_map_lookup && $site->type_def() instanceof shared_record_type_definition) {
+			$this->scoped(fn() => $this->owner_snapshot(builtin_drop::shared, $site));
+			return;
+		}
+		if ($site->runtime_binding() instanceof prepared_map_lookup || $this->copied_hash_binding($site) !== null) {
 			$this->scoped(fn() => $site->type_def() instanceof type_nullable_string ? $this->nullable_string_operand($site) : $this->carrier_operand($site));
 			return;
 		}
@@ -196,6 +204,11 @@ trait Scalar_Calls
 	/** Lower a call whose operands are now eligible for evaluation. */
 	private function call_value(ast_call_expression $site, ?scalar_place $destination): int|string|scalar_place
 	{
+		if (($factory = $site->runtime_binding()) instanceof prepared_collection_factory) {
+			if (!$destination) return $this->record_source($factory->construction);
+			$this->initialize_record($destination, $factory->construction);
+			return $destination;
+		}
 		if (($binding = $site->runtime_binding()) instanceof Collection_IO) {
 			$this->function->instructions[] = $this->runtime_call($binding, $site, $destination);
 			return 0;
@@ -657,6 +670,15 @@ trait Scalar_Calls
 			$this->discard_static_qualifier($site->receiver);
 		}
 		$ordered = $this->arguments($site, $signature, $receiver !== null);
+		$first = $site->arguments[0] ?? null;
+		if ($first instanceof ast_collection_position && $first->append) {
+			// A value expression may mutate the map. Observe the live keys only afterwards.
+			$key = $this->function->place();
+			$keys = $this->function->field($receiver, $first->append['keys']);
+			$this->function->instructions[] = new lowered_runtime_call($first->append['next_index'], '',
+				[new lowered_runtime_argument('sequence', $keys)], $key, native_access::output_slot);
+			$ordered[0] = $this->function->load($key);
+		}
 		if ($physical = $signature->projected) {
 			if ($physical->shared->destinations) $physical = $physical->for_destinations($ordered);
 			$out = $physical->void && !$signature->void ? ($destination ?? $this->function->place($signature->output)) : null;
@@ -815,6 +837,10 @@ trait Scalar_Calls
 		$last_effect = $this->staged_record_boundary($site, $signature, $target instanceof ast_function_declaration ? $target : null, $binding);
 
 		foreach ($site->arguments as $i => $operand) {
+			if ($operand instanceof ast_collection_position && $operand->append) {
+				$args[$i] = 0; // Deferred until the explicit value has been evaluated.
+				continue;
+			}
 			if ($staged_records && $i === $last_effect && $operand->type_def()->cpp_trivial_value()) $this->move_staged_arguments($staged_records, $args);
 			$slot = $site->named->slots[$i] ?? $i;
 			$conversion = $site->conversion($i);

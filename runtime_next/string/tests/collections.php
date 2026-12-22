@@ -61,7 +61,7 @@ foreach ($api['files'] as $name => $digest) {
     if (!is_dir(dirname("$trial/$name"))) mkdir(dirname("$trial/$name"), 0777, true);
     copy("$dir/$name", "$trial/$name");
 }
-foreach (['closure','abi','layout','constraint','roles','method','archive'] as $case) {
+foreach (['closure','abi','layout','constraint','roles','method','position','projection','archive'] as $case) {
     $changed = $row;
     $vector = $bindings['vector'];
     $map = $bindings['hash'];
@@ -72,6 +72,9 @@ foreach (['closure','abi','layout','constraint','roles','method','archive'] as $
         case 'constraint': $changed['records'][$map]['binders'] = array_reverse($changed['records'][$map]['binders']); $error = 'SDK record'; break;
         case 'roles': unset($changed['records'][$map]['roles']['Map']); $error = 'SDK role'; break;
         case 'method': unset($changed['records'][$vector]['methods']['resize']); $error = 'SDK operation'; break;
+        case 'position': unset($changed['records'][$map]['methods']['position']); $error = 'SDK operation'; break;
+        case 'projection': $changed['records'][$map]['fields']['keys2'] = $changed['records'][$map]['fields']['keys'];
+            unset($changed['records'][$map]['fields']['keys']); $error = 'storage projection'; break;
         case 'archive': $error = 'Missing or stale archive'; break;
     }
     $bytes = json_encode($changed, JSON_THROW_ON_ERROR);
@@ -92,4 +95,4 @@ foreach (['closure','abi','layout','constraint','roles','method','archive'] as $
     if ($case === 'layout') denied(fn() => $open(false, "$work/$test/collections"), 'Conflicting standard collections provider');
     rename("$work/$test", $trial);
 }
-echo "Collections SDK activation, visibility, conflict and seven re-pinned package checks passed\n";
+echo "Collections SDK activation, visibility, conflict and nine re-pinned package checks passed\n";

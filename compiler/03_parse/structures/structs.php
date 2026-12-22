@@ -437,6 +437,13 @@ abstract class ast_construction_expression extends ast_invocation_expression
 /** Prepared invocation view over the values owned by a contextual record literal. */
 final class ast_data_construction extends ast_construction_expression
 {
+	/** @var list<ast_collection_call> Ordered mutations on a fresh collection owner. */
+	public private(set) array $initializers = [];
+
+	public function initialize_with(ast_collection_call $call): void
+	{
+		$this->initializers[] = $call;
+	}
 }
 
 /** Internal named signature over public instance fields; ordinary positional construction stays independent. */

@@ -41,6 +41,12 @@ template<class Count> static void test() {
     }
     buffer_grow(l, a, 7);
     assert(Item::live == 4 && Item::moves == 4 && uintptr_t(a.data) % 64 == 0);
+    Item::countdown = 0; // Copying is forbidden. Compaction uses only nonthrowing relocation.
+    buffer_compact(l, a, 1);
+    assert(a.live == 4 && a.limit == 4 && Item::moves == 8 && Item::live == 4);
+    buffer_compact(l, a, 7);
+    assert(a.live == 4 && a.limit == 7 && Item::moves == 12 && Item::live == 4);
+    Item::countdown = -1;
     buffer_grow(l, b, 1);
     buffer_append(l, b, a.data);
     auto old = b.data;
@@ -201,6 +207,13 @@ template<class Count> static void inline_lifetime() {
     assert(a.ref().view().data==heap && !b.ref().view().live && Item::live==5);
     a.ref().truncate(2);
     check_copy(a);
+    Item::countdown=0;
+    a.ref().compact(0);
+    assert(a.ref().view().data==a.storage && a.ref().view().live==2 && Item::live==2);
+    a.ref().compact(8);
+    heap=a.ref().view().data;
+    assert(heap!=a.storage && a.ref().view().limit==8 && Item::live==2);
+    Item::countdown=-1;
     a.ref().truncate(0);
     check_copy(a);
     assert(a.ref().view().data==heap && a.ref().view().limit==8 && !Item::live);
@@ -221,6 +234,11 @@ static void inline_bytes() {
     assert(!std::memcmp(b.storage,copy.storage,23));
     b.ref().transfer(23,&b,0,1,24,true);
     assert(b.ref().view().limit==24 && !b.ref().view().data[23]);
+    auto h=b.ref().view();
+    fail=true;
+    try { b.ref().compact(48); assert(false); }
+    catch (const std::bad_alloc&) {}
+    assert(!fail && b.ref().view().data==h.data && b.ref().view().limit==24 && b.ref().view().live==24);
     copy=b;
     assert(copy.ref().view().data!=b.ref().view().data && copy.ref().view().live==24);
 }

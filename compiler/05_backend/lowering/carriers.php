@@ -445,6 +445,11 @@ trait Lowered_Carriers
 	/** Assign presence and string payload together at the destination. */
 	private function write_nullable_string(scalar_place $destination, ast_expression $source, int $conversion): void
 	{
+		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_call_expression && ($lookup = $source->runtime_binding()) instanceof prepared_map_lookup) {
+			$this->map_read($lookup, $destination);
+			return;
+		}
 		if ($source->checked_result !== null && $conversion === value_conversion::identity) {
 			$this->function->instructions[] = new lowered_nullable_string_write($destination, $this->checked_record_payload($source));
 			return;
@@ -755,6 +760,10 @@ trait Lowered_Carriers
 		$name = $this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 		$this->carrier_layout($name);
 		$place = $this->function->place($name);
+		if (($lookup = $source->runtime_binding()) instanceof prepared_map_lookup) {
+			$this->map_read($lookup, $place);
+			return $place;
+		}
 		if ($source->has_direct_signature() && $source->implementation() instanceof generic_call_binding && !$source->implementation()->receiver) {
 			$this->scoped(fn() => $this->bound_call($source, $this->published_direct_signature($source), $place));
 			return $place;

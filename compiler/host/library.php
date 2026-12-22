@@ -84,8 +84,13 @@ final class Library_Build
 			}
 			$objects = [];
 			$bytes_emitted = 0;
+			$failure = null;
+			if (!$this->llvm && $session->value_abi() !== type_registry::STRING_PROVIDER['fingerprint']) {
+				require_once __DIR__ . '/sdk.php';
+				if ($session->value_abi() === Installed_Sdk::fingerprint()) $failure = 'scpp_boot::raise';
+			}
 			foreach ($units as $path => $unit) {
-				$emitter = $this->llvm ? new Scalar_Llvm(true) : new Scalar_Cpp(true);
+				$emitter = $this->llvm ? new Scalar_Llvm(true) : new Scalar_Cpp(true, literal_failure: $failure);
 				$emitter->unit($unit);
 				$base = hash('sha256', $path);
 				$source = $base . ($this->llvm ? '.ll' : '.cpp');

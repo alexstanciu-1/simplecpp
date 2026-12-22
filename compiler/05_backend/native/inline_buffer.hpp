@@ -56,6 +56,17 @@ struct inline_access {
         else buffer_grow(l, h, n);
         publish(h);
     }
+    void compact(uint64_t floor) const {
+        auto h = view();
+        if (h.data == raw) {
+            if (floor <= slots) return;
+            buffer_grow<Count, true>(l, h, floor);
+        } else if (floor <= slots && h.live <= slots) {
+            // h snapshots the heap header before the inline elements take its place.
+            buffer_rehome(l, h, raw, slots);
+        } else buffer_compact(l, h, floor);
+        publish(h);
+    }
     [[gnu::always_inline]] void append(const void* src) const {
         auto h = view();
         buffer_append(l,h,src);

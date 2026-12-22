@@ -11,6 +11,7 @@
         "vector": {
             "fields": [0],
             "operations": {
+                "compact": ["void", "int"],
                 "capacity": ["int"],
                 "has": ["bool", "int"],
                 "reserve": ["void", "int"],
@@ -21,8 +22,11 @@
         },
         "hash": {
             "fields": [1, 0, "int", "int"],
+            "projection": {"keys": "keys", "values": "values", "next_index": "scpp_next_index"},
+            "internal": {"position": ["int", 1]},
             "operations": {
                 "reserve": ["void", "int"],
+                "has": ["bool", 1],
                 "remove": ["bool", 1],
                 "clear": ["void"]
             }

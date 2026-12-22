@@ -36,3 +36,35 @@ function emit_storage(prepared_program $program, structured_unit $unit, string $
     $emitter->unit($unit);
     return [$program, $unit, $emitter, $emitter->finish()];
 }
+
+/** One private algorithm for standard integer-key append. Read the compact key prefix synchronously. */
+function bind_ordinal(string $dir, string $root, string $facts, string $mode): array
+{
+    [, $unit, , $body] = private_unit("$root/runtime_next/src/ordinal", $facts, $mode);
+    $sig = $unit->symbols['func:next_index']->contract;
+    check($sig->inputs === ['view'] && $sig->parameter_types === ['sequence'] && $sig->output === 'i64'
+        && !$sig->void, 'next index');
+    $name = 'fn_' . $sig->name;
+    if ($mode === 'llvm') {
+        $body .= "\ndefine void @scpp_next_index(ptr %out, ptr %keys) {\n  %key = call i64 @$name(ptr %keys)\n"
+            . "  store i64 %key, ptr %out\n  ret void\n}\n";
+        Library_Build::write("$dir/ordinal.ll", $body);
+        return ['ordinal.o'=>'ordinal.ll'];
+    }
+    // A caller can be LLVM. The storage supplied by the ABI is only a header.
+    $body .= <<<CPP
+
+extern "C" void scpp_next_index(void* out, const void* input) {
+    using namespace scpp_ir;
+    buffer_owner<int64_t> keys;
+    struct release_view {
+        buffer_header& header;
+        ~release_view() { header = {}; }
+    } guard{keys};
+    static_cast<buffer_header&>(keys) = *static_cast<const buffer_header*>(input);
+    *static_cast<int64_t*>(out) = scpp_scalar::$name(keys);
+}
+CPP;
+    Library_Build::write("$dir/ordinal.cpp", $body);
+    return ['ordinal.o'=>'ordinal.cpp'];
+}

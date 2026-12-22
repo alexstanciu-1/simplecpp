@@ -46,6 +46,16 @@ trait Lowered_Methods
 	}
 
 	/** A shared receiver needs a lifetime covering the call; an inline receiver supplies its existing place. */
+	private function inline_receiver(ast_expression $receiver): scalar_place
+	{
+		if (($receiver instanceof ast_call_expression && $receiver->reference_origin() === null)
+			|| ($receiver instanceof ast_index_expression && $receiver->collection_call)) return $this->record_source($receiver);
+		// Hold an enclosing shared owner through evaluation of all explicit arguments.
+		if ($receiver instanceof ast_field_expression) return $this->record_field_place($receiver, retain_shared: true);
+		return $this->reference($receiver);
+	}
+
+	/** Select the prepared receiver and keep its storage alive throughout argument evaluation. */
 	private function method_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination): string|scalar_place
 	{
 		$target = $site->implementation();
@@ -78,9 +88,7 @@ trait Lowered_Methods
 			if ($access === record_access::checked_inline) {
 				$payload = $this->checked_record_payload($receiver);
 			} elseif ($access === record_access::inline) {
-				$payload = ($receiver instanceof ast_call_expression && $receiver->reference_origin() === null)
-					|| ($receiver instanceof ast_index_expression && $receiver->collection_call)
-					? $this->record_source($receiver) : $this->reference($receiver);
+				$payload = $this->inline_receiver($receiver);
 			} else {
 				$handle = $this->record_owner($access ?? Scalar_Lowering::unsupported($receiver), $receiver);
 				if ($method->parent->kind === record_kind::interface_type) {

@@ -251,7 +251,7 @@ trait Element_Collections
 			$this->function->instructions[] = new collection_leaf('remove', $base, $index, output: $this->function->place());
 			return 0;
 		}
-		if ($call->name === 'grow_to') $this->function->instructions[] = new collection_leaf('buffer_capacity', $base, $index, buffer: $layout);
+		if ($call->name === 'grow_to' || $call->name === 'compact') $this->function->instructions[] = new collection_leaf('buffer_capacity', $base, $index, buffer: $layout);
 		$op = match ($call->name) {
 			'initialized_count' => 'count', 'grow_to' => 'reserve', default => $call->name,
 		};

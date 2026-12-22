@@ -172,6 +172,9 @@ trait Lowered_Optional_Records
 		$source = $this->awaited_operand($source);
 		if (!$outer && $source->checked_result !== null) return $this->optional_record_parts($this->checked_record_payload($source));
 		$storage = $source->checked_result ?? $source->type_def();
+		if ($source instanceof ast_index_expression && $source->collection_call?->runtime_binding() instanceof prepared_map_lookup) {
+			$source = $source->collection_call;
+		}
 		if ($source instanceof ast_index_expression && $source->type_def() instanceof nullable_record_type_definition) {
 			$type = $source->receiver->type_def();
 			if ($type instanceof vector_type_definition) return $this->optional_record_parts($this->sequence_source($source));
@@ -202,6 +205,10 @@ trait Lowered_Optional_Records
 	/** Use the direct function contract for a caller-owned optional result. */
 	private function call_optional_record(ast_call_expression $source, scalar_place $result): void
 	{
+		if (($lookup = $source->runtime_binding()) instanceof prepared_map_lookup) {
+			$this->map_read($lookup, $result);
+			return;
+		}
 		if (($binding = $source->runtime_binding()) instanceof record_decode_function && $binding->name() === 'json_decode_as') {
 			$this->decode_json_record($source, $binding, $result);
 			return;

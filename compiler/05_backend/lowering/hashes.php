@@ -270,6 +270,69 @@ trait Lowered_Hashes
 	}
 
 	/** Use the prepared copied lookup once. An absent key leaves the returned carrier empty. */
+	private function map_read(prepared_map_lookup $lookup, scalar_place $out, bool $presence = false): void
+	{
+		$this->begin_flow();
+		$this->scoped(function () use ($lookup, $out, $presence) {
+			$receiver = $lookup->probe->receiver;
+			$owner = $lookup->probe->receiver_access === record_access::checked_inline
+				? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
+			$this->declarations->require_generic_layout($receiver->member_type());
+			$position = $this->bound_call($lookup->probe, $this->published_direct_signature($lookup->probe), null, $owner);
+			$hit = $this->label('found');
+			$miss = $this->label('missing');
+			$done = $this->label('lookup_done');
+			$this->function->instructions[] = new lowered_branch('eq', $position, 0, $miss, $hit);
+			$this->function->instructions[] = $miss;
+			if ($presence) $this->function->store($out, 0);
+			elseif (self::record_carrier($lookup->return_type_def())) {
+				$this->scoped(fn() => $this->function->store($this->function->field($out, 'present'), 0));
+			}
+			elseif ($out->type === 'shared') $this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, false);
+			else $this->scoped(fn() => $this->clear_direct_carrier($out));
+			$this->jump($done);
+			$this->function->instructions[] = $hit;
+			$this->scoped(function () use ($lookup, $position, $owner, $out, $presence) {
+				$read = $lookup->read;
+				$index = $this->function->define(scalar_opcode::add, [$position, -1]);
+				if ($presence) {
+					// The provider returned a live ordinal. No user operation intervenes before this observation.
+					$type = $lookup->values->type_def();
+					$values = $this->function->field($owner, $lookup->values->short_name);
+					$slot = $this->function->temporary_place($this->sequence_type($type));
+					$this->sequence_op(sequence_action::select, $type, $values, $slot, $index);
+					$this->function->store($out, $this->slot_presence(
+						self::record_carrier($read->type_def()) ? $this->optional_record_parts($slot) : $slot,
+						carrier_storage::of($read->type_def())));
+					return;
+				}
+				$id = spl_object_id($read->arguments[0]);
+				$this->locals[$id] = $index;
+				$signature = $this->published_direct_signature($read);
+				if ($read->type_def() instanceof nullable_type_definition || $out->type === 'shared') {
+					$this->bound_call($read, $signature, $out, $owner);
+				} elseif ($read->type_def() instanceof record_type_definition) {
+					$this->bound_call($read, $signature, $this->function->field($out, 'payload'), $owner);
+					$this->function->store($this->function->field($out, 'present'), 1);
+				} elseif ($out->type === 'nullable_string') {
+					$text = $this->function->place('string');
+					$this->function->instructions[] = new lowered_string_init($text, '', null);
+					$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
+					++$this->next_guard;
+					$this->bound_call($read, $signature, $text, $owner);
+					$this->function->instructions[] = new lowered_nullable_string_write($out, $text);
+				} else {
+					$word = $this->bound_call($read, $signature, null, $owner);
+					$this->function->store($this->function->field($out, 'payload'), $word);
+					$this->function->store($this->function->field($out, 'present'), 1);
+				}
+				unset($this->locals[$id]);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+		});
+	}
+
 	private function copied_hash_binding(ast_call_expression $call): ?runtime_function
 	{
 		$fn = $call->runtime_binding();

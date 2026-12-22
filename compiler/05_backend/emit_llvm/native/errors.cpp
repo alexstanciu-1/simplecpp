@@ -10,24 +10,13 @@ static_assert(sizeof(scpp::result_or_false_string) == sizeof(void*) && alignof(s
 static_assert(sizeof(scpp::result_vector_string) == sizeof(void*) && alignof(scpp::result_vector_string) <= alignof(void*));
 static_assert(sizeof(scpp_ir::pending) == sizeof(void*) && alignof(scpp_ir::pending) <= alignof(void*));
 
-static_assert(sizeof(scpp::nullable_string) == sizeof(void*) && alignof(scpp::nullable_string) <= alignof(void*));
+#include "nullable_string.inc"
 
 extern "C" {
-void scpp_nullable_string_acquire(void* out, const scpp::nullable_string* src) { new(out) scpp::nullable_string(*src); }
 void scpp_exception_acquire(void* out, const scpp::exception* src) { new(out) scpp::exception(*src); }
 void scpp_exception_move_replace(scpp::exception* dst, scpp::exception* src) noexcept {
     *dst = static_cast<scpp::exception&&>(*src);
 }
-void scpp_nullable_string_init(void* p) { new(p) scpp::nullable_string(); }
-scpp::int64 scpp_nullable_string_present(const scpp::nullable_string* src) { return src->has_value(); }
-void scpp_nullable_string_copy_payload(scpp::string* dst, const scpp::nullable_string* src) { *dst = src->value(); }
-void scpp_nullable_string_drop(scpp::nullable_string* dst) { dst->~nullable_string(); }
-void scpp_nullable_string_move_replace(scpp::nullable_string* dst, scpp::nullable_string* src) noexcept {
-    *dst = static_cast<scpp::nullable_string&&>(*src);
-}
-void scpp_nullable_string_clear(scpp::nullable_string* dst) { dst->reset(); }
-void scpp_nullable_string_wrap(scpp::nullable_string* dst, const scpp::string* src) { *dst = scpp::nullable_string(*src); }
-void scpp_nullable_string_assign(scpp::nullable_string* dst, const scpp::nullable_string* src) { *dst = *src; }
 
 static_assert(sizeof(scpp::result_bool_t) == sizeof(void*) && alignof(scpp::result_bool_t) <= alignof(void*));
 void scpp_result_bool_t_init(void* p) { new(p) scpp::result_bool_t(); }

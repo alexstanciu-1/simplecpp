@@ -611,7 +611,7 @@ function renderCarriers(array $plan, array &$groups): array {
 }
 
 /** Render one concrete carrier; module-owned payloads can use the same transport in their own archive. */
-function renderCarrier(array $plan, array $c): array {
+function renderCarrier(array $plan, array $c, ?string $literalFailure = null): array {
     $d = '';
     $n = $c['name'];
     $p = $c['payload'];
@@ -631,8 +631,10 @@ function renderCarrier(array $plan, array $c): array {
     if($result) {
         $d .= "if (!storage_) return $p{}; ";
     }
-    $d .= "if (!storage_) throw std::runtime_error(\"carrier_no_value\"); return storage_->content.value(); }\n$n::operator $p() const { return value(); }\n";
-    $missingRead = $result ? "static const $p empty{}; return empty;" : 'throw std::runtime_error("carrier_no_value");';
+    $absent = $literalFailure === null ? 'throw std::runtime_error("carrier_no_value");'
+        : $literalFailure . '("carrier_no_value", sizeof("carrier_no_value") - 1, 0, nullptr);';
+    $d .= "if (!storage_) $absent return storage_->content.value(); }\n$n::operator $p() const { return value(); }\n";
+    $missingRead = $result ? "static const $p empty{}; return empty;" : $absent;
     $missingWrite = $result ? "storage_ = new storage{storage::content_type{" . $p . "{}}};" : $missingRead;
     $d .= "const $p& $n::checked_ref() const { if (!storage_) { $missingRead } return storage_->content.checked_ref(); }\n";
     $d .= "$p& $n::checked_ref() { if (!storage_) { $missingWrite } return storage_->content.checked_ref(); }\n";

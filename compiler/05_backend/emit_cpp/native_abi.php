@@ -37,12 +37,14 @@ trait Cpp_Native_Abi
 		$this->module_headers[$symbol] = 'extern "C" void ' . $symbol . '(void*' . str_repeat(', const void*', count($step->arguments)) . ");\n";
 		$out = $this->value($step->result);
 		if ($step->result->type === 'sequence') return "    $symbol(static_cast<scpp_ir::buffer_header*>(&($out)));\n";
-		$this->uses_string_library = true;
-		$args = ["storage_$out"];
+		$scalar = $step->result->type === 'i64';
+		$args = [$scalar ? "&$out" : "storage_$out"];
 		foreach ($step->arguments as $argument) {
 			$address = '&(' . $this->value($argument->value) . ')';
 			$args[] = $argument->kind === 'sequence' ? "static_cast<const scpp_ir::buffer_header*>($address)" : $address;
 		}
+		if ($scalar) return "    $symbol(" . implode(', ', $args) . ");\n";
+		$this->uses_string_library = true;
 		return "    alignas(scpp::string) unsigned char storage_$out" . "[sizeof(scpp::string)];\n"
 			. "    $symbol(" . implode(', ', $args) . ");\n"
 			. "    auto* live_$out = static_cast<scpp::string*>(static_cast<void*>(storage_$out));\n"

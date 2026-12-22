@@ -38,6 +38,18 @@ function verify():int {
     $large->grow_and_copy_from(129,128,$large,0,1);
     $edge->grow_to(128);
     if ($edge->read_initialized(126)!==126 || $large->initialized_count()!==129 || (int)$large->read_initialized(128)!==0) {return 8;}
+    $large->truncate(128);
+    $large->compact(0);
+    $edge->compact(1);
+    if ($large->capacity() !== 128 || $edge->capacity() !== 127 || (int)$large->read_initialized(127) !== 127 || $edge->read_initialized(126) !== 126) {return 12;}
+    $q->compact(0);
+    if ($q->capacity() !== 23 || $q->initialized_count() !== 0) {return 13;}
+    $wide buffer<string,0,64>;
+    $wide->compact(11);
+    $wide->construct_next("another nontrivial value preserved in order");
+    try { $wide->compact(9223372036854775807); return 14; } catch (Exception $e) {}
+    $wide->compact(0);
+    if ($wide->read_initialized(0) !== "another nontrivial value preserved in order") {return 15;}
     $one buffer<byte,1>;
     $one->construct_next((byte)42);
     $caught=0;

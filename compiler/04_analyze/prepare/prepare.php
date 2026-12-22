@@ -492,6 +492,12 @@ final class Preparation
 				$type = $statement->receiver->prepare_collection_borrow();
 				if (isset(Collection_Roles::of($type)['Appendable'])) {
 					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
+				} elseif ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
+					&& $type->application->arguments[1] === type_registry::integer()) {
+					$key = new ast_collection_position($statement->start, $statement->end,
+						$statement->root()->type_availability->map_projection);
+					$key->attach($statement);
+					$this->collection_call($statement, $statement->receiver, 'put', [$key, $statement->value]);
 				} else {
 					if (!($type instanceof appendable_collection_type)) {
 						throw new diagnostic($statement->source(), $statement->byte_start(), 'Append requires an appendable collection');
@@ -2040,8 +2046,9 @@ final class Preparation
 	public static function field_collection(ast_collection_expression|ast_keyed_collection_expression $syntax,
 		type_definition $type, dependency_watcher $watcher, scope $symbols, ?Dependency_Watches $dependencies): void
 	{
-		if (!($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type))
-			|| $type instanceof boxed_type_definition || $syntax instanceof ast_tuple_expression) {
+		$standard = $type instanceof record_type_definition && $type->application?->origin->standard_family !== null;
+		if (!$standard && (!($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type))
+			|| $type instanceof boxed_type_definition || $syntax instanceof ast_tuple_expression)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Collection field default requires a typed vector or hash');
 		}
 		$prepare = static function (ast_expression $element) use ($watcher, $symbols, $dependencies): void {
@@ -2075,7 +2082,8 @@ final class Preparation
 			}
 			throw new diagnostic($element->source(), $element->byte_start(), 'Collection field default requires scalar literals or constants');
 		};
-		if ($syntax instanceof ast_collection_expression) self::collection($syntax, $type, $prepare);
+		if ($standard) self::standard_literal($syntax, $type, $prepare, $symbols, $watcher, $dependencies);
+		elseif ($syntax instanceof ast_collection_expression) self::collection($syntax, $type, $prepare);
 		elseif ($type instanceof keyed_initializer_type) self::keyed_collection($syntax, $type, $prepare);
 		else throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');
 	}
@@ -2098,6 +2106,11 @@ final class Preparation
 			$type = $type->payload_type;
 		}
 		$record = Resolved_Value::declared_record($type);
+		if ($record?->application?->origin->standard_family !== null) {
+			self::standard_literal($syntax, $record, fn($item, $target) => $this->collection_element($item, $target, $initializing),
+				$this->symbols, $this->owner, $this->dependencies);
+			return;
+		}
 		if ($record !== null && $record->declaration->is_data) {
 			$this->record_literal($syntax, $record, $type, $initializing);
 			return;
@@ -2145,6 +2158,78 @@ final class Preparation
 			$entry->conversion = $type->write_type()->prepare_conversion($entry->value, conversion_context::typed_destination);
 		}
 		$syntax->settle_collection($type);
+	}
+
+	/** Index syntax retains its operand rules when bound to an ordinary provider method. */
+	private static function prepare_collection_key(ast_collection_call $call, ast_expression $argument, type_definition $key): void
+	{
+		$site = $call->parent;
+		if (($site instanceof ast_index_expression || $site instanceof ast_index_assignment) && $site->index === $argument) {
+			$type = $call->receiver->member_type();
+			$family = $type instanceof record_type_definition ? $type->application?->origin->standard_family : null;
+			if ($family !== null && !$argument->prepare_exact_operand($key)) {
+				$label = $family === 'hash' ? 'Hash key' : 'Vector index';
+				throw new diagnostic($argument->source(), $argument->byte_start(), $label . ' requires ' . $key->name);
+			}
+		} elseif ($site instanceof ast_call_expression && ($site->arguments[1] ?? null) === $argument
+			&& $site->source()->flavor === flavor::php && $argument->type_def() !== $key) {
+			throw new diagnostic($site->source(), $argument->byte_start(), $site->name . ' requires ' . $key->diagnostic_name());
+		}
+	}
+
+	/** Read only the published lookup permission. Never use a legacy implementation or storage layout. */
+	private static function copied_lookup_available(type_definition $value, type_definition $key): bool
+	{
+		if ($value instanceof record_type_definition && ($family = $value->application?->origin->standard_family)) {
+			$value = type_registry::specialize($family, ...$value->application->arguments);
+			if (!$value) return false;
+		}
+		return type_registry::specialize('hash', $value, $key) instanceof key_lookup_type;
+	}
+
+	/** Start with the ordinary empty record. Each call consumes original syntax exactly once. */
+	private static function standard_literal(ast_collection_literal $literal, record_type_definition $type, callable $prepare,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
+	{
+		$family = $type->application->origin->standard_family;
+		$keyed = $literal instanceof ast_keyed_collection_expression;
+		if ($literal instanceof ast_tuple_expression || ($keyed && $family !== 'hash')
+			|| (!$keyed && $literal->elements && $family !== 'vector')) {
+			throw new diagnostic($literal->source(), $literal->byte_start(), 'Invalid initializer for ' . $type->diagnostic_name());
+		}
+		$construction = new ast_data_construction($literal->start, $literal->end, [], new Named_Arguments([]));
+		$construction->attach($literal);
+		$type->require_complete_value($literal, false);
+		$construction->settle_construction($type, []);
+		$literal->settle_record($construction);
+		[$element, $key] = $type->application->arguments + [1=>null];
+		foreach ($keyed ? $literal->entries : $literal->elements as $entry) {
+			if ($keyed) {
+				$prepare($entry->key, $key);
+				if (!$entry->key->prepare_exact_operand($key)) throw new diagnostic($entry->source(), $entry->byte_start(), 'Expected hash key of type ' . $key->diagnostic_name());
+			}
+			$value = $keyed ? $entry->value : $entry;
+			$prepare($value, $element);
+			self::initializer_call($literal, $keyed ? 'put' : 'append', $keyed ? [$entry->key, $value] : [$value],
+				$symbols, $watcher, $dependencies);
+		}
+	}
+
+	/** Bind already prepared initializer operands to the installed method. @param list<ast_expression> $arguments */
+	private static function initializer_call(ast_collection_literal $literal, string $method, array $arguments,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
+	{
+		$type = $literal->type_def();
+		$call = new ast_collection_call($literal->start, $literal->end, $method, token_kind::member, $arguments);
+		$call->attach($literal);
+		$binding = $type->method_symbol($method, $symbols, $watcher, $dependencies, $call);
+		if (!$binding instanceof generic_call_binding) throw new diagnostic($literal->source(), $literal->byte_start(), 'Unavailable collection initializer: ' . $method);
+		$conversions = [];
+		foreach ($arguments as $i => $argument) {
+			$conversions[] = $binding->parameter_type($i)->prepare_conversion($argument, conversion_context::typed_destination);
+		}
+		$call->settle_function($binding, $conversions);
+		$literal->record_call->initialize_with($call);
 	}
 
 	/** Bind a keyed literal against the same typed inputs used by constructor invocation. */
@@ -2721,7 +2806,17 @@ final class Preparation
 			$roles = Collection_Roles::of($type);
 			if ($syntax::class === ast_index_expression::class && (isset($roles['List']) || isset($roles['Map']))) {
 				$probe = $syntax->parent;
-				if (isset($roles['Map']) && $probe instanceof ast_isset_expression && !$probe->success_query) {
+				$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
+				$coalesce = $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
+				if ($type->application?->origin->standard_family === 'hash' && $syntax->source()->flavor === flavor::php
+					&& ($coalesce || ($isset && Resolved_Value::allows_absence($type->application->arguments[0])))) {
+					$lookup = $this->map_lookup($syntax, $syntax->receiver, $syntax->index, $initializing);
+					$view = new ast_collection_call($syntax->start, $syntax->end, 'map_lookup', null, [$syntax->receiver, $syntax->index]);
+					$view->attach($syntax);
+					$view->settle_runtime($lookup);
+					$syntax->select_collection_call($view);
+					$syntax->settle_element($lookup->return_type_def());
+				} elseif (isset($roles['Map']) && $isset) {
 					$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
 					$syntax->settle_element($type->declaration->generic_arguments[$roles['Map'][0]]);
 				} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
@@ -2934,7 +3029,8 @@ final class Preparation
 				}
 				if ($left instanceof carrier_type_definition && ($result = $left->coalescing_result($right, $syntax->right)) !== null) {
 					$this->retain_member_place($entry);
-				} elseif ($provider instanceof coalescing_index_read_type && $left instanceof shared_record_type_definition
+				} elseif (($provider instanceof coalescing_index_read_type || ($entry instanceof ast_index_expression
+					&& $entry->collection_call?->runtime_binding() instanceof prepared_map_lookup)) && $left instanceof shared_record_type_definition
 					&& $right === type_null::instance()) {
 					$result = $left->payload->shared;
 				} elseif ($provider instanceof coalescing_index_read_type) {
@@ -4001,6 +4097,25 @@ final class Preparation
 		});
 	}
 
+	/** One search, followed by an owned read only on the hit edge. */
+	private function map_lookup(ast_node $site, ast_expression $receiver, ast_expression $key, ?string $initializing): prepared_map_lookup
+	{
+		$value = $receiver->member_type()->application->arguments[0];
+		$result = $value instanceof shared_record_type_definition ? $value->payload->shared
+			: ($value instanceof nullable_type_definition ? $value : Type_Resolution::nullable_value($value));
+		if (!$result) throw new diagnostic($site->source(), $site->byte_start(), 'No optional lookup for ' . $value->diagnostic_name());
+		$probe = new ast_collection_call($site->start, $site->end, 'position', token_kind::member, [$key], $receiver);
+		$probe->attach($site);
+		$this->call($probe, $initializing);
+		$index = new ast_collection_position($site->start, $site->end);
+		$index->attach($site);
+		$read = new ast_collection_call($site->start, $site->end, 'value_at', token_kind::member, [$index], $receiver);
+		$read->attach($site);
+		$this->call($read, $initializing);
+		$values = $site->root()->type_availability->map_projection['values'];
+		return new prepared_map_lookup($result, $probe, $read, $receiver->member_type()->declaration->fields[$values]);
+	}
+
 	/** Reuse the prepared receiver and bind the original operands in written order.
 	 * @param list<ast_expression> $arguments */
 	private function collection_call(ast_node $site, ast_expression $receiver, string $method, array $arguments, ?string $initializing = null): ast_call_expression
@@ -4136,6 +4251,30 @@ final class Preparation
 					$inferred = null;
 					if ($record instanceof record_type_definition) {
 						$family = $record->declaration->generic_origin;
+						if ($family?->standard_family !== null && !$call instanceof ast_collection_call) {
+							$profile = $call->root()->type_availability;
+							if (!$profile->explicit_collections && $family->method($name)
+								&& !isset($profile->collection_methods[$family->standard_family][$name])) {
+								throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->diagnostic_name() . '::' . $name);
+							}
+							if (!$static && $family->standard_family === 'vector' && $name === 'compact'
+								&& !$call->arguments && !$call->generic_arguments) {
+								$zero = new ast_integer_expression($call->start, $call->end);
+								$zero->attach($call);
+								$zero->settle_integer(0);
+								$inner = new ast_collection_call($call->start, $call->end, $name, token_kind::member, [$zero], $receiver);
+								$inner->attach($call);
+								$target = $record->method_symbol($name, $this->symbols, $this->owner, $this->dependencies, $inner);
+								if ($target instanceof generic_call_binding) {
+									Readonly_Access::write($receiver, true);
+									$this->retain_member_place($receiver);
+									$inner->settle_function($target, [value_conversion::identity]);
+									$call->select_collection_call($inner);
+									$call->settle_function($target, []);
+									return;
+								}
+							}
+						}
 						if (!$static && $call->generic_arguments === [] && $family !== null
 							&& ($template = $family->method($name)) !== null && $template->generic_parameters !== []) {
 							$this->dependencies?->watch($this->symbols->entry($family->symbol_key()), $this->owner);
@@ -4168,7 +4307,11 @@ final class Preparation
 							return;
 						}
 					}
-					if ($method === null || $method->is_constructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->name . '::' . $name);
+					if ($method === null || $method->is_constructor()) {
+						$owner = $record instanceof record_type_definition && $record->application?->origin->standard_family !== null
+							? $record->diagnostic_name() : $record->name;
+						throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $owner . '::' . $name);
+					}
 					$static_interface = $static && $record instanceof record_type_definition && $record->declaration->kind === record_kind::interface_type;
 					if ($static_interface && $receiver->type_def() instanceof weak_record_type_definition) {
 						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Lock the weak interface qualifier before calling a static contract');
@@ -4257,6 +4400,16 @@ final class Preparation
 					if (count($call->arguments) !== 2) throw new diagnostic($call->source(), $call->byte_start(), $runtime->name . ' requires a count and fill value');
 					$fill = $call->arguments[1];
 					$this->value($fill, $initializing);
+					if ($runtime->name === 'vector_filled' && ($vector = Type_Resolution::standard_collection('vector', $fill->type_def(), null,
+						$call, $this->symbols, $this->owner, $this->dependencies))) {
+						$this->value($call->arguments[0], $initializing);
+						$literal = new ast_collection_expression($call->start, $call->end);
+						$literal->attach($call);
+						$this->literal($literal, $vector, $initializing);
+						self::initializer_call($literal, 'resize', $call->arguments, $this->symbols, $this->owner, $this->dependencies);
+						$call->settle_runtime(new prepared_collection_factory($runtime->name, $literal));
+						return;
+					}
 					$binding = $runtime->bind($fill->type_def());
 					if ($binding === null) throw new diagnostic($fill->source(), $fill->byte_start(), 'Unsupported ' . $runtime->name . ' element type');
 					$this->runtime_call($call, $binding, $fill);
@@ -4331,6 +4484,19 @@ final class Preparation
 				$receiver = $call->arguments[0];
 				$this->value($receiver, $initializing);
 				$type = $receiver->type_def();
+				if ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash') {
+					$value = $type->application->arguments[0];
+					if ($lookup === 'key_presence') {
+						$has = $this->collection_call($call, $receiver, 'has', [$call->arguments[1]], $initializing);
+						$call->settle_runtime(new runtime_function($builtin, [$type, $has->arguments[0]->type_def()], type_bool::instance(), '', ''));
+						return;
+					}
+					if (($lookup === 'shared_lookup' && $value instanceof shared_record_type_definition)
+						|| ($lookup === 'copied_lookup' && self::copied_lookup_available($value, $type->application->arguments[1]))) {
+						$call->settle_runtime($this->map_lookup($call, $receiver, $call->arguments[1], $initializing));
+						return;
+					}
+				}
 				$binding = match ($lookup) {
 					'key_presence' => $type instanceof key_presence_type ? $type->presence_function() : null,
 					'shared_lookup' => $type instanceof shared_value_lookup_type ? $type->shared_lookup_function() : null,
@@ -5036,6 +5202,7 @@ final class Preparation
 				continue;
 			}
 			if ($argument !== $prepared) $this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition, destination: $type);
+			if ($slot === 0 && $call instanceof ast_collection_call) self::prepare_collection_key($call, $argument, $type);
 			if ($unpacked && $slot === $variadic && $argument->type_def() !== $type) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->name);
 			}

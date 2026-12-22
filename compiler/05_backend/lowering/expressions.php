@@ -167,6 +167,12 @@ trait Scalar_Expressions
 		if ($value instanceof ast_binary_expression && $value->numeric_execution !== null) {
 			return $value->numeric_execution === numeric_execution::predicate ? $this->truth_word($value) : $this->numeric_binary($value);
 		}
+		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
+			&& ($lookup = $value->operand->collection_call?->runtime_binding()) instanceof prepared_map_lookup) {
+			$present = $this->function->place();
+			$this->map_read($lookup, $present, true);
+			return $this->function->load($present);
+		}
 		if ($value instanceof ast_isset_expression && $value->indexed_entry?->collection_call) return $this->value($value->indexed_entry->collection_call);
 		if ($value instanceof ast_isset_expression && $value->success_query) return $this->observe_success($value->operand);
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {

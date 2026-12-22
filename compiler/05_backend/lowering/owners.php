@@ -392,6 +392,12 @@ trait Lowered_Owners
 	/** Determine the source, retain policy and the concrete payload's destructor. */
 	private function write_owner(scalar_place $slot, ast_expression $e, bool $initialize): void
 	{
+		$lookup = $e instanceof ast_index_expression ? $e->collection_call : $e;
+		if ($lookup instanceof ast_call_expression && ($plan = $lookup->runtime_binding()) instanceof prepared_map_lookup) {
+			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			$this->map_read($plan, $slot);
+			return;
+		}
 		if (self::buffer_read($e)) {
 			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 			$this->buffer_operation($e, $slot);

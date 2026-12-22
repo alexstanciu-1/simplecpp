@@ -290,6 +290,26 @@ interface inferred_runtime_factory
 {
 }
 
+/** Bind one position search and a conditional owned value read to the same receiver. */
+final class prepared_map_lookup extends runtime_function
+{
+	public function __construct(type_definition $result, public private(set) ast_collection_call $probe,
+		public private(set) ast_collection_call $read, public private(set) ast_instance_field $values)
+	{
+		parent::__construct('map_lookup', [$probe->receiver->type_def(), $probe->arguments[0]->type_def()], $result, '', '');
+	}
+}
+
+/** A standard fill factory delivers a guarded construction through the selected provider. */
+final class prepared_collection_factory extends runtime_function
+{
+	public function __construct(string $name, public private(set) ast_collection_literal $construction)
+	{
+		$type = $construction->type_def();
+		parent::__construct($name, [type_registry::integer(), $type->application->arguments[0]], $type, '', '');
+	}
+}
+
 /** Publication selects the result family. The resolved provider supplies its count and fill signature. */
 final class collection_fill_factory implements inferred_runtime_factory
 {

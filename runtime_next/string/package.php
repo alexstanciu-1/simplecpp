@@ -26,7 +26,7 @@ $work = "$output/work";
 $dir = "$work/library-$mode";
 $flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
     "-I$dir", '-I' . __DIR__, "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
-    "-I$root/runtime/generated/public"];
+    "-I$root/runtime/generated/public", "-I$root/runtime/src"];
 if (getenv('SANITIZE') === '1') array_push($flags, '-fsanitize=address,undefined', '-fno-sanitize-recover=all');
 $config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=>$flags]);
 $builder = new Library_Build($config, $facts, $work, $mode === 'llvm');
@@ -52,6 +52,22 @@ $report = $builder->publish($session, $work, $output,
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
         $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp'];
         if ($collections) {
+            // Publish the ordinary pinned nullable carrier without importing the legacy runtime.
+            foreach (['input', 'render', 'render_sequences'] as $part) require_once "$root/tools/api_generator/php/$part.php";
+            $header = $body = '';
+            $native = json_decode(file_get_contents($facts), true, flags: JSON_THROW_ON_ERROR)['fixed_integers']['int64'];
+            foreach (['string','int64'] as $payload) {
+                [$decl, $impl] = \Scpp\Api\renderCarrier(['types'=>[['name'=>'int64'] + $native]],
+                    ['name'=>'nullable_' . $payload, 'payload'=>$payload, 'family'=>'nullable', 'extraction'=>'implicit'],
+                    literalFailure: 'scpp_boot::raise');
+                $header .= $decl;
+                $body .= $impl;
+            }
+            Library_Build::write("$dir/scpp/carriers.hpp", "#pragma once\n#include <scpp/core/scalars.hpp>\n#include <scpp/string.hpp>\nnamespace scpp {\n$header}\n");
+            Library_Build::write("$dir/nullable.cpp", "#include \"boot.hpp\"\n#include <scpp/carriers.hpp>\n#include <sequence/carrier_semantics.hpp>\n"
+                . "namespace scpp {\n$body}\n#include \"$root/compiler/05_backend/emit_llvm/native/nullable_string.inc\"\n");
+            $objects['nullable.o'] = 'nullable.cpp';
+            $objects += bind_ordinal($dir, $root, $facts, $mode);
             Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
             $objects += ['collection_io.o'=>__DIR__.'/collection_io.cpp', 'owner.o'=>__DIR__.'/owner.cpp',
                 'owners.o'=>"$root/compiler/05_backend/emit_llvm/native/owners.cpp"];

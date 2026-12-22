@@ -179,7 +179,7 @@ final class Element_Contract
 			}
 			$append = $call->name === 'construct_next';
 			if (!$append && !$this->index($args[0], $receiver)) return false;
-			if (in_array($call->name, ['grow_to', 'truncate', 'erase'], true)) return true;
+			if (in_array($call->name, ['grow_to', 'compact', 'truncate', 'erase'], true)) return true;
 			$this->slot_access = true;
 			if ($this->record && !$this->record->require_slot($receiver->element_type, $this->binders)) return false;
 			if ($call->name === 'read_initialized') return true;
@@ -213,6 +213,11 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if ($s instanceof ast_throw_statement) {
+			$operand = $s->operation->operand;
+			return $operand instanceof ast_new_expression && $operand->type_def() === type_registry::exception()
+				&& count($operand->arguments) === 1 && $operand->arguments[0] instanceof ast_string_expression;
+		}
 		if (($s instanceof ast_index_assignment || $s instanceof ast_append_statement) && $s->collection_call) {
 			return $this->expression($s->collection_call);
 		}

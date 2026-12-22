@@ -68,7 +68,7 @@ trait Scalar_Llvm_Function
 			$prefix = 'scpp_' . $this->inline_binding($wide);
 		}
 		$suffix = $wide ? '64' : '';
-		if ($compact && in_array($s->op, ['reserve', 'clear', 'reset', 'erase', 'truncate', 'append', 'replace', 'slot'], true)) {
+		if ($compact && in_array($s->op, ['reserve', 'compact', 'clear', 'reset', 'erase', 'truncate', 'append', 'replace', 'slot'], true)) {
 			$kind = str_starts_with($s->buffer, 'buffer_') ? substr($s->buffer, 7) : null;
 			$l = $kind !== null ? "@g_$s->buffer" : "%$s->buffer";
 			if ($s->op === 'reset') {
@@ -126,7 +126,7 @@ trait Scalar_Llvm_Function
 			if ($n && $s->op === 'replace') return $flow->call("void @{$prefix}_write(ptr $l, i64 $n, ptr $base, i64 $index, ptr $input)", '', $actions);
 			if ($s->op === 'replace') return $flow->call("void @scpp_buffer{$suffix}_write(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);
 			$op = match ($s->op) {
-				'erase' => 'erase', 'reserve' => 'grow', 'append' => 'append', default => 'truncate',
+				'reserve' => 'grow', 'clear' => 'truncate', default => $s->op,
 			};
 			$arg = match ($s->op) {
 				'clear' => 'i64 0', 'append' => "ptr $input", default => "i64 $index",
@@ -184,7 +184,7 @@ trait Scalar_Llvm_Function
 			'append' => ['append_snapshot', 'void', ", ptr $input", ', ptr'],
 			'clear' => ['clear', 'void', '', ''],
 			'reserve' => ['reserve', 'void', ", i64 $index, i64 0", ', i64, i64'],
-			'compact' => ['compact_size', 'void', '', ''],
+			'compact' => ['compact', 'void', ", i64 $index, i64 %$id.width", ', i64, i64'],
 			'resize' => ['resize', 'void', ", i64 $index, ptr $input, i64 %$id.width", ', i64, ptr, i64'],
 			'remove' => ['remove', 'i64', ", i64 $index", ', i64'],
 		};
@@ -194,7 +194,11 @@ trait Scalar_Llvm_Function
 			default => $name,
 		};
 		$this->scalar_helpers[$helper] = "declare $name(ptr$decl)\n";
-		$text = str_contains($args, '.width') ? "  %$id.width = load i64, ptr %$s->stride\n" : '';
+		$text = match ($s->op) {
+			'compact' => self::vector_width($base, "$id.width"),
+			'resize', 'slot' => "  %$id.width = load i64, ptr %$s->stride\n",
+			default => '',
+		};
 		$text .= $flow->call("$name(ptr $base$args)", $type === 'void' ? '' : ($s->slot?->name ?? $id), $actions);
 		return $type === 'i64' ? $text . "  store i64 %$id, ptr $out\n" : $text;
 	}

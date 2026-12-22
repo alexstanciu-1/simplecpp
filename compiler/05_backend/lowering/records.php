@@ -197,11 +197,22 @@ trait Lowered_Records
 			$this->scoped(function () use ($place, $type, $source, $call) {
 				$values = $this->record_arguments($type, $source, $call);
 				$this->initialize_fields($place, $type, $values, arm_inline_fields: true);
+				$this->populate_record($place, $call);
 			}, published_record: $place);
 			return;
 		}
 		$this->initialize_fields($place, $type, $this->record_arguments($type, $source, $call),
 			arm_inline_fields: $source->constructs_inline_record() && $this->ordered_inline_cleanup($place));
+		if ($call) $this->populate_record($place, $call);
+	}
+
+	/** Preserve the normal projected call ABI while the guarded receiver is still private. */
+	private function populate_record(scalar_place $place, ast_data_construction $construction): void
+	{
+		foreach ($construction->initializers as $call) {
+			$this->declarations->require_generic_layout($call->implementation()->receiver);
+			$this->scoped(fn() => $this->bound_call($call, $this->published_direct_signature($call), null, $place));
+		}
 	}
 
 	/** Evaluate written constructor arguments in order and index their snapshots by field. @return array<string,int|string|scalar_place> */
@@ -423,7 +434,10 @@ trait Lowered_Records
 			} elseif (isset($values[$field->short_name]) && Lowered_Declarations::managed_record($field->type_def())) {
 				$this->copy_record($place, $values[$field->short_name], true, heap: $heap, arm_inline_fields: $arm_inline_fields);
 			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
-			elseif ($field->initializer !== null && Lowered_Declarations::scalar_storage($field->type_def()) !== null) {
+			elseif ($field->initializer instanceof ast_collection_literal && $field->initializer->record_call) {
+				$this->populate_record($place, $field->initializer->record_call);
+				$this->complete_subobject($base, $field->short_name, $field->type_def(), $place, $heap, $arm_inline_fields);
+			} elseif ($field->initializer !== null && Lowered_Declarations::scalar_storage($field->type_def()) !== null) {
 				$this->function->store($place, $this->word_operand($field->type_def(), $field->initializer, $field->conversion));
 			} elseif ($field->initializer !== null) {
 				if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);

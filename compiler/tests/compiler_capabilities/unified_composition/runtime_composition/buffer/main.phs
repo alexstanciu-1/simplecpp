@@ -129,6 +129,19 @@ function words():int {
     $t Box<string>;
     $t->put("hi");
     if ($a->get() !== 12 || $t->get() !== "hi") { return 13; }
+    $labels buffer<string>;
+    reclaim<string>($labels, 12);
+    $labels->construct_next("the long first string survives compaction");
+    $labels->construct_next("the second string survives too");
+    $labels->compact(1);
+    $room = $labels->capacity();
+    if ($room < 2 || $labels->initialized_count() !== 2) { return 16; }
+    try { $labels->compact(-1); return 17; } catch (Exception $e) {}
+    try { reclaim<string>($labels, 4294967296); return 18; } catch (Exception $e) {}
+    if ($labels->capacity() !== $room || $labels->read_initialized(0) !== "the long first string survives compaction"
+        || $labels->read_initialized(1) !== "the second string survives too") { return 19; }
+    $labels->clear();
+    reclaim<string>($labels, 0);
     $items buffer<Required>;
     $items->grow_to(3);
     if ($items->initialized_count() !== 0) { return 14; }

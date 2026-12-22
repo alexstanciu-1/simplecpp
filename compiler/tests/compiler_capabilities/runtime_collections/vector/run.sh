@@ -26,7 +26,7 @@ for backend in cpp llvm; do
     client lib "source-$backend" "$backend"
     build lib "provider-$backend" "$backend"
     nm -g --defined-only "provider-$backend/bin/"*/*.a >symbols
-    test "$(grep -c ' T scpp_g_' symbols)" = 10
+    test "$(grep -c ' T scpp_g_' symbols)" = 11
 done
 rm -rf lib
 for provider in cpp llvm; do
