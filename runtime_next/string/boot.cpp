@@ -1,5 +1,4 @@
 #include "boot.hpp"
-#include "../../compiler/05_backend/emit_llvm/native/pending.inc"
 #include "storage.hpp"
 #include "compact_buffer.hpp"
 #include "inline_buffer.hpp"

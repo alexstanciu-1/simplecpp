@@ -1,6 +1,7 @@
 #include <scpp/string.hpp>
 #include <scpp/output.hpp>
 #include "../../compiler/05_backend/emit_llvm/native/string_operations.inc"
+#include "../../compiler/05_backend/emit_llvm/native/pending.inc"
 #include <scpp/detail/vector_application_storage.hpp>
 
 // Compact buffers borrow the SDK's own canonical string lifetime operations.

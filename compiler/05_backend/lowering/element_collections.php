@@ -122,7 +122,9 @@ trait Element_Collections
 	{
 		$value = $this->element_descriptor($element);
 		$slot = $destination ?? $this->slot_stride($element);
-		if ($slot === $value || (!$destination && ($element === type_registry::integer() || ($element instanceof generic_parameter_type && $element->promises(Generic_Capabilities::INTEGER))))) return $source;
+		$integer = $element === type_registry::integer()
+			|| ($element instanceof generic_parameter_type && $element->promises(Generic_Capabilities::INTEGER));
+		if ($slot === $value || (!$destination && $integer)) return $source;
 		$address = $this->function->temporary_place('element');
 		$staged_word = $this->function->place();
 		$this->function->instructions[] = new lowered_slot_input($source, $staged_word, $address, $value, $slot);

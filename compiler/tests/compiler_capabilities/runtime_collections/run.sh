@@ -124,6 +124,14 @@ for backend in cpp llvm; do
     if [[ ${SANITIZE:-0} == 1 ]]; then instrument "$backend"; fi
     body_edit "$backend"
     invalid_provider "$backend"
+    cp provider-"$backend"/bin/module.json good-pin
+    manifest provider-"$backend"/bin
+    for variant in field binder policy slot; do
+        php "$tests/coordinator/interface.php" "provider-$backend/bin" "$variant"
+        denied "Invalid member contract|Unknown field binder" app "bad-$variant-$backend" "$backend"
+        cp good-pin provider-"$backend"/bin/module.json
+    done
+    manifest lib
     mv "provider-$backend/bin" "installed-$backend"
 done
 

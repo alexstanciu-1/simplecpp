@@ -508,6 +508,8 @@ final class Element_Contract
 					$this->record->field_use($arg, $this->binders);
 					$fn = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
 					$slot = $call->named->slots[$i] ?? $i;
+					if ($fn->parameters[$slot]->mode === passing_mode::reference && $arg instanceof ast_field_expression
+						&& $arg->receiver instanceof ast_this_expression) $this->record->write_receiver();
 					if ($fn->parameters[$slot]->mode === passing_mode::reference && $arg->type_def() instanceof generic_parameter_type
 						&& $arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_parameter_declaration)
 						$this->write_parameter($arg->local_binding());

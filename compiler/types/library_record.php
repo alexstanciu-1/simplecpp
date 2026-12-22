@@ -91,7 +91,11 @@ final class Library_Record
 			$element = $slot === 'word' ? 'int' : (is_int($slot) ? ($binders[$slot] ?? null) : null);
 			if (!$element || ($row['fields'][$field] ?? null) !== $element) throw $invalid;
 		}
-		foreach ($projection['providers'] as $provider => [$slot, $kind]) {
+		foreach ($projection['providers'] as $provider => $evidence) {
+			if (!is_array($evidence) || !array_is_list($evidence) || count($evidence) !== 2) throw $invalid;
+			[$slot, $kind] = $evidence;
+			if (!is_int($slot) && !is_string($slot)) throw $invalid;
+			if (in_array($kind, ['buffer', 'stride'], true) && !in_array($slot, $projection['vectors'], true)) throw $invalid;
 			if ($kind === 'hashing' && ($row['binders'][$binders[$slot] ?? ''] ?? null) !== 'HashKey') throw $invalid;
 			$prefix = match ($kind) {
 				'element'=>'d', 'stride'=>'stride', 'buffer'=>'layout', 'equality'=>'eq', 'hashing'=>'hash',
