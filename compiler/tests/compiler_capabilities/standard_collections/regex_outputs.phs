@@ -1,0 +1,21 @@
+function flags(vector<string> &$values):int {
+    $values = ["overwritten"];
+    return 0;
+}
+function capture(vector<string> &$out): int {
+    $count int = preg_match("/(a)?(b)/", "abxb", $out, 0, 3);
+    return $count;
+}
+$row vector<string> = ["old"];
+$identity = $row;
+if (capture($row) !== 1 || implode("|", $row) !== "b||b" || $identity[0] !== "old") { return 1; }
+$count int = preg_match("/a/", "b", $row);
+if ($count !== 0 || count($row) !== 0) { return 2; }
+$row = ["abc"];
+take($count, $ok) = preg_match("/(a)/", $row[0], $row, flags($row));
+if (!$ok || $count !== 1 || implode("|", $row) !== "a|a") { return 3; }
+take($count, $ok) = preg_match("/[/", "bad", $row);
+if ($ok || $count !== 1 || count($row) !== 0) { return 4; }
+preg_match("/(b)/", "b", $row);
+if (implode("|",$row) !== "b|b") { return 5; }
+echo "ok";

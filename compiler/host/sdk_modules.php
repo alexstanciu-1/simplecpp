@@ -51,23 +51,9 @@ final class Sdk_Modules
 				continue;
 			}
 			if (is_string($key) && str_starts_with($key, 'overload:')) {
-				[, $arity, $selector, $surface] = array_pad(explode(':', $key, 4), 4, null);
-				$group = $surface !== null ? runtime_functions::resolve($surface) : null;
-				if (!$group instanceof runtime_overloads || $group->required_module !== "runtime-$alias" || !preg_match('/^(0|[1-9][0-9]*)$/D', $arity)) {
-					throw new \RuntimeException("Incompatible SDK overload group for $alias");
-				}
-				// The selector is the exact published input name, or '-' for a fixed arity.
-				$binding = $selector === '-' ? ($group->fixed[$arity] ?? null) : null;
-				foreach ($group->by_arity[$arity] ?? [] as $variant) {
-					if ($variant->parameters[$group->argument_index]->name === $selector) {
-						if ($binding !== null) throw new \RuntimeException("Ambiguous SDK overload for $alias");
-						$binding = $variant;
-					}
-				}
-				if (!$binding instanceof runtime_function || $binding->required_module !== $group->required_module) {
-					throw new \RuntimeException("Unknown SDK overload for $alias");
-				}
-				$bindings[$key] = ['overload'=>$binding->name(), 'arity'=>(int)$arity] + $binding->physical_signature();
+				[$binding, $arity] = runtime_overloads::published_variant($key);
+				if ($binding->required_module !== "runtime-$alias") throw new \RuntimeException("Unknown SDK overload for $alias");
+				$bindings[$key] = ['overload'=>$binding->name(), 'arity'=>$arity] + $binding->physical_signature();
 				continue;
 			}
 			$binding = is_string($key) ? runtime_functions::resolve($key) : null;
@@ -101,7 +87,7 @@ final class Sdk_Modules
 	/** Compact collection bridges do not expose a production collection header. */
 	public static function projected(string $key): bool
 	{
-		$fn = runtime_functions::resolve($key);
+		$fn = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0] : runtime_functions::resolve($key);
 		return $fn instanceof runtime_function && ($fn->return_type_def()->result_protocol()?->payload_type instanceof vector_type_definition
 			|| array_any($fn->parameters, static fn(type_definition $type): bool => $type instanceof vector_type_definition));
 	}

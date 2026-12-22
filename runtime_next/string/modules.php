@@ -37,6 +37,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             'general:func:regex_filter'=>'scpp_regex_filter'],
         'filesystem'=>['general:func:fs_scan'=>'scpp_scan', 'php:func:scandir'=>'scpp_scan'],
     ];
+    foreach ([3, 4, 5] as $arity) $bridges['regex']["overload:$arity:vector<string>:php:func:preg_match"] = 'scpp_regex_capture';
     foreach ($providers as $alias => [$source, $keys]) {
         if (!runtime_functions::resolve($keys[0])) continue;
         $profile = Sdk_Modules::profile($alias, $keys);

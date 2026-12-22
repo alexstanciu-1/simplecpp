@@ -46,7 +46,7 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	public private(set) bool $retains_receiver;
 	public private(set) int $required_parameters /** uint32 */;
 	/** One bit per mutable reference argument in the generated signature. */
-	private int $reference_mask /** uint32 */;
+	protected private(set) int $reference_mask /** uint32 */;
 	protected private(set) int $const_reference_mask /** uint32 */;
 
 	/** CONSTRUCTOR */
@@ -155,6 +155,29 @@ class runtime_overloads implements published_runtime_call
 		$this->fixed = $fixed;
 		$this->argument_index = $argument_index;
 		$this->receiver_method = $receiver_method;
+	}
+
+	/** Resolve one pinned overload by supplied arity and canonical selector. '-' means no selector.
+	 * @return array{runtime_function,int}
+	 */
+	public static function published_variant(string $key): array
+	{
+		[, $arity, $selector, $surface] = array_pad(explode(':', $key, 4), 4, null);
+		$group = $surface !== null ? runtime_functions::resolve($surface) : null;
+		if (!$group instanceof runtime_overloads || !preg_match('/^(0|[1-9][0-9]*)$/D', $arity)) {
+			throw new \RuntimeException('Incompatible SDK overload group');
+		}
+		$binding = $selector === '-' ? ($group->fixed[$arity] ?? null) : null;
+		foreach ($group->by_arity[$arity] ?? [] as $variant) {
+			if ($variant->parameters[$group->argument_index]->name === $selector) {
+				if ($binding !== null) throw new \RuntimeException('Ambiguous SDK overload');
+				$binding = $variant;
+			}
+		}
+		if (!$binding instanceof runtime_function || $binding->required_module !== $group->required_module) {
+			throw new \RuntimeException('Unknown SDK overload');
+		}
+		return [$binding, (int)$arity];
 	}
 
 	/** Rank an exact selector before its published payload projection. @param array<class-string<type_definition>,runtime_function> $variants */

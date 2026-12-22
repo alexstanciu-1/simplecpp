@@ -206,6 +206,11 @@ trait Lowered_Runtime_Calls
 			$slot = $site->named->slots[$i] ?? $i;
 			$type = $fn->parameters[$slot];
 			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {
+				if ($fn->is_reference($slot)) {
+					// Reference binding selected a stable owner. Later arguments can replace its contents.
+					$args[$slot] = new lowered_runtime_argument('sequence_ref', $this->collection_prefix($this->reference($argument)));
+					continue;
+				}
 				$owner = ($site->conversion($i) & value_conversion::EXTRACT)
 					? $this->checked_record_payload($argument) : $this->record_source($argument);
 				// A later operand can replace the source. Finish the snapshot at its written position.
@@ -456,10 +461,10 @@ trait Lowered_Runtime_Calls
 			$args = [new lowered_runtime_argument('sequence_ref', $this->collection_prefix($slot->payload)),
 				new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
 		}
-		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::start_process, collection_abi::open_channel], true)) {
+		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::capture_row, collection_abi::start_process, collection_abi::open_channel], true)) {
 			// The providers distinguish omitted trailing text from an explicitly empty string.
-			$args = array_pad($args, count($fn->parameters), new lowered_runtime_argument('omitted', 0));
-			if ($fn->abi === collection_abi::write_csv) {
+			$args = array_pad($args, count($fn->parameters), new lowered_runtime_argument($fn->abi === collection_abi::capture_row ? 'int' : 'omitted', 0));
+			if ($fn->return_type_def() === type_result_or_false_int64::instance()) {
 				array_unshift($args, new lowered_runtime_argument('payload_out', $this->function->field($destination, 'payload')));
 				$destination = $this->function->field($destination, 'present');
 			}

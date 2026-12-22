@@ -71,6 +71,11 @@ struct capture_pattern {
     }
 };
 
+void validate_match_flags(int64 flags, bool all) {
+    if ((!all && flags != 0) || (all && flags != 0 && flags != 1 && flags != 2))
+        throw ValueError("unsupported match flags");
+}
+
 void validate_limit(int64 limit) {
     if (limit < -1) throw ValueError("regex limit must be -1 or nonnegative");
 }
@@ -138,6 +143,12 @@ bool match_row(const string& pattern, const string& subject, int64 offset, auto&
         return false;
     })) return false;
     return true;
+}
+
+result_or_false_int64 capture_numbered(const string& pattern, const string& subject, int64 flags, int64 offset, auto& row) {
+    validate_match_flags(flags, false);
+    if (!match_row(pattern, subject, offset, row)) return result_or_false_int64::from_false();
+    return result_or_false_int64{int64{row.size() != 0}};
 }
 
 template<class Keep>

@@ -192,11 +192,6 @@ void capture_fields(const capture_pattern& pattern, std::string_view subject, in
     }
 }
 
-void validate_match_flags(int64 flags, bool all) {
-    if ((!all && flags != 0) || (all && flags != 0 && flags != 1 && flags != 2))
-        throw ValueError("unsupported match flags");
-}
-
 result_or_false_int64 php_matches(const string& pattern, const string& subject, mixed* matches,
                                   int64 flags, int64 offset, bool all) {
     if (flags & scpp::regex::capture_modifiers) return scpp::regex::flagged_mixed_matches(pattern, subject, *matches, flags, offset, all);
@@ -344,18 +339,10 @@ Result collect_matches(const string& pattern, const string& subject, int64 offse
 namespace scpp::regex {
 result_or_false_int64 preg_match_numbered(const string& pattern, const string& subject, vector_string& matches,
                                           int64 flags, int64 offset) {
-    validate_match_flags(flags, false);
-    capture_pattern compiled(pattern);
-    auto text = bytes(subject);
     vector_string row;
-    bool hit = false;
-    const bool ok = compiled.data && compiled.each(text, capture_offset(offset, subject.size()), [&](int count, size_t, size_t) {
-        hit = true;
-        row = numbered_row(compiled, text, count);
-        return false;
-    });
+    auto result = capture_numbered(pattern, subject, flags, offset, row);
     matches = std::move(row);
-    return ok ? result_or_false_int64{int64{hit}} : result_or_false_int64::from_false();
+    return result;
 }
 
 namespace {

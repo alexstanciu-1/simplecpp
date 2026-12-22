@@ -55,8 +55,11 @@ def exercise_regex(client, sanitized, generated):
     rendered, _, links = check('overloads', Path(__file__).with_name('regex_overloads.phs').read_text(), 'ok')
     if sanitized:
         client.sanitize(rendered, links, sanitized, 'ok')
+    captures, _, links = check('outputs', Path(__file__).with_name('regex_outputs.phs').read_text(), 'ok')
+    if sanitized:
+        client.sanitize(captures, links, sanitized, 'ok')
     for omitted in [
-        '$row vector<string>=[];preg_match("/a/","a",$row);',
+        '$row hash<string,string>=[];preg_match("/a/","a",$row);',
         '$rows vector<vector<string>>=[];preg_match_all("/a/","a",$rows);',
         '$words vector<string>=["a"];preg_replace("/a/","x",$words);',
     ]:

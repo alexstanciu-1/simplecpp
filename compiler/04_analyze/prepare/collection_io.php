@@ -11,6 +11,7 @@ enum collection_abi
 	case query;
 	case scan;
 	case match_row;
+	case capture_row;
 	case split_rows;
 	case filter_rows;
 	case grep_rows;
@@ -46,6 +47,9 @@ enum collection_abi
 			&& in_array($result->family, ['result', 'result_or_false'], true)) {
 			return self::scan;
 		}
+		if ($fn->required_module === 'runtime-regex' && $result === type_result_or_false_int64::instance()
+			&& $fn->required_parameters === 3 && $fn->is_reference(2)
+			&& $params === [$text, $text, $vector, type_int64::instance(), type_int64::instance()]) return self::capture_row;
 		if ($fn->required_module === 'runtime-regex' && $result->result_protocol()?->payload_type === $vector
 			&& $result->family === 'result_or_false') {
 			$integer = type_int64::instance();
@@ -100,7 +104,7 @@ final class Collection_IO extends runtime_function
 	public private(set) collection_abi $abi;
 
 	/** Preserve the generated source contract while replacing native collection storage and dispatch. */
-	private function __construct(runtime_function $binding, record_type_definition $record, string $symbol)
+	private function __construct(public private(set) runtime_function $binding, record_type_definition $record, string $symbol)
 	{
 		$this->abi = collection_abi::signature($binding);
 		$params = $binding->parameters;
@@ -114,7 +118,7 @@ final class Collection_IO extends runtime_function
 		elseif ($result instanceof vector_type_definition || $result instanceof hash_type_definition) $result = $record;
 		parent::__construct($binding->name(), $params, $result,
 			$symbol, '', $binding->adapter_flavor, $binding->required_parameters,
-			const_reference_mask: $binding->const_reference_mask, retains_receiver: false, required_module: $binding->required_module,
+			reference_mask: $binding->reference_mask, const_reference_mask: $binding->const_reference_mask, retains_receiver: false, required_module: $binding->required_module,
 			parameter_names: $binding->parameter_names, exact_arguments: $binding->exact_arguments,
 			php_argument_labels: $binding->php_argument_labels, php_exact_inputs: $binding->php_exact_inputs);
 	}
@@ -130,7 +134,8 @@ final class Collection_IO extends runtime_function
 		$signatures = [];
 		foreach ($native as $key => $symbol)
 		{
-			$fn = is_string($key) ? runtime_functions::resolve($key) : null;
+			$fn = is_string($key) && str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0]
+				: (is_string($key) ? runtime_functions::resolve($key) : null);
 			if (!is_string($symbol) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $symbol)) {
 				throw new \RuntimeException('Invalid collection ABI operation');
 			}

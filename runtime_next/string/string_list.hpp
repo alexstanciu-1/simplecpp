@@ -29,6 +29,7 @@ public:
 class string_rows {
     scpp_ir::buffer_owner<string> staged;
 public:
+    int64 size() const noexcept { return staged.live; }
     void reserve(uint64_t count) { scpp_ir::buffer_grow(staged.layout, staged, count); }
     void append(string value) {
         if (staged.live == staged.limit) {
@@ -37,8 +38,11 @@ public:
         }
         scpp_ir::buffer_append(staged.layout, staged, &value, &staged.layout);
     }
+    void replace(void* output) {
+        scpp_ir::buffer_replace(staged.layout, *static_cast<scpp_ir::buffer_header*>(output), staged);
+    }
     void finish(void* present, void* output, bool success) {
-        if (success) scpp_ir::buffer_replace(staged.layout, *static_cast<scpp_ir::buffer_header*>(output), staged);
+        if (success) replace(output);
         *static_cast<int64*>(present) = success;
     }
 };
