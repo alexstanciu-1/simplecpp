@@ -92,16 +92,21 @@ groups: hash<hash<vector<int>,string>,string> = {"x":{"y":[1]}}
 codes: hash<hash<int,int>,int> = {1:{2:3}}
 if 1 not in grid[0] or "x" not in rows or "x" not in names or "x" not in groups or 1 not in codes:
     return 10
+if Owner() in ints or None in ints or "not an owner" in owners or textNeedle() in numberList():
+    return 11
 return 0
 """
 HELPERS = """
+function textNeedle():string { echo "N"; return "an allocated incompatible needle"; }
+function numberList():vector<int> { echo "L"; return [1,2]; }
 function replaceKey(int &$key):hash<int,int> { $key=7; echo "R"; return [2=>0]; }
 function mark(int $key):int { echo "K"; return $key; }
 function mapping():hash<int,int> { echo "M"; return [2=>0]; }
 """
 CASES = {flavor: (*braces(flavor), ()) for flavor in ('cpp', 'js')}
-CASES['py'] = (PYTHON, 'RKMK', [('provider.phs', HELPERS)])
+CASES['py'] = (PYTHON, 'RKMKNL', [('provider.phs', HELPERS)])
 INVALID = [
+    ('py', 'v: vector<int> = [2]\nreturn 0 if v not in v else 1\n', 'Python vector membership requires scalar or shared-handle values'),
     ('cpp', 'hash<int,string> h = []; return h[1];', 'Hash key requires string'),
     ('js', 'let xs:vector<int> = []; for (key in xs) {} return 0;', 'JS for-in requires a typed hash'),
     ('py', 'h: hash<int,string> = {}\nreturn 0 if 2 in h else 1\n', 'Membership requires key type string'),
@@ -152,7 +157,7 @@ def installed(client, sanitized):
     changed = HELPERS.replace('mapping():hash<int,int>', 'mapping():vector<int>').replace('echo "M"; return [2=>0]', 'echo "M"; return [2]')
     for code in (changed, HELPERS):
         out, _, _ = client.build('py', PYTHON, suffix='py', helpers=[('provider.phs', code)])
-        execute(out/'bin/program', 'RKMK')
+        execute(out/'bin/program', 'RKMKNL')
     assert original and original == generated(out)
     print(client.name, 'installed flavor checks passed', flush=True)
 
