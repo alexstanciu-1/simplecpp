@@ -5,22 +5,10 @@ namespace scpp\compiler;
 /** Trusted toolchain selection of an immutable runtime. No application import grants SDK privileges. */
 final class Installed_Sdk
 {
-	public const array COLLECTIONS = ['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'];
-	/** Standard family evidence is separate from the provider's private method bodies. */
-	private const array COLLECTION_SHAPES = [
-		'vector'=>[
-			'binders'=>['T'=>'Element'], 'fields'=>['items'=>'T'],
-			'roles'=>['List'=>['T'], 'Appendable'=>['T'], 'IndexReplaceable'=>['T','int']],
-			'methods'=>['size'=>['int'], 'capacity'=>['int'], 'has'=>['bool','int'], 'reserve'=>['void','int'],
-				'append'=>['void','T'], 'at'=>['T','int'], 'replace'=>['void','int','T'], 'clear'=>['void'],
-				'resize'=>['void','int','T'], 'remove'=>['bool','int']],
-		],
-		'hash'=>[
-			'binders'=>['V'=>'Element', 'K'=>'HashKey'], 'fields'=>['keys'=>'K','values'=>'V','hashes'=>'int','buckets'=>'int'],
-			'roles'=>['Map'=>['V','K'], 'IndexInsertable'=>['V','K']],
-			'methods'=>['size'=>['int'], 'key_at'=>['K','int'], 'value_at'=>['V','int'], 'has'=>['bool','K'],
-				'at'=>['V','K'], 'reserve'=>['void','int'], 'put'=>['void','K','V'], 'remove'=>['bool','K'], 'clear'=>['void']],
-		],
+	/** Ordered arguments and required adoptions of the two standard source families. */
+	private const array FAMILIES = [
+		'vector'=>[['Element'], ['List'=>[0], 'Appendable'=>[0], 'IndexReplaceable'=>[0,'int']]],
+		'hash'=>[['Element','HashKey'], ['Map'=>[0,1], 'IndexInsertable'=>[0,1]]],
 	];
 	/** Read-only record, writable receiver, integer and checked byte in physical argument order. */
 	public const array ROLES = ['size'=>'r', 'read'=>'ri', 'compare'=>'rr', 'write'=>'ibw', 'push'=>'bw',
@@ -49,11 +37,12 @@ final class Installed_Sdk
 	}
 
 	/** @return list<string> */
-	public static function files(): array
+	public static function files(bool $collections = false): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
 		foreach (self::HEADERS as $name) $files[] = 'scpp/' . $name;
+		if ($collections) $files[] = 'scpp/owner_access.hpp';
 		return $files;
 	}
 
@@ -76,7 +65,7 @@ final class Installed_Sdk
 			|| ($api['contract'] ?? null) !== $contract || ($api['requires'] ?? null) !== []
 			|| ($api['functions'] ?? null) !== [] || ($api['module'] ?? null) !== 'runtime'
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
-			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files()) throw new \RuntimeException('Incompatible string SDK');
+			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']))) throw new \RuntimeException('Incompatible string SDK');
 		foreach ($api['files'] as $name => $hash) {
 			$file = "$dir/$name";
 			if (realpath($file) !== $file || !is_file($file) || hash_file('sha256', $file) !== $hash) {
@@ -107,32 +96,44 @@ final class Installed_Sdk
 		return self::interface_data($dir)['collections']['publication'];
 	}
 
+	/** Check the selected closures before the ordinary record and capability binders run. */
 	private static function validate_collections(string $dir, mixed $profile): void
 	{
 		$root = "$dir/collections";
 		$pin = $profile['publication'] ?? null;
 		$manifest = "$root/module.json";
-		if (!is_string($pin) || ($profile['storage'] ?? null) !== 'compact32' || ($profile['bindings'] ?? null) !== self::COLLECTIONS
+		if (!is_string($pin) || ($profile['storage'] ?? null) !== 'compact32' || !is_array($profile['bindings'] ?? null)
+			|| array_keys($profile['bindings']) !== array_keys(self::FAMILIES)
 			|| realpath($manifest) !== $manifest || json_decode(file_get_contents($manifest), true) !==
 				['name'=>'collections', 'kind'=>'archive', 'publication'=>$pin]) throw new \RuntimeException('Incompatible SDK collections binding');
 		$package = library_package::load($root, 'collections', $pin, self::fingerprint());
-		if ($package->providers !== ['collections'=>$pin] || $package->exports || count($package->records) !== count(self::COLLECTIONS)) {
+		if ($package->providers !== ['collections'=>$pin] || $package->exports || count($package->records) !== count(self::FAMILIES)) {
 			throw new \RuntimeException('Unexpected SDK collections closure');
 		}
 		foreach (["$root/$pin/interface.json", ...$package->artifacts] as $path) {
 			if (realpath($path) !== $path) throw new \RuntimeException('Unexpected SDK collection artifact path');
 		}
-		foreach (self::COLLECTIONS as $family => $name) {
-			$row = $package->records[$name] ?? [];
-			$shape = self::COLLECTION_SHAPES[$family];
-			if (($row['version'] ?? null) !== 1 || ($row['storage'] ?? null) !== 'compact32'
-				|| ($row['binders'] ?? null) !== $shape['binders'] || ($row['fields'] ?? null) !== $shape['fields']
-				|| ($row['roles'] ?? null) !== $shape['roles']) throw new \RuntimeException("Invalid SDK record: $name");
-			foreach ($shape['methods'] as $method => $expected) {
+		foreach (self::FAMILIES as $family => [$constraints, $roles]) {
+			$name = $profile['bindings'][$family];
+			$row = is_string($name) ? ($package->records[$name] ?? []) : [];
+			$required = $profile['requirements'][$family] ?? [];
+			if (($row['version'] ?? null) !== 1 || ($row['storage'] ?? null) !== $profile['storage']
+				|| !is_array($row['binders'] ?? null) || array_values($row['binders']) !== $constraints
+				|| !is_array($row['fields'] ?? null) || !is_array($required['fields'] ?? null)
+				|| !is_array($required['operations'] ?? null)) throw new \RuntimeException("Invalid SDK record for $family");
+			$binders = array_keys($row['binders']);
+			$resolve = static fn(int|string $t): string => is_int($t) ? ($binders[$t] ?? throw new \RuntimeException('Unknown binder')) : $t;
+			if (array_values($row['fields']) !== array_map($resolve, $required['fields'])) throw new \RuntimeException("Invalid SDK layout: $name");
+			foreach ($roles as $role => $arguments) {
+				if (($row['roles'][$role] ?? null) !== array_map($resolve, $arguments)) throw new \RuntimeException("Invalid SDK role: $role");
+			}
+			// Collection_Roles binds the adopted methods. The SDK can require additional operations.
+			foreach ($required['operations'] as $method => $signature) {
 				$api = $row['methods'][$method] ?? [];
 				$parameters = $api['parameters'] ?? null;
-				if (!is_array($parameters) || ($api['result'] ?? null) !== $expected[0]
-					|| array_values($parameters) !== array_map(static fn(string $type) => [$type, 'value'], array_slice($expected, 1))) {
+				$expected = array_map($resolve, $signature);
+				if (!is_array($parameters) || ($api['result'] ?? null) !== array_shift($expected)
+					|| array_values($parameters) !== array_map(static fn(string $type) => [$type, 'value'], $expected)) {
 					throw new \RuntimeException("Invalid SDK operation: $name::$method");
 				}
 			}

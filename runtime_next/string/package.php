@@ -51,13 +51,17 @@ $report = $builder->publish($session, $work, $output,
             'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp',
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
         $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp'];
-        if ($collections) $objects['collection_io.o'] = __DIR__.'/collection_io.cpp';
+        if ($collections) {
+            Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
+            $objects += ['collection_io.o'=>__DIR__.'/collection_io.cpp', 'owner.o'=>__DIR__.'/owner.cpp',
+                'owners.o'=>"$root/compiler/05_backend/emit_llvm/native/owners.cpp"];
+        }
         if ($mode === 'llvm') $objects['storage.o'] = 'storage.ll';
         return ['objects'=>$objects, 'support'=>['main.o'], 'interface'=>Installed_Sdk::contract()];
     });
 $contract = $report['interface'];
 $files = [];
-foreach (Installed_Sdk::files() as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files($collections) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];
@@ -70,7 +74,8 @@ if ($collections) {
     $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
     $published = $publisher->publish($session, "$work/collections", $package);
     $pin = basename(dirname($published['interface']));
-    $api['collections'] = ['bindings'=>Installed_Sdk::COLLECTIONS, 'storage'=>'compact32', 'publication'=>$pin];
+    $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
+    $api['collections'] = ['publication'=>$pin] + $profile;
 }
 $bytes = json_encode($api, JSON_THROW_ON_ERROR);
 $hash = hash('sha256', $bytes);

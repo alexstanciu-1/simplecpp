@@ -58,6 +58,7 @@ final class Module_Loader
 	private ?string $output_directory = null;
 
 	/** CONSTRUCTOR */
+	/** @param array<string,string> $standard_collections */
 	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
 		private array $standard_collections = [])
 	{
