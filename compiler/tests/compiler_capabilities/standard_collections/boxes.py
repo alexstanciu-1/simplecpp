@@ -156,7 +156,7 @@ $invalid mixed=[[]];
 try { $text=$invalid[next_cell($reads)]; }
 finally { echo $text,$reads; }
 ''')
-        assert observe(failed / 'bin/program') == (1, b'dynamic\0string3', b'boxed_scalar_kind')
+        assert observe(failed / 'bin/program') == (1, b'dynamic\0string3', b'boxed_scalar_kind\n')
         print(client.name, 'boxed values passed', flush=True)
 
 
