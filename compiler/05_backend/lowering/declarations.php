@@ -604,7 +604,7 @@ final class Lowered_Declarations
 		$payload = $this->collect_layout($type, $layouts);
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
-			$fields, managed_value: true, optional_payload: $type->name);
+			$fields, managed_value: true, optional_payload: $type->name, composed_range: $payload->composed_range);
 	}
 
 	/** @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order. */
@@ -740,6 +740,12 @@ final class Lowered_Declarations
 			if ($t instanceof dense_storage_type && ($word = $t instanceof buffer_type_definition && !$t->element_type instanceof record_type_definition
 				? Scalar_Function_Lowering::dense_slot($t) : Scalar_Function_Lowering::sequence_word_kind($t->element_type)) !== null) {
 				if ($field->initializer !== null && !$field->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($field);
+				if ($t instanceof buffer_type_definition) {
+					$child = $t->element_type;
+					while ($child instanceof buffer_type_definition) $child = $child->element_type;
+					if ($child instanceof nullable_record_type_definition) $this->collect_optional_record_layout($child, $layouts, $field)->require_range($layouts);
+					if ($child instanceof record_type_definition) $this->collect_layout($child, $layouts)->require_range($layouts);
+				}
 				if ($t instanceof buffer_type_definition && lowered_layout::carrier_layout_name($word))
 					$layouts[$word] ??= lowered_layout::scalar_carrier($word);
 				$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()

@@ -51,6 +51,10 @@ final class compact_buffer
 	 */
 	private static function physical_size(type_definition $type, string $element): array
 	{
+		if ($type instanceof nullable_record_type_definition) {
+			[$size] = self::physical_size($type->payload_type, '');
+			return [8 + (($size + 7) & -8), 8];
+		}
 		if ($type instanceof buffer_type_definition) return [self::bytes(self::owner($type)), 8];
 		if (!$type instanceof record_type_definition && !lowered_layout::carrier_layout_name($element)) {
 			$slot = new lowered_element_layout($element);
@@ -230,6 +234,11 @@ trait Lowered_Sequences
 	{
 		$element = $type->element_type;
 		if ($type instanceof buffer_type_definition) {
+			if (Generic_Policy::compact_buffers()) {
+				if ($element instanceof native_snapshot_value) return self::native_value_name($element);
+				if ($element instanceof buffer_type_definition) return 'compact_' . compact_buffer::owner($element);
+				if ($element instanceof nullable_record_type_definition) return Lowered_Declarations::optional_record_name($element);
+			}
 			if (Element_Provider::composed_record($element)) return 'r_' . Lowered_Declarations::symbol($element->name);
 			if ($kind = self::vector_word($element) ?? Lowered_Declarations::integer_layout_kind($element)) return $kind;
 			if ($kind = Lowered_Declarations::owned_text_storage($element)) return $kind;
@@ -257,7 +266,12 @@ trait Lowered_Sequences
 	private function sequence_type(dense_storage_type $type): string
 	{
 		$element = $type->element_type;
-		if ($element instanceof nullable_record_type_definition) return $this->optional_record_layout($element, $element->payload_type->declaration)->name;
+		if ($element instanceof nullable_record_type_definition) {
+			$layout = $this->optional_record_layout($element, $element->payload_type->declaration);
+			if ($type instanceof buffer_type_definition) $layout->require_range($this->function->layouts);
+			return $layout->name;
+		}
+		if ($element instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $this->sequence_type($element);
 		if (!$element instanceof record_type_definition && ($kind = self::dense_slot($type)) !== null) {
 			if (lowered_layout::carrier_layout_name($kind)) $this->carrier_layout($kind);
 			return $kind;
@@ -303,6 +317,7 @@ trait Lowered_Sequences
 	/** Snapshot an address argument in its physical layout at its written position. */
 	private function physical_input(type_definition $type, ast_expression $value, int $conversion): scalar_place
 	{
+		if ($type instanceof native_snapshot_value) return $this->native_snapshot($type, $value, $conversion);
 		if ($type === type_string::instance()) return $this->string_operand($value, $conversion);
 		if ($type instanceof nullable_record_type_definition) return $this->optional_record_argument($type, $value, $conversion);
 		if ($type instanceof nullable_type_definition) return $this->optional_collection_value($type, $value, $conversion);
@@ -422,7 +437,7 @@ trait Lowered_Sequences
 			$base = $this->sequence_source($e->receiver);
 			$slot = $this->function->temporary_place('sequence');
 			$index = $this->value($e->arguments[0]);
-			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index);
+			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($e->type_def()));
 			$this->sequence_op(sequence_action::select, $e->receiver->type_def(), $base, $slot, $index);
 			$copy = $this->function->place('sequence');
 			$this->sequence_op(sequence_action::copy, $e->type_def(), $copy, $slot);

@@ -230,6 +230,12 @@ trait Element_Collections
 		}
 		if ($call->name === 'read_initialized') {
 			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
+			if (!$shared && $element instanceof native_snapshot_value && $destination) {
+				$slot = $this->function->temporary_place($destination->type);
+				$this->sequence_op(sequence_action::select, $type, $base, $slot, $index);
+				$this->function->instructions[] = new lowered_field_lifetime($destination, field_lifetime::copy_new, $slot, standalone: true);
+				return $destination;
+			}
 			if ($shared && $element === type_registry::integer()) {
 				$slot = $this->function->temporary_place('element');
 				$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, buffer: $layout);

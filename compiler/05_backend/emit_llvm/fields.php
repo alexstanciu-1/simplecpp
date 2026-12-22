@@ -15,6 +15,7 @@ final class Llvm_Field_Adapter
 	{
 		$type = "scpp::$this->type";
 		return match ($this->operation) {
+			'range' => "extern \"C\" const scpp::detail::element_layout $symbol = scpp::detail::vector_element_layout<$type>;\n",
 			'drop' => '', // Request the common native operations even in a cleanup-only unit.
 			'deliver' => "extern \"C\" void $symbol(void* out, $type* source) noexcept { ::new (out) $type(static_cast<$type&&>(*source)); }\n",
 			'acquire' => "extern \"C\" void $symbol(void* out, const $type* source) { ::new (out) $type(*source); }\n",

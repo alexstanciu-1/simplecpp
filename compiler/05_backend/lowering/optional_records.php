@@ -205,6 +205,10 @@ trait Lowered_Optional_Records
 	/** Use the direct function contract for a caller-owned optional result. */
 	private function call_optional_record(ast_call_expression $source, scalar_place $result): void
 	{
+		if (self::buffer_read($source)) {
+			$this->buffer_operation($source, $result);
+			return;
+		}
 		if (($lookup = $source->runtime_binding()) instanceof prepared_map_lookup) {
 			$this->map_read($lookup, $result);
 			return;

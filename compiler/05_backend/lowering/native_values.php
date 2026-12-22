@@ -187,6 +187,11 @@ trait Lowered_Native_Values
 	private function direct_native_input(type_definition $type, ast_expression $source, int $conversion /** uint16 */): ?scalar_place
 	{
 		if (!$type instanceof native_snapshot_value || $type !== $source->type_def() || $conversion !== value_conversion::identity) return null;
+		if (self::buffer_read($source)) {
+			$slot = $this->function->place(self::native_value_name($type));
+			$this->buffer_operation($source, $slot);
+			return $this->guard_native_slot($slot);
+		}
 		if ($source instanceof ast_name_expression || ($source instanceof ast_field_expression && $source->receiver instanceof ast_name_expression)) {
 			return $this->opaque_slot($type, $this->reference($source));
 		}
@@ -295,6 +300,10 @@ trait Lowered_Native_Values
 	/** Apply the prepared conversion into native destination storage. */
 	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
 	{
+		if ($target instanceof native_snapshot_value && self::buffer_read($source) && $target === $source->type_def()) {
+			$this->function->define(scalar_opcode::collection_move_replace, [$slot, $this->native_snapshot($target, $source, $conversion)]);
+			return;
+		}
 		if (($moved = self::moved_source($source)) !== null && $target === $source->type_def()) {
 			$recipe = new cpp_inline_adapter('transfer_' . $slot->type,
 				[new cpp_adapter_parameter($target, 'input', cpp_adapter_mode::reference)], $target,

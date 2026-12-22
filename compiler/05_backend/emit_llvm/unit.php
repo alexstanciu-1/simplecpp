@@ -703,6 +703,7 @@ final class Scalar_Llvm
 				};
 				$headers[$header] = "#include <$header>\n";
 				$headers['new'] = "#include <new>\n";
+				if ($binding->operation === 'range') $headers['range'] = "#include <scpp/detail/vector_application_storage.hpp>\n";
 				$native_values[$binding->type] = true;
 				$bodies .= $binding->body($symbol);
 				$type = $binding->type;

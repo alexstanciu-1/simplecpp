@@ -5,7 +5,12 @@ shopt -s nullglob
 root=$(realpath "$1")
 compiler=${2:-compiler}
 mkdir "$root-build"
-libs=(build/clang/libscpp_{llvm_support,json,runtime}.a)
+libs=(build/clang/libscpp_{llvm_support,json}.a)
+for module in process filesystem regex fcgi; do
+    archive="build/clang/libscpp_$module.a"
+    if [[ -f $archive ]]; then libs+=("$archive"); fi
+done
+libs+=(build/clang/libscpp_runtime.a)
 flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -I"$compiler/05_backend/native" "${OPT:--O2}" -fsanitize=address,undefined -fno-sanitize-recover=all)
 failed=0
 export SCPP_SHARED_GENERICS=${SCPP_SHARED_GENERICS:-unified}

@@ -340,6 +340,7 @@ trait Llvm_Sequences
 	/** Erased sequence slots store integer bits directly and records by their named layout. */
 	private static function sequence_ir_type(string $type): string
 	{
+		if (str_starts_with($type, 'compact_')) return self::owner_storage(substr($type, 8));
 		if ($type === 'i64') return 'i64';
 		if ($type === 'f64') return 'double';
 		return in_array($type, lowered_layout::NARROW_WORDS, true) ? 'i' . substr($type, 1) : "%$type";
@@ -414,6 +415,13 @@ IR;
 			$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$record->indices[$field]}) to i64)";
 			$fields[] = "$entry { i64 $offset, ptr @g_buffer_$child, i64 $bits, i64 $extent }";
 		}
+		$this->emit_range($name, $type, $fields);
+	}
+
+	/** @param string[] $fields */
+	private function emit_range(string $name, string $type, array $fields): void
+	{
+		$entry = '{ i64, ptr, i64, i64 }';
 		$this->scalar_helpers['record.range'] ??= "declare void @scpp_record_copy(ptr, ptr, ptr, i64)\n"
 			. "declare void @scpp_record_move(ptr, ptr, ptr, i64) nounwind\n"
 			. "declare void @scpp_record_destroy(ptr, ptr, i64) nounwind\n"
@@ -432,12 +440,24 @@ IR;
 		$type = compact_buffer::child($type);
 		$name = "@g_buffer_$type";
 		if (isset($this->scalar_helpers[$name])) return;
+		if (str_starts_with($type, 'compact_')) {
+			$owner = substr($type, 8);
+			$child = compact_buffer::child($owner);
+			$this->buffer_provider($child);
+			$bits = compact_buffer::wide($owner) ? 64 : 32;
+			$n = compact_buffer::extent($owner);
+			$this->emit_range($name, self::owner_storage($owner), [
+				"{ i64, ptr, i64, i64 } { i64 0, ptr @g_buffer_$child, i64 $bits, i64 $n }",
+			]);
+			return;
+		}
 		$record = $this->layouts[$type] ?? null;
 		if ($record?->composed_range) {
 			$this->buffer_record_range($name, $record);
 			return;
 		}
-		if ($record?->managed_value) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Stored_Value($record, $this->layouts);
+		if (isset(type_registry::NATIVE_STORAGE[$type])) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Field_Adapter($type, 'range');
+		elseif ($record?->managed_value) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Stored_Value($record, $this->layouts);
 		elseif (self::sequence_runtime_kind($type) === 'record') {
 			$this->record_elements($type, 'null', $name);
 			return;

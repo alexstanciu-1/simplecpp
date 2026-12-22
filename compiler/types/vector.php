@@ -37,7 +37,10 @@ final class buffer_type_definition extends dense_storage_type implements private
 		$type = $this->element_type;
 		if ($type instanceof generic_parameter_type) return 0; // Charged when bound.
 		$stride = 8;
-		if ($type instanceof record_type_definition) $stride = self::record_bound($type);
+		if ($type instanceof self) $stride = $type->storage_bound();
+		elseif ($type instanceof native_snapshot_value) $stride = type_registry::NATIVE_STORAGE[$type->name]['size'] ?? 8;
+		elseif ($type instanceof nullable_record_type_definition) $stride = 8 + self::record_bound($type->payload_type);
+		elseif ($type instanceof record_type_definition) $stride = self::record_bound($type);
 		elseif ($type instanceof nullable_type_definition) $stride = 16;
 		elseif ($type->scalar_kind() === value_kind::string) $stride = type_registry::STRING_PROVIDER['size'];
 		elseif ($bits = $type->integer_value_bits()) $stride = intdiv($bits + 7, 8);
@@ -111,6 +114,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 			$bytes += match (true) {
 				$t instanceof self => $t->storage_bound(),
 				$t instanceof record_type_definition => self::record_bound($t),
+				$t instanceof nullable_record_type_definition => 8 + self::record_bound($t->payload_type),
 				$t instanceof nullable_type_definition => 16,
 				$t->scalar_kind() === value_kind::string => type_registry::STRING_PROVIDER['size'],
 				default => 8,

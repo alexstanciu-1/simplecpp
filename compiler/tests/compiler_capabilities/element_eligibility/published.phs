@@ -1,0 +1,16 @@
+// The full runtime provides the native headers omitted by a minimal collections SDK.
+$text text_builder;
+text_builder_append_string($text,"first");
+$v RuntimeVector<text_builder>;
+$v[]=$text;
+text_builder_append_string($text,"-changed");
+$v[]=$text;
+$h RuntimeHash<text_builder,int>;
+$h[3]=$v[0];
+$h[4]=$v[1];
+$v->clear();
+$copy=$h[3];
+$other=$h[4];
+$h->clear();
+if (text_builder_to_string($copy)!=="first" || text_builder_to_string($other)!=="first-changed") {return 1;}
+echo "published";

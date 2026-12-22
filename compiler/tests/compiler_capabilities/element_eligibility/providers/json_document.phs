@@ -17,5 +17,10 @@ function retain_document():json_document {
 }
 $document=retain_document();
 $root json_node=json_document_root($document);
+$nodes buffer<json_node,3,64>;
+$nodes->construct_next($root);
+$nodes->grow_to(8);
+$root=$nodes->read_initialized(0);
+$nodes->reset();
 if (!is_success(json_node_member($root,"retained"))) {return 1;}
 return 0;

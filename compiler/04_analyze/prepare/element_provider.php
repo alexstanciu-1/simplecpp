@@ -8,7 +8,6 @@ namespace scpp\compiler;
  */
 final class Element_Provider
 {
-	/** STATIC METHODS */
 	public static function value(type_definition $type, bool $addressable): bool
 	{
 		return self::fixed_slot($type) || ($addressable && self::extended($type));
@@ -77,6 +76,7 @@ final class Element_Provider
 			|| $type->declaration->method('__destruct') || !Generic_Capabilities::supports_element($type)) return false;
 		foreach ($type->declaration->fields as $field) {
 			$t = $field->type_def();
+			if ($t instanceof native_field_value) return false;
 			if ($t instanceof buffer_type_definition) {
 				if (!self::range($t->element_type)) return false;
 			} elseif ($t instanceof record_type_definition) {
@@ -89,7 +89,13 @@ final class Element_Provider
 	/** A compact owner needs a complete element lifetime independent of its own address. */
 	public static function range(type_definition $type): bool
 	{
-		if (generic_call_binding::collection($type) || $type instanceof native_module_value) return false;
+		if ($type instanceof buffer_type_definition) return self::range($type->element_type);
+		if ($type instanceof nullable_record_type_definition) return self::composed_record($type->payload_type) && $type->supports_collection_copy();
+		if (generic_call_binding::collection($type)) return false;
+		if ($type instanceof native_snapshot_value) {
+			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
+			return $profile && $profile['alignment'] <= 8 && Generic_Capabilities::supports_element($type);
+		}
 		if (self::composed_record($type)) return true;
 		if ($type instanceof nullable_type_definition) {
 			if (!$type->supports_collection_copy()) return false;

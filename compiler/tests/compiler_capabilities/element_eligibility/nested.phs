@@ -1,3 +1,5 @@
+$unused buffer<buffer<byte,23,64>>;
+$unused->grow_to(2);
 // The child is consumed as an independent value and keeps its own storage.
 $row buffer<int>;
 $row->grow_to(1);

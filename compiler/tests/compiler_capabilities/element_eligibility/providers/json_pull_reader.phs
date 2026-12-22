@@ -10,6 +10,7 @@ $slots->replace_initialized(1,$reader);
 $slots->erase(0);
 $slots->compact(0);
 $alias=$slots->read_initialized(0);
+$alias=$slots->read_initialized(0);
 $slots->reset();
 $ok bool=$reader->start("[42]","retained.json",32);
 if (!$ok) {return 1;}

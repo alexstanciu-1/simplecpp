@@ -145,6 +145,10 @@ for provider in cpp llvm; do
         client "$pair" "$backend"
         unchanged "$pair" "$backend"
         count_client "installed-$provider" "$pair"
+        cp "$tests/../element_eligibility/published.phs" app/main.phs
+        printf published >app/expected
+        client "published-$pair" "$backend"
+        php "$tests/model.php" app full
         if [[ $backend != "$provider" ]]; then continue; fi
         sed -i 's/public int $id; public string $text;/public string $text; public int $id;/' app/main.phs
         grep -q 'public string $text; public int $id;' app/main.phs

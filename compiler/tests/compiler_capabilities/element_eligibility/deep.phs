@@ -1,0 +1,13 @@
+struct Entry { public int $n; public string $text; }
+$e Entry;
+$e->text="deep payload that exceeds inline storage";
+$r buffer<Entry,2,64>;
+$r->construct_next($e);
+$v vector<buffer<Entry,2,64>> = [];
+$v[]=$r;
+$r->reset();
+$copy=$v[0];
+$v->clear();
+$out=$copy->read_initialized(0);
+if ($out->text!==$e->text) {return 1;}
+echo "deep";

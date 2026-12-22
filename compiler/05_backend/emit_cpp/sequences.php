@@ -45,6 +45,7 @@ trait Cpp_Sequences
 	/** A raw handle needs retain/release even when the pointer itself is trivially copyable. */
 	public static function buffer_type(string $slot): string
 	{
+		if (str_starts_with($slot, 'compact_')) return self::owner_type(substr($slot, 8));
 		return lowered_element_layout::owner_slot($slot)
 			? "scpp_ir::sequence_owner, scpp_ir::{$slot}_elements" : Scalar_Cpp::result_type($slot);
 	}
@@ -91,7 +92,7 @@ trait Cpp_Sequences
 			$kind = $s->container->buffer;
 			$type = self::owner_type($kind);
 			$kind = compact_buffer::child($kind);
-			$value = lowered_element_layout::owner_slot($kind) ? 'scpp_ir::sequence_owner' : self::result_type($kind);
+			$value = lowered_element_layout::owner_slot($kind) ? 'scpp_ir::sequence_owner' : self::buffer_type($kind);
 			$item = $s->item?->name;
 			$index = $this->value($s->index);
 			$data = $s->container->inline_slots ? "$slot.ref().view().data" : "$slot.data";

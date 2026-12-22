@@ -393,7 +393,7 @@ final class scalar_signature
 	{
 		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
 		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
-			$this->void || $template->return_type_def() instanceof record_type_definition, output: $this->output);
+			$this->void || $template->return_type_def() instanceof record_type_definition, output: $this->output, buffers: $this->buffers);
 		$physical->shared = $plan;
 		foreach ($plan->projections() as [$i, $kind]) {
 			$type = record_projection::provider_type($fn, $i, $kind);
@@ -466,7 +466,7 @@ final class scalar_signature
 	private function bind_projection(generic_projection $projection, type_definition $type, bool $result): void
 	{
 		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()
-			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery], true)) {
+			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery, generic_projection::stride], true)) {
 			$kind = 'compact_' . compact_buffer::owner($type);
 			$this->descriptors[] = $projection === generic_projection::storage ? $kind : 'element_' . $kind;
 			return;

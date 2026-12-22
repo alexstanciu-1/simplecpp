@@ -13,7 +13,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
-GROUPS = ('identity', 'nullable', 'nested', 'managed')
+GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep')
 
 
 def identity_edits(client, source):
@@ -52,6 +52,7 @@ def exercise(client, groups, symbols, sanitized):
         if group == 'identity':
             identity_edits(client, source)
         if group == 'managed':
+            client.build('budget', '$b buffer<buffer<int,128>,3>;', error='exceeds local storage budget')
             client.build('policy', 'function invalid(buffer<int,2,64> &$x):void { '
                          '$y buffer<buffer<int,2,32>>; $y->construct_next($x); }',
                          error='construct_next requires')

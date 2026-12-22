@@ -105,7 +105,7 @@ final class Scalar_Cpp
 			require_once __DIR__ . '/generics.php';
 			$this->module_headers['generic_storage'] ??= file_get_contents(__DIR__ . '/../native/generic_storage.hpp');
 			foreach ($unit->descriptors as $name => $projection) {
-				if ($projection === generic_collection_layout::compact && compact_buffer::extent(substr($name, 8))) $this->uses_inline_buffers = true;
+				if ($projection === generic_collection_layout::compact) $this->buffer_dependencies(substr($name, 8));
 				if ($name === 'equal_text') {
 					$this->uses_string_library = true;
 					$this->definitions .= "static int64_t g_equal_text(const void* a, const void* b) { return scpp::str::compare_bytes(*static_cast<const scpp::string*>(a), *static_cast<const scpp::string*>(b), false) == 0; }\n";
@@ -199,10 +199,22 @@ final class Scalar_Cpp
 		if ($global->type === 'nullable_string') $this->uses_carriers = true;
 	}
 
+	/** An empty outer buffer can be the only reference to its child's owner or native header. */
+	private function buffer_dependencies(string $owner): void
+	{
+		if (compact_buffer::extent($owner)) $this->uses_inline_buffers = true;
+		$child = compact_buffer::child($owner);
+		if (str_starts_with($child, 'compact_')) $this->buffer_dependencies(substr($child, 8));
+		if (($header = lowered_layout::NATIVE_FIELDS[$child] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";
+	}
+
 	/** Render one definition and record its direct dependencies. */
 	public function function(scalar_function $fn): void
 	{
-		foreach ($fn->places as $place) if ($place->inline_slots) $this->uses_inline_buffers = true;
+		foreach ($fn->places as $place) {
+			if ($place->buffer !== null) $this->buffer_dependencies($place->buffer);
+			elseif ($place->inline_slots) $this->uses_inline_buffers = true;
+		}
 		foreach ($fn->closures as $closure) $this->function($closure);
 		$this->record_tables += $fn->record_tables;
 		foreach ($fn->record_tables as $table) {
@@ -212,7 +224,7 @@ final class Scalar_Cpp
 		}
 		if ($fn->record_tables) $this->uses_application_hashes = true;
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
-			foreach ($contract->buffers as $owner) if (compact_buffer::extent($owner)) $this->uses_inline_buffers = true;
+			foreach ($contract->buffers as $owner) $this->buffer_dependencies($owner);
 			if ($contract->output === 'cursor_frame' || in_array('cursor_frame', $contract->parameter_types, true))
 				$this->uses_cursors = $this->uses_owners = true;
 			foreach ($contract->callbacks as $callback) {
@@ -539,7 +551,7 @@ final class Scalar_Cpp
 			}
 			if (in_array('optional_sequence', $layout->fields, true) || $layout->sequence_elements || array_intersect(['hash_integer_sequence', 'hash_string_sequence'], $layout->fields)) $this->uses_sequences = true;
 			foreach ($layout->sequence_elements as $slot)
-				if ($slot instanceof compact_buffer && compact_buffer::extent($slot->element)) $this->uses_inline_buffers = true;
+				if ($slot instanceof compact_buffer) $this->buffer_dependencies($slot->element);
 			if (array_any($layout->sequence_elements, static fn($slot): bool => in_array($slot, lowered_layout::APPLICATION_HASH_MEMBERS, true))) $this->uses_application_hashes = true;
 			foreach ($layout->fields as $kind) {
 				if (($header = lowered_layout::NATIVE_FIELDS[$kind] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";

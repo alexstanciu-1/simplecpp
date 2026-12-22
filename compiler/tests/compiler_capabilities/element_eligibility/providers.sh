@@ -4,6 +4,7 @@ set -euo pipefail
 out=$(realpath -m "${1:?expected a fresh disposable directory}")
 here=$(dirname "$0")
 mkdir "$out"
+php "$here/profiles.php" "$out/profiles"
 for name in text_builder string_parts_builder json_document json_pull_reader; do
     mkdir "$out/$name"
     cp "$here/providers/$name.phs" "$out/$name/main.phs"

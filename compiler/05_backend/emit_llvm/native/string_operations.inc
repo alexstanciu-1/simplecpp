@@ -62,3 +62,4 @@ extern "C" void scpp_string_set(scpp::string* value, int64_t index, int64_t byte
     value->SCPP_STRING_INDEX_WRITE_MEMBER(index, static_cast<uint8_t>(byte));
 }
 #endif
+extern "C" void scpp_member_reset_string(scpp::string* slot) noexcept { *slot = scpp::string{}; }

@@ -101,5 +101,3 @@ extern "C" void scpp_cursor_drop_text(scpp::string** slot) noexcept {
     delete[] *slot;
     *slot = nullptr;
 }
-
-extern "C" void scpp_member_reset_string(scpp::string* slot) noexcept { *slot = scpp::string{}; }
