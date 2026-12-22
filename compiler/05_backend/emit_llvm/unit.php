@@ -167,6 +167,10 @@ final class Scalar_Llvm
 					. "@g_element_required = private constant %g.desc { i64 8, i64 8, ptr @g.copy.required, ptr @g.drop.shared, ptr null }\n";
 				continue;
 			}
+			if (str_starts_with($kind, 'key_hash_')) {
+				$this->definitions .= "declare i64 @g_$kind(ptr) nounwind\n";
+				continue;
+			}
 			if (str_starts_with($kind, 'equal_')) {
 				$this->definitions .= "define internal i64 @g_$kind(ptr %a, ptr %b) nounwind {\n";
 				if ($kind === 'equal_text') {

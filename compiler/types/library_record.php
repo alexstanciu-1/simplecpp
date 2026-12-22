@@ -28,7 +28,7 @@ final class Library_Record
 				$type = $field->type_reference;
 				$child = $type->first_child;
 				if (!$field->is_private || $field->initializer || $field->is_readonly || $type->name !== 'buffer'
-					|| !$child || $child->next_sibling || !isset($binders[$child->name])) throw new \RuntimeException("Expected private buffer field: $name");
+					|| !$child || $child->next_sibling || (!isset($binders[$child->name]) && $child->name !== 'int')) throw new \RuntimeException("Expected private buffer field: $name");
 				$fields[$name] = $child->name;
 			}
 			foreach ($family->methods as $name => $method) {
@@ -88,14 +88,17 @@ final class Library_Record
 		}
 		if ($places !== ($projection['places'] ?? null)) throw $invalid;
 		foreach ($projection['vectors'] as $field => $slot) {
-			if (!is_int($slot) || !isset($binders[$slot]) || ($row['fields'][$field] ?? null) !== $binders[$slot]) throw $invalid;
+			$element = $slot === 'word' ? 'int' : (is_int($slot) ? ($binders[$slot] ?? null) : null);
+			if (!$element || ($row['fields'][$field] ?? null) !== $element) throw $invalid;
 		}
 		foreach ($projection['providers'] as $provider => [$slot, $kind]) {
+			if ($kind === 'hashing' && ($row['binders'][$binders[$slot] ?? ''] ?? null) !== 'HashKey') throw $invalid;
 			$prefix = match ($kind) {
-				'element'=>'d', 'stride'=>'stride', 'buffer'=>'layout', 'equality'=>'eq',
+				'element'=>'d', 'stride'=>'stride', 'buffer'=>'layout', 'equality'=>'eq', 'hashing'=>'hash',
 				default=>throw $invalid,
 			};
 			if ($provider !== $prefix . $slot || !(is_int($slot) && isset($binders[$slot])
+				|| $slot === 'word' && in_array($kind, ['buffer', 'stride'], true)
 				|| $kind === 'element' && in_array($slot, ['word','bool'], true))) throw $invalid;
 		}
 		foreach ($row['roles'] as $role => $_) {
@@ -123,7 +126,7 @@ final class Library_Record
 		if ($roles) $text .= ' implements ' . implode(',', $roles);
 		$text .= " {\n";
 		foreach ($row['fields'] as $field => $binder) {
-			if (!isset($row['binders'][$binder])) throw new \RuntimeException('Unknown field binder');
+			if ($binder !== 'int' && !isset($row['binders'][$binder])) throw new \RuntimeException('Unknown field binder');
 			$text .= "private buffer<$binder> $" . self::identifier($field) . ";\n";
 		}
 		foreach ($row['methods'] as $method => $api) {

@@ -81,6 +81,10 @@ final class structured_unit
 	private function descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
+		if (str_starts_with($kind, 'key_hash_')) {
+			$this->descriptors[$kind] = true;
+			return;
+		}
 		if (str_starts_with($kind, 'equal_')) {
 			$this->descriptors[$kind] = $kind === 'equal_text' ? true : new lowered_equality($kind);
 			return;

@@ -453,6 +453,21 @@ final class ast_unary_expression extends ast_expression
 	}
 }
 
+/** Internal HashKey observation. Its only child supplies the canonical key policy. */
+final class ast_key_hash extends ast_expression
+{
+	public function __construct(int $start, int $end, public private(set) ast_expression $operand)
+	{
+		parent::__construct($start, $end);
+		$operand->attach($this, observe: true);
+	}
+
+	public function settle_hash(): void
+	{
+		$this->settle_value(type_registry::integer(), null);
+	}
+}
+
 /** Logical negation, e.g. !ready(); owns one operand and retains only the inherited bool result fact. */
 final class ast_not_expression extends ast_expression
 {

@@ -170,7 +170,7 @@ final class Element_Contract
 					if (!$this->record->require_buffer($receiver->element_type, $this->binders)) return false;
 				} else $this->buffer_layout = true;
 			}
-			if ($call->name === 'clear') return !$args;
+			if ($call->name === 'clear' || $call->name === 'reset') return !$args;
 			if ($call->name === 'copy_from' || $call->name === 'grow_and_copy_from') {
 				$i = $call->name === 'copy_from' ? 0 : 1;
 				return (!$i || $this->index($args[0], $receiver)) && $this->index($args[$i], $receiver)
@@ -395,6 +395,10 @@ final class Element_Contract
 	private function expression(ast_expression $value): bool
 	{
 		++$this->cost;
+		if ($value instanceof ast_key_hash) {
+			return $this->record && $this->record->require_hash($value->operand->type_def(), $this->binders)
+				&& $this->expression($value->operand);
+		}
 		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call) {
 			return $this->expression($value->collection_call);
 		}

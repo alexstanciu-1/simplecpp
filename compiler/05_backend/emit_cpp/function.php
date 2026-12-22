@@ -109,6 +109,10 @@ trait Scalar_Cpp_Function
 					. "    {$step->out->name} = static_cast<int64_t>(static_cast<__int128>($a) $op ($b));\n";
 				continue;
 			}
+			if ($step instanceof element_key_hash) {
+				$text .= "    {$step->out->name} = {$step->provider}({$step->input->name});\n";
+				continue;
+			}
 			if ($step instanceof element_comparison) {
 				$text .= "    {$step->out->name} = {$step->provider}({$step->left->name}, {$step->right->name});\n";
 				continue;

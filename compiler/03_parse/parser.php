@@ -1358,6 +1358,9 @@ final class Parser
 		$args = $this->arguments(allow_labels: true, allow_unpack: true);
 		if ($args->labels !== []) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked);
 		if ($args->unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
+		if (!$receiver && $name === '__scpp_key_hash' && count($args->operands) === 1 && $qualifier === call_qualifier::ordinary) {
+			return new ast_key_hash($start, $this->cursor->position(), $args->operands[0]);
+		}
 		if (!$receiver && $name === '__scpp_key_equal' && count($args->operands) === 2 && $qualifier === call_qualifier::ordinary) {
 			return new ast_key_equivalence($args->operands[0], binary_operator::identical, $args->operands[1]);
 		}

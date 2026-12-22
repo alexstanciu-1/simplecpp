@@ -62,7 +62,7 @@ final class Cpp_Generics
 					'buffer_index' => "if (uint64_t($index) >= {$b}.live) scpp_ir::buffer_failure(1)",
 					'buffer_capacity' => "if (uint64_t($index) > $max) scpp_ir::buffer_failure(3)",
 					'reserve' => "$ref.grow($index)", 'clear' => "$ref.truncate(0)",
-					'erase' => "$ref.erase($index)", 'truncate' => "$ref.truncate($index)", 'append' => "$ref.append($input)",
+					'reset' => "$ref.drop()", 'erase' => "$ref.erase($index)", 'truncate' => "$ref.truncate($index)", 'append' => "$ref.append($input)",
 					'slot' => "auto* $slot = {$b}.data + uint64_t($index) * ($l).width",
 				};
 				return "    $op;\n";
@@ -75,6 +75,7 @@ final class Cpp_Generics
 				'buffer_capacity' => "if (uint64_t($index) > $max) scpp_ir::buffer_failure(3)",
 				'reserve' => "scpp_ir::buffer_grow($l, *$b, $index)",
 				'clear' => "scpp_ir::buffer_shrink($l, *$b, 0)",
+				'reset' => "scpp_ir::buffer_drop($l, *$b)",
 				'erase' => "scpp_ir::buffer_erase($l, *$b, $index)",
 				'truncate' => "scpp_ir::buffer_truncate($l, *$b, $index)",
 				'append' => "scpp_ir::buffer_append($l, *$b, $input)",
@@ -122,6 +123,7 @@ final class Cpp_Generics
 		return match ($projection) {
 			generic_projection::buffer => 'const scpp::detail::element_layout*',
 			generic_projection::initialize => 'scpp_generic::init_fn',
+			generic_projection::hashing => 'scpp_generic::hash_fn',
 			generic_projection::equality => 'scpp_generic::equal_fn',
 			generic_projection::table => 'scpp_generic::table_fn',
 			default => 'const scpp_generic::descriptor*',
@@ -139,6 +141,12 @@ final class Cpp_Generics
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true, 'element_required' => true]) as $kind => $projection) {
+			if (str_starts_with($kind, 'key_hash_')) {
+				$width = substr($kind, strlen('key_hash_'));
+				$leaf = $width === 'text' ? 'key_hash_text' : 'key_hash<uint' . ($width === 'word' ? 64 : $width) . '_t>';
+				$text .= "static constexpr auto g_$kind = &scpp_ir::$leaf;\n";
+				continue;
+			}
 			if (str_starts_with($kind, 'equal_')) continue;
 			if ($projection instanceof table_provider) {
 				$arguments = match ($projection->kind) {

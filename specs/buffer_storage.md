@@ -26,6 +26,7 @@ Evaluate and secure each argument in source order. If a later argument fails, cl
 | `erase(int i)` | Require one live index. Shift its successors left in order with nonthrowing relocation, destroy the final live slot and decrement the count. Retain capacity. |
 | `truncate(int n)` | Require n between zero and the live count inclusive. Destroy the removed suffix and retain capacity. |
 | `clear()` | Equivalent to truncating to zero. |
+| `reset()` | Destroy the live prefix and release any allocation. Restore fresh storage, including the original inline capacity. |
 
 Mutators require writable storage and return void. Only indices from zero through live count minus one are readable or replaceable. Invalid bounds, full construction or unsupported capacity raise a catchable `Exception` before invalid access. The initial storage limit is the smaller of the unsigned W-bit maximum and PTRDIFF_MAX divided by the slot stride. Check signed inputs before narrowing or multiplying. Allocation failure follows the native runtime contract. Failed acquisition preserves the live prefix and cleans up partially constructed copies. Successful reserve is observable even if a subsequent operation fails.
 

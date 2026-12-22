@@ -89,6 +89,15 @@ final class record_projection
 		return true;
 	}
 
+	/** Hashing and key equivalence bind the same physical key independently. @param list<type_definition> $binders */
+	public function require_hash(type_definition $type, array $binders): bool
+	{
+		$slot = self::position($type, $binders);
+		if (!is_int($slot) || !$this->require_type($type, $binders)) return false;
+		$this->providers["hash$slot"] = [$slot, generic_projection::hashing];
+		return true;
+	}
+
 	/** Growth and destruction need the layout even without a T operand. @param list<type_definition> $binders */
 	public function require_buffer(type_definition $element, array $binders): bool
 	{
@@ -183,7 +192,7 @@ final class record_projection
 				if ($kind === generic_projection::entry) $this->providers["entry_$name"] ??= [$source, $kind];
 				continue;
 			}
-			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::equality], true)) return false;
+			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::hashing, generic_projection::equality], true)) return false;
 			if ($child->collection === 'hash' && !$child->record) $slot = $edge->inputs[$slot] ?? null;
 			elseif (is_int($slot)) $slot = $edge->arguments[$slot] ?? null;
 			if ($slot === null) return false;
@@ -197,8 +206,9 @@ final class record_projection
 				$this->providers["stride$slot"] = [$slot, $kind];
 			}
 			// A helper may be the only operation materializing the value of a borrowed collection.
-			if (is_int($slot) && $kind === generic_projection::element) $this->providers["d$slot"] = [$slot, $kind];
+			if ($kind === generic_projection::element) $this->providers["d$slot"] = [$slot, $kind];
 			if (!isset($this->providers["d$slot"])) return false;
+			if ($kind === generic_projection::hashing) $this->providers["hash$slot"] = [$slot, $kind];
 			if ($kind === generic_projection::equality) $this->providers["eq$slot"] = [$slot, $kind];
 		}
 		return true;
@@ -215,7 +225,7 @@ final class record_projection
 			$type = self::provider_type($header, $slot, $kind);
 			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
 				if (!generic_call_binding::table_policy($type)) return false;
-			} elseif ($kind === generic_projection::equality) {
+			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::equality) {
 				if (!generic_call_binding::equality_provider($type)) return false;
 			} elseif (!generic_call_binding::element_provider($type) && !generic_call_binding::buffer_record($type)) return false;
 		}

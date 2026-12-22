@@ -2839,6 +2839,15 @@ final class Preparation
 			$syntax->settle_presence();
 			return;
 		}
+		if ($syntax instanceof ast_key_hash) {
+			$this->value($syntax->operand, $initializing);
+			$key = $syntax->operand->type_def();
+			if (!$key instanceof generic_parameter_type || !$key->has_hash_policy()) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Key hashing requires a HashKey binder');
+			}
+			$syntax->settle_hash();
+			return;
+		}
 		if ($syntax instanceof ast_not_expression) {
 			$this->value($syntax->operand, $initializing);
 			$this->logical_operand($syntax->operand);

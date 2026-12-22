@@ -36,6 +36,7 @@ template<class T> inline void construct(void* out, void* source) noexcept {
     if (source) ::new (out) T(static_cast<T&&>(*static_cast<T*>(source)));
     else ::new (out) T();
 }
+using hash_fn = std::int64_t (*)(const void*);
 using equal_fn = std::int64_t (*)(const void*, const void*);
 using table_fn = void* (*)(std::int64_t, const void*, std::int64_t, const void*, const void*, void*);
 struct descriptor {

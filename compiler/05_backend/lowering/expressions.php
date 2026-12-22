@@ -119,6 +119,14 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value instanceof ast_key_hash) {
+			$out = $this->function->place();
+			$this->scoped(function () use ($value, $out) {
+				$slot = record_projection::position($value->operand->type_def(), $this->binders);
+				$this->function->instructions[] = new element_key_hash($this->comparison_input($value->operand), $out, "hash$slot");
+			});
+			return $this->function->load($out);
+		}
 		if ($value instanceof ast_collection_position) return $this->locals[spl_object_id($value)];
 		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call) {
 			$size = $this->value($value->collection_call);

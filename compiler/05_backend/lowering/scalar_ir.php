@@ -472,6 +472,7 @@ final class scalar_signature
 			return;
 		}
 		$this->descriptors[] = match ($projection) {
+			generic_projection::hashing => 'key_hash_' . generic_call_binding::equality_provider($type),
 			generic_projection::equality => 'equal_' . ($type instanceof nullable_type_definition
 				? carrier_storage::direct_name($type) : generic_call_binding::equality_provider($type)),
 			generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,

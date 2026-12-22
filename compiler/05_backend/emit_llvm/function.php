@@ -68,9 +68,13 @@ trait Scalar_Llvm_Function
 			$prefix = 'scpp_' . $this->inline_binding($wide);
 		}
 		$suffix = $wide ? '64' : '';
-		if ($compact && in_array($s->op, ['reserve', 'clear', 'erase', 'truncate', 'append', 'replace', 'slot'], true)) {
+		if ($compact && in_array($s->op, ['reserve', 'clear', 'reset', 'erase', 'truncate', 'append', 'replace', 'slot'], true)) {
 			$kind = str_starts_with($s->buffer, 'buffer_') ? substr($s->buffer, 7) : null;
 			$l = $kind !== null ? "@g_$s->buffer" : "%$s->buffer";
+			if ($s->op === 'reset') {
+				return $n ? "  call void @{$prefix}_drop(ptr $l, i64 $n, ptr $base) nounwind\n"
+					: "  call void @scpp_buffer{$suffix}_drop(ptr $l, ptr $base) nounwind\n";
+			}
 			if ($s->op === 'slot') return self::slot_address("ptr $l", $base, "%{$s->slot->name}", $index, $id, $kind, $view ?: null);
 			$direct = $kind !== null && compact_buffer::trivial($kind);
 			if ($n && $direct && ($s->op === 'clear' || $s->op === 'truncate')) {
@@ -248,6 +252,11 @@ trait Scalar_Llvm_Function
 				$code = $step->remainder ? 2 : 1;
 				$error = $flow->call("void @scpp_generic_integer_error(i32 $code)", '', $actions);
 				$text .= self::checked_quotient($id, $op, $a, $b, $error) . "  store i64 %$id, ptr %{$step->out->name}\n";
+				continue;
+			}
+			if ($step instanceof element_key_hash) {
+				$id = $flow->name('hash');
+				$text .= "  %$id = call i64 %{$step->provider}(ptr %{$step->input->name}) nounwind\n  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
 			if ($step instanceof element_comparison) {

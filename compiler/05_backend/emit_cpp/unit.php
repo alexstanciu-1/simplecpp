@@ -106,6 +106,11 @@ final class Scalar_Cpp
 			$this->module_headers['generic_storage'] ??= file_get_contents(__DIR__ . '/../native/generic_storage.hpp');
 			foreach ($unit->descriptors as $name => $projection) {
 				if ($projection === generic_collection_layout::compact && compact_buffer::extent(substr($name, 8))) $this->uses_inline_buffers = true;
+				if (str_starts_with($name, 'key_hash_')) {
+					$this->uses_string_library = true;
+					$this->module_headers['key_hash'] ??= file_get_contents(__DIR__ . '/../../../runtime/src/hash/hash_index.hpp')
+						. file_get_contents(__DIR__ . '/../native/key_hash.hpp');
+				}
 				if ($name === 'equal_text') {
 					$this->uses_string_library = true;
 					$this->definitions .= "static int64_t g_equal_text(const void* a, const void* b) { return scpp::str::compare_bytes(*static_cast<const scpp::string*>(a), *static_cast<const scpp::string*>(b), false) == 0; }\n";

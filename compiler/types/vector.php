@@ -89,7 +89,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 			'grow_and_copy_from' => [[$this, $int, $int, $this, $int, $int], $void],
 			'read_initialized' => [[$this, $int], $element],
 			'replace_initialized' => [[$this, $int, $element], $void],
-			'clear' => [[$this], $void],
+			'clear', 'reset' => [[$this], $void],
 			default => null,
 		};
 		if (!$signature) return null;

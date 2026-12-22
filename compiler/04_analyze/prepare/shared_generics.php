@@ -9,6 +9,7 @@ enum generic_projection
 	case element;
 	case delivery;
 	case equality;
+	case hashing;
 	case table;
 	case entry;
 	case storage;

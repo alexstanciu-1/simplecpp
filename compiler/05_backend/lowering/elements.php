@@ -152,6 +152,20 @@ final class integer_quotient implements lowered_operation
 	}
 }
 
+/** Observe a live key using the policy supplied by its caller. */
+final class element_key_hash implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $input, public private(set) scalar_place $out,
+		public private(set) string $provider)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Compare two live physical operands through their common equality provider. */
 final class element_comparison implements lowered_operation
 {

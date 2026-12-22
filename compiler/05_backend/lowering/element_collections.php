@@ -122,7 +122,7 @@ trait Element_Collections
 	{
 		$value = $this->element_descriptor($element);
 		$slot = $destination ?? $this->slot_stride($element);
-		if ($slot === $value || (!$destination && $element->promises(Generic_Capabilities::INTEGER))) return $source;
+		if ($slot === $value || (!$destination && ($element === type_registry::integer() || ($element instanceof generic_parameter_type && $element->promises(Generic_Capabilities::INTEGER))))) return $source;
 		$address = $this->function->temporary_place('element');
 		$staged_word = $this->function->place();
 		$this->function->instructions[] = new lowered_slot_input($source, $staged_word, $address, $value, $slot);
@@ -231,6 +231,11 @@ trait Element_Collections
 			$out = $destination ?? $this->function->place($this->sequence_type($type));
 			$this->publish_sequence_element($type, $base, $index, $out);
 			return $destination ?? $this->function->load($out);
+		}
+		if ($call->name === 'reset' && $layout === null) {
+			$this->function->instructions[] = new collection_leaf('clear', $base);
+			$this->function->instructions[] = new collection_leaf('compact', $base);
+			return 0;
 		}
 		if ($call->name === 'erase' && $layout === null) {
 			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index);

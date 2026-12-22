@@ -63,6 +63,7 @@ extern "C" [[noreturn]] void scpp_byte_bounds_failure() {
 }
 
 #include "string_operations.inc"
+#include "key_hash.inc"
 #include "string_output.inc"
 
 extern "C" int64_t scpp_checked_byte(int64_t value) {
