@@ -12,6 +12,7 @@ from run import ROOT, run, TARGETS
 BODY = (ROOT/'compiler/tests/fixtures/lowered_ir/runtime_module/predicates.phs').read_text() + r'''
 if (check_predicates() !== 0) { return 61; }
 data struct Packet { public vector<string> $words; }
+data struct Point { public int $id; }
 function once():vector<int> {echo "!"; return [3,5];}
 $ints vector<int> = [2,3];
 $words vector<string> = ["a\0b","a longer string beyond inline capacity"];
@@ -62,7 +63,7 @@ def verify(work, trial):
         if expected is not None:
             assert current == expected, (target, current, expected)
         expected = current
-    assert expected[1].startswith(b'!53a\0b' + b'a longer string beyond inline capacity'*2 + b'a\0bleftright7'), expected
+    assert expected[1].startswith(b'!53a\0b' + b'a longer string beyond inline capacity'*2 + b'a\0bleftright7120423'), expected
     print('production C++ and LLVM matched', flush=True)
     for client, sanitized in clients(work, trial):
         out, _, paths = client.build('boxes', BODY)
