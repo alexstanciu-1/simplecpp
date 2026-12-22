@@ -12,4 +12,17 @@ A native record can expose only selected fields. Its storage still uses the comp
 
 Preparation resolves visibility, signature, permissions and projections. Lowering consumes prepared facts. Both emitters use the same physical arguments and symbol. A direct C call must agree with the qualified target ABI. A custom provider supplies its own implementation behind a validated declaration. No runtime JSON interpretation or dynamic symbol lookup is required. Native link dependencies follow the selected SDK package. A change to a declaration, its qualification or the selected provider must invalidate dependent compilation or linking as appropriate.
 
-These rules add no application syntax. Authored library export, binary interface import and generic export remain separate work.
+These declarations describe native services consumed by the SDK. The reverse direction, publishing a compiled Simple C++ library to its consumers, follows the [canonical library interface](authored_libraries.md#canonical-library-interface). Importing or linking a library never transfers its authority to call private native services.
+
+## Failure boundaries
+
+The calling convention determines how arguments cross a boundary. The interface must separately specify how failures cross it.
+
+| Boundary | Required behavior |
+|---|---|
+| Simple C++ calling a compiled Simple C++ library | Use the agreed target exception and cleanup protocol. Reject incompatible unwind requirements before linking. |
+| SDK calling a native C library | Honor the declared native error convention. Map status codes, sentinels or other error channels at the owning boundary and preserve required cleanup. |
+| Independent C caller entering a future public foreign export | A fallible binding must translate exceptions into a documented C error channel such as a status and optional error output. No language exception may unwind into the C caller. Specify output validity and release duties on success and failure. |
+| Runtime bootstrap | Use bounded, allocation-safe diagnostics. Propagate allocation failure without constructing a language string. Translate recoverable errors only at a safe boundary, as required by the [bootstrap contract](authored_libraries.md#isolated-sdk-string-provider-qualification). |
+
+Internal C-linkage calls between compatible compiler-generated units may use the agreed unwind protocol. C linkage alone supplies no such guarantee. These rules add no application syntax.

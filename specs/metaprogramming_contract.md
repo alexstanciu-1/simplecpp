@@ -30,6 +30,8 @@ It must preserve ordinary diagnostics and cannot define a second set of
 language rules. Missing support for sharing alone does not invalidate an
 otherwise supported concrete program.
 
+For installed libraries, [generic publication strategies](authored_libraries.md#generic-publication-strategies) determine whether the consumer binds a compiled definition or instantiates packaged source. Both use these same semantic rules. Optimizer specialization of a shared call does not change the publication strategy.
+
 ## Shared generic implementations
 
 Ordinary preparation and lowering own all executable source bodies, including

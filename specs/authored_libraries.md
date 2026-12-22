@@ -2,21 +2,67 @@
 
 Doc Status: normative
 
-An authored module declares `"kind":"library"` in module.json. It owns sources and explicit dependencies, has no application entry and performs no top-level execution or global initialization. A dependency can supply source or a matched installed interface and static archive. Resolve the same public declarations for both. Existing applications retain their entry, runtime and within-module lookup.
+An authored module declares `"kind":"library"` in module.json. It owns sources and explicit dependencies, has no application entry and performs no top-level execution or global initialization. A dependency can supply source or a matched installed package. Resolve the same public declarations for both. Existing applications retain their entry, runtime and within-module lookup.
 
 A top-level declaration belongs to its module. Only an individual declaration prefixed by `export` is published to direct dependents. For example, PHP flavor admits `export function plusone(int $x): int { return helper($x); }`. A helper without the modifier remains accessible across files of its module. A namespace, import, alias or dependency edge cannot re-export declarations. Reject ambiguous identities, exports of internal signature types, export blocks and namespace exports. Public members require a visible owner and retain their own visibility. Keep exports even without a local caller. The manifest contains no export list.
 
 The initial binary profile publishes ordinary synchronous free functions with fixed required by-value int parameters and int result. Preserve parameter names and order. Unsupported exports must be diagnosed. Types, defaults, references, asynchronous operations, callbacks, public managed layouts and a general cross-provider exception protocol are deferred. Keep the existing target's checked failures and unwind behavior. Code relying on a different target or exception ABI is unsupported.
 
-Generate a versioned public declaration interface from prepared declarations. Bind it to the target, physical call convention, module-qualified symbols, link requirements and matching archive. On the initial LP64 target each published word is a signed 64-bit integer with the platform C calling convention. This is a compiler-owned ABI. Do not expose implementation source, internal callables or native privileges. Internal symbol identities must not collide across providers. Resolve private native bindings only in their authorized SDK units under the [native contract](native_abi.md).
+Generate a versioned public declaration interface from prepared declarations. Bind it to the target, physical call convention, module-qualified symbols, link requirements and matching archive. On the initial LP64 target each published word is a signed 64-bit integer with the platform C calling convention. This is a compiler-owned ABI. Keep implementation bodies out of the public declaration interface. Private helpers remain private even when distributed as specialization inputs. Never transfer native privileges. Internal symbol identities must not collide across providers. Resolve private native bindings only in their authorized SDK units under the [native contract](native_abi.md).
 
 Publish complete generations. Reject missing, stale or incompatible artifacts before use. Preserve the last successful publication after a failed build. Semantic changes invalidate affected uses, physical changes invalidate callers, and artifact changes require relinking even when the public interface is unchanged.
 
 Each installed package identifies its complete static dependency closure. A final link must select one generation per module, including private dependencies. Reject conflicting selections before linking. Consumers may distribute the selected generation without provider work directories. Integrity checks assume a trusted native package producer.
 
+## Canonical library interface
+
+The machine-readable interface is the declaration header for Simple C++. Generate it from prepared declarations and their validated physical bindings. An installed consumer must be able to resolve, prepare, lower and link a supported use using only the verified package and its declared dependencies. Ordinary and shared exports require no implementation source. A source-based export includes its required specialization inputs in the package. Source and installed imports must give the same admission decisions and observable behavior.
+
+Use one interface model for ordinary libraries and the SDK, including canonical type providers. SDK-private operations remain visible only to authorized consumers. The model separates the following information. A profile supplies the facts its supported declarations require, directly or through versioned references.
+
+| Contract | Required information |
+|---|---|
+| Identity and compatibility | Module and package identity, interface format and ABI versions, target, required services, dependencies, provider fingerprints and matching artifact identities. |
+| Source API | Visible names, signatures, parameter names and modes, type identities, generic binders and constraints, capability and trait requirements, result and observable effects. Include member contracts where the profile admits members. |
+| Physical ABI | Qualified symbol, calling convention, ordered physical arguments and result, mapping from logical operands to physical projections, required descriptors, caller-provided storage and failure convention. |
+| Representation and lifetime | Size and alignment where consumers provide storage, exposed layout where required, construction, copy, move, relocation, replacement, drop, borrowing and consumption rules. Identify trivial operations, required bindings, which operations may throw, when results become live and who cleans up each exit. Opaque handles need no published private layout. |
+
+Preparation uses the source API. Lowering consumes the selected physical mapping. Both emitters must agree on symbol, argument order, ownership, failure and result activation. Generate internal C declarations and the C++ runtime facade from this same mapping. LLVM may call the physical entry directly. A C++ wrapper may provide typed conveniences and automatic lifetime management. Neither emitter may independently infer the ABI from a source type name. See [runtime bindings](runtime_public_headers.md#generated-runtime-bindings).
+
+Check interface readability, source compatibility, target ABI compatibility and archive identity separately. Equal object dimensions alone do not prove compatibility. A change to a required operation, calling convention or lifetime rule must invalidate affected bindings even if the spelling and size are unchanged. Rebuild consumers of changed inline definitions. Relink callers when only the linked implementation changes.
+
+## Export boundaries and v0.2 scope
+
+An individual `export` publishes a Simple C++ declaration. The compiler-owned ABI uses the target C calling convention for the supported profiles. A symbol with C linkage alone grants no public foreign API. In particular, a shared generic entry can require compiler-supplied descriptors, result storage and cleanup knowledge.
+
+An API intended for independent C callers requires a separate explicit foreign export decision and a generated C header. Publish only supported mappings, with documented ownership, release and [error conventions](native_abi.md#failure-boundaries). Never expose private SDK imports or infer foreign exports from ordinary visibility. A public C++ binding may wrap that interface.
+
+The v0.2 target is a versioned machine-readable interface with a matching static archive, internal C declarations and generated C++ runtime bindings. The ordinary and descriptor-based profiles in this contract define the admitted source surface. These requirements do not introduce new export syntax or expand those profiles. Public foreign export syntax, general third-party C++ SDK generation, dynamic library distribution and a binary metadata encoding are deferred.
+
+An optional optimization artifact such as LLVM bitcode may later accompany a package. Its absence or incompatibility must leave the declared implementation strategy usable with identical semantics. Validate it against the target, toolchain and matching implementation before use. Invalidate consumers that incorporated changed bodies. No supported use may depend on optional optimization bodies or inlining.
+
+## Generic publication strategies
+
+Choose one implementation strategy per generic declaration. A package may mix ordinary compiled exports and both generic strategies. Keep constraints, visibility, overload resolution, value semantics and observable behavior independent of this choice. A publisher may change strategy without a source change by the caller. Revalidate affected imports and rebuild affected calls when the physical binding changes.
+
+- **Shared.** Prefer this strategy whenever the full declared domain can execute through a shared definition. Publish the compiled symbol and its descriptor requirements. A consumer supplies the required projections. No source body or specialization is required for correctness.
+- **Source-based monomorphization.** Publish a reference to packaged Simple C++ source, its language flavor and the complete dependency closure needed to instantiate it. Include required private declarations under their original module identities and visibility. Parse, prepare, substitute and lower requested instances through the [ordinary generic pipeline](metaprogramming_contract.md#common-compilation-of-generic-declarations). No serialized compiler IR is required. Reject incomplete or unsupported packages before using them.
+
+Cache concrete instances by declaration, concrete arguments, relevant source and dependency identities, target and compiler configuration. Rebuild affected instances on body changes. A shared implementation-only change requires relinking and invalidation of any consumers that incorporated its body. A consumer must never silently fall back from a shared promise to a source requirement.
+
+These are publication requirements. A reader that supports only the initial compiled profiles must reject an unsupported strategy. A generic declaration in the original descriptor profile retains its shared meaning.
+
+## Package integrity and dependency pins
+
+A versioned package manifest binds each distributed payload by relative identity and SHA-256 digest. Cover the interface, archives, required generic sources, generated headers and any supplied optimization artifacts. A release manifest also covers distributed executables. Compute the generation digest over the exact manifest bytes and keep the expected digest outside those bytes. An interface serving as the manifest is covered by this outer digest. Exclude circular self-references.
+
+Pin the resolved package generations, including transitive dependencies, in the consuming project's dependency lockfile. Verify the manifest against the trusted pin and verify payloads before use, including before compiling packaged source. Reject missing required files, conflicting generations, unlisted implementation inputs and digest mismatches. A normal locked build cannot advance its own pins. Dependency resolution or an explicit update records new pins. Local source development retains ordinary incremental source tracking.
+
+The package digest identifies a complete generation. Keep semantic, physical and implementation dependencies distinct for incremental invalidation. A digest match establishes integrity relative to a trusted pin. Authenticating the publisher requires a separate trust mechanism. Reserve detached publisher signatures over the manifest for a future profile. v0.2 does not require signatures.
+
 ## Descriptor-based free functions
 
-An individual generic export publishes one independently callable shared definition, even without a local use. Its generated interface is the declaration header. Include the ordered type parameters and their effective constraints, value or borrow modes, type references, result and versioned physical demands needed by the consumer. Derive these from prepared declarations and transitive calls. Keep implementation bodies and private native privileges out of the interface. An imported declaration is a terminal participant in the same generic preparation and lowering graph as an authored declaration.
+An individual shared generic export publishes one independently callable shared definition, even without a local use. Its generated interface is the declaration header. Include the ordered type parameters and their effective constraints, value or borrow modes, type references, result and versioned physical demands needed by the consumer. Derive these from prepared declarations and transitive calls. Keep implementation bodies and private native privileges out of the interface. An imported declaration is a terminal participant in the same generic preparation and lowering graph as an authored declaration.
 
 The first profile targets synchronous free functions over Element and Integer with required positional operands. Apply the [shared generic rules](metaprogramming_contract.md#shared-generic-implementations). The consumer owns concrete descriptors and result storage. Pass only needed projections in declaration order, followed by operand addresses and the destination. A descriptor slot is identified by its binder and projection, even when two slots have the same physical pointer type. Preserve checked conversion, evaluation order, independent value semantics, nonescaping borrows, result activation and cleanup on failure. No descriptor escapes the call in this profile.
 
