@@ -1,0 +1,111 @@
+"""G3 installed collection gate. Run from the checkout root on dev002.
+
+    python3 -B compiler/tests/compiler_capabilities/collection_access/run.py OUT --sanitize
+
+Use --reuse with unchanged standard_collections publications. For the write
+checkpoint select --group writes --group conditional together.
+"""
+import argparse
+from pathlib import Path
+import runpy
+import shutil
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
+GROUPS = {
+    'writes': {'writes': 'IVKMwrites', 'nested': 'BKIR687'},
+    'conditional': {'conditional': 'IKRIK47KFKF11011'},
+}
+# Expected stdout records selector order, RHS effects and exceptional cleanup.
+PROBE = 'function unexpected():int {echo "unexpected"; return 1;} '
+FAILURES = {
+    'writes': [
+        (PROBE + '$xs vector<int> = []; $xs[-1] += unexpected();', '', 'sequence_index_out_of_range'),
+        (PROBE + '$m hash<int,string> = []; $m["k"] *= unexpected();', '', 'hash_missing_key'),
+        ('function dropKey(hash<int,string> &$m):int {$m->remove("k"); return 1;} '
+         '$m hash<int,string> = ["k"=>5]; try {$m["k"] += dropKey($m);} finally {echo count($m);}',
+         '0', 'hash_missing_key'),
+        ('$v vector<byte> = [(byte)255]; try {$v[0]+=1;} finally {echo (int)$v[0];}',
+         '255', 'integer_cast_out_of_range'),
+        ('$v vector<int> = [3]; try {$v[0]/=0;} finally {echo $v[0];}', '3', 'division_by_zero'),
+    ],
+    'conditional': [
+        (PROBE + '$xs vector<int> = []; $xs[0] ??= unexpected();', '', 'sequence_index_out_of_range'),
+        (PROBE + '$m hash<vector<int>,string> = []; $m["k"][0] ??= unexpected();', '', 'hash_missing_key'),
+        ('function lose(vector<hash<int,string>> &$v):int {echo "R"; $v=[]; return 1;} '
+         '$v vector<hash<int,string>> = [[]]; $v[0]["k"] ??= lose($v);', 'R', 'sequence_index_out_of_range'),
+    ],
+}
+
+
+def edits(client, source, expected):
+    label = 'writes'
+    _, report, _ = client.check(label, source, expected)
+    assert not report['rebuilt'] and not report['native'].get('linked'), report
+    changed = source.replace(' *= shiftMap', ' += shiftMap').replace('!==24', '!==10')
+    assert changed != source
+    for case in (label, 'clean'):
+        client.check(case, changed, expected)
+    invalid = changed.replace('$m[keyOnce()]', '$m[1.5]')
+    for case in (label, 'clean-invalid'):
+        client.build(case, invalid, error='key requires string|key.*string|expected string')
+    for case in (label, 'clean-restored'):
+        client.check(case, source, expected)
+    print(client.name, 'no-op, operator edit, invalidation and recovery passed', flush=True)
+
+
+def exercise(client, groups, symbols, sanitized):
+    for group in groups:
+        for label, expected in GROUPS[group].items():
+            source = (HERE / (label + '.phs')).read_text()
+            out, _, paths = client.check(label, source, expected)
+            SDK['counts'](out, symbols)
+            if sanitized:
+                client.sanitize(out, paths, sanitized, expected)
+            if label == 'writes':
+                edits(client, source, expected)
+            print(client.name, label, 'passed', flush=True)
+        for index, (code, before, message) in enumerate(FAILURES[group]):
+            out, _, paths = client.build(f'{group}-failure-{index}', code)
+            result = SDK['run'](out / 'bin/program', cwd=out / 'bin', status=1)
+            assert (result.stdout, result.stderr) == (before, message), (group, index, result)
+            if sanitized and not before and index == 0:
+                client.sanitize(out, paths, sanitized, message, failure=True)
+        print(client.name, group, 'checked failures passed', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--reuse', action='store_true')
+    parser.add_argument('--sanitize', action='store_true')
+    parser.add_argument('--group', choices=GROUPS, action='append')
+    parser.add_argument('--provider', choices=SDK['TARGETS'])
+    parser.add_argument('--client', choices=SDK['TARGETS'])
+    args = parser.parse_args()
+    work = args.out.resolve()
+    work.mkdir(parents=True, exist_ok=args.reuse)
+    trial = Path(tempfile.mkdtemp(dir=work))
+    print('G3 client', trial, flush=True)
+    consumer = trial / 'consumer'
+    shutil.copytree('compiler', consumer / 'compiler', ignore=shutil.ignore_patterns('tests', 'examples', 'docs'))
+    for src in ('tools/layout_probe', 'tools/api_generator/php'):
+        shutil.copytree(src, consumer / src)
+    (consumer / 'app').mkdir()
+    for mode in ([args.provider] if args.provider else SDK['TARGETS']):
+        published = SDK['package'](work, mode, False, args.reuse)
+        pkg = trial / 'installed' / published.name
+        shutil.copytree(published, pkg)
+        assert not list(pkg.rglob('*.phs'))
+        symbols = SDK['archive_symbols'](pkg)
+        sanitized = SDK['package'](work, mode, True, args.reuse) if args.sanitize else None
+        base = trial / mode
+        base.mkdir()
+        for target in ([args.client] if args.client else SDK['TARGETS']):
+            client = SDK['Client'](base, consumer, pkg, target)
+            exercise(client, args.group or GROUPS, symbols, sanitized)
+
+
+if __name__ == '__main__':
+    main()

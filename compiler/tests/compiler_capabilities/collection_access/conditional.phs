@@ -1,0 +1,19 @@
+function indexOnce():int { echo "I"; return 0; }
+function keyOnce():string { echo "K"; return "k"; }
+function replaceRow(vector<hash<int,string>> &$rows):int {
+    echo "R";
+    $new hash<int,string> = ["sibling"=>4,"k"=>8];
+    $rows[0]=$new;
+    return 7;
+}
+function fallback():int {echo "F"; return 11;}
+$rows vector<hash<int,string>> = [[]];
+$rows[indexOnce()][keyOnce()] ??= replaceRow($rows);
+$rows[indexOnce()][keyOnce()] ??= fallback();
+echo $rows[0]["sibling"],$rows[0]["k"];
+$h hash<?int,string> = ["k"=>null,"zero"=>0];
+$h[keyOnce()] ??= fallback();
+$h[keyOnce()] ??= fallback();
+$h["zero"] ??= fallback();
+$h["missing"] ??= fallback();
+echo $h["k"] ?? 99,$h["zero"] ?? 99,$h["missing"] ?? 99;
