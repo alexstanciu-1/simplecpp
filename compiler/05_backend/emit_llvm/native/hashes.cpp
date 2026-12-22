@@ -320,7 +320,10 @@ SCPP_TABLE_HAS(hash_nested, nested_hash, int64_t)
 SCPP_TABLE_HAS(hash_string_vector, string_vector_hash, const scpp::string*)
 SCPP_TABLE_HAS(hash_string_vector_table, string_vector_table, const scpp::string*)
 SCPP_TABLE_HAS(hash_string_vector_string, string_text_vector_hash, const scpp::string*)
+// The generated named capture-column table belongs to the optional regex provider.
+#if __has_include(<scpp/regex.hpp>)
 SCPP_TABLE_HAS(hash_vector_string_string, scpp::hash_vector_string_string, const scpp::string*)
+#endif
 
 SCPP_VALUE_TABLE(hash_string_sequence, string_sequence_hash, sequence, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_integer_sequence, integer_sequence_hash, sequence, int64_t, int64_t)
