@@ -17,7 +17,7 @@ final class Llvm_Control
 	private int $next = 0;
 	/** @var array<int,true> Function-owned headers eligible for synchronous materialization. */
 	private array $private_headers = [];
-	public private(set) bool $uses_header_scratch = false;
+	public private(set) ?sequence_header $header_scratch = null;
 	/** @var list<string|null> Saved stack positions in active lexical order. */
 	private array $stack = [];
 	/** @var array<int,string> Native stack marks by lowered region identity. */
@@ -46,9 +46,11 @@ final class Llvm_Control
 	 * Each activation owns its scratch. Aliased calls still take the actual owner address. */
 	public function buffer_call(scalar_place $place, string $op, string $args): string
 	{
-		if (!isset($this->private_headers[spl_object_id($place)])) return "void @scpp_buffer_$op($args)";
-		$this->uses_header_scratch = true;
-		$binding = $this->unit->private_buffer_binding($op);
+		$suffix = $place->wide_header ? '64' : '';
+		if (!isset($this->private_headers[spl_object_id($place)])) return "void @scpp_buffer{$suffix}_$op($args)";
+		$header = $place->wide_header ? sequence_header::wide : sequence_header::compact;
+		if (!$this->header_scratch || $header->size() > $this->header_scratch->size()) $this->header_scratch = $header;
+		$binding = $this->unit->private_buffer_binding($op, $header);
 		return "void @$binding(ptr %buffer.scratch, $args)";
 	}
 

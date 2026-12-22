@@ -149,7 +149,7 @@ trait Scalar_Calls
 			$buffers = [];
 			if ($output === generic_collection_layout::compact->value) {
 				$output = 'sequence';
-				$buffers['result'] = compact_buffer::slot($result->element_type);
+				$buffers['result'] = compact_buffer::owner($result);
 			}
 			$signature = new scalar_signature($plan->name, $inputs, null, $result === type_void::instance(), $types, $output, buffers: $buffers);
 			$signature->bind_shared($plan, $target);

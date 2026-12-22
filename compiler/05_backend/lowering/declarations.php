@@ -699,7 +699,7 @@ final class Lowered_Declarations
 				if ($t instanceof buffer_type_definition && lowered_layout::carrier_layout_name($word))
 					$layouts[$word] ??= lowered_layout::scalar_carrier($word);
 				$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()
-					? new compact_buffer($word) : $word;
+					? new compact_buffer(compact_buffer::owner($t, $word)) : $word;
 				$fields[$field->short_name] = 'sequence';
 				continue;
 			}
@@ -729,7 +729,7 @@ final class Lowered_Declarations
 					if ($nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
 						|| $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($field);
 					$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()
-						? new compact_buffer($nested->name) : $nested->name;
+						? new compact_buffer(compact_buffer::owner($t, $nested->name)) : $nested->name;
 				} else $elements[$field->short_name] = match (true) {
 					($handle = self::sequence_handle($element)) !== null => $handle->value,
 					default => Scalar_Function_Lowering::sequence_collection_element($element) ?? Scalar_Lowering::unsupported($field),

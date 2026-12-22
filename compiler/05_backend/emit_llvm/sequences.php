@@ -33,36 +33,20 @@ CPP;
 	}
 }
 
-/** The retained owner has an additional leading layout pointer. */
-enum sequence_header: int
-{
-	case retained = 24;
-	case compact = 16;
-
-	public function storage(): string
-	{
-		return '[' . intdiv($this->value, 8) . ' x i64]';
-	}
-
-	public function initialize(string $slot): string
-	{
-		return '  store ' . $this->storage() . " zeroinitializer, ptr $slot, align 8\n";
-	}
-
-	public function data(): int
-	{
-		return $this->value - 16;
-	}
-
-	public function counter(bool $capacity): int
-	{
-		return $this->data() + ($capacity ? 12 : 8);
-	}
-}
-
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	private static function header_storage(sequence_header $header): string
+	{
+		return '[' . intdiv($header->size(), 8) . ' x i64]';
+	}
+
+	private static function empty_header(sequence_header $header, string $slot): string
+	{
+		return '  store ' . self::header_storage($header) . " zeroinitializer, ptr $slot, align 8\n";
+	}
+
+
 	/** @param lowered_cleanup_local[] $actions */
 	private function buffer_range(lowered_buffer_range $s, Llvm_Control $flow, array $actions): string
 	{
@@ -75,11 +59,12 @@ trait Llvm_Sequences
 		$layout = $s->layout;
 		$kind = $layout !== null && str_starts_with($layout, 'buffer_') ? substr($layout, 7) : null;
 		$compare = $s->comparison !== null;
+		$wide = $s->destination->wide_header;
 		$direct = $compare || ($kind !== null && compact_buffer::trivial($kind));
 		$minimum = $s->minimum === null ? null : self::operand($s->minimum);
 		$id = $flow->name('transfer');
 		if (!$direct || $minimum !== null) {
-			$name = ($layout === null ? 'scpp_sequence_' : 'scpp_buffer_') . ($minimum === null ? 'copy_from' : 'grow_and_copy_from');
+			$name = ($layout === null ? 'scpp_sequence_' : ($wide ? 'scpp_buffer64_' : 'scpp_buffer_')) . ($minimum === null ? 'copy_from' : 'grow_and_copy_from');
 			$prefix = $layout === null ? '' : 'ptr, ';
 			$extra = $minimum === null ? '' : ', i64';
 			$this->scalar_helpers[$name] = "declare void @$name({$prefix}ptr, i64, ptr, i64, i64$extra)\n";
@@ -88,12 +73,12 @@ trait Llvm_Sequences
 			$native = $flow->call("void @$name($args)", '', $actions);
 			if (!$direct) return $native;
 		}
-		$header = $layout === null ? sequence_header::retained : sequence_header::compact;
-		$compact = $header === sequence_header::compact;
+		$header = $layout === null ? sequence_header::retained : ($wide ? sequence_header::wide : sequence_header::compact);
+		$compact = $header !== sequence_header::retained;
 		$offset = $header->data();
 		$limit = $compare ? 'live' : 'cap';
-		$checks = self::vector_header($dst, "$id.live", false, $compact) . self::vector_header($src, "$id.src", false, $compact)
-			. ($compare ? '' : self::vector_header($dst, "$id.cap", true, $compact))
+		$checks = self::vector_header($dst, "$id.live", false, $compact, $wide) . self::vector_header($src, "$id.src", false, $compact, $wide)
+			. ($compare ? '' : self::vector_header($dst, "$id.cap", true, $compact, $wide))
 			. $this->buffer_guard($flow, $actions, "$id.pos", "ule i64 $at, %$id.live", 1)
 			. $this->buffer_guard($flow, $actions, "$id.start", "ule i64 $start, %$id.src", 1)
 			. "  %$id.left = sub nuw i64 %$id.src, $start\n  %$id.room = sub nuw i64 %$id.$limit, $at\n"
@@ -127,26 +112,40 @@ trait Llvm_Sequences
 			. "$id.move:\n  call void @llvm.memmove.p0.p0.i64(ptr %$id.to, ptr %$id.from, i64 %$id.bytes, i1 false)\n"
 			. "  br label %$id.publish\n$id.publish:\n"
 			. "  %$id.end = add nuw i64 $at, $n\n  %$id.more = icmp ugt i64 %$id.end, %$id.live\n"
-			. "  %$id.next = select i1 %$id.more, i64 %$id.end, i64 %$id.live\n  %$id.raw = trunc i64 %$id.next to i32\n"
-			. "  store i32 %$id.raw, ptr %$id.live.ptr\n  br label %$id.done\n$id.done:\n";
+			. "  %$id.next = select i1 %$id.more, i64 %$id.end, i64 %$id.live\n"
+			. ($wide ? "  store i64 %$id.next, ptr %$id.live.ptr\n" : "  %$id.raw = trunc i64 %$id.next to i32\n  store i32 %$id.raw, ptr %$id.live.ptr\n")
+			. "  br label %$id.done\n$id.done:\n";
 	}
 
 	/** Only expose the call scratch to native code. Growth leaves the owner unchanged on failure.
 	 * The scratch has no independent cleanup. Its successful state replaces the owner's bytes. */
-	public function private_buffer_binding(string $op): string
+	public function private_buffer_binding(string $op, sequence_header $header): string
 	{
-		$name = "buffer.local.$op";
+		$suffix = $header === sequence_header::wide ? '64' : '';
+		$name = "buffer{$suffix}.local.$op";
 		if (isset($this->scalar_helpers[$name])) return $name;
 		$arg = match ($op) {
 			'grow' => ', i64 %count',
 			'drop' => '',
 		};
-		$type = sequence_header::compact->storage();
-		$publish = $op === 'drop' ? sequence_header::compact->initialize('%owner')
-			: "  %next = load $type, ptr %scratch, align 8\n  store $type %next, ptr %owner, align 8\n";
+		$type = self::header_storage($header);
+		if ($op === 'drop') {
+			$publish = self::empty_header($header, '%owner');
+		} elseif ($header === sequence_header::compact) {
+			$publish = "  %next = load $type, ptr %scratch, align 8\n  store $type %next, ptr %owner, align 8\n";
+		} else {
+			// Private heap reserve preserves live and reserves exactly max(old capacity, request).
+			// Publish only after success. No view or callback can observe this scratch header.
+			$offset = $header->counter(true);
+			$publish = "  %data = load ptr, ptr %scratch, align 8\n"
+				. "  %limit = getelementptr i8, ptr %owner, i64 $offset\n  %capacity = load i64, ptr %limit\n"
+				. "  %grow = icmp ugt i64 %count, %capacity\n"
+				. "  %next = select i1 %grow, i64 %count, i64 %capacity\n"
+				. "  store ptr %data, ptr %owner, align 8\n  store i64 %next, ptr %limit\n";
+		}
 		$this->scalar_helpers[$name] = "define internal void @$name(ptr %scratch, ptr %layout, ptr %owner$arg) alwaysinline {\n"
 			. "  %old = load $type, ptr %owner, align 8\n"
-			. "  store $type %old, ptr %scratch, align 8\n  call void @scpp_buffer_$op(ptr %layout, ptr %scratch$arg)\n"
+			. "  store $type %old, ptr %scratch, align 8\n  call void @scpp_buffer{$suffix}_$op(ptr %layout, ptr %scratch$arg)\n"
 			. $publish . "  ret void\n}\n";
 		return $name;
 	}
@@ -186,8 +185,12 @@ trait Llvm_Sequences
 	}
 
 	/** Read a checked native header field. Both ordinary and shared operations use this ABI. */
-	public static function vector_header(string $slot, string $word, bool $capacity, bool $compact = false): string
+	public static function vector_header(string $slot, string $word, bool $capacity, bool $compact = false, bool $wide = false): string
 	{
+		if ($wide) {
+			$offset = sequence_header::wide->counter($capacity);
+			return "  %$word.ptr = getelementptr i8, ptr $slot, i64 $offset\n  %$word = load i64, ptr %$word.ptr\n";
+		}
 		$offset = ($compact ? sequence_header::compact : sequence_header::retained)->counter($capacity);
 		return "  %$word.ptr = getelementptr i8, ptr $slot, i64 $offset\n  %$word.raw = load i32, ptr %$word.ptr\n"
 			. "  %$word = zext i32 %$word.raw to i64\n";
@@ -250,23 +253,27 @@ trait Llvm_Sequences
 	{
 		$slot = substr($kind, 8);
 		$this->buffer_provider($slot);
-		$width = sequence_header::compact->value;
-		$this->definitions .= "@g_$kind = private constant %g.buffer { %g.desc { i64 $width, i64 8, ptr @g.buffer.copy, ptr @g.buffer.drop, ptr null },"
-			. " i64 0, i64 0, ptr @g.buffer.replace, ptr @g.buffer.assign, ptr @g_buffer_$slot }\n";
-		if (isset($this->scalar_helpers['buffer_descriptor'])) return;
+		$width = sequence_header::owner($slot)->size();
+		$suffix = compact_buffer::wide($slot) ? '64' : '';
+		$slot = compact_buffer::child($slot);
+		$this->definitions .= "@g_$kind = private constant %g.buffer { %g.desc { i64 $width, i64 8, ptr @g.buffer{$suffix}.copy, ptr @g.buffer{$suffix}.drop, ptr null },"
+			. " i64 0, i64 0, ptr @g.buffer{$suffix}.replace, ptr @g.buffer{$suffix}.assign, ptr @g_buffer_$slot }\n";
+		if (isset($this->scalar_helpers["buffer_ops$suffix"])) return;
+		$this->scalar_helpers["buffer_ops$suffix"] = '';
 		$this->scalar_helpers['buffer_descriptor'] = "%g.buffer = type { %g.desc, i64, i64, ptr, ptr, ptr }\n";
 		foreach (['copy', 'drop', 'replace', 'assign'] as $op) {
 			$source = $op === 'drop' ? '' : ', ptr %src';
 			$effect = in_array($op, ['drop', 'replace'], true) ? ' nounwind' : '';
-			$this->definitions .= "define internal void @g.buffer.$op(ptr %d, ptr %dst$source)$effect {\n"
+			$this->definitions .= "define internal void @g.buffer{$suffix}.$op(ptr %d, ptr %dst$source)$effect {\n"
 				. "  %p = getelementptr %g.buffer, ptr %d, i32 0, i32 5\n  %layout = load ptr, ptr %p\n"
-				. "  call void @scpp_buffer_$op(ptr %layout, ptr %dst$source)\n  ret void\n}\n";
+				. "  call void @scpp_buffer{$suffix}_$op(ptr %layout, ptr %dst$source)\n  ret void\n}\n";
 		}
 	}
 
 	/** Intern physical range operations only for slots actually referenced in this unit. */
 	private function buffer_provider(string $type): void
 	{
+		$type = compact_buffer::child($type);
 		$name = "@g_buffer_$type";
 		if (isset($this->scalar_helpers[$name])) return;
 		$record = $this->layouts[$type] ?? null;
@@ -365,8 +372,10 @@ trait Llvm_Sequences
 		if ($s instanceof lowered_sequence_assignment) {
 			$args = "ptr %{$s->destination->name}, ptr %{$s->source->name}";
 			if ($kind = $s->destination->buffer) {
-				if ($s->mode === sequence_assignment::move) return "  call void @scpp_buffer_replace(ptr @g_buffer_$kind, $args)\n";
-				return $flow->call("void @scpp_buffer_assign(ptr @g_buffer_$kind, $args)", '', $actions);
+				$suffix = compact_buffer::wide($kind) ? '64' : '';
+				$kind = compact_buffer::child($kind);
+				if ($s->mode === sequence_assignment::move) return "  call void @scpp_buffer{$suffix}_replace(ptr @g_buffer_$kind, $args)\n";
+				return $flow->call("void @scpp_buffer{$suffix}_assign(ptr @g_buffer_$kind, $args)", '', $actions);
 			}
 			switch ($s->mode) {
 				case sequence_assignment::copy:
@@ -383,9 +392,11 @@ trait Llvm_Sequences
 		$index = self::operand($s->index);
 		$compact = $s->container->buffer !== null;
 		if ($compact) {
+			$suffix = $s->container->wide_header ? '64' : '';
+			$type = compact_buffer::child($s->container->buffer);
 			$layout = "ptr @g_buffer_$type, ptr $slot";
-			if ($s->action === sequence_action::initialize) return sequence_header::compact->initialize($slot);
-			if ($s->action === sequence_action::copy) return $flow->call("void @scpp_buffer_copy($layout, ptr $item)", '', $actions);
+			if ($s->action === sequence_action::initialize) return self::empty_header(sequence_header::owner($s->container->buffer), $slot);
+			if ($s->action === sequence_action::copy) return $flow->call("void @scpp_buffer{$suffix}_copy($layout, ptr $item)", '', $actions);
 			if ($s->action === sequence_action::select) {
 				$id = $flow->name('buffer.slot');
 				return self::slot_address("ptr @g_buffer_$type", $slot, $item, $index, $id, $type);

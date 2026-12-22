@@ -1233,6 +1233,7 @@ abstract class type_definition
 {
 	/** PROPERTIES */
 	private ?buffer_type_definition $buffer = null;
+	private ?buffer_type_definition $wide_buffer = null;
 	public private(set) string $name;
 
 	/** CONSTRUCTOR */
@@ -1243,8 +1244,9 @@ abstract class type_definition
 
 	/** METHODS */
 	/** The child generation owns its canonical buffer application. */
-	public function buffer_type(): buffer_type_definition
+	public function buffer_type(bool $wide = false): buffer_type_definition
 	{
+		if ($wide) return $this->wide_buffer ??= new buffer_type_definition($this, true);
 		return $this->buffer ??= new buffer_type_definition($this);
 	}
 

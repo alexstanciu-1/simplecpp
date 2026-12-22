@@ -24,9 +24,9 @@ final class buffer_type_definition extends dense_storage_type implements private
 	private array $methods = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(type_definition $element)
+	public function __construct(type_definition $element, public private(set) bool $wide = false)
 	{
-		parent::__construct('buffer<' . $element->name . '>', $element);
+		parent::__construct('buffer<' . $element->name . ($wide ? ',0,64>' : '>'), $element);
 	}
 
 	/** METHODS */

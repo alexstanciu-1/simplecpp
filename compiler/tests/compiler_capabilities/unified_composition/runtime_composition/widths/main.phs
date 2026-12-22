@@ -1,0 +1,25 @@
+function verify():int {
+    $x Owners;
+    $w buffer<byte,0,64>;
+    $s buffer<byte>;
+    relay<byte>($w,$s,(byte)215);
+    $x->wide=$w;
+    $x->small=$s;
+    if ($w->capacity()<8 || $s->capacity()<3 || $x->wide->initialized_count()!==2 || $x->small->initialized_count()!==2) {return 1;}
+    $b = duplicate<buffer<byte,0,64>>($w);
+    $a = duplicate<buffer<byte,0>>($s);
+    $x->wide->clear();
+    $x->small->clear();
+    $b->replace_initialized(1,(byte)77);
+    $b->copy_from(0,$b,1,1);
+    if ($b->compare_range(0,$b,1,1)!==0 || (int)$b->read_initialized(0)!==77) {return 2;}
+    if ($a->initialized_count()!==2 || (int)$a->read_initialized(0)!==215) {return 3;}
+    $p buffer<string>;
+    $q buffer<string,0,64>;
+    relay<string>($q,$p,"independent long string in both owners");
+    $q->truncate(1);
+    $p->clear();
+    if ($q->initialized_count()!==1 || $q->read_initialized(0)!=="independent long string in both owners") {return 4;}
+    return 0;
+}
+return verify();

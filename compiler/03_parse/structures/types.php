@@ -114,9 +114,9 @@ final class ast_extent_literal extends ast_extent_reference
 {
 	public private(set) int $extent /** int64 */;
 
-	public function __construct(token_list $tokens, int $position /** uint32 */)
+	public function __construct(token_list $tokens, int $position /** uint32 */, ?self $next = null)
 	{
-		parent::__construct($position, $position + 1, $tokens->text_at($position));
+		parent::__construct($position, $position + 1, $tokens->text_at($position), null, $next);
 		$this->extent = type_int64::instance()->literal_value($tokens, $position, $position);
 	}
 }

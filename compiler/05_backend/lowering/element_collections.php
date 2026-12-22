@@ -174,6 +174,7 @@ trait Element_Collections
 		$base = $shared ? $this->reference($call->receiver) : $this->sequence_source($call->receiver);
 		$type = $call->receiver->type_def();
 		$element = $type->element_type;
+		if ($type->wide) $base->use_wide_header();
 		$compare = $call->name === 'compare_range';
 		if ($compare) {
 			// A byte range has a fixed stride even inside a shared generic caller.

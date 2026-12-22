@@ -1,0 +1,17 @@
+struct Owners {
+    public buffer<byte,0,64> $wide;
+    public buffer<byte> $small;
+}
+
+function populate<T>(buffer<T,0,32> &$a, buffer<T,0,64> &$b, T $x):void {
+    $a->grow_to(3);
+    $b->grow_to(5);
+    $a->construct_next($x);
+    $b->construct_next($x);
+    $a->copy_from(1,$a,0,1);
+    $b->grow_and_copy_from(8,1,$b,0,1);
+}
+function relay<T>(buffer<T,0,64> &$x, buffer<T> &$y, T $v):void {
+    populate<T>($y,$x,$v);
+}
+function duplicate<T>(T $x):T {return $x;}

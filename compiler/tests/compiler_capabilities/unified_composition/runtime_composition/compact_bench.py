@@ -101,6 +101,7 @@ int main() {
     test(fn_texts,32,n*(sizeof("payload outside the inline string")-1));
 }
 '''.replace('PASSES', '8' if reuse else '1'))
+original = (app/'ops.phs').read_text()
 keys = []
 for backend in ['cpp','llvm']:
     run(cc + (['-DCPP'] if backend=='cpp' else []) + ['-c',driver,'-o',root/(backend+'.o')])
@@ -112,6 +113,9 @@ def compile_one(key, iteration):
     dest = root/key
     dest.mkdir(exist_ok=True)
     checkout = reference if name == baseline else Path('.')
+    if '--wide' in sys.argv:
+        source = original if name == baseline else original.replace('>;', ',0,64>;')
+        (app/'ops.phs').write_text(source)
     compiler = checkout/'compiler/tools/lowered_ir.php'
     flags = cc + ['-I'+str(checkout/'compiler/05_backend/native')]
     archives = [checkout/'libs'/Path(x).name for x in libs] if previous and name == baseline else libs

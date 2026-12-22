@@ -46,7 +46,9 @@ final class Cpp_Generics
 			return "    {$prefix}{$s->policy}($op, $base, $index, $key, $input, $result);\n";
 		}
 		if ($s->buffer !== null) {
-			$b = $s->receiver->type === 'sequence' ? "(&$base)" : "static_cast<scpp_ir::buffer_header*>(const_cast<void*>(static_cast<const void*>($base)))";
+			$header = $s->receiver->wide_header ? 'wide_buffer_header' : 'buffer_header';
+			$max = $s->receiver->wide_header ? 'INT64_MAX' : 'UINT32_MAX';
+			$b = $s->receiver->type === 'sequence' ? "(&$base)" : "static_cast<scpp_ir::{$header}*>(const_cast<void*>(static_cast<const void*>($base)))";
 			$l = str_starts_with($s->buffer, 'buffer_') ? Scalar_Cpp::buffer_layout(substr($s->buffer, 7)) : "*$s->buffer";
 			if ($s->receiver->type === 'sequence') $input = "&$input";
 			$op = match ($s->op) {
@@ -54,7 +56,7 @@ final class Cpp_Generics
 				'count' => "$out = {$b}->live", 'capacity' => "$out = {$b}->limit",
 				'buffer_spare' => "if ({$b}->live >= {$b}->limit) scpp_ir::buffer_failure(0)",
 				'buffer_index' => "if (uint64_t($index) >= {$b}->live) scpp_ir::buffer_failure(1)",
-				'buffer_capacity' => "if (uint64_t($index) > UINT32_MAX) scpp_ir::buffer_failure(3)",
+				'buffer_capacity' => "if (uint64_t($index) > $max) scpp_ir::buffer_failure(3)",
 				'reserve' => "scpp_ir::buffer_grow($l, *$b, $index)",
 				'clear' => "scpp_ir::buffer_shrink($l, *$b, 0)",
 				'truncate' => "scpp_ir::buffer_truncate($l, *$b, $index)",
@@ -154,7 +156,8 @@ final class Cpp_Generics
 			$type = $layout === generic_collection_layout::compact ? Scalar_Cpp::owner_type(substr($kind, 8)) : $layout->cpp();
 			$args = implode(', ', array_map(static fn(string $child): string => "&g_$child", $layout->children()));
 			$args = $args === '' ? 'nullptr' : $args;
-			$text .= "static_assert(sizeof($type) == {$layout->stride()} && alignof($type) == 8);\n"
+			$stride = $layout === generic_collection_layout::compact ? sequence_header::owner(substr($kind, 8))->size() : $layout->stride();
+			$text .= "static_assert(sizeof($type) == $stride && alignof($type) == 8);\n"
 				. "static constexpr const scpp_generic::descriptor* g_args_{$kind}[] = { $args };\n"
 				. "static constexpr scpp_generic::descriptor g_$kind{sizeof($type), alignof($type),\n"
 				. "    scpp_generic::copy<$type>, scpp_generic::drop<$type>, g_args_$kind};\n";

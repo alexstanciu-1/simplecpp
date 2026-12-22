@@ -85,7 +85,7 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
             . '(' . implode(', ', $args) . "); }\n";
     }
     check(count(array_unique($abi['roles'])) === count($roles), 'duplicate role');
-    if (!$cpp) check(sequence_header::compact->value === $physical['size'], 'LLVM record layout');
+    if (!$cpp) check(sequence_header::compact->size() === $physical['size'], 'LLVM record layout');
     check($cpp || !$emitter->runtime_calls, 'unexpected adapters');
     if (!$cpp) {
         if (getenv('SANITIZE') === '1') $body = preg_replace('/^define (.*?)( personality| \{)/m', 'define $1 sanitize_address$2', $body);

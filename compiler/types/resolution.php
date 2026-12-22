@@ -28,7 +28,7 @@ final class Type_Resolution
 			return new owned_callable_type(self::callback_signature($syntax, $symbols, $namespace, $watcher, $dependencies));
 		}
 		$bound = $syntax->first_child?->next_sibling;
-		if ($bound instanceof ast_extent_reference) {
+		if ($syntax->name !== 'buffer' && $bound instanceof ast_extent_reference) {
 			$element = self::storage($syntax->first_child, $symbols, $namespace, $watcher, $dependencies);
 			if ($element !== type_uint8::instance() && !($element instanceof fixed_array_type)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline fixed-array storage requires byte elements');
@@ -415,6 +415,15 @@ final class Type_Resolution
 		}
 		// Current families have one or two arguments; walk the chain once without an intermediate collection.
 		$second = $child?->next_sibling;
+		$wide = false;
+		if ($family === 'buffer' && $second instanceof ast_extent_literal) {
+			$bits = $second->next_sibling?->extent ?? 32;
+			if (!in_array($bits, [32, 64], true)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Buffer counter width must be 32 or 64');
+			if ($second->extent !== 0) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline buffer lifetime support is not available');
+			$wide = $bits === 64;
+			if ($wide && !Generic_Policy::compact_buffers()) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Wide buffers require descriptor-free storage');
+			$second = null;
+		}
 		if (($child === null) || (($arity === 1) && ($second !== null))
 			|| (($arity === 2) && (($second === null) || ($second->next_sibling !== null)))) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(),
@@ -433,7 +442,7 @@ final class Type_Resolution
 				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
 				generic_call_binding::require_buffer_provider($element, $child);
 			}
-			return $element->buffer_type();
+			return $element->buffer_type($wide);
 		}
 		if ($record_family !== null) {
 			$arguments = $key === null ? [$element] : [$element, $key];

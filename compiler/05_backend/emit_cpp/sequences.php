@@ -10,7 +10,7 @@ trait Cpp_Sequences
 	private function buffer_range(lowered_buffer_range $step): string
 	{
 		$layout = $step->layout;
-		$type = $layout === null ? 'scpp::detail::vector_storage' : 'scpp_ir::buffer_header';
+		$type = $layout === null ? 'scpp::detail::vector_storage' : ($step->destination->wide_header ? 'scpp_ir::wide_buffer_header' : 'scpp_ir::buffer_header');
 		$dst = $step->destination;
 		$src = $step->source;
 		$access = $step->comparison === null ? "*static_cast<$type*>(const_cast<void*>($dst->name))"
@@ -36,7 +36,7 @@ trait Cpp_Sequences
 
 	public static function owner_type(string $slot): string
 	{
-		return 'scpp_ir::buffer_owner<' . self::buffer_type($slot) . '>';
+		return (compact_buffer::wide($slot) ? 'scpp_ir::wide_buffer_owner<' : 'scpp_ir::buffer_owner<') . self::buffer_type(compact_buffer::child($slot)) . '>';
 	}
 
 	public static function buffer_layout(string $slot): string
@@ -65,13 +65,14 @@ trait Cpp_Sequences
 		if ($s instanceof lowered_sequence_op && $s->container->buffer !== null) {
 			$slot = $s->container->name;
 			$kind = $s->container->buffer;
-			$type = self::buffer_type($kind);
+			$type = self::owner_type($kind);
+			$kind = compact_buffer::child($kind);
 			$value = lowered_element_layout::owner_slot($kind) ? 'scpp_ir::sequence_owner' : self::result_type($kind);
 			$item = $s->item?->name;
 			$index = $this->value($s->index);
 			$op = match ($s->action) {
-				sequence_action::initialize => "scpp_ir::buffer_owner<$type> $slot",
-				sequence_action::copy => "scpp_ir::buffer_owner<$type> $slot($item)",
+				sequence_action::initialize => "$type $slot",
+				sequence_action::copy => "$type $slot($item)",
 				sequence_action::select => "auto& $item = reinterpret_cast<$value*>($slot.data)[$index]",
 				sequence_action::clear => "scpp_ir::buffer_shrink($slot.layout, $slot, 0)",
 			};

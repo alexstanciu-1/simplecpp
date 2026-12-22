@@ -29,9 +29,10 @@ struct alignas(64) Item {
     Item& operator=(Item&&) noexcept = default;
     ~Item() { assert(live > 0); --live; }
 };
-static void test() {
+template<class Count> static void test() {
+    Item::moves = 0;
     auto& l = vector_element_layout<Item>;
-    buffer_owner<Item> a, b;
+    basic_buffer_owner<Count, Item> a, b;
     buffer_grow(l, a, 4);
     for (int i = 0; i != 4; ++i) {
         Item x(i);
@@ -99,7 +100,7 @@ static void test() {
     buffer_truncate(l, moved, 1);
     assert(Item::live == 5 && moved.limit == 4);
     auto before = allocations;
-    buffer_owner<int64_t> words;
+    basic_buffer_owner<Count, int64_t> words;
     assert(allocations == before);
     buffer_grow(words.layout, words, 4096);
     for (int64_t n = 0; n != 4096; ++n) buffer_append(words.layout, words, &n);
@@ -118,12 +119,12 @@ static void test() {
 }
 // Every valid subrange of a five-element owner, with and without growth.
 // Check the snapshot after each possible copy failure, including split copies.
-static void ranges() {
+template<class Count> static void ranges() {
     auto& l = vector_element_layout<Item>;
     for (bool self : {false,true}) for (bool grow : {false,true})
     for (int at=0; at<=5; ++at) for (int start=0; start<=5; ++start)
     for (int count=0; count<=5-start; ++count) {
-        buffer_owner<Item> dst, other;
+        basic_buffer_owner<Count, Item> dst, other;
         buffer_grow(l, dst, grow ? 5 : 10);
         buffer_grow(l, other, 5);
         for (int i=0; i<5; ++i) {
@@ -155,8 +156,19 @@ static void ranges() {
 
 int main() {
     static_assert(sizeof(buffer_owner<Item>) == 16 && sizeof(buffer_owner<int64_t>) == 16);
-    test();
+    static_assert(sizeof(wide_buffer_owner<Item>) == 24);
+    // The wide request reaches allocation without narrowing. Never allocate 4 GiB.
+    wide_buffer_owner<uint8_t> bytes;
+    fail = true;
+    try { buffer_grow(bytes.layout, bytes, UINT64_C(1) << 32); assert(false); }
+    catch (const std::bad_alloc&) {}
+    assert(!fail && !bytes.data && !bytes.limit && !bytes.live);
+    test<uint32_t>();
     assert(!Item::live);
-    ranges();
+    test<uint64_t>();
+    assert(!Item::live);
+    ranges<uint32_t>();
+    assert(!Item::live);
+    ranges<uint64_t>();
     assert(!Item::live);
 }

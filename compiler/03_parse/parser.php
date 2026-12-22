@@ -1472,6 +1472,14 @@ final class Parser
 			// Inputs reuse the comma-separated callback component grammar.
 			if (!$this->cursor->is(token_kind::rparen)) $next = $this->type_reference('callback');
 			$this->cursor->take(token_kind::rparen, ') after callable inputs');
+		} elseif ($argument_of === 'buffer' && $this->cursor->is(token_kind::comma)) {
+			$this->cursor->take(token_kind::comma, ',');
+			$at = $this->cursor->take(token_kind::integer, 'inline element count');
+			if ($this->cursor->is(token_kind::comma)) {
+				$this->cursor->take(token_kind::comma, ',');
+				$next = new ast_extent_literal($this->cursor->tokens, $this->cursor->take(token_kind::integer, 'counter width'));
+			}
+			$next = new ast_extent_literal($this->cursor->tokens, $at, $next);
 		} elseif ($argument_of !== '' && in_array($argument_of, type_registry::EXTENT_FAMILIES, true)) {
 			$this->cursor->take(token_kind::comma, ", before $argument_of extent");
 			$at = $this->cursor->position();

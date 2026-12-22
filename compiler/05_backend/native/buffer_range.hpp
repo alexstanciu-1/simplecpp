@@ -6,7 +6,7 @@ namespace scpp_ir {
 struct buffer_read_range {
     const unsigned char* data;
     uint64_t live;
-    buffer_read_range(const buffer_header& h) noexcept : data(h.data), live(h.live) {}
+    template<class Count> buffer_read_range(const basic_buffer_header<Count>& h) noexcept : data(h.data), live(h.live) {}
     buffer_read_range(const scpp::detail::vector_storage& h) noexcept : data(h.data()), live(h.size()) {}
 };
 
@@ -17,9 +17,10 @@ inline int buffer_compare_range(buffer_read_range a, uint64_t at, buffer_read_ra
 
 // All input indices have been checked. Acquire before relocating any
 // survivor, including when src is the old destination allocation.
-inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, uint32_t& live, uint32_t& capacity,
+template<class Count>
+inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Count& live, Count& capacity,
                               uint64_t at, const unsigned char* src, uint64_t start, uint64_t count, uint64_t required) {
-    auto* next = buffer_allocate(l, required);
+    auto* next = buffer_allocate<Count>(l, required);
     if (count) {
         auto* out = next + at * l.width;
         const auto* in = src + start * l.width;
@@ -37,14 +38,15 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, uin
     if (live && l.destroy) l.destroy(dst, live);
     buffer_free(l, dst);
     dst = next;
-    capacity = static_cast<uint32_t>(required);
-    if (end > live) live = static_cast<uint32_t>(end);
+    capacity = static_cast<Count>(required);
+    if (end > live) live = static_cast<Count>(end);
 }
 
 // The compiler establishes exact element identity. All counts are in elements.
 // Validate before converting to byte offsets, including on an empty allocation.
-inline void buffer_range(const sequence_layout& l, unsigned char*& dst, uint32_t& live, uint32_t& capacity,
-                         uint64_t at, const unsigned char* src, uint32_t available, uint64_t start, uint64_t count,
+template<class Count>
+inline void buffer_range(const sequence_layout& l, unsigned char*& dst, Count& live, Count& capacity,
+                         uint64_t at, const unsigned char* src, uint64_t available, uint64_t start, uint64_t count,
                          uint64_t minimum = 0, bool grow = false) {
     if (at > live || start > available || count > available - start) buffer_failure(1);
     if (grow && (minimum > capacity || count > capacity - at)) {
@@ -64,11 +66,12 @@ inline void buffer_range(const sequence_layout& l, unsigned char*& dst, uint32_t
     } else {
         buffer_stage_range(l, out, in, count, count < live - at ? count : live - at);
     }
-    if (at + count > live) live = static_cast<uint32_t>(at + count);
+    if (at + count > live) live = static_cast<Count>(at + count);
 }
 
-inline void buffer_copy_from(const sequence_layout& l, buffer_header& dst, uint64_t at,
-                             const buffer_header& src, uint64_t start, uint64_t count,
+template<class Count>
+inline void buffer_copy_from(const sequence_layout& l, basic_buffer_header<Count>& dst, uint64_t at,
+                             const basic_buffer_header<Count>& src, uint64_t start, uint64_t count,
                              uint64_t minimum = 0, bool grow = false) {
     buffer_range(l, dst.data, dst.live, dst.limit, at, src.data, src.live, start, count, minimum, grow);
 }

@@ -144,7 +144,7 @@ if (($argv[4] ?? '') === '--slots' || ($argv[4] ?? '') === '--buffers') {
 		$compact = $buffers && getenv("SCPP_COMPACT_BUFFER") === "1";
 		$types = $buffers ? ['byte','int','buffer<int>','string','missing','buffer<string>','int','int']
 			: ['byte','int','int8','float','bool','Wide','Small','Wide','missing','Wide','byte'];
-		if ($compact) $types = ["byte","int","string","missing","string","byte","byte","byte","byte"];
+		if ($compact) $types = ["byte","int","string","missing","string","byte","byte","byte","byte","byte,0,64","byte,0,32","byte,0,64","byte"];
 		foreach ($types as $i=>$type) {
 			if ($compact) putenv("SCPP_COMPACT_BUFFER=" . ($i === 6 ? "0" : "1"));
 			$enum=in_array($type,['Wide','Small','missing'],true);

@@ -214,6 +214,12 @@ final class scalar_place
 {
 	public private(set) string $name;
 	public private(set) ?string $buffer = null;
+	public private(set) bool $wide_header = false;
+
+	public function use_wide_header(): void
+	{
+		$this->wide_header = true;
+	}
 
 	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
 		public private(set) ?lowered_union_selection $union_selection = null)
@@ -226,6 +232,7 @@ final class scalar_place
 	{
 		if ($this->buffer !== null && $slot !== $this->buffer) throw new \LogicException('Conflicting buffer layout');
 		$this->buffer = $slot;
+		if (compact_buffer::wide($slot)) $this->use_wide_header();
 	}
 }
 
@@ -455,7 +462,7 @@ final class scalar_signature
 	{
 		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()
 			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery], true)) {
-			$kind = 'compact_' . compact_buffer::slot($type->element_type);
+			$kind = 'compact_' . compact_buffer::owner($type);
 			$this->descriptors[] = $projection === generic_projection::storage ? $kind : 'element_' . $kind;
 			return;
 		}

@@ -35,7 +35,7 @@ final class lowered_element_layout extends lowered_slot_layout
 			return;
 		}
 		if (str_starts_with($word, 'compact_')) {
-			parent::__construct(generic_collection_layout::compact->stride(), 8);
+			parent::__construct(sequence_header::owner(substr($word, 8))->size(), 8);
 			$this->copy = $word;
 			$this->native = null;
 			$this->low = $this->high = 0;
@@ -314,6 +314,7 @@ trait Lowered_Elements
 		} elseif ($value instanceof ast_call_expression && $value->runtime_binding()?->receiver_method && $value->receiver?->type_def() instanceof buffer_type_definition
 			&& $value->name === 'read_initialized') {
 			$base = $this->reference($value->receiver);
+			if ($value->receiver->type_def()->wide) $base->use_wide_header();
 			$slot = $this->function->temporary_place('element');
 			$index = $this->value($value->arguments[0]);
 			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($value->type_def()));

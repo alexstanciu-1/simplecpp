@@ -110,16 +110,25 @@ final class Scalar_Llvm
 		}
 	}
 
+	private static function field_buffer_drop(string $owner, int $index): string
+	{
+		$suffix = compact_buffer::wide($owner) ? '64' : '';
+		$kind = compact_buffer::child($owner);
+		return "  call void @scpp_buffer{$suffix}_drop(ptr @g_buffer_$kind, ptr %f$index)\n";
+	}
+
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
 		if (Generic_Policy::compact_buffers()) {
-			$this->scalar_helpers['buffer_write'] = "declare void @scpp_buffer_write(ptr, ptr, i64, ptr)\n";
-			foreach (['copy', 'assign', 'replace', 'append', 'grow', 'truncate', 'drop'] as $op) {
-				$arg = match ($op) {
-					'drop' => '', 'grow', 'truncate' => ', i64', default => ', ptr',
-				};
-				$this->scalar_helpers["buffer_op_$op"] = "declare void @scpp_buffer_$op(ptr, ptr$arg)\n";
+			foreach (['', '64'] as $suffix) {
+				$this->scalar_helpers["buffer_write$suffix"] = "declare void @scpp_buffer{$suffix}_write(ptr, ptr, i64, ptr)\n";
+				foreach (['copy', 'assign', 'replace', 'append', 'grow', 'truncate', 'drop'] as $op) {
+					$arg = match ($op) {
+						'drop' => '', 'grow', 'truncate' => ', i64', default => ', ptr',
+					};
+					$this->scalar_helpers["buffer_op_{$suffix}_$op"] = "declare void @scpp_buffer{$suffix}_$op(ptr, ptr$arg)\n";
+				}
 			}
 		}
 		if ($unit->algorithms || $unit->shared_imports) require_once __DIR__ . '/generics.php';
@@ -369,7 +378,7 @@ final class Scalar_Llvm
 			else continue;
 			$j = $layout->indices[$previous];
 			$drops = (($compact = $layout->buffer_slot($previous)) !== null
-				? "  call void @scpp_buffer_drop(ptr @g_buffer_$compact, ptr %f$j)\n"
+				? self::field_buffer_drop($compact, $j)
 				: "  call void @$drop(ptr %f$j)\n") . $drops;
 		}
 		if ($drops === '') return $text . "  call void $call\n";
@@ -400,7 +409,7 @@ final class Scalar_Llvm
 			foreach ($layout->sequence_elements as $field => $slot) {
 				if (!$slot instanceof compact_buffer) continue;
 				$this->buffer_provider($slot->element);
-				$members[$field] = sequence_header::compact->storage();
+				$members[$field] = self::header_storage(sequence_header::owner($slot->element));
 			}
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
@@ -441,7 +450,7 @@ final class Scalar_Llvm
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
 						if (($compact = $layout->buffer_slot($field)) !== null) {
-							$text .= sequence_header::compact->initialize("%f$i");
+							$text .= self::empty_header(sequence_header::owner($compact), "%f$i");
 							continue;
 						}
 						if ($this->uses_native_sequence_policy($element)) {
@@ -531,7 +540,7 @@ final class Scalar_Llvm
 				}
 				if (($compact = $layout->buffer_slot($field)) !== null) {
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n"
-						. "  call void @scpp_buffer_drop(ptr @g_buffer_$compact, ptr %f$i)\n";
+						. self::field_buffer_drop($compact, $i);
 					continue;
 				}
 				$drop = $this->field_drop($layout, $type);

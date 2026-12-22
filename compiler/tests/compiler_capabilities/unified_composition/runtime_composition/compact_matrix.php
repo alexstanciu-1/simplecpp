@@ -36,6 +36,8 @@ function put<T>(buffer<T> &$b,T $v):void { $b->construct_next($v); }
 function change<T>(buffer<T> &$b,T $v):void { $b->replace_initialized(0,$v); }
 function get<T>(const buffer<T> &$b):T { return $b->read_initialized(0); }
 PHS;
+$wide = in_array('--wide', $argv, true);
+if ($wide) $ops = str_replace(['buffer<T>', 'buffer<B>'], ['buffer<T,0,64>', 'buffer<B,0,64>'], $ops);
 foreach ($cases as $name => $case) {
 	[$type,$a,$b,$wrong,$decl,$setup] = $case + [4 => '', 5 => ''];
 	$body = <<<'PHS'
@@ -70,6 +72,7 @@ function verify():int {
 }
 return verify();
 PHS;
+	if ($wide) $body = str_replace('buffer<TYPE>', 'buffer<TYPE,0,64>', $body);
 	mkdir("$root/$name");
 	copy(__DIR__ . '/compact/module.json', "$root/$name/module.json");
 	file_put_contents("$root/$name/ops.phs", $ops);

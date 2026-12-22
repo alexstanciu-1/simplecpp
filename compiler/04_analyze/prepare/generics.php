@@ -178,7 +178,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type instanceof buffer_type_definition) {
 			$element = $this->substitute($binders, $type->element_type);
 			if (!$element || (Generic_Policy::compact_buffers() && !self::buffer_provider($element))) return null;
-			return $element->buffer_type();
+			return $element->buffer_type($type->wide);
 		}
 		if ($type instanceof vector_type_definition) {
 			$value = $this->substitute($binders, $type->element_type);

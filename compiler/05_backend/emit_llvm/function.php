@@ -59,29 +59,33 @@ trait Scalar_Llvm_Function
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
 		}
 		$compact = $s->buffer !== null;
+		$wide = $s->receiver->wide_header;
+		$suffix = $wide ? '64' : '';
 		if ($compact && in_array($s->op, ['reserve', 'clear', 'truncate', 'append', 'replace', 'slot'], true)) {
 			$kind = str_starts_with($s->buffer, 'buffer_') ? substr($s->buffer, 7) : null;
 			$l = $kind !== null ? "@g_$s->buffer" : "%$s->buffer";
 			if ($s->op === 'slot') return self::slot_address("ptr $l", $base, "%{$s->slot->name}", $index, $id, $kind);
 			$direct = $kind !== null && compact_buffer::trivial($kind);
 			if ($direct && $s->op === 'clear') {
+				$counter = $wide ? 'i64' : 'i32';
 				$offset = sequence_header::compact->counter(false);
-				return "  %$id.ptr = getelementptr i8, ptr $base, i64 $offset\n  store i32 0, ptr %$id.ptr\n";
+				return "  %$id.ptr = getelementptr i8, ptr $base, i64 $offset\n  store $counter 0, ptr %$id.ptr\n";
 			}
 			if ($direct && $s->op === 'truncate') {
-				return self::vector_header($base, $id, false, true)
+				return self::vector_header($base, $id, false, true, $wide)
 					. $this->buffer_guard($flow, $actions, $id, "ule i64 $index, %$id", 2)
-					. "  %$id.next = trunc i64 $index to i32\n  store i32 %$id.next, ptr %$id.ptr\n";
+					. ($wide ? "  store i64 $index, ptr %$id.ptr\n" : "  %$id.next = trunc i64 $index to i32\n  store i32 %$id.next, ptr %$id.ptr\n");
 			}
 			if ($direct && in_array($s->op, ['append', 'replace'], true)) {
 				$append = $s->op === 'append';
 				$ir = self::sequence_ir_type($kind);
-				$text = $append ? self::vector_header($base, $id, false, true) : '';
+				$text = $append ? self::vector_header($base, $id, false, true, $wide) : '';
 				$text .= self::slot_address("ptr $l", $base, "%$id.slot", $append ? "%$id" : $index, $id, $kind)
 					. "  %$id.value = load $ir, ptr $input\n  store $ir %$id.value, ptr %$id.slot\n";
+				if ($append && $wide) return $text . "  %$id.next = add nuw i64 %$id, 1\n  store i64 %$id.next, ptr %$id.ptr\n";
 				return $text . ($append ? "  %$id.next = add nuw i32 %$id.raw, 1\n  store i32 %$id.next, ptr %$id.ptr\n" : '');
 			}
-			if ($s->op === 'replace') return $flow->call("void @scpp_buffer_write(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);
+			if ($s->op === 'replace') return $flow->call("void @scpp_buffer{$suffix}_write(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);
 			$op = match ($s->op) {
 				'reserve' => 'grow', 'append' => 'append', default => 'truncate',
 			};
@@ -89,14 +93,14 @@ trait Scalar_Llvm_Function
 				'clear' => 'i64 0', 'append' => "ptr $input", default => "i64 $index",
 			};
 			$args = "ptr $l, ptr $base, $arg";
-			$call = $op === 'grow' ? $flow->buffer_call($s->receiver, $op, $args) : "void @scpp_buffer_$op($args)";
+			$call = $op === 'grow' ? $flow->buffer_call($s->receiver, $op, $args) : "void @scpp_buffer{$suffix}_$op($args)";
 			return $flow->call($call, '', $actions);
 		}
 		if (str_starts_with($s->op, 'buffer_')) {
 			[$prelude, $test, $code] = match ($s->op) {
-				'buffer_capacity' => ['', "ule i64 $index, 4294967295", 3],
-				'buffer_index' => [self::vector_header($base, $id, false, $compact), "ult i64 $index, %$id", 1],
-				'buffer_spare' => [self::vector_header($base, $id, false, $compact) . self::vector_header($base, "$id.cap", true, $compact),
+				'buffer_capacity' => ['', "ule i64 $index, " . ($wide ? PHP_INT_MAX : 4294967295), 3],
+				'buffer_index' => [self::vector_header($base, $id, false, $compact, $wide), "ult i64 $index, %$id", 1],
+				'buffer_spare' => [self::vector_header($base, $id, false, $compact, $wide) . self::vector_header($base, "$id.cap", true, $compact, $wide),
 					"ult i64 %$id, %$id.cap", 0],
 			};
 			return $prelude . $this->buffer_guard($flow, $actions, $id, $test, $code);
@@ -105,7 +109,7 @@ trait Scalar_Llvm_Function
 			return $this->append_staged_word($base, $input, self::operand($s->word), $id, $flow, $actions);
 		}
 		if (in_array($s->op, ['count', 'empty', 'has', 'capacity', 'next'], true)) {
-			$text = self::vector_header($base, $id, $s->op === 'capacity', $compact);
+			$text = self::vector_header($base, $id, $s->op === 'capacity', $compact, $wide);
 			if ($s->op === 'next') {
 				$slot = $s->slot->name;
 				$offset = sequence_header::retained->data();
@@ -161,7 +165,7 @@ trait Scalar_Llvm_Function
 		$flow = new Llvm_Control($this);
 		$flow->in_task = $task;
 		foreach ($fn->places as $place) {
-			if (!$task && $place->buffer !== null && compact_buffer::trivial($place->buffer)) $flow->own_header($place);
+			if (!$task && $place->buffer !== null && compact_buffer::trivial(compact_buffer::child($place->buffer))) $flow->own_header($place);
 			$id = $place->name;
 			if ($d = $fn->forwarded_storage[$id] ?? null) {
 				$text .= "  %$id.bytes = load i64, ptr %$d\n  %$id.ap = getelementptr %g.desc, ptr %$d, i32 0, i32 1\n"
@@ -700,9 +704,12 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				if (isset($fn->signature->buffers['result']) && in_array($step->kind, [scalar_return::sequence_transfer, scalar_return::result], true)) {
-					$args = "ptr @g_buffer_{$fn->signature->buffers['result']}, ptr %result, ptr %{$step->value->name}";
-					$text .= $step->kind === scalar_return::sequence_transfer ? "  call void @scpp_buffer_replace($args)\n"
-						: $flow->call("void @scpp_buffer_assign($args)", '', $on_failure);
+					$owner = $fn->signature->buffers['result'];
+					$suffix = compact_buffer::wide($owner) ? '64' : '';
+					$child = compact_buffer::child($owner);
+					$args = "ptr @g_buffer_$child, ptr %result, ptr %{$step->value->name}";
+					$text .= $step->kind === scalar_return::sequence_transfer ? "  call void @scpp_buffer{$suffix}_replace($args)\n"
+						: $flow->call("void @scpp_buffer{$suffix}_assign($args)", '', $on_failure);
 					$text .= $flow->drops($actions) . "  ret void\n";
 					$flow->open = false;
 					continue;
@@ -779,7 +786,7 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				if ($step->slot->buffer !== null) {
-					$text .= sequence_header::compact->initialize("%{$step->slot->name}");
+					$text .= self::empty_header(sequence_header::owner($step->slot->buffer), "%{$step->slot->name}");
 					continue;
 				}
 				if ($step->element !== null) {
@@ -1122,7 +1129,7 @@ trait Scalar_Llvm_Function
 				$out = $step->result;
 				$native = $step->callee->output;
 				$slot = $step->callee->fresh_result ? null : ($step->callee->buffers['result'] ?? null);
-				$size = $step->callee->fresh_result ? null : ($slot ? sequence_header::compact->value
+				$size = $step->callee->fresh_result ? null : ($slot ? sequence_header::owner($slot)->size()
 					: ($layout?->stride() ?? (lowered_element_layout::native_profile($native)['size'] ?? null)));
 				if ($size) {
 					$out = 'generic.out.' . $this->next_access++;
@@ -1132,7 +1139,9 @@ trait Scalar_Llvm_Function
 				$call = 'void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->link_name) . '(' . implode(', ', $args) . ')';
 				$text .= $flow->call($call, '', $actions);
 				if ($slot) {
-					$text .= "  call void @scpp_buffer_replace(ptr @g_buffer_$slot, ptr %$step->result, ptr %$out)\n";
+					$suffix = compact_buffer::wide($slot) ? '64' : '';
+					$child = compact_buffer::child($slot);
+					$text .= "  call void @scpp_buffer{$suffix}_replace(ptr @g_buffer_$child, ptr %$step->result, ptr %$out)\n";
 				} elseif ($size) {
 					$symbol = $layout?->symbol() ?? $native;
 					$sequence = $layout === generic_collection_layout::sequence;
@@ -1171,7 +1180,7 @@ trait Scalar_Llvm_Function
 				}
 			}
 		}
-		if ($flow->uses_header_scratch) $scratch .= '  %buffer.scratch = alloca ' . sequence_header::compact->storage() . ", align 8\n";
+		if ($flow->header_scratch) $scratch .= '  %buffer.scratch = alloca ' . self::header_storage($flow->header_scratch) . ", align 8\n";
 		return $header . ($task ? ' presplitcoroutine' : '') . ($flow->has_landing_pad || $task ? ' personality ptr @__gxx_personality_v0' : '') . " {\n" . ($task ? "entry:\n" : '') . $scratch . $text . ($flow->open ? self::exit_code($fn, $fn->return_kind, $fn->return_value ?? 0, 'exit') : '') . ($task ? self::task_end() : '') . "}\n";
 	}
 
@@ -1241,7 +1250,7 @@ trait Scalar_Llvm_Function
 		if (str_starts_with($place->type, 'hash_')) return 'ptr';
 		if (isset(type_registry::NATIVE_STORAGE[$place->type])) return self::native_storage_type($place->type);
 		if (in_array($place->type, ['vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string'], true)) return '[3 x i64], align 8';
-		if ($place->buffer !== null) return sequence_header::compact->storage() . ', align 8';
+		if ($place->buffer !== null) return self::header_storage(sequence_header::owner($place->buffer)) . ', align 8';
 		if ($place->type === 'optional_sequence') return '[4 x i64], align 8';
 		if ($place->type === 'optional_owner_hash') return '[2 x i64], align 8';
 		if ($place->type === 'exception') return '[2 x ptr]';

@@ -6,16 +6,22 @@
 
 namespace scpp_ir {
 // Only the compiler provides the matching layout. No allocation prefix or retained evidence.
-struct buffer_header {
+template<class Count>
+struct basic_buffer_header {
     unsigned char* data = nullptr;
-    uint32_t live = 0;
-    uint32_t limit = 0;
+    Count live = 0;
+    Count limit = 0;
 };
+using buffer_header = basic_buffer_header<uint32_t>;
+using wide_buffer_header = basic_buffer_header<uint64_t>;
+static_assert(sizeof(wide_buffer_header) == 24 && alignof(wide_buffer_header) == 8);
+static_assert(offsetof(wide_buffer_header, live) == 8 && offsetof(wide_buffer_header, limit) == 16);
 static_assert(sizeof(buffer_header) == 16 && alignof(buffer_header) == 8);
 static_assert(offsetof(buffer_header, data) == 0 && offsetof(buffer_header, live) == 8 && offsetof(buffer_header, limit) == 12);
 
+template<class Count = uint32_t>
 inline unsigned char* buffer_allocate(const sequence_layout& l, uint64_t n) {
-    if (n > UINT32_MAX || n > PTRDIFF_MAX / l.width) buffer_failure(3);
+    if (n > static_cast<Count>(-1) || n > PTRDIFF_MAX / l.width) buffer_failure(3);
     if (!n) return nullptr;
     const auto bytes = n * l.width;
     return static_cast<unsigned char*>(l.alignment > __STDCPP_DEFAULT_NEW_ALIGNMENT__
@@ -25,15 +31,18 @@ inline void buffer_free(const sequence_layout& l, unsigned char* p) noexcept {
     if (l.alignment > __STDCPP_DEFAULT_NEW_ALIGNMENT__) ::operator delete(p, std::align_val_t(l.alignment));
     else ::operator delete(p);
 }
-inline void buffer_shrink(const sequence_layout& l, buffer_header& b, uint32_t n) noexcept {
+template<class Count>
+inline void buffer_shrink(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) noexcept {
     if (l.destroy && n < b.live) l.destroy(b.data + n * l.width, b.live - n);
     b.live = n;
 }
-inline void buffer_truncate(const sequence_layout& l, buffer_header& b, uint64_t n) {
+template<class Count>
+inline void buffer_truncate(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) {
     if (n > b.live) buffer_failure(2);
-    buffer_shrink(l, b, static_cast<uint32_t>(n));
+    buffer_shrink(l, b, static_cast<Count>(n));
 }
-inline void buffer_drop(const sequence_layout& l, buffer_header& b) noexcept {
+template<class Count>
+inline void buffer_drop(const sequence_layout& l, basic_buffer_header<Count>& b) noexcept {
     buffer_shrink(l, b, 0);
     buffer_free(l, b.data);
     b = {};
@@ -65,9 +74,10 @@ inline void buffer_relocate(const sequence_layout& l, unsigned char* dst, unsign
     if (l.move) l.move(dst, src, n);
     else buffer_bytes(dst, src, n * l.width);
 }
-inline void buffer_grow(const sequence_layout& l, buffer_header& b, uint64_t n) {
+template<class Count>
+inline void buffer_grow(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) {
     if (n <= b.limit) return;
-    auto* p = buffer_allocate(l, n);
+    auto* p = buffer_allocate<Count>(l, n);
     // The range provider leaves moved-from elements live. Consume them here, exactly once.
     if (b.live) {
         buffer_relocate(l, p, b.data, b.live);
@@ -75,9 +85,10 @@ inline void buffer_grow(const sequence_layout& l, buffer_header& b, uint64_t n) 
     }
     buffer_free(l, b.data);
     b.data = p;
-    b.limit = static_cast<uint32_t>(n);
+    b.limit = static_cast<Count>(n);
 }
-inline void buffer_append(const sequence_layout& l, buffer_header& b, const void* input) {
+template<class Count>
+inline void buffer_append(const sequence_layout& l, basic_buffer_header<Count>& b, const void* input) {
     if (b.live >= b.limit) buffer_failure(0);
     auto* p = b.data + b.live * l.width;
     if (l.copy) l.copy(p, static_cast<const unsigned char*>(input), 1);
@@ -90,7 +101,7 @@ inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, con
                                size_t count, size_t replaced) {
     alignas(std::max_align_t) unsigned char local[64];
     auto* tmp = replaced <= sizeof(local) / l.width && l.alignment <= alignof(std::max_align_t)
-        ? local : buffer_allocate(l, replaced);
+        ? local : buffer_allocate<uint64_t>(l, replaced);
     bool staged = false;
     try {
         l.copy(tmp, in, replaced);
@@ -111,7 +122,8 @@ inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, con
 }
 // Acquire before destroying the live destination. The source may alias it.
 // Range moves leave an object to destroy, unlike consuming descriptor relocation.
-inline void buffer_write(const sequence_layout& l, buffer_header& b, uint64_t index, const void* input) {
+template<class Count>
+inline void buffer_write(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t index, const void* input) {
     if (index >= b.live) buffer_failure(1);
     auto* dst = b.data + index * l.width;
     if (dst == input) return;
@@ -121,9 +133,10 @@ inline void buffer_write(const sequence_layout& l, buffer_header& b, uint64_t in
     }
     buffer_stage_range(l, dst, static_cast<const unsigned char*>(input), 1, 1);
 }
-inline buffer_header buffer_copy(const sequence_layout& l, const buffer_header& src) {
+template<class Count>
+inline basic_buffer_header<Count> buffer_copy(const sequence_layout& l, const basic_buffer_header<Count>& src) {
     if (!src.live) return {};
-    auto* p = buffer_allocate(l, src.live);
+    auto* p = buffer_allocate<Count>(l, src.live);
     try {
         if (l.copy) l.copy(p, src.data, src.live);
         else buffer_bytes(p, src.data, l.width * src.live);
@@ -133,29 +146,36 @@ inline buffer_header buffer_copy(const sequence_layout& l, const buffer_header& 
     }
     return {p, src.live, src.live};
 }
-inline void buffer_replace(const sequence_layout& l, buffer_header& dst, buffer_header& src) noexcept {
+template<class Count>
+inline void buffer_replace(const sequence_layout& l, basic_buffer_header<Count>& dst, basic_buffer_header<Count>& src) noexcept {
     if (&dst == &src) return;
     buffer_drop(l, dst);
     dst = src;
     src = {};
 }
-inline void buffer_assign(const sequence_layout& l, buffer_header& dst, const buffer_header& src) {
+template<class Count>
+inline void buffer_assign(const sequence_layout& l, basic_buffer_header<Count>& dst, const basic_buffer_header<Count>& src) {
     if (&dst == &src) return;
     auto next = buffer_copy(l, src);
     buffer_replace(l, dst, next);
 }
 
 // Static C++ scope binding. The same layout-free header crosses generic boundaries.
-template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
-struct buffer_owner final : buffer_header {
+template<class Count, class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
+struct basic_buffer_owner final : basic_buffer_header<Count> {
     static constexpr auto& layout = Layout;
-    buffer_owner() noexcept = default;
-    buffer_owner(const buffer_owner& b) : buffer_header(buffer_copy(layout, b)) {}
-    buffer_owner(buffer_owner&& b) noexcept : buffer_header(b) { static_cast<buffer_header&>(b) = {}; }
-    buffer_owner& operator=(const buffer_owner& b) { buffer_assign(layout, *this, b); return *this; }
-    buffer_owner& operator=(buffer_owner&& b) noexcept { buffer_replace(layout, *this, b); return *this; }
-    ~buffer_owner() noexcept { buffer_drop(layout, *this); }
+    basic_buffer_owner() noexcept = default;
+    basic_buffer_owner(const basic_buffer_owner& b) : basic_buffer_header<Count>(buffer_copy(layout, b)) {}
+    basic_buffer_owner(basic_buffer_owner&& b) noexcept : basic_buffer_header<Count>(b) { static_cast<basic_buffer_header<Count>&>(b) = {}; }
+    basic_buffer_owner& operator=(const basic_buffer_owner& b) { buffer_assign(layout, *this, b); return *this; }
+    basic_buffer_owner& operator=(basic_buffer_owner&& b) noexcept { buffer_replace(layout, *this, b); return *this; }
+    ~basic_buffer_owner() noexcept { buffer_drop(layout, *this); }
 };
+template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
+using buffer_owner = basic_buffer_owner<uint32_t, T, Layout>;
+template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
+using wide_buffer_owner = basic_buffer_owner<uint64_t, T, Layout>;
 static_assert(sizeof(buffer_owner<uint8_t>) == sizeof(buffer_header));
+static_assert(sizeof(wide_buffer_owner<uint8_t>) == sizeof(wide_buffer_header));
 }
 #endif

@@ -26,7 +26,8 @@ trait Llvm_Cleanup
 	private function drop_local(lowered_cleanup_local $local): string
 	{
 		if ($local->destructor === builtin_drop::sequence && $local->receiver->buffer !== null) {
-			$args = "ptr @g_buffer_{$local->receiver->buffer}, ptr %$local->name";
+			$kind = compact_buffer::child($local->receiver->buffer);
+			$args = "ptr @g_buffer_$kind, ptr %$local->name";
 			return '  call ' . $this->buffer_call($local->receiver, 'drop', $args) . "\n";
 		}
 		if ($local->destructor instanceof lowered_descriptor_drop) return Llvm_Generic_Lifetime::drop($local);

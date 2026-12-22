@@ -124,6 +124,7 @@ final class Namespace_Syntax
 		$depth = 1;
 		while (($kind = $tokens[++$index]->kind ?? null) !== null) {
 			if ($kind === token_kind::less) ++$depth;
+			elseif ($depth > 1 && $kind === token_kind::integer && $tokens[$index - 1]->kind === token_kind::comma) continue;
 			elseif ($kind === token_kind::greater) {
 				if (--$depth === 0) return ($tokens[$index + 1]->kind ?? null) === token_kind::lparen;
 			} elseif (!in_array($kind, [token_kind::identifier, token_kind::keyword, token_kind::backslash,

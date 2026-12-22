@@ -3,11 +3,29 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/sequence_header.php';
+
 /** Static projection of the same physical slot used by a dense sequence. */
 final class compact_buffer
 {
 	public function __construct(public private(set) string $element)
 	{
+	}
+
+	/** The owner key includes counter policy. The range provider depends on T alone. */
+	public static function owner(buffer_type_definition $type, ?string $element = null): string
+	{
+		return ($type->wide ? 'wide_' : '') . ($element ?? self::slot($type->element_type));
+	}
+
+	public static function wide(?string $owner): bool
+	{
+		return $owner !== null && str_starts_with($owner, 'wide_');
+	}
+
+	public static function child(string $owner): string
+	{
+		return self::wide($owner) ? substr($owner, 5) : $owner;
 	}
 
 	public static function slot(type_definition $type): string
@@ -207,7 +225,7 @@ trait Lowered_Sequences
 	private function sequence_op(sequence_action $action, dense_storage_type $type, scalar_place $container,
 		?scalar_place $item = null, int|string $index = 0): void
 	{
-		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $container->bind_buffer(compact_buffer::slot($type->element_type));
+		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $container->bind_buffer(compact_buffer::owner($type));
 		$element = $this->sequence_type($type);
 		$drop = $type->element_type instanceof record_type_definition ? ($this->declarations->destructors[$type->element_type->declaration->name()] ?? null) : null;
 		if ($drop !== null) $this->function->destructors[$element] = $drop;
