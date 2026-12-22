@@ -26,6 +26,8 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 
 [Goal D audit](goal_d_audit.md) and [results](goal_d_results.md). See the [E and F audit](collections_ef_audit.md) and [integrated results](collections_ef_results.md) before the standard-name switch.
 
+[Goal G audit](collections_g_audit.md) and [G1 standard SDK results](collections_g1_results.md). The distribution switch remains gated on G2–G4.
+
 Establish bootstrap, runtime preparation and loading, application compilation and lowering through working shared library calls. Exercise the same source behavior on both backends. Defer performance parity, probing strategy and sustained benchmarks until the vector and hash surfaces stabilize. Keep correctness, ownership and failure tests in the implementation loop.
 
 ## Deferred string performance debt
