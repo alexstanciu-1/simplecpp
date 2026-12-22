@@ -1,0 +1,80 @@
+// The bridge has validated all three control widths.
+function csv_fields(const string &$input, const string &$separator, const string &$enclosure, const string &$escape):vector<string> {
+    $fields vector<string> = [];
+    $separators = __scpp_bytes($separator);
+    $enclosures = __scpp_bytes($enclosure);
+    $escapes = __scpp_bytes($escape);
+    $sep = $separators[0];
+    $quote = $enclosures[0];
+    $esc = -1;
+    if (__scpp_length($escapes) !== 0 && $escapes[0] !== $quote) {
+        $esc = (int)$escapes[0];
+    }
+
+    $record = __scpp_bytes($input);
+    $length = __scpp_length($record);
+    $n = $length;
+    if ($n > 0 && (int)$record[$n - 1] === 10) { --$n; }
+    if ($n > 0 && (int)$record[$n - 1] === 13) { --$n; }
+    $bytes = __scpp_slice($record, 0, $n);
+    $start = 0;
+    while ($start <= $n) {
+        // Leading whitespace disappears only if it precedes an opening quote.
+        $i = $start;
+        while ($i < $n && $bytes[$i] !== $sep) {
+            $c = (int)$bytes[$i];
+            if ($c !== 32 && ($c < 9 || $c > 13)) { break; }
+            ++$i;
+        }
+        if ($i === $n || $bytes[$i] !== $quote) {
+            $end = __scpp_find_byte($bytes, $sep, $i);
+            $stop = $end;
+            if ($stop > $start && (int)$bytes[$stop - 1] === 10) { --$stop; }
+            if ($stop > $start && (int)$bytes[$stop - 1] === 13) { --$stop; }
+            $fields[] = string_byte_slice($input, $start, $stop - $start);
+            $start = $end + 1;
+            continue;
+        }
+
+        $field string = "";
+        $run = $i + 1;
+        $cursor = $run;
+        $endQuoted = $n;
+        $close = $length;
+        while (true) {
+            $close = __scpp_find_byte($bytes, $quote, $cursor);
+            if ($close === $n) {
+                // An unterminated field includes the original record ending.
+                $close = $length;
+                break;
+            }
+            // Only the escape run immediately before this quote matters.
+            // These backward scans never overlap, even for dense escapes.
+            $back = $close;
+            while ($back > $cursor && (int)$bytes[$back - 1] === $esc) { --$back; }
+            if (($close - $back) % 2 !== 0) {
+                $cursor = $close + 1;
+                continue;
+            }
+            if ($close + 1 === $n || $bytes[$close + 1] !== $quote) {
+                $endQuoted = __scpp_find_byte($bytes, $sep, $close + 1);
+                break;
+            }
+            // Keep the first of a doubled enclosure and skip the second.
+            __scpp_append($field, $input, $run, $close + 1 - $run);
+            $run = $close + 2;
+            $cursor = $run;
+        }
+        if ($run === $i + 1 && $endQuoted <= $close + 1) {
+            $fields[] = string_byte_slice($input, $run, $close - $run);
+        } else {
+            __scpp_append($field, $input, $run, $close - $run);
+            if ($endQuoted > $close + 1) {
+                __scpp_append($field, $input, $close + 1, $endQuoted - $close - 1);
+            }
+            $fields[] = move($field);
+        }
+        $start = $endQuoted + 1;
+    }
+    return $fields;
+}
