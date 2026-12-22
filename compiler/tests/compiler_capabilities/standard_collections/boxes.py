@@ -9,7 +9,20 @@ from fields import clients, observe
 from run import ROOT, run, TARGETS
 
 
-BODY = (ROOT/'compiler/tests/fixtures/lowered_ir/runtime_module/predicates.phs').read_text() + r'''
+STRING_WRITES = r'''
+function next_cell(int &$reads):int { $reads+=1; return 0; }
+function replace_from_dynamic(string &$dst,dynamic $cells,int &$reads):void { $dst=$cells[next_cell($reads)]; }
+$reads=0;
+$text string="old";
+$inputs mixed=["mixed value beyond inline storage"];
+$text=$inputs[next_cell($reads)];
+if ($text!=="mixed value beyond inline storage" || $reads!==1) {return 201;}
+$dynamic_cells dynamic=["dynamic\0string"];
+replace_from_dynamic($text,$dynamic_cells,$reads);
+if ($text!=="dynamic\0string" || $reads!==2) {return 202;}
+'''
+
+BODY = (ROOT/'compiler/tests/fixtures/lowered_ir/runtime_module/predicates.phs').read_text() + STRING_WRITES + r'''
 if (check_predicates() !== 0) { return 61; }
 data struct Packet { public vector<string> $words; }
 data struct Point { public int $id; }
@@ -137,6 +150,13 @@ def verify(work, trial):
             assert actual == methods_expected, (client.name, suffix, actual)
             if sanitized:
                 assert observe(client.instrument(out, paths, sanitized)) == methods_expected, (client.name, suffix)
+        # A failed unbox must keep the previous reference write and evaluate the index just once.
+        failed, _, _ = client.build('string-failure', STRING_WRITES + r'''
+$invalid mixed=[[]];
+try { $text=$invalid[next_cell($reads)]; }
+finally { echo $text,$reads; }
+''')
+        assert observe(failed / 'bin/program') == (1, b'dynamic\0string3', b'boxed_scalar_kind')
         print(client.name, 'boxed values passed', flush=True)
 
 
