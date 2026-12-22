@@ -90,7 +90,14 @@ final class Element_Provider
 	public static function range(type_definition $type): bool
 	{
 		if ($type instanceof buffer_type_definition) return self::range($type->element_type);
-		if ($type instanceof nullable_record_type_definition) return self::composed_record($type->payload_type) && $type->supports_collection_copy();
+		if ($type instanceof nullable_record_type_definition) {
+			if (!self::composed_record($type->payload_type)) return false;
+			// A standard provider's compact buffer uses the composed range lifetime.
+			// Preserve the corresponding published optional element permission.
+			$published = Type_Resolution::published_collection($type->payload_type);
+			return $published ? Type_Resolution::nullable_value($published)?->supports_collection_copy() === true
+				: $type->supports_collection_copy();
+		}
 		if (generic_call_binding::collection($type)) return false;
 		// An owned target uses the ordinary retained shared slot, independent of its signature.
 		if ($type instanceof owned_callable_type) return Generic_Capabilities::supports_element($type);

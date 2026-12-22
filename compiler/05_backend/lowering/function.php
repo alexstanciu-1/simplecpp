@@ -234,7 +234,7 @@ final class Scalar_Function_Lowering
 				|| Lowered_Declarations::handle($type) || $type instanceof fixed_array_type
 				|| self::owner_optional($type) !== null) continue;
 			if ($type instanceof record_type_definition
-				&& $statement->value->type_def() instanceof aggregate_result_type_definition
+				&& self::record_carrier($statement->value->type_def())
 				&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if (($storage = Lowered_Declarations::addressable_word($type) ?? Lowered_Declarations::scalar_storage($type)) !== null) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place($storage);
@@ -890,7 +890,7 @@ final class Scalar_Function_Lowering
 				}
 				if ($place instanceof scalar_place && $statement->operator === null
 					&& $statement->local_def()->type_def() instanceof record_type_definition
-					&& $statement->value->type_def() instanceof aggregate_result_type_definition
+					&& self::record_carrier($statement->value->type_def())
 					&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) {
 					$this->scoped(fn() => $this->replace_record($place, $this->checked_record_payload($statement->value)));
 					continue;

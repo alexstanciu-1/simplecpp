@@ -68,3 +68,19 @@ rejects static properties and the unsigned layout in the former and emits
 the latter. The `mysqli_module` dependency is absent from both installed
 packages. The production compiler also lacked the cursor parameter type
 on this configuration.
+
+## Focused follow-up
+
+Replaying the same 468 attempts after the pinned generator field and optional
+element fixes changed exactly two projects to all-pass. That leaves 48 emitted
+projects, 27 installed-only gaps, the same two production failures and one
+disabled module.
+
+Run `generator_fields.py WORK --sanitize` and `nullable_vector.py WORK --sanitize`
+from the same test directory with the checkout root as working directory.
+Publish corresponding sanitized SDKs under WORK/san first. Both production
+emitters and all four installed provider/consumer pairings passed the original
+fixtures on dev002, including seven generator paths and three nullable vector
+paths. Installed consumers repeated with ASan and UBSan and verified incremental
+no-op builds. The installed uncaught exception printer omits a final newline,
+which the two focused drivers tolerate only on expected failure.
