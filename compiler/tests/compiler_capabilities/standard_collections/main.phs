@@ -1,0 +1,71 @@
+// No imports. All six applications must call the SDK's shared methods.
+struct Record { public int $id; public string $text; }
+class Item { public int $id; }
+function once(int $n):int { echo $n; return $n; }
+function build(int $n):vector<int> {
+    $out \vector<int> = [];
+    $out[]=$n;
+    return $out;
+}
+function replace_first(vector<int> &$items, int $v):void { $items[0]=$v; }
+function copy_value<T>(T $v):T { return $v; }
+function forward<T>(T $v):T { return copy_value($v); }
+
+$leaf=build(12);
+$nested vector<vector<int>> = [];
+$nested[]=$leaf;
+replace_first($leaf,9);
+$copy=forward<vector<vector<int>>>($nested);
+$nested[0]=$leaf;
+if ($copy[0][0]!==12 || $nested[0][0]!==9) {return 1;}
+
+$words \hash<string,int> = [];
+$words[once(1)]="this string must own its allocated bytes";
+$table vector<hash<string,int>> = [];
+$table[]=$words;
+$words[1]="different";
+if ($table[0][1]!=="this string must own its allocated bytes") {return 2;}
+
+$names vector<string> = [];
+$names[]="first";
+$names[]=$names[0];
+$map hash<vector<string>,string> = [];
+$map["a\0b"]=$names;
+$names[0]="changed";
+$owned=$map["a\0b"];
+$owned[1]="second";
+if ($map["a\0b"][1]!=="first") {return 3;}
+$map["a\0b"]=$owned;
+if ($map["a\0b"][1]!=="second" || $map["a\0b"][0]!=="first") {return 4;}
+$deep vector<hash<vector<string>,string>> = [];
+$deep[]=$map;
+$map->clear();
+if ($deep[once(0)]["a\0b"][once(1)]!=="second") {return 5;}
+
+$inner hash<int,string> = [];
+$inner["one"]=1;
+$outer hash<hash<int,string>,string> = [];
+$outer["row"]=$inner;
+$inner["one"]=2;
+if ($outer["row"]["one"]!==1) {return 6;}
+$outer["row"]=$inner;
+if ($outer["row"]["one"]!==2) {return 7;}
+
+$r Record;
+$r->id=42;
+$r->text="an independent copy of a non-inline string";
+$records vector<Record> = [];
+$records[]=$r;
+$r->id=7;
+$r->text="new";
+$read=$records[0];
+if ($read->id!==42 || $read->text!=="an independent copy of a non-inline string") {return 8;}
+
+$object=new Item();
+$object->id=87;
+$objects vector<Item> = [];
+$objects[]=$object;
+$object->id=89;
+$alias=$objects[0];
+if ($alias->id!==89) {return 9;}
+echo "ok";
