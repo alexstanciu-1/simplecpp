@@ -93,6 +93,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** PREP FACTS */
 	/** Prepared fact: aggregate operations folded as inline members settle. */
 	private int $storage /** uint32 */ = 0;
+	/** Prepared fact: semantic guarantees published with this layout, independent of the calling flavor. */
+	private int $capabilities /** uint32 */ = 0;
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
 	private int $array_bytes /** uint32 */ = 0;
 	/** Prepared fact: the base relation and local field names/types have been validated. */
@@ -249,6 +251,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		if ($this->dependencies === $dependencies && $this->symbol === $symbol && $this->source_key === $source_key) return;
 		$this->dependencies?->forget($this);
 		$this->layout_state = record_layout_state::pending;
+		$this->capabilities = 0;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
 		$this->storage = 0;
@@ -281,6 +284,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		if ($this->layout_state !== record_layout_state::pending) $this->dependencies?->changed($this->symbol);
 		$this->layout_state = record_layout_state::pending;
+		$this->capabilities = 0;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
 		$this->storage = 0;
@@ -570,9 +574,22 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->array_bytes = $bytes;
 		$this->storage = $storage;
 		$this->layout_state = $state;
+		$this->publish_capabilities();
 		// A declaration-only unit may emit dependent constructor or owner declarations.
 		$work?->change_source($this->source_key);
 		return $state;
+	}
+
+	/** Layout work owns publication. Readers never mutate a foreign record or cache a pending result. */
+	private function publish_capabilities(): void
+	{
+		$this->capabilities = $this->supports_value_copy() ? Generic_Capabilities::COPY : 0;
+		if ($this->layout_ready() && Generic_Capabilities::element_evidence($this)) $this->capabilities |= Generic_Capabilities::ELEMENT;
+	}
+
+	public function layout_capabilities(): int /** uint32 */
+	{
+		return $this->capabilities;
 	}
 
 	public function storage_facts(): int /** uint32 */
@@ -676,6 +693,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
 		$this->layout_state = record_layout_state::ready;
+		$this->publish_capabilities();
 	}
 
 	public function select_iterator(?ast_function_declaration $method): void

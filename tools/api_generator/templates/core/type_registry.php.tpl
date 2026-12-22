@@ -21,6 +21,8 @@ final class type_registry
 	public const bool INTEGER_COMPOUNDS = @integer_compounds@;
 	public const array INTEGER_ARITHMETIC = [@integer_arithmetic@];
 	public const array GENERIC_FLAGS = @generic_flags@;
+	public const array CAPABILITY_FLAGS = @capability_flags@;
+	public const int CONSTRAINT_MASK = @constraint_mask@;
 	public const array GENERIC_IMPLICATIONS = @generic_implications@;
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
 	public const array STRING_PROVIDER = @string_provider@;

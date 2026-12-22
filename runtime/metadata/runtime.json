@@ -1526,6 +1526,19 @@
     ]
   },
   "compiler": {
+    "capability_flags": {
+      "constraints": ["Copyable", "Equatable", "DefaultConstructible", "Movable", "Element", "Integer", "HashKey"],
+      "observations": ["Countable", "Iterable", "KeyIterable", "Collection", "List", "Map",
+        "Appendable", "IndexReplaceable", "IndexInsertable", "WritableIteration"],
+      "implications": {
+        "Element": ["Copyable"],
+        "Integer": ["HashKey", "Movable", "DefaultConstructible", "Equatable"],
+        "HashKey": ["Element"],
+        "KeyIterable": ["Iterable"], "Collection": ["Countable", "Iterable"],
+        "List": ["Collection", "KeyIterable"], "Map": ["Collection", "KeyIterable"],
+        "WritableIteration": ["Iterable"]
+      }
+    },
     "positional_subset_family": "hash",
     "php_kind_predicates": {"is_bool": "boolean", "is_int": "integer", "is_float": "floating", "is_string": "string", "is_array": "container", "is_null": "null"},
     "php_builtin_admission": {

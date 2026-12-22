@@ -302,7 +302,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $metadata = compilerProviderMetadata($metadata, $providers);
     $types = registry($metadata, $facts);
     $compiler = at($metadata, 'compiler');
-    fields($compiler, ['positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'from_string', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
+    fields($compiler, ['capability_flags', 'positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'from_string', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
     $phpAdmission = object($compiler->php_builtin_admission ?? new \stdClass());
     if (isset($metadata->string->functions, $compiler->php_kind_predicates)) {
         foreach ($phpAdmission as $name => $_) {
@@ -947,7 +947,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     }
     $exception = $runtime === null ? coreExceptionBinding($metadata) : ($runtime['exception'] ?? null);
     $asyncTypes = array_map(static fn(string $name): string => 'type_' . $name . '::class', array_unique($runtimeTypes));
-    [$genericFlags, $implications] = compilerGenericPromises(GENERIC_REQUIREMENTS);
+    [$genericFlags, $capabilities, $implications] = compilerCapabilityFlags($compiler);
     $numericScalars = [];
     foreach ($definitions as $definition) {
         if ($definition['strategy'] === 'integer' || $definition['strategy'] === 'floating') {
@@ -976,6 +976,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@integer_common_max@' => (string)$commonMax,
         '@integer_compounds@' => var_export($integerCompounds, true),
         '@integer_arithmetic@' => implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $integerOps)),
+        '@constraint_mask@' => (string)array_sum($genericFlags),
+        '@capability_flags@' => var_export($capabilities, true),
         '@generic_flags@' => var_export($genericFlags, true),
         '@generic_implications@' => var_export($implications, true),
         '@native_destructors@' => implode("\n", $nativeDestructors),

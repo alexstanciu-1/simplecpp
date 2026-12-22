@@ -2,17 +2,27 @@
 declare(strict_types=1);
 namespace Scpp\Api;
 
-/** Named authored promises. Keep source permissions separate from the native storage bitset. */
-const GENERIC_REQUIREMENTS = [
-    'Copyable' => [], 'Equatable' => [], 'DefaultConstructible' => [], 'Movable' => [],
-    'Element' => ['Copyable'],
-    'Integer' => ['HashKey', 'Movable', 'DefaultConstructible', 'Equatable'],
-    'HashKey' => ['Element'],
-];
+/** Only the constraint section grants names in a source where clause. */
+function compilerCapabilityFlags(object $compiler): array {
+    $metadata = at($compiler, 'capability_flags');
+    fields($metadata, ['constraints', 'observations', 'implications']);
+    $public = listValue(at($metadata, 'constraints'));
+    $requirements = [];
+    foreach ([...$public, ...listValue(at($metadata, 'observations'))] as $name) {
+        requireThat(is_string($name) && preg_match('/^[A-Z][a-zA-Z]*$/D', $name) && !isset($requirements[$name]),
+            'Invalid or duplicate generic capability');
+        $requirements[$name] = [];
+    }
+    foreach (fields(at($metadata, 'implications'), array_keys($requirements)) as $name => $dependencies) {
+        $requirements[$name] = names($dependencies, 'Duplicate generic implication');
+    }
+    [$flags, $implications] = compilerGenericPromises($requirements);
+    return [array_slice($flags, 0, count($public), true), $flags, $implications];
+}
 
-/** Resolve once at generation. The high bit records an omitted constraint at its declaration. */
+/** Generate the transitive closure once, including compiler-only observations. */
 function compilerGenericPromises(array $requirements): array {
-    requireThat(count($requirements) <= 7, 'Generic capability mask overflow');
+    requireThat(count($requirements) <= 32, 'Generic capability mask overflow');
     $bits = $pending = $resolved = [];
     foreach ($requirements as $name => $_) $bits[$name] = 1 << count($bits);
     $visit = function (string $name) use (&$visit, &$pending, &$resolved, $requirements, $bits): int {

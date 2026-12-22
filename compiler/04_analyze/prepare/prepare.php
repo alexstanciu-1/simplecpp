@@ -447,9 +447,9 @@ final class Preparation
 					|| ($receiver instanceof ast_name_expression && $prepared_root === null && !($binding instanceof ast_local_binding)))) {
 					throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Computed member assignment requires a dynamic local, writable instance field or named static property');
 				}
-				$roles = Collection_Roles::of($type);
-				if ($statement::class === ast_index_assignment::class && (isset($roles['IndexInsertable']) || isset($roles['IndexReplaceable']))) {
-					$this->collection_call($statement, $receiver, isset($roles['IndexInsertable']) ? 'put' : 'replace', [$statement->index, $statement->value]);
+				$roles = Collection_Roles::mask($type);
+				if ($statement::class === ast_index_assignment::class && ($roles & (Generic_Capabilities::INSERT | Generic_Capabilities::REPLACE))) {
+					$this->collection_call($statement, $receiver, ($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace', [$statement->index, $statement->value]);
 				} else {
 					if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
 						throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires a string, vector, hash or boxed container');
@@ -490,7 +490,7 @@ final class Preparation
 					Readonly_Access::write($root, true);
 				}
 				$type = $statement->receiver->prepare_collection_borrow();
-				if (isset(Collection_Roles::of($type)['Appendable'])) {
+				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
 					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
 				} elseif ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
 					&& $type->application->arguments[1] === type_registry::integer()) {
@@ -1235,9 +1235,9 @@ final class Preparation
 		}
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
 		$type = $source_type->iteration();
-		$roles = Collection_Roles::of($source_type);
+		$roles = Collection_Roles::mask($source_type);
 		$statement->traversal(null, null, null);
-		if (isset($roles['List']) || isset($roles['Map']) || isset($roles['Collection'])) {
+		if ($roles & Generic_Capabilities::COLLECTION) {
 			$input = $statement->source_value;
 			if (!$input instanceof ast_name_expression || !$input->local_binding() || $function->is_async
 				|| generator_type_definition::produces($function) || $source->flavor !== flavor::php) {
@@ -1248,8 +1248,8 @@ final class Preparation
 			$second = new ast_collection_position($input->start, $input->end);
 			$second->attach($statement);
 			$limit = $this->collection_call($statement, $input, 'size', []);
-			$item = $this->collection_call($statement, $input, isset($roles['List']) ? 'at' : 'value_at', [$position]);
-			$key = $statement->key && isset($roles['Map']) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
+			$item = $this->collection_call($statement, $input, ($roles & Generic_Capabilities::POSITIONAL) ? 'at' : 'value_at', [$position]);
+			$key = $statement->key && ($roles & Generic_Capabilities::MAP) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
 			$statement->traversal($limit, $item, $key);
 		}
 		$python = $source->flavor === flavor::python;
@@ -1310,7 +1310,7 @@ final class Preparation
 		try {
 			if ($destination === null) $this->local_frames[count($this->local_frames) - 1][$statement->value->short_name] = $statement->value;
 			if ($statement->key !== null) {
-				$key_type = $statement->item_call ? ($statement->key_call?->type_def() ?? (isset($roles['List']) ? type_registry::integer() : null))
+				$key_type = $statement->item_call ? ($statement->key_call?->type_def() ?? (($roles & Generic_Capabilities::POSITIONAL) ? type_registry::integer() : null))
 					: ($segment ? $source_type->key : $type->iteration_key_type());
 				if ($key_type === null) throw new diagnostic($source, $statement->key->byte_start(), 'Foreach key binding is unavailable for this traversal');
 				$key_type->require_value_copy($statement->key);
@@ -2803,8 +2803,8 @@ final class Preparation
 			if ($syntax instanceof ast_computed_member_read) {
 				if (!($type instanceof type_dynamic)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
 			}
-			$roles = Collection_Roles::of($type);
-			if ($syntax::class === ast_index_expression::class && (isset($roles['List']) || isset($roles['Map']))) {
+			$roles = Collection_Roles::mask($type);
+			if ($syntax::class === ast_index_expression::class && ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))) {
 				$probe = $syntax->parent;
 				$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
 				$coalesce = $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
@@ -2816,9 +2816,9 @@ final class Preparation
 					$view->settle_runtime($lookup);
 					$syntax->select_collection_call($view);
 					$syntax->settle_element($lookup->return_type_def());
-				} elseif (isset($roles['Map']) && $isset) {
+				} elseif (($roles & Generic_Capabilities::MAP) && $isset) {
 					$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
-					$syntax->settle_element($type->declaration->generic_arguments[$roles['Map'][0]]);
+					$syntax->settle_element($type->declaration->generic_arguments[Collection_Roles::of($type)['Map'][0]]);
 				} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
 				return;
 			}
@@ -4585,8 +4585,8 @@ final class Preparation
 				$receiver->prepare_member_borrow();
 				$type = $receiver->member_type();
 			}
-			$roles = Collection_Roles::of($type);
-			if (isset($roles['List']) || isset($roles['Map']) || isset($roles['Collection'])) {
+			$roles = Collection_Roles::mask($type);
+			if ($roles & Generic_Capabilities::COLLECTION) {
 				$this->collection_call($call, $receiver, 'size', [], $initializing);
 				$call->settle_cardinality($operation, $operation === collection_cardinality::empty ? type_bool::instance() : type_registry::integer());
 				return;
@@ -4654,7 +4654,7 @@ final class Preparation
 	}
 
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
-	private function require_generic_capabilities(type_definition $element, ast_node $type_site, int $flags /** uint8 */, flavor $flavor): void
+	private function require_generic_capabilities(type_definition $element, ast_node $type_site, int $flags /** int64 */, flavor $flavor): void
 	{
 		$record = Resolved_Value::declared_record($element);
 		if ($record !== null) {

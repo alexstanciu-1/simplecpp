@@ -13,16 +13,17 @@ final class generic_parameter_type extends type_definition
 
 	/** PROPERTIES */
 	private ?application_vector_type $vector = null;
+	private int $flags /** uint32 */;
 
 	/** CONSTRUCTOR */
-	public function __construct(string $name, private int $flags /** uint8 */)
+	public function __construct(string $name, int $flags /** int64 */)
 	{
 		parent::__construct($name);
 		$this->flags = Generic_Capabilities::closure($flags);
 	}
 
 	/** METHODS */
-	public function promises(int $flag /** uint8 */): bool
+	public function promises(int $flag /** uint32 */): bool
 	{
 		return ($this->flags & $flag) === $flag;
 	}
@@ -703,7 +704,7 @@ final class Generic_Functions
 final class pending_generic_argument
 {
 	public function __construct(public private(set) record_type_definition $layout, public private(set) type_definition $argument,
-		public private(set) ast_type_reference $site, public private(set) int $flags /** uint8 */, public private(set) flavor $flavor,
+		public private(set) ast_type_reference $site, public private(set) int $flags /** int64 */, public private(set) flavor $flavor,
 		public private(set) bool $buffer = false)
 	{
 	}
@@ -721,13 +722,23 @@ final class Generic_Capabilities
 	public const int ELEMENT = self::FLAGS['Element'];
 	public const int INTEGER = self::FLAGS['Integer'];
 	public const int HASH_KEY = self::FLAGS['HashKey'];
-	private const int IMPLICIT = 128;
-	public const int IMPLICIT_ELEMENT = self::IMPLICIT | self::ELEMENT;
+	public const int COUNTABLE = type_registry::CAPABILITY_FLAGS['Countable'];
+	public const int ITERABLE = type_registry::CAPABILITY_FLAGS['Iterable'];
+	public const int KEY_ITERABLE = type_registry::CAPABILITY_FLAGS['KeyIterable'];
+	public const int COLLECTION = type_registry::CAPABILITY_FLAGS['Collection'];
+	public const int POSITIONAL = type_registry::CAPABILITY_FLAGS['List'];
+	public const int MAP = type_registry::CAPABILITY_FLAGS['Map'];
+	public const int APPEND = type_registry::CAPABILITY_FLAGS['Appendable'];
+	public const int REPLACE = type_registry::CAPABILITY_FLAGS['IndexReplaceable'];
+	public const int INSERT = type_registry::CAPABILITY_FLAGS['IndexInsertable'];
+	public const int WRITABLE_ITERATION = type_registry::CAPABILITY_FLAGS['WritableIteration'];
+	/** Omission is a declaration sentinel outside the effective 32-bit domain. */
+	public const int IMPLICIT_ELEMENT = -1;
 
 	/** The declaration retains its written mask. Expand the generated transitive guarantees once per binder. */
-	public static function closure(int $flags /** uint8 */): int /** uint8 */
+	public static function closure(int $flags /** int64 */): int /** uint32 */
 	{
-		$flags &= ~self::IMPLICIT;
+		if ($flags === self::IMPLICIT_ELEMENT) $flags = self::ELEMENT;
 		foreach (type_registry::GENERIC_IMPLICATIONS as $flag => $extra) {
 			if ($flags & $flag) $flags |= $extra;
 		}
@@ -751,8 +762,45 @@ final class Generic_Capabilities
 		return $key->hash_key_supported() && $value->supports_collection_copy();
 	}
 
-	/** Physical relocation and public move syntax are independent. Require positive lifetime evidence. */
+	/** Query only demanded facts. Identity depends on the source flavor, and a declaration may still be pending. */
+	public static function missing(type_definition $type, int $flags /** uint32 */, ?flavor $flavor): ?string
+	{
+		return match (true) {
+			($flags & self::INTEGER) && !self::supports_integer($type) => 'Integer',
+			($flags & self::HASH_KEY) && !$type->has_hash_policy() => 'HashKey',
+			($flags & self::ELEMENT) && !self::supports_element($type) => 'Element',
+			($flags & self::MOVE) && !$type->supports_value_move() => 'Movable',
+			($flags & self::COPY) && !self::supports_copy($type) => 'Copyable',
+			($flags & self::EQUALITY) && !($flavor ? $type->supports_identity($flavor) : self::supports_integer($type)) => 'Equatable',
+			($flags & self::DEFAULT_INIT) && !self::supports_default($type) => 'DefaultConstructible',
+			default => null,
+		};
+	}
+
+	/** Semantic role observations of existing native providers and explicitly adopted contracts. */
+	public static function observations(type_definition $type): int /** uint32 */
+	{
+		$flags = Collection_Roles::mask($type);
+		if ($type instanceof counted_collection_type && $type->cardinality_result(collection_cardinality::count)) $flags |= self::COUNTABLE;
+		if ($iterator = $type->iteration()) {
+			$flags |= self::ITERABLE;
+			if ($iterator->iteration_key_type() !== null) $flags |= self::KEY_ITERABLE;
+			if ($iterator instanceof writable_iteration_type) $flags |= self::WRITABLE_ITERATION;
+		}
+		if ($type instanceof appendable_collection_type) $flags |= self::APPEND;
+		if ($type instanceof inserting_index_store_type) $flags |= self::INSERT;
+		if ($type instanceof index_replace_type) $flags |= self::REPLACE;
+		return $flags;
+	}
+
 	public static function supports_element(type_definition $type): bool
+	{
+		if ($type instanceof record_type_definition) return (bool)($type->layout_capabilities() & self::ELEMENT);
+		return self::element_evidence($type);
+	}
+
+	/** Physical relocation and public move syntax are independent. Require positive lifetime evidence. */
+	public static function element_evidence(type_definition $type): bool
 	{
 		if ($type instanceof generic_parameter_type) return $type->promises(self::ELEMENT);
 		if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
@@ -784,20 +832,12 @@ final class Generic_Capabilities
 	}
 
 	/** Check the same promises for functions, record substitutions and receiver-bound methods. */
-	public static function require_argument(type_definition $type, ast_node $site, int $flags /** uint8 */, string $subject, flavor $flavor): void
+	public static function require_argument(type_definition $type, ast_node $site, int $flags /** int64 */, string $subject, flavor $flavor): void
 	{
 		$implicit = $flags === self::IMPLICIT_ELEMENT;
 		$flags = self::closure($flags);
-		$missing = match (true) {
-			($flags & self::INTEGER) && !self::supports_integer($type) => 'Integer',
-			($flags & self::HASH_KEY) && !$type->has_hash_policy() => 'HashKey',
-			($flags & self::ELEMENT) && !self::supports_element($type) => $implicit ? 'implicit Element' : 'Element',
-			($flags & self::MOVE) && !$type->supports_value_move() => 'Movable',
-			($flags & self::COPY) && !self::supports_copy($type) => 'Copyable',
-			($flags & self::EQUALITY) && !$type->supports_identity($flavor) => 'Equatable',
-			($flags & self::DEFAULT_INIT) && !self::supports_default($type) => 'DefaultConstructible',
-			default => null,
-		};
+		$missing = self::missing($type, $flags, $flavor);
+		if ($implicit && $missing === 'Element') $missing = 'implicit Element';
 		if ($missing !== null) throw new diagnostic($site->source(), $site->byte_start(), $subject . ' must satisfy ' . $missing . ': ' . $type->diagnostic_name());
 	}
 
@@ -811,7 +851,7 @@ final class Generic_Capabilities
 	/** Use the same source operation for concrete and constrained values. */
 	public static function supports_copy(type_definition $element): bool
 	{
-		return $element->supports_value_copy();
+		return $element instanceof record_type_definition ? (bool)($element->layout_capabilities() & self::COPY) : $element->supports_value_copy();
 	}
 }
 

@@ -54,6 +54,12 @@ final class Collection_Roles
 		$family->adopt($roles);
 	}
 
+	/** Only explicit adoptions dispatch through authored methods. */
+	public static function mask(type_definition $type): int /** uint32 */
+	{
+		return $type instanceof record_type_definition ? ($type->declaration->generic_origin?->role_mask ?? 0) : 0;
+	}
+
 	/** @return array<string,list<string>> */
 	public static function of(type_definition $type): array
 	{

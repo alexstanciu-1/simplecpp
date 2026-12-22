@@ -1245,6 +1245,16 @@ abstract class type_definition
 	}
 
 	/** METHODS */
+	/** Associated operations and the current receiver's access are still checked at use. */
+	final public function supports_all(int $flags /** uint32 */, ?flavor $flavor = null): bool
+	{
+		if ($this instanceof generic_parameter_type) return $this->promises($flags);
+		$observations = $flags & ~type_registry::CONSTRAINT_MASK;
+		if ($observations && (Generic_Capabilities::observations($this) & $observations) !== $observations) return false;
+		$constraints = $flags & type_registry::CONSTRAINT_MASK;
+		return !$constraints || Generic_Capabilities::missing($this, Generic_Capabilities::closure($constraints), $flavor) === null;
+	}
+
 	/** The child generation owns its canonical buffer application. */
 	public function buffer_type(bool $wide = false, int $inline = 0): buffer_type_definition
 	{

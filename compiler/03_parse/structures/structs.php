@@ -284,6 +284,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	public private(set) bool $exported = false;
 	/** @var array<string,list<string>> */
 	public private(set) array $roles = [];
+	public private(set) int $role_mask /** uint32 */ = 0;
 	/** @var array<string,shared_generic_plan> Installed member contracts without executable bodies. */
 	public private(set) array $installed = [];
 	public private(set) ?string $standard_family = null;
@@ -314,6 +315,9 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	public function adopt(array $roles): void
 	{
 		$this->roles = $roles;
+		$mask = 0;
+		foreach ($roles as $name => $_) $mask |= type_registry::CAPABILITY_FLAGS[$name];
+		$this->role_mask = Generic_Capabilities::closure($mask);
 	}
 
 	public function mark_exported(): void

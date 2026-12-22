@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Module_Loader, Program_Frontend, Generic_Capabilities, Value_Storage as Storage};
+use scpp\compiler\{flavor, generic_parameter_type, source_file, Source_Frontend, type_registry, diagnostic, diagnostic_group, entry_target, Module_Loader, Program_Frontend, Generic_Capabilities, Value_Storage as Storage};
 
 require_once __DIR__ . '/../../../boot.php';
 
@@ -19,6 +19,27 @@ $check = function (string $body, ?string $reason = null) use ($root, &$count): v
 		if ($reason === null || !str_contains($error->getMessage(), $reason)) throw $error;
 	}
 };
+
+$check('function f<T>(T $x):void where T: List {}', 'Unknown or duplicate generic capability');
+$check('function f<T>(T $x):void where T: Countable {}', 'Unknown or duplicate generic capability');
+$implicit = new generic_parameter_type('T', Generic_Capabilities::IMPLICIT_ELEMENT);
+if (!$implicit->supports_all(Generic_Capabilities::ELEMENT | Generic_Capabilities::COPY)
+	|| $implicit->supports_all(Generic_Capabilities::COUNTABLE)) throw new RuntimeException('Implicit declaration leaked into observations');
+$integer = new generic_parameter_type('I', Generic_Capabilities::INTEGER);
+$required = Generic_Capabilities::INTEGER | Generic_Capabilities::HASH_KEY | Generic_Capabilities::ELEMENT;
+if (!$integer->supports_all($required) || !type_registry::integer()->supports_all($required, flavor::php)) {
+	throw new RuntimeException('Integer promises differ from the concrete family');
+}
+$list = 'data struct Items<T> implements List<T> { public T $value; public function size():int {return 1;} '
+	. 'public function at(int $index):T {return $this->value;} } $items Items<int>; return 0;';
+$prepared = (new Source_Frontend())->prepare(new source_file('roles', $list, flavor::php), new entry_target(31));
+$items = $prepared->body()->statements[0]->type_def();
+if (!$items->supports_all(Generic_Capabilities::POSITIONAL | Generic_Capabilities::KEY_ITERABLE | Generic_Capabilities::COLLECTION
+	| Generic_Capabilities::ITERABLE | Generic_Capabilities::COUNTABLE | Generic_Capabilities::ELEMENT)) throw new RuntimeException('Lost List promise');
+foreach ([Generic_Capabilities::MAP, Generic_Capabilities::APPEND, Generic_Capabilities::INSERT, Generic_Capabilities::REPLACE,
+	Generic_Capabilities::WRITABLE_ITERATION] as $permission) {
+	if ($items->supports_all($permission)) throw new RuntimeException('Read-only list gained an unrelated permission');
+}
 
 $check('function f<T>(T $x):int {return $x + 10;}', 'Unsupported binary');
 $check('function f<T,U>(T $x,U $y):T where T: Integer, U: Integer {return $x + $y;}', 'Unsupported binary');

@@ -57,11 +57,18 @@ foreach ($optionalWidths as $identity) {
 }
 unset($metadata->compiler->modules->{'runtime-numeric'}, $metadata->compiler->published_transport_types);
 $metadata->compiler->integer_operators->compounds->types = ['int64', 'uint8'];
-[$flags, $extra] = compilerGenericPromises(GENERIC_REQUIREMENTS);
+[$flags, $all, $extra] = compilerCapabilityFlags($metadata->compiler);
+requireThat(!isset($flags['Map']) && count($flags) === 7, 'Internal capability became a source constraint');
+foreach (['List', 'Map'] as $name) {
+    requireThat($extra[$all[$name]] === ($all['Collection'] | $all['Countable'] | $all['Iterable'] | $all['KeyIterable']),
+        'Missing collection implications or unexpected mutation');
+}
+[$top] = compilerGenericPromises(array_fill_keys(array_map(fn($n) => "Bit$n", range(0, 31)), []));
+requireThat($top['Bit31'] === (1 << 31), 'Lost high capability bit');
 requireThat($extra[$flags['HashKey']] === ($flags['Element'] | $flags['Copyable']), 'Missing HashKey storage promises');
 requireThat($extra[$flags['Integer']] === ($flags['HashKey'] | $flags['Element'] | $flags['Copyable'] | $flags['Movable']
     | $flags['Equatable'] | $flags['DefaultConstructible']), 'Missing transitive Integer promise');
-foreach ([['A' => ['B']], ['A' => ['B'], 'B' => ['A']], array_fill(0, 8, [])] as $invalid) {
+foreach ([['A' => ['B']], ['A' => ['B'], 'B' => ['A']], array_fill(0, 33, [])] as $invalid) {
     try {
         compilerGenericPromises($invalid);
         throw new \LogicException('Invalid generic implications accepted');
