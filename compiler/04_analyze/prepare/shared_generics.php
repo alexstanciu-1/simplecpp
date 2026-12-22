@@ -15,6 +15,7 @@ enum generic_projection
 	case storage;
 	case stride;
 	case buffer;
+	case transfer;
 	case initialize;
 
 }

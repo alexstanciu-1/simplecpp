@@ -57,7 +57,7 @@ final class collection_leaf implements lowered_operation
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
 		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0',
 		public private(set) ?string $policy = null, public private(set) ?scalar_place $word = null,
-		public private(set) ?string $buffer = null)
+		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null)
 	{
 	}
 
@@ -218,7 +218,8 @@ trait Element_Collections
 			// Positive-N append checks the active alternative and publishes in the same operation.
 			if (!$append || !$type->inline) $this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index, buffer: $layout);
 			if ($layout !== null) {
-				$this->function->instructions[] = new collection_leaf($append ? 'append' : 'replace', $base, $index, input: $input, buffer: $layout);
+				$delivery = $shared && $append && $call->parent instanceof ast_call_statement ? $call->parent->private_delivery : null;
+				$this->function->instructions[] = new collection_leaf($append ? 'append' : 'replace', $base, $index, input: $input, delivery: $delivery, buffer: $layout);
 			} elseif (!$shared) $this->sequence_op($append ? sequence_action::append : sequence_action::set, $type, $base, $input, $index);
 			elseif ($append) $this->function->instructions[] = new collection_leaf('append', $base, input: $input, buffer: $layout);
 			else {

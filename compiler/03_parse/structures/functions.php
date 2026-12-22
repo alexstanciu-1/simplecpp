@@ -15,6 +15,12 @@ final class ast_call_statement extends ast_statement
 {
 	/** Native owning call expression. */
 	public private(set) ast_call_expression $value;
+	public private(set) ?string $private_delivery = null;
+
+	public function prepare_delivery(?string $projection): void
+	{
+		$this->private_delivery = $projection;
+	}
 
 	/** $start/$end: statement token positions including its semicolon. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_call_expression $value)

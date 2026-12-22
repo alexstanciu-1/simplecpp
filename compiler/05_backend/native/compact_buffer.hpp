@@ -106,10 +106,14 @@ inline void buffer_compact(const sequence_layout& l, basic_buffer_header<Count>&
     if (target != b.limit) buffer_rehome(l, b, buffer_allocate<Count>(l, target), target);
 }
 template<class Count>
-inline void buffer_append(const sequence_layout& l, basic_buffer_header<Count>& b, const void* input) {
+inline void buffer_append(const sequence_layout& l, basic_buffer_header<Count>& b, const void* input,
+                          const sequence_layout* delivery = nullptr) {
     if (b.live >= b.limit) buffer_failure(0);
     auto* p = b.data + b.live * l.width;
-    if (l.copy) l.copy(&l, p, static_cast<const unsigned char*>(input), 1);
+    // Only a private snapshot with its matching provider may be moved.
+    // The caller still owns and destroys the live moved-from argument.
+    if (delivery == &l && l.move) l.move(&l, p, static_cast<unsigned char*>(const_cast<void*>(input)), 1);
+    else if (l.copy) l.copy(&l, p, static_cast<const unsigned char*>(input), 1);
     else std::memcpy(p, input, l.width);
     ++b.live;
 }

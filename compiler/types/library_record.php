@@ -96,9 +96,11 @@ final class Library_Record
 			[$slot, $kind] = $evidence;
 			if (!is_int($slot) && !is_string($slot)) throw $invalid;
 			if (in_array($kind, ['buffer', 'stride'], true) && !in_array($slot, $projection['vectors'], true)) throw $invalid;
+			if ($kind === 'transfer' && (($projection['providers']["layout$slot"] ?? null) !== [$slot, 'buffer']
+				|| empty($api['uses']['insert']))) throw $invalid;
 			if ($kind === 'hashing' && ($row['binders'][$binders[$slot] ?? ''] ?? null) !== 'HashKey') throw $invalid;
 			$prefix = match ($kind) {
-				'element'=>'d', 'stride'=>'stride', 'buffer'=>'layout', 'equality'=>'eq', 'hashing'=>'hash',
+				'element'=>'d', 'stride'=>'stride', 'buffer'=>'layout', 'transfer'=>'transfer', 'equality'=>'eq', 'hashing'=>'hash',
 				default=>throw $invalid,
 			};
 			if ($provider !== $prefix . $slot || !(is_int($slot) && isset($binders[$slot])

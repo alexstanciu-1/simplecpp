@@ -81,7 +81,7 @@ final class Cpp_Generics
 				'reset' => "scpp_ir::buffer_drop($l, *$b)",
 				'erase' => "scpp_ir::buffer_erase($l, *$b, $index)",
 				'truncate' => "scpp_ir::buffer_truncate($l, *$b, $index)",
-				'append' => "scpp_ir::buffer_append($l, *$b, $input)",
+				'append' => $s->delivery ? "scpp_ir::buffer_append($l, *$b, $input, $s->delivery)" : "scpp_ir::buffer_append($l, *$b, $input)",
 				'slot' => "auto* $slot = {$b}->data + uint64_t($index) * ($l).width",
 			};
 			return "    $op;\n";
@@ -124,7 +124,7 @@ final class Cpp_Generics
 	private static function parameter(generic_projection $projection): string
 	{
 		return match ($projection) {
-			generic_projection::buffer => 'const scpp::detail::element_layout*',
+			generic_projection::buffer, generic_projection::transfer => 'const scpp::detail::element_layout*',
 			generic_projection::initialize => 'scpp_generic::init_fn',
 			generic_projection::hashing => 'scpp_generic::hash_fn',
 			generic_projection::equality => 'scpp_generic::equal_fn',

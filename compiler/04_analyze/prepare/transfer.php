@@ -73,20 +73,38 @@ final class Last_Use_Transfer
 			if (self::destination($write) === null) continue;
 			$source = $write->value->local_binding();
 			if ($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value) {
-				$candidates[$source->name()] = $write;
+				$candidates[$source->name()] = $write->value;
 			}
 		}
 		self::exclude_observed_parameters($body, $candidates);
-		foreach ($candidates as $write) $write->transfer = true;
+		foreach ($candidates as $read) $read->parent->transfer = true;
 	}
 
-	/** The field assignment must be the parameter's only use. Unknown header bindings keep the copy. @param ast_field_assignment[] $candidates */
-	private static function exclude_observed_parameters(ast_statement_block $block, array &$candidates /** array<string,ast_field_assignment> */): void
+	/** Only a terminal operation on a private by-value input may request physical delivery. */
+	public static function terminal_append(ast_function_body $body): ?ast_call_expression
+	{
+		$last = $body->statements[array_key_last($body->statements)] ?? null;
+		if (!$last instanceof ast_call_statement || generator_type_definition::produces($body->parent)) return null;
+		$call = $last->value;
+		if ($call->name !== 'construct_next' || !$call->receiver instanceof ast_field_expression) return null;
+		$type = $call->receiver->type_def();
+		$read = $call->arguments[0] ?? null;
+		if (!$type instanceof buffer_type_definition || $type->inline || !$read instanceof ast_name_expression
+			|| $read->type_def() !== $type->element_type || $call->conversion(1) !== value_conversion::identity) return null;
+		$source = $read->local_binding();
+		if (!$source instanceof ast_parameter_declaration || $source->mode !== passing_mode::value) return null;
+		$candidates = [$source->name() => $read];
+		self::exclude_observed_parameters($body, $candidates);
+		return $candidates ? $call : null;
+	}
+
+	/** The candidate must be the parameter's only use. Unknown header bindings keep the copy. @param ast_name_expression[] $candidates */
+	private static function exclude_observed_parameters(ast_statement_block $block, array &$candidates /** array<string,ast_name_expression> */): void
 	{
 		if ($candidates === []) return;
 		foreach ($block->references as $read) {
 			$write = $candidates[$read->name] ?? null;
-			if ($write !== null && $read !== $write->value && $read->refers_to($write->value->local_def())) {
+			if ($write !== null && $read !== $write && $read->refers_to($write->local_def())) {
 				unset($candidates[$read->name]);
 			}
 		}
@@ -97,7 +115,7 @@ final class Last_Use_Transfer
 				return;
 			}
 			if ($statement instanceof ast_storage_write && isset($candidates[$statement->name])
-				&& $statement->writes_to($candidates[$statement->name]->value->local_def())) unset($candidates[$statement->name]);
+				&& $statement->writes_to($candidates[$statement->name]->local_def())) unset($candidates[$statement->name]);
 			if ($statement instanceof ast_block_statement || $statement instanceof ast_loop_statement) self::exclude_observed_parameters($statement->body, $candidates);
 			if ($statement instanceof ast_while_else_statement) self::exclude_observed_parameters($statement->otherwise, $candidates);
 			if ($statement instanceof ast_branch_statement) {

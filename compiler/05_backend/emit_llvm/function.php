@@ -138,6 +138,7 @@ trait Scalar_Llvm_Function
 					. "  br i1 %$id.more, label %$id.grow, label %$id.done\n$id.grow:\n$call  br label %$id.done\n$id.done:\n";
 			}
 			$args = "ptr $l, ptr $base, $arg";
+			if ($op === 'append' && $s->delivery) return $flow->call("void @scpp_buffer{$suffix}_deliver($args, ptr %$s->delivery)", '', $actions);
 			$call = $op === 'grow' ? $flow->buffer_call($s->receiver, $op, $args) : "void @scpp_buffer{$suffix}_$op($args)";
 			return $flow->call($call, '', $actions);
 		}

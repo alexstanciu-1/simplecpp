@@ -604,6 +604,9 @@ final class Element_Contract
 			foreach ($this->iteration_keys as $id => $_) {
 				if ($this->record->reads_binding($id)) $this->key_snapshot = true;
 			}
+			if ($this->insertion && Generic_Policy::compact_buffers() && ($tail = Last_Use_Transfer::terminal_append($fn->body()))) {
+				$tail->parent->prepare_delivery($this->record->request_transfer($tail->arguments[0]->type_def(), $this->binders));
+			}
 			if ($this->key_snapshot) foreach ($this->iteration_keys as $type) {
 				if (!$this->record->require_type($type, $this->binders)) return null;
 			}
