@@ -26,14 +26,15 @@ trait Lowered_Native_Fields
 	{
 		$source = $field->receiver;
 		$type = $source->member_type();
+		$extract = $source instanceof ast_cast_expression && ($source->conversion() & value_conversion::EXTRACT);
 		if ($field->collection_output !== null) {
-			$from = $source instanceof ast_call_expression ? $this->native_snapshot($type, $source, value_conversion::identity)
+			$from = $extract || $source instanceof ast_call_expression ? $this->native_snapshot($type, $source, value_conversion::identity)
 				: $this->reference($source);
 			return new lowered_runtime_call($field->collection_output, '', [new lowered_runtime_argument($from->type, $from)],
 				$this->collection_prefix($out), native_access::output_slot);
 		}
 		if (($property = self::property_binding($field)) !== null) {
-			if ($source->member_borrow !== null || $source instanceof ast_call_expression || $source instanceof ast_new_expression) {
+			if ($extract || $source->member_borrow !== null || $source instanceof ast_call_expression || $source instanceof ast_new_expression) {
 				$from = $this->opaque_slot($type);
 				$conversion = $source->member_borrow === null ? value_conversion::identity : value_conversion::EXTRACT | value_conversion::identity;
 				$this->write_native_value($from, $type, $source, $conversion);
@@ -53,7 +54,9 @@ trait Lowered_Native_Fields
 			return new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
 				[new lowered_runtime_argument($from->type, $from)], $out, adapter: new lowered_native_adapter($recipe));
 		}
-		if ($type instanceof native_snapshot_value && $source instanceof ast_index_expression && $source->collection_call) {
+		if ($extract) {
+			$from = $this->native_snapshot($type, $source, value_conversion::identity);
+		} elseif ($type instanceof native_snapshot_value && $source instanceof ast_index_expression && $source->collection_call) {
 			$from = $this->native_snapshot($type, $source->collection_call, value_conversion::identity);
 		} elseif ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
 			$from = $this->opaque_slot($type);

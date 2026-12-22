@@ -1,18 +1,18 @@
 $handle curl_handle = curl_request_init("file:///proc/self/cwd/receipt.bin");
 $alias = $handle;
 $response curl_response = curl_request_exec($alias);
-$packed curl_response = curl_request_exec($alias);
-if ($packed->body !== $response->body) { return 24; }
-$checked curl_response = curl_request_exec($alias);
-if ($checked->status_code !== $response->status_code) { return 24; }
+$packed = curl_request_exec($alias);
+if (((curl_response)$packed)->body !== $response->body ||
+    ((curl_response)curl_request_exec($alias))->status_code !== $response->status_code) { return 24; }
+$headers = ((curl_response)$packed)->headers;
+if (count($headers) === 0) { return 26; }
 echo $response->body, "|", $response->status_code;
 if ($response->effective_url !== "file:///proc/self/cwd/receipt.bin") { return 1; }
 $closed bool = false;
 take($closed, $error, $ok) = curl_request_close($alias);
 if (!$ok || !$closed) { return 2; }
 if (cli_argc() > 1) {
-    $missing curl_response = curl_request_exec($handle);
-    echo $missing->body, "unreachable";
+    echo ((curl_response)curl_request_exec($handle))->body, "unreachable";
     return 25;
 }
 take($response, $error, $ok) = curl_request_exec($handle);

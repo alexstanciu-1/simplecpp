@@ -136,3 +136,28 @@ Run `compiler/tests/compiler_capabilities/standard_collections/ui.py`
 with the same isolated publications as `fields.py`. Use `--sanitize` for the
 headless run, `--display` to also run the window fixture in a graphical
 session, or `--disabled` with an SDK built using `SCPP_ENABLE_UI=OFF`.
+
+## Curl qualification after the inventory
+
+The installed collections SDK now publishes the configured, boxed Curl
+module. Both setters use the existing read-only string-list projection for a
+vector argument. Curl retains its own header bytes after the call. Responses
+use the same checked field projection as process fragments. The selected
+libcurl shared library is pinned at link time. Host shared library resolution
+and dependencies remain subject to the same conditions as GTK.
+
+Both production emitters ran the binary local-file fixture, including the
+closed-handle failure. The three production Curl CTests passed, including
+the loopback-only HTTP test. The installed gate in
+`compiler/tests/compiler_capabilities/standard_collections/curl.py` passed
+with both provider modes and both consumer backends. It exercises all nine
+setter overloads, embedded null data, invalid headers, field copies, explicit
+result extraction, option reset, pin validation, edits, module withdrawal and
+recovery. All four UI-enabled but Curl-disabled combinations rejected imports.
+
+The sanitizer pass on dev002 used `--sanitize --libcxxabi-workaround`.
+Only the subprocess deliberately throwing on extraction from a failed result
+needed this option. The unmodified sanitizer trace identified a mismatch
+between `operator new` in the host libc++ runtime error constructor and
+`free` in libc++abi exception teardown. All normal cases, including checked
+failure via `take`, ran with the usual allocator checks enabled.
