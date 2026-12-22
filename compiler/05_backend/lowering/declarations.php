@@ -1053,6 +1053,12 @@ final class Lowered_Declarations
 		return new lowered_payload_enum_slot($field . '_' . $position, $storage, $type, $operand);
 	}
 
+	/** A standard collection has an applied record layout after source admission. */
+	public static function collection_record(?type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && $type->application?->origin->standard_family !== null;
+	}
+
 	/** Identify structures requiring managed storage for a field or base subobject. */
 	public static function managed_record(type_definition $type): bool
 	{

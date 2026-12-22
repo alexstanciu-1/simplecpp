@@ -240,9 +240,10 @@ final class Type_Resolution
 		}
 	}
 
-	/** Inline values and intersection projection are outside the fixed by-value callback ABI. */
+	/** Standard provider applications retain the published collection signature permissions. */
 	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{
+		if ($type instanceof record_type_definition && $mode === passing_mode::value && self::published_collection($type) !== null) return true;
 		return $type !== null && !($type instanceof generator_type_definition || ($type instanceof record_type_definition && $mode !== passing_mode::readonly_reference)
 			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition);
 	}

@@ -258,10 +258,12 @@ def exercise(client, symbols, sanitized):
     print(client.name, 'standard names, six shapes, no-op and layout edit passed', flush=True)
     if sanitized:
         client.sanitize(out, paths, sanitized, '101ok')
-    for case in ('carriers', 'capture', 'frames', 'destructure', 'suspended_destructure', 'suspended_iteration', 'task_snapshots'):
+    for case in ('carriers', 'capture', 'frames', 'destructure', 'suspended_destructure', 'suspended_iteration', 'task_snapshots', 'callable_collections'):
         carrier, _, links = client.check(case, (TESTS / f'{case}.phs').read_text(), 'ok')
         if sanitized:
             client.sanitize(carrier, links, sanitized, 'ok')
+    client.build('record-callback', 'struct R {public int $x;} $op function<int(R)>=fn($r)=>$r->x;',
+                 error='Unsupported callback signature component')
     for denied in [
         '$v ?vector<bool> = null;',
         '$h ?hash<string,int> = null;',

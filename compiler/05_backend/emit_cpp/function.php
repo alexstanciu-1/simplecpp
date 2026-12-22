@@ -1118,8 +1118,9 @@ trait Scalar_Cpp_Function
 	/** Render the named function pointer from the same argument modes used for invocation. */
 	private static function callback_parameter(scalar_signature $contract, string $name): string
 	{
-		$output = $contract->void ? 'void' : self::result_type($contract->output) . ($contract->return_origin === null ? '' : '&');
-		return "$output (*$name)(" . implode(', ', $contract->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...))) . ')';
+		$params = $contract->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...));
+		if ($contract->record_result) array_unshift($params, self::result_type($contract->output) . '& result');
+		return self::signature_result($contract) . " (*$name)(" . implode(', ', $params) . ')';
 	}
 
 	private static function collection_value_parameter(string $type, bool $async): bool
