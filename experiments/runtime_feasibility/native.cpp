@@ -19,7 +19,11 @@
 #endif
 
 namespace {
+#ifdef MATCHED_SDK
+using int64 = int64_t;
+#else
 using scpp::int64;
+#endif
 using scpp::string;
 
 int64 field_score(const string& field) {
@@ -60,6 +64,13 @@ int64 frequency(std::string_view input) {
 template<bool csv>
 int64 split(std::string_view input) {
     std::vector<string> fields;
+    auto deliver = [&](const char* data, int64 length) {
+#ifdef STAGED
+        fields.push_back(string(data, length));
+#else
+        fields.emplace_back(data, length);
+#endif
+    };
     for (;;) {
         if (csv && input.starts_with('"')) {
             input.remove_prefix(1);
@@ -75,13 +86,13 @@ int64 split(std::string_view input) {
             }
             const auto end = input.find(',');
             field.append(input.substr(0, end));
-            fields.emplace_back(field.data(), static_cast<int64>(field.size()));
+            deliver(field.data(), static_cast<int64>(field.size()));
             if (end == input.npos) break;
             input.remove_prefix(end + 1);
         } else {
             const auto end = input.find(',');
             const auto field = input.substr(0, end);
-            fields.emplace_back(field.data(), static_cast<int64>(field.size()));
+            deliver(field.data(), static_cast<int64>(field.size()));
             if (end == input.npos) break;
             input.remove_prefix(end + 1);
         }
@@ -91,6 +102,7 @@ int64 split(std::string_view input) {
     return total;
 }
 
+#ifndef MATCHED_SDK
 int64 join(const string& input) {
     std::vector<string> fields;
     for (int i = 0; i < 16; ++i) fields.push_back(input);
@@ -124,6 +136,7 @@ int64 frequency(std::string_view input) {
     return total;
 }
 #endif
+#endif
 
 std::string_view bytes(const string& input) {
     return {input.data(), static_cast<std::size_t>(input.size())};
@@ -144,11 +157,15 @@ long long workload(int kind, const scpp::string& input) {
         }
         case 2: return split<false>(bytes(input));
         case 4: return split<true>(bytes(input));
+#ifndef MATCHED_SDK
         case 5: return decimal(bytes(input));
 #endif
+#endif
+#ifndef MATCHED_SDK
         case 3: return join(input);
         case 6: return frequency(bytes(input));
         case 7: return scpp::str::byte_length(input);
+#endif
         default: throw std::invalid_argument("unknown benchmark");
     }
 }

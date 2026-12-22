@@ -499,6 +499,7 @@ final class Preparation
 				if ($prepared_root && (Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) $this->prepare_projection($statement->receiver);
 				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
 					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
+					self::prepare_fresh_append($statement, $type);
 				} elseif ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
 					&& $type->application->arguments[1] === type_registry::integer()) {
 					$key = new ast_collection_position($statement->start, $statement->end,
@@ -3508,6 +3509,30 @@ final class Preparation
 		}
 		$type = $typed ? $argument->value_type() : $argument->type_def();
 		return $rule_types[$type::class] ?? type_string::instance();
+	}
+
+	/** A trusted spare-slot append may receive an independent result from a synchronous reader. */
+	private static function prepare_fresh_append(ast_append_statement $site, type_definition $type): void
+	{
+		$source = $site->receiver;
+		$value = $site->value;
+		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)
+			|| !$source instanceof ast_name_expression || !($local = $source->local_binding())
+			|| $local::class !== ast_local_declaration::class || $local->type_def() !== $type
+			|| !$value instanceof ast_call_expression || $value->receiver || !$value->has_direct_signature()
+			|| !($fn = $value->runtime_binding()) || !$fn->synchronous_reader || $value->suspending_operands
+			|| !$value->type_def() instanceof private_value_transfer_type || $value->type_def()->scalar_kind() !== value_kind::string
+			|| $site->collection_call->conversion(0) !== value_conversion::identity) return;
+		$projection = $site->root()->type_availability->collection_projections[$family] ?? null;
+		if (!($projection['fresh_append'] ?? false)) return;
+		$field = $projection['values'];
+		$buffer = $type->declaration->fields[$field]->type_def();
+		if (!$buffer instanceof buffer_type_definition || $buffer->inline || $buffer->element_type !== $value->type_def()) return;
+		foreach ($value->arguments as $i => $arg) {
+			if ($value->conversion($i) !== value_conversion::identity || !self::inert_reader_operand($arg)
+				|| $fn->is_reference($value->named->slots[$i] ?? $i)) return;
+		}
+		$site->allow_fresh_append($field);
 	}
 
 	/** An input may stay borrowed through a suffix of plain reads and prepared integer operations. */

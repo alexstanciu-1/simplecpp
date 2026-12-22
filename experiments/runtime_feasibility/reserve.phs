@@ -1,0 +1,15 @@
+// Avoid a second pass over long sparse inputs. A quote pair toggles twice,
+// so escaped quotes preserve the state used for counting CSV separators.
+function field_capacity(const string &$input, bool $csv):int {
+    $count = 1;
+    $quoted = false;
+    $bytes = __scpp_bytes($input);
+    $n = __scpp_length($bytes);
+    for ($i = 0; $i < $n; ++$i) {
+        if ($i === 64 && $count === 1) { return 0; }
+        $c = (int)$bytes[$i];
+        if ($csv && $c === 34) { $quoted = !$quoted; }
+        if ($c === 44 && !$quoted) { ++$count; }
+    }
+    return $count;
+}

@@ -8,11 +8,20 @@ out=$work/$arm
 mkdir -p "$out"
 flags=(-std=c++23 -stdlib=libc++ -O2 -Wno-unused-command-line-argument -Wno-override-module)
 defs=()
+if [[ ${FIELDS_ONLY:-0} = 1 ]]; then defs+=(-DFIELDS_ONLY); fi
 case $arm in
+sdk|sdk-move)
+    pkg=$(realpath "$3/$(cat "$3/current")")
+    defs+=(-DMATCHED_SDK)
+    if [[ $arm = sdk-move ]];then defs+=(-DSTAGED);fi
+    flags+=(-I"$pkg")
+    units=("$src/native.cpp")
+    libs=(-Wl,--start-group "$pkg"/libscpp_llvm_support.a "$pkg"/provider.a -Wl,--end-group)
+    ;;
 cpp|ll)
     sdk=$3
     pkg=$(realpath "$sdk/$(cat "$sdk/current")")
-    defs=(-DAUTHORED)
+    defs+=(-DAUTHORED)
     if [[ $arm = ll ]];then defs+=(-DLLVM);fi
     if [[ ${BYTE_VIEWS:-0} != 0 ]]; then defs+=(-DTEST_VIEWS)
     elif [[ ${CHECK_LIFETIME:-0} = 1 ]]; then flags+=(-I"$src/include");fi
@@ -29,7 +38,7 @@ cpp|ll)
     units=("$out"/unit[0-9]."$arm")
     ;;
 production|manual)
-    if [[ $arm = production ]]; then defs=(-DPRODUCTION); fi
+    if [[ $arm = production ]]; then defs+=(-DPRODUCTION); fi
     flags+=(-Iruntime/generated/public)
     units=("$src/native.cpp")
     libs=(build/clang/libscpp_runtime.a)

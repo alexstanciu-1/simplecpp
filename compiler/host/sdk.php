@@ -169,6 +169,10 @@ final class Installed_Sdk
 			$binders = array_keys($row['binders']);
 			$resolve = static fn(int|string $t): string => is_int($t) ? ($binders[$t] ?? throw new \RuntimeException('Unknown binder')) : $t;
 			$projection = $required['projection'] ?? [];
+			if (!is_array($projection)) throw new \RuntimeException("Incompatible SDK $family storage projection");
+			if (array_key_exists('fresh_append', $projection) && ($map || !is_bool($projection['fresh_append']))) {
+				throw new \RuntimeException("Invalid SDK fresh append projection: $name");
+			}
 			$values = $projection['values'] ?? null;
 			$keys = $projection['keys'] ?? null;
 			if (!is_string($values) || ($row['fields'][$values] ?? null) !== $binders[0]

@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require 'compiler/boot.php';
+require_once __DIR__.'/reservation.php';
 foreach (['host/sdk','host/library','05_backend/lowering/scalars','05_backend/emit_cpp/unit','05_backend/emit_llvm/unit'] as $file) {
     require_once "compiler/$file.php";
 }
@@ -15,10 +16,22 @@ $source = file_get_contents(__DIR__.'/algorithms.phs');
 if (getenv('BYTE_VIEWS')) {
     $variants = file_get_contents(__DIR__.'/views.phs');
     if (getenv('BYTE_VIEWS') === '2') $variants .= "\n" . file_get_contents(__DIR__.'/output.phs');
+    if (getenv('FIELD_POLICY') === 'first') $variants .= "\n" . file_get_contents(__DIR__.'/split_first.phs');
     preg_match_all('/function view_(\w+)(\(.*?\n})/s', $variants, $matches, PREG_SET_ORDER);
     foreach ($matches as [, $name, $body]) {
+        if ($policy = getenv('FIELD_POLICY')) {
+            if ($policy === 'first') $policy = $name === 'split_fields' ? 'current' : 'quoted';
+            if ($policy === 'quoted' && $name === 'csv_fields') {
+                $block = '            $field string = "";' . "\n" . '            $quoted = false;';
+                $body = str_replace($block, '            $quoted = false;' . "\n" . file_get_contents(__DIR__.'/quoted.phs')
+                    . '            $field string = "";', $body);
+            }
+            $owner = '$fields vector<string> = [];';
+            $body = str_replace($owner, $owner . "\n    " . reservation($name, $policy), $body);
+        }
         $source = preg_replace_callback("/function $name\\(.*?\\n}/s", static fn() => "function $name$body", $source);
     }
+    if (in_array(getenv('FIELD_POLICY'), ['sample','quoted','first'], true)) $source .= "\n" . file_get_contents(__DIR__.'/reserve.phs');
     if (getenv('CHECK_LIFETIME')) {
         $source = str_replace('if ($kind === 1)', 'if ($kind >= 10) { return checked_bytes($kind, $input); } if ($kind === 1)', $source);
         $source .= "\n" . file_get_contents(__DIR__.'/bounds.phs');

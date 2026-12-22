@@ -1,0 +1,14 @@
+            // Consume a leading quoted run without creating a scratch string.
+            // If more data follows it, resume the general loop at that quote.
+            if ($i === $start) {
+                ++$i;
+                $start = $i;
+                $quoted = true;
+                while ($i < $n && (int)$bytes[$i] !== 34) { ++$i; }
+                if ($i === $n || $i + 1 === $n || (int)$bytes[$i + 1] === 44) {
+                    $fields[] = string_byte_slice($input, $start, $i - $start);
+                    if ($i === $n || $i + 1 === $n) { break; }
+                    $i += 2;
+                    continue;
+                }
+            }

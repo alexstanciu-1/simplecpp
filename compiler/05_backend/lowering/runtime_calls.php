@@ -71,6 +71,14 @@ final class lowered_native_adapter
 /** Native binding with its arguments in parameter order and an explicit destination. */
 final class lowered_runtime_call implements lowered_operation
 {
+	public private(set) bool $in_slot = false;
+
+	/** The caller owns an inactive destination and publishes it only on normal return. */
+	public function construct_in_slot(): void
+	{
+		$this->in_slot = true;
+	}
+
 	/** @param lowered_runtime_argument[] $arguments @param array<string,mixed>|null $abi */
 	public function __construct(public private(set) string $operation,
 		public private(set) string $header,

@@ -113,6 +113,8 @@ copy("$dir/collections/module.json", "$trial/collections/module.json");
 copy("$base/interface.json", "$trial/collections/$pin/interface.json");
 foreach ($row['archives'] as $hash) copy("$base/$hash.a", "$trial/collections/$pin/$hash.a");
 $probes = [
+    ['vector', 'projection', 'fresh_append', 1, 'fresh append'],
+    ['hash', 'projection', 'fresh_append', true, 'fresh append'],
     ['vector', 'projection', 'values', 'absent', 'storage projection'],
     ['hash', 'projection', 'values', 'keys', 'storage projection'],
     ['vector', 'projection', 'position', 'position', 'storage projection'],

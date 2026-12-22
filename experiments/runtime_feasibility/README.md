@@ -74,3 +74,60 @@ explicit transfer. Kind 4 uses a contiguous slice where possible and bulk
 appends for disjoint quoted runs. The sanitizer builds interpose the test slice
 header to fail after a live heap field. They inspect every produced field
 length and byte for selected cases independently of the timed checksum.
+
+## G4.4 field construction
+
+Use two directories under the disposable work directory. Publish the G4.3
+SDKs as `$work/sdk-cpp` and `$work/sdk-llvm`, then publish the current SDKs
+as `$work/fresh/sdk-cpp` and `$work/fresh/sdk-llvm`. The client compiler can
+consume both publications. The old profile retains ordinary append. The new
+profile permits a checked spare-slot construction. The production and manual
+arms keep their original string. The sdk and sdk-move arms use the indicated
+SDK string with the same handwritten algorithm and libc++ vector. Build
+everything before timing on an isolated core.
+
+```bash
+src=experiments/runtime_feasibility
+bash "$src/fields.sh" "$work" references current small estimate exact
+bash "$src/fields.sh" "$work/fresh" current exact sample quoted
+bash "$src/field_counts.sh" "$work" current exact
+bash "$src/field_counts.sh" "$work/fresh" current exact sample quoted
+for target in cpp llvm; do
+    pkg="$work/sdk-$target/$(cat "$work/sdk-$target/current")"
+    clang++ -O2 -std=c++23 -stdlib=libc++ -I"$pkg" "$src/phases.cpp" \
+        "$pkg/libscpp_llvm_support.a" "$pkg/provider.a" -o "$work/$target/phases"
+done
+taskset -c 6 python3 "$src/measure.py" "$work" production manual {cpp,llvm}/{sdk,sdk-move} \
+    {current,small,estimate,exact}/{cpp,ll}
+cp "$work/results.csv" "$work/policy.csv"
+cp "$work/samples.csv" "$work/policy-samples.csv"
+taskset -c 6 python3 "$src/measure.py" "$work" production manual {cpp,llvm}/{sdk,sdk-move} \
+    {current,exact,fresh/current,fresh/exact,fresh/sample,fresh/quoted}/{cpp,ll}
+for target in cpp llvm; do
+    for i in {1..5}; do taskset -c 6 "$work/$target/phases"; done > "$work/$target/phase.csv"
+done
+FIELD_POLICY=sample bash "$src/check.sh" "$work/san"
+FIELD_POLICY=quoted bash "$src/check.sh" "$work/san-quoted"
+```
+
+Kind 1 counts commas, kind 2 splits and kind 4 parses one CSV record.
+The additional inputs cover delimiter-only data, long sparse data and a
+single quoted field with internal commas. The sampled count stops if the
+first 64 bytes contain no separator outside quotes. The quoted variant
+also handles contiguous quoted runs before initializing scratch storage.
+Transfer counters use separate executables. The phase probe uses predecoded
+fields and preallocated slots to separate construction from destruction.
+It reports the median of 1,001 passes in nanoseconds.
+
+For the first-separator sensitivity test, also build and check the following
+after preserving the primary samples.
+
+```bash
+cp "$work/results.csv" "$work/primary.csv"
+cp "$work/samples.csv" "$work/primary-samples.csv"
+bash "$src/fields.sh" "$work/fresh" first
+bash "$src/field_counts.sh" "$work/fresh" first
+FIELD_POLICY=first bash "$src/check.sh" "$work/san-first"
+taskset -c 6 python3 "$src/measure.py" "$work" production manual cpp/sdk llvm/sdk \
+    {current,fresh/quoted,fresh/first}/{cpp,ll}
+```

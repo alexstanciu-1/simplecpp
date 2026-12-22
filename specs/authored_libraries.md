@@ -326,6 +326,14 @@ spelling. Explicitly imported record names retain their declared interface.
 Compiler-selected role calls can use internal methods. Preserve the visibility
 of free functions and use the selected declaration for inferred results too.
 
+A compact indexed provider may publish `fresh_append` on its validated values
+projection. With spare capacity it promises that constructing the next value
+and then advancing the live count has exactly the effects of ordinary append.
+This permission is optional. It grants no source access to inactive storage.
+Only a fresh, disjoint owned result with stable inputs may use that destination.
+A failed producer leaves the live prefix unchanged. A full owner or missing
+proof takes ordinary append, including its argument evaluation before growth.
+
 Construct populated literals in a fresh guarded destination. Apply contextual
 element and key conversions, preserving source evaluation order, duplicate key
 semantics and rollback. Infer vector_filled from the fill value and evaluate it

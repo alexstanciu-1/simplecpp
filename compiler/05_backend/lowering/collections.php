@@ -55,6 +55,36 @@ trait Lowered_Collections
 		return $this->projected_slot($owner, $entry->receiver, $index, $probe ? 'buffer_map' : 'buffer_list');
 	}
 
+	/** Never grow ahead of a throwing producer. The full path retains ordinary argument delivery. */
+	private function fresh_append(ast_append_statement $site, runtime_function $reader): void
+	{
+		$this->begin_flow();
+		$base = $this->function->field($this->reference($site->receiver), $site->fresh_field);
+		$layout = $this->buffer_layout($site->value->type_def());
+		$count = $this->function->place();
+		$limit = $this->function->place();
+		$direct = $this->label('spare');
+		$ordinary = $this->label('ordinary_append');
+		$done = $this->label('appended');
+		$this->function->instructions[] = new collection_leaf('count', $base, output: $count, buffer: $layout);
+		$this->function->instructions[] = new collection_leaf('capacity', $base, output: $limit, buffer: $layout);
+		$index = $this->function->load($count);
+		$this->function->instructions[] = new lowered_branch('slt', $index, $this->function->load($limit), $direct, $ordinary);
+		$this->function->instructions[] = $direct;
+		$this->scoped(function () use ($base, $index, $layout, $site, $reader) {
+			$slot = $this->function->temporary_place(Lowered_Declarations::owned_text_storage($site->value->type_def()));
+			$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, buffer: $layout);
+			$call = $this->runtime_call($reader, $site->value, $slot);
+			$call->construct_in_slot();
+			$this->function->instructions[] = $call;
+			$this->function->instructions[] = new collection_leaf('publish', $base, $index, buffer: $layout);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $ordinary;
+		$this->scoped_call_statement($site->collection_call);
+		$this->function->instructions[] = $done;
+	}
+
 	/** Check storage before forming an address into the provider's live prefix. */
 	private function projected_slot(scalar_place $owner, ast_expression $source, int|string $index, string $guard): scalar_place
 	{

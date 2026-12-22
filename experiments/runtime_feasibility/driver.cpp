@@ -9,7 +9,7 @@
 #include <new>
 #ifdef COUNT
 static size_t allocs, bytes;
-#ifdef DELIVERY
+#if defined(DELIVERY) || defined(COUNT_TRANSFERS)
 // Only the counter executable wraps the SDK entry points. These counters
 // describe calls crossing the SDK boundary, including inline string values.
 static size_t copies, assignments, moves, replacements;
@@ -57,11 +57,11 @@ static void run(int kind,const std::string& text) {
     const auto value=RUN(kind,s);
 #ifdef COUNT
     allocs=bytes=0;
-#ifdef DELIVERY
+#if defined(DELIVERY) || defined(COUNT_TRANSFERS)
     copies=assignments=moves=replacements=0;
 #endif
     if (RUN(kind,s)!=value) std::abort();
-#ifdef DELIVERY
+#if defined(DELIVERY) || defined(COUNT_TRANSFERS)
     std::printf("%d,%zu,%lld,%zu,%zu,%zu,%zu,%zu,%zu\n",kind,text.size(),(long long)value,
                 allocs,bytes,copies,assignments,moves,replacements);
 #else
@@ -121,11 +121,19 @@ int main() {
 #ifndef AUTHORED
         if(k>7) break;
 #endif
+#ifdef FIELDS_ONLY
+        if (k!=1 && k!=2 && k!=4) continue;
+#endif
         if(k==5) {
             for(auto s:{"0","123456789","9223372036854775807"}) run(k,s);
         } else if(k==4) {
             std::string row="a,\"b,c\",\"d\"\"e\",,f";
             run(k,row);
+#ifdef FIELDS_ONLY
+            run(k,std::string(4096, 'x'));
+            run(k,std::string(255, ','));
+            run(k,"\"" + std::string(2048, ',') + "\"");
+#endif
             auto copy=row;
             for(int i=1;i<128;++i) row+=","+copy;
             run(k,row);
@@ -135,6 +143,10 @@ int main() {
                 for(int i=0;i<n;++i) text[i]=i%32==31?',':char('a'+i%23);
                 run(k,text);
             }
+#ifdef FIELDS_ONLY
+            run(k,std::string(4095,'x'));
+            run(k,std::string(255,','));
+#endif
             run(k,std::string(",a,,b,\0c,",9));
         }
     }

@@ -231,6 +231,21 @@ def observation_edits(client, symbols):
         print(client.name, flavor, 'observation edit and recovery passed', flush=True)
 
 
+def fresh_edits(client):
+    """Compare prepared delivery against clean builds before and after a receiver-dependent edit."""
+    package = json.loads((client.pkg / 'interface.json').read_text())
+    projection = package['collections']['requirements']['vector']['projection']
+    fresh = (TESTS / 'fresh.phs').read_text()
+    changed = fresh.replace('($text, 25, 1)', '($fields[0], 25, 1)')
+    for label, code in [('fresh', changed), ('fresh-clean', changed), ('fresh', fresh)]:
+        out, _, _ = client.check(label, code, 'ok')
+        text = '\n'.join(p.read_text() for p in (out / 'gen').rglob('*') if p.suffix in ('.cpp', '.ll'))
+        # Count one fallback block per eligible site. The indexed source always stays owned.
+        blocks = re.findall(r'^[ \t]*(?:\[\[maybe_unused\]\] )?ordinary_append[0-9]+:', text, re.M)
+        expected = (4 if code == fresh else 3) if projection.get('fresh_append') else 0
+        assert len(blocks) == expected, (label, blocks)
+
+
 def exercise(client, symbols, sanitized):
     source = (TESTS / 'main.phs').read_text()
     out, paths = client.incremental(source, '101ok')
@@ -245,6 +260,7 @@ def exercise(client, symbols, sanitized):
     if sanitized:
         client.sanitize(bundle, links, sanitized, output)
     for label, code, expected, failure in [
+        ('fresh', (TESTS / 'fresh.phs').read_text(), 'ok', False),
         ('foreach', (TESTS / 'foreach.phs').read_text(), 'ok', False),
         ('foreach-bounds', '$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; '
          'foreach ($v as $word) {$bad = (int)$word[strlen($word)];}', 'text index', True),
@@ -253,6 +269,7 @@ def exercise(client, symbols, sanitized):
         if sanitized:
             client.sanitize(bundle, links, sanitized, expected, failure=failure)
     if client.name in ('cpp-cpp', 'llvm-llvm'):
+        fresh_edits(client)
         observation_edits(client, symbols)
         read = ('$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; $n=0; '
                 'foreach ($v as $word) { $n+=strlen($word); } echo $n;')

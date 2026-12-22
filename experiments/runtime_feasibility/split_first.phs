@@ -1,0 +1,32 @@
+// Scan to the first separator. Count only the suffix and release the byte
+// view before reserve. A single field needs no counting pass.
+function view_split_fields(const string &$input):int {
+    $fields vector<string> = [];
+    $first = 0;
+    $slots = 1;
+    $n = strlen($input);
+    {
+        $scan = __scpp_bytes($input);
+        while ($first < $n && (int)$scan[$first] !== 44) { ++$first; }
+        if ($first < $n) {
+            ++$slots;
+            for ($j = $first + 1; $j < $n; ++$j) {
+                if ((int)$scan[$j] === 44) { ++$slots; }
+            }
+        }
+    }
+    if ($slots > 1) { $fields->reserve($slots); }
+    $fields[] = string_byte_slice($input, 0, $first);
+    if ($first < $n) {
+        $start = $first + 1;
+        $bytes = __scpp_bytes($input);
+        for ($i = $start; $i < $n; ++$i) {
+            if ((int)$bytes[$i] === 44) {
+                $fields[] = string_byte_slice($input, $start, $i - $start);
+                $start = $i + 1;
+            }
+        }
+        $fields[] = string_byte_slice($input, $start, $n - $start);
+    }
+    return field_checksum($fields);
+}

@@ -12,7 +12,7 @@
             "fields": [0],
             "element_access": true,
             "writable_iteration": true,
-            "projection": {"values": "items", "position": "index"},
+            "projection": {"values": "items", "position": "index", "fresh_append": true},
             "operations": {
                 "compact": ["void", "int"],
                 "capacity": ["int"],

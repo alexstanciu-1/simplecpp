@@ -70,6 +70,7 @@ final class Cpp_Generics
 			$op = match ($s->op) {
 				'replace' => "scpp_ir::buffer_write($l, *$b, $index, $input)",
 				'count' => "$out = {$b}->live", 'capacity' => "$out = {$b}->limit",
+				'publish' => "++{$b}->live",
 				'buffer_spare' => "if ({$b}->live >= {$b}->limit) scpp_ir::buffer_failure(0)",
 				'buffer_index' => "if (uint64_t($index) >= {$b}->live) scpp_ir::buffer_failure(1)",
 				'buffer_list' => "if (uint64_t($index) >= {$b}->live) scpp_ir::buffer_failure(4)",

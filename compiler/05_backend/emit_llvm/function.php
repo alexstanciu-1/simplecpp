@@ -68,6 +68,11 @@ trait Scalar_Llvm_Function
 			$prefix = 'scpp_' . $this->inline_binding($wide);
 		}
 		$suffix = $wide ? '64' : '';
+		if ($s->op === 'publish') {
+			$offset = sequence_header::compact->counter(false);
+			return "  %$id.ptr = getelementptr i8, ptr $base, i64 $offset\n"
+				. "  %$id.inc = add nuw i64 $index, 1\n  %$id.next = trunc i64 %$id.inc to i32\n  store i32 %$id.next, ptr %$id.ptr\n";
+		}
 		if ($compact && in_array($s->op, ['reserve', 'compact', 'clear', 'reset', 'erase', 'truncate', 'append', 'replace', 'slot'], true)) {
 			$kind = str_starts_with($s->buffer, 'buffer_') ? substr($s->buffer, 7) : null;
 			$l = $kind !== null ? "@g_$s->buffer" : "%$s->buffer";
