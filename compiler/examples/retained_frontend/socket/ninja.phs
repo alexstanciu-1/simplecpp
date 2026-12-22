@@ -22,7 +22,7 @@ function ninja_executable(string $name, string $directory): string {
     if (!str_contains($name, "/")) {
         $env = getenv("PATH");
         $search = "";
-        if (isset($env)) $search = (string)$env;
+        if (is_success($env)) $search = (string)$env;
         $dirs = explode(":", $search);
     }
     foreach ($dirs as $dir) {

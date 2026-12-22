@@ -59,12 +59,12 @@ final class Inventory_Module {
         $mtime int = fs_mtime($path);
         $size int = fs_size($path);
         $bytes = fs_read_snapshot($path, $mtime, $size);
-        if (!isset($bytes)) throw Exception::make("Cannot read stable module manifest: " . $path);
+        if (!is_success($bytes)) throw Exception::make("Cannot read stable module manifest: " . $path);
         $this->check_identity();
         $error ?json_parse_error = null;
         $text string = $bytes;
         $parsed = json_document_parse($text, $error);
-        if (!isset($parsed)) throw Exception::make("Invalid module JSON: " . $path . ": Syntax error");
+        if (!is_success($parsed)) throw Exception::make("Invalid module JSON: " . $path . ": Syntax error");
         $this->text = $text;
         $doc json_document = $parsed;
         $node json_node = json_document_root($doc);
