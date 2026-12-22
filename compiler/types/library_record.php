@@ -157,7 +157,7 @@ final class Library_Record
 			if (($row['version'] ?? null) !== 1 || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
 			$path = 'interface_' . hash('sha256', "$module/$name") . '.phs';
 			$source = new source_file($path, self::declaration($name, $row), flavor::php);
-			$file = (new Source_Frontend())->collect($source, $sink, $session->type_availability);
+			$file = (new Source_Frontend())->collect($source, null, $session->type_availability);
 			$family = $file->declaration_nodes[0];
 			$plans = [];
 			foreach ($family->methods as $key => $method) {
@@ -172,7 +172,9 @@ final class Library_Record
 				if ('scpp_g_' . Link_Identity::symbol($plan->link_name) !== $api['symbol']) throw new \RuntimeException('Invalid member identity');
 				$plans[$key] = $plan;
 			}
-			$family->install($plans);
+			$standard = array_search($name, $session->type_availability->standard_collections, true);
+			$family->install($plans, $standard === false ? null : $standard);
+			if ($sink) foreach ($file->published_declarations() as $declaration) $sink->discovered($declaration);
 			$files[$path] = $file;
 		}
 		return $files;

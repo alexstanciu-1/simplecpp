@@ -4457,8 +4457,7 @@ final class Preparation
 			$this->value($prepared, $initializing);
 			$vector = $prepared->type_def();
 			$element = $vector instanceof vector_type_definition ? $vector->element_type : null;
-			if ($vector instanceof record_type_definition && ($family_name = $call->root()->type_availability->standard_collections['vector'] ?? null)
-				&& $vector->application?->origin->name() === $family_name) {
+			if ($vector instanceof record_type_definition && $vector->application?->origin->standard_family === 'vector') {
 				$element = $vector->application->arguments[0];
 			}
 			if ($element === null) throw new diagnostic($prepared->source(), $prepared->byte_start(), 'Generic function requires a typed vector');

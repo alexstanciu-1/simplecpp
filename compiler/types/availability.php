@@ -52,6 +52,12 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit], JSON_THROW_ON_ERROR));
 	}
 
+	/** Explicit imports and the canonical spelling reference a single stable entry. */
+	public function collection_symbol(string $family): string
+	{
+		return $this->explicit_collections ? 'class:' . $this->standard_collections[$family] : 'sdk:' . $family;
+	}
+
 	/** Only reviewed SDK units receive the package's private declarations. */
 	public function with_native(native_abi_package $package): self
 	{

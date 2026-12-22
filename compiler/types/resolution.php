@@ -380,7 +380,7 @@ final class Type_Resolution
 		$selection = $symbols !== null && $watcher !== null ? $syntax->root()->type_availability : null;
 		$provider = $selection->standard_collections[$family] ?? null;
 		if ($provider !== null) {
-			$family_symbol = $symbols->entry('class:' . $provider);
+			$family_symbol = $symbols->entry($selection->collection_symbol($family));
 			$dependencies?->watch($family_symbol, $watcher);
 			$record_family = self::installed_collection($family_symbol);
 			$arity = count($record_family->generic_parameters);
@@ -389,10 +389,6 @@ final class Type_Resolution
 			$family_symbol = $symbols->entry($syntax->lexical_root()->type_key($family));
 			$dependencies?->watch($family_symbol, $watcher);
 			$origin = $family_symbol->declaration();
-			if ($origin instanceof ast_generic_record_declaration && !$selection->explicit_collections
-				&& in_array($origin->name(), $selection->standard_collections, true)) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown or unsupported type: ' . $syntax->spelling());
-			}
 			if ($origin instanceof ast_generic_record_declaration) {
 				$record_family = $origin;
 				$arity = count($origin->generic_parameters);
@@ -526,9 +522,9 @@ final class Type_Resolution
 	public static function standard_collection(string $family, type_definition $element, ?type_definition $key, ast_node $site,
 		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): ?record_type_definition
 	{
-		$name = $site->root()->type_availability->standard_collections[$family] ?? null;
-		if ($name === null) return null;
-		$entry = $symbols->entry('class:' . $name);
+		$selection = $site->root()->type_availability;
+		if (!isset($selection->standard_collections[$family])) return null;
+		$entry = $symbols->entry($selection->collection_symbol($family));
 		$dependencies?->watch($entry, $watcher);
 		$origin = self::installed_collection($entry);
 		$arguments = $key === null ? [$element] : [$element, $key];

@@ -41,7 +41,8 @@ final class applied_type
 			if ($identity !== '') $identity = strlen($identity) . ':' . $identity;
 			$identity .= $argument->concrete_identity();
 		}
-		return ':generic_record:' . $this->origin->short_name . ':' . hash('sha256', $identity);
+		$name = $this->origin->standard_family === null ? $this->origin->short_name : ':sdk:' . $this->origin->standard_family;
+		return ':generic_record:' . $name . ':' . hash('sha256', $identity);
 	}
 
 	/** Reuse the ordinary record layout API without publishing another source declaration. */
@@ -145,7 +146,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		if ($this->declaration->kind === record_kind::class_type) return 'value<' . $this->name . '>';
 		$origin = $this->declaration->generic_origin;
 		return $origin === null ? $this->name
-			: $origin->name() . '<' . implode(', ', array_map(static fn(type_definition $type): string => $type->diagnostic_name(),
+			: ($origin->standard_family ?? $origin->name()) . '<' . implode(', ', array_map(static fn(type_definition $type): string => $type->diagnostic_name(),
 				$this->declaration->generic_arguments)) . '>';
 	}
 

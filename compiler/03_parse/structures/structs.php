@@ -286,6 +286,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	public private(set) array $roles = [];
 	/** @var array<string,shared_generic_plan> Installed member contracts without executable bodies. */
 	public private(set) array $installed = [];
+	public private(set) ?string $standard_family = null;
 
 	/** @var generic_parameter_type[] One abstract argument for each receiver binder. */
 	private array $abstract_arguments /** list<generic_parameter_type> */ = [];
@@ -321,9 +322,17 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	}
 
 	/** @param array<string,shared_generic_plan> $plans */
-	public function install(array $plans): void
+	public function install(array $plans, ?string $standard_family = null): void
 	{
 		$this->installed = $plans;
+		$this->standard_family = $standard_family;
+	}
+
+	/** Implicit SDK declarations do not occupy the application's class namespace. */
+	public function symbol_key(): string
+	{
+		return $this->standard_family === null ? parent::symbol_key()
+			: $this->root()->type_availability->collection_symbol($this->standard_family);
 	}
 
 	/** Check receiver-bound methods with the declared abstract capabilities. @return generic_parameter_type[] */
