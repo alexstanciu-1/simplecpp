@@ -14,6 +14,21 @@ from run import ROOT, TESTS, execute
 JSON = ('json',)
 BODY = (TESTS/'json_documents.phs').read_text()
 READER = (ROOT/'compiler/tests/fixtures/lowered_ir/json_module/reader.phs').read_text() + '\nreturn check_pull_reader();'
+INDEXED = '''
+function key_once(int &$calls):int { ++$calls; return 0; }
+function remove_all(vector<json_node> &$nodes):int { $nodes->clear(); return 0; }
+$err ?json_parse_error = null;
+$doc json_document = json_document_parse("[42]", $err);
+$root json_node = json_document_root($doc);
+$items vector<json_node> = [$root];
+$map hash<json_node,int> = [0 => $root];
+$calls int = 0;
+$value json_node = json_node_at($items[key_once($calls)], remove_all($items));
+$other json_node = json_node_at($map[key_once($calls)], 0);
+$a int = json_node_int($value);
+$b int = json_node_int($other);
+echo $a, "|", $b, "|", $calls, "|", count($items);
+'''
 ERRORS = [
     '$e ?json_parse_error=null; $d json_document=json_document_parse("{",$e);',
     '$e ?json_parse_error=null; $d json_document=json_document_parse("{}",$e); echo $e->category;',
@@ -50,6 +65,10 @@ def main():
         for label in ('document', 'clean'):
             out, _, _ = client.build(label, changed, modules=JSON)
             execute(out/'bin/program', '43|duplicate_key')
+        out, _, paths = client.build('indexed', INDEXED, modules=JSON)
+        execute(out/'bin/program', '42|42|2|0')
+        if sanitized:
+            client.sanitize(out, paths, sanitized, '42|42|2|0')
         for case in ERRORS:
             out, _, _ = client.build('failure', case, modules=JSON)
             execute(out/'bin/program', 'carrier_no_value', failure=True)

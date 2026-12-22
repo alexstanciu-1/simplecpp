@@ -35,8 +35,10 @@ $h file_stream = $live;
 $alias file_stream = $live;
 take($alias, $found) = forward_stream("");
 if ($found) { return 11; }
-$n int = fputs($h,"a\0b\nx");
-if ($n !== 5 || !fflush($alias) || !rewind($h)) { return 1; }
+$items vector<file_stream> = [$h];
+$streams hash<file_stream,string> = ["file" => $alias];
+$n int = fputs($items[0],"a\0b\nx");
+if ($n !== 5 || !fflush($streams["file"]) || !rewind($n === 5 ? $h : $alias)) { return 1; }
 $zero int = ftell($alias);
 $empty string = io_read_line($alias, 1);
 $first string = fgets($h);

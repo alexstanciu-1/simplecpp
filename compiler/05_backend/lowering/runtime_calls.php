@@ -318,8 +318,12 @@ trait Lowered_Runtime_Calls
 			if (self::native_handle($type) || $type instanceof type_nullable_json_parse_error) {
 				$conversion = $site instanceof ast_call_expression && $argument === $site->receiver && $argument->member_borrow !== null
 					? value_conversion::EXTRACT | value_conversion::identity : $site->conversion($i);
-				if (self::native_hash_literal($type, $argument) || (($type instanceof type_vector_float64 || $type instanceof type_vector_bool_t) && $argument instanceof ast_collection_expression) || self::native_extract($type, $argument, $conversion)
-					|| (self::native_handle($type) && !$fn->is_reference($slot) && ($argument instanceof ast_new_expression || ($argument instanceof ast_call_expression && $argument->reference_origin() === null)))) {
+				// Keep writable aliases intact. Non-place inputs (including collection reads)
+				// use the same prepared producer and conversion as a native local initializer.
+				$snapshot = !$fn->is_reference($slot) && self::native_handle($type)
+					&& !$argument instanceof ast_name_expression && !$argument instanceof ast_field_expression
+					&& !($argument instanceof ast_call_expression && $argument->reference_origin() !== null);
+				if ($snapshot || self::native_extract($type, $argument, $conversion)) {
 					$place = $this->opaque_slot($type);
 					$this->write_native_value($place, $type, $argument, $conversion);
 				} else {
