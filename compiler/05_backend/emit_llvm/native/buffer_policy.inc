@@ -2,6 +2,7 @@
 extern "C" {
 void BUFFER_NAME(write)(const sequence_layout* l, Header* b, uint64_t i, const void* src) { buffer_write(*l, *b, i, src); }
 void BUFFER_NAME(grow)(const sequence_layout* l, Header* b, uint64_t n) { buffer_grow(*l, *b, n); }
+void BUFFER_NAME(erase)(const sequence_layout* l, Header* b, uint64_t n) { buffer_erase(*l, *b, n); }
 void BUFFER_NAME(truncate)(const sequence_layout* l, Header* b, uint64_t n) { buffer_truncate(*l, *b, n); }
 void BUFFER_NAME(append)(const sequence_layout* l, Header* b, const void* p) { buffer_append(*l, *b, p); }
 void BUFFER_NAME(drop)(const sequence_layout* l, Header* b) noexcept { buffer_drop(*l, *b); }

@@ -5,6 +5,9 @@ void INLINE_OP(append)(const sequence_layout* l, size_t n, void* dst, const void
 void INLINE_OP(write)(const sequence_layout* l, size_t n, void* dst, uint64_t i, const void* src) {
     Access(*l,dst,n).write(i,src);
 }
+void INLINE_OP(erase)(const sequence_layout* l, size_t n, void* dst, uint64_t size) {
+    Access(*l,dst,n).erase(size);
+}
 void INLINE_OP(truncate)(const sequence_layout* l, size_t n, void* dst, uint64_t size) {
     Access(*l,dst,n).truncate(size);
 }

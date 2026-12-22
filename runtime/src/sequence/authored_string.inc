@@ -124,6 +124,17 @@ inline void buffer_truncate(const sequence_layout& l, basic_buffer_header<Count>
     buffer_shrink(l, b, static_cast<Count>(n));
 }
 template<class Count>
+inline void buffer_erase(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t i) {
+    if (i >= b.live) buffer_failure(1);
+    auto* first = b.data + i * l.width;
+    const auto suffix = b.live - i - 1;
+    if (suffix) {
+        if (l.shift_left) l.shift_left(&l, first, suffix);
+        else std::memmove(first, first + l.width, suffix * l.width);
+    }
+    buffer_shrink(l, b, b.live - 1);
+}
+template<class Count>
 inline void buffer_drop(const sequence_layout& l, basic_buffer_header<Count>& b) noexcept {
     buffer_shrink(l, b, 0);
     buffer_free(l, b.data);
@@ -421,6 +432,11 @@ struct inline_access {
     [[gnu::always_inline]] void write(uint64_t i, const void* src) const {
         auto h = view();
         buffer_write(l,h,i,src);
+    }
+    void erase(uint64_t n) const {
+        auto h = view();
+        buffer_erase(l,h,n);
+        publish(h);
     }
     void truncate(uint64_t n) const {
         auto h = view();

@@ -65,6 +65,11 @@ struct inline_access {
         auto h = view();
         buffer_write(l,h,i,src);
     }
+    void erase(uint64_t n) const {
+        auto h = view();
+        buffer_erase(l,h,n);
+        publish(h);
+    }
     void truncate(uint64_t n) const {
         auto h = view();
         buffer_truncate(l,h,n);

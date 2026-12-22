@@ -80,7 +80,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 		$element = $this->element_type;
 		$signature = match ($name) {
 			'capacity', 'initialized_count' => [[$this], $int],
-			'grow_to', 'truncate' => [[$this, $int], $void],
+			'grow_to', 'truncate', 'erase' => [[$this, $int], $void],
 			'construct_next' => [[$this, $element], $void],
 			'compare_range' => $element->scalar_kind() === value_kind::integer
 				&& $element->integer_value_bits() === 8 && !$element->integer_is_signed()

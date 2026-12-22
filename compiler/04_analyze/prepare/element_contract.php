@@ -179,7 +179,7 @@ final class Element_Contract
 			}
 			$append = $call->name === 'construct_next';
 			if (!$append && !$this->index($args[0], $receiver)) return false;
-			if (in_array($call->name, ['grow_to', 'truncate'], true)) return true;
+			if (in_array($call->name, ['grow_to', 'truncate', 'erase'], true)) return true;
 			$this->slot_access = true;
 			if ($this->record && !$this->record->require_slot($receiver->element_type, $this->binders)) return false;
 			if ($call->name === 'read_initialized') return true;

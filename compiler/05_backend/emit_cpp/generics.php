@@ -62,7 +62,7 @@ final class Cpp_Generics
 					'buffer_index' => "if (uint64_t($index) >= {$b}.live) scpp_ir::buffer_failure(1)",
 					'buffer_capacity' => "if (uint64_t($index) > $max) scpp_ir::buffer_failure(3)",
 					'reserve' => "$ref.grow($index)", 'clear' => "$ref.truncate(0)",
-					'truncate' => "$ref.truncate($index)", 'append' => "$ref.append($input)",
+					'erase' => "$ref.erase($index)", 'truncate' => "$ref.truncate($index)", 'append' => "$ref.append($input)",
 					'slot' => "auto* $slot = {$b}.data + uint64_t($index) * ($l).width",
 				};
 				return "    $op;\n";
@@ -75,6 +75,7 @@ final class Cpp_Generics
 				'buffer_capacity' => "if (uint64_t($index) > $max) scpp_ir::buffer_failure(3)",
 				'reserve' => "scpp_ir::buffer_grow($l, *$b, $index)",
 				'clear' => "scpp_ir::buffer_shrink($l, *$b, 0)",
+				'erase' => "scpp_ir::buffer_erase($l, *$b, $index)",
 				'truncate' => "scpp_ir::buffer_truncate($l, *$b, $index)",
 				'append' => "scpp_ir::buffer_append($l, *$b, $input)",
 				'slot' => "auto* $slot = {$b}->data + uint64_t($index) * ($l).width",

@@ -68,7 +68,7 @@ trait Scalar_Llvm_Function
 			$prefix = 'scpp_' . $this->inline_binding($wide);
 		}
 		$suffix = $wide ? '64' : '';
-		if ($compact && in_array($s->op, ['reserve', 'clear', 'truncate', 'append', 'replace', 'slot'], true)) {
+		if ($compact && in_array($s->op, ['reserve', 'clear', 'erase', 'truncate', 'append', 'replace', 'slot'], true)) {
 			$kind = str_starts_with($s->buffer, 'buffer_') ? substr($s->buffer, 7) : null;
 			$l = $kind !== null ? "@g_$s->buffer" : "%$s->buffer";
 			if ($s->op === 'slot') return self::slot_address("ptr $l", $base, "%{$s->slot->name}", $index, $id, $kind, $view ?: null);
@@ -122,7 +122,7 @@ trait Scalar_Llvm_Function
 			if ($n && $s->op === 'replace') return $flow->call("void @{$prefix}_write(ptr $l, i64 $n, ptr $base, i64 $index, ptr $input)", '', $actions);
 			if ($s->op === 'replace') return $flow->call("void @scpp_buffer{$suffix}_write(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);
 			$op = match ($s->op) {
-				'reserve' => 'grow', 'append' => 'append', default => 'truncate',
+				'erase' => 'erase', 'reserve' => 'grow', 'append' => 'append', default => 'truncate',
 			};
 			$arg = match ($s->op) {
 				'clear' => 'i64 0', 'append' => "ptr $input", default => "i64 $index",
