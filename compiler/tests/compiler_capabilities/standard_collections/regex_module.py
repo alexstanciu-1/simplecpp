@@ -49,6 +49,11 @@ def exercise_regex(client, sanitized, generated):
 
     client.build('regex', 'regex_match_named("/x/", "x");', modules=REGEX,
                  error='not published by installed module runtime-regex')
+    cells = Path(__file__).with_name('regex_cells.phs').read_text()
+    client.build('regex-cells', cells, error='requires module runtime-regex')
+    result, _, cell_links = check('regex-cells', cells, 'cells')
+    if sanitized:
+        client.sanitize(result, cell_links, sanitized, 'cells')
     rows, _, row_links = check('regex-rows', Path(__file__).with_name('regex_rows.phs').read_text(), 'ok')
     if sanitized:
         client.sanitize(rows, row_links, sanitized, 'ok')

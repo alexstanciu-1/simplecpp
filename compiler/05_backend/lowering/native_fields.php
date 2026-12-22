@@ -47,7 +47,9 @@ trait Lowered_Native_Fields
 			return new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
 				[new lowered_runtime_argument($from->type, $from)], $out, adapter: new lowered_native_adapter($recipe));
 		}
-		if ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
+		if ($type instanceof native_snapshot_value && $source instanceof ast_index_expression && $source->collection_call) {
+			$from = $this->native_snapshot($type, $source->collection_call, value_conversion::identity);
+		} elseif ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
 			$from = $this->opaque_slot($type);
 			$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $from);
 		} else $from = $this->reference($source);
