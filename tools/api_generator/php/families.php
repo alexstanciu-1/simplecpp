@@ -176,7 +176,7 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     if ($m === null) {
         return;
     }
-    fields($m, ['access_contracts', 'type', 'source_type', 'count_type', 'construction', 'null_pointer', 'text_casts', 'operations', 'provider', 'library_provider', 'functions', 'trim_defaults', 'search_policy_provider', 'search_offsets', 'explicit_formatters', 'index_read', 'index_write', 'transfer_assignment', 'lifetime']);
+    fields($m, ['access_contracts', 'type', 'source_type', 'count_type', 'construction', 'null_pointer', 'text_casts', 'operations', 'provider', 'library_provider', 'functions', 'trim_defaults', 'search_policy_provider', 'search_offsets', 'explicit_formatters', 'index_read', 'index_write', 'private_observation', 'transfer_assignment', 'lifetime']);
     $transfer = privateValueTransfer($m);
     literals($m, ['type' => 'string', 'source_type' => 'string', 'construction' => 'explicit', 'null_pointer' => 'reject']);
     $count = textValue(at($m, 'count_type'));
@@ -509,6 +509,10 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     $plan['string_library'] = ['provider' => $libraryProvider, 'requires' => $libraryRequires];
     $plan['string'] = ['provider' => $provider, 'requires' => $requirements, 'name' => 'string', 'count_type' => $count, 'count_representation' => $countRepresentation, 'header' => $header, 'storage' => $abi, 'operations' => $operations, 'methods' => $methods, 'construction' => [['arguments' => ['const char*'], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true], ['arguments' => ['const char*', $countRepresentation], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true]]];
     if ($transfer) $plan['string']['transfer_assignment'] = true;
+    if (property_exists($m, 'private_observation')) {
+        literals($m, ['private_observation' => 'elide_copy']);
+        $plan['string']['private_observation'] = true;
+    }
 }
 
 /** Resolve the batch result request before the sequence provider publishes its specializations. */

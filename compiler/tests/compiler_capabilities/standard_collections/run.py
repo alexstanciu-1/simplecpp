@@ -204,6 +204,33 @@ class Client:
         print(self.name, 'sanitized', flush=True)
 
 
+def observation_edits(client, symbols):
+    """Check that changing the body withdraws the projection and recovery restores it."""
+    at = next(symbol for symbol, method in symbols.items() if method == 'RuntimeVector::at')
+    for flavor, prefix, mutation in [
+        ('cpp', 'vector<string> v=["a"]; int n=0;', 'v->clear();'),
+        ('js', 'let v:vector<string> = ["a"]; let n:int=0;', 'v.clear();'),
+        ('py', 'v: vector<string> = ["a"]\nn: int = 0\n', 'v.clear()\n    '),
+    ]:
+        body = ('for word in v:\n    @if word == "a":\n        n += 1\nif n != 1:\n    return 1\nreturn 0\n' if flavor == 'py'
+                else 'foreach(v as word){@if(word=="a"){n+=1;}} echo n;return 0;')
+        label = 'observation-' + flavor
+        read = prefix + body.replace('@', '')
+        changed = prefix + body.replace('@', mutation)
+        for case, source in [(label, read), (label, changed), (label+'-clean', changed),
+                             (label, None), (label, read), (label+'-fresh', read)]:
+            if source is None:
+                client.build(case, read.replace('word ==', 'missing ==').replace('word==', 'missing=='),
+                             error='missing', suffix=flavor)
+                continue
+            out, _, _ = client.build(case, source, suffix=flavor)
+            execute(out / 'bin/program', '' if flavor == 'py' else '1')
+            text = '\n'.join(p.read_text() for p in (out / 'gen').rglob('*') if p.suffix in ('.cpp', '.ll'))
+            access = re.search(r'^[ \t]*(?:(?:invoke|call) void @)?' + re.escape(at) + r'\(', text, re.M)
+            assert bool(access) == (source == changed), (case, source)
+        print(client.name, flavor, 'observation edit and recovery passed', flush=True)
+
+
 def exercise(client, symbols, sanitized):
     source = (TESTS / 'main.phs').read_text()
     out, paths = client.incremental(source, '101ok')
@@ -220,11 +247,24 @@ def exercise(client, symbols, sanitized):
     for label, code, expected, failure in [
         ('foreach', (TESTS / 'foreach.phs').read_text(), 'ok', False),
         ('foreach-bounds', '$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; '
-         'foreach ($v as $word) {echo (int)$word[strlen($word)];}', 'sequence_index_out_of_range', True),
+         'foreach ($v as $word) {$bad = (int)$word[strlen($word)];}', 'text index', True),
     ]:
         bundle, _, links = client.check(label, code, expected, failure=failure)
         if sanitized:
             client.sanitize(bundle, links, sanitized, expected, failure=failure)
+    if client.name in ('cpp-cpp', 'llvm-llvm'):
+        observation_edits(client, symbols)
+        read = ('$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; $n=0; '
+                'foreach ($v as $word) { $n+=strlen($word); } echo $n;')
+        changed = read.replace('$n+=', '$v->clear(); $n+=')
+        client.check('observe', read, '26')
+        client.check('observe', changed, '26')
+        client.check('observe-clean', changed, '26')
+        client.build('observe', read.replace('strlen($word)', 'missing($word)'), error='missing')
+        client.check('observe', read, '26')
+        client.check('observe-clean-read', read, '26')
+        client.build('consume-loop', read.replace('$n+=strlen($word)', '$tmp=move($word)'),
+                     error='Move requires an unborrowed')
     for flavor, code in [
         ('cpp', 'vector<int> v=[1,2];v->compact();hash<int,int> h=[1=>2];h[]=v[1];echo h[2];return 0;'),
         ('js', 'let v:vector<int> = [1,2];v.compact();let h:hash<int,int> = [1=>2];h[]=v[1];echo h[2];return 0;'),
@@ -313,6 +353,7 @@ def main():
     (consumer / 'app').mkdir()
     for mode in TARGETS:
         published = package(work, mode, False, args.reuse)
+        run('php', TESTS / 'observation.php', published.parent, trial / ('proof-' + mode))
         pkg = trial / 'installed' / published.name
         shutil.copytree(published, pkg)
         assert not list(pkg.rglob('*.phs'))

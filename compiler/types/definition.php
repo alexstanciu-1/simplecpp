@@ -1717,7 +1717,7 @@ abstract class type_definition
 		return false;
 	}
 
-	/** Only private backing-storage allocation failure may be lost by skipping this collection copy. */
+	/** Only private backing-storage allocation failure may be lost by skipping this value copy. */
 	public function private_copy_allocation_only(): bool
 	{
 		return false;

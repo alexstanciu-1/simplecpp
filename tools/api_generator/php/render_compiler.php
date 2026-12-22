@@ -594,6 +594,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $indexInterface .= compilerAccessInterfaces($metadata->string, isset($runtime['string_index_read']));
             $methods .= "\n" . readFile(__DIR__ . '/../templates/strings/string_cardinality.php.tpl');
         }
+        if ($identity === 'string' && ($runtime['string']['private_observation'] ?? false)) {
+            $methods .= "\n\tpublic function private_copy_allocation_only(): bool { return true; }\n";
+        }
         if ($identity === 'string' && ($runtime['string']['transfer_assignment'] ?? false)) {
             $indexInterface .= $indexInterface === '' ? ' implements private_value_transfer_type' : ', private_value_transfer_type';
         }

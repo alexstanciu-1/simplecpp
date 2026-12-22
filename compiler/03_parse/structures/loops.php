@@ -136,6 +136,14 @@ final class ast_collection_position extends ast_expression
 	}
 }
 
+/** Physical delivery for one iteration. Value admission remains independent of borrowing. */
+enum iteration_delivery
+{
+	case owned;
+	case borrowed_read;
+	case borrowed_write;
+}
+
 /** Traversal owns its source, produced bindings and braced body. */
 final class ast_foreach_statement extends ast_repeating_statement
 {
@@ -148,6 +156,9 @@ final class ast_foreach_statement extends ast_repeating_statement
 	public private(set) scope $scope;
 
 	/** PREP FACTS */
+	/** Prepared after the body has been checked. */
+	public private(set) iteration_delivery $mode = iteration_delivery::owned;
+
 	/** Prepared fact: count, value and optional key calls for a static collection. */
 	public private(set) ?ast_collection_call $limit_call = null;
 	/** Prepared fact: value observation for the current position. */
@@ -181,10 +192,17 @@ final class ast_foreach_statement extends ast_repeating_statement
 	/** METHODS */
 	public function traversal(?ast_collection_call $limit, ?ast_collection_call $item, ?ast_collection_call $key): void
 	{
+		$this->mode = $this->value instanceof ast_writable_element ? iteration_delivery::borrowed_write : iteration_delivery::owned;
 		$this->limit_call = $limit;
 		$this->item_call = $item;
 		$this->key_call = $key;
 		$this->delivery = null;
+	}
+
+	/** Retain the checked value contract and observe the slot for this visit only. */
+	public function borrow_read(): void
+	{
+		$this->mode = iteration_delivery::borrowed_read;
 	}
 
 	/** Reuse the normal assignment contract for an owned iteration value. */

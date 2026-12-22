@@ -583,6 +583,7 @@
   "string": {
     "lifetime": {"destruction": "native_destructor", "llvm_drop_binding": "scpp_string_drop"},
     "transfer_assignment": "private_value_nothrow",
+    "private_observation": "elide_copy",
     "search_policy_provider": "str.search_policy",
     "search_offsets": {"php": "signed_offset", "js": "clamp", "cpp": "nonnegative"},
     "trim_defaults": {"php": "php_space", "js": "ascii_space", "cpp": "ascii_space"},

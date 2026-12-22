@@ -1176,7 +1176,7 @@ trait Lowered_Collections
 			if ($s->key && $s->key_call) $this->iteration_result($s->key, $s->key_call);
 			elseif ($s->key) $this->initialize($s->key, $index);
 			$id = spl_object_id($s->value);
-			if ($s->value instanceof ast_writable_element) {
+			if ($s->mode !== iteration_delivery::owned) {
 				$slot = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list');
 				if ($s->value->type_def() instanceof nullable_record_type_definition) $this->optional_records[$id] = $this->optional_record_parts($slot);
 				else $this->locals[$id] = $slot;

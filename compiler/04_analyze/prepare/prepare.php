@@ -1337,6 +1337,7 @@ final class Preparation
 			}
 			try {
 				$completion = $this->sequence($statement->body->statements, $source, $target, $function);
+				if ($projected && $statement->item_call && Iteration_Observation::eligible($statement)) $statement->borrow_read();
 			}
 			finally {
 				if ($collection !== null) $this->iterated_collections = $outer_collections;
