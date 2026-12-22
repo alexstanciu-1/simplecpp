@@ -1,0 +1,132 @@
+// G4.0 works on byte strings. Each invocation owns and releases its results.
+function count_commas(const string &$input):int {
+    $count = 0;
+    for ($i = 0; $i < strlen($input); ++$i) {
+        if ((int)$input[$i] === 44) { ++$count; }
+    }
+    return $count;
+}
+
+function field_checksum(const vector<string> &$fields):int {
+    $sum = count($fields);
+    foreach ($fields as $field) {
+        $size = strlen($field);
+        $sum += $size;
+        if ($size > 0) { $sum += (int)$field[0]; }
+    }
+    return $sum;
+}
+
+function split_fields(const string &$input):int {
+    $fields vector<string> = [];
+    $field string = "";
+    $n = strlen($input);
+    for ($i = 0; $i < $n; ++$i) {
+        $ch = $input[$i];
+        if ((int)$ch === 44) {
+            $fields[] = $field;
+            $field = "";
+        } else {
+            $field .= " ";
+            $field[strlen($field) - 1] = $ch;
+        }
+    }
+    $fields[] = $field;
+    return field_checksum($fields);
+}
+
+function join_fields(const string &$input):int {
+    $fields vector<string> = [];
+    for ($i = 0; $i < 16; ++$i) { $fields[] = $input; }
+    $out string = "";
+    $first = true;
+    foreach ($fields as $field) {
+        if (!$first) { $out .= ","; }
+        $out .= $field;
+        $first = false;
+    }
+    $n = strlen($out);
+    if ($n === 0) { return 0; }
+    return $n + (int)$out[$n - 1];
+}
+
+// One valid CSV record. Commas in quoted fields and doubled quotes are data.
+function csv_fields(const string &$input):int {
+    $fields vector<string> = [];
+    $field string = "";
+    $quoted = false;
+    $n = strlen($input);
+    for ($i = 0; $i < $n; ++$i) {
+        $ch = $input[$i];
+        if ((int)$ch === 34) {
+            if ($quoted && $i + 1 < $n && (int)$input[$i + 1] === 34) {
+                ++$i;
+            } else {
+                $quoted = !$quoted;
+                continue;
+            }
+        } else if (!$quoted && (int)$ch === 44) {
+            $fields[] = $field;
+            $field = "";
+            continue;
+        }
+        $field .= " ";
+        $field[strlen($field) - 1] = $ch;
+    }
+    $fields[] = $field;
+    return field_checksum($fields);
+}
+
+function parse_decimal(const string &$input):int {
+    $n = strlen($input);
+    if ($n === 0) { return -1; }
+    $value = 0;
+    for ($i = 0; $i < $n; ++$i) {
+        $digit = (int)$input[$i] - 48;
+        if ($digit < 0 || $digit > 9) { return -1; }
+        if ($value > 922337203685477580 || ($value === 922337203685477580 && $digit > 7)) {
+            return -1;
+        }
+        $value = $value * 10 + $digit;
+    }
+    return $value;
+}
+
+function frequencies(const string &$input):int {
+    $counts hash<int,int> = [];
+    $n = strlen($input);
+    for ($i = 0; $i < $n; ++$i) {
+        $key = (int)$input[$i];
+        $counts[$key] = ($counts[$key] ?? 0) + 1;
+    }
+    $sum = 0;
+    foreach ($counts as $frequency) { $sum += $frequency * $frequency; }
+    return $sum;
+}
+
+// Same split and delivery as B, using a single checked byte range per field.
+function split_ranges(const string &$input):int {
+    $fields vector<string> = [];
+    $start = 0;
+    $n = strlen($input);
+    for ($i = 0; $i < $n; ++$i) {
+        if ((int)$input[$i] === 44) {
+            $fields[] = string_byte_slice($input, $start, $i - $start);
+            $start = $i + 1;
+        }
+    }
+    $fields[] = string_byte_slice($input, $start, $n - $start);
+    return field_checksum($fields);
+}
+
+function workload(int $kind, const string &$input):int {
+    if ($kind === 1) { return count_commas($input); }
+    if ($kind === 2) { return split_fields($input); }
+    if ($kind === 3) { return join_fields($input); }
+    if ($kind === 4) { return csv_fields($input); }
+    if ($kind === 5) { return parse_decimal($input); }
+    if ($kind === 6) { return frequencies($input); }
+    if ($kind === 7) { return strlen($input); }
+    if ($kind === 8) { return split_ranges($input); }
+    return -1;
+}
