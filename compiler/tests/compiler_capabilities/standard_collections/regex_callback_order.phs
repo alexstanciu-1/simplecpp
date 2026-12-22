@@ -1,0 +1,53 @@
+// Adapted from the ordered callback cases in compiler/tests/regex_native.py.
+class Trace {
+    public static string $log = "";
+    public static int $count = 0;
+}
+function step(mixed $row): string {
+    $word string = (string)$row[0];
+    Trace::$log .= $word;
+    if ((string)$row[1] === "a") return "b" . (string)$row[2];
+    return "c" . (string)$row[2];
+}
+function stop(mixed $row): string {
+    $word string = (string)$row[0];
+    Trace::$log .= $word;
+    if ($word === "b") {
+        Trace::$count = 707;
+        throw new Exception("stop");
+    }
+    return $word;
+}
+$items vector<string> = ["a1a1","miss","a2"];
+$out vector<string> = [];
+$callback function<string(mixed)> = step(...);
+$n int = 1;
+$rules hash<function<string(mixed)>,string> = ["/(a)(.)/" => $callback, "/(b)(.)/" => $callback];
+take($out,$ok) = preg_replace_callback_array($rules,$items,$n,$n);
+if (!$ok || Trace::$log !== "a1a2b1b2" || $n !== 4 || $out[0] !== "c1a1" || $out[1] !== "miss" || $out[2] !== "c2") return 1;
+Trace::$log = "";
+$map hash<string,int> = [9 => "/(a)(.)/", 3 => "/(b)(.)/"];
+take($out,$ok) = preg_replace_callback($map, $callback, $items, 1, $n);
+if (!$ok || Trace::$log !== "a1b1a2b2" || $n !== 4 || $out[0] !== "c1a1" || $out[2] !== "c2") return 2;
+Trace::$log = "";
+$named hash<string,string> = ["z" => "/(a)(.)/", "a" => "/(b)(.)/"];
+take($out,$ok) = preg_replace_callback($named, $callback, $items, 1, $n);
+if (!$ok || Trace::$log !== "a1b1a2b2" || $n !== 4 || $out[0] !== "c1a1" || $out[2] !== "c2") return 3;
+Trace::$log = "";
+$caught = false;
+$n = 99;
+Trace::$count = 0;
+$items = ["a","b","c"];
+try {
+    take($out,$ok) = preg_replace_callback("/./",stop(...),$items,-1,$n);
+} catch(Exception $e) { $caught = $e->get_message() === "stop"; }
+if (!$caught || $n !== 2 || Trace::$count !== 707 || Trace::$log !== "ab" || $out[0] !== "c1a1") return 4;
+Trace::$log = "";
+$caught = false;
+$n = 99;
+Trace::$count = 0;
+try {
+    take($out,$ok) = preg_replace_callback_array(["/./" => stop(...)],$items,-1,$n);
+} catch(Exception $e) { $caught = $e->get_message() === "stop"; }
+if (!$caught || $n !== 99 || Trace::$count !== 707 || Trace::$log !== "ab" || $out[0] !== "c1a1") return 5;
+echo "ok";
