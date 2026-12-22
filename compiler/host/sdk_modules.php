@@ -22,6 +22,17 @@ final class Sdk_Modules
 		if (!$keys || !preg_match('/^[a-z][a-z0-9_]*$/D', $alias)) throw new \RuntimeException('Invalid SDK module name or profile');
 		$bindings = [];
 		foreach ($keys as $key) {
+			if (is_string($key) && str_starts_with($key, 'field:')) {
+				[, $name, $field] = array_pad(explode(':', $key, 3), 3, '');
+				$type = type_registry::resolve($name);
+				if (!isset($bindings["type:$name"]) || !$type instanceof runtime_field_type
+					|| $type->runtime_field($field) !== type_vector_string::instance()) {
+					throw new \RuntimeException("Incompatible SDK collection field for $alias");
+				}
+				$bindings[$key] = ['owner'=>$name, 'field'=>$field, 'slot'=>'string',
+					'symbol'=>'scpp_field_' . strlen($name) . "_{$name}_$field"];
+				continue;
+			}
 			if (is_string($key) && str_starts_with($key, 'type:')) {
 				$name = substr($key, 5);
 				$type = type_registry::resolve($name);

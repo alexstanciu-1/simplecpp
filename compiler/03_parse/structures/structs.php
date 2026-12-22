@@ -588,6 +588,8 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	/** PREP FACTS */
 	/** Prepared fact: destination for a named dynamic store, cleared on incremental reset. */
 	public ?ast_storage_root $key_write_root = null;
+	/** Prepared fact: native field copy-out selected by the installed module. */
+	public private(set) ?string $collection_output = null;
 	/** Prepared fact: nominal base used for layout projection. */
 	public private(set) ?record_type_definition $field_record = null;
 	/** Prepared fact: storage route for the nominal field. */
@@ -613,6 +615,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 		parent::reset_preparation();
 		$this->key_write_root = null;
 		$this->field_record = null;
+		$this->collection_output = null;
 		$this->field_access = null;
 		$this->write_selection = null;
 		$this->call_borrow = false;
@@ -646,8 +649,9 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 			&& !($this->receiver->member_type() instanceof runtime_field_type);
 	}
 
-	public function settle_field(type_definition $type): void
+	public function settle_field(type_definition $type, ?string $output = null): void
 	{
+		$this->collection_output = $output;
 		$this->settle_value($type, null);
 	}
 

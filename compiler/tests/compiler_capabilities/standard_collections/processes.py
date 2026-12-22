@@ -1,5 +1,6 @@
 """Installed process provider with projected, read-only argument lists. Run with WORK [--sanitize]."""
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 
@@ -7,7 +8,24 @@ from fields import clients
 from run import ROOT, execute
 
 PROCESS = ('process',)
-BASE = (ROOT / 'compiler/tests/fixtures/lowered_ir/process_module/main.phs').read_text().split('class FragmentHolder')[0]
+FIXTURE = (ROOT / 'compiler/tests/fixtures/lowered_ir/process_module/main.phs').read_text()
+BASE, HOLDER, TAIL = FIXTURE.partition('class FragmentHolder')
+FRAGMENTS = (HOLDER + TAIL).replace('/proc/self/cwd/fixture-php', shutil.which('php')).replace(
+    'worker.php', str(ROOT / 'compiler/host/fragment_worker.php')).replace('fragment_close($second);', '''
+$copy = $good;
+$other = $copy->parameters;
+$other[0] = "changed";
+$other[] = "another";
+$empty = $bad->parameters;
+if (count($other) !== 3 || count($empty) !== 0 || count($copy->parameters) !== 2) { return 61; }
+$again = fragment_parse($second, 0, 0)->parameters;
+if ($again[0] !== "a" || $again[1] !== "b") { return 62; }
+$long = fragment_register($session, "name.model", "fn(long_parameter_name_requiring_storage) { return 1; }");
+$full = fragment_parse($session, $long, 0);
+$list = $full->parameters;
+if ($list[0] !== "long_parameter_name_requiring_storage") { return 63; }
+fragment_close($second);
+''')
 CHANNEL = r'''
 function change(vector<string> &$args): string {
     $args[0] = "changed";
@@ -37,7 +55,7 @@ def main():
     trial = Path(tempfile.mkdtemp(prefix='processes-', dir=work))
     print('Processes trial', trial, flush=True)
     for client, sanitized in clients(work, trial):
-        for label, src, expected in [('process', BASE, 'A\0B|a b;*|problem|127'), ('channel', CHANNEL, 'ok')]:
+        for label, src, expected in [('process', BASE, 'A\0B|a b;*|problem|127'), ('channel', CHANNEL, 'ok'), ('fragments', FRAGMENTS, '')]:
             out, _, paths = client.build(label, src, modules=PROCESS)
             assert paths.count(client.pkg / 'modules/process/provider.a') == 1
             execute(out / 'bin/program', expected)
@@ -48,11 +66,13 @@ def main():
         failure = '$child process_handle = process_start("/missing/scpp-program", [], "", 0); echo "unreachable";'
         out, _, _ = client.build('failed-extraction', failure, modules=PROCESS)
         execute(out / 'bin/program', 'carrier_no_value', failure=True)
-        client.build('closed', 'fragment_open("unused","unused");', modules=PROCESS,
-                     error='not published by installed module runtime-process')
-        client.build('closed', '$session fragment_session;', modules=PROCESS, error='runtime-process')
+        client.build('closed', 'fragment_open("unused","unused");', error='requires module runtime-process')
+        client.build('closed', '$session fragment_session;', error='runtime-process')
         client.build('closed', '$c = new process_channel("/bin/true", [], "");', error='runtime-process')
-        print(client.name, 'process launch, results, constructor and channel passed', flush=True)
+        for write in ('$f->parameters[0] = "x";', '$f->parameters[]="x";', '$f->parameters->clear();'):
+            client.build('closed', 'function fail(function_fragment $f):void {' + write + '}', modules=PROCESS,
+                         error='Runtime properties are read-only')
+        print(client.name, 'process launch, results, constructor, channel and fragment fields passed', flush=True)
 
 
 if __name__ == '__main__':

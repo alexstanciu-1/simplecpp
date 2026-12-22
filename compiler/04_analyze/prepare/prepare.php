@@ -2818,7 +2818,11 @@ final class Preparation
 			if ($type instanceof runtime_field_type) {
 				$field = $type->runtime_field($syntax->field);
 				if ($field === null || ($type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php)) throw $syntax->unknown_field($type);
-				$syntax->settle_field($field);
+				$availability = $syntax->root()->type_availability;
+				if ($field instanceof vector_type_definition && $availability->standard_collections) {
+					$output = $availability->collection_fields[$type->name][$syntax->field] ?? throw $syntax->unknown_field($type);
+					$syntax->settle_field($this->runtime_collection($field, $syntax), $output);
+				} else $syntax->settle_field($field);
 				return;
 			}
 			if ($type instanceof type_segment_range) {

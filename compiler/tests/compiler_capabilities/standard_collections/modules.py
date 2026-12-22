@@ -158,6 +158,11 @@ def verify_profile(client):
     if 'numeric' in api['modules']:
         api['modules']['numeric']['type:uint64']['value_bits'] = 32
         reject(api, 'Incompatible SDK module profile')
+    api = json.loads(profile)
+    if 'process' in api['modules']:
+        field = api['modules']['process']['field:function_fragment:parameters']
+        field['symbol'] = 'another_copy_out'
+        reject(api, 'Incompatible SDK module profile')
     for options, message in [({'path': '../../foreign'}, 'SDK dependency conflict'),
                              ({'modules': ['missing']}, 'Missing SDK requirement')]:
         manifest = json.loads((client.pkg / 'filesystem.module.json').read_text())
@@ -282,8 +287,8 @@ echo "ok";
         memory = ('if (memory_get_usage() <= 0 || memory_get_peak_usage(true) <= 0 || '
                   'memory_get_usage(false) <= 0 || memory_get_peak_usage() <= 0) { return 7; }')
         client.build('memory', memory, modules=FS, error='requires module runtime-process')
-        client.build('memory', 'fragment_open("unused","unused");', modules=('process',),
-                     error='not published by installed module runtime-process')
+        client.build('memory', 'fragment_open("unused","unused");', modules=FS,
+                     error='requires module runtime-process')
         out, _, links = client.build('memory', memory + SOURCE, modules=(*FS, 'process', 'process'))
         assert links.count(archive) == 1 and links.count(client.pkg / 'modules/process/provider.a') == 1
         execute(out / 'bin/program', 'def')

@@ -48,7 +48,7 @@ trait Scalar_Expressions
 			return $this->function->field($this->range_place($argument->receiver), $argument->field);
 		}
 		if ($argument instanceof ast_this_expression) return $this->receiver ?? Scalar_Lowering::unsupported($argument);
-		if ($argument instanceof ast_field_expression && $argument->field_access !== null) return $this->record_field_place($argument);
+		if ($argument instanceof ast_field_expression && ($argument->field_access !== null || $argument->collection_output !== null)) return $this->record_field_place($argument);
 		if ($argument instanceof ast_name_expression && ($global = $argument->declaration()) instanceof ast_global_declaration) {
 			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
 			$name = 'g_' . Lowered_Declarations::symbol($global->name());
@@ -83,6 +83,12 @@ trait Scalar_Expressions
 	/** Project the same declared slot from inline storage or a checked owner. */
 	private function record_field_place(ast_field_expression $field, bool $retain_shared = false): scalar_place
 	{
+		if ($field->collection_output !== null) {
+			$slot = $this->record_slot($field->type_def());
+			$this->function->instructions[] = $this->native_field($field, $slot);
+			$this->complete_record($field->type_def(), $slot);
+			return $slot;
+		}
 		$receiver = $field->receiver;
 		$access = $field->field_access;
 		if ($access === record_access::checked_inline) {

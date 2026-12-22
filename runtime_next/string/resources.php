@@ -38,6 +38,30 @@ function sdk_resource_files(array $plan, string $alias, array $types, array $ope
     }
     $plan['resource_modules'] = [$alias=>$catalog];
     $files = [];
-    \Scpp\Api\renderResourceModules($plan, $files, literalFailure: 'scpp_boot::raise');
+    // Embedded lists stay private to the module. Only the checked compact copy crosses into user code.
+    $projections = '';
+    foreach (array_keys($selected) as $name) {
+        foreach ($plan['resource_types'][$name]['fields'] ?? [] as $field => $storage) {
+            if ($storage !== 'vector_string') continue;
+            $key = "field:$name:$field";
+            $keys[] = $key;
+            $symbol = Sdk_Modules::profile($alias, ["type:$name", $key])[$key]['symbol'];
+            $projections .= lowered_layout::storage_checks($name) . <<<CPP
+extern "C" void $symbol(void* output, const void* input) {
+    const auto& values = static_cast<const scpp::$name*>(input)->$field;
+    scpp::sdk_detail::string_rows rows;
+    rows.reserve(values.size());
+    for (const auto& value : values) rows.append(value);
+    rows.replace(output);
+}
+
+CPP;
+        }
+    }
+    \Scpp\Api\renderResourceModules($plan, $files, literalFailure: 'scpp_boot::raise',
+        fieldStorage: ['vector_string'=>['std::vector<string>', 'vector']]);
+    if ($projections !== '') {
+        $files["private/{$alias}_values.hpp"] .= "#include \"string_list.hpp\"\n" . $projections;
+    }
     return [$files, $keys];
 }

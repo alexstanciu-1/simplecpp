@@ -168,7 +168,7 @@ function resourceNamespace(string $module): string {
     return in_array($module, ['mysqli','webview'], true) ? $module . '_api' : $module;
 }
 
-function renderResourceModules(array $plan, array &$files, ?string $literalFailure = null): void {
+function renderResourceModules(array $plan, array &$files, ?string $literalFailure = null, array $fieldStorage = []): void {
     foreach ($plan['resource_modules'] ?? [] as $module => $catalog) {
         $bridge = $defs = BANNER;
         foreach ($catalog['types'] as $name => $header) {
@@ -182,6 +182,12 @@ function renderResourceModules(array $plan, array &$files, ?string $literalFailu
                 $decl = '';
                 $includes = [];
                 foreach ($plan['resource_types'][$name]['fields'] as $field => $id) {
+                    if (isset($fieldStorage[$id])) {
+                        [$storage, $include] = $fieldStorage[$id];
+                        $includes[$include] = true;
+                        $decl .= "    $storage $field{};\n";
+                        continue;
+                    }
                     $export = moduleFunctionTypeExport($plan, $id);
                     $includes[providerHeader($plan['submodules'], $export['provider'])] = true;
                     $decl .= "    $id $field{};\n";

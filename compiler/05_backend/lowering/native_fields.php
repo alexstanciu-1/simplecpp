@@ -26,6 +26,12 @@ trait Lowered_Native_Fields
 	{
 		$source = $field->receiver;
 		$type = $source->member_type();
+		if ($field->collection_output !== null) {
+			$from = $source instanceof ast_call_expression ? $this->native_snapshot($type, $source, value_conversion::identity)
+				: $this->reference($source);
+			return new lowered_runtime_call($field->collection_output, '', [new lowered_runtime_argument($from->type, $from)],
+				$this->collection_prefix($out), native_access::output_slot);
+		}
 		if (($property = self::property_binding($field)) !== null) {
 			if ($source->member_borrow !== null || $source instanceof ast_call_expression || $source instanceof ast_new_expression) {
 				$from = $this->opaque_slot($type);

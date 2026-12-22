@@ -21,6 +21,8 @@ final class type_availability
 	public private(set) array $position_index_keys = type_registry::POSITION_INDEX_KEYS;
 	/** @var array<string,string> Qualified output-slot symbols indexed by source binding. */
 	public private(set) array $collection_io = [];
+	/** @var array<string,array<string,string>> Copy-out symbols for native fields returning standard collections. */
+	public private(set) array $collection_fields = [];
 	/** @var array<string,array<string,list<string|int>>> Source-visible operations from the selected profile. */
 	public private(set) array $collection_methods = [];
 	/** @var array<string,array<string,string>> */
@@ -113,6 +115,7 @@ final class type_availability
 		$this->partial_modules[$name] = [];
 		foreach ($profile as $signature) {
 			if (isset($signature['type'])) $this->partial_types[$name][$signature['type']] = true;
+			elseif (isset($signature['field'])) $this->collection_fields[$signature['owner']][$signature['field']] = $signature['symbol'];
 			elseif (isset($signature['constant'])) $this->partial_constants[$name][$signature['constant']] = true;
 			elseif (isset($signature['structural'])) $this->partial_structural[$name][$signature['structural']] = true;
 			elseif (isset($signature['overload'])) {

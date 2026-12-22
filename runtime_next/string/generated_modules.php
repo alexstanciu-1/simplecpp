@@ -42,7 +42,9 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
             $sources, $manifest['dependencies']['runtime']['modules'], ['-DHAVE_STRTOLL=1']);
     }
     if (isset($plan['resource_modules']['process'])) {
-        [$files, $keys] = sdk_resource_files($plan, 'process', ['process_channel', 'process_handle', 'process_output'], [
+        [$files, $keys] = sdk_resource_files($plan, 'process', ['process_channel', 'process_handle', 'process_output',
+            'fragment_session', 'function_fragment'], [
+            'fragment_open', 'fragment_register', 'fragment_parse', 'fragment_close',
             'channel_renew', 'channel_step', 'channel_close', 'resident_bytes', 'peak_resident_bytes',
             'shell_exec', 'poll', 'wait', 'stop', 'collect', 'close',
         ]);
@@ -56,6 +58,7 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
 #include <scpp/process/result_process_handle.hpp>
 #include <process/operations.inc>
 #include <process/channel.hpp>
+#include <process/fragment_client.hpp>
 #include "process_values.hpp"
 #include "process.inc"
 CPP;
