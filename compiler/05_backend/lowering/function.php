@@ -419,6 +419,10 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			$plain_local = $statement::class === ast_local_declaration::class || $statement instanceof ast_assignment_snapshot;
+			if ($plain_local && $statement->type_def() instanceof runtime_byte_view) {
+				$this->locals[spl_object_id($statement)] = $this->call($statement->initializer);
+				continue;
+			}
 			if ($statement === $this->byte_view_length) {
 				$field = $statement->initializer->arguments[0];
 				$this->byte_view = $this->function->define(scalar_opcode::byte_view, [$this->reference($field)]);

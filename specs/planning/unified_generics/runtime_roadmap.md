@@ -34,7 +34,7 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 
 [G4.0 runtime feasibility](runtime_g40.md) compares six algorithm patterns and selective optimizer visibility.
 
-[G4.1 audit](runtime_g41_audit.md) precedes the G4.H provider comparison. Keep the existing distribution until the G4 switch gates pass.
+[G4.1 audit](runtime_g41_audit.md) and [results](runtime_g41_results.md) precede the G4.H provider comparison. Keep the existing distribution until the G4 switch gates pass.
 
 ## Runtime implementation responsibilities
 

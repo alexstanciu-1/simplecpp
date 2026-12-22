@@ -87,7 +87,7 @@ $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
-foreach (Installed_Sdk::files($collections, (bool)$symbols) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];

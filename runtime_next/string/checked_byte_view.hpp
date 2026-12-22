@@ -1,4 +1,5 @@
 #pragma once
+#include "../../boot.hpp"
 #include <scpp/string.hpp>
 
 namespace scpp::detail {
@@ -8,7 +9,7 @@ class checked_byte_view final {
     const char* const bytes_;
     const int64_t size_;
     checked_byte_view(const char* bytes, int64_t size) noexcept : bytes_(bytes), size_(size) {}
-    [[noreturn]] static void invalid_index() { throw std::out_of_range("sequence_index_out_of_range"); }
+    [[noreturn]] static void invalid_index() { scpp_ir::buffer_failure(4); }
 public:
     checked_byte_view(const checked_byte_view&) = delete;
     const char* data() const noexcept { return bytes_; }

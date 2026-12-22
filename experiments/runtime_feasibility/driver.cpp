@@ -1,4 +1,7 @@
 #include <scpp/string.hpp>
+#ifdef TEST_VIEWS
+#include <boot.hpp>
+#endif
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -65,8 +68,16 @@ int main() {
     source += ",more";
     const scpp::string input(source.data(), source.size());
     for (int i=0;i<100;++i) {
+#ifdef TEST_VIEWS
+        for (int kind=10;kind<=13;++kind) {
+            try { RUN(kind,input); std::abort(); }
+            catch (const scpp_boot::failure&) {}
+        }
+        if (RUN(14,scpp::string("\0\xff",2))!=255 || RUN(14,scpp::string())!=0) std::abort();
+#else
         try { RUN(8,input); std::abort(); }
         catch (const scpp::str::injected_failure&) {}
+#endif
         if (RUN(1,input)!=1) std::abort();
     }
 #endif

@@ -7,6 +7,8 @@ namespace scpp\compiler;
 final class type_availability
 {
 	/** PROPERTIES */
+	public private(set) bool $byte_operations = false;
+
 	private ?native_abi_package $native = null;
 	public private(set) ?string $library = null;
 	/** @var array<string,library_function|library_generic> */
@@ -74,6 +76,14 @@ final class type_availability
 		return $this->explicit_collections ? 'class:' . $this->standard_collections[$family] : 'sdk:' . $family;
 	}
 
+	/** The host grants this only to a runtime compilation unit. */
+	public function with_byte_operations(): self
+	{
+		$copy = clone $this;
+		$copy->byte_operations = true;
+		return $copy;
+	}
+
 	/** Only reviewed SDK units receive the package's private declarations. */
 	public function with_native(native_abi_package $package): self
 	{
@@ -97,6 +107,7 @@ final class type_availability
 	/** Select a published free name under this project's source-surface policy. */
 	public function runtime_function(string $key, flavor $flavor): published_runtime_call|inferred_runtime_factory|null
 	{
+		if ($this->byte_operations && $flavor === flavor::php && str_starts_with($key, 'func:__scpp_')) return runtime_byte_operation::resolve($key);
 		if (str_starts_with($key, 'func:scpp\\native\\')) return $this->native?->resolve($key);
 		if ($flavor === flavor::php && isset($this->modules['compiler-private-frontend']) && str_starts_with($key, 'func:host_')) {
 			require_once __DIR__ . '/../examples/retained_frontend/socket/bindings.php';
@@ -117,6 +128,6 @@ final class type_availability
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	public function same_as(self $other): bool
 	{
-		return $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
+		return $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}
 }

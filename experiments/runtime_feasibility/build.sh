@@ -14,7 +14,9 @@ cpp|ll)
     pkg=$(realpath "$sdk/$(cat "$sdk/current")")
     defs=(-DAUTHORED)
     if [[ $arm = ll ]];then defs+=(-DLLVM);fi
-    flags+=(-I"$src/include" -I"$pkg")
+    if [[ ${BYTE_VIEWS:-0} = 1 ]]; then defs+=(-DTEST_VIEWS)
+    elif [[ ${CHECK_LIFETIME:-0} = 1 ]]; then flags+=(-I"$src/include");fi
+    flags+=(-I"$pkg" -I"$src/include")
     php "$src/emit.php" "$sdk" "$out" "$arm"
     libs=(-Wl,--start-group "$pkg"/collections/*/*.a "$pkg"/libscpp_llvm_support.a "$pkg"/provider.a -Wl,--end-group)
     units=("$out"/unit[0-9]."$arm")

@@ -1425,6 +1425,10 @@
       "clear": ["write", "void"]
     }
   },
+  "synchronous_text_readers": [
+    "string_byte_at", "string_byte_slice", "string_byte_slice_equals", "string_byte_find",
+    "string_utf8_codepoint_at", "string_utf8_slice_codepoints"
+  ],
   "text_helpers": {
     "hash_string": ["string", "string"],
     "content_sha256": ["string", "string"],

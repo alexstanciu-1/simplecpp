@@ -59,6 +59,10 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
+		if ($site->runtime_binding() instanceof runtime_byte_operation) {
+			$this->scoped(fn() => $this->call($site));
+			return;
+		}
 		if ($site->collection_call) {
 			$this->scoped(fn() => $this->call($site->collection_call));
 			return;
@@ -204,6 +208,21 @@ trait Scalar_Calls
 	/** Lower a call whose operands are now eligible for evaluation. */
 	private function call_value(ast_call_expression $site, ?scalar_place $destination): int|string|scalar_place
 	{
+		if (($binding = $site->runtime_binding()) instanceof runtime_byte_operation) {
+			$args = [];
+			foreach ($site->arguments as $argument) {
+				$type = $argument->type_def();
+				$args[] = $type instanceof runtime_byte_view ? $this->locals[spl_object_id($argument->local_binding())]
+					: ($type === type_string::instance() ? $this->reference($argument) : $this->value($argument));
+			}
+			return $this->function->define(match ($binding->symbol) {
+				'byte_view' => scalar_opcode::byte_view,
+				'view_size' => scalar_opcode::view_size,
+				'view_slice' => scalar_opcode::view_slice,
+				'byte_push' => scalar_opcode::byte_push,
+				'byte_append' => scalar_opcode::byte_append,
+			}, $args);
+		}
 		if (($scan = $site->runtime_binding()) instanceof prepared_collection_scan) {
 			return $this->standard_scan($site, $scan, $destination);
 		}

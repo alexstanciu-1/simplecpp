@@ -1,0 +1,21 @@
+// Force a managed live output before every invalid observation.
+function checked_bytes(int $kind, const string &$input):int {
+    $out string = "";
+    $v = __scpp_bytes($input);
+    $n = __scpp_length($v);
+    __scpp_append($out, $input, 0, $n);
+    if ($kind === 10) { return (int)$v[$n]; }
+    if ($kind === 11) { return (int)$v[-1]; }
+    if ($kind === 12) {
+        $tail = __scpp_slice($v, $n, 9223372036854775807);
+        return __scpp_length($tail);
+    }
+    if ($kind === 13) {
+        $bad = __scpp_slice($v, -1, 0);
+        return __scpp_length($bad);
+    }
+    $bytes = __scpp_slice($v, 0, $n);
+    $empty = __scpp_slice($bytes, $n, 0);
+    if ($n === 0) { return __scpp_length($empty); }
+    return (int)$bytes[$n - 1] + __scpp_length($empty);
+}

@@ -10,8 +10,8 @@ extern "C" void scpp_string_append_range(scpp::string*, const scpp::string*, int
 
 template<class F> void bounds_failure(F operation) {
     try { operation(); assert(false); }
-    catch (const std::out_of_range& error) {
-        assert(std::string_view(error.what()) == "sequence_index_out_of_range");
+    catch (const scpp_boot::failure& error) {
+        assert(std::string_view(error.message,error.length) == "sequence_index_out_of_range");
     }
 }
 

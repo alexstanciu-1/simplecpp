@@ -295,6 +295,9 @@ trait Scalar_Expressions
 			$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::byte_load, [$this->fixed_source($value)])));
 			return $this->function->load($result);
 		}
+		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof runtime_byte_view) {
+			return $this->function->define(scalar_opcode::view_at, [$this->locals[spl_object_id($value->receiver->local_binding())], $this->value($value->index)]);
+		}
 		if ($value instanceof ast_index_expression && $value->byte_access !== null) return $this->string_byte($value);
 		if ($value instanceof ast_call_expression) {
 			$enum = $value->arguments[0] ?? null;

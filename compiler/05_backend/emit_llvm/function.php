@@ -1098,6 +1098,30 @@ trait Scalar_Llvm_Function
 					. "  %$step->result = zext i1 %$flag to i64\n";
 				continue;
 			}
+			if ($step->op === scalar_opcode::byte_push || $step->op === scalar_opcode::byte_append) {
+				$push = $step->op === scalar_opcode::byte_push;
+				$symbol = $push ? 'scpp_string_push' : 'scpp_string_append_range';
+				$types = $push ? ['ptr', 'i64'] : ['ptr', 'ptr', 'i64', 'i64'];
+				$this->scalar_helpers[$symbol] = "declare void @$symbol(" . implode(', ', $types) . ")\n";
+				$args = [];
+				foreach ($types as $i => $type) $args[] = "$type " . self::operand($step->arguments[$i]);
+				$text .= $flow->call("void @$symbol(" . implode(', ', $args) . ')', '', $actions);
+				continue;
+			}
+			if ($step->op === scalar_opcode::view_slice) {
+				$this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
+				[$source, $start, $count] = array_map(self::operand(...), $step->arguments);
+				$id = $step->result;
+				$text .= "  %$id.offset = icmp ule i64 $start, $source.length\n"
+					. "  %$id.remaining = sub i64 $source.length, $start\n"
+					. "  %$id.fits = icmp ule i64 $count, %$id.remaining\n"
+					. "  %$id.valid = and i1 %$id.offset, %$id.fits\n"
+					. "  br i1 %$id.valid, label %$id.ok, label %$id.fail\n$id.fail:\n"
+					. $flow->call('void @scpp_byte_bounds_failure()', '', $actions)
+					. "  unreachable\n$id.ok:\n  %$id = getelementptr i8, ptr $source, i64 $start\n"
+					. "  %$id.length = add i64 $count, 0\n";
+				continue;
+			}
 			if ($step->op === scalar_opcode::byte_view) {
 				$this->byte_span($step->arguments[0], $step->result, $text);
 				continue;

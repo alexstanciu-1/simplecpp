@@ -28,6 +28,8 @@ final class compilation_session
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
 	public private(set) ?native_abi_package $native_abi;
+	/** Non-owning grant for one entry source. */
+	private ?source_unit $runtime_bytes = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
 	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
@@ -96,11 +98,20 @@ final class compilation_session
 	public function binding_digest(): string
 	{
 		$api = $this->type_availability->interface_digest;
-		return $this->value_abi . $api . $this->native_abi?->fingerprint;
+		return $this->value_abi . $api . $this->native_abi?->fingerprint
+			. ($this->runtime_bytes ? "\0runtime-bytes:" . $this->runtime_bytes->key : "");
+	}
+
+	/** Host-only authorization, with no source or module manifest switch. */
+	public function authorize_byte_operations(source_unit $unit): void
+	{
+		if ($unit->module !== $this->entry) throw new \LogicException('Expected runtime entry unit');
+		$this->runtime_bytes = $unit;
 	}
 
 	public function availability_for(source_unit $unit): type_availability
 	{
+		if ($unit === $this->runtime_bytes) return $this->type_availability->with_byte_operations();
 		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $this->type_availability->with_native($this->native_abi);
 		return $this->type_availability;
 	}

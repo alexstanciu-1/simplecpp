@@ -1,3 +1,4 @@
+#include "boot.hpp"
 #include <scpp/string.hpp>
 #include <scpp/output.hpp>
 
@@ -28,7 +29,7 @@ SDK_NARROW(uint64)
 }
 
 extern "C" [[noreturn]] void scpp_byte_bounds_failure() {
-    throw std::out_of_range("sequence_index_out_of_range");
+    scpp_ir::buffer_failure(4);
 }
 
 extern "C" void scpp_string_push(scpp::string* target, int64_t byte) {

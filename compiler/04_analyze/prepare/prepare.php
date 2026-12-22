@@ -58,6 +58,8 @@ final class Preparation
 	private array $selected_unique_slots /** array<uint32,ast_node> */ = [];
 	/** Allocated only for a body that contains a native retaining call. */
 	private ?Bound_Slots $bound_slots = null;
+	/** @var list<ast_call_expression>|null Allocated only for a host-authorized runtime unit. */
+	private ?array $observation_calls = null;
 	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
 	private array $position_indexes /** list<ast_call_expression> */ = [];
 	private bool $unknown_initializers = false;
@@ -148,16 +150,19 @@ final class Preparation
 			$this->element_contract = Element_Contract::begin($syntax->parent);
 		}
 		try {
+			if ($syntax->lexical_root()->type_availability->byte_operations) $this->observation_calls = [];
 			$this->body($syntax->statements, $syntax->source(),
 				($target === null ? $syntax->byte_end() : strlen($syntax->source()->content)), $target,
 				$syntax);
 			if ($this->bound_slots !== null) $this->bound_slots->verify($syntax);
+			if ($this->observation_calls) runtime_byte_operation::verify($syntax, $this->observation_calls);
 			foreach ($this->position_indexes as $index) position_index_type::verify_scope($syntax, $index);
 		} finally {
 			$contract = $this->element_contract;
 			$this->element_contract = null;
 			$this->bound_slots = null;
 			$this->position_indexes = [];
+			$this->observation_calls = null;
 			$this->guards = [];
 			$this->guard_reads = [];
 			$this->constructor_initialization = null;
@@ -3707,6 +3712,10 @@ final class Preparation
 		if ($writes !== []) $this->invalidate_references($call, $writes);
 		if ($tail_types !== []) $runtime = $runtime->with_inputs([...$runtime->parameters, ...$tail_types], $runtime->header);
 		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions));
+		if ($runtime instanceof runtime_byte_operation) {
+			if ($this->enclosing_lambda !== null) throw new diagnostic($call->source(), $call->byte_start(), 'Byte observation cannot escape through a closure');
+			runtime_byte_operation::check($this->owner, $call);
+		}
 		if ($call->receiver !== null && ($runtime->receiver_method || $runtime->free_receiver)
 			&& ($call->suspending_operands || $call->has_runtime_conversions() || $call->has_nonliteral_arguments())) {
 			$this->retain_member_place($call->receiver);
@@ -4208,6 +4217,7 @@ final class Preparation
 	/** Resolve only the published signature, then validate and convert arguments in source order. */
 	private function call(ast_call_expression $call, ?string $initializing = null, ?dependency_use $async_use = null): void
 	{
+		if ($this->observation_calls !== null) $this->observation_calls[] = $call;
 		if ($call instanceof ast_file_call) {
 			$symbol = $this->symbols->entry('file:' . $call->path);
 			$this->dependencies?->watch_call($symbol, $this->owner);

@@ -841,6 +841,15 @@ trait Scalar_Cpp_Function
 				}
 				continue;
 			}
+			if ($step->op === scalar_opcode::view_slice) {
+				$text .= "    const auto $step->result = $args[0].slice($args[1], $args[2]);\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::byte_push || $step->op === scalar_opcode::byte_append) {
+				$method = $step->op === scalar_opcode::byte_push ? 'push' : 'append';
+				$text .= "    $args[0].$method(" . implode(', ', array_slice($args, 1)) . ");\n";
+				continue;
+			}
 			if ($step->op === scalar_opcode::byte_view) {
 				$this->module_headers['scpp/str/checked_byte_view.hpp'] = "#include <scpp/str/checked_byte_view.hpp>\n";
 				$text .= "    const auto $step->result = $args[0].checked_bytes();\n";
