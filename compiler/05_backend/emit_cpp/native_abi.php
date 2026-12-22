@@ -52,6 +52,9 @@ trait Cpp_Native_Abi
 				'string' => "&($value)",
 			};
 		}
+		if (in_array('int64_t', $types, true)) {
+			$this->module_headers['stdint.h'] = "#include <stdint.h>\n";
+		}
 		$this->module_headers[$symbol] = 'extern "C" void ' . $symbol . '(' . implode(', ', $types) . ");\n";
 		if ($step->result->type !== 'string') {
 			return "    $symbol(" . implode(', ', $args) . ");\n";
