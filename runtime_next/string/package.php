@@ -14,7 +14,9 @@ if ($action === 'check') {
 require_once __DIR__ . '/publish.php';
 require_once "$root/compiler/host/native_build.php";
 [, , , $mode, $source, $metadata] = $argv;
-check($action === 'publish' && in_array($mode, ['cpp','llvm'], true) && Generic_Policy::compact_buffers(), 'build');
+$collections = $action === 'publish-collections';
+if ($collections) Generic_Policy::select_compact(true);
+check(($collections || $action === 'publish') && in_array($mode, ['cpp','llvm'], true) && Generic_Policy::compact_buffers(), 'build');
 if (!is_dir($output)) mkdir($output, 0777, true);
 $output = realpath($output);
 $lock = fopen("$output/publish.lock", 'c');
@@ -31,7 +33,7 @@ $builder = new Library_Build($config, $facts, $work, $mode === 'llvm');
 $session = (new Module_Loader())->load("$source/module.json");
 check($session->type_availability->library === 'sdktext', 'SDK module');
 $report = $builder->publish($session, $work, $output,
-    function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts) {
+    function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts, $collections) {
         bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode));
         foreach (Installed_Sdk::HEADERS as $name) {
             $dest = "$dir/scpp/$name";
@@ -49,21 +51,48 @@ $report = $builder->publish($session, $work, $output,
             'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp',
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
         $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp'];
+        if ($collections) {
+            Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
+            $objects += ['collection_io.o'=>__DIR__.'/collection_io.cpp', 'owner.o'=>__DIR__.'/owner.cpp',
+                'owners.o'=>"$root/compiler/05_backend/emit_llvm/native/owners.cpp"];
+        }
         if ($mode === 'llvm') $objects['storage.o'] = 'storage.ll';
         return ['objects'=>$objects, 'support'=>['main.o'], 'interface'=>Installed_Sdk::contract()];
     });
 $contract = $report['interface'];
 $files = [];
-foreach (Installed_Sdk::files() as $name) $files[$name] = hash_file('sha256', "$dir/$name");
-$bytes = json_encode(['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
+foreach (Installed_Sdk::files($collections) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+$api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
-    'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files], JSON_THROW_ON_ERROR);
+    'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];
+if ($collections) {
+    // Bootstrap against this generation's string headers and LLVM support. The
+    // ordinary package has no SDK imports until it becomes part of the SDK.
+    $package = "$work/collections-$mode";
+    $session = (new Module_Loader())->load("$root/runtime_next/src/collections/module.json");
+    $session->bind_value_abi(Installed_Sdk::fingerprint());
+    $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
+    $published = $publisher->publish($session, "$work/collections", $package);
+    $pin = basename(dirname($published['interface']));
+    $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
+    $api['collections'] = ['publication'=>$pin] + $profile;
+}
+$bytes = json_encode($api, JSON_THROW_ON_ERROR);
 $hash = hash('sha256', $bytes);
 if (!is_dir("$output/$hash")) {
     $stage = "$output/.pending-" . bin2hex(random_bytes(6));
     foreach (array_keys($files) as $name) {
         if (!is_dir(dirname("$stage/$name"))) mkdir(dirname("$stage/$name"), 0777, true);
         if (!copy("$dir/$name", "$stage/$name")) throw new \RuntimeException("Cannot stage $name");
+    }
+    if ($collections) {
+        $dest = "$stage/collections/$pin";
+        mkdir($dest, 0777, true);
+        $provider = library_package::load($package, 'collections', $pin, Installed_Sdk::fingerprint());
+        foreach ([$published['interface'], ...$provider->artifacts] as $file) {
+            if (!copy($file, $dest . '/' . basename($file))) throw new \RuntimeException('Cannot stage collections');
+        }
+        Library_Build::write("$stage/collections/module.json", file_get_contents("$package/module.json"));
     }
     Library_Build::write("$stage/interface.json", $bytes);
     if (!rename($stage, "$output/$hash")) throw new \RuntimeException('SDK rename failed');

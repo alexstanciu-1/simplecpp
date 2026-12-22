@@ -58,7 +58,9 @@ final class Module_Loader
 	private ?string $output_directory = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null)
+	/** @param array<string,string> $standard_collections */
+	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
+		private array $standard_collections = [])
 	{
 		$this->runtime = $runtime ?? dirname(__DIR__, 2) . '/runtime';
 	}
@@ -85,6 +87,17 @@ final class Module_Loader
 			throw new \RuntimeException('Built-in runtime manifest must be named runtime');
 		}
 		$this->activate($manifest, $runtime);
+		$explicit = in_array('collections', $this->definitions[$entry]->dependencies, true);
+		if ($this->standard_collections) {
+			if (!isset($this->definitions['collections'])) {
+				$this->read($this->manifest_path($this->runtime . '/collections'));
+			}
+			$pin = Installed_Sdk::collection_pin($this->runtime);
+			if (($this->packages['collections']->providers['collections'] ?? null) !== $pin) {
+				throw new \RuntimeException('Conflicting standard collections provider');
+			}
+			if (!$explicit) $this->definitions[$entry]->dependencies[] = 'collections';
+		}
 		if (!$library) $this->definitions[$entry]->dependencies[] = 'runtime';
 		foreach ($this->definitions as $name => $input) {
 			if ($name !== $entry) {
@@ -150,6 +163,7 @@ final class Module_Loader
 			}
 			ksort($providers);
 			$session->configure_library($library ? $entry : null, $imports, $providers, $records);
+			if ($this->standard_collections) $session->type_availability->bind_standard_collections($this->standard_collections, $explicit);
 		}
 		if (isset($app['generator'])) {
 			$session->generated_directory = $definition->root . '/' . $app['generator']->output_dir;

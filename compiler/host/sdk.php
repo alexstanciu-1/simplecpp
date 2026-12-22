@@ -5,6 +5,11 @@ namespace scpp\compiler;
 /** Trusted toolchain selection of an immutable runtime. No application import grants SDK privileges. */
 final class Installed_Sdk
 {
+	/** Ordered arguments and required adoptions of the two standard source families. */
+	private const array FAMILIES = [
+		'vector'=>[['Element'], ['List'=>[0], 'Appendable'=>[0], 'IndexReplaceable'=>[0,'int']]],
+		'hash'=>[['Element','HashKey'], ['Map'=>[0,1], 'IndexInsertable'=>[0,1]]],
+	];
 	/** Read-only record, writable receiver, integer and checked byte in physical argument order. */
 	public const array ROLES = ['size'=>'r', 'read'=>'ri', 'compare'=>'rr', 'write'=>'ibw', 'push'=>'bw',
 		'append_all'=>'rw', 'append'=>'riiw', 'reserve'=>'iw', 'truncate'=>'iw', 'clear'=>'w'];
@@ -32,11 +37,12 @@ final class Installed_Sdk
 	}
 
 	/** @return list<string> */
-	public static function files(): array
+	public static function files(bool $collections = false): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
 		foreach (self::HEADERS as $name) $files[] = 'scpp/' . $name;
+		if ($collections) $files[] = 'scpp/owner_access.hpp';
 		return $files;
 	}
 
@@ -59,7 +65,7 @@ final class Installed_Sdk
 			|| ($api['contract'] ?? null) !== $contract || ($api['requires'] ?? null) !== []
 			|| ($api['functions'] ?? null) !== [] || ($api['module'] ?? null) !== 'runtime'
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
-			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files()) throw new \RuntimeException('Incompatible string SDK');
+			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']))) throw new \RuntimeException('Incompatible string SDK');
 		foreach ($api['files'] as $name => $hash) {
 			$file = "$dir/$name";
 			if (realpath($file) !== $file || !is_file($file) || hash_file('sha256', $file) !== $hash) {
@@ -67,7 +73,71 @@ final class Installed_Sdk
 			}
 		}
 		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest()) throw new \RuntimeException('SDK dependency conflict');
+		if (array_key_exists('collections', $api)) self::validate_collections($dir, $api['collections']);
 		return $dir;
+	}
+
+	/** @return array<string,mixed> */
+	private static function interface_data(string $dir): array
+	{
+		$bytes = file_get_contents("$dir/interface.json");
+		if (hash('sha256', $bytes) !== basename($dir)) throw new \RuntimeException('SDK pin mismatch');
+		return json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+	}
+
+	/** @return array<string,string> */
+	public static function collections(string $dir): array
+	{
+		return self::interface_data($dir)['collections']['bindings'] ?? [];
+	}
+
+	public static function collection_pin(string $dir): string
+	{
+		return self::interface_data($dir)['collections']['publication'];
+	}
+
+	/** Check the selected closures before the ordinary record and capability binders run. */
+	private static function validate_collections(string $dir, mixed $profile): void
+	{
+		$root = "$dir/collections";
+		$pin = $profile['publication'] ?? null;
+		$manifest = "$root/module.json";
+		if (!is_string($pin) || ($profile['storage'] ?? null) !== 'compact32' || !is_array($profile['bindings'] ?? null)
+			|| array_keys($profile['bindings']) !== array_keys(self::FAMILIES)
+			|| realpath($manifest) !== $manifest || json_decode(file_get_contents($manifest), true) !==
+				['name'=>'collections', 'kind'=>'archive', 'publication'=>$pin]) throw new \RuntimeException('Incompatible SDK collections binding');
+		$package = library_package::load($root, 'collections', $pin, self::fingerprint());
+		if ($package->providers !== ['collections'=>$pin] || $package->exports || count($package->records) !== count(self::FAMILIES)) {
+			throw new \RuntimeException('Unexpected SDK collections closure');
+		}
+		foreach (["$root/$pin/interface.json", ...$package->artifacts] as $path) {
+			if (realpath($path) !== $path) throw new \RuntimeException('Unexpected SDK collection artifact path');
+		}
+		foreach (self::FAMILIES as $family => [$constraints, $roles]) {
+			$name = $profile['bindings'][$family];
+			$row = is_string($name) ? ($package->records[$name] ?? []) : [];
+			$required = $profile['requirements'][$family] ?? [];
+			if (($row['version'] ?? null) !== 1 || ($row['storage'] ?? null) !== $profile['storage']
+				|| !is_array($row['binders'] ?? null) || array_values($row['binders']) !== $constraints
+				|| !is_array($row['fields'] ?? null) || !is_array($required['fields'] ?? null)
+				|| !is_array($required['operations'] ?? null)) throw new \RuntimeException("Invalid SDK record for $family");
+			$binders = array_keys($row['binders']);
+			$resolve = static fn(int|string $t): string => is_int($t) ? ($binders[$t] ?? throw new \RuntimeException('Unknown binder')) : $t;
+			if (array_values($row['fields']) !== array_map($resolve, $required['fields'])) throw new \RuntimeException("Invalid SDK layout: $name");
+			foreach ($roles as $role => $arguments) {
+				if (($row['roles'][$role] ?? null) !== array_map($resolve, $arguments)) throw new \RuntimeException("Invalid SDK role: $role");
+			}
+			// Collection_Roles binds the adopted methods. The SDK can require additional operations.
+			foreach ($required['operations'] as $method => $signature) {
+				$api = $row['methods'][$method] ?? [];
+				$parameters = $api['parameters'] ?? null;
+				$expected = array_map($resolve, $signature);
+				if (!is_array($parameters) || ($api['result'] ?? null) !== array_shift($expected)
+					|| array_values($parameters) !== array_map(static fn(string $type) => [$type, 'value'], $expected)) {
+					throw new \RuntimeException("Invalid SDK operation: $name::$method");
+				}
+			}
+		}
 	}
 
 	/** @return array<string,mixed> */
@@ -79,9 +149,7 @@ final class Installed_Sdk
 	/** Stable include paths allow implementation-only generations to relink existing objects. */
 	public static function headers(string $dir, string $cache): string
 	{
-		$bytes = file_get_contents("$dir/interface.json");
-		if (hash('sha256', $bytes) !== basename($dir)) throw new \RuntimeException('SDK pin mismatch');
-		$api = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		$api = self::interface_data($dir);
 		$headers = array_filter($api['files'], static fn(string $name): bool =>
 			str_ends_with($name, '.hpp') || str_ends_with($name, '.h'), ARRAY_FILTER_USE_KEY);
 		$base = $cache . '/sdk-' . hash('sha256', json_encode([$api['supplies'], $headers], JSON_THROW_ON_ERROR));
