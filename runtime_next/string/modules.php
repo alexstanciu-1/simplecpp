@@ -98,6 +98,11 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             if ($alias === 'regex') {
                 $extra .= implode('', $rewrites) . "#include \"rules.inc\"\n";
                 $profile += Sdk_Modules::profile($alias, ['rules:php:func:preg_filter', 'rules:php:func:preg_replace']);
+                if ($boxedRegex && ($plan['regex_modes'] ?? [])) {
+                    $profile += Sdk_Modules::profile($alias, ['callback:general:func:regex_replace_callback',
+                        'callback:general:func:regex_replace_callback_array', 'callback:php:func:preg_replace_callback',
+                        'callback:php:func:preg_replace_callback_array']);
+                }
                 if ($boxedRegex) $extra .= <<<'CPP'
 extern "C" void scpp_rules_mixed(void* out, const void* patterns, const void* replacements, scpp::int64 many,
     const void* subject, scpp::int64 limit, void* count) {

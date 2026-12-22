@@ -222,6 +222,7 @@ trait Scalar_Llvm_Function
 		$task = $fn->signature->async;
 		if ($task) $this->uses_tasks = $this->uses_personality = true;
 		$scratch = '';
+		$renderer = 0;
 		$text = $entry;
 		$used = [];
 		$flow = new Llvm_Control($this);
@@ -676,6 +677,11 @@ trait Scalar_Llvm_Function
 				$types = $arguments ? ['ptr'] : [];
 				foreach ($step->arguments as $arg)
 				{
+					if ($arg->kind === 'render' || $arg->kind === 'render_entry') {
+						$text .= $this->render_context($arg, 'render.' . $renderer++, $scratch, $arguments);
+						array_push($types, 'ptr', 'ptr');
+						continue;
+					}
 					if ($arg->kind === 'sequence_layout') {
 						$this->buffer_provider($arg->value);
 						$types[] = 'ptr';
@@ -1394,6 +1400,36 @@ trait Scalar_Llvm_Function
 			$args[] = $type . ' ' . self::operand($operand);
 		}
 		return self::result_type($step->callee) . ' ' . ($step->indirect === null ? '@fn_' . $step->callee->name : ($step->indirect->type === 'method' ? '%target_' : '%') . $step->indirect->name) . '(' . implode(', ', $args) . ')';
+	}
+
+	/** A synchronous row renderer borrows the capture frame or the current table slot. */
+	private function render_context(lowered_runtime_argument $arg, string $id, string &$scratch, array &$arguments): string
+	{
+		$entry = $arg->value->name;
+		$table = $arg->kind === 'render_entry';
+		$symbol = $arg->kind . '_' . $entry;
+		$body = "define internal void @$symbol(ptr %out, ptr %row, ptr %env) {\n";
+		$actuals = ['ptr %out', 'ptr %row'];
+		$text = '';
+		if ($table) {
+			$context = self::operand($arg->captures[0]);
+			$actuals[] = 'ptr %env';
+		} else {
+			$context = 'null';
+			if ($arg->captures) {
+				$context = "%$id";
+				$scratch .= "  $context = alloca i64, i64 " . count($arg->captures) . ", align 8\n";
+			}
+			foreach ($arg->captures as $i => $capture) {
+				$type = $capture instanceof scalar_place ? 'ptr' : 'i64';
+				$text .= "  %$id.$i = getelementptr i64, ptr $context, i64 $i\n  store $type " . self::operand($capture) . ", ptr %$id.$i\n";
+				$body .= "  %f$i = getelementptr i64, ptr %env, i64 $i\n  %c$i = load $type, ptr %f$i\n";
+				$actuals[] = "$type %c$i";
+			}
+		}
+		$this->scalar_helpers[$symbol] = $body . "  call void @fn_$entry(" . implode(', ', $actuals) . ")\n  ret void\n}\n";
+		array_push($arguments, "ptr $context", "ptr @$symbol");
+		return $text;
 	}
 
 	/** One stack frame per call site. The first word points to the adapter, followed by its captures. */

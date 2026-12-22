@@ -8,6 +8,22 @@ from fields import clients
 from run import FLAGS, ROOT, TARGETS, execute, run
 
 
+def published_fixture(client, sanitized):
+    # Reuse the production oracle, including invalid flags and exception paths.
+    sys.path.insert(0, str(ROOT / 'compiler/tests'))
+    from regex_native import fixture, verify_php_failures
+    from source_suffix import source_suffix
+    for flavor in ('php', 'cpp', 'js'):
+        out, _, paths = client.build('regex-native-' + flavor, fixture(flavor),
+                                     suffix=source_suffix(flavor), modules=('regex',))
+        execute(out/'bin/program', '')
+        if flavor == 'php':
+            verify_php_failures(out/'bin/program')
+        if sanitized:
+            client.sanitize(out, paths, sanitized, '')
+        print(client.name, flavor, 'production regex fixture passed', flush=True)
+
+
 def captures():
     # Keep expectations independent of the runtime mode generator. Match the second
     # occurrence only, including a non-participating group and a heap-backed group.
@@ -91,6 +107,7 @@ echo "ok";
         for target in TARGETS:
             production(trial / label, target, source)
     for client, sanitized in clients(work, trial):
+        published_fixture(client, sanitized)
         for label, source in cases.items():
             out, _, paths = client.build(label, source, modules=('regex',))
             execute(out/'bin/program', 'ok')

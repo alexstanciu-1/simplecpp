@@ -39,6 +39,8 @@ final class type_availability
 
 	/** @var array<string,array<string,array>> Activated SDK subsets, indexed by native symbol. */
 	private array $partial_modules = [];
+	/** @var array<string,true> Synchronous renderer families with a verified row and subject profile. */
+	public private(set) array $callback_groups = [];
 	/** @var array<string,true> Ordered pattern inputs in addition to the selected subject grants. */
 	public private(set) array $rewrite_rules = [];
 	/** @var array<string,array<string,array<int,list<array>>>> Grants per family, supplied arity and physical signature. */
@@ -122,6 +124,7 @@ final class type_availability
 			if (isset($signature['type'])) $this->partial_types[$name][$signature['type']] = true;
 			elseif (isset($signature['field'])) $this->collection_fields[$signature['owner']][$signature['field']] = $signature['symbol'];
 			elseif (isset($signature['constant'])) $this->partial_constants[$name][$signature['constant']] = true;
+			elseif (isset($signature['callback'])) $this->callback_groups[$signature['callback']] = true;
 			elseif (isset($signature['rules'])) $this->rewrite_rules[$signature['rules']] = true;
 			elseif (isset($signature['structural'])) $this->partial_structural[$name][$signature['structural']] = true;
 			elseif (isset($signature['overload'])) {
@@ -143,6 +146,8 @@ final class type_availability
 	public function allows_call(published_runtime_call|inferred_runtime_factory $call): bool
 	{
 		if ($call instanceof inferred_runtime_factory || $this->allows($call->required_module)) return true;
+		if ($call instanceof regex_callback_overloads) return isset($this->callback_groups[$call->name]);
+		if ($call instanceof regex_callback_function) return isset($this->callback_groups[$call->name()]);
 		if ($call instanceof json_decoder_contract) return isset($this->partial_structural[$call->required_module][$call->header]);
 		if ($call instanceof runtime_overloads) {
 			$groups = $this->partial_overloads[$call->required_module] ?? [];

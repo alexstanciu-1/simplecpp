@@ -11,7 +11,7 @@ require_once __DIR__ . '/collection_algorithms.php';
 final readonly class lowered_runtime_argument
 {
 	/** @param list<int|string|scalar_place> $captures */
-	public function __construct(public string $kind, public int|string|scalar_place $value, public array $captures = [])
+	public function __construct(public string $kind, public int|string|scalar_place $value, public array $captures = [], public ?lowered_layout $row = null)
 	{
 	}
 }
@@ -128,6 +128,18 @@ trait Lowered_Runtime_Calls
 		return $fields;
 	}
 
+	/** A renderer borrows one private capture row for the duration of a synchronous call. */
+	private function render_argument(Collection_IO $fn, lowered_closure $renderer): lowered_runtime_argument
+	{
+		$row = $fn->callback->signature->inputs[0];
+		$layout = $row instanceof record_type_definition ? $this->declarations->layout($row, $this->function, true) : null;
+		if ($layout && array_values($layout->fields) !== array_fill(0, $row->application->origin->standard_family === 'hash' ? 4 : 1, 'sequence')) {
+			throw new \LogicException('Unqualified capture row');
+		}
+		return new lowered_runtime_argument($fn->binding->table ? 'render_entry' : 'render',
+			new scalar_place($renderer->entry->name, 'function'), $renderer->captures, $layout);
+	}
+
 	/** Select a published operation with supported argument conversions and passing modes. */
 	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
 	{
@@ -234,17 +246,24 @@ trait Lowered_Runtime_Calls
 				$owner = ($site->conversion($i) & value_conversion::EXTRACT)
 					? $this->checked_record_payload($argument) : $this->record_source($argument);
 				// A later operand can replace the source. Finish the snapshot at its written position.
-				if ($i !== array_key_last($operands)
-					&& array_any(array_slice($operands, $i + 1), static fn(ast_expression $arg): bool => !$arg->is_effect_free_literal())) {
+				if ($fn->abi === collection_abi::callback || ($i !== array_key_last($operands)
+					&& array_any(array_slice($operands, $i + 1), static fn(ast_expression $arg): bool => !$arg->is_effect_free_literal()))) {
 					$snapshot = $this->record_slot($type);
 					$this->copy_record($snapshot, $owner, fresh: true);
 					$owner = $snapshot;
 				}
 				$profile = $site->root()->type_availability->collection_projections[$type->application->origin->standard_family];
 				$values = $this->function->field($owner, $profile['values']);
+				if ($fn->abi === collection_abi::callback && !$slot && $fn->binding->table) {
+					$renderer = $this->runtime_renderer($argument, $fn->callback, $values);
+					$args[0] = new lowered_runtime_argument('sequence', $this->function->field($owner, $profile['keys']));
+					$table_renderer = $this->render_argument($fn, $renderer);
+					continue;
+				}
 				$args[$slot] = new lowered_runtime_argument('sequence', $values);
 				// Only the subject's keys participate in ordered replacements.
-				if ($fn->abi !== collection_abi::ordered_rules || $slot === 2) {
+				if ($fn->abi === collection_abi::callback ? $slot === $fn->required_parameters - 1
+					: ($fn->abi !== collection_abi::ordered_rules || $slot === 2)) {
 					$keys = isset($profile['keys']) ? $this->function->field($owner, $profile['keys']) : null;
 				}
 				continue;
@@ -309,7 +328,7 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('table_' . $renderer->contract->parameter_types[0], new scalar_place($renderer->entry->name, 'function'), [$table]);
 				continue;
 			}
-			if ($fn instanceof regex_callback_function && $type === $fn->callback) {
+			if (($fn instanceof regex_callback_function || $fn instanceof Collection_IO) && $type === $fn->callback) {
 				$closure = match (true) {
 					$argument instanceof ast_callable_reference => $this->named_closure($argument),
 					$argument instanceof ast_lambda_expression => $this->closure($argument),
@@ -317,6 +336,10 @@ trait Lowered_Runtime_Calls
 					default => $this->locals[spl_object_id($argument->local_binding())] ?? null,
 				};
 				if (!$closure instanceof lowered_closure || !$closure->entry->string_result()) Scalar_Lowering::unsupported($argument);
+				if ($fn instanceof Collection_IO) {
+					$args[$slot] = $this->render_argument($fn, $closure);
+					continue;
+				}
 				$row = $closure->entry->parameter_types[0] ?? '';
 				if (!Lowered_Callables::capture_row($row)) Scalar_Lowering::unsupported($argument);
 				$args[$slot] = new lowered_runtime_argument('callback_' . $row, new scalar_place($closure->entry->name, 'function'), $closure->captures);
@@ -444,6 +467,21 @@ trait Lowered_Runtime_Calls
 			if ($fn->abi === collection_abi::list_with_tail) {
 				// The ordinary typed native call packs the prepared scalar tail. Only the list transport changes.
 				return new lowered_runtime_call(ltrim($fn->binding->symbol, ':'), $fn->binding->header, $args, $destination);
+			}
+			if ($fn->abi === collection_abi::callback) {
+				if ($fn->binding->table) array_splice($args, 1, 0, [$table_renderer]);
+				$row = $fn->binding->callback->signature->inputs[0];
+				$kind = $row instanceof type_mixed ? 0 : ($row instanceof vector_type_definition ? 1 : 2);
+				$mode = $fn->binding->table ? 2 : (int)($args[0]->kind === 'sequence');
+				$args = [$args[0], new lowered_runtime_argument('int', $mode), $args[1],
+					new lowered_runtime_argument('int', $kind), new lowered_runtime_argument('int', $fn->binding->capture_flags ?? 0),
+					isset($keys) ? new lowered_runtime_argument('sequence', $keys) : new lowered_runtime_argument('omitted', 0),
+					$args[2], $args[3] ?? new lowered_runtime_argument('int', -1),
+					isset($args[4]) ? new lowered_runtime_argument('payload_out', $args[4]->value) : new lowered_runtime_argument('omitted_out', 0),
+					$args[5] ?? new lowered_runtime_argument('int', 0)];
+				if (!$fn->return_type_def()->result_protocol()?->payload_type instanceof record_type_definition) {
+					return new lowered_runtime_call($fn->symbol, '', $args, $destination, native_access::output_slot);
+				}
 			}
 			return $this->collection_output_call($fn, $args, $destination, $keys ?? null);
 		}

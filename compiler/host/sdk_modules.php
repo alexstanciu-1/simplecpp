@@ -71,6 +71,15 @@ final class Sdk_Modules
 				$bindings[$key] = ['constant'=>$constant->symbol_key(), 'value'=>$constant->value];
 				continue;
 			}
+			if (is_string($key) && str_starts_with($key, 'callback:')) {
+				$group = runtime_functions::resolve(substr($key, 9));
+				if (!($group instanceof regex_callback_overloads || $group instanceof regex_callback_function)
+					|| $group->required_module !== "runtime-$alias") throw new \RuntimeException("Unknown SDK callback group for $alias");
+				$bindings[$key] = $group instanceof regex_callback_overloads
+					? ['callback'=>$group->name] + $group->callback_profile()
+					: ['callback'=>$group->name(), 'table'=>$group->table, 'contract'=>$group->physical_signature()];
+				continue;
+			}
 			if (is_string($key) && str_starts_with($key, 'rules:')) {
 				$group = runtime_functions::resolve(substr($key, 6));
 				if (!$group instanceof rewrite_rule_overloads || $group->required_module !== "runtime-$alias") {

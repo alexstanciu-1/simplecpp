@@ -30,12 +30,48 @@ trait Cpp_Native_Abi
 			. "        return order ? order : $delta;\n    }();\n";
 	}
 
+	/** Adapt a synchronous closure or a retained table slot to the SDK renderer signature. */
+	private function renderer_arguments(lowered_runtime_argument $arg, array &$args, array &$types): string
+	{
+		$this->module_headers['new'] = "#include <new>\n";
+		$this->module_headers['cstring'] = "#include <cstring>\n";
+		$types[] = 'const void*';
+		$types[] = 'void (*)(void*, void*, const void*)';
+		$body = '';
+		if ($arg->row) {
+			// Start a real application object. Move only the initialized compact headers
+			// from the provider, so either side can unwind independently.
+			$body .= "        {$arg->row->name} row{};\n        scpp_ir::buffer_header empty{};\n";
+			foreach (array_keys($arg->row->fields) as $i => $field) {
+				$member = self::field_name($field);
+				$body .= "        auto* src$i = static_cast<unsigned char*>(raw) + $i * sizeof(empty);\n"
+					. "        std::memcpy(static_cast<scpp_ir::buffer_header*>(&row.$member), src$i, sizeof(empty));\n"
+					. "        std::memcpy(src$i, &empty, sizeof(empty));\n";
+			}
+		} else $body .= "        auto& row = *static_cast<scpp::mixed*>(raw);\n";
+		$table = $arg->kind === 'render_entry';
+		if ($table) {
+			$body .= "        scpp_ir::control* selected;\n        std::memcpy(&selected, ctx, sizeof(selected));\n";
+			$args[] = 'static_cast<const scpp_ir::buffer_header*>(&(' . $this->value($arg->captures[0]) . '))';
+			$actuals = ['row', 'selected'];
+		} else {
+			$args[] = '&render';
+			$actuals = ['row', ...array_map($this->value(...), $arg->captures)];
+		}
+		$body .= '        ::new (out) scpp::string(fn_' . $arg->value->name . '(' . implode(', ', $actuals) . "));\n";
+		$signature = '+[](void* out, void* raw, const void* ctx)';
+		$args[] = $table ? "$signature {\n$body    }"
+			: "$signature { (*static_cast<const decltype(render)*>(ctx))(out, raw); }";
+		return $table ? '' : "    auto render = [&](void* out, void* raw) {\n$body    };\n";
+	}
+
 	/** Publish an owned string only after the SDK procedure has completed. */
 	private function output_slot_call(lowered_runtime_call $step): string
 	{
 		$symbol = $step->operation;
 		$out = $this->value($step->result);
 		$types = ['void*'];
+		$setup = '';
 		$args = [match ($step->result->type) {
 			'sequence' => "static_cast<scpp_ir::buffer_header*>(&($out))",
 			'string' => "storage_$out",
@@ -43,6 +79,10 @@ trait Cpp_Native_Abi
 		}];
 		foreach ($step->arguments as $argument)
 		{
+			if ($argument->kind === 'render' || $argument->kind === 'render_entry') {
+				$setup = $this->renderer_arguments($argument, $args, $types);
+				continue;
+			}
 			$value = $this->value($argument->value);
 			$types[] = match ($argument->kind) {
 				'int' => 'int64_t',
@@ -64,7 +104,8 @@ trait Cpp_Native_Abi
 		}
 		$this->module_headers[$symbol] = 'extern "C" void ' . $symbol . '(' . implode(', ', $types) . ");\n";
 		if ($step->result->type !== 'string') {
-			return "    $symbol(" . implode(', ', $args) . ");\n";
+			$invoke = "    $symbol(" . implode(', ', $args) . ");\n";
+			return $setup === '' ? $invoke : "    {\n$setup$invoke    }\n";
 		}
 		$this->uses_string_library = true;
 		return "    alignas(scpp::string) unsigned char storage_$out" . "[sizeof(scpp::string)];\n"

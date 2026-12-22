@@ -438,14 +438,17 @@ trait Lowered_Closures
 		$contract = Lowered_Callables::signature($type->signature, $argument, closure: true);
 		$simple_input = $contract->parameter_types === [] || in_array($contract->parameter_types, [['string'], ['mixed'], ['dynamic']], true);
 		$word = $contract->output === 'i64' && !$contract->void && $contract->return_origin === null && $simple_input;
-		if ($contract->inputs !== ['value'] || !($word || ($contract->boxed_result() && $simple_input) || ($contract->string_result() && ($simple_input || Lowered_Callables::capture_row($contract->parameter_types[0] ?? null))))) Scalar_Lowering::unsupported($argument);
+		$row = $type->signature->inputs[0] ?? null;
+		$record = $contract->string_result() && $contract->inputs === ['snapshot'] && Lowered_Declarations::collection_record($row);
+		if (!$record && ($contract->inputs !== ['value'] || !($word || ($contract->boxed_result() && $simple_input) || ($contract->string_result() && ($simple_input || Lowered_Callables::capture_row($contract->parameter_types[0] ?? null)))))) Scalar_Lowering::unsupported($argument);
 		$selected = $table ?? $this->owner_snapshot(builtin_drop::shared, $argument);
 		$header = $this->callable_header($contract);
 		$name = 'Q_renderer_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
-		$entry = new scalar_signature($name, ['value', 'place'], null, false, $contract->parameter_types + [1 => 'shared'], $contract->output);
+		$entry = new scalar_signature($name, [$record ? 'snapshot' : 'value', 'place'], null, false, $contract->parameter_types + [1 => 'shared'], $contract->output);
 		$worker = new self($this->signatures, $this->declarations);
 		$fn = $worker->function = new scalar_function($entry);
 		$fn->layouts[$header->name] = $header;
+		if ($record) $this->declarations->layout($row, $fn, true);
 		$worker->begin_flow();
 		$worker->scoped(function () use ($fn, $header, $contract, $word) {
 			$payload = $fn->require_owner(new scalar_place('p1', 'shared'), $header, true);

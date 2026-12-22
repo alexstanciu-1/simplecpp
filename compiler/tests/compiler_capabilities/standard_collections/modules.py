@@ -179,6 +179,11 @@ def verify_profile(client):
         named = 'overload:3:hash<string,string>:php:func:preg_match'
         native[named] = native[numbered]
         reject(api, 'Incompatible collection ABI signature')
+        api = json.loads(profile)
+        callbacks = api['modules']['regex'].get('callback:php:func:preg_replace_callback')
+        if callbacks:
+            callbacks['allowed'] = 0
+            reject(api, 'Incompatible SDK module profile')
     for change in ['mode', 'arity']:
         api = json.loads(profile)
         signature = api['modules']['filesystem']['general:func:fs_exists']

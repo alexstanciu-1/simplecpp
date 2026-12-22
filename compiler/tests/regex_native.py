@@ -11,7 +11,6 @@ from app_namespace_native import artifacts, invoke
 from extends_native import source_edit
 
 root = Path(__file__).resolve().parents[2]
-php, cxx, mold, build = sys.argv[1:]
 
 driver = r'''
 require $argv[1];
@@ -790,6 +789,21 @@ if ((string)$firstPair[0] !== "a" || (int)$firstPair[1] !== 0) { return 117; }
     return '\n'.join(statements) + '\nreturn 0;'
 
 
+def verify_php_failures(executable):
+    failed = subprocess.run([executable, 'failed-split'], capture_output=True, text=True)
+    assert failed.returncode == 1 and failed.stderr.strip() == 'carrier_no_value', failed
+    for argc in (5, 6, 7, 8, 9, 12):
+        failed = subprocess.run([executable, *(['flags'] * (argc - 1))], capture_output=True, text=True)
+        assert failed.returncode == 1 and 'flags' in failed.stderr and failed.stdout.strip() == '99', failed
+    for argc, message in [(10, 'invalid pattern'), (11, 'matching failed')]:
+        failed = subprocess.run([executable, *(['pattern'] * (argc - 1))], capture_output=True, text=True)
+        assert failed.returncode == 1 and message in failed.stderr and failed.stdout.strip() == '2', failed
+    for args, message in [(['invalid', 'pattern'], 'preg_filter: invalid pattern'),
+                          (['invalid', 'utf', 'subject'], 'preg_filter: matching failed')]:
+        failed = subprocess.run([executable, *args], capture_output=True, text=True)
+        assert failed.returncode == 1 and message in failed.stderr, failed
+
+
 def prove(work, runtime, flavor):
     app = work / flavor
     app.mkdir()
@@ -939,18 +953,7 @@ def prove(work, runtime, flavor):
                             '-I', root/'runtime/generated/public', root/'compiler/tests'/f'{name}.cpp',
                             *links(), '-o', executable], check=True)
             subprocess.run([executable], check=True)
-        failed = subprocess.run([first_build['executable'], 'failed-split'], capture_output=True, text=True)
-        assert failed.returncode == 1 and failed.stderr.strip() == 'carrier_no_value', failed
-        for argc in (5, 6, 7, 8, 9, 12):
-            failed = subprocess.run([first_build['executable'], *(['flags'] * (argc - 1))], capture_output=True, text=True)
-            assert failed.returncode == 1 and 'flags' in failed.stderr and failed.stdout.strip() == '99', failed
-        for argc, message in [(10, 'invalid pattern'), (11, 'matching failed')]:
-            failed = subprocess.run([first_build['executable'], *(['pattern'] * (argc - 1))], capture_output=True, text=True)
-            assert failed.returncode == 1 and message in failed.stderr and failed.stdout.strip() == '2', failed
-        for args, message in [(['invalid', 'pattern'], 'preg_filter: invalid pattern'),
-                              (['invalid', 'utf', 'subject'], 'preg_filter: matching failed')]:
-            failed = subprocess.run([first_build['executable'], *args], capture_output=True, text=True)
-            assert failed.returncode == 1 and message in failed.stderr, failed
+        verify_php_failures(first_build['executable'])
     # Recompile the complete fixture with the toolchain already qualified.
     for obj in native.glob('unit-*.o'):
         obj.unlink()
@@ -965,13 +968,15 @@ def prove(work, runtime, flavor):
           total, 'link ms', int(link[1])-int(link[0]), flush=True)
 
 
-with tempfile.TemporaryDirectory(prefix='scpp-regex-') as directory:
-    work = Path(directory)
-    runtime = work/'runtime'
-    runtime.mkdir()
-    for name in ('module.json', 'regex.module.json'):
-        shutil.copy(root/'runtime'/name, runtime/name)
-    (work/'build').mkdir()
-    (work/'build/clang').symlink_to(build, target_is_directory=True)
-    for flavor in ('php', 'cpp', 'js'):
-        prove(work, runtime, flavor)
+if __name__ == '__main__':
+    php, cxx, mold, build = sys.argv[1:]
+    with tempfile.TemporaryDirectory(prefix='scpp-regex-') as directory:
+        work = Path(directory)
+        runtime = work/'runtime'
+        runtime.mkdir()
+        for name in ('module.json', 'regex.module.json'):
+            shutil.copy(root/'runtime'/name, runtime/name)
+        (work/'build').mkdir()
+        (work/'build/clang').symlink_to(build, target_is_directory=True)
+        for flavor in ('php', 'cpp', 'js'):
+            prove(work, runtime, flavor)

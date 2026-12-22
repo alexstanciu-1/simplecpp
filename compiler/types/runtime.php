@@ -426,10 +426,22 @@ final class regex_callback_overloads extends runtime_overloads
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
 	 * @param array<class-string,type_definition> $pattern_inputs
 	 */
-	public function __construct(private string $name, public private(set) bool $table, private int $allowed_flags, private array $rows /** array<string,regex_callback_overload_row> */, private array $subjects /** array<class-string,type_definition> */, public private(set) array $pattern_inputs /** array<class-string,type_definition> */)
+	public function __construct(public private(set) string $name, public private(set) bool $table, private int $allowed_flags, private array $rows /** array<string,regex_callback_overload_row> */, private array $subjects /** array<class-string,type_definition> */, public private(set) array $pattern_inputs /** array<class-string,type_definition> */)
 	{
 		parent::__construct([], argument_index: $table ? 0 : 1,
 			list_context: isset($subjects[type_vector_string::class]) ? type_vector_string::instance() : null, required_module: 'runtime-regex');
+	}
+
+	/** The SDK grants the generated family together. Pin its complete input and output domain. */
+	public function callback_profile(): array
+	{
+		$rows = $subjects = [];
+		foreach ($this->rows as $name => $row) {
+			$rows[$name] = [$row->flags, array_values($row->headers)];
+		}
+		foreach ($this->subjects as $type => $result) $subjects[$type::instance()->name] = $result->name;
+		return ['table'=>$this->table, 'allowed'=>$this->allowed_flags, 'rows'=>$rows, 'subjects'=>$subjects,
+			'patterns'=>array_values(array_map(static fn(type_definition $type) => $type->name, $this->pattern_inputs))];
 	}
 
 	/** Resolve a concrete adapter from the row type of its single string-producing callback. */
@@ -449,7 +461,7 @@ final class regex_callback_function extends runtime_function
 	public private(set) owned_callable_type $callback;
 
 	/** Resolve the canonical capture callback and the ordered hash used by the array form. */
-	public function __construct(string $name, type_definition $input, private bool $table, string $header, bool $count_output = false, private ?int $capture_flags = null, private int $allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
+	public function __construct(string $name, type_definition $input, public private(set) bool $table, string $header, bool $count_output = false, public private(set) ?int $capture_flags = null, private int $allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
 	{
 		$string = type_string::instance();
 		$this->callback = callable_signature_index::element(new callback_type_definition($string, [$input]));

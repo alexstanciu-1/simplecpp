@@ -25,6 +25,7 @@ enum collection_abi
 	case filter_map;
 	case replace_map;
 	case ordered_rules;
+	case callback;
 	case write_csv;
 	case list_option;
 	case list_input;
@@ -190,13 +191,35 @@ enum collection_abi
 final class Collection_IO extends runtime_function
 {
 	public private(set) collection_abi $abi;
+	public private(set) ?owned_callable_type $callback = null;
+
+	/** The selected subject determines the result storage. The row selection stays independent. */
+	public static function renderer(regex_callback_function $binding, \Closure $resolve): self
+	{
+		$subject = $binding->parameters[$binding->table ? 1 : 2];
+		$shape = match (true) {
+			$subject === type_string::instance() => 'scalar',
+			$subject === type_vector_string::instance() => 'list',
+			$subject === type_hash_string_int64::instance() => 'word',
+			$subject === type_hash_string_string::instance() => 'text',
+			default => throw new \LogicException('Unpublished callback subject'),
+		};
+		return new self($binding, $resolve, 'scpp_callback_' . $shape);
+	}
 
 	/** Preserve the generated source contract while replacing native collection storage and dispatch. */
 	public function __construct(public private(set) runtime_function $binding, \Closure $resolve, string $symbol,
 		?array $rules /** list<type_definition>|null */ = null)
 	{
-		$this->abi = $rules === null ? collection_abi::signature($binding) : collection_abi::ordered_rules;
 		$params = $rules ?? $binding->parameters;
+		if ($binding instanceof regex_callback_function) {
+			$this->abi = collection_abi::callback;
+			$row = $binding->callback->signature->inputs[0];
+			if ($row instanceof vector_type_definition || $row instanceof hash_type_definition) $row = $resolve($row);
+			$this->callback = callable_signature_index::element(new callback_type_definition(type_string::instance(), [$row]));
+			if ($binding->table) $params[0] = $resolve($params[0], $this->callback);
+			else $params[1] = $this->callback;
+		} else $this->abi = $rules === null ? collection_abi::signature($binding) : collection_abi::ordered_rules;
 		foreach ($params as $i => $type) {
 			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
 				$params[$i] = $resolve($type);

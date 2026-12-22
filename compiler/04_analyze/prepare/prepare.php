@@ -3485,14 +3485,33 @@ final class Preparation
 		}
 	}
 
+	/** Match canonical publications first, then project the chosen contract to the installed owners. */
+	private function callback_binding(regex_callback_overloads $group, ast_expression $site, ?type_definition $row,
+		?type_definition $subject = null, ?type_definition $pattern = null): regex_callback_function|Collection_IO
+	{
+		$compact = isset($site->root()->type_availability->callback_groups[$group->name]);
+		if ($compact) {
+			if ($row) $row = Type_Resolution::published_collection($row) ?? $row;
+			if ($subject) $subject = Type_Resolution::published_collection($subject) ?? $subject;
+			if ($pattern) $pattern = Type_Resolution::published_collection($pattern) ?? $pattern;
+		}
+		$binding = $group->binding($row, $site, $subject, $pattern);
+		return $compact ? $this->installed_renderer($binding, $site) : $binding;
+	}
+
+	private function installed_renderer(regex_callback_function $binding, ast_node $site): Collection_IO
+	{
+		return Collection_IO::renderer($binding, fn($type, $element = null) => $this->runtime_collection($type, $site, $element));
+	}
+
 	/** Supply mixed context to an unannotated lambda and resolve a declared capture row once. */
-	private function regex_callable(regex_callback_overloads $group, ast_expression $value): regex_callback_function
+	private function regex_callable(regex_callback_overloads $group, ast_expression $value): regex_callback_function|Collection_IO
 	{
 		if ($value instanceof ast_lambda_expression) {
 			$annotation = $value->parameters[0]->type_reference ?? null;
 			$row = $annotation === null ? type_mixed::instance()
 				: Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent, $this->dependencies, watcher: $this->owner);
-			$binding = $group->binding($row, $value);
+			$binding = $this->callback_binding($group, $value, $row);
 			$this->value($value, destination: $binding->callback);
 			return $binding;
 		}
@@ -3500,11 +3519,11 @@ final class Preparation
 		else $this->value($value);
 		$type = $value->type_def();
 		$signature = $type instanceof owned_callable_type || $type instanceof lambda_type_definition ? $type->signature : $type;
-		return $group->binding($signature instanceof callback_type_definition ? ($signature->inputs[0] ?? null) : null, $value);
+		return $this->callback_binding($group, $value, $signature instanceof callback_type_definition ? ($signature->inputs[0] ?? null) : null);
 	}
 
 	/** Select the table from its declared type or the first literal entry, preserving entry preparation order. */
-	private function regex_callback_binding(regex_callback_overloads $group, ast_expression $value): regex_callback_function
+	private function regex_callback_binding(regex_callback_overloads $group, ast_expression $value): regex_callback_function|Collection_IO
 	{
 		if (!$group->table) return $this->regex_callable($group, $value);
 		if ($value instanceof ast_keyed_collection_expression) {
@@ -3514,17 +3533,24 @@ final class Preparation
 				if ($binding === null) $binding = $this->regex_callable($group, $entry->value);
 				else $this->value($entry->value, destination: $binding->callback);
 				$table = $binding->parameters[0];
+				if ($table instanceof record_type_definition) {
+					self::standard_literal($value, $table, function ($operand, $type) use ($entry) {
+						if ($operand !== $entry->key && $operand !== $entry->value) $this->value($operand, destination: $type);
+					}, $this->symbols, $this->owner, $this->dependencies);
+					return $binding;
+				}
 				$table->prepare_key($entry->key);
 				$entry->conversion = $binding->callback->prepare_conversion($entry->value, conversion_context::typed_destination);
 			}
 			$value->settle_collection($binding->parameters[0]);
 			return $binding;
 		}
-		$context = $value instanceof ast_collection_expression ? $group->binding(type_mixed::instance(), $value)->parameters[0] : null;
+		$context = $value instanceof ast_collection_expression ? $this->callback_binding($group, $value, type_mixed::instance())->parameters[0] : null;
 		$this->value($value, destination: $context);
 		$table = $value->type_def();
 		$callback = $table instanceof hash_type_definition ? $table->value_type : null;
-		return $group->binding($callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null, $value);
+		if ($table instanceof record_type_definition && $table->application?->origin->standard_family === 'hash') $callback = $table->application->arguments[0];
+		return $this->callback_binding($group, $value, $callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null);
 	}
 
 	/** A callee can replace the slot only after its arguments are evaluated. @param int[] $writes */
@@ -3620,10 +3646,10 @@ final class Preparation
 	}
 
 	/** Resolve only the selected declaration in this source generation. */
-	private function runtime_collection(vector_type_definition|hash_type_definition $type, ast_node $site): record_type_definition
+	private function runtime_collection(vector_type_definition|hash_type_definition $type, ast_node $site, ?type_definition $element = null): record_type_definition
 	{
 		$map = $type instanceof hash_type_definition;
-		$element = $map ? $type->value_type : $type->element_type;
+		$element ??= $map ? $type->value_type : $type->element_type;
 		if ($element instanceof vector_type_definition || $element instanceof hash_type_definition) {
 			$element = $this->runtime_collection($element, $site);
 		}
@@ -3636,6 +3662,9 @@ final class Preparation
 		$availability = $site->root()->type_availability;
 		if (!$availability->allows_call($runtime)) {
 			throw new diagnostic($site->source(), $site->byte_start(), $availability->unavailable_call($runtime->name(), $runtime));
+		}
+		if ($runtime instanceof regex_callback_function && isset($availability->callback_groups[$runtime->name()])) {
+			return $this->installed_renderer($runtime, $site);
 		}
 		if (!$availability->collection_io) return $runtime;
 		$symbol = Collection_IO::operation($runtime, $availability);
@@ -3752,10 +3781,12 @@ final class Preparation
 		foreach ($operands as $index => $argument) {
 			$slot = $slots[$index] ?? $index;
 			if ($callback_group !== null && $index === $callback_group->argument_index + 1) {
-				$this->value($argument, destination: $argument instanceof ast_collection_expression ? $callback_group->list_context : null);
+				$context = $argument instanceof ast_collection_expression ? $callback_group->list_context : null;
+				if ($context && $runtime instanceof Collection_IO) $context = $this->runtime_collection($context, $argument);
+				$this->value($argument, destination: $context);
 				$subject = $argument->type_def();
 				if ($php) $subject = carrier_operand_payload($subject) ?? $subject;
-				$runtime = $callback_group->binding($runtime->callback->signature->inputs[0], $argument, $subject, $pattern_type);
+				$runtime = $this->callback_binding($callback_group, $argument, $runtime->callback->signature->inputs[0], $subject, $pattern_type);
 				$prepared = $argument;
 			}
 			$tail_input = $slot >= count($runtime->parameters);
@@ -3772,7 +3803,7 @@ final class Preparation
 			$typed = $php && $runtime->php_value_input($slot);
 			$label = $labels === [] ? '' : $call->name . ' argument ' . ($slot + 1) . ' (' . $labels[$slot] . ') ';
 			if ($slot === 0 && $callback_group !== null && $callback_group->pattern_inputs !== []) {
-				$type = $pattern_type = $this->rewrite_input($callback_group->pattern_inputs, $argument, $typed);
+				$type = $pattern_type = $this->rewrite_input($callback_group->pattern_inputs, $argument, $typed, $runtime instanceof Collection_IO);
 			}
 			elseif ($rule_group !== null && $slot < 2) {
 				$compact = isset($availability->rewrite_rules[$rule_group->rule_header]);
