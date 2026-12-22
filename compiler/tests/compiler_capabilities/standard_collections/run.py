@@ -258,9 +258,10 @@ def exercise(client, symbols, sanitized):
     print(client.name, 'standard names, six shapes, no-op and layout edit passed', flush=True)
     if sanitized:
         client.sanitize(out, paths, sanitized, '101ok')
-    carrier, _, links = client.check('carriers', (TESTS / 'carriers.phs').read_text(), 'ok')
-    if sanitized:
-        client.sanitize(carrier, links, sanitized, 'ok')
+    for case in ('carriers', 'capture'):
+        carrier, _, links = client.check(case, (TESTS / f'{case}.phs').read_text(), 'ok')
+        if sanitized:
+            client.sanitize(carrier, links, sanitized, 'ok')
     for denied in [
         '$v ?vector<bool> = null;',
         '$h ?hash<string,int> = null;',

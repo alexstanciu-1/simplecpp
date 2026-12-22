@@ -1,0 +1,52 @@
+function items(vector<int> $v): Iterator<int> {
+    yield $v[0];
+    yield $v[1];
+    yield count($v);
+}
+function words(vector<string> $v): Iterator<string> {
+    yield $v[0];
+    yield $v[1];
+}
+function lookup(hash<string, string> $h): Iterator<string> {
+    yield $h["key"];
+    yield $h["other"];
+}
+function ignored(hash<int, string> $h): Iterator<int> {
+    yield 7;
+}
+$v vector<int> = [2,3];
+$cursor = items($v);
+$v[0] = 4;
+$sum = 0;
+foreach ($cursor as $x) { $sum += $x; }
+if ($sum !== 7) { return 1; }
+$w vector<string> = ["long string requiring heap allocation", "second long string requiring heap allocation"];
+$c = words($w);
+$w[0] = "changed";
+foreach ($c as $word) {
+    if ($word !== "long string requiring heap allocation") { return 2; }
+    break;
+}
+$h hash<string, string> = ["key"=>"another long string requiring heap allocation", "other"=>"end"];
+$m = lookup($h);
+$h["key"] = "changed";
+$text = "";
+foreach ($m as $part) { $text .= $part; }
+if ($text !== "another long string requiring heap allocationend") { return 3; }
+foreach (ignored(["a"=>1]) as $n) { if ($n !== 7) { return 4; } }
+$caught = false;
+try {
+    foreach (words(["single long string requiring heap allocation"]) as $first) {
+        if ($first !== "single long string requiring heap allocation") { return 5; }
+    }
+} catch (Exception $error) {
+    $caught = true;
+}
+if (!$caught) { return 6; }
+$owned vector<int> = [4,5];
+$transferred = items(move($owned));
+$total = 0;
+foreach ($transferred as $i) { $total += $i; }
+if ($total !== 11) { return 7; }
+echo "ok";
+return 0;

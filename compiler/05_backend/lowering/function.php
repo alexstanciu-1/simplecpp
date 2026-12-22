@@ -83,14 +83,18 @@ final class Scalar_Function_Lowering
 	 * @param array<int,string> $bindings Frame binding identities in helper parameter order.
 	 */
 	public function cursor_operation(scalar_signature $signature, ast_expression|ast_statement $source, int $conversion /** uint16 */, array $bindings,
-		?type_definition $destination, bool $condition): scalar_function
+		?type_definition $destination, bool $condition, ?ast_parameter_declaration $snapshot): scalar_function
 	{
 		$this->function = new scalar_function($signature);
 		$text_result = !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
 		$position = (int)$text_result;
 		foreach ($bindings as $id => $type) $this->locals[$id] = new scalar_place('p' . $position++, $type);
 		$this->begin_flow();
-		$this->scoped(function () use ($source, $signature, $conversion, $text_result, $destination, $condition) {
+		$this->scoped(function () use ($source, $signature, $conversion, $text_result, $destination, $condition, $snapshot) {
+			if ($snapshot !== null && isset($this->locals[$id = spl_object_id($snapshot)])) {
+				$layout = $this->declarations->layout($snapshot->type_def(), $this->function, true);
+				$this->locals[$id] = $this->function->require_owner($this->locals[$id], $layout);
+			}
 			if ($source instanceof ast_statement) {
 				if ($source::class === ast_local_declaration::class) {
 					$slot = $this->locals[spl_object_id($source)];

@@ -58,3 +58,23 @@ ASan and UBSan. Five additional checks with paired C++ and LLVM builds,
 both ordinary and sanitized, produced `carrier_no_value` for absent count,
 absent map read, resetting either collection during traversal, and failed
 result extraction.
+
+## Owned generator capture follow-up
+
+Replaying the same 47 probes against both dev002 publications after the
+snapshot change gave identical observations. The generator group now has
+four cases where both emit, two where only the SDK emits (map index and
+list count), three where only the ordinary compiler emits (traversal),
+and two where neither emits. The other four groups are unchanged.
+
+The existing single-owner cursor slot holds an independent by-value
+snapshot. Ordinary record initialization handles the source and ordinary
+synchronous expression lowering reads the held record during resume.
+The [capture fixture](../../../compiler/tests/compiler_capabilities/standard_collections/capture.phs)
+passed on dev002 with all four C++ and LLVM provider/consumer pairings,
+both normally and with ASan and UBSan. It checks caller mutation after
+capture, explicit move, direct literals, managed yields, exhaustion,
+abandonment and an exception after suspension.
+
+The synchronous traversal restriction remains. The change does not add
+collection slots to generator locals or packed multi-argument frames.

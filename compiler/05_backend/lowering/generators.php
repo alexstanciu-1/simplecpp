@@ -39,6 +39,13 @@ final class lowered_cursor_contract
 	}
 
 	/** METHODS */
+	/** An inline by-value capture carried in the existing owner slot is a private snapshot. */
+	public function snapshot_parameter(ast_function_declaration $producer): ?ast_parameter_declaration
+	{
+		$first = $producer->parameters[0] ?? null;
+		return $this->capture_type === 'shared' && $first?->type_def() instanceof record_type_definition ? $first : null;
+	}
+
 	/** Use addressable parameter storage for multiple captures or a typed slot. */
 	public function packed_captures(): bool
 	{
@@ -357,6 +364,7 @@ final class lowered_generator
 	private array $handle_slots = [];
 	/** @var array<int,true> Bindings that need the ordinary conversion and storage operations. */
 	private array $typed_words = [];
+	private ?ast_parameter_declaration $snapshot = null;
 	/** @var array<int,generator_owner_slot> */
 	private array $owner_slots = [];
 	/** @var array<int,generator_owner_slot> Captured owner bindings already live at cursor open. */
@@ -384,6 +392,7 @@ final class lowered_generator
 	{
 		$fn->body()->require_prepared();
 		$state = [];
+		$this->snapshot = $this->contract->snapshot_parameter($fn);
 		foreach ($fn->parameters as $i => $parameter) {
 			$id = spl_object_id($parameter);
 			$type = $parameter->type_def();
@@ -401,6 +410,7 @@ final class lowered_generator
 		try {
 			$this->steps($fn->body()->statements, $fn->parameters[0] ?? null, null, $declarations, $state, 0);
 		} finally {
+			$this->snapshot = null;
 			unset($this->lower_operation, $this->yield_type);
 		}
 		$this->states[] = $state;
@@ -481,14 +491,14 @@ final class lowered_generator
 		}
 	}
 
-	/** Bind native handles and non-word numeric parameters through ordinary prepared operations. */
+	/** Bind native handles, owned snapshots and non-word numeric parameters through ordinary prepared operations. */
 	private function uses_frame_operation(ast_expression|ast_statement $source): bool
 	{
 		if (($source instanceof ast_call_expression || $source instanceof ast_call_statement) && $this->scalar_operation($source)) return true;
-		if (!$this->typed_words && !$this->handle_slots) return false;
+		if (!$this->snapshot && !$this->typed_words && !$this->handle_slots) return false;
 		foreach ($this->frame_bindings($source) as $binding) {
 			$id = spl_object_id($binding);
-			if (isset($this->typed_words[$id]) || isset($this->handle_slots[$id])) return true;
+			if ($binding === $this->snapshot || isset($this->typed_words[$id]) || isset($this->handle_slots[$id])) return true;
 		}
 		return false;
 	}
@@ -514,7 +524,7 @@ final class lowered_generator
 			$slots[$id] = $slot;
 			$types[$id] = $type;
 		}
-		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition), array_values($slots));
+		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $this->snapshot), array_values($slots));
 	}
 
 	public function has_handles(): bool
@@ -1044,6 +1054,20 @@ trait Lowered_Cursors
 	/** Reuse ordinary binding and keep every staged owner guarded until the frame opens. */
 	private function open_ordered_cursor(ast_call_expression $call, scalar_place $frame, lowered_cursor_contract $contract): void
 	{
+		if (($first = $contract->snapshot_parameter($call->implementation())) !== null) {
+			$type = $first->type_def();
+			$stage = $this->record_slot($type);
+			$this->initialize_record_value($stage, $call->arguments[0], fresh: true);
+			$layout = $this->function->layouts[$stage->type];
+			$this->register_owned_layout($layout);
+			$owner = $this->function->place('shared');
+			$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::allocate, null, null, true, default_layout: $layout);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
+			++$this->next_guard;
+			$this->copy_record($this->function->require_owner($owner, $layout), $stage, move_strings: true, transfer_members: true, heap: true);
+			$this->function->instructions[] = new lowered_cursor_open($frame, $owner, $contract);
+			return;
+		}
 		$arguments = $this->arguments($call, Scalar_Lowering::signature($call->implementation()), false);
 		$this->function->instructions[] = $contract->packed_captures()
 			? new lowered_cursor_open($frame, null, $contract, $arguments)
