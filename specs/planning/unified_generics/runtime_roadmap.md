@@ -24,7 +24,7 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 
 ## Current priority — language surface
 
-[Goal D audit](goal_d_audit.md) and [results](goal_d_results.md). See the [combined E and F audit and implementation slices](collections_ef_audit.md) before starting the authored providers.
+[Goal D audit](goal_d_audit.md) and [results](goal_d_results.md). See the [E and F audit](collections_ef_audit.md) and [integrated results](collections_ef_results.md) before the standard-name switch.
 
 Establish bootstrap, runtime preparation and loading, application compilation and lowering through working shared library calls. Exercise the same source behavior on both backends. Defer performance parity, probing strategy and sustained benchmarks until the vector and hash surfaces stabilize. Keep correctness, ownership and failure tests in the implementation loop.
 

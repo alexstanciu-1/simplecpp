@@ -40,10 +40,21 @@ echo $h["k"][0]; $h->clear(); echo count($h);
         shutil.move(location, root / provider)
         shutil.rmtree(location.parent)
     shutil.rmtree(lib)
+    success = (app / "main.phs").read_text()
     for provider in ('cpp', 'llvm'):
         (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True,
             sources=['main.phs'], dependencies=dict(collections=dict(path='../' + provider)))))
         for target in ('cpp', 'llvm'):
+            (app / "main.phs").write_text(success)
             out = build(app, provider + '-' + target, target)
             assert subprocess.check_output([out / 'program']) == b'world0'
             print('SDK', provider, target, 'passed')
+            for body, message in (
+                    ('$v RuntimeVector<int>; echo $v[0];', b'buffer_index_out_of_range'),
+                    ('$h RuntimeHash<int,int>; echo $h[9];', b'buffer_index_out_of_range'),
+                    ('$h RuntimeHash<int,int>; $h->reserve(-1);', b'buffer_capacity_out_of_range')):
+                (app / 'main.phs').write_text(body)
+                out = build(app, provider + '-' + target, target)
+                run = subprocess.run([out / 'program'], capture_output=True)
+                assert (run.returncode, run.stdout, run.stderr) == (1, b'', message), run
+            print('SDK failure mapping', provider, target, 'passed')
