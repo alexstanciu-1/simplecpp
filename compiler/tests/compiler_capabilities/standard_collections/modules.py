@@ -23,6 +23,16 @@ $f uint64 = stable_hash_string_u64("abc");
 echo $a, " ", $b, " ", $c, " ", $d, " ", $e, " ", $f;
 '''
 NUMERIC_OUTPUT = '-8 -32768 65535 123456 4294967295 16654208175385433931'
+CLOCK = '''
+$start = dt_monotonic_ms();
+dt_sleep_ms(0);
+$us uint64 = dt_monotonic_us();
+$ns uint64 = dt_monotonic_ns();
+if (dt_monotonic_ms() < $start || time() <= 0 || dt_now() <= 0 || dt_now_ms() <= 0) { return 1; }
+if (strlen(microtime()) < 12 || dt_format("U", 0) !== "0" || dt_format_now("x") !== "x") { return 2; }
+if (dt_format_iso_utc(0) !== "1970-01-01T00:00:00Z") { return 3; }
+if (date("x") === "" || date("Y-m-d", 0) !== "1970-01-01" || date("x", null) === "") { return 4; }
+'''
 SOURCE = r'''
 function names(string $path): result<vector<string>> {
     return fs_scan($path);
@@ -109,6 +119,20 @@ def exercise(client, sanitized):
         execute(out / 'bin/program', NUMERIC_OUTPUT)
         if sanitized:
             client.sanitize(out, links, sanitized, NUMERIC_OUTPUT)
+    if 'datetime' in profiles:
+        client.build('clock', CLOCK, modules=('numeric',), error='requires module runtime-datetime')
+        client.build('clock', 'echo dt_parse("x");', modules=('datetime',),
+                     error='not published by installed module runtime-datetime')
+        out, _, links = client.build('clock', CLOCK + NUMBERS, modules=('datetime',))
+        for alias in ('numeric', 'datetime'):
+            assert links.count(client.pkg / f'modules/{alias}/provider.a') == 1
+        execute(out / 'bin/program', NUMERIC_OUTPUT)
+        if sanitized:
+            client.sanitize(out, links, sanitized, NUMERIC_OUTPUT)
+        # No explicit numeric request. Removing datetime must also withdraw its type grants.
+        client.build('clock', NUMBERS, error='requires module runtime-numeric')
+        recovered, _, _ = client.build('clock', CLOCK + NUMBERS, modules=('datetime',))
+        execute(recovered / 'bin/program', NUMERIC_OUTPUT)
     if 'process' in profiles:
         memory = ('if (memory_get_usage() <= 0 || memory_get_peak_usage(true) <= 0 || '
                   'memory_get_usage(false) <= 0 || memory_get_peak_usage() <= 0) { return 7; }')

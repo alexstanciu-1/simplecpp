@@ -90,9 +90,7 @@ final class Installed_Sdk
 					throw new \RuntimeException("Missing SDK collection bridge for $key");
 				}
 			}
-			if (file_get_contents("$dir/$alias.module.json") !== json_encode(Sdk_Modules::manifest($alias), JSON_THROW_ON_ERROR)) {
-				throw new \RuntimeException("SDK dependency conflict for $alias");
-			}
+			Sdk_Modules::validate_manifest($dir, $alias, $modules);
 		}
 		if (array_key_exists('collections', $api)) self::validate_collections("$dir/collections", $api['collections']);
 		return $dir;

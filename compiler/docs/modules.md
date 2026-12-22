@@ -135,7 +135,10 @@ unlink. Enabling process also publishes both RSS queries, including their
 omitted and explicit boolean argument forms. The optional numeric module pins
 the generated integer declarations by name, value bits and signedness. The
 stable unsigned hash is an independently qualified function. Activating numeric
-leaves existing uint64 transport and operator restrictions intact.
+leaves existing uint64 transport and operator restrictions intact. When enabled,
+datetime activates numeric transitively through its own pinned manifest. The
+SDK qualifies clocks, sleep, UTC and local formatting, PHP date and microtime.
+Parsing operations still require the corresponding result carriers.
 
 Run the cross-backend package test with
 `python3 compiler/tests/compiler_capabilities/standard_collections/modules.py OUT --sanitize`.

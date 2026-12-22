@@ -26,7 +26,8 @@ $work = "$output/work";
 $dir = "$work/library-$mode";
 $flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
     "-I$dir", '-I' . __DIR__, "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
-    "-I$root/runtime/generated/public", "-I$root/runtime/src", "-I$root/runtime/src/sequence"];
+    "-I$root/runtime/generated/public", "-I$root/runtime/src", "-I$root/runtime/src/sequence",
+    "-I$root/runtime/src/datetime", "-I$root/runtime/src/numeric"];
 if (getenv('SANITIZE') === '1') array_push($flags, '-fsanitize=address,undefined', '-fno-sanitize-recover=all');
 $config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=>$flags]);
 $builder = new Library_Build($config, $facts, $work, $mode === 'llvm');

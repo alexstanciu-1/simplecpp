@@ -55,11 +55,30 @@ final class Sdk_Modules
 		return $fn instanceof runtime_function && $fn->return_type_def()->result_protocol()?->payload_type instanceof vector_type_definition;
 	}
 
-	/** @return array<string,mixed> */
-	public static function manifest(string $alias): array
+	/** @param string[] $requires @return array<string,mixed> */
+	public static function manifest(string $alias, array $requires = []): array
 	{
-		return ['name'=>"runtime-$alias", 'type'=>'c++', 'sources'=>[], 'dependencies'=>['runtime'=>new \stdClass()],
+		$selection = $requires ? ['modules'=>$requires] : new \stdClass();
+		return ['name'=>"runtime-$alias", 'type'=>'c++', 'sources'=>[], 'dependencies'=>['runtime'=>$selection],
 			'artifacts'=>["modules/$alias/provider.a"]];
+	}
+
+	/** Accept only pinned module selections, never an alternate runtime path or native input.
+	 * @param array<string,array> $modules
+	 */
+	public static function validate_manifest(string $dir, string $alias, array $modules): void
+	{
+		$bytes = file_get_contents("$dir/$alias.module.json");
+		$requires = json_decode($bytes, true)['dependencies']['runtime']['modules'] ?? [];
+		if (!is_array($requires) || !array_is_list($requires)) throw new \RuntimeException("Invalid SDK requirements for $alias");
+		foreach ($requires as $dependency) {
+			if (!is_string($dependency) || $dependency === $alias || !isset($modules[$dependency])) {
+				throw new \RuntimeException("Missing SDK requirement for $alias");
+			}
+		}
+		if ($bytes !== json_encode(self::manifest($alias, $requires), JSON_THROW_ON_ERROR)) {
+			throw new \RuntimeException("SDK dependency conflict for $alias");
+		}
 	}
 
 	/** @param array<string,array> $modules @return array<string,true> */
