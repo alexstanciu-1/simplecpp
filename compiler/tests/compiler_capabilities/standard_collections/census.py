@@ -129,11 +129,14 @@ def diagnostic(result):
     return ['build', detail.strip()[-300:]]
 
 
-def compile_one(cwd, layout, config, out, body, target, suffix='phs'):
+def compile_one(cwd, layout, config, out, body, target, suffix='phs', modules=()):
     app = out/'app'
     app.mkdir(parents=True)
     entry = 'main.' + suffix
-    (app/'module.json').write_text(json.dumps(dict(name='app', general_api=True, sources=[entry])))
+    manifest = dict(name='app', general_api=True, sources=[entry])
+    if modules:
+        manifest['dependencies'] = dict(runtime=dict(modules=modules))
+    (app/'module.json').write_text(json.dumps(manifest))
     (app/entry).write_text(body)
     result = subprocess.run(['php', 'compiler/main.php', 'build', app, layout/'native-layout/facts.json',
                              out/'gen', out/'bin', config, '--ir-' + target],
@@ -169,7 +172,7 @@ def census(trial, cases, mode, target, sdk):
     with (base/'rows.jsonl').open('w') as stream:
         for i, (label, body) in enumerate(cases.items()):
             try:
-                row = compile_one(cwd, layout, config, base/label, body, target)
+                row = compile_one(cwd, layout, config, base/label, body, target, modules=('json',) if label.startswith('json.') else ())
             except subprocess.TimeoutExpired as exc:
                 row = ['timeout', exc.timeout]
             results[label] = row
@@ -185,8 +188,14 @@ def main():
     parser.add_argument('--jobs', type=int, choices=range(1,5), default=2)
     parser.add_argument('--provider', choices=TARGETS, action='append')
     parser.add_argument('--match', default='.')
+    parser.add_argument('--boxed', action='store_true', help='probe the separate boxed and structural output corpus')
+    parser.add_argument('--production-only', action='store_true')
     args = parser.parse_args()
-    pairs = list(corpus())
+    if args.boxed:
+        from boxed_census import corpus as boxed_corpus
+        pairs = list(boxed_corpus())
+    else:
+        pairs = list(corpus())
     cases = {label: body for label, body in pairs if re.search(args.match, label)}
     assert len(dict(pairs)) == len(pairs) and cases
     trial = Path(tempfile.mkdtemp(prefix='census-', dir=args.work.resolve()))
@@ -194,7 +203,7 @@ def main():
     for folder in ('compiler', 'tools/layout_probe', 'tools/api_generator/php'):
         shutil.copytree(ROOT/folder, trial/'isolated'/folder, ignore=shutil.ignore_patterns('tests','examples','docs'))
     modes = [('production', None)]
-    for provider in args.provider or TARGETS:
+    for provider in (() if args.production_only else args.provider or TARGETS):
         folder = args.work / ('sdk-' + provider)
         pin = (folder/'current').read_text().strip()
         installed = trial/'installed'/pin

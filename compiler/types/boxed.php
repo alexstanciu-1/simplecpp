@@ -291,7 +291,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 			. "\tfor (::scpp::int64 i = 0, count = $count; i < count; ++i) list.append($factory($element));\n"
 			. "\treturn list;\n";
 		return new cpp_inline_adapter('export_list', [new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::const_reference)],
-			$this, $body, false);
+			$this, $body, false, headers: $this->cpp_headers());
 	}
 
 	/** Admit copies within this family and box scalar values through the generated bindings. */
