@@ -25,7 +25,8 @@ final class Installed_Sdk
 				'nounwind'=>in_array($name, ['empty', 'move', 'drop', 'replace', 'data'], true)];
 		}
 		$slot = type_registry::STRING_PROVIDER;
-		return ['identity'=>'string', 'profile'=>'compact_terminated_bytes_v1', 'size'=>16, 'alignment'=>8,
+		return ['identity'=>'string', 'profile'=>'inline_terminated_bytes_v2', 'size'=>24, 'alignment'=>8,
+			'storage'=>['element'=>'u8', 'inline'=>23, 'counter_bits'=>64],
 			'reservation'=>[$slot['size'], $slot['alignment']], 'failure'=>'static-unwind-v1',
 			'lifetime'=>'activate-on-success-drop-once-v1', 'operations'=>$operations];
 	}

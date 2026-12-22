@@ -10,8 +10,10 @@ for mode in cpp llvm; do
     php "$sdk/tests/seed.php" "$mode" "$out"
     if [[ $mode == cpp ]]; then
         clang++ "${flags[@]}" -c "$out/ops.cpp" -o "$out/ops.o"
+        clang++ "${flags[@]}" -c "$out/storage.cpp" -o "$out/storage.o"
     else
         clang -O2 -Wno-override-module -c "$out/ops.ll" -o "$out/ops.o"
+        clang -O2 -Wno-override-module -c "$out/storage.ll" -o "$out/storage.o"
     fi
     clang++ "${flags[@]}" "$sdk/tests/boot.cpp" "$out/"*.o -Wl,-Map,"$out/link.map" -o "$out/test"
     "$out/test"

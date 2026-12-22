@@ -21,4 +21,4 @@ for case, rows in samples.items():
     counts = run(case, 'count')
     print(case, *(round(median(row), 2) for row in zip(*rows[1:])), counts, Path(f'{case}-plain').stat().st_size)
     if case.parent == roots[-1] and case.name != 'native':
-        assert counts == [2, 2, 2, 2, 1]
+        assert counts == [0, 0, 0, 0, 0]

@@ -1,9 +1,10 @@
 {
     "identity": "string",
-    "profile": "compact_terminated_bytes_v1",
+    "profile": "inline_terminated_bytes_v2",
     "record": "StringStorage",
     "field": "bytes",
-    "size": 16,
+    "size": 24,
+    "storage": {"element": "u8", "inline": 23, "counter_bits": 64},
     "alignment": 8,
     "roles": {
         "size": "size_of",

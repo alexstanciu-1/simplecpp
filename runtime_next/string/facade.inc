@@ -6,9 +6,7 @@ namespace scpp {
 // Isolated SDK only. Match the currently emitted slot reservation without aliasing legacy objects.
 class alignas(@alignment@) string {
     sdk::string value;
-    // Reserve ABI padding without giving it value or copy semantics.
-    static_assert(@size@ - sizeof(value) <= sizeof(uint64_t));
-    uint64_t : 8 * (@size@ - sizeof(value));
+    static_assert(sizeof(value) == @size@);
 public:
     string() noexcept = default;
     string(const char* p, int64_t n) : value(checked(p,n)) {}
@@ -26,7 +24,7 @@ public:
     int64_t compare(const string& s) const { return value.compare(s.value); }
 private:
     static std::string_view checked(const char* p,int64_t n) {
-        if (uint64_t(n)>=UINT32_MAX || (n && !p)) throw std::length_error("bytes");
+        if (uint64_t(n)>=INT64_MAX || (n && !p)) throw std::length_error("bytes");
         return {p ? p : "",static_cast<size_t>(n)};
     }
 };

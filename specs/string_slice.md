@@ -351,7 +351,7 @@ before processing any bytes.
 
 ## Isolated implementation qualification
 
-The compact candidate owns one buffer of bytes. Nonempty values include one
+The isolated SDK candidate owns one `buffer<byte,23,64>` with room for 22 inline payload bytes. Nonempty values include one
 live trailing zero beyond the logical length. An empty value may have no live
 slots and exposes a stable zero for synchronous native reads. Embedded zero
 bytes are data. Check length plus terminator before growth. Copies are
@@ -359,6 +359,12 @@ independent, moves empty the source and failed acquisition preserves a live
 destination. Borrowed bytes cannot survive invalidation, including callback
 mutation. Never expose a mutable raw pointer to application code.
 
-The candidate's 32-bit slot count, zero inline capacity and capacity retention
-on clear are isolated experiments. The published string ABI and source
-contracts remain in force until a separate migration decision.
+The candidate accepts at most INT64_MAX minus one logical bytes, reserving
+one trailing slot. Check sums and saturate growth before arithmetic can
+overflow. Representability does not imply successful allocation. Fresh values
+through 22 bytes need no heap allocation. Reserve never shrinks storage.
+Truncation retains capacity, including on an empty value. Move preserves
+the source capacity in the destination and leaves an empty inline source.
+Clear releases any heap allocation and restores empty inline storage.
+The published production ABI and source contracts remain in force until
+a separate migration decision.

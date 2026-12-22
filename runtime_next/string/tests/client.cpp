@@ -36,13 +36,14 @@ int main() {
     assert(fn_Q_export_74657874_74657374(0)==97);
     rejected([]{fn_Q_export_74657874_74657374(-1);});
     rejected([]{fn_Q_export_74657874_74657374(5);});
-    static_assert(sizeof(string)==16 && alignof(string)==8);
+    static_assert(sizeof(string)==24 && alignof(string)==8);
     // Never hold a borrowed address across a callback that can replace the source.
     string subject("abc");
-    rejected([&]{subject.append_literal("x",UINT32_MAX-2);});
+    try { subject.append_literal("x",INT64_MAX-2); assert(false); }
+    catch (const scpp_boot::failure& e) { assert(e.code==scpp_boot::reason::capacity); }
     verify(subject,"abc");
     alignas(string) unsigned char raw[sizeof(string)];
-    try { sdk_text_join(raw,"x",UINT32_MAX-1,"y",1); assert(false); }
+    try { sdk_text_join(raw,"x",INT64_MAX-1,"y",1); assert(false); }
     catch (const scpp_boot::failure& e) { assert(e.code==scpp_boot::reason::capacity); }
     auto visit = [&](auto callback) {
         const string snapshot(subject);
@@ -51,10 +52,16 @@ int main() {
     std::string seen;
     visit([&](char c) { subject=string("replacement"); seen+=c; });
     assert(seen=="abc");
+    const std::string long_subject(128,'z');
+    subject=string(long_subject);
+    seen.clear();
+    visit([&](char c) { subject.clear(); seen+=c; });
+    assert(seen==long_subject);
+    verify(subject,"");
     auto exercise = fn_Q_export_636f6e73756d6572_6578657263697365;
     assert(exercise(0)==73 && exercise(2)==8 && exercise(4)==105);
     rejected([&]{exercise(8);});
-    for (size_t n: {0,1,15,16,21,22,23,31,255,4096}) {
+    for (size_t n: {0,1,15,16,21,22,23,24,31,255,4096}) {
         std::string bytes(n,'x');
         if (n>1) bytes[n/2]=0;
         compare_pair(bytes,bytes);
@@ -103,7 +110,8 @@ int main() {
         rejected([&]{s.read(n);});
         rejected([&]{s.write(-1,42);});
         rejected([&]{s.append(s,0,n+1);});
-        rejected([&]{s.reserve(UINT32_MAX);});
+        rejected([&]{s.reserve(-1);});
+        rejected([&]{s.reserve(INT64_MAX);});
         verify(s,bytes);
         s.reserve(8192);
         s.push(0);

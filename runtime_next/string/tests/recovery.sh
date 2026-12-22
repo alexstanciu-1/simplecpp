@@ -16,6 +16,14 @@ for m in cpp llvm; do
     if bash "$sdk/build.sh" "$m" "$pkg" "$out/src" "$out/bad.json" >"$out/error" 2>&1; then exit 1; fi
     grep -q 'Invalid SDK string binding: push' "$out/error"
     [[ $(php "$sdk/package.php" check "$pkg") == "$changed" ]]
+    sed 's/inline_terminated_bytes_v2/compact_terminated_bytes_v1/' "$sdk/provider.json" >"$out/bad.json"
+    if bash "$sdk/build.sh" "$m" "$pkg" "$out/src" "$out/bad.json" >"$out/error" 2>&1; then exit 1; fi
+    grep -q 'Invalid SDK string binding: profile' "$out/error"
+    sed -i 's/byte,23,64/byte,22,64/g' "$out/src/storage.phs"
+    if bash "$sdk/build.sh" "$m" "$pkg" "$out/src" >"$out/error" 2>&1; then exit 1; fi
+    grep -q 'Invalid SDK string binding: byte storage policy' "$out/error"
+    [[ $(php "$sdk/package.php" check "$pkg") == "$changed" ]]
+    cp "$sdk/src/storage.phs" "$out/src/"
     sed -i '/function compare_bytes(const StringStorage/,$d' "$out/src/storage.phs"
     if bash "$sdk/build.sh" "$m" "$pkg" "$out/src" >"$out/error" 2>&1; then exit 1; fi
     [[ $(php "$sdk/package.php" check "$pkg") == "$changed" ]]

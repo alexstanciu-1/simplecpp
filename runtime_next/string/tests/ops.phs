@@ -1,8 +1,8 @@
 export function probe(int $n):int {
-    $b buffer<byte>;
-    $b->grow_to(8);
+    $b buffer<byte,23,64>;
+    $b->grow_to(24);
     $b->construct_next((byte)41);
     $b->construct_next((byte)0);
-    $b->grow_and_copy_from(16,1,$b,0,2);
+    $b->grow_and_copy_from(48,1,$b,0,2);
     return (int)$b->read_initialized($n);
 }

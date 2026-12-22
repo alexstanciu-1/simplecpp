@@ -10,14 +10,20 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
 {
     $abi = json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR);
     $physical = Installed_Sdk::contract();
-    foreach (['identity','profile','size','alignment'] as $key) check($abi[$key] === $physical[$key], $key);
-    check(!array_diff(array_keys($abi), ['identity','profile','record','field','size','alignment','roles']), 'unknown provider attribute');
+    foreach (['identity','profile','size','alignment','storage'] as $key) check($abi[$key] === $physical[$key], $key);
+    check(!array_diff(array_keys($abi), ['identity','profile','record','field','size','alignment','storage','roles']), 'unknown provider attribute');
     [$program, $unit, $emitter, $body] = $prepared;
     $record = $abi['record'];
     $field = $abi['field'];
     $layout = $unit->symbols["class:$record"]->layout;
-    check($layout->fields === [$field => 'sequence'] && $layout->buffer_slot($field) === 'u8'
-        && !$layout->union_words && !$layout->has_optional_fields, 'compact byte field');
+    check($layout->fields === [$field => 'sequence'] && !$layout->union_words && !$layout->has_optional_fields, 'byte field');
+    $owner = $layout->buffer_slot($field);
+    $policy = $physical['storage'];
+    check($owner !== null && compact_buffer::child($owner) === $policy['element']
+        && compact_buffer::extent($owner) === $policy['inline']
+        && (compact_buffer::wide($owner) ? 64 : 32) === $policy['counter_bits']
+        && compact_buffer::bytes($owner) === $physical['size'], 'byte storage policy');
+    $ownerType = Scalar_Cpp::owner_type($owner);
     $methods = [];
     foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
         if ($fn instanceof ast_function_declaration) $methods[$fn->name()] = $fn;
@@ -27,7 +33,7 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
     check(count($abi['roles']) === count($roles), 'role count');
     $cpp = $mode === 'cpp';
     $native = $cpp ? $body . "\nusing Record = scpp_scalar::$layout->name;\n"
-        : "#include \"storage.hpp\"\n#include \"compact_buffer.hpp\"\nstruct Record { scpp_ir::buffer_owner<uint8_t> f_$field; };\n";
+        : "#include \"storage.hpp\"\n#include \"compact_buffer.hpp\"\n#include \"inline_buffer.hpp\"\nstruct Record { $ownerType f_$field; };\n";
     $native .= "static_assert(sizeof(Record) == {$abi['size']} && alignof(Record) == {$abi['alignment']} && offsetof(Record, f_$field) == 0);\n";
     $native .= "static auto& storage(auto& r) noexcept { return r.f_$field; }\n";
     $native .= file_get_contents(__DIR__ . '/bridge.inc');
@@ -85,7 +91,6 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
             . '(' . implode(', ', $args) . "); }\n";
     }
     check(count(array_unique($abi['roles'])) === count($roles), 'duplicate role');
-    if (!$cpp) check(sequence_header::compact->size() === $physical['size'], 'LLVM record layout');
     check($cpp || !$emitter->runtime_calls, 'unexpected adapters');
     if (!$cpp) {
         if (getenv('SANITIZE') === '1') $body = preg_replace('/^define (.*?)( personality| \{)/m', 'define $1 sanitize_address$2', $body);
@@ -95,7 +100,7 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
     Library_Build::write("$dir/sdk_text.h", $api);
     Library_Build::write("$dir/string.hpp", "#pragma once\n#include \"sdk_text.h\"\n#include <cstdint>\n" . strtr(file_get_contents(__DIR__ . '/client.inc'), ['@size@'=>$abi['size'], '@alignment@'=>$abi['alignment']]));
     $slot = type_registry::STRING_PROVIDER;
-    check($slot['size'] === 24 && $slot['alignment'] === $abi['alignment'], 'client slot');
+    check($slot['size'] === $abi['size'] && $slot['alignment'] === $abi['alignment'], 'client slot');
     if (!is_dir("$dir/scpp/string")) mkdir("$dir/scpp/string", 0777, true);
     Library_Build::write("$dir/scpp/string/type.hpp", "#pragma once\n#include \"../string.hpp\"\n");
     Library_Build::write("$dir/scpp/string.hpp", strtr(file_get_contents(__DIR__ . '/facade.inc'),

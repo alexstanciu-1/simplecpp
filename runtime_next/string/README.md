@@ -57,8 +57,8 @@ The isolation test copies just these tools and an application, with no runtime
 checkout. It also checks C17 and C++ header isolation, link maps, sanitizer
 replays, stale artifacts, relinking and fresh-build equivalence.
 
-The isolated header implements only the tested operations. The 16-byte
-private object lives inside a 24-byte consumer slot. Both dimensions are
+The isolated header implements only the tested operations. The 24-byte
+private object fills the consumer slot with one `buffer<byte,23,64>`. A nonempty string uses one slot for the terminator, leaving 22 inline payload bytes. Both dimensions are
 checked independently. The slot is not a legacy string. Built-in literal
 diagnostics and buffer checks in this link closure use static failures.
 Only the build toolchain selects the profile. For qualification, use an
@@ -91,3 +91,14 @@ python3 "$tests/literals/compare.py" "$work/current"
 
 The last command also accepts earlier benchmark directories before the current
 one. Each directory must contain binaries built by its own compiler and SDK.
+
+For the inline comparison, build the previous heap SDK with its own checkout
+and retain its validated release directory. Run the same driver against
+each generation's matching private header and archive on dev002.
+
+```bash
+taskset -c 6 python3 runtime_next/string/tests/inline_bench.py "$work/base" "$work/current" >"$work/results.csv"
+```
+
+The driver measures the native SDK boundary. The separate literal test
+above exercises generated consumers on both backends.

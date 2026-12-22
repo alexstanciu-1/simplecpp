@@ -1,12 +1,11 @@
 struct StringStorage {
-    private buffer<byte> $bytes;
+    private buffer<byte,23,64> $bytes;
 
     public function length():int {
         return StringStorage::logical($this->bytes->initialized_count());
     }
     public function capacity():int {
         $slots=$this->bytes->capacity();
-        if ($slots===0) {return 0;}
         return $slots-1;
     }
     public function valid():bool {
@@ -15,13 +14,12 @@ struct StringStorage {
         return $count>1 && (int)$this->bytes->read_initialized($count-1)===0;
     }
     private function slots_for(int $length):int {
-        if ($length<0 || $length>4294967294) {throw new Exception("text capacity");}
+        if ($length<0 || $length>9223372036854775806) {throw new Exception("text capacity");}
         if ($length===0) {return 0;}
         $slots=$this->bytes->capacity();
         if ($length<$slots) {return $slots;}
-        $next=$slots*2;
-        if ($next<16) {$next=16;}
-        if ($next>4294967295) {$next=4294967295;}
+        $next=9223372036854775807;
+        if ($slots<=4611686018427387903) {$next=$slots*2;}
         if ($next<=$length) {$next=$length+1;}
         return $next;
     }
@@ -49,7 +47,7 @@ struct StringStorage {
         if ($start<0 || $start>$source || $count<0 || $count>$source-$start) {throw new Exception("text range");}
         if ($count===0) {return;}
         $old=$this->length();
-        if ($count>4294967294-$old) {throw new Exception("text capacity");}
+        if ($count>9223372036854775806-$old) {throw new Exception("text capacity");}
         $minimum=$this->slots_for($old+$count);
         // A suffix reaching the source end also copies its live zero.
         if ($count===$source-$start) {
@@ -65,7 +63,8 @@ struct StringStorage {
         if ($length>0) {$this->bytes->construct_next((byte)0);}
     }
     public function clear():void {
-        $this->bytes->clear();
+        $empty buffer<byte,23,64>;
+        $this->bytes=move($empty);
     }
 
     public static function size_of(const StringStorage &$s):int {
