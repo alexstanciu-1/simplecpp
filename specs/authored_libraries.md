@@ -277,3 +277,37 @@ alike. A matching hash still requires equivalence. Neither operation exposes
 a public stable hash value. No entry becomes visible before all acquisitions
 succeed. Reserve may increase physical capacity on failure without changing
 membership or traversal order.
+
+### Standard collection binding in a collections SDK
+
+An SDK can supply the canonical vector and hash families through one pinned
+collections package. The SDK names the provider declarations and selects
+compact32 buffer storage. Select this convention before cache lookup for
+the whole build. Applications require no provider imports or environment
+switches. SDK construction starts with the independent boot and string
+closure, then builds the ordinary collections provider without self-import.
+Existing SDKs without these bindings retain their current profile.
+
+Validate the package, its target, required value ABI, ordered binders,
+collection roles, physical fields, operations and archives before use.
+The standard declarations are available to dependent library and application
+compilations. Reuse an identical explicit dependency. Reject competing
+providers, missing evidence and incompatible storage. A private implementation
+name is visible only through its ordinary explicit import. It then denotes
+the same applied type as the standard spelling. Never infer standard identity
+from implementing a role. Keep selection local to the compilation and track
+semantic and physical changes in incremental reuse.
+
+Resolve explicit and qualified types, nested arguments and generic substitution
+through ordinary declaration binding. Preserve Element and HashKey checks,
+empty initialization, independent copies, owned delivery, checked reads,
+append and ordinary stores. No missing operation or unsupported physical
+argument may silently select a concrete native collection. The initial SDK
+qualifies this subset before the distribution switch. The remaining standard
+surface stays governed by the vector, hash and traversal contracts.
+
+Native functions keep their existing source names, visibility and operand
+order. Collection results activate caller storage only on success. A synchronous
+borrow cannot retain storage. Use explicit boundary bindings for CLI argument
+delivery and string joining. Never reinterpret native containers as applied
+records. Test both producer and consumer backends without provider sources.
