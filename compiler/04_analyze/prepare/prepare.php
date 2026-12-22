@@ -1702,7 +1702,7 @@ final class Preparation
 			}
 		}
 		if ($declaration instanceof ast_destructure_source) {
-			if (!($type instanceof indexed_collection_type)) {
+			if (!($type instanceof indexed_collection_type) && !(Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) {
 				throw new diagnostic($source, $declaration->initializer->byte_start(), 'Destructuring requires an indexed collection');
 			}
 			$place = $declaration->initializer;
@@ -2863,7 +2863,8 @@ final class Preparation
 				if (!($type instanceof type_dynamic)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
 			}
 			$roles = Collection_Roles::mask($type);
-			if ($syntax::class === ast_index_expression::class && ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))) {
+			if (($syntax::class === ast_index_expression::class || $syntax instanceof ast_destructure_read)
+				&& ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))) {
 				$probe = $syntax->parent;
 				$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
 				$coalesce = $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
@@ -2879,6 +2880,7 @@ final class Preparation
 					$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
 					$syntax->settle_element($type->declaration->generic_arguments[Collection_Roles::of($type)['Map'][0]]);
 				} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
+				if ($syntax instanceof ast_destructure_read) $this->destructure_read($syntax, $type);
 				return;
 			}
 			if (!($type instanceof index_read_type)) {
@@ -2904,7 +2906,9 @@ final class Preparation
 				if ($part instanceof ast_interpolation_expression) {
 					if ($value instanceof ast_index_expression && $value->index instanceof ast_string_expression) {
 						$receiver = $value->receiver->type_def();
-						if (!$receiver instanceof literal_key_interpolation_type) {
+						$roles = Collection_Roles::mask($receiver);
+						if (!$receiver instanceof literal_key_interpolation_type
+							&& !(($roles & Generic_Capabilities::ELEMENT_ACCESS) && ($roles & Generic_Capabilities::MAP))) {
 							throw new diagnostic($value->source(), $value->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
 						}
 					}

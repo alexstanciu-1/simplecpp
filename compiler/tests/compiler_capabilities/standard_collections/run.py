@@ -258,7 +258,7 @@ def exercise(client, symbols, sanitized):
     print(client.name, 'standard names, six shapes, no-op and layout edit passed', flush=True)
     if sanitized:
         client.sanitize(out, paths, sanitized, '101ok')
-    for case in ('carriers', 'capture', 'frames'):
+    for case in ('carriers', 'capture', 'frames', 'destructure'):
         carrier, _, links = client.check(case, (TESTS / f'{case}.phs').read_text(), 'ok')
         if sanitized:
             client.sanitize(carrier, links, sanitized, 'ok')
@@ -287,6 +287,14 @@ def exercise(client, symbols, sanitized):
         if sanitized:
             client.sanitize(bundle, links, sanitized, expected, failure=failure)
     if client.name in ('cpp-cpp', 'llvm-llvm'):
+        for bad, diagnostic in [
+            ('$v vector<int>=[2]; ["k"=>$x]=$v;', 'Vector index requires int64'),
+            ('$v vector<int>=[2]; [$x,0=>$y]=$v;', 'Cannot mix keyed and positional'),
+            ('$h hash<int,string>=["z"=>2]; [$x]=$h;', 'Hash key requires string'),
+            ("$h hash<int,int>=[1=>2]; echo \"{$h['k']}\";", 'Hash key requires int64'),
+            ('[$x,$y]="abc";', 'requires an indexed collection'),
+        ]:
+            client.build('destructure-error', bad + ' return 0;', error=diagnostic)
         fresh_edits(client)
         observation_edits(client, symbols)
         read = ('$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; $n=0; '

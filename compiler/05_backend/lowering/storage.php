@@ -12,7 +12,10 @@ trait Lowered_Storage
 		$type = $statement->type_def();
 		$value = $statement->initializer;
 		if ($statement->borrow) return $this->reference($value);
-		if ($type instanceof fixed_array_type) {
+		if ($type instanceof record_type_definition) {
+			$slot = $this->record_slot($type);
+			$this->initialize_record_value($slot, $value, fresh: true);
+		} elseif ($type instanceof fixed_array_type) {
 			$slot = $this->function->place('bytes_' . $type->bytes);
 			$this->fixed_initialize($slot, $type, $value);
 		} elseif ($type === type_vector_int64::instance()) {
