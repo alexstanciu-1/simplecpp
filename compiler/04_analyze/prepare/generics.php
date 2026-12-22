@@ -456,16 +456,22 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
 	}
 
-	/** Fixed records whose fields each own a descriptor-free heap header. */
+	/** Qualify field operations separately from the fixed-size generic scratch ABI. */
 	public static function buffer_record(type_definition $type): bool
 	{
-		if (!$type instanceof record_type_definition || !$type->declaration->generic_origin
-			|| !$type->declaration->fields || !Generic_Policy::compact_buffers()) return false;
+		if (!Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
+			|| !$type->supports_inline_layout() || $type->polymorphic() || $type->base() || !$type->declaration->fields
+			|| $type->declaration->is_restricted_union || $type->declaration instanceof ast_payload_enum_declaration
+			|| $type->declaration->method('__destruct') || !Generic_Capabilities::supports_element($type)) return false;
 		foreach ($type->declaration->fields as $field) {
-			$owner = $field->type_def();
-			if (!$owner instanceof buffer_type_definition || $owner->inline || $owner->wide) return false;
+			$t = $field->type_def();
+			if ($t instanceof buffer_type_definition) {
+				if (!self::buffer_provider($t->element_type)) return false;
+			} elseif ($t instanceof record_type_definition) {
+				if (!self::buffer_record($t)) return false;
+			} elseif (!self::buffer_provider($t)) return false;
 		}
-		return Generic_Capabilities::supports_element($type);
+		return true;
 	}
 
 	/** A compact owner needs a complete element lifetime independent of its own address. */
@@ -476,14 +482,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type instanceof nullable_type_definition) {
 			if (!$type->supports_collection_copy()) return false;
 			if ($type->operand_payload()->scalar_kind() === value_kind::string) return true;
-		}
-		// Native range providers can own a flat record larger than the generic scratch convention.
-		if ($type instanceof record_type_definition && $type->supports_inline_layout() && !$type->base()
-			&& !$type->declaration->is_restricted_union && !$type->declaration instanceof ast_payload_enum_declaration
-			&& !$type->declaration->method('__destruct') && $type->declaration->fields) {
-			return array_all($type->declaration->fields, static fn($f): bool =>
-				in_array($f->type_def()->scalar_kind(), [value_kind::boolean, value_kind::string], true)
-				|| type_registry::is_numeric_scalar($f->type_def()));
 		}
 		return self::element_provider($type);
 	}

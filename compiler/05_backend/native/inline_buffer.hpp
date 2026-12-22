@@ -124,11 +124,11 @@ struct inline_access {
 
 template<class Count, size_t N, size_t Size, class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
 struct alignas(T) alignas(8) inline_owner {
-    static constexpr auto& layout = Layout;
+    static constexpr auto& layout = basic_buffer_owner<Count, T, Layout>::layout;
     using access = inline_access<Count>;
     static_assert(Size == access::bytes(sizeof(T),alignof(T),N));
     unsigned char storage[Size];
-    access ref() const noexcept { return {Layout, storage, N}; }
+    access ref() const noexcept { return {layout, storage, N}; }
     inline_owner() noexcept { ref().count(0); }
     inline_owner(const inline_owner& src) { ref().copy(&src); }
     inline_owner(inline_owner&& src) noexcept { ref().take(&src); }

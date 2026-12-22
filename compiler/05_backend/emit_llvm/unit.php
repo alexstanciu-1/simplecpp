@@ -189,7 +189,7 @@ final class Scalar_Llvm
 				if ($projection->aggregate) {
 					$size = "ptrtoint (ptr getelementptr (%$copy, ptr null, i32 1) to i64)";
 					$alignment = "ptrtoint (ptr getelementptr ({ i8, %$copy }, ptr null, i32 0, i32 1) to i64)";
-					if (($unit->provider_layouts[$copy] ?? null)?->buffer_fields()) {
+					if (($unit->provider_layouts[$copy] ?? null)?->composed_range) {
 						$this->buffer_record_value($kind, $copy, $size, $alignment);
 						continue;
 					}

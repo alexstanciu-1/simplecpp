@@ -23,31 +23,29 @@ final class buffer_type_definition extends dense_storage_type implements private
 	/** @var array<string,runtime_function> */
 	private array $methods = [];
 
-	/** Conservative stack charge for the supported LP64 providers. A flat record
-	 * charges a full word per scalar field, including narrow and padded fields. */
-	public function storage_bound(): int
-	{
-		if (!$this->inline) return $this->wide ? 24 : 16;
-		$type = $this->element_type;
-		if ($type instanceof generic_parameter_type) return 0; // Charged when bound.
-		$stride = 8;
-		if ($type instanceof record_type_definition) {
-			$stride = 0;
-			foreach ($type->declaration->fields as $field)
-				$stride += $field->type_def()->scalar_kind() === value_kind::string ? type_registry::STRING_PROVIDER['size'] : 8;
-		} elseif ($type instanceof nullable_type_definition) $stride = 16;
-		elseif ($type->scalar_kind() === value_kind::string) $stride = type_registry::STRING_PROVIDER['size'];
-		elseif ($bits = $type->integer_value_bits()) $stride = intdiv($bits + 7, 8);
-		$count = $this->inline > 127 ? ($this->wide ? 8 : 4) : 0;
-		return max(24, ($this->inline * $stride + $count + 8) & -8);
-	}
-
+	/** CONSTRUCTOR */
 	public function __construct(type_definition $element, public private(set) bool $wide = false, public private(set) int $inline = 0)
 	{
 		parent::__construct('buffer<' . $element->name . ($inline || $wide ? ",$inline," . ($wide ? 64 : 32) : '') . '>', $element);
 	}
 
 	/** METHODS */
+	/** Bound inline owner storage once the element has a physical layout. */
+	public function storage_bound(): int
+	{
+		if (!$this->inline) return $this->wide ? 24 : 16;
+		$type = $this->element_type;
+		if ($type instanceof generic_parameter_type) return 0; // Charged when bound.
+		$stride = 8;
+		if ($type instanceof record_type_definition) $stride = self::record_bound($type);
+		elseif ($type instanceof nullable_type_definition) $stride = 16;
+		elseif ($type->scalar_kind() === value_kind::string) $stride = type_registry::STRING_PROVIDER['size'];
+		elseif ($bits = $type->integer_value_bits()) $stride = intdiv($bits + 7, 8);
+		if ($stride > intdiv(Generic_Capabilities::FRAME_BYTES, $this->inline)) return Generic_Capabilities::FRAME_BYTES + 1;
+		$count = $this->inline > 127 ? ($this->wide ? 8 : 4) : 0;
+		return max(24, ($this->inline * $stride + $count + 8) & -8);
+	}
+
 	public function supports_value_copy(): bool
 	{
 		return true;
@@ -101,6 +99,25 @@ final class buffer_type_definition extends dense_storage_type implements private
 				'compare_range' => 1 | (1 << 2), 'copy_from' => 1 << 2, 'grow_and_copy_from' => 1 << 3, default => $result === $void ? 0 : 1,
 			},
 			receiver_method: true, retains_receiver: false);
+	}
+
+	/** STATIC METHODS */
+	/** Conservatively charge field padding without creating synthetic buffer types. */
+	private static function record_bound(record_type_definition $type): int
+	{
+		$bytes = 0;
+		foreach ($type->declaration->fields as $field) {
+			$t = $field->type_def();
+			$bytes += match (true) {
+				$t instanceof self => $t->storage_bound(),
+				$t instanceof record_type_definition => self::record_bound($t),
+				$t instanceof nullable_type_definition => 16,
+				$t->scalar_kind() === value_kind::string => type_registry::STRING_PROVIDER['size'],
+				default => 8,
+			};
+			if ($bytes > Generic_Capabilities::FRAME_BYTES) break;
+		}
+		return max(8, $bytes);
 	}
 }
 

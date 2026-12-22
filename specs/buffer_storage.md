@@ -98,3 +98,25 @@ share lifetime implementations using their physical field descriptions.
 Preserve field order, alignment, cleanup, aliasing and ordinary replacement
 guarantees. Eligibility depends on the physical contract and the absence of
 custom lifetime behavior. No collection name or role grants eligibility.
+
+## Composed record elements
+
+A record meeting the existing Element requirements may supply both scalar
+value and range operations through a common description of its physical
+fields. Use a qualified provider directly when one exists, including the
+canonical string provider. Otherwise derive the description from the stored
+fields in declaration order. The selected storage representation determines
+each offset, stride, alignment and lifetime operation. Reuse the same evidence
+when binding shared methods and when admitting buffer elements.
+
+Copy a live field according to its own contract. Retain shared and weak
+handles independently, preserve nullable presence, and recurse into supported
+record fields. A buffer field supplies its child layout, inline extent and
+counter width. Inline elements belong to their destination after movement.
+Never copy padding as a managed value. Roll back only completed acquisitions
+and preserve the destination on failed staged replacement.
+
+This profile requires bounded, addressable storage and proven safe lifetime
+operations. It gives no new copy permission to unique owners or records with
+unqualified custom destruction. It does not expose private fields or change
+the installed collection provider declaration format.

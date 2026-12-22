@@ -2,69 +2,107 @@
 #define SCPP_BUFFER_RECORD_HPP
 
 namespace scpp_ir {
-// The compact profile is a dense sequence of 16-byte owners, in field order.
-// The first member is the range ABI. Child evidence stays in static storage.
+// The typed shell starts enclosing C++ object lifetimes. Ordinary fields then
+// use the same fresh-slot contract as raw LLVM storage.
+template<class T> inline void end_default(T& field) noexcept { field.~T(); }
+
+struct record_field {
+    size_t offset;
+    const sequence_layout* child;
+    size_t counter_bits;
+    size_t extent;
+
+    template<class Count> void copy_owner(unsigned char* dst, const unsigned char* src) const {
+        if (extent) return inline_access<Count>(*child, dst, extent).copy(src);
+        using header = basic_buffer_header<Count>;
+        auto next = buffer_copy(*child, *reinterpret_cast<const header*>(src));
+        __builtin_memcpy(dst, &next, sizeof(next));
+    }
+    template<class Count> void move_owner(unsigned char* dst, unsigned char* src) const noexcept {
+        if (extent) return inline_access<Count>(*child, dst, extent).take(src);
+        using header = basic_buffer_header<Count>;
+        __builtin_memcpy(dst, src, sizeof(header));
+        *reinterpret_cast<header*>(src) = {};
+    }
+    template<class Count> void drop_owner(unsigned char* p) const noexcept {
+        if (extent) return inline_access<Count>(*child, p, extent).drop();
+        buffer_drop(*child, *reinterpret_cast<basic_buffer_header<Count>*>(p));
+    }
+    void copy(unsigned char* dst, const unsigned char* src) const {
+        if (counter_bits == 32) copy_owner<uint32_t>(dst, src);
+        else if (counter_bits == 64) copy_owner<uint64_t>(dst, src);
+        else if (child->copy) child->copy(child, dst, src, 1);
+        else __builtin_memcpy(dst, src, child->width);
+    }
+    void move(unsigned char* dst, unsigned char* src) const noexcept {
+        if (counter_bits == 32) move_owner<uint32_t>(dst, src);
+        else if (counter_bits == 64) move_owner<uint64_t>(dst, src);
+        else buffer_relocate(*child, dst, src, 1);
+    }
+    void drop(unsigned char* p) const noexcept {
+        if (counter_bits == 32) drop_owner<uint32_t>(p);
+        else if (counter_bits == 64) drop_owner<uint64_t>(p);
+        else if (child->destroy) child->destroy(child, p, 1);
+    }
+};
+
 struct buffer_record_layout {
     sequence_layout range;
-    const sequence_layout* const* fields;
+    const record_field* fields;
     void (*begin)(void*) noexcept;
+    size_t members;
 
     static const buffer_record_layout& of(const sequence_layout* l) noexcept {
         return *reinterpret_cast<const buffer_record_layout*>(l);
     }
-    static buffer_header& field(unsigned char* p) noexcept {
-        return *reinterpret_cast<buffer_header*>(p);
+    void unwind(unsigned char* row, size_t live) const noexcept {
+        while (live) {
+            const auto& f = fields[--live];
+            f.drop(row + f.offset);
+        }
     }
     static void destroy(const sequence_layout* l, unsigned char* p, size_t count) noexcept {
-        auto fields = of(l).fields;
-        while (count) {
-            auto* row = p + --count * l->width;
-            for (size_t offset = l->width; offset; ) {
-                offset -= sizeof(buffer_header);
-                buffer_drop(*fields[offset / sizeof(buffer_header)], field(row + offset));
-            }
-        }
+        const auto& layout = of(l);
+        while (count) layout.unwind(p + --count * l->width, layout.members);
     }
     static void copy(const sequence_layout* l, unsigned char* out, const unsigned char* src, size_t count) {
         const auto& layout = of(l);
-        size_t live = 0;
+        size_t rows = 0, live = 0;
         try {
-            while (live < count) {
-                const auto base = live * l->width;
+            for (; rows < count; ++rows) {
+                const auto base = rows * l->width;
                 if (layout.begin) layout.begin(out + base);
-                else for (size_t i = 0; i < l->width; i += sizeof(buffer_header))
-                    ::new (out + base + i) buffer_header{};
-                // Every member is now an empty, destructible owner, including the unfilled suffix.
-                ++live;
-                for (size_t i = 0; i < l->width; i += sizeof(buffer_header)) {
-                    const auto& from = *reinterpret_cast<const buffer_header*>(src + base + i);
-                    field(out + base + i) = buffer_copy(*layout.fields[i / sizeof(buffer_header)], from);
+                for (live = 0; live < layout.members; ++live) {
+                    const auto& f = layout.fields[live];
+                    f.copy(out + base + f.offset, src + base + f.offset);
                 }
             }
         } catch (...) {
-            destroy(l, out, live);
+            layout.unwind(out + rows * l->width, live);
+            destroy(l, out, rows);
             throw;
         }
     }
     static void move(const sequence_layout* l, unsigned char* out, unsigned char* src, size_t count) noexcept {
-        const auto start = of(l).begin;
-        for (size_t row = 0; row < count; ++row, out += l->width, src += l->width) {
-            if (start) start(out);
-            for (size_t i = 0; i < l->width; i += sizeof(buffer_header)) {
-                if (start) field(out + i) = field(src + i);
-                else ::new (out + i) buffer_header(field(src + i));
-                field(src + i) = {};
+        const auto& layout = of(l);
+        for (; count; --count, out += l->width, src += l->width) {
+            if (layout.begin) layout.begin(out);
+            for (size_t i = 0; i < layout.members; ++i) {
+                const auto& f = layout.fields[i];
+                f.move(out + f.offset, src + f.offset);
             }
         }
     }
     static void shift(const sequence_layout* l, unsigned char* p, size_t suffix) noexcept {
-        const auto fields = of(l).fields;
-        for (size_t row = 0; row < suffix; ++row, p += l->width)
-            for (size_t i = 0; i < l->width; i += sizeof(buffer_header))
-                buffer_replace(*fields[i / sizeof(buffer_header)], field(p + i), field(p + l->width + i));
+        // Leave the moved-from tail live for the caller's truncate.
+        for (; suffix; --suffix, p += l->width) {
+            destroy(l, p, 1);
+            move(l, p, p + l->width, 1);
+        }
     }
 };
 static_assert(__is_standard_layout(buffer_record_layout) && offsetof(buffer_record_layout, range) == 0);
 static_assert(offsetof(buffer_record_layout, fields) == 48 && offsetof(buffer_record_layout, begin) == 56);
+static_assert(offsetof(buffer_record_layout, members) == 64 && sizeof(record_field) == 32);
 }
 #endif

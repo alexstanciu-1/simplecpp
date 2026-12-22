@@ -114,6 +114,7 @@ final class lowered_layout
 	public private(set) array $owned_subobjects;
 	/** Lexical member guards must interleave native and authored cleanup. */
 	public private(set) bool $ordered_inline_cleanup;
+	public private(set) bool $range_required = false;
 
 	/** CONSTRUCTOR */
 	/**
@@ -128,7 +129,8 @@ final class lowered_layout
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
 		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
-		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false)
+		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false,
+		public private(set) bool $composed_range = false)
 	{
 		$this->name = $name;
 		$this->fields = $fields;
@@ -151,19 +153,29 @@ final class lowered_layout
 	}
 
 	/** METHODS */
-	/** Ordered layout evidence for a dense row of independently owned compact headers.
-	 * @return list<string>|null
+	/** Publish the transitive lifetime data only for records used as physical elements.
+	 * @param array<string,lowered_layout> $layouts
+	 */
+	public function require_range(array $layouts): void
+	{
+		if (!$this->composed_range || $this->range_required) return;
+		$this->range_required = true;
+		foreach ($this->buffer_fields() as [$child]) {
+			if (isset($layouts[$child])) $layouts[$child]->require_range($layouts);
+		}
+	}
+
+	/** Physical slot, counter width (zero for ordinary values), inline extent.
+	 * @return array<string,array{string,int,int}>|null
 	 */
 	public function buffer_fields(): ?array
 	{
-		if (!$this->fields || count($this->sequence_elements) !== count($this->fields) || $this->stored_value
-			|| $this->optional_payload || $this->union_words || $this->owned_base || $this->owned_member
-			|| $this->subobject_drops || $this->ordered_inline_cleanup) return null;
+		if (!$this->composed_range) return null;
 		$children = [];
-		foreach ($this->fields as $field => $_) {
+		foreach ($this->fields as $field => $kind) {
 			$slot = $this->buffer_slot($field);
-			if ($slot === null || compact_buffer::wide($slot) || compact_buffer::extent($slot)) return null;
-			$children[] = $slot;
+			$children[$field] = $slot === null ? [$kind, 0, 0]
+				: [compact_buffer::child($slot), compact_buffer::wide($slot) ? 64 : 32, compact_buffer::extent($slot)];
 		}
 		return $children;
 	}
@@ -758,7 +770,8 @@ final class Lowered_Declarations
 				if ($element instanceof record_type_definition) {
 					if ($element->declaration->kind !== record_kind::structure) Scalar_Lowering::unsupported($field);
 					$nested = $this->collect_layout($element, $layouts);
-					if (!($t instanceof buffer_type_definition && generic_call_binding::buffer_record($element)) && $nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
+					if ($t instanceof buffer_type_definition) $nested->require_range($layouts);
+					if (!($t instanceof buffer_type_definition && $nested->composed_range) && $nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
 						|| $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($field);
 					$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()
 						? new compact_buffer(compact_buffer::owner($t, $nested->name)) : $nested->name;
@@ -818,7 +831,8 @@ final class Lowered_Declarations
 		}
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
-			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup);
+			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup,
+			composed_range: $managed && generic_call_binding::buffer_record($type));
 	}
 
 	/** STATIC METHODS */

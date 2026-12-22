@@ -403,22 +403,27 @@ define internal void @g.record.drop(ptr %d, ptr %dst) nounwind {
 IR;
 	}
 
-	/** LLVM storage consists of headers directly. Only the C++ projection needs a typed constructor.
-	 * @param list<string> $children
-	 */
-	private function buffer_record_range(string $name, array $children): void
+	/** LLVM uses the target layout for offsets and raw storage for fresh records. */
+	private function buffer_record_range(string $name, lowered_layout $record): void
 	{
-		foreach ($children as $child) $this->buffer_provider($child);
+		$type = "%$record->name";
+		$entry = '{ i64, ptr, i64, i64 }';
+		$fields = [];
+		foreach ($record->buffer_fields() as $field => [$child, $bits, $extent]) {
+			$this->buffer_provider($child);
+			$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$record->indices[$field]}) to i64)";
+			$fields[] = "$entry { i64 $offset, ptr @g_buffer_$child, i64 $bits, i64 $extent }";
+		}
 		$this->scalar_helpers['record.range'] ??= "declare void @scpp_record_copy(ptr, ptr, ptr, i64)\n"
 			. "declare void @scpp_record_move(ptr, ptr, ptr, i64) nounwind\n"
 			. "declare void @scpp_record_destroy(ptr, ptr, i64) nounwind\n"
 			. "declare void @scpp_record_shift(ptr, ptr, i64) nounwind\n";
-		$count = count($children);
-		$width = $count * sequence_header::compact->size();
-		$fields = implode(', ', array_map(static fn(string $child): string => "ptr @g_buffer_$child", $children));
-		$this->scalar_helpers[$name] = "$name.fields = private constant [$count x ptr] [$fields]\n"
-			. "$name = private constant { i64, i64, ptr, ptr, ptr, ptr, ptr, ptr } { i64 $width, i64 8, "
-			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @scpp_record_destroy, ptr @scpp_record_shift, ptr $name.fields, ptr null }\n";
+		$count = count($fields);
+		$width = "ptrtoint (ptr getelementptr ($type, ptr null, i32 1) to i64)";
+		$align = "ptrtoint (ptr getelementptr ({ i8, $type }, ptr null, i32 0, i32 1) to i64)";
+		$this->scalar_helpers[$name] = "$name.fields = private constant [$count x $entry] [" . implode(', ', $fields) . "]\n"
+			. "$name = private constant { i64, i64, ptr, ptr, ptr, ptr, ptr, ptr, i64 } { i64 $width, i64 $align, "
+			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @scpp_record_destroy, ptr @scpp_record_shift, ptr $name.fields, ptr null, i64 $count }\n";
 	}
 
 	/** Intern physical range operations only for slots actually referenced in this unit. */
@@ -428,8 +433,8 @@ IR;
 		$name = "@g_buffer_$type";
 		if (isset($this->scalar_helpers[$name])) return;
 		$record = $this->layouts[$type] ?? null;
-		if ($children = $record?->buffer_fields()) {
-			$this->buffer_record_range($name, $children);
+		if ($record?->composed_range) {
+			$this->buffer_record_range($name, $record);
 			return;
 		}
 		if ($record?->managed_value) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Stored_Value($record, $this->layouts);

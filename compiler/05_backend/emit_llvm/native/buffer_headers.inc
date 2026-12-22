@@ -11,6 +11,7 @@
 #undef BUFFER_NAME
 #undef Header
 
+#include "../../native/inline_buffer.hpp"
 #include "../../native/buffer_record.hpp"
 extern "C" void scpp_record_copy(const sequence_layout* l, unsigned char* dst, const unsigned char* src, size_t n) {
     scpp_ir::buffer_record_layout::copy(l, dst, src, n);

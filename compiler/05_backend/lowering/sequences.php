@@ -19,7 +19,7 @@ final class compact_buffer
 		$prefix = $type->wide ? 'wide_' : '';
 		if (!$type->inline) return $prefix . $element;
 		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
-		$stride = self::stride($type->element_type, $element);
+		$stride = self::physical_size($type->element_type, $element)[0];
 		$size = $header->layout($stride, 1, $type->inline)['size'];
 		return $prefix . "in{$type->inline}x{$size}_$element";
 	}
@@ -46,32 +46,34 @@ final class compact_buffer
 		return self::extent($owner) ? (int)substr($owner, strpos($owner, 'x') + 1) : sequence_header::owner($owner)->size();
 	}
 
-	/** Published compact providers have at most word alignment. Use physical field widths,
-	 * including scalar carriers and the admitted flat record subset. */
-	private static function stride(type_definition $type, string $element): int
+	/** Inline storage needs the actual record stride including tail padding.
+	 * @return array{int,int} Size and alignment in the qualified LP64 profile.
+	 */
+	private static function physical_size(type_definition $type, string $element): array
 	{
-		if (self::trivial($element)) return intdiv((int)substr($element, 1), 8);
-		if ($element === 'string') return lowered_slot_layout::TEXT_STRIDE;
-		if (lowered_element_layout::owner_slot($element)) return 8;
-		if ($profile = lowered_element_layout::native_profile($element)) return $profile['size'];
-		if (lowered_layout::carrier_layout_name($element)) $fields = lowered_layout::scalar_carrier($element)->fields;
-		elseif ($type instanceof record_type_definition) {
-			$fields = [];
-			foreach ($type->declaration->fields as $field) {
-				$t = $field->type_def();
-				$fields[] = Lowered_Declarations::addressable_word($t) ?? Lowered_Declarations::owned_text_storage($t)
-					?? Lowered_Declarations::scalar_storage($t);
-			}
-		} else throw new \LogicException("Unknown inline provider $element");
+		if ($type instanceof buffer_type_definition) return [self::bytes(self::owner($type)), 8];
+		if (!$type instanceof record_type_definition && !lowered_layout::carrier_layout_name($element)) {
+			$slot = new lowered_element_layout($element);
+			return [$slot->stride, $slot->alignment];
+		}
 		$align = 1;
 		$bytes = 0;
+		$fields = $type instanceof record_type_definition ? $type->declaration->fields : lowered_layout::scalar_carrier($element)->fields;
 		foreach ($fields as $field) {
-			$width = $field === 'string' ? lowered_slot_layout::TEXT_STRIDE : intdiv((int)substr($field, 1), 8);
-			$a = min(8, $width);
+			if (is_string($field)) {
+				$width = $a = intdiv((int)substr($field, 1), 8);
+			} else {
+				$t = $field->type_def();
+				$slot = $t instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($t->storage())
+					: (Lowered_Declarations::addressable_word($t) ?? Lowered_Declarations::owned_text_storage($t)
+						?? Lowered_Declarations::scalar_storage($t) ?? Lowered_Declarations::sequence_handle($t)?->value
+						?? carrier_storage::direct_name($t) ?? '');
+				[$width, $a] = self::physical_size($t, $slot);
+			}
 			$align = max($align, $a);
 			$bytes = (($bytes + $a - 1) & -$a) + $width;
 		}
-		return ($bytes + $align - 1) & -$align;
+		return [($bytes + $align - 1) & -$align, $align];
 	}
 
 	public static function slot(type_definition $type): string
@@ -264,6 +266,10 @@ trait Lowered_Sequences
 		if ($element instanceof vector_type_definition) return 'sequence';
 		if (!$element instanceof record_type_definition) throw new \RuntimeException("Unsupported vector element: $element->name");
 		$layout = $this->declarations->layout($element, $this->function, true);
+		if ($type instanceof buffer_type_definition && $layout->composed_range) {
+			$layout->require_range($this->function->layouts);
+			return $layout->name;
+		}
 		if ($layout->stored_value === null && $layout->fields && !$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
 		return $layout->name;
 	}

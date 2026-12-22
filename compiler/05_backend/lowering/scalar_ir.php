@@ -431,7 +431,7 @@ final class scalar_signature
 		}
 		foreach ($plan->inputs as $index => $slot) {
 			$input = $binding->parameter_type($index);
-			if (!$plan->storage_only && $input instanceof record_type_definition && Lowered_Declarations::managed_record($input))
+			if (!$plan->storage_only && $input instanceof record_type_definition && Lowered_Declarations::managed_record($input) && !generic_call_binding::buffer_record($input))
 				$this->input_members[$index] = current($input->declaration->fields)->short_name;
 		}
 		foreach ($plan->callbacks as $index => $borrow) {

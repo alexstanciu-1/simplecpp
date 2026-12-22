@@ -234,3 +234,12 @@ affected archives, generated bindings, native support and cached objects
 together. Equal header sizes do not establish callback compatibility. There
 is no compatibility mode for previous development builds. A shared client
 may supply composed immutable layout data without specializing provider code.
+
+### Client-defined record elements
+
+An installed collection method receives the same descriptor projections for
+a [composed record element](buffer_storage.md#composed-record-elements) as a
+source call. The consumer owns the physical field descriptions. These may
+include fields with wide counters or inline storage even when the provider
+itself stores elements in a compact buffer. Keep the provider independent of
+the names, number and organization of consumer record types.

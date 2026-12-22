@@ -8,6 +8,7 @@ Compile generic functions through ordinary semantic preparation, lowering and em
 
 | Document | What to look up |
 |---|---|
+| [Managed record adapters](managed_record_adapters_results.md) | P5 eligibility, lifetime tests, sharing counts and performance after [P4](buffer_record_adapters_results.md) |
 | [Record projection and method forwarding](record_forwarding_audit.md) | Goal 7 audit, verification and measurements |
 | [Architecture](architecture.md) | What is stable, what the caller supplies and what can be optimized |
 | [Roadmap](roadmap.md) | Scope, verification and the [Goal 6 stages](rollout_audit.md#proposed-goal-6) |

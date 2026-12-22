@@ -1,6 +1,7 @@
 // Exercise partial acquisition in the second row, self replacement, relocation and erase.
 #include "sequence.hpp"
 #include "compact_buffer.hpp"
+#include "inline_buffer.hpp"
 #include "buffer_record.hpp"
 #include <cassert>
 #include <utility>
@@ -24,11 +25,11 @@ struct row {
     buffer_owner<tracked> a, b;
 };
 static_assert(sizeof(row) == 32 && alignof(row) == 8);
-static constexpr const sequence_layout* children[] = {&buffer_owner<tracked>::layout, &buffer_owner<tracked>::layout};
+static constexpr record_field children[] = {{0, &buffer_owner<tracked>::layout, 32, 0}, {16, &buffer_owner<tracked>::layout, 32, 0}};
 static constexpr buffer_record_layout policy{
     {sizeof(row), alignof(row), buffer_record_layout::copy, buffer_record_layout::move,
      buffer_record_layout::destroy, buffer_record_layout::shift}, children,
-    [](void* p) noexcept { ::new (p) row{}; }
+    [](void* p) noexcept { ::new (p) row{}; }, 2
 };
 
 static void check(const sequence_layout& l) {
@@ -56,24 +57,76 @@ static void check(const sequence_layout& l) {
     buffer_append(l, h, input + l.width);
     buffer_grow(l, h, 5);
     assert(tracked::live == 10);
-    auto old = buffer_record_layout::field(h.data).data;
+    auto old = reinterpret_cast<buffer_header*>(h.data)->data;
     assert(old != src[0].a.data);
     buffer_write(l, h, 0, h.data);
     tracked::budget = 1;
     try { buffer_write(l, h, 0, h.data + l.width); assert(false); }
     catch (int error) { assert(error == 17); }
-    assert(tracked::live == 10 && buffer_record_layout::field(h.data).data == old);
+    assert(tracked::live == 10 && reinterpret_cast<buffer_header*>(h.data)->data == old);
     tracked::budget = -1;
     buffer_write(l, h, 0, h.data + l.width);
     assert(tracked::live == 10);
     l.shift_left(&l, h.data, 1);
     buffer_truncate(l, h, 1);
     assert(tracked::live == 8);
-    assert(reinterpret_cast<tracked*>(buffer_record_layout::field(h.data).data)->value == 3);
+    assert(reinterpret_cast<tracked*>(reinterpret_cast<buffer_header*>(h.data)->data)->value == 3);
     buffer_drop(l, h);
     assert(tracked::live == 6);
 }
+// Fail before and after each ordinary and embedded acquisition, including row two.
+struct mixed_row {
+    tracked head{1};
+    inline_owner<uint32_t, 4, 24, tracked> embedded;
+    wide_buffer_owner<tracked> wide;
+    tracked tail{2};
+};
+static constexpr record_field members[] = {
+    {offsetof(mixed_row, head), &buffer_owner<tracked>::layout, 0, 0},
+    {offsetof(mixed_row, embedded), &buffer_owner<tracked>::layout, 32, 4},
+    {offsetof(mixed_row, wide), &buffer_owner<tracked>::layout, 64, 0},
+    {offsetof(mixed_row, tail), &buffer_owner<tracked>::layout, 0, 0},
+};
+static void check_mixed(bool typed) {
+    buffer_record_layout layout{
+        {sizeof(mixed_row), alignof(mixed_row), buffer_record_layout::copy, buffer_record_layout::move,
+         buffer_record_layout::destroy, buffer_record_layout::shift}, members, nullptr, 4
+    };
+    if (typed) layout.begin = [](void* p) noexcept {
+        auto r = ::new (p) mixed_row{};
+        end_default(r->head);
+        end_default(r->tail);
+    };
+    mixed_row rows[2];
+    for (auto& r : rows) {
+        r.embedded.ref().append(&r.head);
+        buffer_grow(r.wide.layout, r.wide, 1);
+        buffer_append(r.wide.layout, r.wide, &r.tail);
+    }
+    assert(tracked::live == 8);
+    auto src = reinterpret_cast<unsigned char*>(rows);
+    alignas(mixed_row) unsigned char storage[sizeof(rows)], moved[sizeof(rows)];
+    auto l = &layout.range;
+    for (int fail = 0; fail < 8; ++fail) {
+        tracked::budget = fail;
+        try { l->copy(l, storage, src, 2); assert(false); }
+        catch (int error) { assert(error == 17); }
+        assert(tracked::live == 8);
+    }
+    tracked::budget = -1;
+    l->copy(l, storage, src, 2);
+    l->move(l, moved, storage, 2);
+    l->destroy(l, storage, 2);
+    assert(tracked::live == 16);
+    l->shift_left(l, moved, 1);
+    l->destroy(l, moved, 2);
+    assert(tracked::live == 8);
+}
+
 int main() {
+    check_mixed(true);
+    check_mixed(false);
+    assert(!tracked::live);
     check(policy.range);
     assert(!tracked::live);
     auto raw = policy;

@@ -76,6 +76,7 @@ $mc=$rows[0];
 echo $mc["abc"];
 foreach ($rows as $record) {echo $record["xy"];}
 PHS
+cat "$root/compiler/tests/compiler_capabilities/libraries/composed.inc" >>app/main.phs
 echo '{"cxx":"clang++","flags":["-std=c++23","-stdlib=libc++","-I","'$root'/runtime/generated/public","-I","'$root'/compiler/05_backend/native"],"cache":"'$root'/build/clang/native-qualification"}' >config.json
 expected=0changed1alphaabc8xy6alphacaughtrollback9changedchanged86
 instrument() {
@@ -86,7 +87,8 @@ instrument() {
         for f in provider-llvm/gen/library-llvm/*.ll source-llvm/gen/*.ll; do
             sed '/^define /s/\( personality\| {\)/ sanitize_address\1/' "$f" >"checked/${f##*/}"
         done
-        files=(checked/*.ll source-llvm/gen/runtime_bindings.cpp "$root/build/clang/libscpp_llvm_support.a")
+        files=(checked/*.ll "$root/build/clang/libscpp_llvm_support.a")
+        if [[ -f source-llvm/gen/runtime_bindings.cpp ]]; then files=(source-llvm/gen/runtime_bindings.cpp "${files[@]}"); fi
     else
         files=(provider-cpp/gen/library-cpp/*.cpp source-cpp/gen/entry.cpp source-cpp/gen/units/app/*.cpp)
     fi
@@ -147,6 +149,15 @@ for provider in cpp llvm;do
         client "$provider-$target" "$target"
         build app "$provider-$target" "$target"
         php -r '$j=json_decode(file_get_contents("report"),true);if($j["rebuilt"]||($j["native"]["linked"]??false))exit(1);'
+        # Change only a client field offset and compare incremental and clean consumers.
+        if [[ $provider == "$target" ]]; then
+            cp app/main.phs unmodified
+            sed -i 's/public byte $tag; public string $key;/public string $key; public byte $tag;/' app/main.phs
+            client "$provider-$target" "$target"
+            client "clean-$target" "$target"
+            mv unmodified app/main.phs
+            client "$provider-$target" "$target"
+        fi
     done
 done
 cp app/main.phs accepted
@@ -162,4 +173,11 @@ grep -q 'read-only' error || { cat error; exit 1; }
 cp accepted app/main.phs
 echo '$r->items->clear();' >>app/main.phs
 if build app denied cpp >error; then exit 1; fi
-grep -Ei 'private|inaccessible|visibility' error || { cat error; exit 1; }
+grep -Eiq 'private|inaccessible|visibility' error || { cat error; exit 1; }
+for invalid in 'struct Bad {public string $t;public function __destruct() {echo 1;}} $bad Box<Bad>;' \
+               'struct Bad {public unique<Asset> $held;} $bad Box<Bad>;' ; do
+    cp accepted app/main.phs
+    echo "$invalid" >>app/main.phs
+    if build app denied cpp >error; then exit 1; fi
+    grep -Eq 'must satisfy (implicit )?Element|unique owners require move-only' error || { cat error; exit 1; }
+done
