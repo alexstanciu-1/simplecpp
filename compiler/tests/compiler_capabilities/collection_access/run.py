@@ -16,6 +16,12 @@ SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
 GROUPS = {
     'writes': {'writes': 'IVKMwrites', 'nested': 'BKIR687'},
     'conditional': {'conditional': 'IKRIK47KFKF11011'},
+    'traversal': {
+        'traversal': 'T0x1y02177a1c5b4',
+        'writable': '11201220321a11c13b14424',
+        'records': '4before9afterbeforenew',
+    },
+    'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'arrays'},
 }
 # Expected stdout records selector order, RHS effects and exceptional cleanup.
 PROBE = 'function unexpected():int {echo "unexpected"; return 1;} '
@@ -55,6 +61,29 @@ def edits(client, source, expected):
     print(client.name, 'no-op, operator edit, invalidation and recovery passed', flush=True)
 
 
+def guards(client):
+    vector = '$v vector<int> = [1]; $a =& $v; '
+    for op in ('$a[]=2;', '$a->reserve(12);', '$v=$a;'):
+        client.build('structural', vector + 'foreach ($v as &$x) {' + op + '}',
+                     error='during writable foreach')
+    client.build('inserting', '$m hash<int,string> = ["k"=>1]; $a =& $m; '
+                 'foreach ($m as &$x) {$a["k"]=2;}', error='during writable foreach')
+    client.build('reentrant', 'function mutate(vector<int> &$xs):int {$xs[]=7;return 0;} '
+                 'function accept(int &$element,int $i):void {$element=$i;} '
+                 + vector + 'foreach ($v as &$x) {accept($x,mutate($a));}',
+                 error='during writable foreach')
+    client.build("escape", vector + "foreach ($v as &$x) {$ref =& $x;}", error="cannot alias")
+    client.build('suspended', 'function stream():Iterator<int> {$v vector<int> = [1]; '
+                 'foreach ($v as &$x) {yield $x;}}', error='writable foreach.*synchronous')
+    for flavor, code, output in (
+        ('cpp', 'vector<int> xs=[4,5];foreach(xs as i=>x){echo i,x;}return 0;', '0415'),
+        ('js', 'let m:hash<int,string> = ["b"=>4,"a"=>9];for(k in m){echo k;}return 0;', 'ba'),
+    ):
+        out, _, _ = client.build('flavor-' + flavor, code, suffix=flavor)
+        SDK['execute'](out / 'bin/program', output)
+    print(client.name, 'writable guards, reference escape boundary and source flavors passed', flush=True)
+
+
 def exercise(client, groups, symbols, sanitized):
     for group in groups:
         for label, expected in GROUPS[group].items():
@@ -66,6 +95,14 @@ def exercise(client, groups, symbols, sanitized):
             if label == 'writes':
                 edits(client, source, expected)
             print(client.name, label, 'passed', flush=True)
+        if group == 'traversal':
+            guards(client)
+            continue
+        if group == 'transforms':
+            client.build('bad-filter', '$v vector<int> = [2]; '
+                         '$bad=collection_filter($v,fn(int &$n):bool=>true);', error='Invalid callback')
+            print(client.name, 'transform callback denial passed', flush=True)
+            continue
         for index, (code, before, message) in enumerate(FAILURES[group]):
             out, _, paths = client.build(f'{group}-failure-{index}', code)
             result = SDK['run'](out / 'bin/program', cwd=out / 'bin', status=1)

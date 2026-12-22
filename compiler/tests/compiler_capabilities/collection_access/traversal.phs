@@ -1,0 +1,20 @@
+function temporary():vector<string> {echo "T";return ["x","y"];}
+foreach (temporary() as $i=>$text) { echo $i,$text; }
+
+// Observe changes to later entries without visiting newly appended ones.
+$xs vector<int> = [2,3];
+foreach ($xs as $i=>$x) {
+    echo $i,$x;
+    if ($i===0) { $xs[]=8; $xs[1]=7; }
+}
+$ys vector<int> = [7,8,9];
+foreach ($ys as $y) {echo $y; $ys->clear();}
+$m hash<int,string> = ["a"=>1,"b"=>2,"c"=>3];
+$m->remove("b");
+$m["b"]=4;
+foreach ($m as $key=>$v) {
+    echo $key,$v;
+    if ($key==="a") { $m["c"]=5; $m["extra"]=6; }
+}
+$empty hash<string,int> = [];
+foreach ($empty as $word) {return 1;}

@@ -1,0 +1,13 @@
+struct Row {public int $n=4;public string $text="before";}
+$r Row;
+$rows vector<Row> = [$r];
+foreach ($rows as &$row) {
+    $old=$row;
+    $row->n=9;
+    $row->text="after";
+    echo $old->n,$old->text;
+}
+echo $rows[0]->n,$rows[0]->text,$r->text;
+$words hash<string,int> = [8=>"before"];
+foreach ($words as &$word) {$word="new";}
+echo $words[8];
