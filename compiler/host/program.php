@@ -38,7 +38,7 @@ final class Program_Command
 		$config = Native_Build::configuration($arguments[6]);
 		require_once __DIR__ . '/library.php';
 		$config->bind_sdk($arguments[3], $arguments[5]);
-		$standard = $config->sdk !== null && Installed_Sdk::collections($config->sdk) !== [];
+		$standard = $config->collections !== [];
 		$previous = Generic_Policy::select_compact($standard ? true : null);
 		try {
 			return self::compile($arguments, $options, $config);

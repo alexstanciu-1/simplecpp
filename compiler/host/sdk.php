@@ -85,15 +85,10 @@ final class Installed_Sdk
 		return json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
 	}
 
-	/** @return array<string,string> */
+	/** @return array<string,mixed> */
 	public static function collections(string $dir): array
 	{
-		return self::interface_data($dir)['collections']['bindings'] ?? [];
-	}
-
-	public static function collection_pin(string $dir): string
-	{
-		return self::interface_data($dir)['collections']['publication'];
+		return self::interface_data($dir)['collections'] ?? [];
 	}
 
 	/** Check the selected closures before the ordinary record and capability binders run. */
@@ -106,6 +101,9 @@ final class Installed_Sdk
 			|| array_keys($profile['bindings']) !== array_keys(self::FAMILIES)
 			|| realpath($manifest) !== $manifest || json_decode(file_get_contents($manifest), true) !==
 				['name'=>'collections', 'kind'=>'archive', 'publication'=>$pin]) throw new \RuntimeException('Incompatible SDK collections binding');
+		require_once __DIR__ . '/../04_analyze/prepare/collection_io.php';
+		if (!is_array($profile['native'] ?? null)) throw new \RuntimeException('Missing collection ABI');
+		Collection_IO::operations($profile['native']);
 		$package = library_package::load($root, 'collections', $pin, self::fingerprint());
 		if ($package->providers !== ['collections'=>$pin] || $package->exports || count($package->records) !== count(self::FAMILIES)) {
 			throw new \RuntimeException('Unexpected SDK collections closure');

@@ -15,6 +15,8 @@ final class type_availability
 	public private(set) array $records = [];
 	/** @var array<string,string> Canonical family to installed declaration in this source closure. */
 	public private(set) array $standard_collections = [];
+	/** @var array<string,string> Qualified output-slot symbols indexed by source binding. */
+	public private(set) array $collection_io = [];
 	public private(set) bool $explicit_collections = false;
 	public private(set) ?string $interface_digest = null;
 
@@ -43,13 +45,15 @@ final class type_availability
 		return $copy;
 	}
 
-	/** @param array<string,string> $bindings */
-	public function bind_standard_collections(array $bindings, bool $explicit): void
+	/** @param array<string,mixed> $profile */
+	public function bind_standard_collections(array $profile, bool $explicit): void
 	{
+		$bindings = $profile['bindings'];
+		$this->collection_io = Collection_IO::operations($profile['native']);
 		if (!$bindings || $this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit], JSON_THROW_ON_ERROR));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->collection_io], JSON_THROW_ON_ERROR));
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */

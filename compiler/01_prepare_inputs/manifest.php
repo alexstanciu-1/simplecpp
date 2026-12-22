@@ -58,7 +58,7 @@ final class Module_Loader
 	private ?string $output_directory = null;
 
 	/** CONSTRUCTOR */
-	/** @param array<string,string> $standard_collections */
+	/** @param array<string,mixed> $standard_collections */
 	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
 		private array $standard_collections = [])
 	{
@@ -92,7 +92,7 @@ final class Module_Loader
 			if (!isset($this->definitions['collections'])) {
 				$this->read($this->manifest_path($this->runtime . '/collections'));
 			}
-			$pin = Installed_Sdk::collection_pin($this->runtime);
+			$pin = $this->standard_collections['publication'];
 			if (($this->packages['collections']->providers['collections'] ?? null) !== $pin) {
 				throw new \RuntimeException('Conflicting standard collections provider');
 			}

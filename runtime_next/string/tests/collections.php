@@ -23,7 +23,7 @@ if (!mkdir($argv[2], 0777, true)) throw new \RuntimeException('Expected disposab
 $work = realpath($argv[2]);
 $config = native_toolchain_configuration::from_fields(['cxx'=>'clang++', 'flags'=>[],
     'sdk'=>['root'=>dirname($dir), 'sha256'=>basename($dir)]]);
-$pin = Installed_Sdk::collection_pin($dir);
+$pin = $config->collections['publication'];
 $base = "$dir/collections/$pin";
 $api = json_decode(file_get_contents("$dir/interface.json"), true, flags: JSON_THROW_ON_ERROR);
 $row = json_decode(file_get_contents("$base/interface.json"), true, flags: JSON_THROW_ON_ERROR);

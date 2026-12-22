@@ -3364,13 +3364,11 @@ final class Preparation
 	private function runtime_call(ast_call_expression $call, published_runtime_call $runtime, ?ast_expression $prepared = null): void
 	{
 		if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
-		if ($call->root()->type_availability->standard_collections) {
-			require_once __DIR__ . '/collection_io.php';
-			if (Collection_IO::supports($runtime)) {
-				$vector = Type_Resolution::standard_collection('vector', type_string::instance(), null, $call,
-					$this->symbols, $this->owner, $this->dependencies);
-				$runtime = Collection_IO::bind($runtime, $vector);
-			}
+		$availability = $call->root()->type_availability;
+		if ($availability->collection_io && ($symbol = Collection_IO::operation($runtime, $availability)) !== null) {
+			$vector = Type_Resolution::standard_collection('vector', type_string::instance(), null, $call,
+				$this->symbols, $this->owner, $this->dependencies);
+			$runtime = Collection_IO::bind($runtime, $vector, $symbol);
 		}
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
 		if ($runtime instanceof runtime_function && $runtime->retained_slot_types !== []) {
@@ -3528,8 +3526,8 @@ final class Preparation
 				$type->prepare_scalar_conversion($argument, conversion_context::typed_destination);
 			}
 			elseif ($argument->type_def() !== $type) {
-				throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? $call->name . ' requires ' . $type->name
-					: $label . 'requires exact ' . $type->name . ', received ' . $argument->type_def()->name));
+				throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? $call->name . ' requires ' . $type->diagnostic_name()
+					: $label . 'requires exact ' . $type->diagnostic_name() . ', received ' . $argument->type_def()->diagnostic_name()));
 			}
 		}
 		if ($writes !== []) $this->invalidate_references($call, $writes);
@@ -4155,10 +4153,10 @@ final class Preparation
 					if ($symbol !== null) $this->dependencies?->watch($symbol, $this->owner,
 						$call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0);
 					$method = $symbol?->declaration();
-					if ($method === null && !$static && $record instanceof record_type_definition && $call->source()->flavor === flavor::js
-						&& $name === 'join' && $call->member_separator === token_kind::dot
-						&& ($binding = runtime_functions::resolve('js:vector<string>:join')) instanceof runtime_function
-						&& $record === Type_Resolution::standard_collection('vector', type_string::instance(), null, $call, $this->symbols, $this->owner, $this->dependencies)) {
+					if ($method === null && !$static && $record instanceof record_type_definition && $call->member_separator === token_kind::dot
+						&& $record->application?->origin->standard_family === 'vector' && $record->application->arguments === [type_string::instance()]
+						&& ($binding = runtime_functions::resolve($call->source()->flavor->name . ':vector<string>:' . $name)) instanceof runtime_function
+						&& Collection_IO::operation($binding, $call->root()->type_availability) !== null) {
 						$this->runtime_call($call, $binding, $receiver);
 						return;
 					}

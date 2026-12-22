@@ -23,7 +23,7 @@ final class Library_Build
 	{
 		$sdk = $this->config->sdk;
 		$abi = $sdk === null ? null : Installed_Sdk::fingerprint();
-		$standard = $sdk === null ? [] : Installed_Sdk::collections($sdk);
+		$standard = $this->config->collections;
 		$session = (new Module_Loader($sdk, $this->dependency(...), $abi, $standard))->load($path, $output);
 		if ($sdk !== null) {
 			$application = $session->type_availability->library === null;

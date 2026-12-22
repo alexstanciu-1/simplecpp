@@ -19,6 +19,8 @@ final class native_toolchain_configuration
 	public private(set) string $llvm_executor;
 	public private(set) ?string $llvm_imports;
 	public private(set) ?string $sdk = null;
+	/** @var array<string,mixed> Pinned family contracts selected once for this build. */
+	public private(set) array $collections = [];
 
 	/** CONSTRUCTOR */
 	/**
@@ -82,6 +84,7 @@ final class native_toolchain_configuration
 			require_once __DIR__ . '/sdk.php';
 			if ($executor !== 'clang' || $link_flags) throw new \RuntimeException('Expected an isolated SDK link with ordinary Clang');
 			$toolchain->sdk = Installed_Sdk::resolve($config['sdk']);
+			$toolchain->collections = Installed_Sdk::collections($toolchain->sdk);
 		}
 		return $toolchain;
 	}
