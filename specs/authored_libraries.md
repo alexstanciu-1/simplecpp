@@ -184,6 +184,12 @@ dispatch. Ordinary class interfaces retain their existing rules.
   are independent promises. A writable receiver remains necessary for each
   mutation. No promise of writable iteration follows from readable traversal.
 
+List and Map imply Collection and keyed iteration. Collection implies
+counting and value iteration. Keyed iteration implies value iteration.
+These facts can be queried from the same semantic mask as Element. A
+collection role retains its parameter bindings and validated methods.
+The mask alone cannot authorize a write or publish an unavailable method.
+
 Select operations during ordinary preparation. Evaluate receiver, key and
 value once in source order. Secure aliased inputs before mutation. Preserve
 checked bounds, missing-key semantics, independent copies, traversal lifetime

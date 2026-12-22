@@ -4,6 +4,15 @@ Doc Status: normative
 
 The lowercase type constructor `buffer<T, N, W>` takes one [Element](metaprogramming_contract.md#L150), an optional nonnegative inline element count N (default 0) and an optional counter width W in bits (default 32, supported 32 and 64). Policy arguments are integer literals. Omitted and explicit defaults denote the same type. Different policies are distinct even for the same T. Exact reference binding, substitution and range operands preserve the policy.
 
+Preserve the resolved element identity, including explicit inline class
+storage. Nested owners retain their own counter width and inline extent.
+Derive size, alignment and lifetime operations recursively. A live nullable
+slot owns its payload only when present. A nested owner copies its live
+prefix independently and transfers heap ownership or relocates inline values
+without retaining pointers into the old owner. Use the same qualification
+for direct buffers and fields of applied records. Module visibility, provider
+copy and release contracts, and thread confinement continue to apply.
+
 N is an exact count of inline element slots. Positive N requires descriptor-free storage. A fresh positive-N owner has capacity N and no live values. Inline storage is part of the owner, aligned for T. It has no separate allocation and holds no pointer to itself. W limits both modes equally. Check extent, stride, alignment, rounding and temporary storage budgets before using a layout. A provider must have complete lifetime and physical evidence. Reject unsupported layouts before emission. On LP64 a descriptor-free heap owner contains a data pointer followed by two unsigned W-bit counters for live slots and capacity, occupying 16 or 24 bytes respectively with alignment eight. Width is static. The intrinsic selects physical counter access at compilation and shares element operations without requiring per-element algorithm instantiation. No per-owner layout pointer or runtime width switch is required. Existing retained sequence providers remain separate and cannot substitute for a wide owner.
 
 A buffer owns a dense live prefix of contiguous, correctly aligned slots. Empty construction makes no heap allocation and does not construct T. The compiler provides the storage operations independently of imported generic publications. The name `Buffer` remains available to authored declarations. No default constructor, comparison or key operation on T is implied. Confinement propagates through the owner.

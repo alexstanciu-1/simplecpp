@@ -160,6 +160,20 @@ does not publish a collection specialization. A concrete vector erase must
 also prove a nonthrowing shift under its slot and reference rules. Hash
 keys additionally need stable hashing and compatible key equality.
 
+Preparation derives a logical 32-bit capability mask from the canonical
+type's settled evidence and the generated implication graph. Omission of
+a written constraint is declaration information. Keep it separate from
+effective promises. Internal capabilities do not add source constraint
+names. Preserve flavor-specific operation rules. Recompute dependent facts
+after rebinding or layout changes and never cache a pending layout as a denial.
+
+The mask answers semantic questions. Storage evidence, associated types,
+method bindings, physical projections and access at a particular expression
+remain independent. Qualify the actual physical operations required at
+substitution. A missing range implementation must not change the answer
+to an independent single-value capability query. Preserve the existing
+shared ABI, including the distinction between copying and relocating.
+
 `Integer` selects the active arithmetic integer family. It entails `HashKey` (and therefore `Element`),
 `Movable`, `DefaultConstructible` and `Equatable`. Integer representation alone
 does not qualify an enum or compatibility-only uint64.
