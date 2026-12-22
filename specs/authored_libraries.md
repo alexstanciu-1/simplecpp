@@ -243,3 +243,37 @@ source call. The consumer owns the physical field descriptions. These may
 include fields with wide counters or inline storage even when the provider
 itself stores elements in a compact buffer. Keep the provider independent of
 the names, number and organization of consumer record types.
+
+### Authored collections trial
+
+The explicitly imported collections library publishes two ordinary generic
+records. It uses the existing PHS bindings above. Standard vector and hash
+names, loading and interoperability remain unchanged. The compact field
+description records either a declared element binder or the closed canonical
+int element. A closed field requires no caller-supplied type argument.
+Reject invalid field kinds, binder references and inconsistent projections
+before use. Keep the same field order and lifetime evidence across providers
+and clients.
+
+- `RuntimeVector<T>` adopts List, Appendable and IndexReplaceable. It adds
+  `capacity():int`, `has(int):bool`, `reserve(int):void`, `clear():void`,
+  `resize(int,T):void` and `remove(int):bool`. Clear and ordered removal
+  retain capacity. Invalid positions yield false for has and remove. Failed
+  resize destroys any newly acquired suffix and restores the former size.
+  Fill is explicit. Apply the [vector bounds rules](vector_slice.md).
+- `RuntimeHash<V,K>` adopts Map and IndexInsertable with K constrained by
+  HashKey. It adds `reserve(int):void`, `remove(K):bool` and `clear():void`.
+  Preserve [hash reserve limits](hash_slice.md), key identity and insertion
+  order. Missing reads fail, missing removal returns false and presence
+  tests include stored nulls. Replacement retains position. This trial uses
+  dense traversal positions. Erase releases the entry immediately, shifts
+  survivors in order and rebuilds the index without fallible acquisition.
+  Reinsertion goes last. Clear releases the storage. The existing native
+  hash retains its separate physical hole contract.
+
+The compiler's internal `__scpp_key_hash` projects a nonnegative integer
+from the same HashKey policy as key equivalence. Equivalent keys must hash
+alike. A matching hash still requires equivalence. Neither operation exposes
+a public stable hash value. No entry becomes visible before all acquisitions
+succeed. Reserve may increase physical capacity on failure without changing
+membership or traversal order.

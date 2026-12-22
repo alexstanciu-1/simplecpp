@@ -23,6 +23,7 @@ Evaluate and secure each argument in source order. If a later argument fails, cl
 | `compare_range(int at, const buffer<T>& other, int start, int count)` | Compare equal-length live intervals, returning an integer sign. |
 | `copy_from(int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Copy an initialized range, overwriting live slots or extending into spare capacity. |
 | `grow_and_copy_from(int minimumCapacity, int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Ensure capacity and transfer a range with one commit. |
+| `erase(int i)` | Require one live index. Shift its successors left in order with nonthrowing relocation, destroy the final live slot and decrement the count. Retain capacity. |
 | `truncate(int n)` | Require n between zero and the live count inclusive. Destroy the removed suffix and retain capacity. |
 | `clear()` | Equivalent to truncating to zero. |
 

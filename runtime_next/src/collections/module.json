@@ -1,0 +1,5 @@
+{
+    "kind": "library",
+    "name": "collections",
+    "sources": ["vector.phs", "hash.phs"]
+}
