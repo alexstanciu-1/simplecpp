@@ -29,6 +29,50 @@ function capture_number(vector<string> $row): string {
     $offsets hash<regex_nullable_offset_capture,string> = [];
     $hits int = preg_match("/(?<a>x)?(?<b>)/", "", $offsets, PREG_UNMATCHED_AS_NULL | PREG_OFFSET_CAPTURE);
     if ($hits !== 1 || !isset($offsets["a"]) || isset($offsets["missing"]) || $offsets["a"]->text !== null) { return 18; }
+    $absent int = 0;
+    foreach ($row as $text) { if ($text === null) { $absent += 1; } }
+    $places int = 0;
+    foreach ($offsets as $name => $cell) {
+        if ($cell->byte_offset === -1) { $places += 1; }
+    }
+    if ($absent !== 2 || $places !== 2) { return 21; }
+}
+{
+    $columns hash<vector<string>,string> = [];
+    $matches int = preg_match_all("/(?<x>a)/", "aa", $columns);
+    $keys string = "";
+    foreach ($columns as $key => $texts) {
+        $keys .= $key;
+        if (count($texts) !== 2 || $texts[0] !== "a") { return 19; }
+        $texts[0] = "changed";
+    }
+    if ($matches !== 2 || $keys !== "0x1" || $columns["x"][0] !== "a") { return 20; }
+}
+{
+    $pattern string = "/(?<x>a)?b/";
+    $singles hash<regex_offset_capture,string> = [];
+    $n int = preg_match($pattern, "ab", $singles, PREG_OFFSET_CAPTURE);
+    $sum int = 0;
+    foreach ($singles as $slot) { $sum += $slot->byte_offset; }
+    if ($n !== 1 || $sum !== 0 || count($singles) !== 3) { return 22; }
+    $optional hash<vector<?string>,string> = [];
+    $bytes hash<vector<regex_offset_capture>,string> = [];
+    $both hash<vector<regex_nullable_offset_capture>,string> = [];
+    $n1 int = preg_match_all($pattern, "bab", $optional, PREG_PATTERN_ORDER | PREG_UNMATCHED_AS_NULL);
+    $n2 int = preg_match_all($pattern, "bab", $bytes, PREG_PATTERN_ORDER | PREG_OFFSET_CAPTURE);
+    $n3 int = preg_match_all($pattern, "bab", $both, PREG_PATTERN_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+    if ($n1 !== 2 || $n2 !== 2 || $n3 !== 2) { return 23; }
+    $seen int = 0;
+    foreach ($optional as $key => $cells) {
+        if ($key === "x" && $cells[0] === null && $cells[1] === "a") { $seen += 1; }
+    }
+    foreach ($bytes as $key => $cells) {
+        if ($key === "x" && $cells[0]->byte_offset === -1 && $cells[1]->byte_offset === 1) { $seen += 1; }
+    }
+    foreach ($both as $key => $cells) {
+        if ($key === "x" && $cells[0]->text === null && $cells[1]->byte_offset === 1) { $seen += 1; }
+    }
+    if ($seen !== 3) { return 24; }
 }
 $rules hash<function<string(vector<string>)>,string> = [
     "/a/" => fn($row) => $row[0] . "!",

@@ -33,8 +33,11 @@ trait Lowered_Foreach
 			$table = $select();
 			if ($type === type_vector_int64::instance()) $this->scalar_vector_loop($s, $table, $select);
 			else $this->string_vector_loop($s, $table, $select);
-		} elseif ($source->member_borrow !== null && self::nullable_hash($source->type_def())) {
-			$this->nullable_hash_loop($s);
+		} elseif (($source->member_borrow !== null && self::nullable_hash($source->type_def()))
+			|| ($type instanceof hash_type_definition && self::native_collection($type)
+				&& ($type->value_type instanceof vector_type_definition || self::flagged_capture($type->value_type))
+				&& !$s->keys_only && !$s->value instanceof ast_writable_element)) {
+			$this->native_hash_loop($s);
 		} elseif ($source->member_borrow !== null && ($kind = self::owner_optional($source->type_def())) !== null) {
 			$slot = $this->optional_operand($source, $kind, value_conversion::identity);
 			$select = fn() => $this->optional_collection_payload($slot);

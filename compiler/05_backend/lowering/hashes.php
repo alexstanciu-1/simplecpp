@@ -1069,7 +1069,7 @@ trait Lowered_Hashes
 	}
 
 	/** Reacquire the stored hash for each cursor step and copy the selected entry out. */
-	private function nullable_hash_loop(ast_foreach_statement $s): void
+	private function native_hash_loop(ast_foreach_statement $s): void
 	{
 		$source = $s->source_value;
 		$carrier = $source->member_borrow;
@@ -1078,18 +1078,33 @@ trait Lowered_Hashes
 		$text = type_string::instance();
 		$value_type = $type->iteration_value_type();
 		if ($s->keys_only || $s->conversion !== value_conversion::identity || $type->iteration_key_type() !== $text) Scalar_Lowering::unsupported($s);
-		[$parameters, $args] = $this->nullable_collection_operands($source, null, false);
-		$headers = [...$carrier->cpp_headers(), ...$type->cpp_headers()];
-		$receiver = $carrier->lower_cpp_borrow('receiver');
+		$headers = $type->cpp_headers();
+		if ($carrier !== null) {
+			[$parameters, $args] = $this->nullable_collection_operands($source, null, false);
+			$headers = [...$carrier->cpp_headers(), ...$headers];
+			$receiver = $carrier->lower_cpp_borrow('receiver');
+		} else {
+			$table = $this->scalar_collection_operand($source);
+			$parameters = [new cpp_adapter_parameter($type, 'receiver', cpp_adapter_mode::const_reference)];
+			$args = [new lowered_runtime_argument($table->type, $table)];
+			$receiver = 'receiver';
+		}
 		$initialize = $type->lower_cpp_iteration_initialize($receiver);
-		$recipe = new cpp_inline_adapter('nullable_hash_limit', $parameters, $integer,
+		$recipe = new cpp_inline_adapter('native_hash_limit', $parameters, $integer,
 			"scpp::int64 iteration_position, iteration_limit; $initialize (void)iteration_position; return iteration_limit;", false, headers: $headers);
 		$limit = $this->function->place();
 		$this->numeric_recipe($recipe, $args, $limit);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
 		$key = $s->key === null ? null : $this->string_literal_slot('');
-		$value = $value_type === $text ? $this->string_literal_slot('') : $this->function->place();
+		$word = Lowered_Declarations::word_value($value_type);
+		$value = match (true) {
+			$value_type === $text => $this->string_literal_slot(''),
+			$value_type === type_vector_string::instance() => $this->string_vector_slot(),
+			$value_type instanceof type_nullable_string => $this->native_value_slot('nullable_string'),
+			$word => $this->function->place(),
+			default => $this->opaque_slot($value_type),
+		};
 		$parameters[] = new cpp_adapter_parameter($integer, 'iteration_position', cpp_adapter_mode::reference);
 		$parameters[] = new cpp_adapter_parameter($integer, 'iteration_limit', cpp_adapter_mode::value);
 		$args[] = new lowered_runtime_argument('int_ref', $position);
@@ -1098,15 +1113,15 @@ trait Lowered_Hashes
 			$parameters[] = new cpp_adapter_parameter($text, 'key', cpp_adapter_mode::reference);
 			$args[] = new lowered_runtime_argument('string_ref', $key);
 		}
-		$parameters[] = new cpp_adapter_parameter($value_type === $text ? $text : $integer, 'output', cpp_adapter_mode::reference);
-		$args[] = new lowered_runtime_argument($value_type === $text ? 'string_ref' : 'int_ref', $value);
+		$parameters[] = new cpp_adapter_parameter($word ? $integer : $value_type, 'output', cpp_adapter_mode::reference);
+		$args[] = new lowered_runtime_argument($word ? 'int_ref' : ($value_type === $text ? 'string_ref' : 'native_transfer'), $value);
 		$key_name = $key === null ? null : 'key';
-		if ($value_type === $text) $step = 'return ' . $type->lower_cpp_iteration_next($receiver, 'output', $key_name) . ';';
+		if (!$word) $step = 'return ' . $type->lower_cpp_iteration_next($receiver, 'output', $key_name) . ';';
 		else {
 			$next = $type->lower_cpp_iteration_next($receiver, 'item', $key_name);
 			$step = $value_type->cpp_type() . " item{}; const auto found = $next; if (found) output = item; return found;";
 		}
-		$recipe = new cpp_inline_adapter('nullable_hash_next', $parameters, type_bool::instance(), $step, false, headers: $headers);
+		$recipe = new cpp_inline_adapter('native_hash_next', $parameters, type_bool::instance(), $step, false, headers: $headers);
 		$id = spl_object_id($s);
 		$test = $this->continues[$id] = $this->label('next');
 		$check = $this->label('live_source');
