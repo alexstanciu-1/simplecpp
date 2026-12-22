@@ -3050,11 +3050,18 @@ final class Preparation
 				$this->value($syntax->right, $initializing);
 			}
 			if ($syntax->operator->membership()) {
-				$receiver = $syntax->right->type_def();
+				$target = $syntax->right->type_def();
+				$receiver = Type_Resolution::published_collection($target) ?? $target;
 				if (!$receiver instanceof membership_type) throw new diagnostic($syntax->source(), $syntax->right->byte_start(), 'Receiver does not support Python membership');
 				$error = $receiver->membership_error($syntax->left->type_def());
 				if ($error !== null) throw new diagnostic($syntax->source(), $syntax->left->byte_start(), $error);
-				$syntax->settle_binary(type_bool::instance(), $receiver);
+				$probe = null;
+				if ($target !== $receiver && $receiver instanceof hash_type_definition) {
+					$probe = new ast_collection_call($syntax->start, $syntax->end, 'has', token_kind::member, [$syntax->left], $syntax->right);
+					$probe->attach($syntax);
+					$this->call($probe, $initializing);
+				}
+				$syntax->settle_membership($receiver, $probe);
 				return;
 			}
 			if ($syntax->operator->logical()) {
@@ -5427,6 +5434,9 @@ final class Preparation
 		?string $initializing, ?ast_expression $prepared = null, ?generic_call_binding $binding = null): array /** list<uint16> */
 	{
 		$supplied = count($call->arguments);
+		if ($call instanceof ast_collection_call && $call->parent instanceof ast_binary_expression && $call->parent->operator->membership()) {
+			$prepared = $call->parent->left;
+		}
 		$callback = $function instanceof callback_type_definition;
 		$variadic = $callback ? $function->variadic_slot : ($function instanceof data_constructor_signature ? null : $function->variadic_slot());
 		$unpacked = $call->unpacked ?? false;

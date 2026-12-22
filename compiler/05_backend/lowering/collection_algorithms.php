@@ -6,6 +6,117 @@ namespace scpp\compiler;
 /** Combine prepared cursor, equality and result-builder recipes for each native collection visit. */
 trait Lowered_Collection_Algorithms
 {
+	/** Keep a returned table alive through lookup or use an existing borrowed place. */
+	private function hash_lookup_receiver(ast_expression $source): scalar_place
+	{
+		$table = $source instanceof ast_call_expression && $source->reference_origin() === null
+			? $this->call($source) : $this->collection_place($source);
+		if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($source);
+		return $table;
+	}
+
+	/** A comparison chain already owns its middle operand. Otherwise evaluate the key before the container. */
+	private function typed_membership(ast_binary_expression $test, lowered_label $yes, lowered_label $no,
+		scalar_place|int|string|null $needle = null): void
+	{
+		if ($test->operator === binary_operator::key_not_in) [$yes, $no] = [$no, $yes];
+		if ($test->membership instanceof vector_membership) {
+			$this->vector_membership($test, $yes, $no, $needle);
+			return;
+		}
+		$key = $needle ?? $this->hash_key($test->left);
+		if ($probe = $test->membership) {
+			$table = $this->record_source($test->right);
+			$found = $this->emit_bound_call($probe, $this->published_direct_signature($probe), null, $table, null, null, [$key]);
+		} else {
+			$table = $this->hash_lookup_receiver($test->right);
+			$found = $this->function->define(scalar_opcode::hash_has, [$table, $key]);
+		}
+		$this->function->instructions[] = new lowered_branch('ne', $found, 0, $yes, $no);
+	}
+
+	/** Evaluate the needle first. No user operation runs while a live slot is selected. */
+	private function vector_membership(ast_binary_expression $test, lowered_label $yes, lowered_label $no,
+		scalar_place|int|string|null $needle): void
+	{
+		$source = $test->right;
+		$input = $test->left;
+		$type = $input->type_def();
+		$list = $test->execution_type();
+		$element = $list->element_type;
+		$needle ??= match (true) {
+			$type === type_string::instance() => $this->materialize_string($input, value_conversion::identity),
+			$type instanceof shared_record_type_definition => $this->owner_snapshot(builtin_drop::shared, $input),
+			$type === type_null::instance() => $this->value($input),
+			default => $this->comparison_word($input, $type),
+		};
+		$receiver = $source->type_def();
+		if ($receiver instanceof record_type_definition) {
+			$owner = $this->record_source($source);
+			$field = $source->root()->type_availability->collection_projections[$receiver->application->origin->standard_family]['values'];
+			$table = $this->function->field($owner, $field);
+			$storage = $receiver->declaration->fields[$field]->type_def();
+			$count = $this->function->place();
+			$this->function->instructions[] = new collection_leaf('count', $table, output: $count, buffer: $this->buffer_layout($element));
+			$limit = $this->function->load($count);
+		} else {
+			$storage = $list;
+			$table = $this->vector_address($source, vector_storage_kind::of($storage));
+			$limit = $this->function->define(scalar_opcode::sequence_size, [$table]);
+		}
+		$mode = $test->membership;
+		if ($mode === vector_membership::incompatible) {
+			$this->jump($no);
+			return;
+		}
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		$next = $this->label('lookup');
+		$visit = $this->label('candidate');
+		$this->function->instructions[] = $next;
+		$index = $this->function->load($position);
+		$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $visit, $no);
+		$this->function->instructions[] = $visit;
+		$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+		$this->scoped(function () use ($storage, $list, $type, $table, $index, $needle, $mode, $yes, $next) {
+			$kind = vector_storage_kind::of($storage);
+			if ($kind?->scalar_wrapper()) {
+				$slot = $this->function->place();
+				$this->publish_sequence_element($storage, $table, $index, $slot);
+			} elseif ($kind === vector_storage_kind::integers || $kind === vector_storage_kind::strings) {
+				$slot = $this->function->temporary_place($kind === vector_storage_kind::strings ? 'string' : 'i64');
+				$this->function->instructions[] = new lowered_vector_binding($table, $index, $slot);
+			} else {
+				$slot = $this->function->temporary_place($this->sequence_type($storage));
+				$this->sequence_op(sequence_action::select, $storage, $table, $slot, $index);
+			}
+			$branch = match ($mode) {
+				vector_membership::text => new lowered_branch('eq', $this->function->define(scalar_opcode::string_compare, [$needle, $slot]), 0, $yes, $next),
+				vector_membership::identity => new lowered_branch('ne', $this->function->define(scalar_opcode::owner_same, [$needle, $slot]), 0, $yes, $next),
+				vector_membership::absent => new lowered_branch('eq', $this->function->define(scalar_opcode::owner_present, [$slot]), 0, $yes, $next),
+				vector_membership::word => new lowered_branch('eq', $needle, $this->function->load($slot), $yes, $next),
+				vector_membership::floating => new lowered_branch('oeq', $needle, $this->function->load($slot), $yes, $next),
+				vector_membership::mixed_numeric => new lowered_branch('ne', $this->mixed_membership_test($list, $type, $needle, $slot), 0, $yes, $next),
+			};
+			$this->function->instructions[] = $branch;
+		});
+	}
+
+	/** Keep the source integer precise even when the peer is a floating value. */
+	private function mixed_membership_test(vector_type_definition $list, type_definition $type, int|string $needle, scalar_place $slot): string
+	{
+		$element = $list->element_type;
+		$equal = $list->numeric_membership_test($type, 'needle', 'item');
+		$recipe = new cpp_inline_adapter('python_numeric_equal', [
+			new cpp_adapter_parameter($type, 'needle', cpp_adapter_mode::value),
+			new cpp_adapter_parameter($element, 'item', cpp_adapter_mode::value),
+		], type_bool::instance(), "return $equal;", false);
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, [$this->numeric_argument($type, $type, value_conversion::identity, $needle)[1],
+			$this->numeric_argument($element, $element, value_conversion::identity, $this->function->load($slot))[1]], $out);
+		return $this->function->load($out);
+	}
+
 	/** Evaluate the source and callback once. Each visit uses ordinary argument and result lifetimes. */
 	private function standard_scan(ast_call_expression $site, prepared_collection_scan $scan, ?scalar_place $destination): string|scalar_place
 	{

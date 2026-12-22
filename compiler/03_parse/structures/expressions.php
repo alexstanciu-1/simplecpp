@@ -248,6 +248,8 @@ class ast_binary_expression extends ast_expression
 	public private(set) binary_operator $operator;
 
 	/** PREP FACTS */
+	/** Prepared fact: a standard map selects its provider method. A vector selects its value comparison. */
+	public private(set) ast_collection_call|vector_membership|null $membership = null;
 	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
 	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
@@ -281,6 +283,12 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	public function settle_membership(type_definition $receiver, ?ast_collection_call $probe): void
+	{
+		$this->membership = $receiver instanceof vector_type_definition ? $receiver->membership($this->left->type_def()) : $probe;
+		$this->settle_binary(type_bool::instance(), $receiver);
+	}
+
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
 	public function settle_binary(type_definition $result, ?type_definition $execution = null,
 		int $left /** uint16 */ = value_conversion::identity, int $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null,
@@ -377,6 +385,7 @@ class ast_binary_expression extends ast_expression
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->membership = null;
 		$this->execution_type = null;
 		$this->numeric_execution = null;
 		$this->byte_comparison = null;

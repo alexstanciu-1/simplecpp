@@ -127,6 +127,18 @@ final class buffer_type_definition extends dense_storage_type implements private
 	}
 }
 
+/** Python uses value equality for numeric and text elements and identity for shared handles. */
+enum vector_membership
+{
+	case word;
+	case floating;
+	case mixed_numeric;
+	case text;
+	case identity;
+	case absent;
+	case incompatible;
+}
+
 /**
  * Resolved vector<T> identity supplied by runtime publication, with checked element access and mutation.
  * Copies and by-value calls use the common conversion path; instance fields default to empty.
@@ -176,6 +188,34 @@ abstract class vector_type_definition extends dense_storage_type implements read
 		return null;
 	}
 
+	/** Select once after checking that both operands belong to the supported comparison domains. */
+	public function membership(type_definition $needle): vector_membership
+	{
+		$element = $this->element_type;
+		if ($element instanceof shared_record_type_definition) {
+			if ($needle instanceof shared_record_type_definition) return vector_membership::identity;
+			if ($needle === type_null::instance()) return vector_membership::absent;
+		}
+		if ($needle === type_string::instance() && $needle === $element) return vector_membership::text;
+		if ((!type_registry::is_numeric_scalar($element) && $element !== type_bool::instance())
+			|| (!type_registry::is_numeric_scalar($needle) && $needle !== type_bool::instance())) return vector_membership::incompatible;
+		if ($element !== type_float64::instance() && $needle !== type_float64::instance()) return vector_membership::word;
+		return $needle === $element ? vector_membership::floating : vector_membership::mixed_numeric;
+	}
+
+	/** Python numeric equality is exact even across integer and floating representations. */
+	public function numeric_membership_test(type_definition $type, string $key, string $item): string
+	{
+		$element = $this->element_type;
+		if ($type === $element) return "$key == $item";
+		if ($type === type_float64::instance() || $element === type_float64::instance()) {
+			// Compare without rounding the integer to float or converting an out-of-range float to int.
+			[$floating, $integer] = $type === type_float64::instance() ? [$key, $item] : [$item, $key];
+			return "$floating >= -0x1p63 && $floating < 0x1p63 && static_cast<scpp::int64>($floating) == $integer"
+				. " && static_cast<double>(static_cast<scpp::int64>($floating)) == $floating";
+		} else return "static_cast<scpp::int64>($key) == static_cast<scpp::int64>($item)";
+	}
+
 	/**
 	 * Use the same cursor as foreach and return on the first match.
 	 * @param array<string,bool> $headers
@@ -196,12 +236,7 @@ abstract class vector_type_definition extends dense_storage_type implements read
 			$match = "$key == $item";
 		} elseif ((type_registry::is_numeric_scalar($element) || $element === type_bool::instance())
 			&& (type_registry::is_numeric_scalar($type) || $type === type_bool::instance())) {
-			if ($type === type_float64::instance() || $element === type_float64::instance()) {
-				// Compare without rounding the integer to float or converting an out-of-range float to int.
-				[$floating, $integer] = $type === type_float64::instance() ? [$key, $item] : [$item, $key];
-				$match = "$floating >= -0x1p63 && $floating < 0x1p63 && static_cast<scpp::int64>($floating) == $integer"
-					. " && static_cast<double>(static_cast<scpp::int64>($floating)) == $floating";
-			} else $match = "static_cast<scpp::int64>($key) == static_cast<scpp::int64>($item)";
+			$match = $this->numeric_membership_test($type, $key, $item);
 		} else {
 			return '((void)(' . $key . '), (void)(' . $receiver . '), false)';
 		}

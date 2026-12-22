@@ -210,12 +210,25 @@ trait Lowered_Selection
 			$this->scoped(function () use ($e, $yes, $no) {
 				$left = null;
 				foreach ($e->links as $i => $link) {
-					if ($link->numeric_execution !== numeric_execution::predicate) Scalar_Lowering::unsupported($link);
 					$next = $i === array_key_last($e->links) ? $yes : $this->label('compare');
-					$left = $this->branch_numeric_comparison($link, $next, $no, $left);
+					if ($link->numeric_execution === numeric_execution::predicate) {
+						$left = $this->branch_numeric_comparison($link, $next, $no, $left);
+					} elseif ($link->byte_comparison !== null) {
+						$left ??= $this->materialize_string($link->left, $link->left_conversion);
+						$right = $this->materialize_string($link->right, $link->right_conversion);
+						$word = $this->function->define(scalar_opcode::string_compare, [$left, $right]);
+						$this->function->instructions[] = new lowered_branch(self::predicate($link->operator), $word, 0, $next, $no);
+						$left = $right;
+					} elseif ($link->operator->membership() && $next === $yes && !self::box_kind($link->right->type_def())) {
+						$this->typed_membership($link, $yes, $no, $left);
+					} else Scalar_Lowering::unsupported($link);
 					if ($next !== $yes) $this->function->instructions[] = $next;
 				}
 			});
+			return;
+		}
+		if ($e instanceof ast_binary_expression && $e->operator->membership() && !self::box_kind($e->right->type_def())) {
+			$this->scoped(fn() => $this->typed_membership($e, $yes, $no));
 			return;
 		}
 		if ($e instanceof ast_binary_expression && $e->operator->membership() && ($kind = self::box_kind($e->right->type_def())) !== null) {

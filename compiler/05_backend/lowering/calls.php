@@ -473,9 +473,7 @@ trait Scalar_Calls
 				|| self::string_hash($site->arguments[0]->type_def()) || self::record_hash($site->arguments[0]->type_def()) !== null)) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site) {
-				$source = $site->arguments[0];
-				$table = $source instanceof ast_call_expression && $source->reference_origin() === null ? $this->call($source) : $this->collection_place($source);
-				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($source);
+				$table = $this->hash_lookup_receiver($site->arguments[0]);
 				$this->function->store($result, $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[1])]));
 			});
 			return $this->function->load($result);
