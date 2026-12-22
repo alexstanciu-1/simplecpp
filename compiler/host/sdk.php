@@ -51,9 +51,9 @@ final class Installed_Sdk
 		if ($collections && isset($selected['scpp/str/checked_byte_view.hpp'])) array_push($files, 'scpp/str/checked_byte_view.hpp', 'scpp/str/string_byte_slice.hpp');
 		if ($collections && isset($selected['scpp/php/string.hpp'])) array_push($files, 'scpp/carriers/result_or_false_int64.hpp', ...Sdk_Text::HEADERS);
 		if ($collections && isset($selected['scpp/async/frame.hpp'])) foreach (self::TASK_HEADERS as $name) $files[] = 'scpp/' . $name;
-		if (isset($selected['scpp/cli/argument_count.hpp'])) {
-			$files[] = 'scpp/cli/argument_count.hpp';
-			if ($collections) $files[] = 'scpp/cli/environment.hpp';
+		if (isset($selected[Sdk_Text::CLI_HEADERS[0]])) {
+			if ($collections) array_push($files, ...Sdk_Text::CLI_HEADERS);
+			else $files[] = Sdk_Text::CLI_HEADERS[0];
 		}
 		if ($collections && isset($selected['scpp/mt_segment.hpp'])) $files[] = 'scpp/mt_segment.hpp';
 		if ($collections && isset($selected['scpp/fixed_array.hpp'])) $files[] = 'scpp/fixed_array.hpp';
@@ -94,9 +94,18 @@ final class Installed_Sdk
 		}
 		foreach ($api['files'] as $name => $hash) {
 			$file = "$dir/$name";
-			if (realpath($file) !== $file || !is_file($file) || hash_file('sha256', $file) !== $hash) {
-				throw new \RuntimeException("Incompatible string SDK artifact $name");
+			$header = null;
+			if (realpath($file) === $file && is_file($file)) {
+				if ($name === 'scpp/carriers.hpp' && !isset($api['files']['scpp/boxed.hpp'], $api['files']['scpp/carriers/result_or_false_int64.hpp'])) {
+					$header = file_get_contents($file);
+				}
+				$digest = $header === null ? hash_file('sha256', $file) : hash('sha256', $header);
+				if ($digest === $hash) {
+					if ($header !== null) self::validate_carrier_preamble($header, $api['files']);
+					continue;
+				}
 			}
+			throw new \RuntimeException("Incompatible string SDK artifact $name");
 		}
 		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest($modules)) throw new \RuntimeException('SDK dependency conflict');
 		foreach ($modules as $alias => $profile) {
@@ -115,6 +124,20 @@ final class Installed_Sdk
 		if (($api['collections']['position_index_keys'] ?? []) !== $keys) throw new \RuntimeException('Incompatible SDK position index keys');
 		if (array_key_exists('collections', $api)) self::validate_collections("$dir/collections", $api['collections']);
 		return $dir;
+	}
+
+	/** In reduced SDKs the generated carrier header can still require an omitted group.
+	 * Check only its unconditional preamble, stopping at any conditional or declaration.
+	 * @param array<string,string> $files
+	 */
+	private static function validate_carrier_preamble(string $header, array $files): void
+	{
+		foreach (explode("\n", $header) as $line) {
+			$line = trim($line);
+			if ($line === '' || $line === '#pragma once' || str_starts_with($line, '//')) continue;
+			if (!preg_match('~^#include [<"](scpp/[^>"]+)[>"]$~D', $line, $match)) break;
+			if (!isset($files[$match[1]])) throw new \RuntimeException("Missing SDK carrier dependency $match[1]");
+		}
 	}
 
 	/** Only a manifest member can contribute optional code. The loaded bytes must match the pinned record.
@@ -165,7 +188,13 @@ final class Installed_Sdk
 	/** @return array<string,mixed> */
 	public static function collections(string $dir): array
 	{
-		return self::interface_data($dir)['collections'] ?? [];
+		$api = self::interface_data($dir);
+		if (!isset($api['collections'])) return [];
+		// Earlier SDKs omit complete provider groups. Derive their availability only from verified artifacts.
+		$optional = [...Sdk_Text::CLI_HEADERS, ...Sdk_Text::BOXED_HEADERS, ...Sdk_Text::HEADERS];
+		$profile = $api['collections'];
+		$profile['missing_headers'] = array_diff_key(array_fill_keys($optional, true), $api['files']);
+		return $profile;
 	}
 
 	/** Check the selected closures before the ordinary record and capability binders run. */

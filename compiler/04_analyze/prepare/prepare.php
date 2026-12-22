@@ -3668,7 +3668,8 @@ final class Preparation
 	{
 		$availability = $site->root()->type_availability;
 		if (!$availability->allows_call($runtime)) {
-			throw new diagnostic($site->source(), $site->byte_start(), $availability->unavailable_call($runtime->name(), $runtime));
+			$name = $site instanceof ast_call_expression ? $site->name : $runtime->name();
+			throw new diagnostic($site->source(), $site->byte_start(), $availability->unavailable_call($name, $runtime));
 		}
 		if ($runtime instanceof regex_callback_function && isset($availability->callback_groups[$runtime->name()])) {
 			return $this->installed_renderer($runtime, $site);

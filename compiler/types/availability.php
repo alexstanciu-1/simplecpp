@@ -23,6 +23,8 @@ final class type_availability
 	public private(set) bool $segment_storage = false;
 	/** @var array<string,string> Qualified output-slot symbols indexed by source binding. */
 	public private(set) array $collection_io = [];
+	/** @var array<string,true> Optional provider headers absent from this verified SDK. */
+	private array $missing_headers = [];
 	/** @var array<string,array<string,string>> Copy-out symbols for native fields returning standard collections. */
 	public private(set) array $collection_fields = [];
 	/** @var array<string,array<string,list<string|int>>> Source-visible operations from the selected profile. */
@@ -82,6 +84,7 @@ final class type_availability
 		$this->segment_storage = $profile['segment_storage'] ?? false;
 		$this->position_index_keys = $profile['position_index_keys'] ?? [];
 		$this->collection_io = Collection_IO::operations($profile['native']);
+		$this->missing_headers = $profile['missing_headers'] ?? [];
 		foreach ($profile['requirements'] as $family => $contract) {
 			$this->collection_methods[$family] = $contract['operations'];
 			$this->collection_projections[$family] = $contract['projection'];
@@ -90,7 +93,7 @@ final class type_availability
 		}
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->missing_headers, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */
@@ -143,8 +146,25 @@ final class type_availability
 		return $this->allows($module) || isset($this->partial_types[$module][$name]);
 	}
 
+	public function supplies_storage(type_definition $type): bool
+	{
+		if (!$this->missing_headers) return true;
+		foreach ($type->cpp_headers() as $header) {
+			if (isset($this->missing_headers[$header])) return false;
+		}
+		return true;
+	}
+
+	/** A projected call uses its provider symbol instead of its original native header. */
+	private function supplies_builtin(runtime_function $binding): bool
+	{
+		if (!$this->collection_io || isset($this->collection_io[$binding->symbol])) return true;
+		return !isset($this->missing_headers[$binding->header]) && !$binding->requires_collection_bridge();
+	}
+
 	public function allows_call(published_runtime_call|inferred_runtime_factory $call): bool
 	{
+		if ($call instanceof runtime_function && $call->required_module === null) return $this->supplies_builtin($call);
 		if ($call instanceof inferred_runtime_factory || $this->allows($call->required_module)) return true;
 		if ($call instanceof regex_callback_overloads) return isset($this->callback_groups[$call->name]);
 		if ($call instanceof regex_callback_function) return isset($this->callback_groups[$call->name()]);
@@ -173,6 +193,7 @@ final class type_availability
 	/** Test the final binding after selector projection and any rewrite of input modes. */
 	public function allows_overload(runtime_function $binding, int $arity): bool
 	{
+		if ($binding->required_module === null) return $this->supplies_builtin($binding);
 		if ($this->allows($binding->required_module)) return true;
 		if ($binding instanceof record_encode_function) return isset($this->partial_structural[$binding->required_module][$binding->header]);
 		$grants = $this->partial_overloads[$binding->required_module][$binding->name()][$arity] ?? [];
@@ -182,6 +203,7 @@ final class type_availability
 	public function unavailable_call(string $name, published_runtime_call $call): string
 	{
 		$module = $call->required_module;
+		if ($module === null) return "Function $name is not published by installed SDK";
 		return isset($this->partial_modules[$module]) ? "Function $name is not published by installed module $module"
 			: "Function $name requires module $module";
 	}

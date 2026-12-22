@@ -5,6 +5,7 @@ namespace scpp\compiler;
 /** Ordered public header sets for scalar text and optional boxed publication. */
 final class Sdk_Text
 {
+	public const array CLI_HEADERS = ['scpp/cli/argument_count.hpp', 'scpp/cli/environment.hpp'];
 	public const array BOXED_HEADERS = [
 		'scpp/boxed.hpp', 'scpp/boxed_key.hpp', 'scpp/boxed_kind.hpp', 'scpp/mixed.hpp', 'scpp/dynamic.hpp',
 		'scpp/php/number_format_dynamic.hpp', 'scpp/php/number_format_mixed.hpp', 'scpp/decoder.hpp', 'scpp/cli/mixed_arguments.hpp',

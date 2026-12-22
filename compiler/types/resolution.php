@@ -447,6 +447,9 @@ final class Type_Resolution
 				};
 				return $record?->generic_arguments[$syntax->name] ?? null;
 			}
+			if ($selection !== null && !$selection->supplies_storage($type)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
+			}
 			$module = type_registry::required_module($family);
 			if ($type !== null && $module !== null && !$syntax->root()->type_availability->allows_type($module, $type->name)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type ' . $family . ' requires module ' . $module);

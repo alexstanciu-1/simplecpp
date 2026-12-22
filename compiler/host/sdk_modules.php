@@ -148,9 +148,7 @@ final class Sdk_Modules
 	public static function projected(string $key): bool
 	{
 		$fn = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0] : runtime_functions::resolve($key);
-		return $fn instanceof runtime_function && ($fn->return_type_def()->result_protocol()?->payload_type instanceof vector_type_definition
-			|| $fn->return_type_def()->result_protocol()?->payload_type instanceof hash_type_definition
-			|| array_any($fn->parameters, static fn(type_definition $type): bool => $type instanceof vector_type_definition || $type instanceof hash_type_definition));
+		return $fn instanceof runtime_function && $fn->requires_collection_bridge();
 	}
 
 	/** @param string[] $requires @return array<string,mixed> */

@@ -1,0 +1,102 @@
+"""On-demand collection SDK partial-profile and incremental checks.
+
+Use the same WORK/sdk-{cpp,llvm} publications as fields.py.
+    python3 -B compiler/tests/compiler_capabilities/standard_collections/partial_profiles.py WORK
+"""
+from hashlib import sha256
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+from fields import clients
+from modules import generated
+from run import Client, execute
+
+BOXES = ('scpp/boxed.hpp', 'scpp/boxed_key.hpp', 'scpp/boxed_kind.hpp', 'scpp/mixed.hpp', 'scpp/dynamic.hpp',
+         'scpp/php/number_format_dynamic.hpp', 'scpp/php/number_format_mixed.hpp', 'scpp/decoder.hpp',
+         'scpp/cli/mixed_arguments.hpp', 'scpp/php/http_build_query.hpp', 'scpp/php/parse_str.hpp')
+CLI = ('scpp/cli/argument_count.hpp', 'scpp/cli/environment.hpp')
+SPLIT = ('php:func:explode', 'cpp:string:split', 'js:string:split', 'php:func:str_getcsv')
+ORDINARY = '$h hash<vector<int>,string> = ["k"=>[4]]; echo $h["k"][0], count(cli_arguments());'
+CALL = 'echo cli_argument_count(), implode("-",explode(",", "a,b"));'
+
+
+def reduced(client, folder, *, omit=(), operations=(), carriers=None):
+    """Remove actual artifacts too. No application include can succeed via an unpinned file."""
+    api = json.loads((client.pkg / 'interface.json').read_text())
+    for name in omit:
+        del api['files'][name]
+    for key in operations:
+        del api['collections']['native'][key]
+    if carriers is not None:
+        api['files']['scpp/carriers.hpp'] = sha256(carriers).hexdigest()
+    data = json.dumps(api, separators=(',', ':')).encode()
+    package = folder / sha256(data).hexdigest()
+    shutil.copytree(client.pkg, package)
+    for name in omit:
+        (package / name).unlink()
+    if carriers is not None:
+        (package / 'scpp/carriers.hpp').write_bytes(carriers)
+    (package / 'interface.json').write_bytes(data)
+    return Client(client.base, client.consumer, package, client.target)
+
+
+def check(client, folder):
+    count = {'cpp': 'if (cli_argument_count() != 1) { return 1; } return 0;',
+             'js': 'if (cli_argument_count() != 1) { return 1; } return 0;',
+             'py': 'if cli_argument_count() != 1:\n    return 1\nreturn 0\n'}
+    client.check('pinned', CALL, '1a-b')
+    for suffix, source in count.items():
+        out, _, _ = client.build(suffix, source, suffix=suffix)
+        execute(out / 'bin/program', '')
+    partial = reduced(client, folder, omit=CLI, operations=SPLIT)
+    partial.build('pinned', CALL, error='Function cli_argument_count is not published by installed SDK')
+    partial.check('ordinary', ORDINARY, '41')
+    for suffix, source in count.items():
+        partial.build(suffix, source, suffix=suffix, error='Function cli_argument_count is not published by installed SDK')
+    for suffix, name, source in (
+            ('phs', 'explode', 'echo implode("-",explode(",", "a,b"));'),
+            ('phs', 'str_getcsv', 'echo count(str_getcsv("a,b"));'),
+            ('cpp', 'split', 'echo join("a,b".split(","), "-");'),
+            ('js', 'split', 'echo "a,b".split(",").join("-");')):
+        partial.build(name, source, suffix=suffix, error=f'Function {name} is not published by installed SDK')
+    # A cached success cannot satisfy an altered artifact at the original pin.
+    header = partial.pkg / 'scpp/carriers.hpp'
+    original = header.read_bytes()
+    header.write_bytes(original + b'\n')
+    partial.build('ordinary', ORDINARY, error='Incompatible string SDK artifact scpp/carriers.hpp')
+    header.write_bytes(original)
+    partial.check('ordinary', ORDINARY, '41')
+
+    # Only the minimal profile can omit all boxes independently. Other modules
+    # can require the same headers, notably the JSON structural decoder.
+    api = json.loads((client.pkg / 'interface.json').read_text())
+    if not set(api['modules']) - {'numeric'}:
+        damaged = reduced(client, folder, omit=BOXES)
+        damaged.build('ordinary', ORDINARY, error='Missing SDK carrier dependency scpp/boxed.hpp')
+        # A synthetic older profile with no active boxed carrier declarations.
+        preamble = b'#pragma once\n#if 0\n#include <scpp/boxed.hpp>\n#endif\n'
+        older = reduced(client, folder, omit=BOXES, carriers=preamble)
+        older.check('ordinary', ORDINARY, '41')
+        for name in ('mixed', 'dynamic'):
+            older.build('boxed', f'$x {name} = 11; echo (int)$x;', error=f'Type {name} is not published by installed SDK')
+    restored = Client(client.base, client.consumer, client.pkg, client.target)
+    recovered, _, _ = restored.check('pinned', CALL, '1a-b')
+    clean, _, _ = restored.check('clean', CALL, '1a-b')
+    assert generated(recovered) == generated(clean)
+    for suffix, source in count.items():
+        recovered, _, _ = restored.build(suffix, source, suffix=suffix)
+        clean, _, _ = restored.build('clean-' + suffix, source, suffix=suffix)
+        execute(recovered / 'bin/program', '')
+        assert generated(recovered) == generated(clean)
+    print(client.name, 'partial profile admission, pin checks and recovery passed', flush=True)
+
+
+if __name__ == '__main__':
+    work = Path(sys.argv[1]).resolve()
+    with tempfile.TemporaryDirectory(prefix='profiles-', dir=work) as trial:
+        for runner, _ in clients(work, Path(trial)):
+            with tempfile.TemporaryDirectory(dir=runner.base) as root:
+                check(runner, Path(root))

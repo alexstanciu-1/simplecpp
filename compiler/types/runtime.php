@@ -76,6 +76,17 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	}
 
 	/** METHODS */
+	/** Compact providers cannot pass a generated native container in either direction. */
+	public function requires_collection_bridge(): bool
+	{
+		$result = $this->result->result_protocol()?->payload_type ?? $this->result;
+		if ($result instanceof vector_type_definition || $result instanceof hash_type_definition) return true;
+		foreach ($this->parameters as $type) {
+			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) return true;
+		}
+		return false;
+	}
+
 	/** Qualified SDK aliases must agree on native argument passing as well as the symbol.
 	 * @return array<string,mixed>
 	 */

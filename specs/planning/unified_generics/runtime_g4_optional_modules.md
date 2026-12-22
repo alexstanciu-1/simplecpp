@@ -196,3 +196,65 @@ row handle is distinct from the true sentinel. Using `is_success` or `take`
 distinguishes rows from the other two states but cannot distinguish the two
 sentinels. The fixture also reassigns results and reads their members before
 extraction. No source rule was changed to recover these cases.
+
+## G4F installed collection closure
+
+At `ea4cffffa`, fresh CMake trees on dev002 produced these collections SDKs.
+Build the `scpp_compiler_publication` and `scpp_llvm_support` targets and run
+`runtime_next/string/package.php publish-collections` separately for both
+backends. These are counts per producer. The ten enabled switches were
+numeric, datetime, JSON, regex, filesystem, IO, process, Curl, MySQLi and UI.
+
+| Configured optional switches | Modules in the pin | Pinned files | Regex entries |
+| --- | ---: | ---: | ---: |
+| All off | 1 | 79 | 0 |
+| Regex only | 2 | 96 | 159 |
+| Ten enabled | 10 | 344 | 159 |
+
+The base publication always includes seven numeric entries. The metadata
+always publishes mixed and dynamic together, and the regex switch selects
+capture records with the rest of the regex publication. An omitted boxed
+group in the tests therefore represents a synthetic reduced package.
+Webview and FCGI were outside this qualification. The machine lacked the
+json-glib development package and the FCGI development files.
+
+For each of the six pins, resolve project includes in the public headers
+against the pin and combine the defined and undefined symbols from the
+archives with `nm -Cg`. No project include was missing. No unresolved
+Simple C++ native vector or hash dependency remained. The only unresolved
+Simple C++ symbol was the application's `scpp_scalar_entry`. Curl and process
+headers still include the standard C++ vector header for internal fields.
+
+The actual profiles passed ordinary collection access, mixed values,
+mapping, split, joining and argument collection on C++ and LLVM. A disabled
+module is unknown to the application. A configured module still needs the
+project dependency. A compiler generated with all ten switches accepted the
+smaller profiles. A compiler without the corresponding generated bindings
+rejected a larger profile when checking its declared ABI, before emission.
+
+### Reduced profile and alias checks
+
+The grouped gate in
+`compiler/tests/compiler_capabilities/standard_collections/partial_profiles.py`
+uses the same installed layout as `fields.py`. It changes the pin on a warm
+build and removes actual files as well as declarations. All three profiles
+ran with each C++ and LLVM producer and consumer. Missing split and CSV
+bindings used to reach a native container header. Missing scalar CLI calls
+failed in Clang. A removed boxed group admitted a mixed cast on LLVM while
+C++ needed a missing header. The compiler now diagnoses unavailable calls
+and storage during preparation. It checks the generated carrier preamble
+when a required group might be missing, stopping at conditional directives.
+The independently published CLI argument producer remains usable. The gate
+also changes a pinned artifact, restores it, and compares recovered emission
+to a clean build for PHP, C++, JS and Python source.
+
+The ten-switch profile had 77 sets of multiple keys with identical signature
+records. Group entries by exact signature including the symbol within each
+module. Counts were 46 MySQLi, 11 JSON, 10 IO, 4 process, 3 Curl and 3 regex.
+The existing grants apply to a physical symbol and signature. In a separate
+experiment, removing either `general:func:db_batch_add_ints` or
+`php:mysqli_batch:add_ints` from both the module and bridge maps left both
+spellings usable via the remaining grant on both backends. Both spellings
+share the same argument modes and operation. This preserves current
+publication semantics. Restricting one spelling independently would need a
+source visibility decision and declaration-specific grants.
