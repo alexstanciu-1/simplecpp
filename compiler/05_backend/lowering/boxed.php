@@ -667,12 +667,12 @@ trait Lowered_Boxes
 				return $out;
 			}
 			if ($operand->conversion() === value_conversion::export_record) return $this->box_export($operand, $kind);
-			if ($operand->conversion() === value_conversion::export_list && in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
+			if ($operand->conversion() === value_conversion::export_list && $type instanceof vector_type_definition) {
 				$out = $this->empty_box($kind);
 				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);
 				$this->scoped(function () use ($type, $source, $recipe, $out) {
-					$place = $type === type_vector_int64::instance() ? $this->scalar_collection_operand($source) : $this->string_vector_operand($source, false);
-					$name = $type === type_vector_int64::instance() ? 'vector_int64' : 'vector_string';
+					$place = $this->vector_address($source, vector_storage_kind::of($type));
+					$name = self::native_value_name($type);
 					$this->numeric_recipe($recipe, [new lowered_runtime_argument($name, $place)], $out);
 				});
 				return $out;

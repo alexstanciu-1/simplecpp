@@ -13,6 +13,7 @@ BODY = (ROOT/'compiler/tests/fixtures/lowered_ir/runtime_module/predicates.phs')
 if (check_predicates() !== 0) { return 61; }
 data struct Packet { public vector<string> $words; }
 data struct Point { public int $id; }
+data struct Flags { public vector<bool> $bits; }
 function once():vector<int> {echo "!"; return [3,5];}
 $ints vector<int> = [2,3];
 $words vector<string> = ["a\0b","a longer string beyond inline capacity"];
@@ -48,6 +49,20 @@ echo (int)$b[0],(int)$a[0];
 $number mixed=1234.125;
 $whole dynamic=5678;
 if (number_format($number,2,".",",") !== "1,234.13" || number_format($whole) !== "5,678") { return 62; }
+$flags Flags={bits:[false,true]};
+$weights vector<float> = [2.5,-1.25];
+$fm mixed=(mixed)$flags->bits;
+$fd dynamic=(dynamic)$flags->bits;
+$wm mixed=(mixed)$weights;
+$wd dynamic=(dynamic)$weights;
+$envelope mixed=(mixed)$flags;
+var_dump($flags->bits);
+var_dump($weights);
+var_dump($fm);
+var_dump($fd);
+var_dump($wm);
+var_dump($wd);
+var_dump($envelope);
 var_dump($s);
 var_dump($t);
 '''
@@ -64,6 +79,7 @@ def verify(work, trial):
             assert current == expected, (target, current, expected)
         expected = current
     assert expected[1].startswith(b'!53a\0b' + b'a longer string beyond inline capacity'*2 + b'a\0bleftright7120423'), expected
+    assert expected[1].count(b'float(-1.25)') == 3 and expected[1].count(b'bool(true)') == 4, expected
     print('production C++ and LLVM matched', flush=True)
     for client, sanitized in clients(work, trial):
         out, _, paths = client.build('boxes', BODY)

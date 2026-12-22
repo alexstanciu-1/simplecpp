@@ -129,14 +129,12 @@ trait Lowered_Dumps
 				'string' => $this->string_operand($source),
 				'mixed', 'dynamic' => $this->box_operand($source),
 				'f64' => $this->float_operand($source),
-				'vector' => $this->scalar_collection_operand($source),
-				'vector_string' => $this->string_vector_operand($source, false),
-				'sequence' => $this->sequence_source($source),
 				'shared' => $this->owner_snapshot(builtin_drop::shared, $source),
 				'nullable_string' => $this->nullable_string_operand($source),
 				'nullable_vector_string' => $this->runtime_carrier_operand($source),
 				default => match ($shape->shape) {
 					encoding_shape::record => $this->record_source($source),
+					encoding_shape::sequence => $this->vector_address($source, vector_storage_kind::of($type)),
 					encoding_shape::mapping => $this->scalar_collection_operand($source),
 					encoding_shape::optional => $type instanceof nullable_record_type_definition
 						? $this->optional_record_operand($source)->storage : $this->carrier_operand($source),
@@ -189,8 +187,9 @@ trait Lowered_Dumps
 		if ($shape === encoding_shape::sequence || $shape === encoding_shape::mapping) {
 			$element = $this->structural_shape($type->write_type(), $site, $records, $visited, $lists);
 			if ($shape === encoding_shape::sequence) {
-				$storage = match ($type) {
-					type_vector_int64::instance() => 'vector', type_vector_string::instance() => 'vector_string',
+				$kind = vector_storage_kind::of($type);
+				$storage = match (true) {
+					$kind?->scalar_wrapper(), $kind === vector_storage_kind::integers, $kind === vector_storage_kind::strings => $kind->value,
 					default => $element->shape === encoding_shape::record ? 'sequence' : Scalar_Lowering::unsupported($site),
 				};
 				return new lowered_structural_shape($shape, $storage, $element);
