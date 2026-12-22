@@ -87,7 +87,8 @@ enum carrier_storage
 		}
 		if ($type->family !== 'result_or_false' && $type->family !== 'result_or_bool') return null;
 		if ($kind === value_kind::boolean || $payload->integer_value_bits() === 63) return self::split;
-		return $type->false_only_sentinel() && ($kind === value_kind::floating || $kind === value_kind::string) ? self::native_scalar : null;
+		// Published scalar wrappers use the same storage convention for either sentinel protocol.
+		return $kind === value_kind::floating || $kind === value_kind::string ? self::native_scalar : null;
 	}
 
 	/** A direct slot stores either the split value or the managed nullable text itself. */
