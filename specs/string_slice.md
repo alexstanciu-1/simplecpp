@@ -401,3 +401,28 @@ indices and ranges unless already proven in bounds. Read-only traversal
 cannot publish writable slots. A materialized string owns its bytes.
 Use the provider's checked push and range operations for separate output.
 Preserve existing public byte helper bounds, failure and result contracts.
+
+### Runtime byte search and delimiter scanning
+
+A trusted runtime body can call `__scpp_find_byte(view, byte, start)` on a
+scoped byte view. Evaluate operands once in order. Require an unsigned byte
+and an integer offset in [0, length]. An invalid start follows the checked
+view bounds failure path. Search the half-open suffix for the first equal
+byte, including zero and high bytes. Return its index relative to this view
+or the view length on a miss. An empty suffix performs no read. No address
+escapes. The same lifetime and visibility restrictions as indexed reads apply.
+
+A checked region comparison may test a nonempty delimiter at a candidate
+position without constructing an owner. Check the start before subtraction.
+An insufficient suffix cannot match. Multi-byte splitting consumes complete
+nonoverlapping matches and preserves empty fields and trailing separators.
+The public string_byte_find result and failure rules remain unchanged.
+
+PHP explode takes separator then subject. An omitted limit keeps all fields,
+zero behaves as one, positive limits retain the unsplit remainder in the
+last field and negative limits omit that many final fields, including at the
+minimum signed integer. C++ and JS split take the subject first and cap the
+number of fields without retaining a remainder. C++ rejects negative caps.
+JS converts the explicit cap to its low 32 bits. All three reject an empty
+separator before applying the limit. Preserve the metadata-defined flavor
+surface and the existing ValueError diagnostics.

@@ -394,3 +394,14 @@ Track the bodies and dependencies actually supplied to optimization when
 reusing emitted code and objects. Relink archive changes even if the body
 selection is unchanged. An implementation body grants no source visibility,
 privileges or stronger assumptions about effects.
+
+### String collection producers
+
+An installed collections SDK may supply split and CSV through its pinned
+operation bindings. Preserve the original language signatures, defaults,
+flavor-specific limits, written evaluation order and failure categories.
+Pass normalized arguments only after evaluation. Construct the standard
+collection in fresh caller storage and publish ownership only on success.
+Neither byte views nor native container representations cross the source
+boundary. The production runtime remains independently selectable during
+qualification.
