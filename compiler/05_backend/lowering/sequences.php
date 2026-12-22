@@ -15,7 +15,13 @@ final class compact_buffer
 	/** The owner key includes counter policy. The range provider depends on T alone. */
 	public static function owner(buffer_type_definition $type, ?string $element = null): string
 	{
-		return ($type->wide ? 'wide_' : '') . ($element ?? self::slot($type->element_type));
+		$element ??= self::slot($type->element_type);
+		$prefix = $type->wide ? 'wide_' : '';
+		if (!$type->inline) return $prefix . $element;
+		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
+		$stride = self::stride($type->element_type, $element);
+		$size = $header->layout($stride, 1, $type->inline)['size'];
+		return $prefix . "in{$type->inline}x{$size}_$element";
 	}
 
 	public static function wide(?string $owner): bool
@@ -25,7 +31,47 @@ final class compact_buffer
 
 	public static function child(string $owner): string
 	{
-		return self::wide($owner) ? substr($owner, 5) : $owner;
+		$key = self::wide($owner) ? substr($owner, 5) : $owner;
+		return str_starts_with($key, 'in') ? substr($key, strpos($key, '_') + 1) : $key;
+	}
+
+	public static function extent(string $owner): int
+	{
+		$key = self::wide($owner) ? substr($owner, 5) : $owner;
+		return str_starts_with($key, 'in') ? (int)substr($key, 2) : 0;
+	}
+
+	public static function bytes(string $owner): int
+	{
+		return self::extent($owner) ? (int)substr($owner, strpos($owner, 'x') + 1) : sequence_header::owner($owner)->size();
+	}
+
+	/** Published compact providers have at most word alignment. Use physical field widths,
+	 * including scalar carriers and the admitted flat record subset. */
+	private static function stride(type_definition $type, string $element): int
+	{
+		if (self::trivial($element)) return intdiv((int)substr($element, 1), 8);
+		if ($element === 'string') return lowered_slot_layout::TEXT_STRIDE;
+		if (lowered_element_layout::owner_slot($element)) return 8;
+		if ($profile = lowered_element_layout::native_profile($element)) return $profile['size'];
+		if (lowered_layout::carrier_layout_name($element)) $fields = lowered_layout::scalar_carrier($element)->fields;
+		elseif ($type instanceof record_type_definition) {
+			$fields = [];
+			foreach ($type->declaration->fields as $field) {
+				$t = $field->type_def();
+				$fields[] = Lowered_Declarations::addressable_word($t) ?? Lowered_Declarations::owned_text_storage($t)
+					?? Lowered_Declarations::scalar_storage($t);
+			}
+		} else throw new \LogicException("Unknown inline provider $element");
+		$align = 1;
+		$bytes = 0;
+		foreach ($fields as $field) {
+			$width = $field === 'string' ? lowered_slot_layout::TEXT_STRIDE : intdiv((int)substr($field, 1), 8);
+			$a = min(8, $width);
+			$align = max($align, $a);
+			$bytes = (($bytes + $a - 1) & -$a) + $width;
+		}
+		return ($bytes + $align - 1) & -$align;
 	}
 
 	public static function slot(type_definition $type): string

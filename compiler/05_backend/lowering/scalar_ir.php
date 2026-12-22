@@ -214,11 +214,15 @@ final class scalar_place
 {
 	public private(set) string $name;
 	public private(set) ?string $buffer = null;
-	public private(set) bool $wide_header = false;
+	private ?buffer_policy $policy = null;
+	public bool $wide_header { get => $this->policy?->wide ?? false; }
+	public int $inline_slots { get => $this->policy?->slots ?? 0; }
 
-	public function use_wide_header(): void
+	public function bind_policy(bool $wide, int $slots): void
 	{
-		$this->wide_header = true;
+		if (!$this->policy) $this->policy = new buffer_policy($wide, $slots);
+		elseif ($this->policy->wide !== $wide || $this->policy->slots !== $slots)
+			throw new \LogicException('Conflicting buffer storage policies');
 	}
 
 	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
@@ -232,7 +236,7 @@ final class scalar_place
 	{
 		if ($this->buffer !== null && $slot !== $this->buffer) throw new \LogicException('Conflicting buffer layout');
 		$this->buffer = $slot;
-		if (compact_buffer::wide($slot)) $this->use_wide_header();
+		$this->bind_policy(compact_buffer::wide($slot), compact_buffer::extent($slot));
 	}
 }
 

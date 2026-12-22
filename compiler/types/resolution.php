@@ -416,12 +416,15 @@ final class Type_Resolution
 		// Current families have one or two arguments; walk the chain once without an intermediate collection.
 		$second = $child?->next_sibling;
 		$wide = false;
+		$inline = 0;
 		if ($family === 'buffer' && $second instanceof ast_extent_literal) {
 			$bits = $second->next_sibling?->extent ?? 32;
 			if (!in_array($bits, [32, 64], true)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Buffer counter width must be 32 or 64');
-			if ($second->extent !== 0) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline buffer lifetime support is not available');
+			$inline = $second->extent;
+			if ($inline < 0 || $inline > Generic_Capabilities::FRAME_BYTES)
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline buffer exceeds local storage budget');
 			$wide = $bits === 64;
-			if ($wide && !Generic_Policy::compact_buffers()) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Wide buffers require descriptor-free storage');
+			if (($inline || $wide) && !Generic_Policy::compact_buffers()) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline and wide buffers require descriptor-free storage');
 			$second = null;
 		}
 		if (($child === null) || (($arity === 1) && ($second !== null))
@@ -442,7 +445,7 @@ final class Type_Resolution
 				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
 				generic_call_binding::require_buffer_provider($element, $child);
 			}
-			return $element->buffer_type($wide);
+			return $element->buffer_type($wide, $inline);
 		}
 		if ($record_family !== null) {
 			$arguments = $key === null ? [$element] : [$element, $key];

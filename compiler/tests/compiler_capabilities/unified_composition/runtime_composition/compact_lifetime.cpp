@@ -2,6 +2,7 @@
 #include "sequence.hpp"
 #include "compact_buffer.hpp"
 #include "buffer_range.hpp"
+#include "inline_buffer.hpp"
 #include <cassert>
 #include <new>
 #include <utility>
@@ -154,7 +155,58 @@ template<class Count> static void ranges() {
     }
 }
 
+template<class Count> static void inline_lifetime() {
+    using Owner = inline_owner<Count, 4, 320, Item>;
+    Owner a;
+    for (int i=0; i!=4; ++i) {
+        Item x(i);
+        a.ref().append(&x);
+    }
+    for (int i=0; i!=4; ++i) {
+        Item::countdown=i;
+        try { a.ref().transfer(1,&a,0,4,8,true); assert(false); }
+        catch (int error) { assert(error==42); }
+        const auto h=a.ref().view();
+        assert(h.data==a.storage && h.live==4 && h.limit==4 && Item::live==4);
+        for (int j=0; j!=4; ++j) assert(reinterpret_cast<Item*>(h.data)[j].value==j);
+    }
+    Item::countdown=-1;
+    auto b=std::move(a);
+    assert(!a.ref().view().live && b.ref().view().data==b.storage && Item::live==4);
+    b.ref().transfer(1,&b,0,4,8,true);
+    auto heap=b.ref().view().data;
+    assert(heap!=b.storage && b.ref().view().live==5);
+    a.ref().transfer(0,&b,1,4);
+    b.ref().transfer(0,&a,0,4);
+    a=std::move(b);
+    assert(a.ref().view().data==heap && !b.ref().view().live && Item::live==5);
+    a.ref().truncate(0);
+    assert(a.ref().view().data==heap && a.ref().view().limit==8 && !Item::live);
+}
+
+static void inline_bytes() {
+    using Bytes = inline_owner<uint64_t,23,24,uint8_t>;
+    static_assert(sizeof(Bytes)==24);
+    Bytes b;
+    auto before=allocations;
+    for (uint8_t i=0;i<23;++i) b.ref().append(&i);
+    auto copy=b;
+    assert(allocations==before);
+    fail=true;
+    try { b.ref().transfer(23,&b,0,1,24,true); assert(false); }
+    catch (const std::bad_alloc&) {}
+    assert(!fail && b.ref().view().data==b.storage && b.ref().view().live==23);
+    assert(!std::memcmp(b.storage,copy.storage,23));
+    b.ref().transfer(23,&b,0,1,24,true);
+    assert(b.ref().view().limit==24 && !b.ref().view().data[23]);
+    copy=b;
+    assert(copy.ref().view().data!=b.ref().view().data && copy.ref().view().live==24);
+}
+
 int main() {
+    inline_bytes();
+    inline_lifetime<uint32_t>();
+    inline_lifetime<uint64_t>();
     static_assert(sizeof(buffer_owner<Item>) == 16 && sizeof(buffer_owner<int64_t>) == 16);
     static_assert(sizeof(wide_buffer_owner<Item>) == 24);
     // The wide request reaches allocation without narrowing. Never allocate 4 GiB.

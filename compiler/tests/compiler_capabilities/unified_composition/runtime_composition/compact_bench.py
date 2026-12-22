@@ -101,6 +101,10 @@ int main() {
     test(fn_texts,32,n*(sizeof("payload outside the inline string")-1));
 }
 '''.replace('PASSES', '8' if reuse else '1'))
+inline = '--inline' in sys.argv
+if inline:
+    driver.write_text(Path(__file__).with_name('inline_bench.cpp').read_text())
+    (app/'ops.phs').write_text(Path(__file__).with_name('inline_bench.phs').read_text())
 original = (app/'ops.phs').read_text()
 keys = []
 for backend in ['cpp','llvm']:
@@ -113,11 +117,15 @@ def compile_one(key, iteration):
     dest = root/key
     dest.mkdir(exist_ok=True)
     checkout = reference if name == baseline else Path('.')
-    if '--wide' in sys.argv:
+    if inline:
+        (app/'ops.phs').write_text(original.replace(',23,64>', ',0,64>') if name == baseline else original)
+    elif '--wide' in sys.argv:
         source = original if name == baseline else original.replace('>;', ',0,64>;')
         (app/'ops.phs').write_text(source)
     compiler = checkout/'compiler/tools/lowered_ir.php'
     flags = cc + ['-I'+str(checkout/'compiler/05_backend/native')]
+    if inline:
+        flags.append('-Wl,--wrap=_Znwm')
     archives = [checkout/'libs'/Path(x).name for x in libs] if previous and name == baseline else libs
     env = dict(os.environ,SCPP_COMPACT_BUFFER=str(int(previous or name=='compact')))
     start = time.perf_counter()
@@ -137,6 +145,7 @@ build = measure(keys,compile_one,5)
 times = measure(keys,lambda key,i:list(map(float,run(['taskset','-c','6',root/key/'run']).split())),21)
 with (root/'results.csv').open('w') as stream:
     writer = csv.writer(stream,lineterminator='\n')
-    writer.writerow('case php_wall_ms lower_emit_ms native_link_ms php_peak emitted optimized_ir stripped words_ns bytes_ns ready_ns texts_ns'.split())
+    columns = [f'{n}_{metric}' for n in ('small',0,1,21,22,23,24,256) for metric in ('ns','allocs')] if inline else 'words_ns bytes_ns ready_ns texts_ns'.split()
+    writer.writerow('case php_wall_ms lower_emit_ms native_link_ms php_peak emitted optimized_ir stripped'.split()+columns)
     for key in sorted(keys):
         writer.writerow([key,*build[key],*times[key]])

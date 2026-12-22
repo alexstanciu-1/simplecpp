@@ -174,7 +174,7 @@ trait Element_Collections
 		$base = $shared ? $this->reference($call->receiver) : $this->sequence_source($call->receiver);
 		$type = $call->receiver->type_def();
 		$element = $type->element_type;
-		if ($type->wide) $base->use_wide_header();
+		$base->bind_policy($type->wide, $type->inline);
 		$compare = $call->name === 'compare_range';
 		if ($compare) {
 			// A byte range has a fixed stride even inside a shared generic caller.
@@ -206,7 +206,8 @@ trait Element_Collections
 			$input = !$shared ? $this->physical_input($element, $rhs, $call->conversion($i + 1))
 				: ($rhs instanceof ast_name_expression ? $this->slot_input($this->reference($rhs), $element)
 					: $this->element_acquire($rhs, target: $element, vector_slot: true));
-			$this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index, buffer: $layout);
+			// Positive-N append checks the active alternative and publishes in the same operation.
+			if (!$append || !$type->inline) $this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index, buffer: $layout);
 			if ($layout !== null) {
 				$this->function->instructions[] = new collection_leaf($append ? 'append' : 'replace', $base, $index, input: $input, buffer: $layout);
 			} elseif (!$shared) $this->sequence_op($append ? sequence_action::append : sequence_action::set, $type, $base, $input, $index);

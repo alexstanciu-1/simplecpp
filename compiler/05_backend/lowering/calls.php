@@ -649,7 +649,10 @@ trait Scalar_Calls
 				if ($source === 'out') {
 					$type = $site->implementation()->shared_body->return_type_def()->declaration->fields[$field]->type_def();
 					$index = record_projection::position($type, record_projection::binders($site->implementation()->shared_body));
-					$inputs[] = $fresh = $this->function->place('element');
+					$word = $providers["d$index"];
+					$fresh = $this->function->place('element');
+					if (str_starts_with($word, 'element_compact_')) $fresh->bind_buffer(substr($word, 16));
+					$inputs[] = $fresh;
 					$commits[] = new lowered_field_commit($this->function->field($out, $field), $fresh, $providers["d$index"]);
 					continue;
 				}

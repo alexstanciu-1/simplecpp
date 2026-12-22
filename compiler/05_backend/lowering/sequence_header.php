@@ -3,6 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Static at each use, including when a generic child supplies the stride. */
+final class buffer_policy
+{
+	public function __construct(public private(set) bool $wide, public private(set) int $slots)
+	{
+	}
+}
+
 /** The retained owner has an additional leading layout pointer. */
 enum sequence_header
 {
@@ -20,7 +28,7 @@ enum sequence_header
 		return $this === self::compact ? 16 : 24;
 	}
 
-	/** Qualified LP64 layout. Inline storage remains gated until its lifetime operations are available.
+	/** Qualified little-endian LP64 layout for a heap or inline owner.
 	 * Small counts use the trailing discriminator byte. Larger counts need a full counter plus tag.
 	 * @return array{size:int,alignment:int,tag:?int,maximum:int} */
 	public function layout(int $stride, int $alignment, int $inline = 0): array

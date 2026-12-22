@@ -110,11 +110,9 @@ final class Scalar_Llvm
 		}
 	}
 
-	private static function field_buffer_drop(string $owner, int $index): string
+	private function field_buffer_drop(string $owner, int $index): string
 	{
-		$suffix = compact_buffer::wide($owner) ? '64' : '';
-		$kind = compact_buffer::child($owner);
-		return "  call void @scpp_buffer{$suffix}_drop(ptr @g_buffer_$kind, ptr %f$index)\n";
+		return '  call ' . $this->owner_operation($owner, 'drop', "ptr %f$index") . "\n";
 	}
 
 	/** Feed a lowered source unit into the LLVM emitter. */
@@ -378,7 +376,7 @@ final class Scalar_Llvm
 			else continue;
 			$j = $layout->indices[$previous];
 			$drops = (($compact = $layout->buffer_slot($previous)) !== null
-				? self::field_buffer_drop($compact, $j)
+				? $this->field_buffer_drop($compact, $j)
 				: "  call void @$drop(ptr %f$j)\n") . $drops;
 		}
 		if ($drops === '') return $text . "  call void $call\n";
@@ -409,7 +407,7 @@ final class Scalar_Llvm
 			foreach ($layout->sequence_elements as $field => $slot) {
 				if (!$slot instanceof compact_buffer) continue;
 				$this->buffer_provider($slot->element);
-				$members[$field] = self::header_storage(sequence_header::owner($slot->element));
+				$members[$field] = self::owner_storage($slot->element);
 			}
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
@@ -450,7 +448,7 @@ final class Scalar_Llvm
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
 						if (($compact = $layout->buffer_slot($field)) !== null) {
-							$text .= self::empty_header(sequence_header::owner($compact), "%f$i");
+							$text .= $this->empty_owner($compact, "%f$i");
 							continue;
 						}
 						if ($this->uses_native_sequence_policy($element)) {
@@ -540,7 +538,7 @@ final class Scalar_Llvm
 				}
 				if (($compact = $layout->buffer_slot($field)) !== null) {
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n"
-						. self::field_buffer_drop($compact, $i);
+						. $this->field_buffer_drop($compact, $i);
 					continue;
 				}
 				$drop = $this->field_drop($layout, $type);

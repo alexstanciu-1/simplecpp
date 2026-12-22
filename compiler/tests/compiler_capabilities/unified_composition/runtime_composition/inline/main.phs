@@ -1,0 +1,53 @@
+function verify():int {
+    $x Owners;
+    $w buffer<byte,23,64>;
+    $s buffer<byte,4>;
+    relay<byte>($w,$s,(byte)215);
+    $x->wide=$w;
+    $x->small=$s;
+    if ($w->capacity()<8 || $s->capacity()<3 || $x->wide->initialized_count()!==2 || $x->small->initialized_count()!==2) {return 1;}
+    $b = duplicate<buffer<byte,23,64>>($w);
+    $a = duplicate<buffer<byte,4>>($s);
+    $x->wide->clear();
+    $x->small->clear();
+    $b->replace_initialized(1,(byte)77);
+    $b->copy_from(0,$b,1,1);
+    if ($b->compare_range(0,$b,1,1)!==0 || (int)$b->read_initialized(0)!==77) {return 2;}
+    if ($a->initialized_count()!==2 || (int)$a->read_initialized(0)!==215) {return 3;}
+    $p buffer<string,4>;
+    $q buffer<string,23,64>;
+    relay<string>($q,$p,"independent long string in both owners");
+    $q->truncate(1);
+    $p->clear();
+    if ($q->initialized_count()!==1 || $q->read_initialized(0)!=="independent long string in both owners") {return 4;}
+    if ($w->capacity()!==23 || $s->capacity()!==4 || used<byte>($w)!==2) {return 5;}
+    $copy=snapshot<buffer<string,23,64>>($q);
+    $q->grow_and_copy_from(24,1,$q,0,1);
+    $q->clear();
+    if ($q->capacity()<24 || used<string>($copy)!==1 || $copy->read_initialized(0)!=="independent long string in both owners") {return 6;}
+    $old=save<buffer<string,23,64>>($copy,$q);
+    if ($old->initialized_count()!==1 || $copy->initialized_count()!==0) {return 11;}
+    $large buffer<byte,128,64>;
+    $edge buffer<int,127>;
+    for ($i=0;$i<127;++$i) {
+        $large->construct_next((byte)$i);
+        $edge->construct_next($i);
+    }
+    $large->construct_next((byte)127);
+    if ($edge->initialized_count()!==127 || (int)$large->read_initialized(127)!==127) {return 7;}
+    $large->grow_and_copy_from(129,128,$large,0,1);
+    $edge->grow_to(128);
+    if ($edge->read_initialized(126)!==126 || $large->initialized_count()!==129 || (int)$large->read_initialized(128)!==0) {return 8;}
+    $one buffer<byte,1>;
+    $one->construct_next((byte)42);
+    $caught=0;
+    try { $one->construct_next((byte)9); } catch (Exception $e) { ++$caught; }
+    try { $one->copy_from(2,$one,0,0); } catch (Exception $e) { ++$caught; }
+    try { $one->compare_range(0,$one,2,0); } catch (Exception $e) { ++$caught; }
+    if ($caught!==3 || (int)$one->read_initialized(0)!==42) {return 9;}
+    $one->grow_and_copy_from(2,1,$one,0,1);
+    $one->clear();
+    if ($one->capacity()!==2 || $one->initialized_count()!==0) {return 10;}
+    return 0;
+}
+return verify();

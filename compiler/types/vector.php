@@ -23,10 +23,28 @@ final class buffer_type_definition extends dense_storage_type implements private
 	/** @var array<string,runtime_function> */
 	private array $methods = [];
 
-	/** CONSTRUCTOR */
-	public function __construct(type_definition $element, public private(set) bool $wide = false)
+	/** Conservative stack charge for the supported LP64 providers. A flat record
+	 * charges a full word per scalar field, including narrow and padded fields. */
+	public function storage_bound(): int
 	{
-		parent::__construct('buffer<' . $element->name . ($wide ? ',0,64>' : '>'), $element);
+		if (!$this->inline) return $this->wide ? 24 : 16;
+		$type = $this->element_type;
+		if ($type instanceof generic_parameter_type) return 0; // Charged when bound.
+		$stride = 8;
+		if ($type instanceof record_type_definition) {
+			$stride = 0;
+			foreach ($type->declaration->fields as $field)
+				$stride += $field->type_def()->scalar_kind() === value_kind::string ? type_registry::STRING_PROVIDER['size'] : 8;
+		} elseif ($type instanceof nullable_type_definition) $stride = 16;
+		elseif ($type->scalar_kind() === value_kind::string) $stride = type_registry::STRING_PROVIDER['size'];
+		elseif ($bits = $type->integer_value_bits()) $stride = intdiv($bits + 7, 8);
+		$count = $this->inline > 127 ? ($this->wide ? 8 : 4) : 0;
+		return max(24, ($this->inline * $stride + $count + 8) & -8);
+	}
+
+	public function __construct(type_definition $element, public private(set) bool $wide = false, public private(set) int $inline = 0)
+	{
+		parent::__construct('buffer<' . $element->name . ($inline || $wide ? ",$inline," . ($wide ? 64 : 32) : '') . '>', $element);
 	}
 
 	/** METHODS */

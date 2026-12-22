@@ -178,7 +178,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type instanceof buffer_type_definition) {
 			$element = $this->substitute($binders, $type->element_type);
 			if (!$element || (Generic_Policy::compact_buffers() && !self::buffer_provider($element))) return null;
-			return $element->buffer_type($type->wide);
+			$owner = $element->buffer_type($type->wide, $type->inline);
+			return $owner->storage_bound() <= Generic_Capabilities::FRAME_BYTES ? $owner : null;
 		}
 		if ($type instanceof vector_type_definition) {
 			$value = $this->substitute($binders, $type->element_type);
@@ -206,6 +207,12 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
+		// One shared activation can own several simultaneous snapshots. If their
+		// maximum charge exceeds the shared frame, retain ordinary typed delivery.
+		if ($plan->snapshots) foreach ($this->generic_arguments as $argument) {
+			if ($argument instanceof buffer_type_definition && $argument->inline
+				&& $argument->storage_bound() + 7 > intdiv(Generic_Capabilities::FRAME_BYTES, $plan->snapshots)) return false;
+		}
 		// Record member projections cannot stand in for the independent vector result.
 		if ($plan->vector_output && $this->generic_arguments[0] instanceof record_type_definition) return false;
 		if ($plan->vector_output && !in_array(generic_collection_layout::of($this->output),
@@ -401,6 +408,12 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Check the physical boundary after semantic eligibility, including deferred record fields. */
 	public static function require_buffer_provider(type_definition $element, ast_type_reference $site): void
 	{
+		$extent = $site->next_sibling;
+		if ($extent instanceof ast_extent_literal && $extent->extent > 0) {
+			$owner = $element->buffer_type(($extent->next_sibling?->extent ?? 32) === 64, $extent->extent);
+			if ($owner->storage_bound() > Generic_Capabilities::FRAME_BYTES)
+				throw new diagnostic($site->source(), $site->byte_start(), 'Inline buffer exceeds local storage budget');
+		}
 		if (Generic_Policy::compact_buffers() && !self::buffer_provider($element))
 			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
 	}
@@ -728,6 +741,7 @@ final class pending_generic_argument
 final class Generic_Capabilities
 {
 	public const array FLAGS = type_registry::GENERIC_FLAGS;
+	public const int FRAME_BYTES = 2048;
 	public const int COPY = self::FLAGS['Copyable'];
 	public const int EQUALITY = self::FLAGS['Equatable'];
 	public const int DEFAULT_INIT = self::FLAGS['DefaultConstructible'];

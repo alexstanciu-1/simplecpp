@@ -7,5 +7,6 @@ hashes.cpp
 generic_tables.cpp
 packs.cpp
 compact_buffer.cpp
+inline_buffer.cpp
 parallel.cpp
 tasks.cpp

@@ -81,6 +81,7 @@ trait Lowered_Field_Places
 	{
 		$to = $this->function->place('element');
 		$d = $this->descriptor_for($type);
+		$this->function->forwarded_storage[$to->name] = $d;
 		$this->function->instructions[] = new lowered_element(element_action::copy, $to, $from, $d);
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $to);
 		++$this->next_guard;
@@ -96,7 +97,9 @@ trait Lowered_Field_Places
 			foreach ($fields as $name => $field) $result[$name] = $this->function->place('element');
 			$this->scoped(fn() => $this->forward_places($source, $result, null));
 			foreach ($fields as $name => $field) {
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($this->descriptor_for($field->type_def())), $result[$name]);
+				$d = $this->descriptor_for($field->type_def());
+				$this->function->forwarded_storage[$result[$name]->name] = $d;
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $result[$name]);
 				++$this->next_guard;
 			}
 		} elseif ($call = $source->record_call ?? null) {
@@ -120,7 +123,9 @@ trait Lowered_Field_Places
 		$this->scoped(fn() => $this->deliver_fields($source, $fresh));
 		foreach ($fresh as $name => $place) {
 			$type = $source->type_def()->declaration->fields[$name]->type_def();
-			$this->function->instructions[] = new lowered_element(element_action::commit, $target[$name], $place, $this->descriptor_for($type));
+			$d = $this->descriptor_for($type);
+			$this->function->forwarded_storage[$place->name] = $d;
+			$this->function->instructions[] = new lowered_element(element_action::commit, $target[$name], $place, $d);
 		}
 	}
 

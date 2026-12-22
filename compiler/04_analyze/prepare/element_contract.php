@@ -154,7 +154,12 @@ final class Element_Contract
 		if ($call->name === 'remove') $this->removal = true;
 		if (in_array($call->name, ['has', 'remove'], true)) return count($args) === 1 && $this->index($args[0], $receiver);
 		if ($receiver instanceof buffer_type_definition) {
-			if (in_array($call->name, ['capacity', 'initialized_count'], true)) return !$args;
+			if (in_array($call->name, ['capacity', 'initialized_count'], true)) {
+				if (!$receiver->inline) return !$args;
+				if ($this->record) return !$args && $this->record->require_buffer($receiver->element_type, $this->binders);
+				$this->buffer_layout = true;
+				return !$args;
+			}
 			if ($call->name === 'compare_range') {
 				return $this->index($args[0], $receiver) && $this->receiver_name($args[1])
 					&& $this->index($args[2], $receiver) && $this->index($args[3], $receiver);

@@ -17,6 +17,21 @@ trait Cpp_Sequences
 			: "*static_cast<const $type*>($dst->name)";
 		$to = $dst->type === 'sequence' ? $dst->name : $access;
 		$from = $src->type === 'sequence' ? $src->name : "*static_cast<const $type*>($src->name)";
+		if ($n = $dst->inline_slots) {
+			$count = $dst->wide_header ? 'uint64_t' : 'uint32_t';
+			$l = str_starts_with($layout, 'buffer_') ? self::buffer_layout(substr($layout, 7)) : "*$layout";
+			$d = $dst->type === 'sequence' ? "&$dst->name" : $dst->name;
+			$s = $src->type === 'sequence' ? "&$src->name" : $src->name;
+			$ref = "scpp_ir::inline_access<$count>($l,$d,$n)";
+			$at = $this->value($step->at);
+			$tail = $this->value($step->start) . ', ' . $this->value($step->count);
+			if ($step->comparison !== null) {
+				$peer = "scpp_ir::inline_access<$count>($l,$s,$n)";
+				return "    [[maybe_unused]] const int64_t $step->comparison = scpp_ir::buffer_compare_range($ref.view(),$at,$peer.view(),$tail);\n";
+			}
+			if ($step->minimum !== null) $tail .= ', ' . $this->value($step->minimum) . ', true';
+			return "    $ref.transfer($at,$s,$tail);\n";
+		}
 		$args = "$to, " . $this->value($step->at) . ", $from, " . $this->value($step->start) . ', ' . $this->value($step->count);
 		if ($step->comparison !== null) {
 			return "    [[maybe_unused]] const int64_t $step->comparison = scpp_ir::buffer_compare_range($args);\n";
@@ -36,6 +51,11 @@ trait Cpp_Sequences
 
 	public static function owner_type(string $slot): string
 	{
+		if ($n = compact_buffer::extent($slot)) {
+			$count = compact_buffer::wide($slot) ? 'uint64_t' : 'uint32_t';
+			$size = compact_buffer::bytes($slot);
+			return "scpp_ir::inline_owner<$count,$n,$size," . self::buffer_type(compact_buffer::child($slot)) . '>';
+		}
 		return (compact_buffer::wide($slot) ? 'scpp_ir::wide_buffer_owner<' : 'scpp_ir::buffer_owner<') . self::buffer_type(compact_buffer::child($slot)) . '>';
 	}
 
@@ -70,11 +90,12 @@ trait Cpp_Sequences
 			$value = lowered_element_layout::owner_slot($kind) ? 'scpp_ir::sequence_owner' : self::result_type($kind);
 			$item = $s->item?->name;
 			$index = $this->value($s->index);
+			$data = $s->container->inline_slots ? "$slot.ref().view().data" : "$slot.data";
 			$op = match ($s->action) {
 				sequence_action::initialize => "$type $slot",
 				sequence_action::copy => "$type $slot($item)",
-				sequence_action::select => "auto& $item = reinterpret_cast<$value*>($slot.data)[$index]",
-				sequence_action::clear => "scpp_ir::buffer_shrink($slot.layout, $slot, 0)",
+				sequence_action::select => "auto& $item = reinterpret_cast<$value*>($data)[$index]",
+				sequence_action::clear => $s->container->inline_slots ? "$slot.ref().truncate(0)" : "scpp_ir::buffer_shrink($slot.layout, $slot, 0)",
 			};
 			return "    $op;\n";
 		}

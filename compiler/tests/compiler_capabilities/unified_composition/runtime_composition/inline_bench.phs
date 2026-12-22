@@ -1,0 +1,19 @@
+function small(int $n):int {
+    $b buffer<byte,23,64>;
+    $b->grow_to(2);
+    $b->construct_next((byte)($n & 255));
+    $b->construct_next((byte)0);
+    return (int)$b->read_initialized(0);
+}
+function borrowed(const buffer<byte,23,64> &$b):int {
+    return $b->initialized_count()+(int)$b->read_initialized(0);
+}
+function terminated(int $n):int {
+    $b buffer<byte,23,64>;
+    $b->grow_to($n+1);
+    for ($i=0; $i<$n; ++$i) { $b->construct_next((byte)($i & 255)); }
+    $b->construct_next((byte)0);
+    $s=0;
+    for ($i=0; $i<$b->initialized_count(); ++$i) { $s+=(int)$b->read_initialized($i); }
+    return $s;
+}

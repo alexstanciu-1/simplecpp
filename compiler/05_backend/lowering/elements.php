@@ -35,7 +35,7 @@ final class lowered_element_layout extends lowered_slot_layout
 			return;
 		}
 		if (str_starts_with($word, 'compact_')) {
-			parent::__construct(sequence_header::owner(substr($word, 8))->size(), 8);
+			parent::__construct(compact_buffer::bytes(substr($word, 8)), 8);
 			$this->copy = $word;
 			$this->native = null;
 			$this->low = $this->high = 0;
@@ -211,6 +211,7 @@ trait Lowered_Elements
 				$copy, $this->locals[$id], $descriptor);
 			$this->locals[$id] = $copy;
 			if ($integer) continue;
+			$this->function->forwarded_storage[$copy->name] = $descriptor;
 			$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $copy);
 			++$this->next_guard;
 		}
@@ -262,6 +263,7 @@ trait Lowered_Elements
 		}
 		$this->scoped(function () use ($value, $type, $target, $provider, $storage, $destination) {
 			$temp = $this->function->place('element');
+			$this->function->forwarded_storage[$temp->name] = $this->element_descriptor($type);
 			$this->element_construct($temp, $value, $type);
 			if ($storage) $temp = $this->slot_input($temp, $type, $storage);
 			$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp, $provider, $destination !== null);
@@ -280,7 +282,6 @@ trait Lowered_Elements
 			return $slot;
 		}
 		if ($plan->whole || $plan->callbacks || $plan->vector_output) $descriptor = $this->descriptor_for($value->type_def());
-		if ($plan->whole || ($plan->storage_only && !$plan->collection && !$plan->record && !$plan->callbacks)) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		// A vector-to-vector snapshot can stay in its retained representation until delivery.
 		$retained = $vector_slot && $value instanceof ast_index_expression && $value->type_def() === $target
 			&& $value->receiver->type_def() instanceof vector_type_definition;
@@ -297,6 +298,8 @@ trait Lowered_Elements
 			$this->function->instructions[] = new lowered_element(element_action::copy, $slot, $from, $descriptor, address_of_source: $from->type === 'i64');
 		}
 		if ($this->integer_element && ($plan->record ? $target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER) : $descriptor === 'd0')) return $slot;
+		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
+		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot);
 		++$this->next_guard;
 		return $vector_slot && !$retained ? $this->slot_input($slot, $target, staged_word: $staged_word) : $slot;
@@ -314,7 +317,8 @@ trait Lowered_Elements
 		} elseif ($value instanceof ast_call_expression && $value->runtime_binding()?->receiver_method && $value->receiver?->type_def() instanceof buffer_type_definition
 			&& $value->name === 'read_initialized') {
 			$base = $this->reference($value->receiver);
-			if ($value->receiver->type_def()->wide) $base->use_wide_header();
+			$policy = $value->receiver->type_def();
+			$base->bind_policy($policy->wide, $policy->inline);
 			$slot = $this->function->temporary_place('element');
 			$index = $this->value($value->arguments[0]);
 			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($value->type_def()));

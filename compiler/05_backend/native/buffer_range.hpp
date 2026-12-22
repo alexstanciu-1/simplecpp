@@ -19,7 +19,7 @@ inline int buffer_compare_range(buffer_read_range a, uint64_t at, buffer_read_ra
 // survivor, including when src is the old destination allocation.
 template<class Count>
 inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Count& live, Count& capacity,
-                              uint64_t at, const unsigned char* src, uint64_t start, uint64_t count, uint64_t required) {
+                              uint64_t at, const unsigned char* src, uint64_t start, uint64_t count, uint64_t required, const void* embedded) {
     auto* next = buffer_allocate<Count>(l, required);
     if (count) {
         auto* out = next + at * l.width;
@@ -36,7 +36,7 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
     if (at) buffer_relocate(l, next, dst, at);
     if (end < live) buffer_relocate(l, next + end * l.width, dst + end * l.width, live - end);
     if (live && l.destroy) l.destroy(dst, live);
-    buffer_free(l, dst);
+    if (dst != embedded) buffer_free(l, dst);
     dst = next;
     capacity = static_cast<Count>(required);
     if (end > live) live = static_cast<Count>(end);
@@ -47,10 +47,10 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
 template<class Count>
 inline void buffer_range(const sequence_layout& l, unsigned char*& dst, Count& live, Count& capacity,
                          uint64_t at, const unsigned char* src, uint64_t available, uint64_t start, uint64_t count,
-                         uint64_t minimum = 0, bool grow = false) {
+                         uint64_t minimum = 0, bool grow = false, const void* embedded = nullptr) {
     if (at > live || start > available || count > available - start) buffer_failure(1);
     if (grow && (minimum > capacity || count > capacity - at)) {
-        buffer_grow_range(l, dst, live, capacity, at, src, start, count, minimum > at + count ? minimum : at + count);
+        buffer_grow_range(l, dst, live, capacity, at, src, start, count, minimum > at + count ? minimum : at + count, embedded);
         return;
     }
     if (count > capacity - at) buffer_failure(0);
