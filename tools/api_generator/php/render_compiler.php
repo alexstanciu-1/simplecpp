@@ -993,6 +993,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@native_storage@' => var_export($runtime['native_storage'] ?? [], true),
         '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $runtime['text_builders'] ?? []), true),
         '@module_value_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $moduleTypes), true),
+        '@module_carrier_headers@' => var_export(array_column(array_merge(
+            $runtime['resource_carriers'] ?? [], $runtime['json_carriers'] ?? []
+        ), 'header', 'name'), true),
         '@resource_handle_headers@' => var_export($handleHeaders, true),
         '@mt_available@' => ($runtime['mt_segments'] ?? false) ? 'true' : 'false',
         '@async_available@' => ($runtime['async_frames'] ?? false) ? 'true' : 'false',

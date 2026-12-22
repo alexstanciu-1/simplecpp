@@ -1041,7 +1041,8 @@ trait Scalar_Cpp_Function
 	public static function result_type(string $output): string
 	{
 		if (str_starts_with($output, 'ref_')) return self::result_type(substr($output, 4)) . '*';
-		if (isset(type_registry::MODULE_VALUE_HEADERS[$output]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$output]) || in_array($output, ['process_channel', 'result_vector_string'], true)) return 'scpp::' . $output;
+		if (isset(type_registry::MODULE_VALUE_HEADERS[$output]) || isset(type_registry::MODULE_CARRIER_HEADERS[$output])
+			|| isset(lowered_layout::NATIVE_POINTER_FIELDS[$output]) || $output === 'result_vector_string') return 'scpp::' . $output;
 		if (($native = lowered_optional_word_table::tryFrom($output)?->native_type() ?? lowered_hash_storage::tryFrom($output)?->native_optional_table()) !== null) return $native;
 		if (lowered_weak_hash::tryFrom($output) !== null) return 'scpp_ir::' . $output;
 		return match ($output) {

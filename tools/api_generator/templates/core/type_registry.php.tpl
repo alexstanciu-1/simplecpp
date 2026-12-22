@@ -29,6 +29,7 @@ final class type_registry
 	public const array NATIVE_STORAGE = @native_storage@;
 	public const array BUILDER_HEADERS = @builder_headers@;
 	public const array MODULE_VALUE_HEADERS = @module_value_headers@;
+	public const array MODULE_CARRIER_HEADERS = @module_carrier_headers@;
 	public const array RESOURCE_HANDLE_HEADERS = @resource_handle_headers@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
