@@ -10,6 +10,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root): arr
 {
     $modules = [];
     $providers = [
+        'process'=>['process/memory.inc', ['php:func:memory_get_usage', 'php:func:memory_get_peak_usage']],
         'filesystem'=>['filesystem/scalar.inc', [
             'general:func:fs_exists', 'general:func:fs_is_file', 'general:func:fs_is_dir', 'general:func:fs_is_link',
             'general:func:fs_is_windows', 'general:func:fs_basename', 'general:func:fs_dirname', 'general:func:fs_rename',
