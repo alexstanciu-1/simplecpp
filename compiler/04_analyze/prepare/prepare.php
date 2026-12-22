@@ -3663,9 +3663,9 @@ final class Preparation
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? $runtime->list_context : null);
 			$type = $arg->type_def();
 			$payload = $type->result_protocol()?->has_error_alternative() ? $type->payload_type : $type;
-			$seen = [];
-			$this->require_encoding($payload, $arg, $seen);
-			$call->settle_runtime(new dump_function($type));
+			$seen = $collections = [];
+			$this->require_encoding($payload, $arg, $seen, $collections);
+			$call->settle_runtime(new dump_function($type, $collections));
 			return;
 		}
 		if ($runtime instanceof php_kind_predicate) {
@@ -3931,26 +3931,31 @@ final class Preparation
 
 	/** Check the recursive capability once per type, including layout dependencies across record boundaries.
 	 * @param bool[] $seen */
-	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */, ?string $field = null): void
+	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */, array &$collections /** array<string,structural_collection> */, ?string $field = null): void
 	{
 		if (isset($seen[spl_object_id($type)])) return;
 		$seen[spl_object_id($type)] = true;
+		if ($projection = self::structural_collection($type, $site)) {
+			$collections[$type->name] = $projection;
+			$this->require_encoding($projection->element, $site, $seen, $collections, $field);
+			return;
+		}
 		switch ($type->structural_encoding()) {
 			case encoding_shape::record:
 				$this->watch_encode_schema($type);
 				foreach ($type->declaration->data_constructor->parameters as $parameter) {
-					$this->require_encoding($parameter->type_def(), $site, $seen, $type->name . '::$' . $parameter->short_name);
+					$this->require_encoding($parameter->type_def(), $site, $seen, $collections, $type->name . '::$' . $parameter->short_name);
 				}
 				return;
 			case encoding_shape::owner:
-				$this->require_encoding($type->payload, $site, $seen, $field);
+				$this->require_encoding($type->payload, $site, $seen, $collections, $field);
 				return;
 			case encoding_shape::optional:
-				$this->require_encoding($type->payload_type, $site, $seen, $field);
+				$this->require_encoding($type->payload_type, $site, $seen, $collections, $field);
 				return;
 			case encoding_shape::sequence:
 			case encoding_shape::mapping:
-				$this->require_encoding($type->write_type(), $site, $seen, $field);
+				$this->require_encoding($type->write_type(), $site, $seen, $collections, $field);
 				return;
 			case null:
 				throw new diagnostic($site->source(), $site->byte_start(), $field === null
@@ -3958,24 +3963,31 @@ final class Preparation
 		}
 	}
 
+	/** Only the verified dense prefixes participate. Private lookup state is never a source field. */
+	private static function structural_collection(type_definition $type, ast_node $site): ?structural_collection
+	{
+		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)) return null;
+		$projection = $site->root()->type_availability->collection_projections[$family] ?? [];
+		if (!isset($projection['values'])) return null;
+		$values = $type->declaration->fields[$projection['values']]->type_def();
+		if (!$values instanceof buffer_type_definition || $values->inline || $values->wide) return null;
+		$keys = $projection['keys'] ?? null;
+		if ($keys === null) return new structural_collection($values->element_type, $projection['values']);
+		$index = $type->declaration->fields[$keys]->type_def();
+		if (!$index instanceof buffer_type_definition || $index->inline || $index->wide) return null;
+		return new structural_collection($values->element_type, $projection['values'], $keys, $index->element_type === type_string::instance());
+	}
+
 	/** Structural codecs visit a list's selected element, never its private record schema.
-	 * @param array<string,ast_instance_field> $lists */
+	 * @param array<string,structural_collection> $lists */
 	private static function structural_leaf(type_definition $type, ast_node $site, string $context, array &$lists): type_definition
 	{
-		$availability = $site->root()->type_availability;
-		if ($availability->allows_structural_input('runtime-json', $type)) {
+		if ($site->root()->type_availability->allows_structural_input('runtime-json', $type)) {
 			return $type instanceof native_sequence_type ? $type->write_type() : $type;
 		}
-		if ($type instanceof record_type_definition && ($family = $type->application?->origin->standard_family)) {
-			$projection = $availability->collection_projections[$family] ?? [];
-			if (!isset($projection['keys']) && isset($projection['values'])) {
-				$field = $type->declaration->fields[$projection['values']];
-				$buffer = $field->type_def();
-				if ($buffer instanceof buffer_type_definition && !$buffer->inline && !$buffer->wide) {
-					$lists[$type->name] = $field;
-					return $buffer->element_type;
-				}
-			}
+		if (($projection = self::structural_collection($type, $site)) && $projection->keys === null) {
+			$lists[$type->name] = $projection;
+			return $projection->element;
 		}
 		throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON sequence $context");
 	}
@@ -3997,7 +4009,7 @@ final class Preparation
 	/** Check the declared fields of every reachable schema and subscribe the call to layout changes.
 	 * @param array<class-string<type_definition>,runtime_function> $leaves
 	 * @param bool[] $seen
-	 * @param array<string,ast_instance_field> $lists */
+	 * @param array<string,structural_collection> $lists */
 	private function check_encode_schema(record_type_definition $record, array $leaves /** array<class-string<type_definition>,runtime_function> */, ast_expression $site, array &$seen /** array<string,bool> */, array &$lists): void
 	{
 		if (isset($seen[$record->name])) return;
@@ -5666,7 +5678,7 @@ final class Preparation
 
 	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records */
 	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
-		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false, array &$lists /** array<string,ast_instance_field> */ = []): void
+		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false, array &$lists /** array<string,structural_collection> */ = []): void
 	{
 		if (isset($records[$record->name])) return;
 		$records[$record->name] = $record;

@@ -42,6 +42,7 @@ trait Cpp_Dumps
 			. ($this->box_types ? "#include <scpp/boxed.hpp>\n" : '')
 			. ($this->uses_owners ? file_get_contents($native . 'owner_support.hpp') : '')
 			. ($this->uses_sequences ? file_get_contents($native . 'sequence.hpp') : '')
+			. ($this->uses_sequences && Generic_Policy::compact_buffers() ? file_get_contents($native . 'compact_buffer.hpp') : '')
 			. ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : '')
 			. ($this->uses_application_hashes ? file_get_contents($native . 'application_hash.hpp') : '')
 			. "namespace {$symbol}_abi {\n" . $records . implode('', $this->declarations) . implode('', $this->dump_visitors)
@@ -61,7 +62,7 @@ trait Cpp_Dumps
 			$count = count($record->fields);
 			$body = "    out.record($label, $count);\n";
 			foreach ($record->fields as $field => $shape) {
-				$body .= '    out.field(' . self::literal($field) . '); ' . $this->dump_visit($shape, 'item.' . $this->projected_field($name, $field)) . "\n";
+				$body .= '    out.field(' . self::literal($field) . '); ' . $this->dump_visit($shape, Native_Structural_Export::access($record, $name, $field, $this->projected_field(...))) . "\n";
 			}
 			$type = self::result_type($name);
 			$this->dump_visitors[$name] = "inline void dump_$name(const void* raw, scpp::Encoder& out) {\n"
@@ -79,7 +80,11 @@ trait Cpp_Dumps
 	/** Produce one visit with a type-correct input. Only the diagnostic encoder invokes it. */
 	private function dump_visit(lowered_structural_shape $shape, string $input, int $depth = 0): string
 	{
-		if ($shape->storage === 'string') $this->uses_repeat = true;
+		if ($shape->projection !== null) {
+			$this->uses_sequences = true;
+			if ($shape->keys === null) $input .= '.' . self::field_name($shape->projection);
+		}
+		if ($shape->storage === 'string' || $shape->text_key) $this->uses_repeat = true;
 		if (in_array($shape->storage, ['mixed', 'dynamic'], true)) $this->box_types[$shape->storage] = true;
 		if ($shape->storage === 'shared') $this->uses_owners = true;
 		if (in_array($shape->storage, ['vector', 'vector_string'], true)) $this->uses_pack = true;
@@ -141,6 +146,16 @@ trait Cpp_Dumps
 	/** Iterate keys and copied scalar or trivial-record values in table order. */
 	private function dump_mapping(lowered_structural_shape $shape, string $input, int $depth): string
 	{
+		if ($shape->keys !== null) {
+			$keys = $input . '.' . self::field_name($shape->keys);
+			$values = $input . '.' . self::field_name($shape->projection);
+			$index = "i_$depth";
+			$key = "key_$depth";
+			$label = $shape->text_key ? "out.field({{$key}.data(), static_cast<size_t>({$key}.size())});" : "out.integer_key($key);";
+			return "{ out.mapping($values.size()); for (uint64_t $index = 0; $index < $values.size(); ++$index) { "
+				. "const auto& $key = $keys.at($index); $label "
+				. $this->dump_visit($shape->element, "$values.at($index)", $depth + 1) . ' } out.end_object(); }';
+		}
 		$this->uses_hashes = true;
 		$record = in_array($shape->storage, ['hash_record', 'hash_record_string'], true);
 		if ($record) $this->uses_application_hashes = true;

@@ -85,7 +85,7 @@ final class Record_Decode_Publication
 
 	/** Check that the data schema can be staged and construct the field contracts in storage order. */
 	public static function publish(record_type_definition $type, Lowered_Declarations $declarations,
-		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,ast_instance_field> */ = []): lowered_record_decoder
+		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,structural_collection> */ = []): lowered_record_decoder
 	{
 		$record = $type->declaration;
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
@@ -102,7 +102,7 @@ final class Record_Decode_Publication
 			$input = $field->storage_type();
 			$list = $lists[$input->name] ?? null;
 			$sequence = $list !== null || $input instanceof native_sequence_type;
-			$leaf = $list ? $list->type_def()->element_type : ($sequence ? $input->write_type() : $input);
+			$leaf = $list ? $list->element : ($sequence ? $input->write_type() : $input);
 			$reader = $leaf->structural_reader();
 			$record_element = $list && $leaf instanceof record_type_definition
 				? $declarations->collect_layout($leaf, $layouts)->name : ($owner->sequence_elements[$name] ?? null);
@@ -132,7 +132,7 @@ final class Record_Decode_Publication
 				}
 			}
 			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
-				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->short_name);
+				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values);
 			$input_fields[$name] = $storage;
 			if ($record_element !== null) $input_sequences[$name] = $record_element;
 		}

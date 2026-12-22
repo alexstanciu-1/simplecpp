@@ -66,3 +66,19 @@ CPP;
     Library_Build::write("$dir/scalar_text.cpp", $source . $files['src/runtime.cpp']);
     return ['scalar_text.o'=>'scalar_text.cpp'];
 }
+
+/** Build the ordinary structural writer for the SDK without the production boxed storage implementation.
+ * @return array<string,string>
+ */
+function publish_diagnostic_output(string $dir, string $root): array
+{
+    [$plan] = sdk_runtime_plan($root);
+    $files = [];
+    \Scpp\Api\renderStructuralEncoder($plan, $files, boxedLeaves: false);
+    if (!$files) return [];
+    foreach ($files as $name => $body) {
+        $path = str_starts_with($name, 'public/') ? substr($name, 7) : basename($name);
+        Library_Build::write("$dir/$path", $body);
+    }
+    return ['var_dump.o'=>"$root/runtime/src/output/var_dump.cpp"];
+}

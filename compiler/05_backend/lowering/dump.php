@@ -6,11 +6,10 @@ namespace scpp\compiler;
 /** Publish a box or encoded result after a synchronous visit over the entire borrowed source. */
 final class lowered_structural_export implements lowered_operation
 {
-	/** @param array<string,lowered_structural_record> $records
-	 * @param array<string,array<string,list<string>>> $bases Embedded bases traversed for inherited fields. */
+	/** @param array<string,lowered_structural_record> $records */
 	public function __construct(public private(set) scalar_place $destination, public private(set) scalar_place $source,
 		public private(set) lowered_structural_shape $shape, public private(set) array $records,
-		public private(set) string $encoder, public private(set) string $header, public private(set) array $bases)
+		public private(set) string $encoder, public private(set) string $header)
 	{
 	}
 
@@ -59,16 +58,18 @@ final readonly class lowered_dump implements lowered_operation
 final class lowered_structural_shape
 {
 	public function __construct(public private(set) encoding_shape $shape, public private(set) string $storage,
-		public private(set) ?self $element = null, public private(set) ?string $record = null, public private(set) bool $text_key = false, public private(set) ?string $projection = null)
+		public private(set) ?self $element = null, public private(set) ?string $record = null, public private(set) bool $text_key = false, public private(set) ?string $projection = null,
+		public private(set) ?string $keys = null)
 	{
 	}
 }
 
 /** Ordered fields and source label of one layout visited by the encoder. */
-final readonly class lowered_structural_record
+final class lowered_structural_record
 {
-	/** @param array<string,lowered_structural_shape> $fields */
-	public function __construct(public string $name, public array $fields)
+	/** @param array<string,lowered_structural_shape> $fields
+	 * @param array<string,list<string>> $bases Embedded bases traversed for inherited fields. */
+	public function __construct(public private(set) string $name, public private(set) array $fields, public private(set) array $bases)
 	{
 	}
 }
@@ -77,22 +78,18 @@ final readonly class lowered_structural_record
 trait Lowered_Dumps
 {
 	/** Both native sinks consume the same borrowed source and ordered structural visitor.
-	 * @param array<string,ast_instance_field> $lists
+	 * @param array<string,structural_collection> $lists
 	 */
 	private function structural_export(ast_expression $source, scalar_place $out, string $encoder, string $header, array $lists = []): lowered_structural_export
 	{
 		$records = $visited = [];
 		$shape = $this->structural_shape($source->type_def(), $source, $records, $visited, $lists);
-		$bases = [];
 		foreach ($records as $name => $record) {
 			$layout = $this->function->layouts[$name];
 			if (array_diff_key($layout->fields, $record->fields, [lowered_layout::BASE => true])) Scalar_Lowering::unsupported($source);
 			foreach ($record->fields as $field => $member) {
-				$owner = $layout;
-				while (!isset($owner->fields[$field]) && isset($owner->fields[lowered_layout::BASE])) {
-					$owner = $this->function->layouts[$owner->fields[lowered_layout::BASE]];
-					$bases[$name][$field][] = $owner->name;
-				}
+				$path = $record->bases[$field] ?? [];
+				$owner = $path ? $this->function->layouts[end($path)] : $layout;
 				$storage = $owner->fields[$field] ?? null;
 				$matches = match ($member->shape) {
 					encoding_shape::record, encoding_shape::sequence, encoding_shape::optional, encoding_shape::owner => $member->storage === $storage,
@@ -110,25 +107,25 @@ trait Lowered_Dumps
 			encoding_shape::optional => $this->optional_record_operand($source)->storage,
 			default => Scalar_Lowering::unsupported($source),
 		};
-		return new lowered_structural_export($out, $value, $shape, $records, $encoder, $header, $bases);
+		return new lowered_structural_export($out, $value, $shape, $records, $encoder, $header);
 	}
 
 	/** Resolve the source-level observation in a full expression with ordinary cleanup. */
-	private function dump_operand(ast_expression $source): void
+	private function dump_operand(ast_expression $source, dump_function $binding): void
 	{
-		$this->scoped(function () use ($source) {
+		$this->scoped(function () use ($source, $binding) {
 			$type = $source->type_def();
 			$records = $visited = [];
 			if ($type instanceof carrier_type_definition && $type->family === 'result') {
-				$payload = $this->structural_shape($type->payload_type, $source, $records, $visited);
+				$payload = $this->structural_shape($type->payload_type, $source, $records, $visited, $binding->collections);
 				$value = $type instanceof aggregate_result_type_definition ? $this->optional_record_operand($source)->storage
 					: $this->runtime_carrier_operand($source);
 				$this->function->instructions[] = new lowered_dump($value,
 					new lowered_structural_shape(encoding_shape::result, $value->type, $payload), $records);
 				return;
 			}
-			$shape = $this->structural_shape($type, $source, $records, $visited);
-			$value = match ($shape->storage) {
+			$shape = $this->structural_shape($type, $source, $records, $visited, $binding->collections);
+			$value = $shape->projection !== null ? $this->record_source($source) : match ($shape->storage) {
 				'string' => $this->string_operand($source),
 				'mixed', 'dynamic' => $this->box_operand($source),
 				'f64' => $this->float_operand($source),
@@ -141,7 +138,8 @@ trait Lowered_Dumps
 				default => match ($shape->shape) {
 					encoding_shape::record => $this->record_source($source),
 					encoding_shape::mapping => $this->scalar_collection_operand($source),
-					encoding_shape::optional => $this->carrier_operand($source),
+					encoding_shape::optional => $type instanceof nullable_record_type_definition
+						? $this->optional_record_operand($source)->storage : $this->carrier_operand($source),
 					default => $this->value($source),
 				},
 			};
@@ -152,14 +150,15 @@ trait Lowered_Dumps
 	/** Freeze recursive shapes by record identity, including cycles reached through owners.
 	 * @param array<string,lowered_structural_record> $records
 	 * @param array<string,bool> $visited
-	 * @param array<string,ast_instance_field> $lists
+	 * @param array<string,structural_collection> $lists
 	 */
 	private function structural_shape(type_definition $type, ast_expression $site, array &$records, array &$visited, array $lists = []): lowered_structural_shape
 	{
 		if ($field = $lists[$type->name] ?? null) {
 			$layout = $this->declarations->layout($type, $this->function, true);
-			$element = $this->structural_shape($field->type_def()->element_type, $site, $records, $visited, $lists);
-			return new lowered_structural_shape(encoding_shape::sequence, $layout->name, $element, projection: $field->short_name);
+			$element = $this->structural_shape($field->element, $site, $records, $visited, $lists);
+			return new lowered_structural_shape($field->keys === null ? encoding_shape::sequence : encoding_shape::mapping,
+				$layout->name, $element, text_key: $field->text_key, projection: $field->values, keys: $field->keys);
 		}
 		$shape = $type->structural_encoding() ?? Scalar_Lowering::unsupported($site);
 		if ($shape === encoding_shape::record || $shape === encoding_shape::owner) {
@@ -167,11 +166,16 @@ trait Lowered_Dumps
 			$layout = $this->declarations->layout($payload, $this->function, true);
 			if (!isset($visited[$layout->name])) {
 				$visited[$layout->name] = true;
-				$fields = [];
+				$fields = $bases = [];
 				foreach ($payload->declaration->data_constructor->parameters as $field) {
+					$owner = $layout;
+					while (!isset($owner->fields[$field->short_name]) && isset($owner->fields[lowered_layout::BASE])) {
+						$owner = $this->function->layouts[$owner->fields[lowered_layout::BASE]];
+						$bases[$field->short_name][] = $owner->name;
+					}
 					$fields[$field->short_name] = $this->structural_shape($field->type_def(), $site, $records, $visited, $lists);
 				}
-				$records[$layout->name] = new lowered_structural_record($payload->name, $fields);
+				$records[$layout->name] = new lowered_structural_record($payload->name, $fields, $bases);
 			}
 			return new lowered_structural_shape($shape, $shape === encoding_shape::owner ? 'shared' : $layout->name, record: $layout->name);
 		}

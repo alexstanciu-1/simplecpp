@@ -82,6 +82,7 @@ $report = $builder->publish($session, $work, $output,
             }
             require_once __DIR__ . '/scalar_text.php';
             $objects += publish_scalar_text($dir, $root);
+            $objects += publish_diagnostic_output($dir, $root);
             $objects += bind_ordinal($dir, $root, $facts, $mode);
             Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
             Library_Build::write("$dir/scpp/exception.hpp", "#include \"../boot.hpp\"\n" . file_get_contents("$root/runtime/generated/public/scpp/exception.hpp"));
@@ -116,7 +117,8 @@ $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
-foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES, cli: true, fixed: true, positions: (bool)type_registry::POSITION_INDEX_KEYS) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES, cli: true, fixed: true, positions: (bool)type_registry::POSITION_INDEX_KEYS,
+    encoder: $collections && isset(sdk_runtime_plan($root)[0]["structural_encoder"])) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];

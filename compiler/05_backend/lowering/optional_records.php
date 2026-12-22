@@ -241,7 +241,7 @@ trait Lowered_Optional_Records
 					$owned_children[$input->payload->name] = true;
 					$owner_inputs[$type->name] = true;
 				} else {
-					$leaf = isset($binding->lists[$input->name]) ? $binding->lists[$input->name]->type_def()->element_type
+					$leaf = isset($binding->lists[$input->name]) ? $binding->lists[$input->name]->element
 						: ($input instanceof native_sequence_type ? $input->write_type() : $input);
 					if (isset($binding->lists[$input->name]) && $leaf instanceof shared_record_type_definition) {
 						$owned_children[$leaf->payload->name] = true;

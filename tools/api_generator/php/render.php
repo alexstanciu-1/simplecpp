@@ -10,6 +10,49 @@ require_once __DIR__ . '/concrete.php';
 
 const BANNER = "// Generated from reviewed runtime metadata. Do not edit.\n";
 const NATIVES = ['int', 'unsigned int', 'long', 'unsigned long', 'long long', 'unsigned long long', 'short', 'unsigned short', 'bool', 'char', 'signed char', 'unsigned char', 'wchar_t', 'char8_t', 'char16_t', 'char32_t', 'float', 'double', 'long double'];
+/** Render the public visitor and the diagnostic writer's installed leaf implementations. */
+function renderStructuralEncoder(array $plan, array &$files, bool $boxedLeaves = true): void {
+    if (isset($plan['structural_encoder'])) {
+        $scalarHeaders = [];
+        $forwards = $declarations = '';
+        foreach ($plan['structural_encoder'] as $type => $parameter) {
+            if ($parameter !== $type) $forwards .= "class $type;\n";
+            else {
+                $export = typeExport($plan['submodules'], $type);
+                $header = providerHeader($plan['submodules'], $export['provider']);
+                $scalarHeaders[$header] = includeHeader($header);
+            }
+            $declarations .= "    virtual void write($parameter input) = 0;\n";
+        }
+        $dumpHeaders = [];
+        $methods = '';
+        $boxed = array_column($plan['boxed']['families'] ?? [], 'native', 'name');
+        $nullable = array_column($plan['carriers'] ?? [], 'family', 'name');
+        foreach ($plan['structural_encoder'] as $type => $parameter) {
+            if (!$boxedLeaves && isset($boxed[$type])) {
+                // Keep the published Encoder interface even in a package without box providers.
+                $methods .= "    void write($parameter) override { throw unsupported_encoding{}; }\n";
+                continue;
+            }
+            $header = isset($boxed[$type]) && !isset($plan['boxed_dispatch']) ? $plan['boxed']['header']
+                : providerHeader($plan['submodules'], typeExport($plan['submodules'], $type)['provider']);
+            $dumpHeaders[$header] = includeHeader($header);
+            $body = match (true) {
+                isset($boxed[$type]) => "detail::encode_boxed(detail::ownership_access::get<{$boxed[$type]}>(v), *this);",
+                ($nullable[$type] ?? null) === 'nullable' => 'if (v.has_value()) write(v.value()); else write_null();',
+                $type === 'string' => 'scalar(bytes{v.data(), static_cast<std::size_t>(v.size())});',
+                default => 'scalar(v);',
+            };
+            $methods .= "    void write($parameter v) override { $body }\n";
+        }
+        $files['private/var_dump_bindings.hpp'] = BANNER . implode('', $dumpHeaders)
+            . ($boxedLeaves && $boxed ? includeHeader('ownership_semantics.hpp') . includeHeader('boxed_conversion.hpp') . includeHeader('boxed_encoding.hpp') : '');
+        $files['private/var_dump_methods.hpp'] = BANNER . $methods;
+        $includes = implode('', $scalarHeaders);
+        $files['public/scpp/encoder.hpp'] = BANNER . template('structure/encoder', compact('includes', 'forwards', 'declarations'));
+    }
+}
+
 /** Render exactly the selected leaf methods and any published native batch readers. */
 function renderStructuralDecoder(array $plan, array &$files): void {
     if (isset($plan['structural_decoder'])) {
@@ -206,40 +249,7 @@ function render(array $plan): array {
     renderTextBuilders($plan, $files);
     renderTextHelpers($plan, $files);
     renderDatetime($plan, $files);
-    if (isset($plan['structural_encoder'])) {
-        $scalarHeaders = [];
-        $forwards = $declarations = '';
-        foreach ($plan['structural_encoder'] as $type => $parameter) {
-            if ($parameter !== $type) $forwards .= "class $type;\n";
-            else {
-                $export = typeExport($plan['submodules'], $type);
-                $header = providerHeader($plan['submodules'], $export['provider']);
-                $scalarHeaders[$header] = includeHeader($header);
-            }
-            $declarations .= "    virtual void write($parameter input) = 0;\n";
-        }
-        $dumpHeaders = [];
-        $methods = '';
-        $boxed = array_column($plan['boxed']['families'] ?? [], 'native', 'name');
-        $nullable = array_column($plan['carriers'] ?? [], 'family', 'name');
-        foreach ($plan['structural_encoder'] as $type => $parameter) {
-            $header = isset($boxed[$type]) && !isset($plan['boxed_dispatch']) ? $plan['boxed']['header']
-                : providerHeader($plan['submodules'], typeExport($plan['submodules'], $type)['provider']);
-            $dumpHeaders[$header] = includeHeader($header);
-            $body = match (true) {
-                isset($boxed[$type]) => "detail::encode_boxed(detail::ownership_access::get<{$boxed[$type]}>(v), *this);",
-                ($nullable[$type] ?? null) === 'nullable' => 'if (v.has_value()) write(v.value()); else write_null();',
-                $type === 'string' => 'scalar(bytes{v.data(), static_cast<std::size_t>(v.size())});',
-                default => 'scalar(v);',
-            };
-            $methods .= "    void write($parameter v) override { $body }\n";
-        }
-        $files['private/var_dump_bindings.hpp'] = BANNER . implode('', $dumpHeaders)
-            . ($boxed ? includeHeader('ownership_semantics.hpp') . includeHeader('boxed_conversion.hpp') . includeHeader('boxed_encoding.hpp') : '');
-        $files['private/var_dump_methods.hpp'] = BANNER . $methods;
-        $includes = implode('', $scalarHeaders);
-        $files['public/scpp/encoder.hpp'] = BANNER . template('structure/encoder', compact('includes', 'forwards', 'declarations'));
-    }
+    renderStructuralEncoder($plan, $files);
     renderStructuralDecoder($plan, $files);
     renderJson($plan, $files);
     renderResourceModules($plan, $files);

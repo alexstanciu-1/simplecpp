@@ -235,10 +235,19 @@ final class layout_query_function extends runtime_function
 	}
 }
 
+/** Prepared, synchronous access to a standard collection's live values and optional dense keys. */
+final class structural_collection
+{
+	public function __construct(public private(set) type_definition $element, public private(set) string $values,
+		public private(set) ?string $keys = null, public private(set) bool $text_key = false)
+	{
+	}
+}
+
 /** One synchronous observation of the prepared operand. */
 final class dump_function extends runtime_function
 {
-	public function __construct(type_definition $input)
+	public function __construct(type_definition $input, public private(set) array $collections /** array<string,structural_collection> */)
 	{
 		parent::__construct('var_dump', [$input], type_void::instance(), '::scpp::dump_value', 'scpp/encoder.hpp', const_reference_mask: 1);
 	}
@@ -258,7 +267,7 @@ final class json_encoder_overloads extends runtime_overloads
 final class record_encode_function extends runtime_function
 {
 	public function __construct(public private(set) record_type_definition $target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders,
-		public private(set) array $lists /** array<string,ast_instance_field> */)
+		public private(set) array $lists /** array<string,structural_collection> */)
 	{
 		parent::__construct($published->name(), [$input], $published->return_type_def(), '::scpp::json::encode_fields',
 			$encoders->record_header, const_reference_mask: 1, required_module: $encoders->required_module);
@@ -280,7 +289,7 @@ final class record_decode_function extends runtime_function
 {
 	/** @param array<string,record_type_definition> $schemas */
 	public function __construct(public private(set) record_type_definition $target, json_decoder_contract $contract, bool $cursor,
-		public private(set) array $schemas, public private(set) array $lists /** array<string,ast_instance_field> */)
+		public private(set) array $schemas, public private(set) array $lists /** array<string,structural_collection> */)
 	{
 		$result = $target->record_result();
 		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$cursor ? type_json_pull_reader::instance() : type_string::instance()],

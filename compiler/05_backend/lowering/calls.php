@@ -89,8 +89,8 @@ trait Scalar_Calls
 			});
 			return;
 		}
-		if ($site->runtime_binding() instanceof dump_function) {
-			$this->dump_operand($site->arguments[0]);
+		if (($dump = $site->runtime_binding()) instanceof dump_function) {
+			$this->dump_operand($site->arguments[0], $dump);
 			return;
 		}
 		if ($site->runtime_binding()?->name() === 'vector_filled' && ($type = $site->type_def()) instanceof vector_type_definition) {

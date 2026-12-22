@@ -6,6 +6,18 @@ namespace scpp\compiler;
 /** Render the runtime's synchronous structural writer over borrowed lowered storage. */
 final class Native_Structural_Export
 {
+
+	/** @param callable(string,string):string $field */
+	public static function access(lowered_structural_record $record, string $owner, string $member, callable $field): string
+	{
+		$input = 'item.';
+		foreach ($record->bases[$member] ?? [] as $base) {
+			$input .= $field($owner, lowered_layout::BASE) . '.';
+			$owner = $base;
+		}
+		return $input . $field($owner, $member);
+	}
+
 	/** @param callable(string,string):string $field */
 	public static function visitors(lowered_structural_export $export, callable $field): string
 	{
@@ -17,13 +29,7 @@ final class Native_Structural_Export
 			$text .= "inline void visit_$name([[maybe_unused]] const $name& item, scpp::Encoder& out) {\n"
 				. "    out.record($label, $count);\n";
 			foreach ($record->fields as $member => $shape) {
-				$owner = $name;
-				$input = 'item.';
-				foreach ($export->bases[$name][$member] ?? [] as $base) {
-					$input .= $field($owner, lowered_layout::BASE) . '.';
-					$owner = $base;
-				}
-				$input .= $field($owner, $member);
+				$input = self::access($record, $name, $member, $field);
 				if ($shape->projection !== null) $input .= '.' . $field($shape->storage, $shape->projection);
 				$text .= '    out.field(' . self::literal($member) . '); '
 					. self::visit($shape, $input) . "\n";
