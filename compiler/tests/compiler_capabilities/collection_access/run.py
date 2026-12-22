@@ -21,6 +21,7 @@ GROUPS = {
         'traversal': 'T0x1y02177a1c5b4FT49',
         'writable': '11201220321a11c13b14424',
         'records': '4before9afterbeforenewfalsetrue48',
+        'record_projections': 'KSMDSMDKTDCok',
     },
     'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'SarraysR', 'nested_callbacks': 'ok'},
 }
