@@ -16,25 +16,36 @@ trait Cpp_Dumps
 		return $this->dump_call($dump->shape, $type, $value);
 	}
 
-	/** The LLVM adapter borrows the lowered Result through its native layout. @param array<string,lowered_layout> $layouts */
-	public function finish_result_dump_adapter(lowered_dump $dump, array $layouts, string $symbol): string
+	/** The LLVM adapter receives scalar bits or borrows the lowered slot for this visit. @param array<string,lowered_layout> $layouts */
+	public function finish_dump_adapter(lowered_dump $dump, array $layouts, string $symbol): string
 	{
 		$this->declare_dump_visitors($dump);
 		$storage = $dump->shape->storage;
 		$type = self::result_type($storage);
-		$call = $this->dump_call($dump->shape, $type, '*input');
+		$borrow = $dump->value instanceof scalar_place;
+		$input = $borrow ? "$type const* input" : 'int64_t input';
+		$value = $borrow ? '*input' : match ($storage) {
+			'f64' => '__builtin_bit_cast(double, input)',
+			'i64' => 'input',
+			default => "static_cast<$type>(input)",
+		};
+		$call = $this->dump_call($dump->shape, $type, $value);
 		$names = array_keys($dump->records);
 		if (isset($layouts[$storage])) $names[] = $storage;
 		$records = Llvm_Native_Record_Layout::declarations($names, $layouts);
 		$native = __DIR__ . '/../native/';
-		return implode('', $this->module_headers) . file_get_contents($native . 'errors.hpp')
+		return implode('', $this->module_headers)
+			. ($this->uses_errors ? file_get_contents($native . 'errors.hpp') : '')
+			. ($this->uses_repeat ? "#include <scpp/string/type.hpp>\n" : '')
+			. ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '')
+			. ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '')
 			. ($this->box_types ? "#include <scpp/boxed.hpp>\n" : '')
 			. ($this->uses_owners ? file_get_contents($native . 'owner_support.hpp') : '')
 			. ($this->uses_sequences ? file_get_contents($native . 'sequence.hpp') : '')
 			. ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : '')
 			. ($this->uses_application_hashes ? file_get_contents($native . 'application_hash.hpp') : '')
 			. "namespace {$symbol}_abi {\n" . $records . implode('', $this->declarations) . implode('', $this->dump_visitors)
-			. "extern \"C\" void $symbol(const $type* input) {\n$call}\n}\n";
+			. "extern \"C\" void $symbol($input) {\n$call}\n}\n";
 	}
 
 	/** Publish one visitor for each reachable record, including shared recursive records. */
@@ -77,7 +88,7 @@ trait Cpp_Dumps
 			encoding_shape::null_value => 'out.write_null();',
 			encoding_shape::signed_integer => "out.write(static_cast<scpp::int64>($input));",
 			encoding_shape::unsigned_integer => "out.write_unsigned($input);",
-			encoding_shape::leaf => "out.write($input);",
+			encoding_shape::leaf => $shape->storage === 'bool' ? "out.write(static_cast<scpp::bool_t>($input));" : "out.write($input);",
 			encoding_shape::owner => "out.owned($input ? scpp_ir::require($input) : nullptr, dump_{$shape->record});",
 			encoding_shape::record => "dump_{$shape->record}(&$input, out);",
 			encoding_shape::optional => $this->dump_optional($shape, $input, $depth),

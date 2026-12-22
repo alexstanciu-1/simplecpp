@@ -34,7 +34,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Result_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -681,7 +681,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Result_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
+	 * @param array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -750,7 +750,7 @@ extern "C" void {$symbol}_drop($type* table) noexcept { delete table; }
 CPP;
 				continue;
 			}
-			if ($binding instanceof Llvm_Result_Dump) {
+			if ($binding instanceof Llvm_Structural_Dump) {
 				$bodies .= $binding->adapter($symbol);
 				continue;
 			}
