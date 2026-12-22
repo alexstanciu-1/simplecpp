@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-require_once __DIR__ . '/sdk_plan.php';
+require_once __DIR__ . '/resources.php';
 
 /** Reuse the configured API generator plan. Filter before rendering so a narrow SDK never
  * compiles an aggregate translation unit against incompatible value or carrier layouts.
@@ -41,6 +41,23 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
         $modules['datetime'] = publish_generated_provider($builder, $dir, 'datetime', $keys, $files,
             $sources, $manifest['dependencies']['runtime']['modules'], ['-DHAVE_STRTOLL=1']);
     }
+    if (isset($plan['resource_modules']['io'])) {
+        [$files, $keys] = sdk_resource_files($plan, 'io', ['file_stream'], [
+            'standard_input', 'standard_output', 'standard_error', 'error', 'open', 'tell', 'write',
+            'read', 'read_line', 'seek', 'rewind', 'flush', 'eof', 'close',
+        ]);
+        foreach (['SEEK_SET', 'SEEK_CUR', 'SEEK_END'] as $name) {
+            $keys[] = "constant:const:$name";
+            $keys[] = "constant:general:const:$name";
+        }
+        $files['src/provider.cpp'] = <<<'CPP'
+#include "boot.hpp"
+#include "io_provider.hpp"
+#include <io/streams.inc>
+#include "io_values.hpp"
+CPP;
+        $modules['io'] = publish_generated_provider($builder, $dir, 'io', $keys, $files);
+    }
     return $modules;
 }
 
@@ -57,7 +74,7 @@ function publish_generated_provider(Library_Build $builder, string $dir, string 
         $path = $header ? "$dir/" . substr($name, 7) : "$work/" . basename($name);
         if (!is_dir(dirname($path))) mkdir(dirname($path), 0777, true);
         Library_Build::write($path, $bytes);
-        if (!$header) $objects[basename($name, '.cpp') . '.o'] = basename($name);
+        if (!$header && str_ends_with($name, '.cpp')) $objects[basename($name, '.cpp') . '.o'] = basename($name);
     }
     $builder->archive($work, $objects, c_flags: $c_flags);
     Library_Build::write("$dir/$alias.module.json", json_encode(Sdk_Modules::manifest($alias, $requires), JSON_THROW_ON_ERROR));

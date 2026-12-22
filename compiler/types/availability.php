@@ -35,6 +35,8 @@ final class type_availability
 	private array $partial_modules = [];
 	/** @var array<string,array<string,true>> Canonical names explicitly supplied by a partial module. */
 	private array $partial_types = [];
+	/** @var array<string,array<string,true>> Exact constant symbols, including their language surface. */
+	private array $partial_constants = [];
 
 	/** CONSTRUCTOR */
 	/** @param string[] $modules */
@@ -104,6 +106,7 @@ final class type_availability
 		$this->partial_modules[$name] = [];
 		foreach ($profile as $signature) {
 			if (isset($signature['type'])) $this->partial_types[$name][$signature['type']] = true;
+			elseif (isset($signature['constant'])) $this->partial_constants[$name][$signature['constant']] = true;
 			else $this->partial_modules[$name][$signature['symbol']] = $signature;
 		}
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $name, $profile], JSON_THROW_ON_ERROR));
@@ -158,7 +161,8 @@ final class type_availability
 	{
 		$constant = $flavor === flavor::php ? runtime_constants::integer($key) : null;
 		if ($constant === null && ($this->general_api || $flavor === flavor::cpp)) $constant = runtime_constants::integer('general:' . $key);
-		return $constant !== null && $this->allows($constant->required_module) ? $constant : null;
+		if ($constant === null || $this->allows($constant->required_module)) return $constant;
+		return isset($this->partial_constants[$constant->required_module][$constant->symbol_key()]) ? $constant : null;
 	}
 
 	/** Compare immutable selections before sharing a retained syntax generation. */

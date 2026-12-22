@@ -32,6 +32,14 @@ final class Sdk_Modules
 				}
 				continue;
 			}
+			if (is_string($key) && str_starts_with($key, 'constant:')) {
+				$constant = runtime_constants::integer(substr($key, 9));
+				if ($constant === null || $constant->required_module !== "runtime-$alias") {
+					throw new \RuntimeException("Incompatible SDK constant declaration for $alias");
+				}
+				$bindings[$key] = ['constant'=>$constant->symbol_key(), 'value'=>$constant->value];
+				continue;
+			}
 			$binding = is_string($key) ? runtime_functions::resolve($key) : null;
 			if (!$binding instanceof runtime_function || $binding->required_module !== "runtime-$alias" || $binding->receiver_method) {
 				throw new \RuntimeException("Incompatible SDK module binding for $alias");
