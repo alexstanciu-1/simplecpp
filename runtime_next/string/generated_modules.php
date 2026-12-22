@@ -88,15 +88,21 @@ CPP;
         $modules['io'] = publish_generated_provider($builder, $dir, 'io', $keys, $files);
     }
     if (isset($plan['json_handles']['json_document'])) {
-        // Structural codecs use scalar leaves from the installed provider, excluding boxed and native batch readers.
+        // Retain the scalar writer by itself when the private boxed store is unavailable.
         $files = [];
         $encoder = $plan;
-        $encoder['json']['operations'] = array_filter($plan['json']['operations'],
-            static fn(array $op): bool => $op['name'] === 'encode' && $op['family'] === null);
-        $headers = <<<'CPP'
+        $objects = [];
+        if (sdk_boxed($plan)) {
+            $objects['json_native.o'] = "$root/runtime/src/json/json_native.cpp";
+            $headers = "#include \"json_native.hpp\"\n#include \"ownership_semantics.hpp\"\n";
+        } else {
+            $encoder['json']['operations'] = array_filter($plan['json']['operations'],
+                static fn(array $op): bool => $op['name'] === 'encode' && $op['family'] === null);
+            $headers = "#include \"json_scalar_writer.inc\"\n";
+        }
+        $headers .= <<<'CPP'
 #include "boot.hpp"
 #include "scalar_semantics.hpp"
-#include "json_scalar_writer.inc"
 namespace scpp::detail {
 static string own_string(std::string&& bytes) { return string{bytes.data(), checked_integer_cast<std::int64_t>(bytes.size())}; }
 }
@@ -121,6 +127,10 @@ CPP;
         }
         if ($decode) $keys[] = 'structural:general:func:json_decode_as';
         if ($encoder['json']['operations']) $keys[] = 'structural:general:func:json_encode';
+        foreach (['general:func:json_decode', 'php:func:json_decode', 'general:func:json_decode_mixed', 'general:func:json_encode_publication'] as $binding) {
+            $operation = runtime_functions::resolve($binding);
+            if ($operation && isset($files['public/' . $operation->header])) $keys[] = $binding;
+        }
         foreach (['general:func:json_encode', 'php:func:json_encode'] as $surface) {
             $overloads = runtime_functions::resolve($surface);
             foreach ($overloads?->by_arity[1] ?? [] as $variant) {
@@ -129,7 +139,7 @@ CPP;
                 }
             }
         }
-        $modules['json'] = publish_generated_provider($builder, $dir, 'json', $keys, $files);
+        $modules['json'] = publish_generated_provider($builder, $dir, 'json', $keys, $files, $objects);
     }
     return $modules;
 }

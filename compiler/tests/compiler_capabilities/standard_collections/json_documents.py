@@ -15,10 +15,20 @@ JSON = ('json',)
 BODY = (TESTS/'json_documents.phs').read_text()
 READER = (ROOT/'compiler/tests/fixtures/lowered_ir/json_module/reader.phs').read_text() + '\nreturn check_pull_reader();'
 SCALARS = (TESTS/'json_scalars.phs').read_text()
-UNPUBLISHED_ENCODERS = [
-    '$v mixed=42; $s string=json_encode($v); echo $s;',
-    '$v dynamic=42; $s string=json_encode($v); echo $s;',
-]
+BOXED = (ROOT/'compiler/tests/fixtures/lowered_ir/json_module/publication.phs').read_text() + r"""
+$value dynamic = json_decode('{"n":0,"s":"A\u0000B"}');
+$items mixed = json_decode_mixed("[false,7]");
+if (cli_argc() == 1) {
+    take($value,$error,$ok) = json_decode("[}");
+    if ($ok || !$error) { return 1; }
+    take($items,$error,$ok) = json_decode_mixed("{");
+    if ($ok || !$error) { return 2; }
+}
+$a string=json_encode($value);
+$b string=json_encode($items);
+echo $a,"|",$b,"|";
+return publication_probe("[1,2]");
+"""
 INDEXED = '''
 function key_once(int &$calls):int { ++$calls; return 0; }
 function remove_all(vector<json_node> &$nodes):int { $nodes->clear(); return 0; }
@@ -75,8 +85,15 @@ def main():
         if sanitized:
             client.sanitize(out, paths, sanitized, '42|42|2|0')
         client.build('disabled', '$s string=json_encode(42);', error='runtime-json')
-        for case in UNPUBLISHED_ENCODERS:
-            client.build('unpublished', case, modules=JSON, error='json_encode is not published')
+        for case in ('json_decode("[]");', 'json_decode_mixed("{}");', '$v mixed=42; $s string=json_encode_publication($v);'):
+            client.build('disabled', case, error='runtime-json')
+        out, _, paths = client.build('boxes', BOXED, modules=JSON)
+        expected = r'{"n":0,"s":"A\u0000B"}|[false,7]|' + '[\n    1,\n    2\n]'
+        execute(out/'bin/program', expected)
+        if sanitized:
+            probe = client.instrument(out, paths, sanitized)
+            assert observe(probe, 'valid') == (0, expected.encode(), b'')
+            assert observe(probe, host_exception=True) == (0, expected.encode(), b'')
         out, _, paths = client.build('encoders', SCALARS, modules=JSON)
         execute(out/'bin/program', '-42|true|-0.5')
         if sanitized:

@@ -5,7 +5,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/sdk_plan.php';
 
 /** Keep the configured source families and error identities. Applications supply
- * their own aggregate layout for collection payloads. Boxed providers are separate.
+ * their own aggregate layout for collection payloads. Boxes have no optional module dependency.
  * @return array<string,string>
  */
 function publish_value_carriers(string $dir, string $root): array
@@ -14,7 +14,7 @@ function publish_value_carriers(string $dir, string $root): array
     $active = [];
     foreach ($plan['carriers'] as $row) {
         $kind = \Scpp\Api\carrierPayload($plan, $row['payload'])['kind'];
-        if ($kind === 'scalar' || $kind === 'string') $active[$row['name']] = $row;
+        if ($kind === 'scalar' || $kind === 'string' || ($kind === 'boxed' && sdk_boxed($plan))) $active[$row['name']] = $row;
     }
     foreach ($active as $name => $row) {
         if (isset($row['error_identity_peers'])) {
@@ -25,6 +25,7 @@ function publish_value_carriers(string $dir, string $root): array
     $groups = [];
     [$header, $body] = \Scpp\Api\renderCarriers($plan, $groups, literalFailure: 'scpp_boot::raise');
     $includes = "#pragma once\n#include <scpp/core/scalars.hpp>\n#include <scpp/numeric/scalars.hpp>\n#include <scpp/string.hpp>\n";
+    if (sdk_boxed($plan)) $includes .= "#include <scpp/boxed.hpp>\n";
     foreach ($groups as $group) {
         $path = \Scpp\Api\providerHeader($plan['submodules'], $group['provider']);
         if (!is_dir(dirname("$dir/$path"))) mkdir(dirname("$dir/$path"), 0777, true);
@@ -44,7 +45,8 @@ extern "C" {
 #include "$root/compiler/05_backend/emit_llvm/native/scalar_results.inc"
 }
 CPP;
-    if (!sdk_boxed($plan)) $source .= "\n#include \"$root/compiler/05_backend/emit_llvm/native/carrier_checked.inc\"\n";
+    if (sdk_boxed($plan)) $source .= "\n#include \"$root/compiler/05_backend/emit_llvm/native/boxed_results.inc\"\n";
+    else $source .= "\n#include \"$root/compiler/05_backend/emit_llvm/native/carrier_checked.inc\"\n";
     Library_Build::write("$dir/value_carriers.cpp", $source);
     return ['value_carriers.o'=>'value_carriers.cpp'];
 }
