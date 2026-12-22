@@ -531,7 +531,8 @@ enum record_access
 	{
 		if ($receiver->member_borrow instanceof nullable_record_type_definition) return self::checked_inline;
 		$type = $receiver->type_def();
-		$returned = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null;
+		$producer = $receiver instanceof ast_index_expression ? $receiver->collection_call : $receiver;
+		$returned = $producer instanceof ast_call_expression && $producer->reference_origin() === null;
 		$mode = Resolved_Value::storage_mode($type);
 		return match ($mode) {
 			value_storage_mode::inline => self::inline,

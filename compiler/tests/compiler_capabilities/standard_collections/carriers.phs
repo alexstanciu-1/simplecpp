@@ -108,5 +108,15 @@ $handles ?hash<Holder,string> = ["key"=>$o];
 if (!isset($handles["key"]) || isset($handles["missing"])) { return 22; }
 $handles = null;
 if (isset($handles[counted_key($reads)]) || $reads !== 1) { return 23; }
+class Item { public int $id; public string $name; }
+$item = new Item();
+$item->id = 32;
+$item->name = "a retained indexed class member";
+$list vector<Item> = [$item];
+$table hash<Item, string> = ["k"=>$item];
+$optional_list ?vector<Item> = $list;
+$optional_table ?hash<Item, string> = $table;
+if ($list[0]->id !== 32 || $table["k"]->name !== "a retained indexed class member") { return 24; }
+if ($optional_table["k"]->id !== 32 || $optional_list[0]->name !== "a retained indexed class member") { return 25; }
 echo "ok";
 return 0;
