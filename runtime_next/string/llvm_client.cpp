@@ -26,3 +26,17 @@ SDK_NARROW(uint32)
 SDK_NARROW(uint64)
 #undef SDK_NARROW
 }
+
+extern "C" [[noreturn]] void scpp_byte_bounds_failure() {
+    throw std::out_of_range("sequence_index_out_of_range");
+}
+
+extern "C" void scpp_string_push(scpp::string* target, int64_t byte) {
+    if (static_cast<uint64_t>(byte) > UINT8_MAX) scpp_byte_bounds_failure();
+    target->push(static_cast<uint8_t>(byte));
+}
+
+extern "C" void scpp_string_append_range(scpp::string* target, const scpp::string* source,
+                                          int64_t start, int64_t count) {
+    target->append(*source, start, count);
+}

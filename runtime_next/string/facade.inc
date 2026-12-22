@@ -3,6 +3,7 @@
 #include <new>
 #include <stdexcept>
 namespace scpp {
+namespace detail { class checked_byte_view; }
 // Isolated SDK only. Match the currently emitted slot reservation without aliasing legacy objects.
 class alignas(@alignment@) string {
     sdk::string value;
@@ -19,11 +20,15 @@ public:
     const char* data() const & noexcept { return value.data(); }
     const char* data() const && = delete;
     int64_t size() const { return value.size(); }
+    detail::checked_byte_view checked_bytes() const &;
+    detail::checked_byte_view checked_bytes() const && = delete;
     int64_t byte_at(int64_t i) const { return value.read(i); }
     void set_byte(int64_t i, int64_t v) {
         if (uint64_t(v)>UINT8_MAX) throw std::out_of_range("byte");
         value.write(i,static_cast<uint8_t>(v));
     }
+    void push(uint8_t byte) { value.push(byte); }
+    void append(const string& s,int64_t start,int64_t count) { value.append(s.value,start,count); }
     void append(const string& s) { value.append(s.value); }
     int64_t compare(const string& s) const { return value.compare(s.value); }
 private:

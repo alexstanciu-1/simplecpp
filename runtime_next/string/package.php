@@ -53,6 +53,10 @@ $report = $builder->publish($session, $work, $output,
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
         $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp'];
         if ($collections) {
+            if (!is_dir("$dir/scpp/str")) mkdir("$dir/scpp/str");
+            foreach (['checked_byte_view', 'string_byte_slice'] as $name) {
+                Library_Build::write("$dir/scpp/str/$name.hpp", file_get_contents(__DIR__ . "/$name.hpp"));
+            }
             // Publish the ordinary pinned nullable carrier without importing the legacy runtime.
             foreach (['input', 'render', 'render_sequences'] as $part) require_once "$root/tools/api_generator/php/$part.php";
             $header = $body = '';
