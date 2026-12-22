@@ -416,6 +416,10 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {
+				if ($step->access === native_access::output_slot) {
+					$text .= $this->output_slot_call($step);
+					continue;
+				}
 				if ($step->abi !== null) {
 					$text .= $this->native_abi($step);
 					continue;

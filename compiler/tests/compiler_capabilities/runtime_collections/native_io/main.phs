@@ -1,0 +1,32 @@
+function fresh_arguments():vector<string> {
+    return cli_arguments();
+}
+
+function replace_separator(string &$separator):vector<string> {
+    $separator = "wrong";
+    $items vector<string>;
+    $items[] = "a";
+    $items[] = "b";
+    return $items;
+}
+
+$values = cli_arguments();
+if (count($values) !== 4 || $values[1] !== "test" || $values[2] !== "") { return 1; }
+$long = "long enough to exceed the inline string capacity";
+if ($values[3] !== $long) { return 2; }
+if (implode("|", cli_arguments()) !== implode("|", $values)) { return 3; }
+$values[0] = "start";
+if (implode("::", $values) !== "start::test::::" . $long) { return 4; }
+$snapshot = fresh_arguments();
+$snapshot[0] = "copy";
+if ($values[0] !== "start" || $snapshot[3] !== $long) { return 5; }
+$empty vector<string>;
+if (implode("x", $empty) !== "") { return 6; }
+$empty[] = "a\0b";
+$empty[] = "c";
+if (implode("x\0", $empty) !== "a\0bx\0c") { return 7; }
+$separator = "-";
+if (implode($separator, replace_separator($separator)) !== "a-b" || $separator !== "wrong") { return 8; }
+cli_arguments();
+implode(",", $values);
+echo check_cpp($values), "|", check_js($values);

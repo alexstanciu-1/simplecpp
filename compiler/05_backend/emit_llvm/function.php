@@ -648,7 +648,8 @@ trait Scalar_Llvm_Function
 				foreach ($step->arguments as $arg) {
 					foreach ($arg->captures as $capture) $symbol .= '_capture_' . ($capture instanceof scalar_place ? 'ptr_' . $capture->type : 'i64');
 				}
-				$this->runtime_calls[$symbol] = $step;
+				if ($step->access === native_access::output_slot) $symbol = $step->operation;
+				else $this->runtime_calls[$symbol] = $step;
 				if ($step->access === native_access::construct) {
 					$type = $step->result->type;
 					$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";

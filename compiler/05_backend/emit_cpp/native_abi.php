@@ -30,6 +30,25 @@ trait Cpp_Native_Abi
 			. "        return order ? order : $delta;\n    }();\n";
 	}
 
+	/** Publish an owned string only after the SDK procedure has completed. */
+	private function output_slot_call(lowered_runtime_call $step): string
+	{
+		$symbol = $step->operation;
+		$this->module_headers[$symbol] = 'extern "C" void ' . $symbol . '(void*' . str_repeat(', const void*', count($step->arguments)) . ");\n";
+		$out = $this->value($step->result);
+		if ($step->result->type === 'sequence') return "    $symbol(static_cast<scpp_ir::buffer_header*>(&($out)));\n";
+		$this->uses_string_library = true;
+		$args = ["storage_$out"];
+		foreach ($step->arguments as $argument) {
+			$address = '&(' . $this->value($argument->value) . ')';
+			$args[] = $argument->kind === 'sequence' ? "static_cast<const scpp_ir::buffer_header*>($address)" : $address;
+		}
+		return "    alignas(scpp::string) unsigned char storage_$out" . "[sizeof(scpp::string)];\n"
+			. "    $symbol(" . implode(', ', $args) . ");\n"
+			. "    auto* live_$out = static_cast<scpp::string*>(static_cast<void*>(storage_$out));\n"
+			. "    scpp::string $out(static_cast<scpp::string&&>(*live_$out));\n    live_$out->~string();\n";
+	}
+
 	/** Materialize each native projection from one completed source operand. */
 	private function native_abi(lowered_runtime_call $step): string
 	{

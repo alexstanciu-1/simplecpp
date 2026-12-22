@@ -24,6 +24,8 @@ enum native_access
 	case construct;
 	case field;
 	case borrow;
+	/** SDK procedure receiving a caller-owned output slot and synchronous input addresses. */
+	case output_slot;
 }
 
 /** Freeze the native adapter recipe while its prepared types are available. */
@@ -93,6 +95,13 @@ trait Lowered_Runtime_Calls
 {
 	use Lowered_Native_Fields, Lowered_Native_Values, Lowered_Collection_Algorithms;
 
+	/** SDK validation proves that the list record consists of one compact field. */
+	private function collection_prefix(scalar_place $owner): scalar_place
+	{
+		$layout = $this->function->layouts[$owner->type];
+		return $this->function->field($owner, array_key_first($layout->fields));
+	}
+
 	/** Select a published operation with supported argument conversions and passing modes. */
 	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
 	{
@@ -106,6 +115,7 @@ trait Lowered_Runtime_Calls
 			$fn = $site->runtime_binding();
 		}
 		if ($fn instanceof library_function || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
+		if ($fn instanceof Collection_IO) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn->type_qualified) $receiver = null;
 		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
@@ -176,6 +186,17 @@ trait Lowered_Runtime_Calls
 		foreach ($operands as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
 			$type = $fn->parameters[$slot];
+			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {
+				$owner = $this->record_source($argument);
+				// Preserve the earlier value when a later separator expression can change its owner.
+				if ($i === 0 && !$operands[1]->is_effect_free_literal() && ($argument instanceof ast_name_expression || $argument instanceof ast_field_expression)) {
+					$snapshot = $this->record_slot($type);
+					$this->copy_record($snapshot, $owner, fresh: true);
+					$owner = $snapshot;
+				}
+				$args[$slot] = new lowered_runtime_argument('sequence', $this->collection_prefix($owner));
+				continue;
+			}
 			if ($fn instanceof collection_transform_function && $type instanceof fixed_array_type) {
 				$args[$slot] = new lowered_runtime_argument('fixed_bytes', $this->fixed_source($argument));
 				continue;
@@ -361,6 +382,11 @@ trait Lowered_Runtime_Calls
 			$args[$slot] = new lowered_runtime_argument('string', $place);
 		}
 		ksort($args);
+		if ($fn instanceof Collection_IO) {
+			if ($fn->return_type_def() instanceof record_type_definition) $destination = $this->collection_prefix($destination);
+			elseif ($args[0]->kind === 'string') $args = array_reverse($args);
+			return new lowered_runtime_call($fn->symbol, '', $args, $destination, native_access::output_slot);
+		}
 		if ($fn instanceof native_abi_function) {
 			return new lowered_runtime_call($fn->symbol, $fn->header, $args, $destination,
 				abi: $fn->plan + ['headers' => $fn->headers]);
