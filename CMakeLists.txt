@@ -303,6 +303,8 @@ if(SCPP_ENABLE_REGEX)
   # The native app builder consumes module-owned file paths from regex.module.json.
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/regex-deps)
   file(CREATE_LINK "${PCRE2_LIBRARY}" "${CMAKE_CURRENT_BINARY_DIR}/regex-deps/libpcre2-8.so" SYMBOLIC)
+  # Installed SDK modules compile against the same selected private PCRE2 header.
+  configure_file("${PCRE2_INCLUDE_DIR}/pcre2.h" "${CMAKE_CURRENT_BINARY_DIR}/regex-deps/pcre2.h" COPYONLY)
   add_library(scpp_regex STATIC runtime/src/regex/regex.cpp runtime/src/regex/graphemes.cpp)
   target_link_libraries(scpp_regex PUBLIC scpp_runtime ${PCRE2_LIBRARY})
   target_include_directories(scpp_regex PRIVATE ${runtime_generated}/private ${PCRE2_INCLUDE_DIR})

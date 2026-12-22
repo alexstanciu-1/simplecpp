@@ -1,4 +1,5 @@
 """On-demand partial SDK module gate. Configure with -DSCPP_ENABLE_FILESYSTEM=ON.
+Add -DSCPP_ENABLE_REGEX=ON to include scalar regex and pinned PCRE2 checks.
 
     python3 compiler/tests/compiler_capabilities/standard_collections/modules.py OUT --sanitize
 
@@ -11,6 +12,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
+from regex_module import exercise_regex
 from run import Client, ROOT, TARGETS, execute, package
 
 FS = ('filesystem',)
@@ -250,6 +252,10 @@ echo "ok";
     if sanitized:
         client.sanitize(out, links, sanitized, 'def')
     profiles = json.loads((client.pkg / 'interface.json').read_text())['modules']
+    if 'regex' in profiles:
+        exercise_regex(client, sanitized, generated)
+    else:
+        assert not any((client.pkg / name).exists() for name in ('regex.module.json', 'regex-deps', 'scpp/regex'))
     if 'numeric' in profiles:
         client.build('numbers', NUMBERS, modules=FS, error='requires module runtime-numeric')
         out, _, links = client.build('numbers', NUMBERS, modules=('numeric',))

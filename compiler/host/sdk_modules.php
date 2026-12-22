@@ -6,6 +6,16 @@ namespace scpp\compiler;
 /** Partial native providers use ordinary module activation and the compiler's existing call bindings. */
 final class Sdk_Modules
 {
+	public const PCRE2 = 'regex-deps/libpcre2-8.so';
+
+	/** @return list<string> */
+	private static function artifacts(string $alias): array
+	{
+		$files = ["modules/$alias/provider.a"];
+		if ($alias === 'regex') $files[] = self::PCRE2;
+		return $files;
+	}
+
 	/** @param list<string> $keys @return array<string,array> */
 	public static function profile(string $alias, array $keys): array
 	{
@@ -58,7 +68,7 @@ final class Sdk_Modules
 				throw new \RuntimeException('Incompatible SDK module profile');
 			}
 			$files[] = "$alias.module.json";
-			$files[] = "modules/$alias/provider.a";
+			array_push($files, ...self::artifacts($alias));
 			foreach ($profile as $key => $signature) {
 				if (isset($signature['headers'])) array_push($files, ...$signature['headers']);
 				if (isset($signature['header']) && !self::projected($key)) $files[] = $signature['header'];
@@ -80,7 +90,7 @@ final class Sdk_Modules
 	{
 		$selection = $requires ? ['modules'=>$requires] : new \stdClass();
 		return ['name'=>"runtime-$alias", 'type'=>'c++', 'sources'=>[], 'dependencies'=>['runtime'=>$selection],
-			'artifacts'=>["modules/$alias/provider.a"]];
+			'artifacts'=>self::artifacts($alias)];
 	}
 
 	/** Accept only pinned module selections, never an alternate runtime path or native input.
