@@ -258,7 +258,7 @@ def exercise(client, symbols, sanitized):
     print(client.name, 'standard names, six shapes, no-op and layout edit passed', flush=True)
     if sanitized:
         client.sanitize(out, paths, sanitized, '101ok')
-    for case in ('carriers', 'capture'):
+    for case in ('carriers', 'capture', 'frames'):
         carrier, _, links = client.check(case, (TESTS / f'{case}.phs').read_text(), 'ok')
         if sanitized:
             client.sanitize(carrier, links, sanitized, 'ok')

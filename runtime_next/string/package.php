@@ -36,7 +36,9 @@ check($session->type_availability->library === 'sdktext', 'SDK module');
 $report = $builder->publish($session, $work, $output,
     function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts, $collections) {
         bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode), $collections);
-        foreach (Installed_Sdk::HEADERS as $name) {
+        $tasks = $collections && type_registry::HAS_ASYNC_FRAMES;
+        $headers = $tasks ? [...Installed_Sdk::HEADERS, ...Installed_Sdk::TASK_HEADERS] : Installed_Sdk::HEADERS;
+        foreach ($headers as $name) {
             $dest = "$dir/scpp/$name";
             if (!is_dir(dirname($dest))) mkdir(dirname($dest), 0777, true);
             Library_Build::write($dest, file_get_contents("$root/runtime/generated/public/scpp/$name"));
@@ -52,6 +54,9 @@ $report = $builder->publish($session, $work, $output,
             'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp', 'entry_exit.o'=>"$root/runtime/src/entry/entry.cpp",
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
         $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp'];
+        if ($tasks) {
+            $objects += ['scheduler.o'=>"$root/runtime/src/async/task.cpp", 'tasks.o'=>"$root/compiler/05_backend/emit_llvm/native/tasks.cpp"];
+        }
         if ($collections) {
             if (!is_dir("$dir/scpp/str")) mkdir("$dir/scpp/str");
             foreach (['checked_byte_view', 'string_byte_slice'] as $name) {
@@ -81,7 +86,7 @@ $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
-foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];
