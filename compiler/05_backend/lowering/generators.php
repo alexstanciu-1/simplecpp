@@ -498,13 +498,21 @@ final class lowered_generator
 		}
 	}
 
+	/** A borrowed destructuring source aliases the existing frame storage for its ordered reads. */
+	private function frame_storage(ast_local_binding $binding): ast_local_binding
+	{
+		if ($binding instanceof ast_destructure_source && $binding->borrow && $binding->initializer instanceof ast_name_expression
+			&& ($original = $binding->initializer->local_binding()) !== null && isset($this->snapshots[spl_object_id($original)])) return $original;
+		return $binding;
+	}
+
 	/** Bind native handles, owned snapshots and non-word numeric parameters through ordinary prepared operations. */
 	private function uses_frame_operation(ast_expression|ast_statement $source): bool
 	{
 		if (($source instanceof ast_call_expression || $source instanceof ast_call_statement) && $this->scalar_operation($source)) return true;
 		if (!$this->snapshots && !$this->typed_words && !$this->handle_slots) return false;
 		foreach ($this->frame_bindings($source) as $binding) {
-			$id = spl_object_id($binding);
+			$id = spl_object_id($this->frame_storage($binding));
 			if (isset($this->snapshots[$id]) || isset($this->typed_words[$id]) || isset($this->handle_slots[$id])) return true;
 		}
 		return false;
@@ -514,10 +522,13 @@ final class lowered_generator
 	private function computed_operation(ast_expression|ast_statement $source, int $conversion /** uint16 */, ?ast_parameter_declaration $capture,
 		?builtin_drop $kind = null, ?type_definition $destination = null, bool $condition = false): generator_operation
 	{
-		$slots = $types = [];
+		$slots = $types = $snapshots = [];
 		foreach ($this->frame_bindings($source) as $binding) {
+			$argument = spl_object_id($binding);
+			if (isset($types[$argument])) continue;
+			$binding = $this->frame_storage($binding);
 			$id = spl_object_id($binding);
-			if (isset($types[$id])) continue;
+			if (isset($this->snapshots[$id])) $snapshots[$argument] = $this->snapshots[$id];
 			$slot = $this->handle_slots[$id] ?? $this->owner_slots[$id] ?? $this->parameter_owners[$id] ?? $this->parameter_words[$id]
 				?? $this->word_slots[$id] ?? $this->text_slots[$id] ?? $this->parameter_text[$id] ?? null;
 			if ($slot === null && $binding !== $capture) continue;
@@ -528,10 +539,10 @@ final class lowered_generator
 				default => $this->contract->capture_type,
 			};
 			if (!$slot instanceof generator_handle_slot && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string', ...lowered_layout::NARROW_WORDS], true)) Scalar_Lowering::unsupported($source);
-			$slots[$id] = $slot;
-			$types[$id] = $type;
+			$slots[$argument] = $slot;
+			$types[$argument] = $type;
 		}
-		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, array_intersect_key($this->snapshots, $types)), array_values($slots));
+		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots), array_values($slots));
 	}
 
 	public function has_handles(): bool
@@ -628,6 +639,7 @@ final class lowered_generator
 		Lowered_Declarations $declarations, array &$state, int $live): int
 	{
 		foreach ($statements as $s) {
+			if ($s instanceof ast_destructure_source && $this->frame_storage($s) !== $s) continue;
 			if ($s instanceof ast_destructure_source && $s->borrow && $this->contract->capture_type === 'vector'
 				&& $s->initializer instanceof ast_name_expression && $s->initializer->local_binding() === $capture) {
 				$this->destructure_vectors[spl_object_id($s)] = true;
@@ -659,7 +671,7 @@ final class lowered_generator
 					$this->goto_state($state, $after, $inner);
 					$after->state = count($this->states);
 				}
-			} elseif ($s::class === ast_local_declaration::class && $s->initializer !== null
+			} elseif (($s::class === ast_local_declaration::class || $s instanceof ast_destructure_source) && $s->initializer !== null
 				&& (($snapshot = lowered_cursor_contract::snapshot_type($s->type_def())) !== null
 					|| (($owner = Resolved_Value::record_owner($s->type_def())) !== null && Scalar_Function_Lowering::error_type($s->type_def()) === null))) {
 				if ($snapshot !== null) {
