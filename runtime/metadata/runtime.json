@@ -1529,7 +1529,7 @@
     "capability_flags": {
       "constraints": ["Copyable", "Equatable", "DefaultConstructible", "Movable", "Element", "Integer", "HashKey"],
       "observations": ["Countable", "Iterable", "KeyIterable", "Collection", "List", "Map",
-        "Appendable", "IndexReplaceable", "IndexInsertable", "WritableIteration"],
+        "Appendable", "IndexReplaceable", "IndexInsertable", "WritableIteration", "ElementAccess"],
       "implications": {
         "Element": ["Copyable"],
         "Integer": ["HashKey", "Movable", "DefaultConstructible", "Equatable"],

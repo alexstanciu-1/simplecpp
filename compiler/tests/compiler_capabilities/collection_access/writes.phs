@@ -36,3 +36,9 @@ $n[1] /= 2;
 $n[1] %= 7;
 if ((int)$n[1]!==1) { return 5; }
 echo "writes";
+
+function changeKey(string &$key):string { $key="other"; return "!"; }
+$text hash<string,string> = ["k"=>"old","other"=>"safe"];
+$key="k";
+$text[$key] .= changeKey($key);
+if ($text["k"]!=="old!" || $text["other"]!=="safe") {return 6;}

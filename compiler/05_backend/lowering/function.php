@@ -539,7 +539,20 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement) && $statement->collection_call) {
-				$this->scoped_call_statement($statement->collection_call);
+				$call = $statement->collection_call;
+				if ($call->receiver instanceof ast_index_expression && (Collection_Roles::mask($call->receiver->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) {
+					$this->scoped(function () use ($call) {
+						$select = $this->collection_destination($call->receiver);
+						$signature = $this->published_direct_signature($call);
+						$args = $this->arguments($call, $signature, true);
+						$this->emit_bound_call($call, $signature, null, $select(), null, null, $args);
+					});
+				} else $this->scoped_call_statement($call);
+				continue;
+			}
+			if (($statement instanceof ast_index_compound || $statement instanceof ast_index_update) && $statement->store_call) {
+				if ($statement->operator === binary_operator::coalesce) $this->begin_flow();
+				$this->scoped(fn() => $this->provider_update($statement));
 				continue;
 			}
 			if (($statement::class === ast_index_assignment::class || $statement instanceof ast_append_statement)

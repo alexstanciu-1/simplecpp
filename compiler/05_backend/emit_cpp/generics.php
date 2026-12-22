@@ -72,6 +72,8 @@ final class Cpp_Generics
 				'count' => "$out = {$b}->live", 'capacity' => "$out = {$b}->limit",
 				'buffer_spare' => "if ({$b}->live >= {$b}->limit) scpp_ir::buffer_failure(0)",
 				'buffer_index' => "if (uint64_t($index) >= {$b}->live) scpp_ir::buffer_failure(1)",
+				'buffer_list' => "if (uint64_t($index) >= {$b}->live) scpp_ir::buffer_failure(4)",
+				'buffer_map' => "if (uint64_t($index) >= {$b}->live) scpp_ir::buffer_failure(5)",
 				'buffer_capacity' => "if (uint64_t($index) > $max) scpp_ir::buffer_failure(3)",
 				'reserve' => "scpp_ir::buffer_grow($l, *$b, $index)",
 				'compact' => "scpp_ir::buffer_compact($l, *$b, $index)",

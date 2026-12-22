@@ -731,6 +731,7 @@ final class Generic_Capabilities
 	public const int APPEND = type_registry::CAPABILITY_FLAGS['Appendable'];
 	public const int REPLACE = type_registry::CAPABILITY_FLAGS['IndexReplaceable'];
 	public const int INSERT = type_registry::CAPABILITY_FLAGS['IndexInsertable'];
+	public const int ELEMENT_ACCESS = type_registry::CAPABILITY_FLAGS['ElementAccess'];
 	public const int WRITABLE_ITERATION = type_registry::CAPABILITY_FLAGS['WritableIteration'];
 	/** Omission is a declaration sentinel outside the effective 32-bit domain. */
 	public const int IMPLICIT_ELEMENT = -1;

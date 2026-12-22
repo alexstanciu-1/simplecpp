@@ -123,6 +123,12 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	/** PREP FACTS */
 	/** Prepared fact: provider for the direct indexed operand of PHP ??; selects an owned hit/miss snapshot. */
 	public ?coalescing_index_read_type $coalescing_lookup = null;
+	public private(set) ?ast_collection_call $position_probe = null;
+
+	public function select_probe(ast_collection_call $probe): void
+	{
+		$this->position_probe = $probe;
+	}
 	/** Prepared fact: checked byte read, or null for a different indexed operation. */
 	public private(set) ?byte_index_access $byte_access = null;
 
@@ -139,6 +145,7 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	/** METHODS */
 	public function reset_preparation(): void
 	{
+		$this->position_probe = null;
 		$this->collection_call = null;
 		parent::reset_preparation();
 		$this->coalescing_lookup = null;
@@ -184,10 +191,12 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		if (!($row instanceof ast_index_expression)) return null;
 		$root = $row;
 		do {
-			if (!($root->member_type() instanceof nested_index_storage_type)) return null;
+			if (!($root->member_type() instanceof nested_index_storage_type)
+				&& !(Collection_Roles::mask($root->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) return null;
 			$root = $root->receiver;
 		} while ($root instanceof ast_index_expression);
-		if (!($root->type_def() instanceof nested_index_storage_type)) return null;
+		if (!($root->type_def() instanceof nested_index_storage_type)
+			&& !(Collection_Roles::mask($root->type_def()) & Generic_Capabilities::ELEMENT_ACCESS)) return null;
 		return self::collection_storage_root($root);
 	}
 
@@ -333,12 +342,20 @@ final class ast_computed_member_assignment extends ast_index_assignment {
 /** Non-owning prepared root shared by indexed compound and update statements. */
 trait prepared_index_mutation
 {
+	public private(set) ?ast_collection_call $store_call = null;
+
+	public function select_store(ast_collection_call $call): void
+	{
+		$this->store_call = $call;
+	}
+
 	/** Prepared fact: storage selected before evaluating the keys. */
 	public ?ast_storage_root $prepared_root = null;
 
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->store_call = null;
 		$this->prepared_root = null;
 	}
 }

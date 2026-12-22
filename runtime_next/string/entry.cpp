@@ -2,6 +2,7 @@
 #include <scpp/entry.hpp>
 #include <cstdio>
 #include <new>
+#include <stdexcept>
 
 namespace scpp_boot {
 int argument_count = 0;
@@ -15,6 +16,8 @@ int scpp::run_entry_with_exceptions(int (*entry)(), int argc, char** argv) {
     try { return entry(); }
     catch (const scpp_boot::failure& error) {
         std::fwrite(error.message, 1, error.length, stderr);
+    } catch (const std::logic_error& error) {
+        std::fputs(error.what(), stderr);
     } catch (const std::bad_alloc&) {
         std::fputs("allocation failed", stderr);
     }

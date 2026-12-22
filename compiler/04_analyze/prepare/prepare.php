@@ -373,7 +373,7 @@ final class Preparation
 				$prepared_root = $this->prepare_index_mutation($statement);
 				$collection = $receiver->member_type();
 				if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
-					&& $collection instanceof conditional_index_store_type) {
+					&& ($collection instanceof conditional_index_store_type || $statement->store_call)) {
 					$root = $prepared_root ?? $receiver;
 					if ($root instanceof ast_field_expression && ast_index_expression::collection_storage_root($root) !== null) {
 						if ($root !== $receiver) $this->check_indexed_field_owner($root);
@@ -381,12 +381,12 @@ final class Preparation
 					} elseif (!($root instanceof ast_name_expression && $root->local_binding() instanceof ast_local_declaration)) {
 						throw new diagnostic($source, $root->byte_start(), 'Indexed coalescing assignment requires a local or writable instance field');
 					}
-					$element = $collection->write_type();
-					$this->collection_element($statement->value, $element, null);
+					$element = $statement->target->type_def();
+					if (!$statement->store_call) $this->collection_element($statement->value, $element, null);
 					$statement->prepare_conditional_store($element);
 					if ($root instanceof ast_name_expression) $this->latest_writes[$root->local_binding()->storage_id()] = null;
 				} else {
-					if (!($receiver->member_type() instanceof indexed_mutation_type)) {
+					if (!$statement->store_call && !($receiver->member_type() instanceof indexed_mutation_type)) {
 						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed compounds require a mutable collection');
 					}
 					if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php) {
@@ -449,6 +449,7 @@ final class Preparation
 				}
 				$roles = Collection_Roles::mask($type);
 				if ($statement::class === ast_index_assignment::class && ($roles & (Generic_Capabilities::INSERT | Generic_Capabilities::REPLACE))) {
+					if ($prepared_root !== null) $this->prepare_projection($receiver);
 					$this->collection_call($statement, $receiver, ($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace', [$statement->index, $statement->value]);
 				} else {
 					if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
@@ -490,6 +491,7 @@ final class Preparation
 					Readonly_Access::write($root, true);
 				}
 				$type = $statement->receiver->prepare_collection_borrow();
+				if ($prepared_root && (Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) $this->prepare_projection($statement->receiver);
 				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
 					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
 				} elseif ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
@@ -1465,11 +1467,52 @@ final class Preparation
 		}
 	}
 
+	/** A previously converted input to an internal call, with no second visit to its source. */
+	private function saved_operand(ast_index_expression $site, type_definition $type): ast_collection_position
+	{
+		$operand = new ast_collection_position($site->start, $site->end, saved_type: $type);
+		$operand->attach($site);
+		return $operand;
+	}
+
+	/** Bind the key-to-ordinal operation only for projections onto real storage. */
+	private function prepare_projection(ast_expression $entry): void
+	{
+		while ($entry instanceof ast_index_expression) {
+			$owner = $entry->receiver;
+			$roles = Collection_Roles::mask($owner->member_type());
+			if (!($roles & Generic_Capabilities::ELEMENT_ACCESS)) {
+				throw new diagnostic($entry->source(), $entry->byte_start(), 'Nested write requires scoped element access');
+			}
+			if ($roles & Generic_Capabilities::MAP) {
+				$key = $this->saved_operand($entry, $entry->index->operand_type());
+				$probe = new ast_collection_call($entry->start, $entry->end, 'position', token_kind::member, [$key], $owner);
+				$probe->attach($entry);
+				$this->call($probe);
+				$entry->select_probe($probe);
+			}
+			$entry = $owner;
+		}
+	}
+
 	/** A mutation through a value-copy row requires a path back to writable storage. */
 	private function prepare_index_mutation(ast_index_compound|ast_index_update $statement): ?ast_storage_root
 	{
 		$receiver = $statement->target->receiver;
 		$this->value($statement->target);
+		$roles = Collection_Roles::mask($receiver->member_type());
+		if (($roles & Generic_Capabilities::ELEMENT_ACCESS) && ($roles & Generic_Capabilities::REPLACE)) {
+			$target = $statement->target;
+			$conditional = $statement->operator === binary_operator::coalesce && $statement->source()->flavor === flavor::php;
+			$method = $conditional && ($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace';
+			$key = $this->saved_operand($target, $target->index->operand_type());
+			$value = $conditional ? $statement->value : $this->saved_operand($target, $target->type_def());
+			$store = new ast_collection_call($target->start, $target->end, $method, token_kind::member, [$key, $value], $receiver);
+			$store->attach($statement);
+			$this->call($store);
+			$statement->select_store($store);
+			$this->prepare_projection($conditional ? $target : $receiver);
+		}
 		if ($receiver instanceof ast_field_expression) $this->check_indexed_field_owner($receiver);
 		$boxed_root = ast_index_expression::boxed_path_root($receiver, $statement->target instanceof ast_computed_member_read);
 		if ($receiver instanceof ast_index_expression && $receiver->type_def() instanceof boxed_type_definition
@@ -1499,7 +1542,8 @@ final class Preparation
 	/** A separate indexed store could insert a key while the loop holds a selection. */
 	private function require_index_write_available(ast_expression $receiver): void
 	{
-		if ($receiver instanceof ast_name_expression && $receiver->member_type() instanceof inserting_index_store_type) {
+		if ($receiver instanceof ast_name_expression && ($receiver->member_type() instanceof inserting_index_store_type
+			|| (Collection_Roles::mask($receiver->member_type()) & Generic_Capabilities::INSERT))) {
 			$this->require_collection_available($receiver, $receiver->local_binding());
 		}
 	}
@@ -1964,7 +2008,7 @@ final class Preparation
 		if ($statement instanceof ast_index_update) {
 			$root = $this->prepare_index_mutation($statement);
 			$this->retain_member_place($statement->target->receiver);
-			if (!($statement->target->receiver->member_type() instanceof indexed_mutation_type)) {
+			if (!$statement->store_call && !($statement->target->receiver->member_type() instanceof indexed_mutation_type)) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Indexed updates require a mutable collection');
 			}
 			$statement->require_update_type($statement->target->type_def());

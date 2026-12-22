@@ -660,7 +660,7 @@ trait Scalar_Calls
 
 	/** Evaluate the qualifier and supplied arguments before invoking the selected signature. */
 	private function emit_bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
-		?scalar_place $receiver, ?scalar_place $indirect, ?scalar_place $control): string|scalar_place
+		?scalar_place $receiver, ?scalar_place $indirect, ?scalar_place $control, ?array $ordered = null): string|scalar_place
 	{
 		if ($site->interface_dispatch && $site->implementation()->is_static) {
 			// Select the original owner before any argument can replace the qualifier.
@@ -669,7 +669,7 @@ trait Scalar_Calls
 		} elseif ($site->expression_qualified() && $site->implementation() instanceof ast_function_declaration && $site->implementation()->is_static) {
 			$this->discard_static_qualifier($site->receiver);
 		}
-		$ordered = $this->arguments($site, $signature, $receiver !== null);
+		$ordered ??= $this->arguments($site, $signature, $receiver !== null);
 		$first = $site->arguments[0] ?? null;
 		if ($first instanceof ast_collection_position && $first->append) {
 			// A value expression may mutate the map. Observe the live keys only afterwards.
@@ -821,7 +821,7 @@ trait Scalar_Calls
 	}
 
 	/** Evaluate written operands before ordering them for a call or constructor. @return list<scalar_place|string|int> */
-	private function arguments(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, bool $has_receiver, ?ast_function_declaration $constructor = null): array
+	private function arguments(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, bool $has_receiver, ?ast_function_declaration $constructor = null, array $saved = []): array
 	{
 		$tail = $signature->variadic;
 		$target = $site instanceof ast_call_expression && $site->has_direct_signature() ? $site->implementation() : $constructor;
@@ -837,6 +837,10 @@ trait Scalar_Calls
 		$last_effect = $this->staged_record_boundary($site, $signature, $target instanceof ast_function_declaration ? $target : null, $binding);
 
 		foreach ($site->arguments as $i => $operand) {
+			if (isset($saved[$i])) {
+				$args[$i] = $saved[$i];
+				continue;
+			}
 			if ($operand instanceof ast_collection_position && $operand->append) {
 				$args[$i] = 0; // Deferred until the explicit value has been evaluated.
 				continue;

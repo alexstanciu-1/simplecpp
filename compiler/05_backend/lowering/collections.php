@@ -19,6 +19,100 @@ final readonly class lowered_vector_binding implements lowered_operation
 /** Select and copy the current element before entering a by-value traversal body. */
 trait Lowered_Collections
 {
+	/** Save the owner and selectors in source order. Rebuild interior addresses only at the point of use. */
+	private function collection_destination(ast_expression $receiver): \Closure
+	{
+		$path = [];
+		while ($receiver instanceof ast_index_expression) {
+			$path[] = $receiver;
+			$receiver = $receiver->receiver;
+		}
+		$this->declarations->require_generic_layout($receiver->member_type());
+		$root = $receiver->member_borrow ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
+		$saved = [];
+		foreach (array_reverse($path) as $entry) $saved[] = [$entry, $this->hash_key($entry->index)];
+		return function () use ($root, $saved) {
+			$owner = $root;
+			foreach ($saved as [$entry, $key]) $owner = $this->provider_slot($owner, $entry, $key);
+			return $owner;
+		};
+	}
+
+	/** Project the validated live buffer. Map position is one-based, with zero denoting a miss. */
+	private function provider_slot(scalar_place $owner, ast_index_expression $entry, int|string|scalar_place $key,
+		?lowered_label $missing = null): scalar_place
+	{
+		$index = $key;
+		if ($probe = $entry->position_probe) {
+			$position = $this->emit_bound_call($probe, $this->published_direct_signature($probe), null, $owner, null, null, [$key]);
+			if ($missing) {
+				$found = $this->label('found');
+				$this->function->instructions[] = new lowered_branch('eq', $position, 0, $missing, $found);
+				$this->function->instructions[] = $found;
+			}
+			$index = $this->function->define(scalar_opcode::add, [$position, -1]);
+		}
+		return $this->projected_slot($owner, $entry->receiver, $index, $probe ? 'buffer_map' : 'buffer_list');
+	}
+
+	private function projected_slot(scalar_place $owner, ast_expression $source, int|string $index, string $guard): scalar_place
+	{
+		$type = $source->member_type();
+		$profile = $source->root()->type_availability->collection_projections[$type->application->origin->standard_family];
+		$field = $type->declaration->fields[$profile['values']];
+		$buffer = $field->type_def();
+		$values = $this->function->field($owner, $field->short_name);
+		$slot = $this->function->temporary_place($this->sequence_type($buffer));
+		$this->function->instructions[] = new collection_leaf($guard, $values, $index, buffer: $this->buffer_layout($buffer->element_type));
+		$this->sequence_op(sequence_action::select, $buffer, $values, $slot, $index);
+		return $slot;
+	}
+
+	/** Read an owned snapshot before effects, then use the provider's checked replacement operation. */
+	private function provider_update(ast_index_update|ast_index_compound $site): void
+	{
+		$entry = $site->target;
+		$select = $this->collection_destination($entry->receiver);
+		$key = $this->hash_key($entry->index);
+		$owner = $select();
+		$store = $site->store_call;
+		$signature = $this->published_direct_signature($store);
+		$type = $entry->type_def();
+		if ($site->operator === binary_operator::coalesce) {
+			$write = $this->label('absent');
+			$done = $this->label('present');
+			$this->scoped(function () use ($owner, $entry, $key, $write, $done, $type) {
+				$slot = $this->provider_slot($owner, $entry, $key, $write);
+				if (Resolved_Value::allows_absence($type)) {
+					$present = $this->slot_presence(self::record_carrier($type) ? $this->optional_record_parts($slot) : $slot, carrier_storage::of($type));
+					$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $write);
+				} else $this->jump($done);
+			});
+			$this->function->instructions[] = $write;
+			$this->scoped(function () use ($store, $signature, $key, $select) {
+				$args = $this->arguments($store, $signature, true, saved: [$key]);
+				$this->emit_bound_call($store, $signature, null, $select(), null, null, $args);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			return;
+		}
+		$read = $entry->collection_call;
+		$input = $this->published_direct_signature($read);
+		if ($site instanceof ast_index_compound && $site->string_append) {
+			$item = $this->function->place('string');
+			$this->function->instructions[] = new lowered_string_result($item);
+			$this->emit_bound_call($read, $input, $item, $owner, null, null, [$key]);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($item);
+			++$this->next_guard;
+			$this->append_operand($item, $site->value, $site->conversion());
+		} else {
+			$old = $this->emit_bound_call($read, $input, null, $owner, null, null, [$key]);
+			$item = $this->indexed_integer_result($site, $old, $type);
+		}
+		$this->emit_bound_call($store, $signature, null, $select(), null, null, [$key, $item]);
+	}
+
 	/** Stabilize the receiver before evaluating the index, then observe the current header. */
 	private function vector_address(ast_expression $source, ?vector_storage_kind $kind): scalar_place
 	{

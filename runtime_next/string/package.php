@@ -47,6 +47,7 @@ $report = $builder->publish($session, $work, $output,
         Library_Build::write("$dir/scpp/detail/buffer_boot.hpp", file_get_contents(__DIR__ . '/storage.hpp'));
         Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest(), JSON_THROW_ON_ERROR));
         $objects = ['provider.o'=>'provider.cpp', 'client.o'=>__DIR__.'/llvm_client.cpp',
+            'arithmetic.o'=>"$root/runtime/src/numeric/arithmetic.cpp",
             'key_hash.o'=>"$root/runtime/src/hash/key_hash.cpp",
             'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp',
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];

@@ -317,7 +317,8 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		$this->roles = $roles;
 		$mask = 0;
 		foreach ($roles as $name => $_) $mask |= type_registry::CAPABILITY_FLAGS[$name];
-		$this->role_mask = Generic_Capabilities::closure($mask);
+		$this->role_mask = Generic_Capabilities::closure($mask) | ($this->standard_family === null ? 0
+			: Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::WRITABLE_ITERATION);
 	}
 
 	public function mark_exported(): void

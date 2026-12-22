@@ -16,7 +16,7 @@ final class Installed_Sdk
 	/** Fresh slot, mutable slot, read view, move source, static bytes and byte count. */
 	private const array BRIDGES = ['empty'=>'f', 'bytes'=>'fpn', 'join'=>'fpnpn', 'append_literal'=>'wpn',
 		'copy'=>'fr', 'move'=>'fm', 'drop'=>'w', 'assign'=>'wr', 'replace'=>'wm', 'data'=>'r'];
-	public const array HEADERS = ['entry.hpp', 'output.hpp', 'vectors.hpp', 'core/scalars.hpp',
+	public const array HEADERS = ['entry.hpp', 'output.hpp', 'vectors.hpp', 'core/scalars.hpp', 'numeric/scalars.hpp', 'conversions.hpp', 'arithmetic.hpp',
 		'detail/vector_application_storage.hpp', 'detail/shared_vector_storage.hpp', 'detail/collection_operations.hpp'];
 
 	/** @return array<string,mixed> */
