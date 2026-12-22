@@ -1,13 +1,6 @@
 #include "regex_provider.hpp"
 #include "rows.inc"
 
-scpp::result_or_false_int64 scpp::regex::preg_match(const string& pattern, const string& subject) {
-    const auto result = search(pattern, subject);
-    if (result == outcome::invalid_pattern || result == outcome::engine_error)
-        return result_or_false_int64::from_false();
-    return result_or_false_int64{int64{result == outcome::match}};
-}
-
 namespace scpp::regex {
 result_or_false_vector_string match(const string& pattern, const string& subject, int64 offset) {
     vector_string row;
@@ -34,26 +27,6 @@ result_or_false_hash_string_int64 preg_grep_vector(const string& pattern, const 
     return result_or_false_hash_string_int64{std::move(output)};
 }
 
-
-nullable_string preg_filter_string(const string& pattern, const string& replacement, const string& subject, int64 limit, int64& changed) {
-    validate_limit(limit);
-    changed = 0;
-    capture_pattern compiled(pattern);
-    if (!compiled.data) throw ValueError("preg_filter: invalid pattern");
-    std::string output;
-    if (!rewrite_string(compiled, replacement, subject, limit, output, changed))
-        throw ValueError("preg_filter: matching failed");
-    return changed ? nullable_string{owned(output)} : nullable_string{};
-}
-
-nullable_string preg_filter_string(const string& pattern, const string& replacement, const string& subject, int64 limit) {
-    int64 changed;
-    return preg_filter_string(pattern, replacement, subject, limit, changed);
-}
-
-nullable_string preg_filter_string(const string& pattern, const string& replacement, const string& subject) {
-    return preg_filter_string(pattern, replacement, subject, -1);
-}
 
 namespace {
 template<bool KeepMisses, class Key, class Hash, class Result, class Input>
@@ -282,9 +255,6 @@ result_or_false_int64 preg_match_all(const string& pattern, const string& subjec
 }
 result_or_false_int64 preg_match_all(const string& pattern, const string& subject, mixed& matches) {
     return preg_match_all(pattern, subject, matches, 0, 0);
-}
-result_or_false_int64 preg_match_all(const string& pattern, const string& subject) {
-    return php_matches(pattern, subject, nullptr, 0, 0, true);
 }
 }
 

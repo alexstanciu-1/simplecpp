@@ -13,7 +13,9 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
     $modules = [];
     $providers = [
         'regex'=>['regex/rows.inc', [
-            'general:func:regex_replace',
+            'general:func:regex_replace', 'overload:2:-:php:func:preg_match', 'overload:2:-:php:func:preg_match_all',
+            'overload:3:string:php:func:preg_filter', 'overload:4:string:php:func:preg_filter', 'overload:5:string:php:func:preg_filter',
+            'overload:3:string:php:func:preg_replace', 'overload:4:string:php:func:preg_replace', 'overload:5:string:php:func:preg_replace',
             'general:func:regex_test', 'general:func:regex_find_span', 'general:func:regex_quote',
             'general:func:regex_jit_available', 'general:func:string_grapheme_count',
             'general:func:string_grapheme_slice', 'php:func:preg_quote', 'php:func:preg_jit_available',

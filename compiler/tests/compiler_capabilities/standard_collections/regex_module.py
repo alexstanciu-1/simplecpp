@@ -52,6 +52,15 @@ def exercise_regex(client, sanitized, generated):
     rows, _, row_links = check('regex-rows', Path(__file__).with_name('regex_rows.phs').read_text(), 'ok')
     if sanitized:
         client.sanitize(rows, row_links, sanitized, 'ok')
+    rendered, _, links = check('overloads', Path(__file__).with_name('regex_overloads.phs').read_text(), 'ok')
+    if sanitized:
+        client.sanitize(rendered, links, sanitized, 'ok')
+    for omitted in [
+        '$row vector<string>=[];preg_match("/a/","a",$row);',
+        '$rows vector<vector<string>>=[];preg_match_all("/a/","a",$rows);',
+        '$words vector<string>=["a"];preg_replace("/a/","x",$words);',
+    ]:
+        client.build('overloads', omitted, modules=REGEX, error='not published by installed module runtime-regex|Unsupported argument type')
     expected = r'a\.b/|a\.b\/'
     check('regex', PROGRAM, expected)
     _, report, _ = check('regex', PROGRAM, expected)

@@ -90,6 +90,15 @@ CPP;
         \Scpp\Api\renderJsonHandles($plan, $files, literalFailure: 'scpp_boot::raise');
         $keys = ['type:json_document', 'type:json_node', 'type:json_parse_error'];
         foreach (\Scpp\Api\JSON_DOCUMENT_OPERATIONS as $method => $_) $keys[] = "general:func:json_$method";
+        if (isset($plan['json_handles']['json_pull_reader'])) {
+            // A standalone cursor has no record decoder. Generate the same subset as a reader-only build.
+            $reader = $plan;
+            $reader['json']['operations'] = [];
+            \Scpp\Api\renderJsonReader($reader, $files);
+            $keys[] = 'type:json_pull_reader';
+            $keys[] = 'general:func:json_pull_reader_create';
+            foreach (\Scpp\Api\JSON_READER_METHODS as $method => $_) $keys[] = "php:json_pull_reader:$method";
+        }
         $modules['json'] = publish_generated_provider($builder, $dir, 'json', $keys, $files);
     }
     return $modules;

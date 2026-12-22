@@ -33,6 +33,8 @@ final class type_availability
 
 	/** @var array<string,array<string,array>> Activated SDK subsets, indexed by native symbol. */
 	private array $partial_modules = [];
+	/** @var array<string,array<string,array<int,list<array>>>> Grants per family, supplied arity and physical signature. */
+	private array $partial_overloads = [];
 	/** @var array<string,array<string,true>> Canonical names explicitly supplied by a partial module. */
 	private array $partial_types = [];
 	/** @var array<string,array<string,true>> Exact constant symbols, including their language surface. */
@@ -107,6 +109,12 @@ final class type_availability
 		foreach ($profile as $signature) {
 			if (isset($signature['type'])) $this->partial_types[$name][$signature['type']] = true;
 			elseif (isset($signature['constant'])) $this->partial_constants[$name][$signature['constant']] = true;
+			elseif (isset($signature['overload'])) {
+				$family = $signature['overload'];
+				$arity = $signature['arity'];
+				unset($signature['overload'], $signature['arity']);
+				$this->partial_overloads[$name][$family][$arity][] = $signature;
+			}
 			else $this->partial_modules[$name][$signature['symbol']] = $signature;
 		}
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $name, $profile], JSON_THROW_ON_ERROR));
@@ -120,8 +128,25 @@ final class type_availability
 	public function allows_call(published_runtime_call|inferred_runtime_factory $call): bool
 	{
 		if ($call instanceof inferred_runtime_factory || $this->allows($call->required_module)) return true;
+		if ($call instanceof runtime_overloads) {
+			$groups = $this->partial_overloads[$call->required_module] ?? [];
+			if (!$groups) return false;
+			foreach ($call->fixed as $binding) if (isset($groups[$binding->name()])) return true;
+			foreach ($call->by_arity as $variants) {
+				foreach ($variants as $binding) if (isset($groups[$binding->name()])) return true;
+			}
+			return false;
+		}
 		return $call instanceof runtime_function
 			&& ($this->partial_modules[$call->required_module][$call->symbol] ?? null) === $call->physical_signature();
+	}
+
+	/** Test the final binding after selector projection and any rewrite of input modes. */
+	public function allows_overload(runtime_function $binding, int $arity): bool
+	{
+		if ($this->allows($binding->required_module)) return true;
+		$grants = $this->partial_overloads[$binding->required_module][$binding->name()][$arity] ?? [];
+		return in_array($binding->physical_signature(), $grants, true);
 	}
 
 	public function unavailable_call(string $name, published_runtime_call $call): string

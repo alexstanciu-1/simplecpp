@@ -3654,7 +3654,8 @@ final class Preparation
 			$call->settle_runtime(new prepared_kind_predicate($call->name, $type, $runtime->kind, $kind === null ? null : $kind === $runtime->kind));
 			return;
 		}
-		if ($runtime instanceof runtime_overloads) {
+		$overloaded = $runtime instanceof runtime_overloads;
+		if ($overloaded) {
 			$arity = count($operands);
 			$variants = $runtime->by_arity[$arity] ?? null;
 			if ($variants === null) {
@@ -3767,6 +3768,9 @@ final class Preparation
 		}
 		if ($writes !== []) $this->invalidate_references($call, $writes);
 		if ($tail_types !== []) $runtime = $runtime->with_inputs([...$runtime->parameters, ...$tail_types], $runtime->header);
+		if ($overloaded && !$availability->allows_overload($runtime, count($operands))) {
+			throw new diagnostic($call->source(), $call->byte_start(), $availability->unavailable_call($call->name, $runtime));
+		}
 		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions));
 		if ($runtime instanceof runtime_byte_operation) {
 			if ($this->enclosing_lambda !== null) throw new diagnostic($call->source(), $call->byte_start(), 'Byte observation cannot escape through a closure');

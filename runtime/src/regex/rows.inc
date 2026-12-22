@@ -232,3 +232,42 @@ bool split_strings(auto& fields, const string& pattern, const string& subject, i
     return collect_split(fields, pattern, subject, limit, flags, [](string field, int64) { return field; });
 }
 }
+
+namespace scpp::regex {
+result_or_false_int64 preg_match(const string& pattern, const string& subject) {
+    const auto result = search(pattern, subject);
+    if (result == outcome::invalid_pattern || result == outcome::engine_error)
+        return result_or_false_int64::from_false();
+    return result_or_false_int64{int64{result == outcome::match}};
+}
+
+result_or_false_int64 preg_match_all(const string& pattern, const string& subject) {
+    capture_pattern compiled(pattern);
+    int64 hits = 0;
+    if (!compiled.data || !compiled.each(bytes(subject), 0, [&](int, size_t, size_t) {
+        ++hits;
+        return true;
+    })) return result_or_false_int64::from_false();
+    return result_or_false_int64{hits};
+}
+
+nullable_string preg_filter_string(const string& pattern, const string& replacement, const string& subject, int64 limit, int64& changed) {
+    validate_limit(limit);
+    changed = 0;
+    capture_pattern compiled(pattern);
+    if (!compiled.data) throw ValueError("preg_filter: invalid pattern");
+    std::string output;
+    if (!rewrite_string(compiled, replacement, subject, limit, output, changed))
+        throw ValueError("preg_filter: matching failed");
+    return changed ? nullable_string{owned(output)} : nullable_string{};
+}
+
+nullable_string preg_filter_string(const string& pattern, const string& replacement, const string& subject, int64 limit) {
+    int64 changed;
+    return preg_filter_string(pattern, replacement, subject, limit, changed);
+}
+
+nullable_string preg_filter_string(const string& pattern, const string& replacement, const string& subject) {
+    return preg_filter_string(pattern, replacement, subject, -1);
+}
+}

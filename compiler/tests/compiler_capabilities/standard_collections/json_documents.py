@@ -9,10 +9,11 @@ import sys
 import tempfile
 
 from fields import clients, observe
-from run import TESTS, execute
+from run import ROOT, TESTS, execute
 
 JSON = ('json',)
 BODY = (TESTS/'json_documents.phs').read_text()
+READER = (ROOT/'compiler/tests/fixtures/lowered_ir/json_module/reader.phs').read_text() + '\nreturn check_pull_reader();'
 ERRORS = [
     '$e ?json_parse_error=null; $d json_document=json_document_parse("{",$e);',
     '$e ?json_parse_error=null; $d json_document=json_document_parse("{}",$e); echo $e->category;',
@@ -26,6 +27,15 @@ def main():
     for client, sanitized in clients(work, trial):
         client.build('disabled', '$doc json_document;', error='runtime-json')
         client.build('disabled', 'json_document_root(null);', error='runtime-json')
+        client.build('disabled', '$reader = json_pull_reader_create();', error='runtime-json')
+        out, _, paths = client.build('reader', READER, modules=JSON)
+        expected = '|object|lines|1e9999|row|42'
+        execute(out/'bin/program', expected)
+        if sanitized:
+            probe = client.instrument(out, paths, sanitized)
+            assert observe(probe, host_exception=True) == (0, expected.encode(), b'')
+        _, report, _ = client.build('reader', READER, modules=JSON)
+        assert not report['rebuilt'] and not report['native'].get('linked'), report
         out, _, paths = client.build('document', BODY, modules=JSON)
         assert client.pkg / 'modules/json/provider.a' in paths
         execute(out/'bin/program', '42|duplicate_key')
