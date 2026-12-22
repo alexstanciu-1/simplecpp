@@ -42,6 +42,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
     ];
     foreach ([3, 4, 5] as $arity) $bridges['regex']["overload:$arity:vector<string>:php:func:preg_match"] = 'scpp_regex_capture';
     foreach ([3, 4, 5] as $arity) {
+        $bridges['regex']["overload:$arity:vector<string>:php:func:preg_replace"] = 'scpp_regex_replace_rows';
         $bridges['regex']["overload:$arity:vector<vector<string>>:php:func:preg_match_all"] = 'scpp_regex_matrix';
     }
     foreach (['set', 'pattern'] as $order) {

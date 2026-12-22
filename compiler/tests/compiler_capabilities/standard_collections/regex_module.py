@@ -60,7 +60,6 @@ def exercise_regex(client, sanitized, generated):
     for omitted in [
         '$row hash<string,string>=[];preg_match("/a/","a",$row);',
         '$rows vector<hash<string,string>>=[];preg_match_all("/a/","a",$rows);',
-        '$words vector<string>=["a"];preg_replace("/a/","x",$words);',
     ]:
         client.build('overloads', omitted, modules=REGEX, error='not published by installed module runtime-regex|Unsupported argument type')
     expected = r'a\.b/|a\.b\/'

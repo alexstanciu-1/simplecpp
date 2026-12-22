@@ -464,7 +464,13 @@ trait Lowered_Runtime_Calls
 				$args[2] ??= new lowered_runtime_argument('int', -1);
 				$args[3] ??= new lowered_runtime_argument('int', 0);
 			}
-			if ($fn->abi === collection_abi::filter_rows) $args[3] ??= new lowered_runtime_argument('int', -1);
+			if (in_array($fn->abi, [collection_abi::filter_rows, collection_abi::replace_rows], true)) {
+				$args[3] ??= new lowered_runtime_argument('int', -1);
+				if ($fn->abi === collection_abi::replace_rows) {
+					$args[4] = isset($args[4]) ? new lowered_runtime_argument('payload_out', $args[4]->value)
+						: new lowered_runtime_argument('omitted_out', 0);
+				}
+			}
 			$slot = $this->optional_record_parts($destination);
 			$destination = $slot->present;
 			$prefix = $this->collection_prefix($slot->payload, $fn->return_type_def()->result_protocol()->payload_type);

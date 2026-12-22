@@ -36,6 +36,16 @@ extern "C" void scpp_regex_filter(void* present, void* output, void*, const void
         [&](scpp::int64, scpp::string value) { row.append(std::move(value)); }));
 }
 
+extern "C" void scpp_regex_replace_rows(void* present, void* output, void*, const void* pattern, const void* replacement,
+    const void* items, scpp::int64 limit, void* count) {
+    scpp::sdk_detail::string_rows row;
+    scpp::int64 discarded;
+    auto& total = count ? *static_cast<scpp::int64*>(count) : discarded;
+    row.finish(present, output, scpp::regex::rewrite_rows<true, scpp::int64>(input_text(pattern), input_text(replacement),
+        scpp::sdk_detail::string_list(items), limit, total,
+        [&](scpp::int64, scpp::string value) { row.append(std::move(value)); }));
+}
+
 extern "C" void scpp_regex_capture(void* present, void* payload, const void* pattern, const void* subject,
     void* output, scpp::int64 flags, scpp::int64 offset) {
     scpp::sdk_detail::string_rows row;

@@ -19,6 +19,7 @@ enum collection_abi
 	case match_columns;
 	case split_rows;
 	case filter_rows;
+	case replace_rows;
 	case grep_rows;
 	case write_csv;
 	case start_process;
@@ -87,6 +88,8 @@ enum collection_abi
 				if ($params === [$text, $text, $integer, $integer]) return self::split_rows;
 				if ($params === [$text, $vector] && $fn->is_const_reference(1) && !$fn->is_reference(1)) return self::grep_rows;
 			}
+			if ($fn->required_parameters === 3 && $params === [$text, $text, $vector, $integer, $integer]
+				&& $fn->is_const_reference(2) && !$fn->is_reference(2) && $fn->is_reference(4)) return self::replace_rows;
 			if ($fn->required_parameters === 3 && $params === [$text, $text, $vector, $integer]
 				&& $fn->is_const_reference(2) && !$fn->is_reference(2)) return self::filter_rows;
 		}

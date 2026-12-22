@@ -28,4 +28,14 @@ if (is_success(regex_grep("/[/", ["a"])) || is_success(regex_filter("/[/", "a", 
 $default vector<string> = regex_split("/,/", "a,,b");
 $implicit vector<string> = regex_filter("/x/", "p", ["xx","z"]);
 if (implode("|",$default) !== "a||b" || implode("|",$implicit) !== "pp") { return 11; }
+$words = ["aaa","b","a\0a"];
+$replaced vector<string> = preg_replace("/a/","!",$words);
+if (implode("|",$replaced) !== "!!!|b|!\0!") { return 12; }
+$n int = 1;
+take($replaced, $ok) = preg_replace("/a/","!",$words,$n,$n);
+if (!$ok || $n !== 2 || implode("|",$replaced) !== "!aa|b|!\0a") { return 13; }
+take($replaced, $ok) = preg_replace("/[/","!",$words,-1,$n);
+if ($ok || $n !== 0 || count($replaced) !== 3) { return 14; }
+take($replaced, $ok) = preg_replace("/a/","!",$words,mutate($words));
+if (!$ok || $words[0] !== "changed" || $replaced[0] !== "!aa") { return 15; }
 echo "ok";
