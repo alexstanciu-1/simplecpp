@@ -92,6 +92,7 @@ if ($collections) {
     $pin = basename(dirname($published['interface']));
     $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
     $api['collections'] = ['publication'=>$pin] + $profile;
+    $provider = Installed_Sdk::validate_collections($package, $api['collections']);
 }
 $bytes = json_encode($api, JSON_THROW_ON_ERROR);
 $hash = hash('sha256', $bytes);
@@ -104,7 +105,6 @@ if (!is_dir("$output/$hash")) {
     if ($collections) {
         $dest = "$stage/collections/$pin";
         mkdir($dest, 0777, true);
-        $provider = library_package::load($package, 'collections', $pin, Installed_Sdk::fingerprint());
         foreach ([$published['interface'], ...$provider->artifacts] as $file) {
             if (!copy($file, $dest . '/' . basename($file))) throw new \RuntimeException('Cannot stage collections');
         }

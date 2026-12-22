@@ -10,6 +10,9 @@
     "requirements": {
         "vector": {
             "fields": [0],
+            "element_access": true,
+            "writable_iteration": true,
+            "projection": {"values": "items", "position": "index"},
             "operations": {
                 "compact": ["void", "int"],
                 "capacity": ["int"],
@@ -22,7 +25,9 @@
         },
         "hash": {
             "fields": [1, 0, "int", "int"],
-            "projection": {"keys": "keys", "values": "values", "next_index": "scpp_next_index"},
+            "element_access": true,
+            "writable_iteration": true,
+            "projection": {"position": "position", "keys": "keys", "values": "values", "next_index": "scpp_next_index"},
             "internal": {"position": ["int", 1]},
             "operations": {
                 "reserve": ["void", "int"],

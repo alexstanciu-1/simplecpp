@@ -52,7 +52,7 @@ function runtime_hash_rebuild<K>(const buffer<K> &$keys, buffer<int> &$buckets,
     }
 }
 
-export data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertable<V,K> {
+export data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertable<V,K>, IndexReplaceable<V,K> {
     private buffer<K> $keys;
     private buffer<V> $values;
     private buffer<int> $hashes;
@@ -93,6 +93,12 @@ export data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexIn
             $this->buckets->grow_to($count);
             runtime_hash_rebuild<K>($this->keys, $this->buckets, $this->hashes, $count);
         }
+    }
+
+    public function replace(K $key, V $value):void {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        if ($i === $this->keys->initialized_count()) { throw new Exception("hash_missing_key"); }
+        $this->values->replace_initialized($i, $value);
     }
 
     public function put(K $key, V $value):void {

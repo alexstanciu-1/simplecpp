@@ -8,7 +8,9 @@ $h[-4] = "second";
 $h[-2] = "third";
 $h[1] = "fourth";
 if ($h->has(3) || $h->remove(3) || $h[1] !== "fourth") { return 2; }
-$h[-4] = $h[-19];
+$h->replace(-4, $h[-19]);
+try { $h->replace(3, "missing"); return 40; } catch (Exception $absent) {}
+if ($h->has(3) || $h->size() !== 4) { return 41; }
 if ($h->key_at(1) !== -4 || $h->value_at(1) !== $h[-19]) { return 3; }
 if (!$h->remove(-19) || $h->has(-19) || $h->key_at(0) !== -4) { return 4; }
 if ($h[-2] !== "third" || $h[1] !== "fourth") { return 5; }

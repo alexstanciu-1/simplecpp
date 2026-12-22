@@ -65,7 +65,8 @@ PHS;
 	}
 	$source .= <<<'PHS'
 $list[1]=$list[0];
-$map[0]=$map[0]+1;
+$map->replace(0,$map[0]+1);
+try { $map->replace(123,1); return 42; } catch (Exception $missing) {}
 printVector($list);printHash($map);
 foreach ($map as $key => $value) {
     if (!$map->has($key) || $map[$key]!==$value) {return 1;}

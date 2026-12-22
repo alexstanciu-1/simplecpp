@@ -8,7 +8,7 @@ final class Installed_Sdk
 	/** Ordered arguments and required adoptions of the two standard source families. */
 	private const array FAMILIES = [
 		'vector'=>[['Element'], ['List'=>[0], 'Appendable'=>[0], 'IndexReplaceable'=>[0,'int']]],
-		'hash'=>[['Element','HashKey'], ['Map'=>[0,1], 'IndexInsertable'=>[0,1]]],
+		'hash'=>[['Element','HashKey'], ['Map'=>[0,1], 'IndexInsertable'=>[0,1], 'IndexReplaceable'=>[0,1]]],
 	];
 	/** Read-only record, writable receiver, integer and checked byte in physical argument order. */
 	public const array ROLES = ['size'=>'r', 'read'=>'ri', 'compare'=>'rr', 'write'=>'ibw', 'push'=>'bw',
@@ -73,7 +73,7 @@ final class Installed_Sdk
 			}
 		}
 		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest()) throw new \RuntimeException('SDK dependency conflict');
-		if (array_key_exists('collections', $api)) self::validate_collections($dir, $api['collections']);
+		if (array_key_exists('collections', $api)) self::validate_collections("$dir/collections", $api['collections']);
 		return $dir;
 	}
 
@@ -92,9 +92,8 @@ final class Installed_Sdk
 	}
 
 	/** Check the selected closures before the ordinary record and capability binders run. */
-	private static function validate_collections(string $dir, mixed $profile): void
+	public static function validate_collections(string $root, mixed $profile): library_package
 	{
-		$root = "$dir/collections";
 		$pin = $profile['publication'] ?? null;
 		$manifest = "$root/module.json";
 		if (!is_string($pin) || ($profile['storage'] ?? null) !== 'compact32' || !is_array($profile['bindings'] ?? null)
@@ -119,24 +118,38 @@ final class Installed_Sdk
 				|| !is_array($row['binders'] ?? null) || array_values($row['binders']) !== $constraints
 				|| !is_array($row['fields'] ?? null) || !is_array($required['fields'] ?? null)
 				|| !is_array($required['operations'] ?? null)) throw new \RuntimeException("Invalid SDK record for $family");
-			if ($family === 'hash' && (($required['internal']['position'] ?? null) !== ['int', 1]
-				|| isset($required['operations']['position']))) throw new \RuntimeException('Invalid SDK hash position contract');
+			$map = $family === 'hash';
+			if (($required['element_access'] ?? null) !== true || ($required['writable_iteration'] ?? null) !== true) {
+				throw new \RuntimeException("Invalid SDK access permissions: $name");
+			}
+			if (($required['internal'] ?? []) !== ($map ? ['position'=>['int', 1]] : [])
+				|| array_key_exists('position', $required['operations'])
+				|| ($map && ($row['methods']['position']['projection']['mutates_receiver'] ?? true) !== false)) {
+				throw new \RuntimeException("Invalid SDK position operation: $name");
+			}
 			$binders = array_keys($row['binders']);
 			$resolve = static fn(int|string $t): string => is_int($t) ? ($binders[$t] ?? throw new \RuntimeException('Unknown binder')) : $t;
-			if ($family === 'hash') {
-				$projection = $required['projection'] ?? [];
-				if (($row['fields'][$projection['keys'] ?? ''] ?? null) !== $binders[1]
-					|| ($row['fields'][$projection['values'] ?? ''] ?? null) !== $binders[0]
-					|| ($projection['next_index'] ?? null) !== 'scpp_next_index') {
-					throw new \RuntimeException('Incompatible SDK hash storage projection');
-				}
+			$projection = $required['projection'] ?? [];
+			$values = $projection['values'] ?? null;
+			$keys = $projection['keys'] ?? null;
+			if (!is_string($values) || ($row['fields'][$values] ?? null) !== $binders[0]
+				|| ($projection['position'] ?? null) !== ($map ? 'position' : 'index')
+				|| ($map && (!is_string($keys) || ($row['fields'][$keys] ?? null) !== $binders[1]
+					|| ($projection['next_index'] ?? null) !== 'scpp_next_index'))) {
+				throw new \RuntimeException("Incompatible SDK $family storage projection");
 			}
 			if (array_values($row['fields']) !== array_map($resolve, $required['fields'])) throw new \RuntimeException("Invalid SDK layout: $name");
 			foreach ($roles as $role => $arguments) {
 				if (($row['roles'][$role] ?? null) !== array_map($resolve, $arguments)) throw new \RuntimeException("Invalid SDK role: $role");
 			}
-			// Collection_Roles binds the adopted methods. The SDK can require additional operations.
-			foreach ($required['operations'] + ($required['internal'] ?? []) as $method => $signature) {
+			// Bind the physical write contract before accepting the source-facing role.
+			$write = $row['methods']['replace']['projection'] ?? [];
+			if (($write['mutates_receiver'] ?? null) !== true || ($write['vectors'][$values] ?? null) !== 0
+				|| ($map && ($row['methods']['position']['projection']['vectors'][$keys] ?? null) !== 1)) {
+				throw new \RuntimeException("Invalid SDK replacement operation: $name");
+			}
+			$replace = ['void', $map ? 1 : 'int', 0];
+			foreach (['replace'=>$replace] + $required['operations'] + ($required['internal'] ?? []) as $method => $signature) {
 				$api = $row['methods'][$method] ?? [];
 				$parameters = $api['parameters'] ?? null;
 				$expected = array_map($resolve, $signature);
@@ -146,6 +159,7 @@ final class Installed_Sdk
 				}
 			}
 		}
+		return $package;
 	}
 
 	/** @return array<string,mixed> */

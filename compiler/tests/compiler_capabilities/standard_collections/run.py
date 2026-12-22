@@ -26,7 +26,7 @@ ENV = {key: value for key, value in os.environ.items()
 ENV.update(XDEBUG_MODE='off', ASAN_OPTIONS='detect_leaks=1')
 OPERATIONS = {
     'RuntimeVector': 'size capacity compact has reserve append at replace clear resize remove',
-    'RuntimeHash': 'size key_at value_at position has at reserve put remove clear',
+    'RuntimeHash': 'size key_at value_at position has at reserve replace put remove clear',
 }
 
 
@@ -66,8 +66,8 @@ def archive_symbols(pkg):
         expected.update({method['symbol']: f'{family}::{name}' for name, method in methods.items()})
     symbols = run('nm', '-g', '--defined-only', *folder.glob('*.a')).stdout
     defined = re.findall(r'\bT (scpp_g_\w+)$', symbols, re.M)
-    assert len(expected) == 21 and all(defined.count(name) == 1 for name in expected)
-    assert len(defined) == 24 and len(set(defined)) == 24, defined
+    assert len(expected) == 22 and all(defined.count(name) == 1 for name in expected)
+    assert len(defined) == 25 and len(set(defined)) == 25, defined
     return expected
 
 
@@ -309,7 +309,7 @@ def main():
         shutil.copytree(published, pkg)
         assert not list(pkg.rglob('*.phs'))
         symbols = archive_symbols(pkg)
-        print(mode, '21 provider methods, 3 private helpers', flush=True)
+        print(mode, '22 provider methods, 3 private helpers', flush=True)
         sanitized = package(work, mode, True, args.reuse) if args.sanitize else None
         base = trial / mode
         base.mkdir()

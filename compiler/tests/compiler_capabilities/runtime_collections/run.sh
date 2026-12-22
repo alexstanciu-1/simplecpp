@@ -103,7 +103,7 @@ invalid_provider() {
 }
 # Compare record method demand before code generation. The private key
 # intrinsic needs its binder, so only vector admits the concrete control.
-php "$tests/census.php" lib/module.json provider 24
+php "$tests/census.php" lib/module.json provider 25
 mkdir control
 echo '{"name":"app","general_api":true,"sources":["vector.phs","main.phs"]}' >control/module.json
 sed 's/^export //' lib/vector.phs >control/vector.phs
