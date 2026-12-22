@@ -53,13 +53,13 @@ function compilerJsonDocumentCases(?array $runtime, array $types): array {
     return $cases;
 }
 
-function renderJsonHandles(array $plan, array &$files): void {
+function renderJsonHandles(array $plan, array &$files, ?string $literalFailure = null): void {
     if (!isset($plan['json_handles']['json_document'])) return;
     $header = $plan['json_handles']['json_document']['header'];
     $h = BANNER . "#pragma once\n" . includeHeader($plan['carriers_header']) . template('json/document_types') . "namespace scpp {\n";
     $d = includeHeader($header) . includeHeader('../sequence/carrier_semantics.hpp') . "namespace scpp {\n";
     foreach ($plan['json_carriers'] as $carrier) {
-        [$decl, $impl] = renderCarrier($plan, $carrier);
+        [$decl, $impl] = renderCarrier($plan, $carrier, $literalFailure);
         $h .= $decl;
         $d .= $impl;
     }

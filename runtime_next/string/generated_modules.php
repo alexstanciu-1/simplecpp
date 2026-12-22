@@ -84,6 +84,14 @@ CPP;
 CPP;
         $modules['io'] = publish_generated_provider($builder, $dir, 'io', $keys, $files);
     }
+    if (isset($plan['json_handles']['json_document'])) {
+        // Document traversal is independent of the boxed JSON and record-decoder providers.
+        $files = ['src/json.cpp'=>"#include \"boot.hpp\"\n#include \"scalar_semantics.hpp\"\n"];
+        \Scpp\Api\renderJsonHandles($plan, $files, literalFailure: 'scpp_boot::raise');
+        $keys = ['type:json_document', 'type:json_node', 'type:json_parse_error'];
+        foreach (\Scpp\Api\JSON_DOCUMENT_OPERATIONS as $method => $_) $keys[] = "general:func:json_$method";
+        $modules['json'] = publish_generated_provider($builder, $dir, 'json', $keys, $files);
+    }
     return $modules;
 }
 
