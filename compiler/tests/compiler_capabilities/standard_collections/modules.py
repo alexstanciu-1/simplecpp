@@ -1,0 +1,101 @@
+"""On-demand partial SDK module gate. Configure with -DSCPP_ENABLE_FILESYSTEM=ON.
+
+    python3 compiler/tests/compiler_capabilities/standard_collections/modules.py OUT --sanitize
+
+The consumer sees only the installed files and compiler, without native source trees.
+"""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import tempfile
+
+from run import Client, ROOT, TARGETS, execute, package
+
+FS = ('filesystem',)
+SOURCE = r'''
+if (fs_is_windows() || !mkdir("dir") || !is_dir("dir") || file_exists("dir/missing")) { return 1; }
+if (!touch("dir/a") || !fs_exists("dir/a") || !is_file("dir/a") || is_link("dir/a")) { return 2; }
+if (file_exists("dir/a\0suffix") || fs_is_file("dir/a\0suffix")) { return 3; }
+if (!copy("dir/a", "dir/b") || !rename("dir/b", "dir/c")) { return 4; }
+if (basename("dir/a\0suffix") !== "a\0suffix" || dirname("dir/file") !== "dir") { return 5; }
+if (!unlink("dir/a") || !fs_remove("dir/c") || !rmdir("dir")) { return 6; }
+echo fs_basename("abc/def");
+return 0;
+'''
+
+
+def exercise(client, sanitized):
+    archive = client.pkg / 'modules/filesystem/provider.a'
+
+    def check(label, source=SOURCE, expected='def'):
+        out, report, paths = client.build(label, source, modules=FS)
+        assert paths.count(archive) == 1, paths
+        execute(out / 'bin/program', expected)
+        return out, report, paths
+
+    _, _, links = client.check('module', 'echo 1;', '1')
+    assert archive not in links
+    client.build('module', SOURCE, error='requires module runtime-filesystem')
+    check('module')
+    _, report, _ = check('module')
+    assert not report['rebuilt'] and not report['native'].get('linked'), report
+    changed = SOURCE.replace('abc/def', 'abc/edited')
+    check('module', changed, 'edited')
+    client.build('module', changed, error='requires module runtime-filesystem')
+    recovered, _, _ = check('module', changed, 'edited')
+    fresh, _, _ = check('clean', changed, 'edited')
+
+    def generated(out):
+        root = out / 'gen'
+        return {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.suffix in ('.cpp', '.ll', '.hpp')}
+
+    assert generated(fresh) and generated(fresh) == generated(recovered)
+    for bad in ['echo file_get_contents("a");', 'echo scandir("dir");', 'echo fs_lock_empty();',
+                'use function fs_scan as scan; echo 1;']:
+        client.build('module', bad, modules=FS, error='not published by installed module runtime-filesystem')
+    client.build('module', 'function leak(file_lock_handle $h): int {return 1;} echo 1;', modules=FS,
+                 error='requires module runtime-filesystem')
+    check('module')
+    client.build('module', 'echo 1;', modules=('not_qualified',), error='Unknown submodule')
+    for path in [client.pkg / 'filesystem.module.json', archive, client.pkg / 'scpp/filesystem/fs_exists.hpp']:
+        original = path.read_bytes()
+        try:
+            path.write_bytes(original + b' ')
+            client.build('module', SOURCE, modules=FS, error='Incompatible string SDK artifact')
+        finally:
+            path.write_bytes(original)
+    out, _, links = check('module')
+    if sanitized:
+        client.sanitize(out, links, sanitized, 'def')
+    print(client.name, 'partial module admission, linking, execution, pinning and recovery passed', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--reuse', action='store_true')
+    parser.add_argument('--sanitize', action='store_true')
+    args = parser.parse_args()
+    work = args.out.resolve()
+    work.mkdir(parents=True, exist_ok=args.reuse)
+    trial = Path(tempfile.mkdtemp(dir=work))
+    consumer = trial / 'consumer'
+    shutil.copytree(ROOT / 'compiler', consumer / 'compiler', ignore=shutil.ignore_patterns('tests', 'examples', 'docs'))
+    for src in ('tools/layout_probe', 'tools/api_generator/php'):
+        shutil.copytree(ROOT / src, consumer / src)
+    (consumer / 'app').mkdir()
+    for mode in TARGETS:
+        published = package(work, mode, False, args.reuse)
+        pkg = trial / 'installed' / published.name
+        shutil.copytree(published, pkg)
+        assert 'filesystem' in json.loads((pkg / 'interface.json').read_text()).get('modules', {}), 'Enable filesystem'
+        sanitized = package(work, mode, True, args.reuse) if args.sanitize else None
+        base = trial / mode
+        base.mkdir()
+        for target in TARGETS:
+            exercise(Client(base, consumer, pkg, target), sanitized)
+
+
+if __name__ == '__main__':
+    main()

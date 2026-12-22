@@ -25,12 +25,7 @@
 #include <windows.h>
 #endif
 
-namespace {
-const char* c_path(const scpp::string& path) {
-    const auto* bytes = path.data();
-    return std::memchr(bytes, '\0', static_cast<std::size_t>(path.size())) == nullptr ? bytes : nullptr;
-}
-}
+#include "scalar.inc"
 
 namespace scpp::fs {
 result_string get(const string& path) {
@@ -83,24 +78,6 @@ result_int64 put(const string& path, const string& data) {
     return result_int64{static_cast<int64>(written)};
 }
 
-bool_t rename(const string& source, const string& destination) {
-    const auto* from = c_path(source);
-    const auto* to = c_path(destination);
-    if (from == nullptr || to == nullptr) return false;
-
-    std::error_code error;
-    std::filesystem::rename(from, to, error);
-    return !error;
-}
-
-bool_t remove(const string& path) {
-    const auto* filename = c_path(path);
-    if (filename == nullptr) return false;
-
-    std::error_code error;
-    return std::filesystem::remove(filename, error) && !error;
-}
-
 result_string stage(const string& directory) {
 #if defined(__unix__) || defined(__APPLE__)
     const auto* name = c_path(directory);
@@ -141,60 +118,13 @@ result_string stage(const string& directory) {
 } // namespace scpp::fs
 
 namespace {
-namespace files = std::filesystem;
-
-scpp::string owned_string(const std::string& bytes) {
-    return scpp::string{bytes.data(), static_cast<scpp::int64>(bytes.size())};
-}
-
 scpp::exception failure(const char* message) {
     return scpp::exception{scpp::string{message}};
 }
 
-files::file_status status_of(const scpp::string& path, bool follow) {
-    const auto* name = c_path(path);
-    if (!name) return {};
-    std::error_code error;
-    return follow ? files::status(name, error) : files::symlink_status(name, error);
-}
-
-#ifdef _WIN32
-// Inspect and delete the same entry even if another process replaces its path.
-bool remove_windows_entry(const char* name, bool directory_only) {
-    if (!name) return false;
-    HANDLE entry = ::CreateFileA(name, DELETE | FILE_READ_ATTRIBUTES,
-        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
-        FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-    if (entry == INVALID_HANDLE_VALUE) return false;
-    BY_HANDLE_FILE_INFORMATION info{};
-    bool removed = false;
-    if (::GetFileInformationByHandle(entry, &info)) {
-        const bool directory = (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0
-            && (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
-        if (directory == directory_only) {
-            FILE_DISPOSITION_INFO disposition{TRUE};
-            removed = ::SetFileInformationByHandle(entry, FileDispositionInfo, &disposition, sizeof(disposition)) != 0;
-        }
-    }
-    return ::CloseHandle(entry) && removed;
-}
-#endif
-
-files::path lexical_path(const scpp::string& path) {
-    return files::path(path.data(), path.data() + path.size());
-}
 }
 
 namespace scpp::fs {
-bool_t exists(const string& path) { return files::exists(status_of(path, true)); }
-bool_t is_file(const string& path) { return files::is_regular_file(status_of(path, true)); }
-bool_t is_dir(const string& path) { return files::is_directory(status_of(path, true)); }
-bool_t is_link(const string& path) { return files::is_symlink(status_of(path, false)); }
-bool_t is_windows() { return files::path::preferred_separator == '\\'; }
-
-string basename(const string& path) { return owned_string(lexical_path(path).filename().string()); }
-string dirname(const string& path) { return owned_string(lexical_path(path).parent_path().string()); }
-
 result_string realpath(const string& path) {
     const auto* name = c_path(path);
     std::error_code error;
@@ -203,39 +133,6 @@ result_string realpath(const string& path) {
         if (!error) return result_string{owned_string(canonical.string())};
     }
     return result_string{failure("fs_realpath: cannot resolve path")};
-}
-
-bool_t mkdir(const string& path) {
-    const auto* name = c_path(path);
-    std::error_code error;
-    return name && files::create_directory(name, error);
-}
-
-bool_t rmdir(const string& path) {
-    const auto* name = c_path(path);
-#ifdef _WIN32
-    return remove_windows_entry(name, true);
-#else
-    return name && ::rmdir(name) == 0;
-#endif
-}
-
-bool_t copy(const string& source, const string& destination) {
-    const auto* from = c_path(source);
-    const auto* to = c_path(destination);
-    std::error_code error;
-    return from && to && files::copy_file(from, to, files::copy_options::overwrite_existing, error);
-}
-
-bool_t touch(const string& path) {
-    const auto* name = c_path(path);
-    if (!name) return false;
-    std::error_code error;
-    files::last_write_time(name, files::file_time_type::clock::now(), error);
-    if (!error) return true;
-    if (error != std::errc::no_such_file_or_directory) return false;
-    auto* file = std::fopen(name, "ab");
-    return file && std::fclose(file) == 0;
 }
 
 result_int64 size(const string& path) {
@@ -339,17 +236,6 @@ result_string read_snapshot(const string& path, int64 expected_mtime, int64 expe
 #else
     (void)path; (void)expected_mtime; (void)expected_size;
     return result_string{failure("fs_read_snapshot: unsupported platform")};
-#endif
-}
-}
-
-namespace scpp::php {
-bool_t unlink(const string& path) {
-    const auto* name = c_path(path);
-#ifdef _WIN32
-    return remove_windows_entry(name, false);
-#else
-    return name && ::unlink(name) == 0;
 #endif
 }
 }

@@ -120,6 +120,21 @@ Build the desired runtime modules manually with the existing CMake options. The
 application compiler does not run CMake or the API generator. Do not additionally
 link the same runtime implementation from source when using the declared archive.
 
+## Optional modules in the installed collections SDK
+
+An SDK can qualify a subset of a native module. The publisher builds the
+reviewed operations against its own string headers and pins the module manifest,
+archive, generated leaf headers and physical signatures in the same generation.
+The ordinary manifest selection below activates the module and its archive.
+Aliases must resolve to the same native symbol, header, argument passing modes
+and result. A subset grants no other functions, constants or resource types.
+
+With filesystem enabled, the collections SDK currently includes path predicates,
+lexical basename and dirname, mkdir, rmdir, touch, copy, rename, remove and PHP
+unlink. Run the cross-backend package test with
+`python3 compiler/tests/compiler_capabilities/standard_collections/modules.py OUT --sanitize`.
+The bundled runtime and existing SDK generations keep their own declarations.
+
 ## Filesystem module
 
 Configure the default build with `cmake --preset default -DSCPP_ENABLE_FILESYSTEM=ON`

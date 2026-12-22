@@ -45,7 +45,6 @@ $report = $builder->publish($session, $work, $output,
         Library_Build::write("$dir/native-layout/facts.json", file_get_contents($facts));
         Library_Build::write("$dir/boot.hpp", file_get_contents(__DIR__ . '/boot.hpp'));
         Library_Build::write("$dir/scpp/detail/buffer_boot.hpp", file_get_contents(__DIR__ . '/storage.hpp'));
-        Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest(), JSON_THROW_ON_ERROR));
         $objects = ['provider.o'=>'provider.cpp', 'client.o'=>__DIR__.'/llvm_client.cpp',
             'arithmetic.o'=>"$root/runtime/src/numeric/arithmetic.cpp",
             'key_hash.o'=>"$root/runtime/src/hash/key_hash.cpp",
@@ -83,15 +82,19 @@ $report = $builder->publish($session, $work, $output,
         return ['objects'=>$objects, 'support'=>['main.o'], 'interface'=>Installed_Sdk::contract()];
     });
 $contract = $report['interface'];
+require_once __DIR__ . '/modules.php';
+$modules = $collections ? publish_modules($builder, $dir, $root) : [];
+Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest($modules), JSON_THROW_ON_ERROR));
 $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
-foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];
 if ($collections) {
+    if ($modules) $api['modules'] = $modules;
     // Bootstrap against this generation's string headers and LLVM support. The
     // ordinary package has no SDK imports until it becomes part of the SDK.
     $fields = "$work/fields-$mode";

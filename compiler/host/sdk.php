@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/sdk_modules.php';
+
 /** Trusted toolchain selection of an immutable runtime. No application import grants SDK privileges. */
 final class Installed_Sdk
 {
@@ -36,8 +38,8 @@ final class Installed_Sdk
 			'lifetime'=>'activate-on-success-drop-once-v1', 'operations'=>$operations];
 	}
 
-	/** @return list<string> */
-	public static function files(bool $collections = false, bool $optimization = false, bool $views = false): array
+	/** @param array<string,array> $modules @return list<string> */
+	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = []): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
@@ -45,7 +47,7 @@ final class Installed_Sdk
 		if ($collections) array_push($files, 'scpp/owner_access.hpp', 'scpp/carriers.hpp', 'scpp/exception.hpp');
 		if ($collections && $views) array_push($files, 'scpp/str/checked_byte_view.hpp', 'scpp/str/string_byte_slice.hpp');
 		if ($optimization) $files[] = 'optimization.json';
-		return $files;
+		return [...$files, ...Sdk_Modules::files($modules)];
 	}
 
 	/** The caller supplies the pin independently of any mutable publication pointer. */
@@ -62,19 +64,29 @@ final class Installed_Sdk
 		if (hash('sha256', $bytes) !== $pin) throw new \RuntimeException('SDK pin mismatch');
 		$api = json_decode($bytes, true);
 		$contract = self::contract();
+		$modules = $api['modules'] ?? [];
+		if (!is_array($modules)) throw new \RuntimeException('Incompatible SDK modules');
 		if (($api['schema'] ?? null) !== 2 || ($api['target'] ?? null) !== library_package::target()
 			|| ($api['supplies'] ?? null) !== ['string'=>self::fingerprint()]
 			|| ($api['contract'] ?? null) !== $contract || ($api['requires'] ?? null) !== []
 			|| ($api['functions'] ?? null) !== [] || ($api['module'] ?? null) !== 'runtime'
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
-			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']), isset($api['files']['optimization.json']), isset($api['files']['scpp/str/checked_byte_view.hpp']))) throw new \RuntimeException('Incompatible string SDK');
+			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']),
+				isset($api['files']['optimization.json']), isset($api['files']['scpp/str/checked_byte_view.hpp']), $modules)) {
+			throw new \RuntimeException('Incompatible string SDK');
+		}
 		foreach ($api['files'] as $name => $hash) {
 			$file = "$dir/$name";
 			if (realpath($file) !== $file || !is_file($file) || hash_file('sha256', $file) !== $hash) {
 				throw new \RuntimeException("Incompatible string SDK artifact $name");
 			}
 		}
-		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest()) throw new \RuntimeException('SDK dependency conflict');
+		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest($modules)) throw new \RuntimeException('SDK dependency conflict');
+		foreach ($modules as $alias => $_) {
+			if (file_get_contents("$dir/$alias.module.json") !== json_encode(Sdk_Modules::manifest($alias), JSON_THROW_ON_ERROR)) {
+				throw new \RuntimeException("SDK dependency conflict for $alias");
+			}
+		}
 		if (array_key_exists('collections', $api)) self::validate_collections("$dir/collections", $api['collections']);
 		return $dir;
 	}
@@ -205,10 +217,18 @@ final class Installed_Sdk
 		return $package;
 	}
 
-	/** @return array<string,mixed> */
-	public static function manifest(): array
+	/** @param array<string,array> $modules @return array<string,mixed> */
+	public static function manifest(array $modules = []): array
 	{
-		return ['name'=>'runtime', 'type'=>'c++', 'sources'=>[], 'artifacts'=>['provider.a']];
+		$manifest = ['name'=>'runtime', 'type'=>'c++', 'sources'=>[], 'artifacts'=>['provider.a']];
+		foreach ($modules as $alias => $_) $manifest['modules'][$alias] = "$alias.module.json";
+		return $manifest;
+	}
+
+	/** @return array<string,true> */
+	public static function activate_modules(string $dir, compilation_session $session): array
+	{
+		return Sdk_Modules::activate($dir, $session, self::interface_data($dir)['modules'] ?? []);
 	}
 
 	/** Stable include paths allow implementation-only generations to relink existing objects. */

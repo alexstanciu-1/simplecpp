@@ -28,7 +28,10 @@ final class Library_Build
 		if ($sdk !== null) {
 			$application = $session->type_availability->library === null;
 			$allowed = [$session->entry->name=>true] + $session->library_providers;
-			if ($application) $allowed['runtime'] = true;
+			if ($application) {
+				$allowed['runtime'] = true;
+				$allowed += Installed_Sdk::activate_modules($sdk, $session);
+			}
 			if ($session->native_abi || $session->entry->artifacts || array_diff_key($session->modules, $allowed)
 				|| ($application && ($session->modules['runtime']->root ?? null) !== $sdk)) {
 				throw new \RuntimeException('Incompatible SDK dependency closure');
@@ -132,7 +135,7 @@ final class Library_Build
 	}
 
 	/** @param array<string,string> $objects @param list<string> $support */
-	private function archive(string $dir, array $objects, array $support /** list<string> */ = []): bool
+	public function archive(string $dir, array $objects, array $support /** list<string> */ = []): bool
 	{
 		$config = $this->config;
 		$cxx = Native_Build::executable($config->cxx);

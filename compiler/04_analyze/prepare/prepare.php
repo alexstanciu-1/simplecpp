@@ -4514,16 +4514,16 @@ final class Preparation
 			if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
 			$runtime = $file->type_availability->imported($key)
 				?? $file->type_availability->runtime_function($file->runtime_function_key($call->name, $key), $file->source()->flavor);
-			if ($runtime !== null && $class !== null && $file->type_availability->allows($runtime instanceof inferred_runtime_factory ? null : $runtime->required_module)) {
+			if ($runtime !== null && $class !== null && $file->type_availability->allows_call($runtime)) {
 				$this->ambiguous_construction($call);
 			}
 			if ($runtime !== null && $class === null) {
 				if ($call->generic_arguments !== [] && !$runtime instanceof json_decoder_contract) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic function: ' . $call->name);
 				}
-				if (!($runtime instanceof inferred_runtime_factory) && !$file->type_availability->allows($runtime->required_module)) {
+				if (!($runtime instanceof inferred_runtime_factory) && !$file->type_availability->allows_call($runtime)) {
 					throw new diagnostic($call->source(), $call->byte_start(),
-						'Function ' . $call->name . ' requires module ' . $runtime->required_module);
+						$file->type_availability->unavailable_call($call->name, $runtime));
 				}
 				if ($runtime instanceof collection_fill_factory) {
 					if ($call instanceof ast_named_call) throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);

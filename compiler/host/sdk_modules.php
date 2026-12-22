@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Partial native providers use ordinary module activation and the compiler's existing call bindings. */
+final class Sdk_Modules
+{
+	/** @param list<string> $keys @return array<string,array> */
+	public static function profile(string $alias, array $keys): array
+	{
+		if (!$keys || !preg_match('/^[a-z][a-z0-9_]*$/D', $alias)) throw new \RuntimeException('Invalid SDK module name or profile');
+		$bindings = [];
+		foreach ($keys as $key) {
+			$binding = is_string($key) ? runtime_functions::resolve($key) : null;
+			if (!$binding instanceof runtime_function || $binding->required_module !== "runtime-$alias" || $binding->receiver_method) {
+				throw new \RuntimeException("Incompatible SDK module binding for $alias");
+			}
+			$bindings[$key] = $binding->physical_signature();
+		}
+		return $bindings;
+	}
+
+	/** @param array<string,array> $modules @return list<string> */
+	public static function files(array $modules): array
+	{
+		$files = [];
+		foreach ($modules as $alias => $profile) {
+			if (!is_string($alias) || !is_array($profile) || self::profile($alias, array_keys($profile)) !== $profile) {
+				throw new \RuntimeException('Incompatible SDK module profile');
+			}
+			$files[] = "$alias.module.json";
+			$files[] = "modules/$alias/provider.a";
+			foreach ($profile as $signature) $files[] = $signature['header'];
+		}
+		return array_values(array_unique($files));
+	}
+
+	/** @return array<string,mixed> */
+	public static function manifest(string $alias): array
+	{
+		return ['name'=>"runtime-$alias", 'type'=>'c++', 'sources'=>[], 'dependencies'=>['runtime'=>new \stdClass()],
+			'artifacts'=>["modules/$alias/provider.a"]];
+	}
+
+	/** @param array<string,array> $modules @return array<string,true> */
+	public static function activate(string $dir, compilation_session $session, array $modules): array
+	{
+		$allowed = [];
+		foreach ($modules as $alias => $profile) {
+			$name = 'runtime-' . $alias;
+			$module = $session->modules[$name] ?? null;
+			if ($module === null) continue;
+			if ($module->manifest !== "$dir/$alias.module.json") {
+				throw new \RuntimeException("Incompatible SDK dependency $name");
+			}
+			$session->type_availability->bind_partial_module($name, $profile);
+			$allowed[$name] = true;
+		}
+		return $allowed;
+	}
+}

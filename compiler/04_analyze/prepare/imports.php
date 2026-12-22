@@ -48,8 +48,8 @@ final class Import_Preparation
 			$key = $kind . ':' . $import->target;
 			if (!isset($traits[$key]) && $symbols->resolve($key) === null) {
 				$function = $kind === 'func' ? ($file->type_availability->imported($key) ?? $file->type_availability->runtime_function($key, $file->source()->flavor)) : null;
-				if ($function instanceof runtime_function && !$file->type_availability->allows($function->required_module)) {
-					return 'Function ' . $function->name() . ' requires module ' . $function->required_module;
+				if ($function instanceof runtime_function && !$file->type_availability->allows_call($function)) {
+					return $file->type_availability->unavailable_call($function->name(), $function);
 				}
 				$runtime = match ($kind) {
 					'func' => $function !== null,

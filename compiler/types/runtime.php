@@ -76,6 +76,18 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	}
 
 	/** METHODS */
+	/** Qualified SDK aliases must agree on native argument passing as well as the symbol.
+	 * @return array<string,mixed>
+	 */
+	public function physical_signature(): array
+	{
+		$inputs = [];
+		foreach ($this->parameters as $slot => $type) {
+			$inputs[] = [$type->name, $this->is_reference($slot), $this->is_const_reference($slot)];
+		}
+		return ['symbol'=>$this->symbol, 'header'=>$this->header, 'inputs'=>$inputs, 'result'=>$this->result->name];
+	}
+
 	public function is_reference(int $index /** uint32 */): bool
 	{
 		return ($this->reference_mask & (1 << $index)) !== 0;

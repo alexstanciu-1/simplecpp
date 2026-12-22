@@ -121,12 +121,14 @@ class Client:
                                                 sdk=dict(root=str(pkg.parent), sha256=pkg.name))))
         self.base = base
 
-    def build(self, label, source, alias=False, error=None, suffix='phs'):
+    def build(self, label, source, alias=False, error=None, suffix='phs', modules=()):
         out = self.base / f'{self.name}-{label}'
         entry = 'main.' + suffix
         manifest = dict(name='app', general_api=True, sources=[entry])
         if alias:
             manifest['dependencies'] = dict(collections=dict(path=os.path.relpath(self.pkg / 'collections', self.app)))
+        if modules:
+            manifest.setdefault('dependencies', {})['runtime'] = dict(modules=modules)
         for name, text in [('module.json', json.dumps(manifest)), (entry, source)]:
             file = self.app / name
             if not file.exists() or file.read_text() != text:

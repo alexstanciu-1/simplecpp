@@ -31,6 +31,9 @@ final class type_availability
 	/** @var bool[] Native owning membership index; no module or session references. */
 	private array $modules /** array<string,bool> */;
 
+	/** @var array<string,array<string,array>> Activated SDK subsets, indexed by native symbol. */
+	private array $partial_modules = [];
+
 	/** CONSTRUCTOR */
 	/** @param string[] $modules */
 	public function __construct(array $modules /** list<string> */ = [], public private(set) bool $general_api = false)
@@ -92,10 +95,32 @@ final class type_availability
 		return $copy;
 	}
 
+	/** @param array<string,array> $profile Validated leaves, with no implicit type or constant grants. */
+	public function bind_partial_module(string $name, array $profile): void
+	{
+		if (!$this->allows($name) || !$profile) throw new \LogicException('Expected an activated SDK module');
+		foreach ($profile as $signature) $this->partial_modules[$name][$signature['symbol']] = $signature;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $name, $profile], JSON_THROW_ON_ERROR));
+	}
+
+	public function allows_call(published_runtime_call|inferred_runtime_factory $call): bool
+	{
+		if ($call instanceof inferred_runtime_factory || $this->allows($call->required_module)) return true;
+		return $call instanceof runtime_function
+			&& ($this->partial_modules[$call->required_module][$call->symbol] ?? null) === $call->physical_signature();
+	}
+
+	public function unavailable_call(string $name, published_runtime_call $call): string
+	{
+		$module = $call->required_module;
+		return isset($this->partial_modules[$module]) ? "Function $name is not published by installed module $module"
+			: "Function $name requires module $module";
+	}
+
 	/** Null denotes an always-available export. */
 	public function allows(?string $module): bool
 	{
-		return $module === null || isset($this->modules[$module]);
+		return $module === null || (isset($this->modules[$module]) && !isset($this->partial_modules[$module]));
 	}
 
 	/** Resolve authored names before unqualified builtins. */
