@@ -402,7 +402,7 @@ final class scalar_signature
 		foreach ($template->parameters as $i => $parameter) {
 			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $fn->parameters[$i]->type_def();
-			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && !generic_call_binding::buffer_record($type))
+			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && !Element_Provider::composed_record($type))
 				$physical->input_members[$i] = current($type->declaration->fields)->short_name;
 		}
 		$this->projected = $physical;
@@ -431,7 +431,7 @@ final class scalar_signature
 		}
 		foreach ($plan->inputs as $index => $slot) {
 			$input = $binding->parameter_type($index);
-			if (!$plan->storage_only && $input instanceof record_type_definition && Lowered_Declarations::managed_record($input) && !generic_call_binding::buffer_record($input))
+			if (!$plan->storage_only && $input instanceof record_type_definition && Lowered_Declarations::managed_record($input) && !Element_Provider::composed_record($input))
 				$this->input_members[$index] = current($input->declaration->fields)->short_name;
 		}
 		foreach ($plan->callbacks as $index => $borrow) {
@@ -502,7 +502,7 @@ final class scalar_signature
 		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return $kind;
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return $owner->value;
 		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
-			if ($this->shared->storage_only || generic_call_binding::buffer_record($type)) {
+			if ($this->shared->storage_only || Element_Provider::composed_record($type)) {
 				$kind = 'r_' . Lowered_Declarations::symbol($type->declaration->name());
 				if ($result) {
 					$this->managed_output = true;

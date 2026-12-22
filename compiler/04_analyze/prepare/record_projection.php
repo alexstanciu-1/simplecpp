@@ -227,8 +227,7 @@ final class record_projection
 				if (!generic_call_binding::table_policy($type)) return false;
 			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::equality) {
 				if (!generic_call_binding::equality_provider($type)) return false;
-			} elseif (!generic_call_binding::element_provider($type) && !generic_call_binding::buffer_record($type)
-				&& !(isset($this->providers["layout$slot"]) && generic_call_binding::buffer_provider($type))) return false;
+			} elseif (!Element_Provider::projected($type, isset($this->providers["layout$slot"]))) return false;
 		}
 		foreach ($this->vectors as $i => $slot) {
 			if (is_string($i) && str_contains($i, '/')) {
@@ -236,7 +235,7 @@ final class record_projection
 				$type = self::input($header, (int)$parameter)->declaration->fields[$field]->type_def();
 			} else $type = self::input($header, $i);
 			if (!vector_storage_kind::of($type)) return false;
-			if ($type instanceof buffer_type_definition && generic_call_binding::buffer_record($type->element_type)) continue;
+			if ($type instanceof buffer_type_definition && Element_Provider::composed_record($type->element_type)) continue;
 			if (!generic_call_binding::vector_operations($type->element_type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}
 		return true;

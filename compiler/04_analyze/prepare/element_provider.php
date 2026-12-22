@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Physical evidence after semantic admission. A value can travel through an
+ * address without fitting fixed scratch or supporting range relocation.
+ */
+final class Element_Provider
+{
+	/** STATIC METHODS */
+	public static function value(type_definition $type, bool $addressable): bool
+	{
+		return self::fixed_slot($type) || ($addressable && self::extended($type));
+	}
+
+	/** A record method may also carry an independent range projection. */
+	public static function projected(type_definition $type, bool $layout): bool
+	{
+		return $layout ? self::range($type) : (self::fixed_slot($type) || self::composed_record($type));
+	}
+
+	/** Descriptor-sized scratch and member-wise copy are available for immutable record transport. */
+	private static function extended(type_definition $type): bool
+	{
+		return Generic_Capabilities::supports_element($type) && ($type instanceof record_type_definition
+			|| $type instanceof hash_type_definition || $type instanceof vector_type_definition
+			|| ($type instanceof nullable_type_definition && ($type->payload_type instanceof vector_type_definition || $type->payload_type instanceof hash_type_definition))
+			|| $type instanceof nullable_record_type_definition || $type instanceof native_field_value
+			|| $type instanceof owned_callable_type || $type->integer_value_bits() === 64
+			|| ($type instanceof nullable_type_definition && $type->operand_payload()->scalar_kind() === value_kind::string));
+	}
+
+	/** Qualify independent, addressable storage bounded by the current scratch convention. */
+	public static function fixed_slot(type_definition $type): bool
+	{
+		if ($type instanceof generic_parameter_type || $type === type_bool::instance() || generic_call_binding::storage_provider($type) !== null) return true;
+		if ($type instanceof native_module_value) {
+			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
+			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
+				&& $profile['size'] <= shared_generic_plan::SLOT_BYTES && $profile['alignment'] <= 8;
+		}
+		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
+		if ($type instanceof nullable_type_definition) {
+			$payload = $type->operand_payload();
+			return $payload === type_bool::instance() || type_registry::is_numeric_scalar($payload);
+		}
+		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
+			&& !$owner->payload->exception_descendant();
+		if (!$type instanceof record_type_definition || $type->base() || $type->declaration->is_restricted_union
+			|| $type->declaration instanceof ast_payload_enum_declaration || $type->declaration->method('__destruct')) return false;
+		$fields = $type->declaration->fields;
+		if (count($fields) === 1 && current($fields)->type_def() === type_string::instance()) return true;
+		return count($fields) > 0 && count($fields) <= 3 && array_all($fields, static fn($f): bool =>
+			$f->type_def() === type_bool::instance() || type_registry::is_numeric_scalar($f->type_def()));
+	}
+
+	/** Check the physical boundary after semantic eligibility, including deferred record fields. */
+	public static function require_range(type_definition $element, ast_type_reference $site): void
+	{
+		$extent = $site->next_sibling;
+		if ($extent instanceof ast_extent_literal && $extent->extent > 0) {
+			$owner = $element->buffer_type(($extent->next_sibling?->extent ?? 32) === 64, $extent->extent);
+			if ($owner->storage_bound() > Generic_Capabilities::FRAME_BYTES)
+				throw new diagnostic($site->source(), $site->byte_start(), 'Inline buffer exceeds local storage budget');
+		}
+		if (Generic_Policy::compact_buffers() && !self::range($element))
+			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
+	}
+
+	/** Qualify field operations separately from the fixed-size generic scratch ABI. */
+	public static function composed_record(type_definition $type): bool
+	{
+		if (!Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
+			|| !$type->supports_inline_layout() || $type->polymorphic() || $type->base() || !$type->declaration->fields
+			|| $type->declaration->is_restricted_union || $type->declaration instanceof ast_payload_enum_declaration
+			|| $type->declaration->method('__destruct') || !Generic_Capabilities::supports_element($type)) return false;
+		foreach ($type->declaration->fields as $field) {
+			$t = $field->type_def();
+			if ($t instanceof buffer_type_definition) {
+				if (!self::range($t->element_type)) return false;
+			} elseif ($t instanceof record_type_definition) {
+				if (!self::composed_record($t)) return false;
+			} elseif (!self::range($t)) return false;
+		}
+		return true;
+	}
+
+	/** A compact owner needs a complete element lifetime independent of its own address. */
+	public static function range(type_definition $type): bool
+	{
+		if (generic_call_binding::collection($type) || $type instanceof native_module_value) return false;
+		if (self::composed_record($type)) return true;
+		if ($type instanceof nullable_type_definition) {
+			if (!$type->supports_collection_copy()) return false;
+			if ($type->operand_payload()->scalar_kind() === value_kind::string) return true;
+		}
+		return self::fixed_slot($type);
+	}
+}

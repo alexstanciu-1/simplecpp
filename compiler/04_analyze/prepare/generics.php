@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/element_provider.php';
+
 /** Symbolic element with only the operations promised by its binder. */
 final class generic_parameter_type extends type_definition
 {
@@ -194,7 +196,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		}
 		if ($type instanceof buffer_type_definition) {
 			$element = $this->substitute($binders, $type->element_type, $symbols, $dependencies);
-			if (!$element || (Generic_Policy::compact_buffers() && !self::buffer_provider($element))) return null;
+			if (!$element || (Generic_Policy::compact_buffers() && !Element_Provider::range($element))) return null;
 			$owner = $element->buffer_type($type->wide, $type->inline);
 			return $owner->storage_bound() <= Generic_Capabilities::FRAME_BYTES ? $owner : null;
 		}
@@ -237,7 +239,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (!$plan->record && $plan->equality && self::equality_provider($this->generic_arguments[$plan->result]) === null) return false;
 		if (!$plan->whole || !$plan->shapes) {
 			if ($plan->collection === 'hash' && !self::table_policy($this->parameters[0])) return false;
-			if ($plan->collection === 'rows') return self::element_provider($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
+			if ($plan->collection === 'rows') return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
 				if (!vector_storage_kind::of($this->parameters[0])
@@ -245,8 +247,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 						? $this->parameters[0]->element_type : $this->generic_arguments[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
 			}
-			return array_all($this->generic_arguments, static fn($type) => self::element_provider($type)
-				|| ($plan->storage_only && self::extended_provider($type)));
+			return array_all($this->generic_arguments, static fn($type) => Element_Provider::value($type, $plan->storage_only));
 		}
 		// A borrowed container can copy its retained storage without exposing any element.
 		if (!self::collection($this->output) && array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;
@@ -306,9 +307,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
 		$reference = $unified && Element_Contract::has_destination($fn);
 		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def() === type_void::instance()) || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
-			&& (array_all($arguments, static fn($type) => self::element_provider($type) || self::extended_provider($type))
+			&& (array_all($arguments, static fn($type) => Element_Provider::value($type, true))
 				|| ($collection instanceof buffer_type_definition && Generic_Policy::compact_buffers()
-					&& array_all($arguments, self::buffer_provider(...))));
+					&& array_all($arguments, Element_Provider::range(...))));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && $receiver instanceof vector_type_definition && $receiver->element_type === $binders[0];
 		// Header observations borrow the receiver. Its element never crosses the call boundary.
@@ -353,7 +354,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->value_type) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
-		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && self::extended_provider($output))) return null;
+		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::value($output, true))) return null;
 		$binding->output = $output;
 		return $binding;
 	}
@@ -406,84 +407,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type->value_type === type_registry::integer() && Resolved_Value::storage_mode($type->key_type) === value_storage_mode::shared) return 'hash_owner';
 		if (!($layout = generic_collection_layout::of($type) ?? $type->normalized_word_table())) return null;
 		return $layout === generic_collection_layout::hash_vector ? $layout->value : substr($layout->cpp(), strlen('scpp::'));
-	}
-
-	/** Descriptor-sized scratch and member-wise copy are available for immutable record transport. */
-	private static function extended_provider(type_definition $type): bool
-	{
-		return Generic_Capabilities::supports_element($type) && ($type instanceof record_type_definition
-			|| $type instanceof hash_type_definition || $type instanceof vector_type_definition
-			|| ($type instanceof nullable_type_definition && ($type->payload_type instanceof vector_type_definition || $type->payload_type instanceof hash_type_definition))
-			|| $type instanceof nullable_record_type_definition || $type instanceof native_field_value
-			|| $type instanceof owned_callable_type || $type->integer_value_bits() === 64
-			|| ($type instanceof nullable_type_definition && $type->operand_payload()->scalar_kind() === value_kind::string));
-	}
-
-	/** Qualify independent, addressable storage bounded by the current scratch convention. */
-	public static function element_provider(type_definition $type): bool
-	{
-		if ($type instanceof generic_parameter_type || $type === type_bool::instance() || self::storage_provider($type) !== null) return true;
-		if ($type instanceof native_module_value) {
-			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
-			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
-				&& $profile['size'] <= shared_generic_plan::SLOT_BYTES && $profile['alignment'] <= 8;
-		}
-		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
-		if ($type instanceof nullable_type_definition) {
-			$payload = $type->operand_payload();
-			return $payload === type_bool::instance() || type_registry::is_numeric_scalar($payload);
-		}
-		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
-			&& !$owner->payload->exception_descendant();
-		if (!$type instanceof record_type_definition || $type->base() || $type->declaration->is_restricted_union
-			|| $type->declaration instanceof ast_payload_enum_declaration || $type->declaration->method('__destruct')) return false;
-		$fields = $type->declaration->fields;
-		if (count($fields) === 1 && current($fields)->type_def() === type_string::instance()) return true;
-		return count($fields) > 0 && count($fields) <= 3 && array_all($fields, static fn($f): bool =>
-			$f->type_def() === type_bool::instance() || type_registry::is_numeric_scalar($f->type_def()));
-	}
-
-	/** Check the physical boundary after semantic eligibility, including deferred record fields. */
-	public static function require_buffer_provider(type_definition $element, ast_type_reference $site): void
-	{
-		$extent = $site->next_sibling;
-		if ($extent instanceof ast_extent_literal && $extent->extent > 0) {
-			$owner = $element->buffer_type(($extent->next_sibling?->extent ?? 32) === 64, $extent->extent);
-			if ($owner->storage_bound() > Generic_Capabilities::FRAME_BYTES)
-				throw new diagnostic($site->source(), $site->byte_start(), 'Inline buffer exceeds local storage budget');
-		}
-		if (Generic_Policy::compact_buffers() && !self::buffer_provider($element))
-			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
-	}
-
-	/** Qualify field operations separately from the fixed-size generic scratch ABI. */
-	public static function buffer_record(type_definition $type): bool
-	{
-		if (!Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
-			|| !$type->supports_inline_layout() || $type->polymorphic() || $type->base() || !$type->declaration->fields
-			|| $type->declaration->is_restricted_union || $type->declaration instanceof ast_payload_enum_declaration
-			|| $type->declaration->method('__destruct') || !Generic_Capabilities::supports_element($type)) return false;
-		foreach ($type->declaration->fields as $field) {
-			$t = $field->type_def();
-			if ($t instanceof buffer_type_definition) {
-				if (!self::buffer_provider($t->element_type)) return false;
-			} elseif ($t instanceof record_type_definition) {
-				if (!self::buffer_record($t)) return false;
-			} elseif (!self::buffer_provider($t)) return false;
-		}
-		return true;
-	}
-
-	/** A compact owner needs a complete element lifetime independent of its own address. */
-	public static function buffer_provider(type_definition $type): bool
-	{
-		if (self::collection($type) || $type instanceof native_module_value) return false;
-		if (self::buffer_record($type)) return true;
-		if ($type instanceof nullable_type_definition) {
-			if (!$type->supports_collection_copy()) return false;
-			if ($type->operand_payload()->scalar_kind() === value_kind::string) return true;
-		}
-		return self::element_provider($type);
 	}
 
 	public static function collection(type_definition $type): bool

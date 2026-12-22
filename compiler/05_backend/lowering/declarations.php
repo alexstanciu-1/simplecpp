@@ -768,7 +768,7 @@ final class Lowered_Declarations
 				if (($record->kind !== record_kind::class_type && !$managed) || ($field->initializer !== null && !($field->initializer instanceof ast_collection_expression && !$field->initializer->elements))) Scalar_Lowering::unsupported($field);
 				$element = $t->element_type;
 				if ($element instanceof record_type_definition) {
-					if ($element->declaration->kind !== record_kind::structure) Scalar_Lowering::unsupported($field);
+					if ($element->declaration->kind !== record_kind::structure && !($t instanceof buffer_type_definition && Element_Provider::composed_record($element))) Scalar_Lowering::unsupported($field);
 					$nested = $this->collect_layout($element, $layouts);
 					if ($t instanceof buffer_type_definition) $nested->require_range($layouts);
 					if (!($t instanceof buffer_type_definition && $nested->composed_range) && $nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
@@ -832,7 +832,7 @@ final class Lowered_Declarations
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
 			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup,
-			composed_range: $managed && generic_call_binding::buffer_record($type));
+			composed_range: $managed && Element_Provider::composed_record($type));
 	}
 
 	/** STATIC METHODS */

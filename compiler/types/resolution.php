@@ -445,12 +445,11 @@ final class Type_Resolution
 			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
 		if ($family === 'buffer') {
-			$element = $element->default_type();
 			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
 				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true));
 			} else {
 				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
-				generic_call_binding::require_buffer_provider($element, $child);
+				Element_Provider::require_range($element, $child);
 			}
 			return $element->buffer_type($wide, $inline);
 		}
