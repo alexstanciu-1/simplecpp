@@ -95,3 +95,10 @@ source or architectural decision separately and continue other work.
   all four installed combinations with ASan, UBSan and incremental recovery.
   The same run passed stream tests, JSON documents and scalar encoders. The
   production flag-dependent and named variants need separate admission tests.
+* Flagged numbered captures share the production PCRE2 visitor and generated
+  binding plan. Twelve additional overload signatures cover single captures,
+  matrices and both fixed orders for three cell representations. Offset split
+  is a separate producer. All four SDK pairs passed the module suite with
+  sanitizers. The expanded production compiler_regex_native test passed after
+  moving the typed visitor. Byte positions, missing and empty cells, negative
+  start, invalid patterns, retained snapshots and long captures are exercised.

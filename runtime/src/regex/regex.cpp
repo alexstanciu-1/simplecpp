@@ -1,5 +1,6 @@
 #include "regex_provider.hpp"
 #include "rows.inc"
+#include "typed_captures.inc"
 
 namespace scpp::regex {
 result_or_false_vector_string match(const string& pattern, const string& subject, int64 offset) {
@@ -167,9 +168,6 @@ result_or_false_vector_string split(const string& pattern, const string& subject
 
 namespace scpp::regex {
 namespace {
-constexpr int capture_offsets = 256;
-constexpr int unmatched_as_null = 512;
-constexpr int capture_modifiers = capture_offsets | unmatched_as_null;
 result_or_false_int64 flagged_mixed_matches(const string&, const string&, mixed&, int64, int64, bool);
 }
 }
@@ -307,7 +305,6 @@ result_or_false_mixed preg_filter(const string& pattern, const string& replaceme
 }
 
 namespace {
-string capture_key(int64 number) { return owned(std::to_string(number)); }
 const string& capture_key(const string& name) { return name; }
 
 hash_string_string named_row(const capture_pattern& compiled, std::string_view text, int count) {
@@ -378,22 +375,6 @@ result_or_false_int64 preg_match_all_numbered(const string& pattern, const strin
 }
 
 namespace {
-// PCRE2 lists names alphabetically. PHP visits each name immediately before its group number.
-std::vector<string> names_by_group(const capture_pattern& compiled) {
-    uint32_t groups = 0, names = 0, stride = 0;
-    PCRE2_SPTR table = nullptr;
-    pcre2_pattern_info(compiled.code.get(), PCRE2_INFO_CAPTURECOUNT, &groups);
-    pcre2_pattern_info(compiled.code.get(), PCRE2_INFO_NAMECOUNT, &names);
-    pcre2_pattern_info(compiled.code.get(), PCRE2_INFO_NAMEENTRYSIZE, &stride);
-    pcre2_pattern_info(compiled.code.get(), PCRE2_INFO_NAMETABLE, &table);
-    std::vector<string> result(groups + 1);
-    for (uint32_t i = 0; i < names; ++i) {
-        const auto* entry = table + i * stride;
-        result[entry[0] * 256 + entry[1]] = string{reinterpret_cast<const char*>(entry + 2)};
-    }
-    return result;
-}
-
 #include "capture_modes.hpp"
 
 template<class Output, class Store>

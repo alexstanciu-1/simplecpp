@@ -1,7 +1,12 @@
 #include "string_list.hpp"
+#include <regex/typed_captures.inc>
 
 namespace {
 const scpp::string& input_text(const void* ptr) { return *static_cast<const scpp::string*>(ptr); }
+void publish_match_count(void* present, void* payload, const scpp::result_or_false_int64& result) {
+    *static_cast<scpp::int64*>(payload) = result.has_value() ? result.value() : 0;
+    *static_cast<scpp::int64*>(present) = result.has_value();
+}
 }
 
 extern "C" void scpp_regex_match(void* present, void* output, void*, const void* pattern, const void* subject,
@@ -37,8 +42,7 @@ extern "C" void scpp_regex_capture(void* present, void* payload, const void* pat
     const auto hit = scpp::regex::capture_numbered(input_text(pattern), input_text(subject), flags, offset, row);
     // Invalid flags throw before replacement. An invalid pattern writes an empty list and returns false.
     row.replace(output);
-    *static_cast<scpp::int64*>(payload) = hit.has_value() ? hit.value() : 0;
-    *static_cast<scpp::int64*>(present) = hit.has_value();
+    publish_match_count(present, payload, hit);
 }
 
 namespace {
@@ -55,7 +59,13 @@ public:
     }
     capture_table(const capture_table&) = delete;
     ~capture_table() { scpp_ir::buffer_drop(layout, rows); }
-    void append(scpp::sdk_detail::string_rows row) {
+    capture_table fresh() const { return capture_table(&layout); }
+    capture_table& operator=(capture_table&& other) {
+        if (&layout != &other.layout) scpp_ir::buffer_failure(3);
+        scpp_ir::buffer_replace(layout, rows, other.rows);
+        return *this;
+    }
+    void append(auto row) {
         if (rows.live == rows.limit) {
             if (rows.live == UINT32_MAX) scpp_ir::buffer_failure(3);
             scpp_ir::buffer_grow(layout, rows, std::min<uint64_t>(UINT32_MAX, uint64_t(rows.live) * 2 + 1));
@@ -95,6 +105,5 @@ extern "C" void scpp_regex_matrix(void* present, void* payload, const void* patt
     auto result = scpp::regex::numbered_matrix<scpp::sdk_detail::string_rows>(input_text(pattern), input_text(subject),
         offset, flags == 2 ? scpp::regex::matrix_order::rows : scpp::regex::matrix_order::declared_columns, rows);
     rows.publish(output, result.has_value());
-    *static_cast<scpp::int64*>(payload) = result.has_value() ? result.value() : 0;
-    *static_cast<scpp::int64*>(present) = result.has_value();
+    publish_match_count(present, payload, result);
 }

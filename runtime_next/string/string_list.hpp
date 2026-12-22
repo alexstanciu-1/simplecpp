@@ -26,13 +26,14 @@ public:
 };
 
 // Build an independent prefix so a failed scan never leaks a partial row.
-class string_rows {
-    scpp_ir::buffer_owner<string> staged;
+template<class Cell>
+class staged_rows {
+    scpp_ir::buffer_owner<Cell> staged;
 public:
     int64 size() const noexcept { return staged.live; }
     scpp_ir::buffer_header& storage() noexcept { return staged; }
     void reserve(uint64_t count) { scpp_ir::buffer_grow(staged.layout, staged, count); }
-    void append(string value) {
+    void append(Cell value) {
         if (staged.live == staged.limit) {
             if (staged.live == UINT32_MAX) scpp_ir::buffer_failure(3);
             reserve(std::min<uint64_t>(UINT32_MAX, uint64_t(staged.live) * 2 + 1));
@@ -47,4 +48,5 @@ public:
         *static_cast<int64*>(present) = success;
     }
 };
+using string_rows = staged_rows<string>;
 }

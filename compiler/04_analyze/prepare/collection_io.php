@@ -63,10 +63,15 @@ enum collection_abi
 					default => throw new \RuntimeException('Unknown nested match producer'),
 				};
 			}
+			if ($fn->name() === 'preg_split_offsets' && $rows instanceof vector_type_definition && $result->family === 'result_or_false'
+				&& $params === [$text, $text, $integer, $integer] && $fn->required_parameters === 2) return self::split_rows;
 			$rows = $params[2] ?? null;
 			if ($result === type_result_or_false_int64::instance() && $fn->required_parameters === 3 && $fn->is_reference(2)
-				&& $rows instanceof vector_type_definition && $rows->element_type === $vector && $params[0] === $text && $params[1] === $text) {
-				if (array_slice($params, 3) === [$integer, $integer]) return self::capture_matrix;
+				&& $rows instanceof vector_type_definition && $params[0] === $text && $params[1] === $text) {
+				if (array_slice($params, 3) === [$integer, $integer]) {
+					return $rows->element_type instanceof vector_type_definition ? self::capture_matrix : self::capture_row;
+				}
+				if (!$rows->element_type instanceof vector_type_definition) throw new \RuntimeException('Expected nested capture output');
 				if (array_slice($params, 3) === [$integer]) return match ($fn->name()) {
 					'preg_match_all_set_order' => self::capture_rows,
 					'preg_match_all_pattern_order' => self::capture_columns,
@@ -74,9 +79,6 @@ enum collection_abi
 				};
 			}
 		}
-		if ($fn->required_module === 'runtime-regex' && $result === type_result_or_false_int64::instance()
-			&& $fn->required_parameters === 3 && $fn->is_reference(2)
-			&& $params === [$text, $text, $vector, type_int64::instance(), type_int64::instance()]) return self::capture_row;
 		if ($fn->required_module === 'runtime-regex' && $result->result_protocol()?->payload_type === $vector
 			&& $result->family === 'result_or_false') {
 			$integer = type_int64::instance();

@@ -59,6 +59,11 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             $unit .= "#include <$header>\n";
         }
         $extra = '';
+        $bindings = '';
+        if ($alias === 'regex') {
+            $bindings = sdk_regex_bindings($root, $bridges[$alias]);
+            if ($bindings !== '') $unit .= "#include <scpp/regex/flag_types.hpp>\n";
+        }
         if (isset($bridges[$alias])) {
             $native += $bridges[$alias];
             $profile += Sdk_Modules::profile($alias, array_keys($bridges[$alias]));
@@ -66,7 +71,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         }
         $work = "$dir/modules/$alias";
         if (!is_dir($work)) mkdir($work, 0777, true);
-        Library_Build::write("$work/provider.cpp", $unit . "#include <$source>\n" . $extra);
+        Library_Build::write("$work/provider.cpp", $unit . "#include <$source>\n" . $extra . $bindings);
         $objects = ['provider.o'=>'provider.cpp'];
         if ($alias === 'filesystem') {
             [$plan] = sdk_runtime_plan($root);
@@ -85,6 +90,10 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         if ($alias === 'regex') {
             $profile += Sdk_Modules::profile($alias, publish_regex_cells($dir, $root));
             $profile += Sdk_Modules::profile($alias, ['constant:const:PREG_SET_ORDER', 'constant:const:PREG_PATTERN_ORDER', 'constant:const:PREG_SPLIT_NO_EMPTY', 'constant:const:PREG_SPLIT_DELIM_CAPTURE']);
+            if ($bindings !== '') {
+                $profile += Sdk_Modules::profile($alias, ['constant:const:PREG_OFFSET_CAPTURE',
+                    'constant:const:PREG_UNMATCHED_AS_NULL', 'constant:const:PREG_SPLIT_OFFSET_CAPTURE']);
+            }
             $objects['graphemes.o'] = "$root/runtime/src/regex/graphemes.cpp";
             $dependency = Sdk_Modules::PCRE2;
             if (!is_dir(dirname("$dir/$dependency"))) mkdir(dirname("$dir/$dependency"), 0777, true);

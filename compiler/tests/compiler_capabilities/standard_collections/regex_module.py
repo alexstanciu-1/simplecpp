@@ -49,23 +49,14 @@ def exercise_regex(client, sanitized, generated):
 
     client.build('regex', 'regex_match_named("/x/", "x");', modules=REGEX,
                  error='not published by installed module runtime-regex')
-    cells = Path(__file__).with_name('regex_cells.phs').read_text()
-    client.build('regex-cells', cells, error='requires module runtime-regex')
-    result, _, cell_links = check('regex-cells', cells, 'cells')
-    if sanitized:
-        client.sanitize(result, cell_links, sanitized, 'cells')
-    rows, _, row_links = check('regex-rows', Path(__file__).with_name('regex_rows.phs').read_text(), 'ok')
-    if sanitized:
-        client.sanitize(rows, row_links, sanitized, 'ok')
-    rendered, _, links = check('overloads', Path(__file__).with_name('regex_overloads.phs').read_text(), 'ok')
-    if sanitized:
-        client.sanitize(rendered, links, sanitized, 'ok')
-    captures, _, links = check('outputs', Path(__file__).with_name('regex_outputs.phs').read_text(), 'ok')
-    if sanitized:
-        client.sanitize(captures, links, sanitized, 'ok')
-    nested, _, links = check('nested', Path(__file__).with_name('regex_nested.phs').read_text(), 'ok')
-    if sanitized:
-        client.sanitize(nested, links, sanitized, 'ok')
+    for name in ('cells', 'rows', 'overloads', 'outputs', 'nested', 'flagged'):
+        source = Path(__file__).with_name(f'regex_{name}.phs').read_text()
+        expected = 'cells' if name == 'cells' else 'ok'
+        if name == 'cells':
+            client.build('regex-cells', source, error='requires module runtime-regex')
+        compiled, _, links = check(f'regex-{name}', source, expected)
+        if sanitized:
+            client.sanitize(compiled, links, sanitized, expected)
     for omitted in [
         '$row hash<string,string>=[];preg_match("/a/","a",$row);',
         '$rows vector<hash<string,string>>=[];preg_match_all("/a/","a",$rows);',
