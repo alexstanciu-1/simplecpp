@@ -34,10 +34,6 @@ extern "C" void scpp_destructor_call(void (*body)(void*), void* receiver) noexce
     body(receiver);
 }
 
-extern "C" void scpp_cleanup_echo(const char* bytes, size_t size) noexcept {
-    scpp::echo_bytes(bytes, size);
-}
-
 extern "C" [[noreturn]] void scpp_cleanup_throw(const char* message, int64_t size, int64_t line, const char* file) {
     scpp::throw_exception(scpp::make_exception(scpp::string{message, size}, line, file));
 }

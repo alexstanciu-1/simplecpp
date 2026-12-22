@@ -41,7 +41,7 @@ final class Installed_Sdk
 	}
 
 	/** @param array<string,array> $modules @return list<string> */
-	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = [], bool $text = false, bool $tasks = false): array
+	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = [], bool $text = false, bool $tasks = false, bool $cli = false): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
@@ -50,6 +50,8 @@ final class Installed_Sdk
 		if ($collections && $views) array_push($files, 'scpp/str/checked_byte_view.hpp', 'scpp/str/string_byte_slice.hpp');
 		if ($collections && $text) array_push($files, 'scpp/carriers/result_or_false_int64.hpp', ...Sdk_Text::HEADERS);
 		if ($collections && $tasks) foreach (self::TASK_HEADERS as $name) $files[] = 'scpp/' . $name;
+		if ($cli) $files[] = 'scpp/cli/argument_count.hpp';
+		if ($cli && $collections) $files[] = 'scpp/cli/environment.hpp';
 		if ($optimization) $files[] = 'optimization.json';
 		return [...$files, ...Sdk_Modules::files($modules)];
 	}
@@ -77,7 +79,7 @@ final class Installed_Sdk
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
 			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']),
 				isset($api['files']['optimization.json']), isset($api['files']['scpp/str/checked_byte_view.hpp']), $modules,
-				isset($api['files']['scpp/php/string.hpp']), isset($api['files']['scpp/async/frame.hpp']))) {
+				isset($api['files']['scpp/php/string.hpp']), isset($api['files']['scpp/async/frame.hpp']), isset($api['files']['scpp/cli/argument_count.hpp']))) {
 			throw new \RuntimeException('Incompatible string SDK');
 		}
 		foreach ($api['files'] as $name => $hash) {

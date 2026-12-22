@@ -8,15 +8,8 @@
 #include <new>
 #include <stdexcept>
 
-namespace scpp_boot {
-int argument_count = 0;
-char** argument_values = nullptr;
-}
-
 // Terminal boundary for the isolated SDK. No string construction on a failure path.
-int scpp::run_entry_with_exceptions(int (*entry)(), int argc, char** argv) {
-    scpp_boot::argument_count = argc;
-    scpp_boot::argument_values = argv;
+int scpp::run_entry_with_exceptions(int (*entry)()) {
     try { return entry(); }
     catch (const scpp_boot::failure& error) {
         std::fwrite(error.message, 1, error.length, stderr);
