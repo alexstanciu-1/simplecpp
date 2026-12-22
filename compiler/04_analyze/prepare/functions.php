@@ -389,8 +389,8 @@ final class Function_Preparation
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
 				Type_Resolution::require_parameter($parameter_type, $parameter);
-				if ($parameter_type instanceof nullable_record_type_definition && ($parameter->mode !== passing_mode::value || $declaration->is_async)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a synchronous by-value parameter');
+				if ($parameter_type instanceof nullable_record_type_definition && $parameter->mode !== passing_mode::value) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a by-value parameter');
 				}
 				if ($parameter_type instanceof generator_type_definition && ($declaration->is_async || $declaration->returns_reference
 					|| $declaration->parent instanceof ast_method_owner || $is_producer

@@ -520,6 +520,14 @@ final class nullable_record_type_definition extends application_optional_type im
 		return Value_Storage::MANAGED | ($facts & ~(Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::OPTIONAL_ELEMENT));
 	}
 
+	/** Only installed optionals with an owned, published parameter may cross suspension. */
+	public function supports_async_parameter(): bool
+	{
+		$published = Type_Resolution::published_collection($this->payload_type);
+		return $published !== null && Type_Resolution::nullable_value($published)?->supports_async_parameter()
+			&& $this->async_task() !== null;
+	}
+
 	/** Ordinary assignment must handle both possible states of an existing destination. */
 	public function require_write(ast_node $site, bool $clear): void
 	{

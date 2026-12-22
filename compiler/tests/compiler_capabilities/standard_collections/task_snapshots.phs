@@ -1,0 +1,70 @@
+async function replace(vector<string> $names, int $changed): vector<string> {
+    await async_sleep_ms(1);
+    $names[1]=$names[0];
+    $names[]=(string)$changed;
+    return $names;
+}
+function mutate(vector<string> &$values):int {
+    $values[0]="changed";
+    return 17;
+}
+async function labels(hash<int,string> $map): hash<int,string> {
+    await async_sleep_ms(1);
+    $map["b"]=$map["a"]+4;
+    return $map;
+}
+async function checked(vector<int> $input):int {
+    await async_sleep_ms(1);
+    $input[0]=77;
+    throw new Exception("rollback");
+}
+async function maybe(?vector<int> $input):int {
+    await async_sleep_ms(1);
+    if ($input === null) {return -1;}
+    return count($input);
+}
+async function deliver(vector<string> $source):result<vector<string>> {
+    await async_sleep_ms(1);
+    return $source;
+}
+async function flags(vector<bool> $bits):bool {
+    await async_sleep_ms(1);
+    $bits[0]=!$bits[0];
+    return $bits[0];
+}
+async function scale(vector<float> $data):float {
+    await async_sleep_ms(1);
+    $data[0]*=2.0;
+    return $data[0];
+}
+async function parentCalls():int {
+    $v vector<string>=["a name long enough to own a heap allocation","unchanged"];
+    $copy vector<string> = await replace($v,mutate($v));
+    if ($copy[0]!=="a name long enough to own a heap allocation" || $copy[1]!==$copy[0] || $copy[2]!=="17") {return 1;}
+    if ($v[0]!=="changed" || $v[1]!=="unchanged" || count($v)!==2) {return 2;}
+    $map hash<int,string>=["a"=>3];
+    $result hash<int,string> = await labels($map);
+    if (count($map)!==1 || $result["b"]!==7) {return 3;}
+    $items vector<int>=[2];
+    try {
+        $items[0]=await checked($items);
+        return 4;
+    } catch (Exception $failure) {
+        if ($items[0]!==2 || $failure->get_message()!=="rollback") {return 5;}
+    }
+    $some ?vector<int>=[2,3];
+    $none ?vector<int>=null;
+    if (await maybe($some)!==2 || await maybe($none)!==-1) {return 6;}
+    $bits vector<bool>=[true];
+    $data vector<float>=[3.5];
+    if (await flags($bits) || !$bits[0]) {return 10;}
+    if (await scale($data)!==7.0 || $data[0]!==3.5) {return 11;}
+    $response = await deliver($copy);
+    if (take($names,$error) = $response) {
+        if ($names[0]!==$copy[1]) {return 7;}
+    } else {return 8;}
+    return 0;
+}
+if (async_wait(parentCalls())!==0) {return 9;}
+echo "ok";
+return 0;

@@ -1042,10 +1042,19 @@ final class record_type_definition extends inheritable_type_definition implement
 		if (!$this->supports_inline_layout() || $node->is_abstract) return false;
 		$destructor = $node->methods['__destruct'] ?? null;
 		if ($destructor !== null && ($destructor->is_private || $destructor->is_protected)) return false;
+		// An installed collection owns a complete snapshot of its private buffers.
+		// Check the public task contract and every stored element separately.
+		$collection = $this->application?->origin->standard_family !== null;
+		if ($collection && (!Generic_Policy::compact_buffers() || !$this->supports_value_copy()
+			|| Type_Resolution::published_collection($this)?->async_task() === null)) return false;
 		// Layout preparation already checks base destruction and rejects inline cycles.
 		for ($part = $this; $part !== null; $part = $part->base()) {
 			foreach ($part->declaration->fields as $field) {
 				$type = $field->storage_type();
+				if ($collection && $type instanceof buffer_type_definition && !$type->wide && !$type->inline) {
+					if (!$type->element_type->supports_async_parameter()) return false;
+					continue;
+				}
 				// An inline byte array moves with its enclosing record.
 				if (!($type instanceof fixed_array_type) && !$type->supports_async_parameter()) return false;
 			}

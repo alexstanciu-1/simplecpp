@@ -184,3 +184,35 @@ grouped programs with ASan and UBSan, including clean equivalence after a
 multifile edit and recovery after invalid unpack. The eight focused CTests
 passed. Isolated reruns took 2.41 s for interface static methods and 4.30 s
 for the existing native clean test. No test was moved out of the default set.
+
+## Suspended values on the installed provider
+
+The 47-case replay with both providers built on dev002 now gives the same
+SDK stage outcomes on C++ and LLVM. All 16 async and 11 generator probes
+emit. The production probes still fail lowering four generator cases
+(hash indexing, local vector storage, vector count and vector of strings).
+The nine pack probes still agree. Four nullable references and five valid
+worker grants still differ at this checkpoint.
+
+* [Suspended traversal](../../../compiler/tests/compiler_capabilities/standard_collections/suspended_iteration.phs)
+  uses the prepared size, key and item calls, with fresh owned slots for
+  values crossing suspension. It covers nested traversal, shrinking, growth,
+  exceptions, continue, break, early abandonment and snapshots. No writable
+  suspended traversal or borrowed read optimization is introduced.
+* [Task delivery](../../../compiler/tests/compiler_capabilities/standard_collections/task_snapshots.phs)
+  preserves argument order across later mutations, failure, delivery through
+  nullable and result carriers and independent list and map copies. It uses
+  the existing owned record snapshot and caller result slot. The exact
+  publication must offer a task and the compact fields must have eligible
+  elements. Async references, ordinary nullable record parameters and raw
+  buffer parameters remain denied.
+* Both grouped programs passed all four SDK producer and client combinations
+  with ASan and UBSan. Of 26 focused CTests, only the previously failing
+  generator parity baseline check failed. The worker and reference rows are
+  separate from these results.
+
+Automatic approval review declined an earlier change to the production
+boolean and floating vector parameter guard. Both have published async
+contracts, but their native wrapper lowering still rejects a parameter.
+The SDK independently stores an owned inline record snapshot and exercises
+both kinds. No native guard was relaxed.

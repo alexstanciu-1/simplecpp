@@ -258,7 +258,7 @@ def exercise(client, symbols, sanitized):
     print(client.name, 'standard names, six shapes, no-op and layout edit passed', flush=True)
     if sanitized:
         client.sanitize(out, paths, sanitized, '101ok')
-    for case in ('carriers', 'capture', 'frames', 'destructure', 'suspended_destructure', 'suspended_iteration'):
+    for case in ('carriers', 'capture', 'frames', 'destructure', 'suspended_destructure', 'suspended_iteration', 'task_snapshots'):
         carrier, _, links = client.check(case, (TESTS / f'{case}.phs').read_text(), 'ok')
         if sanitized:
             client.sanitize(carrier, links, sanitized, 'ok')
@@ -270,6 +270,13 @@ def exercise(client, symbols, sanitized):
         'function f():result<?vector<string>> { return null; }',
     ]:
         client.build('unpublished-carrier', denied + ' return 0;', error='Unavailable runtime specialization')
+    for denied, message in [
+        ('async function task(vector<int> &$v):int {return 1;}', 'owned by-value'),
+        ('async function task(?vector<int> &$v):int {return 1;}', 'by-value parameter'),
+        ('async function task(buffer<int> $v):int {return 1;}', 'owned by-value'),
+        ('struct R {public int $x;} async function task(?R $r):int {return 1;}', 'owned by-value'),
+    ]:
+        client.build('task-denial', denied + ' return 0;', error=message)
     surface = (TESTS / 'surface.phs').read_text()
     output = '1213050fallback19missabc1falseok'
     bundle, _, links = client.check('surface', surface, output)
