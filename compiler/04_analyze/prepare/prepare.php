@@ -1837,8 +1837,11 @@ final class Preparation
 	private function check_indexed_field_owner(ast_field_expression $field): bool
 	{
 		$owner = $field->receiver;
-		if (!($owner instanceof ast_index_expression) || $field->source()->flavor !== flavor::php
-			|| !($owner->receiver->type_def() instanceof readonly_index_lookup_type)) return false;
+		if (!($owner instanceof ast_index_expression) || $field->source()->flavor !== flavor::php) return false;
+		$type = $owner->receiver->type_def();
+		if (!($type instanceof readonly_index_lookup_type)
+			&& !($owner->collection_call instanceof ast_collection_call && $type instanceof record_type_definition
+				&& $type->application?->origin->standard_family !== null)) return false;
 		if (!$owner->type_def()->mutates_referenced_value()) {
 			throw new diagnostic($field->source(), $field->byte_start(), 'Field assignment requires writable local storage');
 		}

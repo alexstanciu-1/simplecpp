@@ -14,7 +14,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
 GROUPS = {
-    'writes': {'writes': 'IVKMwrites', 'nested': 'BKIR687'},
+    'writes': {'writes': 'IVKMwrites', 'nested': 'BKIR687', 'indexed_owners': 'FIVKMECok'},
     'conditional': {'conditional': 'IKRIK47KFKF11011'},
     'borrows': {'borrows': '67'},
     'fixed': {'fixed_arrays': 'R02255RRok'},
@@ -42,6 +42,10 @@ FAILURES = {
          '$bad=array_map(fn(byte $x):int=>(int)$x,$a[$i]);', '', 'sequence_index_out_of_range'),
     ],
     'writes': [
+        (PROBE + 'class Row {public int $value;} $xs vector<Row>=[]; $xs[0]->value=unexpected();',
+         '', 'sequence_index_out_of_range'),
+        (PROBE + 'class Row {public int $value;} $m hash<Row,string>=[]; $m["k"]->value=unexpected();',
+         '', 'hash_missing_key'),
         (PROBE + '$xs vector<int> = []; $xs[-1] += unexpected();', '', 'sequence_index_out_of_range'),
         (PROBE + '$m hash<int,string> = []; $m["k"] *= unexpected();', '', 'hash_missing_key'),
         ('function dropKey(hash<int,string> &$m):int {$m->remove("k"); return 1;} '
@@ -110,6 +114,12 @@ def exercise(client, groups, symbols, sanitized):
             if label == 'writes':
                 edits(client, source, expected)
             print(client.name, label, 'passed', flush=True)
+        if group == 'writes':
+            for key, source in (
+                ('inline', 'struct Row {public int $value;} $xs vector<Row>=[]; $xs[0]->value=3;'),
+                ('update', 'class Row {public int $value;} $xs vector<Row>=[]; $xs[0]->value+=3;'),
+            ):
+                client.build('indexed-owner-' + key, source, error='Field assignment requires writable local storage')
         if group == 'borrows':
             client.build('borrowed-capture', '$v vector<int> = [2,3]; '
                          '$clear=function() use (&$v):void {$v->clear();}; '
