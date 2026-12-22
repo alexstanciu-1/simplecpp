@@ -34,16 +34,28 @@ trait Cpp_Native_Abi
 	private function output_slot_call(lowered_runtime_call $step): string
 	{
 		$symbol = $step->operation;
-		$this->module_headers[$symbol] = 'extern "C" void ' . $symbol . '(void*' . str_repeat(', const void*', count($step->arguments)) . ");\n";
 		$out = $this->value($step->result);
-		if ($step->result->type === 'sequence') return "    $symbol(static_cast<scpp_ir::buffer_header*>(&($out)));\n";
-		$scalar = $step->result->type === 'i64';
-		$args = [$scalar ? "&$out" : "storage_$out"];
-		foreach ($step->arguments as $argument) {
-			$address = '&(' . $this->value($argument->value) . ')';
-			$args[] = $argument->kind === 'sequence' ? "static_cast<const scpp_ir::buffer_header*>($address)" : $address;
+		$types = ['void*'];
+		$args = [match ($step->result->type) {
+			'sequence' => "static_cast<scpp_ir::buffer_header*>(&($out))",
+			'i64' => "&$out",
+			'string' => "storage_$out",
+		}];
+		foreach ($step->arguments as $argument)
+		{
+			$value = $this->value($argument->value);
+			$types[] = $argument->kind === 'int' ? 'int64_t' : 'const void*';
+			$args[] = match ($argument->kind) {
+				'int' => $value,
+				'omitted' => 'nullptr',
+				'sequence' => "static_cast<const scpp_ir::buffer_header*>(&($value))",
+				'string' => "&($value)",
+			};
 		}
-		if ($scalar) return "    $symbol(" . implode(', ', $args) . ");\n";
+		$this->module_headers[$symbol] = 'extern "C" void ' . $symbol . '(' . implode(', ', $types) . ");\n";
+		if ($step->result->type !== 'string') {
+			return "    $symbol(" . implode(', ', $args) . ");\n";
+		}
 		$this->uses_string_library = true;
 		return "    alignas(scpp::string) unsigned char storage_$out" . "[sizeof(scpp::string)];\n"
 			. "    $symbol(" . implode(', ', $args) . ");\n"

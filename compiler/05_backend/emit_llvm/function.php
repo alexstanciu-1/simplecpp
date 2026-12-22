@@ -670,7 +670,13 @@ trait Scalar_Llvm_Function
 				$borrow = $step->access === native_access::borrow;
 				$arguments = $step->result === null || $borrow ? [] : ['ptr ' . self::operand($step->result)];
 				$types = $arguments ? ['ptr'] : [];
-				foreach ($step->arguments as $arg) {
+				foreach ($step->arguments as $arg)
+				{
+					if ($arg->kind === 'omitted') {
+						$types[] = 'ptr';
+						$arguments[] = 'ptr null';
+						continue;
+					}
 					foreach ([$arg->value, ...$arg->captures] as $operand) {
 						$type = $operand instanceof scalar_place ? 'ptr' : 'i64';
 						$types[] = $type;

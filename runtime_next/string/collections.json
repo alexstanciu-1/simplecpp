@@ -3,6 +3,10 @@
     "bindings": {"vector": "RuntimeVector", "hash": "RuntimeHash"},
     "native": {
         "general:func:cli_arguments": "scpp_cli_arguments",
+        "php:func:explode": "scpp_split_php",
+        "cpp:string:split": "scpp_split_cpp",
+        "js:string:split": "scpp_split_js",
+        "php:func:str_getcsv": "scpp_csv",
         "php:func:implode": "scpp_join_strings",
         "cpp:func:join": "scpp_join_strings",
         "js:vector<string>:join": "scpp_join_strings"

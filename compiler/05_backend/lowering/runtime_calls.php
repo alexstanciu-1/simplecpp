@@ -397,9 +397,7 @@ trait Lowered_Runtime_Calls
 		}
 		ksort($args);
 		if ($fn instanceof Collection_IO) {
-			if ($fn->return_type_def() instanceof record_type_definition) $destination = $this->collection_prefix($destination);
-			elseif ($args[0]->kind === 'string') $args = array_reverse($args);
-			return new lowered_runtime_call($fn->symbol, '', $args, $destination, native_access::output_slot);
+			return $this->collection_output_call($fn, $args, $destination);
 		}
 		if ($fn instanceof native_abi_function) {
 			return new lowered_runtime_call($fn->symbol, $fn->header, $args, $destination,
@@ -413,5 +411,37 @@ trait Lowered_Runtime_Calls
 		return new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, $args, $destination, $fn->receiver_method ? native_access::method : native_access::function_call,
 			float_result_bits: $fn->return_type_def() === type_float64::instance(),
 			policy_argument: count($args) === count($fn->parameters) ? $fn->full_arity_argument : null);
+	}
+
+	/**
+	 * Normalize only completed operands. A missing CSV control is distinct from an explicit empty escape.
+	 * @param lowered_runtime_argument[] $args
+	 */
+	private function collection_output_call(Collection_IO $fn, array $args /** list<lowered_runtime_argument> */,
+		scalar_place $destination): lowered_runtime_call
+	{
+		if ($fn->abi === collection_abi::join) {
+			if ($args[0]->kind === 'string') {
+				$args = array_reverse($args);
+			}
+		}
+		else
+		{
+			$destination = $this->collection_prefix($destination);
+			if ($fn->abi === collection_abi::csv) {
+				$args = array_pad($args, count($fn->parameters), new lowered_runtime_argument('omitted', 0));
+			}
+			elseif ($fn->abi !== collection_abi::arguments)
+			{
+				if (!isset($args[2])) {
+					$args[2] = new lowered_runtime_argument('int', PHP_INT_MAX);
+				}
+				elseif ($fn->abi === collection_abi::split_js) {
+					$cap = $this->function->define(scalar_opcode::bit_and, [$args[2]->value, 0xFFFFFFFF]);
+					$args[2] = new lowered_runtime_argument('int', $cap);
+				}
+			}
+		}
+		return new lowered_runtime_call($fn->symbol, '', $args, $destination, native_access::output_slot);
 	}
 }
