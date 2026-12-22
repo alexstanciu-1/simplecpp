@@ -34,7 +34,7 @@ $session = (new Module_Loader())->load("$source/module.json");
 check($session->type_availability->library === 'sdktext', 'SDK module');
 $report = $builder->publish($session, $work, $output,
     function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts, $collections) {
-        bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode));
+        bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode), $collections);
         foreach (Installed_Sdk::HEADERS as $name) {
             $dest = "$dir/scpp/$name";
             if (!is_dir(dirname($dest))) mkdir(dirname($dest), 0777, true);
@@ -70,6 +70,8 @@ $report = $builder->publish($session, $work, $output,
             $objects['nullable.o'] = 'nullable.cpp';
             $objects += bind_ordinal($dir, $root, $facts, $mode);
             Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
+            Library_Build::write("$dir/scpp/exception.hpp", "#include \"../boot.hpp\"\n" . file_get_contents("$root/runtime/generated/public/scpp/exception.hpp"));
+            $objects['exception.o'] = __DIR__ . '/exception.cpp';
             $objects += ['collection_io.o'=>__DIR__.'/collection_io.cpp', 'owner.o'=>__DIR__.'/owner.cpp',
                 'owners.o'=>"$root/compiler/05_backend/emit_llvm/native/owners.cpp"];
         }

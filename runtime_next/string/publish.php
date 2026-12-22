@@ -6,7 +6,7 @@ require_once __DIR__ . '/private_unit.php';
 
 require_once "$root/compiler/host/sdk.php";
 
-function bind_storage(string $mode, string $dir, string $metadata, array $prepared): void
+function bind_storage(string $mode, string $dir, string $metadata, array $prepared, bool $collections = false): void
 {
     $abi = json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR);
     $physical = Installed_Sdk::contract();
@@ -105,7 +105,8 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
         && $slot['inline_capacity'] + 1 === $policy['inline'], 'client slot');
     if (!is_dir("$dir/scpp/string")) mkdir("$dir/scpp/string", 0777, true);
     Library_Build::write("$dir/scpp/string/type.hpp", "#pragma once\n#include \"../string.hpp\"\n");
-    Library_Build::write("$dir/scpp/string.hpp", strtr(file_get_contents(__DIR__ . '/facade.inc'),
+    $prefix = $collections ? "#define SCPP_SDK_SOURCE_EXCEPTIONS 1\n" : '';
+    Library_Build::write("$dir/scpp/string.hpp", $prefix . strtr(file_get_contents(__DIR__ . '/facade.inc'),
         ['@size@'=>$slot['size'], '@alignment@'=>$slot['alignment']]));
 }
 

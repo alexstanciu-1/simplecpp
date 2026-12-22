@@ -9,6 +9,10 @@ class alignas(@alignment@) string {
     static_assert(sizeof(value) == @size@);
 public:
     string() noexcept = default;
+#ifdef SCPP_SDK_SOURCE_EXCEPTIONS
+    // Exception creation sites supply null-terminated static file names.
+    explicit string(const char* file) : value(std::string_view(file ? file : "")) {}
+#endif
     string(const char* p, int64_t n) : value(checked(p,n)) {}
     string(const char* a,int64_t n,const char* b,int64_t m) : value(checked(a,n),checked(b,m)) {}
     void append_literal(const char* p,int64_t n) { value.append_literal(p,checked(p,n).size()); }

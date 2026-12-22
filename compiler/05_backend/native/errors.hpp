@@ -150,6 +150,15 @@ inline bool matches(const pending& original, const scpp::string& type, scpp::exc
         }
         binding = value;
         return true;
+#ifdef SCPP_SDK_SOURCE_EXCEPTIONS
+    } catch (const scpp_boot::failure& error) {
+        // The isolated provider and LLVM literal throws carry static bytes.
+        // Materialize the source exception only for a matching language catch.
+        if (type.size() || error.code != scpp_boot::reason::literal) return false;
+        binding = scpp::make_exception(scpp::string{error.message, static_cast<scpp::int64>(error.length)},
+                                       error.line, error.file);
+        return true;
+#endif
     } catch (...) { return false; }
 }
 }
