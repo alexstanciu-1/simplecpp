@@ -14,10 +14,10 @@ $h file_stream=fopen("stream.dat","w+b"); $alias=$h;
 $n int=fputs($h,"a\0b\nx"); if($n!==5 || !fflush($alias) || !rewind($h)){return 1;}
 $zero int=ftell($alias); $empty string=fgets($alias,1); $first string=fgets($h);
 $last string=fgets($alias); if($zero!==0 || $empty!=="" || $first!=="a\0b\n" || $last!=="x"){return 2;}
-if(isset(fgets($h)) || !feof($alias)){return 3;}
+if(is_success(fgets($h)) || !feof($alias)){return 3;}
 $bytes string=fread($alias,4); if($bytes!=="" || isset(fseek($h,-1,SEEK_SET))){return 4;}
 $ok int=io_seek($h,0,origin()); if($ok!==0 || feof($alias)){return 5;}
-if(!fclose($alias) || isset(fopen("missing","rb"))){return 6;}
+if(!fclose($alias) || is_success(fopen("missing","rb"))){return 6;}
 return 0;
 '''
 def prove(module, source, disabled_call, helper='', failures=(), runner=None):
