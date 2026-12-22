@@ -24,6 +24,10 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
         }
         $files = ['src/runtime.cpp'=>''];
         \Scpp\Api\renderTextHelpers(['text_helpers'=>['stable_hash_string_u64'=>$plan['text_helpers']['stable_hash_string_u64']]], $files);
+        [, $helpers] = \Scpp\Api\renderOptionalIntegerHelpers($plan);
+        if ($helpers !== '') {
+            $files['src/widths.cpp'] = "#include <scpp/arithmetic.hpp>\n#include <numeric/scalar_semantics.hpp>\nnamespace scpp {\n$helpers}\n";
+        }
         $modules['numeric'] = publish_generated_provider($builder, $dir, 'numeric', $keys, $files);
     }
     if (isset($plan['datetime'], $modules['numeric'])) {

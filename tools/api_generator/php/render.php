@@ -146,6 +146,24 @@ function collectionAlgorithms(array $plan): array {
     return $files;
 }
 
+/** @return array{string,string} Common arithmetic declarations and definitions for the selected widths. */
+function renderOptionalIntegerHelpers(array $plan): array {
+    // Concrete optional-width helpers reuse the private integer algorithms; no app templates.
+    $declarations = $definitions = '';
+    foreach ($plan['types'] as $type) {
+        if ($type['bits'] >= 64 || $type['name'] === 'uint8') continue;
+        $name = $type['name'];
+        $cpp = $type['representation'];
+        foreach (['divide', 'remainder', 'shift_left', 'shift_right'] as $operation) {
+            $right = str_starts_with($operation, 'shift_') ? '::int64_t' : $cpp;
+            $signature = "$cpp {$name}_$operation($cpp left, $right right)";
+            $declarations .= $signature . ";\n";
+            $definitions .= $signature . " { return detail::integer_$operation(left, right); }\n";
+        }
+    }
+    return [$declarations, $definitions];
+}
+
 function render(array $plan): array {
     $valueErrors = array_intersect(STRING_VALUE_ERROR_IMPLEMENTATIONS, array_column($plan['string_functions'] ?? [], 'implementation'));
     $groups = [];
@@ -238,19 +256,8 @@ function render(array $plan): array {
         $short .= includeHeader($plan['boxed']['header']);
         foreach ($plan['boxed']['families'] as $family) $short .= "using scpp::{$family['name']};\n";
     }
-    // Concrete optional-width helpers reuse the private integer algorithms; no app templates.
-    $integerHelpers = '';
-    foreach ($plan['types'] as $type) {
-        if ($type['bits'] >= 64 || $type['name'] === 'uint8') continue;
-        $name = $type['name'];
-        $cpp = $type['representation'];
-        foreach (['divide', 'remainder', 'shift_left', 'shift_right'] as $operation) {
-            $right = str_starts_with($operation, 'shift_') ? '::int64_t' : $cpp;
-            $signature = "$cpp {$name}_$operation($cpp left, $right right)";
-            $integerHelpers .= $signature . ";\n";
-            $d .= $signature . " { return detail::integer_$operation(left, right); }\n";
-        }
-    }
+    [$integerHelpers, $definitions] = renderOptionalIntegerHelpers($plan);
+    $d .= $definitions;
     $files += ['public/' . $ops => $operators . "}\n", 'public/' . $headers['short_names'] => $short, 'src/runtime.cpp' => $d . "}\n", 'prepared.json' => encode($plan) . "\n"];
     $files['src/runtime.cpp'] .= template('core/entry_exception_boundary', [
         'exception_header' => isset($plan['exception']) ? includeHeader($plan['exception']['header']) : '',

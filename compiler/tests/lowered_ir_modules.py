@@ -218,38 +218,8 @@ def check(mode, work):
             assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
         return
     if args.numeric:
-        expected = b'-128:-32768:-2147483648:65535:4294967295|-128:65535:65535|-7:-2|48:3|2147483647:1073741823|compound:8|wrap:0:4294967295|promoted:4294967293:4294967293|width:0:14|cmp|unary:-2:4294967295:4294967294|trunc:-12:127|mixed:-37.75:-37.75:-37'
-        expected += b'|hash:18087187388830272498:14695981039346656037'
-        expected += (b'|arith:14:10:24:6:0|bits:0:14:14:48:3|compare:010011|same:100101'
-                     b'|sign:12:-12:-13|wide:17:17|assign:14:12:24:12:0:12:0:12:48:12:17|update:18:19:18:17')
-        normal = subprocess.run([exe], cwd=out, capture_output=True, timeout=5)
-        assert (normal.returncode, normal.stdout, normal.stderr) == (0, expected, b''), (mode, normal)
-        failed = subprocess.run([exe, 'overflow'], cwd=out, capture_output=True, timeout=5)
-        assert (failed.returncode, failed.stdout, failed.stderr) == (
-            1, expected + b'|retained:-128', b'integer_cast_out_of_range\n'), (mode, failed)
-        zero = subprocess.run([exe, 'divide', 'zero'], cwd=out, capture_output=True, timeout=5)
-        assert (zero.returncode, zero.stdout, zero.stderr) == (
-            1, expected + b'|retained:12', b'division_by_zero\n'), (mode, zero)
-        negative = subprocess.run([exe, 'negative', 'to', 'unsigned'], cwd=out, capture_output=True, timeout=5)
-        assert (negative.returncode, negative.stdout, negative.stderr) == (
-            1, expected + b'|retained:4294967295', b'integer_cast_out_of_range\n'), (mode, negative)
-        compound = subprocess.run([exe, 'compound', 'write', 'back', 'overflow'], cwd=out, capture_output=True, timeout=5)
-        assert (compound.returncode, compound.stdout, compound.stderr) == (
-            1, expected + b'|rhs|retained:8', b'integer_cast_out_of_range\n'), (mode, compound)
-        shift = subprocess.run([exe, 'shift', 'count', 'outside', 'operand', 'width'], cwd=out, capture_output=True, timeout=5)
-        assert (shift.returncode, shift.stdout, shift.stderr) == (
-            1, expected + b'|retained:8', b'shift_count_out_of_range\n'), (mode, shift)
-        floating = subprocess.run([exe, 'float', 'past', 'signed', 'byte', 'upper', 'bound'], cwd=out, capture_output=True, timeout=5)
-        assert (floating.returncode, floating.stdout, floating.stderr) == (
-            1, expected + b'|retained:127', b'integer_cast_out_of_range\n'), (mode, floating)
-        for count, result in enumerate([
-            (0, b'-9:65535:4294967295', b''),
-            (1, b'', b'carrier_no_value\n'),
-            (1, b'-9:', b'carrier_no_value\n'),
-            (1, b'-9:65535:', b'carrier_no_value\n'),
-        ]):
-            observed = subprocess.run([exe, *['arg'] * (7 + count)], cwd=out, capture_output=True, timeout=5)
-            assert (observed.returncode, observed.stdout, observed.stderr) == result, (mode, count, observed)
+        from lowered_ir_numeric import verify_numeric
+        verify_numeric(exe, out, mode)
         return
     if args.rewrite_subject:
         run = subprocess.run([exe], cwd=out, capture_output=True, timeout=10)
