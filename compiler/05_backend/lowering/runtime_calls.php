@@ -440,6 +440,10 @@ trait Lowered_Runtime_Calls
 		}
 		ksort($args);
 		if ($fn instanceof Collection_IO) {
+			if ($fn->abi === collection_abi::list_with_tail) {
+				// The ordinary typed native call packs the prepared scalar tail. Only the list transport changes.
+				return new lowered_runtime_call(ltrim($fn->binding->symbol, ':'), $fn->binding->header, $args, $destination);
+			}
 			return $this->collection_output_call($fn, $args, $destination, $keys ?? null);
 		}
 		if ($fn instanceof native_abi_function) {
@@ -503,7 +507,7 @@ trait Lowered_Runtime_Calls
 					new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
 			}
 		}
-		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::list_option, collection_abi::capture_row,
+		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::list_option, collection_abi::list_input, collection_abi::capture_row,
 			collection_abi::capture_matrix, collection_abi::capture_rows, collection_abi::capture_columns, collection_abi::start_process, collection_abi::open_channel], true)) {
 			// The providers distinguish omitted trailing text from an explicitly empty string.
 			$capturing = $fn->is_reference(2);

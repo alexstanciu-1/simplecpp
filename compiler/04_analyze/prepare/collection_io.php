@@ -26,6 +26,8 @@ enum collection_abi
 	case replace_map;
 	case write_csv;
 	case list_option;
+	case list_input;
+	case list_with_tail;
 	case start_process;
 	case open_channel;
 	case split_php;
@@ -117,6 +119,16 @@ enum collection_abi
 				&& $fn->is_const_reference(2) && !$fn->is_reference(2)) return self::filter_rows;
 		}
 		// Native resources borrow a read-only list and keep their original result protocol.
+		if ($fn->required_module === 'runtime-mysqli' && $source instanceof runtime_handle_type
+			&& ($params[1] ?? null) instanceof vector_type_definition && $fn->is_const_reference(1)
+			&& !$fn->is_reference(1) && $result === type_bool::instance() && $fn->required_parameters === count($params)) {
+			$integer = type_int64::instance();
+			if (count($params) === 2 && in_array($params[1]->element_type, [$integer, type_float64::instance(), $text], true)) {
+				return self::list_input;
+			}
+			if ($params[1]->element_type === $integer && array_slice($params, 2) === [$integer, $integer, $text]
+				&& $fn->value_tail_types && $fn->borrowed_local === 1) return self::list_with_tail;
+		}
 		if ($fn->required_module === 'runtime-curl' && $source instanceof runtime_handle_type
 			&& $params === [$source, type_int64::instance(), $vector] && $fn->required_parameters === 3
 			&& $fn->is_const_reference(2) && !$fn->is_reference(2)
@@ -181,6 +193,7 @@ final class Collection_IO extends runtime_function
 		parent::__construct($binding->name(), $params, $result,
 			$symbol, '', $binding->adapter_flavor, $binding->required_parameters,
 			reference_mask: $binding->reference_mask, const_reference_mask: $binding->const_reference_mask, retains_receiver: false, required_module: $binding->required_module,
+			free_receiver: $binding->free_receiver, value_tail_types: $binding->value_tail_types, borrowed_local: $binding->borrowed_local,
 			parameter_names: $binding->parameter_names, exact_arguments: $binding->exact_arguments,
 			php_argument_labels: $binding->php_argument_labels, php_exact_inputs: $binding->php_exact_inputs);
 	}
@@ -224,9 +237,12 @@ final class Collection_IO extends runtime_function
 				$result = $variant->return_type_def();
 				$output = match ($abi) {
 					collection_abi::capture_row, collection_abi::capture_matrix => $variant->parameters[2],
+					// These compact read-only prefixes carry no dynamic cell descriptor.
+					collection_abi::list_input => $variant->parameters[1],
 					default => $result->result_protocol()?->payload_type ?? $result,
 				};
-				if (($signatures[$symbol] ?? $abi) !== $abi || ($outputs[$symbol] ?? $output) !== $output
+				if (($abi === collection_abi::list_with_tail && !str_ends_with($variant->symbol, '::' . $symbol))
+					|| ($signatures[$symbol] ?? $abi) !== $abi || ($outputs[$symbol] ?? $output) !== $output
 					|| ($operations[$variant->symbol] ?? $symbol) !== $symbol) {
 					throw new \RuntimeException('Incompatible collection ABI signature');
 				}

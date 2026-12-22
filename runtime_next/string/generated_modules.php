@@ -59,22 +59,32 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
             $keys[] = "constant:const:$name";
             $keys[] = "constant:general:const:$name";
         }
-        $flags = file("$root/build/clang/curl-deps/provider-flags.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if ($flags === false) throw new \RuntimeException('Missing configured Curl compile flags');
-        array_push($flags, '-iquote', "$dir/modules/curl");
         $files['src/provider.cpp'] = "#include \"boot.hpp\"\n#include <curl/curl.cpp>\n#include \"curl.inc\"\n";
-        $modules['curl'] = publish_generated_provider($builder, $dir, 'curl', $keys, $files, cxx_flags: $flags);
+        $modules['curl'] = publish_generated_provider($builder, $dir, 'curl', $keys, $files,
+            cxx_flags: sdk_provider_flags($root, $dir, 'curl'));
+    }
+    if (isset($plan['resource_modules']['mysqli']) && sdk_boxed($plan)) {
+        $catalog = $plan['resource_modules']['mysqli'];
+        $types = ['mysqli', 'mysqli_batch', 'mysqli_cursor', 'mysqli_layout', 'mysqli_result', 'mysqli_stmt',
+            'mysqli_transaction_state'];
+        [$files, $keys] = sdk_resource_files($plan, 'mysqli', $types, array_keys($catalog['ops']));
+        foreach (['batch_add_ints'=>'scpp_db_add_ints', 'batch_add_floats'=>'scpp_db_add_floats',
+                  'batch_add_strings'=>'scpp_db_add_strings', 'batch_add_blobs'=>'scpp_db_add_blobs',
+                  'execute_id_slice'=>'execute_id_slice'] as $name => $bridge) {
+            foreach ($catalog['ops'][$name]['surfaces'] as $key) $native[$key] = $bridge;
+        }
+        $files['src/provider.cpp'] = "#include \"boot.hpp\"\n#include <mysqli/mysqli.cpp>\n#include \"mysqli.inc\"\n";
+        $modules['mysqli'] = publish_generated_provider($builder, $dir, 'mysqli', $keys, $files,
+            cxx_flags: sdk_provider_flags($root, $dir, 'mysqli'));
     }
     if (isset($plan['resource_modules']['ui'])) {
         [$files, $keys] = sdk_resource_files($plan, 'ui', ['ui_app', 'ui_window', 'ui_event'], [
             'ui_app_create', 'ui_window_create', 'ui_window_show', 'ui_window_close', 'ui_app_poll', 'ui_app_exit',
             'ui_app_next_event', 'ui_event_type', 'ui_event_text', 'ui_event_message', 'ui_event_url', 'ui_event_window',
         ]);
-        $flags = file("$root/build/clang/ui-deps/provider-flags.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if (!$flags) throw new \RuntimeException('Missing configured GTK compile flags');
-        array_push($flags, '-iquote', "$dir/modules/ui");
         $files['src/provider.cpp'] = "#include \"boot.hpp\"\n#include <ui/ui.cpp>\n";
-        $modules['ui'] = publish_generated_provider($builder, $dir, 'ui', $keys, $files, cxx_flags: $flags);
+        $modules['ui'] = publish_generated_provider($builder, $dir, 'ui', $keys, $files,
+            cxx_flags: sdk_provider_flags($root, $dir, 'ui'));
     }
     if (isset($plan['resource_modules']['process'])) {
         [$files, $keys] = sdk_resource_files($plan, 'process', ['process_channel', 'process_handle', 'process_output',
@@ -197,4 +207,12 @@ function publish_generated_provider(Library_Build $builder, string $dir, string 
     $builder->archive($work, $objects, c_flags: $c_flags, cxx_flags: $cxx_flags);
     Library_Build::write("$dir/$alias.module.json", json_encode(Sdk_Modules::manifest($alias, $requires), JSON_THROW_ON_ERROR));
     return $profile;
+}
+
+/** Use only the selected package's compile flags on its private provider edge. @return string[] */
+function sdk_provider_flags(string $root, string $dir, string $alias): array
+{
+    $flags = file("$root/build/clang/$alias-deps/provider-flags.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if ($flags === false) throw new \RuntimeException("Missing configured compile flags for $alias");
+    return [...$flags, '-iquote', "$dir/modules/$alias"];
 }

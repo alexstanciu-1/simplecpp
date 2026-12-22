@@ -3,7 +3,6 @@
 #include <mysql.h>
 #include <errmsg.h>
 #include "scpp/mysqli/bind_param.hpp"
-#include "scpp/detail/trivial_append_cursor.hpp"
 #include "scpp/mixed.hpp"
 #include <atomic>
 #include <cerrno>
@@ -577,14 +576,13 @@ static bool execute_typed_batch(const mysqli_stmt &h, const mysqli_batch &batch,
         return stmt_fail(s);
     return success && executed(s);
 }
-bool_t execute_id_slice_binds(const mysqli_stmt &h, const vector_int64 &ids, int64 offset, int64 count,
-                              const string &types, const scalar_bind *tail, size_t tail_count) {
+bool_t execute_id_range(const mysqli_stmt &h, const int64 *data, int64 size, int64 offset, int64 count,
+                        const string &types, const scalar_bind *tail, size_t tail_count) {
     auto *n = statement(h);
     if (!n) return false;
     auto &s = *mysqli_stmt_access::get(h);
     if (!discard_statement_result(s)) return false;
 
-    const auto size = ids.size();
     if (offset < 0 || count < 0 || offset > size || count > size - offset) {
         s.status.fail(1, "ID slice out of range");
         return false;
@@ -596,7 +594,6 @@ bool_t execute_id_slice_binds(const mysqli_stmt &h, const vector_int64 &ids, int
         return false;
     }
     std::vector<MYSQL_BIND> bindings(total);
-    const auto *data = vector_cursor_access::position_data<int64>(ids);
     for (int64 i = 0; i < count; ++i) {
         bindings[i].buffer_type = MYSQL_TYPE_LONGLONG;
         bindings[i].buffer = const_cast<int64 *>(data + offset + i);

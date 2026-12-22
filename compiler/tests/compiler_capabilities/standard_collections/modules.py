@@ -152,6 +152,15 @@ def verify_profile(client):
             del api['files'][header]
             reject(api, 'Incompatible string SDK')
     api = json.loads(profile)
+    if 'mysqli' in api['modules']:
+        native = api['collections']['native']
+        for key in ['general:func:db_batch_add_ints', 'php:mysqli_batch:add_ints']:
+            native[key] = native['general:func:db_batch_add_floats']
+        reject(api, 'Incompatible collection ABI signature')
+        api = json.loads(profile)
+        api['collections']['native']['php:mysqli_stmt:execute_id_slice'] = 'another_tail'
+        reject(api, 'Incompatible collection ABI signature')
+        api = json.loads(profile)
     if 'regex' in api['modules']:
         native = api['collections']['native']
         # The same arity and scalar operands can still write incompatible list and map layouts.

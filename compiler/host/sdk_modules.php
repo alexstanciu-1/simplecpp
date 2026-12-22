@@ -14,6 +14,7 @@ final class Sdk_Modules
 		return match ($alias) {
 			'regex' => ['regex-deps/libpcre2-8.so'],
 			'curl' => ['curl-deps/libcurl.so'],
+			'mysqli' => ['mysqli-deps/libmariadb.so'],
 			'ui' => ['ui-deps/libgtk-3.so', 'ui-deps/libgobject-2.0.so', 'ui-deps/libglib-2.0.so'],
 			default => [],
 		};
@@ -109,7 +110,10 @@ final class Sdk_Modules
 			array_push($files, ...self::artifacts($alias));
 			foreach ($profile as $key => $signature) {
 				if (isset($signature['headers'])) array_push($files, ...$signature['headers']);
-				if (isset($signature['header']) && !self::projected($key)) $files[] = $signature['header'];
+				// Typed scalar packs still use their generated adapter header with a compact list input.
+				if (isset($signature['header']) && (!self::projected($key) || runtime_functions::resolve($key)?->value_tail_types)) {
+					$files[] = $signature['header'];
+				}
 			}
 		}
 		return array_values(array_unique($files));

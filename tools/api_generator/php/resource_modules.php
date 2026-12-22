@@ -168,7 +168,7 @@ function resourceNamespace(string $module): string {
     return in_array($module, ['mysqli','webview'], true) ? $module . '_api' : $module;
 }
 
-function renderResourceModules(array $plan, array &$files, ?string $literalFailure = null, array $fieldStorage = []): void {
+function renderResourceModules(array $plan, array &$files, ?string $literalFailure = null, array $fieldStorage = [], bool $compactLists = false): void {
     foreach ($plan['resource_modules'] ?? [] as $module => $catalog) {
         $bridge = $defs = BANNER;
         foreach ($catalog['types'] as $name => $header) {
@@ -210,7 +210,10 @@ function renderResourceModules(array $plan, array &$files, ?string $literalFailu
                 continue;
             }
             if ($op['valueTail']) {
-                $files['public/' . $op['header']] = BANNER . template("$module/$native", []);
+                $files['public/' . $op['header']] = BANNER . template("$module/$native", [
+                    'list_include' => $compactLists ? '' : includeHeader('scpp/vectors.hpp'),
+                    'list_input' => $compactLists ? 'const void*' : 'const vector_int64&',
+                ]);
                 $bridge .= includeHeader($op['header']);
                 continue;
             }

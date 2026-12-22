@@ -883,6 +883,7 @@ CPP;
 					continue;
 				}
 				[$type, $value] = match ($arg->kind) {
+					'sequence' => ['const void*', "value$i"],
 					'fixed_bytes' => ['const unsigned char*', "value$i"],
 					'string' => ['const scpp::string*', "*value$i"],
 					'exception' => ['const scpp::exception*', "*value$i"],

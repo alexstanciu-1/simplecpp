@@ -161,3 +161,38 @@ needed this option. The unmodified sanitizer trace identified a mismatch
 between `operator new` in the host libc++ runtime error constructor and
 `free` in libc++abi exception teardown. All normal cases, including checked
 failure via `take`, ran with the usual allocator checks enabled.
+
+## MySQLi qualification after the inventory
+
+The boxed collections SDK publishes the configured MySQLi module with its
+seven types and 99 operation names. The provider pins the selected Connector/C
+link input and consumes the configured package headers privately. As with UI
+and Curl, host resolution of transitive shared libraries remains external.
+
+The four bulk column builders and the ID slice consume a checked compact list
+prefix. Batch storage owns a copy of each submitted column. The ID slice borrows
+the live integer prefix through the synchronous call and retains the generated
+scalar pack and local-variable restrictions. The provider has no unresolved
+native vector or hash methods. Its four bulk operations and five receiver
+aliases account for nine collection projections.
+
+Run `compiler/tests/compiler_capabilities/standard_collections/mysqli.py`
+against the installed packages used by `fields.py`. On dev002 all four
+provider/consumer combinations passed with `--sanitize` and all four
+MySQLi-disabled combinations rejected imports with `--disabled`. The gate covers
+column types and lengths, embedded NUL, aliasing, reset, invalid connection
+diagnostics, unsuccessful query, prepare and cursor extraction via `take`,
+declaration and binding rejections, incremental equivalence, withdrawal and
+artifact validation. The separate `modules.py` profile check rejects ambiguous
+column layouts and altered typed adapter names. The production header check
+passed. No database server ran. Successful prepare, typed tails and retained
+bindings have compilation and link coverage only.
+
+The legacy `lowered_ir/mysqli_module` fixture still needs review. Both profiles
+reject strict boolean comparisons against a query result with an opaque handle
+payload. The [PHP result contract](../../error_values_and_take.md#php-result-operations)
+requires comparator admission on the successful types first. A successful
+row handle is distinct from the true sentinel. Using `is_success` or `take`
+distinguishes rows from the other two states but cannot distinguish the two
+sentinels. The fixture also reassigns results and reads their members before
+extraction. No source rule was changed to recover these cases.

@@ -74,7 +74,7 @@ CPP;
         }
     }
     \Scpp\Api\renderResourceModules($plan, $files, literalFailure: 'scpp_boot::raise',
-        fieldStorage: ['vector_string'=>['std::vector<string>', 'vector']]);
+        fieldStorage: ['vector_string'=>['std::vector<string>', 'vector']], compactLists: true);
     if ($projections !== '') {
         $files["private/{$alias}_values.hpp"] .= "#include \"string_list.hpp\"\n" . $projections;
     }

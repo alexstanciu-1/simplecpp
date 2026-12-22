@@ -454,6 +454,7 @@ trait Scalar_Cpp_Function
 						continue;
 					}
 					$arguments[] = match ($arg->kind) {
+						'sequence' => "static_cast<const scpp_ir::buffer_header*>(&($value))",
 						'bool' => "static_cast<bool>($value)",
 						'nullable_int64' => "($value.f_present ? scpp::nullable_int64({$value}.f_payload) : scpp::nullable_int64{})",
 						'nullable_bool_t' => "($value.f_present ? scpp::nullable_bool_t(bool({$value}.f_payload)) : scpp::nullable_bool_t{})",
