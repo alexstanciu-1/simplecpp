@@ -116,18 +116,8 @@ void scpp_result_int64_copy_payload(scpp::int64* dst, const scpp::result_int64* 
 void scpp_result_int64_error(scpp::exception* dst, const scpp::result_int64* src) { *dst = src->has_value() ? scpp::exception{} : src->error(); }
 }
 
-#include <cxxabi.h>
-extern "C" {
-void scpp_pending_init(void* p) { new(p) scpp_ir::pending(); }
-void scpp_pending_drop(scpp_ir::pending* p) { using scpp_ir::pending; p->~pending(); }
-void scpp_pending_capture(scpp_ir::pending* p, void* object) noexcept {
-    __cxxabiv1::__cxa_begin_catch(object);
-    *p = std::current_exception();
-    __cxxabiv1::__cxa_end_catch();
-}
-scpp::int64 scpp_pending_matches(const scpp_ir::pending* p, const scpp::string* type, scpp::exception* binding) { return scpp_ir::matches(*p, *type, *binding); }
-void scpp_pending_rethrow(const scpp_ir::pending* p) { std::rethrow_exception(*p); }
-}
+#include "pending.inc"
+extern "C" scpp::int64 scpp_pending_matches(const scpp_ir::pending* p, const scpp::string* type, scpp::exception* binding) { return scpp_ir::matches(*p, *type, *binding); }
 
 #if __has_include(<scpp/json/decode.hpp>)
 #include <scpp/dynamic.hpp>

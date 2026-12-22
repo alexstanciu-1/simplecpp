@@ -196,7 +196,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_protection) {
-				$this->uses_errors = true;
+				$this->module_headers['pending'] = "#include <exception>\n";
 				$text .= $step->enter ? "    try {\n" : "    } catch (...) { {$step->pending->name} = std::current_exception(); goto {$step->handler->name}; }\n";
 				continue;
 			}
