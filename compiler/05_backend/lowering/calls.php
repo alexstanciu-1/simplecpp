@@ -336,6 +336,7 @@ trait Scalar_Calls
 			}
 			if ($binding->type_def() instanceof owned_callable_type) return $this->invoke_owned($site, $binding, $destination);
 			if (($closure = $this->locals[spl_object_id($binding)] ?? null) instanceof lowered_closure) {
+				if ($destination === null && $closure->entry->record_result) return $this->record_source($site);
 				if ($destination === null && $closure->entry->string_result()) return $this->string_operand($site);
 				if ($destination === null && $closure->entry->owner_result()) return $this->owner_snapshot(builtin_drop::from($closure->entry->output), $site);
 				$args = [...$this->arguments($site, $closure->contract, false), ...$closure->captures];

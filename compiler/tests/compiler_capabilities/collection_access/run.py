@@ -22,7 +22,7 @@ GROUPS = {
         'writable': '11201220321a11c13b14424',
         'records': '4before9afterbeforenewfalsetrue48',
     },
-    'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'SarraysR'},
+    'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'SarraysR', 'nested_callbacks': 'ok'},
 }
 # Expected stdout records selector order, RHS effects and exceptional cleanup.
 PROBE = 'function unexpected():int {echo "unexpected"; return 1;} '

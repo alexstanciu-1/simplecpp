@@ -15,7 +15,7 @@ final class Lowered_Callables
 	}
 
 	/** Read input modes and the reference-result origin before releasing preparation. */
-	public static function signature(callback_type_definition $type, ast_node $site, bool $closure = false, bool $local_pack = false): scalar_signature
+	public static function signature(callback_type_definition $type, ast_node $site, bool $closure = false, bool $local_closure = false): scalar_signature
 	{
 		$void = $type->result === type_void::instance();
 		$string_output = $closure && $type->result === type_string::instance();
@@ -32,8 +32,14 @@ final class Lowered_Callables
 		$native_headers = $native_output ? $type->result->cpp_headers() : [];
 		foreach ($type->inputs as $i => $input) {
 			if ($type->variadic_slot === $i) {
-				if (($closure && !$local_pack) || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
+				if (($closure && !$local_closure) || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
 				$inputs[] = 'pack';
+				continue;
+			}
+			if ($local_closure && $type->input_mode($i) === passing_mode::value && Lowered_Declarations::managed_record($input)
+				&& $input->declaration->method('__destruct') === null) {
+				$types[$i] = 'r_' . Lowered_Declarations::symbol($input->name);
+				$inputs[] = 'snapshot';
 				continue;
 			}
 			if ($closure && $type->input_mode($i) === passing_mode::value && Scalar_Function_Lowering::stored_native_handle($input)) {
@@ -98,7 +104,8 @@ final class Lowered_Callables
 		}
 		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot,
 			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? $type->result->payload->name : null,
-			native_headers: array_unique($native_headers), default_symbols: $symbols);
+			native_headers: array_unique($native_headers), default_symbols: $symbols,
+			record_result: $local_closure && $record_output && Lowered_Declarations::managed_record($type->result));
 	}
 }
 
@@ -143,7 +150,7 @@ trait Lowered_Closures
 	/** Snapshot value captures and select the original slot for each lexical borrow. */
 	private function closure(ast_lambda_expression $e): lowered_closure
 	{
-		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true, local_pack: true);
+		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true, local_closure: true);
 		$inputs = $contract->inputs;
 		$types = $contract->parameter_types;
 		$captures = [];
@@ -197,7 +204,7 @@ trait Lowered_Closures
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output,
 			variadic: $contract->variadic, owner_payloads: $contract->owner_payloads,
-			owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers);
+			owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result);
 		$worker = new self($this->signatures, $this->declarations);
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
@@ -422,8 +429,8 @@ trait Lowered_Closures
 		if ($entry->return_origin === null && Lowered_Declarations::word_value($result_type)) $this->word_result = $result_type;
 		if ($entry->indirect_result() && self::stored_native_handle($result_type)) $this->native_return_storage = $result_type;
 		if ($result_type instanceof record_type_definition) {
-			$layout = $this->declarations->layout($result_type, $this->function);
-			if (!$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($e);
+			$layout = $this->declarations->layout($result_type, $this->function, $entry->record_result);
+			if (!$entry->record_result && !$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($e);
 		}
 		$this->begin_flow();
 		if ($env !== null) {
@@ -434,6 +441,9 @@ trait Lowered_Closures
 		foreach (($env === null ? [...$e->parameters, ...$e->captures] : $e->parameters) as $i => $binding) {
 			if ($i === $entry->variadic) {
 				$this->locals[spl_object_id($binding)] = "p$i";
+			} elseif ($binding->type_def() instanceof record_type_definition && $entry->inputs[$i] === 'snapshot') {
+				$layout = $this->declarations->layout($binding->type_def(), $this->function, true);
+				$this->locals[spl_object_id($binding)] = new scalar_place("p$i", $layout->name);
 			} elseif ($binding->type_def() instanceof record_type_definition && $entry->inputs[$i] === 'value') {
 				$layout = $this->declarations->layout($binding->type_def(), $this->function);
 				if (!$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($binding);
@@ -463,7 +473,13 @@ trait Lowered_Closures
 	/** Lower an arrow result through the active capture and pack lifetimes. */
 	private function closure_expression(ast_lambda_expression $e, scalar_signature $entry, type_definition $result_type): void
 	{
-		if ($entry->owner_result()) {
+		if ($entry->record_result) {
+			$this->scoped(function () use ($e, $entry) {
+				$this->initialize_record_value(new scalar_place('result', $entry->output), $e->body);
+				$this->function->return_kind = scalar_return::absent;
+			});
+			$this->function->return_kind = scalar_return::unreachable;
+		} elseif ($entry->owner_result()) {
 			$this->scoped(function () use ($e, $entry) {
 				$this->function->return_value = $this->owner_snapshot(builtin_drop::from($entry->output), $e->body, $e->conversion);
 				$this->function->return_kind = scalar_return::owner;
