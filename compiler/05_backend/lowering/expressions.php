@@ -95,6 +95,7 @@ trait Scalar_Expressions
 			$base = $this->checked_record_payload($receiver);
 		} elseif ($access === record_access::inline) {
 			$base = match (true) {
+				self::selects_record_value($receiver),
 				$receiver instanceof ast_call_expression && $receiver->reference_origin() === null => $this->record_source($receiver),
 				$retain_shared => $this->collection_place($receiver),
 				default => $this->reference($receiver),

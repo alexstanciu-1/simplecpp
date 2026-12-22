@@ -14,3 +14,24 @@ $d=new Data();
 $d->scores=[9];
 $d->names=["id"=>"name"];
 display($d);
+
+struct Packet {
+    public vector<int> $scores;
+    public hash<string,string> $names;
+}
+function choose():bool {echo "C"; return true;}
+function packet():Packet {
+    echo "P";
+    $item Packet;
+    $item->scores=[5];
+    $item->names=["id"=>"one long string that requires allocated storage"];
+    return $item;
+}
+$left Packet;
+$left->scores=[7,8];
+$right Packet;
+if (count((choose() ? $left : packet())->scores)!==2) {return 1;}
+if ((match(2) {2=>packet(),default=>$right})->scores[0]!==5) {return 2;}
+$right->names=(choose() ? packet() : $left)->names;
+if ($right->names["id"]!=="one long string that requires allocated storage") {return 3;}
+foreach ((match(1) {1=>$left,default=>packet()})->scores as $score) {echo $score;}
