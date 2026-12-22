@@ -343,9 +343,8 @@ trait Llvm_Sequences
 	private static function sequence_ir_type(string $type): string
 	{
 		if (str_starts_with($type, 'compact_')) return self::owner_storage(substr($type, 8));
-		if ($type === 'i64') return 'i64';
 		if ($type === 'f64') return 'double';
-		return in_array($type, lowered_layout::NARROW_WORDS, true) ? 'i' . substr($type, 1) : "%$type";
+		return in_array($type, lowered_layout::DIRECT_WORDS, true) ? 'i' . substr($type, 1) : "%$type";
 	}
 
 	/** Select the same element lifetime for a local vector and an embedded vector. */

@@ -394,7 +394,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type === type_float64::instance()) return 'f64';
 		if ($type instanceof nullable_type_definition && vector_storage_kind::word_slot($type->operand_payload())) return 'optional';
 		if ($type instanceof enum_type_definition) $type = $type->storage();
-		if ($type->integer_fits_int64()) {
+		if ($type->integer_value_bits() !== null) {
 			$bits = $type->integer_value_bits() + (int)$type->integer_is_signed();
 			return $bits === 64 ? 'word' : (string)$bits;
 		}
@@ -425,7 +425,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Independent copy and drop for a closed call value. Physical word slots still require their own width. */
 	public static function storage_provider(type_definition $type): ?string
 	{
-		if (type_registry::is_numeric_scalar($type)) return 'word';
+		// Exact storage and identity preserve all bits even outside the arithmetic domain.
+		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return 'word';
 		return $type === type_string::instance() ? 'string' : generic_collection_layout::of($type)?->value;
 	}
 

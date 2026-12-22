@@ -12,6 +12,29 @@ sys.path.insert(0, str(ROOT / 'compiler/tests'))
 from lowered_ir_numeric import verify_numeric
 
 
+# Both values have the high bit set. Storage must preserve all bits independently
+# of the source restrictions on arithmetic and literal conversion.
+OPAQUE = '''
+function identity_word<T>(T $x):T { return $x; }
+$a uint64 = stable_hash_string_u64("abc");
+$b uint64 = stable_hash_string_u64("");
+$raw buffer<uint64>;
+$raw->grow_to(2);
+$raw->construct_next($a);
+$list vector<uint64> = [$raw->read_initialized(0)];
+$list[] = identity_word<uint64>($b);
+$by_id hash<uint64,uint64> = [$a => $b];
+$by_id[$b] = $list[1];
+$by_id[$a] = $list[0];
+$saved = $by_id;
+$by_id->remove($a);
+$by_id[$a] = $b;
+foreach ($by_id as $k => $v) { echo $k, ":", $v, ";"; }
+echo $saved[$a];
+'''
+A, B = '16654208175385433931', '14695981039346656037'
+
+
 def arithmetic():
     source = ['function input(int $n):int {return $n;}']
     for i, width in enumerate(('int8', 'int16', 'int32', 'uint16', 'uint32')):
@@ -45,7 +68,14 @@ def check(client, sanitized):
     execute(out / 'bin/program', 'widths')
     if sanitized:
         client.sanitize(out, paths, sanitized, 'widths')
-    print(client.name, 'numeric module and integer widths passed', flush=True)
+    out, _, paths = client.build('opaque', OPAQUE, modules=['numeric'])
+    expected = f'{B}:{B};{A}:{B};{A}'
+    execute(out / 'bin/program', expected)
+    if sanitized:
+        client.sanitize(out, paths, sanitized, expected)
+    client.build('opaque-add', OPAQUE + 'echo $a + $b;', modules=['numeric'],
+                 error='Unsupported binary operands or operator')
+    print(client.name, 'numeric module, integer widths and opaque word storage passed', flush=True)
 
 
 if __name__ == '__main__':

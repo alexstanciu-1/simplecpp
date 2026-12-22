@@ -202,16 +202,9 @@ for provider in cpp llvm; do
         echo '$k int8=-8; $m RuntimeHash<int,int8>; $m[$k]=7; echo $m[$k];' >app/main.phs
         printf 7 >app/expected
         client "narrow-$pair" "$backend"
-        # Compatibility uint64 has HashKey, but its physical profile may
-        # still be unavailable. Report the boundary separately from denials.
+        # Exact identity keys carry all bits without enabling unsigned arithmetic.
         echo '$k uint64=stable_hash_string_u64(""); $m RuntimeHash<int,uint64>; $m[$k]=7; echo $m[$k];' >app/main.phs
-        if build app "wide-$pair" "$backend" >wide-log; then
-            check "wide-$pair/bin/program"
-            echo "$pair uint64 passed"
-        else
-            grep -q 'Unavailable experimental buffer layout: uint64' wide-log || { cat wide-log; exit 1; }
-            echo "$pair uint64 lacks a physical layout"
-        fi
+        client "wide-$pair" "$backend"
         mv basic app/module.json
     done
 done
