@@ -10,6 +10,7 @@ class alignas(@alignment@) string {
     sdk::string value;
     static_assert(sizeof(value) == @size@);
 public:
+    static constexpr unsigned inline_capacity = @inline_capacity@;
     string() noexcept = default;
 #ifdef SCPP_SDK_SOURCE_EXCEPTIONS
     // Exception creation sites supply null-terminated static file names.

@@ -225,9 +225,6 @@ template<class Value> outcome<Value> decode_family(std::string_view input) {
     }
 }
 } // namespace
-outcome<std::string> encode_record(const void* value, void (*visit)(const void*, writer&)) {
-    return encode_with([&](writer& output) { visit(value, output); });
-}
 outcome<dynamic_value> decode(std::string_view input) { return decode_family<dynamic_value>(input); }
 outcome<mixed_value> decode_mixed(std::string_view input) { return decode_family<mixed_value>(input); }
 outcome<std::string> encode(const mixed_value& value) { return encode_value(value); }

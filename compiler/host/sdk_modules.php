@@ -50,6 +50,17 @@ final class Sdk_Modules
 				$bindings[$key] = ['constant'=>$constant->symbol_key(), 'value'=>$constant->value];
 				continue;
 			}
+			if (is_string($key) && str_starts_with($key, 'structural:')) {
+				$group = runtime_functions::resolve(substr($key, 11));
+				if ($group?->required_module !== "runtime-$alias") throw new \RuntimeException("Unknown SDK codec for $alias");
+				[$header, $visitor] = match (true) {
+					$group instanceof json_encoder_overloads => [$group->record_header, 'scpp/encoder.hpp'],
+					$group instanceof json_decoder_contract => [$group->header, 'scpp/decoder.hpp'],
+					default => throw new \RuntimeException("Unknown SDK codec for $alias"),
+				};
+				$bindings[$key] = ['structural'=>$header, 'headers'=>[$header, $visitor]];
+				continue;
+			}
 			if (is_string($key) && str_starts_with($key, 'overload:')) {
 				[$binding, $arity] = runtime_overloads::published_variant($key);
 				if ($binding->required_module !== "runtime-$alias") throw new \RuntimeException("Unknown SDK overload for $alias");

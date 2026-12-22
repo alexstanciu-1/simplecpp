@@ -85,7 +85,7 @@ CPP;
         $modules['io'] = publish_generated_provider($builder, $dir, 'io', $keys, $files);
     }
     if (isset($plan['json_handles']['json_document'])) {
-        // Document traversal is independent of the boxed JSON and record-decoder providers.
+        // Structural codecs use scalar leaves from the installed provider, excluding boxed and native batch readers.
         $files = [];
         $encoder = $plan;
         $encoder['json']['operations'] = array_filter($plan['json']['operations'],
@@ -99,7 +99,11 @@ static string own_string(std::string&& bytes) { return string{bytes.data(), chec
 }
 
 CPP;
-        \Scpp\Api\renderJsonOperations($encoder, $files, $headers, records: false);
+        $encoder['vectors'] = [];
+        $decode = in_array('decode', array_column($plan['json']['operations'], 'id'), true);
+        if ($decode) \Scpp\Api\renderStructuralDecoder($encoder, $files);
+        $files['public/scpp/encoder.hpp'] = file_get_contents("$root/runtime/generated/public/scpp/encoder.hpp");
+        \Scpp\Api\renderJsonOperations($encoder, $files, $headers, $decode);
         \Scpp\Api\renderJsonHandles($plan, $files, literalFailure: 'scpp_boot::raise');
         $keys = ['type:json_document', 'type:json_node', 'type:json_parse_error'];
         foreach (\Scpp\Api\JSON_DOCUMENT_OPERATIONS as $method => $_) $keys[] = "general:func:json_$method";
@@ -112,6 +116,8 @@ CPP;
             $keys[] = 'general:func:json_pull_reader_create';
             foreach (\Scpp\Api\JSON_READER_METHODS as $method => $_) $keys[] = "php:json_pull_reader:$method";
         }
+        if ($decode) $keys[] = 'structural:general:func:json_decode_as';
+        if ($encoder['json']['operations']) $keys[] = 'structural:general:func:json_encode';
         foreach (['general:func:json_encode', 'php:func:json_encode'] as $surface) {
             $overloads = runtime_functions::resolve($surface);
             foreach ($overloads?->by_arity[1] ?? [] as $variant) {

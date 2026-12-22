@@ -5,13 +5,13 @@ namespace Scpp\Api;
 function renderJson(array $plan, array &$files): void {
     if (!isset($plan['json'])) return;
     $headers = includeHeader('json_native.hpp') . includeHeader('own_string.hpp') . includeHeader('ownership_semantics.hpp') . includeHeader('scalar_semantics.hpp');
-    renderJsonOperations($plan, $files, $headers, records: true);
+    renderJsonOperations($plan, $files, $headers, in_array('decode', array_column($plan['json']['operations'], 'id'), true));
     renderJsonHandles($plan, $files);
     renderJsonReader($plan, $files);
 }
 
 /** Render the published operation subset against the supplying library's private bindings. */
-function renderJsonOperations(array $plan, array &$files, string $headers, bool $records): void {
+function renderJsonOperations(array $plan, array &$files, string $headers, bool $recordDecoder): void {
     $module = $plan['json'];
     $count = $plan['string']['count_representation'];
     $boxedHeader = array_filter(array_column($module['operations'], 'family')) !== [] ? includeHeader($plan['boxed']['header']) : '';
@@ -42,7 +42,7 @@ function renderJsonOperations(array $plan, array &$files, string $headers, bool 
         $decode = str_starts_with($name, 'decode');
         $source = $op['nullablePayload'] !== null ? 'value' : 'input';
         $input = jsonNativeArgument($op, $source);
-        if ($records && $name === 'encode') {
+        if ($name === 'encode') {
             foreach ($includes as $include) $recordIncludes[$include] = includeHeader($include);
             $encoderInput = $plan['structural_encoder'][$argument];
             $encoderMethods[$argument] = "    void write($encoderInput input) override { next_value(); sink.write(input); }\n";
@@ -67,7 +67,7 @@ function renderJsonOperations(array $plan, array &$files, string $headers, bool 
         }
         $d .= "}\n";
     }
-    if ($records && in_array('decode', array_column($module['operations'], 'id'), true)) {
+    if ($recordDecoder) {
         $recordHeader = moduleOperationHeader($module['header'], 'decode_record');
         $definitions = '';
         foreach ($plan['structural_decoder'] as $type => $method) {

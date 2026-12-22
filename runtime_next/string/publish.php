@@ -109,7 +109,7 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
     Library_Build::write("$dir/scpp/string/type.hpp", "#pragma once\n#include \"../string.hpp\"\n");
     $prefix = $collections ? "#define SCPP_SDK_SOURCE_EXCEPTIONS 1\n" : '';
     Library_Build::write("$dir/scpp/string.hpp", $prefix . strtr(file_get_contents(__DIR__ . '/facade.inc'),
-        ['@size@'=>$slot['size'], '@alignment@'=>$slot['alignment']]));
+        ['@size@'=>$slot['size'], '@alignment@'=>$slot['alignment'], '@inline_capacity@'=>$slot['inline_capacity']]));
 }
 
 require_once "$root/compiler/host/library.php";

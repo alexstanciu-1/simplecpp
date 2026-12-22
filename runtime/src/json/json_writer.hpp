@@ -31,6 +31,7 @@ public:
     template<boxed_family Family> void write(const boxed_value<Family>& value);
     std::string finish() && { return std::move(output_); }
 };
+outcome<std::string> encode_record(const void* value, void (*visit)(const void*, writer&));
 outcome<std::string> encode_null();
 outcome<std::string> encode(std::int64_t value);
 outcome<std::string> encode(double value);

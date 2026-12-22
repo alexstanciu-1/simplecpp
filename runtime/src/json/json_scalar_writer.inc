@@ -127,6 +127,9 @@ template<class Value> outcome<std::string> encode_value(const Value& value) {
     return encode_with([&](writer& output) { output.write(value); });
 }
 } // namespace
+outcome<std::string> encode_record(const void* value, void (*visit)(const void*, writer&)) {
+    return encode_with([&](writer& output) { visit(value, output); });
+}
 outcome<std::string> encode_null() { return encode_value(nullptr); }
 outcome<std::string> encode(std::int64_t value) { return encode_value(value); }
 outcome<std::string> encode(double value) { return encode_value(value); }

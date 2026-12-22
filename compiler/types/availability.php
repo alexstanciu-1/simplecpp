@@ -35,6 +35,8 @@ final class type_availability
 	private array $partial_modules = [];
 	/** @var array<string,array<string,array<int,list<array>>>> Grants per family, supplied arity and physical signature. */
 	private array $partial_overloads = [];
+	/** @var array<string,array<string,true>> Verified structural providers by their visitor entry header. */
+	private array $partial_structural = [];
 	/** @var array<string,array<string,true>> Canonical names explicitly supplied by a partial module. */
 	private array $partial_types = [];
 	/** @var array<string,array<string,true>> Exact constant symbols, including their language surface. */
@@ -109,6 +111,7 @@ final class type_availability
 		foreach ($profile as $signature) {
 			if (isset($signature['type'])) $this->partial_types[$name][$signature['type']] = true;
 			elseif (isset($signature['constant'])) $this->partial_constants[$name][$signature['constant']] = true;
+			elseif (isset($signature['structural'])) $this->partial_structural[$name][$signature['structural']] = true;
 			elseif (isset($signature['overload'])) {
 				$family = $signature['overload'];
 				$arity = $signature['arity'];
@@ -128,6 +131,7 @@ final class type_availability
 	public function allows_call(published_runtime_call|inferred_runtime_factory $call): bool
 	{
 		if ($call instanceof inferred_runtime_factory || $this->allows($call->required_module)) return true;
+		if ($call instanceof json_decoder_contract) return isset($this->partial_structural[$call->required_module][$call->header]);
 		if ($call instanceof runtime_overloads) {
 			$groups = $this->partial_overloads[$call->required_module] ?? [];
 			if (!$groups) return false;
@@ -141,10 +145,19 @@ final class type_availability
 			&& ($this->partial_modules[$call->required_module][$call->symbol] ?? null) === $call->physical_signature();
 	}
 
+	/** A scalar-only structural provider cannot treat opaque collection storage as a data schema. */
+	public function allows_structural_input(string $module, type_definition $type): bool
+	{
+		if ($this->allows($module)) return true;
+		return !$type instanceof native_sequence_type
+			&& !($type instanceof record_type_definition && $type->application?->origin->standard_family !== null);
+	}
+
 	/** Test the final binding after selector projection and any rewrite of input modes. */
 	public function allows_overload(runtime_function $binding, int $arity): bool
 	{
 		if ($this->allows($binding->required_module)) return true;
+		if ($binding instanceof record_encode_function) return isset($this->partial_structural[$binding->required_module][$binding->header]);
 		$grants = $this->partial_overloads[$binding->required_module][$binding->name()][$arity] ?? [];
 		return in_array($binding->physical_signature(), $grants, true);
 	}

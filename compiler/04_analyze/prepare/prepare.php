@@ -3960,10 +3960,17 @@ final class Preparation
 		if (isset($seen[$record->name])) return;
 		$seen[$record->name] = true;
 		$this->watch_encode_schema($record);
+		$availability = $site->root()->type_availability;
+		if (!$availability->allows_structural_input('runtime-json', $record)) {
+			throw new diagnostic($site->source(), $site->byte_start(), "No installed $format encoder for " . $record->diagnostic_name());
+		}
 		foreach ($record->declaration->data_constructor->parameters as $field) {
 			$type = $field->type_def();
 			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
-			if (isset($leaves[$leaf::class])) continue;
+			if (!$availability->allows_structural_input('runtime-json', $type)) {
+				throw new diagnostic($site->source(), $site->byte_start(), "No installed $format sequence encoder for $record->name::\$$field->short_name");
+			}
+			if (isset($leaves[$leaf::class]) && $availability->allows_overload($leaves[$leaf::class], 1)) continue;
 			$nested = Resolved_Value::declared_record($leaf);
 			if ($nested !== null && $nested->declaration->data_constructor !== null && $nested->constructor() === null) {
 				$this->check_encode_schema($nested, $leaves, $site, $seen, $format);
@@ -5619,6 +5626,9 @@ final class Preparation
 		if ($node->is_abstract || $node->data_constructor === null || $record->constructor() !== null) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Decoding requires a concrete data record with a generated constructor');
 		}
+		if ($json && !$site->root()->type_availability->allows_structural_input('runtime-json', $record)) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'No installed JSON decoder for ' . $record->diagnostic_name());
+		}
 		$record->require_destruction($site, true);
 		for ($base = $record->base(); $base !== null; $base = $base->base()) {
 			$dependencies?->watch($symbols->entry($base->declaration->symbol_key()), $owner);
@@ -5626,6 +5636,9 @@ final class Preparation
 		foreach ($node->data_constructor->parameters as $field) {
 			$type = $field->storage_type();
 			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
+			if ($json && !$site->root()->type_availability->allows_structural_input('runtime-json', $type)) {
+				throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON sequence decoder for $record->name::\$$field->short_name");
+			}
 			$nested = $leaf instanceof shared_record_type_definition && ($leaf->required || ($json && $type === $leaf))
 				? $leaf->payload : $leaf;
 			if ($nested instanceof record_type_definition) {

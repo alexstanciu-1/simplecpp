@@ -16,7 +16,6 @@ BODY = (TESTS/'json_documents.phs').read_text()
 READER = (ROOT/'compiler/tests/fixtures/lowered_ir/json_module/reader.phs').read_text() + '\nreturn check_pull_reader();'
 SCALARS = (TESTS/'json_scalars.phs').read_text()
 UNPUBLISHED_ENCODERS = [
-    'data struct Row { public int $n; } $r Row={n:42}; $s string=json_encode($r); echo $s;',
     '$v mixed=42; $s string=json_encode($v); echo $s;',
     '$v dynamic=42; $s string=json_encode($v); echo $s;',
 ]
