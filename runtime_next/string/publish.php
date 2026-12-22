@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/private_unit.php';
+require_once __DIR__ . '/optimization.php';
 
 require_once "$root/compiler/host/sdk.php";
 
@@ -11,7 +12,8 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
     $abi = json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR);
     $physical = Installed_Sdk::contract();
     foreach (['identity','profile','size','alignment','storage'] as $key) check($abi[$key] === $physical[$key], $key);
-    check(!array_diff(array_keys($abi), ['identity','profile','record','field','size','alignment','storage','roles']), 'unknown provider attribute');
+    check(!array_diff(array_keys($abi), ['identity','profile','record','field','size','alignment','storage','roles','optimization']), 'unknown provider attribute');
+    sdk_optimization_roles($abi);
     [$program, $unit, $emitter, $body] = $prepared;
     $record = $abi['record'];
     $field = $abi['field'];

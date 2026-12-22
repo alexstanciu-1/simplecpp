@@ -6,6 +6,7 @@
     "size": 24,
     "storage": {"element": "u8", "inline": 23, "counter_bits": 64},
     "alignment": 8,
+    "optimization": ["size", "read"],
     "roles": {
         "size": "size_of",
         "read": "read_at",
