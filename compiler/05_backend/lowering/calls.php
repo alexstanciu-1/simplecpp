@@ -85,7 +85,8 @@ trait Scalar_Calls
 				$site->type_def() instanceof runtime_handle_type => $this->native_snapshot($site->type_def(), $site, value_conversion::identity),
 				carrier_storage::of($site->type_def()) === carrier_storage::split => $this->carrier_operand($site),
 				$site->type_def() instanceof carrier_type_definition => $this->runtime_carrier_operand($site),
-				default => $this->string_operand($site),
+				$site->type_def()->scalar_kind() === value_kind::string => $this->string_operand($site),
+				default => $this->call($site),
 			});
 			return;
 		}
@@ -238,7 +239,7 @@ trait Scalar_Calls
 			$this->initialize_record($destination, $factory->construction);
 			return $destination;
 		}
-		if (($binding = $site->runtime_binding()) instanceof Collection_IO) {
+		if ($destination !== null && ($binding = $site->runtime_binding()) instanceof Collection_IO) {
 			$this->function->instructions[] = $this->runtime_call($binding, $site, $destination);
 			return 0;
 		}

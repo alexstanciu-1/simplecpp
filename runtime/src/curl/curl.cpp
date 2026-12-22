@@ -40,7 +40,7 @@ static exception failed(curl_handle_state* state, CURLcode code, const char* mes
 static exception invalid(curl_handle_state* state, const char* reason = "invalid or closed curl handle") {
     return failed(state, CURLE_BAD_FUNCTION_ARGUMENT, reason);
 }
-static void clear_error(curl_handle_state& state) { state.code = 0; state.message.clear(); }
+static void clear_error(curl_handle_state& state) { state.code = 0; state.message = string{}; }
 result_curl_handle init() {
     static const auto initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
     if (initialized != CURLE_OK) return result_curl_handle{failed(nullptr, initialized, curl_easy_strerror(initialized))};
@@ -94,12 +94,22 @@ result_bool_t setopt_integer(const curl_handle& handle, int64 option, int64 valu
     return result_bool_t{true};
 }
 result_bool_t setopt_boolean(const curl_handle& h, int64 opt, bool_t v) { return setopt_integer(h, opt, v); }
-result_bool_t setopt_headers(const curl_handle& h, int64 opt, const vector_string& values) {
+// Keep the generated response's native storage local. Incoming header lists
+// may borrow a compact prefix, but an installed option always owns its bytes.
+using response_headers = decltype(curl_response::headers);
+template<class Headers>
+static void append_header(Headers& headers, string value) {
+    if constexpr (requires { headers.append(std::move(value)); }) headers.append(std::move(value));
+    else headers.push_back(std::move(value));
+}
+
+template<class Headers>
+static result_bool_t apply_headers(const curl_handle& h, int64 opt, const Headers& values) {
     auto* s = curl_handle_access::get(h);
     if (!s || s->closed || opt != 3) return result_bool_t{invalid(s, "invalid handle or header option")};
     std::vector<std::string> headers;
-    for (int64 i = 0; i < values.size(); ++i) {
-        auto v = values.at(i);
+    for (decltype(values.size()) i = 0; i < values.size(); ++i) {
+        const auto& v = values.at(i);
         auto& header = headers.emplace_back(v.data(), v.size());
         if (header.find('\0') != header.npos) return result_bool_t{invalid(s, "curl header contains NUL")};
     }
@@ -108,9 +118,13 @@ result_bool_t setopt_headers(const curl_handle& h, int64 opt, const vector_strin
     return result_bool_t{true};
 }
 
+result_bool_t setopt_headers(const curl_handle& h, int64 opt, const response_headers& values) {
+    return apply_headers(h, opt, values);
+}
+
 struct transfer {
     std::string body;
-    vector_string headers;
+    response_headers headers;
     curl_slist* request_headers{};
     ~transfer() { curl_slist_free_all(request_headers); }
 };
@@ -123,7 +137,7 @@ static size_t receive(char* data, size_t size, size_t count, void* context) noex
         if constexpr (header) {
             auto end = bytes;
             while (end && (data[end-1] == '\n' || data[end-1] == '\r')) --end;
-            if (end) t.headers.append(string{data, static_cast<int64>(end)});
+            if (end) append_header(t.headers, string{data, static_cast<int64>(end)});
         } else t.body.append(data, bytes);
     } catch (...) { return 0; }
     return bytes;
@@ -240,7 +254,7 @@ result_or_false_string php_exec(const curl_handle& h) {
 bool_t php_setopt_string(const curl_handle& h, int64 opt, const string& v) { return setopt_string(h,opt,v).has_value(); }
 bool_t php_setopt_integer(const curl_handle& h, int64 opt, int64 v) { return setopt_integer(h,opt,v).has_value(); }
 bool_t php_setopt_boolean(const curl_handle& h, int64 opt, bool_t v) { return setopt_boolean(h,opt,v).has_value(); }
-bool_t php_setopt_headers(const curl_handle& h, int64 opt, const vector_string& v) { return setopt_headers(h,opt,v).has_value(); }
+bool_t php_setopt_headers(const curl_handle& h, int64 opt, const response_headers& v) { return setopt_headers(h,opt,v).has_value(); }
 bool_t php_setopt_mixed(const curl_handle& h, int64 opt, const mixed& v) {
     switch (v.kind()) {
     case boxed_kind::string: return php_setopt_string(h,opt,v.get_string());
@@ -248,13 +262,13 @@ bool_t php_setopt_mixed(const curl_handle& h, int64 opt, const mixed& v) {
     case boxed_kind::boolean: return php_setopt_boolean(h,opt,v.get_boolean());
     case boxed_kind::container:
         if (v.is_packed_container()) {
-            vector_string headers;
+            response_headers headers;
             for (int64 i = 0; i < v.container_size(); ++i) {
                 auto item = v.read(i);
                 if (item.kind() != boxed_kind::string) {
                     invalid(curl_handle_access::get(h),"curl header must be a string"); return false;
                 }
-                headers.append(item.get_string());
+                append_header(headers, item.get_string());
             }
             return php_setopt_headers(h,opt,headers);
         }

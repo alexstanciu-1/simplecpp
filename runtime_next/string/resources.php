@@ -28,13 +28,28 @@ function sdk_resource_files(array $plan, string $alias, array $types, array $ope
     $catalog['hashes'] = [];
     $catalog['ops'] = array_intersect_key($catalog['ops'], array_flip($operations));
     if (count($catalog['ops']) !== count($operations)) throw new \RuntimeException("Missing SDK operation for $alias");
-    foreach ($catalog['ops'] as $operation) {
+    foreach ($catalog['ops'] as $native => $operation) {
         foreach ([...$operation['params'], $operation['result']] as $type) {
             if (isset($plan['resource_modules'][$alias]['types'][$type]) && !isset($catalog['types'][$type])) {
                 throw new \RuntimeException("Incomplete SDK resource selection for $alias/$type");
             }
         }
-        array_push($keys, ...$operation['surfaces']);
+        foreach ($operation['surfaces'] as $surface) {
+            if ($operation['dispatch'] === null) {
+                $keys[] = $surface;
+                continue;
+            }
+            $arity = count($operation['params']);
+            $group = runtime_functions::resolve($surface);
+            $symbol = '::scpp::' . \Scpp\Api\resourceNamespace($alias) . '::' . $native;
+            foreach ($group->by_arity[$arity] ?? [] as $variant) {
+                if ($variant->symbol !== $symbol) continue;
+                $selector = $variant->parameters[$group->argument_index]->name;
+                $keys[] = "overload:$arity:$selector:$surface";
+                continue 2;
+            }
+            throw new \RuntimeException("Missing SDK overload for $alias/$native");
+        }
     }
     $plan['resource_modules'] = [$alias=>$catalog];
     $files = [];

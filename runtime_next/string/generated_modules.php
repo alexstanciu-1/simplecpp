@@ -41,6 +41,26 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
         $modules['datetime'] = publish_generated_provider($builder, $dir, 'datetime', $keys, $files,
             $sources, $manifest['dependencies']['runtime']['modules'], ['-DHAVE_STRTOLL=1']);
     }
+    if (isset($plan['resource_modules']['curl']) && sdk_boxed($plan)) {
+        [$files, $keys] = sdk_resource_files($plan, 'curl', ['curl_handle', 'curl_response'], [
+            'init', 'php_init', 'exec', 'php_exec', 'getinfo', 'php_getinfo', 'reset', 'php_reset', 'close', 'php_close',
+            'setopt_string', 'php_setopt_string', 'setopt_integer', 'php_setopt_integer', 'setopt_boolean',
+            'php_setopt_boolean', 'php_setopt_mixed', 'errno_code', 'error_string', 'strerror',
+        ]);
+        $bridges = ['overload:3:vector<string>:general:func:curl_request_setopt'=>'scpp_curl_set_headers',
+            'overload:3:vector<string>:php:func:curl_setopt'=>'scpp_curl_php_set_headers'];
+        $native += $bridges;
+        array_push($keys, ...array_keys($bridges));
+        foreach (array_keys($plan['resource_modules']['curl']['constants']) as $name) {
+            $keys[] = "constant:const:$name";
+            $keys[] = "constant:general:const:$name";
+        }
+        $flags = file("$root/build/clang/curl-deps/provider-flags.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($flags === false) throw new \RuntimeException('Missing configured Curl compile flags');
+        array_push($flags, '-iquote', "$dir/modules/curl");
+        $files['src/provider.cpp'] = "#include \"boot.hpp\"\n#include <curl/curl.cpp>\n#include \"curl.inc\"\n";
+        $modules['curl'] = publish_generated_provider($builder, $dir, 'curl', $keys, $files, cxx_flags: $flags);
+    }
     if (isset($plan['resource_modules']['ui'])) {
         [$files, $keys] = sdk_resource_files($plan, 'ui', ['ui_app', 'ui_window', 'ui_event'], [
             'ui_app_create', 'ui_window_create', 'ui_window_show', 'ui_window_close', 'ui_app_poll', 'ui_app_exit',

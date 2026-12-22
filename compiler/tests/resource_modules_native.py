@@ -198,12 +198,12 @@ $info=curl_getinfo($h); $headers=$r->headers;
 $url string=$info["effective_url"]; $zero int=$code;
 if($url!=="URL" || $zero!==0 || curl_errno($h)!==0){return 2;}
 if(!curl_setopt($h,option_id(),"EMPTY") || !curl_setopt($h,CURLOPT_RETURNTRANSFER,true)){return 3;}
-$empty=curl_exec($h); if(!isset($empty)){return 4;} $body string=$empty; if($body!==""){return 5;}
+$empty=curl_exec($h); if(!is_success($empty)){return 4;} $body string=$empty; if($body!==""){return 5;}
 $v mixed="URL"; if(!curl_setopt($h,CURLOPT_URL,$v)){return 6;}
 $ok bool=curl_request_setopt($h,CURLOPT_CONNECTTIMEOUT,1);
 if(!$ok || curl_setopt($h,CURLOPT_SSL_VERIFYHOST,1) || curl_errno($h)===0){return 7;}
-if(!curl_reset($alias) || isset(curl_exec($h)) || curl_error($h)===""){return 8;}
-if(!curl_close($alias) || isset(curl_request_exec($h)) || $r->body!=="a\0b"){return 9;}
+if(!curl_reset($alias) || is_success(curl_exec($h)) || curl_error($h)===""){return 8;}
+if(!curl_close($alias) || is_success(curl_request_exec($h)) || $r->body!=="a\0b"){return 9;}
 return 0;
 '''.replace('URL"',file.as_uri()+'"').replace('EMPTY"',empty.as_uri()+'"'), 'curl_init()', 'int option_id(){return CURLOPT_URL;}')
 

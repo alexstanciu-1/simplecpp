@@ -25,6 +25,7 @@ enum collection_abi
 	case filter_map;
 	case replace_map;
 	case write_csv;
+	case list_option;
 	case start_process;
 	case open_channel;
 	case split_php;
@@ -116,6 +117,10 @@ enum collection_abi
 				&& $fn->is_const_reference(2) && !$fn->is_reference(2)) return self::filter_rows;
 		}
 		// Native resources borrow a read-only list and keep their original result protocol.
+		if ($fn->required_module === 'runtime-curl' && $source instanceof runtime_handle_type
+			&& $params === [$source, type_int64::instance(), $vector] && $fn->required_parameters === 3
+			&& $fn->is_const_reference(2) && !$fn->is_reference(2)
+			&& ($result === type_bool::instance() || $result === type_result_bool_t::instance())) return self::list_option;
 		if (($params[1] ?? null) === $vector && $fn->is_const_reference(1) && !$fn->is_reference(1)) {
 			$integer = type_int64::instance();
 			if ($fn->required_module === 'runtime-io' && $source instanceof runtime_handle_type

@@ -503,7 +503,7 @@ trait Lowered_Runtime_Calls
 					new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
 			}
 		}
-		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::capture_row,
+		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::list_option, collection_abi::capture_row,
 			collection_abi::capture_matrix, collection_abi::capture_rows, collection_abi::capture_columns, collection_abi::start_process, collection_abi::open_channel], true)) {
 			// The providers distinguish omitted trailing text from an explicitly empty string.
 			$capturing = $fn->is_reference(2);

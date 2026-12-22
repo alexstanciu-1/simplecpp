@@ -13,6 +13,7 @@ final class Sdk_Modules
 	{
 		return match ($alias) {
 			'regex' => ['regex-deps/libpcre2-8.so'],
+			'curl' => ['curl-deps/libcurl.so'],
 			'ui' => ['ui-deps/libgtk-3.so', 'ui-deps/libgobject-2.0.so', 'ui-deps/libglib-2.0.so'],
 			default => [],
 		};
