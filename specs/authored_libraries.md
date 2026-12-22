@@ -311,3 +311,28 @@ order. Collection results activate caller storage only on success. A synchronous
 borrow cannot retain storage. Use explicit boundary bindings for CLI argument
 delivery and string joining. Never reinterpret native containers as applied
 records. Test both producer and consumer backends without provider sources.
+
+### Standard collection operations
+
+A standard binding preserves the published source operations of its family and
+flavor. A provider export alone grants no extra source method on the standard
+spelling. Explicitly imported record names retain their declared interface.
+Compiler-selected role calls can use internal methods. Preserve the visibility
+of free functions and use the selected declaration for inferred results too.
+
+Construct populated literals in a fresh guarded destination. Apply contextual
+element and key conversions, preserving source evaluation order, duplicate key
+semantics and rollback. Infer vector_filled from the fill value and evaluate it
+once even for a zero count. Both vector compact forms use the storage floor
+contract in [buffer storage](buffer_storage.md).
+
+A standard Map distinguishes key existence from PHP value presence. Inspect a
+key once per observation. Retain the selected owner, never carry an interior
+position across user mutation, and copy a value only for owned delivery.
+A stored null is a key hit but fails isset and selects a lazy coalescing
+fallback. Preserve present zero, false and empty strings. A copy failure
+propagates. It cannot become a miss. Preserve published optional and shared
+lookup result types. Integer-key append on hash with canonical int keys
+evaluates the value once then uses the [live maximum rule](hash_slice.md#append-and-ordering).
+No other Map inherits append. Preserve standard failure categories and
+canonical source diagnostics across both backends.

@@ -122,3 +122,14 @@ This profile requires bounded, addressable storage and proven safe lifetime
 operations. It gives no new copy permission to unique owners or records with
 unqualified custom destruction. It does not expose private fields or change
 the installed collection provider declaration format.
+
+## Checked compaction
+
+The mutating operation compact(minimumCapacity) takes one signed source int.
+Validate the floor and allocation size before changing storage. Preserve the
+entire live prefix in order and capacity at least max(live count, floor).
+A smaller floor requests reclamation. Exact capacity is unspecified. Restore
+inline storage when the target fits. A heap transition uses nonthrowing
+relocation with the same element lifetime evidence as growth. Never introduce
+observable element copies. An allocation failure leaves the owner unchanged.
+Apply ordinary writable receiver and outstanding borrow restrictions.
