@@ -6,10 +6,20 @@ namespace scpp\compiler;
 /** Normalize the implementation route separately from caller visibility. */
 final class Generic_Policy
 {
+	/** One build invocation may select the required SDK storage convention. */
+	private static ?bool $compact = null;
+
+	public static function select_compact(?bool $required): ?bool
+	{
+		$previous = self::$compact;
+		self::$compact = $required;
+		return $previous;
+	}
+
 	/** One physical convention per build, including forced concrete calls. */
 	public static function compact_buffers(): bool
 	{
-		return getenv('SCPP_COMPACT_BUFFER') === '1';
+		return self::$compact ?? (getenv('SCPP_COMPACT_BUFFER') === '1');
 	}
 
 	public static function cache_key(string $policy): string

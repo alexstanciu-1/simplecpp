@@ -13,6 +13,9 @@ final class type_availability
 	private array $imports = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
 	public private(set) array $records = [];
+	/** @var array<string,string> Canonical family to installed declaration in this source closure. */
+	public private(set) array $standard_collections = [];
+	public private(set) bool $explicit_collections = false;
 	public private(set) ?string $interface_digest = null;
 
 	/** @var bool[] Native owning membership index; no module or session references. */
@@ -38,6 +41,15 @@ final class type_availability
 		$copy->interface_digest = hash('sha256', json_encode([$library, $records, array_map(static fn($fn) => $fn instanceof library_generic
 			? [$fn->semantic_digest, $fn->physical_digest] : [$fn->symbol, $fn->labels], $imports)], JSON_THROW_ON_ERROR));
 		return $copy;
+	}
+
+	/** @param array<string,string> $bindings */
+	public function bind_standard_collections(array $bindings, bool $explicit): void
+	{
+		if (!$bindings || $this->standard_collections) throw new \LogicException('Expected one standard collection provider');
+		$this->standard_collections = $bindings;
+		$this->explicit_collections = $explicit;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit], JSON_THROW_ON_ERROR));
 	}
 
 	/** Only reviewed SDK units receive the package's private declarations. */
