@@ -89,5 +89,24 @@ if (take($clean) = maybe_fetch(true)) {
     if (!empty($clean)) { return 16; }
 } else { return 17; }
 if (is_success(maybe_fetch(false)) || is_success(alternate())) { return 18; }
+function counted_key(int &$calls): string {
+    $calls++;
+    return "key";
+}
+$reads int = 0;
+if (isset($map[counted_key($reads)]) || $reads !== 0) { return 19; }
+if (!isset($h[counted_key($reads)]) || $reads !== 1) { return 20; }
+class Holder { public ?hash<int,string> $entries; }
+function reset_key(Holder $o): string {
+    $o->entries = null;
+    return "key";
+}
+$o = new Holder();
+$o->entries = ["key"=>5];
+if (isset($o->entries[reset_key($o)]) || isset($o->entries)) { return 21; }
+$handles ?hash<Holder,string> = ["key"=>$o];
+if (!isset($handles["key"]) || isset($handles["missing"])) { return 22; }
+$handles = null;
+if (isset($handles[counted_key($reads)]) || $reads !== 1) { return 23; }
 echo "ok";
 return 0;

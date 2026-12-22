@@ -275,10 +275,16 @@ trait Lowered_Hashes
 		$this->begin_flow();
 		$this->scoped(function () use ($lookup, $out, $presence) {
 			$receiver = $lookup->probe->receiver;
-			$owner = $lookup->probe->receiver_access === record_access::checked_inline
-				? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
+			$checked = $lookup->probe->receiver_access === record_access::checked_inline;
 			$this->declarations->require_generic_layout($receiver->member_type());
-			$position = $this->bound_call($lookup->probe, $this->published_direct_signature($lookup->probe), null, $owner);
+			if ($presence && $checked) {
+				$slot = $this->optional_collection_receiver($receiver);
+				$owner = $slot->payload;
+				$position = $this->optional_provider_probe($lookup->probe, $slot);
+			} else {
+				$owner = $checked ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
+				$position = $this->bound_call($lookup->probe, $this->published_direct_signature($lookup->probe), null, $owner);
+			}
 			$hit = $this->label('found');
 			$miss = $this->label('missing');
 			$done = $this->label('lookup_done');

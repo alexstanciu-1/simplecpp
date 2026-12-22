@@ -306,6 +306,31 @@ trait Lowered_Collections
 		return $this->function->load($out);
 	}
 
+	/** Keep the enclosing owner alive through a delayed collection observation. */
+	private function optional_collection_receiver(ast_expression $source): lowered_optional_record
+	{
+		return $source instanceof ast_field_expression
+			? $this->optional_record_parts($this->record_field_place($source, retain_shared: true))
+			: $this->optional_record_operand($source);
+	}
+
+	/** Both has() and the one-based map position probe report absence as zero. */
+	private function optional_provider_probe(ast_call_expression $probe, lowered_optional_record $slot): string
+	{
+		$answer = $this->function->place();
+		$this->function->store($answer, 0);
+		$this->begin_flow();
+		$absent = fn() => $this->function->define(scalar_opcode::is_zero, [$this->function->load($slot->present)]);
+		$this->short_selection($absent(), null, function () use ($probe, $slot, $answer, $absent) {
+			$signature = $this->published_direct_signature($probe);
+			$arguments = $this->arguments($probe, $signature, true);
+			$this->short_selection($absent(), null, function () use ($probe, $signature, $slot, $arguments, $answer) {
+				$this->function->store($answer, $this->emit_bound_call($probe, $signature, null, $slot->payload, null, null, $arguments));
+			});
+		});
+		return $this->function->load($answer);
+	}
+
 	/** Skip the key if the receiver is absent, and recheck after evaluating a reached key. */
 	private function nullable_collection_entry_presence(ast_index_expression $entry): string
 	{
@@ -1226,9 +1251,7 @@ trait Lowered_Collections
 		if ($limit->receiver_access === record_access::checked_inline) {
 			// Retain the selected carrier, including call results and shared fields.
 			// Each method rechecks presence before projecting the live payload.
-			$slot = $source instanceof ast_field_expression
-				? $this->optional_record_parts($this->record_field_place($source, retain_shared: true))
-				: $this->optional_record_operand($source);
+			$slot = $this->optional_collection_receiver($source);
 			$this->guarded_receivers[$key] = $slot->storage;
 			$owner = $slot->payload;
 		} else $this->guarded_receivers[$key] = $owner = $this->inline_receiver($source);

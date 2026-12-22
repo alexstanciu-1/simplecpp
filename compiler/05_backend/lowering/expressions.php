@@ -176,7 +176,12 @@ trait Scalar_Expressions
 			$this->map_read($lookup, $present, true);
 			return $this->function->load($present);
 		}
-		if ($value instanceof ast_isset_expression && $value->indexed_entry?->collection_call) return $this->value($value->indexed_entry->collection_call);
+		if ($value instanceof ast_isset_expression && ($probe = $value->indexed_entry?->collection_call)) {
+			if ($probe->receiver_access !== record_access::checked_inline) return $this->value($probe);
+			$out = $this->function->place();
+			$this->scoped(fn() => $this->function->store($out, $this->optional_provider_probe($probe, $this->optional_collection_receiver($probe->receiver))));
+			return $this->function->load($out);
+		}
 		if ($value instanceof ast_isset_expression && $value->success_query) return $this->observe_success($value->operand);
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {
 			return $this->function->load($this->payload_enum_value($value->payload_case, null));
