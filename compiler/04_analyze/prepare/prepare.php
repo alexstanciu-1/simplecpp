@@ -497,7 +497,7 @@ final class Preparation
 				} elseif ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
 					&& $type->application->arguments[1] === type_registry::integer()) {
 					$key = new ast_collection_position($statement->start, $statement->end,
-						$statement->root()->type_availability->map_projection);
+						$statement->root()->type_availability->collection_projections['hash']);
 					$key->attach($statement);
 					$this->collection_call($statement, $statement->receiver, 'put', [$key, $statement->value]);
 				} else {
@@ -1225,11 +1225,14 @@ final class Preparation
 			$statement->source_value->prepare_member_borrow();
 			$source_type = $statement->source_value->member_type();
 		}
+		$roles = Collection_Roles::mask($source_type);
+		$projected = (bool) ($roles & Generic_Capabilities::ELEMENT_ACCESS);
 		$collection = null;
 		if ($statement->value instanceof ast_writable_element) {
 			$collection = $statement->source_value instanceof ast_name_expression ? $statement->source_value->local_binding() : null;
 			if (!($collection instanceof ast_local_declaration || $collection instanceof ast_parameter_declaration)
-				|| ast_writable_element::origin($collection) !== null || !($source_type instanceof writable_iteration_type) || $function->is_async || generator_type_definition::produces($function)) {
+				|| ast_writable_element::origin($collection) !== null || (!($source_type instanceof writable_iteration_type)
+					&& !($roles & Generic_Capabilities::WRITABLE_ITERATION)) || $function->is_async || generator_type_definition::produces($function)) {
 				throw new diagnostic($source, $statement->byte_start(), 'Writable foreach requires a named local or parameter of vector or hash type in a synchronous body');
 			}
 			Readonly_Access::require_writable($statement->source_value, $collection);
@@ -1237,12 +1240,11 @@ final class Preparation
 		}
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
 		$type = $source_type->iteration();
-		$roles = Collection_Roles::mask($source_type);
 		$statement->traversal(null, null, null);
 		if ($roles & Generic_Capabilities::COLLECTION) {
 			$input = $statement->source_value;
-			if (!$input instanceof ast_name_expression || !$input->local_binding() || $function->is_async
-				|| generator_type_definition::produces($function) || $source->flavor !== flavor::php) {
+			if ((!$projected && (!$input instanceof ast_name_expression || !$input->local_binding() || $source->flavor !== flavor::php))
+				|| $function->is_async || generator_type_definition::produces($function)) {
 				throw new diagnostic($source, $input->byte_start(), 'Static traversal requires a synchronous named PHS collection');
 			}
 			$position = new ast_collection_position($input->start, $input->end);
@@ -1251,18 +1253,18 @@ final class Preparation
 			$second->attach($statement);
 			$limit = $this->collection_call($statement, $input, 'size', []);
 			$item = $this->collection_call($statement, $input, ($roles & Generic_Capabilities::POSITIONAL) ? 'at' : 'value_at', [$position]);
-			$key = $statement->key && ($roles & Generic_Capabilities::MAP) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
+			$key = ($statement->key || $statement->requires_key || $source->flavor === flavor::python) && ($roles & Generic_Capabilities::MAP) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
 			$statement->traversal($limit, $item, $key);
 		}
 		$python = $source->flavor === flavor::python;
 		$paired = $python && $statement->key !== null;
-		$hash = ($python || $statement->requires_key) && ($type instanceof key_iterable_type || $segment);
+		$hash = ($python || $statement->requires_key) && ($type instanceof key_iterable_type || $segment || ($roles & Generic_Capabilities::MAP));
 		$statement->keys_only = $hash && !$paired;
 		if (!$hash && ($paired || $statement->requires_key)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(),
 				$paired ? 'Python items traversal requires a typed hash' : 'JS for-in requires a typed hash');
 		}
-		if ($python && !$hash && !($source_type instanceof vector_type_definition || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
+		if ($python && !$hash && !($roles & Generic_Capabilities::POSITIONAL) && !($source_type instanceof vector_type_definition || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
 		if ($type === null && !$segment && !$statement->item_call) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
@@ -1292,8 +1294,8 @@ final class Preparation
 		}
 		if ($segment && $destination !== null) throw new diagnostic($source, $statement->value->byte_start(), 'Hash segment traversal requires a fresh loop binding');
 		Readonly_Access::require_writable($statement->value, $destination);
-		if ($statement->item_call && $destination) throw new diagnostic($source, $statement->value->byte_start(), 'Static traversal requires a fresh value binding');
-		$output = $statement->item_call?->type_def() ?? ($segment ? ($statement->keys_only ? $source_type->key : $source_type->element)
+		if ($statement->item_call && !$projected && $destination) throw new diagnostic($source, $statement->value->byte_start(), 'Static traversal requires a fresh value binding');
+		$output = ($statement->keys_only ? $statement->key_call : $statement->item_call)?->type_def() ?? ($segment ? ($statement->keys_only ? $source_type->key : $source_type->element)
 			: ($statement->keys_only ? $type->iteration_key_type() : $type->iteration_value_type()));
 		if ($output instanceof record_type_definition) {
 			$this->dependencies?->watch($this->symbols->entry($output->declaration->symbol_key()), $this->owner);
@@ -1305,6 +1307,7 @@ final class Preparation
 		$statement->destination = $destination ?? $statement->value;
 		$statement->conversion = $statement->destination->type_def()->prepare_conversion($statement->value,
 			$destination === null ? conversion_context::inference : conversion_context::assignment);
+		if ($statement->item_call && $destination) $statement->prepare_delivery($destination);
 		$storage_entry = $this->unavailable;
 		if ($destination !== null) unset($this->unavailable[$destination->storage_id()]);
 		$this->forget_values();
@@ -4156,7 +4159,7 @@ final class Preparation
 		$read = new ast_collection_call($site->start, $site->end, 'value_at', token_kind::member, [$index], $receiver);
 		$read->attach($site);
 		$this->call($read, $initializing);
-		$values = $site->root()->type_availability->map_projection['values'];
+		$values = $site->root()->type_availability->collection_projections['hash']['values'];
 		return new prepared_map_lookup($result, $probe, $read, $receiver->member_type()->declaration->fields[$values]);
 	}
 
@@ -4368,7 +4371,12 @@ final class Preparation
 					if (!$static) {
 						$this->retain_member_place($receiver);
 						$projection = $record instanceof record_type_definition ? ($record->declaration->generic_origin->installed[$name]->record ?? null) : null;
-						if (!$projection || $projection->mutates_receiver) Readonly_Access::write($receiver, true);
+						if (!$projection || $projection->mutates_receiver) {
+							Readonly_Access::write($receiver, true);
+							if ($projection && !$call instanceof ast_collection_call && $receiver instanceof ast_name_expression) {
+								$this->require_collection_available($call, $receiver->local_binding());
+							}
+						}
 						if ($receiver instanceof ast_this_expression) $this->constructor_initialization?->complete($call);
 					}
 					$this->source_call($call, $symbol, $method, $initializing,
@@ -5094,10 +5102,11 @@ final class Preparation
 		$input = $source->type_def();
 		$filter = in_array($operation, [runtime_factory::array_filter, runtime_factory::collection_filter, runtime_factory::sequence_filter, runtime_factory::keyed_filter], true);
 		$output = $input;
-		$family = $input instanceof record_type_definition ? $input->application?->origin->standard_family : null;
-		$admitted = $family !== null ? match ($operation) {
-			runtime_factory::sequence_map, runtime_factory::sequence_filter => $family === 'vector',
-			runtime_factory::keyed_map, runtime_factory::keyed_filter => $family === 'hash',
+		$roles = Collection_Roles::mask($input);
+		$family = $roles & Generic_Capabilities::ELEMENT_ACCESS;
+		$admitted = $family ? match ($operation) {
+			runtime_factory::sequence_map, runtime_factory::sequence_filter => $roles & Generic_Capabilities::POSITIONAL,
+			runtime_factory::keyed_map, runtime_factory::keyed_filter => $roles & Generic_Capabilities::MAP,
 			default => true,
 		} : match ($operation) {
 			runtime_factory::array_map => $input instanceof map_source,

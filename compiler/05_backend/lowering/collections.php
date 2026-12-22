@@ -55,6 +55,7 @@ trait Lowered_Collections
 		return $this->projected_slot($owner, $entry->receiver, $index, $probe ? 'buffer_map' : 'buffer_list');
 	}
 
+	/** Check storage before forming an address into the provider's live prefix. */
 	private function projected_slot(scalar_place $owner, ast_expression $source, int|string $index, string $guard): scalar_place
 	{
 		$type = $source->member_type();
@@ -62,7 +63,9 @@ trait Lowered_Collections
 		$field = $type->declaration->fields[$profile['values']];
 		$buffer = $field->type_def();
 		$values = $this->function->field($owner, $field->short_name);
-		$slot = $this->function->temporary_place($this->sequence_type($buffer));
+		$kind = $this->sequence_type($buffer);
+		$slot = $this->function->temporary_place($buffer->element_type instanceof buffer_type_definition ? 'sequence' : $kind);
+		if ($buffer->element_type instanceof buffer_type_definition) $slot->bind_buffer(compact_buffer::owner($buffer->element_type));
 		$this->function->instructions[] = new collection_leaf($guard, $values, $index, buffer: $this->buffer_layout($buffer->element_type));
 		$this->sequence_op(sequence_action::select, $buffer, $values, $slot, $index);
 		return $slot;
@@ -1153,6 +1156,9 @@ trait Lowered_Collections
 		$id = spl_object_id($binding);
 		if ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
 		elseif (($owner = Lowered_Declarations::owner_kind($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
+		elseif ($type instanceof native_snapshot_value || $type instanceof buffer_type_definition) {
+			$this->locals[$id] = $this->physical_input($type, $call, value_conversion::identity);
+		} elseif ($type instanceof nullable_record_type_definition) $this->optional_records[$id] = $this->optional_record_operand($call);
 		elseif (($layout = $this->declarations->carrier($type)?->direct) !== null) {
 			$slot = $this->locals[$id] = $layout === 'nullable_string' ? $this->native_value_slot($layout) : $this->function->place($layout);
 			$this->commit_direct_carrier($slot, $call, value_conversion::identity);
@@ -1160,35 +1166,57 @@ trait Lowered_Collections
 		else $this->initialize($binding, $this->value($call));
 	}
 
-	/** Cap visits at the initial count and recheck the live prefix after each body. */
+	/** Retain a selected source for the loop, and bind actual slots only inside the protected body. */
 	private function collection_loop(ast_foreach_statement $s): void
 	{
-		$limit = $this->value($s->limit_call);
+		$this->begin_flow();
+		$this->scoped(fn() => $this->bounded_collection_loop($s->limit_call, $s, function (string $index, scalar_place $owner) use ($s) {
+			$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
+			if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
+			if ($s->key && $s->key_call) $this->iteration_result($s->key, $s->key_call);
+			elseif ($s->key) $this->initialize($s->key, $index);
+			$id = spl_object_id($s->value);
+			if ($s->value instanceof ast_writable_element) {
+				$slot = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list');
+				if ($s->value->type_def() instanceof nullable_record_type_definition) $this->optional_records[$id] = $this->optional_record_parts($slot);
+				else $this->locals[$id] = $slot;
+			} else {
+				$this->iteration_result($s->value, $s->keys_only ? $s->key_call : $s->item_call);
+				if ($s->delivery) $this->statements([$s->delivery]);
+			}
+			$this->block_statements($s->body);
+		}));
+	}
+
+	/** Cap visits at the initial count and recheck the live prefix after each body. */
+	private function bounded_collection_loop(ast_call_expression $limit, ?ast_node $loop, \Closure $visit, ?\Closure $after_source = null): void
+	{
+		$source = $limit->receiver;
+		$owner = $this->inline_receiver($source);
+		$key = spl_object_id($source);
+		$this->guarded_receivers[$key] = $owner;
+		if ($after_source) $after_source();
+		$extent = $this->value($limit);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
-		$id = spl_object_id($s);
+		$id = spl_object_id($loop ?? $limit);
 		$test = $this->continues[$id] = $this->label('next');
 		$check = $this->label('live_size');
 		$body = $this->label('item');
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$this->function->instructions[] = $test;
-		$index = $this->function->load($position);
-		$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $end);
-		$this->function->instructions[] = $check;
-		$this->function->instructions[] = new lowered_branch('slt', $index, $this->value($s->limit_call), $body, $end);
-		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($s, $index, $position) {
-			$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
-			if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
-			if ($s->key_call) $this->iteration_result($s->key, $s->key_call);
-			elseif ($s->key) $this->initialize($s->key, $index);
-			$this->iteration_result($s->value, $s->item_call);
+		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end) {
+			$index = $this->function->load($position);
+			$this->function->instructions[] = new lowered_branch('slt', $index, $extent, $check, $end);
+			$this->function->instructions[] = $check;
+			$this->function->instructions[] = new lowered_branch('slt', $index, $this->value($limit), $body, $end);
+			$this->function->instructions[] = $body;
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
-			$this->block_statements($s->body);
+			$visit($index, $owner, $end);
 		});
 		$this->jump($test);
 		$this->function->instructions[] = $end;
-		unset($this->breaks[$id], $this->continues[$id]);
+		unset($this->guarded_receivers[$key], $this->breaks[$id], $this->continues[$id]);
 	}
 
 	/** Lower indexed traversal while preserving its transfer destinations. */

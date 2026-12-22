@@ -16,12 +16,13 @@ SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
 GROUPS = {
     'writes': {'writes': 'IVKMwrites', 'nested': 'BKIR687'},
     'conditional': {'conditional': 'IKRIK47KFKF11011'},
+    'borrows': {'borrows': '67'},
     'traversal': {
-        'traversal': 'T0x1y02177a1c5b4',
+        'traversal': 'T0x1y02177a1c5b4FT49',
         'writable': '11201220321a11c13b14424',
-        'records': '4before9afterbeforenew',
+        'records': '4before9afterbeforenewfalsetrue48',
     },
-    'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'Sarrays'},
+    'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'SarraysR'},
 }
 # Expected stdout records selector order, RHS effects and exceptional cleanup.
 PROBE = 'function unexpected():int {echo "unexpected"; return 1;} '
@@ -95,6 +96,11 @@ def exercise(client, groups, symbols, sanitized):
             if label == 'writes':
                 edits(client, source, expected)
             print(client.name, label, 'passed', flush=True)
+        if group == 'borrows':
+            client.build('borrowed-capture', '$v vector<int> = [2,3]; '
+                         '$clear=function() use (&$v):void {$v->clear();}; '
+                         'foreach ($v as &$x) {$clear();echo $x;}', error='during writable foreach')
+            continue
         if group == 'traversal':
             guards(client)
             continue

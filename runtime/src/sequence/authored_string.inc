@@ -70,8 +70,10 @@ namespace scpp_ir {
         {reason::index, "buffer_index_out_of_range", sizeof("buffer_index_out_of_range")-1, 0, nullptr},
         {reason::truncate, "buffer_truncate_out_of_range", sizeof("buffer_truncate_out_of_range")-1, 0, nullptr},
         {reason::capacity, "buffer_capacity_out_of_range", sizeof("buffer_capacity_out_of_range")-1, 0, nullptr},
+        {reason::literal, "sequence_index_out_of_range", sizeof("sequence_index_out_of_range")-1, 0, nullptr},
+        {reason::literal, "hash_missing_key", sizeof("hash_missing_key")-1, 0, nullptr},
     };
-    throw errors[static_cast<unsigned>(code) < 3 ? code : 3];
+    throw errors[static_cast<unsigned>(code) < 6 ? code : 3];
 }
 }
 #endif

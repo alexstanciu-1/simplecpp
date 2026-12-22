@@ -31,6 +31,14 @@ $operations = [
 	'list'=>'function f(@T $x):@T{$v vector<@T> = []; $v[]=$x; return $v[0];}',
 	'map'=>'function f(@T $x):@T{$h hash<@T,int> = []; $h[0]=$x;return $h[0];}',
 ];
+if (in_array('--access', $argv, true)) {
+	$operations = [];
+	foreach (['list'=>'vector<@T>', 'map'=>'hash<@T,int>'] as $name => $type) {
+		$operations["$name-read"] = 'function f(' . $type . ' &$v):void{foreach($v as $k=>$x){}}';
+		$operations["$name-reuse"] = 'function f(' . $type . ' &$v,@T $y):void{foreach($v as $y){}}';
+		$operations["$name-write"] = 'function f(' . $type . ' &$v,@T $y):void{foreach($v as &$x){$x=$y;}}';
+	}
+}
 $unpublished = explode(' ', 'int8 int16 int32 uint16 uint32 uint64 ?int8 ?int16 ?uint32 json_document json_pull_reader');
 $denied = explode(' ', 'unique<S> Drop Outer ?Drop mixed dynamic ?E');
 $single = ['Exception', '?Exception', 'function<int()>'];

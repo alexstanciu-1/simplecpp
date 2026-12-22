@@ -154,6 +154,8 @@ final class ast_foreach_statement extends ast_repeating_statement
 	public private(set) ?ast_collection_call $item_call = null;
 	/** Prepared fact: keyed traversal only. */
 	public private(set) ?ast_collection_call $key_call = null;
+	/** Prepared fact: ordinary delivery into a pre-existing binding. */
+	public private(set) ?ast_assignment_statement $delivery = null;
 
 	/** Prepared fact: non-owning existing local/parameter or this header's value; null until prepared. */
 	public ?ast_local_binding $destination = null;
@@ -182,5 +184,16 @@ final class ast_foreach_statement extends ast_repeating_statement
 		$this->limit_call = $limit;
 		$this->item_call = $item;
 		$this->key_call = $key;
+		$this->delivery = null;
+	}
+
+	/** Reuse the normal assignment contract for an owned iteration value. */
+	public function prepare_delivery(ast_local_binding $destination): void
+	{
+		$source = new ast_name_expression($this->value->short_name, $this->start, $this->end);
+		$source->settle_local($this->value, unknown: true);
+		$this->delivery = new ast_assignment_statement($this->start, $this->end, $destination->short_name, $source, assignment_intent::existing_binding);
+		$this->delivery->attach($this);
+		$this->delivery->settle_assignment($destination, $this->conversion);
 	}
 }

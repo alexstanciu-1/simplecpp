@@ -661,7 +661,8 @@ trait Scalar_Calls
 		return $destination === null ? $this->function->load($out) : $out->name;
 	}
 
-	/** Evaluate the qualifier and supplied arguments before invoking the selected signature. */
+	/** Evaluate the qualifier and supplied arguments before invoking the selected signature.
+	 * @param list<scalar_place|string|int>|null $ordered */
 	private function emit_bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
 		?scalar_place $receiver, ?scalar_place $indirect, ?scalar_place $control, ?array $ordered = null): string|scalar_place
 	{
@@ -823,7 +824,9 @@ trait Scalar_Calls
 		$staged_records = [];
 	}
 
-	/** Evaluate written operands before ordering them for a call or constructor. @return list<scalar_place|string|int> */
+	/** Evaluate written operands before ordering them for a call or constructor.
+	 * @param array<int,scalar_place|string|int> $saved
+	 * @return list<scalar_place|string|int> */
 	private function arguments(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, bool $has_receiver, ?ast_function_declaration $constructor = null, array $saved = []): array
 	{
 		$tail = $signature->variadic;

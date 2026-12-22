@@ -1,0 +1,23 @@
+function applyTwice(callback_view<void> $op):void {$op();$op();}
+$v vector<int> = [2,3];
+foreach ($v as &$x) {
+    $change=function() use (&$x):void {$x+=2;};
+    applyTwice($change);
+}
+echo $v[0],$v[1];
+$fs vector<float> = [1.5];
+$fs[0]+=2.0;
+if ($fs[0]!==3.5) {return 1;}
+$h hash<float,string> = ["k"=>9.0];
+$h["k"]/=3.0;
+if ($h["k"]!==3.0) {return 2;}
+$maps vector<hash<int,string>> = [[]];
+try {
+    $maps[1]["absent"]++;
+    return 3;
+} catch (Exception $caught) {}
+$rows hash<vector<int>,string> = [];
+try {
+    $rows["absent"][0]++;
+    return 4;
+} catch (Exception $caughtAgain) {}

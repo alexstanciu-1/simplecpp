@@ -123,12 +123,8 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	/** PREP FACTS */
 	/** Prepared fact: provider for the direct indexed operand of PHP ??; selects an owned hit/miss snapshot. */
 	public ?coalescing_index_read_type $coalescing_lookup = null;
+	/** Prepared fact: saved Map key to current ordinal for scoped storage access. */
 	public private(set) ?ast_collection_call $position_probe = null;
-
-	public function select_probe(ast_collection_call $probe): void
-	{
-		$this->position_probe = $probe;
-	}
 	/** Prepared fact: checked byte read, or null for a different indexed operation. */
 	public private(set) ?byte_index_access $byte_access = null;
 
@@ -143,6 +139,11 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	}
 
 	/** METHODS */
+	public function select_probe(ast_collection_call $probe): void
+	{
+		$this->position_probe = $probe;
+	}
+
 	public function reset_preparation(): void
 	{
 		$this->position_probe = null;

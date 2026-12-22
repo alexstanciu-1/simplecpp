@@ -48,7 +48,9 @@ trait Lowered_Methods
 	/** A shared receiver needs a lifetime covering the call; an inline receiver supplies its existing place. */
 	private function inline_receiver(ast_expression $receiver): scalar_place
 	{
-		if (($receiver instanceof ast_call_expression && $receiver->reference_origin() === null)
+		if (isset($this->guarded_receivers[spl_object_id($receiver)])) return $this->guarded_receivers[spl_object_id($receiver)];
+		if ($receiver instanceof ast_collection_literal || $receiver->constructs_inline_record()
+			|| ($receiver instanceof ast_call_expression && $receiver->reference_origin() === null)
 			|| ($receiver instanceof ast_index_expression && $receiver->collection_call)) return $this->record_source($receiver);
 		// Hold an enclosing shared owner through evaluation of all explicit arguments.
 		if ($receiver instanceof ast_field_expression) return $this->record_field_place($receiver, retain_shared: true);

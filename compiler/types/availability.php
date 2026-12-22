@@ -21,8 +21,8 @@ final class type_availability
 	public private(set) array $collection_methods = [];
 	/** @var array<string,array<string,string>> */
 	public private(set) array $collection_projections = [];
-	/** @var array<string,string> Validated storage roles used by standard map operations. */
-	public private(set) array $map_projection = [];
+	/** @var array<string,int> Internal grants validated by the active SDK. */
+	public private(set) array $collection_access = [];
 	public private(set) bool $explicit_collections = false;
 	public private(set) ?string $interface_digest = null;
 
@@ -60,11 +60,12 @@ final class type_availability
 		foreach ($profile['requirements'] as $family => $contract) {
 			$this->collection_methods[$family] = $contract['operations'];
 			$this->collection_projections[$family] = $contract['projection'];
+			$this->collection_access[$family] = ($contract['element_access'] ? Generic_Capabilities::ELEMENT_ACCESS : 0)
+				| ($contract['writable_iteration'] ? Generic_Capabilities::WRITABLE_ITERATION : 0);
 		}
-		$this->map_projection = $profile['requirements']['hash']['projection'];
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->collection_io, $this->collection_methods, $this->collection_projections], JSON_THROW_ON_ERROR));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->collection_io, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */

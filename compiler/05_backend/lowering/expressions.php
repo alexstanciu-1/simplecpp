@@ -40,6 +40,9 @@ trait Scalar_Expressions
 		}
 		if ($argument instanceof ast_index_expression && $argument->receiver->type_def() instanceof vector_type_definition
 			&& $argument->receiver->type_def() !== type_vector_int64::instance()) return $this->sequence_source($argument);
+		if ($argument instanceof ast_index_expression && $argument->collection_call && $argument->type_def() instanceof record_type_definition) {
+			return $this->record_source($argument);
+		}
 		if ($argument instanceof ast_index_expression && self::record_hash($argument->receiver->type_def()) !== null) return $this->record_source($argument);
 		if ($argument instanceof ast_field_expression && $argument->receiver->type_def() === type_segment_range::instance()) {
 			return $this->function->field($this->range_place($argument->receiver), $argument->field);

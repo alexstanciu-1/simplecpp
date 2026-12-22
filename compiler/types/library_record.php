@@ -173,7 +173,7 @@ final class Library_Record
 				$plans[$key] = $plan;
 			}
 			$standard = array_search($name, $session->type_availability->standard_collections, true);
-			$family->install($plans, $standard === false ? null : $standard);
+			$family->install($plans, $standard === false ? null : $standard, $session->type_availability->collection_access[$standard] ?? 0);
 			if ($sink) foreach ($file->published_declarations() as $declaration) $sink->discovered($declaration);
 			$files[$path] = $file;
 		}

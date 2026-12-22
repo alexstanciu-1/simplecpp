@@ -148,7 +148,9 @@ trait Scalar_Llvm_Function
 			[$prelude, $test, $code] = match ($s->op) {
 				'buffer_capacity' => ['', "ule i64 $index, " . ($wide ? PHP_INT_MAX : 4294967295), 3],
 				'buffer_index', 'buffer_list', 'buffer_map' => [self::vector_header($base, $id, false, $compact, $wide),
-					"ult i64 $index, %$id", match ($s->op) { 'buffer_list' => 4, 'buffer_map' => 5, default => 1 }],
+					"ult i64 $index, %$id", match ($s->op) {
+						'buffer_list' => 4, 'buffer_map' => 5, default => 1,
+					}],
 				'buffer_spare' => [self::vector_header($base, $id, false, $compact, $wide) . self::vector_header($base, "$id.cap", true, $compact, $wide),
 					"ult i64 %$id, %$id.cap", 0],
 			};

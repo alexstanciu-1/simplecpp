@@ -106,7 +106,11 @@ foreach ($checks as $case) {
     if ($case === 'layout') denied(fn() => $open(false, "$work/$test/collections"), 'Conflicting standard collections provider');
     rename("$work/$test", $trial);
 }
-// Keep the package intact. Re-pin the SDK alone to exercise projection and permission checks.
+// Restore the exact published bytes. Decoding and re-encoding can change the archive pin.
+$api = json_decode(file_get_contents("$dir/interface.json"), true, flags: JSON_THROW_ON_ERROR);
+if (!is_dir("$trial/collections/$pin")) mkdir("$trial/collections/$pin");
+copy("$dir/collections/module.json", "$trial/collections/module.json");
+copy("$base/interface.json", "$trial/collections/$pin/interface.json");
 foreach ($row['archives'] as $hash) copy("$base/$hash.a", "$trial/collections/$pin/$hash.a");
 $probes = [
     ['vector', 'projection', 'values', 'absent', 'storage projection'],

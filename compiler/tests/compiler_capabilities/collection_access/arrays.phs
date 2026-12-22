@@ -13,3 +13,7 @@ $even=array_filter($values,fn($x)=>$x>8);
 if (count($even)!==1 || $even[2]!==16) {return 3;}
 if (!in_array(30,$xs,strictFlag()) || in_array(11,$xs) || !in_array(16,$values) || in_array(2,$values,true)) {return 4;}
 echo "arrays";
+if (!in_array(1,[1,2]) || !in_array("ok",$words)) {return 5;}
+function sourceValues():vector<int> {echo "R";return [2,3];}
+$again=collection_map(sourceValues(),fn($x):int=>$x+5);
+if ($again[1]!==8) {return 6;}

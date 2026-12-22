@@ -18,3 +18,24 @@ foreach ($m as $key=>$v) {
 }
 $empty hash<string,int> = [];
 foreach ($empty as $word) {return 1;}
+
+class Rows { public vector<int> $data; }
+function once(Rows $rows):Rows {echo "F";return $rows;}
+$rows=new Rows();
+$rows->data=[1,4];
+$last=99;
+foreach(once($rows)->data as $last) {}
+if ($last!==4) {return 2;}
+$s="old";
+foreach(temporary() as $s) {}
+if ($s!=="y") {return 3;}
+$maybe vector<?int> = [null,9];
+foreach($maybe as $n) {echo $n ?? 4;}
+$dest ?int = 3;
+foreach($maybe as $dest) {}
+if (($dest ?? 0)!==9) {return 4;}
+$previous vector<int> = [0];
+$groups vector<vector<int>> = [[7],[9]];
+foreach($groups as $previous) {}
+$groups->clear();
+if ($previous[0]!==9) {return 5;}
