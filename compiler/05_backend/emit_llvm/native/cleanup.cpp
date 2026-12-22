@@ -46,9 +46,7 @@ extern "C" void scpp_output_php_bool(int64_t value) {
     scpp::echo_php_bool(value != 0);
 }
 
-extern "C" void scpp_output_repeat(const char* bytes, int64_t size, int64_t count) {
-    scpp::echo_string(scpp::str::repeat(scpp::string{bytes, size}, count));
-}
+#include "output_repeat.inc"
 
 extern "C" scpp::string* scpp_cursor_copy_string(const scpp::string* value) {
     return new scpp::string(*value);

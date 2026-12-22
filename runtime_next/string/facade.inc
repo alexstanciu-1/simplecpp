@@ -20,6 +20,7 @@ public:
     const char* data() const & noexcept { return value.data(); }
     const char* data() const && = delete;
     int64_t size() const { return value.size(); }
+    bool empty() const { return size() == 0; }
     detail::checked_byte_view checked_bytes() const &;
     detail::checked_byte_view checked_bytes() const && = delete;
     int64_t byte_at(int64_t i) const { return value.read(i); }
@@ -42,12 +43,14 @@ namespace detail {
 inline void append_literal(string& dst,const char* p,int64_t n) { dst.append_literal(p,n); }
 inline string join_bytes(const char* a,int64_t n,const char* b,int64_t m) { return string(a,n,b,m); }
 }
+#ifndef SCPP_SDK_SCALAR_TEXT
 namespace str {
 inline int64_t compare_bytes(const string& a,const string& b,bool insensitive) {
     if (insensitive) throw std::logic_error("case folding outside isolated SDK");
     return a.compare(b);
 }
 }
+#endif
 }
 #define SCPP_STRING_INDEX_READ_MEMBER byte_at
 #define SCPP_STRING_INDEX_WRITE_MEMBER set_byte

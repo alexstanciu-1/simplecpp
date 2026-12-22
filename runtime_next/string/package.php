@@ -59,6 +59,8 @@ $report = $builder->publish($session, $work, $output,
             }
             require_once __DIR__ . '/carriers.php';
             $objects += publish_value_carriers($dir, $root);
+            require_once __DIR__ . '/scalar_text.php';
+            $objects += publish_scalar_text($dir, $root);
             $objects += bind_ordinal($dir, $root, $facts, $mode);
             Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
             Library_Build::write("$dir/scpp/exception.hpp", "#include \"../boot.hpp\"\n" . file_get_contents("$root/runtime/generated/public/scpp/exception.hpp"));

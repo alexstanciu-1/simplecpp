@@ -121,7 +121,7 @@ def diagnostic(result):
         ('undefined', r"undefined (?:reference to [`']|symbol: )([^'\n]+)"),
         ('compiler-crash', r'(?:Fatal error|Uncaught)[: ]+([^\n]+)'),
         ('native', r'(?:fatal )?error: ([^\n]+)'),
-        ('source', r'main\.phs:\d+:\d+: ([^\n]+)'),
+        ('source', r'main\.(?:phs|js|cpp):\d+:\d+: ([^\n]+)'),
     ]:
         match = re.search(pattern, detail)
         if match:
@@ -129,11 +129,12 @@ def diagnostic(result):
     return ['build', detail.strip()[-300:]]
 
 
-def compile_one(cwd, layout, config, out, body, target):
+def compile_one(cwd, layout, config, out, body, target, suffix='phs'):
     app = out/'app'
     app.mkdir(parents=True)
-    (app/'module.json').write_text(json.dumps(dict(name='app', general_api=True, sources=['main.phs'])))
-    (app/'main.phs').write_text(body)
+    entry = 'main.' + suffix
+    (app/'module.json').write_text(json.dumps(dict(name='app', general_api=True, sources=[entry])))
+    (app/entry).write_text(body)
     result = subprocess.run(['php', 'compiler/main.php', 'build', app, layout/'native-layout/facts.json',
                              out/'gen', out/'bin', config, '--ir-' + target],
                             env=ENV, cwd=cwd, capture_output=True, text=True, timeout=100)

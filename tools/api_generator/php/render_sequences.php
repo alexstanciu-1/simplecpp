@@ -251,6 +251,17 @@ function renderString(array $plan, array &$groups): array {
     $typeDeclarations = $h . "}\n";
     if ($read) $typeDeclarations .= "#define SCPP_STRING_INDEX_READ_MEMBER {$read['name']}\n";
     if ($write) $typeDeclarations .= "#define SCPP_STRING_INDEX_WRITE_MEMBER {$write['name']}\n";
+    [$declarations, $definitions] = renderStringOperations($plan, $groups);
+    if ($plan['string_library']['provider'] === $s['provider']) $typeDeclarations .= $declarations;
+    else $groups[] = ['provider' => $plan['string_library']['provider'], 'declarations' => $declarations, 'system' => []];
+    return [$typeDeclarations, $d . $definitions];
+}
+
+/** Generate the scalar operations independently of the provider's string storage and lifecycle. */
+function renderStringOperations(array $plan, array &$groups): array {
+    $count = $plan['string']['count_representation'];
+    $classic = array_column($plan['string_functions'] ?? [], 'implementation');
+    $d = '';
     $h = "namespace scpp {\n";
     foreach ($plan['explicit_formatters'] ?? [] as $source => $formatter) {
         $argument = $formatter['policy'] === 'null_word' ? $source : "$source value";
@@ -459,9 +470,7 @@ function renderString(array $plan, array &$groups): array {
             $d .= "namespace str { $signature { $body } }\n";
         }
     }
-    if ($plan['string_library']['provider'] === $s['provider']) $typeDeclarations .= $h . "}\n";
-    else $groups[] = ['provider' => $plan['string_library']['provider'], 'declarations' => $h . "}\n", 'system' => []];
-    return [$typeDeclarations, $d];
+    return [$h . "}\n", $d];
 }
 
 function renderVectors(array $plan, string $access = 'vector_access'): array {
