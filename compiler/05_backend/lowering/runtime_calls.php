@@ -99,7 +99,12 @@ trait Lowered_Runtime_Calls
 	private function collection_prefix(scalar_place $owner): scalar_place
 	{
 		$layout = $this->function->layouts[$owner->type];
-		return $this->function->field($owner, array_key_first($layout->fields));
+		$field = array_key_first($layout->fields);
+		if (count($layout->fields) !== 1 || $layout->fields[$field] !== 'sequence'
+			|| $layout->buffer_slot($field) !== compact_buffer::slot(type_string::instance())) {
+			throw new \LogicException('Expected one compact string buffer at the SDK boundary');
+		}
+		return $this->function->field($owner, $field);
 	}
 
 	/** Select a published operation with supported argument conversions and passing modes. */

@@ -28,7 +28,8 @@ final class Collection_IO extends runtime_function
 			$source = $variants[2][type_vector_string::class];
 			unset($variants[2][type_vector_string::class]);
 			$variants[2][$vector::class] = self::bind($source, $vector);
-			return new runtime_overloads($variants, $binding->argument_index, list_context: $vector);
+			return new runtime_overloads($variants, $binding->argument_index, $binding->receiver_method,
+				$vector, $binding->required_module, $binding->project_selector, $binding->fixed);
 		}
 		$params = $binding->parameters;
 		foreach ($params as $i => $type) if ($type === type_vector_string::instance()) $params[$i] = $vector;
