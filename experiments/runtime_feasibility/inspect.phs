@@ -1,0 +1,10 @@
+// Test-only observation of the exact output from the measured producers.
+function inspect_field(const vector<string> &$fields, int $request):int {
+    if ($request === 0) { return count($fields); }
+    $which = -1;
+    $offset = $request;
+    while ($offset >= 1024) { ++$which; $offset -= 1024; }
+    $field = $fields[$which];
+    if ($offset === 0) { return strlen($field); }
+    return (int)$field[$offset - 1];
+}

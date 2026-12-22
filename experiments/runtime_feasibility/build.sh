@@ -37,6 +37,7 @@ production|manual)
 esac
 if [[ ${CHECK_LIFETIME:-0} = 1 ]]; then
     flags+=(-O1 -fsanitize=address,undefined -fno-sanitize-recover=all -DTEST_UNWIND)
+    if [[ ${BYTE_VIEWS:-0} = 2 ]]; then defs+=(-DTEST_FIELDS);flags=(-I"$src/include" "${flags[@]}");fi
 fi
 objects=()
 for file in "${units[@]}"; do

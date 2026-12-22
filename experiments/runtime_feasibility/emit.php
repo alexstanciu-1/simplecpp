@@ -22,6 +22,18 @@ if (getenv('BYTE_VIEWS')) {
     if (getenv('CHECK_LIFETIME')) {
         $source = str_replace('if ($kind === 1)', 'if ($kind >= 10) { return checked_bytes($kind, $input); } if ($kind === 1)', $source);
         $source .= "\n" . file_get_contents(__DIR__.'/bounds.phs');
+        if (getenv('BYTE_VIEWS') === '2') {
+            $source .= "\n" . file_get_contents(__DIR__.'/inspect.phs');
+            $source = str_replace('return field_checksum($fields);',
+                'if ($request >= 0) { return inspect_field($fields, $request); } return field_checksum($fields);', $source);
+            foreach ([2=>'split_fields', 4=>'csv_fields', 8=>'split_ranges'] as $kind => $name) {
+                $base = 100000 * $kind;
+                $source = str_replace("function $name(", "function $name(int \$request, ", $source);
+                $source = str_replace("return $name(\$input);", "return $name(-1, \$input);", $source);
+                $source = str_replace('if ($kind >= 10)',
+                    "if (\$kind >= $base && \$kind < $base + 100000) { return $name(\$kind - $base, \$input); } if (\$kind >= 10)", $source);
+            }
+        }
     }
 }
 // Vary only the number of observations after construction. Retain the same

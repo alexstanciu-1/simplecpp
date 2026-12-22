@@ -85,7 +85,13 @@ static void run(int kind,const std::string& text) {
 #endif
 }
 
+#ifdef TEST_FIELDS
+#include "inspect.inc"
+#endif
 int main() {
+#ifdef TEST_FIELDS
+    check_fields();
+#endif
 #ifdef TEST_UNWIND
     std::string source(41, 'z');
     source += ",more";

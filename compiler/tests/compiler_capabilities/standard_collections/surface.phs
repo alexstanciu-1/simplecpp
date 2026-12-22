@@ -76,3 +76,14 @@ $kept=$maybe["live"] ?? null;
 $maybe->clear();
 if (!isset($kept) || $kept->id!==81) {return 18;}
 echo "ok";
+
+// Fresh managed delivery preserves a named argument and snapshots a slot before growth.
+$original = "a-managed-string-longer-than-inline";
+$texts vector<string> = [];
+$texts[] = $original;
+$texts->compact();
+$texts[] = $texts[0];
+if ($texts[0] !== $original || $texts[1] !== $original || strlen($original) !== 35) {return 31;}
+$original .= "!";
+$texts[] = move($original);
+if (strlen($texts[0]) !== 35 || strlen($texts[2]) !== 36) {return 32;}

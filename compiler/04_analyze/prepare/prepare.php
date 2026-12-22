@@ -538,6 +538,7 @@ final class Preparation
 				$this->value($statement->value);
 			}
 			elseif ($statement instanceof ast_call_statement) {
+				$statement->prepare_delivery(null);
 				$this->expression_visits++;
 				$this->call($statement->value);
 				if ($statement->value->type_def() instanceof type_never) $next = statement_completion::throws;

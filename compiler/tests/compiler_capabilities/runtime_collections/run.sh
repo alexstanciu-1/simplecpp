@@ -101,6 +101,26 @@ invalid_provider() {
     build lib "$path" "$backend"
     cmp pin "$path/bin/module.json"
 }
+# A second observation must withdraw the optional transfer projection.
+# Reverting the body must restore the original publication exactly.
+delivery_edit() {
+    local backend=$1 path=provider-$1
+    cp "$path/bin/module.json" pin
+    cp lib/vector.phs original
+    sed -i '/construct_next($value);/i\        if ($capacity > 1) { $this->items->construct_next($value); return; }' lib/vector.phs
+    build lib "$path" "$backend"
+    php -r '
+        foreach (["pin" => true, $argv[1]."/module.json" => false] as $pin => $expected) {
+            $id = json_decode(file_get_contents($pin), true)["publication"];
+            $api = json_decode(file_get_contents($argv[1]."/$id/interface.json"), true);
+            $append = $api["records"]["RuntimeVector"]["methods"]["append"];
+            if (isset($append["projection"]["providers"]["transfer0"]) !== $expected)
+                throw new RuntimeException("Incorrect private delivery proof");
+        }' "$path/bin"
+    mv original lib/vector.phs
+    build lib "$path" "$backend"
+    cmp pin "$path/bin/module.json"
+}
 # Compare record method demand before code generation. The private key
 # intrinsic needs its binder, so only vector admits the concrete control.
 php "$tests/census.php" lib/module.json provider 25
@@ -125,6 +145,7 @@ for backend in cpp llvm; do
     body_edit "$backend"
     invalid_provider "$backend"
     cp -R "provider-$backend/bin" "installed-$backend"
+    delivery_edit "$backend"
     cp provider-"$backend"/bin/module.json good-pin
     manifest provider-"$backend"/bin
     for variant in field binder policy slot; do

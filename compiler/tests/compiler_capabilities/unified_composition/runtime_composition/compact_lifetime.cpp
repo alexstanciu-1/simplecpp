@@ -4,6 +4,7 @@
 #include "buffer_range.hpp"
 #include "inline_buffer.hpp"
 #include <cassert>
+#include <array>
 #include <new>
 #include <utility>
 using namespace scpp_ir;
@@ -33,6 +34,24 @@ struct alignas(64) Item {
 template<class Count> static void test() {
     Item::moves = 0;
     auto& l = vector_element_layout<Item>;
+    {
+        basic_buffer_owner<Count, Item> dst;
+        buffer_grow(l, dst, 1);
+        Item input(17);
+        Item::countdown = 0;
+        const auto different = l;
+        for (const sequence_layout* permission : std::array<const sequence_layout*, 2>{nullptr, &different}) {
+            try { buffer_append(l, dst, &input, permission); assert(false); }
+            catch (int error) { assert(error == 42); }
+            assert(dst.live == 0 && Item::moves == 0 && Item::live == 1);
+        }
+        buffer_append(l, dst, &input, &l);
+        assert(dst.live == 1 && Item::moves == 1 && Item::live == 2);
+        assert(reinterpret_cast<Item*>(dst.data)->value == 17);
+    }
+    assert(Item::live == 0);
+    Item::countdown = -1;
+    Item::moves = 0;
     basic_buffer_owner<Count, Item> a, b;
     buffer_grow(l, a, 4);
     for (int i = 0; i != 4; ++i) {

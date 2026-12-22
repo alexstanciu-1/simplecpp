@@ -90,7 +90,7 @@ def counts(out, expected, scale=None):
     if out.name.endswith('-surface'):
         # Eight presence-only observations must never acquire a payload.
         expected_sites = {'RuntimeHash::position': 18, 'RuntimeHash::value_at': 10,
-                          'RuntimeHash::has': 4, 'RuntimeVector::compact': 2}
+                          'RuntimeHash::has': 4, 'RuntimeVector::compact': 3, 'RuntimeVector::append': 14}
         assert all(calls.count(name) == n for name, n in expected_sites.items()), Counter(calls)
     if out.name.endswith('-forward'):
         # These are user-authored free functions. Their specialization is a

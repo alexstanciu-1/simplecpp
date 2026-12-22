@@ -9,7 +9,7 @@ for arm in manual production cpp ll; do
     if [[ $arm = ll ]];then sdk=$3; fi
     bash "$src/build.sh" "$out" "$arm" "$sdk"
     if [[ $arm = cpp || $arm = ll ]]; then
-        BYTE_VIEWS=1 bash "$src/build.sh" "$out/views" "$arm" "$sdk"
+        BYTE_VIEWS=${BYTE_VIEWS:-1} bash "$src/build.sh" "$out/views" "$arm" "$sdk"
         ln -s "views/$arm" "$out/view-$arm"
     fi
 done
