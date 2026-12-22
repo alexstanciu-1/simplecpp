@@ -33,13 +33,7 @@ public:
     int64 size() const noexcept { return staged.live; }
     scpp_ir::buffer_header& storage() noexcept { return staged; }
     void reserve(uint64_t count) { scpp_ir::buffer_grow(staged.layout, staged, count); }
-    void append(Cell value) {
-        if (staged.live == staged.limit) {
-            if (staged.live == UINT32_MAX) scpp_ir::buffer_failure(3);
-            reserve(std::min<uint64_t>(UINT32_MAX, uint64_t(staged.live) * 2 + 1));
-        }
-        scpp_ir::buffer_append(staged.layout, staged, &value, &staged.layout);
-    }
+    void append(Cell value) { staged.append(std::move(value)); }
     void replace(void* output) {
         scpp_ir::buffer_replace(staged.layout, *static_cast<scpp_ir::buffer_header*>(output), staged);
     }

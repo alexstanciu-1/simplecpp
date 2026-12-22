@@ -4,10 +4,10 @@
 #include <cstddef>
 #include <utility>
 #include <new>
+#include <type_traits>
 #include <cstring>
 #include <bit>
 #include <scpp/entry.hpp>
-#include <type_traits>
 #include <stdint.h>
 #include <stddef.h>
 #ifdef __cplusplus
@@ -84,6 +84,7 @@ namespace scpp_ir {
 
 #ifndef SCPP_COMPACT_BUFFER_HPP
 #define SCPP_COMPACT_BUFFER_HPP
+
 
 
 
@@ -190,10 +191,14 @@ inline void buffer_compact(const sequence_layout& l, basic_buffer_header<Count>&
     if (target != b.limit) buffer_rehome(l, b, buffer_allocate<Count>(l, target), target);
 }
 template<class Count>
-inline void buffer_append(const sequence_layout& l, basic_buffer_header<Count>& b, const void* input) {
+inline void buffer_append(const sequence_layout& l, basic_buffer_header<Count>& b, const void* input,
+                          const sequence_layout* delivery = nullptr) {
     if (b.live >= b.limit) buffer_failure(0);
     auto* p = b.data + b.live * l.width;
-    if (l.copy) l.copy(&l, p, static_cast<const unsigned char*>(input), 1);
+    // Only a private snapshot with its matching provider may be moved.
+    // The caller still owns and destroys the live moved-from argument.
+    if (delivery == &l && l.move) l.move(&l, p, static_cast<unsigned char*>(const_cast<void*>(input)), 1);
+    else if (l.copy) l.copy(&l, p, static_cast<const unsigned char*>(input), 1);
     else std::memcpy(p, input, l.width);
     ++b.live;
 }
@@ -274,6 +279,22 @@ struct basic_buffer_owner final : basic_buffer_header<Count> {
     basic_buffer_owner(basic_buffer_owner&& b) noexcept : basic_buffer_header<Count>(b) { static_cast<basic_buffer_header<Count>&>(b) = {}; }
     basic_buffer_owner& operator=(const basic_buffer_owner& b) { buffer_assign(layout, *this, b); return *this; }
     basic_buffer_owner& operator=(basic_buffer_owner&& b) noexcept { buffer_replace(layout, *this, b); return *this; }
+    Count size() const noexcept { return this->live; }
+    // Structural codecs borrow only a verified live slot during a synchronous visit.
+    const T& at(uint64_t index) const {
+        if (index >= this->live) buffer_failure(1);
+        return *reinterpret_cast<const T*>(this->data + index * layout.width);
+    }
+    // Snapshot before growing, including when the argument aliases this owner.
+    void append(T value) {
+        if (this->live == this->limit) {
+            constexpr auto maximum = static_cast<Count>(-1);
+            if (this->live == maximum) buffer_failure(3);
+            buffer_grow(layout, *this, this->live >= maximum / 2 ? maximum : this->live * 2 + 1);
+        }
+        // A pointer copy is a borrow. Its provider has to retain the new reference.
+        buffer_append(layout, *this, &value, std::is_pointer_v<T> ? nullptr : &layout);
+    }
     ~basic_buffer_owner() noexcept { buffer_drop(layout, *this); }
 };
 template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
