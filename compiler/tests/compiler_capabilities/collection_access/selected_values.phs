@@ -28,4 +28,9 @@ if ($all[0][0]!==2) {return 8;}
 try {echo count(yes() ? fail() : $v);return 9;} catch (Exception $ex) {echo "C";}
 try {echo count(match(subject()) {0=>$v,default=>throw new Exception("stop")});return 10;}
 catch (Exception $ex) {echo "C";}
+$table hash<vector<int>,string>=["ok"=>[5,6]];
+if (($table["ok"] ?? throw new Exception("missing"))[0]!==5) {return 11;}
+try {echo count($table["missing"] ?? throw new Exception("absent"));return 12;}
+catch (Exception $ex) {echo "A";}
+if (count($n ?? throw new Exception("empty"))!==1) {return 13;}
 echo "ok";

@@ -238,6 +238,10 @@ trait Lowered_Record_Values
 	/** Materialize a prvalue in the destination and copy a selected lvalue. */
 	private function initialize_record_value(scalar_place $slot, ast_expression $source, bool $fresh = false): void
 	{
+		if ($source instanceof ast_throw_expression) {
+			$this->write_selected_value($slot, $source);
+			return;
+		}
 		if (($moved = self::moved_source($source)) !== null) {
 			$this->copy_record($slot, $this->reference($moved), move_strings: true, transfer_members: true, fresh: $fresh);
 			return;
@@ -251,8 +255,7 @@ trait Lowered_Record_Values
 		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
 			$this->write_conditional($source, function ($arm, $conversion) use ($slot, $fresh) {
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
-				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
-				else $this->initialize_record_value($slot, $arm, $fresh);
+				$this->initialize_record_value($slot, $arm, $fresh);
 			});
 		} elseif ($source instanceof ast_call_expression && $source->has_direct_signature() && ($source->runtime_binding() instanceof Collection_IO
 			|| ($source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference))) {
@@ -336,8 +339,7 @@ trait Lowered_Record_Values
 			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $fallback);
 			$this->function->instructions[] = $fallback;
 			$this->scoped(function () use ($slot, $source) {
-				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
-				else $this->initialize_record_value($slot, $source->right);
+				$this->initialize_record_value($slot, $source->right);
 			});
 			$this->jump($done);
 			$this->function->instructions[] = $done;

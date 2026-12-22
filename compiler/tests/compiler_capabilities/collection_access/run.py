@@ -30,7 +30,7 @@ GROUPS = {
         'nested_callbacks': 'ok',
         'collection_captures': 'ADok',
         'receiver_captures': 'ok',
-        'selected_values': 'YYY0214YSSYYECSCok',
+        'selected_values': 'YYY0214YSSYYECSCAok',
         'nullable_callbacks': '01lastok',
         'scalar_transforms': 'ok',
     },
