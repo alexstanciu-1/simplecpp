@@ -37,6 +37,8 @@ final class Llvm_Bundle
 		if (($old['format'] ?? null) !== self::FORMAT || !is_array($old['sources'] ?? null) || !is_array($old['artifacts'] ?? null)) {
 			throw new \RuntimeException('Invalid LLVM manifest');
 		}
+		if (isset($old['source_root']) && (!is_string($old['source_root']) || !str_starts_with($old['source_root'], '/')
+			|| str_contains($old['source_root'], "\0"))) throw new \RuntimeException('Invalid LLVM source root');
 		$seal = $old['inventory_digest'] ?? null;
 		unset($old['inventory_digest']);
 		if ($seal !== self::digest($old)) throw new \RuntimeException('Damaged LLVM manifest');
@@ -117,6 +119,9 @@ final class Llvm_Bundle
 			$data = ['format' => self::FORMAT, 'entry' => $output->entry_path, 'entry_digits' => 31, 'inputs' => $key,
 				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters, 'helper_calls' => $calls,
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
+			if ($program->session && array_any($adapters, static fn(array $symbols): bool => in_array('scpp_source_path', $symbols, true))) {
+				$data['source_root'] = $program->session->entry->root;
+			}
 			if (!$staged && $data === $this->old) return;
 			$data['inventory_digest'] = $this->identity = self::digest($data);
 			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";

@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** Spells exact C++ literal bytes for string construction and direct output. */
 final class Cpp_String_Literals
 {
+	public const string SOURCE_PATH_HEADER = "#include <scpp/string/type.hpp>\n#ifndef SCPP_SOURCE_ROOT_FROM_EXE\n#define SCPP_SOURCE_ROOT_FROM_EXE \".\"\n#endif\nnamespace scpp::php { string source_path(const char* suffix); }\n";
+
 	/**
 	 * Compare a stable byte-string place against constant bytes, without constructing a string.
 	 * @param array<string,bool> $headers

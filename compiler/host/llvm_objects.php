@@ -114,11 +114,13 @@ final class Llvm_Objects
 	 * @return string[]
 	 */
 	public static function cpp(Llvm_Store $store, llvm_toolchain $tools, native_toolchain_configuration $config,
-		array $sources /** list<string> */): array /** list<string> */
+		array $sources /** list<string> */, ?string $displacement = null): array /** list<string> */
 	{
 		$names = [];
 		$graph = 'llvm-cpp/build.ninja';
-		$command = Native_Build::shell([$tools->driver, ...$tools->flags]);
+		$flags = $tools->flags;
+		if ($displacement !== null) $flags[] = '-DSCPP_SOURCE_ROOT_FROM_EXE=' . Cpp_String_Literals::bytes($displacement);
+		$command = Native_Build::shell([$tools->driver, ...$flags]);
 		$lines = ['ninja_required_version = 1.10', 'builddir = llvm-cpp', 'rule compile',
 			'  command = ' . $command . ' -MD -MF $out.d -c $in -o $out',
 			'  depfile = $out.d', '  deps = gcc'];

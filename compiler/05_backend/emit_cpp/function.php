@@ -498,7 +498,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_source_path) {
-				$this->module_headers['source_path'] = "#include <scpp/string/type.hpp>\n#ifndef SCPP_SOURCE_ROOT_FROM_EXE\n#define SCPP_SOURCE_ROOT_FROM_EXE \".\"\n#endif\nnamespace scpp::php { string source_path(const char* suffix); }\n";
+				$this->module_headers['source_path'] = Cpp_String_Literals::SOURCE_PATH_HEADER;
 				$suffix = self::literal($step->path);
 				$text .= "    scpp::string {$step->place->name} = scpp::php::source_path(SCPP_SOURCE_ROOT_FROM_EXE \"/\" $suffix);\n";
 				continue;

@@ -43,7 +43,11 @@ final class Llvm_Build
 				$compiled = hrtime(true);
 				$native = $manifest['native_sources'];
 				if ($manifest['bindings'] !== null) $native[] = $bundle . '/' . $manifest['bindings'];
-				$cpp = Llvm_Objects::cpp($store, $tools, $config, $native);
+				// /proc/self/exe resolves the program symlink to the immutable generation directory.
+				$generation = 'llvm-generations/' . bin2hex(random_bytes(16));
+				$displacement = isset($manifest['source_root'])
+					? Program_Loader::displacement(getcwd() . '/' . $generation, $manifest['source_root']) : null;
+				$cpp = Llvm_Objects::cpp($store, $tools, $config, $native, $displacement);
 				$objects = [...array_values($plan->planned), ...$cpp];
 				$libraries = [$tools->support, ...$manifest['link_inputs']];
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
@@ -53,7 +57,6 @@ final class Llvm_Build
 				$link = !$store->runnable($key);
 				$planned = hrtime(true);
 				if ($link) {
-					$generation = 'llvm-generations/' . bin2hex(random_bytes(16));
 					if (!mkdir($generation)) throw new \RuntimeException('Cannot stage executable');
 					$result = Native_Build::execute([$tools->driver, ...$tools->flags, ...$objects, ...$group,
 						...$tools->link, '-o', $generation . '/program'], getcwd());

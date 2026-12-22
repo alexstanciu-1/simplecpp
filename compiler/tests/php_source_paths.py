@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,13 +25,18 @@ with tempfile.TemporaryDirectory() as temporary:
         return __DIR__ . "|" . __file__;
     }'''
     helper.write_text(body)
-    native = package / 'bin'
+    # LLVM publishes a generation symlink. Keep it under the ignored build tree
+    # so the application input scanner never treats it as a source directory.
+    output = 'build/bin' if '--llvm' in sys.argv else 'bin'
+    native = package / output
     bundle = work / 'cpp'
     config = work / 'toolchain.json'
     config.write_text(json.dumps({'cxx': 'clang++', 'flags': ['-std=c++23', '-stdlib=libc++',
         '-I', str(ROOT/'runtime/generated/public')], 'cache': str(ROOT/'build/clang/native-qualification')}))
     cmd = ['php', ROOT/'compiler/main.php', 'build', package, ROOT/'build/clang/native-layout/facts.json',
            bundle, native, config]
+    if '--llvm' in sys.argv:
+        cmd.append('--ir-llvm')
     env = dict(os.environ, XDEBUG_MODE='off')
     def compile_project():
         return subprocess.run(cmd, capture_output=True, text=True, env=env)
@@ -41,6 +47,11 @@ with tempfile.TemporaryDirectory() as temporary:
     assert built.returncode == 0, built.stderr
     (work/'launcher').symlink_to(native/'program')
     verify(package)
+    if '--llvm' in sys.argv:
+        repeated = compile_project()
+        assert repeated.returncode == 0, repeated.stderr
+        report = json.loads(repeated.stdout)
+        assert not report['rebuilt'] and not report['native'].get('linked'), report
     helper.write_text(body.replace('__file__', '__MISSING__'))
     assert 'Unknown constant' in compile_project().stderr
     helper.write_text(body)
@@ -50,7 +61,8 @@ with tempfile.TemporaryDirectory() as temporary:
     relocated = work / 'moved package'
     package.rename(relocated)
     (work/'launcher').unlink()
-    (work/'launcher').symlink_to(relocated/'bin/program')
+    (work/'launcher').symlink_to(relocated/output/'program')
     verify(relocated)
-    generated = ''.join(unit.read_text() for unit in bundle.rglob('*.cpp'))
-    assert str(package) not in generated and '"src/nested/other.phs"' in generated
+    generated = ''.join(unit.read_text() for unit in bundle.rglob('*') if unit.suffix in ('.cpp', '.ll'))
+    suffix = r'c"src/nested/other.phs\00"' if '--llvm' in sys.argv else '"src/nested/other.phs"'
+    assert str(package) not in generated and suffix in generated

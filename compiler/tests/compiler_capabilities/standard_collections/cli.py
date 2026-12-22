@@ -65,8 +65,7 @@ def main():
         client.check('cli', r'$bad=getenv("SCPP_CLI_PROBE\0suffix");', 'environment name must not contain NUL', failure=True)
         client.check('cli', 'function code():int { return 2147483648; } return code();',
                      'Entry return is outside native int range', failure=True)
-        if client.target == 'cpp':
-            client.check('cli', 'echo __FILE__,"|",__DIR__;', str(client.app/'main.phs') + '|' + str(client.app))
+        client.check('cli', 'echo __FILE__,"|",__DIR__;', str(client.app/'main.phs') + '|' + str(client.app))
         verify(client.build('cli', BODY, **args)[0]/'bin/program')
         print(client.name, 'CLI, environment, cleanup and entry checks passed', flush=True)
 

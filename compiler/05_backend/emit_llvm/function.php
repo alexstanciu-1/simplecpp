@@ -731,7 +731,12 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_source_path) {
-				throw new \LogicException('LLVM emission is unavailable for ' . $step::class);
+				$this->uses_string_storage = true;
+				$this->runtime_calls['scpp_source_path'] = $step;
+				$this->scalar_helpers['scpp_source_path'] = "declare void @scpp_source_path(ptr, ptr)\n";
+				$args = "ptr %{$step->place->name}, ptr " . $this->literal($step->path);
+				$text .= $flow->call("void @scpp_source_path($args)", '', $actions);
+				continue;
 			}
 			if ($step instanceof lowered_literal_comparison) {
 				$text .= $this->literal_comparison($step, $flow);
