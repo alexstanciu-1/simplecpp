@@ -31,9 +31,10 @@ trait Scalar_Calls
 		return $slot;
 	}
 
-	/** An await resumes in its current coroutine or drives the scheduler from a synchronous caller. */
+	/** Follow the prepared producer before selecting storage for a returned value. */
 	private function awaited_operand(ast_expression $expression): ast_expression
 	{
+		if ($expression instanceof ast_index_expression && $expression->collection_call) $expression = $expression->collection_call;
 		if ($expression instanceof ast_call_expression) return $expression->blocking_producer() ?? $expression;
 		if (!$expression instanceof ast_await_expression) return $expression;
 		if ($expression->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($expression);

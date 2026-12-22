@@ -149,7 +149,9 @@ trait Scalar_Expressions
 			$this->function->instructions[] = new lowered_element(element_action::checked, $this->function->place('element'), $word, $this->element_descriptor($value->type_def()));
 			return $input;
 		}
-		if ($this->integer_element && $value instanceof ast_binary_expression && in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)) {
+		if ($this->function->signature->shared && $value instanceof ast_binary_expression
+			&& in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)
+			&& ($this->integer_element || $value->execution_type() === type_registry::integer())) {
 			$left = $this->value($value->left);
 			return $this->element_calculation($value->operator, $left, $this->value($value->right), $value->execution_type());
 		}

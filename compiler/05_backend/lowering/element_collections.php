@@ -228,6 +228,13 @@ trait Element_Collections
 		}
 		if ($call->name === 'read_initialized') {
 			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
+			if ($shared && $element === type_registry::integer()) {
+				$slot = $this->function->temporary_place('element');
+				$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, buffer: $layout);
+				$out = $destination ?? $this->function->place();
+				$this->function->instructions[] = new lowered_element(element_action::word, $out, $slot);
+				return $destination ?? $this->function->load($out);
+			}
 			$out = $destination ?? $this->function->place($this->sequence_type($type));
 			$this->publish_sequence_element($type, $base, $index, $out);
 			return $destination ?? $this->function->load($out);

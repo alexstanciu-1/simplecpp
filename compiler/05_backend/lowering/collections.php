@@ -1058,7 +1058,11 @@ trait Lowered_Collections
 		$type = $binding->type_def();
 		$id = spl_object_id($binding);
 		if ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
-		elseif ($type instanceof record_type_definition) $this->locals[$id] = $this->record_source($call);
+		elseif (($owner = Lowered_Declarations::owner_kind($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
+		elseif (($layout = $this->declarations->carrier($type)?->direct) !== null) {
+			$slot = $this->locals[$id] = $layout === 'nullable_string' ? $this->native_value_slot($layout) : $this->function->place($layout);
+			$this->commit_direct_carrier($slot, $call, value_conversion::identity);
+		} elseif ($type instanceof record_type_definition) $this->locals[$id] = $this->record_source($call);
 		else $this->initialize($binding, $this->value($call));
 	}
 

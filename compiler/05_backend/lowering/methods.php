@@ -78,7 +78,8 @@ trait Lowered_Methods
 			if ($access === record_access::checked_inline) {
 				$payload = $this->checked_record_payload($receiver);
 			} elseif ($access === record_access::inline) {
-				$payload = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null
+				$payload = ($receiver instanceof ast_call_expression && $receiver->reference_origin() === null)
+					|| ($receiver instanceof ast_index_expression && $receiver->collection_call)
 					? $this->record_source($receiver) : $this->reference($receiver);
 			} else {
 				$handle = $this->record_owner($access ?? Scalar_Lowering::unsupported($receiver), $receiver);

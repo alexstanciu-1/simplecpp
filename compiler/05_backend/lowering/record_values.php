@@ -265,7 +265,6 @@ trait Lowered_Record_Values
 	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
 	private function record_source(ast_expression $source): scalar_place
 	{
-		if ($source instanceof ast_index_expression && $source->collection_call) $source = $source->collection_call;
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce && $source->left instanceof ast_index_expression
 			&& $source->left->coalescing_lookup !== null && self::record_hash($source->left->receiver->type_def()) !== null) {

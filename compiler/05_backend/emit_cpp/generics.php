@@ -50,7 +50,7 @@ final class Cpp_Generics
 			$max = $s->receiver->wide_header ? 'INT64_MAX' : 'UINT32_MAX';
 			$b = $s->receiver->type === 'sequence' ? "(&$base)" : "static_cast<scpp_ir::{$header}*>(const_cast<void*>(static_cast<const void*>($base)))";
 			$l = str_starts_with($s->buffer, 'buffer_') ? Scalar_Cpp::buffer_layout(substr($s->buffer, 7)) : "*$s->buffer";
-			if ($s->receiver->type === 'sequence') $input = "&$input";
+			if ($s->receiver->type === 'sequence' || $s->input?->type === 'i64') $input = "&$input";
 			if ($n = $s->receiver->inline_slots) {
 				$count = $s->receiver->wide_header ? 'uint64_t' : 'uint32_t';
 				$p = $s->receiver->type === 'sequence' ? "&$base" : $base;
