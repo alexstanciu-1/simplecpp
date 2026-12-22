@@ -10,6 +10,10 @@ enum collection_abi
 	case join;
 	case query;
 	case scan;
+	case match_row;
+	case split_rows;
+	case filter_rows;
+	case grep_rows;
 	case write_csv;
 	case start_process;
 	case open_channel;
@@ -41,6 +45,17 @@ enum collection_abi
 		if ($result->result_protocol()?->payload_type === $vector && $params === [$text] && $fn->required_parameters === 1
 			&& in_array($result->family, ['result', 'result_or_false'], true)) {
 			return self::scan;
+		}
+		if ($fn->required_module === 'runtime-regex' && $result->result_protocol()?->payload_type === $vector
+			&& $result->family === 'result_or_false') {
+			$integer = type_int64::instance();
+			if ($fn->required_parameters === 2) {
+				if ($params === [$text, $text, $integer]) return self::match_row;
+				if ($params === [$text, $text, $integer, $integer]) return self::split_rows;
+				if ($params === [$text, $vector] && $fn->is_const_reference(1) && !$fn->is_reference(1)) return self::grep_rows;
+			}
+			if ($fn->required_parameters === 3 && $params === [$text, $text, $vector, $integer]
+				&& $fn->is_const_reference(2) && !$fn->is_reference(2)) return self::filter_rows;
 		}
 		// Native resources borrow a read-only list and keep their original result protocol.
 		if (($params[1] ?? null) === $vector && $fn->is_const_reference(1) && !$fn->is_reference(1)) {

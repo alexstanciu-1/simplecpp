@@ -47,8 +47,11 @@ def exercise_regex(client, sanitized, generated):
         execute(out / 'bin/program', expected)
         return out, report, paths
 
-    client.build('regex', 'regex_match("/x/", "x");', modules=REGEX,
+    client.build('regex', 'regex_match_named("/x/", "x");', modules=REGEX,
                  error='not published by installed module runtime-regex')
+    rows, _, row_links = check('regex-rows', Path(__file__).with_name('regex_rows.phs').read_text(), 'ok')
+    if sanitized:
+        client.sanitize(rows, row_links, sanitized, 'ok')
     expected = r'a\.b/|a\.b\/'
     check('regex', PROGRAM, expected)
     _, report, _ = check('regex', PROGRAM, expected)

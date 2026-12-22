@@ -12,7 +12,8 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
 {
     $modules = [];
     $providers = [
-        'regex'=>['regex/scalars.inc', [
+        'regex'=>['regex/rows.inc', [
+            'general:func:regex_replace',
             'general:func:regex_test', 'general:func:regex_find_span', 'general:func:regex_quote',
             'general:func:regex_jit_available', 'general:func:string_grapheme_count',
             'general:func:string_grapheme_slice', 'php:func:preg_quote', 'php:func:preg_jit_available',
@@ -29,6 +30,9 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         ]],
     ];
     $bridges = [
+        'regex'=>['general:func:regex_match'=>'scpp_regex_match', 'general:func:regex_split'=>'scpp_regex_split',
+            'php:func:preg_split'=>'scpp_regex_split', 'general:func:regex_grep'=>'scpp_regex_grep',
+            'general:func:regex_filter'=>'scpp_regex_filter'],
         'filesystem'=>['general:func:fs_scan'=>'scpp_scan', 'php:func:scandir'=>'scpp_scan'],
     ];
     foreach ($providers as $alias => [$source, $keys]) {
@@ -65,6 +69,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             }
         }
         if ($alias === 'regex') {
+            $profile += Sdk_Modules::profile($alias, ['constant:const:PREG_SPLIT_NO_EMPTY', 'constant:const:PREG_SPLIT_DELIM_CAPTURE']);
             $objects['graphemes.o'] = "$root/runtime/src/regex/graphemes.cpp";
             $dependency = Sdk_Modules::PCRE2;
             if (!is_dir(dirname("$dir/$dependency"))) mkdir(dirname("$dir/$dependency"), 0777, true);

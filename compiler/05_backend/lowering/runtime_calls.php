@@ -443,7 +443,14 @@ trait Lowered_Runtime_Calls
 	private function collection_output_call(Collection_IO $fn, array $args /** list<lowered_runtime_argument> */,
 		scalar_place $destination, ?scalar_place $keys): lowered_runtime_call
 	{
-		if ($fn->abi === collection_abi::scan) {
+		if ($fn->return_type_def()->result_protocol()?->payload_type instanceof record_type_definition) {
+			// A producer writes a fresh list and publishes its presence only on success.
+			if ($fn->abi === collection_abi::match_row) $args[2] ??= new lowered_runtime_argument('int', 0);
+			if ($fn->abi === collection_abi::split_rows) {
+				$args[2] ??= new lowered_runtime_argument('int', -1);
+				$args[3] ??= new lowered_runtime_argument('int', 0);
+			}
+			if ($fn->abi === collection_abi::filter_rows) $args[3] ??= new lowered_runtime_argument('int', -1);
 			$slot = $this->optional_record_parts($destination);
 			$destination = $slot->present;
 			$args = [new lowered_runtime_argument('sequence_ref', $this->collection_prefix($slot->payload)),

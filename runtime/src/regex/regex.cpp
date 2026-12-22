@@ -1,11 +1,5 @@
 #include "regex_provider.hpp"
-#include "scpp/value_error.hpp"
-#include <algorithm>
-
-#include <optional>
-#include <vector>
-#include <type_traits>
-#include "scalars.inc"
+#include "rows.inc"
 
 scpp::result_or_false_int64 scpp::regex::preg_match(const string& pattern, const string& subject) {
     const auto result = search(pattern, subject);
@@ -14,136 +8,10 @@ scpp::result_or_false_int64 scpp::regex::preg_match(const string& pattern, const
     return result_or_false_int64{int64{result == outcome::match}};
 }
 
-namespace {
-using namespace scpp;
-std::string_view bytes(const string& value) {
-    return {value.data(), static_cast<std::size_t>(value.size())};
-}
-
-string owned(std::string_view value) {
-    return value.empty() ? string{} : string{value.data(), static_cast<int64>(value.size())};
-}
-
-// Capturing operations share a compiled pattern and a full ovector for one source call.
-struct capture_pattern {
-    std::unique_ptr<pcre2_code, decltype(&pcre2_code_free)> code{nullptr, pcre2_code_free};
-    std::unique_ptr<pcre2_match_data, decltype(&pcre2_match_data_free)> data{nullptr, pcre2_match_data_free};
-    bool utf = false;
-
-    explicit capture_pattern(const string& pattern) {
-        pattern_body body;
-        if (!parse(bytes(pattern), body)) return;
-        int error;
-        PCRE2_SIZE offset;
-        code.reset(pcre2_compile(reinterpret_cast<PCRE2_SPTR>(body.bytes.data()), body.bytes.size(),
-                                 body.options, &error, &offset, nullptr));
-        if (!code) return;
-        data.reset(pcre2_match_data_create_from_pattern(code.get(), nullptr));
-        uint32_t options = 0;
-        pcre2_pattern_info(code.get(), PCRE2_INFO_ALLOPTIONS, &options);
-        utf = (options & PCRE2_UTF) != 0;
-    }
-
-    int find(std::string_view text, size_t offset, uint32_t flags) const {
-        return pcre2_match(code.get(), reinterpret_cast<PCRE2_SPTR>(text.data()), text.size(),
-                           offset, flags, data.get(), nullptr);
-    }
-
-    std::string_view capture(std::string_view text, int index) const {
-        const auto* pair = pcre2_get_ovector_pointer(data.get()) + index * 2;
-        if (pair[0] == PCRE2_UNSET) return {};
-        return text.substr(pair[0], pair[1] - pair[0]);
-    }
-
-    // The callback returns false once its limit is satisfied.
-    template<class Visit>
-    bool each(std::string_view text, size_t offset, Visit visit) const {
-        uint32_t flags = 0;
-        while (offset <= text.size()) {
-            const int count = find(text, offset, flags);
-            if (count == PCRE2_ERROR_NOMATCH) {
-                if (!flags || offset == text.size()) break;
-                ++offset;
-                while (utf && offset < text.size() && (static_cast<unsigned char>(text[offset]) & 0xc0) == 0x80)
-                    ++offset;
-                flags = 0;
-                continue;
-            }
-            if (count < 0) return false;
-            const auto* bounds = pcre2_get_ovector_pointer(data.get());
-            if (!visit(count, bounds[0], bounds[1])) break;
-            offset = bounds[1];
-            flags = bounds[0] == bounds[1] ? PCRE2_NOTEMPTY_ATSTART | PCRE2_ANCHORED : 0;
-        }
-        return true;
-    }
-};
-
-void validate_limit(int64 limit) {
-    if (limit < -1) throw ValueError("regex limit must be -1 or nonnegative");
-}
-
-void expand(std::string& output, std::string_view replacement, const capture_pattern& pattern,
-            std::string_view subject, int count) {
-    for (size_t i = 0; i < replacement.size(); ++i) {
-        char ch = replacement[i];
-        if (ch == '$' || ch == '\\') {
-            size_t pos = i + 1;
-            bool braced = ch == '$' && pos < replacement.size() && replacement[pos] == '{';
-            if (braced) ++pos;
-            const auto first = pos;
-            int index = 0;
-            while (pos < replacement.size() && replacement[pos] >= '0' && replacement[pos] <= '9') {
-                if (index < count) index = index * 10 + replacement[pos] - '0';
-                ++pos;
-            }
-            if (pos > first && (!braced || (pos < replacement.size() && replacement[pos] == '}'))) {
-                if (index < count) output.append(pattern.capture(subject, index));
-                i = braced ? pos : pos - 1;
-                continue;
-            }
-        }
-        output.push_back(ch);
-    }
-}
-
-template<class Render>
-bool rewrite(const capture_pattern& pattern, std::string_view text, int64 limit,
-             std::string& output, int64& changed, Render render) {
-    size_t copied = 0;
-    if (limit != 0 && !pattern.each(text, 0, [&](int count, size_t start, size_t end) {
-        output.append(text.substr(copied, start - copied));
-        render(output, count);
-        copied = end;
-        return ++changed != limit;
-    })) return false;
-    output.append(text.substr(copied));
-    return true;
-}
-
-bool rewrite_string(const capture_pattern& compiled, const string& replacement, const string& subject,
-                    int64 limit, std::string& output, int64& changed) {
-    const auto text = bytes(subject);
-    return rewrite(compiled, text, limit, output, changed, [&](std::string& out, int count) {
-        expand(out, bytes(replacement), compiled, text, count);
-    });
-}
-
-size_t capture_offset(int64 offset, int64 size) {
-    return offset < 0 ? static_cast<size_t>(std::max(int64{0}, size + offset)) : static_cast<size_t>(offset);
-}
-}
-
 namespace scpp::regex {
 result_or_false_vector_string match(const string& pattern, const string& subject, int64 offset) {
-    capture_pattern compiled(pattern);
-    if (!compiled.data) return result_or_false_vector_string::from_false();
     vector_string row;
-    auto text = bytes(subject);
-    if (!compiled.each(text, capture_offset(offset, subject.size()), [&](int count, size_t, size_t) {
-        for (int i = 0; i < count; ++i) row.append(owned(compiled.capture(text, i)));
-        return false;
-    })) return result_or_false_vector_string::from_false();
+    if (!match_row(pattern, subject, offset, row)) return result_or_false_vector_string::from_false();
     return result_or_false_vector_string{std::move(row)};
 }
 
@@ -151,21 +19,6 @@ result_or_false_vector_string match(const string& pattern, const string& subject
     return match(pattern, subject, 0);
 }
 
-namespace {
-template<class Keep>
-bool grep_strings(const string& pattern, const vector_string& input, Keep keep) {
-    capture_pattern compiled(pattern);
-    if (!compiled.data) return false;
-    for (int64 i = 0; i < input.size(); ++i) {
-        auto value = input.at(i);
-        const auto count = compiled.find(bytes(value), 0, 0);
-        if (count == PCRE2_ERROR_NOMATCH) continue;
-        if (count < 0) return false;
-        keep(i, std::move(value));
-    }
-    return true;
-}
-}
 
 result_or_false_vector_string grep(const string& pattern, const vector_string& input) {
     vector_string output;
@@ -181,24 +34,6 @@ result_or_false_hash_string_int64 preg_grep_vector(const string& pattern, const 
     return result_or_false_hash_string_int64{std::move(output)};
 }
 
-result_or_false_string replace(const string& pattern, const string& replacement, const string& subject, int64 limit, int64& changed) {
-    validate_limit(limit);
-    changed = 0;
-    capture_pattern compiled(pattern);
-    if (!compiled.data) return result_or_false_string::from_false();
-    std::string output;
-    if (!rewrite_string(compiled, replacement, subject, limit, output, changed)) return result_or_false_string::from_false();
-    return result_or_false_string{owned(output)};
-}
-
-result_or_false_string replace(const string& pattern, const string& replacement, const string& subject, int64 limit) {
-    int64 changed;
-    return replace(pattern, replacement, subject, limit, changed);
-}
-
-result_or_false_string replace(const string& pattern, const string& replacement, const string& subject) {
-    return replace(pattern, replacement, subject, -1);
-}
 
 nullable_string preg_filter_string(const string& pattern, const string& replacement, const string& subject, int64 limit, int64& changed) {
     validate_limit(limit);
@@ -221,28 +56,6 @@ nullable_string preg_filter_string(const string& pattern, const string& replacem
 }
 
 namespace {
-template<bool KeepMisses, class Key, class Input, class Keep>
-bool rewrite_rows(const string& pattern, const string& replacement, const Input& input, int64 limit, int64& total, Keep keep) {
-    validate_limit(limit);
-    total = 0;
-    capture_pattern compiled(pattern);
-    if (!compiled.data) return false;
-    int64 position = 0;
-    const auto stop = input.iteration_limit();
-    Key key{};
-    string subject;
-    while (input.iteration_next(position, stop, key, subject)) {
-        int64 changed = 0;
-        std::string row;
-        const bool ok = rewrite_string(compiled, replacement, subject, limit, row, changed);
-        total += changed;
-        if (!ok) return false;
-        if (changed) keep(key, owned(row));
-        else if constexpr (KeepMisses) keep(key, std::move(subject));
-    }
-    return true;
-}
-
 template<bool KeepMisses, class Key, class Hash, class Result, class Input>
 Result rewrite_keyed(const string& pattern, const string& replacement, const Input& input, int64 limit, int64& total) {
     Hash output;
@@ -348,43 +161,15 @@ result_or_false_hash_string_string preg_filter_string_keys(const string& pattern
     return preg_filter_string_keys(pattern, replacement, input, -1);
 }
 
-namespace {
-template<class Result, class Fields, class Make>
-Result split_fields(const string& pattern, const string& subject, int64 limit, int64 flags, Make make) {
-    capture_pattern compiled(pattern);
-    if (!compiled.data) return Result::from_false();
-    Fields fields;
-    const auto text = bytes(subject);
-    size_t copied = 0;
-    int64 pieces = 0;
-    auto append = [&](std::string_view field, int64 offset) {
-        if ((flags & 1) && field.empty()) return false;
-        fields.append(make(owned(field), offset));
-        return true;
-    };
-    if (limit != 1 && !compiled.each(text, 0, [&](int count, size_t start, size_t end) {
-        if (append(text.substr(copied, start - copied), copied)) ++pieces;
-        if (flags & 2) {
-            const auto* pairs = pcre2_get_ovector_pointer(compiled.data.get());
-            for (int i = 1; i < count; ++i) {
-                const auto from = pairs[2 * i];
-                if (from == PCRE2_UNSET) append({}, -1);
-                else append(text.substr(from, pairs[2 * i + 1] - from), from);
-            }
-        }
-        copied = end;
-        return limit <= 0 || pieces < limit - 1;
-    })) return Result::from_false();
-    append(text.substr(copied), copied);
-    return Result{std::move(fields)};
-}
-}
 
 #if __has_include(<scpp/regex/preg_split_offsets.hpp>)
 result_or_false_vector_regex_offset_capture split_offsets(const string& pattern, const string& subject, int64 limit, int64 flags) {
     validate_limit(limit);
-    return split_fields<result_or_false_vector_regex_offset_capture, vector_regex_offset_capture>(
-        pattern, subject, limit, flags, [](string field, int64 offset) { return regex_offset_capture{std::move(field), offset}; });
+    vector_regex_offset_capture fields;
+    if (!collect_split(fields, pattern, subject, limit, flags,
+        [](string field, int64 offset) { return regex_offset_capture{std::move(field), offset}; }))
+        return result_or_false_vector_regex_offset_capture::from_false();
+    return result_or_false_vector_regex_offset_capture{std::move(fields)};
 }
 result_or_false_vector_regex_offset_capture split_offsets(const string& pattern, const string& subject, int64 limit) {
     return split_offsets(pattern, subject, limit, 0);
@@ -395,10 +180,9 @@ result_or_false_vector_regex_offset_capture split_offsets(const string& pattern,
 #endif
 
 result_or_false_vector_string split(const string& pattern, const string& subject, int64 limit, int64 flags) {
-    validate_limit(limit);
-    if (flags & 4) throw ValueError("regex_split offset captures are unsupported");
-    return split_fields<result_or_false_vector_string, vector_string>(
-        pattern, subject, limit, flags, [](string field, int64) { return field; });
+    vector_string fields;
+    if (!split_strings(fields, pattern, subject, limit, flags)) return result_or_false_vector_string::from_false();
+    return result_or_false_vector_string{std::move(fields)};
 }
 result_or_false_vector_string split(const string& pattern, const string& subject, int64 limit) {
     return split(pattern, subject, limit, 0);
