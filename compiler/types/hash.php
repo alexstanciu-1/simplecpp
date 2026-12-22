@@ -56,6 +56,12 @@ abstract class hash_type_definition extends type_definition implements readonly_
 
 	abstract public function presence_function(): runtime_function;
 
+	/** Published native probes distinguish key membership from a present stored value. */
+	public function indexed_presence_header(): ?string
+	{
+		return null;
+	}
+
 	public function membership_error(type_definition $needle): ?string
 	{
 		if ($needle !== $this->key_type) {

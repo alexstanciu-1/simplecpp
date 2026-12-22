@@ -93,7 +93,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         $bindings = compilerSegmentBindings($provider, !empty($runtime['mt_segments'])) + compilerCollectionBuilders($provider) + [
             '@copy_effect@' => compilerPrivateCopyEffect($provider, ['k' => '$this->key_type', 'v' => '$this->value_type']),
             '@declarations@' => compilerCollectionDeclarations($provider),
-            '@indexed_probe@' => $publishedProbe ? "\tpublic function supports_indexed_presence(): bool { return true; }\n" : '',
+            '@indexed_probe@' => $publishedProbe ? "\tpublic function supports_indexed_presence(): bool { return true; }\n"
+                . "\tpublic function indexed_presence_header(): ?string { return " . var_export($probe->header, true) . "; }\n" : '',
             '@writable_iteration@' => $writable === '' ? '' : "\tuse $writable;\n",
             '@coalescing_interface@' => $coalescing->source_index ? ', coalescing_index_read_type' : '',
             '@coalescing_lookup@' => $coalescing->source_index ? str_replace('@coalescing_lookup@', $coalescing->member,

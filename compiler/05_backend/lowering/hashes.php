@@ -476,6 +476,10 @@ trait Lowered_Hashes
 			else Scalar_Lowering::unsupported($key);
 			$args[] = new lowered_runtime_argument($operand instanceof scalar_place ? 'string' : 'exact_int', $operand);
 		}
+		if ($method === 'isset' && ($map = $receiver->type_def()) instanceof hash_type_definition) {
+			$header = $map->indexed_presence_header() ?? Scalar_Lowering::unsupported($receiver);
+			return new lowered_runtime_call('scpp::php::isset', $header, $args, $out);
+		}
 		return new lowered_runtime_call($method, self::native_storage_type($receiver->type_def())->cpp_headers()[0], $args, $out, native_access::method, float_result_bits: $float_result_bits);
 	}
 
@@ -909,6 +913,11 @@ trait Lowered_Hashes
 	private function hash_entry_presence(ast_index_expression $entry): string
 	{
 		$type = $entry->receiver->type_def();
+		if ($type instanceof hash_type_definition && self::native_collection($type)) {
+			$out = $this->function->place();
+			$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($entry->receiver, 'isset', $entry->index, $out));
+			return $this->function->load($out);
+		}
 		$owner = self::owner_hash_kind($type);
 		if (self::native_integer_hash($type) === null && $owner === null) Scalar_Lowering::unsupported($entry);
 		$out = $this->function->place();

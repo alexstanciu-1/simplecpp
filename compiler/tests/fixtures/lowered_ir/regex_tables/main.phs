@@ -22,6 +22,14 @@ function capture_number(vector<string> $row): string {
     } catch (Exception $failure) { $threw = $failure->get_message() === "named"; }
     if (!$threw || $hits !== 71) { return 16; }
 }
+{
+    $row hash<?string,string> = [];
+    $matches int = preg_match("/(?<a>x)?(?<b>)/", "", $row, PREG_UNMATCHED_AS_NULL);
+    if ($matches !== 1 || isset($row["missing"]) || !$row->has("a") || isset($row["a"]) || !isset($row["b"])) { return 17; }
+    $offsets hash<regex_nullable_offset_capture,string> = [];
+    $hits int = preg_match("/(?<a>x)?(?<b>)/", "", $offsets, PREG_UNMATCHED_AS_NULL | PREG_OFFSET_CAPTURE);
+    if ($hits !== 1 || !isset($offsets["a"]) || isset($offsets["missing"]) || $offsets["a"]->text !== null) { return 18; }
+}
 $rules hash<function<string(vector<string>)>,string> = [
     "/a/" => fn($row) => $row[0] . "!",
     "/!/" => fn($row) => "B"
