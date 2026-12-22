@@ -3466,7 +3466,7 @@ final class Preparation
 							|| ($readonly && $scoped && $type instanceof buffer_type_definition && $receiver->type_def() instanceof record_type_definition)))) {
 					$field = Readonly_Access::field($argument);
 					if ($field->type_def() !== $type || $field->storage_type() !== $type) {
-						throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference argument requires exact storage type ' . $type->name);
+						throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference argument requires exact storage type ' . $type->diagnostic_name());
 					}
 					if (!$readonly) Readonly_Access::write($argument);
 					$argument->prepare_call_borrow();
@@ -3482,8 +3482,8 @@ final class Preparation
 			throw new diagnostic($argument->source(), $argument->byte_start(), $label . 'Writable foreach element cannot bind a reference parameter');
 		}
 		if (!$storage->type_def()->matches($type)) {
-			throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? 'Reference argument requires exact storage type ' . $type->name : $label . 'requires writable ' . $type->name . ' storage')
-				. ', received ' . $storage->type_def()->name);
+			throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? 'Reference argument requires exact storage type ' . $type->diagnostic_name() : $label . 'requires writable ' . $type->diagnostic_name() . ' storage')
+				. ', received ' . $storage->type_def()->diagnostic_name());
 		}
 		if (!$readonly) {
 			Readonly_Access::require_writable($argument, $storage);

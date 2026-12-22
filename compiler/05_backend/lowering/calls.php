@@ -968,7 +968,9 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($parameter_type instanceof nullable_record_type_definition) {
-				$args[$slot] = $this->optional_record_argument($parameter_type, $operand, $conversion);
+				$args[$slot] = $signature->inputs[$slot] === 'snapshot'
+					? $this->optional_record_argument($parameter_type, $operand, $conversion)
+					: $this->optional_record_operand($operand)->storage;
 				continue;
 			}
 			if ($type === 'string' && ($tail === null || $slot < $tail)) {

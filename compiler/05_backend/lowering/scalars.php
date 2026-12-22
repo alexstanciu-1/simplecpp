@@ -72,7 +72,11 @@ final class Scalar_Lowering
 					$defaults[$i] = null;
 				}
 				$parameter_types[$i] = $input_plan->aggregate;
-				$inputs[] = 'snapshot';
+				$inputs[] = match ($p->mode) {
+					passing_mode::value => 'snapshot',
+					passing_mode::readonly_reference => 'view',
+					passing_mode::reference => 'place',
+				};
 				continue;
 			}
 			if ($p->type_reference instanceof ast_variadic_type_reference && $type === type_vector_int64::instance()) {

@@ -390,7 +390,13 @@ final class Function_Preparation
 				}
 				Type_Resolution::require_parameter($parameter_type, $parameter);
 				if ($parameter_type instanceof nullable_record_type_definition && $parameter->mode !== passing_mode::value) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a by-value parameter');
+					// Only a published nullable collection may retain its existing whole-slot borrow.
+					// No projection of a nullable payload is itself a reference.
+					$published = Type_Resolution::published_collection($parameter_type->payload_type);
+					if (!$published || !Type_Resolution::nullable_value($published) || !$declaration->supports_scoped_borrow()
+						|| $parameter->default_value !== null || $parameter->type_reference instanceof ast_variadic_type_reference) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a by-value parameter');
+					}
 				}
 				if ($parameter_type instanceof generator_type_definition && ($declaration->is_async || $declaration->returns_reference
 					|| $declaration->parent instanceof ast_method_owner || $is_producer
