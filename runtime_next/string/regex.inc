@@ -46,17 +46,8 @@ extern "C" void scpp_regex_replace_rows(void* present, void* output, void*, cons
         [&](scpp::int64, scpp::string value) { row.append(std::move(value)); }));
 }
 
-extern "C" void scpp_regex_capture(void* present, void* payload, const void* pattern, const void* subject,
-    void* output, scpp::int64 flags, scpp::int64 offset) {
-    scpp::sdk_detail::string_rows row;
-    const auto hit = scpp::regex::capture_numbered(input_text(pattern), input_text(subject), flags, offset, row);
-    // Invalid flags throw before replacement. An invalid pattern writes an empty list and returns false.
-    row.replace(output);
-    publish_match_count(present, payload, hit);
-}
-
 namespace {
-// The destination is a vector of single-field records. Its provider owns
+// The destination is a vector of collection records. Its provider owns
 // C++ shell construction and field transfer, including rollback on failure.
 class capture_table {
     const scpp_ir::sequence_layout& layout;
@@ -64,7 +55,7 @@ class capture_table {
 public:
     explicit capture_table(const void* provider)
         : layout(*static_cast<const scpp_ir::sequence_layout*>(provider)) {
-        if (layout.width != sizeof(rows) || layout.alignment != alignof(scpp_ir::buffer_header)
+        if (layout.alignment != alignof(scpp_ir::buffer_header)
                 || !layout.move || !layout.destroy) scpp_ir::buffer_failure(3);
     }
     capture_table(const capture_table&) = delete;
@@ -76,6 +67,7 @@ public:
         return *this;
     }
     void append(auto row) {
+        if (layout.width != sizeof(row.storage())) scpp_ir::buffer_failure(3);
         if (rows.live == rows.limit) {
             if (rows.live == UINT32_MAX) scpp_ir::buffer_failure(3);
             scpp_ir::buffer_grow(layout, rows, std::min<uint64_t>(UINT32_MAX, uint64_t(rows.live) * 2 + 1));
@@ -108,16 +100,6 @@ extern "C" void scpp_regex_columns(void* present, void* output, void*, const voi
     make_table(present, output, pattern, subject, offset, layout, scpp::regex::matrix_order::observed_columns);
 }
 
-extern "C" void scpp_regex_matrix(void* present, void* payload, const void* pattern, const void* subject,
-    void* output, scpp::int64 flags, scpp::int64 offset, const void* layout) {
-    validate_match_flags(flags, true);
-    capture_table rows(layout);
-    auto result = scpp::regex::numbered_matrix<scpp::sdk_detail::string_rows>(input_text(pattern), input_text(subject),
-        offset, flags == 2 ? scpp::regex::matrix_order::rows : scpp::regex::matrix_order::declared_columns, rows);
-    rows.publish(output, result.has_value());
-    publish_match_count(present, payload, result);
-}
-
 extern "C" void scpp_regex_grep_map(void* present, void* k, void* v, void* h, void* b,
     const void* pattern, const void* items) {
     scpp::sdk_detail::staged_map<scpp::string, scpp::int64> output;
@@ -140,4 +122,39 @@ void rewrite_map(void* present, void* k, void* v, void* h, void* b, const void* 
     if (success) output.replace(k, v, h, b);
     *static_cast<scpp::int64*>(present) = success;
 }
+}
+
+namespace {
+using named_strings = scpp::sdk_detail::staged_map<scpp::string, scpp::string>;
+
+// General regex functions enumerate numeric keys first. PHP interleaves names and numbers.
+bool named_matches(const void* pattern, const void* subject, scpp::int64 offset, auto accept) {
+    capture_pattern compiled(input_text(pattern));
+    const auto text = bytes(input_text(subject));
+    return compiled.data && compiled.each(text, capture_offset(offset, text.size()), [&](int n, size_t, size_t) {
+        return accept(make_named_row<named_strings>(compiled, text, n));
+    });
+}
+}
+
+extern "C" void scpp_regex_named(void* present, void* k, void* v, void* h, void* b, const void* pattern,
+    const void* subject, scpp::int64 offset) {
+    named_strings row;
+    const bool success = named_matches(pattern, subject, offset, [&](auto match) {
+        row = std::move(match);
+        return false;
+    });
+    if (success) row.replace(k, v, h, b);
+    *static_cast<scpp::int64*>(present) = success;
+}
+
+extern "C" void scpp_regex_named_rows(void* present, void* output, void*, const void* pattern, const void* subject,
+    scpp::int64 offset, const void* layout) {
+    capture_table rows(layout);
+    const bool success = named_matches(pattern, subject, offset, [&](auto match) {
+        rows.append(std::move(match));
+        return true;
+    });
+    if (success) rows.publish(output, true);
+    *static_cast<scpp::int64*>(present) = success;
 }

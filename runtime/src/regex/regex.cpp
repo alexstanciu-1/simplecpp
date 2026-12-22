@@ -173,23 +173,6 @@ result_or_false_int64 flagged_mixed_matches(const string&, const string&, mixed&
 }
 
 namespace {
-template<class Field>
-void capture_fields(const capture_pattern& pattern, std::string_view subject, int count, Field field) {
-    for (int i = 0; i < count; ++i)
-        field(static_cast<int64>(i), owned(pattern.capture(subject, i)));
-    uint32_t names = 0, stride = 0;
-    PCRE2_SPTR table = nullptr;
-    pcre2_pattern_info(pattern.code.get(), PCRE2_INFO_NAMECOUNT, &names);
-    pcre2_pattern_info(pattern.code.get(), PCRE2_INFO_NAMEENTRYSIZE, &stride);
-    pcre2_pattern_info(pattern.code.get(), PCRE2_INFO_NAMETABLE, &table);
-    for (uint32_t i = 0; i < names; ++i) {
-        const auto* entry = table + i * stride;
-        const int group = entry[0] * 256 + entry[1];
-        field(string{reinterpret_cast<const char*>(entry + 2)},
-            group < count ? owned(pattern.capture(subject, group)) : string{});
-    }
-}
-
 result_or_false_int64 php_matches(const string& pattern, const string& subject, mixed* matches,
                                   int64 flags, int64 offset, bool all) {
     if (flags & scpp::regex::capture_modifiers) return scpp::regex::flagged_mixed_matches(pattern, subject, *matches, flags, offset, all);
@@ -305,16 +288,6 @@ result_or_false_mixed preg_filter(const string& pattern, const string& replaceme
 }
 
 namespace {
-const string& capture_key(const string& name) { return name; }
-
-hash_string_string named_row(const capture_pattern& compiled, std::string_view text, int count) {
-    hash_string_string row;
-    capture_fields(compiled, text, count, [&](const auto& key, string value) {
-        row.set(capture_key(key), std::move(value));
-    });
-    return row;
-}
-
 vector_string numbered_row(const capture_pattern& compiled, std::string_view text, int count) {
     vector_string row;
     for (int i = 0; i < count; ++i) row.append(owned(compiled.capture(text, i)));
@@ -512,14 +485,14 @@ result_or_false_int64 preg_match_all_named_columns(const string& pattern, const 
 result_or_false_hash_string_string match_named(const string& pattern, const string& subject, int64 offset) {
     return collect_matches<result_or_false_hash_string_string, hash_string_string>(pattern, subject, offset,
         [](auto& row, const auto& compiled, auto text, int count) {
-            row = named_row(compiled, text, count);
+            row = make_named_row<hash_string_string>(compiled, text, count);
             return false;
         });
 }
 result_or_false_vector_hash_string_string match_all_named(const string& pattern, const string& subject, int64 offset) {
     return collect_matches<result_or_false_vector_hash_string_string, vector_hash_string_string>(pattern, subject, offset,
         [](auto& rows, const auto& compiled, auto text, int count) {
-            rows.append(named_row(compiled, text, count));
+            rows.append(make_named_row<hash_string_string>(compiled, text, count));
             return true;
         });
 }

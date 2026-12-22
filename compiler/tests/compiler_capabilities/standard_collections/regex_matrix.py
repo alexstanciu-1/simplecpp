@@ -1,0 +1,77 @@
+"""Differential gate for all typed writable PCRE2 capture families (regex enabled)."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+
+from fields import clients
+from run import FLAGS, ROOT, TARGETS, execute, run
+
+
+def captures():
+    # Keep expectations independent of the runtime mode generator. Match the second
+    # occurrence only, including a non-participating group and a heap-backed group.
+    statements = ['$piece = str_repeat("a", 39);', '$subject = "x" . $piece . "!" . $piece;',
+                  '$pattern = "/(?<absent>b)?(?<word>a+)/";', '$n int = -1;']
+    cases = 0
+    for cell, modifiers in [('string', '0'), ('?string', 'PREG_UNMATCHED_AS_NULL'),
+                            ('regex_offset_capture', 'PREG_OFFSET_CAPTURE'),
+                            ('regex_nullable_offset_capture', '(PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL)')]:
+        offsets = 'offset' in cell
+        missing = 'null' if 'NULL' in modifiers else '""'
+        text = '->text' if offsets else ''
+        for keyed in (False, True):
+            row = f'hash<{cell},string>' if keyed else f'vector<{cell}>'
+            columns = f'hash<vector<{cell}>,string>' if keyed else f'vector<vector<{cell}>>'
+            for order, shape, access in [('single', row, '{}'), ('set', f'vector<{row}>', '[0]{}'),
+                                         ('pattern', columns, '{}[0]')]:
+                for fixed in ([False] if order == 'single' else [False, True]):
+                    cases += 1
+                    dest = f'$matches{cases}'
+                    name = 'preg_match' if order == 'single' else 'preg_match_all'
+                    flags = modifiers
+                    if order != 'single':
+                        flags += ' | PREG_' + order.upper() + '_ORDER'
+                    if fixed:
+                        name += '_' + order + '_order'
+                    arguments = f'$pattern, $subject, {dest}, ' + ('' if fixed else f'{flags}, ') + '41'
+                    absent = dest + access.format('["absent"]' if keyed else '[1]')
+                    word = dest + access.format('["word"]' if keyed else '[2]')
+                    checks = ['!$ok', '$n !== 1', f'{absent}{text} !== {missing}', f'{word}{text} !== $piece']
+                    if offsets:
+                        checks += [f'{absent}->byte_offset !== -1', f'{word}->byte_offset !== 41']
+                    statements += [f'{dest} {shape} = [];', f'take($n,$ok) = {name}({arguments});',
+                                   'if (' + ' || '.join(checks) + f') {{ return {cases}; }}']
+    assert cases == 40  # 36 physical operations, numbered matrices support both orders.
+    return '\n'.join(statements + ['echo "ok";'])
+
+
+def production(trial, target, source):
+    base = trial / ('production-' + target)
+    app = base / 'app'
+    app.mkdir(parents=True)
+    (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True, sources=['main.phs'],
+                                                    dependencies=dict(runtime=dict(modules=['regex'])))))
+    config = base / 'toolchain.json'
+    config.write_text(json.dumps(dict(cxx='clang++', flags=[*FLAGS, '-I', str(ROOT/'runtime/generated/public')],
+                                      cache=str(base / 'cache'))))
+    (app / 'main.phs').write_text(source)
+    run('php', 'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
+        base/'gen', base/'bin', config, '--ir-' + target)
+    execute(base/'bin/program', 'ok')
+    print(target, 'production capture matrix passed', flush=True)
+
+
+if __name__ == '__main__':
+    work = Path(sys.argv[1]).resolve()
+    trial = Path(tempfile.mkdtemp(prefix='regex-matrix-', dir=work))
+    print(trial, flush=True)
+    source = captures()
+    for target in TARGETS:
+        production(trial, target, source)
+    for client, sanitized in clients(work, trial):
+        out, _, paths = client.build('regex-matrix', source, modules=('regex',))
+        execute(out/'bin/program', 'ok')
+        if sanitized:
+            client.sanitize(out, paths, sanitized, 'ok')
+        print(client.name, '40 typed capture cases passed', flush=True)

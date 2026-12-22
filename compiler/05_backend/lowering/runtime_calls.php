@@ -225,7 +225,10 @@ trait Lowered_Runtime_Calls
 			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {
 				if ($fn->is_reference($slot)) {
 					// Reference binding selected a stable owner. Later arguments can replace its contents.
-					$args[$slot] = new lowered_runtime_argument('sequence_ref', $this->collection_prefix($this->reference($argument), $type));
+					$place = $this->reference($argument);
+					$args[$slot] = $type->application->origin->standard_family === 'hash'
+						? new lowered_runtime_argument('map_ref', $place)
+						: new lowered_runtime_argument('sequence_ref', $this->collection_prefix($place, $type));
 					continue;
 				}
 				$owner = ($site->conversion($i) & value_conversion::EXTRACT)
@@ -510,7 +513,10 @@ trait Lowered_Runtime_Calls
 					$args[4] = $args[3];
 					$args[3] = new lowered_runtime_argument('int', $fn->abi === collection_abi::capture_rows ? 2 : 1);
 				}
-				$args[] = new lowered_runtime_argument('sequence_layout', $args[2]->value->buffer);
+				$args[] = new lowered_runtime_argument('sequence_layout', compact_buffer::slot($fn->parameters[2]->application->arguments[0]));
+			}
+			if ($capturing && $args[2]->kind === 'map_ref') {
+				array_splice($args, 2, 1, $this->map_outputs($args[2]->value));
 			}
 			if ($fn->return_type_def() === type_result_or_false_int64::instance()) {
 				array_unshift($args, new lowered_runtime_argument('payload_out', $this->function->field($destination, 'payload')));

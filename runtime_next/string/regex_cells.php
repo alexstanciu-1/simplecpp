@@ -31,10 +31,15 @@ function publish_regex_cells(string $dir, string $root): array
  */
 function sdk_regex_bindings(string $root, array &$bridges): string
 {
-    [$plan] = sdk_runtime_plan($root);
+    [$plan, $metadata] = sdk_runtime_plan($root);
     $code = '';
-    foreach ($plan['regex_mode_bindings'] ?? [] as $name => $mode) {
-        if ($mode['keys'] !== 'numbered') continue;
+    $modes = $plan['regex_mode_bindings'] ?? [];
+    foreach ($metadata->regex->capture_operations as $name => [$order, $keys]) {
+        if (isset($plan['regex']['functions'][$name])) {
+            $modes[$name] = compact('order', 'keys') + ['cell'=>'string', 'flags'=>0];
+        }
+    }
+    foreach ($modes as $name => $mode) {
         $function = $plan['regex']['functions'][$name];
         $key = "php:func:{$function['overload']}";
         $group = runtime_functions::resolve($key);
@@ -52,20 +57,43 @@ function sdk_regex_bindings(string $root, array &$bridges): string
         if (!$found) throw new \RuntimeException("Missing capture signature $name");
         $cell = $mode['cell'];
         $flags = $mode['flags'];
-        $single = $mode['order'] === 'single';
+        $named = $mode['keys'] === 'named';
+        $order = str_replace('fixed_', '', $mode['order']);
+        $single = $order === 'single';
+        $columns = $named && $order === 'columns';
         $layout = $single ? '' : ', const void* layout';
-        $body = $single ? 'row output;' : 'capture_table output(layout);';
-        $order = $single ? 'single' : 'both';
+        $map = $named && ($single || $columns);
+        $dest = $map ? 'void* k, void* v, void* h, void* b' : 'void* dest';
+        $row = $named ? "scpp::sdk_detail::staged_map<scpp::$cell, scpp::string>" : 'column';
+        $body = match (true) {
+            $single => 'row output;',
+            $columns => 'scpp::sdk_detail::staged_map<column, scpp::string> output; capture_table adapted(layout);',
+            default => 'capture_table output(layout);',
+        };
         $actual = str_starts_with($mode['order'], 'fixed_') ? "(flags | $flags)" : 'flags';
-        $deliver = $single ? 'output.replace(dest);' : 'output.publish(dest, result.has_value());';
+        $deliver = match (true) {
+            $columns => 'output.replace_columns(k, v, h, b, adapted);',
+            $map => 'output.replace(k, v, h, b);',
+            $single => 'output.replace(dest);',
+            default => 'output.publish(dest, result.has_value());',
+        };
+        $validate = $flags ? '' : match (true) {
+            $columns => 'if (flags != 0 && flags != 1) throw scpp::ValueError("preg_match_all named columns require PREG_PATTERN_ORDER");',
+            $named && !$single => 'if (flags != 2) throw scpp::ValueError("preg_match_all named rows require PREG_SET_ORDER");',
+            $single => 'validate_match_flags(flags, false);',
+            default => 'validate_match_flags(flags, true);',
+        };
+        $keyed = $named ? 'true' : 'false';
         $code .= <<<CPP
 
 extern "C" void $symbol(void* present, void* payload, const void* pattern, const void* subject,
-    void* dest, scpp::int64 flags, scpp::int64 offset$layout) {
+    $dest, scpp::int64 flags, scpp::int64 offset$layout) {
     using namespace scpp::regex;
-    using row = scpp::sdk_detail::staged_rows<scpp::$cell>;
+    using column = scpp::sdk_detail::staged_rows<scpp::$cell>;
+    using row = $row;
+    $validate
     $body
-    auto result = collect_flagged<capture_order::$order, false, $flags, scpp::$cell, row, row>(
+    auto result = collect_flagged<capture_order::$order, $keyed, $flags, scpp::$cell, row, column>(
         input_text(pattern), input_text(subject), output, $actual, offset);
     $deliver
     publish_match_count(present, payload, result);

@@ -2,6 +2,33 @@
 namespace scpp { class mixed; }
 namespace {
 string capture_key(int64 number) { return owned(std::to_string(number)); }
+template<class Field>
+void capture_fields(const capture_pattern& pattern, std::string_view subject, int count, Field field) {
+    for (int i = 0; i < count; ++i)
+        field(static_cast<int64>(i), owned(pattern.capture(subject, i)));
+    uint32_t names = 0, stride = 0;
+    PCRE2_SPTR table = nullptr;
+    pcre2_pattern_info(pattern.code.get(), PCRE2_INFO_NAMECOUNT, &names);
+    pcre2_pattern_info(pattern.code.get(), PCRE2_INFO_NAMEENTRYSIZE, &stride);
+    pcre2_pattern_info(pattern.code.get(), PCRE2_INFO_NAMETABLE, &table);
+    for (uint32_t i = 0; i < names; ++i) {
+        const auto* entry = table + i * stride;
+        const int group = entry[0] * 256 + entry[1];
+        field(string{reinterpret_cast<const char*>(entry + 2)},
+            group < count ? owned(pattern.capture(subject, group)) : string{});
+    }
+}
+
+const string& capture_key(const string& name) { return name; }
+
+template<class Map>
+Map make_named_row(const capture_pattern& compiled, std::string_view text, int count) {
+    Map row;
+    capture_fields(compiled, text, count, [&](const auto& key, string value) {
+        row.set(capture_key(key), std::move(value));
+    });
+    return row;
+}
 }
 
 namespace scpp::regex {

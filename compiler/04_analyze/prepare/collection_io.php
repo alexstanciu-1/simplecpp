@@ -59,6 +59,9 @@ enum collection_abi
 		if ($fn->required_module === 'runtime-regex') {
 			$integer = type_int64::instance();
 			$rows = $result->result_protocol()?->payload_type;
+			if ($rows instanceof hash_type_definition && $rows->value_type === $text && $rows->key_type === $text
+				&& $fn->name() === 'regex_match_named' && $params === [$text, $text, $integer]
+				&& $result->family === 'result_or_false' && $fn->required_parameters === 2) return self::match_row;
 			if ($rows instanceof hash_type_definition && $rows->value_type === $text && $result->family === 'result_or_false') {
 				$input = $params[2] ?? null;
 				if ($rows->key_type === $integer && $params === [$text, $vector] && $fn->required_parameters === 2
@@ -73,10 +76,10 @@ enum collection_abi
 					};
 				}
 			}
-			if ($rows instanceof vector_type_definition && $rows->element_type === $vector
+			if ($rows instanceof vector_type_definition && ($rows->element_type === $vector || $rows->element_type instanceof hash_type_definition)
 				&& $result->family === 'result_or_false' && $params === [$text, $text, $integer] && $fn->required_parameters === 2) {
 				return match ($fn->name()) {
-					'regex_match_all' => self::match_rows,
+					'regex_match_all', 'regex_match_all_named' => self::match_rows,
 					'regex_match_all_pattern_order' => self::match_columns,
 					default => throw new \RuntimeException('Unknown nested match producer'),
 				};
@@ -85,11 +88,13 @@ enum collection_abi
 				&& $params === [$text, $text, $integer, $integer] && $fn->required_parameters === 2) return self::split_rows;
 			$rows = $params[2] ?? null;
 			if ($result === type_result_or_false_int64::instance() && $fn->required_parameters === 3 && $fn->is_reference(2)
-				&& $rows instanceof vector_type_definition && $params[0] === $text && $params[1] === $text) {
+				&& ($rows instanceof vector_type_definition || $rows instanceof hash_type_definition) && $params[0] === $text && $params[1] === $text) {
+				$cell = $rows instanceof vector_type_definition ? $rows->element_type : $rows->value_type;
+				$nested = $cell instanceof vector_type_definition || $cell instanceof hash_type_definition;
 				if (array_slice($params, 3) === [$integer, $integer]) {
-					return $rows->element_type instanceof vector_type_definition ? self::capture_matrix : self::capture_row;
+					return $nested ? self::capture_matrix : self::capture_row;
 				}
-				if (!$rows->element_type instanceof vector_type_definition) throw new \RuntimeException('Expected nested capture output');
+				if (!$nested) throw new \RuntimeException('Expected nested capture output');
 				if (array_slice($params, 3) === [$integer]) return match ($fn->name()) {
 					'preg_match_all_set_order' => self::capture_rows,
 					'preg_match_all_pattern_order' => self::capture_columns,

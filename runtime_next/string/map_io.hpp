@@ -31,12 +31,28 @@ class staged_map {
 public:
     void put(const Key&, const Value&);
     bool has(const Key&) const;
+    void set(const Key& key, const Value& value) { put(key, value); }
+    staged_map& storage() noexcept {
+        static_assert(std::is_standard_layout_v<staged_map> && sizeof(staged_map) == 4 * sizeof(scpp_ir::buffer_header));
+        return *this;
+    }
+    template<class Table>
+    void replace_columns(void* k, void* v, void* h, void* b, Table& columns) {
+        // The destination owns record shells. Convert only complete columns using its descriptor.
+        for (uint32_t i = 0; i < values.live; ++i) columns.append(values.at(i));
+        columns.publish(v, true);
+        replace_index(k, h, b);
+    }
     void replace(void* k, void* v, void* h, void* b) noexcept {
+        scpp_ir::buffer_replace(values.layout, *static_cast<scpp_ir::buffer_header*>(v), values);
+        replace_index(k, h, b);
+    }
+private:
+    void replace_index(void* k, void* h, void* b) noexcept {
         auto transfer = [](void* dest, auto& src) {
             scpp_ir::buffer_replace(src.layout, *static_cast<scpp_ir::buffer_header*>(dest), src);
         };
         transfer(k, keys);
-        transfer(v, values);
         transfer(h, hashes);
         transfer(b, buckets);
     }

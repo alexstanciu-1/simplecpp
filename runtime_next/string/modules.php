@@ -35,6 +35,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
     ];
     $bridges = [
         'regex'=>['general:func:regex_match_all'=>'scpp_regex_rows',
+            'general:func:regex_match_named'=>'scpp_regex_named', 'general:func:regex_match_all_named'=>'scpp_regex_named_rows',
             'general:func:regex_match_all_pattern_order'=>'scpp_regex_columns',
             'general:func:regex_match'=>'scpp_regex_match', 'general:func:regex_split'=>'scpp_regex_split',
             'php:func:preg_split'=>'scpp_regex_split', 'general:func:regex_grep'=>'scpp_regex_grep',
@@ -54,15 +55,8 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             }
         }
     }
-    foreach ([3, 4, 5] as $arity) $bridges['regex']["overload:$arity:vector<string>:php:func:preg_match"] = 'scpp_regex_capture';
     foreach ([3, 4, 5] as $arity) {
         $bridges['regex']["overload:$arity:vector<string>:php:func:preg_replace"] = 'scpp_regex_replace_rows';
-        $bridges['regex']["overload:$arity:vector<vector<string>>:php:func:preg_match_all"] = 'scpp_regex_matrix';
-    }
-    foreach (['set', 'pattern'] as $order) {
-        foreach ([3, 4] as $arity) {
-            $bridges['regex']["overload:$arity:vector<vector<string>>:php:func:preg_match_all_{$order}_order"] = 'scpp_regex_matrix';
-        }
     }
     foreach ($providers as $alias => [$source, $keys]) {
         if (!runtime_functions::resolve($keys[0])) continue;
@@ -78,7 +72,8 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         if ($alias === 'regex') {
             $unit .= sdk_map_operations($map);
             $bindings = sdk_regex_bindings($root, $bridges[$alias]);
-            if ($bindings !== '') $unit .= "#include <scpp/regex/flag_types.hpp>\n";
+            [$plan] = sdk_runtime_plan($root);
+            if ($plan['regex_records'] ?? []) $unit .= '#include <' . $plan['regex_mode_publication']['header'] . ">\n";
         }
         if (isset($bridges[$alias])) {
             $native += $bridges[$alias];
@@ -107,7 +102,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         if ($alias === 'regex') {
             $profile += Sdk_Modules::profile($alias, publish_regex_cells($dir, $root));
             $profile += Sdk_Modules::profile($alias, ['constant:const:PREG_SET_ORDER', 'constant:const:PREG_PATTERN_ORDER', 'constant:const:PREG_SPLIT_NO_EMPTY', 'constant:const:PREG_SPLIT_DELIM_CAPTURE']);
-            if ($bindings !== '') {
+            if ($plan['regex_modes'] ?? []) {
                 $profile += Sdk_Modules::profile($alias, ['constant:const:PREG_OFFSET_CAPTURE',
                     'constant:const:PREG_UNMATCHED_AS_NULL', 'constant:const:PREG_SPLIT_OFFSET_CAPTURE']);
             }

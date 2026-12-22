@@ -47,9 +47,7 @@ def exercise_regex(client, sanitized, generated):
         execute(out / 'bin/program', expected)
         return out, report, paths
 
-    client.build('regex', 'regex_match_named("/x/", "x");', modules=REGEX,
-                 error='not published by installed module runtime-regex')
-    for name in ('cells', 'rows', 'overloads', 'outputs', 'nested', 'flagged', 'keyed'):
+    for name in ('cells', 'rows', 'overloads', 'outputs', 'nested', 'flagged', 'keyed', 'named'):
         source = Path(__file__).with_name(f'regex_{name}.phs').read_text()
         expected = 'cells' if name == 'cells' else 'ok'
         if name == 'cells':
@@ -57,11 +55,9 @@ def exercise_regex(client, sanitized, generated):
         compiled, _, links = check(f'regex-{name}', source, expected)
         if sanitized:
             client.sanitize(compiled, links, sanitized, expected)
-    for omitted in [
-        '$row hash<string,string>=[];preg_match("/a/","a",$row);',
-        '$rows vector<hash<string,string>>=[];preg_match_all("/a/","a",$rows);',
-    ]:
-        client.build('overloads', omitted, modules=REGEX, error='not published by installed module runtime-regex|Unsupported argument type')
+    # A complete typed capture profile does not publish the separate boxed ABI.
+    client.build('overloads', '$row mixed = null; preg_match("/a/","a",$row);', modules=REGEX,
+                 error='not published by installed module runtime-regex|Unsupported argument type|Unknown type|requires module')
     expected = r'a\.b/|a\.b\/'
     check('regex', PROGRAM, expected)
     _, report, _ = check('regex', PROGRAM, expected)

@@ -102,3 +102,13 @@ source or architectural decision separately and continue other work.
   sanitizers. The expanded production compiler_regex_native test passed after
   moving the typed visitor. Byte positions, missing and empty cells, negative
   start, invalid patterns, retained snapshots and long captures are exercised.
+* The keyed output bridge now calls the published map insertion and lookup
+  methods. Each input and result projection is bound independently, including
+  list-to-map filters and nested named rows and columns. The
+  [capture matrix](../../../compiler/tests/compiler_capabilities/standard_collections/regex_matrix.py)
+  covers 36 writable capture operations in 40 arrangements. Both ordinary
+  emitters and the four installed library/client combinations passed on
+  dev002. The four installed tests also passed ASan and UBSan. Separate grouped
+  checks cover reentrant replacement counts, key order, duplicate group names,
+  empty matches, invalid patterns, snapshot retention and offsets. These
+  observations concern typed outputs. Boxed outputs need a separate provider.
