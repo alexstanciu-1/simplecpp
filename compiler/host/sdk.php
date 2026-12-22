@@ -58,6 +58,10 @@ final class Installed_Sdk
 		if ($collections && isset($selected['scpp/mt_segment.hpp'])) $files[] = 'scpp/mt_segment.hpp';
 		if ($collections && isset($selected['scpp/fixed_array.hpp'])) $files[] = 'scpp/fixed_array.hpp';
 		if ($collections && isset($selected['scpp/position_index.hpp'])) array_push($files, 'scpp/position_index.hpp', 'scpp/detail/concrete_index.hpp', 'scpp/detail/trivial_append_cursor.hpp');
+		if ($collections && isset($selected['scpp/detail/weak_identity_table.hpp'])) {
+			if (!isset($selected['scpp/position_index.hpp'])) $files[] = 'scpp/detail/concrete_index.hpp';
+			array_push($files, 'scpp/detail/weak_identity_table.hpp', 'scpp/detail/hash_storage.hpp');
+		}
 		if (isset($selected['optimization.json'])) $files[] = 'optimization.json';
 		array_push($files, ...Sdk_Modules::files($modules));
 		if (isset($selected['scpp/encoder.hpp'])) $files[] = 'scpp/encoder.hpp';
@@ -191,7 +195,7 @@ final class Installed_Sdk
 		$api = self::interface_data($dir);
 		if (!isset($api['collections'])) return [];
 		// Earlier SDKs omit complete provider groups. Derive their availability only from verified artifacts.
-		$optional = [...Sdk_Text::CLI_HEADERS, ...Sdk_Text::BOXED_HEADERS, ...Sdk_Text::HEADERS];
+		$optional = ['scpp/detail/weak_identity_table.hpp', ...Sdk_Text::CLI_HEADERS, ...Sdk_Text::BOXED_HEADERS, ...Sdk_Text::HEADERS];
 		$profile = $api['collections'];
 		$profile['missing_headers'] = array_diff_key(array_fill_keys($optional, true), $api['files']);
 		return $profile;

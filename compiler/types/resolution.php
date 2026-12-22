@@ -525,6 +525,9 @@ final class Type_Resolution
 			if ($key !== null) Generic_Capabilities::require_argument($key, $second, Generic_Capabilities::HASH_KEY, 'Hash key', $syntax->source()->flavor);
 		}
 		$published = self::collection($family, $element, $key);
+		if ($published instanceof application_collection_type && $selection !== null && !$selection->supplies_storage($published)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
+		}
 		if ($published !== null) return $published;
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
 			&& $element->result_protocol() === null && aggregate_result_type_definition::eligible($element)

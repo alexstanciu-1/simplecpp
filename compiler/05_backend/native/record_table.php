@@ -6,6 +6,13 @@ namespace scpp\compiler;
 /** Both C++ emitters instantiate the same native storage policy over their own payload layout. */
 final class Native_Record_Table
 {
+	/** Observer tables need the common storage implementation without native vector or hash aliases. */
+	public static function header(bool $aliases = true): string
+	{
+		return file_get_contents(__DIR__ . '/application_hash_core.hpp')
+			. ($aliases ? file_get_contents(__DIR__ . '/application_hash.hpp') : '');
+	}
+
 	/** @param array<string,lowered_layout> $layouts */
 	public static function storage(lowered_record_table $table, array $layouts, string $drop): string
 	{

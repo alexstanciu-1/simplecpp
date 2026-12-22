@@ -774,7 +774,7 @@ CPP;
 				continue;
 			}
 			if ($binding instanceof Llvm_Native_Optional_Hash) {
-				$headers['record_table'] ??= file_get_contents(__DIR__ . '/../native/application_hash.hpp');
+				$headers['record_table'] ??= Native_Record_Table::header();
 				$headers['application_hash_bindings'] ??= file_get_contents(__DIR__ . '/../native/application_hash_bindings.hpp');
 				$bodies .= $binding->adapter();
 				continue;
@@ -807,7 +807,7 @@ CPP;
 				continue;
 			}
 			if ($binding instanceof Llvm_Record_Table) {
-				$headers['record_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp');
+				$headers['record_table'] = Native_Record_Table::header();
 				if ($binding->table->optional) $headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
 				$bodies .= $binding->adapter();
 				continue;
@@ -833,7 +833,7 @@ CPP;
 				}
 				if (str_starts_with($arg->kind, 'table_')) {
 					$row = 'scpp::' . substr($arg->kind, 6);
-					$headers['callback_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp') . file_get_contents(__DIR__ . '/../native/callback_table.hpp');
+					$headers['callback_table'] = Native_Record_Table::header() . file_get_contents(__DIR__ . '/../native/callback_table.hpp');
 					$params[] = "void (*invoke$i)(void*, $row*, void*)";
 					$params[] = "const scpp_ir::callable_hash* table$i";
 					$args[] = "scpp_ir::callback_table<$row>(*table$i, [=]($row& row, scpp::application_control*& owner) { "

@@ -46,12 +46,12 @@ $report = $builder->publish($session, $work, $output,
         bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode), $collections);
         $tasks = $collections && type_registry::HAS_ASYNC_FRAMES;
         $headers = $tasks ? [...Installed_Sdk::HEADERS, ...Installed_Sdk::TASK_HEADERS] : Installed_Sdk::HEADERS;
-        if ($collections) $headers[] = 'fixed_array.hpp';
+        if ($collections) array_push($headers, 'fixed_array.hpp', 'detail/weak_identity_table.hpp', 'detail/hash_storage.hpp', 'detail/concrete_index.hpp');
         if ($collections && type_registry::HAS_MT_SEGMENTS) {
             $headers[] = 'mt_segment.hpp';
         }
         if ($collections && type_registry::POSITION_INDEX_KEYS) {
-            array_push($headers, 'position_index.hpp', 'detail/concrete_index.hpp', 'detail/trivial_append_cursor.hpp');
+            array_push($headers, 'position_index.hpp', 'detail/trivial_append_cursor.hpp');
         }
         foreach ($headers as $name) {
             $dest = "$dir/scpp/$name";
@@ -92,8 +92,9 @@ $report = $builder->publish($session, $work, $output,
                 }
                 Library_Build::write("$dir/position_index.cpp", $code);
                 $objects['position_index.o'] = 'position_index.cpp';
-                $objects['standalone_storage.o'] = "$root/runtime/src/hash/standalone_storage.cpp";
             }
+            $objects['standalone_storage.o'] = "$root/runtime/src/hash/standalone_storage.cpp";
+            $objects['weak_tables.o'] = "$root/compiler/05_backend/emit_llvm/native/weak_tables.cpp";
             require_once __DIR__ . '/scalar_text.php';
             $objects += publish_scalar_text($dir, $root);
             $objects += publish_diagnostic_output($dir, $root);
@@ -148,6 +149,7 @@ if ($collections) {
         'scpp/mt_segment.hpp'=>type_registry::HAS_MT_SEGMENTS,
         'scpp/async/frame.hpp'=>type_registry::HAS_ASYNC_FRAMES, 'scpp/fixed_array.hpp'=>true,
         'scpp/position_index.hpp'=>(bool)type_registry::POSITION_INDEX_KEYS,
+        'scpp/detail/weak_identity_table.hpp'=>true,
         'scpp/encoder.hpp'=>isset($plan['structural_encoder']), 'scpp/boxed.hpp'=>sdk_boxed($plan),
     ]) + array_fill_keys(array_keys($algorithms), true);
 }

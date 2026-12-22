@@ -80,11 +80,17 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	public function requires_collection_bridge(): bool
 	{
 		$result = $this->result->result_protocol()?->payload_type ?? $this->result;
-		if ($result instanceof vector_type_definition || $result instanceof hash_type_definition) return true;
+		if (self::projected_container($result)) return true;
 		foreach ($this->parameters as $type) {
-			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) return true;
+			if (self::projected_container($type)) return true;
 		}
 		return false;
+	}
+
+	/** Weak maps preserve their own liveness policy and never bind to the standard map provider. */
+	private static function projected_container(type_definition $type): bool
+	{
+		return $type instanceof vector_type_definition || ($type instanceof hash_type_definition && !$type instanceof weak_hash_type);
 	}
 
 	/** Qualified SDK aliases must agree on native argument passing as well as the symbol.

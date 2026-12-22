@@ -44,7 +44,7 @@ trait Cpp_Dumps
 			. ($this->uses_sequences ? file_get_contents($native . 'sequence.hpp') : '')
 			. ($this->uses_sequences && Generic_Policy::compact_buffers() ? file_get_contents($native . 'compact_buffer.hpp') : '')
 			. ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : '')
-			. ($this->uses_application_hashes ? file_get_contents($native . 'application_hash.hpp') : '')
+			. ($this->uses_application_hashes ? Native_Record_Table::header() : '')
 			. "namespace {$symbol}_abi {\n" . $records . implode('', $this->declarations) . implode('', $this->dump_visitors)
 			. "extern \"C\" void $symbol($input) {\n$call}\n}\n";
 	}

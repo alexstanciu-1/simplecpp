@@ -233,7 +233,7 @@ final class Scalar_Cpp
 			foreach ([...$contract->parameter_types, $contract->output] as $kind) {
 				if (lowered_weak_hash::uses_storage($kind)) $this->uses_weak_hashes = true;
 			}
-			if (array_intersect(lowered_layout::APPLICATION_HASH_MEMBERS, [...$contract->parameter_types, $contract->output])) $this->uses_application_hashes = true;
+			if (array_any([...$contract->parameter_types, $contract->output], self::needs_hash_aliases(...))) $this->uses_application_hashes = true;
 			if (in_array('optional_owner_hash', $contract->parameter_types, true) || $contract->output === 'optional_owner_hash') $this->uses_application_hashes = true;
 			if (array_intersect(['hash_integer_sequence', 'hash_string_sequence'], [...$contract->parameter_types, $contract->output]) || in_array('optional_sequence', $contract->parameter_types, true) || $contract->output === 'optional_sequence' || $contract->sequence_element !== null || in_array('sequence', $contract->parameter_types, true)) $this->uses_sequences = true;
 			if ($contract->async && ($contract->record_table !== null || $contract->sequence_element !== null)) {
@@ -506,7 +506,7 @@ final class Scalar_Cpp
 		if (!$this->has_entry) $text .= "namespace {$this->application_scope} { int entry() { return 0; } }\n";
 		if ($this->uses_parallel) {
 			$native = __DIR__ . '/../native/';
-			$text .= file_get_contents($native . 'sequence.hpp') . file_get_contents($native . 'application_hash.hpp');
+			$text .= file_get_contents($native . 'sequence.hpp') . Native_Record_Table::header();
 			$impl = str_replace('#include "parallel_jobs.hpp"', file_get_contents($native . 'parallel_jobs.hpp'),
 				file_get_contents($native . 'parallel_impl.hpp'));
 			// Its generated local includes are already embedded in this translation unit.
@@ -560,7 +560,7 @@ final class Scalar_Cpp
 				if (isset(type_registry::NATIVE_STORAGE[$kind])) $this->module_headers["check_$kind"] = lowered_layout::storage_checks($kind);
 				if (lowered_weak_hash::uses_storage($kind)) $this->uses_weak_hashes = true;
 			}
-			if ($layout->record_tables || array_intersect($layout->fields, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'])) $this->uses_application_hashes = true;
+			if ($layout->record_tables || array_any($layout->fields, self::needs_hash_aliases(...))) $this->uses_application_hashes = true;
 			if (in_array('hash_string', $layout->sequence_elements, true) || array_intersect($layout->fields, lowered_layout::HASH_MEMBERS)) $this->uses_hashes = true;
 			if ($this->sequence_header === null && $layout->has_native_fields()) $this->module_headers['vectors'] = "#include <scpp/vectors.hpp>\n";
 		}
@@ -568,7 +568,7 @@ final class Scalar_Cpp
 			if ($global->type === 'vector') $this->uses_pack = true;
 			if (in_array($global->type, ['hash_record', 'hash_record_string'], true)) $this->uses_application_hashes = true;
 			if (in_array($global->type, lowered_layout::HASH_MEMBERS, true)) $this->uses_hashes = true;
-			if (in_array($global->type, lowered_layout::APPLICATION_HASH_MEMBERS, true)) $this->uses_application_hashes = true;
+			if (self::needs_hash_aliases($global->type)) $this->uses_application_hashes = true;
 			if (lowered_weak_hash::uses_storage($global->type)) $this->uses_weak_hashes = true;
 		}
 		if ($stored_header !== '') $this->uses_repeat = true;
@@ -582,7 +582,7 @@ final class Scalar_Cpp
 		if ($this->uses_repeat && !$this->uses_string_library) {
 			foreach (type_string::instance()->cpp_headers() as $header) $string_headers .= "#include <$header>\n";
 		}
-		return $stored_header . ($this->native_models !== null ? "#include \"native_models.hpp\"\n" : '') . ($this->uses_parallel ? file_get_contents(__DIR__ . '/../native/parallel.hpp') : '') . implode('', $this->module_headers) . ($this->uses_errors ? file_get_contents(__DIR__ . '/../native/errors.hpp') : '') . ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '') . implode('', array_map(static fn($type) => "#include <scpp/$type.hpp>\n", array_keys($this->box_types))) . ($this->uses_box_cursor ? file_get_contents(__DIR__ . '/../native/generator_box.hpp') : '') . ($this->uses_hash_cursor ? file_get_contents(__DIR__ . '/../native/generator_hash.hpp') : '') . ($this->uses_vector_cursor ? file_get_contents(__DIR__ . '/../native/generator_vector.hpp') : '') . ($this->uses_application_hashes ? file_get_contents(__DIR__ . '/../native/application_hash.hpp') : '') . ($this->uses_weak_hashes ? file_get_contents(__DIR__ . '/../native/weak_hash.hpp') : '') . ($this->uses_callback_tables ? file_get_contents(__DIR__ . '/../native/callback_table.hpp') : '') . ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : "") . ($this->uses_sequences ? ($this->sequence_header ?? file_get_contents(__DIR__ . '/../native/sequence.hpp')) . ((Generic_Policy::compact_buffers() || $this->uses_buffer_range) ? file_get_contents(__DIR__ . '/../native/compact_buffer.hpp') : '')
+		return $stored_header . ($this->native_models !== null ? "#include \"native_models.hpp\"\n" : '') . ($this->uses_parallel ? file_get_contents(__DIR__ . '/../native/parallel.hpp') : '') . implode('', $this->module_headers) . ($this->uses_errors ? file_get_contents(__DIR__ . '/../native/errors.hpp') : '') . ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '') . implode('', array_map(static fn($type) => "#include <scpp/$type.hpp>\n", array_keys($this->box_types))) . ($this->uses_box_cursor ? file_get_contents(__DIR__ . '/../native/generator_box.hpp') : '') . ($this->uses_hash_cursor ? file_get_contents(__DIR__ . '/../native/generator_hash.hpp') : '') . ($this->uses_vector_cursor ? file_get_contents(__DIR__ . '/../native/generator_vector.hpp') : '') . (($this->uses_application_hashes || $this->uses_weak_hashes) ? Native_Record_Table::header($this->uses_application_hashes) : '') . ($this->uses_weak_hashes ? file_get_contents(__DIR__ . '/../native/weak_hash.hpp') : '') . ($this->uses_callback_tables ? file_get_contents(__DIR__ . '/../native/callback_table.hpp') : '') . ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : "") . ($this->uses_sequences ? ($this->sequence_header ?? file_get_contents(__DIR__ . '/../native/sequence.hpp')) . ((Generic_Policy::compact_buffers() || $this->uses_buffer_range) ? file_get_contents(__DIR__ . '/../native/compact_buffer.hpp') : '')
 			. ($this->uses_buffer_range || $this->uses_inline_buffers ? file_get_contents(__DIR__ . '/../native/buffer_range.hpp') : '')
 			. ($this->uses_inline_buffers ? str_replace('#include "buffer_range.hpp"', '', file_get_contents(__DIR__ . '/../native/inline_buffer.hpp')) : '')
 			. (array_any($this->layouts, static fn(lowered_layout $l): bool => $l->range_required) ? file_get_contents(__DIR__ . '/../native/buffer_record.hpp') : '') : '') . ($this->uses_destination_append ? file_get_contents(__DIR__ . '/destination_append.hpp') : '') . ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_fixed ? "#include <scpp/fixed_array.hpp>\n" : '') . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')

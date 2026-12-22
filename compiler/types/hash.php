@@ -119,7 +119,7 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	/** @return list<string> */
 	public function cpp_headers(): array /** list<string> */
 	{
-		return $this->storage->cpp_headers();
+		return [...$this->storage->cpp_headers(), 'scpp/detail/weak_identity_table.hpp'];
 	}
 
 	public function supports_inferred_local(): bool
@@ -282,7 +282,7 @@ final class weak_key_map_type extends type_definition implements application_col
 
 	public function supports_instance_field(): bool { return true; }
 	public function supports_inferred_local(): bool { return true; }
-	public function cpp_headers(): array /** list<string> */ { return ['scpp/core/scalars.hpp', 'memory', 'vector']; }
+	public function cpp_headers(): array /** list<string> */ { return ['scpp/core/scalars.hpp', 'memory', 'vector', 'scpp/detail/weak_identity_table.hpp']; }
 	public static function concrete_recipe(): string { return 'collections/weak_key_map'; }
 	public function concrete_types(): array /** array<string,type_definition> */
 	{
