@@ -78,3 +78,38 @@ abandonment and an exception after suspension.
 
 The synchronous traversal restriction remains. The change does not add
 collection slots to generator locals or packed multi-argument frames.
+
+## Suspended locals and task delivery
+
+The same differential suite on dev002 produced identical observations
+with the C++ and LLVM SDKs. The SDK now emits G-local using the private
+record snapshot and the existing owned frame slots. Four generator cases
+emit in both profiles and three in the SDK alone. The SDK rejects all
+four generator traversal probes during preparation. Three of those emit
+in the ordinary profile. The ordinary compiler also rejects the string
+vector traversal during lowering.
+
+All 16 ordinary async probes now emit, including integer and string vector
+results. The SDK emits five, with the other eleven rejected at preparation
+by its current parameter, result and synchronous traversal rules. No new
+worker, traversal or signature permissions were added.
+
+- The [capture fixture](../../../compiler/tests/compiler_capabilities/standard_collections/capture.phs)
+  exercises independent local and captured values, replacement, indexed
+  updates and cleanup. Two observable finalizers read live managed locals,
+  first during abandonment and then during failure after suspension.
+- The [frame fixture](../../../compiler/tests/compiler_capabilities/standard_collections/frames.phs)
+  exercises suspended initialization, compound writes, caught failures and
+  partial initialization. Both fixtures ran with the four SDK provider and
+  consumer combinations in ordinary and ASan/UBSan builds.
+- On the production paths the grouped async delivery and generator
+  finalizer checks passed on C++ and LLVM. Focused native task delivery
+  also passed with sanitizers. Native collection task results use the
+  existing delivery slot, including protected return through finalizers.
+
+The next decision for provider traversal is how to carry prepared size,
+position, key and item operations across a suspension. The ordinary
+provider calls already exist, but opening the synchronous-only gate needs
+agreement on applicable sources and lifetimes. Multiple simultaneous
+collection parameters are a separate question from independently owned
+generator locals.

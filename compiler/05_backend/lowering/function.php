@@ -81,18 +81,19 @@ final class Scalar_Function_Lowering
 	/** METHODS */
 	/** Execute a generator computation with the normal expression and unwind rules.
 	 * @param array<int,string> $bindings Frame binding identities in helper parameter order.
+	 * @param array<int,record_type_definition> $snapshots Owned collection slots used by this operation.
 	 */
 	public function cursor_operation(scalar_signature $signature, ast_expression|ast_statement $source, int $conversion /** uint16 */, array $bindings,
-		?type_definition $destination, bool $condition, ?ast_parameter_declaration $snapshot): scalar_function
+		?type_definition $destination, bool $condition, array $snapshots): scalar_function
 	{
 		$this->function = new scalar_function($signature);
 		$text_result = !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
 		$position = (int)$text_result;
 		foreach ($bindings as $id => $type) $this->locals[$id] = new scalar_place('p' . $position++, $type);
 		$this->begin_flow();
-		$this->scoped(function () use ($source, $signature, $conversion, $text_result, $destination, $condition, $snapshot) {
-			if ($snapshot !== null && isset($this->locals[$id = spl_object_id($snapshot)])) {
-				$layout = $this->declarations->layout($snapshot->type_def(), $this->function, true);
+		$this->scoped(function () use ($source, $signature, $conversion, $text_result, $destination, $condition, $snapshots) {
+			foreach ($snapshots as $id => $type) {
+				$layout = $this->declarations->layout($type, $this->function, true);
 				$this->locals[$id] = $this->function->require_owner($this->locals[$id], $layout);
 			}
 			if ($source instanceof ast_statement) {
@@ -103,7 +104,10 @@ final class Scalar_Function_Lowering
 					else $this->write_native_value($slot, $type, $source->initializer, $conversion);
 				}
 				elseif ($source instanceof ast_try_statement) $this->block_statements($source->finalizer);
-				elseif ($source instanceof ast_throw_statement) $this->statements([$source]);
+				elseif ($source instanceof ast_throw_statement
+					|| $source instanceof ast_index_compound || $source instanceof ast_index_update
+					|| ($source::class === ast_assignment_statement::class && isset($snapshots[spl_object_id($source->local_def())])))
+					$this->statements([$source]);
 				elseif ($source instanceof ast_call_statement) $this->scoped_call_statement($source->value);
 				elseif ($source instanceof ast_echo_statement) $this->output($source);
 				elseif ($source::class === ast_assignment_statement::class)
@@ -118,8 +122,9 @@ final class Scalar_Function_Lowering
 				$this->store_string(new scalar_place('p0', 'string'), $value, owned: !$this->borrowed_string($source, $conversion));
 				$this->route_return(scalar_return::absent, 0);
 			} elseif ($signature->owner_result()) {
-				$owner = $this->owner_snapshot(builtin_drop::from($signature->output), $source, $conversion,
-					scope_source: self::ownership_temporary($source));
+				$owner = $destination instanceof record_type_definition ? $this->cursor_collection_snapshot($destination, $source)
+					: $this->owner_snapshot(builtin_drop::from($signature->output), $source, $conversion,
+						scope_source: self::ownership_temporary($source));
 				$this->route_return(scalar_return::owner, $owner);
 			} else {
 				$value = $condition || self::uses_owner_presence($source->type_def()) ? $this->truth_word($source)

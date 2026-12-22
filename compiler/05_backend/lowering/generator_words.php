@@ -260,12 +260,16 @@ trait Generator_Words
 	/** Lower a scalar assignment or prepared field write at the current resume state. */
 	private function frame_statement(ast_statement $s, ?ast_parameter_declaration $capture): generator_word_write|generator_operation|null
 	{
+		if (($s instanceof ast_index_compound || $s instanceof ast_index_update)
+			&& ($receiver = $s->target->receiver) instanceof ast_name_expression && ($binding = $receiver->local_binding()) !== null
+			&& isset($this->snapshots[spl_object_id($binding)]))
+			return $this->computed_operation($s, value_conversion::identity, $capture);
 		if ($s::class === ast_update_statement::class && isset($this->typed_words[spl_object_id($s->local_def())]))
 			return $this->computed_operation($s, value_conversion::identity, $capture);
 		if ($s::class === ast_assignment_statement::class && ($this->uses_frame_operation($s) || $this->scalar_operation($s))) {
 			$binding = $s->local_def();
 			$id = spl_object_id($binding);
-			if (isset($this->word_slots[$id]) || isset($this->parameter_words[$id])
+			if (isset($this->snapshots[$id]) || isset($this->word_slots[$id]) || isset($this->parameter_words[$id])
 				|| ($binding === $capture && Lowered_Declarations::scalar_storage($binding->type_def()) !== null))
 				return $this->computed_operation($s, value_conversion::identity, $capture);
 		}

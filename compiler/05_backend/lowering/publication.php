@@ -152,7 +152,7 @@ final class Lowering_Publication
 								$input instanceof type_mixed => 'mixed',
 								$input instanceof type_dynamic => 'dynamic',
 								$owner !== null => $owner->value,
-								$input instanceof record_type_definition && $input->application?->origin->standard_family !== null => 'shared',
+								lowered_cursor_contract::snapshot_type($input) !== null => 'shared',
 								$input instanceof record_type_definition => 'record',
 								default => Scalar_Lowering::unsupported($p),
 							};
@@ -313,8 +313,9 @@ final class Lowering_Publication
 				$constructors = [];
 				$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,
 					array $types /** array<uint64,string> */, ?type_definition $destination, bool $condition,
-					?ast_parameter_declaration $snapshot) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
-					$payload = $kind === null ? null : (Resolved_Value::record_owner($source->type_def())?->payload->name ?? Scalar_Lowering::unsupported($source));
+					array $snapshots /** array<uint64,record_type_definition> */) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
+					$payload = $kind === null ? null : ($destination ?? Resolved_Value::record_owner($source->type_def())?->payload
+						?? Scalar_Lowering::unsupported($source))->name;
 					$constructor = $kind !== null && $source instanceof ast_new_expression && !$source->arguments ? "$kind->value:$payload:$conversion" : null;
 					if ($constructor !== null && isset($constructors[$constructor])) return $constructors[$constructor];
 					$name = 'Q_cursor_operation_' . $symbol->contract->name . '_' . $next_expression++;
@@ -326,7 +327,7 @@ final class Lowering_Publication
 						$text_result || $source instanceof ast_statement, $parameters, $kind?->value ?? 'i64', owner_result_payload: $payload);
 					$helper = new structured_function_symbol($signature);
 					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))
-						->cursor_operation($signature, $source, $conversion, $types, $destination, $condition, $snapshot);
+						->cursor_operation($signature, $source, $conversion, $types, $destination, $condition, $snapshots);
 					$unit->collect_shared($helper->body);
 					$unit->symbols[$name] = $helper;
 					if ($constructor !== null) $constructors[$constructor] = $signature;

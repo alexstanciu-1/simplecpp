@@ -48,5 +48,40 @@ $transferred = items(move($owned));
 $total = 0;
 foreach ($transferred as $i) { $total += $i; }
 if ($total !== 11) { return 7; }
-echo "ok";
+function stages(vector<int> $input): Iterator<int> {
+    $copy vector<int> = $input;
+    yield $copy[0];
+    $input = [5];
+    $input[0]++;
+    $copy[0] += 2;
+    yield $copy[0] + $input[0];
+}
+function locals(): Iterator<string> {
+    $words vector<string> = ["long string requiring heap allocation"];
+    $map hash<string,string> = ["key"=>"another long string requiring heap allocation"];
+    try {
+        yield $map["key"];
+        $map = ["key"=>$words[0]];
+        yield $map["key"];
+        yield $words[1];
+    } finally {
+        if (count($words) === 1) {
+            if ($map["key"] === $words[0]) { echo "k"; }
+            else { echo "o"; }
+        }
+    }
+}
+$numbers = 0;
+foreach (stages([3]) as $number) { $numbers += $number; }
+if ($numbers !== 14) { return 8; }
+foreach (locals() as $part) {
+    if ($part !== "another long string requiring heap allocation") { return 9; }
+    break;
+}
+$failed = false;
+$joined = "";
+try {
+    foreach (locals() as $part) { $joined .= $part; }
+} catch (Exception $failure) { $failed = true; }
+if (!$failed || $joined !== "another long string requiring heap allocationlong string requiring heap allocation") { return 10; }
 return 0;
