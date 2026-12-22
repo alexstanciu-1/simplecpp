@@ -168,14 +168,14 @@ function resourceNamespace(string $module): string {
     return in_array($module, ['mysqli','webview'], true) ? $module . '_api' : $module;
 }
 
-function renderResourceModules(array $plan, array &$files): void {
+function renderResourceModules(array $plan, array &$files, ?string $literalFailure = null): void {
     foreach ($plan['resource_modules'] ?? [] as $module => $catalog) {
         $bridge = $defs = BANNER;
         foreach ($catalog['types'] as $name => $header) {
             $h = BANNER . "#pragma once\n";
             if (isset($plan['resource_carriers'][$name])) {
                 $carrier = $plan['resource_carriers'][$name];
-                [$decl, $impl] = renderCarrier($plan, $carrier);
+                [$decl, $impl] = renderCarrier($plan, $carrier, $literalFailure);
                 $h .= includeHeader($plan['carriers_header']) . includeHeader($catalog['types'][$carrier['payload']]) . "namespace scpp {\n$decl}\n";
                 $defs .= includeHeader($header) . "namespace scpp {\n$impl}\n";
             } elseif (isset($plan['resource_types'][$name]['fields'])) {

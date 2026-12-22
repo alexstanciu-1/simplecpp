@@ -15,11 +15,21 @@ final class Sdk_Modules
 			if (is_string($key) && str_starts_with($key, 'type:')) {
 				$name = substr($key, 5);
 				$type = type_registry::resolve($name);
-				if ($type?->scalar_kind() !== value_kind::integer || $type->name !== $name
-					|| type_registry::required_module($name) !== "runtime-$alias") {
-					throw new \RuntimeException("Incompatible SDK integer declaration for $alias");
+				if ($type?->name !== $name || type_registry::required_module($name) !== "runtime-$alias") {
+					throw new \RuntimeException("Incompatible SDK type declaration for $alias");
 				}
-				$bindings[$key] = ['type'=>$name, 'value_bits'=>$type->integer_value_bits(), 'signed'=>$type->integer_is_signed()];
+				if ($type->scalar_kind() === value_kind::integer) {
+					$bindings[$key] = ['type'=>$name, 'value_bits'=>$type->integer_value_bits(), 'signed'=>$type->integer_is_signed()];
+				} elseif ($type instanceof native_module_value) {
+					$headers = $type->cpp_headers();
+					foreach (['nullable', 'result', 'result_or_false', 'result_or_bool'] as $family) {
+						$carrier = type_registry::specialize($family, $type);
+						if ($carrier !== null) array_push($headers, ...$carrier->cpp_headers());
+					}
+					$bindings[$key] = ['type'=>$name, 'headers'=>array_values(array_unique($headers))];
+				} else {
+					throw new \RuntimeException("Unsupported SDK type declaration for $alias");
+				}
 				continue;
 			}
 			$binding = is_string($key) ? runtime_functions::resolve($key) : null;
@@ -42,6 +52,7 @@ final class Sdk_Modules
 			$files[] = "$alias.module.json";
 			$files[] = "modules/$alias/provider.a";
 			foreach ($profile as $key => $signature) {
+				if (isset($signature['headers'])) array_push($files, ...$signature['headers']);
 				if (isset($signature['header']) && !self::projected($key)) $files[] = $signature['header'];
 			}
 		}
