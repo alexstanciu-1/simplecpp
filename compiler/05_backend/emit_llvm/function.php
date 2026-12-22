@@ -1120,6 +1120,36 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$symbol(" . implode(', ', $args) . ')', '', $actions);
 				continue;
 			}
+			if ($step->op === scalar_opcode::view_find || $step->op === scalar_opcode::view_matches) {
+				$this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
+				[$source, $needle, $start] = array_map(self::operand(...), $step->arguments);
+				$id = $step->result;
+				$text .= "  %$id.valid = icmp ule i64 $start, $source.length\n"
+					. "  br i1 %$id.valid, label %$id.ok, label %$id.fail\n$id.fail:\n"
+					. $flow->call('void @scpp_byte_bounds_failure()', '', $actions)
+					. "  unreachable\n$id.ok:\n  %$id.remaining = sub i64 $source.length, $start\n"
+					. "  %$id.data = getelementptr i8, ptr $source, i64 $start\n";
+				if ($step->op === scalar_opcode::view_find) {
+					$this->scalar_helpers['memchr'] = "declare ptr @memchr(ptr, i32, i64) nounwind\n";
+					$text .= "  %$id.empty = icmp eq i64 %$id.remaining, 0\n"
+						. "  br i1 %$id.empty, label %$id.done, label %$id.scan\n$id.scan:\n"
+						. "  %$id.byte = trunc i64 $needle to i32\n"
+						. "  %$id.hit = call ptr @memchr(ptr %$id.data, i32 %$id.byte, i64 %$id.remaining)\n"
+						. "  %$id.miss = icmp eq ptr %$id.hit, null\n"
+						. "  %$id.addr = ptrtoint ptr %$id.hit to i64\n  %$id.base = ptrtoint ptr $source to i64\n"
+						. "  %$id.index = sub i64 %$id.addr, %$id.base\n"
+						. "  %$id.pos = select i1 %$id.miss, i64 $source.length, i64 %$id.index\n"
+						. "  br label %$id.done\n$id.done:\n  %$id = phi i64 [ $source.length, %$id.ok ], [ %$id.pos, %$id.scan ]\n";
+				} else {
+					$this->scalar_helpers['memcmp'] = "declare i32 @memcmp(ptr, ptr, i64) nounwind\n";
+					$text .= "  %$id.fits = icmp ule i64 $needle.length, %$id.remaining\n"
+						. "  br i1 %$id.fits, label %$id.compare, label %$id.done\n$id.compare:\n"
+						. "  %$id.diff = call i32 @memcmp(ptr %$id.data, ptr $needle, i64 $needle.length)\n"
+						. "  %$id.same = icmp eq i32 %$id.diff, 0\n  %$id.value = zext i1 %$id.same to i64\n"
+						. "  br label %$id.done\n$id.done:\n  %$id = phi i64 [ 0, %$id.ok ], [ %$id.value, %$id.compare ]\n";
+				}
+				continue;
+			}
 			if ($step->op === scalar_opcode::view_slice) {
 				$this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
 				[$source, $start, $count] = array_map(self::operand(...), $step->arguments);

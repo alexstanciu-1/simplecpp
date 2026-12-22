@@ -24,6 +24,9 @@ $cases = [
 	'call' => $bind . '$i = unknown(); ' . $tail,
 	'output alias' => $bind . '__scpp_push($s, $v[0]); ' . $tail,
 	'implicit narrowing' => $bind . '$out string = ""; __scpp_push($out, 256); ' . $tail,
+	'wrong needle' => $bind . 'return __scpp_find_byte($v, 255, 0);',
+	'wrong offset' => $bind . 'return __scpp_find_byte($v, $v[0], $v[0]);',
+	'wrong region' => $bind . 'return (int)__scpp_matches($v, $s, 0);',
 	'valid' => $bind . '$w = __scpp_slice($v, 0, 0); return __scpp_length($w);',
 ];
 foreach ($cases as $name => $case) {

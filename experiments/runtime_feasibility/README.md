@@ -131,3 +131,32 @@ FIELD_POLICY=first bash "$src/check.sh" "$work/san-first"
 taskset -c 6 python3 "$src/measure.py" "$work" production manual cpp/sdk llvm/sdk \
     {current,fresh/quoted,fresh/first}/{cpp,ll}
 ```
+
+## G4.5 installed split and CSV
+
+Build production and publish collections SDKs under `$work/sdk-cpp` and
+`$work/sdk-llvm` as above. The installed arm compiles an ordinary application
+without byte-view authorization. It calls the installed library through the
+public PHP surface and uses the same checksum as the quoted G4.4 experiment.
+The native oracle compares length-prefixed output, independently of timing.
+
+```bash
+src=experiments/runtime_feasibility
+tests=compiler/tests/compiler_capabilities/standard_collections
+bash "$src/check.sh" "$work/san"
+python3 -B "$tests/fields.py" "$work"
+python3 -B "$tests/fields.py" "$work" --sanitize --libcxxabi-workaround
+bash "$src/fields_oracle.sh" "$work"
+bash "$src/fields.sh" "$work" references quoted installed
+taskset -c 6 python3 "$src/measure.py" "$work" production manual cpp/sdk llvm/sdk \
+    quoted/cpp quoted/ll installed/cpp installed/ll
+```
+
+Omit `--libcxxabi-workaround` outside the affected dev002 toolchain. It
+disables allocation family mismatch detection only for instrumented cases
+expected to throw ValueError. On dev002 even a library invalid_argument
+message allocated via operator new can be released with free by libc++abi.
+The separate count executable observes ordinary operator new requests.
+The installed arm omits the unrelated comma-count control. Each SDK work
+directory contains `fields-MODE/fields.o` for disassembly and the private
+producer input to Clang in `fields.cpp` or `fields.ll`.

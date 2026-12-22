@@ -8,6 +8,7 @@ out=$work/$arm
 mkdir -p "$out"
 flags=(-std=c++23 -stdlib=libc++ -O2 -Wno-unused-command-line-argument -Wno-override-module)
 defs=()
+if [[ ${FIELD_POLICY:-} = installed ]]; then defs+=(-DINSTALLED_FIELDS); fi
 if [[ ${FIELDS_ONLY:-0} = 1 ]]; then defs+=(-DFIELDS_ONLY); fi
 case $arm in
 sdk|sdk-move)

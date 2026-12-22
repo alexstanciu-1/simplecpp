@@ -1,6 +1,8 @@
 // The bridge has validated all three control widths.
 function csv_fields(const string &$input, const string &$separator, const string &$enclosure, const string &$escape):vector<string> {
     $fields vector<string> = [];
+    $slots = field_capacity($input, $separator, (int)$enclosure[0], 4096);
+    if ($slots > 1) { $fields->reserve($slots); }
     $separators = __scpp_bytes($separator);
     $enclosures = __scpp_bytes($enclosure);
     $escapes = __scpp_bytes($escape);
@@ -27,7 +29,10 @@ function csv_fields(const string &$input, const string &$separator, const string
             ++$i;
         }
         if ($i === $n || $bytes[$i] !== $quote) {
-            $end = __scpp_find_byte($bytes, $sep, $i);
+            $end = $i;
+            if ($i < $n && $bytes[$i] !== $sep) {
+                $end = __scpp_find_byte($bytes, $sep, $i);
+            }
             $stop = $end;
             if ($stop > $start && (int)$bytes[$stop - 1] === 10) { --$stop; }
             if ($stop > $start && (int)$bytes[$stop - 1] === 13) { --$stop; }
@@ -52,7 +57,7 @@ function csv_fields(const string &$input, const string &$separator, const string
             // These backward scans never overlap, even for dense escapes.
             $back = $close;
             while ($back > $cursor && (int)$bytes[$back - 1] === $esc) { --$back; }
-            if (($close - $back) % 2 !== 0) {
+            if ((($close - $back) & 1) !== 0) {
                 $cursor = $close + 1;
                 continue;
             }
@@ -76,5 +81,5 @@ function csv_fields(const string &$input, const string &$separator, const string
         }
         $start = $endQuoted + 1;
     }
-    return $fields;
+    return move($fields);
 }

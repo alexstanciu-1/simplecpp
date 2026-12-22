@@ -218,6 +218,8 @@ trait Scalar_Calls
 			return $this->function->define(match ($binding->symbol) {
 				'byte_view' => scalar_opcode::byte_view,
 				'view_size' => scalar_opcode::view_size,
+				'view_find' => scalar_opcode::view_find,
+				'view_matches' => scalar_opcode::view_matches,
 				'view_slice' => scalar_opcode::view_slice,
 				'byte_push' => scalar_opcode::byte_push,
 				'byte_append' => scalar_opcode::byte_append,

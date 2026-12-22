@@ -170,6 +170,10 @@ class Client:
         return out, paths
 
     def sanitize(self, out, paths, sanitized, expected, *, failure=False):
+        execute(self.instrument(out, paths, sanitized), expected, failure=failure)
+        print(self.name, 'sanitized', flush=True)
+
+    def instrument(self, out, paths, sanitized):
         staging = out / 'instrument'
         staging.mkdir()
         sources = list((out / 'gen').rglob('*.cpp'))
@@ -200,8 +204,7 @@ class Client:
         run('clang++', *FLAGS, *CHECK, '-Wno-override-module', '-I', sanitized, '-I', out / 'gen',
             *sources, '-Wl,--start-group', *dict.fromkeys(libraries), '-Wl,--end-group',
             '-o', staging / 'program', cwd=self.consumer)
-        execute(staging / 'program', expected, failure=failure)
-        print(self.name, 'sanitized', flush=True)
+        return staging / 'program'
 
 
 def observation_edits(client, symbols):

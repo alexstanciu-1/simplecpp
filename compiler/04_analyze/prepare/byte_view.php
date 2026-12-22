@@ -109,6 +109,8 @@ final class runtime_byte_operation extends runtime_function
 		$signature = match ($key) {
 			'func:__scpp_bytes' => [[$text], $view, 'byte_view'],
 			'func:__scpp_length' => [[$view], $int, 'view_size'],
+			'func:__scpp_find_byte' => [[$view, type_uint8::instance(), $int], $int, 'view_find'],
+			'func:__scpp_matches' => [[$view, $view, $int], type_bool::instance(), 'view_matches'],
 			'func:__scpp_slice' => [[$view, $int, $int], $view, 'view_slice'],
 			'func:__scpp_push' => [[$text, type_uint8::instance()], type_void::instance(), 'byte_push'],
 			'func:__scpp_append' => [[$text, $text, $int, $int], type_void::instance(), 'byte_append'],
@@ -118,7 +120,7 @@ final class runtime_byte_operation extends runtime_function
 		[$inputs, $result, $op] = $signature;
 		$write = $result === type_void::instance();
 		return new self(substr($key, 5), $inputs, $result, $op, 'scpp/str/checked_byte_view.hpp',
-			reference_mask: $write ? 1 : 0, const_reference_mask: $write ? ($op === 'byte_append' ? 2 : 0) : 1,
+			reference_mask: $write ? 1 : 0, const_reference_mask: $write ? ($op === 'byte_append' ? 2 : 0) : ($op === 'view_matches' ? 3 : 1),
 			php_exact_inputs: 15);
 	}
 
@@ -137,6 +139,8 @@ final class runtime_byte_operation extends runtime_function
 			|| ($op === 'byte_append' && (!($call->arguments[1] instanceof ast_name_expression)
 				|| !(($owner = $call->arguments[1]->local_binding()) instanceof ast_parameter_declaration)
 				|| $owner->mode !== passing_mode::readonly_reference))
+			|| ($op === 'view_matches' && (!($call->arguments[1] instanceof ast_name_expression)
+				|| !($call->arguments[1]->local_binding() instanceof ast_local_declaration)))
 			|| (!$write && $op !== 'byte_view' && !($slot instanceof ast_local_declaration))
 			|| ($call->type_def() instanceof runtime_byte_view && ($local::class !== ast_local_declaration::class
 				|| !($local->parent instanceof ast_statement_block) || $local->type_reference !== null))) {
@@ -197,7 +201,8 @@ final class runtime_byte_operation extends runtime_function
 			if (!$read->refers_to($view)) continue;
 			$use = $read->parent;
 			if (($use instanceof ast_index_expression && $use->receiver === $read)
-				|| ($use instanceof ast_call_expression && $use->runtime_binding() instanceof self && $use->arguments[0] === $read)) {
+				|| ($use instanceof ast_call_expression && $use->runtime_binding() instanceof self && ($use->arguments[0] === $read
+					|| ($use->runtime_binding()->symbol === 'view_matches' && $use->arguments[1] === $read)))) {
 				$allowed[$read->start] = true;
 			}
 		}

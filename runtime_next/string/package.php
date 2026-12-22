@@ -94,7 +94,8 @@ $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
 if ($collections) {
     // Bootstrap against this generation's string headers and LLVM support. The
     // ordinary package has no SDK imports until it becomes part of the SDK.
-    $package = "$work/collections-$mode";
+    $fields = "$work/fields-$mode";
+    $package = "$fields/collections";
     $session = (new Module_Loader())->load("$root/runtime_next/src/collections/module.json");
     $session->bind_value_abi(Installed_Sdk::fingerprint());
     $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
@@ -103,6 +104,9 @@ if ($collections) {
     $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
     $api['collections'] = ['publication'=>$pin] + $profile;
     $provider = Installed_Sdk::validate_collections($package, $api['collections']);
+    require_once __DIR__ . '/fields.php';
+    $archive = publish_fields($dir, $fields, $mode, $api['collections'], $flags);
+    $api['files']['provider.a'] = hash_file('sha256', $archive);
 }
 $bytes = json_encode($api, JSON_THROW_ON_ERROR);
 $hash = hash('sha256', $bytes);
@@ -110,7 +114,7 @@ if (!is_dir("$output/$hash")) {
     $stage = "$output/.pending-" . bin2hex(random_bytes(6));
     foreach (array_keys($files) as $name) {
         if (!is_dir(dirname("$stage/$name"))) mkdir(dirname("$stage/$name"), 0777, true);
-        if (!copy("$dir/$name", "$stage/$name")) throw new \RuntimeException("Cannot stage $name");
+        if (!copy($collections && $name === 'provider.a' ? $archive : "$dir/$name", "$stage/$name")) throw new \RuntimeException("Cannot stage $name");
     }
     if ($collections) {
         $dest = "$stage/collections/$pin";

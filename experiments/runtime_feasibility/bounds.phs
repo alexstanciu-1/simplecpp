@@ -14,6 +14,19 @@ function checked_bytes(int $kind, const string &$input):int {
         $bad = __scpp_slice($v, -1, 0);
         return __scpp_length($bad);
     }
+    if ($kind === 15) { return __scpp_find_byte($v, $v[0], -1); }
+    if ($kind === 16) { return __scpp_find_byte($v, $v[0], $n + 1); }
+    if ($kind === 17) { return (int)__scpp_matches($v, $v, -1); }
+    if ($kind === 18) { return (int)__scpp_matches($v, $v, $n + 1); }
+    if ($kind === 19) {
+        $part = __scpp_slice($v, 1, 3);
+        $zero = __scpp_slice($v, 4, 0);
+        if (__scpp_find_byte($part, $v[0], 0) !== 3 || __scpp_find_byte($part, $v[1], 0) !== 0
+            || __scpp_find_byte($part, $v[1], 1) !== 2 || __scpp_find_byte($part, $v[2], 0) !== 1
+            || __scpp_find_byte($part, $v[2], 3) !== 3 || __scpp_find_byte($zero, $v[0], 0) !== 0
+            || !__scpp_matches($v, $part, 1) || __scpp_matches($v, $part, 2)) { return -1; }
+        return 1;
+    }
     $bytes = __scpp_slice($v, 0, $n);
     $empty = __scpp_slice($bytes, $n, 0);
     if ($n === 0) { return __scpp_length($empty); }

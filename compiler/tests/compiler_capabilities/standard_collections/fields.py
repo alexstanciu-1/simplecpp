@@ -1,7 +1,9 @@
 """On demand from the checkout root after building scpp_runtime.
 
-    python3 -B compiler/tests/compiler_capabilities/standard_collections/fields.py WORK
+    python3 -B compiler/tests/compiler_capabilities/standard_collections/fields.py WORK [--sanitize]
 
+For --sanitize, first publish matching sanitized SDKs in WORK/san.
+Use --libcxxabi-workaround on dev002 for expected ValueError processes only.
 WORK/sdk-{cpp,llvm}/current must pin published collections SDKs. Compile one
 production oracle, then group all inputs into one consumer per flavor and pair.
 """
@@ -115,8 +117,13 @@ int main(int argc, char **argv) {
     return expected
 
 
-def observe(program, *args):
-    result = subprocess.run([program, *args], env=ENV, capture_output=True, timeout=10)
+def observe(program, *args, host_exception=False):
+    # dev002's libc++abi frees std::invalid_argument messages via free after
+    # operator new. Restrict its workaround to expected ValueError processes.
+    env = ENV
+    if host_exception and '--libcxxabi-workaround' in sys.argv:
+        env = dict(ENV, ASAN_OPTIONS=ENV['ASAN_OPTIONS'] + ':alloc_dealloc_mismatch=0')
+    result = subprocess.run([program, *args], env=env, capture_output=True, timeout=10)
     return result.returncode, result.stdout, result.stderr
 
 
@@ -171,15 +178,18 @@ def consumer(flavor, rows):
     return '\n'.join(lines) + '\n'
 
 
-def check(client, flavor, rows, expected):
+def check(client, flavor, rows, expected, sanitized):
     suffix = 'phs' if flavor == 'php' else flavor
     source = consumer(flavor, rows)
 
     def verify(label, code, edit=False):
-        out, _, _ = client.build(label, code, suffix=suffix)
+        out, _, paths = client.build(label, code, suffix=suffix)
+        program = out / 'bin/program'
+        if sanitized and label == flavor and not (out / 'instrument').exists():
+            program = client.instrument(out, paths, sanitized)
         for index, row in enumerate(rows):
             key = f'{flavor}{index}'
-            actual = observe(out / 'bin/program', key, HIGH)
+            actual = observe(program, key, HIGH, host_exception=row[2] and program.parent.name == 'instrument')
             wanted = (0, b'edited|', b'') if edit and index == 0 else expected[key]
             if actual != wanted:
                 raise AssertionError((client.name, key, row, actual, wanted))
@@ -217,12 +227,16 @@ def main():
         package = trial / 'installed' / pin
         shutil.copytree(sdk / pin, package)
         assert not list(package.rglob('*.phs'))
+        sanitized = None
+        if '--sanitize' in sys.argv:
+            folder = work / 'san' / sdk.name
+            sanitized = folder / (folder / 'current').read_text().strip()
         base = trial / mode
         base.mkdir()
         for target in TARGETS:
             client = Client(base, isolated, package, target)
             for flavor, rows in groups.items():
-                check(client, flavor, rows, expected)
+                check(client, flavor, rows, expected, sanitized)
 
 
 if __name__ == '__main__':

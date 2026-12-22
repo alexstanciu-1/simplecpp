@@ -845,6 +845,11 @@ trait Scalar_Cpp_Function
 				}
 				continue;
 			}
+			if ($step->op === scalar_opcode::view_find || $step->op === scalar_opcode::view_matches) {
+				$method = $step->op === scalar_opcode::view_find ? 'find' : 'matches';
+				$text .= "    const int64_t $step->result = $args[0].$method($args[1], $args[2]);\n";
+				continue;
+			}
 			if ($step->op === scalar_opcode::view_slice) {
 				$text .= "    const auto $step->result = $args[0].slice($args[1], $args[2]);\n";
 				continue;

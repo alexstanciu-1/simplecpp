@@ -13,7 +13,10 @@ $config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=
 $builder = new Library_Build($config,"$config->sdk/native-layout/facts.json",$out,$target === 'll');
 file_put_contents("$out/module.json",'{"name":"app","general_api":true,"sources":["main.phs"]}');
 $source = file_get_contents(__DIR__.'/algorithms.phs');
-if (getenv('BYTE_VIEWS')) {
+if (getenv('FIELD_POLICY') === 'installed') {
+    preg_match('/function field_checksum\(.*?\n}/s', $source, $checksum);
+    $source = $checksum[0] . "\n" . file_get_contents(__DIR__ . '/installed.phs');
+} elseif (getenv('BYTE_VIEWS')) {
     $variants = file_get_contents(__DIR__.'/views.phs');
     if (getenv('BYTE_VIEWS') === '2') $variants .= "\n" . file_get_contents(__DIR__.'/output.phs');
     if (getenv('FIELD_POLICY') === 'first') $variants .= "\n" . file_get_contents(__DIR__.'/split_first.phs');
@@ -74,7 +77,7 @@ PHS, $source, $replacements);
 file_put_contents("$out/main.phs",$source.' return 0;');
 Generic_Policy::select_compact(true);
 $session = $builder->session($out,"$out/tmp");
-if (getenv('BYTE_VIEWS')) $session->authorize_byte_operations($session->entry->entry);
+if (getenv('BYTE_VIEWS') && getenv('FIELD_POLICY') !== 'installed') $session->authorize_byte_operations($session->entry->entry);
 $program = (new Program_Frontend())->prepare($session,new entry_target(63));
 $i = 0;
 foreach ((new Lowering_Publication($program,[]))->finish() as $unit) {

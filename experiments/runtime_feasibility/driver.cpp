@@ -98,10 +98,12 @@ int main() {
     const scpp::string input(source.data(), source.size());
     for (int i=0;i<100;++i) {
 #ifdef TEST_VIEWS
-        for (int kind=10;kind<=13;++kind) {
+        for (int kind=10;kind<=18;++kind) {
+            if (kind==14) continue;
             try { RUN(kind,input); std::abort(); }
             catch (const scpp_boot::failure&) {}
         }
+        if (RUN(19,scpp::string("x\0\xff\0",4))!=1) std::abort();
         if (RUN(14,scpp::string("\0\xff",2))!=255 || RUN(14,scpp::string())!=0) std::abort();
 #else
         try { RUN(8,input); std::abort(); }
@@ -123,6 +125,9 @@ int main() {
 #endif
 #ifdef FIELDS_ONLY
         if (k!=1 && k!=2 && k!=4) continue;
+#ifdef INSTALLED_FIELDS
+        if (k==1) continue;
+#endif
 #endif
         if(k==5) {
             for(auto s:{"0","123456789","9223372036854775807"}) run(k,s);
@@ -130,7 +135,7 @@ int main() {
             std::string row="a,\"b,c\",\"d\"\"e\",,f";
             run(k,row);
 #ifdef FIELDS_ONLY
-            run(k,std::string(4096, 'x'));
+            for (int n : {4000,4096,4200}) run(k,std::string(n, 'x'));
             run(k,std::string(255, ','));
             run(k,"\"" + std::string(2048, ',') + "\"");
 #endif
@@ -144,7 +149,7 @@ int main() {
                 run(k,text);
             }
 #ifdef FIELDS_ONLY
-            run(k,std::string(4095,'x'));
+            for (int n : {4000,4095,4200}) run(k,std::string(n,'x'));
             run(k,std::string(255,','));
 #endif
             run(k,std::string(",a,,b,\0c,",9));
