@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 // The oracle uses PHP arrays for order and explicit key existence. It knows
 // neither the provider's bucket layout nor its growth factor.
+/** @param array<int|string, int|string> $items */
 function snapshot(array $items): string
 {
 	$result = count($items) . ':';
