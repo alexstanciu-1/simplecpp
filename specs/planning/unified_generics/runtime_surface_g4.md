@@ -54,3 +54,24 @@ source or architectural decision separately and continue other work.
 * The initial variadic pack edit was declined under the agent's initial scope.
   Preserve the published pack eligibility and avoid introducing a second argument
   evaluator. Track this separately from suspension and worker storage.
+
+## Integrated checkpoints
+
+* At `d80e304aa`, the [standalone census](../../../compiler/tests/compiler_capabilities/standard_collections/census.py)
+  passed all 137 programs on both production consumers and on each of four
+  installed provider/consumer pairings (822 builds and executions). Every
+  installed observation matched its production exit, output and diagnostic.
+  The corpus covers selected scalar text and typed collection operations.
+  It does not measure optional module or boxed compatibility.
+* Scalar text and builder programs passed in PHP, C++ and JS syntax across
+  all four installed pairings, including ASan and UBSan. The scalar result
+  fixture passed on all four with both normal and instrumented links. The
+  separate 40-signature production sweep admitted 37 cases. The three
+  boolean payload/sentinel collisions remain disallowed. Reusing the prepared
+  native return slot fixed forwarding a string with either boolean sentinel.
+* At `f76fa5cf3` the module gate covered scalar paths, ordered scan, binary
+  read/write, snapshot failure, staging, timestamps and PHP sentinel wrappers.
+  It passed all four pairings, including instrumented links, source edits,
+  module removal and restoration, fresh output comparison and stale pins.
+  See [process boundaries](collections_g4_process_audit.md) and
+  [suspension and packs](collections_g4b_boundaries.md) for separate checks.

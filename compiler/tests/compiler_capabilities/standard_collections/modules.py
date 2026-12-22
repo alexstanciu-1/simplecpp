@@ -151,6 +151,31 @@ def exercise(client, sanitized):
     verify_profile(client)
     source_flavors(client)
     archive = client.pkg / 'modules/filesystem/provider.a'
+    if (client.pkg / 'scpp/filesystem/file_lock_handle.hpp').exists():
+        resources = (ROOT / 'compiler/tests/fixtures/lowered_ir/runtime_module/locks.phs').read_text() + r'''
+if (fs_put("receipt.csv", "old") !== 3) { return 1; }
+$meta file_stamp = fs_file_stamp("receipt.csv");
+if ($meta->size !== 3 || $meta->mtime !== fs_mtime("receipt.csv")) { return 2; }
+$pin file_pin_handle = fs_pin_open("receipt.csv");
+if (!fs_pin_present($pin) || !fs_pin_matches($pin, "receipt.csv")) { return 3; }
+$second = $pin;
+if (!unlink("receipt.csv") || fs_put("receipt.csv", "new") !== 3) { return 4; }
+if (fs_pin_matches($second, "receipt.csv") || fs_pin_read($second) !== "old") { return 5; }
+$missing file_pin_handle = fs_pin_open("absent");
+if (fs_pin_present($missing) || is_success(fs_pin_read($missing))) { return 6; }
+if (check_locks(false) !== 0) { return 7; }
+try { echo check_locks(true); return 8; }
+catch (Exception $expected) {
+    if ($expected->get_message() !== "release on exit") { return 9; }
+}
+if (!unlink("snapshot.lock") || !unlink("receipt.csv")) { return 10; }
+echo "ok";
+'''
+        out, _, paths = client.build('resources', resources, modules=FS)
+        execute(out / 'bin/program', 'ok')
+        if sanitized:
+            client.sanitize(out, paths, sanitized, 'ok')
+
 
     def check(label, source=SOURCE, expected='def'):
         out, report, paths = client.build(label, source, modules=FS)
@@ -171,9 +196,9 @@ def exercise(client, sanitized):
     fresh, _, _ = check('clean', changed, 'edited')
 
     assert generated(fresh) and generated(fresh) == generated(recovered)
-    for bad in ['echo fs_lock_empty();', 'use function fs_lock_empty as lock_file; echo 1;']:
-        client.build('module', bad, modules=FS, error='not published by installed module runtime-filesystem')
-    client.build('module', 'function leak(file_lock_handle $h): int {return 1;} echo 1;', modules=FS,
+    client.build('module', 'function leak(file_lock_handle $h): int {return 1;} echo 1;',
+                 error='requires module runtime-filesystem')
+    client.build('module', 'use function fs_lock_empty as lock_file; echo 1;',
                  error='requires module runtime-filesystem')
     check('module')
     client.build('module', 'echo 1;', modules=('not_qualified',), error='Unknown submodule')

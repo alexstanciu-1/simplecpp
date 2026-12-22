@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/resources.php';
+
 /** Select qualified leaves from the configured compiler publication. Compile the same OS operations
  * against the SDK's own headers. An absent optional binding set contributes no module.
  * @return array<string,array>
@@ -43,7 +45,22 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         $work = "$dir/modules/$alias";
         if (!is_dir($work)) mkdir($work, 0777, true);
         Library_Build::write("$work/provider.cpp", $unit . "#include <$source>\n" . $extra);
-        $builder->archive($work, ['provider.o'=>'provider.cpp']);
+        $objects = ['provider.o'=>'provider.cpp'];
+        if ($alias === 'filesystem') {
+            [$plan] = sdk_runtime_plan($root);
+            if (isset($plan['resource_modules'][$alias])) {
+                [$files, $grants] = sdk_resource_files($plan, $alias, ['file_pin_handle', 'file_lock_handle', 'file_stamp'],
+                    ['pin_open', 'pin_matches', 'pin_read', 'pin_present', 'stamp',
+                     'lock_empty', 'lock_transfer', 'lock_release', 'lock_try', 'lock_wait']);
+                $profile += Sdk_Modules::profile($alias, $grants);
+                foreach ($files as $name => $bytes) {
+                    $dest = "$dir/" . substr($name, strpos($name, '/') + 1);
+                    Library_Build::write($dest, $bytes);
+                }
+                $objects['locks.o'] = "$root/runtime/src/filesystem/file_lock.cpp";
+            }
+        }
+        $builder->archive($work, $objects);
         Library_Build::write("$dir/$alias.module.json", json_encode(Sdk_Modules::manifest($alias), JSON_THROW_ON_ERROR));
         $modules[$alias] = $profile;
     }
