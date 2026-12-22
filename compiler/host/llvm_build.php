@@ -47,17 +47,18 @@ final class Llvm_Build
 				$objects = [...array_values($plan->planned), ...$cpp];
 				$libraries = [$tools->support, ...$manifest['link_inputs']];
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
-				$inputs = $tools->link_plan($ordered, $libraries);
+				$group = $config->link_group($libraries);
+				$inputs = $tools->link_plan($ordered, $libraries, $group);
 				$key = llvm_toolchain::key($inputs);
 				$link = !$store->runnable($key);
 				$planned = hrtime(true);
 				if ($link) {
 					$generation = 'llvm-generations/' . bin2hex(random_bytes(16));
 					if (!mkdir($generation)) throw new \RuntimeException('Cannot stage executable');
-					$result = Native_Build::execute([$tools->driver, ...$tools->flags, ...$objects, ...$libraries,
+					$result = Native_Build::execute([$tools->driver, ...$tools->flags, ...$objects, ...$group,
 						...$tools->link, '-o', $generation . '/program'], getcwd());
 					if ($result->exit_code !== 0) throw new \RuntimeException('LLVM link failed: ' . $result->stdout . $result->stderr);
-					if ($tools->link_plan($ordered, $libraries) !== $inputs) {
+					if ($tools->link_plan($ordered, $libraries, $group) !== $inputs) {
 						throw new \RuntimeException('Native inputs changed during link, retry');
 					}
 					$store->publish($generation, $key, $inputs);

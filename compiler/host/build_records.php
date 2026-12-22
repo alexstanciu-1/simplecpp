@@ -56,6 +56,15 @@ final class native_toolchain_configuration
 		$this->flags = ['-I', Installed_Sdk::headers($this->sdk, $directory), ...$this->flags];
 	}
 
+	/** Installed runtime and collection archives can reference one another. Keep the
+	 * ordered inputs and their build dependencies unique while allowing ELF rescans.
+	 * @param list<string> $inputs @return list<string>
+	 */
+	public function link_group(array $inputs): array
+	{
+		return $this->sdk === null ? $inputs : ['-Wl,--start-group', ...$inputs, '-Wl,--end-group'];
+	}
+
 	/** STATIC METHODS */
 	/** Validate the decoded host input before publishing a reusable configuration. */
 	public static function from_fields(mixed $config): native_toolchain_configuration

@@ -163,7 +163,7 @@ final class Native_Build
 			'  restat = 1', 'build force-qualification: phony', $gate, 'rule compile',
 			'  command = ' . self::shell([$cxx, ...$flags]) . ' -MD -MF $out.d -c $in -o $out',
 			'  depfile = $out.d', '  deps = gcc', 'rule link',
-			'  command = ' . self::shell([$cxx, ...$flags]) . ' $in ' . self::shell($link_flags) . ' -o $out'];
+			'  command = ' . self::shell([$cxx, ...$flags]) . ' ' . implode(' ', $config->link_group(['$in'])) . ' ' . self::shell($link_flags) . ' -o $out'];
 		$pch_files = [];
 		if ($preambles !== [] && preg_match('/^clang(?:\+\+)?(?:-[0-9.]+)?$/D', basename($cxx))) {
 			$command = self::shell([$cxx, ...$flags]);

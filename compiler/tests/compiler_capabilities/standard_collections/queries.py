@@ -144,6 +144,9 @@ def main():
             assert actual == wanted, (client.name, label, actual, wanted)
             return out, report, paths
 
+        # No client-side reserve/append call can pull the collection methods into the link.
+        verify('nested', 'echo implode("|",explode(",","a,b,c")),implode("|",str_getcsv("d,e,f"));',
+               (0, b'a|b|cd|e|f', b''))
         out, _, paths = verify('queries', original, expected)
         if sanitized:
             actual = observe(client.instrument(out, paths, sanitized))

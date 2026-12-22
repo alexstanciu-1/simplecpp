@@ -113,13 +113,16 @@ final class llvm_toolchain
 	/** Include every ordered object and explicit archive. Link-only edits do not invalidate object receipts.
 	 * @param list<array{string,string}> $objects
 	 * @param string[] $libraries
+	 * @param string[] $group Ordered linker arguments for these archives.
 	 * @return array<string,mixed>
 	 */
-	public function link_plan(array $objects, array $libraries): array /** array<string,mixed> */
+	public function link_plan(array $objects, array $libraries, array $group): array /** array<string,mixed> */
 	{
 		$inputs = [];
 		foreach ([...$libraries, ...$this->link_files] as $path) $inputs[] = [$path, self::digest($path)];
-		return ['qualification' => $this->qualification, 'objects' => $objects, 'inputs' => $inputs, 'options' => $this->link];
+		$plan = ['qualification' => $this->qualification, 'objects' => $objects, 'inputs' => $inputs, 'options' => $this->link];
+		if ($group !== $libraries) $plan['group'] = $group;
+		return $plan;
 	}
 
 	/** STATIC METHODS */
