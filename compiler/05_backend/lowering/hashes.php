@@ -133,6 +133,7 @@ enum lowered_hash_storage: string
 	{
 		return match ($this) {
 			self::word_sequences, self::grouped_owner_tables, self::word_observer_tables, self::word_owner_tables, self::word_flag_tables => 'i64',
+			self::string_vectors, self::string_text_vectors, self::string_vector_tables,
 			self::string_sequences, self::string_integer_tables, self::string_string_tables, self::string_owner_tables, self::integer_owner_tables,
 			self::string_observer_tables, self::string_integer_table_maps, self::string_text_tables, self::optional_text_tables => 'string',
 			default => null,
@@ -235,9 +236,14 @@ final readonly class lowered_hash_slot implements lowered_operation
 }
 
 /** A synchronous writable traversal holds a checked borrow of the selected physical slot. */
-final readonly class lowered_hash_binding implements lowered_operation
+final class lowered_hash_binding implements lowered_operation
 {
-	public function __construct(public scalar_place $table, public scalar_place $position, public scalar_place $slot)
+	public function __construct(
+		public private(set) scalar_place $table,
+		public private(set) scalar_place $position,
+		public private(set) scalar_place $slot,
+		public private(set) bool $native_cursor,
+	)
 	{
 	}
 
@@ -1168,8 +1174,9 @@ trait Lowered_Hashes
 		$limit = $this->function->define(scalar_opcode::hash_limit, [$table]);
 		$contract = $this->function->record_tables[$table->type] ?? null;
 		$nested = lowered_hash_storage::tryFrom($table->type);
-		$nested_element = $nested?->nested_table() ? $nested->entry_lifetime()->value : null;
-		$key = $this->function->place($nested_element !== null ? $nested->nested_key() : ($optional_word?->key_slot() ?? $nested?->native_optional_key()?->value ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
+		$native_vector = self::published_text_collection($type) ? Lowered_Declarations::native_vector_storage($type->value_type) : null;
+		$nested_element = $nested?->nested_table() ? $nested->entry_lifetime()->value : $native_vector;
+		$key = $this->function->place($nested_element !== null ? ($nested?->nested_key() ?? 'string') : ($optional_word?->key_slot() ?? $nested?->native_optional_key()?->value ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_string', 'hash_optional_text', 'hash_string_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner', 'hash_identity_owner' => 'shared', default => 'i64'
 		}));
 		if ($key->type === 'shared' && ($s->key !== null || $s->keys_only)) {
@@ -1216,14 +1223,16 @@ trait Lowered_Hashes
 		}
 		if (!$borrow && ($nested_element !== null || $out->type === 'vector' || $out->type === 'hash_int64')) {
 			if ($out->type === 'sequence') $this->sequence_op(sequence_action::initialize, $type->value_type, $out);
-			else $this->function->define($out->type === 'vector' ? scalar_opcode::vector_init : scalar_opcode::hash_init, [$out]);
+			else $this->function->define(in_array($out->type, ['vector', 'vector_string'], true)
+				? scalar_opcode::vector_init : scalar_opcode::hash_init, [$out]);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($out->type), $out);
 			++$this->next_guard;
 		}
 		$id = spl_object_id($s);
 		$transport = $this->optional_hash_transport($out);
-		// Native string tables select by writing a key even when the loop binds only the value.
-		$select_key = $s->key !== null || self::string_hash($type);
+		// Native tables select by writing a key even when the loop binds only the value.
+		$native_cursor = !$application || self::string_hash($type) || $native_vector !== null;
+		$select_key = $s->key !== null || $native_cursor;
 		$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $transport, $key, $source, $select_key) {
 			if ($source !== null) {
 				$check = $this->label('live_source');
@@ -1247,7 +1256,7 @@ trait Lowered_Hashes
 			$this->scoped(fn() => $advance($first, $empty));
 			$this->function->instructions[] = $first;
 		}
-		$this->scoped(function () use ($drop, $out, $transport, $advance, $id, $s, $table, $key, $borrow, $position, $optional_record) {
+		$this->scoped(function () use ($drop, $out, $transport, $advance, $id, $s, $table, $key, $borrow, $position, $optional_record, $native_cursor) {
 			$test = $this->continues[$id] = $this->label('next');
 			$body = $this->label('item');
 			$end = $this->breaks[$id] = $this->label('exhausted');
@@ -1259,7 +1268,7 @@ trait Lowered_Hashes
 			$this->function->instructions[] = $test;
 			$this->scoped(fn() => $advance($body, $end));
 			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($s, $table, $key, $out, $transport, $borrow, $position, $optional_record) {
+			$this->scoped(function () use ($s, $table, $key, $out, $transport, $borrow, $position, $optional_record, $native_cursor) {
 				if ($s->key !== null) {
 					if ($key->type === 'string') {
 						$copy = $this->function->place('string');
@@ -1274,10 +1283,10 @@ trait Lowered_Hashes
 				if (!$optional_record) $this->publish_iteration_value($s, $out);
 				$id = spl_object_id($s->value);
 				$this->locals[$id] = $this->iteration_binding($s, $out);
-				if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out);
+				if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out, $native_cursor);
 				elseif ($s->value instanceof ast_writable_element) {
 					$slot = $this->function->temporary_place($out->type);
-					$this->function->instructions[] = new lowered_hash_binding($table, $position, $slot);
+					$this->function->instructions[] = new lowered_hash_binding($table, $position, $slot, $native_cursor);
 					$this->locals[$id] = $slot;
 				}
 				$this->block_statements($s->body);

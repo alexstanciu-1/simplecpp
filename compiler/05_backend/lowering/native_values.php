@@ -444,7 +444,7 @@ trait Lowered_Native_Values
 			$owned = $source->callable_binding()?->type_def() instanceof owned_callable_type
 				|| ($source->qualifier === call_qualifier::stored_value && $source->receiver->type_def() instanceof owned_callable_type);
 			if (($target instanceof native_module_value && ($direct || $owned))
-				|| ($direct && (vector_storage_kind::of($target)?->scalar_wrapper() || self::string_hash($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type))) {
+				|| ($direct && (vector_storage_kind::of($target)?->scalar_wrapper() || self::string_hash($target) || self::published_text_collection($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type))) {
 				$this->call($source, $slot);
 				return;
 			}

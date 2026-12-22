@@ -238,9 +238,8 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_hash_binding) {
-				$current = $step->table->name . '.current(' . $step->position->name . ')';
-				if (in_array($step->table->type, ['hash_string', 'hash_byte', 'hash_int64', 'hash_string_int64', 'hash_string_string'], true))
-					$current = $step->table->name . '.iteration_reference(' . $step->position->name . ')';
+				$operation = $step->native_cursor ? 'iteration_reference' : 'current';
+				$current = $step->table->name . '.' . $operation . '(' . $step->position->name . ')';
 				if (in_array($step->table->type, ['hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)
 					|| lowered_weak_hash::tryFrom($step->table->type)?->iteration_slot() === builtin_drop::weak) $current .= '.control';
 				if (in_array($step->table->type, ['hash_record', 'hash_record_string'], true)) $current = "*reinterpret_cast<{$step->slot->type}*>($current.data)";

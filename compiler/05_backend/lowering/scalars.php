@@ -228,7 +228,7 @@ final class Scalar_Lowering
 			|| (!$fn->is_async && ($result instanceof type_result_vector_string || vector_storage_kind::of($result)?->scalar_wrapper()))
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
 			|| $result instanceof native_module_value
-			|| (!$fn->is_async && ($result instanceof text_builder_type
+			|| (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::published_text_collection($result)
 				|| Scalar_Function_Lowering::native_module_carrier($result)
 				|| Scalar_Function_Lowering::nullable_native_vector($result) || Scalar_Function_Lowering::nullable_hash($result))));
 		$native_result = $native_value_result || $task_carrier || $storage === carrier_storage::result_text;
