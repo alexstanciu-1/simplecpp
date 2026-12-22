@@ -45,6 +45,9 @@ def main():
                 client.sanitize(out, paths, sanitized, expected)
             _, report, _ = client.build(label, src, modules=PROCESS)
             assert not report['rebuilt'] and not report['native'].get('linked'), report
+        failure = '$child process_handle = process_start("/missing/scpp-program", [], "", 0); echo "unreachable";'
+        out, _, _ = client.build('failed-extraction', failure, modules=PROCESS)
+        execute(out / 'bin/program', 'carrier_no_value', failure=True)
         client.build('closed', 'fragment_open("unused","unused");', modules=PROCESS,
                      error='not published by installed module runtime-process')
         client.build('closed', '$session fragment_session;', modules=PROCESS, error='runtime-process')

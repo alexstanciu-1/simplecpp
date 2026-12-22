@@ -18,10 +18,11 @@ int scpp::run_entry_with_exceptions(int (*entry)()) {
         const auto& message = error.view->message();
         std::fwrite(message.data(), 1, static_cast<std::size_t>(message.size()), stderr);
 #endif
-    } catch (const std::logic_error& error) {
-        std::fputs(error.what(), stderr);
     } catch (const std::bad_alloc&) {
         std::fputs("allocation failed", stderr);
+    } catch (const std::exception& error) {
+        // Published providers can report checked access through std::runtime_error.
+        std::fputs(error.what(), stderr);
     }
     return 1;
 }
