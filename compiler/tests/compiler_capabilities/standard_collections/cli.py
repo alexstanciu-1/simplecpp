@@ -26,7 +26,14 @@ $values = snapshot();
 if (count($values) !== $n) { return 62; }
 $values[0]="changed";
 $fresh = cli_arguments();
-foreach ($fresh as $s) { echo strlen($s),"|",$s,"\n"; }
+$mixed mixed=cli_argv();
+$alias mixed=cli_args();
+$i int=0;
+foreach ($fresh as $s) {
+    if ((string)$mixed[$i] !== $s || (string)$alias[$i] !== $s) { return 64; }
+    echo strlen($s),"|",$s,"\n";
+    ++$i;
+}
 $prior string="prior";
 take($prior,$found) = getenv("SCPP_CLI_PROBE");
 echo $found,"|",$prior;

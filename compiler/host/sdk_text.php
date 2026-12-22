@@ -7,7 +7,7 @@ final class Sdk_Text
 {
 	public const array BOXED_HEADERS = [
 		'scpp/boxed.hpp', 'scpp/boxed_key.hpp', 'scpp/boxed_kind.hpp', 'scpp/mixed.hpp', 'scpp/dynamic.hpp',
-		'scpp/php/number_format_dynamic.hpp', 'scpp/php/number_format_mixed.hpp', 'scpp/decoder.hpp',
+		'scpp/php/number_format_dynamic.hpp', 'scpp/php/number_format_mixed.hpp', 'scpp/decoder.hpp', 'scpp/cli/mixed_arguments.hpp',
 	];
 	public const array HEADERS = [
 		'scpp/php/string.hpp', 'scpp/php/strpos.hpp', 'scpp/php/parse_decimal_int64.hpp',

@@ -28,6 +28,10 @@ function publish_boxes(string $dir, string $root): array
         $path = \Scpp\Api\providerHeader($plan['submodules'], $group['provider']);
         $files["public/$path"] = file_get_contents("$root/runtime/generated/public/$path");
     }
+    // Append just the mixed argument helper. cli.cpp already owns the invocation context.
+    $plan['cli_helpers'] = array_intersect_key($plan['cli_helpers'], ['mixed_arguments'=>true]);
+    $files['src/runtime.cpp'] = '';
+    \Scpp\Api\renderCliHelpers($plan, $files);
     foreach (Sdk_Text::BOXED_HEADERS as $path) {
         Library_Build::write("$dir/$path", $files["public/$path"]);
     }
