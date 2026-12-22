@@ -41,6 +41,10 @@ $stmts hash<mysqli_stmt,string>=[]; echo count($stmts);
 # exercise compilation and linking of retained slots and typed variadic tails.
 STATEMENT = r'''
 $db = new mysqli("invalid\0host");
+// Indirect calls publish a callable signature, without a direct callee declaration.
+$read function<mysqli()> = fn() => $db;
+$copy = $read();
+if ($copy->connect_error !== "invalid connection arguments") { return 7; }
 if ($db->connect_errno === 0) {
     $stmt mysqli_stmt = $db->prepare("SELECT ?, ?");
     $ids vector<int> = [2,3];
