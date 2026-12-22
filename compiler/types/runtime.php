@@ -259,7 +259,7 @@ final class record_encode_function extends runtime_function
 {
 	public function __construct(public private(set) record_type_definition $target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders)
 	{
-		parent::__construct($published->name(), [$input], $published->return_type_def(), $input->cpp_type() . '::scpp_escape_json_encode',
+		parent::__construct($published->name(), [$input], $published->return_type_def(), '::scpp::json::encode_fields',
 			$encoders->record_header, const_reference_mask: 1, required_module: $encoders->required_module);
 	}
 }

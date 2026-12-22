@@ -695,9 +695,9 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("$result @$symbol(" . implode(', ', $arguments) . ")", $borrow ? $step->result->name : '', $actions);
 				continue;
 			}
-			if ($step instanceof lowered_box_export) {
+			if ($step instanceof lowered_structural_export) {
 				$symbol = $step->symbol();
-				$this->runtime_calls[$symbol] ??= new Llvm_Box_Export($step, $this->layouts);
+				$this->runtime_calls[$symbol] ??= new Llvm_Structural_Export($step, $this->layouts);
 				$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
 				$text .= $flow->call("void @$symbol(ptr %{$step->destination->name}, ptr " . self::operand($step->source) . ')', '', $actions);
 				continue;

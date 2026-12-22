@@ -34,7 +34,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,Llvm_Field_Adapter|lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Result_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,Llvm_Field_Adapter|lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Result_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -681,7 +681,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,Llvm_Field_Adapter|lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Box_Export|Llvm_Result_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
+	 * @param array<string,Llvm_Field_Adapter|lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Result_Dump|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -747,8 +747,10 @@ final class Scalar_Llvm
 				$bodies .= $binding->adapter();
 				continue;
 			}
-			if ($binding instanceof Llvm_Box_Export) {
-				$headers['box_export'] ??= "#include <scpp/boxed.hpp>\n#include <scpp/encoder.hpp>\n#include <scpp/string/type.hpp>\n";
+			if ($binding instanceof Llvm_Structural_Export) {
+				if ($binding->uses_owners()) $headers['owner_support'] ??= file_get_contents(__DIR__ . '/../native/owner_support.hpp');
+				$headers[$binding->header()] ??= "#include <{$binding->header()}>\n";
+				$headers['structural_export'] ??= "#include <scpp/encoder.hpp>\n#include <scpp/string/type.hpp>\n";
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
 				$bodies .= $binding->adapter();
 				continue;

@@ -869,7 +869,7 @@ final class scalar_function
 				$text .= "  decode.json {$step->record} {$step->text->name} -> {$step->payload->name}\n";
 				continue;
 			}
-			if ($step instanceof lowered_box_export) {
+			if ($step instanceof lowered_structural_export) {
 				$text .= "  {$step->destination->name} = export.{$step->destination->type}<{$step->shape->storage}> {$step->source->name}\n";
 				continue;
 			}

@@ -53,7 +53,7 @@ final class Llvm_Native_Record_Layout
 				require_once __DIR__ . '/../emit_cpp/unit.php';
 				$type = Scalar_Cpp::owner_type($owner);
 			} else $type = self::member_type($kind, $layouts);
-			$member_name = str_starts_with($field, lowered_layout::COMPLETE) ? substr($field, 1) : 'f_' . $field;
+			$member_name = self::field_name($field);
 			$text .= "    $type $member_name;\n";
 			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.
 			if ($kind === 'string') {
@@ -64,6 +64,13 @@ final class Llvm_Native_Record_Layout
 			if ($kind !== 'string' && ($member[1] ?? 3) === 4) $text .= "    uint64_t : 64;\n";
 		}
 		$rows[$name] = $text . "};\n";
+	}
+
+	/** Use identical projections in the record declaration and its synchronous visitors. */
+	public static function field_name(string $field): string
+	{
+		if ($field === lowered_layout::BASE) return 'base';
+		return str_starts_with($field, lowered_layout::COMPLETE) ? substr($field, 1) : 'f_' . $field;
 	}
 
 	/** Spell each lowered member as the native type used by the adapter. @param array<string,lowered_layout> $layouts */

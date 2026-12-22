@@ -3,6 +3,42 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Publish a box or encoded result after a synchronous visit over the entire borrowed source. */
+final class lowered_structural_export implements lowered_operation
+{
+	/** @param array<string,lowered_structural_record> $records
+	 * @param array<string,array<string,list<string>>> $bases Embedded bases traversed for inherited fields. */
+	public function __construct(public private(set) scalar_place $destination, public private(set) scalar_place $source,
+		public private(set) lowered_structural_shape $shape, public private(set) array $records,
+		public private(set) string $encoder, public private(set) string $header, public private(set) array $bases)
+	{
+	}
+
+	public function symbol(): string
+	{
+		$source = match ($this->shape->shape) {
+			encoding_shape::sequence => 'sequence_' . $this->shape->element->record,
+			encoding_shape::owner => 'shared_' . $this->shape->record,
+			default => $this->shape->storage,
+		};
+		return "scpp_export_{$this->destination->type}_$source";
+	}
+
+	public function uses_owners(): bool
+	{
+		if ($this->shape->shape === encoding_shape::owner) return true;
+		foreach ($this->records as $record) {
+			foreach ($record->fields as $field) if ($field->shape === encoding_shape::owner) return true;
+		}
+		return false;
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** A synchronous Encoder visit reads a settled value without extending its lifetime. */
 final readonly class lowered_dump implements lowered_operation
 {
@@ -38,6 +74,41 @@ final readonly class lowered_structural_record
 /** Freeze the diagnostic traversal contract with the operand and its actual lowered storage. */
 trait Lowered_Dumps
 {
+	/** Both native sinks consume the same borrowed source and ordered structural visitor. */
+	private function structural_export(ast_expression $source, scalar_place $out, string $encoder, string $header): lowered_structural_export
+	{
+		$records = $visited = [];
+		$shape = $this->structural_shape($source->type_def(), $source, $records, $visited);
+		$bases = [];
+		foreach ($records as $name => $record) {
+			$layout = $this->function->layouts[$name];
+			if (array_diff_key($layout->fields, $record->fields, [lowered_layout::BASE => true])) Scalar_Lowering::unsupported($source);
+			foreach ($record->fields as $field => $member) {
+				$owner = $layout;
+				while (!isset($owner->fields[$field]) && isset($owner->fields[lowered_layout::BASE])) {
+					$owner = $this->function->layouts[$owner->fields[lowered_layout::BASE]];
+					$bases[$name][$field][] = $owner->name;
+				}
+				$storage = $owner->fields[$field] ?? null;
+				$matches = match ($member->shape) {
+					encoding_shape::record, encoding_shape::sequence, encoding_shape::optional, encoding_shape::owner => $member->storage === $storage,
+					encoding_shape::leaf => $storage === ($member->storage === 'bool' ? 'i64' : $member->storage),
+					encoding_shape::signed_integer, encoding_shape::unsigned_integer => in_array($storage, ['i64', 'u64', 'i32', 'u32', 'i16', 'u16', 'i8', 'u8'], true),
+					default => false,
+				};
+				if (!$matches) Scalar_Lowering::unsupported($source);
+			}
+		}
+		$value = match ($shape->shape) {
+			encoding_shape::record => $this->record_source($source),
+			encoding_shape::sequence => $this->sequence_source($source),
+			encoding_shape::owner => $this->owner_read_place($source, builtin_drop::shared),
+			encoding_shape::optional => $this->optional_record_operand($source)->storage,
+			default => Scalar_Lowering::unsupported($source),
+		};
+		return new lowered_structural_export($out, $value, $shape, $records, $encoder, $header, $bases);
+	}
+
 	/** Resolve the source-level observation in a full expression with ordinary cleanup. */
 	private function dump_operand(ast_expression $source): void
 	{
@@ -95,7 +166,8 @@ trait Lowered_Dumps
 			return new lowered_structural_shape($shape, $shape === encoding_shape::owner ? 'shared' : $layout->name, record: $layout->name);
 		}
 		if ($shape === encoding_shape::optional || ($type instanceof nullable_type_definition)) {
-			$storage = $this->carrier_name($type);
+			$storage = $type instanceof nullable_record_type_definition
+				? Lowered_Declarations::optional_record_name($type) : $this->carrier_name($type);
 			$storage ??= $type instanceof type_nullable_string ? 'nullable_string'
 				: ($type instanceof type_nullable_vector_string ? 'nullable_vector_string' : Scalar_Lowering::unsupported($site));
 			return new lowered_structural_shape(encoding_shape::optional, $storage, $this->structural_shape($type->payload_type, $site, $records, $visited));

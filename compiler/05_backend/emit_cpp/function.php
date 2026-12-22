@@ -730,15 +730,16 @@ trait Scalar_Cpp_Function
 				$text .= "    [[maybe_unused]] auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
 				continue;
 			}
-			if ($step instanceof lowered_box_export) {
+			if ($step instanceof lowered_structural_export) {
+				if ($step->uses_owners()) $this->uses_owners = true;
 				$symbol = $step->symbol();
-				$type = $step->destination->type;
-				$this->uses_sequences = $this->uses_pack = $this->uses_repeat = $this->box_types[$type] = true;
+				$this->uses_sequences = $this->uses_pack = $this->uses_repeat = true;
+				$this->module_headers[$step->header] = "#include <$step->header>\n";
 				$this->module_headers['scpp/encoder.hpp'] = "#include <scpp/encoder.hpp>\n";
 				$this->dump_visitors[$symbol] ??= "namespace {$symbol}_abi {\n"
-					. Native_Box_Export::visitors($step, $this->projected_field(...)) . "}\n";
+					. Native_Structural_Export::visitors($step, $this->projected_field(...)) . "}\n";
 				$source = $this->value($step->source);
-				$text .= "    {$step->destination->name} = scpp::$type::from_record(&$source, {$symbol}_abi::visit_root);\n";
+				$text .= "    {$step->destination->name} = {$step->encoder}(&$source, {$symbol}_abi::visit_root);\n";
 				continue;
 			}
 			if ($step instanceof lowered_dump) {

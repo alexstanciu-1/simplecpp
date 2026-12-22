@@ -129,7 +129,7 @@ trait Lowered_Runtime_Calls
 			$fn = $site->runtime_binding();
 		}
 		if ($fn instanceof library_function || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
-		if ($fn instanceof Collection_IO) return $fn->return_type_def() === $output ? $fn : null;
+		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn->type_qualified) $receiver = null;
 		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
@@ -196,8 +196,12 @@ trait Lowered_Runtime_Calls
 	}
 
 	/** Snapshot arguments in written order before placing them in native parameter order. */
-	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call
+	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call|lowered_structural_export
 	{
+		if ($fn instanceof record_encode_function) {
+			$destination ??= $this->native_value_slot('result_string');
+			return $this->structural_export($site->arguments[0], $destination, $fn->symbol, $fn->header);
+		}
 		if ($fn instanceof result_error_function && $site instanceof ast_call_expression) {
 			return $this->checked_result_error($site->receiver, $destination);
 		}

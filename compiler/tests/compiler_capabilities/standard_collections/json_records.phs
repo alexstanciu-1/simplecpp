@@ -1,0 +1,46 @@
+data struct Row { public int $n; public string $s; public bool $ok; }
+data struct Envelope { public Row $row; public int $revision = 7; }
+data struct OptionalFields { public ?bool $b; public ?float $f; public ?int $n; public ?string $s; }
+data class Base { public int $id; }
+data class Child extends Base { public string $name; }
+data class Node { public ?Node $next; }
+data struct Pair { public Child $left; public Child $right; }
+data struct Reading { public float $n; }
+function row_once(int &$calls): Row {
+    ++$calls;
+    $value Row = {n:42, s:"A\0B", ok:true};
+    return $value;
+}
+$calls int = 0;
+$s string = json_encode(row_once($calls));
+json_encode(row_once($calls));
+if ($calls !== 2 || $s !== '{"n":42,"s":"A\u0000B","ok":true}') { return 1; }
+$record Row = json_decode_as<Row>($s);
+if ($record->n !== 42 || $record->s !== "A\0B" || !$record->ok) { return 2; }
+take($envelope, $error, $ok) = json_decode_as<Envelope>('{"row":{"n":1,"s":"a","ok":false}}');
+if (!$ok) { return 3; }
+$text string = "";
+take($text, $error, $ok) = json_encode($envelope);
+if (!$ok || $text !== '{"row":{"n":1,"s":"a","ok":false},"revision":7}') { return 4; }
+if (is_success(json_decode_as<Row>('{"n":"bad"}'))) { return 5; }
+$opt ?Row = null;
+$none string = json_encode($opt);
+$opt = $record;
+$present string = json_encode($opt);
+if ($none !== "null" || $present !== $s) { return 6; }
+$values OptionalFields = {b:false, f:1.75, n:null, s:""};
+$encoded string = json_encode($values);
+if ($encoded !== '{"b":false,"f":1.75,"n":null,"s":""}') { return 7; }
+$child Child = {id:23, name:"shared"};
+$pair Pair = {left:$child, right:$child};
+$paths string = json_encode($pair);
+if ($paths !== '{"left":{"id":23,"name":"shared"},"right":{"id":23,"name":"shared"}}') { return 8; }
+$node Node = {next:null};
+$node->next = $node;
+$cycle = json_encode($node);
+$node->next = null;
+if (is_success($cycle)) { return 9; }
+$bad Reading = {n:1.0e308 * 2.0};
+take($text, $error, $ok) = json_encode($bad);
+if ($ok || !$error || $text !== '{"row":{"n":1,"s":"a","ok":false},"revision":7}') { return 10; }
+echo $calls, "|", $record->n, "|", $envelope->revision;
