@@ -36,8 +36,16 @@ trait Lowered_Native_Values
 	public static function published_text_collection(type_definition $type): bool
 	{
 		if (!$type instanceof nested_index_storage_type || $type instanceof application_collection_type) return false;
+		if (self::published_optional_collection($type)) return true;
 		if ($type instanceof hash_type_definition) return $type->key_type === type_string::instance() && $type->value_type === type_vector_string::instance();
 		return $type instanceof vector_type_definition && ($type->element_type === type_vector_string::instance() || self::string_hash($type->element_type));
+	}
+
+	/** Published optional collections retain their provider storage even outside capture calls. */
+	private static function published_optional_collection(type_definition $type): bool
+	{
+		return $type instanceof iterable_type && self::native_collection($type)
+			&& self::optional_collection_element($type->iteration_value_type()) === 'nullable_string';
 	}
 
 	private static function flagged_capture(type_definition $type): bool
@@ -264,6 +272,22 @@ trait Lowered_Native_Values
 			&& ($source instanceof ast_keyed_collection_expression || ($source instanceof ast_collection_expression && !$source->elements));
 	}
 
+	/** Share element staging between keyed initialization and individual writes. */
+	private function published_hash_value(hash_type_definition $type, ast_expression $source, int $conversion): scalar_place
+	{
+		if (self::published_optional_collection($type)) return $this->optional_collection_value($type->value_type, $source, $conversion);
+		if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($source);
+		if ($type->value_type === type_vector_string::instance()) return $this->string_vector_operand($source, true);
+		if ($type instanceof type_hash_mysqli_stmt_string) {
+			$value = $this->opaque_slot($type->value_type);
+			$this->write_native_value($value, $type->value_type, $source, $conversion);
+		} else {
+			$value = $this->function->place('string');
+			$this->initialize_string($value, $source);
+		}
+		return $value;
+	}
+
 	/** Snapshot entries in source order before the published factory checks keys and installs the table. */
 	private function write_native_hash_literal(scalar_place $slot, hash_type_definition $type, ast_expression $source): void
 	{
@@ -275,18 +299,11 @@ trait Lowered_Native_Values
 		$text_key = $type->key_type === type_string::instance();
 		$discarded_keys = '';
 		foreach ($source instanceof ast_keyed_collection_expression ? $source->entries : [] as $i => $entry) {
-			if ($entry->conversion !== value_conversion::identity || $entry->key->type_def() !== $source_key) Scalar_Lowering::unsupported($entry->value);
+			if ($entry->key->type_def() !== $source_key) Scalar_Lowering::unsupported($entry->value);
 			$parameters[] = new cpp_adapter_parameter($type->key_type, "k$i", $text_key ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
 			$args[] = new lowered_runtime_argument($text_key ? 'string' : 'int', $this->hash_key($entry->key));
 			$parameters[] = new cpp_adapter_parameter($type->value_type, "v$i", cpp_adapter_mode::const_reference);
-			if ($type->value_type === type_vector_string::instance()) $value = $this->string_vector_operand($entry->value, true);
-			elseif ($type instanceof type_hash_mysqli_stmt_string) {
-				$value = $this->opaque_slot($type->value_type);
-				$this->write_native_value($value, $type->value_type, $entry->value, $entry->conversion);
-			} else {
-				$value = $this->function->place('string');
-				$this->initialize_string($value, $entry->value);
-			}
+			$value = $this->published_hash_value($type, $entry->value, $entry->conversion);
 			$args[] = new lowered_runtime_argument($value->type, $value);
 			$key = $type->lower_cpp_key($entry->key, "k$i");
 			if (!str_contains($key, "k$i")) $discarded_keys .= "(void)k$i; ";

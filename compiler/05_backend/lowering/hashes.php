@@ -376,6 +376,18 @@ trait Lowered_Hashes
 		return true;
 	}
 
+	/** A missing key and a present empty carrier both take the absent branch. Ordinary reads stay checked. */
+	private function published_optional_lookup(ast_index_expression $entry, scalar_place $table, scalar_place $key, scalar_place $out): void
+	{
+		$type = $entry->receiver->type_def();
+		$probe = $type->lower_cpp_coalescing_lookup($entry->index, 'table', 'key');
+		$recipe = new cpp_inline_adapter('optional_lookup', [
+			new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::const_reference),
+			new cpp_adapter_parameter($type->key_type, 'key', cpp_adapter_mode::const_reference),
+		], $type->value_type, "const auto snapshot = $probe; if (snapshot.found) return snapshot.value; return {};", false, headers: $type->cpp_headers());
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument($table->type, $table), new lowered_runtime_argument('string', $key)], $out);
+	}
+
 	/** Snapshot a coalescing lookup before lowering either branch of its consumer. */
 	private function coalescing_hash_lookup(ast_index_expression $index): scalar_place
 	{
@@ -427,10 +439,9 @@ trait Lowered_Hashes
 	/** Probe an application table once and snapshot the selected value before control branches. */
 	private function probe_application_hash(ast_index_expression $index, scalar_place $out): string
 	{
-		$source = $index->receiver;
-		$table = $source instanceof ast_call_expression && $source->reference_origin() === null
-			? $this->call($source) : $this->collection_place($source);
-		if (!$table instanceof scalar_place || !in_array($table->type, ['hash_record', 'hash_record_string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)) Scalar_Lowering::unsupported($index);
+		$table = $this->hash_lookup_receiver($index->receiver);
+		if (lowered_hash_storage::tryFrom($table->type)?->entry_lifetime() !== builtin_drop::nullable_string
+			&& !in_array($table->type, ['hash_record', 'hash_record_string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)) Scalar_Lowering::unsupported($index);
 		return $this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($index->index), $out]);
 	}
 
@@ -627,7 +638,7 @@ trait Lowered_Hashes
 	/** Project nullable presence separately from membership on any admitted optional table. */
 	private static function optional_hash_entry(type_definition $type): bool
 	{
-		if (self::optional_word_hash($type) !== null) return true;
+		if (self::optional_word_hash($type) !== null || ($type instanceof hash_type_definition && self::published_optional_collection($type))) return true;
 		$kind = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '');
 		return $kind?->entry_lifetime() === builtin_drop::nullable_string || $kind?->native_optional_value() !== null;
 	}
@@ -1003,6 +1014,15 @@ trait Lowered_Hashes
 		return $stage->storage;
 	}
 
+	private function set_published_hash(hash_type_definition $type, scalar_place $table, scalar_place $key, ast_expression $source, int $conversion): void
+	{
+		$value = $this->published_hash_value($type, $source, $conversion);
+		$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
+			new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),
+			new lowered_runtime_argument($value->type, $value),
+		], null, native_access::method);
+	}
+
 	/** Evaluate the indexed assignment and publish the replacement value. */
 	private function hash_store(ast_index_assignment $s): void
 	{
@@ -1025,21 +1045,8 @@ trait Lowered_Hashes
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
 			$type = $s->receiver->type_def();
-			if ($type instanceof type_hash_mysqli_stmt_string) {
-				$value = $this->opaque_slot($type->value_type);
-				$this->write_native_value($value, $type->value_type, $s->value, $s->conversion());
-				$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
-					new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),
-					new lowered_runtime_argument($value->type, $value),
-				], null, native_access::method);
-				return;
-			}
-			if (self::published_text_collection($type)) {
-				$value = $this->string_vector_operand($s->value, true);
-				$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
-					new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),
-					new lowered_runtime_argument('vector_string', $value),
-				], null, native_access::method);
+			if ($type instanceof type_hash_mysqli_stmt_string || self::published_text_collection($type)) {
+				$this->set_published_hash($type, $table, $key, $s->value, $s->conversion());
 				return;
 			}
 			if (self::string_hash($s->receiver->type_def())) {

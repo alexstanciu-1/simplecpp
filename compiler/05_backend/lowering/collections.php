@@ -701,7 +701,7 @@ trait Lowered_Collections
 		$adapter = new cpp_inline_adapter('checked_slot', [
 			new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::reference),
 			new cpp_adapter_parameter($key_type, 'key', cpp_adapter_mode::const_reference),
-		], $value, 'return &' . $type->lower_cpp_slot('table', 'key') . ';', false, headers: $type->cpp_headers());
+		], $value, 'return &' . $type->lower_cpp_slot('table', 'key') . ';', false, headers: $type->cpp_headers(), pointer_result: true);
 		$this->function->instructions[] = new lowered_runtime_call($adapter->pattern, $adapter->headers[0], [
 			new lowered_runtime_argument($table->type . '_ref', $table),
 			new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'exact_int', $key),
@@ -766,12 +766,15 @@ trait Lowered_Collections
 		}
 		$type = $target->receiver->type_def();
 		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce
-			&& $type instanceof application_vector_type
+			&& ($type instanceof application_vector_type || ($type instanceof vector_type_definition && self::published_optional_collection($type)))
 			&& ($optional = self::optional_collection_element($type->element_type)) !== null) {
 			$table = $this->sequence_source($target->receiver);
 			$index = $this->value($target->index);
-			$element = $this->function->temporary_place($optional);
-			$this->sequence_op(sequence_action::select, $type, $table, $element, $index);
+			if (self::published_optional_collection($type)) $element = $this->published_checked_slot($type, $table, $index);
+			else {
+				$element = $this->function->temporary_place($optional);
+				$this->sequence_op(sequence_action::select, $type, $table, $element, $index);
+			}
 			$this->write_absent_carrier($element, fn() => $this->write_sequence_item(sequence_action::set,
 				$type, $table, $site->value, $index, $site->conversion()));
 			return;
@@ -818,6 +821,13 @@ trait Lowered_Collections
 			&& ($optional_entry || self::native_integer_hash($type) !== null)) {
 			$table = $this->collection_place($target->receiver);
 			$key = $this->hash_key($target->index);
+			if (self::published_optional_collection($type)) {
+				$current = $this->native_value_slot('nullable_string');
+				$this->published_optional_lookup($target, $table, $key, $current);
+				$this->write_absent_carrier($current,
+					fn() => $this->set_published_hash($type, $table, $key, $site->value, $site->conversion()));
+				return;
+			}
 			$write = $this->label('absent');
 			$done = $this->label('present');
 			$probe = $optional_entry ? scalar_opcode::hash_has_value : scalar_opcode::hash_has;

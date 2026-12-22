@@ -60,7 +60,17 @@ function fail_byte(): byte {
 	throw new Exception("byte fallback failed");
 }
 
+function updated_copy(hash<?string,string> $source): hash<?string,string> {
+	$source["empty"] = null;
+	$source["new"] = "a managed string with an embedded\0byte";
+	return $source;
+}
+
 $items hash<?string,string> = ["null" => null, "empty" => "", "present" => "original", "other" => "untouched", "fail-null" => null];
+$snapshot = updated_copy($items);
+if ($snapshot["empty"] !== null || !hash_contains($snapshot, "empty")) return 22;
+if (($snapshot["new"] ?? "") !== "a managed string with an embedded\0byte") return 23;
+if (($items["new"] ?? "absent") !== "absent" || hash_contains($items, "new")) return 24;
 $items[observed_key("missing")] ??= fill_text();
 $items[observed_key("null")] ??= fill_text();
 $items[observed_key("empty")] ??= fill_text();
@@ -138,6 +148,7 @@ foreach ($optional_numbers as $number) {
 
 $text_slots vector<?string> = ["", null];
 $text_table hash<?string,int> = [0 => "", 1 => null];
+if (($text_table[4] ?? "missing") !== "missing" || hash_contains($text_table, 4)) return 25;
 $text_slots[observed_index(0)] ??= fill_text();
 $text_slots[observed_index(1)] ??= fill_text();
 $text_table[observed_index(0)] ??= fill_text();

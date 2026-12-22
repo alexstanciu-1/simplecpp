@@ -53,15 +53,16 @@ trait Lowered_Foreach
 				? $this->scalar_collection_operand($source) : $this->pack($source);
 			$this->scalar_vector_loop($s, $table);
 		} elseif ($type === type_vector_string::instance()) $this->string_vector_loop($s);
-		elseif ($type instanceof type_vector_float64 && !$s->value instanceof ast_writable_element) $this->float_vector_loop($s, $type);
+		elseif ($type instanceof vector_type_definition && ($type instanceof type_vector_float64 || self::published_optional_collection($type))
+			&& !$s->value instanceof ast_writable_element) $this->native_vector_loop($s, $type);
 		elseif ($type instanceof vector_type_definition) $this->sequence_loop($s);
 		elseif ($type instanceof weak_key_map_type) $this->weak_identity_loop($s, $type);
 		elseif ($type instanceof hash_type_definition) $this->hash_loop($s);
 		else Scalar_Lowering::unsupported($s);
 	}
 
-	/** Use the native cursor to copy each float before running the loop body. */
-	private function float_vector_loop(ast_foreach_statement $s, type_vector_float64 $type): void
+	/** Use the native cursor to copy each element before running the loop body. */
+	private function native_vector_loop(ast_foreach_statement $s, vector_type_definition $type): void
 	{
 		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$source = $s->source_value;
@@ -81,14 +82,15 @@ trait Lowered_Foreach
 		$this->function->store($position, 0);
 		$destination = $s->destination;
 		$out = $destination === $s->value
-			? ($this->locals[spl_object_id($destination)] = $this->function->place('f64'))
+			? ($this->locals[spl_object_id($destination)] = $type instanceof type_vector_float64
+				? $this->function->place('f64') : $this->native_value_slot('nullable_string'))
 			: ($this->aliases[$destination->short_name] ?? $this->locals[spl_object_id($destination)] ?? Scalar_Lowering::unsupported($s));
 		$arguments = [$receiver, new lowered_runtime_argument('int_ref', $position), new lowered_runtime_argument('exact_int', $extent)];
 		if ($s->key !== null) {
 			$key = $this->locals[spl_object_id($s->key)] = $this->function->place();
 			$arguments[] = new lowered_runtime_argument('int_ref', $key);
 		}
-		$arguments[] = new lowered_runtime_argument('float_ref', $out);
+		$arguments[] = new lowered_runtime_argument($out->type === 'f64' ? 'float_ref' : 'native_transfer', $out);
 
 		$id = spl_object_id($s);
 		$test = $this->continues[$id] = $this->label('next');

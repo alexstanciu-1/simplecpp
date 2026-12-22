@@ -491,6 +491,14 @@ trait Lowered_Carriers
 				$this->call($source, $destination);
 				return;
 			}
+			if ($source instanceof ast_index_expression && $source->coalescing_lookup !== null
+				&& self::optional_hash_entry($source->receiver->type_def())) {
+				if (self::published_optional_collection($source->receiver->type_def())) {
+					$table = $this->hash_lookup_receiver($source->receiver);
+					$this->published_optional_lookup($source, $table, $this->hash_key($source->index), $destination);
+				} else $this->probe_application_hash($source, $destination);
+				return;
+			}
 			if ($source instanceof ast_index_expression
 				&& lowered_hash_storage::tryFrom(self::application_hash_field($source->receiver->type_def()) ?? '')?->entry_lifetime() === builtin_drop::nullable_string) {
 				$this->hash_read_into($source, $destination);
