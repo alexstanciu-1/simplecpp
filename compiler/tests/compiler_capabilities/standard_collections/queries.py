@@ -32,6 +32,8 @@ QUERIES = {
 OPTIONS = ('', ',"n +"', ',"","!"', ',"n",null,PHP_QUERY_RFC3986',
            ',"p","",PHP_QUERY_RFC1738', r',"~",";\0;",99')
 INVALID = [
+    ('function g():result<vector<string>> { $v vector<string>=["a"]; return $v; } echo http_build_query(g());',
+     r'http_build_query requires vector<string>, received result<vector<string>>'),
     ('echo http_build_query(7);', 'Unsupported first argument type for http_build_query'),
     ('$bad hash<bool,string> = []; echo http_build_query($bad);', 'Unsupported first argument type for http_build_query'),
     ('$v vector<int> = []; echo http_build_query($v,42);', 'http_build_query requires string'),
@@ -71,6 +73,12 @@ $raw["ÿ ~\0"] = "ë/?&=\0" . "this value requires allocated string storage";
 echo http_build_query($raw,"",null,PHP_QUERY_RFC3986), "\n";
 echo implode("!", $raw), "\n";
 echo http_build_query($more), "\n";
+$optional ?vector<string> = ["two words", "a"];
+$numbers_optional ?vector<int> = [2,3];
+$map_optional ?hash<string,string> = ["k"=>"item"];
+echo implode(",", $optional), ":", http_build_query($optional), ":", http_build_query($numbers_optional), "\n";
+echo implode(",", $map_optional), ":", http_build_query($map_optional), "\n";
+echo is_array($labels),is_array($names),is_string($ints),is_array(explode(",", "a,b")), "\n";
 $edit vector<int> = [17,-8];
 echo http_build_query($edit), "\n";
 '''
@@ -133,6 +141,7 @@ def main():
     assert b'ABCDn0=2;n1=3\nEFa|b\n' in expected[1], expected
     assert b'AXcaught\nXcaught\n' in expected[1], expected
     assert b'%C3%BF%20~%00=%C3%AB%2F%3F%26%3D%00' in expected[1], expected
+    assert b'two words,a:0=two+words&1=a:0=2&1=3\nitem:k=item\ntruetruefalsetrue\n' in expected[1]
     assert b'first|x|last\n' in expected[1] and b'A\0B' in expected[1], expected
     assert edited[1] == expected[1].removesuffix(b'0=17&1=-8\n') + b'name=3\n'
     if '--reference-only' in sys.argv:

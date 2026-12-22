@@ -3634,9 +3634,10 @@ final class Preparation
 			$arg = $operands[0];
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? type_mixed::instance() : null);
 			$type = $arg->type_def();
-			$kind = $type instanceof container_type ? value_kind::container : $type->scalar_kind();
+			$kind = $type instanceof container_type || Type_Resolution::published_collection($type) instanceof container_type
+				? value_kind::container : $type->scalar_kind();
 			if ($kind === null && !($type instanceof runtime_kind_type)) {
-				throw new diagnostic($arg->source(), $arg->byte_start(), $call->name . ' requires a type with a PHP kind; received ' . $type->name);
+				throw new diagnostic($arg->source(), $arg->byte_start(), $call->name . ' requires a type with a PHP kind; received ' . $type->diagnostic_name());
 			}
 			$call->settle_runtime(new prepared_kind_predicate($call->name, $type, $runtime->kind, $kind === null ? null : $kind === $runtime->kind));
 			return;
@@ -5478,10 +5479,10 @@ final class Preparation
 			return $type->prepare_conversion($argument, conversion_context::value_argument);
 		} catch (diagnostic $error) {
 			if ($label === '') throw $error;
-			$message = $label . 'requires ' . $type->name . ', received ' . $argument->type_def()->name;
+			$message = $label . 'requires ' . $type->diagnostic_name() . ', received ' . $argument->type_def()->diagnostic_name();
 			try {
 				$type->prepare_conversion($argument, conversion_context::explicit_cast);
-				$message .= '. Use an explicit (' . $type->name . ') cast for this conversion';
+				$message .= '. Use an explicit (' . $type->diagnostic_name() . ') cast for this conversion';
 			} catch (diagnostic) {
 				// No explicit cast is available either.
 			}

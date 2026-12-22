@@ -296,13 +296,20 @@ final class Type_Resolution
 		return self::nullable_value($target) ?? throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 	}
 
+	/** Inspect a published contract without leaking its native storage into a provider application. */
+	public static function published_collection(type_definition $type): ?type_definition
+	{
+		if (!$type instanceof record_type_definition || !($kind = $type->application?->origin->standard_family)) return null;
+		$arguments = $type->application->arguments;
+		return self::collection($kind, $arguments[0], $arguments[1] ?? null);
+	}
+
 	/** Read source admission from the active publication. Preserve the applied record identity for storage. */
 	private static function published_collection_carrier(string $family, type_definition $payload): bool
 	{
 		$record = Resolved_Value::payload($payload);
-		if (!$record instanceof record_type_definition || !($kind = $record->application?->origin->standard_family)) return true;
-		$arguments = $record->application->arguments;
-		$collection = self::collection($kind, $arguments[0], $arguments[1] ?? null);
+		if (!$record instanceof record_type_definition || $record->application?->origin->standard_family === null) return true;
+		$collection = self::published_collection($record);
 		if ($collection === null) return false;
 		if ($family === 'nullable') return self::nullable_value($collection) !== null;
 		return $record === $payload && type_registry::specialize($family, $collection) !== null;

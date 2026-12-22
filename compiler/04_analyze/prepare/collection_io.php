@@ -141,10 +141,7 @@ final class Collection_IO extends runtime_function
 	public static function select(record_type_definition $record, runtime_overloads $group, int $arity,
 		type_availability $availability): ?self
 	{
-		$application = $record->application;
-		$family = $application?->origin->standard_family;
-		if ($family === null) return null;
-		$native = type_registry::specialize($family, ...$application->arguments);
+		$native = Type_Resolution::published_collection($record);
 		if ($native === null) return null;
 		$binding = $group->by_arity[$arity][$native::class] ?? null;
 		if ($binding === null || $binding->parameters[$group->argument_index] !== $native) return null;

@@ -45,6 +45,7 @@ trait Lowered_Boxes
 			$this->scoped(function () use ($type, $source) {
 				if ($type === type_string::instance()) $this->string_operand($source);
 				elseif ($type === type_float64::instance()) $this->float_operand($source);
+				elseif ($type instanceof record_type_definition) $this->record_source($source);
 				elseif ($type === type_vector_string::instance()) $this->string_vector_operand($source, false);
 				elseif ($type === type_vector_int64::instance()) $this->initialize_vector($this->function->place('vector'), $source);
 				else $this->value($source);

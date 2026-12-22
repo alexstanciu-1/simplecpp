@@ -160,6 +160,9 @@ trait Lowered_Runtime_Calls
 			if ($this->declarations->carrier($type)?->native_input !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot) && !$fn->is_reference($slot) && self::native_extract($type, $argument, $site->conversion($i))) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && self::box_kind($argument->type_def()) !== null && $site->conversion($i) === value_conversion::unbox_typed) continue;
+			if (self::nullable_native_vector($argument->type_def()) && $argument->type_def()->payload_type === $type
+				&& $fn->is_const_reference($slot) && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && $argument->type_def() instanceof carrier_type_definition
 				&& $argument->type_def()->payload_type === $type && $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if ($type === type_int64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
@@ -200,7 +203,8 @@ trait Lowered_Runtime_Calls
 			$slot = $site->named->slots[$i] ?? $i;
 			$type = $fn->parameters[$slot];
 			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {
-				$owner = $this->record_source($argument);
+				$owner = ($site->conversion($i) & value_conversion::EXTRACT)
+					? $this->checked_record_payload($argument) : $this->record_source($argument);
 				// A later operand can replace the source. Finish the snapshot at its written position.
 				if ($i !== array_key_last($operands)
 					&& array_any(array_slice($operands, $i + 1), static fn(ast_expression $arg): bool => !$arg->is_effect_free_literal())) {
@@ -352,7 +356,7 @@ trait Lowered_Runtime_Calls
 				continue;
 			}
 			if ($type === type_vector_int64::instance()) {
-				if ($fn->borrowed_local === $slot || ($argument instanceof ast_name_expression && $i === array_key_last($operands))) $place = $this->reference($argument);
+				if ($fn->borrowed_local === $slot || ($argument instanceof ast_name_expression && $argument->type_def() === $type && $i === array_key_last($operands))) $place = $this->reference($argument);
 				else {
 					$place = $this->function->place('vector');
 					$this->initialize_vector($place, $argument);

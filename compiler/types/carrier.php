@@ -20,6 +20,11 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** METHODS */
+	public function diagnostic_name(): string
+	{
+		return $this->family . '<' . $this->payload_type->diagnostic_name() . '>';
+	}
+
 	/** Only split optional scalar fields use direct copy. A whole result never inherits payload operations. */
 	public function storage_facts(): int /** uint32 */
 	{
