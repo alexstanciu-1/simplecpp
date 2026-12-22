@@ -930,6 +930,7 @@ trait Lowered_Collections
 	/** Keep a native call result alive through its consumer, or snapshot an earlier local argument. */
 	private function string_vector_operand(ast_expression $argument, bool $copy): scalar_place
 	{
+		$argument = $this->awaited_operand($argument);
 		if ($argument instanceof ast_ternary_expression && $argument->when_true !== null
 			&& $argument->type_def() === type_vector_string::instance()) {
 			$slot = $this->string_vector_slot();

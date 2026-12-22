@@ -224,7 +224,7 @@ final class Scalar_Lowering
 		$record_hash = Scalar_Function_Lowering::record_hash($result);
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_integer || $storage === carrier_storage::result_text);
-		$native_value_result = ($storage === carrier_storage::native_scalar
+		$native_value_result = ($storage === carrier_storage::native_scalar || ($fn->is_async && Scalar_Function_Lowering::string_hash($result))
 			|| (!$fn->is_async && ($result instanceof type_result_vector_string || vector_storage_kind::of($result)?->scalar_wrapper()))
 			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
 			|| $result instanceof native_module_value
@@ -262,6 +262,7 @@ final class Scalar_Lowering
 			default => Scalar_Function_Lowering::word_hash_storage($result)?->value ?? Scalar_Function_Lowering::box_kind($result)?->value ?? 'i64',
 		};
 		$task_slot = $fn->is_async && ($string_result || $optional_record || $task_carrier || $result instanceof native_module_value || $storage === carrier_storage::split
+			|| $vector_result !== null || Scalar_Function_Lowering::word_hash_storage($result) !== null || Scalar_Function_Lowering::string_hash($result)
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
 		if ($result instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers['result'] = compact_buffer::owner($result);

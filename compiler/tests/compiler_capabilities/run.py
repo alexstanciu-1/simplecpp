@@ -369,7 +369,7 @@ LLVM_SUPPORT = {
     'required_owner_initialization': ('owners.cpp', 'errors.cpp'),
     'carrier_value_arguments': ('owners.cpp', 'errors.cpp', 'boxed.cpp'),
     'record_references': ('owners.cpp', 'errors.cpp'),
-    'async_delivery': ('owners.cpp', 'errors.cpp', 'tasks.cpp', 'boxed.cpp'),
+    'async_delivery': ('owners.cpp', 'errors.cpp', 'tasks.cpp', 'boxed.cpp', 'packs.cpp', 'hashes.cpp'),
     'managed_field_writes': ('owners.cpp', 'errors.cpp', 'tasks.cpp'),
     'owner_capture_lifetime': ('owners.cpp', 'errors.cpp'),
     'owner_construction': ('owners.cpp', 'errors.cpp'),

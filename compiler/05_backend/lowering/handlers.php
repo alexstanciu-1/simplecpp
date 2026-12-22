@@ -82,12 +82,13 @@ trait Lowered_Handlers
 			++$this->next_guard;
 			return $slot;
 		}
-		if (lowered_hash_storage::tryFrom($type) !== null || lowered_weak_hash::tryFrom($type) !== null) {
+		// A suspending finalizer can replace the pending return. Keep the saved collection live until that decision.
+		$vector = in_array($type, lowered_layout::VECTOR_MEMBERS, true);
+		if ($vector || in_array($type, lowered_layout::HASH_MEMBERS, true)
+			|| lowered_hash_storage::tryFrom($type) !== null || lowered_weak_hash::tryFrom($type) !== null) {
 			$slot = $this->function->place($type);
-			$this->function->define(scalar_opcode::hash_init, [$slot]);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
-			++$this->next_guard;
-			return $slot;
+			$this->function->define($vector ? scalar_opcode::vector_init : scalar_opcode::hash_init, [$slot]);
+			return $this->guard_native_slot($slot);
 		}
 		if ($this->function->signature->sequence_element !== null)
 			return $this->empty_sequence_slot($this->sequence_return_storage);

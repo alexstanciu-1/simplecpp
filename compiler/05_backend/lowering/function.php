@@ -782,9 +782,6 @@ final class Scalar_Function_Lowering
 				$this->scoped(function () use ($fn, $statement, $slot) {
 					$this->function->instructions[] = $this->runtime_call($fn, $statement->initializer, $slot);
 				});
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()
-				&& ($statement->initializer instanceof ast_name_expression || ($statement->initializer instanceof ast_call_expression && $statement->initializer->implementation() instanceof ast_function_declaration))) {
-				$this->locals[spl_object_id($statement)] = $this->string_vector_operand($statement->initializer, true);
 			} elseif ($plain_local && $statement->type_def() === type_vector_int64::instance()) {
 				$this->vector_local($statement);
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()) {
