@@ -187,6 +187,9 @@ trait Scalar_Expressions
 			return $this->function->load($present);
 		}
 		if ($value instanceof ast_isset_expression && ($probe = $value->indexed_entry?->collection_call)) {
+			if ($value->indexed_entry->type_def() instanceof owned_callable_type && ($value->indexed_entry->position_probe || $probe->name === 'at')) {
+				return $this->projected_owner_presence($value->indexed_entry);
+			}
 			if ($probe->receiver_access !== record_access::checked_inline) return $this->value($probe);
 			$out = $this->function->place();
 			$this->scoped(fn() => $this->function->store($out, $this->optional_provider_probe($probe, $this->optional_collection_receiver($probe->receiver))));

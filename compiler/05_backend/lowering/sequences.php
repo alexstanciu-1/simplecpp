@@ -478,11 +478,11 @@ trait Lowered_Sequences
 	}
 
 	/** Enter the lookup only when its signed index names a live element. */
-	private function sequence_present(scalar_place $base, int|string $index, lowered_label $done): void
+	private function sequence_present(scalar_place $base, int|string $index, lowered_label $done, ?string $count = null): void
 	{
 		$nonnegative = $this->label('nonnegative');
 		$found = $this->label('present');
-		$count = $this->function->define(scalar_opcode::sequence_size, [$base]);
+		$count ??= $this->function->define(scalar_opcode::sequence_size, [$base]);
 		$this->function->instructions[] = new lowered_branch('sge', $index, 0, $nonnegative, $done);
 		$this->function->instructions[] = $nonnegative;
 		$this->function->instructions[] = new lowered_branch('slt', $index, $count, $found, $done);

@@ -19,8 +19,8 @@ final readonly class lowered_vector_binding implements lowered_operation
 /** Select and copy the current element before entering a by-value traversal body. */
 trait Lowered_Collections
 {
-	/** Save the owner and selectors in source order. Rebuild interior addresses only at the point of use. */
-	private function collection_destination(ast_expression $receiver): \Closure
+	/** @return array{ast_expression,list<ast_index_expression>} */
+	private function collection_path(ast_expression $receiver): array
 	{
 		$path = [];
 		while ($receiver instanceof ast_index_expression) {
@@ -28,9 +28,16 @@ trait Lowered_Collections
 			$receiver = $receiver->receiver;
 		}
 		$this->declarations->require_generic_layout($receiver->member_type());
+		return [$receiver, array_reverse($path)];
+	}
+
+	/** Save the owner and selectors in source order. Rebuild interior addresses only at the point of use. */
+	private function collection_destination(ast_expression $receiver): \Closure
+	{
+		[$receiver, $path] = $this->collection_path($receiver);
 		$root = $receiver->member_borrow ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
 		$saved = [];
-		foreach (array_reverse($path) as $entry) $saved[] = [$entry, $this->hash_key($entry->index)];
+		foreach ($path as $entry) $saved[] = [$entry, $this->hash_key($entry->index)];
 		return function () use ($root, $saved) {
 			$owner = $root;
 			foreach ($saved as [$entry, $key]) $owner = $this->provider_slot($owner, $entry, $key);
@@ -85,8 +92,44 @@ trait Lowered_Collections
 		$this->function->instructions[] = $done;
 	}
 
+	/** A later key can grow or replace any earlier collection. Save each key once and
+	 * reselect the prefix after evaluating it. Missing entries skip all remaining keys. */
+	private function projected_owner_presence(ast_index_expression $entry): string
+	{
+		[$source, $path] = $this->collection_path($entry);
+		$this->begin_flow();
+		$out = $this->function->place();
+		$this->function->store($out, 0);
+		$done = $this->label('tested');
+		$this->scoped(function () use ($path, $source, $out, $done) {
+			$optional = $source->member_borrow ? $this->optional_collection_receiver($source) : null;
+			$root = $optional?->payload ?? $this->inline_receiver($source);
+			$saved = [];
+			if ($optional) $this->branch_absent($optional->present, $done);
+			foreach ($path as $entry) {
+				$saved[] = [$entry, $this->hash_key($entry->index)];
+				if ($optional) $this->branch_absent($optional->present, $done);
+				$slot = $root;
+				foreach ($saved as [$step, $key]) {
+					$slot = $step->position_probe ? $this->provider_slot($slot, $step, $key, $done)
+						: $this->projected_slot($slot, $step->receiver, $key, 'buffer_list', $done);
+				}
+			}
+			$this->function->store($out, $this->slot_presence($slot, carrier_storage::owner));
+		});
+		$this->function->instructions[] = $done;
+		return $this->function->load($out);
+	}
+
+	private function branch_absent(scalar_place $present, lowered_label $done): void
+	{
+		$live = $this->label('live');
+		$this->function->instructions[] = new lowered_branch('eq', $this->function->load($present), 0, $done, $live);
+		$this->function->instructions[] = $live;
+	}
+
 	/** Check storage before forming an address into the provider's live prefix. */
-	private function projected_slot(scalar_place $owner, ast_expression $source, int|string $index, string $guard): scalar_place
+	private function projected_slot(scalar_place $owner, ast_expression $source, int|string $index, string $guard, ?lowered_label $missing = null): scalar_place
 	{
 		$type = $source->member_type();
 		$profile = $source->root()->type_availability->collection_projections[$type->application->origin->standard_family];
@@ -96,7 +139,12 @@ trait Lowered_Collections
 		$kind = $this->sequence_type($buffer);
 		$slot = $this->function->temporary_place($buffer->element_type instanceof buffer_type_definition ? 'sequence' : $kind);
 		if ($buffer->element_type instanceof buffer_type_definition) $slot->bind_buffer(compact_buffer::owner($buffer->element_type));
-		$this->function->instructions[] = new collection_leaf($guard, $values, $index, buffer: $this->buffer_layout($buffer->element_type));
+		$layout = $this->buffer_layout($buffer->element_type);
+		if ($missing) {
+			$count = $this->function->place();
+			$this->function->instructions[] = new collection_leaf('count', $values, output: $count, buffer: $layout);
+			$this->sequence_present($values, $index, $missing, $this->function->load($count));
+		} else $this->function->instructions[] = new collection_leaf($guard, $values, $index, buffer: $layout);
 		$this->sequence_op(sequence_action::select, $buffer, $values, $slot, $index);
 		return $slot;
 	}
@@ -1211,7 +1259,7 @@ trait Lowered_Collections
 		$type = $binding->type_def();
 		$id = spl_object_id($binding);
 		if ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
-		elseif (($owner = Lowered_Declarations::owner_kind($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
+		elseif (($owner = Lowered_Declarations::sequence_handle($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
 		elseif ($type instanceof native_snapshot_value || $type instanceof buffer_type_definition) {
 			$this->locals[$id] = $this->physical_input($type, $call, value_conversion::identity);
 		} elseif ($type instanceof nullable_record_type_definition) $this->optional_records[$id] = $this->optional_record_operand($call);

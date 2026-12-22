@@ -2992,6 +2992,12 @@ final class Preparation
 				$syntax->settle_presence();
 				return;
 			}
+			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type && $entry->collection_call
+				&& (Collection_Roles::mask($entry->receiver->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) {
+				$this->prepare_projection($entry);
+				$syntax->settle_presence($entry);
+				return;
+			}
 			if ($entry instanceof ast_index_expression && $entry->collection_call?->name === 'has') {
 				$syntax->settle_presence($entry);
 				return;

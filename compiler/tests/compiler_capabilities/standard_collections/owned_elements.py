@@ -39,6 +39,31 @@ $seed = 19;
 $held = $values[0];
 $values[0] = fn($x) => $x;
 if ($held(1) !== 8 || $values[0](1) !== 1) { return 4; }
+function key_once(int &$calls): string { $calls++; return "a"; }
+function erase_outer(vector<hash<function<int(int)>,string>> &$rows): string {
+    $rows->clear();
+    return "a";
+}
+
+$missing function<int(int)>;
+$copy["missing"] = $missing;
+$values[] = $missing;
+if (!isset($copy["a"]) || isset($copy["missing"]) || isset($copy["missing key beyond the inline length"])) { return 5; }
+if (!isset($values[0]) || isset($values[1]) || isset($values[-1]) || isset($values[2])) { return 6; }
+$nested vector<hash<function<int(int)>,string>> = [$copy];
+$calls int = 0;
+if (isset($nested[2][key_once($calls)]) || !isset($nested[0][key_once($calls)]) || $calls !== 1) { return 7; }
+if (isset($nested[0][erase_outer($nested)]) || count($nested) !== 0) { return 8; }
+
+$seen int = 0;
+foreach ($ops as $name => $run) {
+    $ops[$name] = fn($x) => $x;
+    $seen += $run(1);
+}
+foreach ($items as $item) {
+    if ($item($row) !== $row[0]) { return 9; }
+}
+if ($seen !== 11 || $ops["a"](1) !== 1) { return 10; }
 echo "ok";
 '''
 
