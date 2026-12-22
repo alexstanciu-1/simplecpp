@@ -81,7 +81,7 @@ trait Lowered_Native_Values
 	/** Runtime carriers constructed and copied by their published native operations. */
 	public static function native_payload_carrier(type_definition $type): bool
 	{
-		return self::nullable_hash($type) || self::nullable_handle($type) || self::nullable_native_vector($type)
+		return self::nullable_hash($type) || self::native_module_carrier($type) || self::nullable_native_vector($type)
 			|| self::native_scalar_result($type) || self::text_result($type) || self::boxed_carrier($type);
 	}
 
@@ -110,17 +110,18 @@ trait Lowered_Native_Values
 			&& ($type->payload_type instanceof type_mixed || in_array($type->payload_type, [type_string::instance(), type_vector_string::instance()], true) || self::native_handle($type->payload_type));
 	}
 
-	/** Optional module values share the published native slot operations. */
-	private static function nullable_handle(type_definition $type): bool
+	/** Published wrappers use their provider's native slot for forwarding, wrapping and extraction.
+	 * An authored aggregate over the same payload keeps its compiler-owned record layout. */
+	public static function native_module_carrier(type_definition $type): bool
 	{
-		return $type instanceof nullable_type_definition
-			&& $type->payload_type instanceof native_module_value;
+		return $type instanceof carrier_type_definition && $type->payload_type instanceof native_module_value
+			&& carrier_storage::of($type) !== carrier_storage::aggregate;
 	}
 
 	/** Published nullable handles with the same stable slot ABI as their required form. */
 	public static function native_nullable_handle_signature(type_definition $type): bool
 	{
-		return self::nullable_handle($type);
+		return $type instanceof nullable_type_definition && self::native_module_carrier($type);
 	}
 
 	private static function native_value(type_definition $type): bool
@@ -132,7 +133,7 @@ trait Lowered_Native_Values
 	{
 		$type = $source->type_def();
 		return $conversion === (value_conversion::EXTRACT | value_conversion::identity) && $type instanceof carrier_type_definition
-			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || self::nullable_native_vector($type) || self::nullable_hash($type) || self::nullable_handle($type)) && $type->payload_type === $target;
+			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || self::nullable_native_vector($type) || self::nullable_hash($type) || self::native_nullable_handle_signature($type)) && $type->payload_type === $target;
 	}
 
 	/** Materialize a native carrier for a runtime call. */

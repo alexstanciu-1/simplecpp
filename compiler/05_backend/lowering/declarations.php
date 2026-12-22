@@ -1092,7 +1092,7 @@ final class Lowered_Declarations
 	{
 		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(),
 			type_vector_int64::instance(), type_vector_string::instance()], true)
-			|| Scalar_Function_Lowering::stored_native_handle($type)
+			|| Scalar_Function_Lowering::stored_native_handle($type) || Scalar_Function_Lowering::native_module_carrier($type)
 			|| ($type instanceof dense_storage_type && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type, true))
 			|| Scalar_Function_Lowering::string_hash($type) || Scalar_Function_Lowering::application_hash_result($type) !== null
 			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || carrier_storage::direct_name($type) !== null

@@ -586,7 +586,7 @@ trait Lowered_Carriers
 		$storage = carrier_storage::of($type);
 		if ($storage === carrier_storage::result_integer) return $this->observe_result($source);
 		if ($storage === carrier_storage::split) return $this->carrier_presence($this->carrier_operand($source), value_projection::resolve($type) === value_projection::bool_sentinel);
-		if (self::nullable_handle($type) || ($type->result_protocol()?->family === 'result' && self::native_scalar_result($type))) {
+		if (self::native_nullable_handle_signature($type) || ($type->result_protocol()?->family === 'result' && self::native_scalar_result($type))) {
 			return $this->observe_presence($source);
 		}
 		if (self::opaque_falseable($type) || $type instanceof type_nullable_json_parse_error) {

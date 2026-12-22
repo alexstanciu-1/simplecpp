@@ -317,7 +317,7 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_interface_lookup) {
 				$sig = $step->contract;
 				$type = $sig->static_method ? str_replace(' fn_' . $sig->name . '(', ' (*)(', self::signature($sig))
-					: self::method_result($sig) . '(*)(' . self::method_parameters($sig, false) . 'void*)';
+					: self::signature_result($sig) . '(*)(' . self::method_parameters($sig, false) . 'void*)';
 				$text .= "    auto {$step->result->name} = reinterpret_cast<$type>(*scpp_ir::lookup({$step->owner->name}, &slot_$sig->name));\n";
 				continue;
 			}
@@ -1076,11 +1076,13 @@ trait Scalar_Cpp_Function
 		return $text;
 	}
 
-	/** Match the result convention of the implementation at an erased dispatch slot. */
-	private static function method_result(scalar_signature $signature): string
+	/** Use the published native spelling for provider results in declarations, definitions and dispatch slots. */
+	private static function signature_result(scalar_signature $signature): string
 	{
 		if ($signature->void || $signature->record_result) return 'void';
-		return self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '');
+		$result = $signature->native_result_storage !== null ? ltrim($signature->native_result_storage->cpp_type(), ':')
+			: self::result_type($signature->output);
+		return $result . ($signature->return_origin !== null ? '&' : '');
 	}
 
 	/** Adapt the opaque receiver to the implementation signature. */
@@ -1100,7 +1102,7 @@ trait Scalar_Cpp_Function
 	public static function signature(scalar_signature $signature, bool $definition = false, bool $blocking = false): string
 	{
 		$name = $signature->name === '@entry' ? 'int entry'
-			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
+			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : self::signature_result($signature)) . ' fn_' . $signature->name;
 		if (isset($signature->buffers['result'])) $name = self::owner_type($signature->buffers['result']) . ' fn_' . $signature->name;
 		if ($signature->c_linkage) $name = 'extern "C" ' . $name;
 		if ($blocking) $name = 'int64_t wait_' . $signature->name;

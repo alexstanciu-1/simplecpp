@@ -17,8 +17,24 @@ from run import Client, ENV, ROOT, execute
 IO = ('io',)
 EXCHANGE = (ROOT / 'compiler/tests/fixtures/resource_modules/standard_streams.phs').read_text()
 FILE = r'''
-$h file_stream = fopen("stream.dat", "w+b");
-$alias = $h;
+function file_result(string $path): result_or_false<file_stream> {
+    if ($path === "") { return false_sentinel; }
+    return fopen($path, "w+b");
+}
+function forward_stream(string $path): result_or_false<file_stream> {
+    $saved = file_result($path);
+    return $saved;
+}
+interface Output { public function get(): result_or_false<file_stream>; }
+class Sink implements Output {
+    public override function get(): result_or_false<file_stream> { return io_stdout(); }
+}
+if (is_success(forward_stream(""))) { return 10; }
+$live = forward_stream("stream.dat");
+$h file_stream = $live;
+$alias file_stream = $live;
+take($alias, $found) = forward_stream("");
+if ($found) { return 11; }
 $n int = fputs($h,"a\0b\nx");
 if ($n !== 5 || !fflush($alias) || !rewind($h)) { return 1; }
 $zero int = ftell($alias);
@@ -39,7 +55,8 @@ if (is_success(io_open("missing","rb")) || is_success(fopen("stream.dat\0suffix"
 $in file_stream = io_open("stream.dat","rb");
 $rewound int = io_seek($in,0);
 if ($rewound !== 0 || !io_rewind($in) || !io_close($in)) { return 8; }
-$out = io_stdout();
+$sink Output = new Sink();
+$out file_stream = $sink->get();
 $count int = io_write($out, "ok");
 if ($count !== 2 || !io_flush($out)) { return 9; }
 return 0;

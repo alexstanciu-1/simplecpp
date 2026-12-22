@@ -1,5 +1,10 @@
 function required_channel(?process_channel $input): process_channel { return $input; }
 function close_channel(process_channel $channel): void { $channel->close(); }
+function checked_handle(process_handle $child, bool $fail): result<process_handle> {
+    if ($fail) { return new Exception("unavailable"); }
+    return $child;
+}
+function collect_output(process_handle $child): result<process_output> { return process_result($child); }
 $channel ?process_channel = null;
 if (cli_argc() <= 2) {
     $channel = process_channel_open("/bin/true", [], "");
@@ -11,13 +16,14 @@ $word string = "";
 take($word, $ok) = shell_exec("printf x");
 if (!$ok || $word !== "x") { return 2; }
 $child process_handle = process_start("/bin/sh", ["-c", 'cat; printf "|%s" "$1"; printf problem >&2; exit 127', "child", "a b;*"], "A\0B", 0, "/proc/self/cwd");
-$alias = $child;
+if (is_success(checked_handle($child, true))) { return 21; }
+$alias process_handle = checked_handle($child, false);
 $done bool = false;
 take($done, $error, $ok) = process_wait($alias);
 if (!$ok || !$done) { return 3; }
 $out process_output = process_result($child);
 // specs/carrier_slice.md requires extraction before member access or replacement.
-$saved = process_result($child);
+$saved = collect_output($child);
 $packed process_output = $saved;
 $again process_output = process_result($child);
 if ($packed->stdout_text !== $out->stdout_text || $packed->exit_code !== $out->exit_code
@@ -25,7 +31,7 @@ if ($packed->stdout_text !== $out->stdout_text || $packed->exit_code !== $out->e
 take($done, $error, $ok) = process_close($alias);
 if (!$ok || !$done) { return 4; }
 if (cli_argc() > 1) {
-    $closed process_output = process_result($alias);
+    $closed process_output = collect_output($alias);
     echo $closed->stdout_text, "unreachable";
     return 19;
 }
