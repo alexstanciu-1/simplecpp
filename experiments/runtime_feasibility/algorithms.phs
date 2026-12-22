@@ -128,5 +128,15 @@ function workload(int $kind, const string &$input):int {
     if ($kind === 6) { return frequencies($input); }
     if ($kind === 7) { return strlen($input); }
     if ($kind === 8) { return split_ranges($input); }
+    if ($kind === 9) { return cached_count($input); }
     return -1;
+}
+
+function cached_count(const string &$input):int {
+    $count = 0;
+    $n = strlen($input);
+    for ($i = 0; $i < $n; ++$i) {
+        if ((int)$input[$i] === 44) { ++$count; }
+    }
+    return $count;
 }

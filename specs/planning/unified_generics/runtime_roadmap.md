@@ -30,6 +30,10 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 
 [G2 ordinary surface audit](collections_g2_audit.md) and [G2 verification](collections_g2_results.md). [G2E eligibility and verification](collections_g2e_results.md) precedes [G3 writable storage and traversal](collections_g3_results.md).
 
+[G4 native collection boundaries and production readiness](collections_g4_audit.md) records the remaining switch gates.
+
+[G4.0 runtime feasibility](runtime_g40.md) compares six algorithm patterns and selective optimizer visibility.
+
 Establish bootstrap, runtime preparation and loading, application compilation and lowering through working shared library calls. Exercise the same source behavior on both backends. Defer performance parity, probing strategy and sustained benchmarks until the vector and hash surfaces stabilize. Keep correctness, ownership and failure tests in the implementation loop.
 
 ## Deferred string performance debt
