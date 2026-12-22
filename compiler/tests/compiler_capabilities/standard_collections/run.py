@@ -217,6 +217,14 @@ def exercise(client, symbols, sanitized):
     counts(bundle, symbols)
     if sanitized:
         client.sanitize(bundle, links, sanitized, output)
+    for label, code, expected, failure in [
+        ('foreach', (TESTS / 'foreach.phs').read_text(), 'ok', False),
+        ('foreach-bounds', '$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; '
+         'foreach ($v as $word) {echo (int)$word[strlen($word)];}', 'sequence_index_out_of_range', True),
+    ]:
+        bundle, _, links = client.check(label, code, expected, failure=failure)
+        if sanitized:
+            client.sanitize(bundle, links, sanitized, expected, failure=failure)
     for flavor, code in [
         ('cpp', 'vector<int> v=[1,2];v->compact();hash<int,int> h=[1=>2];h[]=v[1];echo h[2];return 0;'),
         ('js', 'let v:vector<int> = [1,2];v.compact();let h:hash<int,int> = [1=>2];h[]=v[1];echo h[2];return 0;'),

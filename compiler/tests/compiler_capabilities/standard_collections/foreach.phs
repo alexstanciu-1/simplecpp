@@ -1,0 +1,78 @@
+// A const source can still refer to the same collection as the writable parameter.
+function vector_snapshot(const vector<string> &$source, vector<string> &$alias):int {
+    foreach ($source as $word) {
+        $alias->clear();
+        return strlen($word) + (int)$word[25];
+    }
+    return -1;
+}
+
+function hash_snapshot(const hash<string,int> &$source, hash<string,int> &$alias):int {
+    foreach ($source as $key => $word) {
+        $alias[$key] = "replacement";
+        return strlen($word) + (int)$word[25];
+    }
+    return -1;
+}
+
+$long = "abcdefghijklmnopqrstuvwxyz";
+$words vector<string> = ["", $long, "stop", "unvisited"];
+$total = 0;
+foreach ($words as $word) {
+    if (strlen($word) === 0) {continue;}
+    if (strlen($word) === 4) {break;}
+    $total += strlen($word);
+    $total += (int)$word[25];
+}
+if ($total !== 148) {return 1;}
+
+$joined = "";
+foreach ($words as $part) {
+    $joined .= $part;
+}
+if ($joined !== "abcdefghijklmnopqrstuvwxyzstopunvisited") {return 2;}
+
+$names hash<string,int> = [17 => $long, -3 => "A", 8 => "end"];
+$score = 0;
+foreach ($names as $key => $name) {
+    $score += $key;
+    $score += strlen($name);
+    $score += (int)$name[0];
+}
+if ($score !== 315) {return 3;}
+$text = "";
+foreach ($names as $piece) {
+    $text .= $piece;
+}
+if ($text !== "abcdefghijklmnopqrstuvwxyzAend") {return 4;}
+
+// Existing destinations survive the loop. Reassigning a fresh binding leaves its slot alone.
+$last = "before";
+foreach ($words as $last) {
+    if (strlen($last) > 20) {break;}
+}
+foreach ($names as $local) {
+    $local = "local";
+    if ($local !== "local") {return 5;}
+    break;
+}
+if ($names[17] !== $long) {return 6;}
+
+foreach ($words as $index => $selected) {
+    if ($index === 0) {continue;}
+    $words[$index] = "changed";
+    if ($selected !== $long) {return 7;}
+    break;
+}
+if ($words[1] !== "changed" || $last !== $long) {return 8;}
+foreach ($names as $entry) {
+    $names->clear();
+    if ($entry !== $long) {return 9;}
+}
+if (count($names) !== 0) {return 10;}
+
+$vector vector<string> = [$long];
+$map hash<string,int> = [9 => $long];
+if (vector_snapshot($vector, $vector) !== 148 || count($vector) !== 0) {return 11;}
+if (hash_snapshot($map, $map) !== 148 || $map[9] !== "replacement") {return 12;}
+echo "ok";
