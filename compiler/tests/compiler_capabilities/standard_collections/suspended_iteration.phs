@@ -1,0 +1,97 @@
+async function listVisits():int {
+    $items vector<int> = [2,3,4];
+    $sum=0;
+    foreach ($items as $index=>$item) {
+        await async_sleep_ms(1);
+        if ($index===0) {
+            $items[0]=100;
+            $items[1]=7;
+            $items[]=9;
+        }
+        $sum=$sum*10+$item;
+    }
+    return $sum;
+}
+async function mapVisits():string {
+    $data hash<string,string>=["a"=>"long text stored across an await and a continue","b"=>"two","c"=>"end"];
+    $seen="";
+    foreach ($data as $key=>$value) {
+        await async_sleep_ms(1);
+        $seen.=$key . $value;
+        if ($key==="a") {continue;}
+        break;
+    }
+    return $seen;
+}
+function numbers(vector<int> $items):Iterator<int,int> {
+    foreach ($items as $index=>$item) {
+        if ($index===1) {continue;}
+        yield $index=>$item;
+    }
+}
+function names(hash<string,string> $items):Iterator<string,string> {
+    foreach ($items as $key=>$item) {
+        yield $key=>$item;
+    }
+}
+function localValues():Iterator<string> {
+    $items vector<string>=["a heap-backed item across suspension","next"];
+    foreach ($items as $item) {
+        yield $item;
+    }
+}
+if (await listVisits()!==274) {return 1;}
+if (await mapVisits()!=="along text stored across an await and a continuebtwo") {return 2;}
+$v vector<int>=[3,4,8];
+$sum=0;
+foreach (numbers($v) as $k=>$x) {
+    $sum=$sum*10+$k+$x;
+    $v[2]=77;
+}
+if ($sum!==40) {return 3;}
+$m hash<string,string>=["long key living through suspension"=>"one","second"=>"another heap-backed output across suspension"];
+$seen="";
+foreach (names($m) as $k=>$x) {
+    $seen.=$k . $x;
+    $m["second"]="changed";
+}
+if ($seen!=="long key living through suspensiononesecondanother heap-backed output across suspension") {return 4;}
+foreach (names($m) as $k=>$x) {break;}
+foreach (localValues() as $x) {
+    if ($x!=="a heap-backed item across suspension") {return 5;}
+    break;
+}
+function nested():Iterator<string> {
+    $rows vector<string>=["a managed value for the outer loop","last"];
+    $columns vector<string>=["1","2"];
+    foreach ($rows as $left) {
+        foreach ($columns as $right) {
+            yield $left;
+            yield $right;
+        }
+    }
+}
+$joined="";
+foreach (nested() as $piece) {$joined.=$piece;}
+if ($joined!=="a managed value for the outer loop1a managed value for the outer loop2last1last2") {return 6;}
+async function truncated():string {
+    $rows vector<string>=["a managed value for a suspended loop","ignored"];
+    $joined="";
+    try {
+        foreach ($rows as $line) {
+            $rows->clear();
+            await async_sleep_ms(1);
+            $joined.=$line;
+        }
+        foreach ($rows as $empty) {return "unexpected";}
+        $rows[]=$joined;
+        foreach ($rows as $kept) {
+            await async_sleep_ms(1);
+            throw new Exception($kept);
+        }
+    } catch (Exception $failure) {return $failure->get_message();}
+    return "missing";
+}
+if (await truncated()!=="a managed value for a suspended loop") {return 7;}
+echo "ok";
+return 0;

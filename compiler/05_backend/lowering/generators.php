@@ -461,6 +461,11 @@ final class lowered_generator
 	/** @return \Generator<int,ast_local_binding> Resolved frame bindings used by the source operation. */
 	private function frame_bindings(ast_expression|ast_statement $source): \Generator
 	{
+		if ($source instanceof ast_collection_call && $source->parent instanceof ast_foreach_statement) {
+			// A synthetic loop operation observes only its receiver, never the loop body.
+			yield $source->receiver->local_binding();
+			return;
+		}
 		if ($source instanceof ast_try_statement) {
 			yield from $this->finalizer_bindings($source->finalizer);
 			return;
@@ -520,7 +525,8 @@ final class lowered_generator
 
 	/** Bind the expression's resolved locals directly to their suspended frame slots. */
 	private function computed_operation(ast_expression|ast_statement $source, int $conversion /** uint16 */, ?ast_parameter_declaration $capture,
-		?builtin_drop $kind = null, ?type_definition $destination = null, bool $condition = false): generator_operation
+		?builtin_drop $kind = null, ?type_definition $destination = null, bool $condition = false,
+		?generator_word_slot $position = null): generator_operation
 	{
 		$slots = $types = $snapshots = [];
 		foreach ($this->frame_bindings($source) as $binding) {
@@ -541,6 +547,11 @@ final class lowered_generator
 			if (!$slot instanceof generator_handle_slot && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string', ...lowered_layout::NARROW_WORDS], true)) Scalar_Lowering::unsupported($source);
 			$slots[$argument] = $slot;
 			$types[$argument] = $type;
+		}
+		if ($position !== null) {
+			$id = spl_object_id($source->arguments[0]);
+			$types[$id] = 'i64';
+			$slots[$id] = $position;
 		}
 		return new generator_operation(($this->lower_operation)($source, $conversion, $kind, $types, $destination, $condition, $snapshots), array_values($slots));
 	}
@@ -574,14 +585,14 @@ final class lowered_generator
 	 * Give each traversal its own position, limit, key and current item.
 	 * @param array<int,object|int> $state
 	 */
-	private function word_vector_loop(ast_foreach_statement $s, ast_parameter_declaration $capture, Lowered_Declarations $declarations,
+	private function word_vector_loop(ast_foreach_statement $s, ?ast_parameter_declaration $capture, Lowered_Declarations $declarations,
 		array &$state, int $live, ?generator_vector_field $field = null): void
 	{
 		$position = $this->temporary_word();
 		$limit = $this->temporary_word();
-		$item = $this->word_slots[spl_object_id($s->value)] = new generator_word_slot($this->word_count());
 		$state[] = new generator_word_write($position, 0);
-		$size = new generator_vector_read(field: $field);
+		$size = $s->limit_call ? $this->computed_operation($s->limit_call, value_conversion::identity, $capture)
+			: new generator_vector_read(field: $field);
 		$state[] = new generator_word_write($limit, $size);
 		$test = new generator_target($live);
 		$test->state = count($this->states) + 1;
@@ -593,21 +604,43 @@ final class lowered_generator
 		$end = new generator_target($live);
 		$this->end_state($state, new generator_test($position, 'slt', $limit, $check, $end));
 		$this->end_state($state, new generator_test($position, 'slt', $size, $body, $end));
-		$state[] = new generator_word_write($item, new generator_vector_read($position, $field));
-		if ($s->destination !== $s->value) {
-			$state[] = new generator_word_write($this->word_binding($s->destination, $capture, $s), $item);
+		$iteration = $live;
+		if ($s->key !== null && $s->key_call) {
+			$key = $this->computed_operation($s->key_call, value_conversion::identity, $capture, position: $position);
+			$this->store_iteration($s->key, $key, $state, $iteration);
 		}
-		if ($s->key !== null) {
-			$key = $this->word_slots[spl_object_id($s->key)] = new generator_word_slot($this->word_count());
-			$state[] = new generator_word_write($key, $position);
+		$read = $s->keys_only ? $s->key_call : $s->item_call;
+		$value = $read ? $this->computed_operation($read, value_conversion::identity, $capture, position: $position)
+			: new generator_vector_read($position, $field);
+		$this->store_iteration($s->value, $value, $state, $iteration);
+		if ($s->key !== null && !$s->key_call) $this->store_iteration($s->key, $position, $state, $iteration);
+		if ($s->destination !== $s->value) {
+			$state[] = new generator_word_write($this->word_binding($s->destination, $capture, $s), $this->word_slots[spl_object_id($s->value)]);
 		}
 		$state[] = new generator_word_write($position, new generator_word_binary(scalar_opcode::add, $position, 1));
 		$id = spl_object_id($s);
 		$this->loop_targets[$id] = [$end, $test];
-		$inner = $this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $live);
+		$inner = $this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $iteration);
 		$this->goto_state($state, $test, $inner);
 		$end->state = count($this->states);
 		unset($this->loop_targets[$id]);
+	}
+
+	/** Copy each produced value to an independent frame slot before advancing.
+	 * @param array<int,object|int> $state */
+	private function store_iteration(ast_produced_binding $binding, generator_word $value, array &$state, int &$live): void
+	{
+		$id = spl_object_id($binding);
+		if ($binding->type_def() === type_string::instance()) {
+			$slot = $this->text_slots[$id] = new generator_text_slot($this->text_count());
+			$this->parents[] = $live;
+			$this->locals[] = $slot;
+			$live = count($this->locals);
+			$state[] = new generator_text_write($slot, new generator_string_value(null, operation: $value), $live);
+		} else {
+			$slot = $this->word_slots[$id] = new generator_word_slot($this->word_count());
+			$state[] = new generator_word_write($slot, $value);
+		}
 	}
 
 	/**
@@ -747,6 +780,10 @@ final class lowered_generator
 				$this->parents[] = $live;
 				$this->locals[] = $state[] = $drop;
 				$live = count($this->locals);
+			} elseif ($s instanceof ast_foreach_statement && $s->item_call && $s->source_value instanceof ast_name_expression
+				&& isset($this->snapshots[spl_object_id($s->source_value->local_binding())])
+				&& $s->destination === $s->value && $s->conversion === value_conversion::identity) {
+				$this->word_vector_loop($s, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $s->source_value instanceof ast_name_expression && $capture !== null
 				&& $s->source_value->local_binding() === $capture && $this->contract->capture_type === 'vector'
 				&& $s->value::class === ast_produced_binding::class && $s->destination === $s->value

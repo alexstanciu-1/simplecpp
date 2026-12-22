@@ -137,7 +137,10 @@ trait Scalar_Expressions
 			});
 			return $this->function->load($out);
 		}
-		if ($value instanceof ast_collection_position) return $this->locals[spl_object_id($value)];
+		if ($value instanceof ast_collection_position) {
+			$index = $this->locals[spl_object_id($value)];
+			return $index instanceof scalar_place ? $this->function->load($index) : $index;
+		}
 		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call) {
 			$size = $this->value($value->collection_call);
 			return $value instanceof ast_call_expression && $value->cardinality === collection_cardinality::empty

@@ -1235,12 +1235,13 @@ final class Preparation
 		}
 		$roles = Collection_Roles::mask($source_type);
 		$projected = (bool) ($roles & Generic_Capabilities::ELEMENT_ACCESS);
+		$suspended = $function->is_async || generator_type_definition::produces($function);
 		$collection = null;
 		if ($statement->value instanceof ast_writable_element) {
 			$collection = $statement->source_value instanceof ast_name_expression ? $statement->source_value->local_binding() : null;
 			if (!($collection instanceof ast_local_declaration || $collection instanceof ast_parameter_declaration)
 				|| ast_writable_element::origin($collection) !== null || (!($source_type instanceof writable_iteration_type)
-					&& !($roles & Generic_Capabilities::WRITABLE_ITERATION)) || $function->is_async || generator_type_definition::produces($function)) {
+					&& !($roles & Generic_Capabilities::WRITABLE_ITERATION)) || $suspended) {
 				throw new diagnostic($source, $statement->byte_start(), 'Writable foreach requires a named local or parameter of vector or hash type in a synchronous body');
 			}
 			Readonly_Access::require_writable($statement->source_value, $collection);
@@ -1251,8 +1252,9 @@ final class Preparation
 		$statement->traversal(null, null, null);
 		if ($roles & Generic_Capabilities::COLLECTION) {
 			$input = $statement->source_value;
+			$standard = $projected && $source_type instanceof record_type_definition && $source_type->application?->origin->standard_family !== null;
 			if ((!$projected && (!$input instanceof ast_name_expression || !$input->local_binding() || $source->flavor !== flavor::php))
-				|| $function->is_async || generator_type_definition::produces($function)) {
+				|| ($suspended && (!$standard || !$input instanceof ast_name_expression || !$input->local_binding() || $input->type_def() !== $source_type))) {
 				throw new diagnostic($source, $input->byte_start(), 'Static traversal requires a synchronous named PHS collection');
 			}
 			$position = new ast_collection_position($input->start, $input->end);
@@ -1262,6 +1264,13 @@ final class Preparation
 			$limit = $this->collection_call($statement, $input, 'size', []);
 			$item = $this->collection_call($statement, $input, ($roles & Generic_Capabilities::POSITIONAL) ? 'at' : 'value_at', [$position]);
 			$key = ($statement->key || $statement->requires_key || $source->flavor === flavor::python) && ($roles & Generic_Capabilities::MAP) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
+			if (generator_type_definition::produces($function)) {
+				foreach ([$item, $key] as $read) {
+					if ($read && !in_array($read->type_def(), [type_registry::integer(), type_string::instance(), type_bool::instance()], true)) {
+						throw new diagnostic($source, $input->byte_start(), 'Suspended collection traversal requires supported frame values');
+					}
+				}
+			}
 			$statement->traversal($limit, $item, $key);
 		}
 		$python = $source->flavor === flavor::python;
@@ -1276,7 +1285,7 @@ final class Preparation
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
 		if ($type === null && !$segment && !$statement->item_call) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
-		if ($function->is_async || generator_type_definition::produces($function)) {
+		if ($suspended) {
 			$receiver = $statement->source_value;
 			if ($source_type instanceof generator_type_definition) {
 				throw new diagnostic($source, $receiver->byte_start(), 'Nested cursor traversal is deferred');
@@ -1339,7 +1348,7 @@ final class Preparation
 			}
 			try {
 				$completion = $this->sequence($statement->body->statements, $source, $target, $function);
-				if ($projected && $statement->item_call && Iteration_Observation::eligible($statement)) $statement->borrow_read();
+				if ($projected && !$suspended && $statement->item_call && Iteration_Observation::eligible($statement)) $statement->borrow_read();
 			}
 			finally {
 				if ($collection !== null) $this->iterated_collections = $outer_collections;
