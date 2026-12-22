@@ -57,7 +57,7 @@ final class Installed_Sdk
 		if ($optimization) $files[] = 'optimization.json';
 		array_push($files, ...Sdk_Modules::files($modules));
 		if ($encoder && !in_array('scpp/encoder.hpp', $files, true)) $files[] = 'scpp/encoder.hpp';
-		if ($boxed && $collections) foreach (Sdk_Text::BOXED_HEADERS as $header) {
+		if ($boxed && $collections) foreach ([...Sdk_Text::BOXED_HEADERS, ...Sdk_Text::COLLECTION_ALGORITHMS] as $header) {
 			if (!in_array($header, $files, true)) $files[] = $header;
 		}
 		return $files;

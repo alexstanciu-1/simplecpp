@@ -56,6 +56,19 @@ $fd dynamic=(dynamic)$flags->bits;
 $wm mixed=(mixed)$weights;
 $wd dynamic=(dynamic)$weights;
 $envelope mixed=(mixed)$flags;
+$mapMixed mixed=["key"=>1,19=>2];
+$mapDynamic dynamic=["key"=>2,19=>3];
+$filtered=array_filter($mapMixed,fn(mixed $x):bool=>(int)$x===2);
+$mapped=array_map(fn(dynamic $x):dynamic=>$x+1,$mapDynamic);
+if (count($filtered)!==1 || (int)$filtered[19]!==2 || (int)$mapped["key"]!==3) { return 63; }
+$chainMixed=array_map(fn(mixed $x):mixed=>$x+2,array_filter($mapMixed,fn(mixed $x):bool=>(int)$x>1));
+$chainDynamic=array_filter(array_map(fn(dynamic $x):dynamic=>$x+1,$mapDynamic),fn(dynamic $x):bool=>(int)$x===4);
+if (count($chainMixed)!==1 || (int)$chainMixed[19]!==4 || count($chainDynamic)!==1 || (int)$chainDynamic[19]!==4) { return 64; }
+$mappedValues=array_map(fn(int $n):int=>$n+1,$ints);
+if (!in_array(8,$mappedValues,true)) {return 65;}
+$lookup hash<int,int>=[5=>7,11=>12];
+$subset=array_filter($lookup,fn(int $n):bool=>$n===12);
+if (count($subset)!==1 || !in_array(12,$subset)) {return 66;}
 var_dump($flags->bits);
 var_dump($weights);
 var_dump($fm);

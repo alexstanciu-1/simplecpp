@@ -37,9 +37,10 @@ function publish_boxes(string $dir, string $root): array
     $plan['query_builder']['includes'] = ['scpp/mixed.hpp', $plan['carriers_header']];
     \Scpp\Api\renderQueryBuilder($plan, $files);
     Library_Build::write("$dir/http_build_query.cpp", $files['src/http_build_query.cpp']);
-    $files['public/scpp/php/parse_str.hpp'] = file_get_contents("$root/runtime/generated/public/scpp/php/parse_str.hpp");
-    foreach (Sdk_Text::BOXED_HEADERS as $path) {
-        Library_Build::write("$dir/$path", $files["public/$path"]);
+    foreach ([...Sdk_Text::BOXED_HEADERS, ...Sdk_Text::COLLECTION_ALGORITHMS] as $path) {
+        // The metadata generator also provides standalone declarations and generic cursor algorithms.
+        $content = $files["public/$path"] ?? file_get_contents("$root/runtime/generated/public/$path");
+        Library_Build::write("$dir/$path", $content);
     }
     Library_Build::write("$dir/boxed.cpp", $files['src/boxed.cpp']);
     return [

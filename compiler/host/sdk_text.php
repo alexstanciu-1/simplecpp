@@ -10,6 +10,9 @@ final class Sdk_Text
 		'scpp/php/number_format_dynamic.hpp', 'scpp/php/number_format_mixed.hpp', 'scpp/decoder.hpp', 'scpp/cli/mixed_arguments.hpp',
 		'scpp/php/http_build_query.hpp', 'scpp/php/parse_str.hpp',
 	];
+	public const array COLLECTION_ALGORITHMS = [
+		'scpp/collection_map.hpp', 'scpp/collection_filter.hpp', 'scpp/collection_scan.hpp',
+	];
 	public const array HEADERS = [
 		'scpp/php/string.hpp', 'scpp/php/strpos.hpp', 'scpp/php/parse_decimal_int64.hpp',
 		'scpp/cpp/string.hpp', 'scpp/js/string.hpp',
