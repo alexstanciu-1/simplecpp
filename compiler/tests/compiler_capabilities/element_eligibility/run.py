@@ -1,0 +1,94 @@
+"""On-demand G2E gate. Run from the checkout root on dev002.
+
+    python3 -B compiler/tests/compiler_capabilities/element_eligibility/run.py OUT --sanitize
+
+Supply --reuse to share the publications from standard_collections/run.py.
+Use --group identity at the physical qualification checkpoint.
+"""
+import argparse
+from pathlib import Path
+import runpy
+import shutil
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
+GROUPS = ('identity', 'nullable', 'nested', 'managed')
+
+
+def identity_edits(client, source):
+    label = 'identity'
+    _, report, _ = client.check(label, source, label)
+    assert not report['rebuilt'] and not report['native'].get('linked'), report
+    fields = 'public int $id; public string $text;'
+    assert source.count(fields) == 1
+    reordered = source.replace(fields, 'public string $text; public int $id;')
+    client.check(label, reordered, label)
+    client.check('clean', reordered, label)
+    invalid = source.replace(fields, fields + ' public function __destruct() {}')
+    for output in (label, 'clean-invalid'):
+        client.build(output, invalid, error='must satisfy Element')
+    client.check(label, source, label)
+    client.check('recovered-clean', source, label)
+    for container in ('buffer<unique<Token>>', 'vector<unique<Token>>', 'hash<unique<Token>,int>'):
+        client.build('denied', 'struct Token {public int $id;} $v ' + container + ';',
+                     error='must satisfy Element')
+    client.build('denied', 'function no<T>(T $x):void where T:Copyable { $slots buffer<T>; }',
+                 error='must satisfy Element')
+    client.build('denied', 'function misuse<T>(T $x):int {return $x+1;}',
+                 error='Unsupported binary operands')
+    client.build('denied', 'class Ticket {public int $id;} $b buffer<value<Ticket>>; '
+                 '$s=new Ticket(); $b->construct_next($s);', error='construct_next requires')
+    print(client.name, 'layout change, invalidation, recovery and semantic denials passed', flush=True)
+
+
+def exercise(client, groups, symbols, sanitized):
+    for group in groups:
+        source = (HERE / (group + '.phs')).read_text()
+        out, _, paths = client.check(group, source, group)
+        SDK['counts'](out, symbols)
+        if sanitized:
+            client.sanitize(out, paths, sanitized, group)
+        if group == 'identity':
+            identity_edits(client, source)
+        if group == 'managed':
+            client.build('policy', 'function invalid(buffer<int,2,64> &$x):void { '
+                         '$y buffer<buffer<int,2,32>>; $y->construct_next($x); }',
+                         error='construct_next requires')
+        print(client.name, group, 'passed', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--reuse', action='store_true')
+    parser.add_argument('--sanitize', action='store_true')
+    parser.add_argument('--group', choices=GROUPS, action='append')
+    parser.add_argument('--provider', choices=SDK['TARGETS'])
+    parser.add_argument('--client', choices=SDK['TARGETS'])
+    args = parser.parse_args()
+    work = args.out.resolve()
+    work.mkdir(parents=True, exist_ok=args.reuse)
+    trial = Path(tempfile.mkdtemp(dir=work))
+    print('G2E client', trial, flush=True)
+    consumer = trial / 'consumer'
+    shutil.copytree('compiler', consumer / 'compiler', ignore=shutil.ignore_patterns('tests', 'examples', 'docs'))
+    for src in ('tools/layout_probe', 'tools/api_generator/php'):
+        shutil.copytree(src, consumer / src)
+    (consumer / 'app').mkdir()
+    for mode in ([args.provider] if args.provider else SDK['TARGETS']):
+        published = SDK['package'](work, mode, False, args.reuse)
+        pkg = trial / 'installed' / published.name
+        shutil.copytree(published, pkg)
+        assert not list(pkg.rglob('*.phs'))
+        symbols = SDK['archive_symbols'](pkg)
+        sanitized = SDK['package'](work, mode, True, args.reuse) if args.sanitize else None
+        base = trial / mode
+        base.mkdir()
+        for target in ([args.client] if args.client else SDK['TARGETS']):
+            client = SDK['Client'](base, consumer, pkg, target)
+            exercise(client, args.group or GROUPS, symbols, sanitized)
+
+
+if __name__ == '__main__':
+    main()

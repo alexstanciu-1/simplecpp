@@ -1,0 +1,47 @@
+// A null slot is initialized, unlike unused capacity. Keep its distinction after erase.
+struct Entry { public int $id; public string $text; }
+$record Entry;
+$record->id=44;
+$record->text="managed payload that outlives its original storage";
+$some ?Entry=$record;
+$none ?Entry=null;
+$raw buffer<?Entry>;
+$raw->grow_to(2);
+$raw->construct_next($none);
+$raw->construct_next($some);
+$raw->grow_to(7);
+$raw->replace_initialized(0,$some);
+$raw->replace_initialized(1,$none);
+$raw->copy_from(2,$raw,0,2);
+$raw->erase(0);
+$raw->compact(0);
+$absent=$raw->read_initialized(0);
+$present=$raw->read_initialized(1);
+if (isset($absent) || !isset($present) || $raw->initialized_count()!==3) {return 1;}
+$list vector<?Entry> = [];
+$list[]=$some;
+$list[]=$none;
+$list[0]=$none;
+$list[1]=$present;
+$map hash<?Entry,int> = [];
+$map[1]=$none;
+$map[2]=$some;
+$map[3]=$none;
+$some=null;
+$present=null;
+$record->text="changed";
+$raw->reset();
+if (!$map->has(1) || isset($map[1]) || !isset($map[2])) {return 2;}
+if (!$map->remove(1)) {return 3;}
+$a=$list[0];
+$b=$list[1];
+$c=$map[2];
+$d=$map[3];
+$map->clear();
+$list->clear();
+if (isset($a) || !isset($b) || !isset($c) || isset($d)) {return 4;}
+$left Entry=$b;
+$right Entry=$c;
+if ($left->id!==44 || $left->text!=="managed payload that outlives its original storage") {return 5;}
+if ($right->id!==44 || $right->text!==$left->text) {return 6;}
+echo "nullable";

@@ -1,0 +1,38 @@
+// The child is consumed as an independent value and keeps its own storage.
+$row buffer<int>;
+$row->grow_to(1);
+$row->construct_next(71);
+$outer buffer<buffer<int>>;
+$outer->grow_to(2);
+$outer->construct_next($row);
+$row->replace_initialized(0,82);
+$outer->construct_next($row);
+$outer->grow_to(7);
+$outer->copy_from(2,$outer,0,2);
+$outer->erase(0);
+$outer->compact(0);
+$first=$outer->read_initialized(0);
+$second=$outer->read_initialized(1);
+if ($first->read_initialized(0)!==82 || $second->read_initialized(0)!==71) {return 1;}
+$outer->replace_initialized(1,$row);
+$outer->reset();
+$row->reset();
+$list vector<buffer<int>> = [];
+$list[]=$first;
+$list[]=$second;
+$list->reserve(40);
+$list->compact();
+$list[0]=$second;
+$map hash<buffer<int>,int> = [];
+$map[1]=$first;
+$map[2]=$second;
+$map[2]=$first;
+$first->reset();
+$second->reset();
+if (!$list->remove(0) || !$map->remove(1)) {return 2;}
+$a=$list[0];
+$b=$map[2];
+$list->clear();
+$map->clear();
+if ($a->read_initialized(0)!==71 || $b->read_initialized(0)!==82) {return 3;}
+echo "nested";

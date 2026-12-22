@@ -1,0 +1,38 @@
+// Copy both modes of one child. Relocate a live prefix containing both.
+$child buffer<string,2,64>;
+$child->construct_next("inline slot holding a long managed string");
+$rows buffer<buffer<string,2,64>,2>;
+$rows->construct_next($child);
+$child->grow_to(8);
+$child->construct_next("next");
+$child->construct_next("third");
+$rows->construct_next($child);
+$rows->grow_to(8);
+$child->replace_initialized(0,"changed");
+$short=$rows->read_initialized(0);
+$long=$rows->read_initialized(1);
+$rows->erase(0);
+$rows->compact(0);
+$rows->reset();
+$child->reset();
+if ($short->initialized_count()!==1 || $long->initialized_count()!==3) {return 1;}
+if ($short->read_initialized(0)!=="inline slot holding a long managed string") {return 2;}
+$list vector<buffer<string,2,64>> = [];
+$list[]=$short;
+$list[]=$long;
+$map hash<buffer<string,2,64>,int> = [];
+$map[1]=$short;
+$map[2]=$long;
+$map[1]=$long;
+$list[0]=$long;
+$short->reset();
+$long->reset();
+if (!$map->remove(1) || !$list->remove(1)) {return 3;}
+$a=$list[0];
+$b=$map[2];
+$map->clear();
+$list->clear();
+if ($a->read_initialized(2)!=="third" || $b->read_initialized(0)!=="inline slot holding a long managed string") {return 4;}
+$a->reset();
+if ($a->capacity()!==2 || $b->initialized_count()!==3) {return 5;}
+echo "managed";
