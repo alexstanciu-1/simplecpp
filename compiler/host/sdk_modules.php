@@ -12,6 +12,16 @@ final class Sdk_Modules
 		if (!$keys || !preg_match('/^[a-z][a-z0-9_]*$/D', $alias)) throw new \RuntimeException('Invalid SDK module name or profile');
 		$bindings = [];
 		foreach ($keys as $key) {
+			if (is_string($key) && str_starts_with($key, 'type:')) {
+				$name = substr($key, 5);
+				$type = type_registry::resolve($name);
+				if ($type?->scalar_kind() !== value_kind::integer || $type->name !== $name
+					|| type_registry::required_module($name) !== "runtime-$alias") {
+					throw new \RuntimeException("Incompatible SDK integer declaration for $alias");
+				}
+				$bindings[$key] = ['type'=>$name, 'value_bits'=>$type->integer_value_bits(), 'signed'=>$type->integer_is_signed()];
+				continue;
+			}
 			$binding = is_string($key) ? runtime_functions::resolve($key) : null;
 			if (!$binding instanceof runtime_function || $binding->required_module !== "runtime-$alias" || $binding->receiver_method) {
 				throw new \RuntimeException("Incompatible SDK module binding for $alias");
@@ -32,7 +42,7 @@ final class Sdk_Modules
 			$files[] = "$alias.module.json";
 			$files[] = "modules/$alias/provider.a";
 			foreach ($profile as $key => $signature) {
-				if (!self::projected($key)) $files[] = $signature['header'];
+				if (isset($signature['header']) && !self::projected($key)) $files[] = $signature['header'];
 			}
 		}
 		return array_values(array_unique($files));

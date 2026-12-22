@@ -26,7 +26,7 @@ $work = "$output/work";
 $dir = "$work/library-$mode";
 $flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
     "-I$dir", '-I' . __DIR__, "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
-    "-I$root/runtime/generated/public", "-I$root/runtime/src"];
+    "-I$root/runtime/generated/public", "-I$root/runtime/src", "-I$root/runtime/src/sequence"];
 if (getenv('SANITIZE') === '1') array_push($flags, '-fsanitize=address,undefined', '-fno-sanitize-recover=all');
 $config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=>$flags]);
 $builder = new Library_Build($config, $facts, $work, $mode === 'llvm');
@@ -84,7 +84,8 @@ $report = $builder->publish($session, $work, $output,
 $contract = $report['interface'];
 require_once __DIR__ . '/modules.php';
 $bridges = [];
-$modules = $collections ? publish_modules($builder, $dir, $root, $bridges) : [];
+require_once __DIR__ . '/generated_modules.php';
+$modules = $collections ? publish_modules($builder, $dir, $root, $bridges) + publish_generated_modules($builder, $dir, $root) : [];
 Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest($modules), JSON_THROW_ON_ERROR));
 $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'

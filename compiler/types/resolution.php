@@ -430,7 +430,7 @@ final class Type_Resolution
 				return $record?->generic_arguments[$syntax->name] ?? null;
 			}
 			$module = type_registry::required_module($family);
-			if ($type !== null && $module !== null && !$syntax->root()->type_availability->allows($module)) {
+			if ($type !== null && $module !== null && !$syntax->root()->type_availability->allows_type($module, $type->name)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type ' . $family . ' requires module ' . $module);
 			}
 			return $type;

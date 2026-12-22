@@ -59,7 +59,7 @@ final class Import_Preparation
 				};
 				if (!$runtime) continue;
 				if ($kind === 'class' && ($module = type_registry::required_module($import->target)) !== null
-					&& !$file->type_availability->allows($module)) {
+					&& !$file->type_availability->allows_type($module, $import->target)) {
 					return 'Type ' . $import->target . ' requires module ' . $module;
 				}
 			}

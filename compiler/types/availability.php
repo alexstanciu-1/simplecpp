@@ -33,6 +33,8 @@ final class type_availability
 
 	/** @var array<string,array<string,array>> Activated SDK subsets, indexed by native symbol. */
 	private array $partial_modules = [];
+	/** @var array<string,array<string,true>> Canonical names explicitly supplied by a partial module. */
+	private array $partial_types = [];
 
 	/** CONSTRUCTOR */
 	/** @param string[] $modules */
@@ -95,12 +97,21 @@ final class type_availability
 		return $copy;
 	}
 
-	/** @param array<string,array> $profile Validated leaves, with no implicit type or constant grants. */
+	/** @param array<string,array> $profile Validated declarations, with no implicit type or constant grants. */
 	public function bind_partial_module(string $name, array $profile): void
 	{
 		if (!$this->allows($name) || !$profile) throw new \LogicException('Expected an activated SDK module');
-		foreach ($profile as $signature) $this->partial_modules[$name][$signature['symbol']] = $signature;
+		$this->partial_modules[$name] = [];
+		foreach ($profile as $signature) {
+			if (isset($signature['type'])) $this->partial_types[$name][$signature['type']] = true;
+			else $this->partial_modules[$name][$signature['symbol']] = $signature;
+		}
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $name, $profile], JSON_THROW_ON_ERROR));
+	}
+
+	public function allows_type(string $module, string $name): bool
+	{
+		return $this->allows($module) || isset($this->partial_types[$module][$name]);
 	}
 
 	public function allows_call(published_runtime_call|inferred_runtime_factory $call): bool

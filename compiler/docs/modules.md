@@ -132,7 +132,12 @@ and result. A subset grants no other functions, constants or resource types.
 With filesystem enabled, the collections SDK currently includes path predicates,
 lexical basename and dirname, mkdir, rmdir, touch, copy, rename, remove and PHP
 unlink. Enabling process also publishes both RSS queries, including their
-omitted and explicit boolean argument forms. Run the cross-backend package test with
+omitted and explicit boolean argument forms. The optional numeric module pins
+the generated integer declarations by name, value bits and signedness. The
+stable unsigned hash is an independently qualified function. Activating numeric
+leaves existing uint64 transport and operator restrictions intact.
+
+Run the cross-backend package test with
 `python3 compiler/tests/compiler_capabilities/standard_collections/modules.py OUT --sanitize`.
 The bundled runtime and existing SDK generations keep their own declarations.
 

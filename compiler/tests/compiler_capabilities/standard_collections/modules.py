@@ -13,6 +13,16 @@ import tempfile
 from run import Client, ROOT, TARGETS, execute, package
 
 FS = ('filesystem',)
+NUMBERS = '''
+$a int8 = -8;
+$b int16 = -32768;
+$c uint16 = 65535;
+$d int32 = 123456;
+$e uint32 = 4294967295;
+$f uint64 = stable_hash_string_u64("abc");
+echo $a, " ", $b, " ", $c, " ", $d, " ", $e, " ", $f;
+'''
+NUMERIC_OUTPUT = '-8 -32768 65535 123456 4294967295 16654208175385433931'
 SOURCE = r'''
 function names(string $path): result<vector<string>> {
     return fs_scan($path);
@@ -91,7 +101,15 @@ def exercise(client, sanitized):
     out, _, links = check('module')
     if sanitized:
         client.sanitize(out, links, sanitized, 'def')
-    if 'process' in json.loads((client.pkg / 'interface.json').read_text())['modules']:
+    profiles = json.loads((client.pkg / 'interface.json').read_text())['modules']
+    if 'numeric' in profiles:
+        client.build('numbers', NUMBERS, modules=FS, error='requires module runtime-numeric')
+        out, _, links = client.build('numbers', NUMBERS, modules=('numeric',))
+        assert client.pkg / 'modules/numeric/provider.a' in links and archive not in links
+        execute(out / 'bin/program', NUMERIC_OUTPUT)
+        if sanitized:
+            client.sanitize(out, links, sanitized, NUMERIC_OUTPUT)
+    if 'process' in profiles:
         memory = ('if (memory_get_usage() <= 0 || memory_get_peak_usage(true) <= 0 || '
                   'memory_get_usage(false) <= 0 || memory_get_peak_usage() <= 0) { return 7; }')
         client.build('memory', memory, modules=FS, error='requires module runtime-process')
