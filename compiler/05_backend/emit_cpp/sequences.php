@@ -79,7 +79,11 @@ trait Cpp_Sequences
 		if (in_array($s->element, lowered_layout::APPLICATION_HASH_MEMBERS, true)) $this->uses_application_hashes = true;
 		if ($s instanceof lowered_sequence_assignment && $s->destination->buffer !== null) {
 			$src = $s->source->name;
-			if ($s->mode === sequence_assignment::move) $src = "static_cast<decltype($src)&&>($src)";
+			if ($s->mode === sequence_assignment::move) {
+				// Value parameters can themselves be C++ references. Strip that reference before moving.
+				$this->module_headers['utility'] = "#include <utility>\n";
+				$src = "std::move($src)";
+			}
 			return "    {$s->destination->name} = $src;\n";
 		}
 		if ($s instanceof lowered_sequence_op && $s->container->buffer !== null) {

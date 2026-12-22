@@ -237,9 +237,9 @@ trait Lowered_Records
 				$values[$field->short_name] = $value;
 			} elseif ($storage === 'vector_bool_t' || isset(lowered_layout::NATIVE_FIELDS[$storage])) {
 				$values[$field->short_name] = $this->native_snapshot($field_type, $argument, $construction->conversion($i));
-			} elseif ($field_type instanceof vector_type_definition) {
+			} elseif ($field_type instanceof dense_storage_type) {
 				if ($storage !== 'sequence' || $construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
-				$values[$field->short_name] = $this->sequence_snapshot($field_type, $argument);
+				$values[$field->short_name] = $this->owned_sequence_value($field_type, $argument);
 			} elseif ($field_type instanceof nullable_record_type_definition) {
 				$values[$field->short_name] = $this->optional_record_argument($field_type, $argument, $construction->conversion($i));
 			} elseif ($field->type_def() === type_string::instance()) {

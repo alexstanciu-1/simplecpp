@@ -53,6 +53,7 @@ final class Scalar_Function_Lowering
 	private scalar_function $function;
 	private ?Destination_Plan $destination = null;
 	private ?type_definition $native_return_storage = null;
+	private ?dense_storage_type $sequence_return_storage = null;
 	private ?type_definition $word_result = null;
 	private ?scalar_place $receiver = null;
 	private ?scalar_place $receiver_control = null;
@@ -136,6 +137,7 @@ final class Scalar_Function_Lowering
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
 		$this->native_return_storage = $this->function->signature->native_result_storage;
 		$result = $fn->return_type_def();
+		$this->sequence_return_storage = $result instanceof dense_storage_type ? $result : null;
 		if ($signature?->shared && !$signature->shared->fixed_result && !$signature->shared->optional
 			&& $result instanceof generic_parameter_type && $result->promises(Generic_Capabilities::ELEMENT)
 			&& !$this->integer_element && $body instanceof ast_function_body) {
@@ -805,7 +807,7 @@ final class Scalar_Function_Lowering
 				if ($place instanceof scalar_place && $place->type === 'sequence' && $statement->operator === null && $statement->conversion() === value_conversion::identity) {
 					$this->scoped(function () use ($statement, $place) {
 						$type = $statement->local_def()->type_def();
-						$value = $this->sequence_snapshot($type, $statement->value);
+						$value = $this->owned_sequence_value($type, $statement->value, immediate: true);
 						$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $place, $value);
 					});
 					continue;

@@ -145,6 +145,9 @@ if (($argv[4] ?? '') === '--slots' || ($argv[4] ?? '') === '--buffers') {
 		$types = $buffers ? ['byte','int','buffer<int>','string','missing','buffer<string>','int','int']
 			: ['byte','int','int8','float','bool','Wide','Small','Wide','missing','Wide','byte'];
 		if ($compact) $types = ["byte","int","string","missing","string","byte","byte","byte","byte","byte,0,64","byte,0,32","byte,0,64","byte,23,64","byte,4,32","byte,128,64","byte"];
+		// Hold the producer fixed while the consumer alternates copying and consuming its argument.
+		$moveStep = count($types) + 1;
+		if ($compact) array_push($types, 'byte,23,64', 'byte,23,64', 'byte,23,64');
 		foreach ($types as $i=>$type) {
 			if ($compact) putenv("SCPP_COMPACT_BUFFER=" . ($i === 6 ? "0" : "1"));
 			$enum=in_array($type,['Wide','Small','missing'],true);
@@ -156,7 +159,8 @@ if (($argv[4] ?? '') === '--slots' || ($argv[4] ?? '') === '--buffers') {
 			$main=$decl.'class Holder {public '.$t.' $x='.$start.';} $p=new Holder();$next '.$t.'='.$next.';$r=exchange($p->x,$next);if($r!==$next){return 1;}return 0;';
 			if ($buffers) {
 				$t = $type === 'missing' ? 'buffer<int>' : "buffer<$type>";
-				$main = '$a '.$t.'; $b '.$t.'; $result=exchange($a,$b); return $result->initialized_count();';
+				$argument = $i === $moveStep ? 'move($b)' : '$b';
+				$main = '$a '.$t.'; $b '.$t.'; $result=exchange($a,'.$argument.'); return $result->initialized_count();';
 			}
 			$apiText=$type==='missing'?'':str_replace('TYPE',$t,$source);
 			foreach (['main.phs'=>$main,$api=>$apiText] as $name=>$content) {

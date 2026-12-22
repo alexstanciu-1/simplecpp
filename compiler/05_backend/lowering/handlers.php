@@ -89,13 +89,8 @@ trait Lowered_Handlers
 			++$this->next_guard;
 			return $slot;
 		}
-		if (($element = $this->function->signature->sequence_element) !== null) {
-			$slot = $this->function->place('sequence');
-			$this->function->instructions[] = new lowered_sequence_op(sequence_action::initialize, $element, null, $slot, managed_element: $element !== 'shared');
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
-			++$this->next_guard;
-			return $slot;
-		}
+		if ($this->function->signature->sequence_element !== null)
+			return $this->empty_sequence_slot($this->sequence_return_storage);
 		if ($this->function->signature->async && $this->function->signature->record_result)
 			return $this->record_layout_slot($this->function->layouts[$type]);
 		if ($this->function->signature->boxed_result()) {
@@ -157,8 +152,12 @@ trait Lowered_Handlers
 		}
 		if ($kind === scalar_return::string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $frame->saved, $value);
 		elseif ($kind === scalar_return::owner) $this->function->instructions[] = new lowered_owner_write($frame->saved, $value->type === 'unique' ? owner_opcode::take : owner_opcode::retain, $value, null, false);
-		elseif ($kind === scalar_return::result && ($element = $this->function->signature->sequence_element) !== null) {
-			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $element, $frame->saved, $value);
+		elseif (($kind === scalar_return::result || $kind === scalar_return::sequence_transfer)
+			&& ($element = $this->function->signature->sequence_element) !== null) {
+			$mode = $kind === scalar_return::sequence_transfer ? sequence_assignment::move : sequence_assignment::copy;
+			$this->function->instructions[] = new lowered_sequence_assignment($mode, $element, $frame->saved, $value);
+			// All incoming branches now own the saved slot, regardless of how it was acquired.
+			$kind = scalar_return::sequence_transfer;
 		}
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
@@ -188,7 +187,7 @@ trait Lowered_Handlers
 		foreach ($frame->pending_drops as $live) $this->function->store($live, 0);
 		$this->route_return($frame->return_kind, match ($frame->return_kind) {
 			scalar_return::absent => 0,
-			scalar_return::owner, scalar_return::string, scalar_return::result => $frame->saved,
+			scalar_return::owner, scalar_return::string, scalar_return::result, scalar_return::sequence_transfer => $frame->saved,
 			default => $this->function->load($frame->saved),
 		});
 	}

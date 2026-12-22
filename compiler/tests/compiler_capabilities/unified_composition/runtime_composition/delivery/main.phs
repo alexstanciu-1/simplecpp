@@ -1,0 +1,38 @@
+function verify():int {
+    if (transfer_self(1)!==64 || branch(true)!==64 || branch(false)!==64) { return 10; }
+    $fresh=fresh_return(1);
+    if ($fresh->capacity()!==64) { return 11; }
+    $src=make_items(1);
+    $package Package = {data: move($src)};
+    if ($package->data->capacity()!==64) { return 12; }
+    $dst buffer<int,4,32>;
+    $dst->grow_to(128);
+    $dst->construct_next(71);
+    if (replace_failure($dst)!==1 || $dst->capacity()!==128 || $dst->read_initialized(0)!==71) { return 13; }
+    if (managed_transfer(1)!==0 || managed_transfer(64)!==0) { return 14; }
+    if (deliver($dst,0)!==0 || deliver($dst,64)!==0 || deliver($dst,1)!==0) { return 1; }
+    $dst->construct_next(75);
+    $copy=$dst;
+    $dst->replace_initialized(0,91);
+    if ($copy->read_initialized(0)!==0) { return 2; }
+    $dst=make_items(1);
+    if ($dst->capacity()!==64) { return 3; }
+    $holder Holder;
+    $holder->items=move($dst);
+    if ($holder->items->capacity()!==64) { return 4; }
+    $calls=0;
+    $saved=finish($calls);
+    if ($calls!==1 || check_capacity(move($saved))!==64) { return 5; }
+    $x=make_items(1); $y=pass_owner<buffer<int,4,32>>(move($x)); if ($y->capacity()!==64) { return 9; }
+    $a=make_items(1);
+    if (generic_size<int>(move($a))!==64) { return 6; }
+    $text buffer<string,4,32>;
+    $text->grow_to(64);
+    $text->construct_next("managed payload outside inline storage");
+    $caught=0;
+    try { $unused=consume(move($text),fail($calls)); }
+    catch (Exception $e) { ++$caught; }
+    if ($caught!==1 || $calls!==2) { return 7; }
+    return 0;
+}
+return verify();

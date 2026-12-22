@@ -11,6 +11,7 @@ namespace scpp_scalar {
 extern "C" {
 #endif
 void fn_fill(B&,int64_t);
+void fn_deliver_owner(B&,B&);
 void fn_transfer(B&,const B&,int64_t);
 void fn_combined(B&,const B&,int64_t);
 void fn_shift(B&,int64_t);
@@ -50,7 +51,7 @@ int main() {
         check(src,n);
         int64_t sum=0;
         for(int i=0;i<n;++i) sum+=uint8_t(i);
-        measure(rounds,[&]{fn_fill(dst,n);return 0;},0,2*(n>23));
+        measure(rounds,[&]{fn_fill(dst,n);return 0;},0,FILL_ALLOCS*(n>23));
         check(dst,n);
         measure(rounds,[&]{return fn_scan(src);},sum,0);
         measure(rounds,[&]{return fn_terminated(n);},sum,n>=23);
@@ -67,5 +68,15 @@ int main() {
         fn_shift(dst,n);
         check(dst,n,1);
         measure(rounds,[&]{fn_shift(dst,n);return 0;},0,0);
+        // The driver supplies an isolated by-value slot. Two transfers restore the input.
+        B other;
+        auto original=src.ref().view().data;
+        measure(rounds,[&]{fn_deliver_owner(other,src);fn_deliver_owner(src,other);return 0;},
+                0,2*(FILL_ALLOCS-1)*(n>23));
+        check(src,n);
+        if (FILL_ALLOCS==1) {
+            assert(other.ref().view().live==0);
+            assert(src.ref().view().data==original);
+        }
     }
 }

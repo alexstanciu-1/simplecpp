@@ -310,7 +310,7 @@ trait Lowered_Sequences
 				$this->initialize_vector($item, $value);
 				return $item;
 			}
-			if ($kind === vector_storage_kind::sequence) return $this->sequence_snapshot($type, $value);
+			if ($kind === vector_storage_kind::sequence) return $this->owned_sequence_value($type, $value);
 			$item = $this->opaque_slot($type);
 			$this->write_native_value($item, $type, $value, $conversion);
 			return $item;
@@ -836,14 +836,36 @@ trait Lowered_Sequences
 		$this->locals[spl_object_id($local)] = $this->owned_sequence_value($local->type_def(), $local->initializer);
 	}
 
-	/** Use a by-value result slot directly. Snapshot inputs that could still belong to another binding. */
-	private function owned_sequence_value(dense_storage_type $type, ast_expression $src): scalar_place
+	/** A live empty destination can receive a transfer or be dropped on any intervening exit. */
+	private function empty_sequence_slot(dense_storage_type $type): scalar_place
+	{
+		$slot = $this->function->place('sequence');
+		$this->sequence_op(sequence_action::initialize, $type, $slot);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+		++$this->next_guard;
+		return $slot;
+	}
+
+	/** An owned call result already has a guarded slot. Borrowed calls still need a snapshot. */
+	private static function fresh_sequence(dense_storage_type $type, ast_expression $src): bool
 	{
 		$direct = $src instanceof ast_call_expression && $src->has_direct_signature() && $src->reference_origin() === null;
-		if (($direct || $src instanceof ast_await_expression)
-			&& self::sequence_result_element($type, $direct && $src->runtime_binding() === null)) {
-			return $this->sequence_source($src);
+		return ($direct || $src instanceof ast_await_expression)
+			&& self::sequence_result_element($type, $direct && $src->runtime_binding() === null);
+	}
+
+	/** Secure a consumed value at its evaluation point, before another argument can throw.
+	 * An immediate replacement can take directly from the source with no intervening effects. */
+	private function owned_sequence_value(dense_storage_type $type, ast_expression $src, bool $immediate = false): scalar_place
+	{
+		if ($type instanceof buffer_type_definition && ($moved = self::moved_source($src)) !== null) {
+			$source = $this->reference($moved);
+			if ($immediate) return $source;
+			$slot = $this->empty_sequence_slot($type);
+			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $slot, $source);
+			return $slot;
 		}
+		if (self::fresh_sequence($type, $src)) return $this->sequence_source($src);
 		return $this->sequence_snapshot($type, $src);
 	}
 
@@ -851,10 +873,7 @@ trait Lowered_Sequences
 	private function sequence_snapshot(dense_storage_type $type, ast_expression $src): scalar_place
 	{
 		if ($src instanceof ast_ternary_expression && $src->when_true !== null && $src->type_def() === $type) {
-			$slot = $this->function->place('sequence');
-			$this->sequence_op(sequence_action::initialize, $type, $slot);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
-			++$this->next_guard;
+			$slot = $this->empty_sequence_slot($type);
 			$element = $this->sequence_type($type);
 			$this->write_vector_conditional($src, function (ast_expression $arm) use ($type, $slot, $element) {
 				$selected = $this->owned_sequence_value($type, $arm);
@@ -863,10 +882,7 @@ trait Lowered_Sequences
 			return $slot;
 		}
 		if (self::owner_optional($src->type_def()) === 'optional_sequence') {
-			$slot = $this->function->place('sequence');
-			$this->sequence_op(sequence_action::initialize, $type, $slot);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
-			++$this->next_guard;
+			$slot = $this->empty_sequence_slot($type);
 			$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$slot, $this->optional_operand($src, 'optional_sequence', value_conversion::identity)]));
 			return $slot;
 		}

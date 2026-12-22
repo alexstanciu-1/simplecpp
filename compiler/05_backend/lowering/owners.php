@@ -182,7 +182,7 @@ trait Lowered_Owners
 		if ($type instanceof dense_storage_type && ($type instanceof buffer_type_definition || self::nested_sequence($type) || Lowered_Declarations::sequence_handle($type->element_type) !== null
 			|| $type->element_type instanceof record_type_definition || self::native_integer_hash($type->element_type) === builtin_drop::hash_string)) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
-				$value = $statement->transfer ? $this->reference($statement->value) : $this->sequence_snapshot($type, $statement->value);
+				$value = $statement->transfer ? $this->reference($statement->value) : $this->owned_sequence_value($type, $statement->value);
 				$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $destination(), $value);
 			});
 			return;

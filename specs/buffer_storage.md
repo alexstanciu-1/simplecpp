@@ -8,7 +8,9 @@ N is an exact count of inline element slots. Positive N requires descriptor-free
 
 A buffer owns a dense live prefix of contiguous, correctly aligned slots. Empty construction makes no heap allocation and does not construct T. The compiler provides the storage operations independently of imported generic publications. The name `Buffer` remains available to authored declarations. No default constructor, comparison or key operation on T is implied. Confinement propagates through the owner.
 
-Copies own independent storage for the live prefix and use each element's ordinary copy semantics. Capacity after copy is unspecified. A moved-from buffer is empty. Dropping the owner destroys exactly its live elements and releases the allocation. A buffer with a complete physical provider is itself eligible as an Element. Child lifetime evidence must remain valid after return, transfer and suspension.
+Copies own independent storage for the live prefix and use each element's ordinary copy semantics. Capacity after copy is unspecified. An explicit buffer move preserves the exact capacity and initialized prefix, including an empty or short prefix in a previously grown allocation. This applies to initialization, replacement, by-value arguments and returns. Transfer heap ownership directly and relocate live inline elements into the receiving owner. Self-replacement preserves the owner. A moved-from slot is empty and safe to destroy. The ordinary [move rules](metaprogramming_contract.md#L282) govern when the source binding becomes available again.
+
+Evaluate and secure each argument in source order. If a later argument fails, clean up all acquired owners exactly once. Acquire a replacement before releasing the old destination. Dropping the owner destroys exactly its live elements and releases the allocation. A buffer with a complete physical provider is itself eligible as an Element. Child lifetime evidence must remain valid after return, transfer and suspension.
 
 | Method | Result and effects |
 |---|---|

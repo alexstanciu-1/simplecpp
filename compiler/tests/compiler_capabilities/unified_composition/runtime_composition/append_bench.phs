@@ -21,3 +21,6 @@ function shift(buffer<byte,23,64> &$dst,int $n):void {
 function reserve_only(buffer<byte,23,64> &$dst,int $n):void {
     $dst->grow_to($n);
 }
+function deliver_owner(buffer<byte,23,64> &$dst,buffer<byte,23,64> $src):void {
+    $dst=move($src);
+}

@@ -294,7 +294,8 @@ owner must be transferred explicitly. A compiler may privately transfer an
 already legal copy when no observation, failure, borrow or cleanup can tell
 the difference. An explicit move consumes the source even when the physical
 implementation uses a snapshot. A native copy may implement delivery only
-when it preserves the source contract, including destruction effects.
+when it preserves the source contract, including destruction effects and
+[reserved capacity on explicit buffer moves](buffer_storage.md).
 
 For an ordinary value, move requires an initialized writable owned local or
 by-value parameter. References, borrowed views, fields, indexed slots, globals

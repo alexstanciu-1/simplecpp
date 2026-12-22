@@ -164,6 +164,15 @@ trait Lowered_Returns
 		if (($element = $this->function->signature->sequence_element) !== null) {
 			$source = $statement->value;
 			$type = $source->type_def();
+			if ($type instanceof buffer_type_definition && (self::moved_source($source) || self::fresh_sequence($type, $source))) {
+				// Value parameters are represented by references in C++. Give them a real local
+				// before returning so both backends transfer the acquired owner.
+				$moved = self::moved_source($source);
+				$local = $moved instanceof ast_name_expression && $moved->local_binding() instanceof ast_local_declaration;
+				$this->function->return_value = $this->owned_sequence_value($type, $source, immediate: $local);
+				$this->function->return_kind = scalar_return::sequence_transfer;
+				return;
+			}
 			if (($statement->conversion() & value_conversion::EXTRACT) && self::owner_optional($type) === 'optional_sequence') {
 				$slot = $this->sequence_snapshot($type->payload_type, $source);
 			} else $slot = $source instanceof ast_collection_expression

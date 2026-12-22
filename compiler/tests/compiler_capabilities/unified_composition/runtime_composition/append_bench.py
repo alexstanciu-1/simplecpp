@@ -26,7 +26,8 @@ for label,checkout in checkouts.items():
                    '-o',root/(label+'.bc.o')])
 for backend in ['cpp','llvm']:
     for label in checkouts:
-        run(cc+['-I'+str(checkouts[label]/'compiler/05_backend/native')] + (['-DCPP'] if backend=='cpp' else [])
+        allocations = 2 if label == 'before' else 1
+        run(cc+['-DFILL_ALLOCS='+str(allocations),'-I'+str(checkouts[label]/'compiler/05_backend/native')] + (['-DCPP'] if backend=='cpp' else [])
             + ['-c',qa/'append_bench.cpp','-o',root/(label+'-'+backend+'.o')])
         keys.append(label+'-'+backend)
         if '--thin' in sys.argv:
@@ -63,7 +64,7 @@ times = measure(keys,lambda key,i:list(map(float,run(['taskset','-c','6',root/ke
 with (root/'results.csv').open('w') as stream:
     writer = csv.writer(stream,lineterminator='\n')
     columns = [f'{n}_{metric}' for n in (0,1,21,22,23,24,256,4096)
-               for metric in ('fill','scan','terminated','fit','fresh','shift')]
+               for metric in ('fill','scan','terminated','fit','fresh','shift','round_trip')]
     writer.writerow('case php_ms backend_ms native_ms emitted prelink_ir stripped small'.split()+columns)
     for key in keys:
         writer.writerow([key,*builds[key],*times[key]])

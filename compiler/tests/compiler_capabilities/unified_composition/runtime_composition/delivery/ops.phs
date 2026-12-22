@@ -1,0 +1,71 @@
+struct Holder { public buffer<int,4,32> $items; }
+
+function make_items(int $n):buffer<int,4,32> {
+    $b buffer<int,4,32>;
+    $b->grow_to(64);
+    for ($i=0;$i<$n;++$i) { $b->construct_next($i); }
+    return move($b);
+}
+function relay(buffer<int,4,32> $b):buffer<int,4,32> {
+    if ($b->capacity()>4) { return move($b); }
+    return move($b);
+}
+function finish(int &$calls):buffer<int,4,32> {
+    $b=make_items(1);
+    try { return move($b); } finally { ++$calls; }
+}
+function check_capacity(buffer<int,4,32> $b):int { return $b->capacity(); }
+function consume(buffer<string,4,32> $b,int $other):int { return $b->capacity()+$other; }
+function fail(int &$calls):int { ++$calls; throw new Exception("later"); }
+function generic_size<T>(buffer<T,4,32> $b):int { return $b->capacity(); }
+
+function deliver(buffer<int,4,32> &$out,int $n):int {
+    $source=make_items($n);
+    $local=move($source);
+    if ($local->capacity()!==64) { return 1; }
+    $source=relay(move($local));
+    if ($source->capacity()!==64) { return 2; }
+    $out=move($source);
+    if ($out->capacity()!==64 || $out->initialized_count()!==$n) { return 3; }
+    for ($i=0;$i<$n;++$i) {
+        if ($out->read_initialized($i)!==$i) { return 4; }
+    }
+    return 0;
+}
+function pass_owner<T>(T $b):T where T: Movable { return move($b); }
+function transfer_self(int $n):int {
+    $b=make_items($n);
+    $b=move($b);
+    return $b->capacity();
+}
+function branch(bool $pick):int {
+    $b=make_items(1);
+    $c=make_items(1);
+    $out=$pick ? move($b) : move($c);
+    return $out->capacity();
+}
+function fresh_return(int $n):buffer<int,4,32> { return make_items($n); }
+data struct Package { public buffer<int,4,32> $data; }
+function managed_transfer(int $capacity):int {
+    $b buffer<string,4,32>;
+    $b->grow_to($capacity);
+    $b->construct_next("first managed value longer than inline storage");
+    $dst buffer<string,4,32>;
+    $dst->grow_to(8);
+    $dst->construct_next("old destination must release exactly once");
+    $old=$b->capacity();
+    $dst=move($b);
+    if ($dst->capacity()!==$old || $dst->initialized_count()!==1) { return 1; }
+    if ($dst->read_initialized(0)!=="first managed value longer than inline storage") { return 2; }
+    return 0;
+}
+function replace_failure(buffer<int,4,32> &$dst):int {
+    $b=make_items(1);
+    $calls=0;
+    try { $dst=throwing_result(move($b),fail($calls)); }
+    catch (Exception $e) { return $calls; }
+    return 0;
+}
+function throwing_result(buffer<int,4,32> $b,int $n):buffer<int,4,32> {
+    return move($b);
+}

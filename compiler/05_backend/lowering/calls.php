@@ -903,7 +903,7 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($parameter !== null && $type === 'sequence') {
-				$args[$slot] = $parameter->mode === passing_mode::value ? $this->sequence_snapshot($parameter->type_def(), $operand) : $this->reference($operand);
+				$args[$slot] = $parameter->mode === passing_mode::value ? $this->owned_sequence_value($parameter->type_def(), $operand) : $this->reference($operand);
 				continue;
 			}
 			if ($parameter !== null && ($kind = self::record_hash($parameter->type_def())) !== null) {
