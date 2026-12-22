@@ -42,7 +42,9 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
             $sources, $manifest['dependencies']['runtime']['modules'], ['-DHAVE_STRTOLL=1']);
     }
     if (isset($plan['resource_modules']['io'])) {
-        [$files, $keys] = sdk_resource_files($plan, 'io', ['file_stream'], [
+        [$files, $keys] = sdk_resource_files($plan, 'io', ['file_stream', 'unix_listener', 'unix_connection'], [
+            'unix_listen', 'unix_listening', 'unix_accept', 'unix_connect', 'unix_connected',
+            'unix_close_listener', 'unix_close_connection', 'unix_read_line', 'unix_set_timeout', 'unix_write_all',
             'standard_input', 'standard_output', 'standard_error', 'error', 'open', 'tell', 'write',
             'read', 'read_line', 'seek', 'rewind', 'flush', 'eof', 'close',
         ]);
@@ -54,6 +56,7 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
 #include "boot.hpp"
 #include "io_provider.hpp"
 #include <io/streams.inc>
+#include <io/unix_socket.hpp>
 #include "io_values.hpp"
 CPP;
         $modules['io'] = publish_generated_provider($builder, $dir, 'io', $keys, $files);
