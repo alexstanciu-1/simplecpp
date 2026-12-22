@@ -17,8 +17,7 @@ def verify(program):
                                '23BIOC', '23RIOC', '23RIEO1053RIEOCZ', '23RIOCZ', '23RI127RSIEO1053RI1157RSIEOCZ')):
         result = run(program, *(['x'] * n), status=1 if n == 3 else 0)
         assert result.stdout == trace, (n, result)
-        # Some installed providers omit the final newline on uncaught exceptions.
-        assert result.stderr in (('inner failed', 'inner failed\n') if n == 3 else ('',)), result
+        assert result.stderr == ('inner failed\n' if n == 3 else ''), result
 
 
 if __name__ == '__main__':

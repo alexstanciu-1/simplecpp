@@ -152,7 +152,7 @@ def exercise(client, groups, symbols, sanitized):
         for index, (code, before, message) in enumerate(FAILURES[group]):
             out, _, paths = client.build(f'{group}-failure-{index}', code)
             result = SDK['run'](out / 'bin/program', cwd=out / 'bin', status=1)
-            assert (result.stdout, result.stderr) == (before, message), (group, index, result)
+            assert (result.stdout, result.stderr) == (before, message + '\n'), (group, index, result)
             if sanitized and not before and index == 0:
                 client.sanitize(out, paths, sanitized, message, failure=True)
         print(client.name, group, 'checked failures passed', flush=True)

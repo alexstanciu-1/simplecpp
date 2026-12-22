@@ -23,8 +23,7 @@ def verify(program):
     for args, trace, error in ((['absent'], '', 'carrier_no_value'),
                                (['vector', 'bounds'], 'I', 'sequence_index_out_of_range')):
         result = run(program, *args, status=1)
-        # Some installed providers omit the final newline on uncaught exceptions.
-        assert result.stdout == trace and result.stderr in (error, error + '\n'), result
+        assert result.stdout == trace and result.stderr == error + '\n', result
 
 
 if __name__ == '__main__':

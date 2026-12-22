@@ -52,7 +52,7 @@ def verify(program):
         # The dev002 host runtime frees std::runtime_error messages allocated by operator new.
         env = dict(ENV, ASAN_OPTIONS=ENV['ASAN_OPTIONS'] + ':alloc_dealloc_mismatch=0')
     failed = run(program, 'closed', cwd=program.parent, status=1, env=env)
-    assert (failed.stdout, failed.stderr.rstrip('\n')) == ('A\0B|0', 'carrier_no_value'), failed
+    assert (failed.stdout, failed.stderr) == ('A\0B|0', 'carrier_no_value\n'), failed
 
 
 def headers(program):

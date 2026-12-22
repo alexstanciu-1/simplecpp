@@ -40,7 +40,7 @@ def run(*cmd, cwd=ROOT, status=0, env=ENV):
 def execute(program, expected, failure=False):
     result = run(program, cwd=program.parent, status=1 if failure else 0)
     actual = (result.stdout, result.stderr)
-    wanted = ('', expected) if failure else (expected, '')
+    wanted = ('', expected + '\n') if failure else (expected, '')
     if actual != wanted:
         raise AssertionError((program, actual, wanted))
 

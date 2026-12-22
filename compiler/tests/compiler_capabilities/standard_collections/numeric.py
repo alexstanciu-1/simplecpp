@@ -30,12 +30,12 @@ def check(client, sanitized):
     helpers = [('operators.phs', (fixture / 'operators.phs').read_text())]
     out, _, paths = client.build('numeric', sources, modules=['numeric'], helpers=helpers)
     assert client.pkg / 'modules/numeric/provider.a' in paths
-    verify_numeric(out / 'bin/program', out, client.name, ending=b'')
+    verify_numeric(out / 'bin/program', out, client.name)
     if sanitized:
         errors = ENV
         if '--libcxxabi-workaround' in sys.argv:
             errors = dict(ENV, ASAN_OPTIONS=ENV['ASAN_OPTIONS'] + ':alloc_dealloc_mismatch=0')
-        verify_numeric(client.instrument(out, paths, sanitized), out, client.name, ending=b'', failure_env=errors)
+        verify_numeric(client.instrument(out, paths, sanitized), out, client.name, failure_env=errors)
     _, report, _ = client.build('numeric', sources, modules=['numeric'], helpers=helpers)
     assert not report['rebuilt'] and not report['native'].get('linked'), report
 

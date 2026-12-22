@@ -82,5 +82,5 @@ Publish corresponding sanitized SDKs under WORK/san first. Both production
 emitters and all four installed provider/consumer pairings passed the original
 fixtures on dev002, including seven generator paths and three nullable vector
 paths. Installed consumers repeated with ASan and UBSan and verified incremental
-no-op builds. The installed uncaught exception printer omits a final newline,
-which the two focused drivers tolerate only on expected failure.
+no-op builds. The installed application boundary now emits the same terminal newline as
+production. Both drivers compare the complete failure output.

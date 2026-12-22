@@ -214,15 +214,12 @@ def probe(trial, spec, provider, target, sdk):
                 row[0] = 'admission' if check.returncode else 'emission'
             message = (b'unsupported regex callback capture flags' if name == 'bad-flags-single'
                        else b'capture flags do not match callback row')
-            wanted = (['run', 1, b'71'.hex(), message.hex()]
+            wanted = (['run', 1, b'71'.hex(), (message + b'\n').hex()]
                       if name.startswith('bad-flags') else OK)
-            observed = row[:]
-            if observed[0] == 'run' and name.startswith('bad-flags'):
-                observed[3] = bytes.fromhex(row[3]).removesuffix(b'\n').hex()
             if name in REJECT:
                 matches = row[0] == 'admission' and REJECT[name][1] in row[1]
             else:
-                matches = observed == wanted
+                matches = row == wanted
             status = 'pass' if matches else row[0]
             print(json.dumps([name, *row]), file=stream, flush=True)
             print(pair, name, status, '' if status=='pass' else str(row[1:])[:190], flush=True)

@@ -72,7 +72,7 @@ def verify(c, sanitized):
             if '--libcxxabi-workaround' in sys.argv:
                 env = dict(ENV, ASAN_OPTIONS=ENV['ASAN_OPTIONS'] + ':alloc_dealloc_mismatch=0')
             proc = run(c.instrument(out, links, sanitized), env=env, status=1)
-            assert (proc.stdout, proc.stderr) == ('', message), proc
+            assert (proc.stdout, proc.stderr) == ('', message + '\n'), proc
     print(c.name, 'worker grants, failure order, overlap and recovery passed', flush=True)
 
 

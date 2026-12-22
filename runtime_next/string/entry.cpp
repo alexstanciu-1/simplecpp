@@ -24,5 +24,9 @@ int scpp::run_entry_with_exceptions(int (*entry)()) {
         // Published providers can report checked access through std::runtime_error.
         std::fputs(error.what(), stderr);
     }
+#ifdef SCPP_SDK_SOURCE_EXCEPTIONS
+    // Published program entry uses the same diagnostic line boundary as the native runtime.
+    std::fputc('\n', stderr);
+#endif
     return 1;
 }
