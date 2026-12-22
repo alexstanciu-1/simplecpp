@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -32,10 +33,20 @@ def compile_app(work, module, text, clang, negatives=()):
         expected = artifacts(out)
         if module == 'mysqli':
             units = b'\n'.join(data for path, data in expected.items() if path.suffix == '.cpp')
-            slice_calls = [line for line in units.splitlines() if b'::scpp::mysqli_api::execute_id_slice(' in line]
-            assert slice_calls and all(b', var_ids' in line for line in slice_calls), 'Expected directly borrowed ID local'
-            assert b'::scpp::mysqli_api::bind_param((*(var_select' in units
-            assert b').pin()), scpp::string{"i", 1}, var_id' in units
+            # Follow the generated slots instead of relying on source names surviving emission.
+            ids = re.search(rb'scpp::vector_int64 (\w+);\s+\1\.append\(INT64_C\(42\)\);', units)
+            calls = re.findall(rb'::scpp::mysqli_api::execute_id_slice\(\w+, (\w+),', units)
+            assert ids and calls and set(calls) == {ids[1]}, 'Expected directly borrowed ID local'
+            assert len(calls) == units.count(b'::scpp::mysqli_api::execute_id_slice(')
+            # The retained integer is shared by the two bind sites. The second statement
+            # receives a pinned handle copy and executes twice around the caller's update.
+            entry = units.split(b'int entry() {', 1)[1]
+            binds = re.findall(rb'::scpp::mysqli_api::bind_param\((\w+), (\w+), (\w+)[,)]', entry)
+            receiver, spec, slot = binds[1]
+            assert binds[0][2] == slot and slot + b' = INT64_C(3);' in entry
+            assert spec + b' = scpp::string{"i", 1};' in entry
+            source = re.search(rb'scpp::mysqli_stmt ' + receiver + rb' = scpp::mysqli_stmt\((\w+)\);', entry)
+            assert source and entry.count(b'::scpp::mysqli_api::stmt_execute(' + source[1] + b')') == 2
         for source, diagnostic in negatives:
             main.write_text(source)
             result = invoke(compiler)
@@ -72,11 +83,11 @@ def database(work, clang):
     keep = 'function publish(mysqli_stmt $s): void {} '
     compile_app(work,'mysqli',text,clang,[
         (escaped+bind+'return $s;} return 0;', 'must stay confined'),
-        (escaped+bind+'return $r;} return 0;', 'must stay confined'),
-        (keep+'function use_local(mysqli $db): int {'+confined+'publish($r); '+bind+'return 0;} return 0;', 'must stay confined'),
+        (escaped+bind+'return (mysqli_stmt)$r;} return 0;', 'must stay confined'),
+        (keep+'function use_local(mysqli $db): int {'+confined+'publish((mysqli_stmt)$r); '+bind+'return 0;} return 0;', 'must stay confined'),
         (start+'$s->bind_param("i",$db->errno); return 0;', 'stable typed slot'),
         (start+bind+'$action=fn(): bool => $s->execute(); return 0;', 'must stay confined'),
-        (start+bind+'$s=$db->prepare("SELECT 1"); return 0;', 'must stay confined'),
+        (start+bind+'$s=(mysqli_stmt)$db->prepare("SELECT 1"); return 0;', 'must stay confined'),
         (start+'$ids vector<int> = [1]; $s->execute_id_slice($ids,0,1,"s",$db); return 0;', 'Unsupported scalar argument'),
         (start+bind+'$copy=$s; return 0;', 'without aliases'),
         (start+'$copy=$s; '+bind+'return 0;', 'without aliases'),

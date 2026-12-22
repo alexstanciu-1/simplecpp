@@ -1,5 +1,5 @@
 function verify_batch(mysqli $db): int {
-    if ($db->query("CREATE TABLE batch_probe(id INT AUTO_INCREMENT PRIMARY KEY, owner INT UNIQUE, amount DECIMAL(20,4), payload VARBINARY(256), weight DOUBLE) ENGINE=InnoDB") !== true) { return 50; }
+    if (!run_command($db,"CREATE TABLE batch_probe(id INT AUTO_INCREMENT PRIMARY KEY, owner INT UNIQUE, amount DECIMAL(20,4), payload VARBINARY(256), weight DOUBLE) ENGINE=InnoDB")) { return 50; }
     $insert mysqli_stmt = $db->prepare("INSERT INTO batch_probe(owner,amount,payload,weight) VALUES (?,?,?,?)");
     $owners vector<int> = [31,17];
     $amounts vector<string> = ["1234567890123456.7890","-0.0123"];
@@ -13,7 +13,7 @@ function verify_batch(mysqli $db): int {
         !$batch->set_null(2,1) || $batch->set_null(-1,0) || $batch->set_null(0,2)) { return 51; }
     $owners[0] = 999;
     $blobs[0] = "changed";
-    if (!$db->begin_transaction() || $db->query("INSERT INTO batch_probe(owner) VALUES (17)") !== true) { return 52; }
+    if (!$db->begin_transaction() || !run_command($db,"INSERT INTO batch_probe(owner) VALUES (17)")) { return 52; }
     if ($insert->execute_batch($batch) || $insert->errno !== 1062 || !$db->rollback()) { return 53; }
     if (!$db->begin_transaction() || !db_execute_batch($insert,$batch) || $insert->affected_rows !== 2 ||
         !check_status($db,true,true) || !$db->commit()) { return 54; }

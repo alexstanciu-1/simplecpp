@@ -1,3 +1,9 @@
+// Opaque query results carry rows only for a row set. Read errno before the next operation.
+function run_command(mysqli $db, string $sql): bool {
+    $reply = $db->query($sql);
+    return !is_success($reply) && $db->errno === 0;
+}
+
 function check_status(mysqli $db, bool $automatic, bool $active): bool {
     $status = $db->transaction_status();
     if (!$status->available || $status->autocommit !== $automatic || $status->in_transaction !== $active) { return false; }
@@ -16,13 +22,13 @@ function received_bytes(mysqli $db): int {
 $db=new mysqli("localhost","root","","test",0,"@SOCKET@");
 if($db->connect_errno!==0 || $db->connect_error!==""){return 1;}
 if (!check_status($db,true,false)) { return 30; }
-if ($db->query("CREATE TABLE tx_probe(id INT PRIMARY KEY) ENGINE=InnoDB") !== true ||
-    $db->query("INSERT INTO tx_probe VALUES(1)") !== true) { return 31; }
-if ($db->query("BEGIN") !== true || !check_status($db,true,true) ||
+if (!run_command($db,"CREATE TABLE tx_probe(id INT PRIMARY KEY) ENGINE=InnoDB") ||
+    !run_command($db,"INSERT INTO tx_probe VALUES(1)")) { return 31; }
+if (!run_command($db,"BEGIN") || !check_status($db,true,true) ||
     !$db->commit() || !check_status($db,true,false)) { return 32; }
 if (!$db->begin_transaction() || !check_status($db,true,true) ||
-    $db->query("ROLLBACK") !== true || !check_status($db,true,false)) { return 33; }
-if ($db->query("SET autocommit=0") !== true || !check_status($db,false,false)) { return 34; }
+    !run_command($db,"ROLLBACK") || !check_status($db,true,false)) { return 33; }
+if (!run_command($db,"SET autocommit=0") || !check_status($db,false,false)) { return 34; }
 $probe mysqli_stmt = $db->prepare("SELECT id FROM tx_probe");
 if (!$probe->execute()) { return 35; }
 $pending = $db->transaction_status();
@@ -33,7 +39,7 @@ $probe->close();
 $old = $db;
 $db = new mysqli("localhost","root","","test",0,"@SOCKET@");
 if (!check_status($db,true,false) || !check_status($old,false,true)) { return 37; }
-if ($old->query("SET autocommit=1") !== true || !check_status($old,true,false)) { return 38; }
+if (!run_command($old,"SET autocommit=1") || !check_status($old,true,false)) { return 38; }
 $old->close();
 $before = received_bytes($db);
 $baseline = received_bytes($db);
@@ -54,24 +60,22 @@ if ($slice_check !== 0) { return $slice_check; }
 $batch_check = verify_batch($db);
 if ($batch_check !== 0) { return $batch_check; }
 if(!$db->set_charset("utf8mb4")){return 2;}
-$dml=$db->query("CREATE TEMPORARY TABLE proof (id INT, data BLOB) ENGINE=InnoDB");
-if($dml!==true){return 3;}
+if(!run_command($db,"CREATE TEMPORARY TABLE proof (id INT, data BLOB) ENGINE=InnoDB")){return 3;}
 $missing=$db->query("SELECT * FROM no_such_scpp_table");
-if($missing!==false || $db->errno===0 || $db->error===""){return 4;}
+if(is_success($missing) || $db->errno===0 || $db->error===""){return 4;}
 $unknown = $db->transaction_status();
 if ($unknown->available || $db->errno===0) { return 41; }
 $res mysqli_result=$db->query("SELECT id FROM proof");
 if (!check_status($db,true,false)) { return 42; }
 if($res->num_rows!==0 || $res->fetch_row()!==null){return 5;}
-$guarded=$db->prepare("SELECT 1");
-if(!$guarded){return 20;}
+if(!(take($guarded)=$db->prepare("SELECT 1"))){return 20;}
 if(!$guarded->execute()){return 21;}
 $guarded->close();
-$guardedRows=$db->query("SELECT 1");
+$guardedRows mysqli_result=$db->query("SELECT 1");
 if($guardedRows->num_rows!==1){return 23;}
 if($guardedRows->fetch_row()===null){return 24;}
 $invalid=$db->prepare("SELECT FROM");
-if($invalid){return 22;}
+if(is_success($invalid)){return 22;}
 $id=1;$payload="a\0b";
 $insert=$db->prepare("INSERT INTO proof VALUES (?,?)");
 $stmt mysqli_stmt=$insert;
@@ -79,11 +83,12 @@ if(!$stmt->bind_param("ib",$id,$payload)){return 6;}
 if(!$db->begin_transaction() || !$stmt->execute() || !$db->rollback()){return 7;}
 $id=2;
 if(!$db->begin_transaction() || !$stmt->execute() || $stmt->affected_rows!==1 || !$db->commit()){return 8;}
-$res=$db->query("SELECT id,data,NULL AS nothing FROM proof");
+$res=(mysqli_result)$db->query("SELECT id,data,NULL AS nothing FROM proof");
 $row=$res->fetch_assoc(); $n int=$row["id"]; $bytes string=$row["data"];
 if($n!==2 || $bytes!=="a\0b" || $row["nothing"]!==null || $res->fetch_assoc()!==null){return 9;}
-$select=$db->prepare("SELECT data FROM proof WHERE id=?");
-if($select===false){return 25;}
+$prepared=$db->prepare("SELECT data FROM proof WHERE id=?");
+if(!is_success($prepared)){return 25;}
+$select mysqli_stmt=$prepared;
 if(!$select->bind_param("i",$id) || !$select->execute()){return 10;}
 $kept mysqli_result=$select->get_result();
 $id=3;

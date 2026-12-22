@@ -5,7 +5,7 @@ $user string = getenv("TICKETS_DB_USER");
 $db = new mysqli("localhost", $user, "", "tickets", 0, $args[1]);
 if ($db->connect_errno !== 0) { echo "connection failed\n"; return 1; }
 $pending = $db->prepare("SELECT COUNT(*) AS n FROM tickets WHERE state=?");
-if (!isset($pending)) { echo "prepare failed\n"; return 1; }
+if (!is_success($pending)) { echo "prepare failed\n"; return 1; }
 $stmt mysqli_stmt = $pending;
 $params dynamic = [$args[2]];
 if (!db_execute($stmt, "s", $params)) { echo "read failed\n"; return 1; }
