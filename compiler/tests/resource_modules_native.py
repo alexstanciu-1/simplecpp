@@ -9,6 +9,8 @@ import tempfile
 from app_namespace_native import artifacts, invoke, service
 
 root = Path(__file__).resolve().parents[2]
+# specs/error_values_and_take.md#php-result-operations uses is_success for result protocols.
+# fseek returns ?int, so its ordinary presence test remains isset.
 io = r'''
 $h file_stream=fopen("stream.dat","w+b"); $alias=$h;
 $n int=fputs($h,"a\0b\nx"); if($n!==5 || !fflush($alias) || !rewind($h)){return 1;}
