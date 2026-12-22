@@ -444,7 +444,9 @@ trait Lowered_String_Output
 				$this->scoped(fn() => $this->append_operand($place, $expr->right, $expr->right_conversion));
 				return;
 			}
-		} elseif ($expr instanceof ast_call_expression && ($expr->callable_binding() !== null || $expr->blocking_producer() !== null || $expr->implementation() instanceof ast_function_declaration || $expr->implementation() instanceof generic_call_binding) && $expr->reference_origin() === null) {
+		} elseif ($expr instanceof ast_call_expression && ($expr->qualifier === call_qualifier::stored_value
+			|| $expr->callable_binding() !== null || $expr->blocking_producer() !== null
+			|| $expr->implementation() instanceof ast_function_declaration || $expr->implementation() instanceof generic_call_binding) && $expr->reference_origin() === null) {
 			$this->function->instructions[] = new lowered_string_result($place);
 			$this->scoped(fn() => $this->call($expr, $place));
 			$init = null;

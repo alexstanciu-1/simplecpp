@@ -92,6 +92,8 @@ final class Element_Provider
 		if ($type instanceof buffer_type_definition) return self::range($type->element_type);
 		if ($type instanceof nullable_record_type_definition) return self::composed_record($type->payload_type) && $type->supports_collection_copy();
 		if (generic_call_binding::collection($type)) return false;
+		// An owned target uses the ordinary retained shared slot, independent of its signature.
+		if ($type instanceof owned_callable_type) return Generic_Capabilities::supports_element($type);
 		if ($type instanceof native_snapshot_value) {
 			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
 			return $profile && $profile['alignment'] <= 8 && Generic_Capabilities::supports_element($type);
