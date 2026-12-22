@@ -210,12 +210,7 @@ def check(client, flavor, rows, expected, sanitized):
     print(client.name, flavor, len(rows), 'field cases passed', flush=True)
 
 
-def main():
-    work = Path(sys.argv[1]).resolve()
-    trial = Path(tempfile.mkdtemp(prefix='fields-', dir=work))
-    print('Fields trial', trial, flush=True)
-    groups = {flavor: list(cases(flavor)) for flavor in ('php', 'cpp', 'js')}
-    expected = oracle(trial, groups)
+def clients(work, trial):
     isolated = trial / 'consumer'
     shutil.copytree(ROOT / 'compiler', isolated / 'compiler', ignore=shutil.ignore_patterns('tests', 'examples', 'docs'))
     for src in ('tools/layout_probe', 'tools/api_generator/php'):
@@ -234,9 +229,18 @@ def main():
         base = trial / mode
         base.mkdir()
         for target in TARGETS:
-            client = Client(base, isolated, package, target)
-            for flavor, rows in groups.items():
-                check(client, flavor, rows, expected, sanitized)
+            yield Client(base, isolated, package, target), sanitized
+
+
+def main():
+    work = Path(sys.argv[1]).resolve()
+    trial = Path(tempfile.mkdtemp(prefix='fields-', dir=work))
+    print('Fields trial', trial, flush=True)
+    groups = {flavor: list(cases(flavor)) for flavor in ('php', 'cpp', 'js')}
+    expected = oracle(trial, groups)
+    for client, sanitized in clients(work, trial):
+        for flavor, rows in groups.items():
+            check(client, flavor, rows, expected, sanitized)
 
 
 if __name__ == '__main__':

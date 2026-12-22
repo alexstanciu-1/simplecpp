@@ -1,0 +1,162 @@
+"""On-demand PHP query and hash join differential test. Use fields.py's SDK layout.
+
+    python3 -B compiler/tests/compiler_capabilities/standard_collections/queries.py WORK [--sanitize]
+
+Run with --reference-only to check production without installed SDKs.
+The same Simple C++ clients run through both production emitters before
+testing each combination of installed SDK and consumer backend.
+"""
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+from fields import clients, observe
+from run import FLAGS, ROOT, TARGETS, run
+
+
+# Keep the admission set explicit. The SDK must neither drop an overload nor
+# widen it to every collection whose elements happen to be Stringable.
+QUERIES = {
+    'numbers': ('vector<int>', '[17,-8]', '0=17&1=-8'),
+    'flags': ('vector<bool>', '[true,false]', '0=1&1=0'),
+    'floats': ('vector<float>', '[1.25,-0.5]', '0=1.25&1=-0.5'),
+    'labels': ('vector<string>', r'["two words", "a+b~%", "", "é\0"]', '0=two+words&1=a%2Bb%7E%25&2=&3=%C3%A9%00'),
+    'keys': ('hash<string,int>', r'[7 => "a b", 1 => "A\0B", -2 => ""]', '7=a+b&1=A%00B&-2='),
+    'names': ('hash<string,string>', r'["01" => "", "k ~+" => "A B\0", "é" => "x"]', '01=&k+%7E%2B=A+B%00&%C3%A9=x'),
+    'ints': ('hash<int,int>', '[5 => 31, 1 => -2]', '5=31&1=-2'),
+    'codes': ('hash<int,string>', '["01" => 31, "two words" => -2]', '01=31&two+words=-2'),
+    'bytes': ('hash<uint8,int>', '[5 => 255, 1 => 0]', '5=255&1=0'),
+}
+OPTIONS = ('', ',"n +"', ',"","!"', ',"n",null,PHP_QUERY_RFC3986',
+           ',"p","",PHP_QUERY_RFC1738', r',"~",";\0;",99')
+INVALID = [
+    ('echo http_build_query(7);', 'Unsupported first argument type for http_build_query'),
+    ('$bad hash<bool,string> = []; echo http_build_query($bad);', 'Unsupported first argument type for http_build_query'),
+    ('$v vector<int> = []; echo http_build_query($v,42);', 'http_build_query requires string'),
+    ('$v vector<int> = []; echo http_build_query($v,"",42);', 'http_build_query requires nullable<string>'),
+    ('$v vector<int> = []; echo http_build_query($v,"",null,"2");', 'http_build_query requires int64'),
+    ('echo http_build_query();', 'Argument count mismatch'),
+    ('$bad hash<int,string> = []; echo implode(",", $bad);', 'Unsupported argument type for implode'),
+    ('$bad vector<int> = []; echo implode(",", $bad);', 'Unsupported argument type for implode'),
+    ('$v hash<string,int> = []; echo implode(42, $v);', 'implode requires string'),
+]
+HELPERS = r'''
+function tag(string $marker, string $value):string { echo $marker; return $value; }
+function fail_text():string { echo "X"; throw new Exception("stop arguments"); }
+function mode():int { echo "D"; return 2; }
+function numbers():vector<int> { echo "A"; $v vector<int> = [2,3]; return $v; }
+function words():hash<string,int> { echo "F"; $v hash<string,int> = [7=>"a",2=>"b"]; return $v; }
+function format_labels(vector<string> $v):string { return http_build_query($v); }
+'''
+EXTRA = r'''
+echo http_build_query(numbers(),tag("B","n"),tag("C",";"),mode()), "\n";
+echo implode(tag("E","|"),words()), "\n";
+try { echo http_build_query(numbers(),fail_text(),tag("late",";"),mode()); }
+catch (Exception $failure) { echo "caught\n"; }
+try { echo implode(fail_text(),words()); }
+catch (Exception $failure) { echo "caught\n"; }
+echo format_labels(explode(",", "a,b c,")), "\n";
+echo implode(http_build_query($flags), $keys), "\n";
+echo http_build_query($labels,implode(",", $names)), "\n";
+$names["01"]="first";
+$names->remove("k ~+");
+$names["k ~+"]="last";
+echo implode("|",$names), "\n";
+echo http_build_query($names), "\n";
+$more vector<float> = [1.234567890123456, -0.0, 0.0000000123456789, 12345678912345678.0];
+$raw hash<string,string> = [];
+$raw["ÿ ~\0"] = "ë/?&=\0" . "this value requires allocated string storage";
+echo http_build_query($raw,"",null,PHP_QUERY_RFC3986), "\n";
+echo implode("!", $raw), "\n";
+echo http_build_query($more), "\n";
+$edit vector<int> = [17,-8];
+echo http_build_query($edit), "\n";
+'''
+
+
+def source():
+    lines = [HELPERS]
+    for name, (kind, values, _) in QUERIES.items():
+        lines.append(f'${name} {kind} = {values};')
+        for options in OPTIONS:
+            lines.append(f'echo http_build_query(${name}{options}), "\\n";')
+        lines.append(f'$empty_{name} {kind} = [];')
+        lines.append(f'echo http_build_query($empty_{name}), "\\n";')
+        if kind.startswith('hash<string,'):
+            for sep in ('""', r'"|\0|"', '"a long delimiter that needs heap storage"'):
+                lines.append(f'echo implode({sep}, ${name}), "\\n";')
+            lines.append(f'echo implode(",", $empty_{name}), "\\n";')
+    return '\n'.join([*lines, EXTRA])
+
+
+def production(trial, target, original, changed):
+    base = trial / ('production-' + target)
+    app = base / 'app'
+    app.mkdir(parents=True)
+    (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True, sources=['main.phs'])))
+    config = base / 'toolchain.json'
+    config.write_text(json.dumps(dict(cxx='clang++', flags=[*FLAGS, '-I', str(ROOT/'runtime/generated/public')],
+                                      cache=str(base / 'cache'))))
+
+    def build(body, error=None):
+        (app / 'main.phs').write_text(body)
+        result = run('php', 'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
+                     base/'gen', base/'bin', config, '--ir-' + target, status=1 if error else 0)
+        if error:
+            assert re.search(error, result.stderr, re.I) and 'Fatal error' not in result.stderr, (body, result.stderr)
+            return
+        actual = observe(base/'bin/program')
+        assert actual[0] == 0 and not actual[2], actual
+        return actual
+
+    expected = build(original)
+    edited = build(changed)
+    for body, error in INVALID:
+        build(body, error)
+    print(target, 'production reference passed', flush=True)
+    return expected, edited
+
+
+def main():
+    work = Path(sys.argv[1]).resolve()
+    trial = Path(tempfile.mkdtemp(prefix='queries-', dir=work))
+    print('Query trial', trial, flush=True)
+    original = source()
+    changed = original.replace('$edit vector<int> = [17,-8];', '$edit hash<int,string> = ["name"=>3];')
+    references = [production(trial, target, original, changed) for target in TARGETS]
+    assert references[0] == references[1], references
+    expected, edited = references[0]
+    for _, _, anchor in QUERIES.values():
+        assert anchor.encode() in expected[1].splitlines(), anchor
+    assert b'ABCDn0=2;n1=3\nEFa|b\n' in expected[1], expected
+    assert b'AXcaught\nXcaught\n' in expected[1], expected
+    assert b'%C3%BF%20~%00=%C3%AB%2F%3F%26%3D%00' in expected[1], expected
+    assert b'first|x|last\n' in expected[1] and b'A\0B' in expected[1], expected
+    assert edited[1] == expected[1].removesuffix(b'0=17&1=-8\n') + b'name=3\n'
+    if '--reference-only' in sys.argv:
+        return
+    for client, sanitized in clients(work, trial):
+        def verify(label, body, wanted):
+            out, report, paths = client.build(label, body)
+            actual = observe(out/'bin/program')
+            assert actual == wanted, (client.name, label, actual, wanted)
+            return out, report, paths
+
+        out, _, paths = verify('queries', original, expected)
+        if sanitized:
+            actual = observe(client.instrument(out, paths, sanitized))
+            assert actual == expected, (client.name, actual, expected)
+        _, report, _ = verify('queries', original, expected)
+        assert not report['rebuilt'] and not report['native'].get('linked'), report
+        verify('queries', changed, edited)
+        verify('fresh', changed, edited)
+        for body, error in INVALID:
+            client.build('queries', body, error=error)
+        verify('queries', original, expected)
+        print(client.name, '9 queries, 2 joins, effects, edits and', len(INVALID), 'rejections passed', flush=True)
+
+
+if __name__ == '__main__':
+    main()
