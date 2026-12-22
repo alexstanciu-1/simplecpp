@@ -116,6 +116,18 @@ trait Lowered_Runtime_Calls
 		return $this->function->field($owner, $field);
 	}
 
+	/** Only the verified compact fields cross the module boundary. */
+	private function map_outputs(scalar_place $owner): array /** list<lowered_runtime_argument> */
+	{
+		$layout = $this->function->layouts[$owner->type];
+		if (array_values($layout->fields) !== array_fill(0, 4, 'sequence')) throw new \LogicException('Unqualified map output');
+		$fields = [];
+		foreach ($layout->fields as $name => $storage) {
+			$fields[] = new lowered_runtime_argument('sequence_ref', $this->function->field($owner, $name));
+		}
+		return $fields;
+	}
+
 	/** Select a published operation with supported argument conversions and passing modes. */
 	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
 	{
@@ -228,7 +240,7 @@ trait Lowered_Runtime_Calls
 				$profile = $site->root()->type_availability->collection_projections[$type->application->origin->standard_family];
 				$values = $this->function->field($owner, $profile['values']);
 				$args[$slot] = new lowered_runtime_argument('sequence', $values);
-				if ($fn->abi === collection_abi::query && isset($profile['keys'])) {
+				if (isset($profile['keys'])) {
 					$keys = $this->function->field($owner, $profile['keys']);
 				}
 				continue;
@@ -464,21 +476,29 @@ trait Lowered_Runtime_Calls
 				$args[2] ??= new lowered_runtime_argument('int', -1);
 				$args[3] ??= new lowered_runtime_argument('int', 0);
 			}
-			if (in_array($fn->abi, [collection_abi::filter_rows, collection_abi::replace_rows], true)) {
+			if (in_array($fn->abi, [collection_abi::filter_rows, collection_abi::replace_rows, collection_abi::filter_map, collection_abi::replace_map], true)) {
 				$args[3] ??= new lowered_runtime_argument('int', -1);
-				if ($fn->abi === collection_abi::replace_rows) {
+				if ($fn->abi !== collection_abi::filter_rows) {
 					$args[4] = isset($args[4]) ? new lowered_runtime_argument('payload_out', $args[4]->value)
 						: new lowered_runtime_argument('omitted_out', 0);
 				}
 			}
 			$slot = $this->optional_record_parts($destination);
 			$destination = $slot->present;
-			$prefix = $this->collection_prefix($slot->payload, $fn->return_type_def()->result_protocol()->payload_type);
-			if (in_array($fn->abi, [collection_abi::match_rows, collection_abi::match_columns], true)) {
-				$args[] = new lowered_runtime_argument('sequence_layout', $prefix->buffer);
+			$payload = $fn->return_type_def()->result_protocol()->payload_type;
+			if ($payload->application->origin->standard_family === 'hash') {
+				if ($fn->abi === collection_abi::filter_map || $fn->abi === collection_abi::replace_map) {
+					array_splice($args, 2, 0, [$keys ? new lowered_runtime_argument('sequence', $keys) : new lowered_runtime_argument('omitted', 0)]);
+				}
+				$args = [...$this->map_outputs($slot->payload), ...$args];
+			} else {
+				$prefix = $this->collection_prefix($slot->payload, $payload);
+				if (in_array($fn->abi, [collection_abi::match_rows, collection_abi::match_columns], true)) {
+					$args[] = new lowered_runtime_argument('sequence_layout', $prefix->buffer);
+				}
+				$args = [new lowered_runtime_argument('sequence_ref', $prefix),
+					new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
 			}
-			$args = [new lowered_runtime_argument('sequence_ref', $prefix),
-				new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
 		}
 		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::capture_row,
 			collection_abi::capture_matrix, collection_abi::capture_rows, collection_abi::capture_columns, collection_abi::start_process, collection_abi::open_channel], true)) {

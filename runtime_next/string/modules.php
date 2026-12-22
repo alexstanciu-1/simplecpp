@@ -4,12 +4,13 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/resources.php';
 require_once __DIR__ . '/regex_cells.php';
+require_once __DIR__ . '/map_io.php';
 
 /** Select qualified leaves from the configured compiler publication. Compile the same OS operations
  * against the SDK's own headers. An absent optional binding set contributes no module.
  * @return array<string,array>
  */
-function publish_modules(Library_Build $builder, string $dir, string $root, array &$native): array
+function publish_modules(Library_Build $builder, string $dir, string $root, array &$native, array $map): array
 {
     $modules = [];
     $providers = [
@@ -40,6 +41,19 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             'general:func:regex_filter'=>'scpp_regex_filter'],
         'filesystem'=>['general:func:fs_scan'=>'scpp_scan', 'php:func:scandir'=>'scpp_scan'],
     ];
+    $bridges['regex']['overload:2:vector<string>:php:func:preg_grep'] = 'scpp_regex_grep_map';
+    $rewrites = [];
+    foreach (['filter', 'replace'] as $rewrite) {
+        $inputs = ['hash<string,int64>'=>'word', 'hash<string,string>'=>'text'];
+        if ($rewrite === 'filter') $inputs['vector<string>'] = 'word';
+        foreach ($inputs as $input => $kind) {
+            $symbol = "scpp_regex_{$rewrite}_$kind";
+            $rewrites[$symbol] = sdk_keyed_rewrite($symbol, $rewrite === 'replace', $kind === 'word' ? 'int64' : 'string');
+            foreach ([3, 4, 5] as $arity) {
+                $bridges['regex']["overload:$arity:$input:php:func:preg_$rewrite"] = $symbol;
+            }
+        }
+    }
     foreach ([3, 4, 5] as $arity) $bridges['regex']["overload:$arity:vector<string>:php:func:preg_match"] = 'scpp_regex_capture';
     foreach ([3, 4, 5] as $arity) {
         $bridges['regex']["overload:$arity:vector<string>:php:func:preg_replace"] = 'scpp_regex_replace_rows';
@@ -62,6 +76,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         $extra = '';
         $bindings = '';
         if ($alias === 'regex') {
+            $unit .= sdk_map_operations($map);
             $bindings = sdk_regex_bindings($root, $bridges[$alias]);
             if ($bindings !== '') $unit .= "#include <scpp/regex/flag_types.hpp>\n";
         }
@@ -69,6 +84,7 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             $native += $bridges[$alias];
             $profile += Sdk_Modules::profile($alias, array_keys($bridges[$alias]));
             $extra = "#include \"$alias.inc\"\n";
+            if ($alias === 'regex') $extra .= implode('', $rewrites);
         }
         $work = "$dir/modules/$alias";
         if (!is_dir($work)) mkdir($work, 0777, true);

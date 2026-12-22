@@ -134,6 +134,14 @@ final class Cpp_Generics
 		};
 	}
 
+	/** Declare the same descriptor-first boundary for application and private module callers.
+	 * @param array<string,array{int|string,generic_projection}> $descriptors */
+	public static function import_declaration(string $symbol, array $descriptors, int $inputs): string
+	{
+		$params = [...array_map(static fn(array $d): string => self::parameter($d[1]), array_values($descriptors)), ...array_fill(0, $inputs, 'const void*'), 'void*'];
+		return 'extern "C" void ' . $symbol . '(' . implode(', ', $params) . ");\n";
+	}
+
 	/** Emit source-owned definitions and the declarations for forwarded calls. */
 	public static function algorithms(structured_unit $unit, \Closure $definition): string
 	{
@@ -244,8 +252,7 @@ final class Cpp_Generics
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
 		foreach ($imports as $name => [$descriptors, $inputs]) {
-			$params = [...array_map(static fn(array $d): string => self::parameter($d[1]), array_values($descriptors)), ...array_fill(0, $inputs, 'const void*'), 'void*'];
-			$text .= 'extern "C" void scpp_g_' . Lowered_Declarations::symbol($name) . '(' . implode(', ', $params) . ");\n";
+			$text .= self::import_declaration('scpp_g_' . Lowered_Declarations::symbol($name), $descriptors, $inputs);
 		}
 		foreach ($bodies as $plan) {
 			$params = [];

@@ -82,8 +82,22 @@ $report = $builder->publish($session, $work, $output,
 $contract = $report['interface'];
 require_once __DIR__ . '/modules.php';
 $bridges = [];
+if ($collections) {
+    // Bootstrap against this generation's string headers and LLVM support. The
+    // ordinary package has no SDK imports until it becomes part of the SDK.
+    $fields = "$work/fields-$mode";
+    $package = "$fields/collections";
+    $session = (new Module_Loader())->load("$root/runtime_next/src/collections/module.json");
+    $session->bind_value_abi(Installed_Sdk::fingerprint());
+    $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
+    $published = $publisher->publish($session, "$work/collections", $package);
+    $pin = basename(dirname($published['interface']));
+    $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
+    $mapping = Installed_Sdk::validate_collections($package, ['publication'=>$pin] + $profile);
+    $map = $mapping->records[$profile['bindings']['hash']];
+}
 require_once __DIR__ . '/generated_modules.php';
-$modules = $collections ? publish_modules($builder, $dir, $root, $bridges) + publish_generated_modules($builder, $dir, $root, $bridges) : [];
+$modules = $collections ? publish_modules($builder, $dir, $root, $bridges, $map) + publish_generated_modules($builder, $dir, $root, $bridges) : [];
 Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest($modules), JSON_THROW_ON_ERROR));
 $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
@@ -95,16 +109,6 @@ $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];
 if ($collections) {
     if ($modules) $api['modules'] = $modules;
-    // Bootstrap against this generation's string headers and LLVM support. The
-    // ordinary package has no SDK imports until it becomes part of the SDK.
-    $fields = "$work/fields-$mode";
-    $package = "$fields/collections";
-    $session = (new Module_Loader())->load("$root/runtime_next/src/collections/module.json");
-    $session->bind_value_abi(Installed_Sdk::fingerprint());
-    $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
-    $published = $publisher->publish($session, "$work/collections", $package);
-    $pin = basename(dirname($published['interface']));
-    $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
     $profile['native'] += $bridges;
     $api['collections'] = ['publication'=>$pin] + $profile;
     $provider = Installed_Sdk::validate_collections($package, $api['collections']);

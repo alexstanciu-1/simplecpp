@@ -3595,8 +3595,13 @@ final class Preparation
 		if (!$availability->collection_io) return $runtime;
 		$symbol = Collection_IO::operation($runtime, $availability);
 		if ($symbol === null) return $runtime;
-		$record = $this->runtime_collection(Collection_IO::collection_type($runtime), $site);
-		return Collection_IO::bind($runtime, $record, $symbol);
+		return $this->bind_collection_io($site, $runtime, $symbol);
+	}
+
+	/** Project each parameter and payload independently. A list input may produce a keyed map. */
+	private function bind_collection_io(ast_node $site, runtime_function $runtime, string $symbol): Collection_IO
+	{
+		return new Collection_IO($runtime, fn($type) => $this->runtime_collection($type, $site), $symbol);
 	}
 
 	/** Validate supplied runtime arguments against their generated signature. */
@@ -3683,7 +3688,8 @@ final class Preparation
 				$selector = $runtime->selector_type($selected->type_def(), $variants, $call->source()->flavor);
 				$binding = $availability->collection_io && $selector instanceof record_type_definition
 					? Collection_IO::select($selector, $runtime, $arity, $availability) : null;
-				$runtime = $binding ?? $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
+				$runtime = $binding ? $this->bind_collection_io($call, $binding, $availability->collection_io[$binding->symbol])
+					: $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
 					? $this->record_encoder($runtime, $selector, $selected) : null);
 				if ($runtime === null) {
 					throw new diagnostic($selected->source(), $selected->byte_start(), ($selection_index === 0 ? 'Unsupported first argument type for ' : 'Unsupported argument type for ') . $call->name);

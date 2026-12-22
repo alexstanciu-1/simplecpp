@@ -21,6 +21,9 @@ enum collection_abi
 	case filter_rows;
 	case replace_rows;
 	case grep_rows;
+	case grep_map;
+	case filter_map;
+	case replace_map;
 	case write_csv;
 	case start_process;
 	case open_channel;
@@ -56,6 +59,20 @@ enum collection_abi
 		if ($fn->required_module === 'runtime-regex') {
 			$integer = type_int64::instance();
 			$rows = $result->result_protocol()?->payload_type;
+			if ($rows instanceof hash_type_definition && $rows->value_type === $text && $result->family === 'result_or_false') {
+				$input = $params[2] ?? null;
+				if ($rows->key_type === $integer && $params === [$text, $vector] && $fn->required_parameters === 2
+					&& $fn->is_const_reference(1) && !$fn->is_reference(1)) return self::grep_map;
+				if (($input === $rows || ($input === $vector && $rows->key_type === $integer))
+					&& $params === [$text, $text, $input, $integer, $integer] && $fn->required_parameters === 3
+					&& $fn->is_const_reference(2) && !$fn->is_reference(2) && $fn->is_reference(4)) {
+					return match ($fn->name()) {
+						'preg_filter' => self::filter_map,
+						'preg_replace' => self::replace_map,
+						default => throw new \RuntimeException('Unknown keyed rewrite operation'),
+					};
+				}
+			}
 			if ($rows instanceof vector_type_definition && $rows->element_type === $vector
 				&& $result->family === 'result_or_false' && $params === [$text, $text, $integer] && $fn->required_parameters === 2) {
 				return match ($fn->name()) {
@@ -136,18 +153,21 @@ final class Collection_IO extends runtime_function
 	public private(set) collection_abi $abi;
 
 	/** Preserve the generated source contract while replacing native collection storage and dispatch. */
-	private function __construct(public private(set) runtime_function $binding, record_type_definition $record, string $symbol)
+	public function __construct(public private(set) runtime_function $binding, \Closure $resolve, string $symbol)
 	{
 		$this->abi = collection_abi::signature($binding);
 		$params = $binding->parameters;
 		foreach ($params as $i => $type) {
 			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
-				$params[$i] = $record;
+				$params[$i] = $resolve($type);
 			}
 		}
 		$result = $binding->return_type_def();
-		if ($result->result_protocol()?->payload_type instanceof vector_type_definition) $result = aggregate_result_type_definition::of($result->family, $record);
-		elseif ($result instanceof vector_type_definition || $result instanceof hash_type_definition) $result = $record;
+		$payload = $result->result_protocol()?->payload_type;
+		if ($payload instanceof vector_type_definition || $payload instanceof hash_type_definition) {
+			$result = aggregate_result_type_definition::of($result->family, $resolve($payload));
+		}
+		elseif ($result instanceof vector_type_definition || $result instanceof hash_type_definition) $result = $resolve($result);
 		parent::__construct($binding->name(), $params, $result,
 			$symbol, '', $binding->adapter_flavor, $binding->required_parameters,
 			reference_mask: $binding->reference_mask, const_reference_mask: $binding->const_reference_mask, retains_receiver: false, required_module: $binding->required_module,
@@ -209,28 +229,12 @@ final class Collection_IO extends runtime_function
 
 	/** Select a published overload by the complete application. All applied records share one PHP class. */
 	public static function select(record_type_definition $record, runtime_overloads $group, int $arity,
-		type_availability $availability): ?self
+		type_availability $availability): ?runtime_function
 	{
 		$native = Type_Resolution::published_collection($record);
 		if ($native === null) return null;
 		$binding = $group->by_arity[$arity][$native::class] ?? null;
 		if ($binding === null || $binding->parameters[$group->argument_index] !== $native) return null;
-		$symbol = self::operation($binding, $availability);
-		return $symbol === null ? null : new self($binding, $record, $symbol);
-	}
-
-	/** Direct operations have one published collection input or output, possibly behind a result protocol. */
-	public static function collection_type(runtime_function $binding): vector_type_definition|hash_type_definition
-	{
-		$return = $binding->return_type_def();
-		foreach ([$return->result_protocol()?->payload_type ?? $return, ...$binding->parameters] as $type) {
-			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) return $type;
-		}
-		throw new \LogicException('Expected a published collection');
-	}
-
-	public static function bind(runtime_function $binding, record_type_definition $record, string $symbol): self
-	{
-		return new self($binding, $record, $symbol);
+		return self::operation($binding, $availability) ? $binding : null;
 	}
 }

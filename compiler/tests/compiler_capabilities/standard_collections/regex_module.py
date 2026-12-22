@@ -49,7 +49,7 @@ def exercise_regex(client, sanitized, generated):
 
     client.build('regex', 'regex_match_named("/x/", "x");', modules=REGEX,
                  error='not published by installed module runtime-regex')
-    for name in ('cells', 'rows', 'overloads', 'outputs', 'nested', 'flagged'):
+    for name in ('cells', 'rows', 'overloads', 'outputs', 'nested', 'flagged', 'keyed'):
         source = Path(__file__).with_name(f'regex_{name}.phs').read_text()
         expected = 'cells' if name == 'cells' else 'ok'
         if name == 'cells':

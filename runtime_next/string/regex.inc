@@ -117,3 +117,27 @@ extern "C" void scpp_regex_matrix(void* present, void* payload, const void* patt
     rows.publish(output, result.has_value());
     publish_match_count(present, payload, result);
 }
+
+extern "C" void scpp_regex_grep_map(void* present, void* k, void* v, void* h, void* b,
+    const void* pattern, const void* items) {
+    scpp::sdk_detail::staged_map<scpp::string, scpp::int64> output;
+    const bool success = scpp::regex::grep_strings(input_text(pattern), scpp::sdk_detail::string_list(items),
+        [&](scpp::int64 index, const scpp::string& value) { output.put(index, value); });
+    if (success) output.replace(k, v, h, b);
+    *static_cast<scpp::int64*>(present) = success;
+}
+
+namespace {
+template<bool Keep, class Key>
+void rewrite_map(void* present, void* k, void* v, void* h, void* b, const void* pattern, const void* replacement,
+    const void* keys, const void* items, scpp::int64 limit, void* changed) {
+    scpp::sdk_detail::staged_map<scpp::string, Key> output;
+    scpp::int64 discarded;
+    auto& count = changed ? *static_cast<scpp::int64*>(changed) : discarded;
+    const bool success = scpp::regex::rewrite_rows<Keep, Key>(input_text(pattern), input_text(replacement),
+        scpp::sdk_detail::keyed_strings<Key>(keys, items), limit, count,
+        [&](const Key& key, const scpp::string& value) { output.put(key, value); });
+    if (success) output.replace(k, v, h, b);
+    *static_cast<scpp::int64*>(present) = success;
+}
+}
