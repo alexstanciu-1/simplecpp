@@ -61,3 +61,35 @@ foreach ([
 		|| str_contains(implode('', $files), 'scpp_g_relay') !== ($i !== 5)) throw new RuntimeException("Mismatch $backend $policy $i");
 }
 echo "$backend $policy record edits passed\n";
+
+// Keep the caller alive while a method enters and leaves the shared route.
+// Removing an adoption must revoke syntax even if the corresponding method remains.
+$role = <<<'PHS'
+data struct Choice<T> implements Appendable<T> {
+    public T $left;
+    public T $right;
+    public function append(T $value): void { $this->left = $value; }
+    public function read(): T { return $this->left; }
+}
+PHS;
+file_put_contents("$app/ops.phs", '');
+file_put_contents("$app/main.phs", '$x Choice<int> = {left: 7, right: 12}; $x[]=42; echo $x->read();');
+$resident = $make('routes');
+foreach ([$role, str_replace('return $this', 'echo "reading"; return $this', $role), $role,
+	str_replace(' implements Appendable<T>', '', $role), $role, '', $role] as $i => $text) {
+	file_put_contents("$app/records.phs", $text);
+	touch("$app/records.phs", time()+50+$i);
+	$before = $i ? $contents("$root/routes") : [];
+	try {
+		$resident->run();
+	} catch (scpp\compiler\diagnostic|scpp\compiler\diagnostic_group $error) {
+		if (!in_array($i, [3,5], true) || $before !== $contents("$root/routes")) throw $error;
+		if ($i === 3 && !str_contains($error->getMessage(), 'appendable')) throw $error;
+		continue;
+	}
+	if (in_array($i, [3,5], true)) throw new RuntimeException("Accepted retired contract $i");
+	$make("route$i")->run();
+	if ($contents("$root/routes") !== $contents("$root/route$i") || $resident->run()['emitted_sources'])
+		throw new RuntimeException("Method route mismatch $backend $policy $i");
+}
+echo "$backend $policy route and adoption edits passed\n";

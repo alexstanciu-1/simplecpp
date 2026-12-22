@@ -128,7 +128,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 
 	/** CONSTRUCTOR */
 	/** @param list<type_definition> $generic_arguments */
-	private function __construct(public private(set) symbol_entry $generic_family, public private(set) array $generic_arguments)
+	private function __construct(public private(set) symbol_entry $generic_family, public private(set) array $generic_arguments,
+		public private(set) ?record_type_definition $receiver = null)
 	{
 	}
 
@@ -140,7 +141,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 
 	public function name(): string
 	{
-		return $this->generic_family->declaration()->name();
+		$fn = $this->generic_family->declaration();
+		return ($fn->generic_method_origin ?? $fn)->name();
 	}
 
 	public function parameter_type(int $index): type_definition
@@ -156,18 +158,33 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Rebuild open applications with the same canonical factory used for explicit source types.
 	 * @param list<type_definition> $binders
 	 */
-	private function substitute(array $binders, type_definition $type): ?type_definition
+	private function substitute(array $binders, type_definition $type, ?scope $symbols = null, ?Dependency_Watches $dependencies = null): ?type_definition
 	{
 		if ($type instanceof generic_parameter_type) {
 			$index = array_search($type, $binders, true);
 			return $index === false ? null : $this->generic_arguments[$index];
 		}
+		if ($type instanceof record_type_definition && ($application = $type->application) && $symbols) {
+			$arguments = [];
+			foreach ($application->arguments as $child) {
+				$value = $this->substitute($binders, $child, $symbols, $dependencies);
+				if (!$value) return null;
+				$arguments[] = $value;
+			}
+			$family = $application->origin;
+			$result = $family->specialize($arguments, $symbols->entry($family->symbol_key()), $dependencies);
+			if (!$result->layout_ready()) {
+				$active = $failed = [];
+				$result->prepare_layout($symbols, $active, null, $failed);
+			}
+			return $result;
+		}
 		if ($type instanceof callback_type_definition) {
-			$result = $this->substitute($binders, $type->result);
+			$result = $this->substitute($binders, $type->result, $symbols, $dependencies);
 			if (!Type_Resolution::callback_component($result)) return null;
 			$inputs = $modes = [];
 			foreach ($type->inputs as $i => $input) {
-				$value = $this->substitute($binders, $input);
+				$value = $this->substitute($binders, $input, $symbols, $dependencies);
 				$mode = $type->input_mode($i);
 				if (!Type_Resolution::callback_component($value, $mode) || $value->result_protocol()) return null;
 				$inputs[] = $value;
@@ -176,18 +193,18 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			return new callback_type_definition($result, $inputs, $modes, $type->reference_origin, $type->variadic_slot);
 		}
 		if ($type instanceof buffer_type_definition) {
-			$element = $this->substitute($binders, $type->element_type);
+			$element = $this->substitute($binders, $type->element_type, $symbols, $dependencies);
 			if (!$element || (Generic_Policy::compact_buffers() && !self::buffer_provider($element))) return null;
 			$owner = $element->buffer_type($type->wide, $type->inline);
 			return $owner->storage_bound() <= Generic_Capabilities::FRAME_BYTES ? $owner : null;
 		}
 		if ($type instanceof vector_type_definition) {
-			$value = $this->substitute($binders, $type->element_type);
+			$value = $this->substitute($binders, $type->element_type, $symbols, $dependencies);
 			return $value === null ? null : Type_Resolution::collection('vector', $value, null);
 		}
 		if ($type instanceof hash_type_definition && !$type instanceof weak_hash_type) {
-			$value = $this->substitute($binders, $type->value_type);
-			$key = $this->substitute($binders, $type->key_type);
+			$value = $this->substitute($binders, $type->value_type, $symbols, $dependencies);
+			$key = $this->substitute($binders, $type->key_type, $symbols, $dependencies);
 			return $value && $key ? Type_Resolution::collection('hash', $value, $key) : null;
 		}
 		return $type;
@@ -246,7 +263,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
 		$physical = [];
-		if ($plan && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
+		if (!$this->receiver && $plan && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
 			if ($slot >= 0 && !$this->parameters[$i] instanceof callback_type_definition && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
 		}
 		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;
@@ -257,6 +274,27 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	}
 
 	/** STATIC METHODS */
+	/** Bind the receiver first, then the method arguments. Only the abstract header owns parameter syntax. */
+	public static function method(symbol_entry $template, record_type_definition $receiver, ?type_definition $element,
+		scope $symbols, Dependency_Watches $dependencies): ?self
+	{
+		require_once __DIR__ . '/shared_generics.php';
+		$fn = $template->declaration();
+		$arguments = $receiver->application->arguments;
+		if ($element) $arguments[] = $element;
+		$binding = new self($template, $arguments, $receiver);
+		$binders = record_projection::binders($fn);
+		foreach ($fn->parameters as $parameter) {
+			$type = $binding->substitute($binders, $parameter->type_def(), $symbols, $dependencies);
+			if (!$type) return null;
+			$binding->parameters[] = $type;
+		}
+		$result = $binding->substitute($binders, $fn->return_type_def(), $symbols, $dependencies);
+		if (!$result) return null;
+		$binding->output = $result;
+		return $binding;
+	}
+
 	/** @param list<type_definition> $arguments */
 	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments): ?self
 	{
@@ -859,13 +897,27 @@ final class Generic_Capabilities
 /** One ordinary callable slot on a particular canonical record specialization. */
 final class generic_record_method
 {
-	public private(set) symbol_entry $target;
+	/** PROPERTIES */
+	public private(set) ?symbol_entry $target = null;
+	public private(set) ?generic_call_binding $binding = null;
 	public private(set) ?ast_function_declaration $origin = null;
 
+	/** CONSTRUCTOR */
 	public function __construct(public private(set) ast_record_declaration $record, public private(set) string $name,
 		public private(set) ?type_definition $element)
 	{
-		$this->target = new symbol_entry();
+	}
+
+	/** METHODS */
+	public function bind(generic_call_binding $binding): void
+	{
+		$this->binding = $binding;
+	}
+
+	/** The abstract header or an actual fallback needs a publishable slot. */
+	public function slot(): symbol_entry
+	{
+		return $this->target ??= new symbol_entry();
 	}
 
 	public function settle(ast_function_declaration $origin, ast_function_declaration $method): void
@@ -889,12 +941,14 @@ final class Generic_Record_Methods
 	private array $templates /** array<string,bool> */ = [];
 
 	/** METHODS */
+	/** Keep visibility rooted at the authored summary for each observing unit. */
 	public function expose(Shared_Generics $graph): void
 	{
 		foreach ($this->demands as $id => $keys) {
 			if (!isset($this->caller_sources[$id])) continue;
 			foreach ($keys as $key => $_) {
-				if ($plan = ($this->methods[$key] ?? null)?->target->declaration()?->shared_body?->generic_summary)
+				if (($binding = ($this->methods[$key] ?? null)?->binding) && $binding->shared_plan
+					&& ($plan = $binding->generic_family->declaration()->generic_summary))
 					$graph->expose($this->caller_sources[$id], $plan);
 			}
 		}
@@ -907,27 +961,32 @@ final class Generic_Record_Methods
 			if (!isset($this->caller_sources[$id])) continue;
 			foreach ($keys as $key => $_) {
 				if (!isset($this->methods[$key])) continue;
-				$function = $this->methods[$key]->target->declaration();
-				if ($plan = $function?->shared_body?->shared_plan)
-					$routes[$this->caller_sources[$id]][$function->symbol_key()] = serialize([$plan->name, $plan->convention()]);
+				$item = $this->methods[$key];
+				if ($plan = $item->binding?->shared_plan)
+					$routes[$this->caller_sources[$id]][$item->record->name() . '::' . $item->name . ':' . $item->element?->name] = serialize([$plan->name, $plan->convention()]);
 			}
 		}
 	}
 
 	/** Settle the selected signature and defer body work to preparation of the defining source. */
 	public function request(ast_record_declaration $record, ast_function_declaration $origin, scope $symbols,
-		Dependency_Watches $dependencies, ?dependency_watcher $caller, ?type_definition $element = null): symbol_entry
+		Dependency_Watches $dependencies, ?dependency_watcher $caller, ?type_definition $element = null): symbol_entry|generic_call_binding
 	{
-		$key = spl_object_id($record) . ':' . $origin->short_name . ':' . ($element === null ? 'ordinary' : spl_object_id($element));
+		$key = ($caller === null ? 'template:' : '') . spl_object_id($record) . ':' . $origin->short_name . ':' . ($element === null ? 'ordinary' : spl_object_id($element));
 		$item = $this->methods[$key] ?? new generic_record_method($record, $origin->short_name, $element);
-		$this->settle_signature($item, $origin, $symbols, $dependencies);
+		if ($caller && !$item->binding && Generic_Policy::current() !== '') {
+			$template = $this->template($record->generic_origin, $origin, $symbols, $dependencies);
+			$binding = generic_call_binding::method($template, $record->definition, $element, $symbols, $dependencies);
+			if ($binding) $item->bind($binding);
+		}
+		if (!$item->binding) $this->settle_signature($item, $origin, $symbols, $dependencies);
 		$this->methods[$key] = $item;
 		if ($caller === null) $this->templates[$key] = true;
 		elseif (!$caller instanceof ast_function_body || !$caller->parent->is_symbolic_generic()) {
 			if ($caller instanceof ast_function_body) $this->caller_sources[spl_object_id($caller)] = $caller->dependency_source_key();
 			$this->demands[spl_object_id($caller)][$key] = true;
 		}
-		return $item->target;
+		return $item->binding ?? $item->target;
 	}
 
 	public function forget(dependency_watcher $caller): void
@@ -939,10 +998,10 @@ final class Generic_Record_Methods
 	private function settle_signature(generic_record_method $item, ast_function_declaration $origin,
 		scope $symbols, Dependency_Watches $dependencies): void
 	{
-		$old = $item->target->declaration();
-		if ($item->origin === $origin && $old->return_type_ready()) return;
+		$old = $item->target?->declaration();
+		if ($item->origin === $origin && $old?->return_type_ready()) return;
 		$method = Parser::generic_method_header($item->record, $origin, $item->element);
-		$method->bind_signature_symbol($item->target);
+		$method->bind_signature_symbol($item->slot());
 		try {
 			Function_Preparation::signature($method, $symbols, $method, $dependencies);
 		} catch (diagnostic|diagnostic_group $error) {
@@ -993,7 +1052,7 @@ final class Generic_Record_Methods
 	{
 		$private_bodies = [];
 		foreach ($this->methods as $item) {
-			$body = $item->target->declaration()->optional_body();
+			$body = $item->target?->declaration()?->optional_body();
 			if ($body !== null) $private_bodies[spl_object_id($body)] = true;
 		}
 		$pending = [];
@@ -1012,21 +1071,21 @@ final class Generic_Record_Methods
 			if ($symbols->entry($family->symbol_key())->declaration() !== $family) continue;
 			$seen[$key] = true;
 			$origin = $family->method($item->name);
-			$this->settle_signature($item, $origin, $symbols, $dependencies);
-			$method = $item->target->declaration();
+			$binding = $item->binding;
 			$abstract = $origin->shared_body;
-			if ($graph && $abstract?->generic_summary?->record && $graph->demand($abstract, $symbols, $method->dependency_source_key(), $method)) {
-				if (!$method->shared_body) $work?->change_source($method->dependency_source_key());
-				if (!$method->shared_body && ($prior = $method->optional_body())) {
-					$dependencies->forget($prior);
-					$prior->reset_preparation();
+			if ($graph && $binding && $abstract?->generic_summary?->record
+				&& ($plan = $graph->demand($abstract, $symbols, $item->record->definition->dependency_source_key(), $binding))) {
+				if ($binding->publish($plan, null)) $work?->change_source($item->record->definition->dependency_source_key());
+				if ($old = $item->target?->declaration()) {
+					$this->retire($old, $dependencies);
+					$item->target->publish(null);
 				}
-				$method->bind_shared_body($abstract);
-				$origin->root()->publish_generic_method($method);
 				continue;
 			}
 			if ($family->installed) throw new diagnostic($origin->source(), $origin->byte_start(), 'Unavailable installed member storage: ' . $origin->name());
-			$method->bind_shared_body(null);
+			$this->settle_signature($item, $origin, $symbols, $dependencies);
+			$method = $item->target?->declaration();
+			if ($binding?->publish(null, $item->target)) $work?->change_source($method->dependency_source_key());
 			if ($method->optional_body() === null) Parser::generic_body($method);
 			$body = $method->body();
 			if (!$body->is_prepared()) {
@@ -1038,7 +1097,7 @@ final class Generic_Record_Methods
 			if ($item->element !== null) $ancestors[$origin->name()] = $key;
 			foreach ($this->demands[spl_object_id($body)] ?? [] as $callee => $_) {
 				$target = $this->methods[$callee];
-				$name = $target->origin->name();
+				$name = $target->binding?->name() ?? $target->origin->name();
 				if (isset($ancestors[$name]) && $ancestors[$name] !== $callee) {
 					throw new diagnostic($origin->source(), $origin->byte_start(), 'Recursive generic method calls cannot change the specialization: ' . $name);
 				}
@@ -1046,9 +1105,9 @@ final class Generic_Record_Methods
 			}
 		}
 		foreach (array_diff_key($this->methods, $seen) as $key => $item) {
-			$method = $item->target->declaration();
-			$this->retire($method, $dependencies);
-			if (!$method->is_symbolic_generic()) $work?->change_source($method->dependency_source_key());
+			$method = $item->target?->declaration();
+			if ($method) $this->retire($method, $dependencies);
+			if ($item->binding || !$method->is_symbolic_generic()) $work?->change_source($item->record->definition->dependency_source_key());
 			unset($this->methods[$key]);
 		}
 		return $prepared;
@@ -1068,6 +1127,24 @@ final class Generic_Record_Methods
 		if ($body !== null) $dependencies->forget($body);
 	}
 
+	/** Signatures may be demanded by a caller before the defining unit prepares its bodies. */
+	private function template(ast_generic_record_declaration $family, ast_function_declaration $method,
+		scope $symbols, Dependency_Watches $dependencies): symbol_entry
+	{
+		$type = $family->specialize($family->abstract_arguments(), $symbols->entry($family->symbol_key()), $dependencies);
+		if (!$type->layout_ready()) {
+			$active = $failed = [];
+			$type->prepare_layout($symbols, $active, null, $failed);
+		}
+		$element = null;
+		$name = array_key_first($method->generic_parameters);
+		if ($name !== null) {
+			$element = $method->generic_arguments[$name] ?? new generic_parameter_type($name, $method->generic_parameters[$name]);
+			$method->bind_generic_arguments([$element]);
+		}
+		return $this->request($type->declaration, $method, $symbols, $dependencies, null, $element);
+	}
+
 	/** STATIC METHODS */
 	/** Check methods against their abstract receivers. @param list<ast_generic_record_declaration> $families */
 	public static function check_families(array $families /** list<ast_generic_record_declaration> */, scope $symbols, Dependency_Watches $dependencies): void
@@ -1076,18 +1153,12 @@ final class Generic_Record_Methods
 		if ($cache === null) return;
 		$cache->templates = [];
 		foreach ($families as $family) {
-			$record = $family->specialize($family->abstract_arguments(), $symbols->entry($family->symbol_key()), $dependencies);
-			$active = $failed = [];
-			$record->definition->prepare_layout($symbols, $active, null, $failed);
-			foreach ($family->methods as $method) {
-				$element = null;
-				$name = array_key_first($method->generic_parameters);
-				if ($name !== null) {
-					$element = $method->generic_arguments[$name] ?? new generic_parameter_type($name, $method->generic_parameters[$name]);
-					$method->bind_generic_arguments([$element]);
-				}
-				$cache->request($record, $method, $symbols, $dependencies, null, $element);
+			if (!$family->methods) {
+				$type = $family->specialize($family->abstract_arguments(), $symbols->entry($family->symbol_key()), $dependencies);
+				$active = $failed = [];
+				$type->prepare_layout($symbols, $active, null, $failed);
 			}
+			foreach ($family->methods as $method) $cache->template($family, $method, $symbols, $dependencies);
 		}
 	}
 }

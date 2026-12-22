@@ -6,6 +6,7 @@ src=compiler/tests/compiler_capabilities/unified_records
 build=${1:-build/clang}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+php "$src/bindings.php"
 flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -Icompiler/05_backend/native -O2 -fsanitize=address,undefined -fno-sanitize-recover=all)
 libs=("$build"/libscpp_{llvm_support,json,runtime}.a)
 for backend in cpp llvm; do

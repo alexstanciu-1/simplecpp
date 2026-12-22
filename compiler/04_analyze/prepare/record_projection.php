@@ -205,7 +205,7 @@ final class record_projection
 	}
 
 	/** Check concrete provider availability before publishing any part of the call graph. @param array<string,true> $uses */
-	public function supplies(ast_function_declaration $header, array $uses): bool
+	public function supplies(ast_function_declaration|generic_call_binding $header, array $uses): bool
 	{
 		foreach ($this->exact as $slot => $_) {
 			$type = self::binders($header)[$slot];
@@ -222,8 +222,8 @@ final class record_projection
 		foreach ($this->vectors as $i => $slot) {
 			if (is_string($i) && str_contains($i, '/')) {
 				[$parameter, $field] = explode('/', $i, 2);
-				$type = $header->parameters[(int)$parameter]->type_def()->declaration->fields[$field]->type_def();
-			} else $type = is_int($i) ? $header->parameters[$i]->type_def() : $header->parent->fields[$i]->type_def();
+				$type = self::input($header, (int)$parameter)->declaration->fields[$field]->type_def();
+			} else $type = self::input($header, $i);
 			if (!vector_storage_kind::of($type)) return false;
 			if ($type instanceof buffer_type_definition && generic_call_binding::buffer_record($type->element_type)) continue;
 			if (!generic_call_binding::vector_operations($type->element_type, $uses, isset($this->providers["stride$slot"]))) return false;
@@ -266,8 +266,9 @@ final class record_projection
 	}
 
 	/** Receiver and method parameters have independent identities, even for coincident substitutions. @return list<type_definition> */
-	public static function binders(ast_function_declaration $fn): array
+	public static function binders(ast_function_declaration|generic_call_binding $fn): array
 	{
+		if ($fn instanceof generic_call_binding) return $fn->generic_arguments;
 		return [...($fn->generic_method_origin ? array_values($fn->parent->generic_arguments) : []), ...array_values($fn->generic_arguments)];
 	}
 
@@ -283,10 +284,17 @@ final class record_projection
 		};
 	}
 
-	/** Recover the concrete provider type at the application boundary. */
-	public static function provider_type(ast_function_declaration $header, int|string $slot, generic_projection $kind): type_definition
+	private static function input(ast_function_declaration|generic_call_binding $header, int|string $slot): type_definition
 	{
-		if ($kind === generic_projection::table || $kind === generic_projection::entry) return is_int($slot) ? $header->parameters[$slot]->type_def() : $header->parent->fields[$slot]->type_def();
+		if (is_int($slot)) return $header instanceof generic_call_binding ? $header->parameter_type($slot) : $header->parameters[$slot]->type_def();
+		$receiver = $header instanceof generic_call_binding ? $header->receiver->declaration : $header->parent;
+		return $receiver->fields[$slot]->type_def();
+	}
+
+	/** Recover the concrete provider type at the application boundary. */
+	public static function provider_type(ast_function_declaration|generic_call_binding $header, int|string $slot, generic_projection $kind): type_definition
+	{
+		if ($kind === generic_projection::table || $kind === generic_projection::entry) return self::input($header, $slot);
 		return match ($slot) {
 			'word' => type_registry::integer(),
 			'text' => type_string::instance(),

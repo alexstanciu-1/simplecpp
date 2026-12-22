@@ -389,18 +389,19 @@ final class scalar_signature
 	}
 
 	/** The caller already owns and guards every managed member of the destination. */
-	public function project_fields(shared_generic_plan $plan, ast_function_declaration $fn): void
+	public function project_fields(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $fn): void
 	{
+		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
 		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
-			$this->void || $fn->shared_body->return_type_def() instanceof record_type_definition, output: $this->output);
+			$this->void || $template->return_type_def() instanceof record_type_definition, output: $this->output);
 		$physical->shared = $plan;
 		foreach ($plan->projections() as [$i, $kind]) {
 			$type = record_projection::provider_type($fn, $i, $kind);
 			$physical->bind_projection($kind, $type, $i === $plan->result);
 		}
-		foreach ($fn->shared_body->parameters as $i => $parameter) {
+		foreach ($template->parameters as $i => $parameter) {
 			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
-			$type = $fn->parameters[$i]->type_def();
+			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $fn->parameters[$i]->type_def();
 			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && !generic_call_binding::buffer_record($type))
 				$physical->input_members[$i] = current($type->declaration->fields)->short_name;
 		}

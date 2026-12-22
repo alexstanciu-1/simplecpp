@@ -116,6 +116,7 @@ trait Scalar_Calls
 		$target = $site->has_direct_signature() ? $site->implementation() : null;
 		if ($target instanceof generic_call_binding) {
 			$owner = $target->generic_family->declaration();
+			if ($target->receiver) return $this->function->signature->shared ? null : $this->declarations->bound_method($target);
 			$plan = $target->shared_plan ?? $owner->shared_plan ?? $owner->generic_summary;
 			$inputs = $types = [];
 			foreach ($target->generic_family->declaration()->parameters as $i => $p) {
@@ -363,6 +364,10 @@ trait Scalar_Calls
 			return $this->direct_delivery($site, $signature, $destination, null);
 		}
 		if ($callee instanceof generic_call_binding) {
+			if ($callee->receiver) {
+				$this->declarations->require_generic_layout($callee->receiver);
+				return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, $callee->generic_family->declaration());
+			}
 			if (!$destination && ($owner = Lowered_Declarations::sequence_handle($site->type_def()))) return $this->owner_snapshot($owner, $site);
 			return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, null);
 		}
@@ -649,8 +654,10 @@ trait Scalar_Calls
 			$providers = array_combine(array_keys($physical->shared->projections()), $physical->descriptors);
 			foreach ($physical->shared->record->places as [$source, $field]) {
 				if ($source === 'out') {
-					$type = $site->implementation()->shared_body->return_type_def()->declaration->fields[$field]->type_def();
-					$index = record_projection::position($type, record_projection::binders($site->implementation()->shared_body));
+					$target = $site->implementation();
+					$template = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target->shared_body;
+					$type = $template->return_type_def()->declaration->fields[$field]->type_def();
+					$index = record_projection::position($type, record_projection::binders($template));
 					$word = $providers["d$index"];
 					$fresh = $this->function->place('element');
 					if (str_starts_with($word, 'element_compact_')) $fresh->bind_buffer(substr($word, 16));
@@ -750,7 +757,7 @@ trait Scalar_Calls
 	}
 
 	/** Find the final ordered operand when a staged record must move into its parameter. */
-	private function staged_record_boundary(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, ?ast_function_declaration $target): ?int
+	private function staged_record_boundary(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, ?ast_function_declaration $target, ?generic_call_binding $binding = null): ?int
 	{
 		if ($target === null || !in_array('snapshot', $signature->inputs, true)) return null;
 		$has_record = false;
@@ -760,7 +767,7 @@ trait Scalar_Calls
 			$slot = $site->named->slots[$i] ?? $i;
 			$parameter = $target->parameters[$slot] ?? null;
 			if ($parameter === null || $parameter->mode !== passing_mode::value) continue;
-			$type = $parameter->type_def();
+			$type = $binding?->parameter_type($slot) ?? $parameter->type_def();
 			if ($this->observable_staging_copy($type)) $has_record = true;
 			if (inert_literal_argument($operand, $type, $site->conversion($i))) continue;
 			++$count;
@@ -793,7 +800,9 @@ trait Scalar_Calls
 		$args = [];
 		$elements = [];
 		$staged_records = [];
-		$last_effect = $this->staged_record_boundary($site, $signature, $target instanceof ast_function_declaration ? $target : null);
+		$binding = $target instanceof generic_call_binding && $target->receiver ? $target : null;
+		if ($binding) $target = $binding->generic_family->declaration();
+		$last_effect = $this->staged_record_boundary($site, $signature, $target instanceof ast_function_declaration ? $target : null, $binding);
 
 		foreach ($site->arguments as $i => $operand) {
 			if ($staged_records && $i === $last_effect && $operand->type_def()->cpp_trivial_value()) $this->move_staged_arguments($staged_records, $args);
@@ -801,6 +810,7 @@ trait Scalar_Calls
 			$conversion = $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
+			$parameter_type = $binding?->parameter_type($slot) ?? $parameter?->type_def();
 			// A later argument may rebind the owner. Select and retain before choosing the call convention.
 			if ($operand instanceof ast_field_expression && $operand->call_borrow) {
 				$args[$slot] = $this->collection_place($operand);
@@ -854,16 +864,16 @@ trait Scalar_Calls
 					continue;
 				}
 			}
-			if ($signature->projected && $target->shared_body->parameters[$slot]->type_def() instanceof generic_parameter_type
-				&& $parameter->mode === passing_mode::value && !$parameter->type_def() instanceof native_module_value && $parameter->type_def() !== type_string::instance()) {
-				$args[$slot] = $this->physical_input($parameter->type_def(), $operand, $conversion);
+			if ($signature->projected && ($binding ? $target : $target->shared_body)->parameters[$slot]->type_def() instanceof generic_parameter_type
+				&& $parameter->mode === passing_mode::value && !$parameter_type instanceof native_module_value && $parameter_type !== type_string::instance()) {
+				$args[$slot] = $this->physical_input($parameter_type, $operand, $conversion);
 				continue;
 			}
-			if ($parameter?->type_def() instanceof generator_type_definition) {
+			if ($parameter_type instanceof generator_type_definition) {
 				$args[$slot] = $this->cursor_argument($parameter, $operand);
 				continue;
 			}
-			if (($parameter_type = $parameter?->type_def()) instanceof nullable_record_type_definition) {
+			if ($parameter_type instanceof nullable_record_type_definition) {
 				$args[$slot] = $this->optional_record_argument($parameter_type, $operand, $conversion);
 				continue;
 			}
@@ -872,8 +882,8 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($type === 'callback_view') {
-				if (!$operand instanceof ast_name_expression || ($binding = $operand->local_binding()) === null) Scalar_Lowering::unsupported($operand);
-				$view = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($operand);
+				if (!$operand instanceof ast_name_expression || ($local = $operand->local_binding()) === null) Scalar_Lowering::unsupported($operand);
+				$view = $this->locals[spl_object_id($local)] ?? Scalar_Lowering::unsupported($operand);
 				if ($view instanceof lowered_closure) {
 					$frame = $this->function->place('callback_frame_' . count($view->captures));
 					$this->function->instructions[] = new lowered_callback_view($frame, $view);
@@ -890,10 +900,10 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($parameter !== null && (vector_storage_kind::tryFrom($type)?->native_slot()
-				|| self::published_text_collection($parameter->type_def()) || $parameter->type_def() instanceof native_snapshot_value
-				|| self::native_scalar_result($parameter->type_def()))) {
+				|| self::published_text_collection($parameter_type) || $parameter_type instanceof native_snapshot_value
+				|| self::native_scalar_result($parameter_type))) {
 				if ($parameter->mode === passing_mode::value) {
-					$args[$slot] = $this->native_snapshot($parameter->type_def(), $operand, $conversion);
+					$args[$slot] = $this->native_snapshot($parameter_type, $operand, $conversion);
 				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
@@ -905,25 +915,25 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($parameter !== null && $type === 'sequence') {
-				$args[$slot] = $parameter->mode === passing_mode::value ? $this->owned_sequence_value($parameter->type_def(), $operand) : $this->reference($operand);
+				$args[$slot] = $parameter->mode === passing_mode::value ? $this->owned_sequence_value($parameter_type, $operand) : $this->reference($operand);
 				continue;
 			}
-			if ($parameter !== null && ($kind = self::record_hash($parameter->type_def())) !== null) {
+			if ($parameter !== null && ($kind = self::record_hash($parameter_type)) !== null) {
 				if ($parameter->mode !== passing_mode::value) {
 					$args[$slot] = $this->reference($operand);
 					continue;
 				}
-				$args[$slot] = $this->hash_slot($parameter->type_def(), $kind);
+				$args[$slot] = $this->hash_slot($parameter_type, $kind);
 				$this->initialize_hash($args[$slot], $kind, $operand);
 				continue;
 			}
-			if ($parameter !== null && ($hash = self::word_hash_storage($parameter->type_def())) !== null) {
+			if ($parameter !== null && ($hash = self::word_hash_storage($parameter_type)) !== null) {
 				if ($parameter->mode === passing_mode::value) {
-					$args[$slot] = $this->hash_snapshot($parameter->type_def(), $hash, $operand);
+					$args[$slot] = $this->hash_snapshot($parameter_type, $hash, $operand);
 				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
-			if ($parameter !== null && ($kind = self::box_kind($parameter->type_def())) !== null) {
+			if ($parameter !== null && ($kind = self::box_kind($parameter_type)) !== null) {
 				$args[$slot] = $parameter->mode === passing_mode::value ? $this->boxed_input($kind, $operand, $conversion) : $this->reference($operand);
 				continue;
 			}
@@ -933,7 +943,7 @@ trait Scalar_Calls
 				continue;
 			}
 			if (str_starts_with($type, 'r_') && ($signature->inputs[$slot] ?? null) === 'snapshot') {
-				$record = $parameter?->type_def() ?? $operand->type_def();
+				$record = $parameter_type ?? $operand->type_def();
 				if ($last_effect !== null && $this->observable_staging_copy($record)) {
 					$staged = $this->record_slot($record);
 					if ($operand->constructs_inline_record()) $this->initialize_record($staged, $operand);
@@ -948,7 +958,7 @@ trait Scalar_Calls
 				$this->complete_record($record, $args[$slot], $operand->constructs_inline_record());
 				continue;
 			}
-			if (($conversion & value_conversion::EXTRACT) && ($record = $parameter?->type_def()) instanceof record_type_definition
+			if (($conversion & value_conversion::EXTRACT) && ($record = $parameter_type) instanceof record_type_definition
 				&& ($signature->inputs[$slot] ?? null) === 'value') {
 				$place = $this->record_slot($record);
 				$this->initialize_record_value($place, $operand, fresh: true);
@@ -967,7 +977,7 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($conversion === value_conversion::boxed_nullable_argument && in_array($type, ['nullable_string', 'ir_nullable_int64', 'ir_nullable_bool_t'], true)) {
-				$recipe = $parameter?->type_def()->cpp_conversion_adapter($conversion, $operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+				$recipe = $parameter_type->cpp_conversion_adapter($conversion, $operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
 				$box = $this->box_operand($operand);
 				if ($type === 'nullable_string') $out = $this->native_value_slot($type);
 				else {
@@ -984,7 +994,7 @@ trait Scalar_Calls
 				continue;
 			}
 			if (($signature->inputs[$slot] ?? null) === 'snapshot') {
-				$native = $parameter?->type_def();
+				$native = $parameter_type;
 				if ($native === null) {
 					$native = $operand->type_def();
 					if (!($native instanceof native_snapshot_value) || self::native_value_name($native) !== $type) Scalar_Lowering::unsupported($operand);
@@ -996,7 +1006,7 @@ trait Scalar_Calls
 				}
 				continue;
 			}
-			$required = $target instanceof generic_call_binding ? $target->parameter_type($slot) : ($parameter?->type_def() ?? ($callback->inputs[$slot] ?? null));
+			$required = $target instanceof generic_call_binding ? $target->parameter_type($slot) : ($parameter_type ?? ($callback->inputs[$slot] ?? null));
 			$mode = $target instanceof generic_call_binding ? $target->generic_family->declaration()->parameters[$slot]->mode : ($parameter?->mode ?? $callback?->input_mode($slot));
 			$integer_input = $required === null ? null : Lowered_Declarations::integer_word_storage($required);
 			if ($required !== null && $slot !== $tail && $mode === passing_mode::value && (self::word_scalar($required)
@@ -1015,7 +1025,7 @@ trait Scalar_Calls
 				$args[$slot] = $copy;
 				continue;
 			}
-			if ($parameter !== null && self::string_hash($parameter->type_def()) && in_array($signature->inputs[$slot], ['place', 'view'], true)) {
+			if ($parameter !== null && self::string_hash($parameter_type) && in_array($signature->inputs[$slot], ['place', 'view'], true)) {
 				$args[$slot] = $this->collection_place($operand);
 				continue;
 			}

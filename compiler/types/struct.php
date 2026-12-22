@@ -24,6 +24,39 @@ enum record_layout_state: int
 	case ready = 2;
 }
 
+/** Canonical application facts are independent of syntax ownership and physical layout. */
+final class applied_type
+{
+	/** @param list<type_definition> $arguments */
+	public function __construct(public private(set) ast_generic_record_declaration $origin,
+		public private(set) array $arguments /** list<type_definition> */)
+	{
+	}
+
+	/** Preserve the existing length-delimited native identity for unary and binary applications. */
+	public function short_name(): string
+	{
+		$identity = '';
+		foreach ($this->arguments as $argument) {
+			if ($identity !== '') $identity = strlen($identity) . ':' . $identity;
+			$identity .= $argument->concrete_identity();
+		}
+		return ':generic_record:' . $this->origin->short_name . ':' . hash('sha256', $identity);
+	}
+
+	/** Reuse the ordinary record layout API without publishing another source declaration. */
+	public function layout(record_type_definition $type): ast_record_declaration
+	{
+		$family = $this->origin;
+		$fields = array_map(ast_instance_field::bind_field(...), $family->fields);
+		$record = new ast_record_declaration($this->short_name(), $family->namespace, $fields, $family->start, $family->end,
+			data: true, name_at: $family->name_position(), layout: $type);
+		$record->attach($family->lexical_root());
+		$record->bind_generic_record($family, array_combine(array_keys($family->generic_parameters), $this->arguments));
+		return $record;
+	}
+}
+
 /** Nominal record payload/layout identity, distinct from its source value storage contract. */
 final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type, nullable_provider
 {
@@ -32,7 +65,10 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
-	public private(set) ast_record_declaration $declaration;
+	public private(set) ast_record_declaration $declaration {
+		get => $this->declaration ??= $this->application->layout($this);
+	}
+	public private(set) ?applied_type $application = null;
 	/** Canonical shared identity published alongside the value identity before body preparation. */
 	public private(set) shared_record_type_definition $shared;
 	/** Required class/interface value; structs reuse their explicit shared identity without another allocation. */
@@ -79,16 +115,31 @@ final class record_type_definition extends inheritable_type_definition implement
 	public array $interface_adaptations /** list<method_adaptation> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(ast_record_declaration $declaration)
+	/** Publish nominal identity before resolving any field or recursive layout. */
+	public function __construct(ast_record_declaration|applied_type $declaration)
 	{
-		parent::__construct($declaration->name());
-		$this->declaration = $declaration;
+		if ($declaration instanceof applied_type) {
+			$this->application = $declaration;
+			$namespace = $declaration->origin->namespace;
+			parent::__construct(($namespace === null ? '' : $namespace . '\\') . $declaration->short_name());
+			$declaration = $declaration->origin;
+		} else {
+			parent::__construct($declaration->name());
+			$this->declaration = $declaration;
+		}
 		$this->shared = new shared_record_type_definition($this);
 		$this->required = $declaration->kind !== record_kind::structure ? new shared_record_type_definition($this, true) : $this->shared;
 		$this->weak = new weak_record_type_definition($this);
 	}
 
 	/** METHODS */
+	/** Only a contract-equivalent generation may inherit a live application. */
+	public function rebind_application(ast_generic_record_declaration $origin): void
+	{
+		$this->application = new applied_type($origin, $this->application->arguments);
+		if (isset($this->declaration)) $this->declaration->bind_generic_record($origin, $this->declaration->generic_arguments);
+	}
+
 	public function diagnostic_name(): string
 	{
 		if ($this->declaration->kind === record_kind::class_type) return 'value<' . $this->name . '>';
@@ -831,7 +882,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** Follow settled ancestry while observing absent nearer methods as well as the selected contract. */
 	public function method_symbol(string $name, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, ?ast_node $call = null,
-		?ast_expression $inferred = null): ?symbol_entry
+		?ast_expression $inferred = null): symbol_entry|generic_call_binding|null
 	{
 		if (($origin = $this->declaration->generic_origin) !== null) {
 			$dependencies?->watch($symbols->entry($origin->symbol_key()), $watcher);
@@ -1333,7 +1384,7 @@ final class shared_record_type_definition extends strong_record_type_definition 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload, bool $required = false)
 	{
-		$name = $payload->declaration->kind !== record_kind::structure ? ($required ? '' : '?') . $payload->name : null;
+		$name = !$payload->application && $payload->declaration->kind !== record_kind::structure ? ($required ? '' : '?') . $payload->name : null;
 		$this->modifiers = value_storage_mode::shared->value | ($required ? 0 : Resolved_Value::ABSENT_ALLOWED);
 		parent::__construct($payload, $name);
 	}

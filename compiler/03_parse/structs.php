@@ -22,7 +22,7 @@ final class trait_method_adaptation
 final class Record_Syntax
 {
 	/** Parse members in source order. @param ast_record_member[] $members */
-	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */, ?string $specialized_name = null): ast_field_owner
+	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */): ast_field_owner
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;
@@ -159,14 +159,12 @@ final class Record_Syntax
 				}
 			}
 		}
-		if ($generic !== [] && $specialized_name === null) {
+		if ($generic !== []) {
 			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members, $roles);
 			$members = [];
 			return $template;
 		}
-		// Receiver-bound implementations are materialized by method demand.
-		if ($specialized_name !== null) $members = [];
-		$record = new ast_record_declaration($specialized_name ?? $name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
+		$record = new ast_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
 		foreach ($uses as $use) $use->attach($record);
 		return $record;
 	}

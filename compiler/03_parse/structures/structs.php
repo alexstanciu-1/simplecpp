@@ -39,7 +39,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	/** CONSTRUCTOR */
 	/** Retain the written visibility and attach the field type to its declaration. */
 	public function __construct(string $name, ast_type_reference $type, int $start /** uint32 */, int $end /** uint32 */, bool $private,
-		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false, bool $private_set = false)
+		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false, bool $private_set = false, bool $borrow_type = false)
 	{
 		parent::__construct($start, $end);
 		$this->is_private = $private;
@@ -50,7 +50,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 		$this->namespace = null;
 		$this->type_reference = $type;
 		$this->initializer = $initializer;
-		$this->attach_children([$type, $initializer]);
+		$this->attach_children([$borrow_type ? null : $type, $initializer]);
 	}
 
 	/** METHODS */
@@ -90,6 +90,35 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	}
 
 	/** STATIC METHODS */
+	/** Borrow immutable type syntax. Only the layout owns conversions, deferred state and bound defaults. */
+	public static function bind_field(self $syntax): self
+	{
+		$field = new self($syntax->short_name, $syntax->type_reference, $syntax->start, $syntax->end, $syntax->is_private,
+			$syntax->initializer ? self::bound_default($syntax->initializer) : null, $syntax->is_protected,
+			$syntax->is_readonly, $syntax->is_private_set, borrow_type: true);
+		if ($duplicate = $syntax->duplicate_element()) $field->link_duplicate(self::bind_field($duplicate));
+		return $field;
+	}
+
+	/** Literal preparation mutates its operands. Rebuild only the containers admitted by field_collection.
+	 * The source retains every written node. Cloned leaves have no observed parent until attachment.
+	 */
+	private static function bound_default(ast_expression $expression): ast_expression
+	{
+		if ($expression instanceof ast_collection_expression) {
+			return new ast_collection_expression($expression->start, $expression->end, array_map(self::bound_default(...), $expression->elements));
+		}
+		if ($expression instanceof ast_keyed_collection_expression) {
+			$entries = [];
+			foreach ($expression->entries as $entry) $entries[] = new ast_keyed_entry(self::bound_default($entry->key), self::bound_default($entry->value));
+			return new ast_keyed_collection_expression($expression->start, $expression->end, $entries);
+		}
+		if ($expression instanceof ast_unary_expression) {
+			return new ast_unary_expression($expression->start, $expression->end, $expression->operator, self::bound_default($expression->operand));
+		}
+		return clone $expression;
+	}
+
 	/** Attach each declared field, including erroneous duplicates retained for diagnostics. @param ast_instance_field[] $fields */
 	public static function attach_all(array $fields /** array<string,ast_instance_field> */, ast_field_owner $owner): void
 	{
@@ -146,7 +175,7 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	 */
 	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
 		int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_record_member> */ = [],
-		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, array $interface_references /** list<ast_type_reference> */ = [], bool $final = false, array $hooks /** array<string,list<ast_function_declaration>> */ = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false, bool $restricted_union = false)
+		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, array $interface_references /** list<ast_type_reference> */ = [], bool $final = false, array $hooks /** array<string,list<ast_function_declaration>> */ = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false, bool $restricted_union = false, ?record_type_definition $layout = null)
 	{
 		parent::__construct($start, $end, $fields);
 		$this->short_name = $name;
@@ -180,7 +209,7 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 		$this->is_restricted_union = $restricted_union;
 		$this->name_at = $name_at ?? $start + 1;
 		$this->data_constructor = $data && !isset($methods['__construct']) ? new data_constructor_signature($this->name()) : null;
-		$this->definition = new record_type_definition($this);
+		$this->definition = $layout ?? new record_type_definition($this);
 	}
 
 	/** METHODS */
@@ -212,11 +241,46 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	}
 }
 
+/** One weak edge per canonical argument. The family owns the root and determines arity. */
+final class application_index
+{
+	/** @var \WeakMap<type_definition,application_index|\WeakReference<record_type_definition>> */
+	private \WeakMap $children;
+
+	public function __construct()
+	{
+		$this->children = new \WeakMap();
+	}
+
+	/** @param list<type_definition> $arguments */
+	public function resolve(ast_generic_record_declaration $family, array $arguments): record_type_definition
+	{
+		$node = $this;
+		$last = array_pop($arguments);
+		foreach ($arguments as $argument) $node = $node->children[$argument] ??= new self();
+		$type = ($node->children[$last] ?? null)?->get();
+		if (!$type) {
+			$arguments[] = $last;
+			$type = new record_type_definition(new applied_type($family, $arguments));
+			$node->children[$last] = \WeakReference::create($type);
+		}
+		return $type;
+	}
+
+	/** @return iterable<record_type_definition> */
+	public function layouts(): iterable
+	{
+		foreach ($this->children as $child) {
+			if ($child instanceof self) yield from $child->layouts();
+			elseif ($type = $child->get()) yield $type;
+		}
+	}
+}
+
 /** A source generic family owns its field syntax and interns the concrete records used by consumers. */
 final class ast_generic_record_declaration extends ast_record_declaration
 {
-	/** @var \WeakMap<type_definition,\WeakMap<type_definition,\WeakReference<ast_record_declaration>>> */
-	private \WeakMap $specializations;
+	private application_index $specializations;
 	public private(set) bool $exported = false;
 	/** @var array<string,list<string>> */
 	public private(set) array $roles = [];
@@ -242,7 +306,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		parent::__construct($name, $namespace, $fields, $start, $end, $members, name_at: $name_at);
 		$this->attach_children($adoptions);
 		$this->generic_parameters = $generic_parameters;
-		$this->specializations = new \WeakMap();
+		$this->specializations = new application_index();
 	}
 
 	/** @param array<string,list<string>> $roles */
@@ -273,23 +337,11 @@ final class ast_generic_record_declaration extends ast_record_declaration
 
 	/** Intern the ordered arguments without publishing the internal name as source syntax. @param type_definition[] $arguments */
 	public function specialize(array $arguments /** list<type_definition> */, symbol_entry $family,
-		Dependency_Watches $dependencies): ast_record_declaration
+		Dependency_Watches $dependencies): record_type_definition
 	{
-		$first = $arguments[0];
-		// The family has fixed arity. Unary families use the first argument in both weak indexes.
-		$last = $arguments[1] ?? $first;
-		$by_last = $this->specializations[$first] ??= new \WeakMap();
-		$record = ($by_last[$last] ?? null)?->get();
-		if ($record === null) {
-			$identity = $first->concrete_identity();
-			if (isset($arguments[1])) $identity = strlen($identity) . ':' . $identity . $last->concrete_identity();
-			$name = ':generic_record:' . $this->short_name . ':' . hash('sha256', $identity);
-			$record = Parser::generic_record_instance($this, $name);
-			$record->bind_generic_record($this, array_combine(array_keys($this->generic_parameters), $arguments));
-			$by_last[$last] = \WeakReference::create($record);
-		}
-		$record->definition->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
-		return $record;
+		$type = $this->specializations->resolve($this, $arguments);
+		$type->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
+		return $type;
 	}
 
 	/** Identity retained across edits that preserve the field and method contracts. */
@@ -308,13 +360,12 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		$this->abstract_arguments = $previous->abstract_arguments;
 		$this->specializations = $previous->specializations;
 		foreach ($this->specialized_layouts() as $layout) {
-			$record = $layout->declaration;
-			$record->bind_generic_record($this, $record->generic_arguments);
+			$layout->rebind_application($this);
 		}
 		return true;
 	}
 
-	/** @return array{array<string,string>,array<string,string>} Lexical field and method contracts in written order. */
+	/** @return array{array<string,string>,array<string,string>,list<string>} Lexical field and method contracts in written order. */
 	private function contract_syntax(): array
 	{
 		$fields = array_map(static fn(ast_instance_field $field): string => $field->source_text(), $this->fields);
@@ -324,18 +375,13 @@ final class ast_generic_record_declaration extends ast_record_declaration
 			$start = $method->byte_start();
 			$headers[$name] = substr($file->source()->content, $start, $file->byte_at($method->header_end) - $start);
 		}
-		return [$fields, $headers];
+		return [$fields, $headers, array_map(static fn(ast_type_reference $role): string => $role->spelling(), $this->adoptions)];
 	}
 
 	/** @return iterable<record_type_definition> Live specialized layouts for dependency retirement. */
 	public function specialized_layouts(): iterable
 	{
-		foreach ($this->specializations as $by_last) {
-			foreach ($by_last as $reference) {
-				$record = $reference->get();
-				if ($record !== null) yield $record->definition;
-			}
-		}
+		yield from $this->specializations->layouts();
 	}
 }
 

@@ -462,8 +462,7 @@ final class Type_Resolution
 				}
 				Generic_Capabilities::require_argument($argument, $site, $flags, 'Generic record argument', $flavor);
 			}
-			$record = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
-			$type = $record->definition;
+			$type = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
 			if (!$watcher instanceof record_type_definition && !$type->layout_ready()) {
 				$active = $failed = [];
 				$type->prepare_layout($symbols, $active, null, $failed);

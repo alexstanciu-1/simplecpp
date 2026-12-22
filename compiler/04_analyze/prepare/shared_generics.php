@@ -280,7 +280,7 @@ final class Shared_Generics
 			}
 		} while ($changed);
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
-		if ($binding instanceof ast_function_declaration) {
+		if ($binding instanceof ast_function_declaration || $binding?->receiver) {
 			if (!$root->record?->supplies($binding, $root->uses)) return null;
 		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return null;
 		$this->plans += $pending;

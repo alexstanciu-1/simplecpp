@@ -48,7 +48,9 @@ trait Lowered_Methods
 	/** A shared receiver needs a lifetime covering the call; an inline receiver supplies its existing place. */
 	private function method_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination): string|scalar_place
 	{
-		if ($site->implementation()->parent instanceof ast_enum_declaration) {
+		$target = $site->implementation();
+		$method = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
+		if ($method->parent instanceof ast_enum_declaration) {
 			$receiver = $site->receiver ?? Scalar_Lowering::unsupported($site);
 			$snapshot = $this->function->place();
 			$selected = $this->guarded_receivers[spl_object_id($receiver)] ?? null;
@@ -57,7 +59,7 @@ trait Lowered_Methods
 		}
 		$owner = $signature->parameter_types[count($signature->inputs) - 1];
 		if ($owner === 'exception') {
-			if ($site->implementation()->has_virtual_dispatch()) Scalar_Lowering::unsupported($site);
+			if ($method->has_virtual_dispatch()) Scalar_Lowering::unsupported($site);
 			$source = $site->receiver ?? Scalar_Lowering::unsupported($site);
 			$selected = $this->native_value_slot('exception');
 			$this->function->define(scalar_opcode::error_assign, [$selected, $this->error_value($source, 'exception')]);
@@ -71,7 +73,7 @@ trait Lowered_Methods
 		// A proven reference result belongs to an argument and can outlive the receiver borrow.
 		$result = $signature->void || $destination !== null ? null : $this->function->place(
 			$signature->return_origin === null ? $signature->output : 'ref_' . $signature->output);
-		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner) {
+		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner, $method) {
 			$access = $site->receiver_access;
 			if ($access === record_access::checked_inline) {
 				$payload = $this->checked_record_payload($receiver);
@@ -80,7 +82,7 @@ trait Lowered_Methods
 					? $this->record_source($receiver) : $this->reference($receiver);
 			} else {
 				$handle = $this->record_owner($access ?? Scalar_Lowering::unsupported($receiver), $receiver);
-				if ($site->implementation()->parent->kind === record_kind::interface_type) {
+				if ($method->parent->kind === record_kind::interface_type) {
 					$payload = $this->function->require_owner($handle, null);
 					$slot = $this->function->interface_target($handle, $signature);
 					$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $handle);
@@ -92,7 +94,6 @@ trait Lowered_Methods
 				$payload = $this->function->require_owner($handle, $this->declarations->layout($record, $this->function, true));
 			}
 			$payload = $this->function->base_place($payload, $owner);
-			$method = $site->implementation();
 			$slot = $method->has_virtual_dispatch() ? $this->function->field($payload, '@method_' . $method->short_name) : null;
 			$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $selected ?? null);
 			if ($result !== null) $this->function->store($result, $value instanceof scalar_place ? $value->name : $value);

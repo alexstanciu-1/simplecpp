@@ -810,7 +810,7 @@ trait Lowered_Collections
 		}
 		if ($argument instanceof ast_call_expression && $argument->reference_origin() === null
 			&& ($argument->implementation() instanceof ast_function_declaration || $argument->implementation() instanceof generic_call_binding)) {
-			if ($argument->implementation() instanceof generic_call_binding) {
+			if ($argument->implementation() instanceof generic_call_binding && !$argument->implementation()->receiver) {
 				$slot = $this->function->place('vector_string');
 				$this->construct_shared_result($argument, $slot, builtin_drop::vector_string);
 				return $slot;
@@ -874,7 +874,7 @@ trait Lowered_Collections
 	private function construct_shared_result(ast_expression $source, scalar_place $slot, builtin_drop|native_destructor $drop): bool
 	{
 		if (!$source instanceof ast_call_expression || !$source->has_direct_signature()
-			|| !$source->implementation() instanceof generic_call_binding) return false;
+			|| !$source->implementation() instanceof generic_call_binding || $source->implementation()->receiver) return false;
 		$signature = $this->published_direct_signature($source);
 		$signature->construct_into($slot);
 		$this->scoped(fn() => $this->bound_call($source, $signature, $slot));

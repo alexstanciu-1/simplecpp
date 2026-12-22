@@ -410,7 +410,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->settle_value($result instanceof class_union_type_definition ? ($result->receiver_view($this) ?? $result) : $result, null);
 		$this->function_symbol = $instance ?? $symbol;
 		$this->ancestor_dispatch = $ancestor_dispatch;
-		if (!$ancestor_dispatch && $function instanceof ast_function_declaration && $function->has_receiver() && $this->receiver?->member_type()->receiver_record() !== null) {
+		if (!$ancestor_dispatch && ($function instanceof generic_call_binding ? $function->receiver !== null : $function->has_receiver()) && $this->receiver?->member_type()->receiver_record() !== null) {
 			$this->receiver_access = record_access::select($this->receiver);
 		}
 		$this->conversions = $conversions;

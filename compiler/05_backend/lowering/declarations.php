@@ -433,6 +433,8 @@ final class Lowered_Declarations
 	public const string RESULT_RECORD_PREFIX = 'ir_result_record_';
 
 	/** PROPERTIES */
+	/** @var array<int,scalar_signature> One physical convention per demanded receiver binding. */
+	private array $bound_methods = [];
 	/** @var array<string,lowered_layout> */
 	private array $layouts = [];
 	/** @var \WeakMap<carrier_type_definition,lowered_carrier_descriptor>|null */
@@ -462,6 +464,18 @@ final class Lowered_Declarations
 	}
 
 	/** METHODS */
+	/** Project a semantic receiver binding once within the lowering publication. */
+	public function bound_method(generic_call_binding $binding): scalar_signature
+	{
+		$id = spl_object_id($binding);
+		if (!isset($this->bound_methods[$id])) {
+			$signature = Scalar_Lowering::signature($binding->generic_family->declaration(), $this, $binding);
+			$signature->project_fields($binding->shared_plan, $binding);
+			$this->bound_methods[$id] = $signature;
+		}
+		return $this->bound_methods[$id];
+	}
+
 	/** One immutable plan per requested carrier in this publication. */
 	public function carrier(type_definition $type): ?lowered_carrier_descriptor
 	{

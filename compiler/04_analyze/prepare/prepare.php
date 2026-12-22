@@ -4133,6 +4133,8 @@ final class Preparation
 					} else {
 						$symbol = $this->symbols->entry('method:' . $record->name . '::' . $name);
 					}
+					$binding = $symbol instanceof generic_call_binding ? $symbol : null;
+					if ($binding) $symbol = $binding->generic_family;
 					if ($symbol !== null) $this->dependencies?->watch($symbol, $this->owner,
 						$call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0);
 					$method = $symbol?->declaration();
@@ -4161,7 +4163,7 @@ final class Preparation
 						if ($receiver instanceof ast_this_expression) $this->constructor_initialization?->complete($call);
 					}
 					$this->source_call($call, $symbol, $method, $initializing,
-						called: $static && !$static_interface ? $record->declaration : null, inferred: $inferred);
+						called: $static && !$static_interface ? $record->declaration : null, inferred: $inferred, binding: $binding);
 					$call->interface_dispatch = $interface_dispatch;
 					return;
 				}
@@ -4680,7 +4682,7 @@ final class Preparation
 	}
 
 	/** Shared positional admission, conversions and reference invalidation for source calls. */
-	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null, ?ast_expression $inferred = null): void
+	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null, ?ast_expression $inferred = null, ?generic_call_binding $binding = null): void
 	{
 		if ($function->is_generic_template() && $function->generic_method_source() === null) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Generic functions require direct calls');
@@ -4688,7 +4690,7 @@ final class Preparation
 		if ($function->is_async && $async_use === null) throw new diagnostic($call->source(), $call->byte_start(), 'Async call requires await');
 		if ($function->is_destructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Explicit destructor invocation is forbidden');
 		$context = $this->owner->parent->parent;
-		$result = $function->return_type_def();
+		$result = $binding?->return_type_def() ?? $function->return_type_def();
 		if ($result instanceof record_type_definition) $this->require_inline_cleanup($result, $call);
 		$receiver = null;
 		if ($function->is_protected && !$function->is_static) {
@@ -4702,8 +4704,8 @@ final class Preparation
 		$unique = $function->has_receiver() && $call->receiver?->type_def() instanceof unique_record_type_definition;
 		if ($unique && !($call->receiver instanceof ast_call_expression && $call->receiver->reference_origin() === null)) {
 			$conversions = $this->with_unique_borrow($call->receiver, $call,
-				fn() => $this->bind_arguments($call, $function, $initializing, $inferred));
-		} else $conversions = $this->bind_arguments($call, $function, $initializing, $inferred);
+				fn() => $this->bind_arguments($call, $function, $initializing, $inferred, $binding));
+		} else $conversions = $this->bind_arguments($call, $function, $initializing, $inferred, $binding);
 		if ($inferred !== null) $this->require_inferred_arguments($call, $function, $inferred->type_def());
 		if ($function->is_direct_final_method()) {
 			if ($this->enclosing_lambda === null) $this->dependencies?->watch_call($symbol, $this->owner);
@@ -4719,7 +4721,7 @@ final class Preparation
 		if ($function->is_async) {
 			$this->dependencies?->watch($symbol, $this->owner, $async_use->value);
 		}
-		$call->settle_function($symbol, $conversions, $ancestor_dispatch, $instance);
+		$call->settle_function($binding ?? $symbol, $conversions, $ancestor_dispatch, $instance);
 		if ($function->has_receiver() && ($ancestor_dispatch || $call->receiver instanceof ast_this_expression)) {
 			if ($this->enclosing_lambda !== null || $this->owner->parent->is_constructor() || $this->owner->parent->is_destructor()) {
 				$this->owner->unavailable_receiver_calls[] = $call;
