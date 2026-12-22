@@ -1,0 +1,26 @@
+// A reader copy aliases one parser state. A default-constructed substitute cannot pass.
+$reader=json_pull_reader_create();
+$other=json_pull_reader_create();
+$slots buffer<json_pull_reader>;
+$slots->grow_to(2);
+$slots->construct_next($reader);
+$slots->construct_next($other);
+$slots->grow_to(8);
+$slots->replace_initialized(1,$reader);
+$slots->erase(0);
+$slots->compact(0);
+$alias=$slots->read_initialized(0);
+$slots->reset();
+$ok bool=$reader->start("[42]","retained.json",32);
+if (!$ok) {return 1;}
+$began bool=$alias->begin_array();
+if (!$began) {return 2;}
+$next bool=$reader->next_element();
+if (!$next) {return 3;}
+$value int=$alias->read_integer();
+if ($value!==42) {return 4;}
+$end bool=$reader->next_element();
+if ($end) {return 5;}
+$done bool=$alias->finish_document();
+if (!$done) {return 6;}
+return 0;

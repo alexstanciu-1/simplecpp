@@ -1,0 +1,23 @@
+// Empty parts count, and mutating a returned copy must not change its slot.
+$parts string_parts_builder;
+string_parts_builder_append_string($parts,"");
+string_parts_builder_append_string($parts,"abc");
+$slots buffer<string_parts_builder>;
+$slots->grow_to(2);
+$slots->construct_next($parts);
+string_parts_builder_append_string($parts,"d");
+$slots->construct_next($parts);
+$slots->grow_to(5);
+$slots->copy_from(2,$slots,0,2);
+$slots->replace_initialized(1,$parts);
+$slots->erase(0);
+$slots->compact(0);
+$copy=$slots->read_initialized(1);
+string_parts_builder_append_string($copy,"e");
+$original=$slots->read_initialized(1);
+$full=$slots->read_initialized(0);
+$slots->reset();
+if (string_parts_builder_count($original)!==2 || string_parts_builder_to_string($original)!=="abc") {return 1;}
+if (string_parts_builder_count($copy)!==3 || string_parts_builder_to_string($copy)!=="abce") {return 2;}
+if (string_parts_builder_to_string($full)!=="abcd") {return 3;}
+return 0;

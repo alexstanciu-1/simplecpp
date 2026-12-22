@@ -1,0 +1,21 @@
+// Release source documents and slots before inspecting the final retained handle.
+function retain_document():json_document {
+    $diagnostic ?json_parse_error=null;
+    $doc json_document=json_document_parse('{"retained":42}',$diagnostic);
+    $other json_document=json_document_parse('{"discarded":1}',$diagnostic);
+    $slots buffer<json_document>;
+    $slots->grow_to(2);
+    $slots->construct_next($other);
+    $slots->construct_next($doc);
+    $slots->grow_to(7);
+    $slots->replace_initialized(0,$doc);
+    $slots->erase(0);
+    $slots->compact(0);
+    $saved=$slots->read_initialized(0);
+    $slots->reset();
+    return $saved;
+}
+$document=retain_document();
+$root json_node=json_document_root($document);
+if (!is_success(json_node_member($root,"retained"))) {return 1;}
+return 0;

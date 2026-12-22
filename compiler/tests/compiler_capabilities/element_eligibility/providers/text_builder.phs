@@ -1,0 +1,21 @@
+// Builder copies own independent mutable content, including non-inline strings.
+$text text_builder;
+text_builder_append_string($text,"the original text is longer than an inline string");
+$slots buffer<text_builder>;
+$slots->grow_to(2);
+$slots->construct_next($text);
+text_builder_append_string($text,"!");
+$slots->construct_next($text);
+$slots->grow_and_copy_from(8,2,$slots,0,2);
+$slots->erase(0);
+$slots->replace_initialized(2,$text);
+$slots->compact(0);
+$first=$slots->read_initialized(0);
+$second=$slots->read_initialized(1);
+text_builder_append_string($second,"?");
+$again=$slots->read_initialized(1);
+$slots->reset();
+if (text_builder_to_string($first)!=="the original text is longer than an inline string!") {return 1;}
+if (text_builder_to_string($second)!=="the original text is longer than an inline string?") {return 2;}
+if (text_builder_to_string($again)!=="the original text is longer than an inline string") {return 3;}
+return 0;
