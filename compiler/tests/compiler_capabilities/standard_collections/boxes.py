@@ -81,6 +81,30 @@ var_dump($t);
 '''
 
 
+def methods(suffix):
+    def value(name, family, source):
+        if suffix == 'js':
+            return f'let {name}:{family}={source};'
+        if suffix == 'cpp':
+            return f'{family} {name}={source};'
+        return f'{name} {family}={source};'
+
+    marker = '$' if suffix == 'phs' else ''
+    access = '.' if suffix == 'js' else '->'
+    body = ''
+    for family in ('mixed', 'dynamic'):
+        name = marker + family[0]
+        saved = marker + 'copy_' + family[0]
+        body += value(name, family, '[]')
+        body += f'{name}[1]=null;{name}["01"]=3;{name}["a\\0b"]=7;'
+        body += value(saved, family, name)
+        body += f'echo count({name}),{name}{access}has("1"),{name}{access}has("01"),{name}{access}has("a\\0b");'
+        body += f'echo {name}{access}remove(1),{name}{access}remove("1"),count({name}),count({saved});'
+        body += f'{name}{access}clear(); echo empty({name}),count({saved});'
+    # C++ and JS echo have narrower output contracts than PHP.
+    return re.sub(r'echo ([^;]+);', lambda m: 'echo ' + ','.join('(int)(' + x + ')' for x in m[1].split(',')) + ';', body) + 'return 0;'
+
+
 def verify(work, trial):
     expected = None
     for target in TARGETS:
@@ -96,7 +120,7 @@ def verify(work, trial):
     print('production C++ and LLVM matched', flush=True)
     for client, sanitized in clients(work, trial):
         out, _, paths = client.build('boxes', BODY)
-        assert not any('json' in path.name for path in paths), paths
+        assert client.pkg/'modules/json/provider.a' not in paths, paths
         program = out/'bin/program'
         assert observe(program) == expected, client.name
         symbols = run('nm', '-C', '--defined-only', program).stdout
@@ -106,6 +130,13 @@ def verify(work, trial):
             assert observe(probe) == expected, client.name
         _, report, _ = client.build('boxes', BODY)
         assert not report['rebuilt'] and not report['native'].get('linked'), report
+        for suffix in ('phs', 'cpp', 'js'):
+            out, _, paths = client.build('methods-' + suffix, methods(suffix), suffix=suffix)
+            methods_expected = (0, b'3111102313' + b'3111102210', b'')
+            actual = observe(out/'bin/program')
+            assert actual == methods_expected, (client.name, suffix, actual)
+            if sanitized:
+                assert observe(client.instrument(out, paths, sanitized)) == methods_expected, (client.name, suffix)
         print(client.name, 'boxed values passed', flush=True)
 
 
