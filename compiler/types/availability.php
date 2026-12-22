@@ -49,8 +49,8 @@ final class type_availability
 	public function bind_standard_collections(array $profile, bool $explicit): void
 	{
 		$bindings = $profile['bindings'];
-		$this->collection_io = Collection_IO::operations($profile['native']);
 		if (!$bindings || $this->standard_collections) throw new \LogicException('Expected one standard collection provider');
+		$this->collection_io = Collection_IO::operations($profile['native']);
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->collection_io], JSON_THROW_ON_ERROR));

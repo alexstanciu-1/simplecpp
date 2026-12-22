@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 from statistics import median
 import subprocess
 import tempfile
@@ -12,7 +13,16 @@ root = Path.cwd()
 build = root / 'build/clang'
 flags = ['-std=c++23', '-stdlib=libc++', '-O2', '-I', str(root / 'runtime/generated/public'),
          '-I', str(root / 'compiler/05_backend/native')]
-os.environ.update(SCPP_COMPACT_BUFFER='1', SCPP_SHARED_GENERICS='unified', XDEBUG_MODE='off')
+# Optional argument is a published standard collection SDK root.
+sdk = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else None
+os.environ['XDEBUG_MODE'] = 'off'
+if sdk:
+    build = sdk / (sdk / 'current').read_text().strip()
+    flags = flags[:3]
+    for key in ('SCPP_COMPACT_BUFFER', 'SCPP_SHARED_GENERICS'):
+        os.environ.pop(key, None)
+else:
+    os.environ.update(SCPP_COMPACT_BUFFER='1', SCPP_SHARED_GENERICS='unified')
 program = '''
 $v RuntimeVector<int>; $m RuntimeHash<int,int>;
 $i=0; while($i<100000){$v[]=$i; $m[$i]=$i; $i+=1;}
@@ -48,18 +58,23 @@ def replay(dest, mode, provider):
     gen = dest / 'gen'
     files = ([gen / 'entry.cpp', *gen.glob('units/app/*.cpp')] if mode == 'cpp'
              else [*gen.glob('*.ll'), *gen.glob('runtime_bindings.cpp')])
+    includes = ['-I', build, '-I', gen] if sdk else []
     objects = []
     totals = [0, 0]
     for i, unit in enumerate(files):
         obj = dest / f'trace{i}.o'
-        timed(['clang++', *flags, '-ftime-trace', '-Wno-override-module', '-c', unit, '-o', obj])
+        timed(['clang++', *flags, *includes, '-ftime-trace', '-Wno-override-module', '-c', unit, '-o', obj])
         objects.append(obj)
         events = json.loads(obj.with_suffix('.json').read_text())['traceEvents']
         for j, phase in enumerate(('Total Frontend', 'Total Backend')):
             totals[j] += sum(t['dur'] for t in events if t['name'] == phase) / 1000
     archives = list(provider.glob('bin/*/*.a')) if provider else []
-    link, _ = timed(['clang++', '-stdlib=libc++', *objects, *archives, '-Wl,--start-group',
-                     build / 'libscpp_llvm_support.a', build / 'libscpp_runtime.a',
+    if sdk:
+        archives = [*build.glob('collections/*/*.a'), build / 'provider.a']
+    else:
+        archives.append(build / 'libscpp_runtime.a')
+    link, _ = timed(['clang++', '-stdlib=libc++', *objects, '-Wl,--start-group',
+                     *archives, build / 'libscpp_llvm_support.a',
                      '-Wl,--end-group', '-o', dest / 'check'])
     execute(dest / 'check')
     return *totals, link
@@ -67,26 +82,32 @@ def replay(dest, mode, provider):
 
 with tempfile.TemporaryDirectory() as work:
     os.chdir(work)
-    Path('config.json').write_text(json.dumps(dict(cxx='clang++', flags=flags,
-        cache=str(build / 'native-qualification'), jobs=2)))
-    shutil.copytree(root / 'runtime_next/src/collections', 'lib')
+    config = dict(cxx='clang++', flags=flags, cache=str(build / 'native-qualification'), jobs=2)
+    if sdk:
+        config.update(cache=str(Path.cwd() / 'cache'), sdk=dict(root=str(sdk), sha256=build.name))
+    else:
+        shutil.copytree(root / 'runtime_next/src/collections', 'lib')
+    Path('config.json').write_text(json.dumps(config))
     app = Path('app')
     app.mkdir()
     binaries = {}
     for mode in ('cpp', 'llvm'):
         provider = Path('provider-' + mode)
-        print(provider, compile_module('lib', provider, mode))
+        if not sdk:
+            print(provider, compile_module('lib', provider, mode))
         for authored in (False, True):
             spec = dict(name='app', general_api=True, sources=['main.phs'])
             source = program
             if authored:
-                spec['dependencies'] = dict(collections=dict(path=f'../{provider}/bin'))
+                spec['dependencies'] = dict(collections=dict(path=os.path.relpath(build / 'collections', app) if sdk else f'../{provider}/bin'))
             else:
                 source = source.replace('RuntimeVector<int>;', 'vector<int> = [];').replace(
                     'RuntimeHash<int,int>;', 'hash<int,int> = [];')
             (app / 'main.phs').write_text(source)
             (app / 'module.json').write_text(json.dumps(spec))
             label = mode + ('-authored' if authored else '-builtin')
+            if sdk:
+                label = mode + ('-explicit' if authored else '-standard')
             samples = []
             for n in range(3):
                 dest = Path(label + str(n))
