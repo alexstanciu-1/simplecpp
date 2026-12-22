@@ -40,9 +40,9 @@ trait Llvm_Parallel
 				$storage = '%' . $this->descriptor_array($rows, '{ i64 }', $flow, $scratch, $text);
 			}
 			$jobs[] = ['i64 ' . count($grants), "ptr $callback", "ptr $storage"];
-			foreach ($grants as [$vector, $offset, $length, $read, $record]) {
+			foreach ($grants as [$vector, $offset, $length, $read, $record, $kind]) {
 				$ranges[] = ["ptr %$vector->name", 'i64 ' . self::operand($offset), 'i64 ' . self::operand($length), 'i64 ' . (int)$read,
-					$record === null ? 'i64 0' : "i64 ptrtoint (ptr getelementptr (%$record, ptr null, i32 1) to i64)", 'i64 ' . lowered_parallel_join::container_kind($vector)];
+					is_string($record) ? "i64 ptrtoint (ptr getelementptr (%$record, ptr null, i32 1) to i64)" : 'i64 ' . ($record ?? 0), 'i64 ' . $kind];
 			}
 		}
 		$workers = $this->descriptor_array($jobs, '{ i64, ptr, ptr }', $flow, $scratch, $text);

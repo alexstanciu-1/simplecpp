@@ -507,7 +507,8 @@ final class Scalar_Cpp
 		if ($this->uses_parallel) {
 			$native = __DIR__ . '/../native/';
 			$text .= file_get_contents($native . 'sequence.hpp') . file_get_contents($native . 'application_hash.hpp');
-			$impl = file_get_contents($native . 'parallel_impl.hpp');
+			$impl = str_replace('#include "parallel_jobs.hpp"', file_get_contents($native . 'parallel_jobs.hpp'),
+				file_get_contents($native . 'parallel_impl.hpp'));
 			// Its generated local includes are already embedded in this translation unit.
 			$text .= str_replace(["#include \"parallel.hpp\"\n", "#include \"sequence.hpp\"\n", "#include \"application_hash.hpp\"\n"], '', $impl);
 		}

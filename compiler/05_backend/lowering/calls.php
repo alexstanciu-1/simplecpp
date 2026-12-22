@@ -186,6 +186,11 @@ trait Scalar_Calls
 	/** Consume prepared labels and defaults. Unpacking takes a private snapshot at its written position. */
 	private function call(ast_call_expression $site, ?scalar_place $destination = null): int|string|scalar_place
 	{
+		if ($site->mt_operation === 'mt_join' && ($result = $site->type_def()) instanceof record_type_definition) {
+			$slot = $destination ?? $this->empty_collection_record($result);
+			$this->parallel_join($this->collection_prefix($slot, $result), $site);
+			return $slot;
+		}
 		if ($site instanceof ast_file_call && $site->once) return $this->file_once($site);
 		return $this->call_value($site, $destination);
 	}

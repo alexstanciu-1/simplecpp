@@ -19,6 +19,8 @@ final class type_availability
 	public private(set) array $standard_collections = [];
 	/** @var array<string,bool> Available key representations under the active vector provider. */
 	public private(set) array $position_index_keys = type_registry::POSITION_INDEX_KEYS;
+	/** The provider supplies the job bridge and owns the joined list result. */
+	public private(set) bool $segment_storage = false;
 	/** @var array<string,string> Qualified output-slot symbols indexed by source binding. */
 	public private(set) array $collection_io = [];
 	/** @var array<string,array<string,string>> Copy-out symbols for native fields returning standard collections. */
@@ -73,6 +75,7 @@ final class type_availability
 	{
 		$bindings = $profile['bindings'];
 		if (!$bindings || $this->standard_collections) throw new \LogicException('Expected one standard collection provider');
+		$this->segment_storage = $profile['segment_storage'] ?? false;
 		$this->position_index_keys = $profile['position_index_keys'] ?? [];
 		$this->collection_io = Collection_IO::operations($profile['native']);
 		foreach ($profile['requirements'] as $family => $contract) {
@@ -83,7 +86,7 @@ final class type_availability
 		}
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->position_index_keys, $this->collection_io, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */

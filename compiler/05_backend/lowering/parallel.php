@@ -36,11 +36,11 @@ final readonly class lowered_parallel_join implements lowered_operation
 	public scalar_place $output;
 	public int|string $workers;
 	public ?scalar_place $batch;
-	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,?string}>,list<int|string>}> */
+	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}> */
 	public array $jobs;
 
 	/** CONSTRUCTOR */
-	/** @param list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,?string}>,list<int|string>}> $jobs */
+	/** @param list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}> $jobs */
 	public function __construct(scalar_place $output, array $jobs, int|string $workers, ?scalar_place $batch = null)
 	{
 		$this->output = $output;
@@ -129,6 +129,7 @@ trait Lowered_Parallel
 					$storage = $this->function->temporary_place('job_batch');
 					$this->function->instructions[] = new lowered_batch_create($storage);
 					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::job_batch, $storage);
+					++$this->next_guard;
 					$capped = false;
 					foreach ($batch->arguments as $entry) {
 						$per_entry_limit = $entry instanceof ast_inline_job && ($entry->arguments[0] ?? null) instanceof ast_job_repetition;
@@ -180,7 +181,7 @@ trait Lowered_Parallel
 
 	/**
 	 * Collect the worker entry, grants and bound scalar arguments.
-	 * @return array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,?string}>,list<int|string>}
+	 * @return array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}
 	 */
 	private function parallel_job(ast_call_expression $call, ?string $index = null): array
 	{
@@ -203,11 +204,24 @@ trait Lowered_Parallel
 			$type = $grant->arguments[0]->type_def();
 			$segment = $grant->type_def();
 			if (!$segment instanceof segment_type || !self::supports_segment($segment)) Scalar_Lowering::unsupported($grant);
-			$record = $type instanceof vector_type_definition && $segment->element instanceof record_type_definition
-				? $this->sequence_type($type) : null;
+			$record = null;
 			$vector = $this->reference($grant->arguments[0]);
 			[$offset, $length] = $this->segment_bounds($grant);
-			$grants[] = [$vector, $offset, $length, $segment->read_only, $record];
+			if ($type instanceof record_type_definition) {
+				// Keep the owner address until every bound has been evaluated. The
+				// provider resolves the live backing and checks all overlaps at join.
+				if ($segment->key === null) $vector = $this->collection_prefix($vector, $type);
+				$kind = $segment->key === null ? 0 : ($segment->key === type_string::instance() ? 2 : 1);
+				$record = $segment->element instanceof record_type_definition
+					? $this->sequence_type($segment->element->buffer_type())
+					: (new lowered_element_layout(compact_buffer::slot($segment->element)))->stride;
+			} else {
+				$kind = lowered_parallel_join::container_kind($vector);
+				if ($type instanceof vector_type_definition && $segment->element instanceof record_type_definition) {
+					$record = $this->sequence_type($type);
+				}
+			}
+			$grants[] = [$vector, $offset, $length, $segment->read_only, $record, $kind];
 		}
 		$worker = $call instanceof ast_inline_job ? $this->inline_segment_worker($call)
 			: ($this->signatures[spl_object_id($call->implementation())] ?? Scalar_Lowering::unsupported($call));

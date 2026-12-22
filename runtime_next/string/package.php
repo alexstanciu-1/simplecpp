@@ -47,6 +47,9 @@ $report = $builder->publish($session, $work, $output,
         $tasks = $collections && type_registry::HAS_ASYNC_FRAMES;
         $headers = $tasks ? [...Installed_Sdk::HEADERS, ...Installed_Sdk::TASK_HEADERS] : Installed_Sdk::HEADERS;
         if ($collections) $headers[] = 'fixed_array.hpp';
+        if ($collections && type_registry::HAS_MT_SEGMENTS) {
+            $headers[] = 'mt_segment.hpp';
+        }
         if ($collections && type_registry::POSITION_INDEX_KEYS) {
             array_push($headers, 'position_index.hpp', 'detail/concrete_index.hpp', 'detail/trivial_append_cursor.hpp');
         }
@@ -66,6 +69,9 @@ $report = $builder->publish($session, $work, $output,
             'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp', 'entry_exit.o'=>"$root/runtime/src/entry/entry.cpp",
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>"$root/compiler/05_backend/emit_llvm/native/entry.cpp"];
         $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp'];
+        if ($collections && type_registry::HAS_MT_SEGMENTS) {
+            $objects += ['segments.o'=>"$root/runtime/src/mt/segments.cpp", 'parallel.o'=>__DIR__.'/segments.cpp'];
+        }
         if ($tasks) {
             $objects += ['scheduler.o'=>"$root/runtime/src/async/task.cpp", 'tasks.o'=>"$root/compiler/05_backend/emit_llvm/native/tasks.cpp"];
         }
@@ -139,6 +145,7 @@ $selected = ['scpp/cli/argument_count.hpp'=>true];
 if ($collections) {
     $selected += array_filter([
         'optimization.json'=>(bool)$symbols, 'scpp/str/checked_byte_view.hpp'=>true, 'scpp/php/string.hpp'=>true,
+        'scpp/mt_segment.hpp'=>type_registry::HAS_MT_SEGMENTS,
         'scpp/async/frame.hpp'=>type_registry::HAS_ASYNC_FRAMES, 'scpp/fixed_array.hpp'=>true,
         'scpp/position_index.hpp'=>(bool)type_registry::POSITION_INDEX_KEYS,
         'scpp/encoder.hpp'=>isset($plan['structural_encoder']), 'scpp/boxed.hpp'=>sdk_boxed($plan),
@@ -151,6 +158,7 @@ $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
 if ($collections) {
     if ($modules) $api['modules'] = $modules;
     $profile['native'] += $bridges;
+    if (type_registry::HAS_MT_SEGMENTS) $profile['segment_storage'] = true;
     if (type_registry::POSITION_INDEX_KEYS) $profile['position_index_keys'] = type_registry::POSITION_INDEX_KEYS;
     $api['collections'] = ['publication'=>$pin] + $profile;
     $provider = Installed_Sdk::validate_collections($package, $api['collections']);

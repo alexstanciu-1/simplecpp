@@ -11,8 +11,7 @@ from pathlib import Path
 from classes_native import fixture
 
 ROOT = Path(__file__).resolve().parents[2]
-FACTS, LIBRARY, CXX = sys.argv[1:4]
-FLAGS = [CXX, '-std=c++23', '-stdlib=libc++', '-pthread', '-I' + str(ROOT / 'runtime/generated/public')]
+EXPECTED = b'35351356119911223344213171433032151515219419344'
 
 
 def compile_source(app, out, sources, error=None):
@@ -451,7 +450,7 @@ def prove(work):
         subprocess.run([*FLAGS, *units, LIBRARY, '-o', binary], check=True)
         for policy in ('sleep', 'active'):
             env = dict(os.environ, SCPP_MT_WAIT=policy)
-            assert subprocess.check_output([binary], env=env, timeout=10) == b'35351356' + b'119911223344' + b'21317' + b'14330' + b'32151515' + b'219419' + b'344'
+            assert subprocess.check_output([binary], env=env, timeout=10) == EXPECTED
         if flavor == 'php':
             # Check the transitive header closure in an MT-enabled, mixed-use build.
             view, launch = 'mt_segment.hpp', 'mt_segments.hpp'
@@ -549,6 +548,8 @@ def prove(work):
 
 
 if __name__ == '__main__':
+    FACTS, LIBRARY, CXX = sys.argv[1:4]
+    FLAGS = [CXX, '-std=c++23', '-stdlib=libc++', '-pthread', '-I' + str(ROOT / 'runtime/generated/public')]
     with tempfile.TemporaryDirectory(prefix='scpp-mt-') as temp:
         if sys.argv[4:] == ['--quick']:
             prove_each(Path(temp))

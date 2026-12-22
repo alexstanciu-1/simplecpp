@@ -146,6 +146,13 @@ def verify_profile(client):
             probe.build('profile', 'echo 1;', modules=FS, error=diagnostic)
 
     profile = (client.pkg / 'interface.json').read_text()
+    if 'scpp/mt_segment.hpp' in json.loads(profile)['files']:
+        api = json.loads(profile)
+        del api['collections']['segment_storage']
+        reject(api, 'Incompatible SDK segment storage')
+        api = json.loads(profile)
+        api['collections']['requirements']['hash']['fields'][:2] = [0, 1]
+        reject(api, 'Incompatible SDK segment projection')
     for header in ['scpp/boxed_key.hpp', 'scpp/detail/concrete_index.hpp']:
         api = json.loads(profile)
         if header in api['files']:

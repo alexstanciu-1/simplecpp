@@ -216,3 +216,29 @@ boolean and floating vector parameter guard. Both have published async
 contracts, but their native wrapper lowering still rejects a parameter.
 The SDK independently stores an owned inline record snapshot and exercises
 both kinds. No native guard was relaxed.
+
+## Integrated worker and generator replay
+
+The expanded dev002 build at `8e7b4dc9f` plus the joined worker changes
+emitted 41/47 cases in both profiles. The two installed publications agreed
+byte for byte. Wrong pack element and a non-isolated string segment fail
+during preparation on both sides. The four R reference cases remain open.
+The 11 G cases now emit on each profile, including a generator-local list,
+return after suspension and use of the captured collection from an ordinary
+expression. Generator-owned snapshots can allocate additional storage.
+
+The installed provider reuses the ordinary segment scheduler, batch
+admission, overlap checks and failure order. Grant storage retains the
+owner address until argument evaluation finishes. The checked map projection
+uses dense key and value columns and a single join-scoped live mask per
+backing. The provider publishes the result list after all jobs complete.
+The SDK loader validates the field roles and module availability.
+
+[Worker checks](../../../compiler/tests/compiler_capabilities/standard_collections/segments.py)
+passed in all four SDK combinations with ASan and UBSan, including active
+and sleeping waits, inline jobs, repeated jobs, records, aliased ranges,
+bounds, worker failure and recovery. The first LLVM run leaked 728 bytes
+in the repeated-job return. Its batch cleanup lacked the guard count that
+enables planning. Both emitters now see the existing cleanup. Five focused
+production CTests passed. The host libc++ exception allocation workaround
+is restricted to instrumented failing programs.

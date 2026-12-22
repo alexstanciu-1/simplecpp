@@ -55,6 +55,7 @@ final class Installed_Sdk
 			$files[] = 'scpp/cli/argument_count.hpp';
 			if ($collections) $files[] = 'scpp/cli/environment.hpp';
 		}
+		if ($collections && isset($selected['scpp/mt_segment.hpp'])) $files[] = 'scpp/mt_segment.hpp';
 		if ($collections && isset($selected['scpp/fixed_array.hpp'])) $files[] = 'scpp/fixed_array.hpp';
 		if ($collections && isset($selected['scpp/position_index.hpp'])) array_push($files, 'scpp/position_index.hpp', 'scpp/detail/concrete_index.hpp', 'scpp/detail/trivial_append_cursor.hpp');
 		if (isset($selected['optimization.json'])) $files[] = 'optimization.json';
@@ -105,6 +106,10 @@ final class Installed_Sdk
 				}
 			}
 			Sdk_Modules::validate_manifest($dir, $alias, $modules);
+		}
+		$segments = isset($api['files']['scpp/mt_segment.hpp']);
+		if (($api['collections']['segment_storage'] ?? false) !== $segments || ($segments && !type_registry::HAS_MT_SEGMENTS)) {
+			throw new \RuntimeException('Incompatible SDK segment storage');
 		}
 		$keys = isset($api['files']['scpp/position_index.hpp']) ? type_registry::POSITION_INDEX_KEYS : [];
 		if (($api['collections']['position_index_keys'] ?? []) !== $keys) throw new \RuntimeException('Incompatible SDK position index keys');
@@ -213,6 +218,10 @@ final class Installed_Sdk
 				|| ($map && (!is_string($keys) || ($row['fields'][$keys] ?? null) !== $binders[1]
 					|| ($projection['next_index'] ?? null) !== 'scpp_next_index'))) {
 				throw new \RuntimeException("Incompatible SDK $family storage projection");
+			}
+			if (($profile['segment_storage'] ?? false) && ($required['fields'] !== ($map ? [1, 0, 'int', 'int'] : [0])
+				|| array_slice(array_keys($row['fields']), 0, $map ? 2 : 1) !== ($map ? [$keys, $values] : [$values]))) {
+				throw new \RuntimeException("Incompatible SDK segment projection: $name");
 			}
 			if (array_values($row['fields']) !== array_map($resolve, $required['fields'])) throw new \RuntimeException("Invalid SDK layout: $name");
 			foreach ($roles as $role => $arguments) {
