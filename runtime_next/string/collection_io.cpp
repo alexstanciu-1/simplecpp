@@ -1,6 +1,10 @@
 #include <scpp/string.hpp>
 #include "storage.hpp"
 #include "compact_buffer.hpp"
+#include <type_traits>
+
+// The C++ consumer takes the completed string out of its fresh return slot.
+static_assert(std::is_nothrow_move_constructible_v<scpp::string>);
 
 namespace scpp_boot {
 extern int argument_count;
