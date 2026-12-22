@@ -4,11 +4,19 @@ namespace Scpp\Api;
 
 function renderJson(array $plan, array &$files): void {
     if (!isset($plan['json'])) return;
+    $headers = includeHeader('json_native.hpp') . includeHeader('own_string.hpp') . includeHeader('ownership_semantics.hpp') . includeHeader('scalar_semantics.hpp');
+    renderJsonOperations($plan, $files, $headers, records: true);
+    renderJsonHandles($plan, $files);
+    renderJsonReader($plan, $files);
+}
+
+/** Render the published operation subset against the supplying library's private bindings. */
+function renderJsonOperations(array $plan, array &$files, string $headers, bool $records): void {
     $module = $plan['json'];
     $count = $plan['string']['count_representation'];
     $boxedHeader = array_filter(array_column($module['operations'], 'family')) !== [] ? includeHeader($plan['boxed']['header']) : '';
     $h = BANNER . "#pragma once\n" . includeHeader($plan['carriers_header']) . $boxedHeader . includeHeader($plan['string']['header']) . "namespace scpp::json {\n";
-    $implementationHeaders = BANNER . includeHeader($module['header']) . includeHeader('json_native.hpp') . includeHeader('own_string.hpp') . includeHeader('ownership_semantics.hpp') . includeHeader('scalar_semantics.hpp');
+    $implementationHeaders = BANNER . includeHeader($module['header']) . $headers;
     $d = "";
     $signatures = [];
     $recordIncludes = [];
@@ -34,7 +42,7 @@ function renderJson(array $plan, array &$files): void {
         $decode = str_starts_with($name, 'decode');
         $source = $op['nullablePayload'] !== null ? 'value' : 'input';
         $input = jsonNativeArgument($op, $source);
-        if ($name === 'encode') {
+        if ($records && $name === 'encode') {
             foreach ($includes as $include) $recordIncludes[$include] = includeHeader($include);
             $encoderInput = $plan['structural_encoder'][$argument];
             $encoderMethods[$argument] = "    void write($encoderInput input) override { next_value(); sink.write(input); }\n";
@@ -59,7 +67,7 @@ function renderJson(array $plan, array &$files): void {
         }
         $d .= "}\n";
     }
-    if (in_array('decode', array_column($module['operations'], 'id'), true)) {
+    if ($records && in_array('decode', array_column($module['operations'], 'id'), true)) {
         $recordHeader = moduleOperationHeader($module['header'], 'decode_record');
         $definitions = '';
         foreach ($plan['structural_decoder'] as $type => $method) {
@@ -106,8 +114,6 @@ function renderJson(array $plan, array &$files): void {
     foreach ($signatures as $name => $arguments) $h .= scalarInputFences($plan, $name, $arguments);
     $files['public/' . $module['header']] = $h . "}\n";
     $files['src/json.cpp'] = $implementationHeaders . "namespace scpp::json {\n" . $d . "}\n";
-    renderJsonHandles($plan, $files);
-    renderJsonReader($plan, $files);
 }
 
 function jsonNativeArgument(array $operation, string $source): string {

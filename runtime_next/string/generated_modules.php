@@ -86,7 +86,20 @@ CPP;
     }
     if (isset($plan['json_handles']['json_document'])) {
         // Document traversal is independent of the boxed JSON and record-decoder providers.
-        $files = ['src/json.cpp'=>"#include \"boot.hpp\"\n#include \"scalar_semantics.hpp\"\n"];
+        $files = [];
+        $encoder = $plan;
+        $encoder['json']['operations'] = array_filter($plan['json']['operations'],
+            static fn(array $op): bool => $op['name'] === 'encode' && $op['family'] === null);
+        $headers = <<<'CPP'
+#include "boot.hpp"
+#include "scalar_semantics.hpp"
+#include "json_scalar_writer.inc"
+namespace scpp::detail {
+static string own_string(std::string&& bytes) { return string{bytes.data(), checked_integer_cast<std::int64_t>(bytes.size())}; }
+}
+
+CPP;
+        \Scpp\Api\renderJsonOperations($encoder, $files, $headers, records: false);
         \Scpp\Api\renderJsonHandles($plan, $files, literalFailure: 'scpp_boot::raise');
         $keys = ['type:json_document', 'type:json_node', 'type:json_parse_error'];
         foreach (\Scpp\Api\JSON_DOCUMENT_OPERATIONS as $method => $_) $keys[] = "general:func:json_$method";
@@ -98,6 +111,14 @@ CPP;
             $keys[] = 'type:json_pull_reader';
             $keys[] = 'general:func:json_pull_reader_create';
             foreach (\Scpp\Api\JSON_READER_METHODS as $method => $_) $keys[] = "php:json_pull_reader:$method";
+        }
+        foreach (['general:func:json_encode', 'php:func:json_encode'] as $surface) {
+            $overloads = runtime_functions::resolve($surface);
+            foreach ($overloads?->by_arity[1] ?? [] as $variant) {
+                if (isset($files['public/' . $variant->header])) {
+                    $keys[] = 'overload:1:' . $variant->parameters[0]->name . ':' . $surface;
+                }
+            }
         }
         $modules['json'] = publish_generated_provider($builder, $dir, 'json', $keys, $files);
     }

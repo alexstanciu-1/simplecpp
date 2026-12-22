@@ -14,6 +14,12 @@ from run import ROOT, TESTS, execute
 JSON = ('json',)
 BODY = (TESTS/'json_documents.phs').read_text()
 READER = (ROOT/'compiler/tests/fixtures/lowered_ir/json_module/reader.phs').read_text() + '\nreturn check_pull_reader();'
+SCALARS = (TESTS/'json_scalars.phs').read_text()
+UNPUBLISHED_ENCODERS = [
+    'data struct Row { public int $n; } $r Row={n:42}; $s string=json_encode($r); echo $s;',
+    '$v mixed=42; $s string=json_encode($v); echo $s;',
+    '$v dynamic=42; $s string=json_encode($v); echo $s;',
+]
 INDEXED = '''
 function key_once(int &$calls):int { ++$calls; return 0; }
 function remove_all(vector<json_node> &$nodes):int { $nodes->clear(); return 0; }
@@ -69,10 +75,17 @@ def main():
         execute(out/'bin/program', '42|42|2|0')
         if sanitized:
             client.sanitize(out, paths, sanitized, '42|42|2|0')
+        client.build('disabled', '$s string=json_encode(42);', error='runtime-json')
+        for case in UNPUBLISHED_ENCODERS:
+            client.build('unpublished', case, modules=JSON, error='json_encode is not published')
+        out, _, paths = client.build('encoders', SCALARS, modules=JSON)
+        execute(out/'bin/program', '-42|true|-0.5')
+        if sanitized:
+            client.sanitize(out, paths, sanitized, '-42|true|-0.5')
         for case in ERRORS:
             out, _, _ = client.build('failure', case, modules=JSON)
             execute(out/'bin/program', 'carrier_no_value', failure=True)
-        print(client.name, 'document traversal, errors, lifetime and module checks passed', flush=True)
+        print(client.name, 'document traversal, scalar encoders, errors, lifetime and module checks passed', flush=True)
 
 
 if __name__ == '__main__':
