@@ -71,6 +71,11 @@ trait Scalar_Calls
 			$this->scoped(fn() => $this->optional_record_operand($site));
 			return;
 		}
+		if ($site->runtime_binding() instanceof Collection_IO) {
+			$this->scoped(fn() => $site->type_def() instanceof record_type_definition
+				? $this->record_source($site) : $this->string_operand($site));
+			return;
+		}
 		if ($site->runtime_binding() instanceof dump_function) {
 			$this->dump_operand($site->arguments[0]);
 			return;
@@ -191,6 +196,10 @@ trait Scalar_Calls
 	/** Lower a call whose operands are now eligible for evaluation. */
 	private function call_value(ast_call_expression $site, ?scalar_place $destination): int|string|scalar_place
 	{
+		if (($binding = $site->runtime_binding()) instanceof Collection_IO) {
+			$this->function->instructions[] = $this->runtime_call($binding, $site, $destination);
+			return 0;
+		}
 		if ($site->runtime_binding()?->receiver_method && $site->receiver?->type_def() instanceof buffer_type_definition) return $this->buffer_operation($site, $destination);
 		if ($this->function->signature->shared?->collection && $site->receiver && $site->runtime_binding()) return $this->collection_operation($site);
 		if ($this->function->signature->shared?->record && $site->has_direct_signature()
