@@ -1,0 +1,110 @@
+# G4C and G4E optional module and query inventory
+
+Doc Status: planning
+
+Measured on dev002 at `10229af5b`. This is a snapshot of the opt-in SDK.
+It excludes regex, JSON and boxed data. The production selection is unchanged.
+
+## What was counted
+
+The default CMake preset had filesystem, process, datetime and regex enabled.
+Also configure `SCPP_ENABLE_IO`, `SCPP_ENABLE_CURL`, `SCPP_ENABLE_MYSQLI` and
+`SCPP_ENABLE_UI` with `ON`. Build the production providers and compiler
+publication, then run `publish-collections` against that generated compiler.
+Numeric declarations are published separately from the native build option.
+
+For each distinct quoted lookup key in the generated
+`compiler/generated/types/registry.php`, resolve its optional module with
+`type_registry::required_module`, `runtime_functions::resolve` or
+`runtime_constants::integer`. For calls, count both source lookup keys and
+distinct native symbols after expanding fixed and arity-specific alternatives.
+Compare against `interface.json` through `type_availability::bind_partial_module`
+and its ordinary admission checks. For resource fields and auxiliary collections
+inspect the SDK generator plan as well. A granted signature measures admission.
+It does not prove that every behavior or every combination of arguments ran.
+
+| Module | Granted call keys | Native symbols | Named types | Integer constant keys |
+| --- | ---: | ---: | ---: | ---: |
+| Filesystem | 49/49 | 38/38 | 3/3 | — |
+| Process | 21/21 | 17/17 | 5/5 | — |
+| I/O | 36/36 | 25/25 | 3/3 | 6/6 |
+| Datetime | 15/15 | 14/14 | — | — |
+| Numeric | 1/1 | 1/1 | 6/6 | — |
+| Curl | 0/18 | 0/22 | 0/2 | 0/40 |
+| MySQLi | 0/99 | 0/51 | 0/7 | — |
+| UI | 0/12 | 0/12 | 0/3 | — |
+
+The five admitted modules expose 122 keys through 95 distinct symbols.
+Comparing key strings alone overstates the gaps. For example, filesystem
+and datetime have 11 and 1 additional keys respectively sharing an already
+granted physical signature. Both C++ and LLVM ran the filesystem and datetime
+clients from `standard_collections/modules.py`, an I/O open/read/close client,
+and a CLI argument-count client. The embedded
+`function_fragment.parameters` field needs an independent projection even
+when its owner type is available. The process test covers copy-out through the
+pinned field grant. CLI source file and directory macros have a separate
+relocation test in `standard_collections/cli.py`.
+
+## Query alternatives
+
+Each generated PHP `http_build_query` arity from one through four contains
+ten alternatives. Nine are typed collections.
+
+* Vectors of bool, float64, int64 or string.
+* Maps of int64 or string values with int64 or string keys, plus uint8
+  values with int64 keys. Type arguments are value first.
+* The remaining alternative takes `mixed`. Its implementation belongs to
+  the boxed-data boundary. It is not a missing typed collection overload.
+
+The three `implode` alternatives are a string vector and two string-valued
+maps with int64 or string keys. The installed bridge reads the dense
+insertion-order entries. It must preserve the generated set of admitted
+alternatives, including cases like `hash<bool,string>` that remain rejected
+for queries.
+
+Run `python3 -B compiler/tests/compiler_capabilities/standard_collections/queries.py WORK --sanitize`
+with the layout from `fields.py`. The test includes all typed alternatives,
+default and explicit separators, encoding, embedded zero bytes, empty inputs,
+order and exceptions, incremental edits and ten rejected calls. Both production
+emitters and all four installed provider/consumer pairings passed, including
+the instrumented query runs with ASan and UBSan.
+
+## What prevents a switch for external modules
+
+The configured production libraries below built on dev002. Both production
+emitters passed the local probes. Both consumers of the installed C++ SDK
+stopped at the missing module import. No database server, network service
+or graphical session was used.
+
+* **Curl** (libcurl 8.5.0). A local file URL returned the expected three
+  bytes and a readable response header list. Pin the selected
+  `curl-deps/libcurl.so` and qualify the handle, response, result and
+  constant headers. Reuse read-only string-list input for both header setters
+  and the process field projection for `curl_response.headers`. Preserve
+  the overload contracts for both option-setting families. The native
+  translation unit also uses boxed operations for getinfo and option setting.
+  Those dependencies must be supplied or isolated before publishing a subset.
+* **MySQLi** (MariaDB Connector/C 3.4.10). A local batch accepted integer and
+  string lists and cleared successfully. Pin `mysqli-deps/libmariadb.so`.
+  Check the four batch inputs (integer, float, text and blob), ID slices
+  with a trailing value pack, retained reference slots for parameter binding,
+  and dynamic fetch, cursor and execute operations. The plan also generates
+  `hash<mysqli_stmt,string>` without mentioning it in the direct call list.
+  Qualify statement retention and final release independently of batch input.
+  A database integration test remains necessary.
+* **UI** (GTK 3.24.41). An unexecuted branch calling `ui_app_create` linked
+  successfully. Pin GTK, GObject and GLib from the existing UI manifest.
+  Qualify the handle, event and carrier declarations and test main-thread
+  execution and cleanup in a graphical environment. No direct collection
+  signatures surfaced here.
+* **FCGI and Webview** remained unconfigured. FastCGI development files and
+  the json-glib pkg-config entry were absent. WebKitGTK alone is insufficient.
+  Repeat the registry and execution audit on a configured builder, including
+  Webview's dependency on UI. These modules are outside the counts above.
+
+For each package, follow the bounded artifact selection already used for PCRE2.
+The provider archive, selected native libraries, generated headers and module
+dependencies must agree across publication, validation, linking and incremental
+invalidation. Check missing and altered assets and preserve the ordinary
+disabled-module diagnostics. No external provider has been activated by this
+audit.
