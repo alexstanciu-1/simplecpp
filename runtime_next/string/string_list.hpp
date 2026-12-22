@@ -21,6 +21,10 @@ public:
         value = at(position++);
         return true;
     }
+    bool iteration_next(int64& position, int64 stop, Cell& value) const {
+        int64 key;
+        return iteration_next(position, stop, key, value);
+    }
     const Cell& at(int64 index) const {
         if (static_cast<uint64_t>(index) >= storage.live) scpp_ir::buffer_failure(1);
         return data()[index];

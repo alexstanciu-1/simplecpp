@@ -67,6 +67,26 @@ if __name__ == '__main__':
     trial = Path(tempfile.mkdtemp(prefix='regex-matrix-', dir=work))
     print(trial, flush=True)
     cases = {'regex-matrix': captures(), 'regex-boxed': Path(__file__).with_name('regex_boxed.phs').read_text()}
+    rules = (ROOT / 'compiler/tests/fixtures/lowered_ir/regex_module/rewrite_rules.phs').read_text()
+    cases['ordered-rules'] = rules + r'''
+if (check_rewrite_rules()!==0) {return 1;}
+function rewriteKey(string &$name):string { $name.="!";return $name; }
+function replaceSource(vector<string> &$p):string { $p[0]="/z/";return "q"; }
+$key="a";
+$value string = preg_replace([rewriteKey($key)=>"/b/"], "X", "b");
+if ($key!=="a!" || $value!=="X") {return 2;}
+$p vector<string>=["/x/"];
+$text string = preg_replace($p,replaceSource($p),"xx");
+if ($text!=="qq" || $p[0]!=="/z/") {return 3;}
+$input vector<string>=["a","b"];
+take($keep,$ok)=preg_filter([17=>"/b/"],["unused"=>"B"],$input);
+if (!$ok) {return 6;}
+if (!$keep->has(1) || $keep[1]!=="B" || count($keep)!==1) {return 4;}
+take($same,$ok)=preg_replace([],[],["a","b"]);
+if (!$ok) {return 7;}
+if (count($same)!==2 || $same[1]!=="b") {return 5;}
+echo "ok";
+'''
     for label, source in cases.items():
         for target in TARGETS:
             production(trial / label, target, source)

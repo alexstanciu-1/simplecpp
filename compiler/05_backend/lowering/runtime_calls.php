@@ -243,8 +243,9 @@ trait Lowered_Runtime_Calls
 				$profile = $site->root()->type_availability->collection_projections[$type->application->origin->standard_family];
 				$values = $this->function->field($owner, $profile['values']);
 				$args[$slot] = new lowered_runtime_argument('sequence', $values);
-				if (isset($profile['keys'])) {
-					$keys = $this->function->field($owner, $profile['keys']);
+				// Only the subject's keys participate in ordered replacements.
+				if ($fn->abi !== collection_abi::ordered_rules || $slot === 2) {
+					$keys = isset($profile['keys']) ? $this->function->field($owner, $profile['keys']) : null;
 				}
 				continue;
 			}
@@ -476,6 +477,15 @@ trait Lowered_Runtime_Calls
 	private function collection_output_call(Collection_IO $fn, array $args /** list<lowered_runtime_argument> */,
 		scalar_place $destination, ?scalar_place $keys): lowered_runtime_call
 	{
+		if ($fn->abi === collection_abi::ordered_rules) {
+			$args[3] ??= new lowered_runtime_argument('int', -1);
+			$args[4] = isset($args[4]) ? new lowered_runtime_argument('payload_out', $args[4]->value)
+				: new lowered_runtime_argument('omitted_out', 0);
+			array_splice($args, 2, 0, [new lowered_runtime_argument('int', (int)($args[1]->kind === 'sequence'))]);
+			if (!$fn->return_type_def()->result_protocol()?->payload_type instanceof record_type_definition) {
+				return new lowered_runtime_call($fn->symbol, '', $args, $destination, native_access::output_slot);
+			}
+		}
 		if ($fn->return_type_def()->result_protocol()?->payload_type instanceof record_type_definition) {
 			// A producer writes a fresh list and publishes its presence only on success.
 			if (in_array($fn->abi, [collection_abi::match_row, collection_abi::match_rows, collection_abi::match_columns], true)) $args[2] ??= new lowered_runtime_argument('int', 0);
@@ -496,6 +506,10 @@ trait Lowered_Runtime_Calls
 			if ($payload->application->origin->standard_family === 'hash') {
 				if ($fn->abi === collection_abi::filter_map || $fn->abi === collection_abi::replace_map) {
 					array_splice($args, 2, 0, [$keys ? new lowered_runtime_argument('sequence', $keys) : new lowered_runtime_argument('omitted', 0)]);
+				}
+				if ($fn->abi === collection_abi::ordered_rules) {
+					array_splice($args, 3, 0, [$keys ? new lowered_runtime_argument('sequence', $keys) : new lowered_runtime_argument('omitted', 0)]);
+					$args[] = new lowered_runtime_argument('int', (int)($fn->name() === 'preg_filter'));
 				}
 				$args = [...$this->map_outputs($slot->payload), ...$args];
 			} else {

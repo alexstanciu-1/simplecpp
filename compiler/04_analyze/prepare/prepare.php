@@ -2188,7 +2188,7 @@ final class Preparation
 		}
 		$record = Resolved_Value::declared_record($type);
 		if ($record?->application?->origin->standard_family !== null) {
-			self::standard_literal($syntax, $record, fn($item, $target) => $this->collection_element($item, $target, $initializing),
+			self::standard_literal($syntax, $record, fn($item, $target) => $item === $prepared_key ? null : $this->collection_element($item, $target, $initializing),
 				$this->symbols, $this->owner, $this->dependencies);
 			return;
 		}
@@ -3537,7 +3537,7 @@ final class Preparation
 	}
 
 	/** Resolve a literal from its key or list shape before choosing an ordered rewrite overload. @param array<class-string,type_definition> $rule_types */
-	private function rewrite_input(array $rule_types /** array<class-string,type_definition> */, ast_expression $argument, bool $typed): type_definition
+	private function rewrite_input(array $rule_types /** array<class-string,type_definition> */, ast_expression $argument, bool $typed, bool $compact = false): type_definition
 	{
 		if ($argument instanceof ast_keyed_collection_expression) {
 			$key = $argument->entries[0]->key;
@@ -3546,13 +3546,15 @@ final class Preparation
 			if ($hash === null || !isset($rule_types[$hash::class])) {
 				throw new diagnostic($key->source(), $key->byte_start(), 'Rewrite rule keys must be int or string');
 			}
-			$this->literal($argument, $hash, null, $key);
+			$this->literal($argument, $compact ? $this->runtime_collection($hash, $argument) : $hash, null, $key);
 		} else {
 			$context = $argument instanceof ast_collection_expression ? ($rule_types[type_vector_string::class] ?? null)
 				: ($typed ? type_string::instance() : null);
+			if ($compact && $context instanceof vector_type_definition) $context = $this->runtime_collection($context, $argument);
 			$this->value($argument, destination: $context);
 		}
 		$type = $typed ? $argument->value_type() : $argument->type_def();
+		if ($compact && ($published = Type_Resolution::published_collection($type)) !== null && isset($rule_types[$published::class])) return $type;
 		return $rule_types[$type::class] ?? type_string::instance();
 	}
 
@@ -3767,14 +3769,19 @@ final class Preparation
 				$type = $pattern_type = $this->rewrite_input($callback_group->pattern_inputs, $argument, $typed);
 			}
 			elseif ($rule_group !== null && $slot < 2) {
-				$type = $this->rewrite_input($rule_group->rule_types, $argument, $typed);
+				$compact = isset($availability->rewrite_rules[$rule_group->rule_header]);
+				$type = $this->rewrite_input($rule_group->rule_types, $argument, $typed, $compact);
 				if ($type !== $runtime->parameters[$slot]) {
 					if ($slot === 1 && $runtime->parameters[0] === type_string::instance()) {
 						throw new diagnostic($argument->source(), $argument->byte_start(), 'A replacement collection requires a pattern collection');
 					}
 					$parameters = $runtime->parameters;
 					$parameters[$slot] = $type;
-					$runtime = $runtime->with_inputs($parameters, $rule_group->rule_header);
+					if ($compact) {
+						$binding = $runtime instanceof Collection_IO ? $runtime->binding : $runtime;
+						$runtime = new Collection_IO($binding, fn($type) => $this->runtime_collection($type, $call),
+							collection_abi::rule_writer($binding), $parameters);
+					} else $runtime = $runtime->with_inputs($parameters, $rule_group->rule_header);
 				}
 			}
 			elseif (!$tail_input && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {

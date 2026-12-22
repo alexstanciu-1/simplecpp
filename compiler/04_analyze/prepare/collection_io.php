@@ -24,6 +24,7 @@ enum collection_abi
 	case grep_map;
 	case filter_map;
 	case replace_map;
+	case ordered_rules;
 	case write_csv;
 	case list_option;
 	case list_input;
@@ -34,6 +35,22 @@ enum collection_abi
 	case split_cpp;
 	case split_js;
 	case csv;
+
+	/** The result selects its one physical writer. Rule keys do not participate. */
+	public static function rule_writer(runtime_function $binding): string
+	{
+		$subject = $binding->parameters[2];
+		$key = $subject instanceof hash_type_definition ? $subject->key_type : null;
+		$filter = $binding->name() === 'preg_filter';
+		return 'scpp_rules_' . match (true) {
+			$subject === type_string::instance() => $filter ? 'filter' : 'replace',
+			$subject instanceof type_mixed && $filter => 'mixed',
+			$key === type_string::instance() => 'text',
+			$key === type_int64::instance() || ($filter && $subject instanceof vector_type_definition) => 'word',
+			$subject instanceof vector_type_definition => 'list',
+			default => throw new \LogicException('Unpublished rule subject'),
+		};
+	}
 
 	/** Match generated contracts before substituting the selected SDK's concrete vector. */
 	public static function signature(runtime_function $fn): self
@@ -175,10 +192,11 @@ final class Collection_IO extends runtime_function
 	public private(set) collection_abi $abi;
 
 	/** Preserve the generated source contract while replacing native collection storage and dispatch. */
-	public function __construct(public private(set) runtime_function $binding, \Closure $resolve, string $symbol)
+	public function __construct(public private(set) runtime_function $binding, \Closure $resolve, string $symbol,
+		?array $rules /** list<type_definition>|null */ = null)
 	{
-		$this->abi = collection_abi::signature($binding);
-		$params = $binding->parameters;
+		$this->abi = $rules === null ? collection_abi::signature($binding) : collection_abi::ordered_rules;
+		$params = $rules ?? $binding->parameters;
 		foreach ($params as $i => $type) {
 			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
 				$params[$i] = $resolve($type);

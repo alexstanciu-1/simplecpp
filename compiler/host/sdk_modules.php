@@ -71,6 +71,22 @@ final class Sdk_Modules
 				$bindings[$key] = ['constant'=>$constant->symbol_key(), 'value'=>$constant->value];
 				continue;
 			}
+			if (is_string($key) && str_starts_with($key, 'rules:')) {
+				$group = runtime_functions::resolve(substr($key, 6));
+				if (!$group instanceof rewrite_rule_overloads || $group->required_module !== "runtime-$alias") {
+					throw new \RuntimeException("Unknown SDK rule group for $alias");
+				}
+				foreach ($group->rule_types as $input) {
+					if ($input instanceof vector_type_definition && $input->element_type === type_string::instance()) continue;
+					if ($input instanceof hash_type_definition && $input->value_type === type_string::instance()
+						&& in_array($input->key_type, [type_int64::instance(), type_string::instance()], true)) continue;
+					throw new \RuntimeException("Unsupported SDK rewrite input for $key");
+				}
+				// The ordinary subject and arity grant remains mandatory.
+				$bindings[$key] = ['rules'=>$group->rule_header, 'inputs'=>array_values(array_map(
+					static fn(type_definition $type) => $type->name, $group->rule_types))];
+				continue;
+			}
 			if (is_string($key) && str_starts_with($key, 'structural:')) {
 				$group = runtime_functions::resolve(substr($key, 11));
 				if ($group?->required_module !== "runtime-$alias") throw new \RuntimeException("Unknown SDK codec for $alias");

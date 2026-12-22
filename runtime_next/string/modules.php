@@ -92,7 +92,27 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             $profile += Sdk_Modules::profile($alias, array_keys($bridges[$alias]));
             $extra = "#include \"$alias.inc\"\n";
             if ($boxedRegex) $extra .= "#include <regex/boxed.inc>\n";
-            if ($alias === 'regex') $extra .= implode('', $rewrites);
+            if ($alias === 'regex') {
+                $extra .= implode('', $rewrites) . "#include \"rules.inc\"\n";
+                $profile += Sdk_Modules::profile($alias, ['rules:php:func:preg_filter', 'rules:php:func:preg_replace']);
+                if ($boxedRegex) $extra .= <<<'CPP'
+extern "C" void scpp_rules_mixed(void* out, const void* patterns, const void* replacements, scpp::int64 many,
+    const void* subject, scpp::int64 limit, void* count) {
+    scalar_rules<true, scpp::result_or_false_mixed, scpp::mixed>(out, patterns, replacements, many, subject, limit, count);
+}
+
+CPP;
+                foreach (['word'=>'int64', 'text'=>'string'] as $name => $type) {
+                    $extra .= <<<CPP
+
+extern "C" void scpp_rules_$name(void* present, void* k, void* v, void* h, void* b, const void* patterns,
+    const void* replacements, scpp::int64 many, const void* keys, const void* items, scpp::int64 limit, void* count, scpp::int64 filter) {
+    map_rules<scpp::$type>(present, k, v, h, b, patterns, replacements, many, keys, items, limit, count, filter);
+}
+
+CPP;
+                }
+            }
         }
         $work = "$dir/modules/$alias";
         if (!is_dir($work)) mkdir($work, 0777, true);

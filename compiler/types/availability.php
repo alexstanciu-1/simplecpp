@@ -39,6 +39,8 @@ final class type_availability
 
 	/** @var array<string,array<string,array>> Activated SDK subsets, indexed by native symbol. */
 	private array $partial_modules = [];
+	/** @var array<string,true> Ordered pattern inputs in addition to the selected subject grants. */
+	public private(set) array $rewrite_rules = [];
 	/** @var array<string,array<string,array<int,list<array>>>> Grants per family, supplied arity and physical signature. */
 	private array $partial_overloads = [];
 	/** @var array<string,array<string,true>> Verified structural providers by their visitor entry header. */
@@ -120,6 +122,7 @@ final class type_availability
 			if (isset($signature['type'])) $this->partial_types[$name][$signature['type']] = true;
 			elseif (isset($signature['field'])) $this->collection_fields[$signature['owner']][$signature['field']] = $signature['symbol'];
 			elseif (isset($signature['constant'])) $this->partial_constants[$name][$signature['constant']] = true;
+			elseif (isset($signature['rules'])) $this->rewrite_rules[$signature['rules']] = true;
 			elseif (isset($signature['structural'])) $this->partial_structural[$name][$signature['structural']] = true;
 			elseif (isset($signature['overload'])) {
 				$family = $signature['overload'];
