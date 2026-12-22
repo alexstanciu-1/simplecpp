@@ -287,10 +287,25 @@ final class Type_Resolution
 		if ($target instanceof record_type_definition) {
 			$target->require_complete_value($child);
 			$target->require_carrier_storage($syntax);
+			if (!self::published_collection_carrier('nullable', $target)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
+			}
 		} elseif ($target instanceof record_handle_definition && !($target instanceof shared_record_type_definition && $target->required)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'An explicit record handle cannot be nullable');
 		}
 		return self::nullable_value($target) ?? throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
+	}
+
+	/** Read source admission from the active publication. Preserve the applied record identity for storage. */
+	private static function published_collection_carrier(string $family, type_definition $payload): bool
+	{
+		$record = Resolved_Value::payload($payload);
+		if (!$record instanceof record_type_definition || !($kind = $record->application?->origin->standard_family)) return true;
+		$arguments = $record->application->arguments;
+		$collection = self::collection($kind, $arguments[0], $arguments[1] ?? null);
+		if ($collection === null) return false;
+		if ($family === 'nullable') return self::nullable_value($collection) !== null;
+		return $record === $payload && type_registry::specialize($family, $collection) !== null;
 	}
 
 	/** Select a resolved payload's published optional representation. */
@@ -491,7 +506,8 @@ final class Type_Resolution
 		$published = self::collection($family, $element, $key);
 		if ($published !== null) return $published;
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
-			&& $element->result_protocol() === null && aggregate_result_type_definition::eligible($element)) {
+			&& $element->result_protocol() === null && aggregate_result_type_definition::eligible($element)
+			&& self::published_collection_carrier($family, $element)) {
 			$record = Resolved_Value::payload($element);
 			if ($record instanceof record_type_definition) {
 				if (!$element instanceof record_handle_definition) $record->require_destruction($syntax, true);

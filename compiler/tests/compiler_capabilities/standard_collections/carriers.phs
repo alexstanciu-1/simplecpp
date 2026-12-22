@@ -57,5 +57,37 @@ foreach ($v as $text2) {
     if ($text2 === "a long string owning heap allocation") { $visits++; }
 }
 if ($visits !== 1) { return 9; }
+function fetch(bool $ok): result<vector<string>> {
+    if (!$ok) { return new Exception("unavailable"); }
+    $v vector<string> = ["copied long text in a successful result"];
+    return $v;
+}
+function forward_fetch(bool $ok): result<vector<string>> {
+    return fetch($ok);
+}
+function maybe_fetch(bool $ok): result_or_false<vector<string>> {
+    if (!$ok) { return false_sentinel; }
+    $v vector<string> = [];
+    return $v;
+}
+function alternate(): result_or_bool<vector<string>> {
+    return true_sentinel;
+}
+$r = forward_fetch(true);
+if (take($first, $failure) = $r) {
+    $first[0] = "changed";
+} else { return 10; }
+if (take($second, $other) = $r) {
+    if ($second[0] !== "copied long text in a successful result") { return 11; }
+} else { return 12; }
+$existing vector<string> = ["preserved"];
+if (take($existing, $error) = forward_fetch(false)) { return 13; }
+if ($existing[0] !== "preserved") { return 14; }
+$automatic vector<string> = fetch(true);
+if ($automatic[0] !== "copied long text in a successful result") { return 15; }
+if (take($clean) = maybe_fetch(true)) {
+    if (!empty($clean)) { return 16; }
+} else { return 17; }
+if (is_success(maybe_fetch(false)) || is_success(alternate())) { return 18; }
 echo "ok";
 return 0;

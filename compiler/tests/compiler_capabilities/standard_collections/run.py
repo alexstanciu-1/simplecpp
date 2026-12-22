@@ -259,6 +259,14 @@ def exercise(client, symbols, sanitized):
     carrier, _, links = client.check('carriers', (TESTS / 'carriers.phs').read_text(), 'ok')
     if sanitized:
         client.sanitize(carrier, links, sanitized, 'ok')
+    for denied in [
+        '$v ?vector<bool> = null;',
+        '$h ?hash<string,int> = null;',
+        'function f():result<vector<int>> { $v vector<int> = []; return $v; }',
+        'function f():result<hash<int,string>> { $h hash<int,string> = []; return $h; }',
+        'function f():result<?vector<string>> { return null; }',
+    ]:
+        client.build('unpublished-carrier', denied + ' return 0;', error='Unavailable runtime specialization')
     surface = (TESTS / 'surface.phs').read_text()
     output = '1213050fallback19missabc1falseok'
     bundle, _, links = client.check('surface', surface, output)
