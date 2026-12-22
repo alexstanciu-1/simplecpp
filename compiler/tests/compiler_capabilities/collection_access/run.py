@@ -28,6 +28,7 @@ GROUPS = {
         'transforms': '1231221305two5otherendother',
         'arrays': 'SarraysR',
         'nested_callbacks': 'ok',
+        'collection_captures': 'ADok',
         'nullable_callbacks': '01lastok',
         'scalar_transforms': 'ok',
     },
@@ -125,6 +126,9 @@ def exercise(client, groups, symbols, sanitized):
         if group == 'transforms':
             client.build('bad-filter', '$v vector<int> = [2]; '
                          '$bad=collection_filter($v,fn(int &$n):bool=>true);', error='Invalid callback')
+            client.build('readonly-capture', '$xs vector<int> = [2]; '
+                         '$f=function() use ($xs):void {$xs[0]=1;}; $f();',
+                         error='Cannot write to by-value capture')
             print(client.name, 'transform callback denial passed', flush=True)
             continue
         for index, (code, before, message) in enumerate(FAILURES[group]):

@@ -1016,17 +1016,10 @@ trait Scalar_Calls
 			if (str_starts_with($type, 'r_') && ($signature->inputs[$slot] ?? null) === 'snapshot') {
 				$record = $parameter_type ?? $operand->type_def();
 				if ($last_effect !== null && $this->observable_staging_copy($record)) {
-					$staged = $this->record_slot($record);
-					if ($operand->constructs_inline_record()) $this->initialize_record($staged, $operand);
-					else $this->scoped(fn() => $this->initialize_record_value($staged, $operand, fresh: true));
-					$this->complete_record($record, $staged, $operand->constructs_inline_record());
-					$staged_records[$slot] = [$record, $staged];
+					$staged_records[$slot] = [$record, $this->snapshot_record($record, $operand)];
 					continue;
 				}
-				$args[$slot] = $this->record_slot($record);
-				if ($operand->constructs_inline_record()) $this->initialize_record($args[$slot], $operand);
-				else $this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand, fresh: true));
-				$this->complete_record($record, $args[$slot], $operand->constructs_inline_record());
+				$args[$slot] = $this->snapshot_record($record, $operand);
 				continue;
 			}
 			if (($conversion & value_conversion::EXTRACT) && ($record = $parameter_type) instanceof record_type_definition

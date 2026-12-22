@@ -172,6 +172,14 @@ trait Lowered_Closures
 					: $this->owner_snapshot($owner, $capture->initializer, $capture->initialization());
 				continue;
 			}
+			if (Lowered_Declarations::managed_record($type)) {
+				$slot = $capture->by_reference ? $this->reference($capture->initializer)
+					: $this->snapshot_record($type, $capture->initializer);
+				$types[count($inputs)] = $slot->type;
+				$inputs[] = $capture->by_reference && Readonly_Access::readonly_origin($capture) === null ? 'place' : 'view';
+				$captures[] = $slot;
+				continue;
+			}
 			if (!$capture->by_reference && self::stored_native_handle($type)) {
 				$types[count($inputs)] = self::native_value_name($type);
 				$inputs[] = 'place';
@@ -458,7 +466,7 @@ trait Lowered_Closures
 					$this->locals[spl_object_id($binding)] = $this->function->place($kind);
 					$this->initialize($binding, "p$i");
 				}
-			} elseif ($binding->type_def() instanceof record_type_definition && $entry->inputs[$i] === 'snapshot') {
+			} elseif ($binding->type_def() instanceof record_type_definition && ($entry->inputs[$i] === 'snapshot' || $binding instanceof ast_closure_capture)) {
 				$layout = $this->declarations->layout($binding->type_def(), $this->function, true);
 				$this->locals[spl_object_id($binding)] = new scalar_place("p$i", $layout->name);
 			} elseif ($binding->type_def() instanceof record_type_definition && $entry->inputs[$i] === 'value') {

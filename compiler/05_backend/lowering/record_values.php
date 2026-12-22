@@ -263,6 +263,16 @@ trait Lowered_Record_Values
 		else $this->copy_record($slot, $this->record_source($source), fresh: $fresh);
 	}
 
+	/** A by-value argument or capture owns its snapshot before evaluating later operands. */
+	private function snapshot_record(record_type_definition $type, ast_expression $source): scalar_place
+	{
+		$slot = $this->record_slot($type);
+		if ($source->constructs_inline_record()) $this->initialize_record($slot, $source);
+		else $this->scoped(fn() => $this->initialize_record_value($slot, $source, fresh: true));
+		$this->complete_record($type, $slot, $source->constructs_inline_record());
+		return $slot;
+	}
+
 	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
 	private function record_source(ast_expression $source): scalar_place
 	{
