@@ -2157,7 +2157,8 @@ final class Preparation
 	{
 		$syntax->suspends = false;
 		$syntax->record_call = null;
-		if ($type instanceof nullable_type_definition && $type->payload_type instanceof indexed_collection_type) {
+		if ($type instanceof nullable_type_definition && ($type->payload_type instanceof indexed_collection_type
+			|| ($type instanceof nullable_record_type_definition && $type->payload_type->application?->origin->standard_family !== null))) {
 			$type = $type->payload_type;
 		}
 		$record = Resolved_Value::declared_record($type);

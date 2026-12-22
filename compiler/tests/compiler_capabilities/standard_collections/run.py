@@ -256,6 +256,9 @@ def exercise(client, symbols, sanitized):
     print(client.name, 'standard names, six shapes, no-op and layout edit passed', flush=True)
     if sanitized:
         client.sanitize(out, paths, sanitized, '101ok')
+    carrier, _, links = client.check('carriers', (TESTS / 'carriers.phs').read_text(), 'ok')
+    if sanitized:
+        client.sanitize(carrier, links, sanitized, 'ok')
     surface = (TESTS / 'surface.phs').read_text()
     output = '1213050fallback19missabc1falseok'
     bundle, _, links = client.check('surface', surface, output)

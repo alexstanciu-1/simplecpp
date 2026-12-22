@@ -56,7 +56,9 @@ final class buffer_type_definition extends dense_storage_type implements private
 
 	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED;
+		// Compact storage starts empty and can be retired by transferring an empty owner.
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED
+			| (Generic_Policy::compact_buffers() ? Value_Storage::CARRIER : 0);
 	}
 
 	public function supports_instance_field(): bool
