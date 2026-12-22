@@ -10,7 +10,7 @@ struct process_channel_state {
 }
 
 namespace scpp::process {
-process_channel channel_open(const string& executable, const vector_string& args, const string& cwd) {
+static process_channel open_with_arguments(const string& executable, const auto& args, const string& cwd) {
     auto launched = launch(executable, args, {}, 0, cwd, launch_mode::channel);
     if (!launched.has_value()) throw_exception(launched.error());
     auto channel = detail::process_channel_access::adopt(new detail::process_channel_state);

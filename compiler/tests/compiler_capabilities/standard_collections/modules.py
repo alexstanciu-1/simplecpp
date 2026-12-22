@@ -282,7 +282,7 @@ echo "ok";
         memory = ('if (memory_get_usage() <= 0 || memory_get_peak_usage(true) <= 0 || '
                   'memory_get_usage(false) <= 0 || memory_get_peak_usage() <= 0) { return 7; }')
         client.build('memory', memory, modules=FS, error='requires module runtime-process')
-        client.build('memory', 'echo shell_exec("unused");', modules=('process',),
+        client.build('memory', 'fragment_open("unused","unused");', modules=('process',),
                      error='not published by installed module runtime-process')
         out, _, links = client.build('memory', memory + SOURCE, modules=(*FS, 'process', 'process'))
         assert links.count(archive) == 1 and links.count(client.pkg / 'modules/process/provider.a') == 1

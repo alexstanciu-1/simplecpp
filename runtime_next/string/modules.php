@@ -17,7 +17,6 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
             'general:func:regex_jit_available', 'general:func:string_grapheme_count',
             'general:func:string_grapheme_slice', 'php:func:preg_quote', 'php:func:preg_jit_available',
         ]],
-        'process'=>['process/memory.inc', ['php:func:memory_get_usage', 'php:func:memory_get_peak_usage']],
         'filesystem'=>['filesystem/values.inc', [
             'general:func:fs_exists', 'general:func:fs_is_file', 'general:func:fs_is_dir', 'general:func:fs_is_link',
             'general:func:fs_is_windows', 'general:func:fs_basename', 'general:func:fs_dirname', 'general:func:fs_rename',

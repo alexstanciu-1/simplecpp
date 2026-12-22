@@ -497,6 +497,19 @@ final class ast_struct_default extends ast_construction_expression
 /** The prepared destination selects inline, shared or unique construction. */
 final class ast_new_expression extends ast_construction_expression
 {
+	public private(set) ?runtime_function $runtime_factory = null;
+
+	public function settle_runtime_factory(runtime_function $factory): void
+	{
+		$this->runtime_factory = $factory;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->runtime_factory = null;
+	}
+
 	/** Native owning written payload type. */
 	public private(set) ast_type_reference $target;
 

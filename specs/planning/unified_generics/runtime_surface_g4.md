@@ -75,3 +75,17 @@ source or architectural decision separately and continue other work.
   module removal and restoration, fresh output comparison and stale pins.
   See [process boundaries](collections_g4_process_audit.md) and
   [suspension and packs](collections_g4b_boundaries.md) for separate checks.
+* By `e688cb298` the configured SDK also exposed filesystem locks, pins,
+  stamps, I/O streams, Unix sockets, CSV writing, datetime and eight regular
+  expression functions. The optional module test passed all four instrumented
+  pairings with the selected PCRE2 artifact. The stream check compares CSV
+  bytes directly, including CRLF and NUL. The terminal program still selects
+  the ordinary provider by default.
+* [Process checks](../../../compiler/tests/compiler_capabilities/standard_collections/processes.py)
+  passed all four pairings on dev002, including ASan, UBSan and no-op rebuilds.
+  Preparation now supplies the constructor binding used by lowering. Captured
+  and interactive processes use the same synchronous argument view as the CSV
+  writer. A later argument may mutate the list, so the prepared input snapshot
+  must survive until launch. Process output and handle results survive ordinary
+  forwarding. Fragment parsing retains a vector inside its published return
+  record and remains outside this module profile.

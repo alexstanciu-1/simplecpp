@@ -41,6 +41,26 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
         $modules['datetime'] = publish_generated_provider($builder, $dir, 'datetime', $keys, $files,
             $sources, $manifest['dependencies']['runtime']['modules'], ['-DHAVE_STRTOLL=1']);
     }
+    if (isset($plan['resource_modules']['process'])) {
+        [$files, $keys] = sdk_resource_files($plan, 'process', ['process_channel', 'process_handle', 'process_output'], [
+            'channel_renew', 'channel_step', 'channel_close', 'resident_bytes', 'peak_resident_bytes',
+            'shell_exec', 'poll', 'wait', 'stop', 'collect', 'close',
+        ]);
+        $bridges = ['general:func:process_start'=>'scpp_process_start',
+            'general:func:process_channel_open'=>'scpp_channel_open', 'php:new:process_channel'=>'scpp_channel_open'];
+        $native += $bridges;
+        array_push($keys, ...array_keys($bridges));
+        $files['src/provider.cpp'] = <<<'CPP'
+#include "boot.hpp"
+#include "process_provider.hpp"
+#include <scpp/process/result_process_handle.hpp>
+#include <process/operations.inc>
+#include <process/channel.hpp>
+#include "process_values.hpp"
+#include "process.inc"
+CPP;
+        $modules['process'] = publish_generated_provider($builder, $dir, 'process', $keys, $files);
+    }
     if (isset($plan['resource_modules']['io'])) {
         [$files, $keys] = sdk_resource_files($plan, 'io', ['file_stream', 'unix_listener', 'unix_connection'], [
             'unix_listen', 'unix_listening', 'unix_accept', 'unix_connect', 'unix_connected',

@@ -120,7 +120,7 @@ trait Lowered_Runtime_Calls
 	{
 		if ($site instanceof ast_new_expression) {
 			if (!$output instanceof runtime_handle_type || $site->unpacked) return null;
-			$fn = runtime_functions::resolve($site->source()->flavor->name . ':new:' . $output->name);
+			$fn = $site->runtime_factory;
 			$receiver = null;
 		} else {
 			if (!$site->has_direct_signature()) return null;

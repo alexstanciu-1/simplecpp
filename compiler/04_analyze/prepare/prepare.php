@@ -2732,6 +2732,8 @@ final class Preparation
 			}
 			$factory = $payload instanceof runtime_handle_type ? runtime_functions::resolve($syntax->source()->flavor->name . ':new:' . $payload->name) : null;
 			if ($factory instanceof runtime_function) {
+				$factory = $this->project_runtime_call($syntax, $factory);
+				$syntax->settle_runtime_factory($factory);
 				if ($syntax->named !== null || count($syntax->arguments) < $factory->required_parameters || count($syntax->arguments) > count($factory->parameters)) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Invalid runtime constructor arguments');
 				}
@@ -3576,15 +3578,25 @@ final class Preparation
 			$map ? $type->key_type : null, $site, $this->symbols, $this->owner, $this->dependencies);
 	}
 
+	private function project_runtime_call(ast_call_expression|ast_new_expression $site, runtime_function $runtime): runtime_function
+	{
+		$availability = $site->root()->type_availability;
+		if (!$availability->allows_call($runtime)) {
+			throw new diagnostic($site->source(), $site->byte_start(), $availability->unavailable_call($runtime->name(), $runtime));
+		}
+		if (!$availability->collection_io) return $runtime;
+		$symbol = Collection_IO::operation($runtime, $availability);
+		if ($symbol === null) return $runtime;
+		$record = $this->runtime_collection(Collection_IO::collection_type($runtime), $site);
+		return Collection_IO::bind($runtime, $record, $symbol);
+	}
+
 	/** Validate supplied runtime arguments against their generated signature. */
 	private function runtime_call(ast_call_expression $call, published_runtime_call $runtime, ?ast_expression $prepared = null): void
 	{
 		if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
 		$availability = $call->root()->type_availability;
-		if ($availability->collection_io && ($symbol = Collection_IO::operation($runtime, $availability)) !== null) {
-			$record = $this->runtime_collection(Collection_IO::collection_type($runtime), $call);
-			$runtime = Collection_IO::bind($runtime, $record, $symbol);
-		}
+		if ($runtime instanceof runtime_function) $runtime = $this->project_runtime_call($call, $runtime);
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
 		if ($runtime instanceof runtime_function && $runtime->retained_slot_types !== []) {
 			if ($this->enclosing_lambda !== null || $this->owner->parent->is_async || generator_type_definition::produces($this->owner->parent)) {
