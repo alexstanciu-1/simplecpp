@@ -3503,6 +3503,37 @@ final class Preparation
 		return $rule_types[$type::class] ?? type_string::instance();
 	}
 
+	/** An input may stay borrowed through a suffix of plain reads and prepared integer operations. */
+	private static function inert_reader_operand(ast_expression $value): bool
+	{
+		if ($value instanceof ast_name_expression) {
+			$binding = $value->local_binding();
+			return ($binding instanceof ast_parameter_declaration && !$binding->type_reference instanceof ast_variadic_type_reference)
+				|| ($binding !== null && $binding::class === ast_local_declaration::class);
+		}
+		if (!$value instanceof ast_binary_expression) return $value->is_effect_free_literal();
+		return ($value->numeric_execution === numeric_execution::integer_word || $value->numeric_execution === numeric_execution::native_word)
+			&& $value->left_conversion === value_conversion::identity && $value->right_conversion === value_conversion::identity
+			&& self::inert_reader_operand($value->left) && self::inert_reader_operand($value->right);
+	}
+
+	/** Preserve written order even when names reorder the physical slots.
+	 * @param list<ast_expression> $operands
+	 * @param list<int> $conversions
+	 */
+	private static function stable_reads(ast_call_expression $call, runtime_function $fn, array $operands, array $conversions): int
+	{
+		if (!$fn->synchronous_reader || $call->suspending_operands) return 0;
+		$stable = 0;
+		for ($i = count($operands) - 1; $i >= 0; --$i) {
+			$value = $operands[$i];
+			if (($conversions[$i] ?? value_conversion::identity) !== value_conversion::identity || !self::inert_reader_operand($value)) break;
+			$slot = $call->named->slots[$i] ?? $i;
+			if ($i < 32 && $value instanceof ast_name_expression && $fn->is_const_reference($slot)) $stable |= 1 << $i;
+		}
+		return $stable;
+	}
+
 	/** Validate supplied runtime arguments against their generated signature. */
 	private function runtime_call(ast_call_expression $call, published_runtime_call $runtime, ?ast_expression $prepared = null): void
 	{
@@ -3675,7 +3706,7 @@ final class Preparation
 		}
 		if ($writes !== []) $this->invalidate_references($call, $writes);
 		if ($tail_types !== []) $runtime = $runtime->with_inputs([...$runtime->parameters, ...$tail_types], $runtime->header);
-		$call->settle_runtime($runtime, $conversions);
+		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions));
 		if ($call->receiver !== null && ($runtime->receiver_method || $runtime->free_receiver)
 			&& ($call->suspending_operands || $call->has_runtime_conversions() || $call->has_nonliteral_arguments())) {
 			$this->retain_member_place($call->receiver);

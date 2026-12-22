@@ -60,6 +60,10 @@ function compilerTextBinding(string $name, array $binding, array $types, ?string
         $header = $binding['string_header'];
         $extra = ', receiver_method: true';
     }
+    // These generated text readers neither retain their inputs nor re-enter user code.
+    if ($binding['mask'] && count($args) > 1 && !in_array('callback<bool_t,int64>', $binding['parameters'], true)) {
+        $extra .= ', synchronous_reader: true';
+    }
     return "new runtime_function('$name', [" . implode(', ', $args) . "], type_{$types[$binding['result']]}::instance(), '$symbol', '$header', const_reference_mask: {$binding['mask']}$extra)";
 }
 

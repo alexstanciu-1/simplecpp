@@ -1,0 +1,9 @@
+function capture_fixed(const string &$s): string { return string_byte_slice($s, 0, 1); }
+function capture_plain(const string &$s, int $i, int $n): string { return string_byte_slice($s, $i, $n); }
+function capture_arithmetic(const string &$s, int $i, int $end): string { return string_byte_slice($s, $i, $end - $i); }
+function capture_replace(string &$s): int { $s = "modified"; return 0; }
+function capture_effect(string &$s): string { return string_byte_slice($s, capture_replace($s), 1); }
+$original = "before heap-backed string with a long tail";
+if (capture_fixed($original) !== "b" || capture_plain($original, 2, 3) !== "for") { return 61; }
+if (capture_arithmetic($original, 1, 4) !== "efo") { return 62; }
+if (capture_effect($original) !== "b" || $original !== "modified") { return 63; }

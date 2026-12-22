@@ -380,7 +380,8 @@ trait Lowered_Runtime_Calls
 			}
 			// Complete the checked conversion, or snapshot an earlier borrow, before later operands run.
 			if ($site->conversion($i) !== value_conversion::identity
-				|| ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local && $this->borrowed_string($argument))) {
+				|| ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local
+					&& !(($site->stable_reads ?? 0) & (1 << $i)) && $this->borrowed_string($argument))) {
 				$place = $this->function->place('string');
 				$this->initialize_string($place, $argument, $site->conversion($i));
 			} else $place = $this->string_operand($argument);
