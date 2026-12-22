@@ -218,6 +218,8 @@ CPP;
 			$argument instanceof generator_word_slot => $this->cursor_word($argument, $text, $serial),
 			$argument instanceof generator_handle_slot => '*' . self::cursor_handle($argument),
 			$argument instanceof generator_text_slot => self::cursor_text_slot($argument),
+			$fn->parameter_types[$i + (int)($destination !== null)] === 'vector' => 'static_cast<scpp_ir::generator_vector*>(frame.capture)->values',
+			$fn->parameter_types[$i + (int)($destination !== null)] === 'hash_string' => 'static_cast<scpp_ir::generator_hash*>(frame.capture)->values',
 			$fn->parameter_types[$i + (int)($destination !== null)] === 'string' => '*static_cast<scpp::string*>(frame.capture)',
 			$fn->parameter_types[$i + (int)($destination !== null)] === 'i64' => 'frame.scalar',
 			default => self::cursor_owner_slot($argument),

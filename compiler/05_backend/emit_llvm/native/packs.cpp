@@ -137,6 +137,7 @@ extern "C" void* scpp_seq_at_vector(sequence* v, int64_t i) { return v->slot(i, 
 #include "../../native/generator_vector.hpp"
 using scpp_ir::generator_vector;
 extern "C" generator_vector* scpp_cursor_copy_vector(const vector_i64* src) { return new generator_vector(*src); }
+extern "C" vector_i64* scpp_cursor_vector_values(generator_vector* frame) noexcept { return &frame->values; }
 extern "C" void scpp_cursor_drop_vector(generator_vector* frame) noexcept { delete frame; }
 extern "C" void scpp_cursor_start_vector(generator_vector* frame) { frame->start(); }
 extern "C" void scpp_cursor_clear_vector(generator_vector* frame) { frame->values.clear(); }

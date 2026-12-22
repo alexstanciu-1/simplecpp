@@ -313,18 +313,19 @@ final class Lowering_Publication
 				$constructors = [];
 				$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,
 					array $types /** array<uint64,string> */, ?type_definition $destination, bool $condition,
-					array $snapshots /** array<uint64,record_type_definition> */) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
+					array $snapshots /** array<uint64,type_definition> */) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
 					$payload = $kind === null ? null : ($destination ?? Resolved_Value::record_owner($source->type_def())?->payload
 						?? Scalar_Lowering::unsupported($source))->name;
 					$constructor = $kind !== null && $source instanceof ast_new_expression && !$source->arguments ? "$kind->value:$payload:$conversion" : null;
 					if ($constructor !== null && isset($constructors[$constructor])) return $constructors[$constructor];
 					$name = 'Q_cursor_operation_' . $symbol->contract->name . '_' . $next_expression++;
 					$parameters = array_values($types);
-					$text_result = !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
+					$text_result = $source instanceof ast_foreach_statement ? $destination === type_string::instance()
+						: !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
 					// The cursor already owns initialized output storage for a string copy or move.
 					if ($text_result) array_unshift($parameters, 'string');
 					$signature = new scalar_signature($name, array_fill(0, count($parameters), 'place'), null,
-						$text_result || $source instanceof ast_statement, $parameters, $kind?->value ?? 'i64', owner_result_payload: $payload);
+						$text_result || ($source instanceof ast_statement && !$source instanceof ast_foreach_statement), $parameters, $kind?->value ?? 'i64', owner_result_payload: $payload);
 					$helper = new structured_function_symbol($signature);
 					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))
 						->cursor_operation($signature, $source, $conversion, $types, $destination, $condition, $snapshots);

@@ -526,6 +526,7 @@ extern "C" void scpp_hash_record_string_insert(string_record_hash* table, const 
 #include "../../native/generator_hash.hpp"
 using scpp_ir::generator_hash;
 extern "C" generator_hash* scpp_cursor_copy_hash(const scpp::hash_int64_string* src) { return new generator_hash(*src); }
+extern "C" scpp::hash_int64_string* scpp_cursor_hash_values(generator_hash* frame) noexcept { return &frame->values; }
 extern "C" void scpp_cursor_drop_hash(generator_hash* frame) noexcept { delete frame; }
 extern "C" void scpp_cursor_start_hash(generator_hash* frame) { frame->start(); }
 extern "C" void scpp_cursor_clear_hash(generator_hash* frame) { frame->values.clear(); }

@@ -39,9 +39,10 @@ final class lowered_cursor_contract
 	}
 
 	/** METHODS */
-	/** Standard provider collections are private record values, including inside the frame. */
-	public static function snapshot_type(type_definition $type): ?record_type_definition
+	/** Store standard collection records and native string vectors in private frame owners. */
+	public static function snapshot_type(type_definition $type): ?type_definition
 	{
+		if (vector_storage_kind::of($type) === vector_storage_kind::strings) return $type;
 		return $type instanceof record_type_definition && $type->application?->origin->standard_family !== null ? $type : null;
 	}
 
@@ -49,7 +50,7 @@ final class lowered_cursor_contract
 	public function snapshot_parameter(ast_function_declaration $producer): ?ast_parameter_declaration
 	{
 		$first = $producer->parameters[0] ?? null;
-		return $this->capture_type === 'shared' && $first?->type_def() instanceof record_type_definition ? $first : null;
+		return $this->capture_type === 'shared' && $first !== null && self::snapshot_type($first->type_def()) !== null ? $first : null;
 	}
 
 	/** Use addressable parameter storage for multiple captures or a typed slot. */
@@ -370,7 +371,7 @@ final class lowered_generator
 	private array $handle_slots = [];
 	/** @var array<int,true> Bindings that need the ordinary conversion and storage operations. */
 	private array $typed_words = [];
-	/** @var array<int,record_type_definition> Private values accessed through the frame's owned slots during lowering. */
+	/** @var array<int,type_definition> Private values accessed through the frame's owned slots during lowering. */
 	private array $snapshots = [];
 	/** @var array<int,generator_owner_slot> */
 	private array $owner_slots = [];
@@ -461,6 +462,10 @@ final class lowered_generator
 	/** @return \Generator<int,ast_local_binding> Resolved frame bindings used by the source operation. */
 	private function frame_bindings(ast_expression|ast_statement $source): \Generator
 	{
+		if ($source instanceof ast_foreach_statement) {
+			yield $source->source_value->local_binding();
+			return;
+		}
 		if ($source instanceof ast_collection_call && $source->parent instanceof ast_foreach_statement) {
 			// A synthetic loop operation observes only its receiver, never the loop body.
 			yield $source->receiver->local_binding();
@@ -515,9 +520,11 @@ final class lowered_generator
 	private function uses_frame_operation(ast_expression|ast_statement $source): bool
 	{
 		if (($source instanceof ast_call_expression || $source instanceof ast_call_statement) && $this->scalar_operation($source)) return true;
-		if (!$this->snapshots && !$this->typed_words && !$this->handle_slots) return false;
+		$collection = in_array($this->contract->capture_type, ['vector', 'hash'], true);
+		if (!$collection && !$this->snapshots && !$this->typed_words && !$this->handle_slots) return false;
 		foreach ($this->frame_bindings($source) as $binding) {
 			$id = spl_object_id($this->frame_storage($binding));
+			if ($collection && $binding instanceof ast_parameter_declaration) return true;
 			if (isset($this->snapshots[$id]) || isset($this->typed_words[$id]) || isset($this->handle_slots[$id])) return true;
 		}
 		return false;
@@ -542,14 +549,14 @@ final class lowered_generator
 				$slot instanceof generator_owner_slot => $slot->kind->value,
 				$slot instanceof generator_word_slot, $slot instanceof generator_handle_slot => $slot->storage,
 				$slot instanceof generator_text_slot => 'string',
-				default => $this->contract->capture_type,
+				default => $this->contract->capture_type === 'hash' ? 'hash_string' : $this->contract->capture_type,
 			};
-			if (!$slot instanceof generator_handle_slot && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string', ...lowered_layout::NARROW_WORDS], true)) Scalar_Lowering::unsupported($source);
+			if (!$slot instanceof generator_handle_slot && !in_array($type, ['shared', 'weak', 'unique', 'i64', 'f64', 'string', 'hash_string', 'vector', ...lowered_layout::NARROW_WORDS], true)) Scalar_Lowering::unsupported($source);
 			$slots[$argument] = $slot;
 			$types[$argument] = $type;
 		}
 		if ($position !== null) {
-			$id = spl_object_id($source->arguments[0]);
+			$id = spl_object_id($source instanceof ast_foreach_statement ? $source->value : $source->arguments[0]);
 			$types[$id] = 'i64';
 			$slots[$id] = $position;
 		}
@@ -591,7 +598,10 @@ final class lowered_generator
 		$position = $this->temporary_word();
 		$limit = $this->temporary_word();
 		$state[] = new generator_word_write($position, 0);
-		$size = $s->limit_call ? $this->computed_operation($s->limit_call, value_conversion::identity, $capture)
+		$native = $s->source_value instanceof ast_name_expression && $s->limit_call === null
+			&& isset($this->snapshots[spl_object_id($s->source_value->local_binding())]);
+		$limit_source = $native ? $s : $s->limit_call;
+		$size = $limit_source ? $this->computed_operation($limit_source, value_conversion::identity, $capture)
 			: new generator_vector_read(field: $field);
 		$state[] = new generator_word_write($limit, $size);
 		$test = new generator_target($live);
@@ -609,8 +619,8 @@ final class lowered_generator
 			$key = $this->computed_operation($s->key_call, value_conversion::identity, $capture, position: $position);
 			$this->store_iteration($s->key, $key, $state, $iteration);
 		}
-		$read = $s->keys_only ? $s->key_call : $s->item_call;
-		$value = $read ? $this->computed_operation($read, value_conversion::identity, $capture, position: $position)
+		$read = $native ? $s : ($s->keys_only ? $s->key_call : $s->item_call);
+		$value = $read ? $this->computed_operation($read, value_conversion::identity, $capture, destination: $native ? $s->value->type_def() : null, position: $position)
 			: new generator_vector_read($position, $field);
 		$this->store_iteration($s->value, $value, $state, $iteration);
 		if ($s->key !== null && !$s->key_call) $this->store_iteration($s->key, $position, $state, $iteration);
@@ -663,6 +673,14 @@ final class lowered_generator
 		$after->state = count($this->states);
 	}
 
+	/** Native integer vector parameters already have a cursor. Locals use private ownership. */
+	private function local_snapshot(type_definition $type): ?type_definition
+	{
+		if (vector_storage_kind::of($type) === vector_storage_kind::integers) return $type;
+		if ($type instanceof nullable_enum_type_definition && carrier_storage::of($type) === carrier_storage::split) return $type;
+		return lowered_cursor_contract::snapshot_type($type);
+	}
+
 	/**
 	 * Partition the prepared statements at transfers and suspension points.
 	 * @param ast_statement[] $statements
@@ -705,7 +723,7 @@ final class lowered_generator
 					$after->state = count($this->states);
 				}
 			} elseif (($s::class === ast_local_declaration::class || $s instanceof ast_destructure_source) && $s->initializer !== null
-				&& (($snapshot = lowered_cursor_contract::snapshot_type($s->type_def())) !== null
+				&& (($snapshot = $this->local_snapshot($s->type_def())) !== null
 					|| (($owner = Resolved_Value::record_owner($s->type_def())) !== null && Scalar_Function_Lowering::error_type($s->type_def()) === null))) {
 				if ($snapshot !== null) {
 					$kind = builtin_drop::shared;
@@ -780,7 +798,9 @@ final class lowered_generator
 				$this->parents[] = $live;
 				$this->locals[] = $state[] = $drop;
 				$live = count($this->locals);
-			} elseif ($s instanceof ast_foreach_statement && $s->item_call && $s->source_value instanceof ast_name_expression
+			} elseif ($s instanceof ast_foreach_statement && $s->source_value instanceof ast_name_expression
+				&& ($s->item_call || (!$s->keys_only && $s->value::class === ast_produced_binding::class
+					&& $s->source_value->type_def() instanceof vector_type_definition))
 				&& isset($this->snapshots[spl_object_id($s->source_value->local_binding())])
 				&& $s->destination === $s->value && $s->conversion === value_conversion::identity) {
 				$this->word_vector_loop($s, $capture, $declarations, $state, $live);
@@ -1114,12 +1134,36 @@ trait Lowered_Cursors
 		return $frame;
 	}
 
-	/** Publish a private value only after all fallible source and allocation work succeeds. */
-	private function cursor_collection_snapshot(record_type_definition $type, ast_expression $source): scalar_place
+	/** Reuse the published field lifetime inside a private owner for native vectors.
+	 * Standard collections and split carriers already have their own physical record. */
+	private function cursor_snapshot_layout(type_definition $type): lowered_layout
 	{
-		$stage = $this->record_slot($type);
-		$this->initialize_record_value($stage, $source, fresh: true);
-		$layout = $this->function->layouts[$stage->type];
+		if ($type instanceof record_type_definition) return $this->declarations->layout($type, $this->function, true);
+		if ($kind = vector_storage_kind::of($type)) {
+			$name = 'r_Q_cursor_' . $kind->value;
+			return $this->function->layouts[$name] ??= new lowered_layout($name, ['items' => $kind->value], managed_value: true);
+		}
+		$name = $this->carrier_name($type) ?? throw new \LogicException('Unqualified cursor snapshot');
+		$this->carrier_layout($name);
+		return $this->function->layouts[$name];
+	}
+
+	private function cursor_snapshot_place(type_definition $type, scalar_place $owner): scalar_place
+	{
+		$record = $this->function->require_owner($owner, $this->cursor_snapshot_layout($type));
+		return $type instanceof vector_type_definition ? $this->function->field($record, 'items') : $record;
+	}
+
+	/** Publish a private value only after all fallible source and allocation work succeeds. */
+	private function cursor_value_snapshot(type_definition $type, ast_expression $source, int $conversion = value_conversion::identity): scalar_place
+	{
+		$layout = $this->cursor_snapshot_layout($type);
+		$stage = $this->record_layout_slot($layout);
+		if ($type instanceof record_type_definition) $this->initialize_record_value($stage, $source, fresh: true);
+		elseif ($type instanceof vector_type_definition) {
+			$input = $this->vector_address($source, vector_storage_kind::of($type));
+			$this->copy_field($layout, 'items', $this->function->field($stage, 'items'), $input);
+		} else $this->write_direct_carrier($stage, $source, $conversion);
 		$this->register_owned_layout($layout);
 		$owner = $this->function->place('shared');
 		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::allocate, null, null, true, default_layout: $layout);
@@ -1133,7 +1177,7 @@ trait Lowered_Cursors
 	private function open_ordered_cursor(ast_call_expression $call, scalar_place $frame, lowered_cursor_contract $contract): void
 	{
 		if (($first = $contract->snapshot_parameter($call->implementation())) !== null) {
-			$owner = $this->cursor_collection_snapshot($first->type_def(), $call->arguments[0]);
+			$owner = $this->cursor_value_snapshot($first->type_def(), $call->arguments[0]);
 			$this->function->instructions[] = new lowered_cursor_open($frame, $owner, $contract);
 			return;
 		}

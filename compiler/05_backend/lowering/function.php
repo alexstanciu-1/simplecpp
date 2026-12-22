@@ -81,22 +81,36 @@ final class Scalar_Function_Lowering
 	/** METHODS */
 	/** Execute a generator computation with the normal expression and unwind rules.
 	 * @param array<int,string> $bindings Frame binding identities in helper parameter order.
-	 * @param array<int,record_type_definition> $snapshots Owned collection slots used by this operation.
+	 * @param array<int,type_definition> $snapshots Private snapshot slots used by this operation.
 	 */
 	public function cursor_operation(scalar_signature $signature, ast_expression|ast_statement $source, int $conversion /** uint16 */, array $bindings,
 		?type_definition $destination, bool $condition, array $snapshots): scalar_function
 	{
 		$this->function = new scalar_function($signature);
-		$text_result = !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
+		$text_result = $signature->void && ($source instanceof ast_expression || $source instanceof ast_foreach_statement);
 		$position = (int)$text_result;
 		foreach ($bindings as $id => $type) $this->locals[$id] = new scalar_place('p' . $position++, $type);
 		$this->begin_flow();
 		$this->scoped(function () use ($source, $signature, $conversion, $text_result, $destination, $condition, $snapshots) {
 			foreach ($snapshots as $id => $type) {
-				$layout = $this->declarations->layout($type, $this->function, true);
-				$this->locals[$id] = $this->function->require_owner($this->locals[$id], $layout);
+				$this->locals[$id] = $this->cursor_snapshot_place($type, $this->locals[$id]);
 			}
-			if ($source instanceof ast_statement) {
+			if ($source instanceof ast_foreach_statement) {
+				$slot = $this->reference($source->source_value);
+				if ($destination === null) {
+					$this->route_return(scalar_return::integer, $this->collection_count($source->source_value));
+				} else {
+					$index = $this->function->load($this->locals[spl_object_id($source->value)]);
+					if ($text_result) {
+						$copy = $this->function->place('string');
+						$this->function->define(scalar_opcode::vector_read_string, [$slot, $index, $copy]);
+						$this->function->instructions[] = lowered_cleanup_local::owned_storage($copy);
+						++$this->next_guard;
+						$this->store_string(new scalar_place('p0', 'string'), $copy, owned: true);
+						$this->route_return(scalar_return::absent, 0);
+					} else $this->route_return(scalar_return::integer, $this->function->define(scalar_opcode::vector_at, [$slot, $index]));
+				}
+			} elseif ($source instanceof ast_statement) {
 				if ($source::class === ast_local_declaration::class) {
 					$slot = $this->locals[spl_object_id($source)];
 					$type = $source->type_def();
@@ -122,7 +136,7 @@ final class Scalar_Function_Lowering
 				$this->store_string(new scalar_place('p0', 'string'), $value, owned: !$this->borrowed_string($source, $conversion));
 				$this->route_return(scalar_return::absent, 0);
 			} elseif ($signature->owner_result()) {
-				$owner = $destination instanceof record_type_definition ? $this->cursor_collection_snapshot($destination, $source)
+				$owner = $destination !== null ? $this->cursor_value_snapshot($destination, $source, $conversion)
 					: $this->owner_snapshot(builtin_drop::from($signature->output), $source, $conversion,
 						scope_source: self::ownership_temporary($source));
 				$this->route_return(scalar_return::owner, $owner);

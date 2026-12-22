@@ -151,9 +151,17 @@ $ok:
 			elseif ($argument instanceof generator_handle_slot) $slot = $this->cursor_word_slot($argument->word, $text, $serial);
 			elseif ($argument instanceof generator_owner_slot) $slot = $this->cursor_owner_slot($argument, $text, $serial);
 			elseif ($argument instanceof generator_text_slot) $slot = self::cursor_text_slot($argument, $text, $serial);
-			else $slot = match ($fn->parameter_types[$i + (int)($destination !== null)]) {
-				'i64' => '%word.capture', 'string' => '%buffer', default => '%capture.slot',
-			};
+			else {
+				$kind = $fn->parameter_types[$i + (int)($destination !== null)];
+				if ($kind === 'vector' || $kind === 'hash_string') {
+					$borrow = $kind === 'vector' ? 'scpp_cursor_vector_values' : 'scpp_cursor_hash_values';
+					$this->scalar_helpers[$borrow] = "declare ptr @$borrow(ptr) nounwind\n";
+					$slot = '%cursor.values' . ++$serial;
+					$text .= "  $slot = call ptr @$borrow(ptr %buffer)\n";
+				} else $slot = match ($kind) {
+					'i64' => '%word.capture', 'string' => '%buffer', default => '%capture.slot',
+				};
+			}
 			$args[] = "ptr $slot";
 		}
 		if ($closing) {
@@ -215,7 +223,7 @@ $ok:
 		$text = "  %word.capture = getelementptr %cursor_frame, ptr %frame, i32 0, i32 3\n"
 			. "  %capture.slot = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n";
 		if ($generator->contract->packed_captures()) $text .= "  %parameters = load ptr, ptr %capture.slot\n";
-		elseif ($generator->contract->capture_type === 'string') $text .= "  %buffer = load ptr, ptr %capture.slot\n";
+		elseif (in_array($generator->contract->capture_type, ['string', 'vector', 'hash'], true)) $text .= "  %buffer = load ptr, ptr %capture.slot\n";
 		if ($generator->word_count()) $text .= "  %saved.words = getelementptr %cursor_frame, ptr %frame, i32 0, i32 8\n  %words = load ptr, ptr %saved.words\n";
 		return $text;
 	}
@@ -310,11 +318,11 @@ $ok:
 		}
 		if ($collection === 'hash' || $has_hash_result) {
 			$this->scalar_helpers['hash_cursor'] = "declare void @scpp_cursor_drop_hash(ptr) nounwind\ndeclare void @scpp_cursor_start_hash(ptr)\ndeclare i1 @scpp_cursor_next_hash(ptr, i1 zeroext)\ndeclare i64 @scpp_cursor_current_hash(ptr) nounwind\ndeclare void @scpp_cursor_key_hash(ptr, ptr)\n";
-			if ($collection === 'hash') $release = "  %buffer = load ptr, ptr %capture\n  call void @scpp_cursor_drop_hash(ptr %buffer)\n";
+			if ($collection === 'hash') $release = ($generator->has_finalizers ? "" : "  %buffer = load ptr, ptr %capture\n") . "  call void @scpp_cursor_drop_hash(ptr %buffer)\n";
 		}
 		if ($generator->contract->capture_type === 'vector') {
 			$this->scalar_helpers['vector_cursor'] = "declare void @scpp_cursor_drop_vector(ptr) nounwind\ndeclare void @scpp_cursor_start_vector(ptr)\ndeclare i1 @scpp_cursor_next_vector(ptr)\ndeclare i64 @scpp_cursor_current_vector(ptr) nounwind\n";
-			$release = "  %buffer = load ptr, ptr %capture\n  call void @scpp_cursor_drop_vector(ptr %buffer)\n";
+			$release = ($generator->has_finalizers ? "" : "  %buffer = load ptr, ptr %capture\n") . "  call void @scpp_cursor_drop_vector(ptr %buffer)\n";
 		}
 		if ($generator->contract->capture_type === 'string') {
 			$this->scalar_helpers['scpp_cursor_drop_string'] = "declare void @scpp_cursor_drop_string(ptr) nounwind\n";
