@@ -31,9 +31,18 @@ final class Sdk_Modules
 			}
 			$files[] = "$alias.module.json";
 			$files[] = "modules/$alias/provider.a";
-			foreach ($profile as $signature) $files[] = $signature['header'];
+			foreach ($profile as $key => $signature) {
+				if (!self::projected($key)) $files[] = $signature['header'];
+			}
 		}
 		return array_values(array_unique($files));
+	}
+
+	/** A projected collection uses an output slot instead of the native provider header. */
+	public static function projected(string $key): bool
+	{
+		$fn = runtime_functions::resolve($key);
+		return $fn instanceof runtime_function && $fn->return_type_def()->result_protocol()?->payload_type instanceof vector_type_definition;
 	}
 
 	/** @return array<string,mixed> */

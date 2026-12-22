@@ -672,7 +672,7 @@ trait Scalar_Llvm_Function
 				$types = $arguments ? ['ptr'] : [];
 				foreach ($step->arguments as $arg)
 				{
-					if ($arg->kind === 'omitted') {
+					if ($arg->kind === 'omitted' || $arg->kind === 'omitted_out') {
 						$types[] = 'ptr';
 						$arguments[] = 'ptr null';
 						continue;

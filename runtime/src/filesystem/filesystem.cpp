@@ -26,6 +26,7 @@
 #endif
 
 #include "scalar.inc"
+#include "scan.inc"
 
 namespace scpp::fs {
 result_string get(const string& path) {
@@ -177,17 +178,8 @@ result_file_stamp stamp(const string& path) {
 #endif
 
 result_vector_string scan(const string& path) {
-    const auto* name = c_path(path);
-    if (!name) return result_vector_string{failure("fs_scan: invalid path")};
-    std::error_code error;
-    files::directory_iterator entry(name, error), end;
     std::vector<std::string> names;
-    while (!error && entry != end) {
-        names.push_back(entry->path().filename().string());
-        entry.increment(error);
-    }
-    if (error) return result_vector_string{failure("fs_scan: cannot enumerate directory")};
-    std::sort(names.begin(), names.end());
+    if (const auto* error = scan_names(path, names)) return result_vector_string{failure(error)};
     vector_string values;
     for (const auto& item : names) values.append(owned_string(item));
     return result_vector_string{std::move(values)};

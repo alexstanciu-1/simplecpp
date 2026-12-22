@@ -82,7 +82,12 @@ final class Installed_Sdk
 			}
 		}
 		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest($modules)) throw new \RuntimeException('SDK dependency conflict');
-		foreach ($modules as $alias => $_) {
+		foreach ($modules as $alias => $profile) {
+			foreach ($profile as $key => $_) {
+				if (Sdk_Modules::projected($key) && !isset($api['collections']['native'][$key])) {
+					throw new \RuntimeException("Missing SDK collection bridge for $key");
+				}
+			}
 			if (file_get_contents("$dir/$alias.module.json") !== json_encode(Sdk_Modules::manifest($alias), JSON_THROW_ON_ERROR)) {
 				throw new \RuntimeException("SDK dependency conflict for $alias");
 			}

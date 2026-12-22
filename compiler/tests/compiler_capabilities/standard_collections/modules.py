@@ -14,11 +14,34 @@ from run import Client, ROOT, TARGETS, execute, package
 
 FS = ('filesystem',)
 SOURCE = r'''
+function names(string $path): result<vector<string>> {
+    return fs_scan($path);
+}
 if (fs_is_windows() || !mkdir("dir") || !is_dir("dir") || file_exists("dir/missing")) { return 1; }
 if (!touch("dir/a") || !fs_exists("dir/a") || !is_file("dir/a") || is_link("dir/a")) { return 2; }
 if (file_exists("dir/a\0suffix") || fs_is_file("dir/a\0suffix")) { return 3; }
 if (!copy("dir/a", "dir/b") || !rename("dir/b", "dir/c")) { return 4; }
 if (basename("dir/a\0suffix") !== "a\0suffix" || dirname("dir/file") !== "dir") { return 5; }
+$entries vector<string> = ["seed"];
+take($entries, $error, $ok) = names("dir");
+if (!$ok || implode(":", $entries) !== "a:c") { return 11; }
+take($entries, $error, $ok) = fs_scan("dir/a");
+if ($ok || $error->get_message() !== "fs_scan: cannot enumerate directory" || $entries[1] !== "c") { return 12; }
+take($entries, $error, $ok) = fs_scan("dir\0extra");
+if ($ok || $error->get_message() !== "fs_scan: invalid path") { return 13; }
+$listing = scandir("dir");
+if (take($first) = $listing) {
+    $first[0] = "changed";
+} else { return 14; }
+if (take($second) = $listing) {
+    if (implode("", $second) !== "ac") { return 15; }
+} else { return 16; }
+if (is_success(scandir("missing"))) { return 17; }
+if (!mkdir("emptydir")) { return 18; }
+if (take($none, $why) = fs_scan("emptydir")) {
+    if (count($none) !== 0) { return 19; }
+} else { return 20; }
+if (!rmdir("emptydir")) { return 21; }
 if (!unlink("dir/a") || !fs_remove("dir/c") || !rmdir("dir")) { return 6; }
 echo fs_basename("abc/def");
 return 0;
@@ -51,8 +74,8 @@ def exercise(client, sanitized):
         return {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.suffix in ('.cpp', '.ll', '.hpp')}
 
     assert generated(fresh) and generated(fresh) == generated(recovered)
-    for bad in ['echo file_get_contents("a");', 'echo scandir("dir");', 'echo fs_lock_empty();',
-                'use function fs_scan as scan; echo 1;']:
+    for bad in ['echo file_get_contents("a");', 'echo fs_lock_empty();',
+                'use function fs_get as read; echo 1;']:
         client.build('module', bad, modules=FS, error='not published by installed module runtime-filesystem')
     client.build('module', 'function leak(file_lock_handle $h): int {return 1;} echo 1;', modules=FS,
                  error='requires module runtime-filesystem')

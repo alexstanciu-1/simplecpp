@@ -3568,15 +3568,22 @@ final class Preparation
 		return $stable;
 	}
 
+	/** Resolve only the selected declaration in this source generation. */
+	private function runtime_collection(vector_type_definition|hash_type_definition $type, ast_node $site): record_type_definition
+	{
+		$map = $type instanceof hash_type_definition;
+		return Type_Resolution::standard_collection($map ? 'hash' : 'vector', $map ? $type->value_type : $type->element_type,
+			$map ? $type->key_type : null, $site, $this->symbols, $this->owner, $this->dependencies);
+	}
+
 	/** Validate supplied runtime arguments against their generated signature. */
 	private function runtime_call(ast_call_expression $call, published_runtime_call $runtime, ?ast_expression $prepared = null): void
 	{
 		if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
 		$availability = $call->root()->type_availability;
 		if ($availability->collection_io && ($symbol = Collection_IO::operation($runtime, $availability)) !== null) {
-			$vector = Type_Resolution::standard_collection('vector', type_string::instance(), null, $call,
-				$this->symbols, $this->owner, $this->dependencies);
-			$runtime = Collection_IO::bind($runtime, $vector, $symbol);
+			$record = $this->runtime_collection(Collection_IO::collection_type($runtime), $call);
+			$runtime = Collection_IO::bind($runtime, $record, $symbol);
 		}
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
 		if ($runtime instanceof runtime_function && $runtime->retained_slot_types !== []) {
@@ -3644,10 +3651,9 @@ final class Preparation
 				$selected = $operands[$selection_index];
 				if ($selected !== $prepared) {
 					$context = $selected instanceof ast_collection_expression ? $runtime->list_context : null;
-					if ($availability->collection_io && $context === type_vector_string::instance()
+					if ($availability->collection_io && ($context instanceof vector_type_definition || $context instanceof hash_type_definition)
 						&& isset($variants[$context::class]) && Collection_IO::operation($variants[$context::class], $availability) !== null) {
-						$context = Type_Resolution::standard_collection('vector', $context->element_type, null, $call,
-							$this->symbols, $this->owner, $this->dependencies);
+						$context = $this->runtime_collection($context, $call);
 					}
 					$this->value($selected, destination: $context);
 					$prepared = $selected;

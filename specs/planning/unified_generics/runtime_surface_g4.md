@@ -1,0 +1,56 @@
+# Runtime replacement and language compatibility, G4A–G4F
+
+Doc Status: planning
+
+The reference is `08af731cd` on `codex/unified-generics`. The installed SDK
+is opt-in. The production selection stays unchanged pending review. The
+window runs from 2026-12-22 19:51:54 UTC through 2026-12-23 03:51:54 UTC.
+Performance and the G4.H hash comparison remain separate.
+
+## Review criteria
+
+Follow calls from source admission through lowering, both emitters, linking,
+execution and cleanup. Cross each provider backend with both consumers,
+including applications compiled without the original provider sources.
+For supported operations check diagnostics, values, failure states, argument
+effects, aliasing and lifetime. Include edit, removal, recovery, clean builds,
+sanitizers and independent applications that exercise a single helper.
+Keep the existing preparation and lowering architecture. Record any new
+source or architectural decision separately and continue other work.
+
+| Stage | Responsibility | First evidence |
+| --- | --- | --- |
+| G4A | Resolve runtime declarations against the canonical applied arguments | All 9 typed query and 2 keyed join overloads reached both emitters and passed on 4 SDK pairings |
+| G4B | Compiler-created values, carrier lifetime, packs and suspension | Nullable records, published result protocols, presence and class receivers exercised |
+| G4C | Pin and activate optional module subsets | Filesystem and process leaves through ordinary dependency selection |
+| G4D | Replace native boundaries with shared projections | Query, map join and filesystem scan use compact fields |
+| G4E | Independent application coverage across preparation, emit and links | Isolated PHP corpus, production references and cross-backend checks |
+| G4F | Integrated qualification and switch decision | Pending |
+
+## Baselines and active gaps
+
+* The initial 77 direct distinct signatures include 8 already mapped signatures,
+  11 query and map joins, 2 filesystem results, 3 process inputs and 53 regex
+  signatures. This denominator excludes boxed data, indirect fields, overload
+  families synthesized outside the registry and callback-only dependencies.
+* The 137-case independent corpus passed in full on both production consumers.
+  Before integration, 56/137 C++ and 55/137 LLVM clients passed for either
+  provider. Each pairing had 69 missing headers, 3 missing names, 7 source
+  failures and 2 or 3 unresolved symbols. No completed run disagreed on output.
+  A direct split inside a join exposed an archive ordering dependency otherwise
+  hidden by application use of the vector methods. Both installed linkers now
+  rescan the group, with the link plan included in incremental invalidation.
+* The default reference run on dev002 passed 978/986. The eight failing tests
+  were isolated_string_publication, compiler_style, compiler_list_initialization_ownership,
+  compiler_keyed_initialization_ownership, generator_parity, runtime_family_contract,
+  scalar_contract and native_qualification_cache. Separate host configuration from
+  repository drift before drawing conclusions. The expanded module build also
+  exposed older native frontend examples using result presence and extraction
+  conventions that no longer prepare.
+* A writable nullable vector reference such as
+  `function change(?vector<int> &$v):void { $v = null; }` differs between profiles.
+  Automatic review declined an edit broadening nullable record parameter modes.
+  Do not broaden ordinary record permission as a side effect of collection work.
+* The initial variadic pack edit was declined under the agent's initial scope.
+  Preserve the published pack eligibility and avoid introducing a second argument
+  evaluator. Track this separately from suspension and worker storage.

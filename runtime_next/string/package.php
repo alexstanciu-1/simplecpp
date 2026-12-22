@@ -83,7 +83,8 @@ $report = $builder->publish($session, $work, $output,
     });
 $contract = $report['interface'];
 require_once __DIR__ . '/modules.php';
-$modules = $collections ? publish_modules($builder, $dir, $root) : [];
+$bridges = [];
+$modules = $collections ? publish_modules($builder, $dir, $root, $bridges) : [];
 Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest($modules), JSON_THROW_ON_ERROR));
 $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
@@ -105,6 +106,7 @@ if ($collections) {
     $published = $publisher->publish($session, "$work/collections", $package);
     $pin = basename(dirname($published['interface']));
     $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
+    $profile['native'] += $bridges;
     $api['collections'] = ['publication'=>$pin] + $profile;
     $provider = Installed_Sdk::validate_collections($package, $api['collections']);
     require_once __DIR__ . '/fields.php';

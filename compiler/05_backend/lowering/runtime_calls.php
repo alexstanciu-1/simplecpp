@@ -435,7 +435,13 @@ trait Lowered_Runtime_Calls
 	private function collection_output_call(Collection_IO $fn, array $args /** list<lowered_runtime_argument> */,
 		scalar_place $destination, ?scalar_place $keys): lowered_runtime_call
 	{
-		if ($fn->abi === collection_abi::query) {
+		if ($fn->abi === collection_abi::scan) {
+			$slot = $this->optional_record_parts($destination);
+			$destination = $slot->present;
+			$args = [new lowered_runtime_argument('sequence_ref', $this->collection_prefix($slot->payload)),
+				new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
+		}
+		elseif ($fn->abi === collection_abi::query) {
 			$absent = new lowered_runtime_argument('omitted', 0);
 			$args = [
 				$keys === null ? $absent : new lowered_runtime_argument('sequence', $keys), self::query_kind($keys),

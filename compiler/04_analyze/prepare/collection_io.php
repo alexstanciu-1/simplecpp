@@ -9,6 +9,7 @@ enum collection_abi
 	case arguments;
 	case join;
 	case query;
+	case scan;
 	case split_php;
 	case split_cpp;
 	case split_js;
@@ -33,6 +34,10 @@ enum collection_abi
 			&& ($source instanceof vector_type_definition || $source instanceof hash_type_definition)
 			&& array_slice($params, 1) === [$text, type_nullable_string::instance(), type_int64::instance()]) {
 			return self::query;
+		}
+		if ($result->result_protocol()?->payload_type === $vector && $params === [$text] && $fn->required_parameters === 1
+			&& in_array($result->family, ['result', 'result_or_false'], true)) {
+			return self::scan;
 		}
 		if ($result === $vector)
 		{
@@ -74,9 +79,11 @@ final class Collection_IO extends runtime_function
 			}
 		}
 		$result = $binding->return_type_def();
-		parent::__construct($binding->name(), $params, $result === type_vector_string::instance() ? $record : $result,
+		if ($result->result_protocol() !== null) $result = aggregate_result_type_definition::of($result->family, $record);
+		elseif ($result instanceof vector_type_definition || $result instanceof hash_type_definition) $result = $record;
+		parent::__construct($binding->name(), $params, $result,
 			$symbol, '', $binding->adapter_flavor, $binding->required_parameters,
-			const_reference_mask: $binding->const_reference_mask, retains_receiver: false,
+			const_reference_mask: $binding->const_reference_mask, retains_receiver: false, required_module: $binding->required_module,
 			parameter_names: $binding->parameter_names, exact_arguments: $binding->exact_arguments,
 			php_argument_labels: $binding->php_argument_labels, php_exact_inputs: $binding->php_exact_inputs);
 	}
@@ -143,6 +150,16 @@ final class Collection_IO extends runtime_function
 		if ($binding === null || $binding->parameters[$group->argument_index] !== $native) return null;
 		$symbol = self::operation($binding, $availability);
 		return $symbol === null ? null : new self($binding, $record, $symbol);
+	}
+
+	/** Direct operations have one published collection input or output, possibly behind a result protocol. */
+	public static function collection_type(runtime_function $binding): vector_type_definition|hash_type_definition
+	{
+		$return = $binding->return_type_def();
+		foreach ([$return->result_protocol()?->payload_type ?? $return, ...$binding->parameters] as $type) {
+			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) return $type;
+		}
+		throw new \LogicException('Expected a published collection');
 	}
 
 	public static function bind(runtime_function $binding, record_type_definition $record, string $symbol): self

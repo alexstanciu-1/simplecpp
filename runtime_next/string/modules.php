@@ -6,7 +6,7 @@ namespace scpp\compiler;
  * against the SDK's own headers. An absent optional binding set contributes no module.
  * @return array<string,array>
  */
-function publish_modules(Library_Build $builder, string $dir, string $root): array
+function publish_modules(Library_Build $builder, string $dir, string $root, array &$native): array
 {
     $modules = [];
     $providers = [
@@ -18,6 +18,9 @@ function publish_modules(Library_Build $builder, string $dir, string $root): arr
             'general:func:fs_touch', 'php:func:unlink',
         ]],
     ];
+    $bridges = [
+        'filesystem'=>['general:func:fs_scan'=>'scpp_scan', 'php:func:scandir'=>'scpp_scan'],
+    ];
     foreach ($providers as $alias => [$source, $keys]) {
         if (!runtime_functions::resolve($keys[0])) continue;
         $profile = Sdk_Modules::profile($alias, $keys);
@@ -27,9 +30,15 @@ function publish_modules(Library_Build $builder, string $dir, string $root): arr
             Library_Build::write("$dir/$header", file_get_contents("$root/runtime/generated/public/$header"));
             $unit .= "#include <$header>\n";
         }
+        $extra = '';
+        if (isset($bridges[$alias])) {
+            $native += $bridges[$alias];
+            $profile += Sdk_Modules::profile($alias, array_keys($bridges[$alias]));
+            $extra = "#include \"$alias.inc\"\n";
+        }
         $work = "$dir/modules/$alias";
         if (!is_dir($work)) mkdir($work, 0777, true);
-        Library_Build::write("$work/provider.cpp", $unit . "#include <$source>\n");
+        Library_Build::write("$work/provider.cpp", $unit . "#include <$source>\n" . $extra);
         $builder->archive($work, ['provider.o'=>'provider.cpp']);
         Library_Build::write("$dir/$alias.module.json", json_encode(Sdk_Modules::manifest($alias), JSON_THROW_ON_ERROR));
         $modules[$alias] = $profile;

@@ -214,6 +214,10 @@ trait Lowered_Optional_Records
 			$this->map_read($lookup, $result);
 			return;
 		}
+		if ($lookup instanceof Collection_IO) {
+			$this->function->instructions[] = $this->runtime_call($lookup, $source, $result);
+			return;
+		}
 		if (($binding = $source->runtime_binding()) instanceof record_decode_function && $binding->name() === 'json_decode_as') {
 			$this->decode_json_record($source, $binding, $result);
 			return;
