@@ -468,7 +468,9 @@ final class lowered_generator
 		}
 		if ($source instanceof ast_collection_call && $source->parent instanceof ast_foreach_statement) {
 			// A synthetic loop operation observes only its receiver, never the loop body.
-			yield $source->receiver->local_binding();
+			$root = $source->receiver;
+			if ($root instanceof ast_field_expression) $root = $root->receiver;
+			yield $root->local_binding();
 			return;
 		}
 		if ($source instanceof ast_try_statement) {
@@ -544,6 +546,9 @@ final class lowered_generator
 			if (isset($this->snapshots[$id])) $snapshots[$argument] = $this->snapshots[$id];
 			$slot = $this->handle_slots[$id] ?? $this->owner_slots[$id] ?? $this->parameter_owners[$id] ?? $this->parameter_words[$id]
 				?? $this->word_slots[$id] ?? $this->text_slots[$id] ?? $this->parameter_text[$id] ?? null;
+			// Both size and item operations must keep reading the owner selected on loop entry.
+			if ($source instanceof ast_collection_call && $source->receiver instanceof ast_field_expression
+				&& $source->parent instanceof ast_foreach_statement) $slot = $this->owner_slots[spl_object_id($source->parent)];
 			if ($slot === null && $binding !== $capture) continue;
 			$type = match (true) {
 				$slot instanceof generator_owner_slot => $slot->kind->value,
@@ -661,7 +666,7 @@ final class lowered_generator
 		Lowered_Declarations $declarations, array &$state, int $parent): void
 	{
 		$layout = $declarations->collect_layout($capture->type_def()->payload, $this->layouts);
-		if (($layout->fields[$source->field] ?? null) !== 'vector') Scalar_Lowering::unsupported($source);
+		if (!$s->item_call && ($layout->fields[$source->field] ?? null) !== 'vector') Scalar_Lowering::unsupported($source);
 		$owner = $this->owner_slots[spl_object_id($s)] = new generator_owner_slot($this->owner_count(), builtin_drop::shared);
 		$this->parents[] = $parent;
 		$this->locals[] = $owner;
@@ -810,7 +815,7 @@ final class lowered_generator
 				&& !$s->keys_only && $s->conversion === value_conversion::identity) {
 				$this->word_vector_loop($s, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $this->contract->capture_type === 'shared' && $capture !== null
-				&& ($src = $s->source_value) instanceof ast_field_expression && $src->type_def() === type_vector_int64::instance()
+				&& ($src = $s->source_value) instanceof ast_field_expression && ($s->item_call || $src->type_def() === type_vector_int64::instance())
 				&& $src->receiver instanceof ast_name_expression && $src->receiver->local_binding() === $capture
 				&& $s->value::class === ast_produced_binding::class && !$s->keys_only && $s->conversion === value_conversion::identity) {
 				$this->field_vector_loop($s, $src, $capture, $declarations, $state, $live);

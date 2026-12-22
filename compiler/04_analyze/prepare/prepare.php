@@ -1253,8 +1253,14 @@ final class Preparation
 		if ($roles & Generic_Capabilities::COLLECTION) {
 			$input = $statement->source_value;
 			$standard = $projected && $source_type instanceof record_type_definition && $source_type->application?->origin->standard_family !== null;
-			if ((!$projected && (!$input instanceof ast_name_expression || !$input->local_binding() || $source->flavor !== flavor::php))
-				|| ($suspended && (!$standard || !$input instanceof ast_name_expression || !$input->local_binding() || $input->type_def() !== $source_type))) {
+			// Match the existing yielding integer-vector field traversal on a captured shared receiver.
+			$pinned = $standard && ($roles & Generic_Capabilities::POSITIONAL) && generator_type_definition::produces($function)
+				&& $source_type->application->arguments === [type_registry::integer()] && $input instanceof ast_field_expression
+				&& $input->receiver instanceof ast_name_expression && $input->receiver->type_def() instanceof shared_record_type_definition
+				&& isset($function->parameters[0]) && $input->receiver->local_binding() === $function->parameters[0];
+			$named = $input instanceof ast_name_expression && $input->local_binding();
+			if ((!$projected && (!$named || $source->flavor !== flavor::php))
+				|| ($suspended && (!$standard || (!$pinned && !$named) || $input->type_def() !== $source_type))) {
 				throw new diagnostic($source, $input->byte_start(), 'Static traversal requires a synchronous named PHS collection');
 			}
 			$position = new ast_collection_position($input->start, $input->end);
