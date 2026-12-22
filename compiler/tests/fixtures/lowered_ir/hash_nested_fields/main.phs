@@ -58,6 +58,17 @@ class Scope extends TableBase { public hash<Declaration,string> $symbols = []; }
 function read_id(const hash<Declaration,uint32> &$rows, uint32 $index): int {
     return $rows[$index]->id;
 }
+function read_nested(const hash<Declaration,uint32> &$rows, uint32 $index): int {
+    $id = $rows[$index]->id;
+    return $id;
+}
+function read_owner(const hash<Declaration,uint32> &$rows, uint32 $index): Declaration {
+    return $rows[$index];
+}
+function slot_failure(): int { throw new Exception("after projection"); }
+function read_then_fail(const hash<Declaration,uint32> &$rows, uint32 $index): int {
+    return $rows[$index]->id + slot_failure();
+}
 function removed_at(hash<bool,uint64> $removed, uint64 $key): bool { return $removed[$key]; }
 interface AliasReader { public function alias_size(?string $alias = null): int; }
 class ScopePublication implements AliasReader {
@@ -130,7 +141,28 @@ function check_slots(): int {
     $zero uint32 = 0;
     $rows[$last] = new Declaration(34);
     $rows[$zero] = new Declaration(35);
-    if (read_id($rows,$last) !== 34 || read_id($rows,$zero) !== 35) { return 92; }
+    if (read_id($rows,$last) !== 34 || read_nested($rows,$zero) !== 35) { return 92; }
+    $one uint32 = 1;
+    $rows[$one] = new Declaration(37);
+    $forwarded = weak($rows[$one]);
+    $selected ?Declaration = read_owner($rows,$one);
+    // A scalar return and an arrow body can acquire owners without managed locals.
+    $read = fn(int $id): int => (new Declaration($id))->id;
+    if ($read(34) !== 34) { return 127; }
+    $returned = weak($rows[$last]);
+    $unwound = weak($rows[$zero]);
+    try {
+        $unexpected = read_then_fail($rows,$zero);
+        return 121;
+    } catch (Exception $failure) {
+        if ($failure->get_message() !== "after projection") { return 122; }
+    }
+    clean($rows);
+    if (lock($returned) !== null) { return 123; }
+    if (lock($unwound) !== null) { return 124; }
+    if ($selected === null || $selected->id !== 37 || lock($forwarded) !== $selected) { return 125; }
+    $selected = null;
+    if (lock($forwarded) !== null) { return 126; }
     $scope = new Scope();
     $old = new Declaration(1);
     $observer = weak($old);

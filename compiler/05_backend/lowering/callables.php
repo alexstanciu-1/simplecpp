@@ -541,7 +541,7 @@ trait Lowered_Closures
 			});
 			$this->function->return_kind = $block && $entry->void ? scalar_return::absent : scalar_return::unreachable;
 		} else $this->closure_expression($e, $entry, $result_type);
-		if ($this->next_guard > 0) $this->function->instructions = (new Cleanup_Planner())->body($this->function->instructions);
+		if ($this->next_guard > 0) (new Cleanup_Planner())->finish($this->function);
 		return $this->function;
 	}
 

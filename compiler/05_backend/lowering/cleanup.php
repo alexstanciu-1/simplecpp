@@ -431,6 +431,18 @@ final class Cleanup_Planner
 		return $depth >= count($this->regions) ? $this->live : $this->regions[$depth];
 	}
 
+	/** A scalar body can acquire a temporary during its final expression even without an owning block.
+	 * Publish an explicit return only when an outermost guard still needs that exit. */
+	public function finish(scalar_function $function): void
+	{
+		$function->instructions = $this->body($function->instructions);
+		if ($this->live === null || $function->return_kind === scalar_return::unreachable) return;
+		$exit = new lowered_exit($function->return_kind, $function->return_value ?? 0);
+		$function->instructions[] = $this->body([$exit])[0];
+		$function->return_kind = scalar_return::unreachable;
+		unset($function->return_value);
+	}
+
 	/** @param object[] $steps @return object[] Attach obligations at the execution point where the edge originates. */
 	public function body(array $steps): array
 	{
@@ -466,7 +478,8 @@ final class Cleanup_Planner
 				$other_stop = $this->destination($step->no->depth);
 			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
 				$unwind = $step->may_throw() ? (end($this->handlers) ?: null) : null;
-				$stop = $this->destination($step instanceof lowered_exit ? 0 : ($unwind?->depth ?? 0));
+				// Depth zero is still inside the function. Only a local handler retains its prefix.
+				$stop = $step instanceof lowered_exit || $unwind === null ? null : $this->destination($unwind->depth);
 				if ($step instanceof lowered_exit && $unwind !== null) $other_stop = $this->destination($unwind->depth);
 				// A nonthrowing transfer needs no edge if every remaining guard belongs to its receiver.
 				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {

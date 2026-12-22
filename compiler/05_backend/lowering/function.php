@@ -337,7 +337,6 @@ final class Scalar_Function_Lowering
 				} else $this->block_statements($body, $statements);
 			});
 		} else $this->statements($statements);
-		if ($this->next_guard > 0) $this->function->instructions = (new Cleanup_Planner())->body($this->function->instructions);
 		if (!isset($this->function->return_kind) && $this->function->signature->void) {
 			$this->function->return_kind = $this->function->signature->noreturn ? scalar_return::unreachable : scalar_return::absent;
 		}
@@ -347,11 +346,12 @@ final class Scalar_Function_Lowering
 				if (!$this->has_flow && !$last instanceof ast_throw_statement
 					&& !($last instanceof ast_call_statement && $this->published_direct_signature($last->value)?->noreturn)) Scalar_Lowering::unsupported($fn);
 				$this->function->return_kind = scalar_return::unreachable;
-				return $this->function;
+			} else {
+				$this->function->return_kind = scalar_return::proven;
+				$this->function->return_value = 0;
 			}
-			$this->function->return_kind = scalar_return::proven;
-			$this->function->return_value = 0;
 		}
+		if ($this->next_guard > 0) (new Cleanup_Planner())->finish($this->function);
 		return $this->function;
 	}
 
