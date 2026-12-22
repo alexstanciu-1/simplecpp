@@ -5056,10 +5056,13 @@ final class Preparation
 		[$needle, $source] = $call->arguments;
 		$this->value($needle);
 		$type = $needle->type_def();
-		$this->value($source, destination: $source instanceof ast_collection_expression ? Type_Resolution::collection('vector', $type, null) : null);
+		$destination = $source instanceof ast_collection_expression ? Type_Resolution::standard_collection('vector', $type, null,
+			$call, $this->symbols, $this->owner, $this->dependencies) ?? Type_Resolution::collection('vector', $type, null) : null;
+		$this->value($source, destination: $destination);
 		$input = $source->type_def();
-		if (!($input instanceof collection_value_source)
-			|| $type !== $input->iteration_value_type() || $type->scalar_kind() === null
+		$standard = $input instanceof record_type_definition && $input->application?->origin->standard_family !== null;
+		$element = $standard ? $input->application->arguments[0] : ($input instanceof collection_value_source ? $input->iteration_value_type() : null);
+		if ($type !== $element || $type->scalar_kind() === null
 			|| $type->calculation(binary_operator::equal, $type, $call->source()->flavor) !== type_bool::instance()) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'in_array requires value traversal with a matching comparable scalar needle');
 		}
@@ -5071,6 +5074,10 @@ final class Preparation
 			$parameters[] = type_bool::instance();
 		}
 		$this->retain_member_place($source);
+		if ($standard) {
+			$this->standard_scan($call, $source, null, null, false);
+			return;
+		}
 		$call->settle_runtime(new collection_membership_function('in_array', $parameters, type_bool::instance(), '::scpp::detail::any_value', 'scpp/collection_scan.hpp'));
 	}
 
@@ -5087,7 +5094,12 @@ final class Preparation
 		$input = $source->type_def();
 		$filter = in_array($operation, [runtime_factory::array_filter, runtime_factory::collection_filter, runtime_factory::sequence_filter, runtime_factory::keyed_filter], true);
 		$output = $input;
-		$admitted = match ($operation) {
+		$family = $input instanceof record_type_definition ? $input->application?->origin->standard_family : null;
+		$admitted = $family !== null ? match ($operation) {
+			runtime_factory::sequence_map, runtime_factory::sequence_filter => $family === 'vector',
+			runtime_factory::keyed_map, runtime_factory::keyed_filter => $family === 'hash',
+			default => true,
+		} : match ($operation) {
 			runtime_factory::array_map => $input instanceof map_source,
 			runtime_factory::collection_map => $input instanceof collection_map_source,
 			runtime_factory::sequence_map => $input instanceof sequence_map_source,
@@ -5098,8 +5110,8 @@ final class Preparation
 			runtime_factory::keyed_filter => $input instanceof keyed_filter_source,
 		};
 		if (!$admitted) throw new diagnostic($source->source(), $source->byte_start(), 'Unsupported collection for ' . $operation->name);
-		$element = $input->iteration_value_type();
-		if ($operation === runtime_factory::array_filter) {
+		$element = $family ? $input->application->arguments[0] : $input->iteration_value_type();
+		if ($operation === runtime_factory::array_filter && !$family) {
 			$output = $input->subset_result_type();
 			if (!($output instanceof keyed_result_builder)) throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable keyed filter result');
 		}
@@ -5108,6 +5120,10 @@ final class Preparation
 				throw new diagnostic($source->source(), $source->byte_start(), 'array_filter requires a callback for this element type');
 			}
 			$this->retain_member_place($source);
+			if ($family) {
+				$this->standard_scan($call, $source, $operation, null, true);
+				return;
+			}
 			$call->settle_runtime(new collection_transform_function($operation, $input, null, $output, true));
 			return;
 		}
@@ -5136,6 +5152,11 @@ final class Preparation
 		} else {
 			$this->dependencies?->callable_site($this->owner, $call);
 		}
+		if ($family) {
+			$this->retain_member_place($source);
+			$this->standard_scan($call, $source, $operation, $signature, $filter);
+			return;
+		}
 		if (!$filter) {
 			$output = $input->mapped_result_type($signature->result);
 			if (!($output instanceof entry_result_builder)) {
@@ -5145,6 +5166,78 @@ final class Preparation
 		}
 		$this->retain_member_place($source);
 		$call->settle_runtime(new collection_transform_function($operation, $input, $type, $output, $filter));
+	}
+
+	/** Keep the source syntax owned by its call. Traversal and insertion use ordinary bound provider methods. */
+	private function standard_scan(ast_call_expression $site, ast_expression $source, ?runtime_factory $operation,
+		?callback_type_definition $signature, bool $filter): void
+	{
+		[$element, $key_type] = $source->type_def()->application->arguments + [1=>null];
+		$read = function (string $method) use ($site, $source): ast_collection_call {
+			$args = [];
+			if ($method !== 'size') {
+				$index = new ast_collection_position($site->start, $site->end);
+				$index->attach($site);
+				$args[] = $index;
+			}
+			$call = new ast_collection_call($site->start, $site->end, $method, token_kind::member, $args, $source);
+			$call->attach($site);
+			$this->call($call);
+			return $call;
+		};
+		$local = static function (string $name, type_definition $type) use ($site): ast_produced_binding {
+			$binding = new ast_produced_binding('@' . $name, $site->start, 0);
+			$binding->attach($site);
+			$binding->settle_type($type);
+			return $binding;
+		};
+		$ref = static function (ast_produced_binding $binding) use ($site): ast_name_expression {
+			$expr = new ast_name_expression($binding->short_name, $site->start, $site->end);
+			$expr->settle_local($binding);
+			return $expr;
+		};
+		$limit = $read('size');
+		$value = $read($key_type ? 'value_at' : 'at');
+		$item = $local('item', $element);
+		$read_key = $key = $callback = $predicate = $needle = $literal = null;
+		if (!$operation) {
+			$needle = $local('needle', $element);
+			$predicate = new ast_binary_expression($ref($needle), binary_operator::equal, $ref($item));
+			$predicate->attach($site);
+			$predicate->settle_binary(type_bool::instance());
+		} else {
+			$invoke = null;
+			if ($signature) {
+				$operand = $site->arguments[$operation === runtime_factory::array_map ? 0 : 1];
+				$invoke = new ast_call_expression($site->start, $site->end, '@transform', null, [$ref($item)]);
+				$invoke->attach($site);
+				$callback = $local('callback', $operand->type_def() instanceof owned_callable_type ? $operand->type_def() : $signature);
+				$invoke->settle_callable_call($callback, $signature, [value_conversion::identity]);
+			}
+			if ($filter) {
+				$predicate = $invoke ?? $ref($item);
+				if (!$invoke) $predicate->attach($site);
+				$predicate->type_def()->prepare_condition($predicate);
+			}
+			$keyed = $key_type !== null || $operation === runtime_factory::array_filter;
+			$arguments = [];
+			if ($keyed) {
+				if ($key_type) $read_key = $read('key_at');
+				$key = $local('key', $key_type ?? type_registry::integer());
+				$arguments[] = $ref($key);
+				$arguments[0]->attach($site);
+			}
+			$entry = $filter ? $ref($item) : $invoke;
+			if ($filter) $entry->attach($site);
+			$arguments[] = $entry;
+			$output = Type_Resolution::standard_collection($keyed ? 'hash' : 'vector', $entry->type_def(), $key?->type_def(),
+				$site, $this->symbols, $this->owner, $this->dependencies);
+			$literal = new ast_collection_expression($site->start, $site->end);
+			$literal->attach($site);
+			$this->literal($literal, $output, null);
+			self::initializer_call($literal, $keyed ? 'put' : 'append', $arguments, $this->symbols, $this->owner, $this->dependencies);
+		}
+		$site->settle_runtime(new prepared_collection_scan($site, $limit, $value, $item, $read_key, $key, $callback, $predicate, $needle, $literal));
 	}
 
 	/** Watch both missing and existing targets without inspecting their bodies. */

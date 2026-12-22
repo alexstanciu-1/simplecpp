@@ -204,6 +204,9 @@ trait Scalar_Calls
 	/** Lower a call whose operands are now eligible for evaluation. */
 	private function call_value(ast_call_expression $site, ?scalar_place $destination): int|string|scalar_place
 	{
+		if (($scan = $site->runtime_binding()) instanceof prepared_collection_scan) {
+			return $this->standard_scan($site, $scan, $destination);
+		}
 		if (($factory = $site->runtime_binding()) instanceof prepared_collection_factory) {
 			if (!$destination) return $this->record_source($factory->construction);
 			$this->initialize_record($destination, $factory->construction);

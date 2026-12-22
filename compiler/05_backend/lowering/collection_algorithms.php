@@ -6,6 +6,63 @@ namespace scpp\compiler;
 /** Combine prepared cursor, equality and result-builder recipes for each native collection visit. */
 trait Lowered_Collection_Algorithms
 {
+	/** Evaluate the source and callback once. Each visit uses ordinary argument and result lifetimes. */
+	private function standard_scan(ast_call_expression $site, prepared_collection_scan $scan, ?scalar_place $destination): string|scalar_place
+	{
+		$this->begin_flow();
+		$after = null;
+		if ($scan->needle) {
+			$out = $this->function->place();
+			$this->function->store($out, 0);
+			$needle = $site->arguments[0];
+			if ($scan->needle->type_def() === type_string::instance()) {
+				$this->locals[spl_object_id($scan->needle)] = $this->materialize_string($needle, value_conversion::identity);
+			} else $this->initialize($scan->needle, $this->comparison_word($needle, $needle->type_def()));
+			if (isset($site->arguments[2])) $after = fn() => $this->value($site->arguments[2]);
+		} else {
+			$out = $destination ?? $this->record_slot($site->type_def());
+			if ($scan->callback) {
+				$first = $scan->limit->receiver !== $site->arguments[0];
+				$operand = $site->arguments[$first ? 0 : 1];
+				$capture = function () use ($scan, $operand) {
+					if ($operand instanceof ast_callable_reference) {
+						[$entry] = $this->record_callback($operand);
+						$this->locals[spl_object_id($scan->callback)] = new lowered_closure($entry, $entry, []);
+						return;
+					}
+					$this->locals[spl_object_id($scan->callback)] = match (true) {
+						$operand instanceof ast_lambda_expression => $this->closure($operand),
+						$operand->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($operand->local_binding())],
+						$operand->type_def() instanceof owned_callable_type => $this->owner_snapshot(builtin_drop::shared, $operand),
+						default => $this->callback_operand($operand),
+					};
+				};
+				if ($first) $capture();
+				else $after = $capture;
+			}
+		}
+		$this->bounded_collection_loop($scan->limit, null, function (string $index, scalar_place $owner, lowered_label $end) use ($scan, $out) {
+			$this->locals[spl_object_id($scan->read->arguments[0])] = $index;
+			if ($scan->read_key) {
+				$this->locals[spl_object_id($scan->read_key->arguments[0])] = $index;
+				$this->iteration_result($scan->key, $scan->read_key);
+			} elseif ($scan->key) $this->initialize($scan->key, $index);
+			$this->iteration_result($scan->item, $scan->read);
+			if ($scan->predicate) {
+				$keep = $this->label('matched');
+				$next = $this->label('rejected');
+				$this->condition($scan->predicate, $keep, $next);
+				$this->function->instructions[] = $keep;
+			}
+			if ($scan->needle) {
+				$this->function->store($out, 1);
+				$this->jump($end);
+			} else $this->populate_record($out, $scan->output->record_call);
+			if ($scan->predicate) $this->function->instructions[] = $next;
+		}, $after);
+		return $scan->needle ? $this->function->load($out) : $out;
+	}
+
 	/** Select the IR cursor for mapped results without a native adapter ABI. */
 	private static function uses_lowered_hash_cursor(collection_transform_function $fn): bool
 	{
