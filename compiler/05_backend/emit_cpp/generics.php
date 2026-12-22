@@ -142,9 +142,7 @@ final class Cpp_Generics
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true, 'element_required' => true]) as $kind => $projection) {
 			if (str_starts_with($kind, 'key_hash_')) {
-				$width = substr($kind, strlen('key_hash_'));
-				$leaf = $width === 'text' ? 'key_hash_text' : 'key_hash<uint' . ($width === 'word' ? 64 : $width) . '_t>';
-				$text .= "static constexpr auto g_$kind = &scpp_ir::$leaf;\n";
+				$text .= "extern \"C\" int64_t g_$kind(const void*) noexcept;\n";
 				continue;
 			}
 			if (str_starts_with($kind, 'equal_')) continue;
