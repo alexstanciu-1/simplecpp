@@ -24,6 +24,27 @@ function publish_regex_cells(string $dir, string $root): array
     return $keys;
 }
 
+/** Select only the arities published for this provider symbol and operand.
+ * @return list<string>
+ */
+function sdk_regex_overloads(array $plan, string $name, ?string $operand = null): array
+{
+    $function = $plan['regex']['functions'][$name];
+    $key = "php:func:{$function['overload']}";
+    $group = runtime_functions::resolve($key);
+    if (!$group instanceof runtime_overloads) throw new \RuntimeException("Missing capture overload $key");
+    $keys = [];
+    foreach ($group->by_arity as $arity => $variants) {
+        foreach ($variants as $variant) {
+            if ($variant->symbol !== "::scpp::regex::$name") continue;
+            $selector = $variant->parameters[$group->argument_index]->name;
+            if ($operand === null || $operand === $selector) $keys[] = "overload:$arity:$selector:$key";
+        }
+    }
+    if (!$keys) throw new \RuntimeException("Missing capture signature $name");
+    return $keys;
+}
+
 /**
  * Follow the same generated capture bindings as the ordinary PCRE2 archive.
  * Publish a selector only when the configured compiler exposes this exact row.
@@ -40,21 +61,8 @@ function sdk_regex_bindings(string $root, array &$bridges): string
         }
     }
     foreach ($modes as $name => $mode) {
-        $function = $plan['regex']['functions'][$name];
-        $key = "php:func:{$function['overload']}";
-        $group = runtime_functions::resolve($key);
-        if (!$group instanceof runtime_overloads) throw new \RuntimeException("Missing capture overload $key");
         $symbol = "scpp_sdk_$name";
-        $found = false;
-        foreach ($group->by_arity as $arity => $variants) {
-            foreach ($variants as $variant) {
-                if ($variant->symbol !== "::scpp::regex::$name") continue;
-                $selector = $variant->parameters[$group->argument_index]->name;
-                $bridges["overload:$arity:$selector:$key"] = $symbol;
-                $found = true;
-            }
-        }
-        if (!$found) throw new \RuntimeException("Missing capture signature $name");
+        foreach (sdk_regex_overloads($plan, $name) as $overload) $bridges[$overload] = $symbol;
         $cell = $mode['cell'];
         $flags = $mode['flags'];
         $named = $mode['keys'] === 'named';

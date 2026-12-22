@@ -55,9 +55,10 @@ def exercise_regex(client, sanitized, generated):
         compiled, _, links = check(f'regex-{name}', source, expected)
         if sanitized:
             client.sanitize(compiled, links, sanitized, expected)
-    # A complete typed capture profile does not publish the separate boxed ABI.
-    client.build('overloads', '$row mixed = null; preg_match("/a/","a",$row);', modules=REGEX,
-                 error='not published by installed module runtime-regex|Unsupported argument type|Unknown type|requires module')
+    # Core boxing alone cannot activate the optional PCRE2 provider.
+    mixed = '$row mixed = null; $r = preg_match("/a/","a",$row); echo (string)$row[0];'
+    client.build('overloads', mixed, error='requires module runtime-regex')
+    check('overloads', mixed, 'a')
     expected = r'a\.b/|a\.b\/'
     check('regex', PROGRAM, expected)
     _, report, _ = check('regex', PROGRAM, expected)

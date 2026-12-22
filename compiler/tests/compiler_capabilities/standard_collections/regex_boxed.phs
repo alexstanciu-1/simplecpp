@@ -1,0 +1,51 @@
+// The same mixed output can receive single captures, columns and rows.
+$cells mixed = [];
+$n int = -1;
+$ok = false;
+$piece = str_repeat("a", 39);
+$subject = "x" . $piece . "!" . $piece;
+$pattern = "/(?<absent>b)?(?<word>a+)/";
+take($n, $ok) = preg_match($pattern, $subject, $cells);
+if (!$ok || $n !== 1 || (string)$cells["word"] !== $piece || (string)$cells[2] !== $piece) { return 1; }
+$first mixed = $cells;
+take($n, $ok) = preg_match($pattern, $subject, $cells, PREG_UNMATCHED_AS_NULL);
+if (!$ok || isset($cells["absent"]) || (string)$first["absent"] !== "") { return 2; }
+take($n, $ok) = preg_match($pattern, $subject, $cells, PREG_OFFSET_CAPTURE, 41);
+$word mixed = $cells["word"];
+if (!$ok || $n !== 1 || (string)$word[0] !== $piece || (int)$word[1] !== 41) { return 3; }
+take($n, $ok) = preg_match_all($pattern, $subject, $cells);
+$column mixed = $cells["word"];
+if (!$ok || $n !== 2 || count($column) !== 2 || (string)$column[1] !== $piece) { return 4; }
+take($n, $ok) = preg_match_all($pattern, $subject, $cells, PREG_SET_ORDER);
+$row mixed = $cells[1];
+if (!$ok || $n !== 2 || (string)$row["word"] !== $piece) { return 5; }
+take($n, $ok) = preg_match_all($pattern, $subject, $cells, PREG_PATTERN_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL, 41);
+$missing mixed = $cells["absent"];
+$pair mixed = $missing[0];
+if (!$ok || $n !== 1 || (int)$pair[1] !== -1 || isset($pair[0])) { return 6; }
+take($n, $ok) = preg_match("/[/", $subject, $cells);
+if ($ok || count($cells) !== 0 || (string)$word[0] !== $piece) { return 7; }
+take($n, $ok) = preg_match("/z/", $subject, $cells);
+if (!$ok || $n !== 0 || count($cells) !== 0) { return 8; }
+
+// Grep and filter preserve sparse integer and text keys and produce independent outputs.
+$entries mixed = [];
+$entries["year"] = 2026;
+$entries[4] = "2626";
+$entries[9] = 0;
+$selected result_or_false<mixed> = preg_grep("/26$/", $entries);
+$kept mixed = $selected;
+if (count($kept) !== 2 || (string)$kept["year"] !== "2026" || (string)$kept[4] !== "2626") { return 9; }
+$kept["year"] = 7;
+$original mixed = $selected;
+if ((string)$original["year"] !== "2026" || (int)$kept["year"] !== 7) { return 10; }
+take($kept, $ok) = preg_filter("/26/", "99", $entries);
+if (!$ok || (string)$kept[4] !== "9999") { return 11; }
+take($kept, $ok) = preg_filter("/26/", "99", $entries, 1);
+if (!$ok || (string)$kept[4] !== "9926") { return 12; }
+$count = -1;
+take($kept, $ok) = preg_filter("/26/", "99", $entries, 1, $count);
+if (!$ok || $count !== 2 || count($kept) !== 2 || (string)$kept["year"] !== "2099" || (string)$kept[4] !== "9926") { return 13; }
+take($kept, $ok) = preg_grep("/[/", $entries);
+if ($ok || (string)$kept[4] !== "9926") { return 14; }
+echo "ok";

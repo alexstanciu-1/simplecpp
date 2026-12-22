@@ -1,4 +1,4 @@
-"""Differential gate for all typed writable PCRE2 capture families (regex enabled)."""
+"""Differential gate for typed and mixed PCRE2 capture families (regex enabled)."""
 import json
 from pathlib import Path
 import sys
@@ -66,12 +66,14 @@ if __name__ == '__main__':
     work = Path(sys.argv[1]).resolve()
     trial = Path(tempfile.mkdtemp(prefix='regex-matrix-', dir=work))
     print(trial, flush=True)
-    source = captures()
-    for target in TARGETS:
-        production(trial, target, source)
+    cases = {'regex-matrix': captures(), 'regex-boxed': Path(__file__).with_name('regex_boxed.phs').read_text()}
+    for label, source in cases.items():
+        for target in TARGETS:
+            production(trial / label, target, source)
     for client, sanitized in clients(work, trial):
-        out, _, paths = client.build('regex-matrix', source, modules=('regex',))
-        execute(out/'bin/program', 'ok')
-        if sanitized:
-            client.sanitize(out, paths, sanitized, 'ok')
-        print(client.name, '40 typed capture cases passed', flush=True)
+        for label, source in cases.items():
+            out, _, paths = client.build(label, source, modules=('regex',))
+            execute(out/'bin/program', 'ok')
+            if sanitized:
+                client.sanitize(out, paths, sanitized, 'ok')
+            print(client.name, label, 'passed', flush=True)

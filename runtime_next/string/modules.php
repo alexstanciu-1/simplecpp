@@ -4,6 +4,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/resources.php';
 require_once __DIR__ . '/regex_cells.php';
+require_once __DIR__ . '/boxed.php';
 require_once __DIR__ . '/map_io.php';
 
 /** Select qualified leaves from the configured compiler publication. Compile the same OS operations
@@ -60,6 +61,18 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
     }
     foreach ($providers as $alias => [$source, $keys]) {
         if (!runtime_functions::resolve($keys[0])) continue;
+        $boxedRegex = [];
+        if ($alias === 'regex') {
+            [$plan] = sdk_runtime_plan($root);
+            if (sdk_boxed($plan)) {
+                foreach (['preg_match', 'preg_match_all', 'preg_filter', 'preg_grep'] as $name) {
+                    if (isset($plan['regex']['functions'][$name])) {
+                        array_push($boxedRegex, ...sdk_regex_overloads($plan, $name, 'mixed'));
+                    }
+                }
+            }
+        }
+        array_push($keys, ...$boxedRegex);
         $profile = Sdk_Modules::profile($alias, $keys);
         $unit = '';
         foreach (array_unique(array_column($profile, 'header')) as $header) {
@@ -72,13 +85,13 @@ function publish_modules(Library_Build $builder, string $dir, string $root, arra
         if ($alias === 'regex') {
             $unit .= sdk_map_operations($map);
             $bindings = sdk_regex_bindings($root, $bridges[$alias]);
-            [$plan] = sdk_runtime_plan($root);
             if ($plan['regex_records'] ?? []) $unit .= '#include <' . $plan['regex_mode_publication']['header'] . ">\n";
         }
         if (isset($bridges[$alias])) {
             $native += $bridges[$alias];
             $profile += Sdk_Modules::profile($alias, array_keys($bridges[$alias]));
             $extra = "#include \"$alias.inc\"\n";
+            if ($boxedRegex) $extra .= "#include <regex/boxed.inc>\n";
             if ($alias === 'regex') $extra .= implode('', $rewrites);
         }
         $work = "$dir/modules/$alias";
