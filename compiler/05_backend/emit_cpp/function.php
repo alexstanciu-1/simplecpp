@@ -748,13 +748,9 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_position_index) {
 				$this->module_headers['scpp/position_index.hpp'] = "#include <scpp/position_index.hpp>\n";
-				$this->uses_pack = $this->uses_pack || $step->key === 'int64';
-				$ids = $step->ids->name;
-				$key_type = $step->key . '_t';
-				$strategy = $this->value($step->strategy);
-				$budget = $step->budget === null ? 'INT64_C(67108864)' : $this->value($step->budget);
-				$init = $step->key === 'int64' ? "::scpp::index_positions($ids, $strategy, $budget)"
-					: "::scpp::position_index<$key_type>(reinterpret_cast<const $key_type*>($ids.data()), $ids.size(), $strategy, $budget)";
+				if ($step->ids->buffer === null && $step->key === 'int64') $this->uses_pack = true;
+				$init = Native_Expression::position_index($step, $step->ids->name, $this->value($step->strategy),
+					$step->budget === null ? 'INT64_C(67108864)' : $this->value($step->budget));
 				$text .= "    auto {$step->result->name} = $init;\n";
 				continue;
 			}

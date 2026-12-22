@@ -24,7 +24,7 @@ final class position_index_type extends type_definition
 	public const string HEADER = 'scpp/position_index.hpp';
 
 	/** CONSTRUCTOR */
-	public function __construct(private type_definition $key)
+	public function __construct(public private(set) type_definition $key)
 	{
 		parent::__construct('position_index<' . $key->name . '>');
 	}

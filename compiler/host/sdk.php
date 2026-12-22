@@ -41,7 +41,7 @@ final class Installed_Sdk
 	}
 
 	/** @param array<string,array> $modules @return list<string> */
-	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = [], bool $text = false, bool $tasks = false, bool $cli = false, bool $fixed = false): array
+	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = [], bool $text = false, bool $tasks = false, bool $cli = false, bool $fixed = false, bool $positions = false): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
@@ -53,6 +53,7 @@ final class Installed_Sdk
 		if ($cli) $files[] = 'scpp/cli/argument_count.hpp';
 		if ($cli && $collections) $files[] = 'scpp/cli/environment.hpp';
 		if ($collections && $fixed) $files[] = 'scpp/fixed_array.hpp';
+		if ($collections && $positions) array_push($files, 'scpp/position_index.hpp', 'scpp/detail/concrete_index.hpp', 'scpp/detail/trivial_append_cursor.hpp');
 		if ($optimization) $files[] = 'optimization.json';
 		return [...$files, ...Sdk_Modules::files($modules)];
 	}
@@ -81,7 +82,7 @@ final class Installed_Sdk
 			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']),
 				isset($api['files']['optimization.json']), isset($api['files']['scpp/str/checked_byte_view.hpp']), $modules,
 				isset($api['files']['scpp/php/string.hpp']), isset($api['files']['scpp/async/frame.hpp']), isset($api['files']['scpp/cli/argument_count.hpp']),
-				isset($api['files']['scpp/fixed_array.hpp']))) {
+				isset($api['files']['scpp/fixed_array.hpp']), isset($api['files']['scpp/position_index.hpp']))) {
 			throw new \RuntimeException('Incompatible string SDK');
 		}
 		foreach ($api['files'] as $name => $hash) {
@@ -99,6 +100,8 @@ final class Installed_Sdk
 			}
 			Sdk_Modules::validate_manifest($dir, $alias, $modules);
 		}
+		$keys = isset($api['files']['scpp/position_index.hpp']) ? type_registry::POSITION_INDEX_KEYS : [];
+		if (($api['collections']['position_index_keys'] ?? []) !== $keys) throw new \RuntimeException('Incompatible SDK position index keys');
 		if (array_key_exists('collections', $api)) self::validate_collections("$dir/collections", $api['collections']);
 		return $dir;
 	}

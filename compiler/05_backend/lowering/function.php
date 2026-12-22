@@ -443,12 +443,16 @@ final class Scalar_Function_Lowering
 			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof position_index_type) {
 				$call = $statement->initializer;
 				$ids = $call->arguments[0];
-				$key = $ids->type_def()->write_type();
+				$key = $statement->type_def()->key;
 				$index = $this->function->temporary_place('position_index');
-				$storage = $key === type_int64::instance() ? $this->scalar_collection_operand($ids) : $this->sequence_source($ids);
+				$type = $ids->type_def();
+				$storage = $type instanceof record_type_definition ? $this->collection_prefix($this->record_source($ids), $type)
+					: ($key === type_int64::instance() ? $this->scalar_collection_operand($ids) : $this->sequence_source($ids));
 				$strategy = $this->value($call->arguments[1]);
 				$budget = isset($call->arguments[2]) ? $this->value($call->arguments[2]) : null;
 				$this->function->instructions[] = new lowered_position_index($index, $storage, $key->name, $strategy, $budget);
+				$this->function->instructions[] = new lowered_cleanup_local(new native_destructor("scpp_position_{$key->name}_drop"), $index);
+				++$this->next_guard;
 				$this->locals[spl_object_id($statement)] = $index;
 				continue;
 			}

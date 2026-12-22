@@ -714,7 +714,22 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("void @$symbol(ptr " . self::operand($step->value) . ')', '', $actions);
 				continue;
 			}
-			if ($step instanceof lowered_dump || $step instanceof lowered_source_path || $step instanceof lowered_position_index || $step instanceof lowered_position_lookup) {
+			if ($step instanceof lowered_position_index) {
+				$symbol = "scpp_position_{$step->key}";
+				$this->runtime_calls[$symbol] ??= $step;
+				$this->scalar_helpers[$symbol] = "declare ptr @$symbol(ptr, i64, i64)\n";
+				$args = 'ptr ' . self::operand($step->ids) . ', i64 ' . self::operand($step->strategy)
+					. ', i64 ' . self::operand($step->budget ?? 67108864);
+				$text .= $flow->call("ptr @$symbol($args)", $step->result->name, $actions);
+				continue;
+			}
+			if ($step instanceof lowered_position_lookup) {
+				$symbol = "scpp_position_{$step->key_type}_find";
+				$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr, i64) nounwind\n";
+				$text .= "  call void @$symbol(ptr %{$step->result->name}, ptr %{$step->index->name}, i64 " . self::operand($step->key) . ")\n";
+				continue;
+			}
+			if ($step instanceof lowered_dump || $step instanceof lowered_source_path) {
 				throw new \LogicException('LLVM emission is unavailable for ' . $step::class);
 			}
 			if ($step instanceof lowered_literal_comparison) {

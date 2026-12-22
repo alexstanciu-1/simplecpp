@@ -5,11 +5,6 @@
 #include <stdexcept>
 #include <utility>
 
-extern "C" int64_t scpp_coalesce_checked(int64_t present, int64_t value) {
-    if (!present) throw std::domain_error("coalesce_selected_branch_has_no_usable_value_domain");
-    return value;
-}
-
 #include "carrier_checked.inc"
 
 // These stack slots are part of the private x86-64 LLVM entry ABI.

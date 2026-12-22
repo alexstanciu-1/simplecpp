@@ -4649,9 +4649,13 @@ final class Preparation
 				}
 				$this->value($ids, $initializing);
 				$type = $ids->type_def();
-				$key = $type instanceof position_index_source ? $type->write_type() : null;
+				$published = Type_Resolution::published_collection($type) ?? $type;
+				$key = $published instanceof position_index_source ? $published->write_type() : null;
 				if ($key === null || !isset(type_registry::POSITION_INDEX_KEYS[$key->name])) {
 					throw new diagnostic($ids->source(), $ids->byte_start(), 'index_positions requires an int32, uint32 or int64 ID vector');
+				}
+				if (!isset($call->root()->type_availability->position_index_keys[$key->name])) {
+					throw new diagnostic($ids->source(), $ids->byte_start(), 'Position indexes are unavailable in this collection provider');
 				}
 				$local = $call->parent;
 				if ($local::class !== ast_local_declaration::class || $local->initializer !== $call

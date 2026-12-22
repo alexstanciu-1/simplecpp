@@ -40,6 +40,9 @@ $report = $builder->publish($session, $work, $output,
         $tasks = $collections && type_registry::HAS_ASYNC_FRAMES;
         $headers = $tasks ? [...Installed_Sdk::HEADERS, ...Installed_Sdk::TASK_HEADERS] : Installed_Sdk::HEADERS;
         if ($collections) $headers[] = 'fixed_array.hpp';
+        if ($collections && type_registry::POSITION_INDEX_KEYS) {
+            array_push($headers, 'position_index.hpp', 'detail/concrete_index.hpp', 'detail/trivial_append_cursor.hpp');
+        }
         foreach ($headers as $name) {
             $dest = "$dir/scpp/$name";
             if (!is_dir(dirname($dest))) mkdir(dirname($dest), 0777, true);
@@ -68,6 +71,15 @@ $report = $builder->publish($session, $work, $output,
             }
             require_once __DIR__ . '/carriers.php';
             $objects += publish_value_carriers($dir, $root);
+            if (type_registry::POSITION_INDEX_KEYS) {
+                $code = "#include <scpp/position_index.hpp>\n#include <hash/position_index_impl.hpp>\n";
+                foreach (type_registry::POSITION_INDEX_KEYS as $key => $_) {
+                    $code .= "template class scpp::position_index<{$key}_t>;\n";
+                }
+                Library_Build::write("$dir/position_index.cpp", $code);
+                $objects['position_index.o'] = 'position_index.cpp';
+                $objects['standalone_storage.o'] = "$root/runtime/src/hash/standalone_storage.cpp";
+            }
             require_once __DIR__ . '/scalar_text.php';
             $objects += publish_scalar_text($dir, $root);
             $objects += bind_ordinal($dir, $root, $facts, $mode);
@@ -104,13 +116,14 @@ $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
-foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES, cli: true, fixed: true) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES, cli: true, fixed: true, positions: (bool)type_registry::POSITION_INDEX_KEYS) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];
 if ($collections) {
     if ($modules) $api['modules'] = $modules;
     $profile['native'] += $bridges;
+    if (type_registry::POSITION_INDEX_KEYS) $profile['position_index_keys'] = type_registry::POSITION_INDEX_KEYS;
     $api['collections'] = ['publication'=>$pin] + $profile;
     $provider = Installed_Sdk::validate_collections($package, $api['collections']);
     require_once __DIR__ . '/fields.php';
