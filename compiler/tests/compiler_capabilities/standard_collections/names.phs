@@ -1,0 +1,10 @@
+namespace Client {
+    use vector as Values;
+    use hash as Table;
+    function read_one(\vector<int> $items):int {return $items[0];}
+    $list Values<int> = [];
+    $map Table<Values<int>,string> = [];
+    $list[]=4;
+    $map["key"]=$list;
+    echo read_one($map["key"]);
+}
