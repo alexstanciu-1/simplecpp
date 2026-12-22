@@ -157,3 +157,30 @@ position zero and the independent nullable result. Exercise the existing
 [production checks](../../../compiler/tests/position_index.py) for all
 published widths and both strategies when that support is available.
 No index admission or ABI changes were made here.
+
+## Integration follow-up on dev002
+
+The tables above describe earlier checkpoints. The position-index boundary
+now passes the ordinary PHP and C++ source fixtures on both backends and on
+all four installed combinations. The retained strategy uses a checked,
+scoped view with the original stability rule. Both consumers cover duplicate
+keys, insufficient direct budgets, position zero and rollback. See
+[positions.py](../../../compiler/tests/compiler_capabilities/standard_collections/positions.py).
+
+The nine P cases now agree on both providers and both emitters. All eight
+valid cases emit and the wrong unpack element is rejected during preparation.
+Pack admission requires the existing published vector contract. A written
+tail uses the ordinary collection initializer with its already checked
+conversions. Unpack takes an independent snapshot. No new caller syntax or
+lifetime permissions are required. The same preparation pass now settles
+late-bound static methods and generic dependencies together, so requests
+from static bodies reach lowering with complete plans.
+
+[packs.py](../../../compiler/tests/compiler_capabilities/standard_collections/packs.py)
+checks direct, captured, named, read-only, indirect, virtual and implicit
+constructor calls, empty tails, aliases, source order and recovery. The direct
+fixture runs on both production backends. All four SDK pairs passed the two
+grouped programs with ASan and UBSan, including clean equivalence after a
+multifile edit and recovery after invalid unpack. The eight focused CTests
+passed. Isolated reruns took 2.41 s for interface static methods and 4.30 s
+for the existing native clean test. No test was moved out of the default set.

@@ -1,0 +1,47 @@
+function mark(int &$order, int $item):int {
+    $order = $order * 10 + $item;
+    return $item;
+}
+function edit(int $first = 7, int ...$values):int {
+    if (count($values) === 0) { return $first; }
+    $held = $values[0];
+    $values[0] = 100;
+    $values[] = 2;
+    return $first + $held + count($values);
+}
+function relay(int &...$items):int {
+    return edit(2,...$items) + $items[0];
+}
+function supply(int &$order):vector<int> {
+    $order = $order * 10 + 3;
+    $ret vector<int> = [4,5];
+    return $ret;
+}
+function joinWords(string ...$words):string {
+    if (count($words) === 0) { return "empty"; }
+    $first = $words[0];
+    $words[0] = "changed";
+    return $first . $words[1];
+}
+function total(float ...$numbers):float { return $numbers[0] + $numbers[1]; }
+function yes(bool ...$flags):bool { return $flags[0] && !$flags[1]; }
+function nullableNumber(?int ...$items):int { return ($items[0] ?? 2) + ($items[1] ?? 9); }
+class Owner {
+    public function size(int ...$ids):int { return count($ids); }
+    public static function apply(int ...$ids):int { return relay(...$ids); }
+}
+$order = 0;
+if (edit() !== 7 || edit(3) !== 3 || edit(mark($order,1),mark($order,2),mark($order,3)) !== 6 || $order !== 123) { return 1; }
+$items vector<int> = [4,5];
+if (relay(...$items) !== 13 || $items[0] !== 4 || count($items) !== 2) { return 2; }
+$order = 0;
+if (edit(mark($order,1), ...supply($order)) !== 8 || $order !== 13) { return 3; }
+$holder = new Owner();
+if ($holder->size() !== 0 || $holder->size(1,2) !== 2 || Owner::apply(...$items) !== 13) { return 4; }
+$length = fn(int ...$args):int => count($args);
+if ($length() !== 0 || $length(1,2,3) !== 3 || $length(...$items) !== 2) { return 5; }
+$long = str_repeat("x",77);
+$words vector<string> = [$long,"b"];
+if (joinWords() !== "empty" || joinWords($long,"b") !== $long . "b" || joinWords(...$words) !== $long . "b" || $words[0] !== $long) { return 6; }
+if (!yes(true,false) || total(1,2.25) !== 3.25 || nullableNumber(null,3) !== 5) { return 7; }
+echo "ok";

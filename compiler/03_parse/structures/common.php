@@ -462,8 +462,8 @@ final class ast_clean_statement extends ast_reset_statement
 	public function prepare_reset(ast_local_binding $local): void
 	{
 		$type = $local->type_def();
-		if (!($type instanceof default_reset_type)) {
-			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->name);
+		if (!$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
+			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->diagnostic_name());
 		}
 		$this->settle_reset($local, $type instanceof owned_callable_type ? reset_intent::release : reset_intent::restore_default);
 	}

@@ -263,6 +263,15 @@ trait Lowered_Record_Values
 		else $this->copy_record($slot, $this->record_source($source), fresh: $fresh);
 	}
 
+	/** Default-initialize the storage of a published list or map, including its managed fields. */
+	private function empty_collection_record(record_type_definition $type): scalar_place
+	{
+		$slot = $this->record_slot($type);
+		$this->initialize_fields($slot, $type, []);
+		$this->complete_record($type, $slot);
+		return $slot;
+	}
+
 	/** A by-value argument or capture owns its snapshot before evaluating later operands. */
 	private function snapshot_record(record_type_definition $type, ast_expression $source): scalar_place
 	{

@@ -1118,6 +1118,7 @@ final class Lowered_Declarations
 	{
 		$type = $parameter->type_def();
 		if (Scalar_Function_Lowering::word_hash_storage($type) !== null) return true;
+		if ($parameter->type_reference instanceof ast_variadic_type_reference && self::managed_record($type)) return true;
 		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
 			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| carrier_storage::direct_name($type) !== null

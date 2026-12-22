@@ -11,7 +11,16 @@ final class Type_Resolution
 	/** Contextual packs must have the same canonical storage as a written T... signature. */
 	public static function supports_variadic_pack(?type_definition $type): bool
 	{
-		return $type instanceof sequence_initializer_type && self::collection(self::VARIADIC_FAMILY, $type->write_type(), null) === $type;
+		if ($type === null) return false;
+		$published = self::published_collection($type) ?? $type;
+		return $published instanceof sequence_initializer_type
+			&& self::collection(self::VARIADIC_FAMILY, $published->write_type(), null) === $published;
+	}
+
+	/** Pack eligibility belongs to the source publication. Use the actual element identity in the body. */
+	public static function pack_element(type_definition $type): type_definition
+	{
+		return $type instanceof record_type_definition ? $type->application->arguments[0] : $type->write_type();
 	}
 
 	/** Runtime types resolve directly. Application types register a body watch even when lookup fails. */
@@ -200,7 +209,7 @@ final class Type_Resolution
 				}
 				$variadic = count($types) - 1;
 			}
-			if (!self::callback_component($type, $part instanceof ast_callable_reference_component ? $part->mode : passing_mode::value)) {
+			if (!$part instanceof ast_variadic_type_reference && !self::callback_component($type, $part instanceof ast_callable_reference_component ? $part->mode : passing_mode::value)) {
 				throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
 			}
 			if ($part instanceof ast_callable_reference_component) {

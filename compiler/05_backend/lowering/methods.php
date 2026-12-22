@@ -191,6 +191,18 @@ trait Lowered_Methods
 	{
 		$args = [];
 		foreach ($constructor->parameters as $i => $parameter) {
+			if ($i === $signature->variadic) {
+				$type = $parameter->type_def();
+				$args[] = match (true) {
+					$signature->inputs[$i] === 'pack' => $this->function->define(scalar_opcode::pack, []),
+					$type instanceof record_type_definition => $this->empty_collection_record($type),
+					($signature->parameter_types[$i] ?? null) === 'sequence' => $this->empty_sequence_slot($type),
+					($signature->parameter_types[$i] ?? null) === 'vector_string' => $this->string_vector_slot(),
+					vector_storage_kind::of($type)?->native_slot() => $this->opaque_slot($type),
+					default => Scalar_Lowering::unsupported($parameter),
+				};
+				continue;
+			}
 			if (!array_key_exists($i, $signature->defaults)) Scalar_Lowering::unsupported($parameter);
 			$args[] = $this->default_operand($signature, $i, $parameter);
 		}

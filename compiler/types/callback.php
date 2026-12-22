@@ -29,7 +29,7 @@ final class callback_type_definition extends type_definition implements referenc
 	public function input_spelling(int $index): string
 	{
 		$type = $this->inputs[$index];
-		return $index === $this->variadic_slot ? $type->write_type()->name . '...' : $this->input_mode($index)->qualify($type->name);
+		return $index === $this->variadic_slot ? Type_Resolution::pack_element($type)->name . '...' : $this->input_mode($index)->qualify($type->name);
 	}
 
 	public function result_suffix(): string

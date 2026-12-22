@@ -97,9 +97,7 @@ final class Program_Preparation
 			diagnostic_group::collect($errors, $error);
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
-		self::generic_implementations($method_families, $symbols, $dependencies, exports: $exports);
-		$instances = $dependencies->called_methods();
-		if ($instances !== null) $instances->prepare($symbols, $dependencies);
+		self::requested_implementations($method_families, $symbols, $dependencies, exports: $exports);
 		$dependencies->validate_reference_calls();
 		$dependencies->validate_workers();
 		Receiver_Ownership::settle($files, $dependencies);
@@ -160,9 +158,9 @@ final class Program_Preparation
 		return $method_families;
 	}
 
-	/** Complete requested bodies. @param list<ast_generic_record_declaration> $method_families
+	/** Resolve generic and late-bound static bodies to a common fixed point. @param list<ast_generic_record_declaration> $method_families
 	 * @param list<ast_function_declaration> $exports */
-	public static function generic_implementations(array $method_families /** list<ast_generic_record_declaration> */, scope $symbols,
+	public static function requested_implementations(array $method_families /** list<ast_generic_record_declaration> */, scope $symbols,
 		Dependency_Watches $dependencies, ?preparation_work $work = null, array $exports = []): int /** uint32 */
 	{
 		Generic_Record_Methods::check_families($method_families, $symbols, $dependencies);
@@ -190,9 +188,12 @@ final class Program_Preparation
 			$previous_count = ($functions?->count() ?? 0) + ($methods?->count() ?? 0);
 			$prepared = ($functions?->prepare($symbols, $dependencies, $work, $graph) ?? 0)
 				+ ($dependencies->generic_record_methods()?->prepare($symbols, $dependencies, $work, $graph) ?? 0);
-			$total += $prepared;
+			// Static bodies can request collection methods, and generic bodies can select static targets.
+			$called = $dependencies->called_methods()?->prepare($symbols, $dependencies, $work) ?? 0;
+			$total += $prepared + $called;
 			$current_count = ($dependencies->generic_functions()?->count() ?? 0) + ($dependencies->generic_record_methods()?->count() ?? 0);
-		} while ($dependencies->generic_record_methods() !== null && ($prepared !== 0 || $previous_count !== $current_count));
+		} while (($called && ($dependencies->generic_record_methods() || $dependencies->generic_functions()))
+			|| ($dependencies->generic_record_methods() !== null && ($prepared !== 0 || $previous_count !== $current_count)));
 		if ($graph) {
 			$methods?->expose($graph);
 			$functions->publish_graph($graph, $work);

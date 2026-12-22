@@ -58,6 +58,10 @@ trait Lowered_Storage
 			return;
 		}
 		$this->scoped(function () use ($statement, $type, $place) {
+			if ($type instanceof record_type_definition) {
+				$this->copy_record($place, $this->empty_collection_record($type), move_strings: true, transfer_members: true);
+				return;
+			}
 			if (lowered_hash_storage::tryFrom($place->type) !== null || lowered_weak_hash::tryFrom($place->type) !== null) {
 				$empty = $this->function->place($place->type);
 				$this->function->define(scalar_opcode::hash_init, [$empty]);

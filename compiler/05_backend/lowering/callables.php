@@ -33,7 +33,8 @@ final class Lowered_Callables
 		$owners = [];
 		$native_headers = $native_output ? $type->result->cpp_headers() : [];
 		foreach ($type->inputs as $i => $input) {
-			if ($type->variadic_slot === $i) {
+			$pack_record = $type->variadic_slot === $i && Lowered_Declarations::managed_record($input);
+			if ($type->variadic_slot === $i && !$pack_record) {
 				if (($closure && !$local_closure) || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
 				$inputs[] = 'pack';
 				continue;
@@ -44,7 +45,7 @@ final class Lowered_Callables
 				$inputs[] = lowered_layout::carrier_layout_name($layout) ? 'value' : 'snapshot';
 				continue;
 			}
-			if ($local_closure && $type->input_mode($i) === passing_mode::value && Lowered_Declarations::managed_record($input)
+			if (($local_closure || $pack_record) && $type->input_mode($i) === passing_mode::value && Lowered_Declarations::managed_record($input)
 				&& $input->declaration->method('__destruct') === null) {
 				$types[$i] = 'r_' . Lowered_Declarations::symbol($input->name);
 				$inputs[] = 'snapshot';
@@ -264,7 +265,7 @@ trait Lowered_Closures
 		$target = $this->signatures[spl_object_id($reference->implementation())] ?? Scalar_Lowering::unsupported($reference);
 		$renderer = $target->string_result() && $target->inputs === ['snapshot']
 			&& Lowered_Callables::capture_row($target->parameter_types[0] ?? null);
-		if ($target->async || $target->variadic !== null || (!$renderer && $target->output !== 'i64' && $target->owner_result_payload === null)
+		if ($target->async || ($target->variadic !== null && $target->inputs[$target->variadic] !== 'snapshot') || (!$renderer && $target->output !== 'i64' && $target->owner_result_payload === null)
 			|| $target->callbacks) Scalar_Lowering::unsupported($reference);
 		// A callback owns the incoming row. The named target borrows that private snapshot.
 		$contract = $renderer ? Lowered_Callables::signature($reference->type_def(), $reference, closure: true) : $target;
@@ -472,7 +473,7 @@ trait Lowered_Closures
 			foreach ($e->captures as $i => $capture) $this->locals[spl_object_id($capture)] = $this->function->field($payload, 'capture_' . $i);
 		}
 		foreach (($env === null ? [...$e->parameters, ...$e->captures] : $e->parameters) as $i => $binding) {
-			if ($i === $entry->variadic) {
+			if ($i === $entry->variadic && $entry->inputs[$i] === 'pack') {
 				$this->locals[spl_object_id($binding)] = "p$i";
 			} elseif (lowered_layout::direct_carrier($kind = $entry->parameter_types[$i] ?? '')) {
 				if ($entry->inputs[$i] === 'snapshot') $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $kind);
@@ -496,7 +497,7 @@ trait Lowered_Closures
 			else $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $entry->parameter_types[$i] ?? 'i64');
 		}
 		$pack = $entry->variadic === null ? null : $e->parameters[$entry->variadic];
-		$mutable_pack = $pack !== null && !$pack->is_readonly_pack();
+		$mutable_pack = $pack !== null && $entry->inputs[$entry->variadic] === 'pack' && !$pack->is_readonly_pack();
 		$block = $e->body instanceof ast_block;
 		if ($block || $mutable_pack) {
 			$this->scoped(function () use ($e, $entry, $result_type, $pack, $mutable_pack, $block) {

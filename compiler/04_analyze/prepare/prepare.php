@@ -2248,8 +2248,9 @@ final class Preparation
 	}
 
 	/** Start with the ordinary empty record. Each call consumes original syntax exactly once. */
-	private static function standard_literal(ast_collection_literal $literal, record_type_definition $type, callable $prepare,
-		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
+	private static function standard_literal(ast_collection_literal $literal, record_type_definition $type, ?callable $prepare,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
+		?array $tail /** list<uint16>|null */ = null): void
 	{
 		$family = $type->application->origin->standard_family;
 		$keyed = $literal instanceof ast_keyed_collection_expression;
@@ -2263,29 +2264,30 @@ final class Preparation
 		$construction->settle_construction($type, []);
 		$literal->settle_record($construction);
 		[$element, $key] = $type->application->arguments + [1=>null];
-		foreach ($keyed ? $literal->entries : $literal->elements as $entry) {
+		foreach ($keyed ? $literal->entries : $literal->elements as $position => $entry) {
 			if ($keyed) {
 				$prepare($entry->key, $key);
 				if (!$entry->key->prepare_exact_operand($key)) throw new diagnostic($entry->source(), $entry->byte_start(), 'Expected hash key of type ' . $key->diagnostic_name());
 			}
 			$value = $keyed ? $entry->value : $entry;
-			$prepare($value, $element);
+			if ($prepare !== null) $prepare($value, $element);
 			self::initializer_call($literal, $keyed ? 'put' : 'append', $keyed ? [$entry->key, $value] : [$value],
-				$symbols, $watcher, $dependencies);
+				$symbols, $watcher, $dependencies, $tail === null ? null : [$tail[$position]]);
 		}
 	}
 
 	/** Bind already prepared initializer operands to the installed method. @param list<ast_expression> $arguments */
 	private static function initializer_call(ast_collection_literal $literal, string $method, array $arguments,
-		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
+		?array $approved /** list<uint16>|null */ = null): void
 	{
 		$type = $literal->type_def();
 		$call = new ast_collection_call($literal->start, $literal->end, $method, token_kind::member, $arguments);
 		$call->attach($literal);
 		$binding = $type->method_symbol($method, $symbols, $watcher, $dependencies, $call);
 		if (!$binding instanceof generic_call_binding) throw new diagnostic($literal->source(), $literal->byte_start(), 'Unavailable collection initializer: ' . $method);
-		$conversions = [];
-		foreach ($arguments as $i => $argument) {
+		$conversions = $approved ?? [];
+		if ($approved === null) foreach ($arguments as $i => $argument) {
 			$conversions[] = $binding->parameter_type($i)->prepare_conversion($argument, conversion_context::typed_destination);
 		}
 		$call->settle_function($binding, $conversions);
@@ -4186,7 +4188,7 @@ final class Preparation
 			if ($parameter->mode === passing_mode::readonly_reference && $type === type_void::instance()) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a value input');
 			}
-			if (!Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
+			if ($index !== $variadic && !Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
 			}
 			$parameter->settle_type($type);
@@ -5509,7 +5511,7 @@ final class Preparation
 			if ($variadic !== null && $slot >= $variadic) $slot = $variadic;
 			$parameter = $callback ? null : $function->parameters[$slot];
 			$type = $binding?->parameter_type($slot) ?? ($parameter === null ? $function->inputs[$slot] : $parameter->type_def());
-			if ($slot === $variadic && !$unpacked) $type = $type->write_type();
+			if ($slot === $variadic && !$unpacked) $type = Type_Resolution::pack_element($type);
 			if ($type instanceof callback_view_type) {
 				// The first binding accounts for the closure’s writes. Forwarding carries that same view.
 				$local = $argument::class === ast_name_expression::class && !$argument->constant_only && $argument->name !== $initializing
@@ -5530,7 +5532,7 @@ final class Preparation
 			if ($argument !== $prepared) $this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition, destination: $type);
 			if ($slot === 0 && $call instanceof ast_collection_call) self::prepare_collection_key($call, $argument, $type);
 			if ($unpacked && $slot === $variadic && $argument->type_def() !== $type) {
-				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->name);
+				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->diagnostic_name());
 			}
 			$mode = $parameter instanceof ast_instance_field ? passing_mode::value : ($parameter?->mode ?? $function->input_mode($slot));
 			if (value_delivery::of($argument, $mode) === value_delivery::borrow) {
@@ -5542,6 +5544,17 @@ final class Preparation
 			else {
 				$conversions[] = $this->value_argument($argument, $type);
 			}
+		}
+		if ($variadic !== null && !$unpacked) {
+			$vector = $callback ? $function->inputs[$variadic] : $function->parameters[$variadic]->type_def();
+			$pack = ast_collection_expression::argument_tail($call, $variadic);
+			if ($vector instanceof record_type_definition) {
+				self::standard_literal($pack, $vector, null, $this->symbols, $this->owner, $this->dependencies,
+					array_slice($conversions, $variadic));
+			} else {
+				$pack->settle_collection($vector, array_slice($conversions, $variadic));
+			}
+			$call->settle_pack($pack);
 		}
 		// A reference selected earlier must still name a live value when invocation begins.
 		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->local_binding());

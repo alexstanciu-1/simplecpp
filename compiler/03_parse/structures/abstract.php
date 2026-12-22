@@ -633,6 +633,20 @@ abstract class ast_invocation_expression extends ast_expression
 	/** @var ast_expression[] */
 	public private(set) array $arguments /** list<ast_expression> */;
 
+	/** Prepared vector initializer observing the written tail. Unpack supplies its own vector. */
+	public private(set) ?ast_collection_expression $argument_pack = null;
+
+	public function settle_pack(ast_collection_expression $pack): void
+	{
+		$this->argument_pack = $pack;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->argument_pack = null;
+	}
+
 	/** @param list<ast_expression> $arguments */
 	protected function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */)
 	{

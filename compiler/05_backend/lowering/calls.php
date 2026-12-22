@@ -855,6 +855,16 @@ trait Scalar_Calls
 	private function arguments(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, bool $has_receiver, ?ast_function_declaration $constructor = null, array $saved = []): array
 	{
 		$tail = $signature->variadic;
+		$operands = $site->arguments;
+		$pack_slot = null;
+		// A vector snapshot uses the same slot and call contract as an explicit by-value list.
+		if ($tail !== null && $signature->inputs[$tail] === 'snapshot') {
+			if ($site->argument_pack !== null) {
+				$pack_slot = $tail;
+				$operands = array_slice($operands, 0, $tail) + [$tail => $site->argument_pack];
+			}
+			$tail = null;
+		}
 		$target = $site instanceof ast_call_expression && $site->has_direct_signature() ? $site->implementation() : $constructor;
 		$callable = $site instanceof ast_call_expression
 			? ($site->callable_binding()?->type_def() ?? ($site->qualifier === call_qualifier::stored_value ? $site->receiver?->type_def() : null))
@@ -867,7 +877,7 @@ trait Scalar_Calls
 		if ($binding) $target = $binding->generic_family->declaration();
 		$last_effect = $this->staged_record_boundary($site, $signature, $target instanceof ast_function_declaration ? $target : null, $binding);
 
-		foreach ($site->arguments as $i => $operand) {
+		foreach ($operands as $i => $operand) {
 			if (isset($saved[$i])) {
 				$args[$i] = $saved[$i];
 				continue;
@@ -878,7 +888,7 @@ trait Scalar_Calls
 			}
 			if ($staged_records && $i === $last_effect && $operand->type_def()->cpp_trivial_value()) $this->move_staged_arguments($staged_records, $args);
 			$slot = $site->named->slots[$i] ?? $i;
-			$conversion = $site->conversion($i);
+			$conversion = $i === $pack_slot ? value_conversion::identity : $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			$parameter_type = $binding?->parameter_type($slot) ?? $parameter?->type_def();

@@ -74,7 +74,11 @@ final class Scalar_Lowering
 				$inputs[] = 'snapshot';
 				continue;
 			}
-			if (!$p->type_reference instanceof ast_variadic_type_reference && $type instanceof dense_storage_type
+			if ($p->type_reference instanceof ast_variadic_type_reference && $type === type_vector_int64::instance()) {
+				$inputs[] = 'pack';
+				continue;
+			}
+			if ($type instanceof dense_storage_type
 				&& ($vector = Scalar_Function_Lowering::vector_parameter($type, $p->mode, $fn->is_async)) !== null) {
 				if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers[$i] = compact_buffer::owner($type);
 				$parameter_types[$i] = $vector->value;
@@ -143,10 +147,6 @@ final class Scalar_Lowering
 			} elseif ($default !== null && (($input_storage === carrier_storage::split && ($p->default_conversion() & value_conversion::WRAP))
 				|| Lowered_Declarations::word_value($type) || $type === type_null::instance())) {
 				self::constant_default($p, $i, $defaults, $default_symbols);
-			}
-			if ($p->type_reference instanceof ast_variadic_type_reference && $type === type_vector_int64::instance()) {
-				$inputs[] = 'pack';
-				continue;
 			}
 			if ($p->mode === passing_mode::value && Lowered_Declarations::managed_record($type)) {
 				$inputs[] = 'snapshot';
