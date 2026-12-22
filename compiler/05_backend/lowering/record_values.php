@@ -248,11 +248,11 @@ trait Lowered_Record_Values
 			$this->payload_enum_value($source->payload_case, $source instanceof ast_call_expression ? $source : null, $slot);
 			return;
 		}
-		if ($source instanceof ast_ternary_expression || ($source instanceof ast_match_expression
-			&& $source->type_def()->declaration instanceof ast_payload_enum_declaration)) {
+		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
 			$this->write_conditional($source, function ($arm, $conversion) use ($slot, $fresh) {
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
-				$this->initialize_record_value($slot, $arm, $fresh);
+				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
+				else $this->initialize_record_value($slot, $arm, $fresh);
 			});
 		} elseif ($source instanceof ast_call_expression && $source->has_direct_signature() && ($source->runtime_binding() instanceof Collection_IO
 			|| ($source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference))) {
@@ -282,6 +282,14 @@ trait Lowered_Record_Values
 		return $slot;
 	}
 
+	/** Selection yields an owned value even when an arm names an existing place. */
+	private static function selects_record_value(ast_expression $source): bool
+	{
+		return $source instanceof ast_ternary_expression || $source instanceof ast_match_expression
+			|| ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
+				&& $source->left->type_def() instanceof nullable_record_type_definition);
+	}
+
 	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
 	private function record_source(ast_expression $source): scalar_place
 	{
@@ -295,6 +303,7 @@ trait Lowered_Record_Values
 		if ($source instanceof ast_name_expression && $source->payload_case !== null) return $this->payload_enum_value($source->payload_case, null);
 		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression || $source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition) return $this->reference($source);
 		$type = $source->type_def();
+		if (self::selects_record_value($source)) return $this->snapshot_record($type, $source);
 		$slot = $type->declaration->is_restricted_union || ($type->declaration instanceof ast_payload_enum_declaration && !Lowered_Declarations::managed_record($type))
 			? $this->function->place($this->declarations->layout($type, $this->function)->name)
 			: $this->record_slot($type);

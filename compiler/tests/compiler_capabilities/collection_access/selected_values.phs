@@ -1,0 +1,31 @@
+function yes():bool {echo "Y"; return true;}
+function subject():int {echo "S"; return 3;}
+function unexpected():vector<int> {echo "bad"; throw new Exception("stop");}
+function fail():vector<int> {echo "E"; throw new Exception("stop");}
+
+$v vector<int>=[2,4];
+$a vector<int>=[1];
+if (count(yes() ? array_map(fn($i):int=>$i+1,$v) : unexpected())!==2) {return 1;}
+if ((yes() ? array_map(fn($i):int=>$i+1,$v) : $a)[1]!==5) {return 2;}
+$m hash<int,int>=[0=>8];
+foreach ((yes() ? array_filter($v,fn($i)=>true) : $m) as $k=>$n) {echo $k,$n;}
+$r=array_filter(yes() ? $a : unexpected(),fn($n)=>true);
+if ($r[0]!==1) {return 3;}
+$n ?vector<int>=null;
+if (count($n ?? array_map(fn($i):int=>$i+1,$v))!==2) {return 4;}
+$n=$a;
+if (($n ?? unexpected())[0]!==1) {return 5;}
+$t vector<hash<int,string>>=[["num"=>5]];
+$nested=match(subject()) {
+    3=>array_map(fn($i):hash<int,string> =>["num"=>$i],$v),
+    default=>$t
+};
+if ($nested[1]["num"]!==4) {return 6;}
+if ((match(subject()) {3=>$t,default=>$nested})[0]["num"]!==5) {return 7;}
+$all vector<vector<int>>=[yes() ? $v : $a];
+$v[0]=42;
+if ($all[0][0]!==2) {return 8;}
+try {echo count(yes() ? fail() : $v);return 9;} catch (Exception $ex) {echo "C";}
+try {echo count(match(subject()) {0=>$v,default=>throw new Exception("stop")});return 10;}
+catch (Exception $ex) {echo "C";}
+echo "ok";
