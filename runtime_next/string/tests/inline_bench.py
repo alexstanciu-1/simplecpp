@@ -10,7 +10,7 @@ driver = Path(__file__).with_suffix('.cpp')
 arms = {}
 rows = {}
 for backend in ('cpp', 'llvm'):
-    for name, root in [('heap', before), ('inline', after)]:
+    for name, root in [('before', before), ('after', after)]:
         pkg = root/backend
         generation = pkg/(pkg/'current').read_text().strip()
         arm = name+'_'+backend
@@ -29,11 +29,11 @@ for i in range(-1, 10):
         for op, n, value in csv.reader(output.splitlines()):
             if i == 0:
                 continue
-            if i < 0 and name.startswith('inline'):
+            if i < 0 and name.startswith('after'):
                 size = int(n)
                 expected = int(size > 22) + int(op in ('append','self') and
                                                (size+1 if op == 'append' else size*2) > 22)
-                assert float(value) == (0 if op == 'scan' else expected), (name, op, n, value)
+                assert float(value) == (0 if op in ('scan','view','drop') else expected), (name, op, n, value)
             rows.setdefault((op, n), {}).setdefault(name+('_alloc' if i < 0 else '_ns'), []).append(float(value))
 out = csv.writer(sys.stdout, lineterminator='\n')
 columns = [arm+suffix for suffix in ('_ns','_alloc') for arm in arms]

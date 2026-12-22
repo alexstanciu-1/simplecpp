@@ -77,6 +77,7 @@ inline void buffer_copy_from(const sequence_layout& l, basic_buffer_header<Count
 }
 }
 
+#ifndef SCPP_BUFFER_OWNER_ONLY
 namespace scpp::detail {
 // Only the compiler can publish a managed live count after a range commit.
 struct buffer_range_access {
@@ -86,4 +87,5 @@ struct buffer_range_access {
     }
 };
 }
+#endif
 #endif

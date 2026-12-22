@@ -1,9 +1,45 @@
-# Isolated string SDK
+# Authored string storage
 
-This experiment uses the current compiler and a private library record in
-[src/storage.phs](src/storage.phs). The public spelling in a PHS consumer is
-still `string`. Do not mix this archive or its headers with native string,
-exception, carrier or collection implementations from the production SDK.
+The production runtime builds [StringStorage](src/storage.phs) over
+`buffer<byte,23,64>`. Both backends expose the existing public `string`
+surface. Rebuild consumers with the matching runtime. The private tag changed
+even though the owner still occupies 24 bytes.
+
+## Production build and verification
+
+Run from the repository root. C++ is the default storage provider. The provider
+backend is independent of the consuming application's backend.
+
+```bash
+cmake --preset default
+cmake --build --preset default --target scpp_runtime scpp_llvm_support
+cmake --preset default -B build/provider-llvm -DSCPP_STRING_PROVIDER_BACKEND=llvm
+cmake --build build/provider-llvm --target scpp_runtime scpp_llvm_support -j24
+```
+
+CMake emits the provider in each build tree using declarations and layout
+facts. Runtime-only distributions and standalone generator output use the
+checked-in C++ snapshot. After updating the compiler and runtime publications,
+refresh and verify it from a fresh work directory on dev002.
+
+```bash
+export TMPDIR="$HOME/tmp"
+work=$(mktemp -d "$TMPDIR/string.XXXXXXXX")
+SCPP_COMPACT_BUFFER=1 php runtime_next/string/production.php cpp "$work/provider" build/clang/native-layout/facts.json
+cp "$work/provider/authored_string.inc" runtime/src/sequence/authored_string.inc
+bash runtime_next/string/tests/publication.sh php build/clang/native-layout/facts.json
+bash runtime_next/string/tests/production.sh "$work/surface"
+# Use a separately built C8D checkout for the reference.
+taskset -c 6 python3 runtime_next/string/tests/production_bench.py /path/to/c8d . "$work/timing" >"$work/results.csv"
+```
+
+See the [C9–C11 measurements](../../specs/planning/unified_generics/string_c9_c11_results.md).
+
+## Isolated qualification SDK
+
+`build.sh` packages the same private record for independent qualification.
+Keep its headers, static failure support and archive separate from the
+production SDK.
 
 Run from the repository root. For a declaration-only bootstrap run
 `cmake --preset default` followed by

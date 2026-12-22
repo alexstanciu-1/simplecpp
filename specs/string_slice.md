@@ -12,7 +12,7 @@ Runtime text conversions described below are not enabled in that compiler slice.
 
 Reviewed `runtime/include/scpp/string_t.hpp` and
 `runtime/include/scpp/support/string_representation.hpp`: retain owned
-`std::string` bytes, embedded NUL preservation, value copies and append behavior.
+bytes, embedded NUL preservation, value copies and append behavior.
 Keep standard storage private instead of exposing native containers publicly.
 Do not import UTF-8, slicing, instrumentation or implicit null-pointer-to-empty
 behavior. Checked pointer inputs reject null, including zero-length construction;
@@ -107,8 +107,8 @@ Use `a + string{"Ada"}`. C-string construction consumes up to the first NUL;
 pointer/count construction preserves every supplied byte. Size measures bytes.
 
 The public object occupies 24 bytes. Up to 22 payload bytes live inline, with a
-separate byte length and trailing NUL. Longer strings own private std::string
-storage. Default and moved-from values are inline and empty. Native consumers
+separate byte length and trailing NUL. Longer strings own private buffer storage.
+Default and moved-from values are inline and empty. Native consumers
 can inspect the limit via `string::inline_capacity` and the current form via
 `is_inline()`. Neither form adds standard-library includes to the public API.
 Copies own independent bytes; moves leave an empty, reusable source. Copy assignment
@@ -349,9 +349,9 @@ flags (including other document types and `ENT_DISALLOWED`), an explicit encodin
 outside UTF-8 (including empty), and false double encoding raise a value error
 before processing any bytes.
 
-## Isolated implementation qualification
+## Authored string storage
 
-The isolated SDK candidate owns one `buffer<byte,23,64>` with room for 22 inline payload bytes. Nonempty values include one
+The canonical implementation owns one `buffer<byte,23,64>` with room for 22 inline payload bytes. Nonempty values include one
 live trailing zero beyond the logical length. An empty value may have no live
 slots and exposes a stable zero for synchronous native reads. Embedded zero
 bytes are data. Check length plus terminator before growth. Copies are
@@ -359,12 +359,15 @@ independent, moves empty the source and failed acquisition preserves a live
 destination. Borrowed bytes cannot survive invalidation, including callback
 mutation. Never expose a mutable raw pointer to application code.
 
-The candidate accepts at most INT64_MAX minus one logical bytes, reserving
+The implementation accepts at most INT64_MAX minus one logical bytes, reserving
 one trailing slot. Check sums and saturate growth before arithmetic can
 overflow. Representability does not imply successful allocation. Fresh values
 through 22 bytes need no heap allocation. Reserve never shrinks storage.
 Truncation retains capacity, including on an empty value. Move preserves
 the source capacity in the destination and leaves an empty inline source.
 Clear releases any heap allocation and restores empty inline storage.
-The published production ABI and source contracts remain in force until
-a separate migration decision.
+The generated native surface preserves the published constructors, operators,
+checked views and errors. Native pointer construction rejects null even at
+length zero. Private bootstrap failures must not cross this boundary as new
+application exception types. Keep checked acquisition and cleanup independent
+of a functioning high-level string implementation.

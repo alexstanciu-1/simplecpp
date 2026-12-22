@@ -78,9 +78,17 @@ struct inline_access {
         publish(h);
     }
     void copy(const void* src) const {
-        count(0);
+        // Fresh, disjoint storage. Only publish a prefix after construction succeeds.
         const auto from = inline_access(l,src,slots).view();
-        transfer(0,src,0,from.live,from.live,true);
+        if (from.live > slots) {
+            publish(buffer_copy(l,from));
+            return;
+        }
+        if (from.live) {
+            if (l.copy) l.copy(raw,from.data,from.live);
+            else buffer_bytes(raw,from.data,from.live * l.width);
+        }
+        count(from.live);
     }
     // A range move leaves live source objects. A heap move transfers the allocation.
     void take(void* src) const noexcept {

@@ -2480,7 +2480,7 @@
     "core.string": {
       "value_abi": {
         "identity": "string",
-        "profile": "native_owned_bytes_v1",
+        "profile": "inline_terminated_bytes_v2",
         "size": 24, "alignment": 8, "inline_capacity": 22,
         "empty_state": "inline", "lifecycle": "owned_copy_noexcept_move"
       },

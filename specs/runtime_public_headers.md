@@ -222,6 +222,14 @@ Clear and moved-from values use the empty inline form. Both forms pass borrowed
 bytes to the runtime through a private view. The layout change requires a
 coordinated rebuild of native consumers and runtime archives.
 
+The `inline_terminated_bytes_v2` provider stores one authored StringStorage
+owner at offset zero, aligned to eight bytes. The buffer owns its tag and
+allocation. Public code queries the active form through the provider.
+Neither identical size nor identical inline capacity grants compatibility
+with earlier profiles. Native modules and generated clients must agree on
+the selected profile. A fresh copy selects storage from live extent and
+publishes only after successful construction. A move transfers capacity.
+
 ## Joined segment lowering
 
 Ordinary generated units, including vector consumers, have no MT header dependency.

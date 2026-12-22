@@ -50,24 +50,12 @@ extern "C" void scpp_output_repeat(const char* bytes, int64_t size, int64_t coun
     scpp::echo_string(scpp::str::repeat(scpp::string{bytes, size}, count));
 }
 
-extern "C" void scpp_string_repeat(void* slot, const char* bytes, int64_t size, int64_t count) {
-    new (slot) scpp::string(scpp::str::repeat(scpp::string{bytes, size}, count));
-}
-
 extern "C" scpp::string* scpp_cursor_copy_string(const scpp::string* value) {
     return new scpp::string(*value);
 }
 
 extern "C" void scpp_cursor_drop_string(scpp::string* value) noexcept {
     delete value;
-}
-
-extern "C" void scpp_string_format_uint8(void* slot, int64_t value) {
-    new (slot) scpp::string(scpp::str::format_uint8(static_cast<uint8_t>(value)));
-}
-
-extern "C" void scpp_string_format_bool(void* slot, int64_t value) {
-    new (slot) scpp::string(scpp::str::format_bool(value != 0));
 }
 
 extern "C" [[noreturn]] void scpp_byte_bounds_failure() {

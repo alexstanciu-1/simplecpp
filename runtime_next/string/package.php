@@ -46,7 +46,7 @@ $report = $builder->publish($session, $work, $output,
         $objects = ['provider.o'=>'provider.cpp', 'client.o'=>__DIR__.'/llvm_client.cpp',
             'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp',
             'format.o'=>__DIR__.'/format.cpp', 'main.o'=>__DIR__.'/main.cpp'];
-        if ($mode === 'llvm') $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'storage.o'=>'storage.ll'];
+        if ($mode === 'llvm') $objects += ['boot.o'=>__DIR__.'/boot.cpp', 'optional_buffer.o'=>__DIR__.'/optional_buffer.cpp',  'storage.o'=>'storage.ll'];
         return ['objects'=>$objects, 'support'=>['main.o'], 'interface'=>Installed_Sdk::contract()];
     });
 $contract = $report['interface'];

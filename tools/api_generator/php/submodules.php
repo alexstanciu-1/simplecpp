@@ -102,7 +102,7 @@ function typeExport(array $plan, string $identity): array {
  * The private long representation never crosses this boundary.
  */
 function nativeStringAbi(object $abi, string $owner, string $symbol, string $header, object $semantic): array {
-    literals($abi, ['profile' => 'native_owned_bytes_v1', 'lifecycle' => 'owned_copy_noexcept_move', 'empty_state' => 'inline']);
+    literals($abi, ['profile' => 'inline_terminated_bytes_v2', 'lifecycle' => 'owned_copy_noexcept_move', 'empty_state' => 'inline']);
     $size = at($abi, 'size');
     $alignment = at($abi, 'alignment');
     $capacity = at($abi, 'inline_capacity');

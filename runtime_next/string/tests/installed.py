@@ -96,6 +96,7 @@ for mode in ('cpp','llvm'):
     strong = [line.split()[-1] for line in symbols if ' T ' in line]
     assert len(set(strong)) == len(strong)
     assert sum(s.startswith('sdk_text_') for s in strong) == 20
+    assert sum(s.startswith('scpp_string_') for s in strong) == 22
     print(mode,'symbols',len(strong),'llvm string',sum(s.startswith('scpp_string_') for s in strong),
           'archive bytes',(pkg/'provider.a').stat().st_size)
     # A mutable pointer must never override a pin. No provider source exists under consumer.

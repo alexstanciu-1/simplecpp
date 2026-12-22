@@ -157,6 +157,23 @@ template<class Count> static void ranges() {
 
 template<class Count> static void inline_lifetime() {
     using Owner = inline_owner<Count, 4, 320, Item>;
+    auto check_copy=[](const Owner& source) {
+        const auto h=source.ref().view();
+        const int before=Item::live;
+        for (int i=0; i<int(h.live); ++i) {
+            Item::countdown=i;
+            try { Owner interrupted(source); assert(false); }
+            catch (int error) { assert(error==42); }
+            assert(Item::live==before && source.ref().view().data==h.data);
+        }
+        Item::countdown=-1;
+        Owner copy(source);
+        const auto dest=copy.ref().view();
+        assert(dest.data!=h.data && dest.live==h.live);
+        assert((dest.data==copy.storage)==(h.live<=4));
+        for (size_t i=0;i<h.live;++i)
+            assert(reinterpret_cast<Item*>(dest.data)[i].value==reinterpret_cast<Item*>(h.data)[i].value);
+    };
     Owner a;
     for (int i=0; i!=4; ++i) {
         Item x(i);
@@ -171,16 +188,21 @@ template<class Count> static void inline_lifetime() {
         for (int j=0; j!=4; ++j) assert(reinterpret_cast<Item*>(h.data)[j].value==j);
     }
     Item::countdown=-1;
+    check_copy(a);
     auto b=std::move(a);
     assert(!a.ref().view().live && b.ref().view().data==b.storage && Item::live==4);
     b.ref().transfer(1,&b,0,4,8,true);
+    check_copy(b);
     auto heap=b.ref().view().data;
     assert(heap!=b.storage && b.ref().view().live==5);
     a.ref().transfer(0,&b,1,4);
     b.ref().transfer(0,&a,0,4);
     a=std::move(b);
     assert(a.ref().view().data==heap && !b.ref().view().live && Item::live==5);
+    a.ref().truncate(2);
+    check_copy(a);
     a.ref().truncate(0);
+    check_copy(a);
     assert(a.ref().view().data==heap && a.ref().view().limit==8 && !Item::live);
 }
 

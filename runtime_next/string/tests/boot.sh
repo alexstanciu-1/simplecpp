@@ -6,6 +6,7 @@ trap 'rm -rf "$out"' EXIT
 export SCPP_COMPACT_BUFFER=1
 flags=(-O2 -std=c++23 -stdlib=libc++ -Iruntime/generated/public -Icompiler/05_backend/native -I"$sdk")
 clang++ "${flags[@]}" -c "$sdk/boot.cpp" -o "$out/boot.o"
+clang++ "${flags[@]}" -c "$sdk/optional_buffer.cpp" -o "$out/optional_buffer.o"
 for mode in cpp llvm; do
     php "$sdk/tests/seed.php" "$mode" "$out"
     if [[ $mode == cpp ]]; then

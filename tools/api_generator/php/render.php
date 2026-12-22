@@ -110,6 +110,7 @@ function render(array $plan): array {
         $d .= includeHeader('scpp/value_error.hpp');
         if (!empty($plan['vectors'])) $d .= "namespace scpp::detail { void collection_value_error(const char* message) { throw ValueError(message); } }\n";
     }
+    if (isset($plan['string'])) $d .= includeHeader('authored_string.inc');
     $d .= "namespace scpp {\n";
     renderSequences($plan, $files, $d, $groups);
     renderCheckedConversions($plan, $groups, $d);

@@ -4,11 +4,11 @@
 #include "inline_buffer.hpp"
 using scpp_ir::sequence_layout;
 using scpp_ir::buffer_header;
-#include "../../compiler/05_backend/emit_llvm/native/buffer_operations.inc"
+#include "../../compiler/05_backend/emit_llvm/native/buffer_bytes.inc"
 
 #define Access scpp_ir::inline_access<uint64_t>
 #define INLINE_OP(op) scpp_inline64_##op
-#include "../../compiler/05_backend/emit_llvm/native/inline_policy.inc"
+#include "../../compiler/05_backend/emit_llvm/native/inline_lifetime.inc"
 #undef INLINE_OP
 #undef Access
 

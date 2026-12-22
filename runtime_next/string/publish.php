@@ -100,7 +100,9 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
     Library_Build::write("$dir/sdk_text.h", $api);
     Library_Build::write("$dir/string.hpp", "#pragma once\n#include \"sdk_text.h\"\n#include <cstdint>\n" . strtr(file_get_contents(__DIR__ . '/client.inc'), ['@size@'=>$abi['size'], '@alignment@'=>$abi['alignment']]));
     $slot = type_registry::STRING_PROVIDER;
-    check($slot['size'] === $abi['size'] && $slot['alignment'] === $abi['alignment'], 'client slot');
+    check($slot['profile'] === $abi['profile'] && $slot['size'] === $abi['size']
+        && $slot['alignment'] === $abi['alignment']
+        && $slot['inline_capacity'] + 1 === $policy['inline'], 'client slot');
     if (!is_dir("$dir/scpp/string")) mkdir("$dir/scpp/string", 0777, true);
     Library_Build::write("$dir/scpp/string/type.hpp", "#pragma once\n#include \"../string.hpp\"\n");
     Library_Build::write("$dir/scpp/string.hpp", strtr(file_get_contents(__DIR__ . '/facade.inc'),
