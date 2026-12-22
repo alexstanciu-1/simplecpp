@@ -28,33 +28,27 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
     }
     if (isset($plan['datetime'], $modules['numeric'])) {
         $keys = [];
-        $sources = ['native.o'=>"$root/runtime/src/datetime/datetime.cpp"];
-        foreach ($plan['datetime']['operations'] as $index => $operation) {
-            if (!in_array($operation['result'], ['int64', 'uint64', 'string', 'void'], true)) {
-                unset($plan['datetime']['operations'][$index]);
-                continue;
-            }
+        foreach ($plan['datetime']['operations'] as $operation) {
             $keys[] = $operation['source_name'] ? 'general:func:' . $operation['source_name'] : 'php:func:' . $operation['php_name'];
-            if ($operation['name'] === 'php_date') {
-                foreach (['php_date', 'timelib/utc', 'timelib/dow'] as $source) {
-                    $sources['native_' . basename($source) . '.o'] = "$root/runtime/src/datetime/$source.cpp";
-                }
-            }
+        }
+        $sources = [];
+        foreach ($plan['datetime']['build']['private_sources'] as $source) {
+            $sources['native_' . pathinfo($source, PATHINFO_FILENAME) . '.o'] = "$root/$source";
         }
         $files = [];
         \Scpp\Api\renderDatetime($plan, $files);
         $manifest = json_decode(file_get_contents("$root/runtime/datetime.module.json"), true, flags: JSON_THROW_ON_ERROR);
         $modules['datetime'] = publish_generated_provider($builder, $dir, 'datetime', $keys, $files,
-            $sources, $manifest['dependencies']['runtime']['modules']);
+            $sources, $manifest['dependencies']['runtime']['modules'], ['-DHAVE_STRTOLL=1']);
     }
     return $modules;
 }
 
 /** @param string[] $keys @param array<string,string> $files @param array<string,string> $objects
- * @param string[] $requires @return array<string,array>
+ * @param string[] $requires @param string[] $c_flags @return array<string,array>
  */
 function publish_generated_provider(Library_Build $builder, string $dir, string $alias, array $keys, array $files,
-    array $objects = [], array $requires = []): array
+    array $objects = [], array $requires = [], array $c_flags = []): array
 {
     $profile = Sdk_Modules::profile($alias, $keys);
     $work = "$dir/modules/$alias";
@@ -65,7 +59,7 @@ function publish_generated_provider(Library_Build $builder, string $dir, string 
         Library_Build::write($path, $bytes);
         if (!$header) $objects[basename($name, '.cpp') . '.o'] = basename($name);
     }
-    $builder->archive($work, $objects);
+    $builder->archive($work, $objects, c_flags: $c_flags);
     Library_Build::write("$dir/$alias.module.json", json_encode(Sdk_Modules::manifest($alias, $requires), JSON_THROW_ON_ERROR));
     return $profile;
 }

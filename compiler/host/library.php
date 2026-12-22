@@ -134,16 +134,27 @@ final class Library_Build
 		}
 	}
 
-	/** @param array<string,string> $objects @param list<string> $support */
-	public function archive(string $dir, array $objects, array $support /** list<string> */ = []): bool
+	/** @param array<string,string> $objects @param string[] $support @param string[] $c_flags */
+	public function archive(string $dir, array $objects, array $support /** list<string> */ = [], array $c_flags = []): bool
 	{
 		$config = $this->config;
 		$cxx = Native_Build::executable($config->cxx);
 		$compile = Native_Build::shell([$cxx, ...$config->flags, '-I', dirname(__DIR__) . '/05_backend/native']);
 		$lines = ['rule compile', '  command = ' . $compile . ' -MD -MF $out.d -c $in -o $out',
 			'  depfile = $out.d', '  deps = gcc', 'rule ir', '  command = ' . $compile . ' -c $in -o $out'];
+		if (array_any($objects, static fn(string $source): bool => str_ends_with($source, '.c'))) {
+			$common = array_filter($config->flags, static fn(string $flag): bool =>
+				!str_starts_with($flag, '-std=') && !str_starts_with($flag, '-stdlib='));
+			$c = Native_Build::shell([$cxx, '-x', 'c', '-std=gnu17', ...$common, ...$c_flags]);
+			array_push($lines, 'rule compile_c', '  command = ' . $c . ' -MD -MF $out.d -c $in -o $out',
+				'  depfile = $out.d', '  deps = gcc');
+		}
 		foreach ($objects as $object => $source) {
-			$rule = str_ends_with($source, '.ll') ? 'ir' : 'compile';
+			$rule = match (pathinfo($source, \PATHINFO_EXTENSION)) {
+				'll' => 'ir',
+				'c' => 'compile_c',
+				default => 'compile',
+			};
 			$lines[] = "build $object: $rule " . Native_Build::ninja_path($source) . ' | ' . Native_Build::ninja_path($cxx);
 		}
 		$lines[] = 'rule archive';

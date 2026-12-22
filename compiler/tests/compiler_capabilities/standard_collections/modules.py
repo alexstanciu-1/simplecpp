@@ -33,6 +33,22 @@ if (dt_monotonic_ms() < $start || time() <= 0 || dt_now() <= 0 || dt_now_ms() <=
 if (strlen(microtime()) < 12 || dt_format("U", 0) !== "0" || dt_format_now("x") !== "x") { return 2; }
 if (dt_format_iso_utc(0) !== "1970-01-01T00:00:00Z") { return 3; }
 if (date("x") === "" || date("Y-m-d", 0) !== "1970-01-01" || date("x", null) === "") { return 4; }
+$stamp = 17;
+take($stamp, $error, $ok) = dt_parse_iso_utc(dt_format_iso_utc(0));
+if (!$ok || $stamp !== 0) { return 5; }
+take($stamp, $error, $ok) = dt_parse_iso_utc("invalid");
+if ($ok || !$error || $stamp !== 0) { return 6; }
+take($stamp, $error, $ok) = dt_parse("1970-01-02");
+if (!$ok || dt_format("Y-m-d", $stamp) !== "1970-01-02") { return 7; }
+take($stamp, $error, $ok) = dt_parse("not a local timestamp");
+if ($ok || !$error || dt_format("Y-m-d", $stamp) !== "1970-01-02") { return 8; }
+$second = 13;
+take($second, $found) = strtotime("+1 day", 0);
+if (!$found || $second !== 86400) { return 9; }
+take($second, $found) = strtotime("this is not a date", null);
+if ($found || $second !== 86400) { return 10; }
+take($second, $found) = strtotime("1970-01-01 00:00:00 UTC");
+if (!$found || $second !== 0) { return 11; }
 '''
 SOURCE = r'''
 function names(string $path): result<vector<string>> {
@@ -88,6 +104,27 @@ if (!unlink("dir/a") || !fs_remove("dir/c") || !rmdir("dir")) { return 6; }
 echo fs_basename("abc/def");
 return 0;
 '''
+
+
+def verify_datetime_package(published, mode):
+    """Match the configured leaves exactly and keep C-only flags away from C++."""
+    api = json.loads((published / 'interface.json').read_text())
+    reference = ROOT / 'runtime/generated/public/scpp/datetime'
+    expected = {p.name: p.read_bytes() for p in reference.glob('*.hpp')}
+    assert bool(expected) == ('datetime' in api['modules'])
+    assert expected == {p.name: p.read_bytes() for p in (published / 'scpp/datetime').glob('*.hpp')}
+    if not expected:
+        assert not (published / 'datetime.module.json').exists()
+        assert not (published / 'modules/datetime').exists()
+        return
+    assert {Path(row['header']).name for row in api['modules']['datetime'].values()} == set(expected)
+    if 'php_strtotime.hpp' in expected:
+        graph = published.parent / f'work/library-{mode}/modules/datetime/build.ninja'
+        text = graph.read_text()
+        c = text.split('rule compile_c\n', 1)[1].splitlines()[0]
+        cpp = text.split('rule compile\n', 1)[1].splitlines()[0]
+        assert '-DHAVE_STRTOLL=1' in c and '-stdlib=' not in c and '-std=c++' not in c
+        assert '-DHAVE_STRTOLL' not in cpp
 
 
 def verify_profile(client):
@@ -220,10 +257,11 @@ echo "ok";
         execute(out / 'bin/program', NUMERIC_OUTPUT)
         if sanitized:
             client.sanitize(out, links, sanitized, NUMERIC_OUTPUT)
-    if 'datetime' in profiles:
+    if 'datetime' not in profiles:
+        client.build('clock', 'echo 1;', modules=('datetime',), error='Unknown submodule')
+    else:
         client.build('clock', CLOCK, modules=('numeric',), error='requires module runtime-datetime')
-        client.build('clock', 'echo dt_parse("x");', modules=('datetime',),
-                     error='not published by installed module runtime-datetime')
+        client.build('clock', 'echo strtotime("x");', modules=('numeric',), error='requires module runtime-datetime')
         out, _, links = client.build('clock', CLOCK + NUMBERS, modules=('datetime',))
         for alias in ('numeric', 'datetime'):
             assert links.count(client.pkg / f'modules/{alias}/provider.a') == 1
@@ -264,6 +302,7 @@ def main():
     (consumer / 'app').mkdir()
     for mode in TARGETS:
         published = package(work, mode, False, args.reuse)
+        verify_datetime_package(published, mode)
         pkg = trial / 'installed' / published.name
         shutil.copytree(published, pkg)
         assert 'filesystem' in json.loads((pkg / 'interface.json').read_text()).get('modules', {}), 'Enable filesystem'
