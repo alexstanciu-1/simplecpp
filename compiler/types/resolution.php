@@ -377,11 +377,22 @@ final class Type_Resolution
 		$arity = type_registry::generic_arity($family);
 		$child = $syntax->first_child;
 		$record_family = null;
-		if ($arity === null && $child !== null && !$child->next_sibling instanceof ast_extent_reference
+		$selection = $symbols !== null && $watcher !== null ? $syntax->root()->type_availability : null;
+		$provider = $selection->standard_collections[$family] ?? null;
+		if ($provider !== null) {
+			$family_symbol = $symbols->entry('class:' . $provider);
+			$dependencies?->watch($family_symbol, $watcher);
+			$record_family = self::installed_collection($family_symbol);
+			$arity = count($record_family->generic_parameters);
+		} elseif ($arity === null && $child !== null && !$child->next_sibling instanceof ast_extent_reference
 			&& $symbols !== null && $watcher !== null && $syntax->source()->flavor === flavor::php) {
 			$family_symbol = $symbols->entry($syntax->lexical_root()->type_key($family));
 			$dependencies?->watch($family_symbol, $watcher);
 			$origin = $family_symbol->declaration();
+			if ($origin instanceof ast_generic_record_declaration && !$selection->explicit_collections
+				&& in_array($origin->name(), $selection->standard_collections, true)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown or unsupported type: ' . $syntax->spelling());
+			}
 			if ($origin instanceof ast_generic_record_declaration) {
 				$record_family = $origin;
 				$arity = count($origin->generic_parameters);
@@ -462,12 +473,7 @@ final class Type_Resolution
 				}
 				Generic_Capabilities::require_argument($argument, $site, $flags, 'Generic record argument', $flavor);
 			}
-			$type = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
-			if (!$watcher instanceof record_type_definition && !$type->layout_ready()) {
-				$active = $failed = [];
-				$type->prepare_layout($symbols, $active, null, $failed);
-			}
-			return $type;
+			return self::apply_record($record_family, $arguments, $family_symbol, $symbols, $watcher, $dependencies);
 		}
 		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && Resolved_Value::payload($element) === type_bool::instance()) {
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
@@ -505,6 +511,43 @@ final class Type_Resolution
 			if ($source !== $resolved) $source .= ' (resolved as ' . $resolved . ')';
 		}
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $source);
+	}
+
+	private static function installed_collection(symbol_entry $entry): ast_generic_record_declaration
+	{
+		$origin = $entry->declaration();
+		if (!$origin instanceof ast_generic_record_declaration || !$origin->installed) {
+			throw new \RuntimeException('Missing installed collection declaration');
+		}
+		return $origin;
+	}
+
+	/** A native binding can request the same application as an explicit source type. */
+	public static function standard_collection(string $family, type_definition $element, ?type_definition $key, ast_node $site,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): ?record_type_definition
+	{
+		$name = $site->root()->type_availability->standard_collections[$family] ?? null;
+		if ($name === null) return null;
+		$entry = $symbols->entry('class:' . $name);
+		$dependencies?->watch($entry, $watcher);
+		$origin = self::installed_collection($entry);
+		$arguments = $key === null ? [$element] : [$element, $key];
+		foreach (array_values($origin->generic_parameters) as $position => $flags) {
+			Generic_Capabilities::require_argument($arguments[$position], $site, $flags, 'Generic record argument', $origin->source()->flavor);
+		}
+		return self::apply_record($origin, $arguments, $entry, $symbols, $watcher, $dependencies);
+	}
+
+	/** @param list<type_definition> $arguments */
+	private static function apply_record(ast_generic_record_declaration $record_family, array $arguments, symbol_entry $family_symbol,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): record_type_definition
+	{
+		$type = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
+		if (!$watcher instanceof record_type_definition && !$type->layout_ready()) {
+			$active = $failed = [];
+			$type->prepare_layout($symbols, $active, null, $failed);
+		}
+		return $type;
 	}
 
 	/** Resolve a canonical vector or keyed collection from already prepared element types. */

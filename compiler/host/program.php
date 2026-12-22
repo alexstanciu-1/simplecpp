@@ -38,6 +38,18 @@ final class Program_Command
 		$config = Native_Build::configuration($arguments[6]);
 		require_once __DIR__ . '/library.php';
 		$config->bind_sdk($arguments[3], $arguments[5]);
+		$standard = $config->sdk !== null && Installed_Sdk::collections($config->sdk) !== [];
+		$previous = Generic_Policy::select_compact($standard ? true : null);
+		try {
+			return self::compile($arguments, $options, $config);
+		} finally {
+			Generic_Policy::select_compact($previous);
+		}
+	}
+
+	/** @param string[] $arguments */
+	private static function compile(array $arguments /** list<string> */, program_options $options, native_toolchain_configuration $config): int /** int32 */
+	{
 		$libraries = new Library_Build($config, $arguments[3], $arguments[4] . '/dependencies', $options->llvm);
 		$session = $libraries->session($arguments[2], $arguments[4]);
 		if ($session->type_availability->library !== null) {
