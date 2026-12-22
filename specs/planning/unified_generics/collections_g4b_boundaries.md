@@ -113,3 +113,47 @@ provider calls already exist, but opening the synchronous-only gate needs
 agreement on applicable sources and lifetimes. Multiple simultaneous
 collection parameters are a separate question from independently owned
 generator locals.
+
+## Synchronous collection follow-up
+
+Standard vectors and hashes use authored records as storage. Their source
+operations remain subject to the [standard binding](../../authored_libraries.md#standard-collection-operations),
+[vector](../../vector_slice.md) and [hash](../../hash_slice.md) contracts.
+Both families exclude implicit truth tests. Prior to the preparation guard,
+both SDK backends evaluated an empty vector and hash as true, treating
+them like ordinary inline records. The regression checks cover negation,
+branching, logical operands, nullable payloads and all three published
+result protocols for string vectors. Count and emptiness remain separate
+from condition admission.
+
+### Position indexes
+
+Both of these expressions reproduce the provider gap with
+`$ids vector<int> = [3,5];` in a synchronous local scope.
+
+```php
+$hashed = index_positions($ids, index_strategy::hash);
+echo $hashed->find(3) ?? -1;
+```
+
+```php
+$direct = index_positions($ids, index_strategy::direct);
+echo $direct->find(3) ?? -1;
+```
+
+Ordinary C++ emission accepts both. LLVM explicitly rejects
+`lowered_position_index` and `lowered_position_lookup`. SDK preparation
+stops earlier because the applied vector does not implement
+`position_index_source`. The current C++ recipe requires the native vector
+cursor or typed contiguous data and the SDK does not publish that header.
+
+Reuse the integer key allowlist, source stability check in
+`position_index_type::verify_scope`, and the existing lowered index and
+lookup operations. A provider must prove a stable, aligned, contiguous
+view of live keys for the retained hash strategy. The direct strategy needs
+the input only through construction. Both require a scoped index lifetime
+in LLVM and SDK linkage. Keep duplicate-ID failures, direct budgets,
+position zero and the independent nullable result. Exercise the existing
+[production checks](../../../compiler/tests/position_index.py) for all
+published widths and both strategies when that support is available.
+No index admission or ABI changes were made here.

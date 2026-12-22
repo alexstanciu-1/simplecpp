@@ -1028,9 +1028,11 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->async_task() !== null;
 	}
 
-	/** An inline record is always present, independently of its fields. */
+	/** Ordinary inline records are present. Standard collections retain their source condition contract. */
 	public function prepare_condition(ast_expression $value): void
 	{
+		if ($this->application?->origin->standard_family !== null)
+			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported condition type: ' . $this->diagnostic_name());
 	}
 
 	/** Check ownership of every base and embedded field before publishing its task binding. */

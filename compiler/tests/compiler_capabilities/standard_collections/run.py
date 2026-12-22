@@ -295,6 +295,18 @@ def exercise(client, symbols, sanitized):
             ('[$x,$y]="abc";', 'requires an indexed collection'),
         ]:
             client.build('destructure-error', bad + ' return 0;', error=diagnostic)
+        # A standard collection has emptiness and count, even when its physical provider is a record.
+        for denied in [
+            '$v vector<int>=[]; if ($v) {echo 1;}',
+            '$h hash<int,string>=["key"=>0]; echo !$h;',
+            '$v ?vector<string>=["x"]; echo $v ? 1 : 0;',
+            '$h ?hash<string,string>=[]; echo false && $h;',
+            *[f'function make():{kind}<vector<string>>{{ $v vector<string>=[]; return $v; }} if(make()){{echo 1;}}'
+              for kind in ('result', 'result_or_false', 'result_or_bool')],
+        ]:
+            client.build('collection-truth', denied + ' return 0;', error='Unsupported condition type: (vector|hash)')
+        client.check('record-truth', 'struct Row {public int $x;} $r Row; $v vector<int>=[]; '
+                     'if ($r && empty($v)) {echo "ok";}', 'ok')
         fresh_edits(client)
         observation_edits(client, symbols)
         read = ('$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; $n=0; '
