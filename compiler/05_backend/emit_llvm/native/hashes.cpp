@@ -315,6 +315,13 @@ extern "C" void scpp_hash_string_vector_string_require_absent(const string_text_
 
 #include "../../native/application_hash_bindings.hpp"
 
+// These tables share lookup even when their storage and delivery bindings differ.
+SCPP_TABLE_HAS(hash_nested, nested_hash, int64_t)
+SCPP_TABLE_HAS(hash_string_vector, string_vector_hash, const scpp::string*)
+SCPP_TABLE_HAS(hash_string_vector_table, string_vector_table, const scpp::string*)
+SCPP_TABLE_HAS(hash_string_vector_string, string_text_vector_hash, const scpp::string*)
+SCPP_TABLE_HAS(hash_vector_string_string, scpp::hash_vector_string_string, const scpp::string*)
+
 SCPP_VALUE_TABLE(hash_string_sequence, string_sequence_hash, sequence, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_integer_sequence, integer_sequence_hash, sequence, int64_t, int64_t)
 SCPP_VALUE_TABLE(hash_nested_string, string_keyed_hash_table, scpp::hash_int64_string, scpp::string, const scpp::string*)

@@ -7,6 +7,9 @@ inline const scpp::string& hash_binding_key(const scpp::string* key) noexcept { 
 inline int64_t hash_binding_key(int64_t key) noexcept { return key; }
 }
 
+#define SCPP_TABLE_HAS(NAME, TYPE, INPUT) \
+    extern "C" int64_t scpp_##NAME##_has(const TYPE* table, INPUT key) { return table->has(scpp_ir::hash_binding_key(key)); }
+
 #define SCPP_VALUE_TABLE(NAME, TYPE, VALUE, KEY, INPUT) \
     static_assert(sizeof(TYPE) == sizeof(void*) && alignof(TYPE) == alignof(void*)); \
     extern "C" void scpp_##NAME##_init(void* dst) noexcept { new (dst) TYPE(); } \
@@ -20,7 +23,7 @@ inline int64_t hash_binding_key(int64_t key) noexcept { return key; }
     extern "C" VALUE* scpp_##NAME##_slot(TYPE* table, INPUT key) { return &table->checked_slot(scpp_ir::hash_binding_key(key)); } \
     extern "C" int64_t scpp_##NAME##_remove(TYPE* table, INPUT key) { return table->remove(scpp_ir::hash_binding_key(key)); } \
     extern "C" int64_t scpp_##NAME##_size(const TYPE* table) { return table->size(); } \
-    extern "C" int64_t scpp_##NAME##_has(const TYPE* table, INPUT key) { return table->has(scpp_ir::hash_binding_key(key)); } \
+    SCPP_TABLE_HAS(NAME, TYPE, INPUT) \
     extern "C" int64_t scpp_##NAME##_iteration_limit(const TYPE* table) { return table->iteration_limit(); } \
     extern "C" int64_t scpp_##NAME##_iteration_next(const TYPE* table, int64_t* pos, int64_t limit, KEY* key, VALUE* out) { return table->advance(*pos, limit, key, out); } \
     extern "C" int64_t scpp_##NAME##_iteration_value(const TYPE* table, int64_t* pos, int64_t limit, VALUE* out) { return table->advance(*pos, limit, static_cast<KEY*>(nullptr), out); } \

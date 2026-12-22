@@ -85,6 +85,13 @@ if 0 < key not in replaceKey(key) or key != 7:
     return 8
 if 0 < mark(2) not in mapping() or 3 < mark(1) in mapping():
     return 9
+grid: vector<vector<int>> = [[1]]
+rows: hash<vector<int>,string> = {"x":[1]}
+names: hash<vector<string>,string> = {"x":["a"]}
+groups: hash<hash<vector<int>,string>,string> = {"x":{"y":[1]}}
+codes: hash<hash<int,int>,int> = {1:{2:3}}
+if 1 not in grid[0] or "x" not in rows or "x" not in names or "x" not in groups or 1 not in codes:
+    return 10
 return 0
 """
 HELPERS = """
@@ -137,7 +144,8 @@ def installed(client, sanitized):
         execute(out/'bin/program', expected)
         if sanitized:
             client.sanitize(out, paths, sanitized, expected)
-    original = generated(out)
+        if flavor == 'py':
+            original = generated(out)
     for flavor, src, error in INVALID:
         client.build(flavor, src, suffix=flavor, error=error)
     # Reprepare the unchanged Python caller against a different provider result.
