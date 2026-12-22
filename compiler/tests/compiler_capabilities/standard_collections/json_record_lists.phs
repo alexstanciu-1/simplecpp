@@ -1,0 +1,32 @@
+data struct Sample {
+    public int $n;
+    public string $text;
+}
+data struct Samples {
+    public vector<Sample> $rows;
+    public vector<int> $ids;
+    public vector<string> $labels;
+}
+data struct Report { public Samples $data; }
+$source = '{"data":{"rows":[{"n":1,"text":"a"},{"n":2,"text":"b"},{"n":3,"text":"c"},{"n":4,"text":"d"}],"ids":[11,12,13,14],"labels":["","a long string beyond inline capacity","A\u0000B"]}}';
+$report Report = json_decode_as<Report>($source);
+$wire string = json_encode($report);
+if ($wire !== $source) { return 61; }
+$old = $report;
+$empty Report = json_decode_as<Report>('{"data":{"rows":[],"ids":[],"labels":[]}}');
+$report = $empty;
+$again string = json_encode($old);
+if ($again !== $source) { return 62; }
+$blank string = json_encode($report);
+if ($blank !== '{"data":{"rows":[],"ids":[],"labels":[]}}') { return 63; }
+if (cli_argc() === 1) {
+    take($old, $failure, $valid) = json_decode_as<Report>('{"data":{"rows":[{"n":1,"text":"long payload beyond inline capacity"},{"n":false}]}}');
+    if ($valid || !$failure) { return 64; }
+    $after string = json_encode($old);
+    if ($after !== $source) { return 65; }
+}
+data struct Point { public int $x; }
+data class Plot { public vector<Point> $points; }
+$plot Plot = json_decode_as<Plot>('{"points":[{"x":8}]}');
+$plot_text string = json_encode($plot);
+if ($plot_text !== '{"points":[{"x":8}]}') { return 66; }

@@ -212,7 +212,7 @@ trait Lowered_Runtime_Calls
 	{
 		if ($fn instanceof record_encode_function) {
 			$destination ??= $this->native_value_slot('result_string');
-			return $this->structural_export($site->arguments[0], $destination, $fn->symbol, $fn->header);
+			return $this->structural_export($site->arguments[0], $destination, $fn->symbol, $fn->header, $fn->lists);
 		}
 		if ($fn instanceof result_error_function && $site instanceof ast_call_expression) {
 			return $this->checked_result_error($site->receiver, $destination);

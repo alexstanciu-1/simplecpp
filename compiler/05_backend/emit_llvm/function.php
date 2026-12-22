@@ -639,6 +639,10 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_json_record_decode) {
+				foreach (Llvm_Native_Record_Layout::decoder_elements($step) as $element => $label) {
+					$this->external_elements['@' . $label] = true;
+					$this->record_elements($element, 'null', '@' . $label);
+				}
 				$symbol = $step->symbol();
 				$this->runtime_calls[$symbol] ??= $step;
 				$args = array_map(static fn(scalar_place $place): string => 'ptr ' . self::operand($place),

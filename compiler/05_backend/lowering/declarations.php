@@ -204,6 +204,12 @@ final class lowered_layout
 		return $members ? "scpp_ir::owned_record_element<$this->name, " . implode(', ', $members) . '>' : null;
 	}
 
+	/** Native providers own element lifetime for these sequences. */
+	public function uses_native_sequence_policy(): bool
+	{
+		return $this->optional_payload !== null || $this->stored_value !== null || $this->native_sequence_element() !== null;
+	}
+
 	/** Select a native sequence policy only when the complete member layout is known. */
 	public function native_sequence_element(): ?string
 	{

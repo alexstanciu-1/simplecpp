@@ -3835,9 +3835,9 @@ final class Preparation
 
 	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor): runtime_function
 	{
-		$records = [];
-		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records, json: true);
-		return new record_decode_function($node->definition, $contract, $cursor, $records);
+		$records = $lists = [];
+		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records, json: true, lists: $lists);
+		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists);
 	}
 
 	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
@@ -3951,45 +3951,65 @@ final class Preparation
 		}
 	}
 
+	/** Structural codecs visit a list's selected element, never its private record schema.
+	 * @param array<string,ast_instance_field> $lists */
+	private static function structural_leaf(type_definition $type, ast_node $site, string $context, array &$lists): type_definition
+	{
+		$availability = $site->root()->type_availability;
+		if ($availability->allows_structural_input('runtime-json', $type)) {
+			return $type instanceof native_sequence_type ? $type->write_type() : $type;
+		}
+		if ($type instanceof record_type_definition && ($family = $type->application?->origin->standard_family)) {
+			$projection = $availability->collection_projections[$family] ?? [];
+			if (!isset($projection['keys']) && isset($projection['values'])) {
+				$field = $type->declaration->fields[$projection['values']];
+				$buffer = $field->type_def();
+				if ($buffer instanceof buffer_type_definition && !$buffer->inline && !$buffer->wide) {
+					$lists[$type->name] = $field;
+					return $buffer->element_type;
+				}
+			}
+		}
+		throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON sequence $context");
+	}
+
 	/** Resolve field encoders using the active module's published overloads. */
 	private function record_encoder(json_encoder_overloads $encoders, type_definition $input, ast_expression $site): ?runtime_function
 	{
 		$record = Resolved_Value::declared_record($input);
 		if ($record === null) return null;
 		if ($record->declaration->data_constructor === null || $record->constructor() !== null) return null;
-		$seen = [];
-		$this->check_encode_schema($record, $encoders->by_arity[1], $site, $seen, 'JSON');
+		$seen = $lists = [];
+		$this->check_encode_schema($record, $encoders->by_arity[1], $site, $seen, $lists);
 		$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner, dependency_use::record_json_encode->value);
 		$variants = $encoders->by_arity[1];
 		$published = reset($variants);
-		return new record_encode_function($record, $input, $published, $encoders);
+		return new record_encode_function($record, $input, $published, $encoders, $lists);
 	}
 
 	/** Check the declared fields of every reachable schema and subscribe the call to layout changes.
 	 * @param array<class-string<type_definition>,runtime_function> $leaves
-	 * @param bool[] $seen */
-	private function check_encode_schema(record_type_definition $record, array $leaves /** array<class-string<type_definition>,runtime_function> */, ast_expression $site, array &$seen /** array<string,bool> */, string $format): void
+	 * @param bool[] $seen
+	 * @param array<string,ast_instance_field> $lists */
+	private function check_encode_schema(record_type_definition $record, array $leaves /** array<class-string<type_definition>,runtime_function> */, ast_expression $site, array &$seen /** array<string,bool> */, array &$lists): void
 	{
 		if (isset($seen[$record->name])) return;
 		$seen[$record->name] = true;
 		$this->watch_encode_schema($record);
 		$availability = $site->root()->type_availability;
 		if (!$availability->allows_structural_input('runtime-json', $record)) {
-			throw new diagnostic($site->source(), $site->byte_start(), "No installed $format encoder for " . $record->diagnostic_name());
+			throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON encoder for " . $record->diagnostic_name());
 		}
 		foreach ($record->declaration->data_constructor->parameters as $field) {
 			$type = $field->type_def();
-			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
-			if (!$availability->allows_structural_input('runtime-json', $type)) {
-				throw new diagnostic($site->source(), $site->byte_start(), "No installed $format sequence encoder for $record->name::\$$field->short_name");
-			}
+			$leaf = self::structural_leaf($type, $site, "encoder for $record->name::\$$field->short_name", $lists);
 			if (isset($leaves[$leaf::class]) && $availability->allows_overload($leaves[$leaf::class], 1)) continue;
 			$nested = Resolved_Value::declared_record($leaf);
 			if ($nested !== null && $nested->declaration->data_constructor !== null && $nested->constructor() === null) {
-				$this->check_encode_schema($nested, $leaves, $site, $seen, $format);
+				$this->check_encode_schema($nested, $leaves, $site, $seen, $lists);
 				continue;
 			}
-			throw new diagnostic($site->source(), $site->byte_start(), 'No ' . $format . ' encoder for ' . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
+			throw new diagnostic($site->source(), $site->byte_start(), 'No JSON encoder for ' . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
 		}
 	}
 
@@ -5635,7 +5655,7 @@ final class Preparation
 
 	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records */
 	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
-		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false): void
+		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false, array &$lists /** array<string,ast_instance_field> */ = []): void
 	{
 		if (isset($records[$record->name])) return;
 		$records[$record->name] = $record;
@@ -5655,10 +5675,8 @@ final class Preparation
 		}
 		foreach ($node->data_constructor->parameters as $field) {
 			$type = $field->storage_type();
-			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
-			if ($json && !$site->root()->type_availability->allows_structural_input('runtime-json', $type)) {
-				throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON sequence decoder for $record->name::\$$field->short_name");
-			}
+			$leaf = $json ? self::structural_leaf($type, $site, "decoder for $record->name::\$$field->short_name", $lists)
+				: ($type instanceof native_sequence_type ? $type->write_type() : $type);
 			$nested = $leaf instanceof shared_record_type_definition && ($leaf->required || ($json && $type === $leaf))
 				? $leaf->payload : $leaf;
 			if ($nested instanceof record_type_definition) {
@@ -5668,7 +5686,7 @@ final class Preparation
 					}
 					$dependencies?->watch($symbols->entry($nested->declaration->symbol_key()), $owner, dependency_use::record_result->value);
 				}
-				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json);
+				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json, $lists);
 			}
 			elseif ($leaf->structural_reader() === null) {
 				throw new diagnostic($site->source(), $site->byte_start(), ($json ? 'No JSON decoder for ' : 'No structural decoder for ') . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');

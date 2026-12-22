@@ -732,7 +732,8 @@ final class Scalar_Llvm
 			if ($binding instanceof lowered_json_record_decode) {
 				require_once __DIR__ . '/../emit_cpp/unit.php';
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
-				$bodies .= (new Scalar_Cpp())->finish_json_adapter($binding);
+				if (Generic_Policy::compact_buffers()) $headers['compact_buffer'] ??= file_get_contents(__DIR__ . '/../native/compact_buffer.hpp');
+				$bodies .= (new Scalar_Cpp())->finish_json_adapter($binding, $headers);
 				continue;
 			}
 			if ($binding instanceof Llvm_Native_Optional_Hash) {
@@ -752,7 +753,8 @@ final class Scalar_Llvm
 				$headers[$binding->header()] ??= "#include <{$binding->header()}>\n";
 				$headers['structural_export'] ??= "#include <scpp/encoder.hpp>\n#include <scpp/string/type.hpp>\n";
 				$headers['sequence'] ??= file_get_contents(__DIR__ . '/../native/sequence.hpp');
-				$bodies .= $binding->adapter();
+				if (Generic_Policy::compact_buffers()) $headers['compact_buffer'] ??= file_get_contents(__DIR__ . '/../native/compact_buffer.hpp');
+				$bodies .= $binding->adapter($headers);
 				continue;
 			}
 			if ($binding instanceof Llvm_Stored_Value) {

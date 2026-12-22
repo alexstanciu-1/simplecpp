@@ -18,8 +18,7 @@ final class Llvm_Stored_Value
 	 */
 	public function declarations(array &$headers): void
 	{
-		foreach (Llvm_Native_Record_Layout::rows([$this->layout->name], $this->layouts) as $name => $row)
-			$headers["stored:$name"] ??= "namespace scpp_stored_types {\n$row}\n";
+		Llvm_Native_Record_Layout::publish($headers, [$this->layout->name], $this->layouts);
 	}
 
 	/** Emit the C ABI for initialization, copying and destruction of this native layout. */

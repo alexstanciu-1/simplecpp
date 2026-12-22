@@ -241,8 +241,11 @@ trait Lowered_Optional_Records
 					$owned_children[$input->payload->name] = true;
 					$owner_inputs[$type->name] = true;
 				} else {
-					$leaf = $input instanceof native_sequence_type ? $input->write_type() : $input;
-					if ($leaf instanceof record_type_definition) $inline_inputs[$leaf->name] = true;
+					$leaf = isset($binding->lists[$input->name]) ? $binding->lists[$input->name]->type_def()->element_type
+						: ($input instanceof native_sequence_type ? $input->write_type() : $input);
+					if (isset($binding->lists[$input->name]) && $leaf instanceof shared_record_type_definition) {
+						$owned_children[$leaf->payload->name] = true;
+					} elseif ($leaf instanceof record_type_definition) $inline_inputs[$leaf->name] = true;
 				}
 			}
 		}
@@ -250,7 +253,7 @@ trait Lowered_Optional_Records
 		foreach ($binding->schemas as $type) {
 			$stage = isset($owned_children[$type->name]) || ($type->declaration->kind === record_kind::class_type
 				&& ($type->base() !== null || isset($owner_inputs[$type->name])));
-			$schema = Record_Decode_Publication::publish($type, $this->declarations, $stage, source_json: true);
+			$schema = Record_Decode_Publication::publish($type, $this->declarations, $stage, source_json: true, lists: $binding->lists);
 			$schemas[$schema->layout->name] = $schema;
 			if (isset($owned_children[$type->name])) {
 				$factories[$schema->layout->name] = $this->decoded_owner_factory($type, $schema);
@@ -258,7 +261,7 @@ trait Lowered_Optional_Records
 			if ($stage && isset($inline_inputs[$type->name])) {
 				// An inline use needs the actual struct layout as well as the factory's inputs.
 				$stage = false;
-				$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true);
+				$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true, lists: $binding->lists);
 				$schemas[$schema->layout->name] = $schema;
 			}
 			if ($type === $binding->target) $root = $schema;

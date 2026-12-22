@@ -12,7 +12,8 @@ import tempfile
 from fields import clients, observe
 from run import FLAGS, ROOT, TARGETS, TESTS, execute, run
 
-BODY = (TESTS/'json_records.phs').read_text()
+BODY = (TESTS/'json_records.phs').read_text() + (TESTS/'json_record_lists.phs').read_text()
+OWNERS = (TESTS/'json_record_owners.phs').read_text()
 NATIVE = r'''
 data struct Group { public vector<string> $labels; public vector<int> $values; }
 data struct Boxed { public mixed $data; }
@@ -51,7 +52,7 @@ def production(trial, target):
 def installed(client, sanitized):
     modules = ('json',)
     client.build('disabled', BODY, error='runtime-json')
-    out, _, paths = client.build('codecs', BODY, modules=modules)
+    out, _, paths = client.build('codecs', BODY + OWNERS, modules=modules)
     assert client.pkg / 'modules/json/provider.a' in paths
     execute(out/'bin/program', '2|42|7')
     if sanitized:
@@ -59,12 +60,12 @@ def installed(client, sanitized):
         assert observe(probe, 'valid') == (0, b'2|42|7', b'')
         # dev002's libc++abi frees the malformed input's std::range_error through free.
         assert observe(probe, host_exception=True) == (0, b'2|42|7', b'')
-    _, report, _ = client.build('codecs', BODY, modules=modules)
+    _, report, _ = client.build('codecs', BODY + OWNERS, modules=modules)
     assert not report['rebuilt'] and not report['native'].get('linked'), report
     for label in ('codecs', 'fresh'):
-        out, _, _ = client.build(label, program(8), modules=modules)
+        out, _, _ = client.build(label, program(8) + OWNERS, modules=modules)
         execute(out/'bin/program', '2|42|8')
-    for field in ('mixed', 'dynamic', 'vector<int>', 'hash<int,int>'):
+    for field in ('mixed', 'dynamic', 'hash<int,int>', 'vector<vector<int>>'):
         row = 'data struct Row { public ' + field + ' $data; } '
         row += 'data struct Envelope { public Row $row; } '
         client.build('reject', row + 'function pack(Envelope $r):string { $s string=json_encode($r); return $s; }', modules=modules,

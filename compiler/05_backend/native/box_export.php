@@ -23,8 +23,10 @@ final class Native_Structural_Export
 					$input .= $field($owner, lowered_layout::BASE) . '.';
 					$owner = $base;
 				}
+				$input .= $field($owner, $member);
+				if ($shape->projection !== null) $input .= '.' . $field($shape->storage, $shape->projection);
 				$text .= '    out.field(' . self::literal($member) . '); '
-					. self::visit($shape, $input . $field($owner, $member)) . "\n";
+					. self::visit($shape, $input) . "\n";
 			}
 			$text .= "    out.end_object();\n}\n";
 		}

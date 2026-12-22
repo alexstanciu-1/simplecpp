@@ -28,7 +28,9 @@ final class lowered_structural_export implements lowered_operation
 	{
 		if ($this->shape->shape === encoding_shape::owner) return true;
 		foreach ($this->records as $record) {
-			foreach ($record->fields as $field) if ($field->shape === encoding_shape::owner) return true;
+			foreach ($record->fields as $field) {
+				if ($field->shape === encoding_shape::owner || $field->element?->shape === encoding_shape::owner) return true;
+			}
 		}
 		return false;
 	}
@@ -54,10 +56,10 @@ final readonly class lowered_dump implements lowered_operation
 }
 
 /** Storage and traversal selected from a prepared structural encoding capability. */
-final readonly class lowered_structural_shape
+final class lowered_structural_shape
 {
-	public function __construct(public encoding_shape $shape, public string $storage,
-		public ?self $element = null, public ?string $record = null, public bool $text_key = false)
+	public function __construct(public private(set) encoding_shape $shape, public private(set) string $storage,
+		public private(set) ?self $element = null, public private(set) ?string $record = null, public private(set) bool $text_key = false, public private(set) ?string $projection = null)
 	{
 	}
 }
@@ -74,11 +76,13 @@ final readonly class lowered_structural_record
 /** Freeze the diagnostic traversal contract with the operand and its actual lowered storage. */
 trait Lowered_Dumps
 {
-	/** Both native sinks consume the same borrowed source and ordered structural visitor. */
-	private function structural_export(ast_expression $source, scalar_place $out, string $encoder, string $header): lowered_structural_export
+	/** Both native sinks consume the same borrowed source and ordered structural visitor.
+	 * @param array<string,ast_instance_field> $lists
+	 */
+	private function structural_export(ast_expression $source, scalar_place $out, string $encoder, string $header, array $lists = []): lowered_structural_export
 	{
 		$records = $visited = [];
-		$shape = $this->structural_shape($source->type_def(), $source, $records, $visited);
+		$shape = $this->structural_shape($source->type_def(), $source, $records, $visited, $lists);
 		$bases = [];
 		foreach ($records as $name => $record) {
 			$layout = $this->function->layouts[$name];
@@ -148,9 +152,15 @@ trait Lowered_Dumps
 	/** Freeze recursive shapes by record identity, including cycles reached through owners.
 	 * @param array<string,lowered_structural_record> $records
 	 * @param array<string,bool> $visited
+	 * @param array<string,ast_instance_field> $lists
 	 */
-	private function structural_shape(type_definition $type, ast_expression $site, array &$records, array &$visited): lowered_structural_shape
+	private function structural_shape(type_definition $type, ast_expression $site, array &$records, array &$visited, array $lists = []): lowered_structural_shape
 	{
+		if ($field = $lists[$type->name] ?? null) {
+			$layout = $this->declarations->layout($type, $this->function, true);
+			$element = $this->structural_shape($field->type_def()->element_type, $site, $records, $visited, $lists);
+			return new lowered_structural_shape(encoding_shape::sequence, $layout->name, $element, projection: $field->short_name);
+		}
 		$shape = $type->structural_encoding() ?? Scalar_Lowering::unsupported($site);
 		if ($shape === encoding_shape::record || $shape === encoding_shape::owner) {
 			$payload = $shape === encoding_shape::owner ? $type->payload : $type;
@@ -159,7 +169,7 @@ trait Lowered_Dumps
 				$visited[$layout->name] = true;
 				$fields = [];
 				foreach ($payload->declaration->data_constructor->parameters as $field) {
-					$fields[$field->short_name] = $this->structural_shape($field->type_def(), $site, $records, $visited);
+					$fields[$field->short_name] = $this->structural_shape($field->type_def(), $site, $records, $visited, $lists);
 				}
 				$records[$layout->name] = new lowered_structural_record($payload->name, $fields);
 			}
@@ -170,10 +180,10 @@ trait Lowered_Dumps
 				? Lowered_Declarations::optional_record_name($type) : $this->carrier_name($type);
 			$storage ??= $type instanceof type_nullable_string ? 'nullable_string'
 				: ($type instanceof type_nullable_vector_string ? 'nullable_vector_string' : Scalar_Lowering::unsupported($site));
-			return new lowered_structural_shape(encoding_shape::optional, $storage, $this->structural_shape($type->payload_type, $site, $records, $visited));
+			return new lowered_structural_shape(encoding_shape::optional, $storage, $this->structural_shape($type->payload_type, $site, $records, $visited, $lists));
 		}
 		if ($shape === encoding_shape::sequence || $shape === encoding_shape::mapping) {
-			$element = $this->structural_shape($type->write_type(), $site, $records, $visited);
+			$element = $this->structural_shape($type->write_type(), $site, $records, $visited, $lists);
 			if ($shape === encoding_shape::sequence) {
 				$storage = match ($type) {
 					type_vector_int64::instance() => 'vector', type_vector_string::instance() => 'vector_string',

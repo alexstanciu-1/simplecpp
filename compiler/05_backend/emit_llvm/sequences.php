@@ -308,10 +308,12 @@ trait Llvm_Sequences
 		return "  %$word.layout = load ptr, ptr $slot\n  %$word = load i64, ptr %$word.layout\n";
 	}
 
+	/** @var array<string,bool> Plain descriptors also referenced by native adapters. */
+	private array $external_elements = [];
+
 	private function uses_native_sequence_policy(string $type): bool
 	{
-		$layout = $this->layouts[$type] ?? null;
-		return $layout !== null && ($layout->optional_payload !== null || $layout->stored_value !== null || $layout->native_sequence_element() !== null);
+		return ($this->layouts[$type] ?? null)?->uses_native_sequence_policy() ?? false;
 	}
 
 	/** Request one adapter per layout and publish the authored cleanup entry it calls. */
@@ -473,7 +475,8 @@ IR;
 		$ir_type = self::sequence_ir_type($type);
 		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
 		$alignment = "ptrtoint (ptr getelementptr ({ i8, $ir_type }, ptr null, i32 0, i32 1) to i64)";
-		$this->scalar_helpers[$layout] = "$layout = linkonce_odr constant { i64, i64, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null }\n";
+		$linkage = isset($this->external_elements[$layout]) ? 'weak_odr' : 'linkonce_odr';
+		$this->scalar_helpers[$layout] = "$layout = $linkage constant { i64, i64, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null }\n";
 		return $layout;
 	}
 

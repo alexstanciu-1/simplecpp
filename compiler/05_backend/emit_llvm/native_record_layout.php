@@ -17,6 +17,34 @@ final class Llvm_Native_Record_Layout
 		return implode('', self::rows($names, $layouts));
 	}
 
+	/** Publish one physical record type across the native adapters in a module.
+	 * Sequence replacement checks descriptor identity, including the C++ element type.
+	 * @param array<string,string> $headers
+	 * @param list<string> $names
+	 * @param array<string,lowered_layout> $layouts
+	 */
+	public static function publish(array &$headers, array $names, array $layouts): void
+	{
+		foreach (self::rows($names, $layouts) as $name => $row)
+			$headers["stored:$name"] ??= "namespace scpp_stored_types {\n$row}\n";
+	}
+
+	/** Plain record vectors use the LLVM unit's layout constant, not a C++ template.
+	 * @return array<string,string> Element name to external layout symbol.
+	 */
+	public static function decoder_elements(lowered_json_record_decode $decode): array
+	{
+		$symbols = [];
+		foreach ($decode->schemas as $schema) {
+			foreach ($schema->fields as $field) {
+				$child = $field->record_element;
+				if ($field->projection !== null || $child === null) continue;
+				if (!$decode->schemas[$child]->layout->uses_native_sequence_policy()) $symbols[$child] = "elements_$child";
+			}
+		}
+		return $symbols;
+	}
+
 	/** Return children before parents for deduplication across retained source units.
 	 * @param list<string> $names
 	 * @param array<string,lowered_layout> $layouts
