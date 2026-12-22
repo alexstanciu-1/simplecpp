@@ -475,7 +475,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	}
 
 	/** A compact owner needs a complete element lifetime independent of its own address. */
-	private static function buffer_provider(type_definition $type): bool
+	public static function buffer_provider(type_definition $type): bool
 	{
 		if (self::collection($type) || $type instanceof native_module_value) return false;
 		if (self::buffer_record($type)) return true;

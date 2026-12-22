@@ -227,7 +227,8 @@ final class record_projection
 				if (!generic_call_binding::table_policy($type)) return false;
 			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::equality) {
 				if (!generic_call_binding::equality_provider($type)) return false;
-			} elseif (!generic_call_binding::element_provider($type) && !generic_call_binding::buffer_record($type)) return false;
+			} elseif (!generic_call_binding::element_provider($type) && !generic_call_binding::buffer_record($type)
+				&& !(isset($this->providers["layout$slot"]) && generic_call_binding::buffer_provider($type))) return false;
 		}
 		foreach ($this->vectors as $i => $slot) {
 			if (is_string($i) && str_contains($i, '/')) {
