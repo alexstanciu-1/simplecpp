@@ -9,7 +9,7 @@ function component(string $input): ?string {
         if ($i + 2 >= $len) { return null; }
         $hi = strpos("0123456789abcdef", strtolower(substr($input, $i + 1, 1)));
         $lo = strpos("0123456789abcdef", strtolower(substr($input, $i + 2, 1)));
-        if (!isset($hi) || !isset($lo)) { return null; }
+        if (!is_success($hi) || !is_success($lo)) { return null; }
         $high int = $hi;
         $low int = $lo;
         $out .= string_byte_from_int($high * 16 + $low);

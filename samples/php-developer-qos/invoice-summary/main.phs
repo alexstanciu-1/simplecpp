@@ -5,7 +5,7 @@ function amount_cents(string $text): ?int {
     for ($i = 0; $i < strlen($text); $i += 1) {
         $digit = substr($text, $i, 1);
         $match = strpos("0123456789", $digit);
-        if (!isset($match)) { return null; }
+        if (!is_success($match)) { return null; }
         $digit_value int = $match;
         $amount = $amount * 10 + $digit_value;
     }
@@ -15,7 +15,7 @@ $args = cli_args();
 if (count($args) !== 2) { echo "usage: invoice-summary FILE\n"; return 2; }
 $path string = $args[1];
 $file = file_get_contents($path);
-if (!isset($file)) { echo "unreadable\n"; return 1; }
+if (!is_success($file)) { echo "unreadable\n"; return 1; }
 $text string = $file;
 $accounts hash<int,string> = [];
 $invalid = 0;
