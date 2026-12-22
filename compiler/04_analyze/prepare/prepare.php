@@ -1227,6 +1227,7 @@ final class Preparation
 		$source_type = $statement->source_value->type_def();
 		if ($source->flavor === flavor::php && !$statement->value instanceof ast_writable_element
 			&& (($payload = Resolved_Value::implicit_nullable_payload($source_type)) instanceof native_sequence_type
+				|| ($payload && (Collection_Roles::mask($payload) & Generic_Capabilities::COLLECTION))
 				|| ($source_type instanceof nullable_owner_collection_type && $payload?->iteration() !== null)
 				|| ($payload instanceof hash_type_definition && !$payload instanceof application_collection_type && $payload instanceof iterable_type))) {
 			$statement->source_value->prepare_member_borrow();
@@ -4710,7 +4711,8 @@ final class Preparation
 			$receiver = $call->arguments[0];
 			$this->value($receiver, $initializing);
 			$type = $receiver->type_def();
-			if (Resolved_Value::implicit_nullable_payload($type) instanceof counted_collection_type) {
+			$payload = Resolved_Value::implicit_nullable_payload($type);
+			if ($payload instanceof counted_collection_type || ($payload && (Collection_Roles::mask($payload) & Generic_Capabilities::COLLECTION))) {
 				$receiver->prepare_member_borrow();
 				$type = $receiver->member_type();
 			}

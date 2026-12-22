@@ -39,5 +39,23 @@ try {
 $ints ?vector<int> = [2];
 $ints[0] += 3;
 if ($ints[0] !== 5) { return 6; }
+function read_once(int &$calls): ?vector<string> {
+    $calls++;
+    return ["aa", "bb"];
+}
+$calls int = 0;
+$seen int = 0;
+foreach (read_once($calls) as $i => $text) {
+    $seen += $i + 1;
+}
+if ($calls !== 1 || $seen !== 3 || count($v) !== 1 || empty($h)) { return 7; }
+foreach ($h as $k => $word) {
+    if ($k !== "key" || $word !== "another long string owning heap allocation") { return 8; }
+}
+$visits int = 0;
+foreach ($v as $text2) {
+    if ($text2 === "a long string owning heap allocation") { $visits++; }
+}
+if ($visits !== 1) { return 9; }
 echo "ok";
 return 0;

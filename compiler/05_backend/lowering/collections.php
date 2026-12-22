@@ -1222,9 +1222,16 @@ trait Lowered_Collections
 	private function bounded_collection_loop(ast_call_expression $limit, ?ast_node $loop, \Closure $visit, ?\Closure $after_source = null): void
 	{
 		$source = $limit->receiver;
-		$owner = $this->inline_receiver($source);
 		$key = spl_object_id($source);
-		$this->guarded_receivers[$key] = $owner;
+		if ($limit->receiver_access === record_access::checked_inline) {
+			// Retain the selected carrier, including call results and shared fields.
+			// Each method rechecks presence before projecting the live payload.
+			$slot = $source instanceof ast_field_expression
+				? $this->optional_record_parts($this->record_field_place($source, retain_shared: true))
+				: $this->optional_record_operand($source);
+			$this->guarded_receivers[$key] = $slot->storage;
+			$owner = $slot->payload;
+		} else $this->guarded_receivers[$key] = $owner = $this->inline_receiver($source);
 		if ($after_source) $after_source();
 		$extent = $this->value($limit);
 		$position = $this->function->place();

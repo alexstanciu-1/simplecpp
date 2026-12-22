@@ -169,6 +169,7 @@ trait Lowered_Optional_Records
 	/** Borrow a local or give a direct call an initialized result slot in the current scope. */
 	private function optional_record_operand(ast_expression $source, bool $outer = false): lowered_optional_record
 	{
+		if ($selected = $this->guarded_receivers[spl_object_id($source)] ?? null) return $this->optional_record_parts($selected);
 		$source = $this->awaited_operand($source);
 		if (!$outer && $source->checked_result !== null) return $this->optional_record_parts($this->checked_record_payload($source));
 		$storage = $source->checked_result ?? $source->type_def();
