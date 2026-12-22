@@ -26,7 +26,7 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 
 [Goal D audit](goal_d_audit.md) and [results](goal_d_results.md). See the [E and F audit](collections_ef_audit.md) and [integrated results](collections_ef_results.md) before the standard-name switch.
 
-[Goal G audit](collections_g_audit.md) and [G1 standard SDK results](collections_g1_results.md). The distribution switch remains gated on G2–G4.
+[Goal G audit](collections_g_audit.md) and [G1 standard SDK results](collections_g1_results.md). The distribution switch remains gated on the G4 parity checks.
 
 [G2 ordinary surface audit](collections_g2_audit.md) and [G2 verification](collections_g2_results.md). [G2E eligibility and verification](collections_g2e_results.md) precedes [G3 writable storage and traversal](collections_g3_results.md).
 
@@ -35,6 +35,8 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 [G4.0 runtime feasibility](runtime_g40.md) compares six algorithm patterns and selective optimizer visibility.
 
 [G4.1 audit](runtime_g41_audit.md) and [results](runtime_g41_results.md) precede the G4.H provider comparison. Keep the existing distribution until the G4 switch gates pass.
+
+[G4.2 managed delivery](runtime_g42_results.md), [G4.3 traversal](runtime_g43_results.md), [G4.4 field construction](runtime_g44_results.md) and [G4.5 installed split and CSV](runtime_g45_results.md) qualify a first set of SDK operations. See the [post-G4.5 switch review](collections_g4_audit.md#switch-review-after-g45) for the remaining G4A–D gates. Treat [allocator spacing](#allocator-optimization-debt) and G4.H as independent follow-ups.
 
 ## Runtime implementation responsibilities
 
@@ -60,6 +62,21 @@ After G4.1, compare the authored implementation with a full descriptor-driven C+
 3. Verify aliased writes, exception safety, nested vector and map values, consumer-defined records, clean and incremental builds, archive compatibility and implementation counts. A changed layout requires a matched rebuild. Review before selecting a provider.
 
 Establish bootstrap, runtime preparation and loading, application compilation and lowering through working shared library calls. Exercise the same source behavior on both backends. Defer performance parity, probing strategy and sustained benchmarks until the vector and hash surfaces stabilize. Keep correctness, ownership and failure tests in the implementation loop.
+
+## Allocator optimization debt
+
+Open after [G4.5](runtime_g45_results.md) at `ccd4d8598`. Defer to allocator qualification. Preserve string layout, terminator and checked search. No production padding change.
+
+On dev002 (Ryzen 9 5950X, glibc 2.39), tracing the installed LLVM split showed a 4,095-byte copy with destination 4,112 bytes above the source. Its relative page offset was +16. With the length held fixed, independent libc memcpy took 984 ns at +16, 43 ns at +32 and 49 ns at +80. The corresponding memchr took 19 ns. The +16 slowdown reproduced at 4,000 and 4,200 bytes when the spacing was forced. This is consistent with 4 KiB aliasing. The exact CPU mechanism remains unconfirmed.
+
+| Disposable end-to-end probe | Original gap 4,112 B | Gap 4,176 B |
+|---|---:|---:|
+| Split, 4,095 B without a delimiter | 1,116 ns | 201 ns |
+| CSV, 4,096 B without a delimiter | 1,134 ns | 198 ns |
+
+Medians of three runs on core 6. The test allocation override requested 64 extra bytes for 4,096- and 4,097-byte allocations only. Changing just the first size improved split and left CSV slow. The two gaps have identical residues modulo 64. Track relative page offsets separately from absolute alignment.
+
+Compare allocator size classes and placement policies, including jemalloc if available. Sweep sizes around page multiples, vary live allocation order, and report latency distributions, requested bytes, usable bytes and peak memory. Recheck the separate C9–C11 batch-copy observation before assigning it the same cause. Keep size-specific workarounds out of the compiler and string implementation.
 
 ## Deferred string performance debt
 

@@ -110,8 +110,9 @@ and allocation paths.
 
 * Near 4 KiB, sparse input is much slower than adjacent lengths on both
   backends. Reserving one slot did not remove the spike. A separate copy
-  probe varied with allocation spacing. Isolate copying and address placement
-  before attributing the difference to search. No allocation policy changed.
+  probe varied with allocation spacing. The [allocator follow-up](runtime_roadmap.md#allocator-optimization-debt)
+  reproduced the effect with libc memcpy alone and changed the spacing in
+  an instrumented client. No allocation policy changed.
 * Small splits and some dense runs trail the narrower G4.4 fixture. Assess
   fixed call costs separately from field construction. Negative PHP limits
   require counting and the candidate loop can repeat comparisons for long

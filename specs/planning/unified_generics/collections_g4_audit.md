@@ -66,3 +66,79 @@ There are 66 distinct symbol spellings. Nine rows occur in both directional colu
 4. **G4D — distribution gate.** Compare clean and incremental builds across source and installed packages, invalidation and recovery, expected denials, runtime outputs, failures and sanitizers. Require zero native standard identities in application-visible graphs and zero concrete provider bodies in the shared workload. Compare the default suite against a fresh baseline. Switch the distribution atomically and retire unreachable recipes. Retain the baseline commit for comparison.
 
 Decide whether optional modules must all pass before changing the distribution. Recommendation is yes. A separately qualified core SDK is useful for early testing. No per-type fallback and no optimization work are required for that milestone.
+
+## Switch review after G4.5
+
+Reviewed at `ccd4d8598`. The entries above describe the original baseline.
+[G4.5](runtime_g45_results.md) qualifies installed split and single-record CSV.
+G4.0–G4.5 are feasibility and migration slices within the wider switch plan.
+
+### Replayed gaps
+
+Replayed the nine original SDK failures with the current compiler and
+collections profile against the ordinary route. The local model uses
+published record metadata and placeholder archives. This checks preparation,
+lowering and emission only. The separate G4.5 installed release and sanitizer
+tests supply native execution evidence for the migrated operations.
+
+* Four now emit in both backends. They are typed explode assignment and
+  function return, typed str_getcsv assignment and implode over explode.
+* Five still pass ordinary emission and fail SDK preparation. These are
+  http_build_query over hash<int,string>, nullable vector and hash literals,
+  an integer variadic parameter and a generator yielding during vector
+  traversal. See the original sample bodies above.
+* Two additional ordinary successes fail SDK preparation. These are
+  http_build_query over vector<string> and implode over hash<string,string>.
+  A vector<int> passed to implode fails on both paths. Preserve that denial.
+  Unpublished result<vector<int>> and result<hash<int,string>> declarations
+  also fail on both paths. Distinguish such cases from existing published
+  APIs returning a carrier around a collection.
+
+### Current direct boundary inventory
+
+The same local registry scan still classifies 77 distinct collection rows.
+The [SDK manifest](../../../runtime_next/string/collections.json) covers eight
+of those rows through six symbols. These are CLI arguments, three joins of
+string lists, three split policies and PHP str_getcsv. The remaining 69 rows
+break down as follows.
+
+| Direct signatures outside the SDK mapping | Rows |
+|---|---:|
+| http_build_query | 9 |
+| PHP implode over maps | 2 |
+| scandir and fs_scan with result carriers | 2 |
+| Process arguments | 3 |
+| Regex | 53 |
+
+Several rows share implementation and symbol names. The count excludes
+embedded fields, synthesized values, nested callback types and structural
+codecs. Repeat the inventory per profile before retirement.
+
+### Recommended order
+
+1. **Finish G4A with List and Map inputs.** Preparation currently constructs
+   [vector of string](../../../compiler/04_analyze/prepare/prepare.php#L3574)
+   for every selected collection operation. [Collection_IO](../../../compiler/04_analyze/prepare/collection_io.php)
+   also selects overloads by a concrete vector class. Resolve the published
+   signature in the active provider before selection, retaining exact ordered
+   arguments and parameter modes. Prove it with map implode and query building,
+   including denied argument combinations and stable iteration order.
+2. **G4B covers compiler-created values and lifetime.** Qualify inactive
+   storage, reset and rollback for nullable collections and published result
+   payloads. Route packs and unpacking through the selected provider. Recover
+   previously legal suspension and worker paths while preserving the existing
+   restrictions on writable borrows.
+3. **G4C covers package and module compatibility.** Prove a filesystem
+   result round trip through source and installed packages. Resolve link
+   dependencies and ABI facts across profiles, then cover process inputs,
+   retained fields, boxed and JSON conversion, callbacks and writable
+   outputs. Keep regex as a distinct checkpoint. Include modules that use
+   native storage without a direct registry row.
+4. **G4D gates distribution.** Demonstrate one standard identity throughout
+   source-visible graphs, compare reference and installed behavior on both
+   backends, recheck incremental recovery, sanitizers and the default suite.
+   Retire only unreachable publication recipes. Private native storage can
+   remain behind qualified interfaces. Review the default change separately.
+
+The allocator investigation and G4.H provider comparison are performance
+follow-ups. Neither is required to establish language parity.
