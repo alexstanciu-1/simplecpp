@@ -266,6 +266,12 @@ allocate, throw or introduce observable cleanup. A failed copy releases
 completed parts and leaves the source valid. Preparation checks the promise
 before any optimization can elide the operation.
 
+When independent value semantics are proven without materializing a private
+copy, the allocation solely for that copy and its possible allocation
+failure may disappear. Preserve authored copy and destruction effects,
+provider-defined semantic failures and observable ownership and lifetime
+changes. Copy permission alone does not establish this proof.
+
 - Ordinary scalars including null, strings and integer enum values copy by
   value. Fixed arrays retain their exact shape and destination restrictions.
 - Inline records derive the promise from their base and stored members.

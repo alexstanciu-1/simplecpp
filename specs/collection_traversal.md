@@ -396,6 +396,23 @@ live extent at each step. Dense deletion may shift later positions. Key-only
 traversal need not copy a value. Deliver requested bindings through ordinary
 typed initialization or assignment and clean up on every control-flow edge.
 
+### Private read-only delivery
+
+Ordinary by-value iteration retains independent value semantics and requires
+copy permission even when optimized. After preparing the body, the compiler
+may observe a checked initialized slot for one visit when the provider
+guarantees equivalent observation, the binding is fresh and identity typed,
+and no reachable effect can change or invalidate the observed value, expose
+its identity, consume it or retain the borrow. A const input alone does not
+exclude mutable aliases. The owner stays live through the last observation.
+End the borrow on all exits without destroying the slot. Preserve key
+delivery, bounds failures, evaluation order and the live extent checks.
+
+Unknown effects or insufficient evidence keep ordinary owned delivery.
+This proof grants no source reference, mutation or new admission. It is
+independent of writable traversal. An implementation-only allocation for
+an elided copy may disappear under the copy construction contract.
+
 Writable traversal requires a validated scoped projection and structural
 mutation exclusion for the whole loop. Bind the actual slot for each body.
 Completed writes are observable immediately through aliases and survive
