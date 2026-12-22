@@ -445,6 +445,14 @@ trait Lowered_Runtime_Calls
 			$args = [new lowered_runtime_argument('sequence_ref', $this->collection_prefix($slot->payload)),
 				new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
 		}
+		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::start_process, collection_abi::open_channel], true)) {
+			// The providers distinguish omitted trailing text from an explicitly empty string.
+			$args = array_pad($args, count($fn->parameters), new lowered_runtime_argument('omitted', 0));
+			if ($fn->abi === collection_abi::write_csv) {
+				array_unshift($args, new lowered_runtime_argument('payload_out', $this->function->field($destination, 'payload')));
+				$destination = $this->function->field($destination, 'present');
+			}
+		}
 		elseif ($fn->abi === collection_abi::query) {
 			$absent = new lowered_runtime_argument('omitted', 0);
 			$args = [

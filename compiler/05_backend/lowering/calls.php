@@ -80,8 +80,13 @@ trait Scalar_Calls
 			return;
 		}
 		if ($site->runtime_binding() instanceof Collection_IO) {
-			$this->scoped(fn() => $site->type_def() instanceof record_type_definition
-				? $this->record_source($site) : $this->string_operand($site));
+			$this->scoped(fn() => match (true) {
+				$site->type_def() instanceof record_type_definition => $this->record_source($site),
+				$site->type_def() instanceof runtime_handle_type => $this->native_snapshot($site->type_def(), $site, value_conversion::identity),
+				carrier_storage::of($site->type_def()) === carrier_storage::split => $this->carrier_operand($site),
+				$site->type_def() instanceof carrier_type_definition => $this->runtime_carrier_operand($site),
+				default => $this->string_operand($site),
+			});
 			return;
 		}
 		if ($site->runtime_binding() instanceof dump_function) {

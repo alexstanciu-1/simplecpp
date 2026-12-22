@@ -82,7 +82,7 @@ $contract = $report['interface'];
 require_once __DIR__ . '/modules.php';
 $bridges = [];
 require_once __DIR__ . '/generated_modules.php';
-$modules = $collections ? publish_modules($builder, $dir, $root, $bridges) + publish_generated_modules($builder, $dir, $root) : [];
+$modules = $collections ? publish_modules($builder, $dir, $root, $bridges) + publish_generated_modules($builder, $dir, $root, $bridges) : [];
 Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest($modules), JSON_THROW_ON_ERROR));
 $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'

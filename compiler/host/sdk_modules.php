@@ -67,11 +67,12 @@ final class Sdk_Modules
 		return array_values(array_unique($files));
 	}
 
-	/** A projected collection uses an output slot instead of the native provider header. */
+	/** Compact collection bridges do not expose a production collection header. */
 	public static function projected(string $key): bool
 	{
 		$fn = runtime_functions::resolve($key);
-		return $fn instanceof runtime_function && $fn->return_type_def()->result_protocol()?->payload_type instanceof vector_type_definition;
+		return $fn instanceof runtime_function && ($fn->return_type_def()->result_protocol()?->payload_type instanceof vector_type_definition
+			|| array_any($fn->parameters, static fn(type_definition $type): bool => $type instanceof vector_type_definition));
 	}
 
 	/** @param string[] $requires @return array<string,mixed> */

@@ -38,24 +38,24 @@ trait Cpp_Native_Abi
 		$types = ['void*'];
 		$args = [match ($step->result->type) {
 			'sequence' => "static_cast<scpp_ir::buffer_header*>(&($out))",
-			'i64' => "&$out",
 			'string' => "storage_$out",
+			default => "&($out)",
 		}];
 		foreach ($step->arguments as $argument)
 		{
 			$value = $this->value($argument->value);
 			$types[] = match ($argument->kind) {
 				'int' => 'int64_t',
-				'sequence_ref', 'error_out', 'omitted_out' => 'void*',
+				'sequence_ref', 'error_out', 'payload_out', 'omitted_out' => 'void*',
 				default => 'const void*',
 			};
 			$args[] = match ($argument->kind) {
 				'int' => $value,
 				'omitted', 'omitted_out' => 'nullptr',
 				'sequence_ref' => "static_cast<scpp_ir::buffer_header*>(&($value))",
-				'error_out' => "&($value)",
+				'error_out', 'payload_out' => "&($value)",
 				'sequence' => "static_cast<const scpp_ir::buffer_header*>(&($value))",
-				'string', 'nullable_string' => "&($value)",
+				default => "&($value)",
 			};
 		}
 		if (in_array('int64_t', $types, true)) {

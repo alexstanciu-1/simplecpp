@@ -46,6 +46,15 @@ return 0;
 '''
 
 
+CSV = Path(__file__).with_name('write_csv.phs').read_text()
+CSV_BYTES = b"\"left;right\";a\0b\n\"a,b\",c\n'a;b';'it''s'\n'a''b';c\nq:r\r\ns:t\n"
+
+
+def check_csv(program):
+    result = subprocess.run([program], cwd=program.parent, env=ENV, capture_output=True)
+    assert (result.returncode, result.stdout, result.stderr) == (0, CSV_BYTES, b''), result
+
+
 def exchange(program):
     # The first response must be flushed while the input pipe is still open.
     with subprocess.Popen([program], cwd=program.parent, env=ENV, stdin=subprocess.PIPE,
@@ -90,7 +99,8 @@ def main():
     trial = Path(tempfile.mkdtemp(prefix='streams-', dir=work))
     print('Streams trial', trial, flush=True)
     for client, sanitized in clients(work, trial):
-        for label, source, check in [('exchange', EXCHANGE, exchange), ('file', FILE, lambda path: execute(path, 'ok'))]:
+        for label, source, check in [('exchange', EXCHANGE, exchange), ('file', FILE, lambda path: execute(path, 'ok')),
+                                     ('csv', CSV, check_csv)]:
             out, _, paths = client.build(label, source, modules=IO)
             assert client.pkg / 'modules/io/provider.a' in paths
             check(out/'bin/program')
@@ -101,6 +111,7 @@ def main():
         for source, expected in [
             ('$in=io_stdin();$alias=$in;$ok=fclose($alias);$bad=fread($in,2);', 'stream is closed'),
             ('$bad=fopen("missing","x");', 'unsupported stream mode'),
+            ('$out=io_stdout();fputcsv($out,["a"],",","q","xx");', 'CSV escape must be empty or one byte'),
         ]:
             out, _, _ = client.build('errors', source, modules=IO)
             execute(out/'bin/program', expected, failure=True)

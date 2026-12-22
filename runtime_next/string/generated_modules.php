@@ -8,7 +8,7 @@ require_once __DIR__ . '/resources.php';
  * compiles an aggregate translation unit against incompatible value or carrier layouts.
  * @return array<string,array>
  */
-function publish_generated_modules(Library_Build $builder, string $dir, string $root): array
+function publish_generated_modules(Library_Build $builder, string $dir, string $root, array &$native): array
 {
     [$plan, $metadata] = sdk_runtime_plan($root);
     $modules = [];
@@ -48,6 +48,8 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
             'standard_input', 'standard_output', 'standard_error', 'error', 'open', 'tell', 'write',
             'read', 'read_line', 'seek', 'rewind', 'flush', 'eof', 'close',
         ]);
+        $native['php:func:fputcsv'] = 'scpp_write_csv';
+        $keys[] = 'php:func:fputcsv';
         foreach (['SEEK_SET', 'SEEK_CUR', 'SEEK_END'] as $name) {
             $keys[] = "constant:const:$name";
             $keys[] = "constant:general:const:$name";
@@ -56,6 +58,7 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
 #include "boot.hpp"
 #include "io_provider.hpp"
 #include <io/streams.inc>
+#include "csv_writer.inc"
 #include <io/unix_socket.hpp>
 #include "io_values.hpp"
 CPP;

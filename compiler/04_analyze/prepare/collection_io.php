@@ -10,6 +10,9 @@ enum collection_abi
 	case join;
 	case query;
 	case scan;
+	case write_csv;
+	case start_process;
+	case open_channel;
 	case split_php;
 	case split_cpp;
 	case split_js;
@@ -38,6 +41,19 @@ enum collection_abi
 		if ($result->result_protocol()?->payload_type === $vector && $params === [$text] && $fn->required_parameters === 1
 			&& in_array($result->family, ['result', 'result_or_false'], true)) {
 			return self::scan;
+		}
+		// Native resources borrow a read-only list and keep their original result protocol.
+		if (($params[1] ?? null) === $vector && $fn->is_const_reference(1) && !$fn->is_reference(1)) {
+			$integer = type_int64::instance();
+			if ($fn->required_module === 'runtime-io' && $source instanceof runtime_handle_type
+				&& array_slice($params, 2) === [$text, $text, $text, $text] && $fn->required_parameters === 2
+				&& $result === type_result_or_false_int64::instance()) return self::write_csv;
+			if ($fn->required_module === 'runtime-process' && $source === $text) {
+				if ($params === [$text, $vector, $text] && $fn->required_parameters === 3
+					&& $result instanceof runtime_handle_type) return self::open_channel;
+				if ($params === [$text, $vector, $text, $integer, $text] && $fn->required_parameters === 4
+					&& $result->result_protocol()?->payload_type instanceof runtime_handle_type) return self::start_process;
+			}
 		}
 		if ($result === $vector)
 		{
@@ -79,7 +95,7 @@ final class Collection_IO extends runtime_function
 			}
 		}
 		$result = $binding->return_type_def();
-		if ($result->result_protocol() !== null) $result = aggregate_result_type_definition::of($result->family, $record);
+		if ($result->result_protocol()?->payload_type instanceof vector_type_definition) $result = aggregate_result_type_definition::of($result->family, $record);
 		elseif ($result instanceof vector_type_definition || $result instanceof hash_type_definition) $result = $record;
 		parent::__construct($binding->name(), $params, $result,
 			$symbol, '', $binding->adapter_flavor, $binding->required_parameters,
