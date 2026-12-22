@@ -2,6 +2,10 @@
 #define SCPP_IR_SEQUENCE_HPP
 #if __has_include(<scpp/detail/buffer_boot.hpp>)
 #include <scpp/detail/buffer_boot.hpp>
+#if __has_include(<scpp/owner_access.hpp>)
+#include <scpp/owner_access.hpp>
+#endif
+namespace scpp_ir {
 #else
 #include <scpp/detail/vector_application_storage.hpp>
 #include <scpp/vectors.hpp>
@@ -33,6 +37,8 @@ using optional_sequence = std::optional<sequence>;
 using sequence_layout = scpp::detail::element_layout;
 using sequence_drop = void (*)(const void*) noexcept;
 
+#endif
+#if __has_include(<scpp/owner_access.hpp>)
 // Each occupied slot holds one reference. Relocation transfers it without changing its count.
 using sequence_owner = scpp::application_control*;
 template<auto Retain, auto Release> inline constexpr sequence_layout handle_elements{
@@ -65,6 +71,8 @@ template<auto Retain, auto Release> inline constexpr sequence_layout handle_elem
 inline constexpr auto& shared_elements = handle_elements<&scpp::application_control::retain_strong, &scpp::application_control::release_strong>;
 inline constexpr auto& weak_elements = handle_elements<&scpp::application_control::retain_weak, &scpp::application_control::release_weak>;
 
+#endif
+#if !__has_include(<scpp/detail/buffer_boot.hpp>)
 // A managed element owns one count for every raw handle member in its record.
 template<auto Member, bool Weak>
 struct record_owner_member {
@@ -173,6 +181,6 @@ template<class T> inline void append_sequence(sequence& dst, T value) {
 template<class T> inline void set_sequence(sequence& dst, scpp::int64 index, T value) {
     *reinterpret_cast<T*>(dst.slot(index, sizeof(T))) = static_cast<T&&>(value);
 }
-}
 #endif
+}
 #endif

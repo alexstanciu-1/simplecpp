@@ -3364,6 +3364,14 @@ final class Preparation
 	private function runtime_call(ast_call_expression $call, published_runtime_call $runtime, ?ast_expression $prepared = null): void
 	{
 		if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
+		if ($call->root()->type_availability->standard_collections) {
+			require_once __DIR__ . '/collection_io.php';
+			if (Collection_IO::supports($runtime)) {
+				$vector = Type_Resolution::standard_collection('vector', type_string::instance(), null, $call,
+					$this->symbols, $this->owner, $this->dependencies);
+				$runtime = Collection_IO::bind($runtime, $vector);
+			}
+		}
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
 		if ($runtime instanceof runtime_function && $runtime->retained_slot_types !== []) {
 			if ($this->enclosing_lambda !== null || $this->owner->parent->is_async || generator_type_definition::produces($this->owner->parent)) {
@@ -4147,6 +4155,13 @@ final class Preparation
 					if ($symbol !== null) $this->dependencies?->watch($symbol, $this->owner,
 						$call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0);
 					$method = $symbol?->declaration();
+					if ($method === null && !$static && $record instanceof record_type_definition && $call->source()->flavor === flavor::js
+						&& $name === 'join' && $call->member_separator === token_kind::dot
+						&& ($binding = runtime_functions::resolve('js:vector<string>:join')) instanceof runtime_function
+						&& $record === Type_Resolution::standard_collection('vector', type_string::instance(), null, $call, $this->symbols, $this->owner, $this->dependencies)) {
+						$this->runtime_call($call, $binding, $receiver);
+						return;
+					}
 					if ($method === null && !$static && $record instanceof record_type_definition && $record->exception_descendant()) {
 						$binding = type_registry::exception()->runtime_method($name);
 						if ($binding !== null) {
@@ -4441,10 +4456,12 @@ final class Preparation
 			$prepared = $call->arguments[0];
 			$this->value($prepared, $initializing);
 			$vector = $prepared->type_def();
-			if (!$vector instanceof vector_type_definition) {
-				throw new diagnostic($prepared->source(), $prepared->byte_start(), 'Generic function requires a typed vector');
+			$element = $vector instanceof vector_type_definition ? $vector->element_type : null;
+			if ($vector instanceof record_type_definition && ($family_name = $call->root()->type_availability->standard_collections['vector'] ?? null)
+				&& $vector->application?->origin->name() === $family_name) {
+				$element = $vector->application->arguments[0];
 			}
-			$element = $vector->element_type;
+			if ($element === null) throw new diagnostic($prepared->source(), $prepared->byte_start(), 'Generic function requires a typed vector');
 			if ($written !== [] && Type_Resolution::named($written[0], $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies) !== $element) {
 				throw new diagnostic($written[0]->source(), $written[0]->byte_start(), 'Explicit type argument must match vector element type ' . $element->name);
 			}
