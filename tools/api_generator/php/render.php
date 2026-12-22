@@ -131,6 +131,21 @@ function scalarProviderIncludes(array $plan): string {
     return implode('', array_map(__NAMESPACE__ . '\\includeHeader', scalarProviderHeaders($plan)));
 }
 
+/** Standalone cursor algorithms shared by the runtime and installed SDK. */
+function collectionAlgorithms(array $plan): array {
+    $files = [];
+    if (array_intersect(['array_filter', 'collection_filter', 'sequence_filter', 'keyed_filter'], $plan['collection_transforms'] ?? [])) {
+        $files['scpp/collection_filter.hpp'] = BANNER . template('collections/filter_entries');
+    }
+    if (array_intersect(['array_map', 'collection_map', 'sequence_map', 'keyed_map'], $plan['collection_transforms'] ?? [])) {
+        $files['scpp/collection_map.hpp'] = BANNER . template('collections/map_entries');
+    }
+    if (in_array('in_array', $plan['collection_transforms'] ?? [], true)) {
+        $files['scpp/collection_scan.hpp'] = BANNER . template('collections/value_scan');
+    }
+    return $files;
+}
+
 function render(array $plan): array {
     $valueErrors = array_intersect(STRING_VALUE_ERROR_IMPLEMENTATIONS, array_column($plan['string_functions'] ?? [], 'implementation'));
     $groups = [];
@@ -272,15 +287,7 @@ function render(array $plan): array {
         $files['public/scpp/mt_segment.hpp'] = BANNER . template('collections/mt_segment');
         $files['public/scpp/mt_segments.hpp'] = BANNER . template('collections/mt_segments');
     }
-    if (array_intersect(['array_filter', 'collection_filter', 'sequence_filter', 'keyed_filter'], $plan['collection_transforms'] ?? [])) {
-        $files['public/scpp/collection_filter.hpp'] = BANNER . template('collections/filter_entries');
-    }
-    if (array_intersect(['array_map', 'collection_map', 'sequence_map', 'keyed_map'], $plan['collection_transforms'] ?? [])) {
-        $files['public/scpp/collection_map.hpp'] = BANNER . template('collections/map_entries');
-    }
-    if (in_array('in_array', $plan['collection_transforms'] ?? [], true)) {
-        $files['public/scpp/collection_scan.hpp'] = BANNER . template('collections/value_scan');
-    }
+    foreach (collectionAlgorithms($plan) as $path => $content) $files["public/$path"] = $content;
     $files['public/scpp/fixed_array.hpp'] = BANNER . template('collections/fixed_array_index');
     $files['public/scpp/owner_access.hpp'] = BANNER . template('ownership/application_control');
     if (isset($plan['exception']) || isset($plan['error'])) {

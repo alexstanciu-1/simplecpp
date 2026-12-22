@@ -40,27 +40,31 @@ final class Installed_Sdk
 			'lifetime'=>'activate-on-success-drop-once-v1', 'operations'=>$operations];
 	}
 
-	/** @param array<string,array> $modules @return list<string> */
-	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = [], bool $text = false, bool $tasks = false, bool $cli = false, bool $fixed = false, bool $positions = false, bool $encoder = false, bool $boxed = false): array
+	/** Reconstruct each complete, ordered group from its anchor file. Only known groups may contribute paths.
+	 * @param array<string,array> $modules @param array<string,bool|string> $selected @return list<string> */
+	public static function files(bool $collections, array $modules, array $selected): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
 		foreach (self::HEADERS as $name) $files[] = 'scpp/' . $name;
 		if ($collections) array_push($files, 'scpp/owner_access.hpp', 'scpp/carriers.hpp', 'scpp/exception.hpp');
-		if ($collections && $views) array_push($files, 'scpp/str/checked_byte_view.hpp', 'scpp/str/string_byte_slice.hpp');
-		if ($collections && $text) array_push($files, 'scpp/carriers/result_or_false_int64.hpp', ...Sdk_Text::HEADERS);
-		if ($collections && $tasks) foreach (self::TASK_HEADERS as $name) $files[] = 'scpp/' . $name;
-		if ($cli) $files[] = 'scpp/cli/argument_count.hpp';
-		if ($cli && $collections) $files[] = 'scpp/cli/environment.hpp';
-		if ($collections && $fixed) $files[] = 'scpp/fixed_array.hpp';
-		if ($collections && $positions) array_push($files, 'scpp/position_index.hpp', 'scpp/detail/concrete_index.hpp', 'scpp/detail/trivial_append_cursor.hpp');
-		if ($optimization) $files[] = 'optimization.json';
-		array_push($files, ...Sdk_Modules::files($modules));
-		if ($encoder && !in_array('scpp/encoder.hpp', $files, true)) $files[] = 'scpp/encoder.hpp';
-		if ($boxed && $collections) foreach ([...Sdk_Text::BOXED_HEADERS, ...Sdk_Text::COLLECTION_ALGORITHMS] as $header) {
-			if (!in_array($header, $files, true)) $files[] = $header;
+		if ($collections && isset($selected['scpp/str/checked_byte_view.hpp'])) array_push($files, 'scpp/str/checked_byte_view.hpp', 'scpp/str/string_byte_slice.hpp');
+		if ($collections && isset($selected['scpp/php/string.hpp'])) array_push($files, 'scpp/carriers/result_or_false_int64.hpp', ...Sdk_Text::HEADERS);
+		if ($collections && isset($selected['scpp/async/frame.hpp'])) foreach (self::TASK_HEADERS as $name) $files[] = 'scpp/' . $name;
+		if (isset($selected['scpp/cli/argument_count.hpp'])) {
+			$files[] = 'scpp/cli/argument_count.hpp';
+			if ($collections) $files[] = 'scpp/cli/environment.hpp';
 		}
-		return $files;
+		if ($collections && isset($selected['scpp/fixed_array.hpp'])) $files[] = 'scpp/fixed_array.hpp';
+		if ($collections && isset($selected['scpp/position_index.hpp'])) array_push($files, 'scpp/position_index.hpp', 'scpp/detail/concrete_index.hpp', 'scpp/detail/trivial_append_cursor.hpp');
+		if (isset($selected['optimization.json'])) $files[] = 'optimization.json';
+		array_push($files, ...Sdk_Modules::files($modules));
+		if (isset($selected['scpp/encoder.hpp'])) $files[] = 'scpp/encoder.hpp';
+		if ($collections && isset($selected['scpp/boxed.hpp'])) array_push($files, ...Sdk_Text::BOXED_HEADERS);
+		if ($collections) foreach (Sdk_Text::COLLECTION_ALGORITHMS as $path) {
+			if (isset($selected[$path])) $files[] = $path;
+		}
+		return array_values(array_unique($files));
 	}
 
 	/** The caller supplies the pin independently of any mutable publication pointer. */
@@ -84,10 +88,7 @@ final class Installed_Sdk
 			|| ($api['contract'] ?? null) !== $contract || ($api['requires'] ?? null) !== []
 			|| ($api['functions'] ?? null) !== [] || ($api['module'] ?? null) !== 'runtime'
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
-			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']),
-				isset($api['files']['optimization.json']), isset($api['files']['scpp/str/checked_byte_view.hpp']), $modules,
-				isset($api['files']['scpp/php/string.hpp']), isset($api['files']['scpp/async/frame.hpp']), isset($api['files']['scpp/cli/argument_count.hpp']),
-				isset($api['files']['scpp/fixed_array.hpp']), isset($api['files']['scpp/position_index.hpp']), isset($api['files']["scpp/encoder.hpp"]), isset($api['files']['scpp/boxed.hpp']))) {
+			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']), $modules, $api['files'])) {
 			throw new \RuntimeException('Incompatible string SDK');
 		}
 		foreach ($api['files'] as $name => $hash) {

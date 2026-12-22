@@ -35,8 +35,14 @@ $config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=
 $builder = new Library_Build($config, $facts, $work, $mode === 'llvm');
 $session = (new Module_Loader())->load("$source/module.json");
 check($session->type_availability->library === 'sdktext', 'SDK module');
+$plan = $algorithms = [];
+if ($collections) {
+    require_once __DIR__ . '/boxed.php';
+    [$plan] = sdk_runtime_plan($root);
+    $algorithms = \Scpp\Api\collectionAlgorithms($plan);
+}
 $report = $builder->publish($session, $work, $output,
-    function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts, $collections) {
+    function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts, $collections, $algorithms) {
         bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode), $collections);
         $tasks = $collections && type_registry::HAS_ASYNC_FRAMES;
         $headers = $tasks ? [...Installed_Sdk::HEADERS, ...Installed_Sdk::TASK_HEADERS] : Installed_Sdk::HEADERS;
@@ -70,7 +76,7 @@ $report = $builder->publish($session, $work, $output,
             foreach (['checked_byte_view', 'string_byte_slice'] as $name) {
                 Library_Build::write("$dir/scpp/str/$name.hpp", file_get_contents(__DIR__ . "/$name.hpp"));
             }
-            require_once __DIR__ . '/boxed.php';
+            foreach ($algorithms as $path => $content) Library_Build::write("$dir/$path", $content);
             require_once __DIR__ . '/carriers.php';
             $objects += publish_value_carriers($dir, $root);
             if (type_registry::POSITION_INDEX_KEYS) {
@@ -120,9 +126,16 @@ $files = [];
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
-foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES, cli: true, fixed: true, positions: (bool)type_registry::POSITION_INDEX_KEYS,
-    encoder: $collections && isset(sdk_runtime_plan($root)[0]["structural_encoder"]),
-    boxed: $collections && sdk_boxed(sdk_runtime_plan($root)[0])) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+$selected = ['scpp/cli/argument_count.hpp'=>true];
+if ($collections) {
+    $selected += array_filter([
+        'optimization.json'=>(bool)$symbols, 'scpp/str/checked_byte_view.hpp'=>true, 'scpp/php/string.hpp'=>true,
+        'scpp/async/frame.hpp'=>type_registry::HAS_ASYNC_FRAMES, 'scpp/fixed_array.hpp'=>true,
+        'scpp/position_index.hpp'=>(bool)type_registry::POSITION_INDEX_KEYS,
+        'scpp/encoder.hpp'=>isset($plan['structural_encoder']), 'scpp/boxed.hpp'=>sdk_boxed($plan),
+    ]) + array_fill_keys(array_keys($algorithms), true);
+}
+foreach (Installed_Sdk::files($collections, $modules, $selected) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];

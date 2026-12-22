@@ -146,6 +146,23 @@ def verify_profile(client):
             probe.build('profile', 'echo 1;', modules=FS, error=diagnostic)
 
     profile = (client.pkg / 'interface.json').read_text()
+    for header in ['scpp/boxed_key.hpp', 'scpp/detail/concrete_index.hpp']:
+        api = json.loads(profile)
+        if header in api['files']:
+            del api['files'][header]
+            reject(api, 'Incompatible string SDK')
+    api = json.loads(profile)
+    if 'regex' in api['modules']:
+        native = api['collections']['native']
+        # The same arity and scalar operands can still write incompatible list and map layouts.
+        native['general:func:regex_match_named'] = native['general:func:regex_match']
+        reject(api, 'Incompatible collection ABI signature')
+        api = json.loads(profile)
+        native = api['collections']['native']
+        numbered = 'overload:3:vector<string>:php:func:preg_match'
+        named = 'overload:3:hash<string,string>:php:func:preg_match'
+        native[named] = native[numbered]
+        reject(api, 'Incompatible collection ABI signature')
     for change in ['mode', 'arity']:
         api = json.loads(profile)
         signature = api['modules']['filesystem']['general:func:fs_exists']

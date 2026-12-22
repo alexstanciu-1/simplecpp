@@ -188,7 +188,7 @@ final class Collection_IO extends runtime_function
 	public static function operations(array $native /** array<string,string> */): array /** array<string,string> */
 	{
 		$operations = [];
-		$signatures = [];
+		$signatures = $outputs = [];
 		foreach ($native as $key => $symbol)
 		{
 			$fn = is_string($key) && str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0]
@@ -214,10 +214,19 @@ final class Collection_IO extends runtime_function
 				$abi = collection_abi::signature($variant);
 				// Explicit row or column order becomes a flag before the native call.
 				if ($abi === collection_abi::capture_rows || $abi === collection_abi::capture_columns) $abi = collection_abi::capture_matrix;
-				if (($signatures[$symbol] ?? $abi) !== $abi || ($operations[$variant->symbol] ?? $symbol) !== $symbol) {
+				// Input descriptors can vary for a shared operation. Each writer constructs one exact
+				// output representation, including writable capture cells and keyed/nested rows.
+				$result = $variant->return_type_def();
+				$output = match ($abi) {
+					collection_abi::capture_row, collection_abi::capture_matrix => $variant->parameters[2],
+					default => $result->result_protocol()?->payload_type ?? $result,
+				};
+				if (($signatures[$symbol] ?? $abi) !== $abi || ($outputs[$symbol] ?? $output) !== $output
+					|| ($operations[$variant->symbol] ?? $symbol) !== $symbol) {
 					throw new \RuntimeException('Incompatible collection ABI signature');
 				}
 				$signatures[$symbol] = $abi;
+				$outputs[$symbol] = $output;
 				$operations[$variant->symbol] = $symbol;
 			}
 		}
