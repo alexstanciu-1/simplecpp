@@ -85,7 +85,8 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 		foreach ($this->parameters as $slot => $type) {
 			$inputs[] = [$type->name, $this->is_reference($slot), $this->is_const_reference($slot)];
 		}
-		return ['symbol'=>$this->symbol, 'header'=>$this->header, 'inputs'=>$inputs, 'result'=>$this->result->name];
+		return ['symbol'=>$this->symbol, 'header'=>$this->header, 'inputs'=>$inputs, 'result'=>$this->result->name,
+			'required'=>$this->required_parameters, 'full_arity_argument'=>$this->full_arity_argument];
 	}
 
 	public function is_reference(int $index /** uint32 */): bool

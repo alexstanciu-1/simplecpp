@@ -5,6 +5,7 @@
 The consumer sees only the installed files and compiler, without native source trees.
 """
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
@@ -68,7 +69,66 @@ return 0;
 '''
 
 
+def verify_profile(client):
+    """Use new pins so incompatible declarations reach validation beyond the file hashes."""
+    def reject(profile, diagnostic, manifest=None):
+        data = {} if manifest is None else {'filesystem.module.json': json.dumps(manifest, separators=(',', ':')).encode()}
+        for name, content in data.items():
+            profile['files'][name] = sha256(content).hexdigest()
+        data['interface.json'] = json.dumps(profile, separators=(',', ':')).encode()
+        with tempfile.TemporaryDirectory(dir=client.base) as root:
+            base = Path(root)
+            pkg = base / sha256(data['interface.json']).hexdigest()
+            shutil.copytree(client.pkg, pkg)
+            for name, content in data.items():
+                (pkg / name).write_bytes(content)
+            probe = Client(base, client.consumer, pkg, client.target)
+            probe.build('profile', 'echo 1;', modules=FS, error=diagnostic)
+
+    profile = (client.pkg / 'interface.json').read_text()
+    for change in ['mode', 'arity']:
+        api = json.loads(profile)
+        signature = api['modules']['filesystem']['general:func:fs_exists']
+        if change == 'mode':
+            signature['inputs'][0][2] = False
+        else:
+            signature['required'] = 0
+        reject(api, 'Incompatible SDK module profile')
+    api = json.loads(profile)
+    if 'numeric' in api['modules']:
+        api['modules']['numeric']['type:uint64']['value_bits'] = 32
+        reject(api, 'Incompatible SDK module profile')
+    for options, message in [({'path': '../../foreign'}, 'SDK dependency conflict'),
+                             ({'modules': ['missing']}, 'Missing SDK requirement')]:
+        manifest = json.loads((client.pkg / 'filesystem.module.json').read_text())
+        manifest['dependencies']['runtime'] = options
+        reject(json.loads(profile), message, manifest)
+
+
+def generated(out):
+    root = out / 'gen'
+    return {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.suffix in ('.cpp', '.ll', '.hpp')}
+
+
+def source_flavors(client):
+    """General module names use the same physical bindings in each frontend."""
+    for suffix in ('cpp', 'js', 'py'):
+        source = ('if fs_basename("abc/def") != "def":\n    return 1\nreturn 0\n' if suffix == 'py' else
+                  'if (fs_basename("abc/def") != "def") { return 1; } return 0;')
+        label = 'flavor-' + suffix
+        for program in [source, source.replace('abc/', 'edited/'), None, source]:
+            if program is None:
+                client.build(label, source, suffix=suffix, error='requires module runtime-filesystem')
+                continue
+            out, _, _ = client.build(label, program, modules=FS, suffix=suffix)
+            execute(out / 'bin/program', '')
+        fresh, _, _ = client.build(label + '-fresh', source, modules=FS, suffix=suffix)
+        assert generated(fresh) and generated(fresh) == generated(out)
+
+
 def exercise(client, sanitized):
+    verify_profile(client)
+    source_flavors(client)
     archive = client.pkg / 'modules/filesystem/provider.a'
 
     def check(label, source=SOURCE, expected='def'):
@@ -88,10 +148,6 @@ def exercise(client, sanitized):
     client.build('module', changed, error='requires module runtime-filesystem')
     recovered, _, _ = check('module', changed, 'edited')
     fresh, _, _ = check('clean', changed, 'edited')
-
-    def generated(out):
-        root = out / 'gen'
-        return {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.suffix in ('.cpp', '.ll', '.hpp')}
 
     assert generated(fresh) and generated(fresh) == generated(recovered)
     for bad in ['echo file_get_contents("a");', 'echo fs_lock_empty();',
