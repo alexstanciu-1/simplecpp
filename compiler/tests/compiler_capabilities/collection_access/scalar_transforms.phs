@@ -1,0 +1,25 @@
+$xs vector<?int>=[null,0,42];
+$ys vector<?string>=[null,"","managed string requiring heap allocation"];
+$a=collection_filter($xs,fn(?int $x)=>isset($x));
+$b=sequence_filter($ys,function(?string $x):bool {
+    $present=isset($x);
+    $x="predicate's private copy of the value";
+    return $present;
+});
+if (count($a)!==2 || ($a[1]??0)!==42) {return 1;}
+if (count($b)!==2 || ($b[1]??"bad")!=="managed string requiring heap allocation") {return 2;}
+$seen=0;
+try {
+    $bad=sequence_filter($ys,function(?string $x) use (&$seen):bool {
+        $seen++;
+        if ($seen===3) {throw new Exception("stop");}
+        return true;
+    });
+    return 3;
+} catch(Exception $e) {
+    if ($seen!==3 || ($ys[2]??"bad")!=="managed string requiring heap allocation") {return 4;}
+}
+$rates vector<float64>=[-0.25,0.0,2.25];
+$flags vector<bool>=[false,true];
+if (!in_array(-0.25,$rates,true) || in_array(1.0,$rates) || !in_array(false,$flags)) {return 5;}
+echo "ok";

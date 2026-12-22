@@ -22,6 +22,14 @@ trait Lowered_Returns
 		return isset($layout->sequence_elements[$field]) ? $field : null;
 	}
 
+	/** Arrow expressions and explicit returns use the same prepared value transfer. */
+	private function return_direct_carrier(string $layout, ast_expression $source, int $conversion /** uint16 */): void
+	{
+		$value = $this->carrier_snapshot($layout, $source, $conversion);
+		$this->function->return_value = $value;
+		$this->function->return_kind = $value instanceof scalar_place ? scalar_return::result : scalar_return::integer;
+	}
+
 	/** Select the return slot and transfer the result through active cleanup scopes. */
 	private function return_value(ast_return_statement $statement): void
 	{
@@ -105,9 +113,7 @@ trait Lowered_Returns
 			return;
 		}
 		if (lowered_layout::direct_carrier($layout = $this->function->signature->output)) {
-			$value = $this->carrier_snapshot($layout, $statement->value, $statement->conversion());
-			$this->function->return_value = $value;
-			$this->function->return_kind = $value instanceof scalar_place ? scalar_return::result : scalar_return::integer;
+			$this->return_direct_carrier($layout, $statement->value, $statement->conversion());
 			return;
 		}
 		if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {

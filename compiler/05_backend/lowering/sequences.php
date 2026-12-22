@@ -814,7 +814,10 @@ trait Lowered_Sequences
 		$this->function->instructions[] = new lowered_branch('ne', $limit, 0, $start, $end);
 		$this->function->instructions[] = $start;
 		$this->scoped(function () use ($type, $source, $signature, $captures, $limit, $result) {
-			$item = $this->function->place($this->sequence_type($type));
+			$kind = $this->sequence_type($type);
+			// A by-value predicate may change its parameter. Keep the original visited value for insertion.
+			$snapshot = $kind === 'nullable_string' ? $this->native_value_slot($kind) : null;
+			$item = $snapshot ? $this->native_value_slot($kind) : $this->function->place($kind);
 			$this->publish_sequence_element($type, $source, 0, $item);
 			if (($drop = $this->function->destructors[$item->type] ?? null) !== null) {
 				$this->function->instructions[] = new lowered_cleanup_local($drop, $item);
@@ -829,7 +832,8 @@ trait Lowered_Sequences
 			$read = $this->label('read');
 			$done = $this->label('exhausted');
 			$this->function->instructions[] = $visit;
-			$accepted = $this->function->define(scalar_opcode::call, [$this->function->load($item), ...$captures], $signature);
+			if ($snapshot) $this->function->instructions[] = new lowered_nullable_string_write($snapshot, $item);
+			$accepted = $this->function->define(scalar_opcode::call, [$snapshot ?? $this->function->load($item), ...$captures], $signature);
 			$this->function->instructions[] = new lowered_branch('ne', $accepted, 0, $keep, $next);
 			$this->function->instructions[] = $keep;
 			$this->scoped(fn() => $this->sequence_op(sequence_action::append, $type, $result, $item));

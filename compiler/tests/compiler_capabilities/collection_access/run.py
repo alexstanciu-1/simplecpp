@@ -23,7 +23,13 @@ GROUPS = {
         'records': '4before9afterbeforenewfalsetrue48',
         'record_projections': 'KSMDSMDKTDCok',
     },
-    'transforms': {'transforms': '1231221305two5otherendother', 'arrays': 'SarraysR', 'nested_callbacks': 'ok'},
+    'transforms': {
+        'transforms': '1231221305two5otherendother',
+        'arrays': 'SarraysR',
+        'nested_callbacks': 'ok',
+        'nullable_callbacks': '01lastok',
+        'scalar_transforms': 'ok',
+    },
 }
 # Expected stdout records selector order, RHS effects and exceptional cleanup.
 PROBE = 'function unexpected():int {echo "unexpected"; return 1;} '

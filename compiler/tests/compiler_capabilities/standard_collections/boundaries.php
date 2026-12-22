@@ -15,7 +15,7 @@ $config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=
 	'sdk'=>['root'=>realpath($root),'sha256'=>trim(file_get_contents("$root/current"))]]);
 $builder = new Library_Build($config, "$config->sdk/native-layout/facts.json", $out, true);
 file_put_contents("$out/app/module.json", '{"name":"app","general_api":true,"sources":["main.phs"]}');
-$cases = [
+$cases = ($argv[3] ?? null) === '--builtins' ? require __DIR__ . '/builtins.php' : [
 	'A-h-local' => 'async function f():int{$h hash<int,string>=["k"=>2]; await async_sleep_ms(1);return $h["k"];} echo await f();',
 	'A-h-loop' => 'async function f():int{$h hash<int,string>=["k"=>2]; foreach($h as $k=>$x){await async_sleep_ms(1);echo $x;} return 2;} echo await f();',
 	'A-h-param' => 'async function f(hash<int,string> $v):int{await async_sleep_ms(1);return $v["k"];} $v hash<int,string> = ["k"=>2];echo await f($v);',

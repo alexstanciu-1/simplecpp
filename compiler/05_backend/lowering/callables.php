@@ -23,8 +23,10 @@ final class Lowered_Callables
 		$record_output = $closure && $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& $type->result->declaration->method('__destruct') === null;
 		$owner_output = Lowered_Declarations::signature_owner($type->result);
+		$carrier_output = $local_closure && $type->reference_origin === null && $type->result instanceof nullable_type_definition
+			? carrier_storage::direct_name($type->result) : null;
 		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::stored_native_handle($type->result);
-		if (!$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output
+		if ($carrier_output === null && !$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output
 			&& !Lowered_Declarations::word_value($type->result)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
 		$types = [];
@@ -34,6 +36,12 @@ final class Lowered_Callables
 			if ($type->variadic_slot === $i) {
 				if (($closure && !$local_closure) || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
 				$inputs[] = 'pack';
+				continue;
+			}
+			if ($local_closure && $type->input_mode($i) === passing_mode::value && $input instanceof nullable_type_definition
+				&& ($layout = carrier_storage::direct_name($input)) !== null) {
+				$types[$i] = $layout;
+				$inputs[] = lowered_layout::carrier_layout_name($layout) ? 'value' : 'snapshot';
 				continue;
 			}
 			if ($local_closure && $type->input_mode($i) === passing_mode::value && Lowered_Declarations::managed_record($input)
@@ -84,6 +92,7 @@ final class Lowered_Callables
 		}
 		$output = match (true) {
 			$type->reference_origin !== null => $types[$type->reference_origin] ?? 'i64',
+			$carrier_output !== null => $carrier_output,
 			$record_output => 'r_' . Lowered_Declarations::symbol($type->result->declaration->name()),
 			$boxed_output => $type->result->name,
 			$string_output => 'string',
@@ -426,6 +435,7 @@ trait Lowered_Closures
 	{
 		$this->function = new scalar_function($entry);
 		$result_type = $e->type_def()->signature->result;
+		if (lowered_layout::carrier_layout_name($entry->output)) $this->carrier_layout($entry->output);
 		if ($entry->return_origin === null && Lowered_Declarations::word_value($result_type)) $this->word_result = $result_type;
 		if ($entry->indirect_result() && self::stored_native_handle($result_type)) $this->native_return_storage = $result_type;
 		if ($result_type instanceof record_type_definition) {
@@ -441,6 +451,13 @@ trait Lowered_Closures
 		foreach (($env === null ? [...$e->parameters, ...$e->captures] : $e->parameters) as $i => $binding) {
 			if ($i === $entry->variadic) {
 				$this->locals[spl_object_id($binding)] = "p$i";
+			} elseif (lowered_layout::direct_carrier($kind = $entry->parameter_types[$i] ?? '')) {
+				if ($entry->inputs[$i] === 'snapshot') $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $kind);
+				else {
+					$this->carrier_layout($kind);
+					$this->locals[spl_object_id($binding)] = $this->function->place($kind);
+					$this->initialize($binding, "p$i");
+				}
 			} elseif ($binding->type_def() instanceof record_type_definition && $entry->inputs[$i] === 'snapshot') {
 				$layout = $this->declarations->layout($binding->type_def(), $this->function, true);
 				$this->locals[spl_object_id($binding)] = new scalar_place("p$i", $layout->name);
@@ -473,7 +490,10 @@ trait Lowered_Closures
 	/** Lower an arrow result through the active capture and pack lifetimes. */
 	private function closure_expression(ast_lambda_expression $e, scalar_signature $entry, type_definition $result_type): void
 	{
-		if ($entry->record_result) {
+		if (lowered_layout::direct_carrier($entry->output)) {
+			$this->scoped(fn() => $this->return_direct_carrier($entry->output, $e->body, $e->conversion));
+			$this->function->return_kind = scalar_return::unreachable;
+		} elseif ($entry->record_result) {
 			$this->scoped(function () use ($e, $entry) {
 				$this->initialize_record_value(new scalar_place('result', $entry->output), $e->body);
 				$this->function->return_kind = scalar_return::absent;
