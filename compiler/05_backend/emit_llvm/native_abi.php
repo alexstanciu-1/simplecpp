@@ -11,6 +11,7 @@ trait Llvm_Native_Abi
 		if (is_string($input)) return [$this->literal($input), (string)strlen($input)];
 		$this->uses_string_storage = true;
 		$this->scalar_helpers['string_data'] = "declare ptr @scpp_string_data(ptr) nounwind\n";
+		$this->provider_calls['scpp_string_size'] = true;
 		$owner = self::operand($input);
 		$text .= "  %$id = call ptr @scpp_string_data(ptr $owner)\n"
 			. "  %$id.length = call i64 @scpp_string_size(ptr $owner)\n";
@@ -22,6 +23,7 @@ trait Llvm_Native_Abi
 	{
 		$id = $flow->name('literal');
 		$this->uses_string_storage = true;
+		$this->provider_calls['scpp_string_size'] = true;
 		$owner = self::operand($step->owner);
 		$text = "  %$id.size = call i64 @scpp_string_size(ptr $owner)\n";
 		[$literal, $n] = $this->byte_span($step->bytes, $id, $text);

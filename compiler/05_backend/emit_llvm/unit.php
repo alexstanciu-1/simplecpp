@@ -59,6 +59,8 @@ final class Scalar_Llvm
 	private array $imports = [];
 	/** @var array<string,lowered_global> */
 	private array $storage = [];
+	/** @var array<string,true> Direct observations in this unit. */
+	public private(set) array $provider_calls = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(private readonly bool $cross_unit = false)
@@ -639,7 +641,7 @@ final class Scalar_Llvm
 	}
 
 	/** Assemble declarations and definitions for this source unit. */
-	public function finish(): string
+	public function finish(array $optimization = []): string
 	{
 		$imports = '';
 		foreach (array_diff_key($this->called, $this->defined) as $callee) {
@@ -651,7 +653,17 @@ final class Scalar_Llvm
 		$pack = $this->uses_pack ? self::PACK_DECLARATIONS : '';
 		$stack = $this->uses_stack_scopes ? "declare ptr @llvm.stacksave()\ndeclare void @llvm.stackrestore(ptr)\n" : '';
 		$declarations = $this->declarations();
-		return $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $declarations . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports . $this->definitions;
+		$header = $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $declarations . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports;
+		$dependencies = [];
+		$bodies = '';
+		foreach (array_intersect_key($optimization, $this->provider_calls) as $name => $entry) {
+			$header = preg_replace("/^declare i64 @$name\\([^\\n]*\\n/m", '', $header);
+			$bodies .= $entry['body'] . "\n";
+			foreach ($entry['declarations'] as $symbol => $line) {
+				if (!str_contains($header, "@$symbol(")) $dependencies[$symbol] = $line . "\n";
+			}
+		}
+		return $header . implode('', $dependencies) . $bodies . $this->definitions;
 	}
 
 	/** Emit a single static binding for both heap and inline default construction. */

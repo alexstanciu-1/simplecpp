@@ -1140,6 +1140,7 @@ trait Scalar_Llvm_Function
 					scalar_opcode::string_at => 'ptr, i64',
 					scalar_opcode::string_set => 'ptr, i64, i64',
 				};
+				if ($step->op === scalar_opcode::string_at) $this->provider_calls['scpp_string_at'] = true;
 				$this->scalar_helpers[$callee] = "declare $callee($types)\n";
 				$text .= $flow->call("$callee($args)", $step->result, $actions);
 				continue;
@@ -1147,6 +1148,7 @@ trait Scalar_Llvm_Function
 			if ($step->op === scalar_opcode::string_size || $step->op === scalar_opcode::string_compare) {
 				$this->uses_string_storage = true;
 				$name = $step->op === scalar_opcode::string_compare ? 'compare' : 'size';
+				if ($name === 'size') $this->provider_calls['scpp_string_size'] = true;
 				$args = implode(', ', array_map(static fn($v) => 'ptr ' . self::operand($v), $step->arguments));
 				$text .= $flow->call("i64 @scpp_string_$name($args)", $step->result, $actions);
 				continue;

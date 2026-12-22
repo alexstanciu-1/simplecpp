@@ -33,7 +33,7 @@ final class Library_Build
 				|| ($application && ($session->modules['runtime']->root ?? null) !== $sdk)) {
 				throw new \RuntimeException('Incompatible SDK dependency closure');
 			}
-			$session->bind_value_abi(Installed_Sdk::fingerprint());
+			$session->bind_value_abi(Installed_Sdk::fingerprint(), $this->llvm ? $this->config->optimization : []);
 		}
 		return $session;
 	}
@@ -94,7 +94,7 @@ final class Library_Build
 				$emitter->unit($unit);
 				$base = hash('sha256', $path);
 				$source = $base . ($this->llvm ? '.ll' : '.cpp');
-				$contents = $emitter->finish();
+				$contents = $this->llvm ? $emitter->finish($session->optimization) : $emitter->finish();
 				$bytes_emitted += strlen($contents);
 				self::write("$dir/$source", $contents);
 				if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');

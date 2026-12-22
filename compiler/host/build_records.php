@@ -21,6 +21,8 @@ final class native_toolchain_configuration
 	public private(set) ?string $sdk = null;
 	/** @var array<string,mixed> Pinned family contracts selected once for this build. */
 	public private(set) array $collections = [];
+	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
+	public private(set) array $optimization = [];
 
 	/** CONSTRUCTOR */
 	/**
@@ -85,6 +87,7 @@ final class native_toolchain_configuration
 			if ($executor !== 'clang' || $link_flags) throw new \RuntimeException('Expected an isolated SDK link with ordinary Clang');
 			$toolchain->sdk = Installed_Sdk::resolve($config['sdk']);
 			$toolchain->collections = Installed_Sdk::collections($toolchain->sdk);
+			$toolchain->optimization = Installed_Sdk::optimization($toolchain->sdk, $toolchain->cxx);
 		}
 		return $toolchain;
 	}

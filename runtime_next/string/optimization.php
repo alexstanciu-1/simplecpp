@@ -67,8 +67,11 @@ function sdk_publish_optimization(string $dir, string $mode, array $flags, array
     $compile = ['clang++', ...$flags, '-emit-llvm', '-c'];
     sdk_llvm_command($dir, [...$compile, '-include', __DIR__ . '/optimization_boot.hpp', 'provider.cpp', '-o', 'provider.bc']);
     sdk_llvm_command($dir, [...$compile, __DIR__ . '/llvm_client.cpp', '-o', 'client.bc']);
+    // The full client also pins unrelated helpers through llvm.compiler.used.
+    $entries = array_map(static fn(string $symbol): string => "--func=$symbol", array_values($symbols));
+    sdk_llvm_command($dir, ['llvm-extract-18', ...$entries, 'client.bc', '-o', 'selected.bc']);
     $extras = $mode === 'llvm' ? ['storage.ll'] : [];
-    sdk_llvm_command($dir, ['llvm-link-18', 'provider.bc', 'client.bc', ...$extras, '-o', 'observations.bc']);
+    sdk_llvm_command($dir, ['llvm-link-18', 'provider.bc', 'selected.bc', ...$extras, '-o', 'observations.bc']);
     $bodies = [];
     foreach ($symbols as $symbol) $bodies[$symbol] = sdk_llvm_observation($dir, $symbol);
     $index = ['schema'=>1, 'target'=>library_package::target(), 'provider'=>Installed_Sdk::fingerprint(),

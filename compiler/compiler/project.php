@@ -222,7 +222,7 @@ final class Project_Compiler
 		$state = Project_Changes::capture($session, $facts, $directory, $functions);
 		// The shared input scan covers compiler PHP. LLVM also embeds IR and support header text.
 		$backend = __DIR__ . '/../05_backend';
-		$digests = [Project_Changes::digest($facts), Project_Changes::digest($backend . '/emit_llvm/owner_fast_paths.json')];
+		$digests = [array_column($session->optimization, 'digest'), Project_Changes::digest($facts), Project_Changes::digest($backend . '/emit_llvm/owner_fast_paths.json')];
 		foreach (glob($backend . '/native/*.hpp') as $header) $digests[$header] = Project_Changes::digest($header);
 		foreach ($session->entry->sources as $unit) $digests[] = Project_Changes::digest($unit->disk_path);
 		foreach ($session->modules as $module) {

@@ -19,5 +19,5 @@ $i = 0;
 foreach ((new Lowering_Publication($program,[]))->finish() as $unit) {
     $emitter = $target === 'll' ? new Scalar_Llvm(true) : new Scalar_Cpp(true);
     $emitter->unit($unit);
-    file_put_contents("$out/unit".($i++).".$target",$emitter->finish());
+    file_put_contents("$out/unit".($i++).".$target",$target === 'll' ? $emitter->finish($session->optimization) : $emitter->finish());
 }

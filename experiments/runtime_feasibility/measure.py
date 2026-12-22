@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 out = Path(sys.argv[1])
-arms = ['production','manual','cpp','ll','cpp-visible','ll-visible']
+arms = sys.argv[2:] or ['production','manual','cpp','ll','cpp-visible','ll-visible']
 values = {}
 scores = {}
 alloc = {}

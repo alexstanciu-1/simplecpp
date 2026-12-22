@@ -37,12 +37,13 @@ final class Installed_Sdk
 	}
 
 	/** @return list<string> */
-	public static function files(bool $collections = false): array
+	public static function files(bool $collections = false, bool $optimization = false): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
 		foreach (self::HEADERS as $name) $files[] = 'scpp/' . $name;
 		if ($collections) array_push($files, 'scpp/owner_access.hpp', 'scpp/carriers.hpp', 'scpp/exception.hpp');
+		if ($optimization) $files[] = 'optimization.json';
 		return $files;
 	}
 
@@ -65,7 +66,7 @@ final class Installed_Sdk
 			|| ($api['contract'] ?? null) !== $contract || ($api['requires'] ?? null) !== []
 			|| ($api['functions'] ?? null) !== [] || ($api['module'] ?? null) !== 'runtime'
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
-			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']))) throw new \RuntimeException('Incompatible string SDK');
+			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']), isset($api['files']['optimization.json']))) throw new \RuntimeException('Incompatible string SDK');
 		foreach ($api['files'] as $name => $hash) {
 			$file = "$dir/$name";
 			if (realpath($file) !== $file || !is_file($file) || hash_file('sha256', $file) !== $hash) {
@@ -75,6 +76,43 @@ final class Installed_Sdk
 		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest()) throw new \RuntimeException('SDK dependency conflict');
 		if (array_key_exists('collections', $api)) self::validate_collections("$dir/collections", $api['collections']);
 		return $dir;
+	}
+
+	/** Only a manifest member can contribute optional code. The loaded bytes must match the pinned record.
+	 * @return array<string,array{body:string,declarations:array<string,string>,digest:string}>
+	 */
+	public static function optimization(string $dir, string $driver): array
+	{
+		$api = self::interface_data($dir);
+		$hash = $api['files']['optimization.json'] ?? null;
+		if ($hash === null) return [];
+		$bytes = file_get_contents("$dir/optimization.json");
+		$index = json_decode($bytes, true, flags: \JSON_THROW_ON_ERROR);
+		if ($hash !== hash('sha256', $bytes) || ($index['schema'] ?? null) !== 1
+			|| ($index['target'] ?? null) !== library_package::target() || ($index['provider'] ?? null) !== self::fingerprint()
+			|| !is_int($index['llvm'] ?? null) || !is_array($index['bodies'] ?? null) || !$index['bodies']) {
+			throw new \RuntimeException('Incompatible SDK optimization index');
+		}
+		foreach ($index['bodies'] as $name => $entry) {
+			if (!in_array($name, ['scpp_string_size', 'scpp_string_at'], true)
+				|| !is_string($entry['body'] ?? null) || !is_array($entry['declarations'] ?? null)
+				|| !preg_match("/^define available_externally [^\\n]*@$name\\(/m", $entry['body'])
+				|| ($entry['digest'] ?? null) !== hash('sha256', json_encode(['body'=>$entry['body'],
+					'declarations'=>$entry['declarations']], \JSON_THROW_ON_ERROR))) {
+				throw new \RuntimeException('Invalid SDK optimization body');
+			}
+			foreach ($entry['declarations'] as $symbol => $line) {
+				if (!is_string($symbol) || !is_string($line) || !str_starts_with($line, 'declare ') || !str_contains($line, "@$symbol(")) {
+					throw new \RuntimeException('Invalid SDK optimization dependency');
+				}
+			}
+		}
+		// The driver symlink resolves to clang-N on qualified Linux installations.
+		// Unknown wrappers and other IR dialects retain the linked implementation.
+		require_once __DIR__ . '/native_build.php';
+		$executable = realpath(Native_Build::executable($driver));
+		$major = $index['llvm'];
+		return $executable && preg_match("~/(?:llvm-$major/bin/clang|clang-$major)$~D", $executable) ? $index['bodies'] : [];
 	}
 
 	/** @return array<string,mixed> */
