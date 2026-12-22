@@ -509,6 +509,8 @@ final class ast_cast_expression extends ast_expression
 	/** PREP FACTS */
 	/** Prepared fact: conversion of a reached boolean alternative. Null requires checked payload access. */
 	public private(set) ?int $alternative_conversion /** uint16 */ = null;
+	/** Standard list projections captured by a structural boxed cast. @var array<string,structural_collection> */
+	public private(set) array $export_lists = [];
 	/** Prepared fact: selected text strategy for a string cast, null for other casts or before preparation. */
 	public private(set) ?prepared_text_format $text_format = null;
 	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
@@ -527,8 +529,9 @@ final class ast_cast_expression extends ast_expression
 
 	/** METHODS */
 	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior. */
-	public function settle_cast(type_definition $type, int $conversion /** uint16 */): void
+	public function settle_cast(type_definition $type, int $conversion /** uint16 */, array $lists /** array<string,structural_collection> */ = []): void
 	{
+		$this->export_lists = $lists;
 		$this->settle_value($type, $type->evaluate_constant($conversion, $this->operand), true);
 		$this->conversion = $conversion;
 		$protocol = $this->operand->checked_result ?? $this->operand->type_def()->result_protocol();
@@ -553,6 +556,7 @@ final class ast_cast_expression extends ast_expression
 		parent::reset_preparation();
 		$this->conversion = null;
 		$this->alternative_conversion = null;
+		$this->export_lists = [];
 		$this->text_format = null;
 	}
 }

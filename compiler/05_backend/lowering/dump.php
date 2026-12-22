@@ -16,7 +16,7 @@ final class lowered_structural_export implements lowered_operation
 	public function symbol(): string
 	{
 		$source = match ($this->shape->shape) {
-			encoding_shape::sequence => 'sequence_' . $this->shape->element->record,
+			encoding_shape::sequence => 'sequence_' . ($this->shape->projection === null ? $this->shape->element->record : $this->shape->storage),
 			encoding_shape::owner => 'shared_' . $this->shape->record,
 			default => $this->shape->storage,
 		};
@@ -102,7 +102,7 @@ trait Lowered_Dumps
 		}
 		$value = match ($shape->shape) {
 			encoding_shape::record => $this->record_source($source),
-			encoding_shape::sequence => $this->sequence_source($source),
+			encoding_shape::sequence => $shape->projection === null ? $this->sequence_source($source) : $this->record_source($source),
 			encoding_shape::owner => $this->owner_read_place($source, builtin_drop::shared),
 			encoding_shape::optional => $this->optional_record_operand($source)->storage,
 			default => Scalar_Lowering::unsupported($source),

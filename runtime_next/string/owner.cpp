@@ -1,6 +1,5 @@
 #include "sequence.hpp"
 #include <scpp/carriers.hpp>
-#include "../../compiler/05_backend/emit_llvm/native/carrier_checked.inc"
 
 extern "C" const scpp_ir::sequence_layout g_buffer_nullable_string = scpp::detail::vector_element_layout<scpp::nullable_string>;
 

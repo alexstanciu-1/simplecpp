@@ -34,6 +34,7 @@ public:
     void append(const string& s,int64_t start,int64_t count) { value.append(s.value,start,count); }
     void append(const string& s) { value.append(s.value); }
     int64_t compare(const string& s) const { return value.compare(s.value); }
+    friend string operator+(const string& left, const string& right) { return {left.data(),left.size(),right.data(),right.size()}; }
     bool operator==(const string& other) const { return compare(other) == 0; }
     std::strong_ordering operator<=>(const string& other) const { return compare(other) <=> 0; }
 private:

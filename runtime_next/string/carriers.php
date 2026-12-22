@@ -44,6 +44,7 @@ extern "C" {
 #include "$root/compiler/05_backend/emit_llvm/native/scalar_results.inc"
 }
 CPP;
+    if (!sdk_boxed($plan)) $source .= "\n#include \"$root/compiler/05_backend/emit_llvm/native/carrier_checked.inc\"\n";
     Library_Build::write("$dir/value_carriers.cpp", $source);
     return ['value_carriers.o'=>'value_carriers.cpp'];
 }

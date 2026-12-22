@@ -41,9 +41,10 @@ final class Native_Structural_Export
 			'shared' => 'scpp::application_control*',
 			default => $export->shape->storage,
 		};
+		$input = $export->shape->projection === null ? 'item' : 'item.' . $field($type, $export->shape->projection);
 		return $text . "inline void visit_root(const void* raw, scpp::Encoder& out) {\n"
 			. "    const auto& item = *static_cast<$type const*>(raw);\n    "
-			. self::visit($export->shape, 'item') . "\n}\n";
+			. self::visit($export->shape, $input) . "\n}\n";
 	}
 
 	/** Render one visit using the published encoding operation and its lowered storage. */

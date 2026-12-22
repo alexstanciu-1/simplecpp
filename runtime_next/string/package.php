@@ -27,6 +27,7 @@ $dir = "$work/library-$mode";
 $flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
     "-I$dir", '-I' . __DIR__, "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
     "-I$root/runtime/generated/public", "-I$root/runtime/src", "-I$root/runtime/src/sequence",
+    "-I$root/runtime/src/boxed", "-I$root/runtime/src/hash", "-I$root/runtime/src/ownership",
     "-I$root/runtime/src/datetime", "-I$root/runtime/src/json", "-I$root/runtime/src/numeric"];
 if ($collections && runtime_functions::resolve('general:func:regex_test')) $flags[] = "-I$root/build/clang/regex-deps";
 if (getenv('SANITIZE') === '1') array_push($flags, '-fsanitize=address,undefined', '-fno-sanitize-recover=all');
@@ -69,6 +70,7 @@ $report = $builder->publish($session, $work, $output,
             foreach (['checked_byte_view', 'string_byte_slice'] as $name) {
                 Library_Build::write("$dir/scpp/str/$name.hpp", file_get_contents(__DIR__ . "/$name.hpp"));
             }
+            require_once __DIR__ . '/boxed.php';
             require_once __DIR__ . '/carriers.php';
             $objects += publish_value_carriers($dir, $root);
             if (type_registry::POSITION_INDEX_KEYS) {
@@ -83,6 +85,7 @@ $report = $builder->publish($session, $work, $output,
             require_once __DIR__ . '/scalar_text.php';
             $objects += publish_scalar_text($dir, $root);
             $objects += publish_diagnostic_output($dir, $root);
+            $objects += publish_boxes($dir, $root);
             $objects += bind_ordinal($dir, $root, $facts, $mode);
             Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
             Library_Build::write("$dir/scpp/exception.hpp", "#include \"../boot.hpp\"\n" . file_get_contents("$root/runtime/generated/public/scpp/exception.hpp"));
@@ -118,7 +121,8 @@ $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
 foreach (Installed_Sdk::files($collections, (bool)$symbols, $collections, $modules, $collections, type_registry::HAS_ASYNC_FRAMES, cli: true, fixed: true, positions: (bool)type_registry::POSITION_INDEX_KEYS,
-    encoder: $collections && isset(sdk_runtime_plan($root)[0]["structural_encoder"])) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
+    encoder: $collections && isset(sdk_runtime_plan($root)[0]["structural_encoder"]),
+    boxed: $collections && sdk_boxed(sdk_runtime_plan($root)[0])) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
 $api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];

@@ -35,6 +35,12 @@ function publish_scalar_text(string $dir, string $root): array
         $content = $files["public/$name"] ?? file_get_contents("$root/runtime/generated/public/$name");
         Library_Build::write("$dir/$name", $content);
     }
+    // The SDK already defines integer narrowing. The dispatch table also calls the checked floating family.
+    if (sdk_boxed($plan) && isset($plan['checked_conversions'])) {
+        $plan['checked_conversions']['functions'] = array_filter($plan['checked_conversions']['functions'],
+            static fn(array $op): bool => $op['implementation'] === 'floating_integer_cast');
+        \Scpp\Api\renderCheckedConversions($plan, $groups, $body);
+    }
     $source = <<<CPP
 #include "boot.hpp"
 #include <scpp/string.hpp>
@@ -67,14 +73,14 @@ CPP;
     return ['scalar_text.o'=>'scalar_text.cpp'];
 }
 
-/** Build the ordinary structural writer for the SDK without the production boxed storage implementation.
+/** Build the ordinary structural writer with only the installed leaves.
  * @return array<string,string>
  */
 function publish_diagnostic_output(string $dir, string $root): array
 {
     [$plan] = sdk_runtime_plan($root);
     $files = [];
-    \Scpp\Api\renderStructuralEncoder($plan, $files, boxedLeaves: false);
+    \Scpp\Api\renderStructuralEncoder($plan, $files, boxedLeaves: sdk_boxed($plan));
     if (!$files) return [];
     foreach ($files as $name => $body) {
         $path = str_starts_with($name, 'public/') ? substr($name, 7) : basename($name);

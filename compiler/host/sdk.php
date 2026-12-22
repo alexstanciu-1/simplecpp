@@ -41,7 +41,7 @@ final class Installed_Sdk
 	}
 
 	/** @param array<string,array> $modules @return list<string> */
-	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = [], bool $text = false, bool $tasks = false, bool $cli = false, bool $fixed = false, bool $positions = false, bool $encoder = false): array
+	public static function files(bool $collections = false, bool $optimization = false, bool $views = false, array $modules = [], bool $text = false, bool $tasks = false, bool $cli = false, bool $fixed = false, bool $positions = false, bool $encoder = false, bool $boxed = false): array
 	{
 		$files = ['provider.a', 'libscpp_llvm_support.a', 'module.json', 'native-layout/facts.json',
 			'sdk_text.h', 'string.hpp', 'boot.hpp', 'scpp/detail/buffer_boot.hpp', 'scpp/detail/qualification_scalar.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'];
@@ -57,6 +57,9 @@ final class Installed_Sdk
 		if ($optimization) $files[] = 'optimization.json';
 		array_push($files, ...Sdk_Modules::files($modules));
 		if ($encoder && !in_array('scpp/encoder.hpp', $files, true)) $files[] = 'scpp/encoder.hpp';
+		if ($boxed && $collections) foreach (Sdk_Text::BOXED_HEADERS as $header) {
+			if (!in_array($header, $files, true)) $files[] = $header;
+		}
 		return $files;
 	}
 
@@ -84,7 +87,7 @@ final class Installed_Sdk
 			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']),
 				isset($api['files']['optimization.json']), isset($api['files']['scpp/str/checked_byte_view.hpp']), $modules,
 				isset($api['files']['scpp/php/string.hpp']), isset($api['files']['scpp/async/frame.hpp']), isset($api['files']['scpp/cli/argument_count.hpp']),
-				isset($api['files']['scpp/fixed_array.hpp']), isset($api['files']['scpp/position_index.hpp']), isset($api['files']['scpp/encoder.hpp']))) {
+				isset($api['files']['scpp/fixed_array.hpp']), isset($api['files']['scpp/position_index.hpp']), isset($api['files']["scpp/encoder.hpp"]), isset($api['files']['scpp/boxed.hpp']))) {
 			throw new \RuntimeException('Incompatible string SDK');
 		}
 		foreach ($api['files'] as $name => $hash) {

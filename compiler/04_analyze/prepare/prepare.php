@@ -2952,9 +2952,9 @@ final class Preparation
 			}
 			$schema = $source instanceof native_sequence_type ? $source->write_type() : $source;
 			if ($type instanceof boxed_type_definition && $schema instanceof record_type_definition) {
-				$seen = $path = [];
-				$this->check_boxed_schema($schema, $type, $syntax, $seen, $path);
-				$syntax->settle_cast($type, value_conversion::export_record);
+				$seen = $path = $lists = [];
+				$this->check_boxed_schema($schema, $type, $syntax, $seen, $path, $lists);
+				$syntax->settle_cast($type, value_conversion::export_record, $lists);
 			} else $syntax->settle_cast($type, $type->prepare_conversion($syntax->operand, conversion_context::explicit_cast));
 			return;
 		}
@@ -3913,11 +3913,26 @@ final class Preparation
 	}
 
 	/** Validate and watch each embedded value schema once per cast. @param bool[] $seen @param string[] $path */
-	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen /** array<string,bool> */, array &$path /** list<string> */): void
+	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen /** array<string,bool> */, array &$path /** list<string> */,
+		array &$lists /** array<string,structural_collection> */): void
 	{
 		if (isset($seen[$record->name])) return;
 		$seen[$record->name] = true;
 		$this->watch_encode_schema($record);
+		if ($record->application?->origin->standard_family !== null) {
+			$list = self::structural_collection($record, $site);
+			if (!$box->supports_record_export() || $list === null || $list->keys !== null) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported boxing into ' . $box->name);
+			}
+			$lists[$record->name] = $list;
+			$element = $list->element;
+			if ($element instanceof record_type_definition && $element->application?->origin->standard_family === null) {
+				$this->check_boxed_schema($element, $box, $site, $seen, $path, $lists);
+			} elseif (!$box->exports_scalar($element)) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Cannot export element type ' . $element->diagnostic_name() . ' to ' . $box->name);
+			}
+			return;
+		}
 		$data = $record->declaration->data_constructor;
 		if (!$box->supports_record_export() || $record->declaration->kind !== record_kind::structure || $data === null || $record->constructor() !== null) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Boxed record export requires a field-derived data struct and structural Encoder'
@@ -3928,7 +3943,7 @@ final class Preparation
 			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
 			if ($leaf instanceof record_type_definition) {
 				$path[] = $record->name . '::$' . $field->short_name;
-				$this->check_boxed_schema($leaf, $box, $site, $seen, $path);
+				$this->check_boxed_schema($leaf, $box, $site, $seen, $path, $lists);
 				array_pop($path);
 			} elseif (!$box->exports_scalar($leaf)) {
 				$path[] = $record->name . '::$' . $field->short_name;

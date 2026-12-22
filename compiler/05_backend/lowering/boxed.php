@@ -608,11 +608,11 @@ trait Lowered_Boxes
 	}
 
 	/** Reuse the published structural shape and materialize an rvalue source only once. */
-	private function box_export(ast_expression $source, builtin_drop $kind): scalar_place
+	private function box_export(ast_cast_expression $cast, builtin_drop $kind): scalar_place
 	{
 		$out = $this->empty_box($kind);
-		$this->scoped(function () use ($source, $out) {
-			$this->function->instructions[] = $this->structural_export($source, $out, "scpp::{$out->type}::from_record", 'scpp/boxed.hpp');
+		$this->scoped(function () use ($cast, $out) {
+			$this->function->instructions[] = $this->structural_export($cast->operand, $out, "scpp::{$out->type}::from_record", 'scpp/boxed.hpp', $cast->export_lists);
 		});
 		return $out;
 	}
@@ -666,7 +666,7 @@ trait Lowered_Boxes
 				});
 				return $out;
 			}
-			if ($operand->conversion() === value_conversion::export_record) return $this->box_export($source, $kind);
+			if ($operand->conversion() === value_conversion::export_record) return $this->box_export($operand, $kind);
 			if ($operand->conversion() === value_conversion::export_list && in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
 				$out = $this->empty_box($kind);
 				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);
