@@ -17,16 +17,32 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 | A | Recover the parked experiment as reference, map runtime dependencies, qualify and implement safe fresh-slot append. | Reproducible reference, inventory and disposition for every provider family, alias and failure tests, both backends and repeated-growth measurements. Complete append before string work. |
 | B | Introduce the minimum safe buffer intrinsic using ordinary preparation, lowering and physical descriptors. | Empty, live and inactive storage, capacity checks, over-alignment, nontrivial copy, relocation, rollback and final release. Demonstrate recursive cleanup after escape. |
 | C | Migrate string storage and algorithms first. [C8 audit](string_c8_audit.md) and [C8A width results](string_c8a_results.md). | Preserve 24 bytes, 22 inline payload bytes, terminator, embedded zeros, borrowing, pinning and native calls. Compare allocations, compile and execution costs. |
-| D | Implement vector with ordinary authored generics and Element. | Nested vectors of records, strings and handles, indexed writes, traversal, growth, aliases, exceptions, stable implementation counts and performance parity. |
-| E | Implement insertion-ordered hash with Element values and HashKey keys. | Nested vectors and hashes in both directions, key equality, missing entries, erase and reinsert, grouped probing, order and lifetime. Compare equivalent workloads. |
+| D | Implement vector with ordinary authored generics and Element. | Nested vectors of records, strings and handles, indexed writes, traversal, growth, aliases, exceptions and shared implementation checks. |
+| E | Implement insertion-ordered hash with Element values and HashKey keys. | Nested vectors and hashes in both directions, key equality, missing entries, erase and reinsert, order and lifetime. |
 | F | Complete runtime migration and retire superseded publication paths. | Rebuild every module, validate consuming APIs and old diagnostics, inventory remaining concrete adapters and demonstrate no delivered generic depends on imported specialization lists. |
+
+## Current priority — language surface
+
+Establish bootstrap, runtime preparation and loading, application compilation and lowering through working shared library calls. Exercise the same source behavior on both backends. Defer performance parity, probing strategy and sustained benchmarks until the vector and hash surfaces stabilize. Keep correctness, ownership and failure tests in the implementation loop.
+
+## Deferred string performance debt
+
+Revisit these three issues together after the language surface stabilizes. Use [C9–C11 results](string_c9_c11_results.md) at `dc209cba5` and the [production measurements](string_c11_measurements.csv) as the baseline.
+
+| Issue | Reproduction and follow-up |
+|---|---|
+| Growth after exact-fit construction | Append one byte to 4 KiB. Time rose from 70 ns to 145–146 ns. Evaluate spare capacity alongside allocation counts and retained memory. |
+| Allocator interaction | Hold 128 fresh 4 KiB copies concurrently, then destroy them. Copy time rose from 109 ns to about 1,100 ns per value. Measure minor faults and batch lifetimes separately. A trimming experiment isolated sensitivity without changing production defaults. |
+| Inline operations | Recheck empty and 22-byte construction, copying and assignment. Assignment rose from 10 ns to 16 ns. Preserve inline storage after assigning a short value over a long one. |
+
+Keep the direct comparison with `std::string` as a separate final benchmark.
 
 ## Guardrails
 
 - Use the existing compiler pipeline for ordinary and generic functions. Preserve single evaluation and observable failure order. Keep explicit physical parameters out of source syntax.
 - Track module consumers from A onward. Migrate each caller with its provider where possible. Retain the old route as a comparison until its replacement is qualified.
 - Decide inline storage, maximum size and counter width independently. Compare zero inline capacity by default with an optional inline policy against string-owned inline bytes and a compact external buffer. Defer a public wide-count family until justified.
-- Check every stage on C++ and LLVM, including incremental recovery, sanitizer runs, compile time, peak memory, optimized IR, executable size, runtime and allocation counts. Keep sustained work under the dev002 account's home directory and source control in WSL.
+- Check every stage on C++ and LLVM, including incremental recovery and sanitizer runs where relevant. Reserve compilation, memory, optimized IR, binary size, execution and allocation comparisons for performance work. Keep sustained work under the dev002 account's home directory and source control in WSL.
 - In a by-value append such as `$v[] = $v[0];`, preserve the element’s copy semantics. The compiler may choose where to construct the copy when it proves the same evaluation order, lifetime, alias behavior and failure outcome. A shared handle retains its referent. A string value remains independent after replacement. Never borrow an address across invalidating growth.
 - This roadmap changes no contracts. [Goal A](goal_a_results.md) is committed in `1621e2b06`. [Goal B](goal_b_results.md) has been implemented and measured against the [audit](goal_b_audit.md). [B2](goal_b2_results.md) qualifies an opt-in 16-byte buffer. [B2.5](goal_b25_results.md) consolidates physical providers and forwarding. [B2.6](goal_b26_results.md) measures numeric lowering and private headers. [B2.7](goal_b27_results.md) measures checked integer visibility and shared scratch. [B3](goal_b3_results.md) qualifies an authored zero-inline string. [B4](goal_b4_results.md) qualifies checked range transfer, including managed elements. [B5](goal_b5_results.md) qualifies atomic growth and managed replacement without changing allocation sizes. [C1](string_provider_results.md) binds the current native string ABI. [C2](string_c2_results.md) qualifies the isolated compact provider. [C9–C11](string_c9_c11_results.md) replace production ownership with the authored inline buffer. Growth, allocator sensitivity and short copies remain performance follow-ups.
 
