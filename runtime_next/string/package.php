@@ -22,7 +22,11 @@ $output = realpath($output);
 $lock = fopen("$output/publish.lock", 'c');
 if (!$lock || !flock($lock, LOCK_EX)) throw new \RuntimeException('SDK lock failed');
 $facts = "$root/build/clang/native-layout/facts.json";
+// The standard build reuses one publication root across module profiles.
+// Keep module-specific generated headers and archives in separate build trees.
+$standard = $collections && ($argv[6] ?? null) === '--standard';
 $work = "$output/work";
+if ($standard) $work .= '/' . hash_file('sha256', "$root/build/clang/runtime-publication.json");
 $dir = "$work/library-$mode";
 $flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
     "-I$dir", '-I' . __DIR__, "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
@@ -212,4 +216,6 @@ if (!is_dir("$output/$hash")) {
 }
 $generation = Installed_Sdk::resolve(['root'=>$output,'sha256'=>$hash]);
 Library_Build::write("$output/current", $hash);
+// Publish the trusted selection only after validating the complete immutable generation.
+if ($standard) Library_Build::write("$output/selection.json", json_encode(['sha256'=>$hash], JSON_THROW_ON_ERROR));
 echo "$generation\n";
