@@ -126,7 +126,7 @@ def qualify(work):
     assert not list(app.rglob('*.o'))
     assert all(path.read_text() == 'keep' for path in keep)
     assert source.read_text() == PROBE and manifest.is_file() and (tests / 'module.json').is_file()
-    (tests / 'module.json').write_text(json.dumps(dict(sources=['probe.phs'], general_api=True)))
+    (tests / 'module.json').write_text(json.dumps(dict(entry='probe.phs', sources=['probe.phs'], general_api=True)))
     (tests / 'probe.phs').write_text(PROBE)
     tested = cli('test', app, *ARGS, status=17)
     assert (tested.stdout, tested.stderr) == (EXPECTED, ''), tested
