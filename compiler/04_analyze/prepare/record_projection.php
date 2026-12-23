@@ -19,6 +19,8 @@ final class record_projection
 	public private(set) array $tables = [];
 	/** @var array<int|string,int|string> Map declared vector parameters and receiver fields to their element binders. */
 	private array $vectors = [];
+	/** @var array<int|string,true> Physical element positions reachable through a private owner. */
+	private array $owned_slots = [];
 	public private(set) bool $mutates_receiver = false;
 
 	/** METHODS */
@@ -117,6 +119,19 @@ final class record_projection
 		$index = self::position($element, $binders);
 		if ($index === null) return false;
 		$this->providers["layout$index"] = [$index, generic_projection::buffer];
+		return true;
+	}
+
+	/** A projected temporary must retain the complete owner until its last operation.
+	 * @param array<int|string,type_definition> $binders */
+	public function owner(type_definition $type, array $binders): bool
+	{
+		if (!Physical_Storage::owner_offsets($type) || !$this->require_type($type, $binders)) return false;
+		foreach ($type->declaration->fields as $field) {
+			$slot = self::position($field->type_def()->element_type, $binders);
+			if ($slot === null) return false;
+			$this->owned_slots[$slot] = true;
+		}
 		return true;
 	}
 
@@ -232,7 +247,7 @@ final class record_projection
 				continue;
 			}
 			if ($kind === generic_projection::stride) {
-				if (!in_array($slot, $this->vectors, true)) return false;
+				if (!isset($this->owned_slots[$slot]) && !in_array($slot, $this->vectors, true)) return false;
 				$this->providers["stride$slot"] = [$slot, $kind];
 			}
 			// A helper may be the only operation materializing the value of a borrowed collection.

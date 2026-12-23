@@ -67,9 +67,10 @@ final class Physical_Storage
 	}
 
 	/** Count the discriminant and unique payload positions, or align ordinary fields in declaration order.
+	 * @param array<string,int>|null $offsets
 	 * @return array{int,int}|null
 	 */
-	private function record(record_type_definition $type): ?array
+	private function record(record_type_definition $type, ?array &$offsets = null): ?array
 	{
 		$key = spl_object_id($type);
 		if (isset($this->records[$key])) return $this->records[$key];
@@ -91,13 +92,30 @@ final class Physical_Storage
 			if (!$child) return null;
 			[$stride, $align] = $child;
 			$alignment = max($alignment, $align);
-			$bytes = (($bytes + $align - 1) & -$align) + $stride;
+			$bytes = ($bytes + $align - 1) & -$align;
+			if ($offsets !== null) $offsets[$field->short_name] = $bytes;
+			$bytes += $stride;
 			if ($bytes > Generic_Capabilities::FRAME_BYTES) break;
 		}
 		return $this->records[$key] = [($bytes + $alignment - 1) & -$alignment, $alignment];
 	}
 
 	/** STATIC METHODS */
+	/** A standard collection of independent compact headers has a closed layout even with open elements.
+	 * @return array<string,int>|null */
+	public static function owner_offsets(type_definition $type): ?array
+	{
+		if (!Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
+			|| !$type->application?->origin->standard_family || !Collection_Roles::mask($type)) return null;
+		foreach ($type->declaration->fields as $field) {
+			$child = $field->type_def();
+			if (!$child instanceof buffer_type_definition || $child->inline || $child->wide) return null;
+		}
+		$offsets = [];
+		$layout = (new self())->record($type, $offsets);
+		return $layout && $layout[0] <= Generic_Capabilities::FRAME_BYTES ? $offsets : null;
+	}
+
 	public static function owner(buffer_type_definition $type): int
 	{
 		return (new self())->owner_bytes($type);

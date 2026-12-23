@@ -510,6 +510,11 @@ final class Element_Contract
 				$target = $call->implementation();
 				if (!$target instanceof generic_call_binding && !($target instanceof ast_function_declaration && ($target->generic_method_origin || $target->generic_origin))) return false;
 				if ($call->receiver && !$this->expression($call->receiver)) return false;
+				if ($call->receiver instanceof ast_index_expression && $call->receiver->collection_call) {
+					$type = $call->receiver->type_def();
+					if (!$this->record->owner($type, $this->binders)) return false;
+					$this->slots += count($type->declaration->fields);
+				}
 				$forward = false;
 				$tables = [];
 				if ($this->collection) {

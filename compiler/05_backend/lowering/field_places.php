@@ -3,6 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Address a member of an erased owner using its statically qualified physical offset. */
+final class lowered_owner_member implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $owner, public private(set) int $offset,
+		public private(set) scalar_place $address)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Independent field addresses in otherwise ordinary functions and lexical scopes. */
 trait Lowered_Field_Places
 {
@@ -34,9 +48,24 @@ trait Lowered_Field_Places
 		return 'eq' . record_projection::position($type, $this->binders);
 	}
 
+	/** Borrow fields from a live canonical owner. The enclosing scope owns its cleanup.
+	 * @return array<string,scalar_place> */
+	private function owner_fields(type_definition $type, scalar_place $owner): array
+	{
+		$fields = [];
+		$offsets = Physical_Storage::owner_offsets($type) ?? throw new \LogicException('Unqualified owner projection');
+		foreach ($offsets as $name => $offset) {
+			$address = $fields[$name] = $this->function->temporary_place('element');
+			$this->function->instructions[] = new lowered_owner_member($owner, $offset, $address);
+		}
+		return $fields;
+	}
+
 	/** @return array<string,scalar_place> */
 	private function field_source(ast_expression $base): array
 	{
+		if ($base instanceof ast_index_expression && $base->collection_call)
+			return $this->owner_fields($base->type_def(), $this->element_acquire($base));
 		if ($base instanceof ast_call_expression || isset($base->record_call)) return $this->acquire_fields($base);
 		if ($base instanceof ast_field_expression) {
 			$fields = [];

@@ -169,6 +169,10 @@ trait Scalar_Cpp_Function
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index));
 				continue;
 			}
+			if ($step instanceof lowered_owner_member) {
+				$text .= "    [[maybe_unused]] auto* {$step->address->name} = static_cast<unsigned char*>(static_cast<void*>({$step->owner->name})) + $step->offset;\n";
+				continue;
+			}
 			if ($step instanceof lowered_field_commit) {
 				$text .= "    g_{$step->provider}.commit(&g_{$step->provider}, &{$step->target->name}, {$step->source->name});\n";
 				continue;

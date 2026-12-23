@@ -372,6 +372,10 @@ trait Scalar_Llvm_Function
 				$text .= $this->collection_leaf($step, $flow, $actions);
 				continue;
 			}
+			if ($step instanceof lowered_owner_member) {
+				$text .= "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
+				continue;
+			}
 			if ($step instanceof lowered_field_commit) {
 				$id = $flow->name('commit');
 				$text .= "  %$id = load ptr, ptr getelementptr ({ i64, i64, ptr, ptr, ptr, i64, i64, ptr, ptr }, ptr @g_$step->provider, i32 0, i32 7)\n"
