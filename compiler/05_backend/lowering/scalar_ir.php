@@ -425,8 +425,11 @@ final class scalar_signature
 	}
 
 	/** Ordered arguments may use different positions in the outer declaration. @param list<string> $providers */
-	public function forward_providers(shared_generic_plan $plan, array $providers): void
+	public private(set) bool $inline_requested = false;
+
+	public function forward_providers(shared_generic_plan $plan, array $providers, bool $inline = false): void
 	{
+		$this->inline_requested = $inline;
 		$this->shared = $plan;
 		$this->forwarded = true;
 		$this->descriptors = $providers;

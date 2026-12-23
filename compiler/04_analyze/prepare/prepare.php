@@ -2418,6 +2418,9 @@ final class Preparation
 	/** Resolve each expression once; a reference retains its exact declaration binding. */
 	private function value(ast_expression $syntax, ?string $initializing = null, bool $allow_callback = false, ?type_definition $destination = null): void
 	{
+		if (($syntax instanceof ast_probe_word || ($syntax instanceof ast_call_expression && $syntax->inline_requested))
+			&& !$syntax->lexical_root()->type_availability->buffer_operations)
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Runtime primitive requires trusted buffer access');
 		if ($syntax instanceof ast_take_expression) {
 			$this->prepare_take($syntax, $initializing);
 			return;
@@ -2877,6 +2880,24 @@ final class Preparation
 			$syntax->settle_presence($probe ? $entry : null);
 			return;
 		}
+		if ($syntax instanceof ast_probe_word) {
+            foreach ($syntax->args as $i=>$x) {
+                $this->value($x,$initializing);
+                if ($syntax->op === '__lab_masks' && $i === 0) {
+                    $type = $x->type_def();
+                    if (!$syntax->lexical_root()->type_availability->buffer_operations
+                        || !$type instanceof buffer_type_definition || $type->inline || $type->wide
+                        || $type->element_type !== type_registry::integer()
+                        || !($x instanceof ast_name_expression || ($x instanceof ast_field_expression && $x->receiver instanceof ast_this_expression))) {
+                        throw new diagnostic($x->source(),$x->byte_start(),'Expected a runtime compact integer buffer');
+                    }
+                    continue;
+                }
+                if ($x->type_def() !== type_registry::integer()) throw new diagnostic($x->source(),$x->byte_start(),'Expected integer word');
+            }
+            $syntax->settle_word();
+            return;
+        }
 		if ($syntax instanceof ast_key_hash) {
 			$this->value($syntax->operand, $initializing);
 			$key = $syntax->operand->type_def();

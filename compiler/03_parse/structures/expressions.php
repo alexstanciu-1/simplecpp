@@ -469,7 +469,17 @@ final class ast_unary_expression extends ast_expression
 	}
 }
 
-/** Internal HashKey observation. Its only child supplies the canonical key policy. */
+/** Experiment-only pure word operations. No pointers leave checked storage. */
+final class ast_probe_word extends ast_expression
+{
+    public function __construct(int $start,int $end,public private(set) string $op,public private(set) array $args) {
+        parent::__construct($start,$end);
+        foreach ($args as $child) $child->attach($this,observe:true);
+    }
+    public function settle_word():void { $this->settle_value(type_registry::integer(),null); }
+}
+
+		/** Internal HashKey observation. Its only child supplies the canonical key policy. */
 final class ast_key_hash extends ast_expression
 {
 	public function __construct(int $start, int $end, public private(set) ast_expression $operand)

@@ -270,6 +270,9 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 {
 	use prepared_collection_site;
 
+	public private(set) bool $inline_requested = false;
+	public function request_inline(): void { $this->inline_requested = true; }
+
 	use indirect_call_target;
 
 	/** PROPERTIES */

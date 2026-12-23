@@ -400,6 +400,12 @@ final class Element_Contract
 	private function expression(ast_expression $value): bool
 	{
 		++$this->cost;
+		if ($value instanceof ast_probe_word) {
+            if ($value->op === '__lab_masks' && $value->args[0] instanceof ast_field_expression
+                && !$this->projected_collection($value->args[0])) return false;
+            foreach ($value->args as $x) if (!$this->expression($x)) return false;
+            return true;
+        }
 		if ($value instanceof ast_key_hash) {
 			return $this->record && $this->record->require_hash($value->operand->type_def(), $this->binders)
 				&& $this->expression($value->operand);

@@ -307,8 +307,14 @@ final class Scalar_Llvm
 		foreach ($bodies as $name => $plan) {
 			$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';
 			$force = $unit->visibility?->inline($plan) ? ' alwaysinline' : '';
+			if (defined('STUDY_BUNDLE') && getenv('STUDY_ASAN')) $force .= ' sanitize_address';
 			$params = array_map(static fn(string $id): string => "ptr %$id", array_keys($plan->projections()));
 			$entry = '';
+			if ($params && shared_generic_plan::bundled($plan->link_name)) {
+				$params = ['ptr %ctx'];
+				foreach (array_keys($plan->projections()) as $i => $key)
+					$entry .= "  %$key.addr.ctx = getelementptr ptr, ptr %ctx, i64 $i\n  %$key = load ptr, ptr %$key.addr.ctx, align 8\n";
+			}
 			foreach ($plan->inputs as $i => $slot) {
 				$params[] = $slot < 0 ? "ptr %raw$i" : "ptr %p$i";
 				if ($slot < 0) $entry .= "  %p$i = alloca i64\n  %fixed$i = load i64, ptr %raw$i\n  store i64 %fixed$i, ptr %p$i\n";
@@ -320,7 +326,7 @@ final class Scalar_Llvm
 		}
 		foreach ($external as $name => [$descriptors, $inputs]) {
 			$this->definitions .= 'declare void @scpp_g_' . Lowered_Declarations::symbol($name) . '('
-				. str_repeat('ptr, ', $descriptors + $inputs) . "ptr)\n";
+				. str_repeat('ptr, ', ($descriptors && shared_generic_plan::bundled($name) ? 1 : $descriptors) + $inputs) . "ptr)\n";
 		}
 	}
 

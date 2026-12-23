@@ -52,7 +52,26 @@ trait Scalar_Llvm_Function
 		$out = $s->output ? self::operand($s->output) : 'null';
 		$key = $s->key ? self::operand($s->key) : 'null';
 		$id = $flow->name('collection');
-		if ($s->policy !== null) {
+		if ($s->op === 'group_masks') {
+            $this->scalar_helpers['group_limit']="declare i32 @llvm.usub.sat.i32(i32, i32)\n";
+            $offset=sequence_header::compact->counter(false);
+            return "  %$id.addr = getelementptr i8, ptr $base, i64 $offset\n"
+                . "  %$id.live = load i32, ptr %$id.addr\n"
+                . "  %$id.starts = call i32 @llvm.usub.sat.i32(i32 %$id.live, i32 3)\n"
+                . "  %$id.limit = zext i32 %$id.starts to i64\n"
+                . $this->buffer_guard($flow,$actions,$id,"ult i64 $index, %$id.limit",1)
+                . "  %$id.data = load ptr, ptr $base\n  %$id.p = getelementptr i64, ptr %$id.data, i64 $index\n"
+                . "  %$id.block = load <32 x i8>, ptr %$id.p, align 1\n"
+                . "  %$id.tag = load i64, ptr $input\n  %$id.byte = trunc i64 %$id.tag to i8\n"
+                . "  %$id.one = insertelement <32 x i8> poison, i8 %$id.byte, i32 0\n"
+                . "  %$id.tags = shufflevector <32 x i8> %$id.one, <32 x i8> poison, <32 x i32> zeroinitializer\n"
+                . "  %$id.hit = icmp eq <32 x i8> %$id.block, %$id.tags\n"
+                . "  %$id.free = icmp eq <32 x i8> %$id.block, zeroinitializer\n"
+                . "  %$id.lo = bitcast <32 x i1> %$id.hit to i32\n  %$id.hi = bitcast <32 x i1> %$id.free to i32\n"
+                . "  %$id.l = zext i32 %$id.lo to i64\n  %$id.h = zext i32 %$id.hi to i64\n"
+                . "  %$id.upper = shl i64 %$id.h, 32\n  %$id.pair = or i64 %$id.upper, %$id.l\n  store i64 %$id.pair, ptr $out\n";
+        }
+        if ($s->policy !== null) {
 			$op = array_search($s->op, table_provider::OPS, true);
 			if ($s->op === 'snapshot') {
 				$slot = self::operand($s->slot);
@@ -141,6 +160,11 @@ trait Scalar_Llvm_Function
 			}
 			if ($s->op === 'construct_repeated') return $flow->call("void @scpp_buffer{$suffix}_construct_repeated(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);
 			if ($n && $s->op === 'replace') return $flow->call("void @{$prefix}_write(ptr $l, i64 $n, ptr $base, i64 $index, ptr $input)", '', $actions);
+			if (!$wide && $s->op === 'replace' && (defined('STUDY_BUNDLE') && getenv('S9_WRITE'))) {
+				$this->study_helper('write');
+				$transfer = $s->delivery ? "%$s->delivery" : 'null';
+				return $flow->call("void @study.write(ptr $l, ptr $base, i64 $index, ptr $input, ptr $transfer)", '', $actions);
+			}
 			if ($s->op === 'replace' && $s->delivery) return $flow->call("void @scpp_buffer{$suffix}_write_deliver(ptr $l, ptr $base, i64 $index, ptr $input, ptr %$s->delivery)", '', $actions);
 			if ($s->op === 'replace') return $flow->call("void @scpp_buffer{$suffix}_write(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);
 			$op = match ($s->op) {
@@ -157,6 +181,10 @@ trait Scalar_Llvm_Function
 			}
 			$args = "ptr $l, ptr $base, $arg";
 			if ($op === 'append' && $s->delivery) return $flow->call("void @scpp_buffer{$suffix}_deliver($args, ptr %$s->delivery)", '', $actions);
+			if (!$wide && (($op === 'append' && (defined('STUDY_BUNDLE') && getenv('S7_APPEND'))) || ($op === 'truncate' && (defined('STUDY_BUNDLE') && getenv('S7_TRUNCATE'))))) {
+				$this->study_helper($op === 'append' && (defined('STUDY_BUNDLE') && getenv('S7_WIDTH')) ? 'width' : $op);
+				return $flow->call("void @study.$op($args)", '', $actions);
+			}
 			$call = $op === 'grow' ? $flow->buffer_call($s->receiver, $op, $args) : "void @scpp_buffer{$suffix}_$op($args)";
 			return $flow->call($call, '', $actions);
 		}
@@ -226,6 +254,11 @@ trait Scalar_Llvm_Function
 	}
 
 	/** Emit the prepared operations and terminator for one function. */
+	private function study_helper(string $name): void
+	{
+		$this->scalar_helpers["study.$name"] ??= file_get_contents(__DIR__ . "/study_$name.ll");
+	}
+
 	private function definition(scalar_function $fn, ?string $header = null, string $entry = ''): string
 	{
 		$signature = $fn->signature->name === '@entry' ? 'i32 @scpp_scalar_entry'
@@ -236,13 +269,17 @@ trait Scalar_Llvm_Function
 		if ($task) $this->uses_tasks = $this->uses_personality = true;
 		$scratch = '';
 		$renderer = 0;
-		$text = $entry;
+		$text = '';
 		$used = [];
 		$flow = new Llvm_Control($this);
 		$flow->in_task = $task;
 		foreach ($fn->places as $place) {
 			if (!$task && !$place->inline_slots && $place->buffer !== null && compact_buffer::trivial(compact_buffer::child($place->buffer))) $flow->own_header($place);
 			$id = $place->name;
+			if ($place->type === 'pending' && (defined('STUDY_BUNDLE') && getenv('S7_PENDING'))) {
+				$text .= "  %$id = alloca { ptr, i1 }, align 8\n";
+				continue;
+			}
 			if ($d = $fn->forwarded_storage[$id] ?? null) {
 				$text .= self::descriptor_storage($id, $d);
 			} elseif ($type = $fn->projected_storage[$id] ?? null) {
@@ -278,14 +315,66 @@ trait Scalar_Llvm_Function
 				$text .= self::checked_quotient($id, $op, $a, $b, $error) . "  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
-			if ($step instanceof element_key_hash) {
+			if ($step instanceof study_word) {
+                $id=$flow->name('lanes');
+                $args=array_map(self::operand(...),$step->args);
+                [$x,$y,$z]=$args+[1=>0,2=>0];
+                if ($step->op==='__runtime_first64') {
+                    $this->scalar_helpers['study_cttz64']="declare i64 @llvm.cttz.i64(i64, i1 immarg)\n";
+                    $text.="  %$id = call i64 @llvm.cttz.i64(i64 $x, i1 false)\n";
+                } elseif ($step->op==='__runtime_rest64') {
+                    $text.="  %$id.prev = sub i64 $x, 1\n  %$id = and i64 $x, %$id.prev\n";
+                } elseif ($step->op==='__lab_first') {
+                    $this->scalar_helpers['study_cttz']="declare i32 @llvm.cttz.i32(i32, i1 immarg)\n";
+                    $text.="  %$id.low = trunc i64 $x to i32\n  %$id.bit = call i32 @llvm.cttz.i32(i32 %$id.low, i1 false)\n  %$id = zext i32 %$id.bit to i64\n";
+                } elseif ($step->op==='__lab_rest') {
+                    $text.="  %$id.low = and i64 $x, 4294967295\n  %$id.prev = sub i64 %$id.low, 1\n  %$id = and i64 %$id.low, %$id.prev\n";
+                } elseif ($step->op==='__lab_bits') {
+                    $text.="  %$id.shift = and i64 $y, 63\n  %$id.part = lshr i64 $x, %$id.shift\n  %$id = and i64 %$id.part, $z\n";
+                } elseif ($step->op==='__lab_set') {
+                    $text.="  %$id.lane = and i64 $y, 7\n  %$id.shift = shl i64 %$id.lane, 3\n  %$id.mask = shl i64 255, %$id.shift\n  %$id.keep = xor i64 %$id.mask, -1\n  %$id.old = and i64 $x, %$id.keep\n  %$id.c = and i64 $z, 255\n  %$id.byte = shl i64 %$id.c, %$id.shift\n  %$id = or i64 %$id.old, %$id.byte\n";
+                } else {
+                    $this->scalar_helpers['study_cttz']="declare i32 @llvm.cttz.i32(i32, i1 immarg)\n";
+                    $vec='poison';
+                    for ($j=0;$j<4;++$j) {
+                        $text.="  %$id.v$j = insertelement <4 x i64> $vec, i64 $args[$j], i32 $j\n";
+                        $vec="%$id.v$j";
+                    }
+                    $text.="  %$id.v = bitcast <4 x i64> $vec to <32 x i8>\n  %$id.c = trunc i64 $args[4] to i8\n  %$id.one = insertelement <32 x i8> poison, i8 %$id.c, i32 0\n  %$id.tags = shufflevector <32 x i8> %$id.one, <32 x i8> poison, <32 x i32> zeroinitializer\n  %$id.test = icmp eq <32 x i8> %$id.v, %$id.tags\n  %$id.mask = bitcast <32 x i1> %$id.test to i32\n  %$id.from = trunc i64 $args[5] to i32\n  %$id.ok = icmp ult i64 $args[5], 32\n  %$id.high = shl i32 -1, %$id.from\n  %$id.tail = select i1 %$id.ok, i32 %$id.high, i32 0\n  %$id.live = and i32 %$id.mask, %$id.tail\n  %$id.bit = call i32 @llvm.cttz.i32(i32 %$id.live, i1 false)\n  %$id = zext i32 %$id.bit to i64\n";
+                }
+                $text.="  store i64 %$id, ptr %{$step->out->name}\n";
+                continue;
+            }
+		if ($step instanceof element_key_hash) {
 				$id = $flow->name('hash');
-				$text .= "  %$id = call i64 %{$step->provider}(ptr %{$step->input->name}) nounwind\n  store i64 %$id, ptr %{$step->out->name}\n";
+				$invoke = "%$step->provider(";
+				if ((defined('STUDY_BUNDLE') && getenv('S7_HASH'))) {
+					$this->study_helper('hash');
+					$invoke = "@study.hash(ptr %$step->provider, ";
+				}
+				$text .= "  %$id = call i64 {$invoke}ptr %{$step->input->name}) nounwind\n  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
 			if ($step instanceof element_comparison) {
 				$id = $flow->name('same');
-				$text .= "  %$id = call i64 %{$step->provider}(ptr %{$step->left->name}, ptr %{$step->right->name})\n  store i64 %$id, ptr %{$step->out->name}\n";
+				$op = "%$step->provider(";
+				if (defined('STUDY_BUNDLE')) {
+					$this->scalar_helpers['study_equal'] = "define internal i64 @runtime.equal(ptr %fn, ptr %a, ptr %b) alwaysinline {
+  %word = icmp eq ptr %fn, null
+  br i1 %word, label %bits, label %callback
+bits:
+  %x = load i64, ptr %a, align 1
+  %y = load i64, ptr %b, align 1
+  %match = icmp eq i64 %x, %y
+  %result = zext i1 %match to i64
+  ret i64 %result
+callback:
+  %r = call i64 %fn(ptr %a, ptr %b)
+  ret i64 %r
+}\n";
+					$op = "@runtime.equal(ptr %$step->provider, ";
+				}
+				$text .= "  %$id = call i64 {$op}ptr %{$step->left->name}, ptr %{$step->right->name})\n  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
 			if ($step instanceof collection_word_result && $step->present !== null) {
@@ -1120,6 +1209,12 @@ trait Scalar_Llvm_Function
 				}
 				$this->scalar_helpers[$symbol] = "declare $ret @$symbol(" . implode(', ', $types) . ")\n";
 				if ($step->op === scalar_opcode::error_init) $this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
+				if ($symbol === 'scpp_pending_init' && (defined('STUDY_BUNDLE') && getenv('S7_PENDING'))) {
+					$this->study_helper('pending');
+					$id = $flow->name('inactive');
+					$text .= "  %$id = getelementptr ptr, $args[0], i64 1\n  store i1 false, ptr %$id\n";
+					continue;
+				}
 				$text .= $flow->call("$ret @$symbol(" . implode(', ', $args) . ')', $step->result, $actions);
 				continue;
 			}
@@ -1344,6 +1439,13 @@ trait Scalar_Llvm_Function
 			if ($step->callee?->shared !== null) {
 				$args = $step->callee->forwarded ? array_map(static fn(string $id): string => "ptr %$id", $step->callee->descriptors)
 					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
+				if ($args && shared_generic_plan::bundled($step->callee->shared->link_name)) {
+					$id = $flow->name('providers');
+					$scratch .= "  %$id = alloca ptr, i64 " . count($args) . ", align 8\n";
+					foreach (array_values($args) as $i => $field)
+						$text .= "  %$id.$i = getelementptr ptr, ptr %$id, i64 $i\n  store $field, ptr %$id.$i, align 8\n";
+					$args = ["ptr %$id"];
+				}
 				if ($step->callee->shared->vector_output) {
 					$layout = generic_collection_layout::from($step->callee->output);
 					$init = $layout->symbol() . '_init';
@@ -1376,7 +1478,7 @@ trait Scalar_Llvm_Function
 				}
 				$args[] = $step->callee->void ? 'ptr null' : "ptr %$out";
 				$call = 'void @scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->link_name) . '(' . implode(', ', $args) . ')';
-				$text .= $flow->call($call, '', $actions);
+				$text .= $flow->call($call . ($step->callee->inline_requested ? ' alwaysinline' : ''), '', $actions);
 				if ($slot) {
 					$text .= '  call ' . $this->owner_operation($slot, 'replace', "ptr %$step->result, ptr %$out") . "\n";
 				} elseif ($size) {
@@ -1418,7 +1520,7 @@ trait Scalar_Llvm_Function
 			}
 		}
 		if ($flow->header_scratch) $scratch .= '  %buffer.scratch = alloca ' . self::header_storage($flow->header_scratch) . ", align 8\n";
-		return $header . ($task ? ' presplitcoroutine' : '') . ($flow->has_landing_pad || $task ? ' personality ptr @__gxx_personality_v0' : '') . " {\n" . ($task ? "entry:\n" : '') . $scratch . $text . ($flow->open ? self::exit_code($fn, $fn->return_kind, $fn->return_value ?? 0, 'exit') : '') . ($task ? self::task_end() : '') . "}\n";
+		return $header . ($task ? ' presplitcoroutine' : '') . ($flow->has_landing_pad || $task ? ' personality ptr @__gxx_personality_v0' : '') . " {\n" . ($task ? "entry:\n" : '') . $entry . $scratch . $text . ($flow->open ? self::exit_code($fn, $fn->return_kind, $fn->return_value ?? 0, 'exit') : '') . ($task ? self::task_end() : '') . "}\n";
 	}
 
 	/** STATIC METHODS */

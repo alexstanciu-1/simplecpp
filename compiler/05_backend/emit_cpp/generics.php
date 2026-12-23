@@ -29,7 +29,21 @@ final class Cpp_Generics
 		$input = $s->input?->name ?? 'nullptr';
 		$out = $s->output?->name;
 		$slot = $s->slot?->name;
-		if ($s->policy !== null) {
+		if ($s->op === 'group_masks') {
+            return "    {
+                const auto& buf=*static_cast<const scpp_ir::buffer_header*>($base);
+                const uint64_t start=uint64_t($index);
+                if (start >= (buf.live > 3 ? buf.live-3 : 0)) scpp_ir::buffer_failure(1);
+                using Bytes=unsigned char __attribute__((ext_vector_type(32)));
+                using Mask=bool __attribute__((ext_vector_type(32)));
+                Bytes block;
+                __builtin_memcpy(&block,buf.data+start*8,32);
+                const auto candidates=__builtin_convertvector(block==static_cast<unsigned char>($input), Mask);
+                const auto empty=__builtin_convertvector(block==static_cast<unsigned char>(0), Mask);
+                $out=__builtin_bit_cast(int64_t, (uint64_t(__builtin_bit_cast(uint32_t,empty))<<32) | __builtin_bit_cast(uint32_t,candidates));
+            }\n";
+        }
+        if ($s->policy !== null) {
 			$op = array_search($s->op, table_provider::OPS, true);
 			$key = $s->key?->name ?? 'nullptr';
 			if ($s->op === 'snapshot') return "    {$s->policy}($op, $base, $index, &$key, &$out, $slot);\n";
@@ -252,12 +266,31 @@ final class Cpp_Generics
 		$imports = $unit->shared_imports;
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
+		$sets = $imports;
+		foreach ($bodies as $plan) $sets[$plan->link_name] = [$plan->projections(),count($plan->inputs)];
+		foreach ($sets as $link => [$providers]) {
+			if (!$providers || !shared_generic_plan::bundled($link)) continue;
+			$bundle = 'ctx_' . Lowered_Declarations::symbol($link);
+			$text .= "struct $bundle {\n";
+			foreach ($providers as $field => [, $projection]) $text .= '    ' . self::parameter($projection) . " $field;\n";
+			$text .= "};\n";
+		}
 		foreach ($imports as $name => [$descriptors, $inputs]) {
-			$text .= self::import_declaration('scpp_g_' . Lowered_Declarations::symbol($name), $descriptors, $inputs);
+			if ($descriptors && shared_generic_plan::bundled($name)) {
+				$id = Lowered_Declarations::symbol($name);
+				$text .= "extern \"C\" void scpp_g_$id(const ctx_$id*, " . str_repeat('const void*, ', $inputs) . "void*);\n";
+				continue;
+			}
+			$text .= self::import_declaration('scpp_g_'  . Lowered_Declarations::symbol($name), $descriptors, $inputs);
 		}
 		foreach ($bodies as $plan) {
 			$params = [];
 			foreach ($plan->projections() as $name => [, $projection]) $params[] = self::parameter($projection) . " $name";
+			$context = '';
+			if ($params && shared_generic_plan::bundled($plan->link_name)) {
+				$params = ['const ctx_' . Lowered_Declarations::symbol($plan->link_name) . '* ctx'];
+				foreach ($plan->projections() as $key => $_) $context .= "    [[maybe_unused]] auto $key = ctx->$key;\n";
+			}
 			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
@@ -265,6 +298,7 @@ final class Cpp_Generics
 			$prefix = $foreign ? 'extern "C" { extern inline __attribute__((gnu_inline)) ' : 'extern "C" ';
 			if ($force) $prefix .= '__attribute__((always_inline)) ';
 			$header = $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ") {\n";
+			$header .= $context;
 			foreach ($plan->inputs as $i => $slot) {
 				if ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
 			}
@@ -287,6 +321,11 @@ final class Cpp_Generics
 			return "&g_$provider";
 		}, $step->callee->descriptors);
 		$setup = '';
+		if ($args && shared_generic_plan::bundled($step->callee->shared->link_name)) {
+			$id = Lowered_Declarations::symbol($step->callee->shared->link_name);
+			$setup = "    const ctx_$id bound{" . implode(', ', $args) . "};\n";
+			$args = ['&bound'];
+		}
 		foreach ($inputs as $i => $input) {
 			if ($adapter = $step->callee->adapters[$i] ?? null) {
 				$source = match (explode('_', $adapter)[0]) {
@@ -308,6 +347,7 @@ final class Cpp_Generics
 		elseif ($step->callee->void) $args[] = 'nullptr';
 		else $args[] = $step->callee->fresh_result ? "storage_$step->result" : ($type ? 'out' : "&$step->result");
 		$call = 'scpp_g_' . Lowered_Declarations::symbol($step->callee->shared->link_name) . '(' . implode(', ', $args) . ');';
+		if ($step->callee->inline_requested) $call = '[[clang::always_inline]] ' . $call;
 		if ($setup !== '') $call = "{\n$setup    $call }";
 		if (!$type || $step->callee->fresh_result) return "    $call\n";
 		return "    { alignas($type) unsigned char out[sizeof($type)];\n    $call\n"

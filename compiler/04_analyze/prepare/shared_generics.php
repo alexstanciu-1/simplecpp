@@ -65,6 +65,11 @@ final class shared_generic_plan
 	}
 
 	/** METHODS */
+	public static function bundled(string $link): bool
+	{
+		return defined('STUDY_BUNDLE') && str_starts_with($link, 'Q_export_');
+	}
+
 	public function qualify(string $module, bool $public): void
 	{
 		$this->link_name = library_function::identity($module, $this->name, $public);

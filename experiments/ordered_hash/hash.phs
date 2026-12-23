@@ -1,0 +1,213 @@
+// All control groups precede the dense-position array.
+// Word zero of the whole index holds the power-of-two group count.
+function runtime_hash_position<K>(const buffer<K> &$keys, const buffer<int> &$hashes,
+    const buffer<int> &$buckets, K $key, int $hash):int where K:HashKey {
+    if ($buckets->initialized_count() === 0) { return 0 - 1; }
+    $groups = $buckets->read_initialized(0);
+    $group = __lab_bits($hash,0,$groups - 1);
+    $tag = (__lab_bits($hash,48,255)+__lab_bits(__lab_bits($hash,48,255)-1,63,1));
+    $steps = 0;
+    while ($steps < $groups) {
+        $base = 1 + $group * 4;
+        $pair = __lab_masks($buckets,$base,$tag);
+        // Candidate bits precede every empty lane, even when bit 63 is set.
+        while ($pair !== 0) {
+            $lane = __runtime_first64($pair);
+            if ($lane >= 32) { return 0 - 1 - ($group*32 + ($lane-32)); }
+            $i = $buckets->read_initialized(1+$groups*4+$group*32+$lane) - 1;
+            if ($hashes->read_initialized($i) === $hash) {
+                if (__scpp_key_equal($keys->read_initialized($i),$key)) { return $i; }
+            }
+            $pair = __runtime_rest64($pair);
+        }
+        $group = __lab_bits($group+1,0,$groups-1);
+        $steps = $steps+1;
+    }
+    return 0 - 1;
+}
+function runtime_hash_vacancy<K>(const buffer<K> &$keys,const buffer<int> &$buckets,int $hash):int where K:HashKey {
+    $groups = $buckets->read_initialized(0);
+    $group = __lab_bits($hash,0,$groups-1);
+    $steps = 0;
+    while ($steps < $groups) {
+        $base = 1 + $group * 4;
+        $empty = __lab_first(__lab_masks($buckets,$base,0));
+        if ($empty < 32) { return $group*32+$empty; }
+        $group = __lab_bits($group+1,0,$groups-1);
+        $steps = $steps+1;
+    }
+    return 0;
+}
+function runtime_hash_rebuild<K>(const buffer<K> &$keys, buffer<int> &$buckets,
+    const buffer<int> &$hashes, int $groups):void where K:HashKey {
+    $buckets->clear();
+    $buckets->construct_next($groups);
+    $buckets->construct_repeated($groups * 36,0);
+    $i = 0;
+    while ($i < $keys->initialized_count()) {
+        $hash = $hashes->read_initialized($i);
+        $bucket = runtime_hash_vacancy<K>($keys,$buckets,$hash);
+        $base = 1+__lab_bits($bucket,5,2147483647)*4;
+        $lane = __lab_bits($bucket,0,31);
+        $w = $base+__lab_bits($lane,3,3);
+        $old = $buckets->read_initialized($w);
+        $new = __lab_set($old,$lane,(__lab_bits($hash,48,255)+__lab_bits(__lab_bits($hash,48,255)-1,63,1)));
+        $buckets->replace_initialized($w,$new);
+        $i = $i+1;
+        $buckets->replace_initialized(1+$groups*4+$bucket,$i);
+    }
+}
+export data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexInsertable<V,K>, IndexReplaceable<V,K> {
+    private buffer<K> $keys;
+    private buffer<V> $values;
+    private buffer<int> $hashes;
+    private buffer<int> $buckets;
+
+    public function size():int { return $this->keys->initialized_count(); }
+    public function key_at(int $i):K { return $this->keys->read_initialized($i); }
+    public function value_at(int $i):V { return $this->values->read_initialized($i); }
+
+    // A hit is consumed within one observation. The position never escapes a source operation.
+    public function position(K $key):int {
+        $i = __runtime_inline(runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key)));
+        if ($i < 0) { return 0; }
+        return $i + 1;
+    }
+
+    public function has(K $key):bool {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        return $i >= 0;
+    }
+
+    public function at(K $key):V {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        if ($i < 0) { throw new Exception("hash_missing_key"); }
+        return $this->values->read_initialized($i);
+    }
+
+    public function reserve(int $expected):void {
+        // Check before doubling so even the largest input cannot overflow.
+        if ($expected < 0 || $expected > 2147483647) {
+            throw new Exception("hash_reserve_size_limit");
+        }
+        if ($expected === 0) { return; }
+        $limit = 16;
+        while ($limit < $expected && $limit < 536870912) { $limit = $limit * 2; }
+        if ($expected > $limit) { throw new Exception("study_limit"); }
+        $this->keys->grow_to($limit);
+        $this->values->grow_to($limit);
+        $this->hashes->grow_to($limit);
+        $groups = 1;
+        while ($groups * 24 < $expected) { $groups = $groups * 2; }
+        $count = 1 + $groups * 36;
+        if ($count > $this->buckets->initialized_count()) {
+            $this->buckets->grow_to($count);
+            runtime_hash_rebuild<K>($this->keys, $this->buckets, $this->hashes, $groups);
+        }
+    }
+
+    public function replace(K $key, V $value):void {
+        $i = __runtime_inline(runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key)));
+        if ($i < 0) { throw new Exception("hash_missing_key"); }
+        $this->values->replace_initialized($i, $value);
+    }
+
+    // The caller has evaluated and retained the entire keyed input before the first insert.
+    public function insert_initial(K $key, V $value):void {
+        if ($this->has($key)) { throw new Exception("duplicate_initializer_key"); }
+        $this->put($key, $value);
+    }
+
+    public function put(K $key, V $value):void {
+        $hash = __scpp_key_hash($key);
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, $hash);
+        if ($i >= 0) {
+            $this->values->replace_initialized($i, $value);
+            return;
+        }
+        $bucket = 0 - 1 - $i;
+        $i = $this->keys->initialized_count();
+        $old = $this->buckets->initialized_count();
+        if ($i >= $this->keys->capacity() || $i >= $this->values->capacity() || $i >= $this->hashes->capacity() || ($i + 1) * 36 > ($old - 1) * 24) {
+            $this->reserve($i + 1);
+            if ($old !== $this->buckets->initialized_count()) {
+                $bucket = runtime_hash_vacancy<K>($this->keys, $this->buckets, $hash);
+            }
+        }
+        // The key and value are the only fallible acquisitions after reserve.
+        $this->keys->construct_next($key);
+        try {
+            $this->values->construct_next($value);
+        } finally {
+            $this->keys->truncate($this->values->initialized_count());
+        }
+        $this->hashes->construct_next($hash);
+        $base = 1+__lab_bits($bucket,5,2147483647)*4;
+        $lane = __lab_bits($bucket,0,31);
+        $w = $base+__lab_bits($lane,3,3);
+        $prior = $this->buckets->read_initialized($w);
+        $new = __lab_set($prior,$lane,(__lab_bits($hash,48,255)+__lab_bits(__lab_bits($hash,48,255)-1,63,1)));
+        $this->buckets->replace_initialized($w,$new);
+        $this->buckets->replace_initialized(1+$this->buckets->read_initialized(0)*4+$bucket,$i+1);
+    }
+
+    public function remove(K $key):bool {
+        $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, __scpp_key_hash($key));
+        if ($i < 0) { return false; }
+        $cached = $this->hashes->read_initialized($i);
+        $this->keys->erase($i);
+        $this->values->erase($i);
+        $this->hashes->erase($i);
+
+        // A non-full group already terminates probing. Clearing a full group
+        // could hide displaced keys, so preserve the rebuild in that case.
+        $n = $this->buckets->read_initialized(0);
+        $g = __lab_bits($cached,0,$n-1);
+        $tags = 1 + $n*4;
+        $steps = 0;
+        $found = 0;
+        while ($steps < $n && $found === 0) {
+            $base = 1 + $g*4;
+            $m = __lab_masks($this->buckets,$base,(__lab_bits($cached,48,255)+__lab_bits(__lab_bits($cached,48,255)-1,63,1)));
+            $hits = __lab_bits($m,0,4294967295);
+            while ($hits !== 0 && $found === 0) {
+                $lane = __lab_first($hits);
+                $slot = $tags+$g*32+$lane;
+                if ($this->buckets->read_initialized($slot) === $i+1) {
+                    if (__lab_bits($m,32,4294967295) === 0) {
+                        runtime_hash_rebuild<K>($this->keys,$this->buckets,$this->hashes,$n);
+                        return true;
+                    }
+                    $w = $base+__lab_bits($lane,3,3);
+                    $bits = $this->buckets->read_initialized($w);
+                    $this->buckets->replace_initialized($w,__lab_set($bits,$lane,0));
+                    $this->buckets->replace_initialized($slot,0);
+                    $found = 1;
+                }
+                $hits = __lab_rest($hits);
+            }
+            $g = __lab_bits($g+1,0,$n-1);
+            $steps = $steps+1;
+        }
+        if ($found === 0) {
+            runtime_hash_rebuild<K>($this->keys,$this->buckets,$this->hashes,$n);
+            return true;
+        }
+        // Bounded one-based positions. The difference is negative for shifted entries.
+        $end = $this->buckets->initialized_count();
+        $cut = $i + 1;
+        while ($tags < $end) {
+            $pos = $this->buckets->read_initialized($tags);
+            $this->buckets->replace_initialized($tags,$pos-__lab_bits($cut-$pos,63,1));
+            $tags = $tags + 1;
+        }
+        return true;
+    }
+
+    public function clear():void {
+        $this->keys->reset();
+        $this->values->reset();
+        $this->hashes->reset();
+        $this->buckets->reset();
+    }
+}

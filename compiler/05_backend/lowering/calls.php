@@ -164,7 +164,7 @@ trait Scalar_Calls
 					}
 				}
 				if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
-				$signature->forward_providers($plan, $providers);
+				$signature->forward_providers($plan, $providers, $site instanceof ast_call_expression && $site->inline_requested);
 				return $signature;
 			}
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? self::collection_slot($result) ?? Element_Provider::managed_slot($result) ?? 'i64';

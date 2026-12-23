@@ -151,7 +151,22 @@ trait Lowered_Field_Places
 		}, $result);
 	}
 
-	/** Rebind the existing prepared call in declaration order after evaluation in written order. @param array<string,scalar_place> $out */
+	/** Only a stable local HashKey may cross this synchronous read-only leaf. */
+    private static function study_forward(ast_call_expression $site, $owner, $plan, int $i): bool {
+        $arg=$site->arguments[$i];
+        if ($site->receiver || !$arg instanceof ast_name_expression || !$arg->local_binding() instanceof ast_parameter_declaration
+            || !$arg->type_def() instanceof generic_parameter_type || !$arg->type_def()->has_hash_policy()
+            || $arg->local_binding()->mode !== passing_mode::value || !$plan->record || $plan->record->mutates_receiver
+            || $plan->writes || $plan->edges || $plan->callbacks || !$plan->fixed_result) return false;
+        foreach ($owner->parameters as $p) if ($p->mode===passing_mode::reference) return false;
+        foreach (array_slice($site->arguments,$i+1) as $later) {
+            if ($later instanceof ast_key_hash) $later=$later->operand;
+            if (!$later instanceof ast_name_expression) return false;
+        }
+        return true;
+    }
+
+		/** Rebind the existing prepared call in declaration order after evaluation in written order. @param array<string,scalar_place> $out */
 	private function forward_places(ast_call_expression $site, array $out, ?scalar_place $to): void
 	{
 		$fn = $site->implementation();
@@ -187,7 +202,7 @@ trait Lowered_Field_Places
 				$this->function->store($ordered[$slot], $this->value($argument));
 				continue;
 			}
-			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value;
+			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value || (defined('STUDY_BUNDLE') && self::study_forward($site,$owner,$plan,$i));
 			if ($argument->type_def() instanceof record_type_definition) $ordered[$slot] = $borrow ? $this->field_source($argument) : $this->acquire_fields($argument);
 			else $ordered[$slot] = $borrow ? $this->reference($argument) : $this->element_acquire($argument, forwarding: true);
 		}
@@ -201,7 +216,7 @@ trait Lowered_Field_Places
 		}
 		$signature = new scalar_signature($plan->name, array_fill(0, count($inputs), 'view'), null, $to === null, output: $to?->type ?? 'i64');
 		if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
-		$signature->forward_providers($plan, $providers);
+		$signature->forward_providers($plan, $providers, $site instanceof ast_call_expression && $site->inline_requested);
 		$this->function->define(scalar_opcode::call, $inputs, $signature, $to);
 	}
 }
