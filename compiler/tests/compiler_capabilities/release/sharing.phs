@@ -1,0 +1,95 @@
+function write_slot<T>(T &$slot,T $value):void { $slot=$value; }
+function replace_first<T>(vector<T> &$items,T $value):T {
+    $old T=$items[0];
+    $items[0]=$value;
+    $items[]=$old;
+    return $old;
+}
+function put_value<V,K>(hash<V,K> &$items,K $key,V $value):V where K:HashKey {
+    $items[$key]=$value;
+    return $items[$key];
+}
+function forward_put<K,V>(K $key,V $value,hash<V,K> &$items):V where K:HashKey {
+    return put_value<V,K>($items,$key,$value);
+}
+function diagonal<T>(hash<T,T> &$items,T $key,T $value):T where T:HashKey {
+    return forward_put<T,T>($key,$value,$items);
+}
+function visit<T>(vector<T> &$items,T $next):void {
+    foreach ($items as $i=>&$slot) {
+        if ($i===1) { write_slot<T>($slot,$next); }
+    }
+}
+function last_value<K,V>(const hash<V,K> &$items,V &$out):void where K:HashKey {
+    foreach ($items as $key=>$value) { $out=$value; }
+}
+function update_one<V,K>(hash<V,K> &$items,V $next):void where K:HashKey {
+    foreach ($items as &$slot) { write_slot<V>($slot,$next); break; }
+}
+function nested<K,T>(const vector<hash<vector<T>,K>> &$rows,K $key):T where K:HashKey {
+    return $rows[0][$key][1];
+}
+data struct Bucket<T> {
+    public vector<T> $items;
+    public function first():T { return $this->items[0]; }
+    public function change(T $next):T { return replace_first<T>($this->items,$next); }
+}
+function vectors():void {
+    $ints vector<int> = [10,20];
+    if (replace_first<int>($ints,30)!==10) { throw new Exception("old"); }
+    visit<int>($ints,40);
+    if ($ints[0]!==30 || $ints[1]!==40 || $ints[2]!==10) { throw new Exception("numbers"); }
+    $a="first managed payload with an embedded \0 and a tail";
+    $b="second managed payload outside inline storage";
+    $v vector<string> = [$a,$b];
+    $saved Bucket<string> = {items:$v};
+    if (replace_first<string>($v,$v[1])!==$a) { throw new Exception("snapshot"); }
+    visit<string>($v,$v[2]);
+    if ($v[0]!==$b || $v[1]!==$a || $v[2]!==$a || $saved->first()!==$a || $saved->items[1]!==$b) {
+        throw new Exception("managed");
+    }
+    if ($saved->change($b)!==$a || $saved->first()!==$b || $saved->items[2]!==$a || $v[1]!==$a) {
+        throw new Exception("field reference");
+    }
+    $box Bucket<int> = {items:$ints};
+    if ($box->change(99)!==30 || $box->first()!==99 || $ints[0]!==30) { throw new Exception("field"); }
+}
+function fail():string { throw new Exception("rollback"); }
+function tables():void {
+    $h hash<int,int> = [9=>10];
+    if (diagonal<int>($h,11,13)!==13) { throw new Exception("repeat"); }
+    update_one<int,int>($h,42);
+    $last=0;
+    last_value<int,int>($h,$last);
+    if ($h[9]!==42 || $last!==13) { throw new Exception("order"); }
+    $a="before the operation with a heap string";
+    $b="after the operation with another heap string";
+    $key="a managed key with an embedded \0 and a tail";
+    $map hash<string,string> = ["first"=>$a];
+    $copy=$map;
+    if (diagonal<string>($map,$key,$b)!==$b) { throw new Exception("key"); }
+    update_one<string,string>($map,$b);
+    $out=$a;
+    last_value<string,string>($map,$out);
+    if ($map["first"]!==$b || $copy["first"]!==$a || $out!==$b) { throw new Exception("alias"); }
+    $mixed hash<int,string> = [];
+    if (forward_put<string,int>($key,55,$mixed)!==55 || $mixed[$key]!==55) { throw new Exception("permutation"); }
+    $values vector<string> = [$b,$a];
+    $lookup hash<vector<string>,int> = [7=>$values];
+    $rows vector<hash<vector<string>,int>> = [$lookup];
+    $values->clear();
+    $lookup->clear();
+    if (nested<int,string>($rows,7)!==$a) { throw new Exception("nested"); }
+    try {
+        $out=put_value<string,string>($map,nested<int,string>($rows,7),fail());
+        throw new Exception("unexpected return");
+    } catch (Exception $error) {
+        if ($error->get_message()!=="rollback" || $out!==$b || count($map)!==2 || $rows[0][7][1]!==$a) {
+            throw new Exception("result changed");
+        }
+    }
+}
+vectors();
+tables();
+echo "passed";
+return 0;

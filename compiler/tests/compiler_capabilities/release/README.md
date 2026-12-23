@@ -17,6 +17,8 @@ On dev002 the checked exception can hit the host libc++abi exception allocation 
 
 ## Both profiles
 
+For a short installed sharing check on either profile, run `python3 -B compiler/tests/compiler_capabilities/release/sharing.py "$WORK/sharing"`. Each backend executes the same grouped application and records local definitions in `symbols.json`. Compare shared and concrete symbols separately from SDK imports. The baseline permits local specialization.
+
 Run the four Element probes with a separate WORK per profile. Set WIDE to `--wide` only for the all-module checkout. This imports numeric and JSON. These are preparation and emission probes. The grouped clients above check execution and the physical budget.
 
 ```sh
