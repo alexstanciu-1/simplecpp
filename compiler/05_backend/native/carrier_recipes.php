@@ -30,6 +30,18 @@ final class Native_Carrier_Recipes
 			$target, "return $expression;", false, headers: [...$input->cpp_headers(), ...$target->conversion_headers($conversion)], variant: (string)$conversion);
 	}
 
+	/** A failure alternative must contain a real error before publication. */
+	public static function validate_error(scalar_place $error): lowered_runtime_call
+	{
+		$type = type_registry::exception();
+		$recipe = new cpp_inline_adapter('require_record_result_error',
+			[new cpp_adapter_parameter($type, 'error', cpp_adapter_mode::const_reference)], type_void::instance(),
+			'if (!error.has_error()) throw std::invalid_argument("result_requires_real_error");', false,
+			headers: ['stdexcept', ...$type->cpp_headers()]);
+		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+			[new lowered_runtime_argument('exception', $error)], null, adapter: new lowered_native_adapter($recipe));
+	}
+
 	/** A record exposes an error slot. A native result owns the check and extraction. */
 	public static function error(?carrier_type_definition $type, scalar_place $value, ?scalar_place $destination): lowered_runtime_call
 	{

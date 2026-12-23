@@ -541,13 +541,7 @@ trait Lowered_Optional_Records
 	/** Validate the failure before replacing the destination's selected state. */
 	private function require_record_result_error(scalar_place $error): void
 	{
-		$type = type_registry::exception();
-		$recipe = new cpp_inline_adapter('require_record_result_error',
-			[new cpp_adapter_parameter($type, 'error', cpp_adapter_mode::const_reference)], type_void::instance(),
-			'if (!error.has_error()) throw std::invalid_argument("result_requires_real_error");', false,
-			headers: ['stdexcept', ...$type->cpp_headers()]);
-		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
-			[new lowered_runtime_argument('exception', $error)], null, adapter: new lowered_native_adapter($recipe));
+		$this->function->instructions[] = Native_Carrier_Recipes::validate_error($error);
 	}
 
 	/** Copy the live payload before retiring the target, or consume an already staged value. */

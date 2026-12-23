@@ -162,6 +162,11 @@ trait Lowered_String_Output
 		$type = $input->type_def();
 		if ($formatter instanceof runtime_function && $type->scalar_kind() === value_kind::null) {
 			$this->function->instructions[] = $this->converted_text($place, $input, value_conversion::format_null_t);
+		} elseif ($formatter instanceof runtime_function && $input->operand_type()->scalar_kind() === value_kind::integer
+			&& $input->operand_type()->integer_fits_int64() && $formatter === $input->operand_type()->native_string_formatter()) {
+			// Decimal formatting consumes the normalized word regardless of the stored integer width.
+			$word = $this->numeric_operand_word($input, $input->operand_conversion(), $input->operand_type());
+			$this->function->instructions[] = new lowered_string_format($place, 'int64', $word);
 		} elseif ($formatter instanceof runtime_function) {
 			$payload = $input->operand_type();
 			$conversion = $input->operand_conversion();

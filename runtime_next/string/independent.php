@@ -105,7 +105,9 @@ final class Independent_Operations
     /** Publish the carrier identities supplied by the same plan as the SDK headers. */
     private function value_carriers(array $plan, object $metadata, bool $boxed): void
     {
-        $this->error_access(null, new scalar_place('error', 'exception'));
+        $error = new scalar_place('error', 'exception');
+        $this->error_access(null, $error);
+        $this->add(Native_Carrier_Recipes::validate_error($error));
         foreach (sdk_value_carriers($plan, $boxed) as $row) {
             $payload = type_registry::resolve(type_registry::scalar_source_spelling($row['payload']));
             $type = type_registry::specialize($row['family'], $payload);
