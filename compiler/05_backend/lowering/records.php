@@ -265,7 +265,7 @@ trait Lowered_Records
 			$storage = $this->function->layouts['r_' . Lowered_Declarations::symbol($field->parent->name())]->fields[$field->short_name] ?? null;
 			if ($field_type instanceof hash_type_definition) {
 				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
-				if ($kind = self::word_hash_storage($field_type) ?? self::record_hash($field_type))
+				if ($kind = self::word_hash_storage($field_type) ?? self::record_hash($field_type) ?? self::application_hash_result($field_type))
 					$values[$field->short_name] = $this->hash_snapshot($field_type, $kind, $argument);
 				elseif (self::string_hash($field_type)) $values[$field->short_name] = $this->physical_input($field_type, $argument, $construction->conversion($i));
 				else Scalar_Lowering::unsupported($argument);

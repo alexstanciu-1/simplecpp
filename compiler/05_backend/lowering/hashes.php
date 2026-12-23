@@ -778,7 +778,7 @@ trait Lowered_Hashes
 		if ($direct || $transform !== null || $cursor_transform !== null || $read || $src instanceof ast_keyed_collection_expression || ($src instanceof ast_collection_expression && !$src->elements)) $this->function->define(scalar_opcode::hash_init, [$slot]);
 		elseif ($src instanceof ast_name_expression || $src instanceof ast_field_expression
 			|| ($src instanceof ast_index_expression && $src->receiver->type_def() instanceof vector_type_definition
-				&& in_array($kind, [builtin_drop::hash_callable, builtin_drop::hash_nested_string, builtin_drop::hash_nested_integer], true)))
+				&& self::sequence_collection_element($src->type_def()) === $kind->value))
 			$this->function->define(scalar_opcode::hash_copy, [$slot, $this->collection_place($src)]);
 		else Scalar_Lowering::unsupported($src);
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
@@ -917,7 +917,9 @@ trait Lowered_Hashes
 				$table = $this->function->temporary_place(builtin_drop::hash_callable->value);
 				$this->sequence_op(sequence_action::select, $sequence, $base, $table, $index);
 			} else {
-				$table = $this->collection_place($row);
+				$table = $row instanceof ast_call_expression && $row->reference_origin() === null
+					&& ($kind = self::application_hash_result($row->type_def()))
+					? $this->hash_snapshot($row->type_def(), $kind, $row) : $this->collection_place($row);
 				$key = $this->hash_key($e->index);
 			}
 			$transport = $this->optional_hash_transport($out);
