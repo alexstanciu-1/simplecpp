@@ -255,6 +255,10 @@ def preference_client(exe, work):
     app = backend/'app'
     shutil.copytree(suite/'preferences-api', app, ignore=shutil.ignore_patterns('module.sources.json'))
     server_exe = build(app, backend)
+    check_preference_pair(exe, server_exe, work)
+
+
+def check_preference_pair(exe, server_exe, work):
     address = work/'prefs.sock'
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))

@@ -17,11 +17,11 @@ function respond(fcgi_exchange $exchange, fcgi_request $request): void {
     }
     $diagnostic ?json_parse_error = null;
     $parsed = json_document_parse($request->body, $diagnostic);
-    if (!isset($parsed)) { fcgi_reply($exchange, 400, "{\"error\":\"syntax\"}"); return; }
+    if (!is_success($parsed)) { fcgi_reply($exchange, 400, "{\"error\":\"syntax\"}"); return; }
     $document json_document = $parsed;
     $node json_node = json_document_root($document);
     $value = json_node_boolean($node);
-    if (!isset($value)) { fcgi_reply($exchange, 422, "{\"error\":\"expected boolean\"}"); return; }
+    if (!is_success($value)) { fcgi_reply($exchange, 422, "{\"error\":\"expected boolean\"}"); return; }
     $enabled bool = $value;
     $response mixed = ["scope" => $scope, "enabled" => $enabled];
     $body string = json_encode($response);
