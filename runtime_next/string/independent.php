@@ -12,7 +12,15 @@ final class Independent_Operations
 
     private function add(lowered_runtime_call $call): void
     {
-        $this->calls[Fixed_Operations::runtime_symbol($call)] = $call;
+        $key = Fixed_Operations::runtime_symbol($call);
+        if (isset($this->calls[$key])) {
+            $old = $this->calls[$key];
+            if ($old->operation !== $call->operation || $old->policy_argument !== $call->policy_argument
+                || $old->adapter?->lambda !== $call->adapter?->lambda) {
+                throw new \LogicException('Ambiguous SDK service ' . json_encode(Fixed_Operations::service($call)));
+            }
+        }
+        $this->calls[$key] = $call;
     }
 
     private static function slot(type_definition $type): string
@@ -40,10 +48,10 @@ final class Independent_Operations
                 $conversion = value_conversion::EXTRACT | value_conversion::identity;
                 $recipes = [
                     new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::const_reference)],
-                        $payload, 'return ' . $payload->lower_cpp_condition('value.checked_ref()') . ';', false, headers: $type->condition_headers()),
+                        $payload, 'return ' . $payload->lower_cpp_condition('value.checked_ref()') . ';', false, headers: $type->condition_headers(), variant: 'checked'),
                     new cpp_inline_adapter('convert_carrier', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
                         $payload, 'return ' . $payload->lower_cpp_conversion($conversion, 'input', null, $type) . ';', false,
-                        headers: [...$type->cpp_headers(), ...$payload->conversion_headers($conversion)]),
+                        headers: [...$type->cpp_headers(), ...$payload->conversion_headers($conversion)], variant: (string)$conversion),
                 ];
                 foreach ($recipes as $recipe) $this->add(new lowered_runtime_call($recipe->pattern, $header,
                     [new lowered_runtime_argument($name, $slot)], new scalar_place('out'), adapter: new lowered_native_adapter($recipe)));
@@ -90,7 +98,7 @@ final class Independent_Operations
             $operand = $floating ? 'input' : 'nullptr';
             $this->recipe(new cpp_inline_adapter('convert_text', $parameters, $text,
                 'return ' . $text->lower_cpp_conversion($conversion, $operand, source_type: $type) . ';',
-                false, headers: [...$text->cpp_headers(), ...$type->cpp_headers(), ...$text->conversion_headers($conversion)]), $arguments, 'string');
+                false, headers: [...$text->cpp_headers(), ...$type->cpp_headers(), ...$text->conversion_headers($conversion)], variant: (string)$conversion), $arguments, 'string');
             $symbol = $metadata->compiler->php_scalar_output->{$type->name};
             $parameters = $floating ? [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)] : [];
             $operand = $floating ? 'value' : 'nullptr';
@@ -111,7 +119,7 @@ final class Independent_Operations
                     $this->recipe(new cpp_inline_adapter($pattern, [
                         new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::value),
                         new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::value),
-                    ], $result, "return $expression;", false, headers: $type->binary_headers($op)), [$arg, $arg], 'i64',
+                    ], $result, "return $expression;", false, headers: $type->binary_headers($op), variant: $pattern === 'scalar_compound' ? $op->name . '/' . value_conversion::identity : $op->name), [$arg, $arg], 'i64',
                         $result->scalar_kind() === value_kind::floating);
                 }
             }
@@ -169,7 +177,7 @@ final class Independent_Operations
         $this->add(new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, $args, $out,
             $fn->receiver_method ? native_access::method : native_access::function_call,
             float_result_bits: $result->scalar_kind() === value_kind::floating,
-            policy_argument: $arity === count($fn->parameters) ? $fn->full_arity_argument : null));
+            policy_argument: $arity === count($fn->parameters) ? $fn->full_arity_argument : null, binding: $fn));
     }
 
     /** @param string[] $keys */
@@ -241,7 +249,10 @@ final class Independent_Operations
             Library_Build::write("$dir/$file.cpp", $code);
             sdk_llvm_command($dir, ['clang++', ...$flags, '-c', "$file.cpp", '-o', "$file.o"]);
             $objects[] = "$file.o";
-            foreach ($calls as $name=>$op) $published[$name] = [$alias];
+            foreach ($calls as $name=>$op) {
+                $published[$name] = str_starts_with($name, 'scpp_runtime_')
+                    ? [$alias, Fixed_Operations::service($op)] : [$alias];
+            }
         }
         sdk_llvm_command($dir, ['clang++', ...$flags, '-c', __DIR__ . '/independent.cpp', '-o', 'independent.o']);
         sdk_llvm_command($dir, ['clang++', ...$flags, '-c', __DIR__ . '/enum_cases.cpp', '-o', 'enum_cases.o']);

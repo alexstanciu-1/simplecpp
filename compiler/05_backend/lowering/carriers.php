@@ -339,7 +339,7 @@ trait Lowered_Carriers
 		}
 		$expression = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
 		$recipe = new cpp_inline_adapter('convert_carrier', [new cpp_adapter_parameter($input, 'input', $mode)],
-			$target, "return $expression;", false, headers: [...$input->cpp_headers(), ...$target->conversion_headers($conversion)]);
+			$target, "return $expression;", false, headers: [...$input->cpp_headers(), ...$target->conversion_headers($conversion)], variant: (string)$conversion);
 		$this->numeric_recipe($recipe, [$argument], $out, $target === type_float64::instance());
 	}
 

@@ -103,9 +103,13 @@ final class Installed_Sdk
 				|| ($services['scpp_resolve_source_path'] ?? null) !== ['support']) {
 				throw new \RuntimeException('Incomplete independent LLVM SDK profile');
 			}
+			require_once __DIR__ . '/../05_backend/emit_llvm/fixed.php';
 			foreach ($services as $symbol => $binding) {
+				$typed = str_starts_with((string)$symbol, 'scpp_runtime_');
 				if (!preg_match('/^(?:scpp_|g_buffer_)\w+$/D', $symbol) || !is_array($binding)
-					|| !array_is_list($binding) || count($binding) !== 1 || !is_string($binding[0])
+					|| !array_is_list($binding) || count($binding) !== ($typed ? 2 : 1) || !is_string($binding[0])
+					|| ($typed && (!is_array($binding[1]) || !is_string($binding[1][1][0] ?? null)
+						|| Fixed_Operations::symbol($binding[1]) !== $symbol))
 					|| (!isset($modules[$binding[0]]) && !in_array($binding[0], ['core', 'support'], true))) {
 					throw new \RuntimeException('Incompatible independent LLVM SDK service');
 				}

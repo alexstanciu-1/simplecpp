@@ -246,7 +246,7 @@ trait Lowered_Native_Values
 			&& !$fn->receiver_method && !$fn->parameters) {
 			$place = $this->function->place($name);
 			$this->function->instructions[] = new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, [], $place,
-				native_access::construct, policy_argument: $fn->full_arity_argument);
+				native_access::construct, policy_argument: $fn->full_arity_argument, binding: $fn);
 			return $this->guard_native_slot($place);
 		}
 		return null;

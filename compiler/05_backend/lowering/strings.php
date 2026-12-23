@@ -174,7 +174,7 @@ trait Lowered_String_Output
 				default => Scalar_Lowering::unsupported($input),
 			};
 			$this->function->instructions[] = new lowered_runtime_call(ltrim($formatter->symbol, ':'), $formatter->header, [$argument], $place,
-				$formatter->receiver_method ? native_access::method : native_access::function_call);
+				$formatter->receiver_method ? native_access::method : native_access::function_call, binding: $formatter);
 		} else {
 			$owner = Resolved_Value::record_owner($type);
 			if (!$owner instanceof shared_record_type_definition) Scalar_Lowering::unsupported($input);
@@ -245,7 +245,7 @@ trait Lowered_String_Output
 		$text = type_string::instance();
 		$recipe = new cpp_inline_adapter('convert_text', $parameters,
 			$text, 'return ' . $text->lower_cpp_conversion($conversion, $operand, source_type: $type) . ';', false,
-			headers: array_merge($text->cpp_headers(), $type->cpp_headers(), $text->conversion_headers($conversion)));
+			headers: array_merge($text->cpp_headers(), $type->cpp_headers(), $text->conversion_headers($conversion)), variant: (string)$conversion);
 		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $arguments, $place, adapter: new lowered_native_adapter($recipe));
 	}
 

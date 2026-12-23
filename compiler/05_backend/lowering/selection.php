@@ -498,7 +498,7 @@ trait Lowered_Selection
 	{
 		$recipe = new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
 			'return ' . ($checked && $type->result_protocol()?->family === 'result'
-				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers());
+				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers(), variant: $checked ? 'checked' : null);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);
 		return $this->function->load($out);

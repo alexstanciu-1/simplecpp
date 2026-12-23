@@ -706,7 +706,10 @@ trait Scalar_Llvm_Function
 					if ($step->access === native_access::construct && !$step->arguments && !$step->adapter
 						&& in_array($step->result->type, ['exception', 'result_string'], true)) {
 						$symbol = 'scpp_' . $step->result->type . '_init';
-					} elseif (!isset($this->fixed[$symbol])) $this->runtime_calls[$symbol] = $step;
+					} elseif (!isset($this->fixed[$symbol])) {
+						if (!$this->independent) $symbol = Fixed_Operations::private_symbol($step);
+						$this->runtime_calls[$symbol] = $step;
+					}
 				}
 				if ($step->access === native_access::construct) {
 					$type = $step->result->type;

@@ -868,7 +868,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                 if (isset($binding['direct_header'])) {
                     if (isset($adapter['search_offset']) && !isset($adapter['body'])) {
                         $policy = '::scpp::str::search_policy::' . $adapter['search_offset'];
-                        $required .= ", full_arity_argument: '$policy'";
+                        $required .= ", full_arity_argument: '$policy', policy_name: '{$adapter['search_offset']}'";
                     }
                     $symbol = '::' . (isset($adapter['body']) ? $adapter['symbol'] : $binding['symbol']);
                     $header = isset($adapter['body']) ? $adapter['header'] : $binding['direct_header'];

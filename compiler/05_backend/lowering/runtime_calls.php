@@ -40,12 +40,18 @@ final class lowered_native_adapter
 	/** @var string[] */
 	public private(set) array $headers;
 	public private(set) string $lambda;
+	/** @var array<mixed> Logical signature frozen before the source types leave lowering. */
+	public private(set) array $signature;
 	/** Capture-free body that the C++ emitter can declare once per source unit. */
 	public private(set) ?string $shared_symbol;
 
 	/** Freeze the native parameter spellings and result conversion for both emitters. */
 	public function __construct(cpp_inline_adapter $adapter, ?type_definition $table = null, ?type_definition $callable = null, bool $shared = false)
 	{
+		$inputs = [];
+		foreach ($adapter->parameters as $parameter) $inputs[] = [$parameter->type->name, $parameter->mode->name];
+		$this->signature = [$adapter->pattern, $adapter->variant, $inputs, $adapter->result->name,
+			$adapter->pointer_result, $adapter->noexcept, array_column($adapter->body_types, 'name')];
 		$headers = $adapter->headers;
 		$parameters = [];
 		$alias = '';
@@ -104,8 +110,12 @@ final class lowered_enum_cases
 /** Native binding with its arguments in parameter order and an explicit destination. */
 final class lowered_runtime_call implements lowered_operation
 {
+	/** PROPERTIES */
 	public private(set) bool $in_slot = false;
+	/** @var array<mixed>|null Stable declaration and overload facts, without native spelling. */
+	public private(set) ?array $declaration = null;
 
+	/** CONSTRUCTOR */
 	/** @param lowered_runtime_argument[] $arguments @param array<string,mixed>|null $abi */
 	public function __construct(public private(set) string $operation,
 		public private(set) string $header,
@@ -118,10 +128,15 @@ final class lowered_runtime_call implements lowered_operation
 		public private(set) ?array $abi = null,
 		public private(set) ?binary_operator $arithmetic = null,
 		public private(set) ?lowered_box_plan $box_plan = null,
-		public private(set) ?lowered_enum_cases $enum_cases = null)
+		public private(set) ?lowered_enum_cases $enum_cases = null, ?runtime_function $binding = null)
 	{
+		if ($binding === null) return;
+		$signature = $binding->physical_signature();
+		$this->declaration = [$binding->name(), $binding->adapter_flavor,
+			$policy_argument === null ? null : $binding->policy_name, $signature['inputs'], $signature['result']];
 	}
 
+	/** METHODS */
 	/** The caller owns an inactive destination and publishes it only on normal return. */
 	public function construct_in_slot(): void
 	{
@@ -133,6 +148,7 @@ final class lowered_runtime_call implements lowered_operation
 		return true;
 	}
 
+	/** STATIC METHODS */
 	/** The same checked owner conversion is used for application calls and precompiled support. */
 	public static function require_exception(scalar_place $slot): self
 	{
@@ -537,7 +553,7 @@ trait Lowered_Runtime_Calls
 		if ($fn instanceof Collection_IO) {
 			if ($fn->abi === collection_abi::list_with_tail) {
 				// The ordinary typed native call packs the prepared scalar tail. Only the list transport changes.
-				return new lowered_runtime_call(ltrim($fn->binding->symbol, ':'), $fn->binding->header, $args, $destination);
+				return new lowered_runtime_call(ltrim($fn->binding->symbol, ':'), $fn->binding->header, $args, $destination, binding: $fn->binding);
 			}
 			if ($fn->abi === collection_abi::callback) {
 				if ($fn->binding->table) array_splice($args, 1, 0, [$table_renderer]);
@@ -567,7 +583,7 @@ trait Lowered_Runtime_Calls
 		}
 		return new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, $args, $destination, $fn->receiver_method ? native_access::method : native_access::function_call,
 			float_result_bits: $fn->return_type_def() === type_float64::instance(),
-			policy_argument: count($args) === count($fn->parameters) ? $fn->full_arity_argument : null);
+			policy_argument: count($args) === count($fn->parameters) ? $fn->full_arity_argument : null, binding: $fn);
 	}
 
 	/** The compact query boundary receives independent physical kinds for keys and values. */

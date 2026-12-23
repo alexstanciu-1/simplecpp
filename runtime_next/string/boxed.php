@@ -76,7 +76,7 @@ function sdk_box_operations(): array
                 $body = $target->lower_cpp_conversion($conversion, 'input', source_type: $box);
                 $headers = $text ? [...$target->cpp_headers(), ...$box->cpp_headers(), ...$target->conversion_headers($conversion)] : [];
                 $recipe = new cpp_inline_adapter($text ? 'convert_text' : 'unbox_word', $parameters, $target,
-                    "return $body;", false, headers: $headers);
+                    "return $body;", false, headers: $headers, variant: (string)$conversion);
                 $calls[] = new lowered_runtime_call($recipe->pattern, $headers[0] ?? $box->cpp_headers()[0], $args,
                     new scalar_place('out', $text ? 'string' : 'i64'), adapter: new lowered_native_adapter($recipe),
                     float_result_bits: $target->scalar_kind() === value_kind::floating);

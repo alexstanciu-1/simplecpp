@@ -10,8 +10,48 @@ require_once __DIR__ . '/fields.php';
  */
 final class Fixed_Operations
 {
-	/** The publisher and application must use identical keys for the same lowered signature. */
+	/** The publisher and consumer compute the same entry without consulting native recipe text.
+	 * @return array{array<mixed>,array<mixed>}
+	 */
+	public static function service(lowered_runtime_call $step): array
+	{
+		$access = $step->access;
+		$operation = match (true) {
+			$step->declaration !== null => ['function', ...$step->declaration],
+			$step->adapter !== null => ['intrinsic', ...$step->adapter->signature],
+			$access === native_access::construct => ['construct', $step->result->type],
+			default => ['member', $step->operation],
+		};
+		$inputs = [];
+		foreach ($step->arguments as $arg) {
+			$captures = [];
+			foreach ($arg->captures as $capture) {
+				$captures[] = $capture instanceof scalar_place ? ['ptr', $capture->type] : ['i64'];
+			}
+			$inputs[] = [$arg->kind, $arg->value instanceof scalar_place ? 'ptr' : 'i64', $captures];
+		}
+		$delivery = match (true) {
+			$access === native_access::borrow => 'borrow',
+			$step->result === null => 'void',
+			$access === native_access::construct, $step->result->type === 'string' => 'fresh',
+			default => 'write',
+		};
+		return [$operation, [$access->name, $inputs, $delivery, $step->result?->type, $step->float_result_bits, $step->may_throw()]];
+	}
+
+	/** @param array<mixed> $service */
+	public static function symbol(array $service): string
+	{
+		return 'scpp_runtime_' . $service[1][0] . '_' . hash('sha256', json_encode($service, \JSON_THROW_ON_ERROR));
+	}
+
 	public static function runtime_symbol(lowered_runtime_call $step): string
+	{
+		return self::symbol(self::service($step));
+	}
+
+	/** Private reference-only C++ units can still contain arbitrary unpublished expressions. */
+	public static function private_symbol(lowered_runtime_call $step): string
 	{
 		$symbol = 'scpp_runtime_' . $step->access->name . '_' . ($step->result?->type ?? 'void') . '_' . implode('_', array_column($step->arguments, 'kind')) . '_' . bin2hex($step->operation);
 		if ($step->policy_argument !== null) $symbol .= '_' . hash('sha256', $step->policy_argument);
@@ -58,7 +98,7 @@ final class Fixed_Operations
 		$result = $binding->return_type_def();
 		$out = $result === type_void::instance() ? null : new scalar_place('out', $result->integer_fits_int64() ? 'i64' : $result->name);
 		return new lowered_runtime_call(ltrim($binding->symbol, ':'), $binding->header, $arguments, $out,
-			$binding->receiver_method ? native_access::method : native_access::function_call);
+			$binding->receiver_method ? native_access::method : native_access::function_call, binding: $binding);
 	}
 
 	/** Include the finalizer's implicit lifetime operations in the archive inventory.

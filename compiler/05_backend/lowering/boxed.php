@@ -877,7 +877,7 @@ trait Lowered_Boxes
 	{
 		$expression = $target->lower_cpp_conversion($conversion, 'input', source_type: $type);
 		$recipe = new cpp_inline_adapter('unbox_word', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
-			$target, "return $expression;", false);
+			$target, "return $expression;", false, variant: (string)$conversion);
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination, $target->scalar_kind() === value_kind::floating);
 	}
 

@@ -252,7 +252,7 @@ trait Lowered_Numeric
 		$recipe = new cpp_inline_adapter('scalar_compound', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
-		], $target, "return $result;", false, headers: $headers);
+		], $target, "return $result;", false, headers: $headers, variant: $site->operator->name . '/' . $write_back);
 		if ($floating || in_array($slot->type, lowered_layout::NARROW_WORDS, true)) {
 			$result_slot = $this->function->place();
 			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $floating,
@@ -340,7 +340,7 @@ trait Lowered_Numeric
 		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
-		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator));
+		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator), variant: $site->operator->name);
 		$out = $this->function->place();
 		$floating = $site->type_def()->scalar_kind() === value_kind::floating;
 		$this->numeric_recipe($recipe, [$left, $right], $out, $floating, $floating ? $site->operator : null);

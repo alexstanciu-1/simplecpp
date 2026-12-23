@@ -57,7 +57,7 @@ trait Lowered_Native_Fields
 				$this->write_native_value($from, $type, $source, $conversion);
 			} else $from = $this->reference($source);
 			return new lowered_runtime_call(ltrim($property->symbol, ':'), $property->header,
-				[new lowered_runtime_argument($from->type, $from)], $out);
+				[new lowered_runtime_argument($from->type, $from)], $out, binding: $property);
 		}
 		if ($type->runtime_field($field->field) !== $field->type_def()) Scalar_Lowering::unsupported($field);
 		$carrier = $source->member_borrow;

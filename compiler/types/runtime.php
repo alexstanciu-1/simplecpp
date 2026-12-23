@@ -58,7 +58,7 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	 * @param string[] $php_argument_labels Diagnostic labels for slots with a published PHP admission policy.
 	 */
 	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, public private(set) ?string $required_module = null, public private(set) ?string $full_arity_argument = null, public private(set) ?array $parameter_names /** list<string>|null */ = null, public private(set) bool $exact_arguments = false, public private(set) bool $free_receiver = false, public private(set) bool $fresh_owner = false, public private(set) array $retained_slot_types /** array<class-string,bool> */ = [], public private(set) array $php_argument_labels /** list<string> */ = [], public private(set) int $php_exact_inputs /** uint32 */ = 0, public private(set) array $value_tail_types /** array<class-string,bool> */ = [], public private(set) ?int $borrowed_local /** uint32 */ = null,
-		public private(set) bool $synchronous_reader = false)
+		public private(set) bool $synchronous_reader = false, public private(set) ?string $policy_name = null)
 	{
 		$this->retains_receiver = $retains_receiver;
 		$this->type_qualified = $type_qualified;
