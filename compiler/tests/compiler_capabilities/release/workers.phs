@@ -1,0 +1,30 @@
+function increment(segment<int> $items): int {
+    $items[0] = $items[0] + 1;
+    return $items[0];
+}
+
+function observe(read_segment<int> $items): int {
+    return $items[0];
+}
+
+function fail_index(read_segment<int> $items): int {
+    return $items[1];
+}
+
+$items vector<int> = [4,8];
+$alias = &$items;
+try {
+    if (cli_argc() === 2) {
+        mt_join(increment(segment($items,0,1)), observe(segment($alias,0,1)));
+    }
+    if (cli_argc() === 3) {
+        mt_join(fail_index(segment($items,0,1)), increment(segment($alias,1,1)));
+    }
+} finally {
+    echo $items[0], $items[1], "|";
+}
+$results = mt_join(increment(segment($items,1,1)), increment(segment($alias,0,1)));
+echo $results[0], $results[1], "|", $items[0], $items[1];
+$items[] = 12;
+echo "|", count($alias);
+return 0;

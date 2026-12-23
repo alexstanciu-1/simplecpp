@@ -17,6 +17,10 @@ On dev002 the checked exception can hit the host libc++abi exception allocation 
 
 ## Both profiles
 
+Run `python3 -B compiler/tests/compiler_capabilities/release/lifetime.py "$WORK/lifetime" --sanitize` with a fresh output path on dev002. The runner checks constructor rollback, final release, vector relocation, generator abandonment and worker isolation on the selected standard SDK. It checks worker output under both wait policies. Overlapping grants must leave the vector untouched. A failing worker must wait for its sibling’s write before the caller’s finalizer runs.
+
+The sanitizer pass instruments application C++ with ASan and UBSan and application LLVM with ASan. It reuses uninstrumented SDK archives. For the known dev002 libc++abi mismatch, `--libcxxabi-workaround` permits a trace-checked retry for worker invocations and preserves the sanitizer report in the instrument directory.
+
 For a short installed sharing check on either profile, run `python3 -B compiler/tests/compiler_capabilities/release/sharing.py "$WORK/sharing"`. Each backend executes both grouped applications and records local definitions in `symbols.json`. Compare shared and concrete symbols separately from SDK imports. Expect eleven shared definitions and zero concrete definitions per application per backend.
 
 Run the four Element probes with a separate WORK per profile. Set WIDE to `--wide` only for the all-module checkout. This imports numeric and JSON. These are preparation and emission probes. The grouped clients above check execution and the physical budget.

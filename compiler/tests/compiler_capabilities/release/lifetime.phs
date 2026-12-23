@@ -1,0 +1,47 @@
+struct Member {
+    public int $id;
+    public string $text = "a managed field with heap-backed storage";
+    public function __destruct() { echo "M", $this->id; }
+}
+
+struct Pair {
+    public Member $first;
+    public Member $second;
+
+    public function __construct(bool $fail) {
+        $this->first->id = 1;
+        $this->second->id = 2;
+        if ($fail) { throw new Exception("rollback"); }
+    }
+
+    public function __destruct() { echo "P"; }
+}
+
+class Owner {
+    public Member $child;
+    public function __destruct() { echo "O"; }
+}
+
+function construct(bool $fail): void {
+    $value Pair = new Pair($fail);
+    echo "live";
+}
+
+function release_last(): void {
+    $owner ?Owner = new Owner();
+    $owner->child->id = 3;
+    $watch = weak($owner);
+    $alias ?Owner = $owner;
+    $owner = null;
+    echo "alias";
+    $alias = null;
+    if (lock($watch) === null) { echo "expired"; }
+}
+
+construct(false);
+echo "|";
+try { construct(true); }
+catch (Exception $error) { echo $error->get_message(); }
+echo "|";
+release_last();
+return 0;
