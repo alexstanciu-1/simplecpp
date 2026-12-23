@@ -326,6 +326,17 @@ trait Lowered_Elements
 		return $vector_slot && !$retained ? $this->slot_input($slot, $target, staged_word: $staged_word) : $slot;
 	}
 
+	/** Check the live prefix before taking the address for a copy or a prepared loop borrow. */
+	private function checked_buffer_slot(scalar_place $base, int|string $index, type_definition $type): scalar_place
+	{
+		$layout = $this->buffer_layout($type);
+		$slot = $this->function->temporary_place('element');
+		$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
+		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
+			stride: $this->slot_stride($type), buffer: $layout);
+		return $slot;
+	}
+
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
@@ -340,11 +351,7 @@ trait Lowered_Elements
 			$base = $this->reference($value->receiver);
 			$policy = $value->receiver->type_def();
 			$base->bind_policy($policy->wide, $policy->inline);
-			$slot = $this->function->temporary_place('element');
-			$index = $this->value($value->arguments[0]);
-			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($value->type_def()));
-			$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
-				stride: $this->slot_stride($value->type_def()), buffer: $this->buffer_layout($value->type_def()));
+			$slot = $this->checked_buffer_slot($base, $this->value($value->arguments[0]), $value->type_def());
 			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($value->type_def()));
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
 			$this->function->instructions[] = new lowered_vector_construct($to, $this->reference($value));

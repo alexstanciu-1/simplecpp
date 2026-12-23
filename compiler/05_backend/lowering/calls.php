@@ -785,7 +785,8 @@ trait Scalar_Calls
 					$value = $address;
 				}
 				$member = $field ?? $physical->input_members[$source] ?? null;
-				$inputs[] = $member === null ? $value : $this->function->field($value, $member);
+				if ($member !== null) foreach (explode('/', $member) as $part) $value = $this->function->field($value, $part);
+				$inputs[] = $value;
 			}
 			if ($physical->void) {
 				$this->function->define(scalar_opcode::call, $inputs, $physical);

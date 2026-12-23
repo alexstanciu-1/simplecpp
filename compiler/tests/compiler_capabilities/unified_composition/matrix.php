@@ -219,7 +219,10 @@ foreach ($suite as $id=>$row) {
 				$required=['d0',$member?'d2':'d1','slot0','table0'];
 				if ($plan && $plan->destinations!==[0=>$member?2:0]) $unexpected[]="$id field storage role";
 			}
-			if ($plan && $key === 'policies') {
+			// Native table/entry policies and installed buffer projections have different physical ABIs.
+			// composition.py checks every installed projection set, including fixed words and forwarded slots.
+			$native = !$installed || !$plan?->record;
+			if ($native && $plan && $key === 'policies') {
 				$entries = array_values(array_filter($names,static fn($name) => str_starts_with($name,'entry_')));
 				$wanted = match ($family) {
 					'policyCopy','policyVisit','policyRelay' => ['entry_table0'],
@@ -228,11 +231,11 @@ foreach ($suite as $id=>$row) {
 				};
 				if ($entries !== $wanted) $unexpected[]="$id entry projections ".implode(' ',$entries);
 			}
-			if ($plan && ($key === 'policies' || $key === 'paired')) {
+			if ($native && $plan && ($key === 'policies' || $key === 'paired')) {
 				$tables = array_filter($names,static fn($name) => str_starts_with($name,'table'));
 				if (count($tables) !== ($key === 'paired'?1:2)) $unexpected[] = "$id table policy count";
 			}
-			if ($plan && $required !== null && $names !== $required) $unexpected[] = "$id projections ".implode(' ',$names);
+			if ($native && $plan && $required !== null && $names !== $required) $unexpected[] = "$id projections ".implode(' ',$names);
 			$n = count($rows);
 			$groups[$family][] = [preg_replace('/\b(probe|inner|check|Duo|Triple|last|fail_arg|SignedTag|LargeTag|Destination|SignedDelivery)\b/', '$1_'.$n, "$fn\nfunction check():bool {".$setup.'return '.$test.';}'),$n,$id,$row[3] ?? null];
 		}

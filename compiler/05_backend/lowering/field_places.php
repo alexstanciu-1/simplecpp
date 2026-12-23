@@ -38,6 +38,14 @@ trait Lowered_Field_Places
 	private function field_source(ast_expression $base): array
 	{
 		if ($base instanceof ast_call_expression || isset($base->record_call)) return $this->acquire_fields($base);
+		if ($base instanceof ast_field_expression) {
+			$fields = [];
+			$prefix = $base->field . '/';
+			foreach ($this->field_source($base->receiver) as $name => $place) {
+				if (str_starts_with($name, $prefix)) $fields[substr($name, strlen($prefix))] = $place;
+			}
+			return $fields;
+		}
 		return $this->field_places[$base instanceof ast_this_expression ? 'this' : spl_object_id($base->local_binding())] ?? [];
 	}
 

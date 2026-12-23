@@ -31,12 +31,13 @@ def matrix(work, jobs):
     with ThreadPoolExecutor(jobs) as pool:
         list(pool.map(prepare, suites))
     outcomes, reasons = Counter(), Counter()
-    routes, shared = [], 0
+    routes, providers, shared = [], [], 0
     for name in suites:
         with (probes / name / 'results.csv').open() as stream:
             outcomes.update(row[1] for row in csv.reader(stream))
         with (probes / name / 'providers.csv').open() as stream:
-            for case, bodies, concrete, _, why in csv.reader(stream):
+            for case, bodies, concrete, projections, why in csv.reader(stream):
+                providers.append([name, case, bodies, concrete, projections, why])
                 shared += int(bodies)
                 if int(concrete):
                     assert len(why.split('|')) == int(concrete) and 'unexplained' not in why
@@ -46,8 +47,14 @@ def matrix(work, jobs):
     inventory = ''.join('|'.join(row) + '\n' for row in sorted(routes))
     (work / 'local-routes.txt').write_text(inventory)
     print(outcomes, shared, reasons, flush=True)
-    assert outcomes == {'shared': 2267, 'local-collection': 2219, 'rejected': 32}
-    assert hashlib.sha256(inventory.encode()).hexdigest() == '1b0351bd6cee90cdd71e1d9671c88991ce798c88b7fe8c176511936625b56143'
+    assert outcomes == {'shared': 4484, 'local-collection': 2, 'rejected': 32}
+    assert len(providers) == 4486 and shared == 5738
+    assert sorted(routes) == [['basic', case, '1', 'authored collection parameter/no summary']
+                              for case in ('nested/read', 'vector/project')]
+    # Guard the complete installed ABI inventory independently of the native provider's projection oracle.
+    abi = ''.join('|'.join(row) + '\n' for row in sorted(providers))
+    (work / 'installed-projections.txt').write_text(abi)
+    assert hashlib.sha256(abi.encode()).hexdigest() == 'ab4d454b38da71d9fd749b5421087a3027a507679a8ecca945f77d53a935f4ce'
     native = work / 'native'
     subprocess.run([sys.executable, '-B', HERE / 'groups.py', probes, native, '--jobs', str(jobs)], check=True)
     assert len(json.loads((native / 'outcomes.json').read_text())) == 1144

@@ -262,7 +262,28 @@ final class Element_Contract
 			return $this->storage($s->initializer);
 		}
 		if ($s instanceof ast_call_statement && $s->value instanceof ast_call_expression
-			&& $s->value->has_direct_signature() && $s->value->type_def() === type_void::instance()) return $this->expression($s->value);
+			&& $s->value->has_direct_signature() && ($s->value->type_def() === type_void::instance()
+				|| ($this->record && in_array($s->value->type_def(), [type_bool::instance(), type_registry::integer()], true))))
+			return $this->expression($s->value);
+		if ($this->record && $s instanceof ast_foreach_statement && $s->item_call) {
+			// Project the prepared calls on a stable receiver. Borrowed slots additionally need the live buffer.
+			$base = $s->source_value;
+			$owner = $base instanceof ast_field_expression ? $base->receiver : $base;
+			if (!($owner instanceof ast_this_expression || ($owner instanceof ast_name_expression
+				&& $owner->local_binding() instanceof ast_parameter_declaration))
+				|| $s->keys_only || $s->value !== $s->destination || $s->conversion !== value_conversion::identity
+				|| !Collection_Roles::mask($base->type_def()) || !$this->expression($s->limit_call)) return false;
+			if ($s->key_call && $s->key) {
+				if (!$this->record->require_type($s->key->type_def(), $this->binders) || !$this->expression($s->key_call)) return false;
+				++$this->slots;
+			}
+			$type = $s->value->type_def();
+			if ($s->mode !== iteration_delivery::owned) {
+				return $this->record->require_buffer($type, $this->binders) && $this->record->require_slot($type, $this->binders);
+			}
+			++$this->slots;
+			return $this->record->require_type($type, $this->binders) && $this->expression($s->item_call);
+		}
 		if ($this->record && $s instanceof ast_return_statement && !$s->value) return true;
 		if ($this->record && !$this->collection) {
 			$base = match (true) {
@@ -400,6 +421,7 @@ final class Element_Contract
 	private function expression(ast_expression $value): bool
 	{
 		++$this->cost;
+		if ($value instanceof ast_collection_position) return true;
 		if ($value instanceof ast_key_hash) {
 			return $this->record && $this->record->require_hash($value->operand->type_def(), $this->binders)
 				&& $this->expression($value->operand);
@@ -515,6 +537,12 @@ final class Element_Contract
 					$slot = $call->named->slots[$i] ?? $i;
 					// An opaque binder requires a contiguous value. Field projections supply independent addresses.
 					if ($arg->type_def() instanceof record_type_definition && $fn->parameters[$slot]->type_def() instanceof generic_parameter_type) return false;
+					// An owning call needs a whole snapshot. Independent addresses alone cannot supply it.
+					if ($fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof record_type_definition) {
+						foreach ($arg->type_def()->declaration->fields as $field) {
+							if ($field->type_def() instanceof buffer_type_definition || Collection_Roles::mask($field->type_def())) return false;
+						}
+					}
 					if ($fn->parameters[$slot]->mode === passing_mode::reference && $arg instanceof ast_field_expression
 						&& $arg->receiver instanceof ast_this_expression) $this->record->write_receiver();
 					if ($fn->parameters[$slot]->mode === passing_mode::reference && $arg->type_def() instanceof generic_parameter_type

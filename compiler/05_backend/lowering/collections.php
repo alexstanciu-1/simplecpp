@@ -210,12 +210,13 @@ trait Lowered_Collections
 	}
 
 	/** Check storage before forming an address into the provider's live prefix. */
-	private function projected_slot(scalar_place $owner, ast_expression $source, int|string $index, string $guard, ?lowered_label $missing = null): scalar_place
+	private function projected_slot(?scalar_place $owner, ast_expression $source, int|string $index, string $guard, ?lowered_label $missing = null): scalar_place
 	{
 		$type = $source->member_type();
 		$profile = $source->root()->type_availability->collection_projections[$type->application->origin->standard_family];
 		$field = $type->declaration->fields[$profile['values']];
 		$buffer = $field->type_def();
+		if (!$owner) return $this->checked_buffer_slot($this->field_source($source)[$field->short_name], $index, $buffer->element_type);
 		$values = $this->function->field($owner, $field->short_name);
 		$kind = $this->sequence_type($buffer);
 		$slot = $this->function->temporary_place($buffer->element_type instanceof buffer_type_definition ? 'sequence' : $kind);
@@ -1357,7 +1358,8 @@ trait Lowered_Collections
 	{
 		$type = $binding->type_def();
 		$id = spl_object_id($binding);
-		if ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
+		if ($this->function->signature->shared?->record && $type !== type_registry::integer()) $this->locals[$id] = $this->element_acquire($call);
+		elseif ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
 		elseif (($owner = Lowered_Declarations::sequence_handle($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
 		elseif ($type instanceof native_snapshot_value || $type instanceof buffer_type_definition || Element_Provider::managed_slot($type)) {
 			$this->locals[$id] = $this->physical_input($type, $call, value_conversion::identity);
@@ -1393,7 +1395,7 @@ trait Lowered_Collections
 	}
 
 	/** Publish the copied value before entering the body or bind the prepared borrow. */
-	private function collection_iteration_value(ast_foreach_statement $s, scalar_place $owner, string $index,
+	private function collection_iteration_value(ast_foreach_statement $s, ?scalar_place $owner, string $index,
 		scalar_place|lowered_optional_record|null $output): void
 	{
 		$id = spl_object_id($s->value);
@@ -1421,7 +1423,7 @@ trait Lowered_Collections
 			$prepare = function () use ($s, &$output) {
 				$output = $this->collection_record_output($s);
 			};
-			$this->bounded_collection_loop($s->limit_call->receiver, $s->limit_call, $s, function (string $index, scalar_place $owner) use ($s, &$output) {
+			$this->bounded_collection_loop($s->limit_call->receiver, $s->limit_call, $s, function (string $index, ?scalar_place $owner) use ($s, &$output) {
 				$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
 				if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
 				if ($s->key && $s->key_call) $this->iteration_result($s->key, $s->key_call);
@@ -1438,6 +1440,7 @@ trait Lowered_Collections
 	{
 		$key = spl_object_id($source);
 		if (!$limit) $owner = $this->fixed_source($source);
+		elseif ($this->function->signature->shared?->record) $owner = null;
 		elseif ($limit->receiver_access === record_access::checked_inline) {
 			// Retain the selected carrier, including call results and shared fields.
 			// Each method rechecks presence before projecting the live payload.

@@ -25,14 +25,13 @@ def inventory(gen, backend):
     assert len(set(names)) == len(names), names
     shared = sorted(name for name in names if name.startswith('scpp_g_'))
     concrete = sorted(set(names) - set(shared))
-    assert 'scpp_g_write_slot' in shared, names
-    for family in ('replace_first', 'put_value', 'forward_put', 'diagonal', 'visit',
-                   'last_value', 'update_one', 'nested'):
-        prefix = f'fn_Q_0__internal_7_generic_internal_{len(family)}_{family}_internal_'
-        assert 'scpp_g_' + family in shared or any(name.startswith(prefix) for name in concrete), (family, names)
+    assert len(shared) == 10 and len(concrete) == 1, names
+    assert concrete[0].startswith('fn_Q_0__internal_7_generic_internal_6_nested_internal_'), names
+    for family in ('write_slot', 'replace_first', 'put_value', 'forward_put', 'diagonal', 'visit',
+                   'last_value', 'update_one'):
+        assert 'scpp_g_' + family in shared, (family, names)
     for member in ('first', 'change'):
-        suffix = f'_member_{len(member)}_{member}'
-        assert any('_Bucket_' in name and name.endswith(suffix) for name in names), (member, names)
+        assert f'scpp_g_Q_6_Bucket_member_{len(member)}_{member}' in shared, (member, names)
     print(backend, len(shared), 'shared,', len(concrete), 'concrete')
     return dict(shared=shared, concrete=concrete)
 

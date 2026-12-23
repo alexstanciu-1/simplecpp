@@ -135,7 +135,7 @@ final class record_projection
 		foreach ($fn->parameters as $i => $p) {
 			$type = $p->type_def();
 			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$type instanceof generic_parameter_type
-				&& !$type instanceof hash_type_definition && !$type instanceof dense_storage_type)) return false;
+				&& !$type instanceof hash_type_definition && !$type instanceof dense_storage_type && !Collection_Roles::mask($type))) return false;
 			if ($type instanceof record_type_definition) {
 				if (!$this->fields($type, $i, spl_object_id($p), $binders)) return false;
 			} else {
@@ -174,6 +174,18 @@ final class record_projection
 		foreach ($record->fields as $name => $field) {
 			if ($source !== 'out' && !isset($this->reads["$id/"]) && !isset($this->reads["$id/$name"])) continue;
 			$member = $field->type_def();
+			// A nested collection contributes its independent buffer places. The
+			// receiver owns their lifetime, including through sibling calls.
+			if ($source !== 'out' && Collection_Roles::mask($member)) {
+				foreach ($member->declaration->fields as $child => $part) {
+					$storage = $part->type_def();
+					$path = "$name/$child";
+					if (!$storage instanceof buffer_type_definition || !$this->collection("$source/$path", $storage, $binders))
+						return false;
+					$this->places[] = [$source, $path];
+				}
+				continue;
+			}
 			// A borrowed receiver passes its collection header directly, including to a sibling method.
 			$collection = $source === 'this' && (isset($this->tables[$name]) || isset($this->vectors[$name])
 				|| (isset($this->reads["$id/"]) && $this->collection($name, $member, $binders)));
@@ -248,8 +260,12 @@ final class record_projection
 		}
 		foreach ($this->vectors as $i => $slot) {
 			if (is_string($i) && str_contains($i, '/')) {
-				[$parameter, $field] = explode('/', $i, 2);
-				$type = self::input($header, (int)$parameter)->declaration->fields[$field]->type_def();
+				$path = explode('/', $i);
+				$source = array_shift($path);
+				$type = $source === 'this'
+					? ($header instanceof generic_call_binding ? $header->receiver : $header->parent->definition)
+					: self::input($header, (int)$source);
+				foreach ($path as $field) $type = $type->declaration->fields[$field]->type_def();
 			} else $type = self::input($header, $i);
 			if (!generic_call_binding::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}
