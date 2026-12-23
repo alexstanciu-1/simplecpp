@@ -17,7 +17,7 @@ On dev002 the checked exception can hit the host libc++abi exception allocation 
 
 ## Both profiles
 
-For a short installed sharing check on either profile, run `python3 -B compiler/tests/compiler_capabilities/release/sharing.py "$WORK/sharing"`. Each backend executes the same grouped application and records local definitions in `symbols.json`. Compare shared and concrete symbols separately from SDK imports. The baseline permits local specialization.
+For a short installed sharing check on either profile, run `python3 -B compiler/tests/compiler_capabilities/release/sharing.py "$WORK/sharing"`. Each backend executes the same grouped application and records local definitions in `symbols.json`. Compare shared and concrete symbols separately from SDK imports. Expect ten shared definitions and one concrete nested read per backend.
 
 Run the four Element probes with a separate WORK per profile. Set WIDE to `--wide` only for the all-module checkout. This imports numeric and JSON. These are preparation and emission probes. The grouped clients above check execution and the physical budget.
 
@@ -43,4 +43,4 @@ for backend in cpp llvm; do
 done
 ```
 
-Composition reuses the multi-file syntax fixture and verifies each generic case independently before running grouped programs. Inspect `probes/*/results.csv`, `local-routes.txt`, `physical-hooks.json` and `native/outcomes.json` separately. The route fingerprint guards against a silent change of which local algorithms specialize, even at constant totals. Compare inventories before updating it. A route change does not change the source oracle. Generated programs stay in scratch storage.
+Composition reuses the multi-file syntax fixture and verifies each generic case independently before running grouped programs. Inspect `probes/*/results.csv`, `local-routes.txt`, `physical-hooks.json` and `native/outcomes.json` separately. The exact route list checks the two retained local algorithms. The installed-projections.txt fingerprint checks every positive probe’s body counts, descriptor names and fallback labels. The checkout provider keeps its own native policy checks. Compare inventories before updating it. A route change does not change the source oracle. Generated programs stay in scratch storage.

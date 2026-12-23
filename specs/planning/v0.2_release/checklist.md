@@ -59,7 +59,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 |---|---|---|
 | R01 Runtime | Opt-in SDK qualified | Default authored collections, supported profiles, retained frontend distribution, fresh SDK pins, native boundaries and retirement inventory verified |
 | R02 LLVM | Installed profile qualified | Ordinary CLI, SDK, library, retained and incremental builds select LLVM. Supported exports work without full C++ application emission. No silent fallback |
-| R03 Composition | [Installed composition replay](r03_results.md) | Review the local collection specialization inventory separately from the shared provider. Requalify the matrix at Beta. |
+| R03 Composition | [Installed composition replay](r03_results.md) | Review [R03B](r03b_results.md) for nested temporary ownership, fresh collection results and the shared frame limit. Replay the route and projection inventories at Beta. |
 | R04 Reliability | 42 wide failures after retries | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
 | R05 Developer workflow | Internal CLI | Clean user can discover, check, build, run, test and rebuild a project outside the source tree |
 | R06 Applications | Queue and fixtures | Portfolio executes from the installed distribution with independent expected output and documented service prerequisites |
