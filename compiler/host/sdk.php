@@ -253,9 +253,12 @@ final class Installed_Sdk
 					|| ($projection['next_index'] ?? null) !== 'scpp_next_index'))) {
 				throw new \RuntimeException("Incompatible SDK $family storage projection");
 			}
+			$segments = $profile['segment_storage'] ?? false;
+			if ($segments && $required['fields'] !== ($map ? [1, 0, 'int', 'int'] : [0])) {
+				throw new \RuntimeException("Incompatible SDK segment projection: $name");
+			}
 			if (array_values($row['fields']) !== array_map($resolve, $required['fields'])) throw new \RuntimeException("Invalid SDK layout: $name");
-			if (($profile['segment_storage'] ?? false) && ($required['fields'] !== ($map ? [1, 0, 'int', 'int'] : [0])
-				|| array_slice(array_keys($row['fields']), 0, $map ? 2 : 1) !== ($map ? [$keys, $values] : [$values]))) {
+			if ($segments && array_slice(array_keys($row['fields']), 0, $map ? 2 : 1) !== ($map ? [$keys, $values] : [$values])) {
 				throw new \RuntimeException("Incompatible SDK segment projection: $name");
 			}
 			foreach ($roles as $role => $arguments) {
