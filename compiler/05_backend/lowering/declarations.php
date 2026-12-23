@@ -420,7 +420,7 @@ final readonly class lowered_empty_field implements lowered_operation
 final class Lowered_Integer_Enum_Lookup
 {
 	/** @var array<string,lowered_constant> */
-	private array $cases = [];
+	public private(set) array $cases /** array<string,lowered_constant> */ = [];
 	/** @var array<string,int> */
 	public private(set) array $embeds = [];
 	private ?lowered_native_adapter $membership = null;

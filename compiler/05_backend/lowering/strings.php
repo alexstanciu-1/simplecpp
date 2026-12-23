@@ -254,20 +254,24 @@ trait Lowered_String_Output
 	{
 		if ($name && ($lookup = $this->declarations->integer_enum_lookup($type)) !== null) {
 			$this->function->constants += $lookup->embeds;
-			return new lowered_runtime_call('integer_enum_name', 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: $lookup->names());
+			return new lowered_runtime_call('integer_enum_name', 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: $lookup->names(),
+				enum_cases: new lowered_enum_cases($type->name, enum_case_use::name, $lookup->cases));
 		}
-		$cases = [];
+		$cases = $constants = [];
 		foreach ($type->declaration->cases as $case) {
 			$key = 'case:' . $type->name . '::' . $case->short_name;
 			$contract = $this->declarations->constants[$key];
 			$this->function->constants[$key] = $contract->value;
+			$constants[$case->short_name] = $contract;
 			$text = $name ? $case->short_name : $contract->backing_bytes;
 			$tag = $contract->cpp_word();
 			$cases[] = 'case ' . $tag . ': return scpp::string{' . Cpp_String_Literals::bytes($text) . ', ' . strlen($text) . '};';
 		}
 		$recipe = new cpp_inline_adapter('integer_enum_name', [new cpp_adapter_parameter(type_int64::instance(), 'value', cpp_adapter_mode::value)],
 			type_string::instance(), 'switch (value) { ' . implode(' ', $cases) . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['scpp/string.hpp', 'stdexcept']);
-		return new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: new lowered_native_adapter($recipe));
+		return new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place,
+			adapter: new lowered_native_adapter($recipe),
+			enum_cases: new lowered_enum_cases($type->name, $name ? enum_case_use::name : enum_case_use::value, $constants));
 	}
 
 	/** Construct owned text using the same prepared formatter for casts and insertions. */

@@ -109,12 +109,13 @@ trait Lowered_Numeric
 	/** Compare the input bytes once against the published cases. A nullable lookup uses -1 for a miss internally. */
 	private function lookup_string_enum(enum_type_definition $type, ast_call_expression $site, bool $nullable): string
 	{
-		$clauses = [];
+		$clauses = $cases = [];
 		$headers = ['scpp/string.hpp' => true];
 		foreach ($type->declaration->cases as $case) {
 			$key = 'case:' . $type->name . '::' . $case->short_name;
 			$contract = $this->declarations->constants[$key];
 			$this->function->constants[$key] = $contract->value;
+			$cases[$case->short_name] = $contract;
 			$test = Cpp_String_Literals::equal_bytes('input', $contract->backing_bytes, $headers);
 			$clauses[] = "if ($test) return $contract->value;";
 		}
@@ -123,9 +124,11 @@ trait Lowered_Numeric
 		$recipe = new cpp_inline_adapter('string_enum_lookup', [new cpp_adapter_parameter(type_string::instance(), 'input', cpp_adapter_mode::const_reference)],
 			type_int64::instance(), implode(' ', $clauses), false, headers: array_keys($headers));
 		$out = $this->function->place();
-		$this->scoped(function () use ($recipe, $site, $out) {
+		$plan = new lowered_enum_cases($type->name, $nullable ? enum_case_use::try_lookup : enum_case_use::lookup, $cases);
+		$this->scoped(function () use ($recipe, $site, $out, $plan) {
 			$operand = $this->string_operand($site->runtime_operands()[0]);
-			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $operand)], $out);
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+				[new lowered_runtime_argument('string', $operand)], $out, adapter: new lowered_native_adapter($recipe), enum_cases: $plan);
 		});
 		return $this->function->load($out);
 	}
@@ -140,7 +143,8 @@ trait Lowered_Numeric
 		$this->function->constants += $lookup->embeds;
 		$out = $this->function->place();
 		$argument = new lowered_runtime_argument('int', $this->word_operand($word, $input, $site->conversion(0)));
-		$this->function->instructions[] = new lowered_runtime_call('checked_enum_value', 'stdexcept', [$argument], $out, adapter: $lookup->membership($word));
+		$this->function->instructions[] = new lowered_runtime_call('checked_enum_value', 'stdexcept', [$argument], $out, adapter: $lookup->membership($word),
+			enum_cases: new lowered_enum_cases($type->name, enum_case_use::membership, $lookup->cases));
 		return $this->function->load($out);
 	}
 

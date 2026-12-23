@@ -1,0 +1,36 @@
+enum WireKind:string {
+    case Blank = "";
+    case Binary = "a\0b";
+    case LongText = "a long backing beyond inline capacity";
+}
+enum SignedCode:int {
+    case Negative = -513;
+    case Zero = 0;
+    case Positive = 1048576;
+}
+function wire_input(int &$calls):string {
+    ++$calls;
+    return "a\0b";
+}
+$calls = 0;
+$kind = enum_from_value(WireKind::class, wire_input($calls));
+if ($calls !== 1 || enum_name($kind) !== "Binary" || enum_value($kind) !== "a\0b") { return 1; }
+$missing = enum_try_from_value(WireKind::class, "a");
+if (isset($missing)) { return 2; }
+$blank = enum_try_from_value(WireKind::class, "");
+if (!isset($blank)) { return 3; }
+$known WireKind = $blank;
+if (enum_value($known) !== "" || enum_name($known) !== "Blank") { return 4; }
+$long = enum_value(WireKind::LongText);
+if (enum_from_value(WireKind::class, $long) !== WireKind::LongText) { return 5; }
+$code = enum_from_value(SignedCode::class, -513);
+if (enum_name($code) !== "Negative" || enum_value($code) !== -513) { return 6; }
+if (cli_argc() === 2) {
+    try { $kind = enum_from_value(WireKind::class, "unknown"); }
+    finally { echo enum_name($kind); }
+}
+if (cli_argc() === 3) {
+    try { $code = enum_from_value(SignedCode::class, 1); }
+    finally { echo enum_name($code); }
+}
+echo "ok";

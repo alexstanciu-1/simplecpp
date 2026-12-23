@@ -74,16 +74,37 @@ final class lowered_native_adapter
 	}
 }
 
+/** Select a checked backing conversion, a nullable lookup or a text projection. */
+enum enum_case_use
+{
+	case membership;
+	case lookup;
+	case try_lookup;
+	case name;
+	case value;
+}
+
+/** Settled case constants of a nominal enum at an application-defined helper call. */
+final class lowered_enum_cases
+{
+	public private(set) string $name;
+	public private(set) enum_case_use $use;
+	/** @var lowered_constant[] Published cases keyed by their source spelling. */
+	public private(set) array $cases /** array<string,lowered_constant> */;
+
+	/** @param lowered_constant[] $cases */
+	public function __construct(string $name, enum_case_use $use, array $cases /** array<string,lowered_constant> */)
+	{
+		$this->name = $name;
+		$this->use = $use;
+		$this->cases = $cases;
+	}
+}
+
 /** Native binding with its arguments in parameter order and an explicit destination. */
 final class lowered_runtime_call implements lowered_operation
 {
 	public private(set) bool $in_slot = false;
-
-	/** The caller owns an inactive destination and publishes it only on normal return. */
-	public function construct_in_slot(): void
-	{
-		$this->in_slot = true;
-	}
 
 	/** @param lowered_runtime_argument[] $arguments @param array<string,mixed>|null $abi */
 	public function __construct(public private(set) string $operation,
@@ -96,8 +117,15 @@ final class lowered_runtime_call implements lowered_operation
 		public private(set) ?string $policy_argument = null,
 		public private(set) ?array $abi = null,
 		public private(set) ?binary_operator $arithmetic = null,
-		public private(set) ?lowered_box_plan $box_plan = null)
+		public private(set) ?lowered_box_plan $box_plan = null,
+		public private(set) ?lowered_enum_cases $enum_cases = null)
 	{
+	}
+
+	/** The caller owns an inactive destination and publishes it only on normal return. */
+	public function construct_in_slot(): void
+	{
+		$this->in_slot = true;
 	}
 
 	public function may_throw(): bool
