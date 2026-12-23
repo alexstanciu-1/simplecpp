@@ -5,10 +5,12 @@ import tempfile
 
 from census import census
 from fields import clients
+from modules import generated
 from run import TARGETS
 
 
 CASES = {
+    'callback_reference': '10010932',
     'callback_table_cursor': '55001550;2122232;57stop2042;6273',
     'callback_rows': 'leftzrightchanged23;120zchanged;stop20retained value;1first01first01z0;120170',
 }
@@ -31,4 +33,13 @@ if __name__ == '__main__':
                 client.sanitize(out, links, sanitized, expected)
             _, report, _ = client.check(name, programs[name], expected)
             assert not report['rebuilt'] and not report['native'].get('linked'), report
+        source = programs['callback_reference']
+        client.build('callback_reference', source.replace('return $slot;', 'return $view;', 1),
+                     error='must originate in its writable parameter')
+        client.build('callback_reference', '$f function<vector<int>&(const vector<int>&)>;',
+                     error='exactly one writable parameter')
+        expected = CASES['callback_reference']
+        restored, _, _ = client.check('callback_reference', source, expected)
+        clean, _, _ = client.check('clean_reference', source, expected)
+        assert generated(restored) and generated(restored) == generated(clean)
         print(client.name, len(CASES), 'passed with incremental checks', flush=True)

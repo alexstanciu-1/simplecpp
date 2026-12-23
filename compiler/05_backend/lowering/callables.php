@@ -14,6 +14,12 @@ final class Lowered_Callables
 			'vector_regex_nullable_offset_capture', 'hash_regex_nullable_offset_capture_string'], true);
 	}
 
+	/** A prepared collection reference uses its writable input representation on return. */
+	public static function collection_reference(type_definition $type): bool
+	{
+		return Lowered_Declarations::collection_record($type) || Lowered_Declarations::collection_borrow($type, passing_mode::reference) !== null;
+	}
+
 	/** Read input modes and the reference-result origin before releasing preparation. */
 	public static function signature(callback_type_definition $type, ast_node $site, bool $closure = false, bool $local_closure = false): scalar_signature
 	{
@@ -27,7 +33,8 @@ final class Lowered_Callables
 		$carrier_output = $local_closure && $type->reference_origin === null && $type->result instanceof nullable_type_definition
 			? carrier_storage::direct_name($type->result) : null;
 		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::callback_snapshot($type->result);
-		if ($carrier_output === null && !$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output
+		$collection_reference = $type->reference_origin !== null && self::collection_reference($type->result);
+		if (!$collection_reference && $carrier_output === null && !$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output
 			&& !Lowered_Declarations::word_value($type->result)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
 		$types = [];
@@ -288,9 +295,11 @@ trait Lowered_Closures
 			&& (Lowered_Callables::capture_row($target->parameter_types[0] ?? null)
 				|| Lowered_Declarations::collection_record($first));
 		$result = $reference->type_def()->result;
+		$collection_reference = $target->return_origin !== null && Lowered_Callables::collection_reference($result);
 		$collection_result = $target->record_result && Lowered_Declarations::collection_record($result);
 		$native_result = $target->native_result_storage !== null && self::callback_snapshot($result);
-		if ($target->async || ($target->variadic !== null && $target->inputs[$target->variadic] !== 'snapshot') || (!$renderer && !$collection_result && !$native_result && $target->output !== 'i64' && $target->owner_result_payload === null)
+		if ($target->async || ($target->variadic !== null && $target->inputs[$target->variadic] !== 'snapshot')
+			|| (!$renderer && !$collection_result && !$native_result && !$collection_reference && $target->output !== 'i64' && $target->owner_result_payload === null)
 			|| $target->callbacks) Scalar_Lowering::unsupported($reference);
 		// A callback owns the incoming row. The named target borrows that private snapshot.
 		$contract = $renderer ? Lowered_Callables::signature($reference->type_def(), $reference, closure: true) : $target;
@@ -312,7 +321,8 @@ trait Lowered_Closures
 				$args[] = new scalar_place("p$i", $type);
 				continue;
 			}
-			if ($renderer || isset($target->owner_payloads[$i]) || ($mode === 'snapshot' && self::callback_snapshot($input))) {
+			if ($renderer || isset($target->owner_payloads[$i]) || ($mode === 'snapshot' && self::callback_snapshot($input))
+				|| Lowered_Declarations::collection_borrow($input, $reference->type_def()->input_mode($i)) !== null) {
 				$args[] = new scalar_place("p$i", $type);
 				continue;
 			}
@@ -361,6 +371,7 @@ trait Lowered_Closures
 	{
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
+			&& !Lowered_Callables::collection_reference($e->type_def()->signature->result)
 			&& !in_array($e->type_def()->signature->result, [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($e);
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$header = $this->callable_header($contract);
@@ -428,11 +439,12 @@ trait Lowered_Closures
 	{
 		$contract = Lowered_Callables::signature($binding->type_def()->signature, $site, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
+			&& !Lowered_Callables::collection_reference($site->type_def())
 			&& !in_array($site->type_def(), [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);
 		if ($contract->record_result && $destination === null) return $this->record_source($site);
 		if ($contract->string_result() && $destination === null) return $this->string_operand($site);
 		if ($contract->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($contract->output), $site);
-		if ($destination === null && self::callback_snapshot($site->type_def())) {
+		if ($contract->return_origin === null && $destination === null && self::callback_snapshot($site->type_def())) {
 			$slot = $this->opaque_slot($site->type_def());
 			$this->invoke_owned($site, $binding, $slot);
 			return $slot;
@@ -518,7 +530,7 @@ trait Lowered_Closures
 		if (lowered_layout::carrier_layout_name($entry->output)) $this->carrier_layout($entry->output);
 		if ($entry->return_origin === null && Lowered_Declarations::word_value($result_type)) $this->word_result = $result_type;
 		if ($entry->indirect_result() && self::callback_snapshot($result_type)) $this->native_return_storage = $result_type;
-		if ($result_type instanceof record_type_definition) {
+		if ($entry->return_origin === null && $result_type instanceof record_type_definition) {
 			$layout = $this->declarations->layout($result_type, $this->function, $entry->record_result);
 			if (!$entry->record_result && !$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($e);
 		}
