@@ -214,9 +214,9 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->boxed_result()) {
-			$kind = builtin_drop::from($this->function->signature->output);
-			$this->function->return_value = self::box_kind($statement->value->type_def()) === $kind
-				? $this->box_operand($statement->value) : $this->boxed_input($kind, $statement->value, $statement->conversion());
+			$type = type_registry::resolve($this->function->signature->output);
+			$this->function->return_value = $statement->value->type_def() === $type
+				? $this->box_operand($statement->value) : $this->boxed_input($type, $statement->value, $statement->conversion());
 			$this->function->return_kind = scalar_return::result;
 			return;
 		}

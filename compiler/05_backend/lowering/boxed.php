@@ -8,11 +8,7 @@ trait Lowered_Boxes
 {
 	public static function box_kind(type_definition $type): ?builtin_drop
 	{
-		return match (true) {
-			$type instanceof type_mixed => builtin_drop::mixed,
-			$type instanceof type_dynamic => builtin_drop::dynamic,
-			default => null,
-		};
+		return $type instanceof boxed_type_definition ? builtin_drop::from($type->name) : null;
 	}
 
 	/** Preparation resolves the kind for concrete types; effectful operands still run once. */
@@ -131,8 +127,8 @@ trait Lowered_Boxes
 					$params[] = new cpp_adapter_parameter($type, $operand, cpp_adapter_mode::const_reference);
 				$item = $value->type_def() instanceof type_nullable_string
 					&& $entry->conversion === (value_conversion::EXTRACT | value_conversion::box_scalar)
-					? $this->box_nullable_text_field($kind, $value)
-					: $this->boxed_input($kind, $value, $entry->conversion);
+					? $this->box_nullable_text_field($type, $value)
+					: $this->boxed_input($type, $value, $entry->conversion);
 				$args[] = new lowered_runtime_argument($kind->value, $item);
 				}
 				$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', ' . $operand . '}';
@@ -145,12 +141,11 @@ trait Lowered_Boxes
 	}
 
 	/** Preserve an absent string as a null entry when building a boxed record. */
-	private function box_nullable_text_field(builtin_drop $kind, ast_expression $source): scalar_place
+	private function box_nullable_text_field(boxed_type_definition $target, ast_expression $source): scalar_place
 	{
 		$type = $source->type_def();
 		$snapshot = $this->nullable_string_operand($source);
-		$out = $this->empty_box($kind);
-		$target = $kind === builtin_drop::mixed ? type_mixed::instance() : type_dynamic::instance();
+		$out = $this->empty_box(self::box_kind($target));
 		$value = $target->box_cpp($source, $type->lower_cpp_extract('input'));
 		$present = $type->lower_cpp_presence('input');
 		$recipe = new cpp_inline_adapter('box_nullable_text_field',
@@ -165,13 +160,13 @@ trait Lowered_Boxes
 	{
 		$source = self::moved_source($local->initializer) ?? $local->initializer;
 		if ($local->initialization() === value_conversion::box_nullable) {
-			$this->locals[spl_object_id($local)] = $this->box_nullable($kind, $source);
+			$this->locals[spl_object_id($local)] = $this->box_nullable($local->type_def(), $source);
 			return;
 		}
 		$source_type = $source->type_def();
 		if ($source_type instanceof carrier_type_definition && $source_type->family === 'result'
 			&& self::native_extract($local->type_def(), $source, $local->initialization())) {
-			$this->locals[spl_object_id($local)] = $this->converted_carrier_box($kind, $source, $local->initialization());
+			$this->locals[spl_object_id($local)] = $this->converted_carrier_box($local->type_def(), $source, $local->initialization());
 			return;
 		}
 		if (($source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
@@ -182,7 +177,7 @@ trait Lowered_Boxes
 			return;
 		}
 		if ($source instanceof ast_field_expression && $source->type_def() === $local->type_def()) {
-			$this->locals[spl_object_id($local)] = $this->boxed_input($kind, $source);
+			$this->locals[spl_object_id($local)] = $this->boxed_input($local->type_def(), $source);
 			return;
 		}
 		if ($source instanceof ast_index_expression && $source->type_def() === $local->type_def()
@@ -236,7 +231,7 @@ trait Lowered_Boxes
 		$key_type = $site->index->type_def();
 		if (!in_array($key_type, [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);
 		$receiver = $value === null || $type->mutates_referenced_value()
-			? $this->boxed_input($kind, $site->receiver) : $this->reference($site->receiver);
+			? $this->boxed_input($type, $site->receiver) : $this->reference($site->receiver);
 		$key = $this->hash_key($site->index);
 		$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
 			new cpp_adapter_parameter($key_type, 'key', $key instanceof scalar_place ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value)];
@@ -284,7 +279,7 @@ trait Lowered_Boxes
 		foreach ($source->entries as $entry) $this->scoped(function () use ($entry, $kind, $type, $table) {
 			$key = $this->hash_key($entry->key);
 			$text = $key instanceof scalar_place;
-			$value = $this->boxed_input($kind, $entry->value, $entry->conversion);
+			$value = $this->boxed_input($type, $entry->value, $entry->conversion);
 			$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
 				new cpp_adapter_parameter($entry->key->type_def(), 'key', $text ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value),
 				new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::const_reference)];
@@ -306,7 +301,7 @@ trait Lowered_Boxes
 			foreach ($source->elements as $i => $element) {
 				$names[] = $name = 'item' . $i;
 				$params[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::const_reference);
-				$args[] = new lowered_runtime_argument($kind->value, $this->boxed_input($kind, $element, $source->element_conversion($i)));
+				$args[] = new lowered_runtime_argument($kind->value, $this->boxed_input($type, $element, $source->element_conversion($i)));
 			}
 			$binding = $type->tuple_initialization();
 			$expression = $names ? Cpp_List_Initialization::expression($binding, $names) : "$binding->factory(nullptr, 0)";
@@ -320,7 +315,7 @@ trait Lowered_Boxes
 	private function append_boxed_item(scalar_place $list, builtin_drop $kind, ast_collection_expression $source, int $i): void
 	{
 		$type = $source->type_def();
-		$item = $this->boxed_input($kind, $source->elements[$i], $source->element_conversion($i));
+		$item = $this->boxed_input($type, $source->elements[$i], $source->element_conversion($i));
 		$append = new cpp_inline_adapter('box_append_value', [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
 			new cpp_adapter_parameter($type, 'item', cpp_adapter_mode::const_reference)], type_void::instance(), 'target.append(item);', false, headers: $type->cpp_headers());
 		$this->function->instructions[] = new lowered_runtime_call($append->pattern, $append->headers[0],
@@ -373,7 +368,7 @@ trait Lowered_Boxes
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($present), 0, $done, $write);
 			$this->function->instructions[] = $write;
 			$this->scoped(function () use ($kind, $site, $type, $params, $args, $parents, $key) {
-				$value = $this->boxed_input($kind, $site->value, $site->conversion());
+				$value = $this->boxed_input($type, $site->value, $site->conversion());
 				$this->store_box_path($type, $params, $args, $parents, $key, $value, false);
 			});
 			$this->jump($done);
@@ -386,7 +381,7 @@ trait Lowered_Boxes
 			$this->numeric_recipe($read, $args, $previous);
 		}
 		$value = $compound ? $this->box_compound_result($site, $kind, $previous)
-			: $this->boxed_input($kind, $site->value, $site instanceof ast_field_assignment ? $site->conversion : $site->conversion());
+			: $this->boxed_input($type, $site->value, $site instanceof ast_field_assignment ? $site->conversion : $site->conversion());
 		$this->store_box_path($type, $params, $args, $parents, $key, $value, $compound);
 	}
 
@@ -421,7 +416,7 @@ trait Lowered_Boxes
 	private function box_compound_result(ast_assignment_statement $site, builtin_drop $kind, scalar_place $previous): scalar_place
 	{
 		$type = $site->execution_type();
-		$right = $this->boxed_input($kind, $site->value, $site->conversion());
+		$right = $this->boxed_input($type, $site->value, $site->conversion());
 		$result = $this->empty_box($kind);
 		$body = 'auto result = ' . $type->lower_prepared_compound($site, 'left', 'right') . '; '
 			. 'if (result.kind() != left.kind()) throw std::runtime_error("boxed_scalar_kind"); return result;';
@@ -456,7 +451,7 @@ trait Lowered_Boxes
 		}
 		if ($statement->source()->flavor === flavor::python) {
 			$this->scoped(function () use ($statement) {
-				$value = $this->boxed_input(self::box_kind($statement->receiver->type_def()), $statement->value, $statement->conversion());
+				$value = $this->boxed_input($statement->receiver->type_def(), $statement->value, $statement->conversion());
 				$this->python_box_access($statement, $value);
 			});
 			return;
@@ -477,7 +472,7 @@ trait Lowered_Boxes
 			if ($statement->conversion() === value_conversion::box_nullable || $input === $target
 				|| in_array($input, [type_bool::instance(), type_float64::instance(), type_string::instance()], true)
 				|| $statement->value instanceof ast_keyword_expression && $input === type_null::instance()) {
-				$value = $this->boxed_input(builtin_drop::from($target->name), $statement->value, $statement->conversion());
+				$value = $this->boxed_input($target, $statement->value, $statement->conversion());
 				$key = $this->hash_key($statement->index);
 				$body = $target->lower_cpp_write('target', $target->lower_cpp_key($statement->index, 'key'), 'value');
 				$recipe = new cpp_inline_adapter($target->name . '_set_' . $input->name, [
@@ -497,23 +492,18 @@ trait Lowered_Boxes
 	}
 
 	/** A checked indexed read produces an owning value for its consumer. */
-	private function converted_carrier_box(builtin_drop $kind, ast_expression $source, int $conversion): scalar_place
+	private function converted_carrier_box(boxed_type_definition $target, ast_expression $source, int $conversion): scalar_place
 	{
-		$slot = $this->function->place($kind->value);
-		$this->function->define(scalar_opcode::box_null, [$slot]);
-		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
-		++$this->next_guard;
-		$target = $kind === builtin_drop::mixed ? type_mixed::instance() : type_dynamic::instance();
+		$slot = $this->empty_box(self::box_kind($target));
 		$this->write_carrier_conversion($slot, $target, $source, $conversion);
 		return $slot;
 	}
 
 	/** Box a nullable snapshot, consulting the payload only on the present edge. */
-	private function box_nullable(builtin_drop $kind, ast_expression $source): scalar_place
+	private function box_nullable(boxed_type_definition $target, ast_expression $source): scalar_place
 	{
 		$type = $source->type_def();
-		$target = $kind === builtin_drop::mixed ? type_mixed::instance() : type_dynamic::instance();
-		$out = $this->empty_box($kind);
+		$out = $this->empty_box(self::box_kind($target));
 		if ($this->carrier_name($type) === null) {
 			$input = $this->native_payload_operand($source);
 			$body = $target->lower_cpp_conversion(value_conversion::box_nullable, 'input', $source);
@@ -543,14 +533,14 @@ trait Lowered_Boxes
 	}
 
 	/** Create a scoped boxed argument, applying the prepared extraction or scalar conversion. */
-	private function boxed_input(builtin_drop $kind, ast_expression $source, int $conversion = value_conversion::identity): scalar_place
+	private function boxed_input(boxed_type_definition $target, ast_expression $source, int $conversion = value_conversion::identity): scalar_place
 	{
-		if ($conversion === value_conversion::box_nullable) return $this->box_nullable($kind, $source);
-		if ($conversion & value_conversion::EXTRACT) return $this->converted_carrier_box($kind, $source, $conversion);
-		$slot = $this->function->place($kind->value);
-		if (self::box_kind($source->type_def()) === $kind) $this->function->define(scalar_opcode::box_copy, [$slot, $this->box_operand($source)]);
+		if ($conversion === value_conversion::box_nullable) return $this->box_nullable($target, $source);
+		if ($conversion & value_conversion::EXTRACT) return $this->converted_carrier_box($target, $source, $conversion);
+		$slot = $this->function->place($target->name);
+		if ($source->type_def() === $target) $this->function->define(scalar_opcode::box_copy, [$slot, $this->box_operand($source)]);
 		else $this->box_scalar($slot, $source);
-		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($slot);
 		++$this->next_guard;
 		return $slot;
 	}
@@ -572,8 +562,7 @@ trait Lowered_Boxes
 	private function read_boxed_entry(ast_index_expression $entry, boxed_type_definition $type, scalar_place $out): void
 	{
 		$this->scoped(function () use ($entry, $type, $out) {
-			$kind = self::box_kind($type);
-			$table = $this->boxed_input($kind, $entry->receiver);
+			$table = $this->boxed_input($type, $entry->receiver);
 			$probe = $this->label('probe');
 			$done = $this->label('probe_done');
 			$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $table), 0, $probe, $done);
@@ -614,9 +603,9 @@ trait Lowered_Boxes
 		$done = $this->label('selected');
 		$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $out), 0, $done, $fallback);
 		$this->function->instructions[] = $fallback;
-		$this->scoped(function () use ($site, $kind, $out) {
+		$this->scoped(function () use ($site, $type, $out) {
 			if ($site->right instanceof ast_throw_expression) $this->write_selected_value($out, $site->right);
-			else $this->function->define(scalar_opcode::box_assign, [$out, $this->boxed_input($kind, $site->right, $site->right_conversion)]);
+			else $this->function->define(scalar_opcode::box_assign, [$out, $this->boxed_input($type, $site->right, $site->right_conversion)]);
 		});
 		$this->jump($done);
 		$this->function->instructions[] = $done;
@@ -630,7 +619,7 @@ trait Lowered_Boxes
 		$type = $index->receiver->type_def();
 		$out = $this->function->place();
 		$this->scoped(function () use ($test, $index, $type, $out) {
-			$table = $this->boxed_input(self::box_kind($type), $index->receiver, value_conversion::identity);
+			$table = $this->boxed_input($type, $index->receiver, value_conversion::identity);
 			$key = $this->hash_key($index->index);
 			$key_type = $index->index->type_def();
 			$body = $type->lower_cpp_key_presence('table', 'key');
@@ -687,14 +676,14 @@ trait Lowered_Boxes
 			if ($operand::class === ast_collection_expression::class) return $this->python_list($operand, $kind);
 			if ($operand instanceof ast_index_expression && self::box_kind($operand->receiver->type_def()) === $kind) return $this->python_box_access($operand, null);
 		}
-		if (self::extracted_cast($operand)) return $this->converted_carrier_box($kind, $operand->operand, $operand->conversion());
+		if (self::extracted_cast($operand)) return $this->converted_carrier_box($operand->type_def(), $operand->operand, $operand->conversion());
 		if ($operand instanceof ast_cast_expression) {
 			$source = $operand->operand;
 			$type = $source->type_def();
 			if ($operand->conversion() === value_conversion::identity && self::box_kind($type) === $kind)
 				return $this->box_operand($source);
-			if ($operand->conversion() === value_conversion::box_scalar) return $this->boxed_input($kind, $source);
-			if ($operand->conversion() === value_conversion::box_nullable) return $this->box_nullable($kind, $source);
+			if ($operand->conversion() === value_conversion::box_scalar) return $this->boxed_input($operand->type_def(), $source);
+			if ($operand->conversion() === value_conversion::box_nullable) return $this->box_nullable($operand->type_def(), $source);
 			if ($operand->conversion() === value_conversion::box_family_scalar) {
 				$out = $this->empty_box($kind);
 				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);
@@ -801,12 +790,12 @@ trait Lowered_Boxes
 				$names[] = $name;
 				$mode = cpp_adapter_mode::value;
 				if ($expr->source()->flavor === flavor::python && in_array($expr->operator, [binary_operator::equal, binary_operator::not_equal], true)) {
-					$place = $this->boxed_input(self::box_kind($type), $source, $name === 'left' ? $expr->left_conversion : $expr->right_conversion);
+					$place = $this->boxed_input($type, $source, $name === 'left' ? $expr->left_conversion : $expr->right_conversion);
 					$args[] = new lowered_runtime_argument($type->name, $place);
 					$input = $type;
 					$mode = cpp_adapter_mode::const_reference;
 				} elseif (($kind = self::box_kind($input)) !== null) {
-					$place = $name === 'left' ? $this->boxed_input($kind, $source) : $this->box_operand($source);
+					$place = $name === 'left' ? $this->boxed_input($input, $source) : $this->box_operand($source);
 					$args[] = new lowered_runtime_argument($kind->value, $place);
 					$mode = cpp_adapter_mode::const_reference;
 				} elseif ($input === type_string::instance()) {

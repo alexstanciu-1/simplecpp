@@ -558,9 +558,9 @@ final class Scalar_Function_Lowering
 				$this->scoped(fn() => $this->function->define(scalar_opcode::box_assign, [$this->locals[spl_object_id($statement->local_def())], $this->box_operand($statement->value)]));
 				continue;
 			}
-			if ($statement::class === ast_assignment_statement::class && ($kind = self::box_kind($statement->local_def()->type_def())) !== null && $statement->operator === null) {
-				$this->scoped(function () use ($statement, $kind) {
-					$temp = $this->boxed_input($kind, $statement->value, $statement->conversion());
+			if ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof boxed_type_definition && $statement->operator === null) {
+				$this->scoped(function () use ($statement) {
+					$temp = $this->boxed_input($statement->local_def()->type_def(), $statement->value, $statement->conversion());
 					$this->function->define(scalar_opcode::box_assign, [$this->locals[spl_object_id($statement->local_def())], $temp]);
 				});
 				continue;

@@ -315,8 +315,8 @@ $ok:
 		$packed = $generator->contract->packed_captures();
 		$release = !$packed && ($owner !== null || $generator->contract->capture_type === 'record')
 			? '  call void @' . $this->owner('drop_' . ($owner?->value ?? 'shared')) . "(ptr %capture)\n" : '';
-		$collection = in_array($generator->contract->capture_type, ['hash', 'mixed', 'dynamic'], true) ? $generator->contract->capture_type : 'vector';
-		if (in_array($collection, ['mixed', 'dynamic'], true)) $box_types[$collection] = true;
+		$collection = (isset(type_registry::BOXED_STORAGE[$generator->contract->capture_type]) || $generator->contract->capture_type === 'hash') ? $generator->contract->capture_type : 'vector';
+		if (isset(type_registry::BOXED_STORAGE[$collection])) $box_types[$collection] = true;
 		foreach ($box_types as $kind => $_) {
 			$this->scalar_helpers[$kind . '_cursor'] = "declare void @scpp_cursor_drop_{$kind}(ptr) nounwind\ndeclare void @scpp_cursor_start_{$kind}(ptr)\ndeclare zeroext i1 @scpp_cursor_next_{$kind}(ptr, i1 zeroext)\ndeclare void @scpp_cursor_key_{$kind}(ptr, ptr)\n";
 			if ($kind === $collection) $release = "  %buffer = load ptr, ptr %capture\n  call void @scpp_cursor_drop_{$collection}(ptr %buffer)\n";
@@ -354,7 +354,7 @@ $ok:
 		if ($generator->owner_count()) $text .= "  call void @scpp_cursor_drop_owners(ptr %owners.slot)\n";
 		if ($generator->text_count()) $text .= "  call void @scpp_cursor_drop_text(ptr %texts.slot)\n";
 		$text .= "  %capture = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n" . $release . "  store ptr null, ptr %capture\n  br label %done\ndone:\n  ret void\n}\n";
-		$vector = !$packed && in_array($generator->contract->capture_type, ['vector', 'hash', 'mixed', 'dynamic', 'string'], true)
+		$vector = !$packed && (isset(type_registry::BOXED_STORAGE[$generator->contract->capture_type]) || in_array($generator->contract->capture_type, ['vector', 'hash', 'string'], true))
 			? "  %capture = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n  %buffer = load ptr, ptr %capture\n" : '';
 		if ($packed) $vector .= "  %parameters.slot = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n  %parameters = load ptr, ptr %parameters.slot\n";
 		if ($has_vector_result || $owner !== null || $generator->contract->capture_type === 'record') {

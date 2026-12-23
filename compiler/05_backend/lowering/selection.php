@@ -234,7 +234,7 @@ trait Lowered_Selection
 		if ($e instanceof ast_binary_expression && $e->operator->membership() && ($kind = self::box_kind($e->right->type_def())) !== null) {
 			$this->scoped(function () use ($e, $kind, $yes, $no) {
 				$type = $e->right->type_def();
-				$key = $this->boxed_input($kind, $e->left);
+				$key = $this->boxed_input($type, $e->left);
 				$table = $this->box_operand($e->right);
 				$params = [new cpp_adapter_parameter($type, 'item', cpp_adapter_mode::const_reference),
 					new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::const_reference)];

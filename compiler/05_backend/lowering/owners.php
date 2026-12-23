@@ -153,9 +153,9 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if (($kind = self::box_kind($target->type_def())) !== null && ($target instanceof ast_name_expression || $target->key_write_root === null)) {
-			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $kind) {
-				$value = $this->boxed_input($kind, $statement->value, $statement->conversion);
+		if ($target->type_def() instanceof boxed_type_definition && ($target instanceof ast_name_expression || $target->key_write_root === null)) {
+			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $target) {
+				$value = $this->boxed_input($target->type_def(), $statement->value, $statement->conversion);
 				$this->function->define(scalar_opcode::box_assign, [$destination(), $value]);
 			});
 			return;

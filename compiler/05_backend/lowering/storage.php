@@ -29,8 +29,8 @@ trait Lowered_Storage
 		} elseif (($hash = self::word_hash_storage($type)) !== null) {
 			$slot = $this->function->place($hash->value);
 			$this->initialize_hash($slot, $hash, $value);
-		} elseif (($box = self::box_kind($type)) !== null) {
-			$slot = $this->boxed_input($box, $value, $statement->initialization());
+		} elseif ($type instanceof boxed_type_definition) {
+			$slot = $this->boxed_input($type, $value, $statement->initialization());
 		} else Scalar_Lowering::unsupported($statement);
 		return $slot;
 	}

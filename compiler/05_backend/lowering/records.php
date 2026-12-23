@@ -268,8 +268,8 @@ trait Lowered_Records
 					$values[$field->short_name] = $this->hash_snapshot($field_type, $kind, $argument);
 				elseif (self::string_hash($field_type)) $values[$field->short_name] = $this->physical_input($field_type, $argument, $construction->conversion($i));
 				else Scalar_Lowering::unsupported($argument);
-			} elseif (($kind = self::box_kind($field->type_def())) !== null) {
-				$values[$field->short_name] = $this->boxed_input($kind, $argument, $construction->conversion($i));
+			} elseif ($field->type_def() instanceof boxed_type_definition) {
+				$values[$field->short_name] = $this->boxed_input($field->type_def(), $argument, $construction->conversion($i));
 			} elseif ($storage === 'vector') {
 				$value = $this->function->place('vector');
 				$this->initialize_vector($value, $argument);
@@ -395,7 +395,7 @@ trait Lowered_Records
 				else $this->function->define(scalar_opcode::bytes_zero, [$place, $field->type_def()->bytes]);
 				continue;
 			}
-			if (in_array($place->type, lowered_layout::BOX_MEMBERS, true)) {
+			if (isset(type_registry::BOXED_STORAGE[$place->type])) {
 				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::box_assign, [$place, $values[$field->short_name]]);
 				continue;
 			}

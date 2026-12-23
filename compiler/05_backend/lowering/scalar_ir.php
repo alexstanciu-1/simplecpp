@@ -551,20 +551,20 @@ final class scalar_signature
 
 	public function indirect_result(): bool
 	{
-		if ($this->native_result_storage !== null) return true;
-		return $this->native_task_carrier || $this->record_table !== null || $this->record_result || $this->return_origin === null && (isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output]) || lowered_hash_storage::tryFrom($this->output) !== null || lowered_weak_hash::tryFrom($this->output) !== null || in_array($this->output, ['optional_sequence', 'optional_owner_hash', 'text_builder', 'string_parts_builder', 'sequence', 'hash_owner', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_record', 'hash_record_string', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'vector', 'vector_string', 'string', 'nullable_string', 'mixed', 'dynamic', 'exception', 'result_int64', 'result_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed'], true));
+		if ($this->native_result_storage !== null || $this->boxed_result()) return true;
+		return $this->native_task_carrier || $this->record_table !== null || $this->record_result || $this->return_origin === null && (isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output]) || lowered_hash_storage::tryFrom($this->output) !== null || lowered_weak_hash::tryFrom($this->output) !== null || in_array($this->output, ['optional_sequence', 'optional_owner_hash', 'text_builder', 'string_parts_builder', 'sequence', 'hash_owner', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_record', 'hash_record_string', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'vector', 'vector_string', 'string', 'nullable_string', 'exception', 'result_int64', 'result_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed'], true));
 	}
 
 	/** These task results own a native payload until delivery or frame destruction. */
 	public function owned_task_result(): bool
 	{
 		return $this->async && !$this->task_slot && ($this->record_table !== null
-			|| in_array($this->output, ['sequence', 'vector', 'hash_int64', 'mixed', 'dynamic'], true));
+			|| in_array($this->output, ['sequence', 'vector', 'hash_int64'], true) || isset(type_registry::BOXED_STORAGE[$this->output]));
 	}
 
 	public function boxed_result(): bool
 	{
-		return $this->return_origin === null && in_array($this->output, ['mixed', 'dynamic'], true);
+		return $this->return_origin === null && isset(type_registry::BOXED_STORAGE[$this->output]);
 	}
 
 	public function string_result(): bool

@@ -130,7 +130,7 @@ trait Lowered_Record_Values
 				continue;
 			}
 			$record_table = $layout->record_tables[$kind] ?? null;
-			if ($record_table === null && !isset(type_registry::NATIVE_STORAGE[$kind]) && !in_array($kind, ['shared', 'weak', 'unique', 'string', 'nullable_string', 'exception', ...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+			if ($record_table === null && !isset(type_registry::NATIVE_STORAGE[$kind]) && !in_array($kind, ['shared', 'weak', 'unique', 'string', 'nullable_string', 'exception', ...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...array_keys(type_registry::BOXED_STORAGE)], true)) continue;
 			$member = $this->function->field($slot, $field);
 			if ($initialize) $this->function->instructions[] = match (true) {
 				field_lifetime::guarded($kind) => new lowered_field_lifetime($member, field_lifetime::reserve),
@@ -206,7 +206,7 @@ trait Lowered_Record_Values
 			return;
 		}
 		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, $transfer_members ? owner_opcode::take : owner_opcode::retain, $from, null, false);
-		elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
+		elseif (isset(type_registry::BOXED_STORAGE[$kind])) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
 		elseif ($kind === 'exception') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
 		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment($transfer_members ? sequence_assignment::move : sequence_assignment::copy, $layout->sequence_element($field), $to, $from);
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);

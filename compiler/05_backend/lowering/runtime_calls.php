@@ -329,7 +329,7 @@ trait Lowered_Runtime_Calls
 					$type === type_float64::instance() => 'float_ref',
 					$type === type_int64::instance() => 'int_ref',
 					$type === type_string::instance() => 'string_ref',
-					$type instanceof type_mixed => 'mixed_ref',
+					$type instanceof boxed_type_definition => $type->name . '_ref',
 					default => Scalar_Lowering::unsupported($argument),
 				};
 				$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));

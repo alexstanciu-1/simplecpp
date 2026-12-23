@@ -476,7 +476,7 @@ final class Scalar_Llvm
 						$text .= $this->initialize_sequence_field($element, "%f$i", "%layout$i");
 						continue;
 					}
-					if (in_array($type, lowered_layout::BOX_MEMBERS, true)) {
+					if (isset(type_registry::BOXED_STORAGE[$type])) {
 						$i = $layout->indices[$field];
 						$init = "scpp_{$type}_box_null";
 						$this->scalar_helpers[$init] = "declare void @$init(ptr)\n";
@@ -558,8 +558,7 @@ final class Scalar_Llvm
 			$text .= "  ret void\n}\n";
 		}
 		foreach (array_diff_key($this->imports, $this->storage) as $place) {
-			$type = match ($place->type) {
-				'dynamic' => '[3 x i64]',
+			$type = isset(type_registry::BOXED_STORAGE[$place->type]) ? self::native_storage_type($place->type) : match ($place->type) {
 				'string' => self::TEXT_STORAGE,
 				'vector' => '[4 x i64]',
 				'shared', 'nullable_string' => 'ptr',
@@ -597,12 +596,14 @@ final class Scalar_Llvm
 					$constructors[] = "call void @scpp_nullable_string_wrap(ptr @$global->name, ptr %$global->name.text)";
 					$constructors[] = "call void @$drop(ptr %$global->name.text)";
 				}
-			} elseif ($global->type === 'dynamic') {
-				$text .= "@$global->name = global [3 x i64] zeroinitializer, align 8\n";
-				$constructors[] = "call void @scpp_dynamic_box_null(ptr @$global->name)";
-				$destructors[] = "call void @scpp_dynamic_drop(ptr @$global->name)";
-				$this->scalar_helpers['scpp_dynamic_box_null'] = "declare void @scpp_dynamic_box_null(ptr)\n";
-				$this->scalar_helpers['dynamic'] = "declare void @scpp_dynamic_drop(ptr)\n";
+			} elseif (isset(type_registry::BOXED_STORAGE[$global->type])) {
+				$type = $global->type;
+				$alignment = type_registry::BOXED_STORAGE[$type]['alignment'];
+				$text .= "@$global->name = global " . self::native_storage_type($type) . " zeroinitializer, align $alignment\n";
+				$constructors[] = "call void @scpp_{$type}_box_null(ptr @$global->name)";
+				$destructors[] = "call void @scpp_{$type}_drop(ptr @$global->name)";
+				$this->scalar_helpers["scpp_{$type}_box_null"] = "declare void @scpp_{$type}_box_null(ptr)\n";
+				$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
 			} elseif ($global->type === 'vector') {
 				$text .= "@$global->name = global [4 x i64] zeroinitializer, align 8\n";
 				$count = count($global->words);
@@ -967,7 +968,7 @@ CPP;
 		foreach (array_keys($native_values) as $type) {
 			if (in_array($type, ['nullable_string', 'result_bool_t', 'result_float64', 'result_or_false_float64',
 				'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string',
-				'nullable_vector_string', 'result_vector_string', 'vector_bool_t', ...lowered_layout::BOX_MEMBERS], true)) continue; // Already supplied by the native helpers.
+				'nullable_vector_string', 'result_vector_string', 'vector_bool_t', ...array_keys(type_registry::BOXED_STORAGE)], true)) continue; // Already supplied by the native helpers.
 			if ($type === 'exception') {
 				$bodies .= lowered_layout::storage_checks($type);
 				continue;
@@ -1014,7 +1015,7 @@ CPP;
 	private static function native_storage_type(string $type): string
 	{
 		if ($type === 'exception') return '[2 x ptr]';
-		$profile = type_registry::NATIVE_STORAGE[$type];
+		$profile = type_registry::NATIVE_STORAGE[$type] ?? type_registry::BOXED_STORAGE[$type];
 		$unit = $profile['alignment'];
 		return '[' . intdiv($profile['size'], $unit) . ' x i' . (8 * $unit) . ']';
 	}
@@ -1024,14 +1025,14 @@ CPP;
 	{
 		if (isset(lowered_stored_value::NATIVE_MEMBERS[$type])) return '[' . lowered_stored_value::NATIVE_MEMBERS[$type][1] . ' x i64]';
 		if (field_lifetime::guarded($type)) return '{ ' . self::native_storage_type($type) . ', i8 }';
-		if (isset(type_registry::NATIVE_STORAGE[$type])) return self::native_storage_type($type);
+		if (isset(type_registry::NATIVE_STORAGE[$type]) || isset(type_registry::BOXED_STORAGE[$type])) return self::native_storage_type($type);
 		if (isset(lowered_layout::NATIVE_FIELDS[$type]) || isset($layout->record_tables[$type])
 			|| in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) return 'ptr';
 		return match ($type) {
 			'optional_sequence', 'optional_owner_hash' => '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$type] . ' x i64]',
 			'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double',
 			'shared', 'weak', 'unique', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr',
-			'sequence', 'mixed', 'dynamic' => '[3 x i64]',
+			'sequence' => '[3 x i64]',
 			default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type,
 		};
 	}

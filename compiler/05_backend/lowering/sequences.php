@@ -344,7 +344,7 @@ trait Lowered_Sequences
 	/** Snapshot an address argument in its physical layout at its written position. */
 	private function physical_input(type_definition $type, ast_expression $value, int $conversion): scalar_place
 	{
-		if ($box = self::box_kind($type)) return $this->boxed_input($box, $value, $conversion);
+		if ($type instanceof boxed_type_definition) return $this->boxed_input($type, $value, $conversion);
 		if ($type instanceof native_snapshot_value) return $this->native_snapshot($type, $value, $conversion);
 		if ($type === type_string::instance()) return $this->string_operand($value, $conversion);
 		if ($type instanceof nullable_record_type_definition) return $this->optional_record_argument($type, $value, $conversion);

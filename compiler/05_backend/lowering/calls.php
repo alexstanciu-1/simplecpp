@@ -1041,8 +1041,8 @@ trait Scalar_Calls
 				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
-			if ($parameter !== null && ($kind = self::box_kind($parameter_type)) !== null) {
-				$args[$slot] = $parameter->mode === passing_mode::value ? $this->boxed_input($kind, $operand, $conversion) : $this->reference($operand);
+			if ($parameter !== null && $parameter_type instanceof boxed_type_definition) {
+				$args[$slot] = $parameter->mode === passing_mode::value ? $this->boxed_input($parameter_type, $operand, $conversion) : $this->reference($operand);
 				continue;
 			}
 			if ($signature->projected && str_starts_with($type, 'r_') && $signature->inputs[$slot] === 'value') {
@@ -1123,12 +1123,8 @@ trait Scalar_Calls
 				$args[$slot] = $this->word_operand($required, $operand, $conversion);
 				continue;
 			}
-			if ($type === 'mixed' && $conversion === value_conversion::identity) {
-				$copy = $this->function->place('mixed');
-				$this->function->define(scalar_opcode::box_copy, [$copy, $this->box_operand($operand)]);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::mixed, $copy);
-				++$this->next_guard;
-				$args[$slot] = $copy;
+			if (isset(type_registry::BOXED_STORAGE[$type]) && $conversion === value_conversion::identity) {
+				$args[$slot] = $this->boxed_input($operand->type_def(), $operand);
 				continue;
 			}
 			if ($parameter !== null && self::string_hash($parameter_type) && in_array($signature->inputs[$slot], ['place', 'view'], true)) {
@@ -1233,10 +1229,10 @@ trait Scalar_Calls
 		if ($parameter?->type_def() instanceof nullable_record_type_definition) {
 			return $this->optional_record_storage($parameter->type_def(), $parameter)->storage;
 		}
-		if ($parameter !== null && ($kind = self::box_kind($parameter->type_def())) !== null
+		if ($parameter !== null && $parameter->type_def() instanceof boxed_type_definition
 			&& $parameter->default_conversion() === value_conversion::box_scalar
 			&& ($default = $parameter->effective_default()) !== null) {
-			return $this->boxed_input($kind, $default, value_conversion::box_scalar);
+			return $this->boxed_input($parameter->type_def(), $default, value_conversion::box_scalar);
 		}
 		$default = $parameter?->effective_default();
 		if ($default instanceof ast_collection_literal && $default->record_call !== null) {

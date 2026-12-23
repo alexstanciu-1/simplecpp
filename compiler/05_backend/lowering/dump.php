@@ -200,8 +200,8 @@ trait Lowered_Dumps
 			if ($kind === null || lowered_record_table::from($type) !== null) Scalar_Lowering::unsupported($site);
 			return new lowered_structural_shape($shape, $kind->value, $element, text_key: $type->key_type === type_string::instance());
 		}
-		$storage = match ($type) {
-			type_string::instance() => 'string', type_mixed::instance() => 'mixed', type_dynamic::instance() => 'dynamic',
+		$storage = $type instanceof boxed_type_definition ? $type->name : match ($type) {
+			type_string::instance() => 'string',
 			type_float64::instance() => 'f64', type_bool::instance() => 'bool', type_uint64::instance() => 'u64', default => 'i64',
 		};
 		return new lowered_structural_shape($shape, $storage);

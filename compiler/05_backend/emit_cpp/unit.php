@@ -196,7 +196,7 @@ final class Scalar_Cpp
 		$this->storage[$global->name] = $global;
 		$this->layouts += $global->layouts;
 		if (lowered_layout::carrier_layout_name($global->type)) $this->layouts[$global->type] ??= lowered_layout::scalar_carrier($global->type);
-		if ($global->type === 'dynamic') $this->box_types['dynamic'] = true;
+		if (isset(type_registry::BOXED_STORAGE[$global->type])) $this->box_types[$global->type] = true;
 		if ($global->type === 'string') $this->uses_repeat = true;
 		if ($global->type === 'nullable_string') $this->uses_carriers = true;
 	}
@@ -249,8 +249,7 @@ final class Scalar_Cpp
 					$native = match ($contract->output) {
 						'vector' => type_vector_int64::instance(),
 						'hash_int64' => type_hash_int64_int64::instance(),
-						'mixed' => type_mixed::instance(),
-						'dynamic' => type_dynamic::instance(),
+						default => type_registry::resolve($contract->output) ?? throw new \LogicException('Missing task result provider'),
 					};
 					$this->module_headers[$name] = \Scpp\Api\asyncTaskHeader(new cpp_concrete_type($native, ''), $name, true, 'scpp_ir', standalone: false);
 				}
@@ -261,7 +260,7 @@ final class Scalar_Cpp
 			}
 			foreach ($contract->native_headers as $header) $this->module_headers[$header] = "#include <$header>\n";
 			if (in_array($contract->output, ['vector', 'vector_string'], true) || in_array('vector_string', $contract->parameter_types, true)) $this->uses_pack = true;
-			if (in_array('mixed', $contract->parameter_types, true)) $this->box_types['mixed'] = true;
+			foreach ($contract->parameter_types as $kind) if (isset(type_registry::BOXED_STORAGE[$kind])) $this->box_types[$kind] = true;
 			if (in_array($contract->output, ['result_int64', 'exception'], true) || array_intersect(['exception', 'result_int64'], $contract->parameter_types)) $this->uses_errors = true;
 		}
 		$this->uses_tasks = $this->uses_tasks || $fn->signature->async;
@@ -287,7 +286,7 @@ final class Scalar_Cpp
 		$this->owned_layouts += $fn->owned_layouts;
 		$this->imports += $fn->globals;
 		foreach ($fn->globals as $place) {
-			if ($place->type === 'dynamic') $this->box_types['dynamic'] = true;
+			if (isset(type_registry::BOXED_STORAGE[$place->type])) $this->box_types[$place->type] = true;
 			if ($place->type === 'string') $this->uses_repeat = true;
 			if ($place->type === 'nullable_string') $this->uses_carriers = true;
 		}
@@ -557,7 +556,7 @@ final class Scalar_Cpp
 				foreach ($slot->native_headers as $header) $this->module_headers[$header] = "#include <$header>\n";
 			}
 			if ($stored_header === '' && $layout->stored_value !== null) $stored_header = file_get_contents(__DIR__ . '/../native/stored_value.hpp');
-			foreach (array_intersect($layout->fields, lowered_layout::BOX_MEMBERS) as $kind) $this->box_types[$kind] = true;
+			foreach (array_intersect($layout->fields, array_keys(type_registry::BOXED_STORAGE)) as $kind) $this->box_types[$kind] = true;
 			if (in_array('nullable_string', $layout->fields, true)) $this->uses_carriers = true;
 			if (in_array('optional_owner_hash', $layout->fields, true)) $this->uses_application_hashes = true;
 			if ($layout->range_required) {

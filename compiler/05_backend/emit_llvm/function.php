@@ -555,7 +555,7 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				$type = $step->contract->capture_type;
-				if (in_array($type, ['vector', 'hash', 'mixed', 'dynamic', 'string'], true)) {
+				if (isset(type_registry::BOXED_STORAGE[$type]) || in_array($type, ['vector', 'hash', 'string'], true)) {
 					$acquire = 'scpp_cursor_copy_' . $type;
 					$this->scalar_helpers[$acquire] = "declare ptr @$acquire(ptr)\n";
 				} else $acquire = $this->owner('take');
@@ -932,7 +932,7 @@ trait Scalar_Llvm_Function
 					$text .= $this->initialize_sequence_field($step->element, "%{$step->slot->name}", '%' . $flow->name('layout'));
 					continue;
 				}
-				if (in_array($kind, lowered_layout::BOX_MEMBERS, true)) {
+				if (isset(type_registry::BOXED_STORAGE[$kind])) {
 					$init = "scpp_{$kind}_box_null";
 					$this->scalar_helpers[$init] = "declare void @$init(ptr)\n";
 					$this->scalar_helpers[$kind] = "declare void @scpp_{$kind}_drop(ptr)\n";
@@ -1051,7 +1051,7 @@ trait Scalar_Llvm_Function
 					scalar_opcode::result_copy_payload => $step->arguments[1]->type . '_copy_payload',
 					scalar_opcode::result_error => $step->arguments[1]->type . '_error',
 					scalar_opcode::error_init => $type . '_init',
-					scalar_opcode::error_assign => $type . (in_array($type, lowered_layout::BOX_MEMBERS, true) ? '_box_assign' : '_assign'),
+					scalar_opcode::error_assign => $type . (isset(type_registry::BOXED_STORAGE[$type]) ? '_box_assign' : '_assign'),
 					default => $step->op->name,
 				};
 				$ret = $step->result === '' ? 'void' : ($step->op === scalar_opcode::optional_collection_payload ? 'ptr' : 'i64');
@@ -1084,7 +1084,7 @@ trait Scalar_Llvm_Function
 			}
 			if ($step->op === scalar_opcode::collection_assign) {
 				[$dst, $src] = $step->arguments;
-				$name = 'scpp_' . $dst->type . (in_array($dst->type, lowered_layout::BOX_MEMBERS, true) ? '_box_assign' : '_assign');
+				$name = 'scpp_' . $dst->type . (isset(type_registry::BOXED_STORAGE[$dst->type]) ? '_box_assign' : '_assign');
 				$this->scalar_helpers[$name] = "declare void @$name(ptr, ptr)\n";
 				$text .= $flow->call("void @$name(ptr " . self::operand($dst) . ', ptr ' . self::operand($src) . ')', '', $actions);
 				continue;
@@ -1467,7 +1467,7 @@ trait Scalar_Llvm_Function
 		if (in_array($place->type, ['nullable_process_channel', 'result_process_handle', 'result_process_output', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'result_or_false_mysqli_stmt', 'result_or_false_mysqli_cursor', 'result_mysqli', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'result_file_stamp', 'result_file_pin_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string', 'result_int64', 'result_dynamic', 'result_mixed', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_vector_string', 'result_or_false_string', 'pending'], true)) return 'ptr';
 		if (in_array($place->type, ['sequence', 'vector', 'vector_string'], true)) return '[4 x i64], align 8';
 		if ($place->type === 'string') return self::TEXT_SLOT;
-		if (in_array($place->type, ['mixed', 'dynamic'], true)) return '[3 x i64], align 8';
+		if (isset(type_registry::BOXED_STORAGE[$place->type])) return self::native_storage_type($place->type) . ', align ' . type_registry::BOXED_STORAGE[$place->type]['alignment'];
 		// Binary64 locals carry exact bits in scalar instructions and expose a double slot at native calls.
 		if ($place->type === 'bool') return 'i8';
 		if (in_array($place->type, lowered_layout::NARROW_WORDS, true)) return 'i' . substr($place->type, 1);

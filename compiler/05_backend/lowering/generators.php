@@ -761,7 +761,7 @@ final class lowered_generator
 				&& (($slot = $this->text_slots[spl_object_id($s->local_def())] ?? $this->parameter_text[spl_object_id($s->local_def())] ?? null) !== null)) {
 				$state[] = new generator_text_write($slot, $this->text_value($s->value, $capture), null);
 			} elseif ($s::class === ast_assignment_statement::class && $capture !== null && $s->local_def() === $capture
-				&& in_array($this->contract->capture_type, ['mixed', 'dynamic'], true) && $s->operator === null
+				&& isset(type_registry::BOXED_STORAGE[$this->contract->capture_type]) && $s->operator === null
 				&& $s->conversion() === value_conversion::identity && $s->value instanceof ast_call_expression
 				&& $s->value->has_direct_signature() && ($factory = $s->value->implementation()) instanceof ast_function_declaration
 				&& !$factory->parameters && !$factory->has_receiver() && !$factory->returns_reference && !$factory->is_async) {
@@ -845,7 +845,7 @@ final class lowered_generator
 						$this->parents[] = $live;
 						$this->locals[] = $state[] = $field;
 					} elseif (!$src instanceof ast_name_expression || $src->local_binding() !== $capture) Scalar_Lowering::unsupported($src);
-				} elseif (in_array($this->contract->capture_type, ['mixed', 'dynamic', 'hash'], true) && !$s->keys_only && $src instanceof ast_name_expression && $src->local_binding() === $capture) {
+				} elseif ((isset(type_registry::BOXED_STORAGE[$this->contract->capture_type]) || $this->contract->capture_type === 'hash') && !$s->keys_only && $src instanceof ast_name_expression && $src->local_binding() === $capture) {
 					$state[] = generator_vector_step::start;
 				} elseif ((($record === type_vector_int64::instance() && $s->key === null && !$s->keys_only) || (Scalar_Function_Lowering::box_kind($record) !== null && !$s->keys_only) || Scalar_Function_Lowering::native_integer_hash($record) === builtin_drop::hash_string) && $src instanceof ast_call_expression && $src->has_direct_signature()
 					&& ($factory = $src->implementation()) instanceof ast_function_declaration && !$factory->parameters
@@ -1051,7 +1051,7 @@ final class lowered_cursor_open implements lowered_operation
 	/** METHODS */
 	public function may_throw(): bool
 	{
-		return $this->arguments !== [] || in_array($this->contract->capture_type, ['vector', 'hash', 'mixed', 'dynamic', 'string'], true);
+		return $this->arguments !== [] || (isset(type_registry::BOXED_STORAGE[$this->contract->capture_type]) || in_array($this->contract->capture_type, ['vector', 'hash', 'string'], true));
 	}
 }
 

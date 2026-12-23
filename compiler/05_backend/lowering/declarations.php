@@ -66,7 +66,6 @@ final class lowered_layout
 
 	/** Native vector fields with nonthrowing move replacement in both emitters. */
 	public const array VECTOR_MEMBERS = ['vector', 'vector_string', 'vector_bool_t'];
-	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
 	public const array OPTIONAL_COLLECTION_WORDS = ['optional_sequence' => 4, 'optional_owner_hash' => 2];
 	public const array NATIVE_FIELDS = type_registry::MODULE_VALUE_HEADERS + type_registry::BUILDER_HEADERS + self::NATIVE_POINTER_FIELDS;
 	public const array NATIVE_POINTER_FIELDS = type_registry::RESOURCE_HANDLE_HEADERS + [
@@ -223,7 +222,7 @@ final class lowered_layout
 	/** Native value fields whose lifetimes begin in the owned payload. */
 	public function has_native_fields(): bool
 	{
-		return $this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables !== [] || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...self::BOX_MEMBERS, ...array_keys(self::OPTIONAL_COLLECTION_WORDS), ...array_keys(self::NATIVE_FIELDS)]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('vector_bool_t', $this->fields, true) || in_array('weak', $this->fields, true);
+		return $this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables !== [] || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...array_keys(type_registry::BOXED_STORAGE), ...array_keys(self::OPTIONAL_COLLECTION_WORDS), ...array_keys(self::NATIVE_FIELDS)]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('vector_bool_t', $this->fields, true) || in_array('weak', $this->fields, true);
 	}
 
 	/** Heap fields with language-level cleanup must be destroyed in member order. */
@@ -267,7 +266,7 @@ final class lowered_layout
 	{
 		$type = $this->fields[$field];
 		return isset($this->record_tables[$type]) || isset(self::OPTIONAL_COLLECTION_WORDS[$type]) || isset(self::NATIVE_FIELDS[$type])
-			|| in_array($type, ['string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...self::HASH_MEMBERS, ...self::APPLICATION_HASH_MEMBERS, ...self::BOX_MEMBERS], true);
+			|| in_array($type, ['string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...self::HASH_MEMBERS, ...self::APPLICATION_HASH_MEMBERS, ...array_keys(type_registry::BOXED_STORAGE)], true);
 	}
 
 	/** Inline collection slots copy the complete payload, including any embedded scalar-only records.
@@ -1324,8 +1323,8 @@ final class Lowered_Declarations
 			&& ($global->initializer === null || ($global->initializer instanceof ast_string_expression && $global->initialization() === value_conversion::identity))) {
 			return new lowered_global('g_' . self::symbol($global->name()), $global->initializer?->bytes() ?? '', 'string');
 		}
-		if ($global->parent instanceof ast_record_declaration && $type === type_dynamic::instance() && ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))
-			return new lowered_global('g_' . self::symbol($global->name()), null, 'dynamic');
+		if ($global->parent instanceof ast_record_declaration && $type instanceof boxed_type_definition && $type->supports_default_static_property() && ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))
+			return new lowered_global('g_' . self::symbol($global->name()), null, $type->name);
 		if ($global->parent instanceof ast_record_declaration && (($type instanceof owned_callable_type && $global->initializer === null)
 			|| ($type instanceof shared_record_type_definition && !$type->required
 				&& ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))))
