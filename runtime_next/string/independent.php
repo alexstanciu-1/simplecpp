@@ -135,6 +135,7 @@ final class Independent_Operations
     {
         [$plan, $metadata] = sdk_runtime_plan(dirname(__DIR__, 2));
         $keys = ['func:string_byte_from_int'];
+        if (is_file("$dir/scpp/mt_segment.hpp")) $keys[] = 'func:balanced_range';
         foreach ($plan['string_functions'] as $binding) {
             foreach ($binding['adapters'] ?? [] as $flavor => $entry) {
                 if (!is_file("$dir/" . $entry['header'])) continue;
@@ -242,6 +243,9 @@ final class Independent_Operations
                 $split = (new lowered_carrier_descriptor($result))->split();
                 if (in_array($split, ['ir_nullable_int64','ir_nullable_bool_t','ir_false_int64'], true)) $name = $split;
                 else $this->storage($result);
+            } elseif ($result === type_segment_range::instance()) {
+                // The caller owns the offset/length pair. Use the same delivery as range_place().
+                $name = 'ir_segment_range';
             } elseif (!in_array($name, ['string','i64','u64'], true) && !isset(type_registry::MODULE_VALUE_HEADERS[$name])
                 && !isset(type_registry::BOXED_STORAGE[$name])) return;
             $out = new scalar_place('out', $name);
