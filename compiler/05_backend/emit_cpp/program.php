@@ -120,7 +120,7 @@ final class Lowered_Cpp_Program
 			if (!str_contains($body, '#define SCPP_IR_NATIVE_PARALLEL_HPP')) continue;
 			$native_directory = __DIR__ . '/../native/';
 			$files['units/support/parallel.cpp'] = file_get_contents($native_directory . 'parallel_impl.hpp');
-			foreach (['parallel', 'parallel_jobs', 'sequence', 'application_hash'] as $header) {
+			foreach (['parallel', 'parallel_jobs', 'sequence', 'application_hash_core', 'application_hash'] as $header) {
 				$files["units/support/$header.hpp"] = file_get_contents($native_directory . "$header.hpp");
 			}
 			break;
