@@ -472,6 +472,16 @@ final class ast_unary_expression extends ast_expression
 /** Runtime word operations consume checked integer inputs. Group offsets count elements. */
 final class ast_probe_word extends ast_expression
 {
+	// Synchronous runtime leaves. s = owner, i = word, p = relocation plan,
+	// numeric fields are borrowed from the corresponding declaration positions.
+	public const SPARSE = [
+		'__runtime_sparse_masks'=>'sii', '__runtime_sparse_capacity'=>'s',
+		'__runtime_sparse_count'=>'s', '__runtime_sparse_control'=>'si',
+		'__runtime_sparse_equal'=>'si0', '__runtime_sparse_hash'=>'si',
+		'__runtime_sparse_insert'=>'sii01', '__runtime_sparse_replace'=>'si1',
+		'__runtime_sparse_erase'=>'si', '__runtime_sparse_relocate'=>'sp',
+		'__runtime_sparse_clear'=>'s',
+	];
 	public private(set) int $stride = 0;
 
 	/** @param list<ast_expression> $args */

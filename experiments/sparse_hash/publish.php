@@ -1,0 +1,48 @@
+<?php
+declare(strict_types=1);
+namespace scpp\compiler;
+
+define('SCPP_RUNTIME_PRIMITIVES', true);
+define('SCPP_SPARSE_STUDY', true);
+define('SCPP_BENCHMARK_CONTEXT', true);
+require_once dirname(__DIR__, 2) . '/compiler/boot.php';
+require_once dirname(__DIR__, 2) . '/compiler/host/sdk.php';
+
+require_once dirname(__DIR__, 2) . '/runtime_next/string/publish.php';
+require_once "$root/compiler/host/native_build.php";
+[, $output, $mode] = $argv;
+$source = __DIR__;
+Generic_Policy::select_compact(true);
+check(in_array($mode, ['cpp','llvm'], true) && Generic_Policy::compact_buffers(), 'build');
+if (!is_dir($output)) mkdir($output, 0777, true);
+$output = realpath($output);
+$lock = fopen("$output/publish.lock", 'c');
+if (!$lock || !flock($lock, LOCK_EX)) throw new \RuntimeException('SDK lock failed');
+$work = "$output/work";
+if (getenv('SPARSE_BY_VALUE') === '1') {
+    $source = "$output/by-value";
+    if (!is_dir($source)) mkdir($source, 0777, true);
+    Library_Build::write("$source/module.json", file_get_contents(__DIR__ . '/module.json'));
+    $body = str_replace('probe(const K &$key,', 'probe(K $key,', file_get_contents(__DIR__ . '/table.phs'), $edits);
+    if ($edits !== 1) throw new \RuntimeException('Expected one probe declaration');
+    Library_Build::write("$source/table.phs", $body);
+}
+$profile = hash_file('sha256', "$root/build/clang/runtime-publication.json");
+$dir = realpath("$root/build/clang/standard-sdk/work/$profile/library-llvm");
+check($dir !== false, 'build scpp_standard_sdk first');
+$flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
+    "-I$dir", '-I' . $root . '/runtime_next/string', "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
+    "-I$root/runtime/generated/public", "-I$root/runtime/src", "-I$root/runtime/src/sequence",
+    "-I$root/runtime/src/boxed", "-I$root/runtime/src/hash", "-I$root/runtime/src/ownership",
+    "-I$root/runtime/src/datetime", "-I$root/runtime/src/json", "-I$root/runtime/src/numeric"];
+if (runtime_functions::resolve('general:func:regex_test')) $flags[] = "-I$root/build/clang/regex-deps";
+if (getenv('SANITIZE') === '1') array_push($flags, '-fsanitize=address,undefined', '-fno-sanitize-recover=all');
+$config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=>$flags]);
+$package = "$output/pkg";
+$session = (new Module_Loader())->load("$source/module.json");
+foreach ($session->entry->sources as $unit) {
+    $session->authorize_buffer_operations($unit);
+}
+$session->bind_value_abi(Installed_Sdk::fingerprint());
+$publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
+$published = $publisher->publish($session, "$work/collections", $package, runtime_guards: true);

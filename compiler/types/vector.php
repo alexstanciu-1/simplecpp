@@ -3,6 +3,33 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Private projected owner. Dense prefix operations are deliberately unavailable. */
+final class sparse_buffer_type_definition extends type_definition
+{
+	public function __construct(public private(set) type_definition $element_type)
+	{
+		parent::__construct('sparse_buffer<' . $element_type->name . '>');
+	}
+	public function cpp_type(): string { return "sparse::Header"; }
+
+	/** Resolve symbolic member types before concrete offsets exist. */
+	public function components(): array
+	{
+		if (!$this->element_type instanceof record_type_definition) return [];
+		$record = $this->element_type->declaration;
+		if (!$record->is_data || $record->method('__destruct') || $record->base_reference) return [];
+		$types = [];
+		foreach ($record->fields as $field) {
+			$ref = $field->type_reference;
+			if ($ref->first_child || $field->initializer || !isset($record->generic_arguments[$ref->name])) return [];
+			$types[] = $record->generic_arguments[$ref->name];
+		}
+		return $types;
+	}
+	public function supports_instance_field(): bool { return true; }
+	public function storage_facts(): int { return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED; }
+}
+
 /** Common dense storage identity. Only vectors publish collection syntax. */
 abstract class dense_storage_type extends type_definition
 {

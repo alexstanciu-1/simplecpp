@@ -29,6 +29,20 @@ final class Cpp_Generics
 		$input = $s->input?->name ?? 'nullptr';
 		$out = $s->output?->name;
 		$slot = $s->slot?->name;
+		if ($s->op === 'sparse_masks') {
+			return "    {
+				const unsigned char* c; uint32_t limit;
+				__builtin_memcpy(&c,static_cast<const unsigned char*>($base)+8,8);
+				__builtin_memcpy(&limit,static_cast<const unsigned char*>($base)+20,4);
+				const uint64_t tag=$input;
+				if (!limit || uint64_t($index)>limit || tag>=128) scpp_ir::buffer_failure(1);
+				using Bytes=unsigned char __attribute__((ext_vector_type(16)));
+				using Bits=bool __attribute__((ext_vector_type(16)));
+				Bytes x; __builtin_memcpy(&x,c+$index,16);
+				auto mask=[](auto v){return uint64_t(__builtin_bit_cast(uint16_t,__builtin_convertvector(v,Bits)));};
+				$out=__builtin_bit_cast(int64_t,mask(x==uint8_t(tag)) | (mask(x==uint8_t(128))<<16) | (mask(x==uint8_t(254))<<32) | (mask(x<uint8_t(128))<<48));
+			}\n";
+		}
 		if ($s->op === 'group_masks') {
 			$tail = intdiv(32, (int)$s->stride) - 1;
             return "    {

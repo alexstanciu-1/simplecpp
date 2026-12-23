@@ -52,6 +52,38 @@ trait Scalar_Llvm_Function
 		$out = $s->output ? self::operand($s->output) : 'null';
 		$key = $s->key ? self::operand($s->key) : 'null';
 		$id = $flow->name('collection');
+		if ($s->op === 'sparse_masks') {
+			$text = "  %$id.lp = getelementptr i8, ptr $base, i64 20
+  %$id.n = load i32, ptr %$id.lp
+  %$id.limit = zext i32 %$id.n to i64
+  %$id.t = load i64, ptr $input
+  %$id.a = icmp ule i64 $index, %$id.limit
+  %$id.b = icmp ult i64 %$id.t, 128
+  %$id.c = icmp ne i32 %$id.n, 0
+  %$id.ab = and i1 %$id.a, %$id.b
+  %$id.ok = and i1 %$id.ab, %$id.c
+" . $this->buffer_guard($flow,$actions,$id,"eq i1 %$id.ok, true",1)
+				. "  %$id.cp = getelementptr i8, ptr $base, i64 8
+  %$id.ctrl = load ptr, ptr %$id.cp
+  %$id.p = getelementptr i8, ptr %$id.ctrl, i64 $index
+  %$id.x = load <16 x i8>, ptr %$id.p, align 1
+  %$id.byte = trunc i64 %$id.t to i8
+  %$id.one = insertelement <16 x i8> poison, i8 %$id.byte, i32 0
+  %$id.tags = shufflevector <16 x i8> %$id.one, <16 x i8> poison, <16 x i32> zeroinitializer\n";
+			$acc = '0';
+			foreach ([null,128,254,128] as $i=>$byte) {
+				$rhs = $i ? '<' . implode(', ',array_fill(0,16,"i8 $byte")) . '>' : "%$id.tags";
+				$op = $i === 3 ? 'ult' : 'eq';
+				$shift = 16*$i;
+				$text .= "  %$id.m$i = icmp $op <16 x i8> %$id.x, $rhs
+  %$id.bits$i = bitcast <16 x i1> %$id.m$i to i16
+  %$id.ext$i = zext i16 %$id.bits$i to i64
+  %$id.sh$i = shl i64 %$id.ext$i, $shift
+  %$id.pack$i = or i64 $acc, %$id.sh$i\n";
+				$acc = "%$id.pack$i";
+			}
+			return $text . "  store i64 $acc, ptr $out\n";
+		}
 		if ($s->op === 'group_masks') {
 			$tail = intdiv(32, (int)$s->stride) - 1;
 			$bits = 8 * (int)$s->stride;
@@ -315,6 +347,18 @@ trait Scalar_Llvm_Function
 				$code = $step->remainder ? 2 : 1;
 				$error = $flow->call("void @scpp_generic_integer_error(i32 $code)", '', $actions);
 				$text .= self::checked_quotient($id, $op, $a, $b, $error) . "  store i64 %$id, ptr %{$step->out->name}\n";
+				continue;
+			}
+			if ($step instanceof sparse_leaf) {
+				$types = $args = [];
+				foreach ($step->args as [$type,$arg]) {
+					$types[] = $type === 'i64' ? 'i64' : 'ptr';
+					$args[] = $type === 'i64' ? 'i64 ' . self::operand($arg) : "ptr %$arg";
+				}
+				$this->scalar_helpers[$step->name] = "declare i64 @scpp_{$step->name}(" . implode(',',$types) . ")\n";
+				$id = $flow->name('sparse');
+				$text .= $flow->call("i64 @scpp_{$step->name}(" . implode(',',$args) . ")",$id,$actions)
+					. "  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
 			if ($step instanceof runtime_word_operation) {

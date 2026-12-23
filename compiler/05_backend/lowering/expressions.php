@@ -130,14 +130,31 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if ($value instanceof ast_probe_word && $value->op === '__runtime_group_masks') {
+		if ($value instanceof ast_probe_word && isset(ast_probe_word::SPARSE[$value->op]) && $value->op !== '__runtime_sparse_masks') {
+			$base = $value->args[0];
+			$args = [['ptr','layoutsparse_' . $base->field]];
+			foreach ($value->args as $i=>$x) {
+				$role = ast_probe_word::SPARSE[$value->op][$i];
+				$args[] = $role === 'i' ? ['i64',$this->value($x)] : ['ptr',$this->reference($x)->name];
+			}
+			$name = substr($value->op, strlen('__runtime_'));
+			if ($name === 'sparse_equal' || $name === 'sparse_hash') {
+				$key = $base->type_def()->components()[0];
+				$slot = record_projection::position($key,$this->binders);
+				$args[] = $name === 'sparse_equal' ? ['equal_fn',"eq$slot"] : ['hash_fn',"hash$slot"];
+			}
+			$out=$this->function->place();
+			$this->function->instructions[]=new sparse_leaf($name,$args,$out);
+			return $this->function->load($out);
+		}
+		if ($value instanceof ast_probe_word && in_array($value->op, ['__runtime_group_masks','__runtime_sparse_masks'], true)) {
             [$base,$offset,$tag]=$value->args;
             $owner=$this->reference($base);
             $index=$this->value($offset);
             $byte=$this->function->place();
             $this->function->store($byte,$this->value($tag));
             $out=$this->function->place();
-            $this->function->instructions[]=new collection_leaf('group_masks', $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
+            $this->function->instructions[]=new collection_leaf($value->op === '__runtime_sparse_masks' ? 'sparse_masks' : 'group_masks', $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
             return $this->function->load($out);
         }
         if ($value instanceof ast_probe_word) {

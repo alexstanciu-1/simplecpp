@@ -2885,6 +2885,23 @@ final class Preparation
 			foreach ($syntax->args as $i => $x) {
 				$this->value($x, $initializing);
 				$type = $x->type_def();
+				if (isset(ast_probe_word::SPARSE[$syntax->op])) {
+					$role = ast_probe_word::SPARSE[$syntax->op][$i];
+					if (!$i) {
+						if (!$type instanceof sparse_buffer_type_definition || !$x instanceof ast_field_expression || !$x->receiver instanceof ast_this_expression)
+							throw new diagnostic($x->source(), $x->byte_start(), 'Expected a private sparse owner');
+						$members = $type->components();
+					} elseif ($role === 'p') {
+						if (!$x instanceof ast_field_expression || !$x->receiver instanceof ast_this_expression || !$type instanceof buffer_type_definition
+							|| $type->wide || $type->inline || $type->element_type !== type_registry::integer())
+							throw new diagnostic($x->source(), $x->byte_start(), 'Expected compact relocation plan');
+					} elseif ($role === 'i') {
+						if (!$type->integer_fits_int64()) throw new diagnostic($x->source(), $x->byte_start(), 'Expected integer operand');
+					} elseif (count($members)!==2 || !$x instanceof ast_name_expression || !$x->local_binding() instanceof ast_parameter_declaration
+						|| $members[(int)$role] !== $type)
+						throw new diagnostic($x->source(), $x->byte_start(), 'Sparse entry field mismatch');
+					continue;
+				}
 				if ($syntax->op === '__runtime_group_masks' && $i === 0) {
 					if (!$type instanceof buffer_type_definition || $type->inline || $type->wide
 						|| !($x instanceof ast_name_expression || ($x instanceof ast_field_expression && $x->receiver instanceof ast_this_expression))) {

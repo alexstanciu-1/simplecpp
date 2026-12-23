@@ -1,0 +1,71 @@
+#pragma once
+#include "sparse.hpp"
+#include <array>
+namespace sparse {
+// Compose in declaration order. The descriptor and field array share a lifetime.
+template<size_t N> struct Record {
+    std::array<record_field,N> fields{};
+    buffer_record_layout layout{};
+    Record(const Record&)=delete;
+    Record& operator=(const Record&)=delete;
+    explicit Record(std::array<const Layout*,N> children) {
+        size_t bytes=0, align=1;
+        for(size_t i=0;i<N;++i){
+            auto* c=children[i];
+            if (!c || !c->width || !std::has_single_bit(c->alignment)
+                || c->width% c->alignment || c->width>PTRDIFF_MAX) buffer_failure(3);
+            align=std::max(align,c->alignment);
+            bytes=(bytes+c->alignment-1)&~(c->alignment-1);
+            if (bytes>PTRDIFF_MAX-c->width) buffer_failure(3);
+            fields[i]={bytes,c,0,0};
+            bytes+=c->width;
+        }
+        bytes=(bytes+align-1)&~(align-1);
+        if (!bytes || bytes>PTRDIFF_MAX) buffer_failure(3);
+        using R=buffer_record_layout;
+        layout={{bytes,align,R::copy,R::move,R::destroy,R::shift,R::release},fields.data(),nullptr,N};
+    }
+};
+inline void construct_fields(Header& b,const Layout& l,uint64_t i,uint64_t tag,
+                             const void* const* args,size_t count) {
+    auto& r=buffer_record_layout::of(&l);
+    if (r.members!=count) buffer_failure(1);
+    construct(b,l,i,tag,[&](byte* dst){
+        size_t done=0;
+        try {
+            for(;done<count;++done){
+                auto& field=r.fields[done];
+                field.copy(dst+field.offset,static_cast<const byte*>(args[done]));
+            }
+        } catch (...) { r.unwind(dst,done); throw; }
+    });
+}
+// plan[destination] = 128 * (source + 1) + tag, or zero. No references escape.
+inline void relocate(Header& b,const Layout& l,const buffer_header& plan) {
+    if (plan.live<b.live) buffer_failure(3);
+    auto* words=reinterpret_cast<const int64_t*>(plan.data);
+    auto seen=std::make_unique<byte[]>(b.limit);
+    unsigned count=0;
+    for(unsigned i=0;i<plan.live;++i) {
+        uint64_t word=words[i];
+        if (!word) continue;
+        auto src=(word>>7)-1;
+        if (control(b,src)>=empty || seen[src]) buffer_failure(1);
+        seen[src]=1; ++count;
+    }
+    if (count!=b.live) buffer_failure(1);
+    Header next;
+    allocate(next,l,plan.live);
+    // From here to publication every operation is nonthrowing.
+    for(unsigned i=0;i<plan.live;++i) {
+        uint64_t word=words[i];
+        if (!word) continue;
+        auto src=(word>>7)-1;
+        buffer_relocate(l,next.data+i*l.width,b.data+src*l.width,1);
+        mark(next.ctrl,next.limit,i,word&127);
+        ++next.live;
+    }
+    b.swap(next);
+    reset(next,l,false);
+}
+}

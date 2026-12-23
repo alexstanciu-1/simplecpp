@@ -1,0 +1,82 @@
+<?php
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once dirname(__DIR__, 2) . '/compiler/boot.php';
+
+// The native fixture borrows all arguments. Only the test profiles name concrete keys.
+[, $interface, $out] = $argv;
+$methods = json_decode(file_get_contents($interface), true, flags: JSON_THROW_ON_ERROR)['records']['SparseProbe'];
+$record = $methods;
+$methods = $record['methods'];
+$header = "extern \"C\" int64_t g_key_equal_word(const void*, const void*) noexcept;\n";
+$bindings = <<<'CPP'
+#include "contexts.inc"
+template<class K> struct key_policy;
+CPP;
+foreach (array_slice($argv, 3) as $name) {
+    $type = type_registry::resolve($name);
+    if (!$type?->has_hash_policy() || !($policy = generic_call_binding::equality_provider($type))) {
+        throw new \LogicException("No key policy for $name");
+    }
+    $cpp = $type->cpp_type();
+    if ($type->integer_value_bits() !== null) {
+        $signed = $type->integer_is_signed();
+        $cpp = 'std::' . ($signed ? '' : 'u') . 'int' . (8 * Physical_Storage::integer_stride($type)) . '_t';
+    }
+    $hash = "g_key_hash_$policy";
+    $equal = $policy === 'word' ? 'g_key_equal_word' : "map_equal<$cpp>";
+    $bindings .= "\nextern \"C\" int64_t $hash(const void*) noexcept;\n";
+    $bindings .= "template<> struct key_policy<$cpp> {\n";
+    if ($policy !== 'text') {
+        $bits = $policy === 'word' ? 64 : (int)$policy;
+        $bindings .= "    static_assert(sizeof($cpp) * 8 == $bits);\n";
+    }
+    $bindings .= "    static constexpr auto hash = &$hash;\n    static constexpr auto equal = &$equal;\n};\n";
+}
+$parts = $record['fields']['slots']['components'];
+if ($parts !== ['K','V']) throw new \RuntimeException("Wrong record order");
+$children = implode(',',array_map(fn($t)=>"&scpp_ir::buffer_owner<$t>::layout",$parts));
+$body = "template<class K, class V> struct Auth {
+    inline static const sparse::Record<2> row = sparse::Record<2>({ $children });
+    sparse::Header slots;
+    scpp_ir::buffer_owner<I> plan;
+    ~Auth(){sparse::reset(slots,row.layout.range);}
+";
+foreach (['position', 'put', 'reserve', 'remove', 'replace', 'clear', 'masks'] as $name) {
+    $method = $methods[$name];
+    $symbol = $method['symbol'];
+    $context = 'ctx_' . substr($symbol, 7);
+    $header .= "namespace scpp_scalar {\nstruct $context {\n";
+    $providers = [];
+    foreach ($method['projection']['providers'] as $field => [$slot, $kind]) {
+        if ($slot === 'sparse_slots') {
+            $header .= "    const scpp::detail::element_layout* $field;\n";
+            $providers[] = '&row.layout.range';
+            continue;
+        }
+        $t = $slot === 'word' ? 'I' : array_keys($record['binders'])[$slot];
+        [$native, $provider] = match ($kind) {
+            'element', 'stride' => ['const scpp_generic::descriptor*', "&map_element<$t>"],
+            'transfer' => ['const scpp::detail::element_layout*', 'nullptr'],
+            'buffer' => ['const scpp::detail::element_layout*', "&scpp_ir::buffer_owner<$t>::layout"],
+            'hashing' => ['scpp_generic::hash_fn', "key_policy<$t>::hash"],
+            'equality' => ['scpp_generic::equal_fn', "key_policy<$t>::equal"],
+        };
+        $header .= "    $native $field;\n";
+        $providers[] = $provider;
+    }
+    $header .= "};\n}\nusing scpp_scalar::$context;\n";
+    $args = [];
+    foreach ($method['projection']['places'] as [$index, $field]) {
+        $args[] = '&' . ($index === 'this' ? $field : ['k','v'][$index]);
+    }
+    $bindings .= "extern \"C\" void $symbol(const $context*, " . str_repeat('const void*, ', count($args)) . "void*);\n";
+    $args[] = $method['result'] === 'void' ? 'nullptr' : '&out';
+    $parameters = match ($name) {'clear'=>'', 'masks'=>'I k, I v', 'reserve' => 'I k', 'put', 'replace' => 'const K& k, const V& v', default => 'const K& k'};
+    $body .= "    inline static const $context meta_$name{" . implode(', ', $providers) . "};\n";
+    $body .= "    static constexpr auto call_$name = &$symbol;\n";
+    $body .= "    NI I $name($parameters) { I out=0; $symbol(&meta_$name, " . implode(', ', $args) . "); return out; }\n";
+}
+file_put_contents("$out/contexts.inc", $header);
+file_put_contents("$out/calls.inc", $bindings . $body . "};\n");

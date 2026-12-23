@@ -116,6 +116,16 @@ trait Scalar_Cpp_Function
 					. "    {$step->out->name} = static_cast<int64_t>(static_cast<__int128>($a) $op ($b));\n";
 				continue;
 			}
+			if ($step instanceof sparse_leaf) {
+				$types = $args = [];
+				foreach ($step->args as [$type,$arg]) {
+					$types[] = match ($type) { 'ptr'=>'const void*','i64'=>'int64_t',default=>"scpp_generic::$type" };
+					$args[] = $type === 'i64' ? $this->value($arg) : $arg;
+				}
+				$this->module_headers[$step->name] = "extern \"C\" int64_t scpp_{$step->name}(" . implode(',',$types) . ");\n";
+				$text .= "    {$step->out->name} = scpp_{$step->name}(" . implode(',',$args) . ");\n";
+				continue;
+			}
 			if ($step instanceof runtime_word_operation) {
                 $a=array_map($this->value(...),$step->args);
                 [$x,$y,$z]=$a+[1=>0,2=>0];
@@ -186,6 +196,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
+				if ($step->op === 'sparse_masks') $this->uses_sequences = true;
 				if ($step->receiver->inline_slots) $this->uses_inline_buffers = true;
 				if ($step->buffer !== null || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
 				// A single body can use both table and vector operations, in either parameter order.

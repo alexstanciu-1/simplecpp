@@ -72,6 +72,11 @@ final class record_projection
 			$this->tables[$source] = '';
 			return true;
 		}
+		if ($type instanceof sparse_buffer_type_definition) {
+			$this->vectors[$source] = 'sparse_' . $source;
+			$this->providers['layout' . $this->vectors[$source]] = [$this->vectors[$source],generic_projection::buffer];
+			return true;
+		}
 		if (!$type instanceof dense_storage_type) return false;
 		$slot = self::position($type->element_type, $binders);
 		if ($slot === null) return false;
@@ -215,6 +220,7 @@ final class record_projection
 				continue;
 			}
 			if ($kind === generic_projection::buffer) {
+				if (is_string($slot) && str_starts_with($slot,'sparse_') && !$edge->same_receiver) return false;
 				$this->providers["layout$slot"] = [$slot, $kind];
 				continue;
 			}

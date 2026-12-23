@@ -153,6 +153,14 @@ final class integer_quotient implements lowered_operation
 	}
 }
 
+/** A checked sparse operation consumes the projected layout and borrowed fields. */
+final class sparse_leaf implements lowered_operation
+{
+	public function __construct(public private(set) string $name, public private(set) array $args,
+		public private(set) scalar_place $out) {}
+	public function may_throw(): bool { return true; }
+}
+
 /** Pure bit operations on already materialized words. */
 final class runtime_word_operation implements lowered_operation {
     public function __construct(public private(set) string $op,public private(set) array $args, public private(set) scalar_place $out){}

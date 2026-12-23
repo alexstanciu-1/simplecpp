@@ -27,6 +27,19 @@ final class Library_Record
 			foreach ($family->fields as $name => $field) {
 				$type = $field->type_reference;
 				$child = $type->first_child;
+				if (defined('SCPP_SPARSE_STUDY') && $type->name === 'sparse_buffer' && $field->is_private && !$field->initializer && !$field->is_readonly) {
+					$owner = array_values($family->methods)[0]->shared_body->parent;
+					$storage = $owner->fields[$name]->type_def();
+					$components = [];
+					foreach ($storage->components() as $part) {
+						$position = array_search($part, $owner->generic_arguments, true);
+						if ($position === false) throw new \RuntimeException('Unbound physical member');
+						$components[] = $position;
+					}
+					if (count($components) !== 2) throw new \RuntimeException('Expected an entry with two generic fields');
+					$fields[$name] = ['sparse' => $child->spelling(), 'components'=>$components];
+					continue;
+				}
 				if (!$field->is_private || $field->initializer || $field->is_readonly || $type->name !== 'buffer'
 					|| !$child || $child->next_sibling || (!isset($binders[$child->name]) && $child->name !== 'int')) throw new \RuntimeException("Expected private buffer field: $name");
 				$fields[$name] = $child->name;
@@ -48,7 +61,10 @@ final class Library_Record
 			if (!$fields || !$methods) throw new \RuntimeException('Expected exported storage and methods');
 			if (!Generic_Policy::compact_buffers()) throw new \RuntimeException('Record exports require compact buffer storage');
 			$row = ['version'=>2,'storage'=>'compact32','roles'=>$family->roles,'binders'=>$binders,'fields'=>$fields,'methods'=>$methods];
-			self::declaration($family->name(), $row);
+			if (defined('SCPP_SPARSE_STUDY') && array_filter($fields, 'is_array')) {
+				// Experimental host binding cannot be consumed as an installed compact SDK.
+				$row['storage'] = 'private_sparse';
+			} else self::declaration($family->name(), $row);
 			$records[$family->name()] = $row;
 		}
 		ksort($records);
