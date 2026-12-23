@@ -96,6 +96,14 @@ function boxedBinaryBindings(array $plan, string $family): array {
         foreach ($operands as $left) foreach ($operands as $right) {
             if ($left !== $family && $right !== $family) continue;
             if ($op === 'equal' && ($left !== $family || $right !== $family)) continue;
+            $canonical = ($left === $family || isset($plan['kinds'][$left]))
+                && ($right === $family || isset($plan['kinds'][$right]));
+            $output = match ($op) {
+                'equal', 'less', 'less_equal', 'greater', 'greater_equal' => 'bool',
+                'bit_and', 'bit_or', 'bit_xor', 'shift_left', 'shift_right' => $canonical ? 'int64' : $family,
+                'concatenate' => 'string',
+                default => $family,
+            };
             $ls = $left === $family ? $plan['kinds'] : [$left => null];
             $rs = $right === $family ? $plan['kinds'] : [$right => null];
             $outer = [];
@@ -118,8 +126,10 @@ function boxedBinaryBindings(array $plan, string $family): array {
                     if ($r !== $execution && !isset($decision['counts'])) $b = "static_cast<$cpp>($b)";
                     $expr = isset($decision['binding']['symbol'])
                         ? $decision['binding']['symbol'] . "($a, $b)" : "($a $spelling $b)";
-                    if (!in_array($op, ['equal', 'less', 'less_equal', 'greater', 'greater_equal'], true)) {
+                    if ($output === $family) {
                         $expr = $family . '::from_' . $plan['kinds'][$result] . "($expr)";
+                    } else {
+                        requireThat($result === ($output === 'bool' ? 'bool_t' : $output), 'Inconsistent boxed scalar result');
                     }
                     $guard = isset($decision['flavors'])
                         ? 'if (!(flavor_mask & ' . boxedFlavorMask($decision['flavors']) . ')) throw std::runtime_error("boxed_scalar_kind"); ' : '';
@@ -129,11 +139,36 @@ function boxedBinaryBindings(array $plan, string $family): array {
             }
             if (!$outer) continue;
             $bindings[] = ['op' => $op, 'left' => $left, 'right' => $right,
-                'name' => "boxed_{$op}_{$left}_$right", 'result' => in_array($op, ['equal', 'less', 'less_equal', 'greater', 'greater_equal'], true) ? 'bool' : $family,
+                'name' => "boxed_{$op}_{$left}_$right", 'result' => $output, 'canonical' => $canonical,
                 'body' => $left === $family ? boxedSwitch('a', $outer) : $outer['plain']];
         }
     }
     return $bindings;
+}
+
+/** Internal unwind-compatible LLVM entry. Boxes replace a live output; strings construct a fresh one. */
+function boxedBinaryEntry(array $row, string $family, string $callee): string {
+    $params = ['void* out'];
+    $args = [];
+    foreach (['left', 'right'] as $side) {
+        $type = $row[$side];
+        $abi = match ($type) {
+            $family, 'string' => 'const void*',
+            'int64' => 'std::int64_t',
+            'float64' => 'double',
+        };
+        $params[] = "$abi $side";
+        $args[] = $abi === 'const void*' ? "*static_cast<const $type*>($side)" : $side;
+    }
+    $params[] = 'unsigned flavor_mask';
+    $args[] = 'flavor_mask';
+    $call = $callee . '(' . implode(', ', $args) . ')';
+    $store = match ($row['result']) {
+        $family => "*static_cast<$family*>(out) = $call",
+        'string' => "::new (out) string($call)",
+        'bool', 'int64' => "*static_cast<std::int64_t*>(out) = $call",
+    };
+    return 'extern "C" void scpp_' . $row['name'] . '(' . implode(', ', $params) . ") {\n    $store;\n}\n";
 }
 
 function renderBoxedDispatch(array $plan, string $family): array {
@@ -162,7 +197,17 @@ function renderBoxedDispatch(array $plan, string $family): array {
         $param = static function (string $id) use ($family, $plan): string {
             return $id === $family || $id === 'string' ? "const $id&" : $plan['cpp'][$id];
         };
-        $emit($row['result'] . ' ' . $row['name'] . '(' . $param($row['left']) . ' a, ' . $param($row['right']) . ' b, unsigned flavor_mask)', "(void)flavor_mask;\n" . $row['body']);
+        $inputs = '(' . $param($row['left']) . ' a, ' . $param($row['right']) . ' b, unsigned flavor_mask)';
+        $callee = $row['name'];
+        $result = $row['result'];
+        if ($result === 'int64' || $result === 'string') {
+            // The original boxed signature remains available for compounds and existing native callers.
+            $callee .= '_value';
+            $factory = $plan['kinds'][$result];
+            $emit("$family {$row['name']}$inputs", "return $family::from_$factory($callee(a, b, flavor_mask));");
+        }
+        $emit("$result $callee$inputs", "(void)flavor_mask;\n" . $row['body']);
+        if ($row['canonical']) $impl .= boxedBinaryEntry($row, $family, $callee);
     }
     foreach (['increment' => '++', 'decrement' => '--'] as $op => $spelling) {
         $branches = [];
