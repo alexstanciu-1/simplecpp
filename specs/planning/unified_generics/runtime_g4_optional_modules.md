@@ -320,3 +320,56 @@ before replacement and a second successful invocation with owned text.
 Both production consumers and all four SDK pairings passed. Each SDK
 pairing also passed ASan and UBSan, no-op rebuild and removal of the named
 target followed by recovery and comparison with a clean build.
+
+## Webview and FastCGI declaration preflight
+
+At `5750f4c0b` on dev002, C++ and LLVM SDK pins for the ten-switch build
+had identical grant reports. All 313 call keys, 218 direct symbols, 148
+overload entries, both regex callback groups, 53 constants, 35 types and
+50 fields passed. The two list fields were Curl headers and fragment
+parameters. All 96 callback builds passed again.
+
+The test below adds only the two runtime metadata requests to a disposable
+compiler publication. Both pins stay untouched. Each producer and consumer
+pair rejected each extra type without its dependency and rejected explicitly
+selecting the absent module, 16 checks in total. The generated public
+headers compiled against each pin without including the provider libraries.
+With the ten-switch build and `WORK/sdk-cpp` from the preceding section, run
+
+```bash
+php runtime_next/string/package.php publish-collections "$WORK/sdk-llvm" llvm \
+  "$PWD/runtime_next/string/src" "$PWD/runtime_next/string/provider.json"
+python3 -B compiler/tests/compiler_capabilities/standard_collections/module_preflight.py "$WORK"
+```
+
+* **FastCGI** generated seven operations, three named types and two
+  projections. `field:fcgi_request:header_names` and
+  `field:fcgi_request:header_values` require the `type:fcgi_request`
+  declaration first. Each field is a read-only `vector<string>` in
+  source. The generated request has size 144 and alignment 8 with two
+  private `std::vector<string>` fields. The symbols
+  `scpp_field_12_fcgi_request_header_names` and
+  `scpp_field_12_fcgi_request_header_values` each take a live compact
+  output prefix followed by a const request pointer. Each builds independent
+  `string_rows` and replaces the destination after copying completes.
+  Against both SDKs the generated wrappers passed ASan and UBSan on a
+  local record, covering empty replacement, duplicate names, preserved
+  order, empty and long embedded-NUL values and destruction of the source.
+  This did not instantiate a native listener or exchange.
+* **Webview** generated 12 operations and one named handle, including
+  its nullable and result declarations. It needs the UI provider and its
+  window and event declarations. No WebKit calls ran.
+
+Both native providers remain unqualified. The separate default-preset
+configures with `-DSCPP_ENABLE_FCGI=ON` and `-DSCPP_ENABLE_WEBVIEW=ON`
+stopped at missing `fcgiapp.h` and missing `json-glib-1.0` pkg-config data
+respectively. Dev002 had WebKitGTK 2.52.6 and versioned FastCGI and
+JSON-GLib runtime libraries only for those last two dependencies.
+A configured Linux build needs the FastCGI headers and `libfcgi.so`.
+Adapt the two native request writes in `runtime/src/fcgi/fcgi.cpp` to
+support private list insertion as Curl and process already do. Pass the
+configured FastCGI include directory to its private provider compile.
+Pin `fcgi-deps/libfcgi.so`. Webview needs WebKitGTK 4.1 (at least 2.40),
+JSON-GLib development files, an explicit SDK dependency on UI, and all four
+shared objects in `runtime/webview.module.json`. Both modules still need
+a provider build, link and behavior checks before granting access.
