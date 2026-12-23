@@ -43,7 +43,7 @@ def native(directory, units, links, expected, results, php, cxx, linker):
 
 
 def emitted_units(app, facts, production, retained, definition_name='caller'):
-    subprocess.run(['php', ROOT/'compiler/main.php', 'project', app, facts, production],
+    subprocess.run(['php', ROOT/'compiler/main.php', 'project', app, facts, production, '--ir-cpp'],
                    check=True, stdout=subprocess.PIPE)
     manifest = json.loads((production/'manifest.json').read_text())
     by_unit = {v: Path(k).stem for k, v in manifest['sources'].items()}
@@ -225,7 +225,7 @@ def verify_named(work, exe, cxx, linker, adapter, service):
         assert f'labeled.phs:{offset}: Unknown named argument: second' in status, status
         assert set(filter(None, worklist.split(','))) == {'labeled.phs', 'pick.phs'}, worklist
         assert emitted == written == '' and snapshot(generated) == saved
-        rejected = subprocess.run(['php', ROOT/'compiler/main.php', 'project', app, facts, work/'production'],
+        rejected = subprocess.run(['php', ROOT/'compiler/main.php', 'project', app, facts, work/'production', '--ir-cpp'],
                                   text=True, capture_output=True)
         assert rejected.returncode and 'Unknown named argument: second' in rejected.stderr, rejected.stderr
         repaired = named.read_text().replace('second:', 'result:')

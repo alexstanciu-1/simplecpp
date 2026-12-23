@@ -39,7 +39,17 @@ with open(os.environ["REQUEST_LOG"], "a", buffering=1) as log:
 '''
 
 
-def verify(work, facts, files, sites, resident):
+def verify(work, facts, files, sites, resident, llvm):
+    flags = [] if llvm else ['--ir-cpp']
+    manifest = 'llvm-manifest.json' if llvm else 'manifest.json'
+
+    def emitted(path):
+        if not llvm:
+            return artifacts(path)
+        result = {p.name: p.read_bytes() for p in path.glob('*.ll')}
+        assert result
+        return result
+
     app = work/'billing'
     app.mkdir(parents=True)
     provider = work/'provider'
@@ -76,7 +86,7 @@ def verify(work, facts, files, sites, resident):
             if noop:
                 assert not report['emitted_sources'], report
         else:
-            result = subprocess.run([*disk, out], env=env, text=True, capture_output=True, timeout=60)
+            result = subprocess.run([*disk, out, *flags], env=env, text=True, capture_output=True, timeout=60)
             if failure:
                 assert result.returncode and 'unsupported capture type' in result.stderr, result
             else:
@@ -93,19 +103,19 @@ def verify(work, facts, files, sites, resident):
     try:
         all_sites = dict.fromkeys(paths, sites)
         build('cold', all_sites)
-        first = artifacts(out)
+        first = emitted(out)
         with (app/paths[-1]).open('a') as f:
             f.write('\n// comment')
         build('comment', {paths[-1]: sites})
-        assert first == artifacts(out)
+        assert first == emitted(out)
         main.write_text(original.replace('int { return 7;', 'mixed { return (mixed)7;'))
-        published = (out/'manifest.json').read_bytes()
+        published = (out/manifest).read_bytes()
         for attempt in range(2):
             build(f'failed capture {attempt+1}', {paths[0]: 1}, failure=True)
-            assert (out/'manifest.json').read_bytes() == published
+            assert (out/manifest).read_bytes() == published
         main.write_text(original.replace('int { return 7;', 'string { return "seven";'))
         build('capture type', {paths[0]: 1})
-        assert first != artifacts(out)
+        assert first != emitted(out)
         main.write_text(original.replace('int { return 7;', 'bool { return false;'))
         build('boolean capture', {paths[0]: 1})
         build('boolean no-op', {}, noop=True)
@@ -115,8 +125,8 @@ def verify(work, facts, files, sites, resident):
         provider.write_text(PROVIDER + '\n# new executable\n')
         build('provider executable', all_sites)
         fresh = work/'fresh'
-        subprocess.run([*disk, fresh], env=env, check=True, stdout=subprocess.DEVNULL)
-        assert artifacts(out) == artifacts(fresh)
+        subprocess.run([*disk, fresh, *flags], env=env, check=True, stdout=subprocess.DEVNULL)
+        assert emitted(out) == emitted(fresh)
     finally:
         if process:
             process.stdin.close()
@@ -128,7 +138,10 @@ if __name__ == '__main__':
     parser.add_argument('build', type=Path)
     parser.add_argument('--full', action='store_true')
     parser.add_argument('--resident', action='store_true')
+    parser.add_argument('--llvm', action='store_true')
     args = parser.parse_args()
+    if args.llvm and args.resident:
+        parser.error('Use --llvm for the disk cache')
     with tempfile.TemporaryDirectory() as tmp:
         verify(Path(tmp), args.build.resolve()/'native-layout/facts.json',
-               20 if args.full else 2, 50 if args.full else 2, args.resident)
+               20 if args.full else 2, 50 if args.full else 2, args.resident, args.llvm)

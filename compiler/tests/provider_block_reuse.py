@@ -44,6 +44,9 @@ for line in sys.stdin:
 
 
 def verify(work, mode, native, sites):
+    llvm = mode == 'llvm'
+    flags = [] if llvm else ['--ir-cpp']
+
     app = work/'billing'
     app.mkdir()
     out = work/'bundle'
@@ -87,7 +90,7 @@ def verify(work, mode, native, sites):
     def run(label, expected, bad=None):
         src.write_bytes(text.encode())
         old = snapshot()
-        manifest = out/'manifest.json'
+        manifest = out/('llvm-manifest.json' if llvm else 'manifest.json')
         last = manifest.read_bytes() if bad else None
         log.write_text('')
         start = time.perf_counter()
@@ -102,7 +105,7 @@ def verify(work, mode, native, sites):
                 assert report.get('result',{}).get('native',{}).get('exit_code') == 0,report
         else:
             cmd = (['build',app,facts,out,target,config] if native else ['project',app,facts,out])
-            p = subprocess.run(['php',ROOT/'compiler/main.php',*cmd,'--diagnostics=json'],env=env,capture_output=True,text=True,timeout=60)
+            p = subprocess.run(['php',ROOT/'compiler/main.php',*cmd,*flags,'--diagnostics=json'],env=env,capture_output=True,text=True,timeout=60)
             error = p.stderr if p.returncode else None
         ms = round((time.perf_counter()-start)*1000)
         after = snapshot()
@@ -165,8 +168,11 @@ def verify(work, mode, native, sites):
         run('noop',[0,0,0])
         # Fresh compilation must publish byte-identical native code after the edit sequence.
         fresh = work/'fresh'
-        subprocess.run(['php',ROOT/'compiler/main.php','project',app,facts,fresh],env=env,check=True,stdout=subprocess.DEVNULL)
-        for file in json.loads((out/'manifest.json').read_text())['translation_units']:
+        subprocess.run(['php',ROOT/'compiler/main.php','project',app,facts,fresh,*flags],env=env,check=True,stdout=subprocess.DEVNULL)
+        data = json.loads((out/('llvm-manifest.json' if llvm else 'manifest.json')).read_text())
+        units = data['sources'].values() if llvm else data['translation_units']
+        assert units
+        for file in units:
             assert (out/file).read_bytes() == (fresh/file).read_bytes(),file
     finally:
         if proc:
@@ -176,9 +182,11 @@ def verify(work, mode, native, sites):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['disk','resident'])
+    parser.add_argument('mode', choices=['disk','resident','llvm'])
     parser.add_argument('--native', action='store_true')
     parser.add_argument('--sites',type=int,default=24)
     args = parser.parse_args()
+    if args.mode == 'llvm' and args.native:
+        parser.error('Use llvm for the disk cache')
     with tempfile.TemporaryDirectory() as folder:
         verify(Path(folder),args.mode,args.native,args.sites)

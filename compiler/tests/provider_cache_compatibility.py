@@ -129,7 +129,7 @@ def verify(work, mode, baseline, facts):
 
     def run(root, out, expected):
         log.write_text('')
-        result = subprocess.run(['php', root / 'compiler/main.php', 'project', app, facts, out],
+        result = subprocess.run(['php', root / 'compiler/main.php', 'project', app, facts, out, '--ir-cpp'],
                                 env=env, capture_output=True, text=True, timeout=30)
         assert result.returncode == 0, result.stderr
         frames = log.read_bytes().splitlines(keepends=True)
@@ -188,7 +188,7 @@ def verify(work, mode, baseline, facts):
     for failure, message in [('missing-body', 'Expected generated function body'), ('wrong-id', 'Invalid provider response')]:
         env['TEST_GENERATE_PAIR'] = failure
         log.write_text('')
-        result = subprocess.run(['php', ROOT / 'compiler/main.php', 'project', app, facts, current, '--diagnostics=json'],
+        result = subprocess.run(['php', ROOT / 'compiler/main.php', 'project', app, facts, current, '--ir-cpp', '--diagnostics=json'],
                                 env=env, capture_output=True, text=True, timeout=30)
         assert result.returncode != 0, result.stdout
         diag, = json.loads(result.stderr)['diagnostics']
@@ -209,7 +209,7 @@ def verify(work, mode, baseline, facts):
     queries.write_text('function ordinary(): int { return 1; }')
     for root, out in ((baseline, previous), (ROOT, current)):
         log.write_text('')
-        subprocess.run(['php', root / 'compiler/main.php', 'project', app, facts, out],
+        subprocess.run(['php', root / 'compiler/main.php', 'project', app, facts, out, '--ir-cpp'],
                        env=env, check=True, capture_output=True, timeout=30)
         assert not log.read_bytes()
         assert 'provider_sites' not in json.loads((out / 'manifest.json').read_bytes())['build']

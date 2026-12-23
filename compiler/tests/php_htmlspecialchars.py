@@ -51,11 +51,13 @@ with tempfile.TemporaryDirectory() as directory:
     config = work / 'toolchain.json'
     config.write_text(json.dumps({'cxx': 'clang++', 'flags': ['-std=c++23', '-stdlib=libc++', '-I',
         str(root / 'runtime/generated/public')], 'cache': str(root / 'build/clang/native-qualification')}))
-    subprocess.run(['php', root / 'compiler/main.php', 'build', app, root / 'build/clang/native-layout/facts.json',
-                    work / 'generated', work / 'native', config], check=True, stdout=subprocess.DEVNULL, env=env)
-    exe = work / 'native/program'
-    expected = subprocess.check_output(['php', '-n', '-d', 'default_charset=UTF-8', '-r', body])
-    assert subprocess.check_output([exe]) == expected
-    for i, (*_, message) in enumerate(rejections):
-        run = subprocess.run([exe, *(['x'] * (i + 1))], capture_output=True)
-        assert run.returncode == 1 and not run.stdout and message.encode() in run.stderr, (message, run)
+    for backend, flags in [('llvm', []), ('cpp', ['--ir-cpp'])]:
+        native = work / ('native-' + backend)
+        subprocess.run(['php', root / 'compiler/main.php', 'build', app, root / 'build/clang/native-layout/facts.json',
+                        work / backend, native, config, *flags], check=True, stdout=subprocess.DEVNULL, env=env)
+        exe = native / 'program'
+        expected = subprocess.check_output(['php', '-n', '-d', 'default_charset=UTF-8', '-r', body])
+        assert subprocess.check_output([exe]) == expected
+        for i, (*_, message) in enumerate(rejections):
+            run = subprocess.run([exe, *(['x'] * (i + 1))], capture_output=True)
+            assert run.returncode == 1 and not run.stdout and message.encode() in run.stderr, (message, run)

@@ -206,7 +206,10 @@ final class Project_Compiler
 		$bundle = new Llvm_Bundle($directory, independent: $session->independent_llvm);
 		$key = self::llvm_inputs($session, $facts, $directory, $functions);
 		$target = Native_Target::load($facts);
-		if (!$force && ($cached = $bundle->reuse($key)) !== null) return $cached;
+		if (!$force) {
+			if (($cached = $bundle->reuse($key)) !== null) return $cached;
+			$bundle->restore_sites($session);
+		}
 		$program = (new Program_Frontend())->prepare($session, $target);
 		$output = new llvm_program_output($program, null, [], Destination_Plan::select($program, $functions));
 		if (self::llvm_inputs($session, $facts, $directory, $functions) !== $key) {

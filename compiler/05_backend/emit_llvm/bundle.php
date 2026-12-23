@@ -65,6 +65,12 @@ final class Llvm_Bundle
 		return $this->old;
 	}
 
+	/** Only a validated prior publication can supply expression-provider cache records. */
+	public function restore_sites(compilation_session $session): void
+	{
+		$session->entry->expressions?->restore_published_sites($this->old['provider_sites'] ?? []);
+	}
+
 	/** Revalidate the actual files as well as the project snapshot before skipping preparation. */
 	public function reuse(string $key): ?project_build_report
 	{
@@ -133,6 +139,9 @@ final class Llvm_Bundle
 				static fn(array $symbols): bool => in_array('scpp_source_path', $symbols, true));
 			if ($program->session && $relocate) {
 				$data['source_root'] = $program->session->entry->root;
+			}
+			if ($key !== null && ($sites = $program->session?->entry->expressions?->published_sites())) {
+				$data['provider_sites'] = provider_field_writer::sources($sites);
 			}
 			if (!$staged && $data === $this->old) return;
 			$data['inventory_digest'] = $this->identity = self::digest($data);

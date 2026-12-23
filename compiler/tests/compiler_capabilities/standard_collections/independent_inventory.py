@@ -68,13 +68,17 @@ def verify(work, sdk, name, source, reference, executor=None):
         out.mkdir()
         config = out / 'config.json'
         strict = mode != 'ordinary'
-        settings = dict(llvm_independent=strict, cxx='clang++', flags=FLAGS, jobs=1,
+        settings = dict(cxx='clang++', flags=FLAGS, jobs=1,
                         cache=str(work / mode), sdk=dict(root=str(sdk.parent), sha256=sdk.name))
+        if not strict:
+            settings['llvm_independent'] = False
         if mode == 'threaded':
             settings.update(llvm_executor='threaded', llvm_executor_path=str(executor), jobs=2)
         config.write_text(json.dumps(settings))
         cmd = ['php', 'compiler/main.php', 'build', app, sdk / 'native-layout/facts.json',
-               out / 'gen', out / 'bin', config, '--ir-llvm']
+               out / 'gen', out / 'bin', config]
+        if not strict:
+            cmd.append('--ir-llvm')
         trace = out / 'trace'
         if strict:
             cmd = ['strace', '-f', '-e', 'execve', '-s', '65535', '-o', trace, *cmd]

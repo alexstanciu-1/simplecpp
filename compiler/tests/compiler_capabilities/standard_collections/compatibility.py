@@ -117,8 +117,8 @@ def inspect(base, name, cwd, sdk, target, stage_source, oracle, *, standard=Fals
     stage_source(name, source)
     options = dict(cxx='clang++', flags=list(FLAGS), cache=str(base.parent/'cache'))
     if standard:
-        if independent and target == 'llvm':
-            options['llvm_independent'] = True
+        if not independent and target == 'llvm':
+            options['llvm_independent'] = False
     elif sdk:
         options['sdk'] = dict(root=str(sdk.parent), sha256=sdk.name)
     else:
@@ -127,7 +127,9 @@ def inspect(base, name, cwd, sdk, target, stage_source, oracle, *, standard=Fals
     config = base/'toolchain.json'
     config.write_text(json.dumps(options))
     facts = (sdk or ROOT/'build/clang')/'native-layout/facts.json'
-    command = ['php', 'compiler/main.php', 'build', source, facts, base/'gen', base/'bin', config, '--ir-' + target]
+    command = ['php', 'compiler/main.php', 'build', source, facts, base/'gen', base/'bin', config]
+    if not (standard and independent and target == 'llvm'):
+        command.append('--ir-' + target)
     stage = 'build'
     try:
         proc = subprocess.run(command, cwd=cwd, env=ENV, capture_output=True, timeout=180)
@@ -144,6 +146,10 @@ def inspect(base, name, cwd, sdk, target, stage_source, oracle, *, standard=Fals
             return ['build', ('\n'.join(errors) or diagnostic)[:1000]]
         report = json.loads(proc.stdout)
         manifest = json.loads(Path(report['manifest']).read_text())
+        if standard and independent and target == 'llvm':
+            assert manifest['format'] == 'scpp-llvm-text-v1' and not report['native']['cpp_objects']
+            assert not manifest['bindings'] and not any(manifest['adapters'].values())
+            assert not manifest['native_sources'] and not manifest['support_sources']
         if sdk:
             paths = [Path(p).resolve() for p in manifest['link_inputs']]
             assert paths and all(p.is_relative_to(sdk) for p in paths), paths

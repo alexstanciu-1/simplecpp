@@ -31,7 +31,7 @@ def verify(work, baseline, facts):
 
     def run(root, out, fail=False):
         result = subprocess.run(['php', '-d', f'auto_prepend_file={clock}', root / 'compiler/main.php',
-                                 'project', app, facts, out], capture_output=True, text=True, timeout=30,
+                                 'project', app, facts, out, '--ir-cpp'], capture_output=True, text=True, timeout=30,
                                 env=dict(os.environ, XDEBUG_MODE='off', PROOF_TIME=str(now)))
         if fail:
             assert result.returncode and 'missing' in result.stderr, result

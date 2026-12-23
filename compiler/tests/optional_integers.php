@@ -404,7 +404,7 @@ PHS;
 		$fixtures[$flavor->name . '_integer_value_call'] = ['files' => $after, 'stdout_hex' => bin2hex($expected_call)];
 
 		if ($flavor === flavor::php) {
-			// Widening narrow operands names the core alias even without a core-typed operand.
+			// Widening normalized operands uses the common word directly.
 			$main = $directory . '/main.phs';
 			file_put_contents($main, '$left int16=4;$right int32=6;echo $left+$right;return 8;');
 			touch($main, ++$stamp);
@@ -415,7 +415,10 @@ PHS;
 			$units = array_filter($widened, static fn(string $path): bool => str_ends_with($path, '/main.cpp'), ARRAY_FILTER_USE_KEY);
 			verify(count($units) === 1, 'Expected one emitted main unit');
 			$unit = reset($units);
-			verify(str_contains($unit, '#include <scpp/core/scalars.hpp>'), 'Widening must include the core scalar alias');
+			verify(str_contains($unit, 'const int64_t ') && str_contains($unit, 'INT64_C(4) + INT64_C(6)'),
+				'Expected one direct widened word calculation');
+			verify(!str_contains($unit, 'scpp::int64') || str_contains($unit, '#include <scpp/core/scalars.hpp>'),
+				'An explicit core alias still requires its header');
 			$fixtures['php_widening_include'] = ['files' => $widened, 'stdout_hex' => bin2hex('10')];
 		}
 

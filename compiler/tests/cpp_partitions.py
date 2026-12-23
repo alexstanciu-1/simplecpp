@@ -33,6 +33,7 @@ def check(work, native):
     command = ['php', ROOT/'compiler/main.php', 'project', app, facts, bundle]
     if native:
         command = [*command[:2], 'build', *command[3:], build, cfg]
+    command.append('--ir-cpp')
     request = dict(action='incremental', cwd=str(work), app=str(app), bundle=str(bundle), native=str(build),
                    facts=str(facts), runtime=None, config=config)
 

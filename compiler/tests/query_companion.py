@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as directory:
     tool = app/'emulator.py'
     env = dict(os.environ, SCPP_EXPRESSION_PROVIDERS=json.dumps({'example.openm3': {'executable': str(tool)}}))
     out = work/'out'
-    command = ['php', repo/'compiler/main.php', 'project', app, build/'native-layout/facts.json', out]
+    command = ['php', repo/'compiler/main.php', 'project', app, build/'native-layout/facts.json', out, '--ir-cpp']
 
     def compile_project(error=None):
         result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)

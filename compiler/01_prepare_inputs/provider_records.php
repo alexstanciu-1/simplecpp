@@ -64,6 +64,19 @@ final class provider_field_writer
 	}
 
 	/** STATIC METHODS */
+	/** Preserve the same provider identity and source keys in either backend's disk cache.
+	 * @param array<string,array<string,provider_source_cache>> $sites
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
+	public static function sources(array $sites /** array<string,array<string,provider_source_cache>> */): array /** array<string,array<string,array<string,mixed>>> */
+	{
+		$rows = [];
+		foreach ($sites as $identity => $files) {
+			$rows[$identity] = array_map(self::record(...), $files);
+		}
+		return $rows;
+	}
+
 	/**
 	 * Materialize one object at the bundle boundary.
 	 *

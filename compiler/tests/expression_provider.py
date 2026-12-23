@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as directory:
     script = module / 'invoice_provider.php'
     env = dict(os.environ, SCPP_EXPRESSION_PROVIDERS=json.dumps({'example.invoice': str(script)}))
     out = work / 'out'
-    command = ['php', repo/'compiler/main.php', 'project', module, build/'native-layout/facts.json', out]
+    command = ['php', repo/'compiler/main.php', 'project', module, build/'native-layout/facts.json', out, '--ir-cpp']
 
     def compile_project(error=None):
         result = subprocess.run(command, env=env, text=True, capture_output=True)

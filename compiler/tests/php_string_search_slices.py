@@ -160,15 +160,20 @@ with tempfile.TemporaryDirectory() as directory:
     config = work/'toolchain.json'
     config.write_text(json.dumps({'cxx':'clang++','flags':['-std=c++23','-stdlib=libc++','-I',
         str(ROOT/'runtime/generated/public')], 'cache':str(ROOT/'build/clang/native-qualification')}))
-    generated = work/'generated'
-    subprocess.run(['php', ROOT/'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
-                    generated, work/'native', config], check=True, stdout=subprocess.DEVNULL, env=env)
-    exe = subprocess.run([work/'native/program'], capture_output=True)
-    assert exe.stdout == expected and exe.returncode == 1 and b'strpbrk' in exe.stderr, exe
-    for i, call in enumerate(errors):
-        php = subprocess.check_output(['php', '-n', '-r',
-            f'try {{ {call}; }} catch (ValueError $e) {{ echo $e->getMessage(); }}'], env=env)
-        failure = subprocess.run([work/'native/program', *(['x'] * (i + 1))], capture_output=True)
-        assert php and failure.returncode == 1 and php in failure.stderr, (call, php, failure)
-    cpp = ''.join(unit.read_text() for unit in generated.rglob('*.cpp'))
-    assert 'strchr(' not in cpp and 'strstr(' in cpp
+    for backend, flags in [('llvm', []), ('cpp', ['--ir-cpp'])]:
+        native = work / ('native-' + backend)
+        generated = work/backend
+        subprocess.run(['php', ROOT/'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
+                        generated, native, config, *flags], check=True, stdout=subprocess.DEVNULL, env=env)
+        exe = subprocess.run([native/'program'], capture_output=True)
+        assert exe.stdout == expected and exe.returncode == 1 and b'strpbrk' in exe.stderr, exe
+        for i, call in enumerate(errors):
+            php = subprocess.check_output(['php', '-n', '-r',
+                f'try {{ {call}; }} catch (ValueError $e) {{ echo $e->getMessage(); }}'], env=env)
+            failure = subprocess.run([native/'program', *(['x'] * (i + 1))], capture_output=True)
+            assert php and failure.returncode == 1 and php in failure.stderr, (call, php, failure)
+        if backend == 'llvm':
+            assert (generated / 'llvm-manifest.json').is_file()
+            continue
+        cpp = ''.join(unit.read_text() for unit in generated.rglob('*.cpp'))
+        assert 'strchr(' not in cpp and 'strstr(' in cpp
