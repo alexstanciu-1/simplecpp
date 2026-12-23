@@ -10,7 +10,7 @@ A developer can install Simple C++, build a multi-module application using strin
 
 ## Agreed preview decisions
 
-These are release targets. The default preset publishes the authored SDK. Independent LLVM still requires explicit selection. The linked contracts own language behavior.
+These are release targets. The default preset publishes the authored SDK. The R02 candidate selects independent LLVM for standard application and library builds. The linked contracts own language behavior.
 
 1. Ship a developer preview with an explicit compatibility matrix.
 2. Target Linux x86-64 with qualified Clang/LLVM and libc++. Qualify WSL2 separately before claiming support.
@@ -34,9 +34,9 @@ These are release targets. The default preset publishes the authored SDK. Indepe
 
 ## Release baseline
 
-[S1–S8 stabilization](stabilization_results.md) at `18f542af8` passed 986/986 default and 1,056/1,056 with all modules on dev002. All names in the [original failure inventory](baseline_failures.tsv) passed. Keep the [original baseline and R01/R02 audit](release_baseline.md) for comparison. Review frontend packaging, module exclusions and integration before switching defaults.
+[S1–S8 stabilization](stabilization_results.md) at `18f542af8` passed 986/986 default and 1,056/1,056 with all modules on dev002. All names in the [original failure inventory](baseline_failures.tsv) passed. Keep the [original baseline and R01/R02 audit](release_baseline.md) for comparison. See the subsequent [R01](r01_results.md) and [R02](r02_results.md) migration evidence.
 
-At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) supersedes the earlier 127/148 checkpoint. All 148 projects matched across six configurations, including the 21 previously blocked lifetime cases. The new collection SDK is still opt-in. The [distribution boundary](../unified_generics/runtime_surface_g4.md#distribution-boundary-for-the-retained-frontend) and default-suite failures remain open.
+At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) supersedes the earlier 127/148 checkpoint. All 148 projects matched across six configurations, including the 21 previously blocked lifetime cases. At that checkpoint the collection SDK was opt-in. The [distribution boundary](../unified_generics/runtime_surface_g4.md#distribution-boundary-for-the-retained-frontend) and default-suite failures were addressed by R01 and stabilization.
 
 ## Sequence
 
@@ -82,15 +82,9 @@ Preserve source compatibility within the published stable subset, with reviewed 
 
 ### R02 — Make LLVM the production backend
 
-Start with the [independent LLVM failure inventory](r01_independent_gaps.tsv) from the R01 differential corpus. Reproduce all 16 rejected projects before changing emission or the default. Review the 15 non-mysqli cases alongside the two native argument packs.
+[R02 verification](r02_results.md) records the [16 original rejections](r01_independent_gaps.tsv), both migration checkpoints and the installed consumer tests. Standard `project` and `build` commands select independent LLVM, including source library dependencies. Keep the authored SDK fixed when using `--ir-cpp` to compare backends.
 
-
-1. Inventory explicit and implicit backend selection across CLI, retained sessions, project bundles, examples, SDK publication, libraries, build scripts and tests. Cover [host options](../../../compiler/host/program.php), [incremental builds](../../../compiler/compiler/incremental_project.php) and the [native build guide](../../../compiler/docs/native_build.md). Resolve the C++-only `program` route and native model exports explicitly.
-2. Compare the supported language and runtime surface across emitters. Close LLVM gaps using ordinary preparation and common lowering. Retain the installed structural JSON and dump paths and qualify native record layout requirements separately. Record any remaining generated native adapter units and why they are needed.
-3. Verify clean, retained, no-change and incremental builds, including switching backends under one cache root with separate backend outputs, stale SDK pins, failed edits, recovery and executable publication. Keep the ordinary Clang executor as a reference. Decide threaded compilation and LTO independently.
-4. Make LLVM the default for application and library builds. Assert backend identity in tests without passing a backend flag. Verify release builds with the C++ application emitter unavailable, without silent fallback. Preserve explicit reference runs through qualification.
-
-Track the full application emitter separately from native bindings. The installed profile has passed the independence gate. Audit residual reference and checkout paths including the optional [runtime_bindings.cpp](../../../compiler/05_backend/emit_llvm/bundle.php#L98) and [library support selection](../../../compiler/host/library.php#L111). Classify each operation as a direct ABI call, reusable native support or application-specific adapter. Prove JSON decoding, structural dumps and managed record layouts work with the full C++ emitter unavailable. Keep required native support available for that test. Verify the cold build also avoids C++ qualification probes and generated adapters.
+Repeat the emitter exclusion and process trace on the actual R04 installation. Keep native support and application emission separate. The checkout still has development workflows that generate C++ and the producer builds native support before distribution. The release packaging gate must exclude those application workflows and qualify discovery on a clean host.
 
 ### R03 — Close generic and language composition gaps
 

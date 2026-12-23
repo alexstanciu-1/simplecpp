@@ -28,20 +28,22 @@ Use this file as the release index. Link detailed investigations and measurement
 
 ## Migration checkpoints
 
+[R02 verification](r02_results.md) covers the standard SDK candidate on dev002. Repeat the packaging checks on a clean host for R04.
+
 Use one unchanged source corpus and ordinary Clang throughout. Attach the commit, rollback point, SDK identity where applicable, actual backend and test report to each row.
 
 - [ ] Agree on the [versioned support matrix](README.md#scope-and-compatibility) before R03. Assign supported, restricted, unpublished, experimental or deferred status by operation and profile.
 - [x] [Capture the pre-switch reference](release_baseline.md#r01-and-r02-probes) with explicit C++ emission, unchanged queue inputs, expected failures and separately packaged library clients.
 - [x] Audit R01 and R02 together. Exercise installed builds outside the checkout, no-flag selection and cross-backend output protection.
 - [ ] Verify actual relocation on a clean host, flag-free discovery and recovery using isolated backend directories within one cache root.
-- [ ] Qualify the [LLVM application build](llvm_application_build.md) against the installed candidate before switching defaults. Confirm zero generated C++ units and zero C++ frontend calls on cold, incremental and library builds, including qualification.
+- [x] Qualify the [LLVM application build](llvm_application_build.md) against the installed candidate before switching defaults. Confirm zero generated C++ units and zero C++ frontend calls on cold, incremental and library builds, including qualification.
 - [x] [R01 provider candidate](r01_results.md) selects authored collections with C++ emission, isolates the translated frontend on the native reference and verifies rollback. Keep the private tool outside the preview.
-- [ ] Resolve or explicitly scope all [16 independent LLVM rejections](r01_independent_gaps.tsv) before the R02 switch.
-- [ ] Switch the emitter second. Verify LLVM selection without flags and rebuild in an existing cache. Test rollback without changing the provider.
-- [ ] Disable the full C++ application emitter. Exercise JSON decode, dumps, managed layouts, library exports and ordinary builds. Inventory generated C++ units and reasons. Keep native support enabled.
+- [x] Resolve or explicitly scope all [16 independent LLVM rejections](r01_independent_gaps.tsv) before the R02 switch.
+- [x] Switch the emitter second. Verify LLVM selection without flags and rebuild in an existing cache. Test rollback without changing the provider.
+- [x] Disable the full C++ application emitter. Exercise JSON decode, dumps, managed layouts, library exports and ordinary builds. Inventory generated C++ units and reasons. Keep native support enabled.
 - [ ] Exercise version, check, build and run from outside the checkout without manual toolchain files, layout facts, SDK pins or backend selection.
 - [x] [R01](r01_results.md) ran unchanged queue-report and source and installed library clients on both backends. Preserve these inputs for R02 and the broader R06 portfolio.
-- [ ] Confirm missing or incompatible SDKs fail with actionable diagnostics. Verify no implicit provider or backend fallback.
+- [x] Confirm missing or incompatible SDKs fail with actionable diagnostics. Verify no implicit provider or backend fallback.
 
 ## Continuous checks
 
