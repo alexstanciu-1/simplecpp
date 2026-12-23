@@ -123,24 +123,57 @@ def audit(project, work):
         return {'case': name, 'status': status, 'missing': missing, 'runs': runs}
 
 
+def check_execution(work, trials, emitted):
+    """Require one successful six-way runtime observation per emitted project."""
+    modes = {p+'-'+t for p in ('production', *MODES) for t in MODES}
+    pins = {(work/('sdk-'+p)/'current').read_text().strip() for p in MODES}
+    covered = set()
+    for trial, suffix in zip(trials, ('', '', '_module'), strict=True):
+        if {path.name for path in (trial/'installed').iterdir()} != pins:
+            raise ValueError(f'Publication changed since {trial}')
+        with (trial/'results.jsonl').open() as results:
+            for line in results:
+                row = json.loads(line)
+                name = row['name'] + suffix
+                if name in covered:
+                    raise ValueError(f'Duplicate execution for {name}')
+                rows = row['rows']
+                if (set(row['passed']) != modes or set(rows) != modes or rows['production-cpp'][0] != 'pass'
+                        or any(result != rows['production-cpp'] for result in rows.values())):
+                    raise ValueError(f'Incomplete or divergent execution for {name}')
+                covered.add(name)
+    if covered != emitted:
+        raise ValueError(f'Missing executions {sorted(emitted-covered)}, extra {sorted(covered-emitted)}')
+    print(f'{len(covered)} emitted projects verified in all {len(modes)} configurations', file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work', type=Path)
     parser.add_argument('--jobs', choices=range(1, 5), type=int, default=2)
     parser.add_argument('--only', action='append')
     parser.add_argument('--all', action='store_true', help='Include implicit and non-collection control projects')
+    parser.add_argument('--execution', type=Path, nargs=3, metavar=('ORACLES', 'CONTROLS', 'SERVICES'),
+                        help='Cross-check the three Trial directories against the full emission inventory')
     args = parser.parse_args()
+    if args.execution and (not args.all or args.only):
+        parser.error('--execution requires --all without --only')
     work = args.work.resolve(strict=True)
     cases = [p for p in projects() if (not args.only or p[0] in args.only)
              and (args.all or any(TYPES.search(s.read_bytes()) for s in p[1]))]
     if not cases or len(cases) > 150 or args.only and set(args.only) - {p[0] for p in cases}:
         parser.error('Check fixture selection and audit bounds')
     counts = collections.Counter()
+    emitted = set()
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         for row in pool.map(lambda case: audit(case, work), cases):
             counts[row['status']] += 1
+            if row['status'] == 'emitted':
+                emitted.add(row['case'])
             print(json.dumps(row), flush=True)
     print(dict(counts), file=sys.stderr)
+    if args.execution:
+        check_execution(work, args.execution, emitted)
     if counts['installed-only'] or counts['element-rejected'] or counts['production-failed']:
         raise SystemExit(1)
 
