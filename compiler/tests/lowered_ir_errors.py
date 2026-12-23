@@ -55,52 +55,13 @@ def verify(mode, fixture, work, cases):
             assert 'symbol func:' + saved == (source / 'saved_price.ir').read_text()
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
-        native = root / 'compiler/05_backend/emit_llvm/native'
-        units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
-        if fixture in ('error_result', 'exception_field', 'payload_enum', 'bundle_reuse_enum', 'runtime_guard_cleanup'):
-            units.append(native / 'owners.cpp')
-        if fixture in ('scalar_carrier_calls', 'nullable_float_updates', 'string_result_dispatch', 'error_result'):
-            units.append(out / 'runtime_bindings.cpp')
-        if fixture == 'scalar_carrier_calls':
-            units += [native / 'packs.cpp', native / 'boxed.cpp']
-        if fixture == 'nullable_float_updates':
-            units.append(native / 'boxed.cpp')
-        if fixture == 'record_result_fields':
-            units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
-        if fixture == 'boxed_float_extraction':
-            units += [native / 'boxed.cpp', native / 'owners.cpp', out / 'runtime_bindings.cpp']
-        if fixture in ('payload_enum', 'runtime_guard_cleanup', 'published_collection_returns'):
-            units.append(out / 'runtime_bindings.cpp')
-        if fixture == 'published_collection_returns':
-            units += [native / 'packs.cpp', native / 'hashes.cpp', native / 'boxed.cpp']
-        if fixture == 'typed_predicate_scans':
-            units += [native / 'packs.cpp', out / 'runtime_bindings.cpp']
-        if fixture in ('scope_inventory_order', 'sorted_key_vectors'):
-            units += [native / 'packs.cpp', native / 'owners.cpp']
-            # Direct integer ordering can eliminate the last generated adapter.
-            if (out / 'runtime_bindings.cpp').is_file():
-                units.append(out / 'runtime_bindings.cpp')
-        if fixture == 'sorted_key_vectors':
-            units.append(native / 'hashes.cpp')
-        if fixture == 'string_flags':
-            units += [native / 'packs.cpp', native / 'hashes.cpp']
-        if fixture in ('boxed_result_extraction', 'falseable_mixed', 'boxed_integer_operators', 'tagged_output',
-                       'boxed_scalar_crossing', 'boxed_key_coalesce', 'braced_interpolation'):
-            units += [native / 'boxed.cpp', out / 'runtime_bindings.cpp']
+        units.extend(out.glob('runtime_bindings.cpp'))
+        units.append(args.archive.with_name('libscpp_llvm_support.a'))
     app = out / 'app'
-    parallel_helpers = fixture in ('published_collection_returns', 'scope_inventory_order', 'sorted_key_vectors',
+    quick_build = fixture in ('published_collection_returns', 'scope_inventory_order', 'sorted_key_vectors',
                                    'string_flags')
-    optimization = '-O0' if parallel_helpers else '-O2'
+    optimization = '-O0' if quick_build else '-O2'
     clang = [args.clang, optimization, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
-    if parallel_helpers and mode == 'llvm':
-        # Compile independent native adapters concurrently to keep these checks short.
-        objects = [out / f'unit{i}.o' for i in range(len(units))]
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            jobs = [pool.submit(subprocess.run, [*clang, '-c', unit, '-o', obj], check=True)
-                    for unit, obj in zip(units, objects)]
-            for job in jobs:
-                job.result()
-        units = objects
     subprocess.run([*clang, *units, args.archive, *(['-fsanitize=leak'] if args.check_leaks else []), '-o', app], check=True)
     check_program(app, fixture, mode, cases)
     if fixture == 'bundle_reuse_enum':

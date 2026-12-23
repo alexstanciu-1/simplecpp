@@ -363,37 +363,6 @@ REJECTED_CONSTANTS = [
     ('(-9223372036854775807 - 1) % -1', 'Integer constant out of range'),
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
-LLVM_SUPPORT = {
-    'generator_finally': ('errors.cpp', 'owners.cpp'),
-    'global_writes': ('errors.cpp', 'boxed.cpp'),
-    'required_owner_initialization': ('owners.cpp', 'errors.cpp'),
-    'carrier_value_arguments': ('owners.cpp', 'errors.cpp', 'boxed.cpp'),
-    'record_references': ('owners.cpp', 'errors.cpp'),
-    'async_delivery': ('owners.cpp', 'errors.cpp', 'tasks.cpp', 'boxed.cpp', 'packs.cpp', 'hashes.cpp'),
-    'managed_field_writes': ('owners.cpp', 'errors.cpp', 'tasks.cpp'),
-    'owner_capture_lifetime': ('owners.cpp', 'errors.cpp'),
-    'owner_construction': ('owners.cpp', 'errors.cpp'),
-    'owner_formation': ('owners.cpp', 'errors.cpp'),
-    'owner_collection_storage': ('owners.cpp', 'errors.cpp', 'hashes.cpp', 'packs.cpp'),
-    'scalar_field_writes': ('owners.cpp', 'errors.cpp', 'packs.cpp', 'boxed.cpp'),
-    'record_field_reads': ('owners.cpp', 'boxed.cpp'),
-    'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
-    'generalized_results': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp'),
-    'nullable_results': ('errors.cpp', 'owners.cpp', 'boxed.cpp'),
-    'value_storage': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp'),
-    'value_construction': ('errors.cpp', 'owners.cpp', 'hashes.cpp', 'packs.cpp'),
-    'value_copy': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp'),
-    'value_move': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp', 'hashes.cpp'),
-    'floating_boolean': ('owners.cpp',),
-    'integer_enums': ('errors.cpp',),
-    'scalar_payload_enums': ('errors.cpp',),
-    'inline_structs': ('errors.cpp', 'owners.cpp', 'boxed.cpp'),
-    'scalar_local_writes': ('errors.cpp',),
-    'void_never': ('errors.cpp', 'owners.cpp'),
-    'owned_strings': ('errors.cpp', 'boxed.cpp'),
-}
-
-
 def run(command, **options):
     return subprocess.run(command, cwd=ROOT, env=ENV, timeout=30, **options)
 
@@ -424,14 +393,6 @@ def execute_backend(args, mode, output, clang):
         for unit in units:
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
-        helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture in ('generator_finally', 'global_writes', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'value_construction', 'value_copy', 'value_move', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
-            # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
-            support = output / 'owner_support.cpp'
-            support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
-            units.append(support)
-        else:
-            units += [NATIVE / helper for helper in helpers]
     if args.fixture == 'nullable_results':
         # The internal function passes a split value. Only the native call wraps it.
         main = next(unit for unit in units if unit.name == ('main.cpp' if mode == 'cpp' else 'main.ll')).read_text()
@@ -540,6 +501,8 @@ def execute_backend(args, mode, output, clang):
         monitor.write_text('#include <cstdlib>\n#include <exception>\n'
                            'static auto previous = std::set_terminate([] { std::_Exit(86); });\n')
         units.append(monitor)
+    if mode == 'llvm':
+        units.append(args.archive.with_name('libscpp_llvm_support.a'))
     run([*clang, *units, args.archive, '-o', executable], check=True)
     result = run([executable], capture_output=True)
     assert (result.returncode, result.stdout, result.stderr) == (0, SUCCESS_OUTPUT.get(args.fixture, b''), b''), (mode, result)

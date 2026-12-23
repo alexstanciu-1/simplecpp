@@ -96,9 +96,18 @@ def database(work, clang):
     ])
     with private_database(work):
         subprocess.run([work/'run'],cwd=work,check=True,timeout=20)
-        commands = (work/'commands.log').read_text().splitlines()
-        markers = [i for i, line in enumerate(commands) if "VARIABLE_NAME='BYTES_RECEIVED'" in line]
-        assert len(markers) == 3 and markers[-1] == markers[0]+2, 'Expected zero commands between status probes'
+    # The old connection may finish its asynchronous Quit between requests on
+    # the measured connection. Read the flushed log and check that session only.
+    commands = (work/'commands.log').read_text().splitlines()
+    markers = [i for i, line in enumerate(commands) if "VARIABLE_NAME='BYTES_RECEIVED'" in line]
+    assert len(markers) == 3, markers
+    window = commands[markers[0]:markers[-1]+1]
+    sessions = [re.search(r'\b(\d+)\s+Query\s+', commands[i])[1] for i in markers]
+    assert len(set(sessions)) == 1, window
+    intervening = [line for line in window if "VARIABLE_NAME='BYTES_RECEIVED'" not in line]
+    for line in intervening:
+        quit_event = re.search(r'\b(\d+)\s+Quit\s*$', line)
+        assert quit_event and quit_event[1] != sessions[0], window
 
 
 @contextmanager

@@ -41,73 +41,12 @@ def verify(work, mode):
     if mode == 'llvm':
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
-        helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
-        if args.case in ('lowering_audit', 'vector_shared_slots', 'record_filter', 'record_map', 'record_transforms', 'sequence_snapshot', 'named_vector_callback', 'float_vector_traversal'):
-            helpers.append(native / 'errors.cpp')
-        if args.case == 'vector_conditionals':
-            helpers.extend([native / 'owners.cpp', native / 'errors.cpp'])
-        if args.case == 'float_vector_traversal':
-            helpers.append(out / 'runtime_bindings.cpp')
-        if args.case in ('hash_staging', 'narrow_vector_fields', 'hash_nested_fields', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
-            helpers.append(out / 'runtime_bindings.cpp')
-        if args.case in ('hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
-            helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
-        if args.case == 'optional_record_collections':
-            helpers.extend([native / 'errors.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'nullable_vector':
-            helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'sequence_stored_record':
-            helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
-        if args.case in ('boxed_record_vectors', 'boxed_record_casts'):
-            helpers.extend([native / 'errors.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'borrowed_collection_callbacks':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'owners.cpp'])
-        if args.case == 'hash_nullable_coalesce_store':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
-            # A published nullable text hash supplies its own native operations.
-            if (out / 'runtime_bindings.cpp').exists():
-                helpers.append(out / 'runtime_bindings.cpp')
-        if args.case == 'writable_records':
-            helpers.append(out / 'runtime_bindings.cpp')
-        if args.case == 'hash_callback_capture':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'private_readers':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
-        if args.case == 'weak_hash':
-            helpers.extend([native / 'owners.cpp', native / 'hashes.cpp'])
-        if args.case == 'narrow_vector_fields':
-            helpers.extend(native / name for name in ('boxed.cpp', 'errors.cpp', 'hashes.cpp'))
-        if args.case == 'foreach_object_guard':
-            helpers.append(native / 'owners.cpp')
-        if args.case == 'nullable_power':
-            helpers.extend([native / 'boxed.cpp', native / 'errors.cpp', out / 'runtime_bindings.cpp'])
-        if args.case in ('nullable_collection_places', 'nullable_keys'):
-            helpers.append(native / 'owners.cpp')
-        if args.case in ('nullable_keys', 'nullable_boxing', 'nullable_collection_places', 'nullable_collection_quick'):
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'await_vector':
-            helpers.append(native / 'tasks.cpp')
-        if args.case in ('boxed_record_casts', 'hash_prices', 'narrow_vector_fields', 'vector_returns', 'owner_hash', 'vector_shared_slots', 'record_map', 'yield_vector', 'yield_key_vector'):
-            helpers.append(native / 'owners.cpp')
-        if args.case in ('hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'writable_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup'):
-            helpers.append(native / 'hashes.cpp')
-    if args.case in ('parallel_segments', 'parallel_numeric'):
+        helpers.extend(out.glob('runtime_bindings.cpp'))
+        helpers.append(archive.with_name('libscpp_llvm_support.a'))
+    elif args.case in ('parallel_segments', 'parallel_numeric'):
         helpers.append(native / 'parallel.cpp')
-        if mode == 'llvm':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
     exe = out / 'app'
-    if args.case in ('narrow_vector_fields', 'hash_nullable_coalesce_store', 'hash_staging', 'vector_conditionals') and mode == 'llvm':
-        # Compile independent native adapters concurrently to keep the default test short.
-        # Narrow fields took 7.07 s at -O0 with serial helpers and 4.00 s with three
-        # workers in isolated runs. Keep both backends here to check width and write-back.
-        sources = units + helpers
-        objects = [out / f'unit{i}.o' for i in range(len(sources))]
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            commands = ([*clang, '-c', source, '-o', obj] for source, obj in zip(sources, objects))
-            list(pool.map(run, commands))
-        run([*clang, *objects, archive, '-o', exe])
-    else:
-        run([*clang, *units, *helpers, archive, '-o', exe])
+    run([*clang, *units, *helpers, archive, '-o', exe])
     check_program(exe, mode, work, out, units)
 
 

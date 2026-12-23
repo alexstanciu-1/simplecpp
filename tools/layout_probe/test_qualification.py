@@ -8,8 +8,8 @@ from unittest.mock import patch
 import qualification as q
 
 
-def check(directory, compiler, quick=False):
-    flags = ['-std=c++23', '-O2']
+def check(directory, compiler, quick=False, extra_flags=()):
+    flags = [*extra_flags, '-std=c++23', '-O2']
     cache = directory / 'cache'
     now = 1700000000
     with patch.object(q.time, 'time', return_value=now) as clock:
@@ -68,7 +68,7 @@ def check(directory, compiler, quick=False):
             second, _, status = q.qualify(compiler, flags, directory / 'component-cache')
             assert first != second and status == 'qualified'
 
-        alternate, _, status = q.qualify(compiler, ['-std=c++23', '-O0'], cache)
+        alternate, _, status = q.qualify(compiler, [*extra_flags, '-std=c++23', '-O0'], cache)
         assert alternate != key and status == 'qualified'
         assert q.qualify(compiler, flags, cache)[2] == 'cached'
         # A comment changes the probe revision even with identical preprocessor output.
@@ -96,9 +96,10 @@ def check(directory, compiler, quick=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--flag', action='append', default=[])
     parser.add_argument('--cxx', required=True)
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='scpp-qualification-') as work:
-        check(Path(work), args.cxx, args.quick)
+        check(Path(work), args.cxx, args.quick, args.flag)
     print('Qualification identity, weekly cache, failed refresh and recovery passed')

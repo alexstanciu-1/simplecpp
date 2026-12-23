@@ -104,8 +104,6 @@ def check(mode, work):
         units = sorted(out.rglob('*.ll'))
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
-        native = root / 'compiler/05_backend/emit_llvm/native'
-        units += [native / name for name in ('entry.cpp', 'cleanup.cpp', 'errors.cpp', 'boxed.cpp', 'packs.cpp')]
         bridge = out / 'runtime_bindings.cpp'
         if args.json:
             fields = next(unit for unit in units if unit.name == 'document.ll').read_text()
@@ -124,10 +122,6 @@ def check(mode, work):
             assert rollback.index('@scpp_json_pull_reader_drop') < rollback.index('@scpp_json_document_drop')
         if module == 'runtime_module':
             assert bridge.read_text().count('::scpp::fs::basename(*value0)') == 1
-        if args.regex or module == 'runtime_module':
-            units.extend([native / 'owners.cpp', native / 'hashes.cpp'])
-        elif args.process or args.mysqli or args.json:
-            units.append(native / 'owners.cpp')
         if module == 'regex_module':
             publication = json.loads((root / 'runtime/metadata/regex_publication.json').read_text())
             adapters = bridge.read_text()
@@ -152,7 +146,7 @@ def check(mode, work):
             adapters = bridge.read_text()
             for operation in publication['operations']:
                 assert f"::scpp::{family}::{operation['native']}(" in adapters, operation['native']
-        units.append(bridge)
+        units.extend([bridge, args.archive.with_name('libscpp_llvm_support.a')])
     else:
         units = sorted(out.rglob('*.cpp'))
     exe = out / 'app'

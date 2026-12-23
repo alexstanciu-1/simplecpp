@@ -415,6 +415,10 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+  # Backend tests consume the same native support archive as the LLVM SDK.
+  if(TARGET scpp_llvm_support)
+    set_target_properties(scpp_llvm_support PROPERTIES EXCLUDE_FROM_ALL OFF)
+  endif()
   function(scpp_fixture_test feature)
     add_test(NAME compiler_${feature}_native COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py --fixture ${feature}.php --cases ${ARGN})
@@ -514,13 +518,15 @@ if(BUILD_TESTING)
   add_test(NAME compiler_ast_file COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/ast_file.php)
   add_test(NAME compiler_list_initialization COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/list_initialization.php ${CMAKE_CURRENT_BINARY_DIR}/list-fixtures.json)
   add_test(NAME compiler_list_initialization_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py --fixture list_initialization.php --cases php-order-0 php-entry-failure php-strings)
-  add_test(NAME compiler_list_initialization_ownership COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/list_initialization_ownership.py --out ${CMAKE_CURRENT_BINARY_DIR}/list-ownership --fixtures ${CMAKE_CURRENT_BINARY_DIR}/list-fixtures.json)
+  # These two standalone proofs intercept allocation and use the host standard
+  # library. Keep staged SDK libc++ headers out of the default Clang search path.
+  add_test(NAME compiler_list_initialization_ownership COMMAND ${CMAKE_COMMAND} -E env --unset=CPLUS_INCLUDE_PATH ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/list_initialization_ownership.py --cxx ${CMAKE_CXX_COMPILER} --out ${CMAKE_CURRENT_BINARY_DIR}/list-ownership --fixtures ${CMAKE_CURRENT_BINARY_DIR}/list-fixtures.json)
   add_test(NAME list_initialization_providers COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/list_initialization.py --quick --out ${CMAKE_CURRENT_BINARY_DIR}/list-providers)
   set_tests_properties(compiler_list_initialization_ownership PROPERTIES DEPENDS compiler_list_initialization)
   set_tests_properties(compiler_list_initialization_native compiler_list_initialization_ownership list_initialization_providers PROPERTIES TIMEOUT 300)
   add_test(NAME compiler_keyed_initialization COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_initialization.php ${CMAKE_CURRENT_BINARY_DIR}/keyed-fixtures.json)
   add_test(NAME compiler_keyed_initialization_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_initialization_quick.py)
-  add_test(NAME compiler_keyed_initialization_ownership COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_initialization_ownership.py --quick --out ${CMAKE_CURRENT_BINARY_DIR}/keyed-ownership --fixtures ${CMAKE_CURRENT_BINARY_DIR}/keyed-fixtures.json)
+  add_test(NAME compiler_keyed_initialization_ownership COMMAND ${CMAKE_COMMAND} -E env --unset=CPLUS_INCLUDE_PATH ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_initialization_ownership.py --cxx ${CMAKE_CXX_COMPILER} --quick --out ${CMAKE_CURRENT_BINARY_DIR}/keyed-ownership --fixtures ${CMAKE_CURRENT_BINARY_DIR}/keyed-fixtures.json)
   add_test(NAME compiler_bootstrap_runtime_lookup_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/bootstrap_runtime_lookup_native.py --quick)
   foreach(member_case properties methods constants construction)
     add_test(NAME compiler_incremental_member_${member_case} COMMAND ${Python3_EXECUTABLE} -B
@@ -1713,7 +1719,7 @@ if(BUILD_TESTING)
     --work ${CMAKE_CURRENT_BINARY_DIR}/scalar-contract --emit
     --cxx ${CMAKE_CXX_COMPILER} --flag=-stdlib=libc++)
   add_test(NAME native_qualification_cache COMMAND ${Python3_EXECUTABLE} -B
-    ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/test_qualification.py --quick --cxx ${CMAKE_CXX_COMPILER})
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/test_qualification.py --flag=-stdlib=libc++ --quick --cxx ${CMAKE_CXX_COMPILER})
   add_test(NAME native_probe_contract COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/test_integration.py --seed-cache ${CMAKE_CURRENT_BINARY_DIR}/native-layout
     --generator ${api_tooling} --cxx ${CMAKE_CXX_COMPILER}

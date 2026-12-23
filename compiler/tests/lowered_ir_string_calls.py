@@ -33,14 +33,14 @@ def check(mode, work):
             assert '@scpp_owner_allocate' not in relay and '@scpp_owner_retain' not in relay
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
-        native = root / 'compiler/05_backend/emit_llvm/native'
-        units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'owners.cpp']
     objects = []
     for i, unit in enumerate(units):
         obj = out / f'unit{i}.o'
         subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
                         '-c', unit, '-o', obj], check=True)
         objects.append(obj)
+    if mode == 'llvm':
+        objects.append(args.archive.with_name('libscpp_llvm_support.a'))
     exe = out / 'app'
     subprocess.run([args.clang, '-stdlib=libc++', *objects, args.archive,
                     *(['-fsanitize=leak'] if args.check_leaks else []), '-o', exe], check=True)
