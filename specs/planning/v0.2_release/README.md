@@ -8,41 +8,51 @@ Doc Status: planning
 
 A developer can install Simple C++, build a multi-module application using strings, records, generic vectors and insertion-ordered hashes, and run a native executable. The ordinary build uses LLVM and the published standard library without experimental switches, manually assembled layout facts or private compiler dependencies in the application.
 
-Target a developer preview with an explicit support matrix. Start with Linux x86-64, a qualified Clang/LLVM and libc++ toolchain, and the PHP 8.5 compiler host. Verify WSL2 separately before claiming support. Publish the supported subsets of PHP, C++, JavaScript and Python syntax. Source flavor and emission backend are independent choices.
+## Agreed preview decisions
 
-**LLVM is a v0.2 production objective.** Keep C++ application emission available for differential testing during migration. The release must work without the full C++ application emitter. Native C++ runtime code, Clang, ABI helpers and C++ interoperability remain supported. Freeze the reference emitter after LLVM qualification and review deletion separately. Prioritize [eliminating C++ compilation from LLVM application and library builds](llvm_application_build.md) before the default switches. Keep runtime publication separate.
+These are release targets. The current checkout still requires explicit SDK and LLVM selection for independent builds. The linked contracts own language behavior.
 
-The roadmap records intended outcomes. The linked contracts own language behavior. Review changes to source permissions, public ABI and supported distribution before adopting them.
+1. Ship a developer preview with an explicit compatibility matrix.
+2. Target Linux x86-64 with qualified Clang/LLVM and libc++. Qualify WSL2 separately before claiming support.
+3. Use PHP 8.5 for the compiler host.
+4. Prioritize PHP syntax and document supported C++, JavaScript and Python subsets separately. Source flavor is independent of backend.
+5. Make the authored string, vector and insertion-ordered hash the standard runtime surface.
+6. Make independent LLVM the default application and library backend.
+7. Use ordinary Clang by default. Keep the threaded executor optional and qualify LTO separately.
+8. Keep C++ application emission for development and differential verification. Exclude it from the preview package and review deletion separately.
+9. Retain justified C++ runtime implementations and native support.
+10. Integrate native dependencies through published metadata and qualified precompiled artifacts. Review raw application-native sources and model exports separately.
+11. Freeze feature expansion except where required by the agreed surface. Review any source permission or ABI change before implementation.
+12. Investigate pathological scaling immediately. Schedule broad tuning after Alpha.
+13. Preserve and integrate the reviewed pre-switch checkpoint through the [release procedure](../../git_workflow_release_procedure.md) before changing defaults. Keep the provider and backend switches separately reversible.
 
-## Work before the release switches
+## Completed foundations
 
-Review each phase before starting the next. The original T probes were taken during K-A.
+- [K-A](../boxed_values/ka_results.md), [K-B](../boxed_values/kb_results.md) and [K-C](../boxed_values/kc_results.md) qualified boxed storage, runtime kinds and shared lowering through the post-K revision `cbf347e51`. Boxed generic use remains limited to Element.
+- [T](../type_family_completeness/results.md) and [T-C1/T-C2](../type_family_completeness/consolidation_results.md) qualified composed physical capabilities, storage limits and field lifetime. Retain the publication exclusions and record-walk cost under R03 and R07.
+- [RT-C](rt_c_results.md) and [L1–L4](llvm_application_results.md) moved reusable services into the SDK and enabled installed IR-only compilation. [L5](llvm_l5_results.md) covered 170 projects, two publishers and [twelve offline profiles](llvm_module_profiles.md). These qualify the tested configurations only.
 
-1. [K-A](../boxed_values/goal_ka.md) — Qualify boxed physical descriptors and generic composition.
-2. [K-B](../boxed_values/goal_kb.md) — Align runtime kinds, conversions and semantic rules.
-3. [K-C](../boxed_values/goal_kc.md) — Consolidate boxed lowering and generated implementations. Pin the reviewed revision.
-4. [T](../type_family_completeness/goal_t.md) — Refresh the [type-family audit](../type_family_completeness/README.md) against that revision. Complete T1–T8 and review installed SDK composition and any physical gaps.
-5. [LLVM independence](llvm_application_build.md) — [L1–L4 verified](llvm_application_results.md) for the opt-in installed profile. Keep the release default decision separate.
-6. Release roadmap — Refresh R01–R09, the checklist, support scope and qualification evidence. Keep provider and backend switches independently reversible.
+## Release baseline
 
-## Starting point after G4G
+[Release baseline and R01/R02 audit](release_baseline.md) at `7bfc8bc99` — the clean default passed 965/986 initially. With all modules, 1,010/1,056 passed initially. Scoped reruns leave 27 inherited and 15 new failures in the wide profile. See the [failure inventory](baseline_failures.tsv). Review fixes before switching defaults.
 
 At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) supersedes the earlier 127/148 checkpoint. All 148 projects matched across six configurations, including the 21 previously blocked lifetime cases. The new collection SDK is still opt-in. The [distribution boundary](../unified_generics/runtime_surface_g4.md#distribution-boundary-for-the-retained-frontend) and default-suite failures remain open.
 
-**Release baseline review** — refresh the integration history, inventory the 27 outstanding tests, and audit the SDK and LLVM switches together. Reuse earlier evidence only where the candidate and inputs still match.
-
 ## Sequence
 
-| Checkpoint | Acceptance evidence |
+| Work package | Acceptance evidence |
 |---|---|
-| Baseline | Refresh refs, classify inherited failures and agree on the intended v0.2 support matrix. Start packaging probes and a permanent application corpus. |
-| R01 and R02 audits | Audit both in parallel. Capture the current runtime with explicit C++ emission and ordinary Clang as the reference. |
-| R01 switch | Qualify the published runtime with C++ emission and ordinary Clang. Preserve an independently reversible provider change. |
-| R02 switch | Keep the runtime and executor fixed. Qualify LLVM as the default, then run without the C++ application emitter. |
-| Early R05 and R06 | Build and run the first real applications outside the checkout using the minimal CLI. Feed failures into R03. |
-| R03–R05 closure | Verify composition, freeze the architecture and complete reliability and workflow checks for Alpha. |
-| R06–R08 closure | Qualify the installed portfolio, performance, packages and documentation for Beta. |
-| R09 | Qualify exact release candidates and publish v0.2.0 after approval. |
+| Baseline · R01/R02/R04 | Clean default suite, integration history, starting support matrix, explicit C++ reference and joint migration audit |
+| Runtime switch · R01 | Resolve private frontend dependencies, native bridges and the two mysqli packs. Qualify authored collections with C++ emission and test rollback. |
+| LLVM switch · R02 | Hold the provider and executor fixed. Require flag-free LLVM selection, emitter exclusion, incremental recovery and rollback. |
+| Installed workflow · R05/R08 | Discover the packaged tools and SDK and run the first project outside the checkout. |
+| Application portfolio · R06 | Run unchanged source and independent oracles, beginning with queue-report, a multi-module library and hotel data processing. |
+| Composition · R03 | Reconcile matrix expectations and application failures across published families and flavors. |
+| Reliability · R04 | Resolve diagnostic, lifetime, concurrency, sanitizer and incremental failures for supported operations. |
+| Alpha | Accept R01–R05, freeze architecture and defaults, and classify outstanding issues. |
+| Performance · R07 | Review budgets and matched scalability, resource and execution measurements, including G4.H. |
+| Distribution · R06/R08 | Qualify the portfolio, clean packages, upgrades, documentation and release CI. |
+| Beta and candidates · R09 | Accept R06–R08, freeze the supported surface and qualify exact artifacts before approved publication. |
 
 Keep triage, diagnostics, documentation and installation checks running throughout. Record each switch commit, rollback point and identical source fixtures in the [checklist](checklist.md). Evaluate the threaded executor and LTO independently after establishing the LLVM baseline.
 
@@ -63,7 +73,7 @@ Preserve source compatibility within the published stable subset, with reviewed 
 ### R01 — Complete runtime migration
 
 1. Preserve the G4G evidence and reconcile the development line with `v0.2/develop-php`. Review divergent changes before integration. Keep a reproducible pre-switch reference.
-2. Qualify the retained frontend against the same runtime as applications. Describe its private adapter, binary64 support and OpenSSL through declared native dependencies and artifacts. Keep linker selection in the qualified build configuration. Keep ordinary installed SDK dependency validation intact.
+2. Qualify the retained frontend against the same runtime as applications. Separate the PHP analysis service from the translated native development tool. If shipped, qualify the latter’s private adapter, binary64 support and OpenSSL through declared native dependencies and artifacts. Keep linker selection in the qualified build configuration. Keep ordinary installed SDK dependency validation intact.
 3. Qualify supported optional modules, partial profiles, removal and recovery. Republish SDKs from clean inputs. Exercise source and installed clients, including clients without provider sources.
 4. Track G4.H under R07, independently of the provider switch. Review hash performance using equivalent ordered semantics, including traversal, erase and reinsertion. Record regressions and decide whether any block release.
 5. Switch authored vector and hash together as the standard collection provider. Check one canonical applied identity per binding across inference, calls, fields, nested carriers and native boundaries. Retire obsolete publication recipes only after establishing reachability and compatibility. Delivered collection generics must work without imported specialization lists.
@@ -71,11 +81,11 @@ Preserve source compatibility within the published stable subset, with reviewed 
 ### R02 — Make LLVM the production backend
 
 1. Inventory explicit and implicit backend selection across CLI, retained sessions, project bundles, examples, SDK publication, libraries, build scripts and tests. Cover [host options](../../../compiler/host/program.php), [incremental builds](../../../compiler/compiler/incremental_project.php) and the [native build guide](../../../compiler/docs/native_build.md). Resolve the C++-only `program` route and native model exports explicitly.
-2. Compare the supported language and runtime surface across emitters. Close LLVM gaps using ordinary preparation and common lowering. Separate JSON, dump and native record layout helpers from full C++ application emission. Record any remaining generated native adapter units and why they are needed.
-3. Verify clean, retained, no-change and incremental builds, including switching backends in an existing cache, stale SDK pins, failed edits, recovery and executable publication. Keep the ordinary Clang executor as a reference. Decide threaded compilation and LTO independently.
+2. Compare the supported language and runtime surface across emitters. Close LLVM gaps using ordinary preparation and common lowering. Retain the installed structural JSON and dump paths and qualify native record layout requirements separately. Record any remaining generated native adapter units and why they are needed.
+3. Verify clean, retained, no-change and incremental builds, including switching backends under one cache root with separate backend outputs, stale SDK pins, failed edits, recovery and executable publication. Keep the ordinary Clang executor as a reference. Decide threaded compilation and LTO independently.
 4. Make LLVM the default for application and library builds. Assert backend identity in tests without passing a backend flag. Verify release builds with the C++ application emitter unavailable, without silent fallback. Preserve explicit reference runs through qualification.
 
-Track the full application emitter separately from native bindings. Inventory the optional [runtime_bindings.cpp](../../../compiler/05_backend/emit_llvm/bundle.php#L98) and the [library integer error helper](../../../compiler/host/library.php#L111). Classify each operation as a direct ABI call, reusable native support or application-specific adapter. Prove JSON decoding, structural dumps and managed record layouts work with the full C++ emitter unavailable. Keep required native support available for that test. Verify the cold build also avoids C++ qualification probes and generated adapters.
+Track the full application emitter separately from native bindings. The installed profile has passed the independence gate. Audit residual reference and checkout paths including the optional [runtime_bindings.cpp](../../../compiler/05_backend/emit_llvm/bundle.php#L98) and [library support selection](../../../compiler/host/library.php#L111). Classify each operation as a direct ABI call, reusable native support or application-specific adapter. Prove JSON decoding, structural dumps and managed record layouts work with the full C++ emitter unavailable. Keep required native support available for that test. Verify the cold build also avoids C++ qualification probes and generated adapters.
 
 ### R03 — Close generic and language composition gaps
 
@@ -115,6 +125,6 @@ Freeze the supported scope, reconcile integration lines, create a reviewed relea
 
 Keep self-hosting for [v0.3](../v03_bootstrap_implementation_plan.md). Defer automatic constraint inference, general monomorphization, automatic borrowing, a general optimization scanner, arbitrary immovable source values and full uint64 arithmetic until independently approved. Broad platform expansion, full flavor parity, a UI framework, a full IDE, a tracing GC and a custom machine-code backend are outside this release. Importing C++ templates and rewriting every native helper are unnecessary for the distribution.
 
-## Planning estimate
+## Planning granularity
 
-The initial estimate is 19–34 substantial goals across R01–R09, with overlap possible. Re-estimate after the first integration and LLVM audits. This is a scope estimate, not a calendar commitment. Prioritize a demonstrated release gap, architectural obstacle or qualification requirement over adding new language features.
+The eleven work packages express dependencies and review points. Split a package when qualification exposes independent work. The original 19–34 goal estimate predates K, T and LLVM independence and is retired.
