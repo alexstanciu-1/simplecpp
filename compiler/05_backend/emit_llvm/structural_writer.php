@@ -174,12 +174,38 @@ trait Llvm_Structural_Writer
 		return "  %$id.offset = mul i64 %$id.stride, $index\n  %$id.item = getelementptr i8, ptr %$id.data, i64 %$id.offset\n";
 	}
 
+	/** Legacy tables supply a copied, trivial entry through their ordinary iteration provider.
+	 * The SDK owns the key temporary and destroys it if a visit unwinds.
+	 */
+	private function writer_table(lowered_structural_shape $shape, string $ptr, string $prefix, string $id): string
+	{
+		$name = 'scpp_' . $shape->storage;
+		$next = $name . '_iteration_next';
+		$limit = $name . '_iteration_limit';
+		$size = $name . '_size';
+		$this->scalar_helpers[$size] = "declare i64 @$size(ptr)\n";
+		$this->scalar_helpers[$limit] = "declare i64 @$limit(ptr)\n";
+		$this->scalar_helpers[$next] = "declare i64 @$next(ptr, ptr, i64, ptr, ptr)\n";
+		$advance = "visit.$next";
+		$this->scalar_helpers[$advance] = "define internal i64 @$advance(ptr %table, ptr %position, i64 %limit, ptr %key, ptr %value) {\n"
+			. "  %ok = call i64 @$next(ptr %table, ptr %position, i64 %limit, ptr %key, ptr %value)\n  ret i64 %ok\n}\n";
+		$slot = $shape->storage === 'hash_byte' ? 'u8' : $shape->element->storage;
+		$type = self::sequence_ir_type($slot);
+		$visit = "$prefix$id.entry";
+		$this->writer_callback($visit, $this->writer_value($shape->element, '%input', $prefix, $slot));
+		$text = $shape->text_key ? 1 : 0;
+		return "  %$id.entry = alloca $type\n  %$id.size = call i64 @$size(ptr $ptr)\n  %$id.limit = call i64 @$limit(ptr $ptr)\n"
+			. $this->writer_event('mapping', "i64 %$id.size")
+			. $this->writer_event('table', "ptr $ptr", "i64 %$id.limit", "i64 $text", "ptr @$advance", "ptr %$id.entry", "ptr @$visit")
+			. $this->writer_event('end_object');
+	}
+
 	/** Project only published values and keys. Hidden capacity and indexing fields stay private. */
 	private function writer_collection(lowered_structural_shape $shape, string $ptr, string $prefix, string $id, ?string $buffer): string
 	{
 		$body = '';
 		$mapping = $shape->shape === encoding_shape::mapping;
-		if ($mapping && $shape->keys === null) throw new \LogicException('Unpublished native map traversal');
+		if ($mapping && $shape->keys === null) return $this->writer_table($shape, $ptr, $prefix, $id);
 		if ($shape->projection !== null) {
 			$layout = $this->layouts[$shape->storage];
 			if ($mapping) {

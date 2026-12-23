@@ -85,3 +85,19 @@ void scpp_structural_result_mixed(Encoder& out, const scpp::result_mixed& value)
 void scpp_structural_result_dynamic(Encoder& out, const scpp::result_dynamic& value) { write_result(out, value); }
 #endif
 }
+
+// Legacy providers copy each scalar or trivial record into caller-sized storage.
+// Keep the mutable key alive across visits and release it on every exit.
+using table_next = std::int64_t (*)(const void*, std::int64_t*, std::int64_t, void*, void*);
+extern "C" void scpp_structural_table(Encoder& out, const void* input, std::int64_t limit,
+                                      std::int64_t text_key, table_next next, void* entry, Encoder::visit visit) {
+    std::int64_t position = 0;
+    std::int64_t number = 0;
+    scpp::string text;
+    void* key = text_key ? static_cast<void*>(&text) : static_cast<void*>(&number);
+    while (next(input, &position, limit, key, entry)) {
+        if (text_key) scpp_structural_text_key(out, text);
+        else out.integer_key(number);
+        visit(entry, out);
+    }
+}
