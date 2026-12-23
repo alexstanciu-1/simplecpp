@@ -183,7 +183,7 @@ final class Element_Contract
 			$this->slot_access = true;
 			if ($this->record && !$this->record->require_slot($receiver->element_type, $this->binders)) return false;
 			if ($call->name === 'read_initialized') return true;
-			if ($append) $this->insertion = true;
+			if ($append || $call->name === 'construct_repeated') $this->insertion = true;
 			else $this->replacement = true;
 			$input = $args[$append ? 0 : 1];
 			return $input->type_def() === $receiver->element_type && $this->delivery($input);

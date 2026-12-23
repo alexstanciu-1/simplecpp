@@ -1,5 +1,6 @@
 // One definition of the compact buffer calls for both language and bootstrap links.
 extern "C" {
+void BUFFER_NAME(construct_repeated)(const sequence_layout* l, Header* b, uint64_t n, const void* src) { buffer_construct_repeated(*l, *b, n, src); }
 void BUFFER_NAME(write)(const sequence_layout* l, Header* b, uint64_t i, const void* src) { buffer_write(*l, *b, i, src); }
 void BUFFER_NAME(write_deliver)(const sequence_layout* l, Header* b, uint64_t i, const void* src, const sequence_layout* delivery) { buffer_write(*l, *b, i, src, delivery); }
 void BUFFER_NAME(grow)(const sequence_layout* l, Header* b, uint64_t n) { buffer_grow(*l, *b, n); }

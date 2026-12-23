@@ -71,7 +71,12 @@ trait Lowered_Returns
 			$frame = $this->function->signature->async ? end($this->finalizers) : false;
 			$result = $frame ? $frame->saved : new scalar_place('result', $this->function->signature->output);
 			$field = $this->returned_sequence_field($statement);
-			if ($field === null) $this->initialize_record_value($result, $statement->value);
+			// A final return of a local collection transfers its headers to the caller.
+			$body = $statement->parent;
+			if (Lowered_Declarations::collection_record($statement->value->type_def()) && $body instanceof ast_function_body
+				&& !$frame && named_record_return($body, true) !== null && $body->statements[array_key_last($body->statements)] === $statement) {
+				$this->copy_record($result, $this->reference($statement->value), transfer_members: true, fresh: true);
+			} elseif ($field === null) $this->initialize_record_value($result, $statement->value);
 			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);
 			if ($statement === $this->transfer_return) {
 				$this->function->return_kind = scalar_return::record_transfer_out;

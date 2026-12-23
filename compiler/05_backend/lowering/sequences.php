@@ -313,7 +313,12 @@ trait Lowered_Sequences
 	private function sequence_op(sequence_action $action, dense_storage_type $type, scalar_place $container,
 		?scalar_place $item = null, int|string $index = 0): void
 	{
-		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $container->bind_buffer(compact_buffer::owner($type));
+		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()) {
+			// A field may refine retirement order while projecting the same physical element.
+			$bound = $container->buffer;
+			$owner = compact_buffer::owner($type);
+			if ($bound !== 'forward_' . $owner) $container->bind_buffer($owner);
+		}
 		$element = $this->sequence_type($type);
 		$drop = $type->element_type instanceof record_type_definition ? ($this->declarations->destructors[$type->element_type->declaration->name()] ?? null) : null;
 		if ($drop !== null) $this->function->destructors[$element] = $drop;

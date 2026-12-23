@@ -286,7 +286,7 @@ trait Lowered_Elements
 
 	/** Arm managed cleanup only after acquisition succeeds. */
 	private function element_acquire(ast_expression $value, string $descriptor = 'd0', ?type_definition $target = null,
-		bool $vector_slot = false, ?scalar_place &$staged_word = null): scalar_place
+		bool $vector_slot = false, ?scalar_place &$staged_word = null, bool $forwarding = false): scalar_place
 	{
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
@@ -314,7 +314,13 @@ trait Lowered_Elements
 		if ($this->integer_element && ($plan->record ? $target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER) : $descriptor === 'd0')) return $slot;
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
 		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
-		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot);
+		// Forwarding a private argument is an acquisition, not a new source local.
+		$range = null;
+		if ($forwarding && $plan->record && $target instanceof generic_parameter_type) {
+			$provider = $this->buffer_layout($target);
+			if (isset($plan->record->providers[$provider])) $range = $provider;
+		}
+		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor, $range), $slot);
 		++$this->next_guard;
 		return $vector_slot && !$retained ? $this->slot_input($slot, $target, staged_word: $staged_word) : $slot;
 	}

@@ -121,9 +121,11 @@ final class Scalar_Llvm
 	public function unit(structured_unit $unit): void
 	{
 		if (Generic_Policy::compact_buffers()) {
+			$this->scalar_helpers['buffer_discard_one'] = "declare void @scpp_buffer_discard_one(ptr, ptr) nounwind\n";
 			foreach (['', '64'] as $suffix) {
 				$this->scalar_helpers["buffer_deliver$suffix"] = "declare void @scpp_buffer{$suffix}_deliver(ptr, ptr, ptr, ptr)\n";
 				$this->scalar_helpers["buffer_write_deliver$suffix"] = "declare void @scpp_buffer{$suffix}_write_deliver(ptr, ptr, i64, ptr, ptr)\n";
+				$this->scalar_helpers["buffer_construct_repeated$suffix"] = "declare void @scpp_buffer{$suffix}_construct_repeated(ptr, ptr, i64, ptr)\n";
 				$this->scalar_helpers["buffer_write$suffix"] = "declare void @scpp_buffer{$suffix}_write(ptr, ptr, i64, ptr)\n";
 				foreach (['copy', 'assign', 'replace', 'append', 'grow', 'compact', 'erase', 'truncate', 'drop'] as $op) {
 					$arg = match ($op) {

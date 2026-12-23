@@ -251,7 +251,7 @@ enum inline_member_reset: string
 /** Private descriptor argument providing the nonthrowing drop for an acquired place. */
 final class lowered_descriptor_drop
 {
-	public function __construct(public private(set) string $descriptor)
+	public function __construct(public private(set) string $descriptor, public private(set) ?string $private_range = null)
 	{
 	}
 }

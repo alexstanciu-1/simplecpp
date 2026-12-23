@@ -209,6 +209,37 @@ inline void buffer_append(const sequence_layout& l, basic_buffer_header<Count>& 
     else std::memcpy(p, input, l.width);
     ++b.live;
 }
+// Only initialized prefix slots are observable until the whole suffix succeeds.
+template<class Count>
+inline void buffer_construct_repeated(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n, const void* input) {
+    if (n > uint64_t(b.limit - b.live)) buffer_failure(0);
+    const auto end = b.live + n;
+    if (end > PTRDIFF_MAX / l.width) buffer_failure(3);
+    if (!n) return;
+    auto* start = b.data + b.live * l.width;
+    if (!l.copy) {
+        // The initialized prefix never moves. Double the completed pattern in disjoint chunks.
+        if (l.width == 1) std::memset(start, *static_cast<const unsigned char*>(input), n);
+        else {
+            std::memcpy(start, input, l.width);
+            for (size_t done = 1; done < n;) {
+                const auto chunk = done < n - done ? done : n - done;
+                std::memcpy(start + done * l.width, start, chunk * l.width);
+                done += chunk;
+            }
+        }
+    } else {
+        size_t done = 0;
+        try {
+            for (; done < n; ++done)
+                l.copy(&l, start + done * l.width, static_cast<const unsigned char*>(input), 1);
+        } catch (...) {
+            l.discard(start, done);
+            throw;
+        }
+    }
+    b.live = static_cast<Count>(end);
+}
 // Only the overwritten prefix needs scratch. The tail is inactive and
 // cannot overlap any live input. Each throwing copy unwinds its own prefix.
 inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, const unsigned char* in,
@@ -280,11 +311,23 @@ inline void buffer_assign(const sequence_layout& l, basic_buffer_header<Count>& 
     buffer_replace(l, dst, next);
 }
 
+// Project the range callback only. Each entry keeps the original descriptor
+// and its reverse member order. Physical staging release stays unchanged.
+template<class T>
+inline constexpr auto forward_range = [] {
+    auto range = T::scpp_range;
+    range.range.destroy = decltype(range)::destroy_forward;
+    return range;
+}();
+
 // Static C++ scope binding. The same layout-free header crosses generic boundaries.
-template<class Count, class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
+template<class Count, class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>, bool Forward = false>
 struct basic_buffer_owner final : basic_buffer_header<Count> {
     static constexpr const sequence_layout& layout = []() -> const sequence_layout& {
-        if constexpr (requires { T::scpp_range; }) return T::scpp_range.range;
+        if constexpr (requires { T::scpp_range; }) {
+            if constexpr (Forward) return forward_range<T>.range;
+            else return T::scpp_range.range;
+        }
         else return Layout;
     }();
     basic_buffer_owner() noexcept = default;
@@ -312,6 +355,8 @@ struct basic_buffer_owner final : basic_buffer_header<Count> {
 };
 template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
 using buffer_owner = basic_buffer_owner<uint32_t, T, Layout>;
+template<class T>
+using forward_buffer_owner = basic_buffer_owner<uint32_t, T, scpp::detail::vector_element_layout<T>, true>;
 template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
 using wide_buffer_owner = basic_buffer_owner<uint64_t, T, Layout>;
 static_assert(sizeof(buffer_owner<uint8_t>) == sizeof(buffer_header));

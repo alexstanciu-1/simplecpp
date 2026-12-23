@@ -41,13 +41,14 @@ if (in_array('--access', $argv, true)) {
 }
 $unpublished = explode(' ', 'int8 int16 int32 uint16 uint32 uint64 ?int8 ?int16 ?uint32 json_document json_pull_reader');
 $denied = explode(' ', 'unique<S> mixed dynamic ?E');
-$single = ['Exception', '?Exception', 'function<int()>'];
+$single = ['Exception', '?Exception'];
 $unexpected = [];
 foreach ($cases as $type) {
 	foreach ($operations as $name => $body) {
 		file_put_contents("$project/main.phs", $types . str_replace('@T', $type, $body) . ' return 0;');
 		$expected = !in_array($type, $unpublished, true) && !in_array($type, $denied, true)
-			&& ($name === 'copy' || !in_array($type, $single, true));
+			&& ($name === 'copy' || !in_array($type, $single, true))
+			&& !($name === 'buffer' && $type === 'function<int()>');
 		$stage = 'prepare';
 		try {
 			$session = $build->session($project, "$root/tmp");

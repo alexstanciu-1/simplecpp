@@ -24,3 +24,17 @@ $rows->clear();
 echo "|";
 $v->clear();
 echo "|";
+
+// A named generic copy has a lifetime. The transport used for the result has none.
+function local_copy<T>(const T &$v, const T &$w):T {
+    $copy T = $v;
+    return $w;
+}
+function observe():void {
+    $a Mark; $a->id=3;
+    $b Mark; $b->id=4;
+    echo "[";
+    $out Mark = local_copy<Mark>($a, $b);
+    echo "]";
+}
+observe();

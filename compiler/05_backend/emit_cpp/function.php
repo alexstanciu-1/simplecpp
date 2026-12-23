@@ -549,13 +549,17 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_cleanup_local) {
 				if ($step->destructor instanceof lowered_descriptor_drop && $step->activate_result) {
 					$type = $step->receiver->type;
-					$text .= "    auto& $step->name = *reinterpret_cast<$type*>(storage_$step->name);\n"
-						. "    scpp_generic::live guard_$step->name{&g_element_$type, storage_$step->name};\n";
+					$text .= "    auto& $step->name = *reinterpret_cast<$type*>(storage_$step->name);\n";
+					$text .= $step->destructor->private_range
+						? "    scpp_generic::range_scratch guard_$step->name{&{$type}::scpp_range.range, reinterpret_cast<unsigned char*>(storage_$step->name)};\n"
+						: "    scpp_generic::live guard_$step->name{&g_element_$type, storage_$step->name};\n";
 					continue;
 				}
 				if ($step->destructor instanceof lowered_descriptor_drop) {
 					$address = $step->receiver->aggregate ? "const_cast<void*>(static_cast<const void*>($step->name))" : $step->name;
-					$text .= "    scpp_generic::live guard_$step->name{{$step->destructor->descriptor}, $address};\n";
+					$text .= ($range = $step->destructor->private_range)
+						? "    scpp_generic::range_scratch guard_$step->name{{$range}, reinterpret_cast<unsigned char*>($address)};\n"
+						: "    scpp_generic::live guard_$step->name{{$step->destructor->descriptor}, $address};\n";
 					continue;
 				}
 				if ($step->activate_result) {

@@ -84,7 +84,7 @@ trait Scalar_Llvm_Function
 			return "  %$id.ptr = getelementptr i8, ptr $base, i64 $offset\n"
 				. "  %$id.inc = add nuw i64 $index, 1\n  %$id.next = trunc i64 %$id.inc to i32\n  store i32 %$id.next, ptr %$id.ptr\n";
 		}
-		if ($compact && in_array($s->op, ['reserve', 'compact', 'clear', 'reset', 'erase', 'truncate', 'append', 'replace', 'slot'], true)) {
+		if ($compact && in_array($s->op, ['reserve', 'compact', 'clear', 'reset', 'erase', 'truncate', 'append', 'replace', 'construct_repeated', 'slot'], true)) {
 			$kind = str_starts_with($s->buffer, 'buffer_') ? substr($s->buffer, 7) : null;
 			$l = $kind !== null ? "@g_$s->buffer" : "%$s->buffer";
 			if ($s->op === 'reset') {
@@ -139,6 +139,7 @@ trait Scalar_Llvm_Function
 				if ($append && $wide) return $text . "  %$id.next = add nuw i64 %$id, 1\n  store i64 %$id.next, ptr %$id.ptr\n";
 				return $text . ($append ? "  %$id.next = add nuw i32 %$id.raw, 1\n  store i32 %$id.next, ptr %$id.ptr\n" : '');
 			}
+			if ($s->op === 'construct_repeated') return $flow->call("void @scpp_buffer{$suffix}_construct_repeated(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);
 			if ($n && $s->op === 'replace') return $flow->call("void @{$prefix}_write(ptr $l, i64 $n, ptr $base, i64 $index, ptr $input)", '', $actions);
 			if ($s->op === 'replace' && $s->delivery) return $flow->call("void @scpp_buffer{$suffix}_write_deliver(ptr $l, ptr $base, i64 $index, ptr $input, ptr %$s->delivery)", '', $actions);
 			if ($s->op === 'replace') return $flow->call("void @scpp_buffer{$suffix}_write(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);

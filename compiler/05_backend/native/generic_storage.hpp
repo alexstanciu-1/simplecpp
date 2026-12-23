@@ -151,6 +151,11 @@ inline void* aligned(void* base, std::uint64_t alignment) noexcept {
 }
 
 // All composed records share the ordinary Element prefix and one range provider.
+template<class Layout> struct range_scratch {
+    const Layout* layout;
+    unsigned char* value;
+    ~range_scratch() noexcept { if (value) layout->discard(value, 1); }
+};
 template<class Layout> struct range_value : element_descriptor {
     const Layout* layout;
     static void acquire(const descriptor* d, void* dst, const void* src) {
@@ -159,7 +164,7 @@ template<class Layout> struct range_value : element_descriptor {
     }
     static void release(const descriptor* d, void* dst) noexcept {
         auto l = static_cast<const range_value*>(d)->layout;
-        l->discard(static_cast<unsigned char*>(dst), 1);
+        l->destroy(l, static_cast<unsigned char*>(dst), 1);
     }
     // Range move leaves a live source. A field commit consumes it.
     static void publish(const descriptor* d, void* dst, void* src) noexcept {

@@ -59,7 +59,7 @@ struct buffer_record_layout {
         return *reinterpret_cast<const buffer_record_layout*>(l);
     }
     void unwind(unsigned char* row, size_t live, bool retire = false, bool assigning = false) const noexcept {
-        if (optional) {
+        if (optional && live) {
             // Only a present payload owns a logical lifetime, including on replacement.
             int64_t present;
             __builtin_memcpy(&present, row + fields[0].offset, sizeof(present));

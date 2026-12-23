@@ -189,7 +189,7 @@ trait Lowered_Field_Places
 			}
 			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value;
 			if ($argument->type_def() instanceof record_type_definition) $ordered[$slot] = $borrow ? $this->field_source($argument) : $this->acquire_fields($argument);
-			else $ordered[$slot] = $borrow ? $this->reference($argument) : $this->element_acquire($argument);
+			else $ordered[$slot] = $borrow ? $this->reference($argument) : $this->element_acquire($argument, forwarding: true);
 		}
 		if ($plan->record) {
 			$ordered['out'] = $out;

@@ -120,6 +120,9 @@ if ($collections) {
     $fields = "$work/fields-$mode";
     $package = "$fields/collections";
     $session = (new Module_Loader())->load("$root/runtime_next/src/collections/module.json");
+    foreach ($session->entry->sources as $unit) {
+        if (basename($unit->disk_path) === 'vector.phs') $session->authorize_buffer_operations($unit);
+    }
     $session->bind_value_abi(Installed_Sdk::fingerprint());
     $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
     $published = $publisher->publish($session, "$work/collections", $package, runtime_guards: true);

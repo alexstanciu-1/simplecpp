@@ -677,7 +677,9 @@ trait Scalar_Calls
 			$fresh = $this->function->place($signature->output);
 			$signature->construct_into($fresh);
 			$this->function->define(scalar_opcode::call, $ordered, $signature, $fresh);
-			$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('element_' . $fresh->type), $fresh, activate_result: true);
+			$drop = new lowered_descriptor_drop('element_' . $fresh->type,
+				$this->function->layouts[$fresh->type]->composed_range ? $fresh->type : null);
+			$this->function->instructions[] = new lowered_cleanup_local($drop, $fresh, activate_result: true);
 			++$this->next_guard;
 			if ($this->function->layouts[$fresh->type]->optional_payload !== null) {
 				$this->copy_optional_record($this->optional_record_parts($destination), $this->optional_record_parts($fresh), consume: true, fresh: true);

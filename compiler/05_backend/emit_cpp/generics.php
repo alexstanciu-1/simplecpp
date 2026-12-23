@@ -68,6 +68,7 @@ final class Cpp_Generics
 				return "    $op;\n";
 			}
 			$op = match ($s->op) {
+				'construct_repeated' => "scpp_ir::buffer_construct_repeated($l, *$b, $index, $input)",
 				'replace' => $s->delivery ? "scpp_ir::buffer_write($l, *$b, $index, $input, $s->delivery)" : "scpp_ir::buffer_write($l, *$b, $index, $input)",
 				'count' => "$out = {$b}->live", 'capacity' => "$out = {$b}->limit",
 				'publish' => "++{$b}->live",

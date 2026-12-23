@@ -209,12 +209,16 @@ trait Element_Collections
 			$this->function->instructions[] = new lowered_buffer_range($base, $index, $source, $start, $count, $layout, $minimum, $result);
 			return $result === null ? 0 : $this->function->define(scalar_opcode::sign, [$result, 0]);
 		}
-		if ($append || $call->name === 'replace_initialized') {
+		if ($append || $call->name === 'replace_initialized' || $call->name === 'construct_repeated') {
 			$i = $append ? 0 : 1;
 			$rhs = $call->arguments[$i];
 			$input = !$shared ? $this->physical_input($element, $rhs, $call->conversion($i + 1))
 				: ($rhs instanceof ast_name_expression ? $this->slot_input($this->reference($rhs), $element)
 					: $this->element_acquire($rhs, target: $element, vector_slot: true));
+			if ($call->name === 'construct_repeated') {
+				$this->function->instructions[] = new collection_leaf('construct_repeated', $base, $index, input: $input, buffer: $layout);
+				return 0;
+			}
 			// Positive-N append checks the active alternative and publishes in the same operation.
 			if (!$append || !$type->inline) $this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index, buffer: $layout);
 			if ($layout !== null) {

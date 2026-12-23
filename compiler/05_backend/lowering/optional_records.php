@@ -185,6 +185,14 @@ trait Lowered_Optional_Records
 				return $result;
 			}
 		}
+		// Indexed list payloads are copied immediately from a checked slot.
+		if ($source instanceof ast_collection_call && $storage instanceof nullable_record_type_definition
+			&& Lowered_Declarations::collection_record($source->receiver?->member_type())
+			&& isset(Collection_Roles::of($source->receiver->member_type())['List'])) {
+			$select = $this->collection_destination($source->receiver);
+			$index = $this->value($source->arguments[0]);
+			return $this->optional_record_parts($this->projected_slot($select(), $source->receiver, $index, 'buffer_list'));
+		}
 		if ($source instanceof ast_call_expression && self::record_carrier($storage)) {
 			$result = $this->optional_record_storage($storage, $source);
 			$this->call_optional_record($source, $result->storage);

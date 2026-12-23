@@ -1390,6 +1390,12 @@ trait Lowered_Collections
 		return $output;
 	}
 
+	private function publish_iteration_record(scalar_place $output, scalar_place $slot): void
+	{
+		$this->replace_record($output, $slot);
+		foreach ($this->pending_records[$output->name] ?? [] as $live) $this->function->store($live, 1);
+	}
+
 	/** Publish the copied value before entering the body or bind the prepared borrow. */
 	private function collection_iteration_value(ast_foreach_statement $s, scalar_place $owner, string $index,
 		scalar_place|lowered_optional_record|null $output): void
@@ -1400,8 +1406,7 @@ trait Lowered_Collections
 			if ($output instanceof lowered_optional_record) {
 				$this->copy_optional_record($output, $this->optional_record_parts($slot), assign_payload: true);
 			} elseif ($output !== null) {
-				$this->replace_record($output, $slot);
-				foreach ($this->pending_records[$output->name] ?? [] as $live) $this->function->store($live, 1);
+				$this->publish_iteration_record($output, $slot);
 			} elseif ($s->value->type_def() instanceof nullable_record_type_definition) {
 				$this->optional_records[$id] = $this->optional_record_parts($slot);
 			} else $this->locals[$id] = $slot;

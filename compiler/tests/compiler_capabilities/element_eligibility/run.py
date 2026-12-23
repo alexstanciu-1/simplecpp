@@ -36,6 +36,8 @@ def identity_edits(client, source):
     for container in ('buffer<unique<Token>>', 'vector<unique<Token>>', 'hash<unique<Token>,int>'):
         client.build('denied', 'struct Token {public int $id;} $v ' + container + ';',
                      error='must satisfy Element')
+    client.build('denied', '$b buffer<int>; $b->construct_repeated(3, 1);',
+                 error='Unknown buffer method construct_repeated')
     client.build('denied', 'function no<T>(T $x):void where T:Copyable { $slots buffer<T>; }',
                  error='must satisfy Element')
     client.build('denied', 'function misuse<T>(T $x):int {return $x+1;}',
@@ -45,14 +47,31 @@ def identity_edits(client, source):
     print(client.name, 'layout change, invalidation, recovery and semantic denials passed', flush=True)
 
 
+def retirement_edits(client):
+    """Compare clean and incremental observers of a destructor in another unit."""
+    source = '$v vector<Entry> = []; $e Entry; $e->id = 7; $v[]=$e; echo "|"; $v->clear(); return 0;'
+    for i, marker in enumerate(('', 'A', 'B', '')):
+        body = 'public function __destruct(){echo "' + marker + '", $this->id;}' if marker else ''
+        helpers = [('entry.phs', 'struct Entry { public int $id; ' + body + '}')]
+        drop = marker + '7' if marker else ''
+        for label in ('edit', f'clean-{i}'):
+            out, _, _ = client.build(label, source, helpers=helpers)
+            SDK['execute'](out / 'bin/program', drop + '|' + drop * 2)
+        _, report, _ = client.build('edit', source, helpers=helpers)
+        assert not report['rebuilt'] and not report['native'].get('linked'), report
+    print(client.name, 'cross-unit retirement edits passed', flush=True)
+
+
 def exercise(client, groups, symbols, sanitized):
     for group in groups:
         source = (HERE / (group + '.phs')).read_text()
-        expected = {'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '|12|12|21|2'}.get(group, group)
+        expected = {'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '12|12|12|21|[3]4432'}.get(group, group)
         out, _, paths = client.check(group, source, expected)
         SDK['counts'](out, symbols)
         if sanitized:
             client.sanitize(out, paths, sanitized, expected)
+        if group == 'retirement':
+            retirement_edits(client)
         if group == 'identity':
             identity_edits(client, source)
         if group == 'managed':

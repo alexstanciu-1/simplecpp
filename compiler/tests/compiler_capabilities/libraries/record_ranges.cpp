@@ -5,6 +5,7 @@
 #include "buffer_record.hpp"
 #include <cassert>
 #include <utility>
+#include <memory>
 using namespace scpp_ir;
 
 struct tracked {
@@ -33,7 +34,68 @@ static constexpr buffer_record_layout policy{
     [](void* p) noexcept { ::new (p) row{}; }, 2, [](const void*) noexcept { ++retired; }
 };
 
-static void check(const sequence_layout& l) {
+extern "C" void scpp_buffer_construct_repeated(const sequence_layout*, buffer_header*, uint64_t, const void*);
+extern "C" void scpp_buffer64_construct_repeated(const sequence_layout*, wide_buffer_header*, uint64_t, const void*);
+
+template<class Count>
+static void repeat(bool bridge, const sequence_layout& l, basic_buffer_header<Count>& h, uint64_t n, const void* src) {
+    if (!bridge) buffer_construct_repeated(l, h, n, src);
+    else if constexpr (sizeof(Count) == 4) scpp_buffer_construct_repeated(&l, &h, n, src);
+    else scpp_buffer64_construct_repeated(&l, &h, n, src);
+}
+
+template<class T, class Count>
+static void plain(bool bridge, T value) {
+    const auto& l = buffer_owner<T>::layout;
+    basic_buffer_header<Count> h{};
+    repeat(bridge, l, h, 0, &value);
+    if constexpr (sizeof(Count) == 8) {
+        // An impossible requested byte extent must fail before touching storage.
+        h.limit = UINT64_MAX;
+        try { repeat(bridge, l, h, PTRDIFF_MAX / sizeof(T) + 1, &value); assert(false); }
+        catch (...) { assert(!h.live && !h.data); }
+        h.limit = 0;
+    }
+    buffer_grow(l, h, 8);
+    buffer_append(l, h, &value);
+    for (auto n : {uint64_t(8), UINT64_MAX}) {
+        try { repeat(bridge, l, h, n, h.data); assert(false); }
+        catch (...) { assert(h.live == 1); }
+    }
+    repeat(bridge, l, h, 7, h.data);
+    assert(h.live == 8);
+    for (size_t i = 0; i < h.live; ++i) assert(reinterpret_cast<T*>(h.data)[i] == value);
+    buffer_drop(l, h);
+}
+
+// Each successful private acquisition owns a last strong reference. Its
+// release is observable even when retirement of the enclosing row is silent.
+struct hold {
+    static inline int released, budget;
+    std::shared_ptr<int> resource;
+    hold() = default;
+    hold(const hold&) {
+        if (!budget--) throw 17;
+        resource = std::shared_ptr<int>(new int(1), [](int* p) { ++released; delete p; });
+    }
+    hold(hold&&) noexcept = default;
+    hold& operator=(hold&&) noexcept = default;
+};
+
+static void owners(bool bridge) {
+    const auto& l = buffer_owner<hold>::layout;
+    hold src;
+    buffer_header h{};
+    buffer_grow(l, h, 4);
+    hold::budget = 3;
+    hold::released = 0;
+    try { repeat(bridge, l, h, 4, &src); assert(false); }
+    catch (int error) { assert(error == 17); }
+    assert(!h.live && hold::released == 3);
+    buffer_drop(l, h);
+}
+
+static void check(const sequence_layout& l, bool bridge) {
     retired = 0;
     tracked first(3), second(9);
     row src[2];
@@ -61,6 +123,20 @@ static void check(const sequence_layout& l) {
     assert(tracked::live == 10);
     auto old = reinterpret_cast<buffer_header*>(h.data)->data;
     assert(old != src[0].a.data);
+    // Fail at each member of each new row. The borrowed fill is in the old prefix.
+    for (int fail = 0; fail < 6; ++fail) {
+        tracked::budget = fail;
+        try { repeat(bridge, l, h, 3, h.data); assert(false); }
+        catch (int error) { assert(error == 17); }
+        assert(h.live == 2 && retired == 0 && tracked::live == 10);
+        assert(reinterpret_cast<buffer_header*>(h.data)->data == old);
+    }
+    tracked::budget = -1;
+    repeat(bridge, l, h, 3, h.data);
+    assert(h.live == 5 && retired == 0 && tracked::live == 16);
+    buffer_truncate(l, h, 2);
+    assert(retired == 3 && tracked::live == 10);
+    retired = 0;
     buffer_write(l, h, 0, h.data);
     tracked::budget = 1;
     try { buffer_write(l, h, 0, h.data + l.width); assert(false); }
@@ -131,10 +207,15 @@ int main() {
     check_mixed(true);
     check_mixed(false);
     assert(!tracked::live);
-    check(policy.range);
-    assert(!tracked::live);
-    auto raw = policy;
-    raw.begin = nullptr;
-    check(raw.range);
-    assert(!tracked::live);
+    for (bool bridge : {false, true}) {
+        plain<unsigned char, uint32_t>(bridge, 0xe7);
+        plain<int64_t, uint64_t>(bridge, 0x123456789abcdefLL);
+        owners(bridge);
+        check(policy.range, bridge);
+        assert(!tracked::live);
+        auto raw = policy;
+        raw.begin = nullptr;
+        check(raw.range, bridge);
+        assert(!tracked::live);
+    }
 }

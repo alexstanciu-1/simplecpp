@@ -29,6 +29,7 @@ SHARED = {
     ),
 }
 INSTALLED = {
+    'authored_repeated': 'NID5[ID5]D7|D5D5D5D7|D7',
     'authored_erase': (
         'D1D2D3D4compact[]erase[D2/D1/D4]clear[D3]D4D3D2D1|'
         'resize[/D6/D5]D6D5|'

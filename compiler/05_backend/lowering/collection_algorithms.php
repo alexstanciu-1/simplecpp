@@ -148,7 +148,15 @@ trait Lowered_Collection_Algorithms
 				else $after = $capture;
 			}
 		}
-		$this->bounded_collection_loop($scan->source, $scan->limit, $site, function (string $index, scalar_place $owner, lowered_label $end) use ($scan, $out) {
+		$cursor = null;
+		$element = $scan->read?->type_def();
+		if ($scan->predicate && !$scan->needle && $element instanceof record_type_definition
+			&& Lowered_Declarations::collection_record($scan->source->member_type())
+			&& ($element->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
+			$cursor = $this->record_slot($element);
+			$this->defer_record($element, $cursor);
+		}
+		$this->bounded_collection_loop($scan->source, $scan->limit, $site, function (string $index, scalar_place $owner, lowered_label $end) use ($scan, $out, $cursor) {
 			if ($scan->read_key) {
 				$this->locals[spl_object_id($scan->read_key->arguments[0])] = $index;
 				$this->iteration_result($scan->key, $scan->read_key);
@@ -159,7 +167,8 @@ trait Lowered_Collection_Algorithms
 				if ($element instanceof record_type_definition && Lowered_Declarations::collection_record($scan->source->member_type())) {
 					// Keep the snapshot independent of callback mutations without publishing a source local.
 					$slot = $this->projected_slot($owner, $scan->source, $index, 'buffer_list');
-					$this->locals[spl_object_id($scan->item)] = $this->stage_record($slot);
+					if ($cursor) $this->publish_iteration_record($cursor, $slot);
+					$this->locals[spl_object_id($scan->item)] = $cursor ?? $this->stage_record($slot);
 				} else $this->iteration_result($scan->item, $scan->read);
 			} else {
 				$slot = $this->fixed_element($owner, $scan->source->type_def(), $index);

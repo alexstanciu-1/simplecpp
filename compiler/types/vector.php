@@ -93,6 +93,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 			'copy_from' => [[$this, $int, $this, $int, $int], $void],
 			'grow_and_copy_from' => [[$this, $int, $int, $this, $int, $int], $void],
 			'read_initialized' => [[$this, $int], $element],
+			'construct_repeated' => !$this->inline && Generic_Policy::compact_buffers() ? [[$this, $int, $element], $void] : null,
 			'replace_initialized' => [[$this, $int, $element], $void],
 			'clear', 'reset' => [[$this], $void],
 			default => null,

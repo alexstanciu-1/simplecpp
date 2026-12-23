@@ -4616,6 +4616,10 @@ final class Preparation
 					return;
 				}
 				$key = $call->source()->flavor->name . ':' . $receiver->member_type()->name . ':' . $name;
+				if ($name === 'construct_repeated' && $receiver->member_type() instanceof buffer_type_definition
+					&& !$call->lexical_root()->type_availability->buffer_operations) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'Unknown buffer method construct_repeated');
+				}
 				$runtime = $receiver->member_type()->runtime_method($name) ?? runtime_functions::resolve($key);
 				if ($runtime === null) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Member calls: unknown method ' . $name . ' on ' . $receiver->type_def()->name);

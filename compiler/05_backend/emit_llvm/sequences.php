@@ -401,7 +401,7 @@ define internal void @g.record.copy(ptr %d, ptr %dst, ptr %src) {
 define internal void @g.record.drop(ptr %d, ptr %dst) nounwind {
   %p = getelementptr %g.buffer, ptr %d, i32 0, i32 5
   %layout = load ptr, ptr %p
-  call void @scpp_record_release(ptr %layout, ptr %dst, i64 1, i1 zeroext false)
+  call void @scpp_record_destroy(ptr %layout, ptr %dst, i64 1)
   ret void
 }
 define internal void @g.record.commit(ptr %d, ptr %dst, ptr %src) nounwind {

@@ -33,9 +33,22 @@ Evaluate and secure each argument in source order. If a later argument fails, cl
 | `copy_from(int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Copy an initialized range, overwriting live slots or extending into spare capacity. |
 | `grow_and_copy_from(int minimumCapacity, int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Ensure capacity and transfer a range with one commit. |
 | `erase(int i)` | Require one live index. Shift its successors left in order with nonthrowing relocation, destroy the final live slot and decrement the count. Retain capacity. |
+| `construct_repeated(int count, T value)` | Trusted runtime units only, initially for compact non-inline storage. Append count copies into fresh slots without growing. |
 | `truncate(int n)` | Require n between zero and the live count inclusive. Destroy the removed suffix and retain capacity. |
 | `clear()` | Equivalent to truncating to zero. |
 | `reset()` | Destroy the live prefix and release any allocation. Restore fresh storage, including the original inline capacity. |
+
+Evaluate the receiver, count and fill once in source order. The fill may alias
+a live element. Reject a negative count, insufficient spare capacity or an
+unrepresentable final count or byte extent before acquiring any copy. Zero
+copies leave the buffer unchanged. Keep the initialized prefix visible and
+the completed suffix private until every copy succeeds. Publish the new
+count once. On failure release completed acquisitions in reverse order
+through the element layout. Suppress authored retirement of unpublished
+inline values while releasing real ownership holds, including final strong
+release. Trivial elements may use bulk copies. The caller owns capacity and
+resize policy. Only the runtime build host grants access. Ordinary manifests
+and source names cannot grant it.
 
 Mutators require writable storage and return void. Only indices from zero through live count minus one are readable or replaceable. Invalid bounds, full construction or unsupported capacity raise a catchable `Exception` before invalid access. The initial storage limit is the smaller of the unsigned W-bit maximum and PTRDIFF_MAX divided by the slot stride. Check signed inputs before narrowing or multiplying. Allocation failure follows the native runtime contract. Failed acquisition preserves the live prefix and cleans up partially constructed copies. Successful reserve is observable even if a subsequent operation fails.
 

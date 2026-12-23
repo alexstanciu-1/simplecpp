@@ -8,6 +8,7 @@ final class type_availability
 {
 	/** PROPERTIES */
 	public private(set) bool $byte_operations = false;
+	public private(set) bool $buffer_operations = false;
 
 	private ?native_abi_package $native = null;
 	public private(set) ?string $library = null;
@@ -100,6 +101,14 @@ final class type_availability
 	public function collection_symbol(string $family): string
 	{
 		return $this->explicit_collections ? 'class:' . $this->standard_collections[$family] : 'sdk:' . $family;
+	}
+
+	/** Authorize checked suffix construction only in the selected runtime unit. */
+	public function with_buffer_operations(): self
+	{
+		$copy = clone $this;
+		$copy->buffer_operations = true;
+		return $copy;
 	}
 
 	/** The host grants this only to a runtime compilation unit. */
@@ -246,6 +255,6 @@ final class type_availability
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	public function same_as(self $other): bool
 	{
-		return $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
+		return $this->buffer_operations === $other->buffer_operations && $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}
 }
