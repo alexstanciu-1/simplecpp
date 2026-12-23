@@ -442,6 +442,29 @@ and executes close, copies and field access without opening a socket.
 The [live replay](#live-application-replay) separately exercises WebKit,
 FastCGI traffic, accepted request lifetimes and peer failure.
 
+### Both release publishers
+
+The final census compared the complete grant reports and callback
+record lists between publishers. Both matched. All 162 callback builds
+passed for nine non-handle records, three uses (argument, return and capture)
+and six configurations. These small programs check the compilation and
+linking of callback bodies. Six additional process clients executed live
+values. Running the original single-publisher command still passed 108
+builds. The C++ release included 15 archives and
+the LLVM release included 16. In each publication the only strong undefined
+symbol containing `scpp` left after combining all global definitions was
+`scpp_scalar_entry`, supplied by the application. This checks package
+closure. Individual applications still need actual link checks for the
+selected subset, archive order and external libraries.
+
+The focused regex gate accepts `--matrix-only` to run the 40 typed capture
+cases, boxed captures and ordered rewrite rules without the large
+three-flavor production fixture. This gate passed at `-O1` on dev002 with
+both production backends, both SDK publishers, both clients and instrumented
+installed binaries. The full three-flavor replay passed with client flags
+set to `-O0` for diagnosis. The default test continues to include the full
+fixture and uses `-O1`.
+
 ### Reproduction
 
 Start from the ten-switch build above and set both `SCPP_ENABLE_WEBVIEW`
@@ -466,6 +489,7 @@ for target in cpp llvm; do
     "$PWD/runtime_next/string/src" "$PWD/runtime_next/string/provider.json"
 done
 tests=compiler/tests/compiler_capabilities/standard_collections
-python3 -B "$tests/module_census.py" "$WORK"
+python3 -B "$tests/module_census.py" "$WORK" --both
+python3 -B "$tests/regex_matrix.py" "$WORK" --sanitize --matrix-only
 python3 -B "$tests/web_modules.py" "$WORK" --production --sanitize
 ```

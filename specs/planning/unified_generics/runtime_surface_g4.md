@@ -75,6 +75,60 @@ diagnostics identify what was investigated. Later verified outcomes supersede
 them. Ordinary record permissions, public buffer errors and the production
 provider selection are unchanged.
 
+### Publication, linking and implementation counts
+
+The isolated builders produced identical release pins and byte-identical file
+sets on a second publication in another directory, 385 files for C++ and
+386 for LLVM. Instrumented archives contain diagnostic paths, so the two
+sanitizer publications had different checksums. Compare their behavior.
+
+* Each provider exported 23 collection methods with three private helpers.
+  The one-, four- and eight-layout probes emitted four, sixteen and
+  thirty-two call sites, respectively. All used four distinct operations
+  with zero typed copy or drop hooks. The forwarding probe still emitted
+  four concrete client functions on every pairing. Keep that distinction
+  when estimating how code volume changes with nesting.
+* The overload lookup in
+  [collection_io.php](../../../compiler/04_analyze/prepare/collection_io.php)
+  resolves the canonical application and rechecks the selected parameter.
+  This still depends on a published binding. It does not derive arbitrary
+  native adapters from `Element`.
+* Nested access saves selectors in evaluation order and reacquires interior
+  addresses when the owner might have changed. The [guard tests](../../../compiler/tests/compiler_capabilities/standard_collections/guard_modes.py)
+  cover short-circuiting before a missing inner key, key evaluation that
+  invalidates an earlier lookup, and separate presence and truth.
+* The final 38-group replay covered collection access, standard providers,
+  optional modules, worker grants, callbacks and control cases. In addition
+  the 28 boxed census cases and the 137 independent applications passed in
+  all six configurations. These are overlapping suites, not a count of
+  distinct language features.
+
+### Default build on dev002
+
+The clean default tree was built with the root presets and rechecked with
+`ctest --preset default -j24` after regenerating the checked-in authored
+string include. It passed 979 of 986 in 123.47 seconds. The reference
+passed 978. Isolated string publication now passes. Two ownership probes
+and `native_qualification_cache` passed separately with the private libc++
+include path unset. They invoke ordinary Clang with its default library,
+and a forced libc++ search path mixed two header sets.
+
+Four baseline failures remain after those reruns.
+
+* `compiler_style` reports 449 findings, down from 460. Comparing paths and
+  messages without line numbers found zero additional occurrences.
+* `generator_parity`, `runtime_family_contract` and `scalar_contract` differ
+  from the frozen snapshots. In separate disposable captures the reference
+  and integrated generator produced identical records for 54, 129 and 19
+  cases. The first 54 include 17 admissions and 37 rejections. Runtime and
+  scalar validation also exercised 244 and 537 expected rejections. Both
+  versions passed their CLI and negative checks. No baselines were updated.
+
+The three isolated provider export checks passed in 3.46 seconds for hash,
+4.33 for vector and 3.08 for carriers. They remain in the default suite.
+Application performance, allocator spacing and the G4.H hash comparison
+remain separate from correctness qualification.
+
 ## Baselines and initial gaps
 
 * The initial 77 direct distinct signatures include 8 already mapped signatures,

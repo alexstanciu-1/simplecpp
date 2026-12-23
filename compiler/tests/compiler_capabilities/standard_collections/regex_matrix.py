@@ -1,4 +1,8 @@
-"""Differential gate for typed and mixed PCRE2 capture families (regex enabled)."""
+"""Differential gate for typed and mixed PCRE2 capture families (regex enabled).
+
+Use --matrix-only for the 40 capture cases, boxed output and ordered rules
+without also building the large production fixture in three syntax flavors.
+"""
 import json
 from pathlib import Path
 import sys
@@ -107,7 +111,8 @@ echo "ok";
         for target in TARGETS:
             production(trial / label, target, source)
     for client, sanitized in clients(work, trial):
-        published_fixture(client, sanitized)
+        if '--matrix-only' not in sys.argv:
+            published_fixture(client, sanitized)
         for label, source in cases.items():
             out, _, paths = client.build(label, source, modules=('regex',))
             execute(out/'bin/program', 'ok')
