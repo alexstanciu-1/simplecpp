@@ -140,6 +140,16 @@ trait Lowered_Runtime_Calls
 			new scalar_place($renderer->entry->name, 'function'), $renderer->captures, $layout);
 	}
 
+	/** Use the native cursor only when both the source and its copied callback row have published storage. */
+	private static function transform_row(type_definition $source): ?string
+	{
+		if (!self::published_text_collection($source)) return null;
+		$row = $source->iteration_value_type();
+		if (!$row instanceof vector_type_definition && !$row instanceof hash_type_definition) return null;
+		$name = self::native_value_name($row);
+		return Lowered_Callables::capture_row($name) ? $name : null;
+	}
+
 	/** Select a published operation with supported argument conversions and passing modes. */
 	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
 	{
@@ -167,6 +177,12 @@ trait Lowered_Runtime_Calls
 			$source = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
 			if (self::box_kind($source) !== null) return $fn;
 			if (!$source instanceof vector_type_definition && !$source instanceof hash_type_definition && !($source instanceof fixed_array_type && $source->element === type_uint8::instance())) return null;
+			if (count($fn->parameters) === 2 && self::transform_row($source) !== null) {
+				if ($fn->filter) return $source === $output ? $fn : null;
+				if (self::mapped_rows($site) !== null) return null;
+				return self::native_integer_hash($output) !== null || self::string_hash($output)
+					|| Lowered_Declarations::native_vector_storage($output) !== null ? $fn : null;
+			}
 			if (count($fn->parameters) === 2 && (!in_array($source->iteration_value_type(), [type_int64::instance(), type_string::instance(), type_uint8::instance()], true)
 				|| !in_array($output->iteration_value_type(), [type_int64::instance(), type_string::instance(), type_uint8::instance()], true))) return null;
 			return self::native_integer_hash($output) !== null || self::string_hash($output) || in_array($output, [type_vector_int64::instance(), type_vector_string::instance()], true) ? $fn : null;
@@ -297,9 +313,9 @@ trait Lowered_Runtime_Calls
 					default => null,
 				};
 				$input = $fn->parameters[1 - $slot]->iteration_value_type();
-				$string_input = $input === type_string::instance();
+				$row = $input === type_string::instance() ? 'string' : self::transform_row($fn->parameters[1 - $slot]);
 				$string_output = !$fn->filter && $fn->return_type_def()->iteration_value_type() === type_string::instance();
-				$kind = $string_input ? ($string_output ? 'callback_string' : 'string_word_callback')
+				$kind = $row !== null ? ($string_output ? "callback_$row" : $row . '_word_callback')
 					: ($string_output ? 'word_string_callback' : 'word_callback');
 				if (($box = self::box_kind($input)) !== null) $kind = $fn->filter ? $box->value . '_word_callback' : 'callback_box_' . $box->value;
 				$args[$slot] = $closure instanceof lowered_closure

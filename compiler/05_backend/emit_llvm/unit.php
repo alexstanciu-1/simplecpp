@@ -847,7 +847,7 @@ CPP;
 						. "auto* p = __builtin_launder(reinterpret_cast<scpp::string*>(storage)); scpp::string result(static_cast<scpp::string&&>(*p)); p->~string(); return result; })";
 					continue;
 				}
-				if (in_array($arg->kind, ['word_string_callback', 'word_callback', 'string_word_callback', 'mixed_word_callback', 'dynamic_word_callback'], true) || str_starts_with($arg->kind, 'callback_')) {
+				if (in_array($arg->kind, ['word_string_callback', 'word_callback'], true) || str_ends_with($arg->kind, '_word_callback') || str_starts_with($arg->kind, 'callback_')) {
 					$word = $arg->kind === 'word_callback' || str_ends_with($arg->kind, '_word_callback');
 					$scalar_input = $arg->kind === 'word_callback' || $arg->kind === 'word_string_callback';
 					$boxed = str_starts_with($arg->kind, 'callback_box_');

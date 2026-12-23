@@ -286,7 +286,7 @@ trait Lowered_Collection_Algorithms
 			if ($first) $params = array_reverse($params);
 		}
 		$recipe = new cpp_inline_adapter($fn->name(), $params, $output, $body, false,
-			headers: ["scpp/collection_$operation.hpp", ...($callback === null ? $element->condition_headers() : []), ...$output->cpp_headers()]);
+			headers: ["scpp/collection_$operation.hpp", ...$type->cpp_headers(), ...($callback === null ? $element->condition_headers() : []), ...$output->cpp_headers()]);
 		return new lowered_runtime_call($fn->name(), $fn->header, $args, $destination, adapter: new lowered_native_adapter($recipe, callable: $callback));
 	}
 

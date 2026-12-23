@@ -433,7 +433,7 @@ trait Scalar_Cpp_Function
 				$arguments = [];
 				foreach ($step->arguments as $arg) {
 					$value = $this->value($arg->value);
-					if (in_array($arg->kind, ['string_word_callback', 'mixed_word_callback', 'dynamic_word_callback'], true) || (in_array($arg->kind, ['word_string_callback', 'word_callback'], true) && $arg->captures)) {
+					if (str_ends_with($arg->kind, '_word_callback') || (in_array($arg->kind, ['word_string_callback', 'word_callback'], true) && $arg->captures)) {
 						$input = str_ends_with($arg->kind, '_word_callback') ? 'scpp::' . substr($arg->kind, 0, -14) : 'int64_t';
 						$actuals = ['item', ...array_map($this->value(...), $arg->captures)];
 						$arguments[] = "[&]($input item) { return ($value)(" . implode(', ', $actuals) . "); }";
