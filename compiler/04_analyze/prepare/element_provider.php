@@ -96,7 +96,6 @@ final class Element_Provider
 		if ($drop && ($drop->is_private || $drop->is_protected)) return false;
 		foreach ($type->declaration->fields as $field) {
 			$t = $field->type_def();
-			if ($t instanceof native_field_value) return false;
 			if ($t instanceof buffer_type_definition) {
 				if (!self::range($t->element_type)) return false;
 			} elseif ($t instanceof record_type_definition) {

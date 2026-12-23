@@ -165,7 +165,7 @@ final class lowered_layout
 		}
 	}
 
-	/** Physical slot, counter width (zero for ordinary values), inline extent.
+	/** Physical slot, counter width and inline extent. With zero counter width, extent gives the live flag offset or zero.
 	 * @return array<string,array{string,int,int}>|null
 	 */
 	public function buffer_fields(): ?array
@@ -174,7 +174,7 @@ final class lowered_layout
 		$children = [];
 		foreach ($this->fields as $field => $kind) {
 			$slot = $this->buffer_slot($field);
-			$children[$field] = $slot === null ? [$kind, 0, 0]
+			$children[$field] = $slot === null ? [$kind, 0, field_lifetime::guarded($kind) ? type_registry::NATIVE_STORAGE[$kind]['size'] : 0]
 				: [compact_buffer::provider($slot), compact_buffer::wide($slot) ? 64 : 32, compact_buffer::extent($slot)];
 		}
 		return $children;

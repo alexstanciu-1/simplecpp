@@ -155,6 +155,12 @@ Copy a live field according to its own contract. Retain shared and weak
 handles independently, preserve nullable presence, and recurse into supported
 record fields. A buffer field supplies its child layout, inline extent and
 counter width. Inline elements belong to their destination after movement.
+A published native field uses the same range evidence as a standalone
+element. A reserved field carries its existing live flag through composition.
+Only acquire an active child and publish its destination flag after success.
+Relocation transfers that state and vacates the old slot. An inactive field
+requires no default construction or destruction. Preserve the provider's
+aliasing and confinement requirements through every enclosing record.
 Never copy padding as a managed value. Roll back only completed acquisitions
 and preserve the destination on failed staged replacement.
 

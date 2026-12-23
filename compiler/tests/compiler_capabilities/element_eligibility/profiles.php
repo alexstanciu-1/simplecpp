@@ -28,6 +28,12 @@ function exercise$id():void {
     \$slots->erase(0);
     \$slots->compact(0);
     \$slots->reset();
+    \$rows buffer<Input$id,2>;
+    \$rows->construct_next(\$source);
+    \$rows->grow_to(8);
+    \$rows->replace_initialized(0,\$source);
+    \$restored=\$rows->read_initialized(0);
+    \$rows->reset();
 }
 exercise$id();
 PHS;

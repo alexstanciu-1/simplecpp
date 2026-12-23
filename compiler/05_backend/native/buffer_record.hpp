@@ -28,18 +28,28 @@ struct record_field {
         if (extent) return inline_access<Count>(*child, p, extent).drop(retire);
         buffer_drop(*child, *reinterpret_cast<basic_buffer_header<Count>*>(p), retire);
     }
+    // A non-buffer child can have an independent live byte immediately after its payload.
+    bool guarded() const noexcept { return !counter_bits && extent; }
     void copy(unsigned char* dst, const unsigned char* src) const {
+        if (guarded() && !src[extent]) { dst[extent] = 0; return; }
         if (counter_bits == 32) copy_owner<uint32_t>(dst, src);
         else if (counter_bits == 64) copy_owner<uint64_t>(dst, src);
         else if (child->copy) child->copy(child, dst, src, 1);
         else __builtin_memcpy(dst, src, child->width);
+        if (guarded()) dst[extent] = 1;
     }
     void move(unsigned char* dst, unsigned char* src) const noexcept {
+        if (guarded() && !src[extent]) { dst[extent] = 0; return; }
         if (counter_bits == 32) move_owner<uint32_t>(dst, src);
         else if (counter_bits == 64) move_owner<uint64_t>(dst, src);
         else buffer_relocate(*child, dst, src, 1);
+        if (guarded()) { dst[extent] = 1; src[extent] = 0; }
     }
     void drop(unsigned char* p, bool retire, bool assigning) const noexcept {
+        if (guarded()) {
+            if (!p[extent]) return;
+            p[extent] = 0;
+        }
         if (counter_bits == 32) drop_owner<uint32_t>(p, retire || assigning);
         else if (counter_bits == 64) drop_owner<uint64_t>(p, retire || assigning);
         else if (!retire) child->discard(p, 1, assigning);

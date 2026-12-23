@@ -6,7 +6,7 @@ root=$(realpath "$1")
 compiler=${2:-compiler}
 mkdir "$root-build"
 libs=(build/clang/libscpp_{llvm_support,json}.a)
-for module in process filesystem regex fcgi; do
+for module in process filesystem io regex fcgi; do
     archive="build/clang/libscpp_$module.a"
     if [[ -f $archive ]]; then libs+=("$archive"); fi
 done

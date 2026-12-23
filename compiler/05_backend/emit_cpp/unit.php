@@ -366,7 +366,7 @@ final class Scalar_Cpp
 				foreach ($children as $field => [$child, $bits, $extent]) {
 					$member = self::field_name($field);
 					$text .= "    {offsetof($name, $member), &" . self::buffer_layout($child) . ", $bits, $extent},\n";
-					if (!$bits) $begin .= " scpp_ir::end_default(row->$member);";
+					if (!$bits && !$extent) $begin .= " scpp_ir::end_default(row->$member);";
 				}
 				$body = 'nullptr';
 				if ($drop = $this->defined_drops[$name] ?? null) {

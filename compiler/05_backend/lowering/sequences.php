@@ -89,11 +89,17 @@ final class compact_buffer
 				$width = $a = intdiv((int)substr($field, 1), 8);
 			} else {
 				$t = $field->type_def();
-				$slot = $t instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($t->storage())
-					: (Lowered_Declarations::addressable_word($t) ?? Lowered_Declarations::owned_text_storage($t)
-						?? Element_Provider::managed_slot($t) ?? Lowered_Declarations::scalar_storage($t) ?? Lowered_Declarations::sequence_handle($t)?->value
-						?? carrier_storage::direct_name($t) ?? '');
-				[$width, $a] = self::physical_size($t, $slot);
+				if ($t instanceof native_snapshot_value) {
+					$profile = type_registry::NATIVE_STORAGE[$t->name];
+					$a = $profile['alignment'];
+					$width = $profile['size'] + (field_lifetime::guarded($t->name) ? $a : 0);
+				} else {
+					$slot = $t instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($t->storage())
+						: (Lowered_Declarations::addressable_word($t) ?? Lowered_Declarations::owned_text_storage($t)
+							?? Element_Provider::managed_slot($t) ?? Lowered_Declarations::scalar_storage($t) ?? Lowered_Declarations::sequence_handle($t)?->value
+							?? carrier_storage::direct_name($t) ?? '');
+					[$width, $a] = self::physical_size($t, $slot);
+				}
 			}
 			$align = max($align, $a);
 			$bytes = (($bytes + $a - 1) & -$a) + $width;

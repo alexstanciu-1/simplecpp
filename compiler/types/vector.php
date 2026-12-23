@@ -108,6 +108,13 @@ final class buffer_type_definition extends dense_storage_type implements private
 	}
 
 	/** STATIC METHODS */
+	/** Include the guard and tail padding of an inactive-capable native member. */
+	private static function native_field_bound(type_definition $field): int /** uint32 */
+	{
+		$profile = type_registry::NATIVE_STORAGE[$field->name];
+		return ($profile['size'] + (int)!$profile['inert_default'] + 7) & -8;
+	}
+
 	/** Conservatively charge field padding without creating synthetic buffer types. */
 	private static function record_bound(record_type_definition $type): int
 	{
@@ -115,6 +122,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 		foreach ($type->declaration->fields as $field) {
 			$t = $field->type_def();
 			$bytes += match (true) {
+				$t instanceof native_snapshot_value => self::native_field_bound($t),
 				$t instanceof self => $t->storage_bound(),
 				$t instanceof record_type_definition => self::record_bound($t),
 				$t instanceof nullable_record_type_definition => 8 + self::record_bound($t->payload_type),
