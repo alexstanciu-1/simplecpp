@@ -4870,6 +4870,14 @@ final class Preparation
 				$type = $receiver->member_type();
 			}
 			$roles = Collection_Roles::mask($type);
+			if ($operation === collection_cardinality::empty && $receiver instanceof ast_index_expression
+				&& $receiver->receiver instanceof ast_index_expression && self::projectable_path($receiver)
+				&& ($type === type_string::instance() || ($roles & Generic_Capabilities::COLLECTION))) {
+				$this->prepare_projection($receiver);
+				if ($roles & Generic_Capabilities::COLLECTION) $this->collection_call($call, $receiver, 'size', [], $initializing);
+				$call->settle_cardinality(collection_cardinality::projected_empty, type_bool::instance());
+				return;
+			}
 			if ($roles & Generic_Capabilities::COLLECTION) {
 				$this->collection_call($call, $receiver, 'size', [], $initializing);
 				$call->settle_cardinality($operation, $operation === collection_cardinality::empty ? type_bool::instance() : type_registry::integer());
@@ -5706,6 +5714,12 @@ final class Preparation
 			|| ($probe->name === 'at' && Resolved_Value::is_strong_owner($entry->type_def()));
 		if (!$owner && (!$entry->receiver instanceof ast_index_expression
 			|| ($probe->name !== 'has' && !$probe->runtime_binding() instanceof prepared_map_lookup))) return false;
+		return self::projectable_path($entry);
+	}
+
+	/** Every prefix must provide a scoped element slot for a live observation. */
+	private static function projectable_path(ast_index_expression $entry): bool
+	{
 		do {
 			$entry = $entry->receiver;
 			if (!(Collection_Roles::mask($entry->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) return false;

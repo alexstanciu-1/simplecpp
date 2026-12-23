@@ -766,6 +766,8 @@ enum collection_cardinality: int
 {
 	case count = 1;
 	case empty = 2;
+	/** Prepared keyed empty() over a reselectable path. */
+	case projected_empty = 3;
 }
 
 /** A type publishes a result for each cardinality query it admits. */

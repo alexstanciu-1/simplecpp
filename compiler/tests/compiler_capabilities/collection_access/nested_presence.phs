@@ -42,4 +42,21 @@ if (isset($nested[0][count_key($calls)]) || $calls!==1) {return 13;}
 if (!isset($nested[1][count_key($calls)]) || $calls!==2) {return 14;}
 $sets hash<hash<?vector<int>,string>,string> = ["r"=>["a"=>null,"b"=>[2]]];
 if (isset($sets["r"]["a"]) || !isset($sets["r"]["b"])) {return 15;}
+
+function reset_names(hash<hash<string,string>,string> &$rows):string {
+    $rows["r"]=["leaf"=>""];
+    return "leaf";
+}
+function reset_numbers(vector<hash<vector<int>,string>> &$rows):string {
+    $rows[0]=["leaf"=>[]];
+    return "leaf";
+}
+$names hash<hash<string,string>,string> = ["r"=>["leaf"=>"nonempty string held in heap storage"]];
+if (!empty($names["r"][reset_names($names)])) {return 16;}
+$numbers vector<hash<vector<int>,string>> = [["leaf"=>[1]]];
+if (!empty($numbers[0][reset_numbers($numbers)])) {return 17;}
+$matrix vector<vector<string>> = [["0",""]];
+if (empty($matrix[0][0]) || !empty($matrix[0][1])) {return 18;}
+try {echo empty($names["r"][fail_key()]); return 19;}
+catch (Exception $failure) {if ($failure->get_message()!=="key failure") {return 20;}}
 echo "ok";

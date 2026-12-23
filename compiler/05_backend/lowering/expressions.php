@@ -142,6 +142,9 @@ trait Scalar_Expressions
 			$index = $this->locals[spl_object_id($value)];
 			return $index instanceof scalar_place ? $this->function->load($index) : $index;
 		}
+		if ($value instanceof ast_call_expression && $value->cardinality === collection_cardinality::projected_empty) {
+			return $this->projected_entry_observation($value->arguments[0], $value);
+		}
 		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call) {
 			$size = $this->value($value->collection_call);
 			return $value instanceof ast_call_expression && $value->cardinality === collection_cardinality::empty
@@ -189,7 +192,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_isset_expression && ($probe = $value->indexed_entry?->collection_call)) {
 			if ($value->indexed_entry->position_probe || $probe->name === 'at') {
-				return $this->projected_entry_presence($value->indexed_entry);
+				return $this->projected_entry_observation($value->indexed_entry);
 			}
 			if ($probe->receiver_access !== record_access::checked_inline) return $this->value($probe);
 			$out = $this->function->place();

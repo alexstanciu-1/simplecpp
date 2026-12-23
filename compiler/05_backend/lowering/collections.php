@@ -108,31 +108,51 @@ trait Lowered_Collections
 
 	/** A later key can grow or replace any earlier collection. Save each key once and
 	 * reselect the prefix after evaluating it. Missing entries skip all remaining keys. */
-	private function projected_entry_presence(ast_index_expression $entry): string
+	private function projected_probe_slot(ast_index_expression $entry, ?lowered_label $missing): scalar_place
 	{
 		[$source, $path] = $this->collection_path($entry);
+		$optional = $source->member_borrow ? $this->optional_collection_receiver($source) : null;
+		$root = $optional?->payload ?? $this->inline_receiver($source);
+		$saved = [];
+		if ($optional) $this->probe_payload($optional, $missing);
+		foreach ($path as $part) {
+			$saved[] = [$part, $this->hash_key($part->index)];
+			if ($optional) $this->probe_payload($optional, $missing);
+			$slot = $root;
+			foreach ($saved as [$step, $key]) {
+				$slot = $step->position_probe ? $this->provider_slot($slot, $step, $key, $missing)
+					: $this->projected_slot($slot, $step->receiver, $key, 'buffer_list', $missing);
+				if ($step !== $entry && $step->type_def() instanceof nullable_record_type_definition) {
+					$slot = $this->probe_payload($this->optional_record_parts($slot), $missing);
+				}
+			}
+		}
+		return $slot;
+	}
+
+	private function probe_payload(lowered_optional_record $optional, ?lowered_label $missing): scalar_place
+	{
+		if (!$missing) return $this->live_collection($optional);
+		$this->branch_absent($optional->present, $missing);
+		return $optional->payload;
+	}
+
+	/** Missing entries give isset false. Empty requires the checked leaf and its ordinary size. */
+	private function projected_entry_observation(ast_index_expression $entry, ?ast_call_expression $empty = null): string
+	{
 		$this->begin_flow();
 		$out = $this->function->place();
-		$this->function->store($out, 0);
-		$done = $this->label('tested');
-		$this->scoped(function () use ($path, $source, $out, $done, $entry) {
-			$optional = $source->member_borrow ? $this->optional_collection_receiver($source) : null;
-			$root = $optional?->payload ?? $this->inline_receiver($source);
-			$saved = [];
-			if ($optional) $this->branch_absent($optional->present, $done);
-			foreach ($path as $part) {
-				$saved[] = [$part, $this->hash_key($part->index)];
-				if ($optional) $this->branch_absent($optional->present, $done);
-				$slot = $root;
-				foreach ($saved as [$step, $key]) {
-					$slot = $step->position_probe ? $this->provider_slot($slot, $step, $key, $done)
-						: $this->projected_slot($slot, $step->receiver, $key, 'buffer_list', $done);
-					if ($step !== $entry && $step->type_def() instanceof nullable_record_type_definition) {
-						$inner = $this->optional_record_parts($slot);
-						$this->branch_absent($inner->present, $done);
-						$slot = $inner->payload;
-					}
-				}
+		$done = $empty ? null : $this->label('tested');
+		if ($done) $this->function->store($out, 0);
+		$this->scoped(function () use ($out, $done, $entry, $empty) {
+			$slot = $this->projected_probe_slot($entry, $done);
+			if ($empty) {
+				if ($entry->member_borrow) $slot = $this->live_collection($this->optional_record_parts($slot));
+				$size = ($call = $empty->collection_call)
+					? $this->emit_bound_call($call, $this->published_direct_signature($call), null, $slot, null, null, [])
+					: $this->function->define(scalar_opcode::string_size, [$slot]);
+				$this->function->store($out, $this->function->define(scalar_opcode::is_zero, [$size]));
+				return;
 			}
 			$type = $entry->type_def();
 			$presence = match (true) {
@@ -143,7 +163,7 @@ trait Lowered_Collections
 			};
 			$this->function->store($out, $presence);
 		});
-		$this->function->instructions[] = $done;
+		if ($done) $this->function->instructions[] = $done;
 		return $this->function->load($out);
 	}
 

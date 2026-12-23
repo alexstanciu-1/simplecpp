@@ -62,6 +62,11 @@ FAILURES = {
         (PROBE + '$m hash<vector<int>,string> = []; $m["k"][0] ??= unexpected();', '', 'hash_missing_key'),
         ('function lose(vector<hash<int,string>> &$v):int {echo "R"; $v=[]; return 1;} '
          '$v vector<hash<int,string>> = [[]]; $v[0]["k"] ??= lose($v);', 'R', 'sequence_index_out_of_range'),
+        ('function skipped():string {echo "unexpected"; return "x";} '
+         '$m hash<hash<string,string>,string>=[]; echo empty($m["absent"][skipped()]);', '', 'hash_missing_key'),
+        ('function removeAll(hash<hash<string,string>,string> &$m):string {echo "K"; $m->clear(); return "x";} '
+         '$m hash<hash<string,string>,string>=["r"=>["x"=>"long text stored on the heap"]]; '
+         'try {echo empty($m["r"][removeAll($m)]);} finally {echo "F";}', 'KF', 'hash_missing_key'),
     ],
 }
 
@@ -154,7 +159,7 @@ def exercise(client, groups, symbols, sanitized, host_exception):
             out, _, paths = client.build(f'{group}-failure-{index}', code)
             result = SDK['run'](out / 'bin/program', cwd=out / 'bin', status=1)
             assert (result.stdout, result.stderr) == (before, message + '\n'), (group, index, result)
-            if sanitized and not before and index == 0:
+            if sanitized and (group == 'conditional' or (not before and index == 0)):
                 if host_exception and group == 'fixed':
                     # dev002's libc++abi frees std::out_of_range's message through free().
                     program = client.instrument(out, paths, sanitized)
@@ -162,6 +167,10 @@ def exercise(client, groups, symbols, sanitized, host_exception):
                     result = SDK['run'](program, cwd=program.parent, status=1,
                                         env=dict(env, ASAN_OPTIONS=env['ASAN_OPTIONS'] + ':alloc_dealloc_mismatch=0'))
                     assert (result.stdout, result.stderr) == ('', message + '\n'), result
+                elif before:
+                    program = client.instrument(out, paths, sanitized)
+                    result = SDK['run'](program, cwd=program.parent, status=1)
+                    assert (result.stdout, result.stderr) == (before, message + '\n'), result
                 else:
                     client.sanitize(out, paths, sanitized, message, failure=True)
         print(client.name, group, 'checked failures passed', flush=True)
