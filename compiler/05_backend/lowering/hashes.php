@@ -857,6 +857,13 @@ trait Lowered_Hashes
 		});
 	}
 
+	private function set_text_entry(hash_type_definition $type, scalar_place $table, scalar_place|int|string $key, scalar_place $text): void
+	{
+		$this->function->instructions[] = new lowered_runtime_call('set', self::native_storage_type($type)->cpp_headers()[0],
+			[new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
+				new lowered_runtime_argument('string', $text)], null, native_access::method);
+	}
+
 	/** Evaluate the key once in the representation required by lookup. */
 	private function hash_key(ast_expression $e): scalar_place|int|string
 	{
@@ -1052,9 +1059,7 @@ trait Lowered_Hashes
 				return;
 			}
 			if (self::string_hash($s->receiver->type_def())) {
-				$this->function->instructions[] = new lowered_runtime_call('set', self::native_storage_type($s->receiver->type_def())->cpp_headers()[0],
-					[new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
-						new lowered_runtime_argument('string', $this->string_operand($s->value, $s->conversion()))], null, native_access::method);
+				$this->set_text_entry($type, $table, $key, $this->string_operand($s->value, $s->conversion()));
 				return;
 			}
 			$entry_lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();

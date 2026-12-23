@@ -10,7 +10,7 @@ from run import TARGETS
 
 CASES = {
     'callback_table_cursor': '55001550;2122232;57stop2042;6273',
-    'callback_rows': 'leftzrightchanged23;120zchanged;stop20retained value;1first01z0',
+    'callback_rows': 'leftzrightchanged23;120zchanged;stop20retained value;1first01first01z0;120170',
 }
 
 

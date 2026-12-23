@@ -195,7 +195,7 @@ trait Lowered_Collection_Algorithms
 		if (!$output instanceof hash_type_definition || (!$source instanceof hash_type_definition && !($fn->filter && $source instanceof vector_type_definition))
 			|| ($source instanceof hash_type_definition ? $source->key_type : type_int64::instance()) !== $output->key_type) return false;
 		if (self::cursor_row($source) !== null && count($fn->parameters) === 2) {
-			return $fn->filter ? $source === $output : $output->value_type === type_int64::instance();
+			return $fn->filter ? $source === $output : $output->value_type === type_int64::instance() || self::string_hash($output);
 		}
 		// Application word tables use the same cursor as inline record maps. The generated
 		// adapter only has a native return ABI for published specializations.
@@ -211,6 +211,15 @@ trait Lowered_Collection_Algorithms
 			$has_record = true;
 		}
 		return $has_record && count($fn->parameters) === 2;
+	}
+
+	/** @param list<int|string|scalar_place> $arguments */
+	private function mapped_text(scalar_signature $signature, array $arguments): scalar_place
+	{
+		$text = $this->function->place('string');
+		$this->function->instructions[] = new lowered_string_result($text);
+		$this->function->define(scalar_opcode::call, $arguments, $signature, $text);
+		return $this->guard_native_slot($text);
 	}
 
 	/** Snapshot one entry and preserve its key while executing the callback. */
@@ -268,6 +277,11 @@ trait Lowered_Collection_Algorithms
 			$value = $row ? $item : $this->function->load($item);
 			// A filter stores the visited value even if its predicate changes the private parameter.
 			if ($snapshot) $this->function->define(scalar_opcode::collection_assign, [$snapshot, $item]);
+			if (self::string_hash($fn->return_type_def())) {
+				$text = $this->mapped_text($signature, [$value, ...$captures]);
+				$this->set_text_entry($fn->return_type_def(), $out, $key->type === 'string' ? $key : $this->function->load($key), $text);
+				return;
+			}
 			$answer = $this->function->define(scalar_opcode::call, [$snapshot ?? $value, ...$captures], $signature);
 			if ($fn->filter) {
 				$keep = $this->label('keep');

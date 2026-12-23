@@ -440,6 +440,14 @@ trait Lowered_Native_Values
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, $slot, adapter: new lowered_native_adapter($recipe));
 			return;
 		}
+		if (self::string_hash($target) && $source instanceof ast_call_expression
+			&& ($fn = $source->runtime_binding()) instanceof collection_transform_function && self::uses_lowered_hash_cursor($fn)) {
+			$built = $this->opaque_slot($target);
+			$this->begin_flow();
+			$this->scoped(fn() => $this->transform_hash_entries($source, $fn, $built));
+			$this->function->define(scalar_opcode::collection_move_replace, [$slot, $built]);
+			return;
+		}
 		if (self::native_hash_literal($target, $source)) {
 			$this->write_native_hash_literal($slot, $target, $source);
 			return;

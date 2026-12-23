@@ -739,8 +739,26 @@ trait Lowered_Sequences
 		if (!$site instanceof ast_call_expression || !($fn = $site->runtime_binding()) instanceof collection_transform_function || $fn->filter) return null;
 		$type = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
 		if (!$type instanceof vector_type_definition) return null;
-		if (vector_storage_kind::of($type->element_type) === vector_storage_kind::strings) return $type;
+		if (vector_storage_kind::of($type->element_type) === vector_storage_kind::strings || self::application_callback_row($type)) return $type;
 		return $type->element_type instanceof record_type_definition && $site->type_def() === type_vector_string::instance() ? $type : null;
+	}
+
+	private static function application_callback_row(vector_type_definition $type): bool
+	{
+		if (!$type instanceof application_collection_type) return false;
+		$element = $type->element_type;
+		$slot = self::sequence_collection_element($element);
+		if ($slot === null) return false;
+		$input = Lowered_Declarations::native_vector_storage($element) ?? self::native_integer_hash($element)?->value;
+		return $input === $slot || (self::string_hash($element) && Lowered_Callables::capture_row($slot));
+	}
+
+	private function callback_row_copy(type_definition $element, scalar_place $slot): scalar_place
+	{
+		if (self::string_hash($element)) return $this->opaque_slot($element, $slot);
+		$copy = $this->function->place($slot->type);
+		$this->function->define($element instanceof vector_type_definition ? scalar_opcode::vector_copy : scalar_opcode::hash_copy, [$copy, $slot]);
+		return $this->guard_native_slot($copy);
 	}
 
 	/** Visit a live vector in order, copying each managed row before invoking the callback. */
@@ -763,20 +781,28 @@ trait Lowered_Sequences
 			$this->function->instructions[] = $check;
 			$this->scoped(fn() => $this->function->instructions[] = new lowered_branch('slt', $index, $this->function->define(scalar_opcode::sequence_size, [$source]), $body, $done));
 			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($source, $signature, $captures, $type, $index, $result) {
+			$this->scoped(function () use ($source, $signature, $captures, $type, $index, $result, $site) {
 				$item = $this->function->temporary_place($this->sequence_type($type));
 				$this->sequence_op(sequence_action::select, $type, $source, $item, $index);
-				$input = $type->element_type instanceof vector_type_definition ? $this->string_vector_slot($item) : $this->function->load($item);
+				$input = $type->element_type instanceof record_type_definition ? $this->function->load($item) : $this->callback_row_copy($type->element_type, $item);
+				if ($site->runtime_binding()->filter) {
+					$private = $this->callback_row_copy($type->element_type, $input);
+					$answer = $this->function->define(scalar_opcode::call, [$private, ...$captures], $signature);
+					$keep = $this->label('keep');
+					$next = $this->label('next');
+					$this->function->instructions[] = new lowered_branch('ne', $answer, 0, $keep, $next);
+					$this->function->instructions[] = $keep;
+					$this->sequence_op(sequence_action::append, $type, $result, $input);
+					$this->jump($next);
+					$this->function->instructions[] = $next;
+					return;
+				}
 				if ($result->type === 'vector') {
 					$value = $this->function->define(scalar_opcode::call, [$input, ...$captures], $signature);
 					$this->function->define(scalar_opcode::vector_append, [$result, $value]);
 					return;
 				}
-				$text = $this->function->place('string');
-				$this->function->instructions[] = new lowered_string_result($text);
-				$this->function->define(scalar_opcode::call, [$input, ...$captures], $signature, $text);
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
-				++$this->next_guard;
+				$text = $this->mapped_text($signature, [$input, ...$captures]);
 				$this->function->define(scalar_opcode::vector_append, [$result, $text]);
 			});
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
@@ -825,6 +851,10 @@ trait Lowered_Sequences
 			return;
 		}
 		if ($fn->parameters[0] !== $type || count($fn->parameters) !== 2) Scalar_Lowering::unsupported($site);
+		if (self::application_callback_row($type)) {
+			$this->map_vector_entries($site, $type, $result);
+			return;
+		}
 		[$source, $signature, $captures] = $this->record_transform_operands($site, 0);
 		$limit = $this->function->define(scalar_opcode::sequence_size, [$source]);
 		$start = $this->label('filter_first');
