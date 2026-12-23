@@ -168,3 +168,18 @@ Resolved the duplicate-key discrepancy using the production evaluation and
 failure contract. Republish the opt-in SDK to include insert_initial. The
 provider now has 23 shared exported methods and three shared private helpers,
 with zero concrete provider methods. See [runtime replay](runtime_g4_fixture_runtime.md).
+
+### Executable builtin coverage
+
+At `f0c5cc57d`, the installed profiles emitted 253 of 310 independent
+builtin probes. Both profiles reject 57 cases. The native reference emitted
+134, with another 43 blocked at preparation and 76 at lowering. No native
+success was lost. The [grouped runtime check](../../../compiler/tests/compiler_capabilities/standard_collections/builtin_runtime.py)
+executes the 253 installed cases in four programs per pairing. All four
+pairings passed release, ASan and UBSan on dev002. The oracles check size,
+presence, membership, emptiness and transform counts. Separate mutation
+and traversal checks verify contents, effects and ordering.
+
+The SDK replay after typed literal validation passed all 137 applications
+in each of six configurations. All 47 boundary probes agree across both
+profiles, including the two expected preparation failures.
