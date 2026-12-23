@@ -219,6 +219,12 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return 'scpp::' . $this->name;
 	}
 
+	/** Only published scalar integers whose full domain fits the canonical payload can be boxed. */
+	public static function integer_input(type_definition $source): bool
+	{
+		return $source->integer_fits_int64() && type_registry::is_numeric_scalar($source);
+	}
+
 	abstract public function accepts_scalar(type_definition $source): bool;
 	abstract public function admits_extraction(type_definition $target, conversion_context $context): bool;
 	abstract public function box_cpp(ast_expression $syntax, string $value): string;

@@ -323,17 +323,8 @@ trait Scalar_Expressions
 				&& Lowered_Declarations::scalar_storage($value->operand->type_def()) !== null) {
 				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 			}
-			if ($value->type_def() === type_bool::instance() && self::box_kind($value->operand->type_def()) !== null && $value->conversion() === value_conversion::unbox_explicit) {
-				$out = $this->function->place();
-				$this->scoped(function () use ($value, $out) {
-					$type = $value->operand->type_def();
-					$read = type_bool::instance()->lower_cpp_conversion($value->conversion(), 'input', source_type: $type);
-					$recipe = new cpp_inline_adapter('boxed_to_bool', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
-						type_bool::instance(), "return $read;", false, headers: $type->cpp_headers());
-					$slot = $this->box_operand($value->operand);
-					$this->numeric_recipe($recipe, [new lowered_runtime_argument($slot->type, $slot)], $out);
-				});
-				return $this->function->load($out);
+			if ($value->type_def() === type_bool::instance() && $value->conversion() === value_conversion::unbox_explicit) {
+				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 			}
 			if (in_array($value->conversion() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true))
 				return $this->from_string($value->type_def(), $value->operand, $value->conversion());

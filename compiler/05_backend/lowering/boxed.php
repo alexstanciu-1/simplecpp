@@ -95,7 +95,7 @@ trait Lowered_Boxes
 			if (!$dest instanceof scalar_place) Scalar_Lowering::unsupported($s);
 			$out = $this->locals[spl_object_id($s->value)];
 			if ($s->conversion === value_conversion::identity && $dest->type === $out->type) $this->function->define(scalar_opcode::box_assign, [$dest, $out]);
-			elseif ($dest->type === 'i64' && $s->conversion !== value_conversion::identity) $this->unbox_integer($dest, $type, $out, $s->conversion);
+			elseif ($dest->type === 'i64' && $s->conversion !== value_conversion::identity) $this->unbox_word($dest, $s->destination->type_def(), $type, $out, $s->conversion);
 			else Scalar_Lowering::unsupported($s);
 		}
 		$this->scoped(fn() => $this->block_statements($s->body));
@@ -194,9 +194,9 @@ trait Lowered_Boxes
 		$extract = self::opaque_falseable($source->type_def()) && self::native_extract($local->type_def(), $source, $local->initialization());
 		if (($local->initialization() & value_conversion::EXTRACT)
 			&& in_array($read = carrier_storage::of($source->type_def()), [carrier_storage::split, carrier_storage::result_integer], true)) {
-			$op = match ($source->value_type()) {
-				type_int64::instance() => scalar_opcode::box_integer, type_bool::instance() => scalar_opcode::box_boolean,
-				type_float64::instance() => scalar_opcode::box_floating, default => Scalar_Lowering::unsupported($source)
+			$op = match ($source->value_type()->scalar_kind()) {
+				value_kind::integer => scalar_opcode::box_integer, value_kind::boolean => scalar_opcode::box_boolean,
+				value_kind::floating => scalar_opcode::box_floating, default => Scalar_Lowering::unsupported($source)
 			};
 			$this->function->define($op, [$slot, $this->payload_word($source, $read)]);
 		} elseif ($binding !== null || $extract) $this->function->define(scalar_opcode::box_null, [$slot]);
@@ -223,7 +223,7 @@ trait Lowered_Boxes
 		elseif ($source->type_def() === type_float64::instance()) $this->function->define(scalar_opcode::box_floating, [$slot, $this->float_operand($source)]);
 		elseif ($source->type_def() === type_bool::instance()) $this->function->define(scalar_opcode::box_boolean, [$slot, $this->value($source)]);
 		elseif ($source->type_def() === type_string::instance()) $this->function->define(scalar_opcode::box_string, [$slot, $this->string_operand($source)]);
-		elseif (in_array($source->type_def(), [type_int64::instance(), type_uint8::instance()], true)) $this->function->define(scalar_opcode::box_integer, [$slot, $this->value($source)]);
+		elseif (boxed_type_definition::integer_input($source->type_def())) $this->function->define(scalar_opcode::box_integer, [$slot, $this->value($source)]);
 		else Scalar_Lowering::unsupported($source);
 	}
 
@@ -430,7 +430,7 @@ trait Lowered_Boxes
 			$slot = $this->reference($statement->receiver);
 			$target = $statement->receiver->type_def();
 			$input = $statement->value->type_def();
-			if (in_array($input, [type_int64::instance(), type_uint8::instance()], true)) {
+			if (boxed_type_definition::integer_input($input)) {
 				// Complete the RHS before evaluating and validating the key as one argument.
 				$value = $this->value($statement->value);
 				$key = $this->hash_key($statement->index);
@@ -704,7 +704,7 @@ trait Lowered_Boxes
 			++$this->next_guard;
 			if ($container) {
 				foreach ($operand->elements as $i => $element) {
-					if ($element->type_def() === type_int64::instance()) $this->function->define(scalar_opcode::box_append, [$slot, $this->value($element)]);
+					if (boxed_type_definition::integer_input($element->type_def())) $this->function->define(scalar_opcode::box_append, [$slot, $this->value($element)]);
 					else $this->scoped(fn() => $this->append_boxed_item($slot, $kind, $operand, $i));
 				}
 			} else $this->function->instructions[] = $this->runtime_call($binding, $operand, $slot);
@@ -806,19 +806,13 @@ trait Lowered_Boxes
 		return $this->function->load($out);
 	}
 
-	/** Use the conversion context chosen by preparation for an integer destination. */
-	private function write_boxed_integer(scalar_place $destination, ast_expression $source, int $conversion): void
+	/** Use the exact destination and context selected by preparation, including range checks. */
+	private function unbox_word(scalar_place $destination, type_definition $target, type_definition $type, scalar_place $box, int $conversion): void
 	{
-		$this->unbox_integer($destination, $source->type_def(), $this->box_operand($source), $conversion);
-	}
-
-	private function unbox_integer(scalar_place $destination, type_definition $type, scalar_place $box, int $conversion): void
-	{
-		$target = type_int64::instance();
 		$expression = $target->lower_cpp_conversion($conversion, 'input', source_type: $type);
-		$recipe = new cpp_inline_adapter('unbox_integer', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+		$recipe = new cpp_inline_adapter('unbox_word', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
 			$target, "return $expression;", false);
-		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination);
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination, $target->scalar_kind() === value_kind::floating);
 	}
 
 	/** Extract an integer from the selected boxed operand. */

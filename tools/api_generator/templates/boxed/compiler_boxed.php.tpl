@@ -36,7 +36,7 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 
 @export_factory@@scalar_crossing@	public function accepts_scalar(type_definition $source): bool
 	{
-		return match ($source->name) { @sources@ => true, default => false };
+		return self::integer_input($source) || match ($source->name) { @sources@ => true, default => false };
 	}
 
 	public function admits_extraction(type_definition $target, conversion_context $context): bool
@@ -49,6 +49,11 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 	public function box_cpp(ast_expression $syntax, string $value): string
 	{
 		$source = $syntax->value_type();
+		if (self::integer_input($source)) {
+			$integer = type_registry::integer();
+			$conversion = $source === $integer ? value_conversion::identity : value_conversion::integer_widen;
+			return 'scpp::@name@::from_integer(' . $integer->lower_cpp_exact_argument($syntax, $conversion, $value) . ')';
+		}
 		return match ($source->name) {
 @factories@			default => throw new \LogicException('Unprepared boxing operation'),
 		};

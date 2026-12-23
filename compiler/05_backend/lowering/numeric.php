@@ -43,22 +43,10 @@ trait Lowered_Numeric
 			$this->write_carrier_conversion($out, $target, $source, $conversion);
 			return $this->function->load($out);
 		}
-		if ($target === type_int64::instance() && in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true)
-			&& self::box_kind($source->type_def()) !== null) {
-			$out = $this->function->place();
-			$this->scoped(fn() => $this->write_boxed_integer($out, $source, $conversion));
-			return $this->function->load($out);
-		}
-		if ($target === type_float64::instance() && ($input = $source->type_def()) instanceof boxed_type_definition
+		if (($input = $source->type_def()) instanceof boxed_type_definition
 			&& in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment, value_conversion::unbox_explicit], true)) {
 			$out = $this->function->place();
-			$this->scoped(function () use ($source, $input, $target, $conversion, $out) {
-				$value = $this->box_operand($source);
-				$body = $target->lower_cpp_conversion($conversion, 'input', source_type: $input);
-				$recipe = new cpp_inline_adapter('unbox_float', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)],
-					$target, "return $body;", false);
-				$this->numeric_recipe($recipe, [new lowered_runtime_argument($value->type, $value)], $out, true);
-			});
+			$this->scoped(fn() => $this->unbox_word($out, $target, $input, $this->box_operand($source), $conversion));
 			return $this->function->load($out);
 		}
 		$input = $source->type_def();

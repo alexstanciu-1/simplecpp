@@ -736,10 +736,9 @@ final class Scalar_Function_Lowering
 						[new lowered_runtime_argument($type->name, $this->box_operand($source))], null, adapter: new lowered_native_adapter($recipe));
 				});
 				$this->initialize($statement, 0);
-			} elseif ($statement instanceof ast_local_declaration && $statement->type_def() === type_int64::instance() && $statement->initialization() === value_conversion::unbox_typed) {
-				$output = $this->function->place();
-				$this->scoped(fn() => $this->write_boxed_integer($output, $statement->initializer, $statement->initialization()));
-				$this->initialize($statement, $this->function->load($output));
+			} elseif ($statement instanceof ast_local_declaration && $statement->initialization() === value_conversion::unbox_typed
+				&& Lowered_Declarations::scalar_storage($statement->type_def()) === 'i64') {
+				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_float64::instance()
 				&& (in_array($statement->initialization(), [value_conversion::identity, value_conversion::numeric_floating, value_conversion::unbox_typed], true)
 					|| ($statement->initialization() & value_conversion::EXTRACT))) {

@@ -172,16 +172,13 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
         $access = compilerAccessInterfaces($provider, runtimeKind: true, familyContracts: listValue($provider->family_access_contracts->$name ?? []));
         $cases[] = "\t\t\t'$name' => type_$name::instance(),";
         $header = providerHeader($runtime['submodules'], typeExport($runtime['submodules'], $name)['provider']);
-        $input = $plan['kinds'] + ['uint8' => 'integer'];
+        $input = array_diff($plan['kinds'], ['integer']);
         $factories = '';
         foreach ($input as $source => $tag) {
             if ($tag === 'null') {
                 $factory = "'((void)(' . \$value . '), scpp::$name{})'";
             } else {
-                // The integer factory takes canonical int64, including when boxing a byte.
-                $argument = $tag === 'integer' && $source !== 'int64'
-                    ? 'type_registry::integer()->lower_cpp_exact_argument($syntax, value_conversion::integer_widen, $value)'
-                    : '$source->lower_cpp_exact_argument($syntax, value_conversion::identity, $value)';
+                $argument = '$source->lower_cpp_exact_argument($syntax, value_conversion::identity, $value)';
                 $factory = "'scpp::$name::from_$tag(' . $argument . ')'";
             }
             $factories .= "\t\t\t'$source' => $factory,\n";
