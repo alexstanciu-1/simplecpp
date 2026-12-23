@@ -1,0 +1,46 @@
+// Reorder the record and method binders through multi-buffer storage.
+function fill_pair<A,B>(buffer<A> &$left, buffer<B> &$right, A $a, B $b): void {
+    $left->grow_to(1);
+    $left->construct_next($a);
+    $right->grow_to(1);
+    $right->construct_next($b);
+    $left->grow_to(17);
+    $right->grow_to(23);
+    $left->construct_next($left->read_initialized(0));
+    $right->construct_next($right->read_initialized(0));
+    $left->replace_initialized(0, $left->read_initialized(1));
+    $right->replace_initialized(0, $right->read_initialized(1));
+    $left->erase(0);
+    $right->truncate(1);
+}
+data struct Store<T> {
+    public buffer<T> $items;
+    public function relay<U>(buffer<U> &$other, T $first, U $second): void {
+        fill_pair<U,T>($other, $this->items, $second, $first);
+    }
+}
+$m mixed = ["m" => 5];
+$d dynamic = ["d" => 6];
+$owned Store<mixed>;
+$shared buffer<dynamic>;
+$owned->relay<dynamic>($shared, $m, $d);
+$first = $owned->items->read_initialized(0);
+$second = $shared->read_initialized(0);
+$first["m"] = 20;
+$second["d"] = 30;
+$kept = $owned->items->read_initialized(0);
+$seen = $shared->read_initialized(0);
+$owned->items->reset();
+$shared->clear();
+if ((int)$kept["m"] !== 5 || (int)$first["m"] !== 20 || (int)$m["m"] !== 5) { return 1; }
+if ((int)$seen["d"] !== 30 || (int)$d["d"] !== 30) { return 2; }
+$reverse Store<dynamic>;
+$other buffer<mixed>;
+$reverse->relay<mixed>($other, $d, $m);
+$test = $reverse->items->read_initialized(0);
+$copy = $other->read_initialized(0);
+$test["d"] = 7;
+$copy["m"] = 8;
+if ((int)$seen["d"] !== 7 || (int)$m["m"] !== 5) { return 3; }
+echo "buffers";
+return 0;
