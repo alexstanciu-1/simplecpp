@@ -147,6 +147,25 @@ bootstrap diagnostics may depend on the completed runtime archive.
 
 Existing shared descriptor-based generic exports remain supported. Generic exports requiring monomorphization and other currently unsupported generic forms may remain at the design and experiment stage throughout v0.2. Preserve the two generic publication strategies above for broader support.
 
+## Installed LLVM application and library builds
+
+The v0.2 IR-only qualification target consumes a prebuilt SDK and declared
+native artifacts. Application and Simple C++ library builds, including cold
+qualification and incremental recovery, must not preprocess or compile C++
+sources, generate C++ adapter units or depend on the full C++ application
+emitter. Clang may compile LLVM IR and drive the native linker. The SDK
+publisher owns native compilation, layout probes and C++ evaluation-order
+qualification. A consumer validates target, ABI, artifact identities and
+link inputs before reuse. An unsupported binding must be reported without
+selecting another provider or backend.
+
+Use prepared encoding and decoding decisions independently. Keep record
+layout, field paths and construction policy with the defining program.
+An opaque native cursor or encoder borrowed for a synchronous visit must
+not escape. Preserve ordered effects, validation before root publication,
+rollback of unpublished storage and final owner release. The qualification
+target does not change ordinary backend selection or source permissions.
+
 ## Shared collection record profile
 
 An individual exported generic data struct may publish synchronous public
