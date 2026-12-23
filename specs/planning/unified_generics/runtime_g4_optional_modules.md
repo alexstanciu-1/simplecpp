@@ -465,6 +465,18 @@ installed binaries. The full three-flavor replay passed with client flags
 set to `-O0` for diagnosis. The default test continues to include the full
 fixture and uses `-O1`.
 
+The final extra `-O1` replay passed 11 of the 12 combinations of PHP,
+C++ and JS syntax with the four installed pairings, including instrumented
+clients. The PHP-flavor fixture produced a single LLVM unit of about 34 MB
+with 2,960 landing pads and 5,233 invokes for the C++ publisher. Its Clang
+compilation and instrumented recompilation took over half an hour together.
+The LLVM publisher emitted different helper bodies, so the first object
+could not stand in for the second. The coordinator stopped the final
+LLVM-publisher/LLVM-consumer PHP build to stay inside the eight-hour
+window. Treat that one optimized result as unverified. Run the default
+`regex_matrix.py` command without `--matrix-only` for full qualification.
+Investigate this compilation cost separately from execution performance.
+
 ### Reproduction
 
 Start from the ten-switch build above and set both `SCPP_ENABLE_WEBVIEW`

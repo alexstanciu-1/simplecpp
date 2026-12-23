@@ -129,6 +129,49 @@ The three isolated provider export checks passed in 3.46 seconds for hash,
 Application performance, allocator spacing and the G4.H hash comparison
 remain separate from correctness qualification.
 
+### Change size and integration
+
+The implementation through `c6eeaad5b` compared with `08af731cd` touched
+405 files. In a zero-context Git diff without rename detection, pair a
+removed line and an inserted line in each hunk as one changed line.
+Unmatched lines count as additions or removals. The documentation row
+ends before this final report. Moved code can count in both directions.
+
+| Area | Files | Added | Changed | Removed |
+| --- | ---: | ---: | ---: | ---: |
+| Compiler and PHS mirror | 131 | 3,981 | 785 | 942 |
+| Tests | 162 | 9,743 | 395 | 225 |
+| Runtime and SDK | 71 | 4,051 | 123 | 2,064 |
+| Build and generator | 12 | 159 | 25 | 93 |
+| Samples | 17 | 9 | 47 | 0 |
+| Documentation | 12 | 1,670 | 0 | 0 |
+
+Two examples show which decisions belong to each stage. Preparation
+guards overload selection with the exact canonical argument in
+[`Collection_IO::select`](../../../compiler/04_analyze/prepare/collection_io.php).
+
+```php
+$binding = $group->by_arity[$arity][$native::class] ?? null;
+if ($binding === null || $binding->parameters[$group->argument_index] !== $native) return null;
+```
+
+The [lowering branch](../../../compiler/05_backend/lowering/collections.php)
+accepts a presence word or place. Missing and live paths are shared
+across entry types.
+
+```php
+if ($present instanceof scalar_place) $present = $this->function->load($present);
+$this->function->instructions[] = new lowered_branch('eq', $present, 0, $done, $live);
+```
+
+The coordinator owned application identity, link and guard behavior,
+cross-provider verification and integration. Separate worktrees covered
+module publication, storage and suspension, and differential tests with
+targeted repairs. Independent testing exposed cases that emission alone
+missed, including duplicate-key effects, reference returns and leaked
+temporary owners. Parallel work helped overlap independent build and
+review queues. There is no serial control run for a speedup estimate.
+
 ## Baselines and initial gaps
 
 * The initial 77 direct distinct signatures include 8 already mapped signatures,
