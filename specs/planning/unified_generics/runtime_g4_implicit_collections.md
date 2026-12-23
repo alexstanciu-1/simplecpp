@@ -17,3 +17,7 @@ The gate includes the two pack fixtures, JS and C++ temporary split results, Pyt
 On dev002 the baseline passed 8/11 production C++, 11/11 production LLVM and 44/44 installed pairings. C++, JS and PHP nested writes failed to compile in production C++. After `$rows = vector_filled(3,explode(",","a,b,c"));`, the write `$rows[1][1] = "x";` attempted to pass a native row vector to a sequence-only slot helper.
 
 Two related probes outside the execution gate still differ at baseline. Direct traversal of `vector_filled(3,explode(",","a,b"))` and `array_map(fn($items):int => count($items), $rows)` fail production lowering and pass installed SDK emission. These observations concern emission only.
+
+## Verification
+
+The production C++ emitter now uses the native wrapper's existing checked slot accessor for a native slot selection. The generated PHP-flavor example binds a reference to the checked row. The original source vector and sibling rows keep their values. The SDK and LLVM paths are unchanged. Replaying all cases on dev002 passed 11/11 for each emitter in production and for each of the four installed provider and emitter pairs, 66/66 overall. The existing `census.py --match '^str\.split$'` case also passed in all six configurations.

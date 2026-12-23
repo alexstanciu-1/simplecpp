@@ -112,6 +112,10 @@ trait Cpp_Sequences
 			};
 			return "    {$s->destination->name} = $value;\n";
 		}
+		if ($s->action === sequence_action::select && vector_storage_kind::tryFrom($s->container->type)?->native_slot()) {
+			$binding = $s->item === null ? '(void)' : "auto& {$s->item->name} = ";
+			return "    $binding{$s->container->name}.checked_slot({$this->value($s->index)});\n";
+		}
 		if ($s->action === sequence_action::reserve) return "    {$s->container->name}.checked_reserve({$this->value($s->index)});\n";
 		if ($s->action === sequence_action::clear) return "    {$s->container->name}.clear();\n";
 		if (($this->layouts[$s->element] ?? null)?->stored_value !== null
