@@ -1,0 +1,33 @@
+data class ParentRow { public int $id; }
+data class ChildRow extends ParentRow { public string $name; }
+data struct Pair { public ChildRow $left; public ChildRow $right; }
+data class Link { public ?Link $next; }
+data struct Fields { public ?bool $b; public ?float $f; public ?int $n; public ?string $s; }
+data struct Row { public int $id; public string $name; }
+function row_once(int &$calls): Row {
+    ++$calls;
+    $row Row = {id: 42, name: "hotel"};
+    return $row;
+}
+$child ChildRow = {id: 23, name: "shared"};
+$pair Pair = {left: $child, right: $child};
+$paths string = json_encode($pair);
+if ($paths !== '{"left":{"id":23,"name":"shared"},"right":{"id":23,"name":"shared"}}') { return 1; }
+$node Link = {next: null};
+$node->next = $node;
+$cycle string = "unchanged";
+take($cycle, $error, $ok) = json_encode($node);
+var_dump($node);
+$node->next = null;
+if ($ok || !$error || $cycle !== "unchanged") { return 2; }
+$values Fields = {b: false, f: 1.75, n: null, s: ""};
+$wire string = json_encode($values);
+if ($wire !== '{"b":false,"f":1.75,"n":null,"s":""}') { return 3; }
+$calls int = 0;
+$boxed = (mixed)row_once($calls);
+$other = (dynamic)row_once($calls);
+$encoded string = json_encode(row_once($calls));
+if ($calls !== 3 || $encoded !== '{"id":42,"name":"hotel"}') { return 4; }
+var_dump($boxed);
+var_dump($other);
+var_dump(json_encode($pair));
