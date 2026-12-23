@@ -102,11 +102,14 @@ foreach ($suite as $id=>$row) {
 		$shared = [];
 		foreach ($units as $unit) $shared += $unit->algorithms;
 		$concrete = 0;
-		$routes = [];
+		$routes = $origins = [];
 		foreach ($program->files as $file) {
 			foreach ($file->generic_methods() as $method) if (!$method->shared_body) $routes[] = $method;
 			foreach ($file->functions() as $family) if ($family->is_generic_template()) {
-				foreach ($file->generic_implementations($family) as $implementation) if (!$implementation->shared_body) $routes[] = $implementation;
+				foreach ($file->generic_implementations($family) as $implementation) if (!$implementation->shared_body) {
+					$routes[] = $implementation;
+					$origins[spl_object_id($implementation)] = $family;
+				}
 			}
 		}
 		$concrete = count($routes);
@@ -146,7 +149,17 @@ foreach ($suite as $id=>$row) {
 					}
 					if (array_any($route->generic_arguments, scpp\compiler\Collection_Roles::mask(...)))
 						$reason = 'collection as value';
-					$reasons[] = $reason;
+					$owner = $origins[spl_object_id($route)] ?? $route->generic_method_origin?->shared_body ?? $route->generic_origin?->shared_body;
+					$summary = $owner?->generic_summary;
+					$stage = match (true) {
+						!$owner => 'unresolved',
+						!$summary => 'no summary',
+						(bool)$summary->edges => 'forwarding',
+						default => 'physical',
+					};
+					if (!$owner || ($reason === 'collection as value' && $stage === 'physical' && !$summary->record))
+						$unexpected[] = "$id unexpected $stage fallback";
+					$reasons[] = $reason === 'unexplained' ? $reason : "$reason/$stage";
 				}
 				$evidence[] = implode('|', $reasons);
 				if ($status === 'specialized' && $reasons && !in_array('unexplained', $reasons, true)) {
