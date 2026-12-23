@@ -34,7 +34,7 @@ These are release targets. The current checkout still requires explicit SDK and 
 
 ## Release baseline
 
-[Release baseline and R01/R02 audit](release_baseline.md) at `7bfc8bc99` — the clean default passed 965/986 initially. With all modules, 1,010/1,056 passed initially. Scoped reruns leave 27 inherited and 15 new failures in the wide profile. See the [failure inventory](baseline_failures.tsv). Review fixes before switching defaults.
+[S1–S8 stabilization](stabilization_results.md) at `18f542af8` passed 986/986 default and 1,056/1,056 with all modules on dev002. All names in the [original failure inventory](baseline_failures.tsv) passed. Keep the [original baseline and R01/R02 audit](release_baseline.md) for comparison. Review frontend packaging, module exclusions and integration before switching defaults.
 
 At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) supersedes the earlier 127/148 checkpoint. All 148 projects matched across six configurations, including the 21 previously blocked lifetime cases. The new collection SDK is still opt-in. The [distribution boundary](../unified_generics/runtime_surface_g4.md#distribution-boundary-for-the-retained-frontend) and default-suite failures remain open.
 

@@ -12,8 +12,8 @@ Use this file as the release index. Link detailed investigations and measurement
 - [x] The same report records 580 instrumented service-free clients and 12 service configurations. Of the 580 clients, 112 required the scoped libc++abi allocator mismatch workaround on 392 invocations. Retain the qualification caveat when reporting these results.
 - [x] [Release baseline](release_baseline.md) at `7bfc8bc99`. Default 965/986 and all modules 1,010/1,056 on first pass. Fresh G4G all-module comparison 1,026/1,056. All [46 initial failures](baseline_failures.tsv) classified, including 27 inherited after isolation.
 - [x] Verify local and live integration refs. `209da5043` is 452 commits behind the candidate with no unique integration commits. Recheck before publication.
-- [ ] Correct the 14 LLVM support link failures and one hash relocation assertion. Repeat both profiles without diagnostic modifications.
-- [ ] Resolve the 27 inherited failures and qualify header isolation and mysqli repeatability. Keep original results alongside reruns.
+- [x] [S1–S8 at 18f542af8](stabilization_results.md) corrected 14 LLVM support link failures and the hash relocation assertion. Clean default 986/986 and all modules 1,056/1,056.
+- [x] [Inherited and environmental failures](stabilization_results.md#changes-by-cause) resolved in both tested profiles, including header isolation and mysqli repeatability. All 46 original wide failures passed by name.
 
 ## Before the default switches
 
