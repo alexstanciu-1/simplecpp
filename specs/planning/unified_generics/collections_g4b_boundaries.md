@@ -222,7 +222,10 @@ both kinds. No native guard was relaxed.
 The expanded dev002 build at `8e7b4dc9f` plus the joined worker changes
 emitted 41/47 cases in both profiles. The two installed publications agreed
 byte for byte. Wrong pack element and a non-isolated string segment fail
-during preparation on both sides. The four R reference cases remain open.
+during preparation on both sides. Four R reference cases remained open then.
+The later standard collection binding covers those four cases. The final
+47-probe comparison agrees across profiles, with 45 emitted and the two
+expected rejections. Ordinary record permissions remain unchanged.
 The 11 G cases now emit on each profile, including a generator-local list,
 return after suspension and use of the captured collection from an ordinary
 expression. Generator-owned snapshots can allocate additional storage.

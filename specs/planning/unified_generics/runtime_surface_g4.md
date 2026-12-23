@@ -18,16 +18,62 @@ sanitizers and independent applications that exercise a single helper.
 Keep the existing preparation and lowering architecture. Record any new
 source or architectural decision separately and continue other work.
 
-| Stage | Responsibility | First evidence |
+| Stage | Responsibility | Integrated status |
 | --- | --- | --- |
 | G4A | Resolve runtime declarations against the canonical applied arguments | All 9 typed query and 2 keyed join overloads reached both emitters and passed on 4 SDK pairings |
-| G4B | Compiler-created values, carrier lifetime, packs and suspension | Nullable records, published result protocols, presence and class receivers exercised |
-| G4C | Pin and activate optional module subsets | Filesystem and process leaves through ordinary dependency selection |
-| G4D | Replace native boundaries with shared projections | Query, map join and filesystem scan use compact fields |
-| G4E | Independent application coverage across preparation, emit and links | Isolated PHP corpus, production references and cross-backend checks |
-| G4F | Integrated qualification and switch decision | Pending |
+| G4B | Compiler-created values, carrier lifetime, packs and suspension | 47 boundary probes agree, including two intentional preparation failures |
+| G4C | Pin and activate optional module subsets | Twelve enabled modules, partial profiles, removal and recovery |
+| G4D | Replace native boundaries with shared projections | Query, map join, filesystem, process, callback and regex projections exercised |
+| G4E | Independent application coverage across preparation, emit and links | 137 standalone clients and 21 compatibility programs passed in six configurations |
+| G4F | Integrated qualification and switch decision | Keep opt-in. 127 of 148 projects run across both providers. 21 remain blocked by Element |
 
-## Baselines and active gaps
+## Switch review
+
+The final [fixture replay](runtime_g4_fixture_runtime.md#full-inventory) joins
+emission and execution by project name and release pins. Of 127 common
+projects, 61 actually use a typed vector or hash. The rest are controls.
+Across projects each production consumer exposed 118 vector and 109 hash
+type objects. Each SDK combination exposed the same 227 as applied records
+and zero native collection identities in the inspected source surface.
+The scanner examined 27,120 production and 29,112 installed AST type facts
+per configuration. These counts describe the selected source trees. They
+cannot establish that every runtime helper is independent of native code.
+
+The main switch decisions, in order, are
+
+1. Establish safe relocation for records with observable destruction, or
+   agree on a different contract for their storage. A requirement to accept
+   existing programs rules out silently narrowing Element. In disposable
+   copies, removing authored destructors let all 21 cases run in six modes.
+   Those controls helped isolate the cause. They also exposed a native
+   lifetime gap for records with vector members, fixed in `01629a4ba`.
+   Removing the destructors changes program behavior. None of these 21
+   modified projects counts towards qualification.
+2. Decide how to distribute or build the [retained frontend's private
+   dependencies](#distribution-boundary-for-the-retained-frontend). An
+   ordinary installed application cannot supply arbitrary link flags.
+3. Keep the distinction between exported exceptions and guard failures.
+   A future private unit mixing both needs a binding that distinguishes
+   the two at each throw. The current standard guard-only units work
+   within the existing contract.
+4. Republish the opt-in SDK when validating this branch. Older collection
+   packages lack the checked initializer operation. Review the remaining
+   default-suite drift and exception sanitizer qualification separately.
+
+There are also differences in the opposite direction. The SDK supports
+async boolean and floating vector parameters that ordinary lowering still
+rejects. Native literal construction also lacks the nested layouts used by
+[`optional_maps.phs`](../../../compiler/tests/compiler_capabilities/standard_collections/optional_maps.phs).
+The new test uses an independent output oracle in all four installed
+combinations. Adding native type-pair implementations solely to serve as
+an oracle would duplicate the shared implementation.
+
+The intervening checkpoints below are chronological. Initial refusals and
+diagnostics identify what was investigated. Later verified outcomes supersede
+them. Ordinary record permissions, public buffer errors and the production
+provider selection are unchanged.
+
+## Baselines and initial gaps
 
 * The initial 77 direct distinct signatures include 8 already mapped signatures,
   11 query and map joins, 2 filesystem results, 3 process inputs and 53 regex

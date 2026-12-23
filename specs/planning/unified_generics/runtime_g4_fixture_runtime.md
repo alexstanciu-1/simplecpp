@@ -57,3 +57,60 @@ field and literal projects joined the replay. All 27 projects and 145 input
 variants matched the production oracles in each of six configurations on
 dev002, including duplicate diagnostics and owner destruction order.
 The four sanitized SDK pairings also passed the nested-field checks.
+
+## Full inventory
+
+The expanded dev002 replay used the [twelve-module publications](runtime_g4_optional_modules.md)
+and the complete inventory from `fixture_emission.py --all`. This is a
+specific set of standalone lowered-IR projects. Dedicated module fixtures
+handled by `compatibility.py` and projects with other dependency closures
+are separate. The inventory includes control programs without collections.
+
+| Set | Projects | Evidence |
+| --- | ---: | --- |
+| Independent oracles | 54 | Existing collection and error drivers assert program results |
+| Differential controls | 70 | Compare process status and both output streams to production C++ |
+| Isolated services | 3 | Curl, FastCGI and MySQLi with real local resources |
+| Blocked | 21 | Both ordinary emitters succeed, all four installed pairs reject Element during preparation |
+
+All 127 emitted projects passed the six configurations. The emission gate
+still returns a failure for the 21 blocked projects. The execution check
+compares project names and SDK publication pins, checks every result, and
+rejects duplicate or missing observations. Run all three drivers on the
+same checkout. Matching pins alone do not prove compiler or source identity.
+
+Use the absolute Trial directories printed by the first three commands
+as `ORACLES`, `CONTROLS` and `SERVICES` respectively. The service tests
+need short private socket paths and a disposable, writable `TMPDIR`.
+
+```sh
+tests=compiler/tests/compiler_capabilities/standard_collections
+python3 -B "$tests/fixture_runtime.py" "$WORK" --jobs 3
+python3 -B "$tests/fixture_controls.py" "$WORK" --jobs 3
+python3 -B "$tests/service_clients.py" "$WORK" --jobs 1
+python3 -B "$tests/fixture_emission.py" "$WORK" --all --jobs 3 \
+    --execution "$ORACLES" "$CONTROLS" "$SERVICES"
+python3 -B "$tests/fixture_sanitizers.py" "$ORACLES" "$CONTROLS" --jobs 4 \
+    --libcxxabi-workaround
+```
+
+In the service-free sanitizer replay, 384 of 496 installed binaries passed
+all invocations strictly. Across 112 binaries from 28 projects, 392
+invocations reported `operator new` versus `free` in a standard exception
+destructor inside dev002's `libc++abi.so.1`. The opt-in wrapper matches
+that report and frame before retrying only the affected invocation with
+allocator mismatch detection disabled. All 496 then matched their oracles.
+This result includes ASan on LLVM definitions and ASan and UBSan on the
+compiled C++ portions. It does not certify allocator pairing in the retries.
+Omit the workaround for strict qualification on a corrected toolchain.
+
+For guard and incremental coverage run `guard_modes.py` and
+`nullable_places.py` with `"$WORK" --sanitize --libcxxabi-workaround`.
+The guard suite passed 32 observations per configuration in six release
+and four instrumented combinations. It covers prefix invalidation, absent
+entries, present false and zero, record snapshots and lazy fallback.
+Changing an optional record's fields, making an invalid presence test
+and recovering matched clean output with each SDK pair. The separate
+`provider_rotation.py` test reused one application directory per emitter
+through native, C++ SDK, LLVM SDK, edited C++ SDK and native selections.
+Each step matched a clean build and an unchanged rebuild skipped linking.

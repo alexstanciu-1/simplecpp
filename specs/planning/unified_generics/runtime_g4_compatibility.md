@@ -42,7 +42,7 @@ The updates use `is_success` for the result itself and keep nullable tests.
 Settings patch also extracts its boolean payload before writing a reference.
 The runner makes no source substitutions.
 
-## Remaining failures
+## Failures at the first checkpoint
 
 | Program | Ordinary builds | Installed builds |
 | --- | --- | --- |
@@ -51,8 +51,11 @@ The runner makes no source substitutions.
 | member-export | `member.phs:18` lacks generator parameter storage for `vector<string>`. | `member.phs:22` rejects a nullable enum local in the generator. |
 | regex_module | `main.phs:28` reassigns a result local and `rewrite_rules.phs:10` requires explicit extraction. | `main.phs:322` rejects a callback signature containing `vector<string>`. |
 
-The latter two have no passing ordinary oracle. Their diagnostics identify
-where the replay stopped. More failures may follow those diagnostics.
+At this checkpoint the latter two lacked a passing ordinary oracle. After
+the generator, numeric publication, regex binding and fixture updates, the
+same four passed along with the other 17 programs. The integrated dev002
+run verified 21 programs in all six configurations, including the original
+failure paths and callback checks.
 
 ## Replay
 
@@ -70,6 +73,6 @@ python3 -B compiler/tests/compiler_capabilities/standard_collections/compatibili
 
 Add `--only delivery-replay`, for example, to select one program, and
 `--provider cpp` to narrow the SDK comparison. Both consumers and ordinary
-builds still run. The runner exits nonzero on any failure, including the
-known cases above. Its trial directory retains a JSONL report, build logs,
+builds still run. The runner exits nonzero on any failure.
+Its trial directory retains a JSONL report, build logs,
 artifacts and full per-program scratch trees for diagnosis.

@@ -188,14 +188,34 @@ column layouts and altered typed adapter names. The production header check
 passed. No database server ran. Successful prepare, typed tails and retained
 bindings have compilation and link coverage only.
 
-The legacy `lowered_ir/mysqli_module` fixture still needs review. Both profiles
-reject strict boolean comparisons against a query result with an opaque handle
+At the offline checkpoint both profiles rejected strict PHP boolean
+comparisons against a query result with an opaque handle
 payload. The [PHP result contract](../../error_values_and_take.md#php-result-operations)
 requires comparator admission on the successful types first. A successful
 row handle is distinct from the true sentinel. Using `is_success` or `take`
 distinguishes rows from the other two states but cannot distinguish the two
-sentinels. The fixture also reassigns results and reads their members before
-extraction. No source rule was changed to recover these cases.
+sentinels. The fixture also reassigned results and read their members before
+extraction. The revised fixture uses `take` in PHP and checks the distinct
+sentinels in [its C++ flavor unit](../../../compiler/tests/fixtures/lowered_ir/mysqli_module/query_status.cpp)
+where those literal tests are admitted. No source rule changed.
+
+### Live application replay
+
+The integrated twelve-module build exercised Curl on local files, FastCGI
+on a private Unix socket and MySQLi against a disposable MariaDB instance
+with networking disabled. All three projects passed production C++ and
+LLVM and the four installed pairings. Their instrumented clients also
+passed with the host exception workaround for affected failure paths.
+This covers successful queries, prepared statements, retained bindings
+and cursor use beyond the offline publication check.
+
+The ten [sample clients](../../../compiler/tests/compiler_capabilities/standard_collections/sample_clients.py)
+passed all six configurations. The ticket-report driver ran actual queries.
+The preference client and server exchanged single and persistent requests,
+including invalid requests and connection failures. The separate desktop
+driver ran GTK and WebView in all six configurations on a private Broadway
+display. It checked the local bridge and navigation outside the app origin.
+Hardware acceleration was unavailable on this display.
 
 ## G4F installed collection closure
 
