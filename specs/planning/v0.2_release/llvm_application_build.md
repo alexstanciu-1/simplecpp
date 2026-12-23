@@ -2,6 +2,8 @@
 
 Doc Status: planning
 
+[Installed L1–L4 results and outstanding qualification work](llvm_application_results.md)
+
 [Roadmap](README.md) · [Release checklist](checklist.md) · [Typed codecs](../../data_initialization.md) · [Evaluation contract](../../expression_evaluation.md)
 
 ## Proposed boundary

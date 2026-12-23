@@ -22,7 +22,7 @@ Review each phase before starting the next. The original T probes were taken dur
 2. [K-B](../boxed_values/goal_kb.md) — Align runtime kinds, conversions and semantic rules.
 3. [K-C](../boxed_values/goal_kc.md) — Consolidate boxed lowering and generated implementations. Pin the reviewed revision.
 4. [T](../type_family_completeness/goal_t.md) — Refresh the [type-family audit](../type_family_completeness/README.md) against that revision. Complete T1–T8 and review installed SDK composition and any physical gaps.
-5. [LLVM independence](llvm_application_build.md) — Refresh the inventory and enforcement after T. Remove application-generated C++ and C++ frontend work from supported LLVM builds. Retain prebuilt native runtime support.
+5. [LLVM independence](llvm_application_build.md) — [L1–L4 verified](llvm_application_results.md) for the opt-in installed profile. Keep the release default decision separate.
 6. Release roadmap — Refresh R01–R09, the checklist, support scope and qualification evidence. Keep provider and backend switches independently reversible.
 
 ## Starting point after G4G
