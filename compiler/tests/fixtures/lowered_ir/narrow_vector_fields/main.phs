@@ -57,7 +57,7 @@ $labels->values[] = Label::empty;
 if ($labels->values[0] !== Label::literal || enum_value($labels->values[1]) !== "") { return 10; }
 class Catalog {
     public const fixed_array<Marker,3> PICKS = [Marker::close,Marker::open,Marker::close];
-    public const fixed_array<string,2> NAMES = ["long text to retain after traversal",""];
+    public const fixed_array<string,3> NAMES = ["long text to retain after traversal","","a\0b"];
 }
 $sum = 0;
 foreach (Catalog::PICKS as $i => $marker) { $sum += $i + enum_value($marker); }
@@ -170,4 +170,12 @@ $optionalCounts["key"]++;
 $optionalCounts["key"] += 2;
 $optionalUpdated int = $optionalCounts["key"];
 if ($optionalUpdated !== 2) { return 27; }
+if (Catalog::NAMES[2] !== "a\0b") { return 28; }
+if (cli_argc() === 7) { echo Catalog::NAMES[cli_argc() - 4]; }
+if (cli_argc() === 8) { echo enum_value(Catalog::PICKS[cli_argc() - 9]); }
+if (cli_argc() === 9) {
+    try { $saved[0] <<= cli_argc() + 7; }
+    finally { $beforeShift int = $saved[0]; echo ":", $beforeShift; }
+}
+if (cli_argc() === 10) { $saved[0] >>= cli_argc() - 11; }
 return 0;

@@ -25,6 +25,39 @@ trait Scalar_Llvm_Function
 			. "  %$id = inttoptr i64 %$id.start to ptr\n";
 	}
 
+	/** Preserve normalized words and keep potentially invalid conversions and shifts off the failure edge.
+	 * @param lowered_cleanup_local[] $actions */
+	private function width_operation(scalar_instruction $step, Llvm_Control $flow, array $actions /** list<lowered_cleanup_local> */): string
+	{
+		[$word, $bits, $signed] = $step->arguments;
+		$id = $step->result;
+		$value = self::operand($word);
+		$extend = $signed ? 'sext' : 'zext';
+		if ($step->op === scalar_opcode::truncate_integer) {
+			return "  %$id.raw = trunc i64 $value to i$bits\n  %$id = $extend i$bits %$id.raw to i64\n";
+		}
+		$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
+		if ($step->op === scalar_opcode::float_to_integer) {
+			// Exclusive powers of two avoid rounding int64 max up. Ordered comparisons exclude NaN.
+			$this->scalar_helpers['trunc_f64'] = "declare double @llvm.trunc.f64(double)\n";
+			$upper = 2.0 ** ($bits - $signed);
+			$lo = sprintf('0x%016X', Scalar_Function_Lowering::float_bits($signed ? -$upper : 0.0));
+			$hi = sprintf('0x%016X', Scalar_Function_Lowering::float_bits($upper));
+			return "  %$id.input = bitcast i64 $value to double\n  %$id.fp = call double @llvm.trunc.f64(double %$id.input)\n"
+				. "  %$id.lo = fcmp oge double %$id.fp, $lo\n  %$id.hi = fcmp olt double %$id.fp, $hi\n"
+				. "  %$id.ok = and i1 %$id.lo, %$id.hi\n  br i1 %$id.ok, label %$id.cast, label %$id.fail\n$id.fail:\n"
+				. $flow->call('void @scpp_generic_integer_error(i32 0)', '', $actions)
+				. "  unreachable\n$id.cast:\n  %$id = fptosi double %$id.fp to i64\n";
+		}
+		$count = self::operand($step->arguments[3]);
+		$op = $step->op === scalar_opcode::shift_left ? 'shl' : ($signed ? 'ashr' : 'lshr');
+		$text = "  %$id.ok = icmp ult i64 $count, $bits\n  br i1 %$id.ok, label %$id.shift, label %$id.fail\n$id.fail:\n"
+			. $flow->call('void @scpp_generic_integer_error(i32 3)', '', $actions) . "  unreachable\n$id.shift:\n";
+		if ($bits === 64) return $text . "  %$id = $op i64 $value, $count\n";
+		return $text . "  %$id.n = trunc i64 $count to i$bits\n  %$id.input = trunc i64 $value to i$bits\n"
+			. "  %$id.raw = $op i$bits %$id.input, %$id.n\n  %$id = $extend i$bits %$id.raw to i64\n";
+	}
+
 	/** Use the caller's unwind edge for a zero divisor. Keep the signed minimum case defined in IR. */
 	private static function checked_quotient(string $id, string $op, string $a, string $b, string $error): string
 	{
@@ -674,6 +707,10 @@ trait Scalar_Llvm_Function
 					$text .= $boxed;
 					continue;
 				}
+				if ($step->constant_table !== null) {
+					$text .= $this->constant_table_read($step, $flow, $actions);
+					continue;
+				}
 				if ($this->independent && $step->enum_cases !== null) {
 					$text .= $this->enum_call($step, $flow, $actions);
 					continue;
@@ -1277,6 +1314,11 @@ trait Scalar_Llvm_Function
 					. $flow->call('void @scpp_byte_bounds_failure()', '', $actions)
 					. "  unreachable\n$read.load:\n  %$read.address = getelementptr i8, ptr $view, i64 $index\n"
 					. "  %$read.value = load i8, ptr %$read.address\n  %$step->result = zext i8 %$read.value to i64\n";
+				continue;
+			}
+			if (in_array($step->op, [scalar_opcode::float_to_integer, scalar_opcode::truncate_integer,
+				scalar_opcode::shift_left, scalar_opcode::shift_right], true)) {
+				$text .= $this->width_operation($step, $flow, $actions);
 				continue;
 			}
 			if ($step->op === scalar_opcode::checked_integer) {

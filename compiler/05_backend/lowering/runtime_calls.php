@@ -114,6 +114,7 @@ final class lowered_runtime_call implements lowered_operation
 	public private(set) bool $in_slot = false;
 	/** @var array<mixed>|null Stable declaration and overload facts, without native spelling. */
 	public private(set) ?array $declaration = null;
+	public private(set) ?lowered_constant_table $constant_table;
 
 	/** CONSTRUCTOR */
 	/** @param lowered_runtime_argument[] $arguments @param array<string,mixed>|null $abi */
@@ -128,8 +129,10 @@ final class lowered_runtime_call implements lowered_operation
 		public private(set) ?array $abi = null,
 		public private(set) ?binary_operator $arithmetic = null,
 		public private(set) ?lowered_box_plan $box_plan = null,
-		public private(set) ?lowered_enum_cases $enum_cases = null, ?runtime_function $binding = null)
+		public private(set) ?lowered_enum_cases $enum_cases = null, ?runtime_function $binding = null,
+		?lowered_constant_table $constant_table = null)
 	{
+		$this->constant_table = $constant_table;
 		if ($binding === null) return;
 		$signature = $binding->physical_signature();
 		$this->declaration = [$binding->service_name ?? $binding->name(), $binding->adapter_flavor,

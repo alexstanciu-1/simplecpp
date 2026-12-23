@@ -932,6 +932,8 @@ trait Scalar_Cpp_Function
 				scalar_opcode::view_at => "$args[0].read($args[1])",
 				scalar_opcode::string_at => "$args[0].byte_at($args[1])",
 				scalar_opcode::string_set => "$args[0].set_byte($args[1], $args[2])",
+				scalar_opcode::float_to_integer, scalar_opcode::truncate_integer, scalar_opcode::shift_left, scalar_opcode::shift_right
+					=> $this->width_operation($step, $args[0], $args[3] ?? null),
 				scalar_opcode::checked_integer => $this->checked_word($args[0], $step->arguments[1], (bool)$step->arguments[2]),
 				scalar_opcode::echo_int => "scpp::echo_int($args[0])",
 				scalar_opcode::echo_php_bool => "scpp::echo_php_bool($args[0])",
@@ -1165,6 +1167,21 @@ trait Scalar_Cpp_Function
 			'view' => "const $type& ",
 			'place' => "$type& ",
 		};
+	}
+
+	/** Use the native width and signedness selected by lowering for a normalized scalar word. */
+	private function width_operation(scalar_instruction $step, string $value, ?string $count): string
+	{
+		[, $bits, $signed] = $step->arguments;
+		$target = ($signed ? 'int' : 'uint') . $bits;
+		if ($step->op === scalar_opcode::truncate_integer) return "static_cast<{$target}_t>($value)";
+		if ($step->op === scalar_opcode::float_to_integer) {
+			$this->uses_integer_conversion = true;
+			return "scpp::checked_float64_to_$target(__builtin_bit_cast(double, int64_t($value)))";
+		}
+		$this->module_headers['scpp/arithmetic.hpp'] = "#include <scpp/arithmetic.hpp>\n";
+		$op = $step->op->name;
+		return "scpp::{$target}_$op(static_cast<{$target}_t>($value), $count)";
 	}
 
 	/** Evaluate once and retain the published conversion on the failing edge. */

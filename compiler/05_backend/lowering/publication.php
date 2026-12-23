@@ -35,29 +35,45 @@ final readonly class lowered_constant
 }
 
 /** Prepared immutable member table, including the ordered values used in incremental publication. */
-final readonly class lowered_constant_table
+final class lowered_constant_table
 {
-	private function __construct(public cpp_inline_adapter $reader)
+	/** PROPERTIES */
+	public private(set) string $name;
+	/** @var int[]|string[] Ordered backing words or exact string bytes. */
+	public private(set) array $values /** list<int>|list<string> */;
+	public private(set) lowered_native_adapter $reader;
+	private string $body;
+
+	/** CONSTRUCTOR */
+	/** @param int[]|string[] $values */
+	private function __construct(string $name, array $values /** list<int>|list<string> */, cpp_inline_adapter $reader)
 	{
+		$this->name = $name;
+		$this->values = $values;
+		$this->reader = new lowered_native_adapter($reader);
+		$this->body = $reader->body;
 	}
 
+	/** METHODS */
 	public function dump(): string
 	{
-		return "constant.table " . $this->reader->body . "\n";
+		return "constant.table " . $this->body . "\n";
 	}
 
+	/** STATIC METHODS */
 	/** Publish a fixed table reader with the prepared backing values in declaration order. */
 	public static function from(ast_member_table_constant $decl): self
 	{
 		$text = $decl->type_def()->element === type_string::instance();
-		$entries = [];
+		$entries = $values = [];
 		foreach ($decl->initializer->elements as $item) {
 			if ($text) {
-				$bytes = $item->bytes();
+				$values[] = $bytes = $item->bytes();
 				$entries[] = 'std::string_view{' . Cpp_String_Literals::bytes($bytes) . ', ' . strlen($bytes) . '}';
 			} else {
-				$case = $item->declaration();
-				$entries[] = lowered_constant::enum_case($case)->cpp_word();
+				$case = lowered_constant::enum_case($item->declaration());
+				$values[] = $case->value;
+				$entries[] = $case->cpp_word();
 			}
 		}
 		$count = count($entries);
@@ -68,7 +84,7 @@ final readonly class lowered_constant_table
 		$body .= $text ? "auto text = $read; return scpp::string{text.data(), static_cast<scpp::int64>(text.size())};" : "return $read;";
 		$headers = $decl->type_def()->cpp_headers();
 		if ($text) $headers[] = 'scpp/string.hpp';
-		return new self(new cpp_inline_adapter('constant_table_read', [new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value)],
+		return new self($name, $values, new cpp_inline_adapter('constant_table_read', [new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value)],
 			$text ? type_string::instance() : type_int64::instance(), $body, false, headers: $headers));
 	}
 }

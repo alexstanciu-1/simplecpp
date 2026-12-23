@@ -18,8 +18,8 @@ trait Lowered_Fixed_Arrays
 
 	private function constant_table_read(lowered_constant_table $table, int|string $index, scalar_place $out): lowered_runtime_call
 	{
-		$recipe = $table->reader;
-		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [new lowered_runtime_argument('int', $index)], $out, adapter: new lowered_native_adapter($recipe));
+		return new lowered_runtime_call('constant_table_read', $table->reader->headers[0], [new lowered_runtime_argument('int', $index)], $out,
+			adapter: $table->reader, constant_table: $table);
 	}
 
 	private function fixed_local(ast_local_declaration $local): void
