@@ -22,7 +22,7 @@ final class Unit_Replacement {
 			$count int = fs_put($stage, $text);
 			if ($count !== strlen($text)) throw Exception::make("Incomplete staged unit");
 			if ($exists) {
-				$this->backup = fs_stage($directory);
+				$this->backup = (string)fs_stage($directory);
 				if (!fs_rename($this->path, $this->backup)) throw Exception::make("Cannot save output file");
 				$this->saved = true;
 			}
@@ -36,7 +36,7 @@ final class Unit_Replacement {
 
 	public function withdraw(string $directory): void {
 		if (fs_is_link($this->path) || !fs_is_file($this->path)) throw Exception::make("Invalid output file");
-		$this->backup = fs_stage($directory);
+		$this->backup = (string)fs_stage($directory);
 		if (!fs_rename($this->path, $this->backup)) throw Exception::make("Cannot withdraw " . $this->path);
 		$this->saved = true;
 	}
@@ -109,12 +109,12 @@ final class Unit_Lowering {
 		foreach ($sources as $path => $source) {
 			if ($source === $target) continue;
 			$name = "unit-" . fs_basename($path) . ".cpp";
-			if (!$this->other_definitions->has($name) && fs_is_file($directory . "/" . $name)) {
+			$unit = hash_get_or_null($this->other_definitions, $name);
+			if ($unit === null && fs_is_file($directory . "/" . $name)) {
 				$old string = fs_get($directory . "/" . $name);
 				if (!str_starts_with($old, $marker)) throw Exception::make("Unowned output file: " . $name);
 			}
 			$text = "";
-			$unit = hash_get_or_null($this->other_definitions, $name);
 			if ($unit !== null && $unit->matches($source)) {
 				$text = $unit->text;
 				$other[$name] = $unit;
