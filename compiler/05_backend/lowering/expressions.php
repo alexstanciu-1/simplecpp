@@ -256,9 +256,11 @@ trait Scalar_Expressions
 		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
 			return $this->hash_entry_presence($value->indexed_entry);
 		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
-			&& $value->operand->receiver->type_def() instanceof vector_type_definition
 			&& ($value->operand->type_def() instanceof owned_callable_type || self::uses_owner_presence($value->operand->type_def()))) {
-			return $this->projected_entry_observation($value->operand);
+			$entry = $value->operand;
+			$provider = $entry->receiver->type_def();
+			if ($provider instanceof vector_type_definition) return $this->projected_entry_observation($entry);
+			if (self::owner_hash_kind($provider) !== null) return $this->hash_entry_presence($entry);
 		}
 		if ($value instanceof ast_isset_expression && $value->ordinary_presence) {
 			$out = $this->function->place();
@@ -271,11 +273,6 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_isset_expression && ($kind = self::owner_optional($value->operand->type_def())) !== null) {
 			return $this->function->define(scalar_opcode::result_present, [$this->optional_operand($value->operand, $kind, value_conversion::identity)]);
-		}
-		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
-			&& $value->operand->type_def() instanceof owned_callable_type) {
-			$entry = $value->operand;
-			if ($entry->receiver->type_def() instanceof hash_type_definition) return $this->hash_entry_presence($entry);
 		}
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof owned_callable_type) {
 			$out = $this->function->place();

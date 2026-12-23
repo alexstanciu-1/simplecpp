@@ -10,7 +10,8 @@ from run import FLAGS, TARGETS
 
 
 CASES = {
-    'callback_presence': 'K6;Rfalse0;falseKfalsetrue;falsetruefalse;truefalse',
+    'callback_presence': ('K6;Rfalse0;falseKfalsetrue;falsetruefalse;truefalse;truefalsefalsefalseMfalse0'
+                          ';truefalsefalseLfalse0;Ntruefalsefalse;Ntruefalse'),
     'callback_reference': '10010932',
     'callback_table_cursor': '55001550;2122232;57stop2042;6273',
     'callback_rows': 'leftzrightchanged23;120zchanged;stop20retained value;1first01first01z0;120170',

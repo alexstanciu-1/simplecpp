@@ -20,10 +20,10 @@ final readonly class lowered_vector_binding implements lowered_operation
 trait Lowered_Collections
 {
 	/** @return array{ast_expression,list<ast_index_expression>} */
-	private function collection_path(ast_expression $receiver, bool $sequences = false): array
+	private function collection_path(ast_expression $receiver, bool $native_probe = false): array
 	{
 		$path = [];
-		while ($receiver instanceof ast_index_expression && (!$sequences || $receiver->receiver->type_def() instanceof vector_type_definition)) {
+		while ($receiver instanceof ast_index_expression && (!$native_probe || $receiver->receiver->type_def() instanceof nested_index_storage_type)) {
 			$path[] = $receiver;
 			$receiver = $receiver->receiver;
 		}
@@ -112,26 +112,28 @@ trait Lowered_Collections
 	 * reselect the prefix after evaluating it. Missing entries skip all remaining keys. */
 	private function projected_probe_slot(ast_index_expression $entry, ?lowered_label $missing): scalar_place
 	{
-		$sequences = $missing && $entry->receiver->type_def() instanceof vector_type_definition;
-		[$source, $path] = $this->collection_path($entry, $sequences);
+		$probe = $missing && $entry->receiver->type_def() instanceof nested_index_storage_type;
+		[$source, $path] = $this->collection_path($entry, $probe);
 		$native = $source->type_def() instanceof nested_index_storage_type;
 		$optional = !$native && $source->member_borrow ? $this->optional_collection_receiver($source) : null;
 		$root = match (true) {
-			$sequences => $this->sequence_source($source),
+			$probe && $source->type_def() instanceof vector_type_definition => $this->sequence_source($source),
 			$native => $this->collection_place($source),
 			default => $optional?->payload ?? $this->inline_receiver($source),
 		};
 		$saved = [];
 		if ($optional) $this->probe_payload($optional, $missing);
 		foreach ($path as $part) {
-			$saved[] = [$part, $sequences ? $this->value($part->index) : $this->hash_key($part->index)];
+			$saved[] = [$part, $probe && $part->receiver->type_def() instanceof vector_type_definition ? $this->value($part->index) : $this->hash_key($part->index)];
 			if ($optional) $this->probe_payload($optional, $missing);
 			$slot = $root;
 			foreach ($saved as [$step, $key]) {
 				if ($native) {
 					$type = $step->receiver->type_def();
 					if ($missing) {
-						$this->sequence_present($slot, $key, $missing);
+						if ($type instanceof vector_type_definition) $this->sequence_present($slot, $key, $missing);
+						elseif ($step === $entry) return $this->probed_hash_owner($slot, $key);
+						else $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$slot, $key]), $missing);
 						if ($step === $part && $step !== $entry) continue;
 					}
 					$slot = !$missing && $step === $entry ? $this->published_checked_slot($type, $slot, $key)
@@ -189,10 +191,11 @@ trait Lowered_Collections
 		return $this->function->load($out);
 	}
 
-	private function branch_absent(scalar_place $present, lowered_label $done): void
+	private function branch_absent(scalar_place|string $present, lowered_label $done): void
 	{
 		$live = $this->label('live');
-		$this->function->instructions[] = new lowered_branch('eq', $this->function->load($present), 0, $done, $live);
+		if ($present instanceof scalar_place) $present = $this->function->load($present);
+		$this->function->instructions[] = new lowered_branch('eq', $present, 0, $done, $live);
 		$this->function->instructions[] = $live;
 	}
 

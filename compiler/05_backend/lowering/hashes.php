@@ -946,32 +946,13 @@ trait Lowered_Hashes
 		}
 		$owner = self::owner_hash_kind($type);
 		if (self::native_integer_hash($type) === null && $owner === null) Scalar_Lowering::unsupported($entry);
+		if ($owner !== null && $entry->receiver instanceof ast_index_expression
+			&& $entry->receiver->receiver->type_def() instanceof nested_index_storage_type) {
+			return $this->projected_entry_observation($entry);
+		}
 		$out = $this->function->place();
-		$this->function->store($out, 0);
 		$this->scoped(function () use ($entry, $owner, $out) {
-			$row = $entry->receiver;
-			if ($owner === builtin_drop::hash_callable && $row instanceof ast_index_expression
-				&& ($sequence = $row->receiver->type_def()) instanceof vector_type_definition) {
-				$done = $this->label('row_tested');
-				$base = $this->sequence_source($row->receiver);
-				$index = $this->value($row->index);
-				$this->sequence_present($base, $index, $done);
-				$this->scoped(function () use ($entry, $sequence, $base, $index, $out) {
-					$key = $this->hash_key($entry->index);
-					// Acquire the row after evaluating the key, which can mutate or grow the vector.
-					$probe_done = $this->label('row_probed');
-					$this->sequence_present($base, $index, $probe_done);
-					$this->scoped(function () use ($sequence, $base, $index, $key, $out) {
-						$table = $this->function->temporary_place(builtin_drop::hash_callable->value);
-						$this->sequence_op(sequence_action::select, $sequence, $base, $table, $index);
-						$this->probe_hash_entry($table, $key, $out, true);
-					});
-					$this->function->instructions[] = $probe_done;
-				});
-				$this->function->instructions[] = $done;
-				return;
-			}
-			$table = $this->collection_place($row);
+			$table = $this->collection_place($entry->receiver);
 			$key = $this->hash_key($entry->index);
 			$this->probe_hash_entry($table, $key, $out, $owner !== null);
 		});
@@ -985,12 +966,19 @@ trait Lowered_Hashes
 			$this->function->store($out, $this->function->define(scalar_opcode::hash_has, [$table, $key]));
 			return;
 		}
+		$slot = $this->probed_hash_owner($table, $key);
+		$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$slot]));
+	}
+
+	/** Keep an observed owner alive until the enclosing presence check finishes. */
+	private function probed_hash_owner(scalar_place $table, scalar_place|int|string $key): scalar_place
+	{
 		$slot = $this->function->place('shared');
 		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
 		++$this->next_guard;
 		$this->function->define(scalar_opcode::hash_probe, [$table, $key, $slot]);
-		$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$slot]));
+		return $slot;
 	}
 
 	/** Snapshot a source place, keeping authored cleanup for actual expression results. */
