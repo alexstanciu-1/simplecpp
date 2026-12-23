@@ -602,7 +602,7 @@ int64_t fn_Q_local_73646b74657874_537472696e6753746f726167653a3a76616c6964([[may
     [[maybe_unused]] auto& v4 = p0.f_bytes;
     const int64_t v6 = s1 - INT64_C(1);
     if (uint64_t(v6) >= (scpp_ir::inline_access<uint64_t>(scpp_ir::buffer_owner<uint8_t>::layout,&v4,23).view()).live) scpp_ir::buffer_failure(1);
-    auto& v7 = reinterpret_cast<uint8_t*>(v4.ref().view().data)[v6];
+    [[maybe_unused]] auto& v7 = reinterpret_cast<uint8_t*>(v4.ref().view().data)[v6];
     [[maybe_unused]] const int64_t v8 = v7;
     s3 = v8;
     [[maybe_unused]] const int64_t v9 = s3;
@@ -913,7 +913,7 @@ join1: return false;
     [[maybe_unused]] auto& v3 = p0.f_bytes;
     [[maybe_unused]] const int64_t v4 = s0;
     if (uint64_t(v4) >= (scpp_ir::inline_access<uint64_t>(scpp_ir::buffer_owner<uint8_t>::layout,&v3,23).view()).live) scpp_ir::buffer_failure(1);
-    auto& v5 = reinterpret_cast<uint8_t*>(v3.ref().view().data)[v4];
+    [[maybe_unused]] auto& v5 = reinterpret_cast<uint8_t*>(v3.ref().view().data)[v4];
     [[maybe_unused]] const int64_t v6 = v5;
     s1 = v6;
     [[maybe_unused]] const int64_t v7 = s1;
