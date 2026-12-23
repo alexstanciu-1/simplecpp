@@ -586,38 +586,38 @@ def verify_owner_bridge(args, work, clang, source, abi):
             assert run([exe, *(['overflow'] * count)]).returncode == 86
 
 
-def verify(args, work):
+def stage_fixture(fixture, work):
     source = work / 'main.phs'
-    shutil.copyfile(FIXTURES / f'{args.fixture}.phs', source)
+    shutil.copyfile(FIXTURES / f'{fixture}.phs', source)
     sources = [source.name]
-    provider = FIXTURES / f'{args.fixture}_provider.phs'
+    provider = FIXTURES / f'{fixture}_provider.phs'
     if provider.exists():
         shutil.copyfile(provider, work / 'provider.phs')
         sources.append('provider.phs')
-    if args.fixture in ('global_writes', 'generator_finally'):
-        for bridge in (f'{args.fixture}_cpp.cpp', f'{args.fixture}_js.js'):
+    if fixture in ('global_writes', 'generator_finally'):
+        for bridge in (f'{fixture}_cpp.cpp', f'{fixture}_js.js'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
             sources.append(bridge)
-    if args.fixture == 'record_references':
+    if fixture == 'record_references':
         for bridge in ('record_references_cpp.cpp', 'record_references_js.js', 'record_references_cleanup.phs'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
             sources.append(bridge)
-    if args.fixture == 'async_delivery':
+    if fixture == 'async_delivery':
         for bridge in ('async_delivery_cpp.cpp', 'async_delivery_js.js', 'async_delivery_python.py'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
             sources.append(bridge)
-    if args.fixture == 'numeric_payloads':
+    if fixture == 'numeric_payloads':
         shutil.copyfile(FIXTURES / 'numeric_payloads_python.py', work / 'remainder.py')
         sources.append('remainder.py')
-    if args.fixture == 'owner_formation':
+    if fixture == 'owner_formation':
         for bridge in ('owner_formation_cpp.cpp', 'owner_formation_js.js', 'owner_formation_python.py'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
             sources.append(bridge)
-    if args.fixture == 'inline_structs':
+    if fixture == 'inline_structs':
         for defaults in ('inline_structs_cpp_defaults.cpp', 'inline_structs_js_defaults.js'):
             shutil.copyfile(FIXTURES / defaults, work / defaults)
             sources.append(defaults)
-    if args.fixture == 'owned_strings':
+    if fixture == 'owned_strings':
         for append in ('owned_strings_append.cpp', 'owned_strings_js_append.js'):
             shutil.copyfile(FIXTURES / append, work / append)
             sources.append(append)
@@ -626,11 +626,17 @@ def verify(args, work):
         'entry': source.name,
         'sources': sources,
     }
-    if args.fixture != 'owner_formation':
+    if fixture != 'owner_formation':
         module['dependencies'] = {'runtime': {'modules': ['numeric']}}
-    if args.fixture in ('owned_strings', 'value_copy', 'value_move'):
+    if fixture in ('owned_strings', 'value_copy', 'value_move'):
         module['general_api'] = True
     manifest.write_text(json.dumps(module))
+    return manifest
+
+
+def verify(args, work):
+    manifest = stage_fixture(args.fixture, work)
+    source = work / 'main.phs'
     clang = [args.clang, '-O0', '-std=c++23', '-stdlib=libc++',
              '-I', ROOT / 'runtime/generated/public']
     modes = ('cpp', 'llvm')
@@ -683,13 +689,19 @@ def verify(args, work):
             rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
             assert rejected.returncode == 1 and message in rejected.stderr, (expression, rejected)
 
+FIXTURE_NAMES = (
+    'generator_finally', 'global_writes', 'integer_control', 'integer_enums', 'floating_boolean',
+    'null_presence', 'void_never', 'scalar_local_writes', 'scalar_payload_enums', 'inline_structs',
+    'owned_strings', 'numeric_payloads', 'nullable_results', 'generalized_results', 'record_references',
+    'async_delivery', 'value_storage', 'value_construction', 'value_copy', 'value_move', 'record_field_reads',
+    'scalar_field_writes', 'managed_field_writes', 'carrier_value_arguments', 'owner_construction',
+    'owner_formation', 'owner_collection_storage', 'owner_capture_lifetime', 'required_owner_initialization',
+)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('fixture', choices=['generator_finally', 'global_writes', 'integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
-                                            'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'value_construction', 'value_copy', 'value_move', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
-                                            'carrier_value_arguments', 'owner_construction', 'owner_formation', 'owner_collection_storage',
-                                            'owner_capture_lifetime', 'required_owner_initialization'])
+    parser.add_argument('fixture', choices=FIXTURE_NAMES)
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

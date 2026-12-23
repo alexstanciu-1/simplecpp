@@ -27,6 +27,13 @@ trait Llvm_Generators
 		return $ptr;
 	}
 
+	/** Route failed integer operations through the suspended frame's finalizers. */
+	private function cursor_integer_failure(string $id, int $code): string
+	{
+		$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
+		return "  invoke void @scpp_generic_integer_error(i32 $code) to label %$id.unreachable unwind label %failure\n$id.unreachable:\n";
+	}
+
 	/** Render a suspended scalar operand and append any required intermediate instructions. */
 	private function cursor_word(int|generator_word $value, string &$text, int &$serial): string
 	{
@@ -36,9 +43,7 @@ trait Llvm_Generators
 			$id = 'word' . $serial;
 			$left = $this->cursor_word($value->left, $text, $serial);
 			$right = $this->cursor_word($value->right, $text, $serial);
-			$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
-			$code = $value->remainder ? 2 : 1;
-			$error = "  invoke void @scpp_generic_integer_error(i32 $code) to label %$id.unreachable unwind label %failure\n$id.unreachable:\n";
+			$error = $this->cursor_integer_failure($id, $value->remainder ? 2 : 1);
 			$text .= self::checked_quotient($id, $value->remainder ? 'srem' : 'sdiv', $left, $right, $error);
 			return $result;
 		}
@@ -567,9 +572,9 @@ $ok:
 						$text .= in_array($generator->contract->capture_type, ['shared', 'record'], true) ? "  $value = load i64, ptr %current.slot\n" : "  $value = call i64 @scpp_cursor_current_{$collection}(ptr %buffer)\n";
 					}
 					if ($generator->contract->value_type === 'u8') {
-						$this->scalar_helpers['i64 @scpp_checked_byte'] = "declare i64 @scpp_checked_byte(i64)\n";
-						$text .= "  %checked$i = invoke i64 @scpp_checked_byte(i64 $value) to label %publish$i unwind label %failure\npublish$i:\n"
-							. "  %byte$i = trunc i64 %checked$i to i8\n  store i8 %byte$i, ptr %out\n";
+						$id = "yield.byte$i";
+						$text .= Llvm_Control::integer_range($id, $value, '0', '255', $this->cursor_integer_failure($id, 0));
+						$text .= "  %byte$i = trunc i64 $value to i8\n  store i8 %byte$i, ptr %out\n";
 					} else $text .= "  store i64 $value, ptr %out\n";
 					$text .= "  store i64 " . ($i + 1) . ", ptr %frame\n  ret i64 1\n";
 				}

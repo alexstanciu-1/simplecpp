@@ -59,6 +59,12 @@ final class Llvm_Control
 	{
 		$id = $this->name('range');
 		$error = $this->call('void @scpp_generic_integer_error(i32 0)', '', $actions);
+		return self::integer_range($id, $value, $low, $high, $error);
+	}
+
+	/** The caller supplies the failure edge for its cleanup scope. */
+	public static function integer_range(string $id, string $value, string $low, string $high, string $error): string
+	{
 		return "  %$id.a = icmp slt i64 $value, $low\n  %$id.b = icmp sgt i64 $value, $high\n"
 			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
 			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n";
