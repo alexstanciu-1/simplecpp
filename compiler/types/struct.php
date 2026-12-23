@@ -1056,7 +1056,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	public function require_complete_value(ast_node $site, bool $runtime_owned = false): void
 	{
 		if ($this->declaration instanceof ast_generic_record_declaration) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Type requires exactly one argument: ' . $this->name);
+			throw new diagnostic($site->source(), $site->byte_start(), Type_Resolution::arity_message($this->name, count($this->declaration->generic_parameters)));
 		}
 		$this->require_destruction($site, $runtime_owned);
 		if (!$this->declaration->is_abstract) return;

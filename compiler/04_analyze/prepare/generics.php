@@ -921,14 +921,13 @@ final class Generic_Record_Methods
 	private array $templates /** array<string,bool> */ = [];
 
 	/** METHODS */
-	/** Keep visibility rooted at the authored summary for each observing unit. */
+	/** Expose the selected plan. Recovery can replace the abstract declaration behind an existing binding. */
 	public function expose(Shared_Generics $graph): void
 	{
 		foreach ($this->demands as $id => $keys) {
 			if (!isset($this->caller_sources[$id])) continue;
 			foreach ($keys as $key => $_) {
-				if (($binding = ($this->methods[$key] ?? null)?->binding) && $binding->shared_plan
-					&& ($plan = $binding->generic_family->declaration()->generic_summary))
+				if ($plan = ($this->methods[$key] ?? null)?->binding?->shared_plan)
 					$graph->expose($this->caller_sources[$id], $plan);
 			}
 		}

@@ -169,7 +169,7 @@ final class Record_Syntax
 		return $record;
 	}
 
-	/** Read one or two distinct record binders and their constraints. @return array<string,int> */
+	/** Read distinct record binders and their constraints. @return array<string,int> */
 	private static function generic_parameters(Syntax_Cursor $c, string $record): array /** array<string,int> */
 	{
 		$c->take(token_kind::less, '<');
@@ -177,17 +177,14 @@ final class Record_Syntax
 		do {
 			if ($parameters !== []) $c->take(token_kind::comma, ', between type parameters');
 			$at = $c->offset();
-			if (count($parameters) === 2) {
-				throw new diagnostic($c->tokens->source, $at, 'Generic data structs support at most two type parameters');
-			}
 			$name = $c->name(token_kind::identifier);
-			if ($name === $record || in_array($name, $parameters, true) || Type_Resolution::registered_builtin($name)) {
+			if ($name === $record || isset($parameters[$name]) || Type_Resolution::registered_builtin($name)) {
 				throw new diagnostic($c->tokens->source, $at, 'Generic data structs require distinct type parameter names: ' . $name);
 			}
-			$parameters[] = $name;
+			$parameters[$name] = true;
 		} while ($c->is(token_kind::comma));
 		$c->close_type();
-		return self::constraints($c, $parameters);
+		return self::constraints($c, array_keys($parameters));
 	}
 
 	/** Preserve declaration order even when where clauses appear in a different order.

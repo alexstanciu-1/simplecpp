@@ -356,7 +356,7 @@ final class Type_Resolution
 		$record = $entry->declaration();
 		if ($record instanceof ast_generic_record_declaration) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(),
-				'Type requires exactly ' . (count($record->generic_parameters) === 1 ? 'one argument: ' : 'two arguments: ') . $syntax->name);
+				self::arity_message($syntax->name, count($record->generic_parameters)));
 		}
 		if ($record instanceof ast_type_declaration) return $record->type_definition();
 		$name = Stringable_Contract::NAME;
@@ -398,6 +398,17 @@ final class Type_Resolution
 	public static function registered_builtin(string $name): bool
 	{
 		return type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null;
+	}
+
+	/** Preserve established one- and two-argument diagnostics for builtins and user declarations. */
+	public static function arity_message(string $family, int $arity /** uint32 */): string
+	{
+		$count = match ($arity) {
+			1 => 'one argument',
+			2 => 'two arguments',
+			default => "$arity arguments",
+		};
+		return "Type requires exactly $count: $family";
 	}
 
 	/** Preserve simple-name lookup; validate arity and resolve each argument once before specialization lookup. */
@@ -456,7 +467,7 @@ final class Type_Resolution
 			}
 			return $type;
 		}
-		// Current families have one or two arguments; walk the chain once without an intermediate collection.
+		// Inline capacity and counter width are storage options rather than type arguments.
 		$second = $child?->next_sibling;
 		$wide = false;
 		$inline = 0;
@@ -470,31 +481,26 @@ final class Type_Resolution
 			if (($inline || $wide) && !Generic_Policy::compact_buffers()) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline and wide buffers require descriptor-free storage');
 			$second = null;
 		}
-		if (($child === null) || (($arity === 1) && ($second !== null))
-			|| (($arity === 2) && (($second === null) || ($second->next_sibling !== null)))) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(),
-				'Type requires exactly ' . ($arity === 1 ? 'one argument: ' : 'two arguments: ') . $family);
+		$count = $child === null ? 0 : 1;
+		for ($site = $second; $site !== null; $site = $site->next_sibling) ++$count;
+		if ($count !== $arity) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), self::arity_message($family, $arity));
 		}
 		$element = $child->name === 'function' && $child->first_child !== null && $symbols !== null && $watcher !== null
 			&& isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family])
 			? callable_signature_index::element(self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies))
 			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
-		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
-		if ($family === 'buffer') {
-			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
-				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true));
-			} else {
-				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
-				Element_Provider::require_range($element, $child);
-			}
-			return $element->buffer_type($wide, $inline);
-		}
 		if ($record_family !== null) {
-			$arguments = $key === null ? [$element] : [$element, $key];
+			$arguments = [$element];
+			for ($site = $second; $site !== null; $site = $site->next_sibling) {
+				$arguments[] = self::argument($site, $symbols, $namespace, $watcher, $dependencies);
+			}
+			$next = $child;
+			$flavor = $record_family->source()->flavor;
 			foreach (array_values($record_family->generic_parameters) as $position => $flags) {
 				$argument = $arguments[$position];
-				$site = $position ? $second : $child;
-				$flavor = $record_family->source()->flavor;
+				$site = $next;
+				$next = $site->next_sibling;
 				if ($watcher instanceof record_type_definition && Resolved_Value::storage_mode($argument) === value_storage_mode::inline) {
 					$layout = Resolved_Value::payload($argument);
 					if ($layout instanceof record_type_definition && !$layout->layout_ready()) {
@@ -505,6 +511,16 @@ final class Type_Resolution
 				Generic_Capabilities::require_argument($argument, $site, $flags, 'Generic record argument', $flavor);
 			}
 			return self::apply_record($record_family, $arguments, $family_symbol, $symbols, $watcher, $dependencies);
+		}
+		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
+		if ($family === 'buffer') {
+			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
+				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true));
+			} else {
+				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
+				Element_Provider::require_range($element, $child);
+			}
+			return $element->buffer_type($wide, $inline);
 		}
 		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && Resolved_Value::payload($element) === type_bool::instance()) {
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
