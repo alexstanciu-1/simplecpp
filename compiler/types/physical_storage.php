@@ -103,6 +103,13 @@ final class Physical_Storage
 		return (new self())->owner_bytes($type);
 	}
 
+	/** Charge each independently aligned temporary against the shared activation budget. */
+	public static function fits_record(record_type_definition $type, int $count /** uint32 */): bool
+	{
+		$layout = (new self())->record($type);
+		return $layout && $layout[0] + $layout[1] - 1 <= intdiv(Generic_Capabilities::FRAME_BYTES, $count);
+	}
+
 	public static function byte_member(type_definition $type): bool
 	{
 		return $type === type_uint8::instance();

@@ -246,7 +246,15 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				if (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
 			}
-			return array_all($this->generic_arguments, static fn($type) => Element_Provider::value($type, $plan->storage_only));
+			// A whole-value replacement can stage one acquisition alongside the body's private copies.
+			// Its range descriptor supplies commit and drop without exposing any collection operation.
+			$replace = !$plan->collection && !$plan->edges && isset($plan->uses['replace']);
+			foreach ($this->generic_arguments as $type) {
+				if (Element_Provider::value($type, $plan->storage_only)) continue;
+				if (!$replace || !Element_Provider::composed_record($type)
+					|| !Physical_Storage::fits_record($type, $plan->snapshots + 1)) return false;
+			}
+			return true;
 		}
 		// A borrowed container can copy its retained storage without exposing any element.
 		if (!self::collection($this->output) && array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;

@@ -699,7 +699,8 @@ final class Element_Contract
 		$optional = $fn->return_type_def() instanceof type_nullable_int64;
 		if ($this->collection && !$optional && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
-		return new shared_generic_plan($fn->name(), $inputs, $result, $worker, [], edges: $this->edges, cost: $this->cost,
+		return new shared_generic_plan($fn->name(), $inputs, $result, $worker, [],
+			snapshots: !$this->collection && $this->replacement ? $this->slots : 0, edges: $this->edges, cost: $this->cost,
 			buffer: $this->buffer_layout, stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
 			equality: $this->equality, optional: $optional, table_only: $this->collection instanceof hash_type_definition && $observation && !$this->edges,
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),

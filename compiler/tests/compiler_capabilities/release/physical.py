@@ -29,6 +29,8 @@ CASES = {
     'physical': ('wide|fail|caught|drop7|end', ('keep', 'select_middle'), ('forward', 'relay')),
     'physical_checked': ('borrowed name longer than inline storage|255|drop',
                          ('copy_ref', 'plus_ten', 'select_middle'), ()),
+    'physical_replace': ('original row retained after replacement|new row retained after clear|'
+                         'original map|new map|left|right', ('keep',), ('exchange',)),
     'physical_budget': ('first managed string longer than inline', ('keep', 'deep_copy'), ('relay',)),
     'physical_large': ('left managed payload that outlives the source|right between the two large inline arrays|'
                        'right managed payload that outlives the source', ('keep', 'deep_copy'), ('relay',)),
@@ -101,7 +103,9 @@ def check(work, sanitize, workaround):
                 ir = '\n'.join(p.read_text() for p in (out / 'gen').glob('*.ll'))
                 for algorithm in locals_:
                     assert ir.count(f'define void @scpp_g_{algorithm}(') == 1, algorithm
-                assert not re.search(r'^define .*@fn_Q_\w*generic_internal_', ir, re.M)
+                concrete = re.findall(r'^define .*@fn_Q_\w*generic_internal_\d+_(\w+?)_internal_', ir, re.M)
+                # The saved Block and the staged replacement each need over half a shared frame.
+                assert concrete == (['exchange'] if name == 'physical_replace' else []), concrete
             if sanitize:
                 checked = instrument(out, provider, links, package, mode)
                 if workaround and name == 'physical_checked':
