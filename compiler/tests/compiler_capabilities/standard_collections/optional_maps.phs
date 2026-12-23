@@ -1,0 +1,16 @@
+function key(string $k):string {echo "K"; return $k;}
+function clear_rows(vector<hash<?string,string>> &$rows):string {
+    echo "C";
+    $rows->clear();
+    return "text";
+}
+
+$groups hash<hash<?string,string>,string>=["a"=>["nil"=>null,"empty"=>"","text"=>"long text held by a managed string"]];
+$rows vector<hash<?string,string>>=[["nil"=>null,"empty"=>"","text"=>"long text held by a managed string"]];
+echo isset($groups["missing"][key("text")]),isset($groups["a"][key("missing")]),isset($groups["a"]["nil"]),isset($groups["a"]["empty"]);
+echo ":",isset($rows[-1][key("text")]),isset($rows[1][key("nil")]),isset($rows[0]["empty"]),isset($rows[0]["nil"]);
+$snapshot=$rows;
+$rows[0]["text"]=null;
+echo ":",isset($snapshot[0]["text"]),isset($rows[0]["text"]),count($rows[0]),count($groups["a"]);
+echo ":",isset($rows[0][clear_rows($rows)]),count($rows),":",$snapshot[0]["text"]??"lost";
+return 0;
