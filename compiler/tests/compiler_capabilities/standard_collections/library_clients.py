@@ -49,7 +49,7 @@ def build(client, app, out, mode):
     return json.loads(result.stdout)
 
 
-def check(client):
+def check(client, producers=("cpp", "llvm")):
     folder = client.base / (client.name + "-libraries")
     library = folder / "support"
     library.mkdir(parents=True)
@@ -83,11 +83,11 @@ def check(client):
         print(client.name, name, dep, "passed", flush=True)
 
     verify("support", "source")
-    for backend in ("cpp", "llvm"):
+    for backend in producers:
         build(client, library, folder / backend, backend)
         shutil.move(folder / backend / "bin", folder / ("package-" + backend))
     shutil.rmtree(library)
-    for backend in ("cpp", "llvm"):
+    for backend in producers:
         verify("package-" + backend, "installed-" + backend, True)
         verify("package-" + backend, "source", True)
 
