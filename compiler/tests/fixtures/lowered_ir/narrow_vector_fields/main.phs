@@ -178,4 +178,12 @@ if (cli_argc() === 9) {
     finally { $beforeShift int = $saved[0]; echo ":", $beforeShift; }
 }
 if (cli_argc() === 10) { $saved[0] >>= cli_argc() - 11; }
+$factor uint32 = $lastLevel;
+$product int = $factor * $factor;
+if ($product !== 1) { return 29; }
+$factor /= $factor;
+if ((int)$factor !== 1) { return 30; }
+$right int32 = -11;
+$left int32 = 3;
+if ((int)($right / $left) !== -3 || (int)($right % $left) !== -2) { return 31; }
 return 0;

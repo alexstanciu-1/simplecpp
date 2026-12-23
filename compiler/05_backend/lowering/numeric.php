@@ -290,8 +290,7 @@ trait Lowered_Numeric
 	{
 		if ($type->scalar_kind() !== value_kind::floating) return $this->preserve_width($type, $this->updated_word($site->operator, $old));
 		$op = $site->operator === update_operator::increment ? binary_operator::add : binary_operator::subtract;
-		$body = $type->lower_cpp_binary($op, 'left', 'right', $type);
-		return $this->numeric_operation($op, $body, $type, $type, $type, $type,
+		return $this->numeric_operation($op, $type,
 			new lowered_runtime_argument('float64_bits', $old), new lowered_runtime_argument('float64_bits', self::float_bits(1.0)));
 	}
 
@@ -351,16 +350,36 @@ trait Lowered_Numeric
 			$shift = $op === binary_operator::shift_left ? scalar_opcode::shift_left : scalar_opcode::shift_right;
 			return $this->integer_instruction($shift, $execution, $left, $right);
 		}
-		$compound = $site instanceof ast_assignment_statement;
-		$body = $compound ? $execution->lower_prepared_compound($site, 'left', 'right') : $execution->lower_prepared_binary($site, 'left', 'right');
-		return $this->numeric_operation($op, $body, $execution, $compound ? $execution : $site->type_def(), $left_type, $right_type, $left, $right);
+		if (Lowered_Declarations::subword_integer($execution)) {
+			// A normalized subword fits signed i64, including its quotient. Multiplication
+			// may exceed that range, so keep its low bits without signed overflow.
+			$word = type_registry::integer();
+			if ($word->numeric_execution_strategy($op) === numeric_execution::integer_word) {
+				$opcode = $op === binary_operator::multiply ? scalar_opcode::wrapping_multiply : self::integer_word_opcode($op);
+				return $this->preserve_width($execution, $this->function->define($opcode, [$left, $right]));
+			}
+			if ($op === binary_operator::divide || $op === binary_operator::remainder) {
+				return $this->preserve_width($execution, $this->numeric_operation($op, $word, $left, $right));
+			}
+		}
+		return $this->numeric_operation($op, $execution, $left, $right, $site, $left_type, $right_type);
 	}
 
-	/** One physical arithmetic service per calculation, independent of the destination. */
-	private function numeric_operation(binary_operator $op, string $body, type_definition $execution, type_definition $result,
-		type_definition $left_type, type_definition $right_type, int|string|lowered_runtime_argument $left /** int64|string|lowered_runtime_argument */,
-		int|string|lowered_runtime_argument $right /** int64|string|lowered_runtime_argument */): string
+	/** One physical arithmetic service per calculation, independent of the destination.
+	 * Synthesized steps use the execution type for both inputs and the result. */
+	private function numeric_operation(binary_operator $op, type_definition $execution,
+		int|string|lowered_runtime_argument $left /** int64|string|lowered_runtime_argument */,
+		int|string|lowered_runtime_argument $right /** int64|string|lowered_runtime_argument */,
+		ast_assignment_statement|ast_binary_expression|null $site = null, ?type_definition $left_type = null, ?type_definition $right_type = null): string
 	{
+		$left_type ??= $execution;
+		$right_type ??= $execution;
+		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
+		$body = match (true) {
+			$site instanceof ast_assignment_statement => $execution->lower_prepared_compound($site, 'left', 'right'),
+			$site instanceof ast_binary_expression => $execution->lower_prepared_binary($site, 'left', 'right'),
+			default => $execution->lower_cpp_binary($op, 'left', 'right', $execution),
+		};
 		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
