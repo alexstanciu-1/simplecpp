@@ -109,7 +109,6 @@ final class Parser
 	}
 
 	/** METHODS */
-
 	/** The file retains this parser's immutable module selection for later reparses. */
 	private function create_root(?string $namespace = null): ast_file_node
 	{
@@ -2485,6 +2484,7 @@ final class Parser
 		return new ast_take_expression($start, $this->value(), array_values($outputs));
 	}
 
+	/** Validate a literal require path and resolve it relative to the containing file. */
 	private function file_call(): ast_file_call
 	{
 		$c = $this->cursor;
@@ -3007,6 +3007,22 @@ final class Parser
 		return $terminator === null ? $this->cursor->position() : $this->cursor->take($terminator, $terminator->label()) + 1;
 	}
 
+	/** Classify an ambiguous prefix in this standalone parser. */
+	private function probe_position(int $index): bool
+	{
+		$this->provider_probe = $index;
+		try {
+			$this->parse();
+		}
+		catch (provider_position_found) {
+			return true;
+		}
+		catch (diagnostic|\OutOfRangeException) {
+			// A partial declaration or other non-expression prefix ends at this brace.
+		}
+		return false;
+	}
+
 	/** STATIC METHODS */
 	/** A fragment without an authored file starts with its own default selection. */
 	private static function standalone(token_list $tokens, int $start /** uint32 */ = 0): Parser
@@ -3032,22 +3048,6 @@ final class Parser
 		return $parser->probe_position($index);
 	}
 
-	/** Classify an ambiguous prefix in this standalone parser. */
-	private function probe_position(int $index): bool
-	{
-		$this->provider_probe = $index;
-		try {
-			$this->parse();
-		}
-		catch (provider_position_found) {
-			return true;
-		}
-		catch (diagnostic|\OutOfRangeException) {
-			// A partial declaration or other non-expression prefix ends at this brace.
-		}
-		return false;
-	}
-
 	/** Map a comparison token to its binary operator. */
 	private static function comparison_operator(token_kind $kind): ?binary_operator
 	{
@@ -3061,6 +3061,7 @@ final class Parser
 			default => null,
 		};
 	}
+
 	/** Reuse the consumer tokens and original trait token generations. @param array<string,array<string,ast_trait_declaration>> $bindings */
 	public static function composed(ast_file_node $authored, array $bindings /** array<string,array<string,ast_trait_declaration>> */): ast_file_node
 	{

@@ -437,11 +437,13 @@ enum unary_operator: int
 /** Owns the operand of e.g. -count(); inherited readiness stores only the approved result type. */
 final class ast_unary_expression extends ast_expression
 {
+	/** PROPERTIES */
 	public private(set) unary_operator $operator;
 	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
 	/** Native owning operand; the result is a value, never assignable storage. */
 	public private(set) ast_expression $operand;
 
+	/** CONSTRUCTOR */
 	/** $start/$end: token positions spanning the sign and operand, including operand grouping. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, unary_operator $operator,
 		ast_expression $operand)
@@ -452,6 +454,7 @@ final class ast_unary_expression extends ast_expression
 		$operand->attach($this, observe: true);
 	}
 
+	/** METHODS */
 	/** Only declaration folding supplies a known integer result. */
 	public function settle_unary(type_definition $type, ?int $folded /** ?int64 */ = null): void
 	{

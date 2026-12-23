@@ -22,12 +22,18 @@ final class module_activation_request
 final class module_manifest
 {
 	public private(set) string $name;
+	/** @var string[] */
 	public private(set) array $defaults /** list<string> */;
+	/** @var string[] */
 	public private(set) array $modules /** array<string,string> */;
 
 	/** Decoded dependency options are consumed once, in graph order, to preserve diagnostic precedence. */
 	public mixed $pending_dependencies;
 
+	/**
+	 * @param string[] $defaults
+	 * @param string[] $modules
+	 */
 	public function __construct(string $name,
 		array $defaults /** list<string> */,
 		array $modules /** array<string,string> */, mixed $pending_dependencies)
@@ -210,6 +216,7 @@ final class Module_Loader
 	 * Validate object boundaries strictly so misspelled configuration never silently changes discovery.
 	 *
 	 * @param string[] $allowed
+	 * @return mixed[]
 	 */
 	private function fields(mixed $value, array $allowed /** list<string> */, string $where): array /** array<string,mixed> */
 	{
@@ -249,6 +256,10 @@ final class Module_Loader
 		return $this->documents[$path]->name ?? $this->register($path, $this->document($path));
 	}
 
+	/**
+	 * Decode one manifest and reject malformed fields before registration.
+	 * @return mixed[]
+	 */
 	private function document(string $path): array /** array<string,mixed> */
 	{
 		$text = file_get_contents($path);
@@ -265,6 +276,10 @@ final class Module_Loader
 			['name', 'kind', 'publication', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api', 'reflection', 'expression_providers', 'generator'], $path);
 	}
 
+	/**
+	 * Register a module manifest and retain its dependencies for ordered activation.
+	 * @param mixed[] $document
+	 */
 	private function register(string $path, array $document /** array<string,mixed> */): string
 	{
 		if (array_key_exists('reflection', $document)) {

@@ -27,7 +27,11 @@ final class Pipe_Provider implements expression_provider
 	private array $sources /** array<string,string> */ = [];
 	/** @var array<string,provider_pending_generation|null> Sites awaiting body generation, keyed by assigned function name. */
 	private array $pending_sites /** array<string,provider_pending_generation|null> */ = [];
-	/** Handle-free baseline by logical source. */
+	/**
+	 * This provider retains a handle-free baseline by logical source.
+	 *
+	 * @var provider_source_cache[]
+	 */
 	private array $baseline /** array<string,provider_source_cache> */ = [];
 	private ?provider_bundle_reader $published = null;
 	/** @var array<string,provider_source_cache> Current source identities, syntax metadata and typed bodies. */

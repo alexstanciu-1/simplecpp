@@ -89,6 +89,7 @@ final class Compilation_Inspection
 		return self::body_row($program)->fields;
 	}
 
+	/** Describe the prepared statements in a body for inspection. */
 	private static function body_row(ast_statement_block $program): inspection_writer
 	{
 		if ($program instanceof ast_function_body) {
@@ -196,6 +197,7 @@ final class Compilation_Inspection
 		return self::binding_row($statement)->fields;
 	}
 
+	/** Describe the selected binding of a declaration, write or call. */
 	private static function binding_row(ast_local_declaration|ast_storage_write|ast_call_statement $statement): inspection_writer
 	{
 		if ($statement instanceof ast_call_statement) return new inspection_writer(['kind' => 'call', 'value' => self::value($statement->value)]);
@@ -239,6 +241,7 @@ final class Compilation_Inspection
 		return self::value_row($value)->fields;
 	}
 
+	/** Collect the prepared type and expression details exposed by the compilation inspector. */
 	private static function value_row(ast_expression $value): inspection_writer
 	{
 		if ($value instanceof ast_throw_expression) {

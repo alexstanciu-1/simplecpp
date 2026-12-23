@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Publish the same overlapping native layout for C++ emission and LLVM's C++ adapters. */
 final class Cpp_Restricted_Union
 {
+	/** Emit the active tag, overlapping payload storage and a check of the resulting native size. */
 	public static function declaration(lowered_layout $layout, callable $cpp_type): string
 	{
 		$text = "struct $layout->name {\n    int64_t scpp_union_active;\n    union {\n"

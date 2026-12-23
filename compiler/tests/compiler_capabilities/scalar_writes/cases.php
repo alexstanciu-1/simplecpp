@@ -10,6 +10,10 @@ function check(bool $ok, string $message): void
 	if (!$ok) throw new \RuntimeException($message);
 }
 
+/**
+ * Require exactly one decision for each family and operation group.
+ * @param array{string[],string[],string}[] $rules
+ */
 function decision(string $family, string $group, array $rules = DECISIONS): string
 {
 	$matches = [];
@@ -20,7 +24,11 @@ function decision(string $family, string $group, array $rules = DECISIONS): stri
 	return $matches[0];
 }
 
-/** Return source and readable destination. Keep the legacy formatting byte-exact. */
+/**
+ * Return source and readable destination. Keep the legacy formatting byte-exact.
+ *
+ * @return string[] Source and destination expression.
+ */
 function render(string $type, string $place, string $initial, string $op, string $rhs, int $index): array
 {
 	$namespace = "GlobalWrite$index";
@@ -53,13 +61,19 @@ function observe_slot(string $type, string $slot): string
 	return " echo $slot;";
 }
 
-/** Source used for stage inspection can differ from the native observation suffix. */
+/**
+ * Source used for stage inspection can differ from the native observation suffix.
+ *
+ * @param mixed[] $facts
+ * @return mixed[]
+ */
 function witness(string $source, string $output, string $error = '', string $reject = '',
 	string $profile = 'base', array $facts = [], string $suffix = ''): array
 {
 	return compact('source', 'output', 'error', 'reject', 'profile', 'facts', 'suffix');
 }
 
+/** Generate the original scalar write witnesses for comparison with the expanded matrix. */
 function baseline(): \Generator
 {
 	$index = 0;
@@ -84,6 +98,7 @@ function baseline(): \Generator
 	}
 }
 
+/** Exercise same-type operations across the selected scalar destinations. */
 function scalar_cases(): \Generator
 {
 	$index = 1000;
@@ -108,6 +123,7 @@ function scalar_cases(): \Generator
 	}
 }
 
+/** Exercise operations whose operands come from different scalar types. */
 function mixed_cases(): \Generator
 {
 	foreach (MIXED as $pair => $rules) {

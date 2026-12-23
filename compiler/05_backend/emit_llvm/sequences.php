@@ -57,6 +57,7 @@ trait Llvm_Sequences
 		return '[' . intdiv(compact_buffer::bytes($owner), 8) . ' x i64]';
 	}
 
+	/** Initialize an empty buffer using the active header or inline tag and count representation. */
 	private function empty_owner(string $owner, string $ptr): string
 	{
 		$n = compact_buffer::extent($owner);
@@ -70,6 +71,7 @@ trait Llvm_Sequences
 		return $text . "  %$id.count = getelementptr i8, ptr %$id, i64 -$width\n  store i$bits 0, ptr %$id.count, align 1\n";
 	}
 
+	/** Register inline buffer declarations once per counter width and return their symbol prefix. */
 	private function inline_binding(bool $wide): string
 	{
 		$prefix = 'inline' . ($wide ? 64 : 32);
@@ -77,7 +79,11 @@ trait Llvm_Sequences
 			$decl = "declare void @scpp_{$prefix}_write(ptr, i64, ptr, i64, ptr)\n"
 				. "declare void @scpp_{$prefix}_range(ptr, i64, ptr, i64, ptr, i64, i64, i64, i1 zeroext)\n";
 			foreach (['copy', 'assign', 'replace', 'append', 'grow', 'compact', 'erase', 'truncate', 'drop'] as $op) {
-				$tail = match ($op) { 'drop' => '', 'grow', 'compact', 'erase', 'truncate' => ', i64', default => ', ptr' };
+				$tail = match ($op) {
+					'drop' => '',
+					'grow', 'compact', 'erase', 'truncate' => ', i64',
+					default => ', ptr'
+				};
 				$decl .= "declare void @scpp_{$prefix}_$op(ptr, i64, ptr$tail)\n";
 			}
 			$this->scalar_helpers[$prefix] = $decl;
@@ -85,6 +91,7 @@ trait Llvm_Sequences
 		return $prefix;
 	}
 
+	/** Bind the element provider and optional inline extent to a buffer operation. */
 	private function owner_operation(string $owner, string $op, string $args): string
 	{
 		$wide = compact_buffer::wide($owner);
@@ -122,6 +129,7 @@ trait Llvm_Sequences
 			. "  %$id.cap = phi i64 [ $n, %$id.short ], [ %$id.limit, %$id.heap ]\n";
 	}
 
+	/** Publish the inline count in the tag or separate counter selected by the buffer layout. */
 	private static function inline_publish(string $base, int $n, bool $wide, string $id, string $value): string
 	{
 		$width = $wide ? 8 : 4;

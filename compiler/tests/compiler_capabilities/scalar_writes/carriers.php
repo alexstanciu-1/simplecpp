@@ -27,6 +27,7 @@ function formation(string $type, bool $nullable, string $protocol): string
 	return 'available';
 }
 
+/** Enumerate the payload, presence and result protocol axes independently of destination storage. */
 function shapes(): \Generator
 {
 	foreach (TYPES as $type => $_) {
@@ -38,6 +39,10 @@ function shapes(): \Generator
 	}
 }
 
+/**
+ * Build formation probes independently of the operations that consume each carrier.
+ * @return mixed[][]
+ */
 function formation_cases(): array
 {
 	$cases = [];
@@ -56,7 +61,11 @@ function formation_cases(): array
 	return $cases;
 }
 
-/** Whole-value conversion permissions are independent of eager operator projection. */
+/**
+ * Whole-value conversion permissions are independent of eager operator projection.
+ *
+ * @return array{string,?string}
+ */
 function store_answer(string $left, bool $optional, string $right, bool $wrapped, string $protocol, bool $lazy): array
 {
 	if ($lazy && !$optional) return [NOT_NULLABLE, null];
@@ -68,6 +77,10 @@ function store_answer(string $left, bool $optional, string $right, bool $wrapped
 	return ['', $optional ? 'identity|wrap' : 'extract|identity'];
 }
 
+/**
+ * Derive admission and prepared conversions from the carrier rules for a single write.
+ * @return array{string,mixed[]}
+ */
 function carrier_facts(string $left, bool $optional, string $right, bool $wrapped, string $protocol, string $op): array
 {
 	[$group, $operator] = CARRIER_OPS[$op];
@@ -101,6 +114,10 @@ function carrier_slot(string $type, bool $optional, string $slot): string
 		. ' } else { echo "N"; }';
 }
 
+/**
+ * Render a carrier write and its expected observations in the chosen destination.
+ * @return mixed[]
+ */
 function carrier_write(string $place, string $left, bool $optional, string $right,
 	bool $wrapped, string $protocol, string $op, int $index): array
 {
@@ -132,7 +149,11 @@ function carrier_write(string $place, string $left, bool $optional, string $righ
 		facts: $facts, suffix: carrier_slot($left, $optional, $slot));
 }
 
-/** Enumerate one place per process. Track the full excluded product without rendering ill-formed operations. */
+/**
+ * Enumerate one place per process. Track the full excluded product without rendering ill-formed operations.
+ *
+ * @return mixed[][]
+ */
 function carrier_table(string $place): array
 {
 	check(in_array($place, PLACES, true), "Unknown destination $place");
@@ -160,7 +181,11 @@ function carrier_table(string $place): array
 	return $rows;
 }
 
-/** Ineligible destinations are checked at their owning declaration or first invalid write. */
+/**
+ * Ineligible destinations are checked at their owning declaration or first invalid write.
+ *
+ * @return mixed[][]
+ */
 function restricted_cases(): array
 {
 	$cases = [];
@@ -188,7 +213,11 @@ function restricted_cases(): array
 	return $cases;
 }
 
-/** Relate the plain subset by semantic ID, independently of generated namespace spelling. */
+/**
+ * Relate the plain subset by semantic ID, independently of generated namespace spelling.
+ *
+ * @param mixed[][] $cases
+ */
 function reconcile_carriers(string $partition, array $cases): void
 {
 	if ($partition === 'formation') {
@@ -224,6 +253,7 @@ function reconcile_carriers(string $partition, array $cases): void
 	echo "Reconciled $partition\n";
 }
 
+/** Check the carrier inventory against its expected partitions and fault controls. */
 function test_carriers(): void
 {
 	foreach (['int8', 'int16'] as $type) {

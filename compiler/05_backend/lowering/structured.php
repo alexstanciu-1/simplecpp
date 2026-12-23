@@ -154,14 +154,14 @@ final class structured_function_symbol
 /** A fresh local with a proven reservation. No selected address escapes the loop. */
 final class append_window implements lowered_operation
 {
-	public function may_throw(): bool
-	{
-		return false;
-	}
-
 	public function __construct(public private(set) scalar_place $owner, public private(set) scalar_place $index,
 		public private(set) bool $publish = false)
 	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
 	}
 
 	/** @param object[] $prefix */

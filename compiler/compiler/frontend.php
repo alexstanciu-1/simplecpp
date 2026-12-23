@@ -38,6 +38,18 @@ final class Source_Frontend
 		return (new Parser($this->scan($source), $sink, $availability))->parse();
 	}
 
+	public function collect_file(string $path, flavor $flavor, ?declaration_sink $sink = null): ast_file_node
+	{
+		return $this->collect(File_Loader::load($path, $flavor), $sink);
+	}
+
+	public function prepare(source_file $source, entry_target $target): prepared_entry
+	{
+		$publication = new Symbol_Publication();
+		$file = $this->collect($source, $publication);
+		return Program_Preparation::prepare('entry', ['entry' => $file], $target, $publication->publish(['entry' => $file]))->entry;
+	}
+
 	/** Reparse only a target entering or leaving implicit void file-body mode, reusing its tokens.
 	 * @param array<string,ast_file_node> $files @return array<string,ast_file_node>
 	 */
@@ -82,18 +94,6 @@ final class Source_Frontend
 			$changed[$key] = Parser::for_file($file)->parse($included);
 		}
 		return $changed;
-	}
-
-	public function collect_file(string $path, flavor $flavor, ?declaration_sink $sink = null): ast_file_node
-	{
-		return $this->collect(File_Loader::load($path, $flavor), $sink);
-	}
-
-	public function prepare(source_file $source, entry_target $target): prepared_entry
-	{
-		$publication = new Symbol_Publication();
-		$file = $this->collect($source, $publication);
-		return Program_Preparation::prepare('entry', ['entry' => $file], $target, $publication->publish(['entry' => $file]))->entry;
 	}
 
 	/** Publish the core prototype once per compilation before source-owned preparation jobs start. @param array<string,ast_file_node> $changed */

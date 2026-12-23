@@ -103,6 +103,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	 * Native non-owning; locals belong to body syntax, parameters to signatures, stable entries to the compilation scope.
 	 */
 	protected ?prepared_name_target $binding = null;
+	/** Prepared fact: selected enum case, borrowed from its declaration. */
 	public private(set) ?ast_payload_enum_case $payload_case = null;
 
 	/** CONSTRUCTOR */
@@ -555,12 +556,12 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		$this->attach_assignment_value($value);
 	}
 
+	/** METHODS */
 	protected function attach_assignment_value(ast_expression $value): void
 	{
 		$value->attach($this, observe: true);
 	}
 
-	/** METHODS */
 	/** A literal integer or a direct local read permits the simple compound lowering. */
 	public function simple_compound_rhs(): bool
 	{

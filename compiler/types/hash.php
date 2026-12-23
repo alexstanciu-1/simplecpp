@@ -267,41 +267,81 @@ final class weak_key_map_type extends type_definition implements application_col
 {
 	use stored_value_type;
 
+	/** PROPERTIES */
 	/** @var array<string,runtime_function|null> */
 	private array $methods /** array<string,runtime_function|null> */ = [];
 
+	/** CONSTRUCTOR */
 	public function __construct(private shared_record_type_definition $key, private type_definition $value)
 	{
 		parent::__construct('weak_key_map<' . $value->name . ',' . $key->name . '>');
 	}
 
+	/** METHODS */
 	public function cpp_type(): string
 	{
 		return Cpp_Identifier::collection_name('weak_key_map', $this->value) . '_by_' . Cpp_Identifier::qualified_path($this->key->name);
 	}
 
-	public function supports_instance_field(): bool { return true; }
-	public function supports_inferred_local(): bool { return true; }
-	public function cpp_headers(): array /** list<string> */ { return ['scpp/core/scalars.hpp', 'memory', 'vector', 'scpp/detail/weak_identity_table.hpp']; }
-	public static function concrete_recipe(): string { return 'collections/weak_key_map'; }
+	public function supports_instance_field(): bool
+	{
+		return true;
+	}
+
+	public function supports_inferred_local(): bool
+	{
+		return true;
+	}
+
+	/** @return string[] */
+	public function cpp_headers(): array /** list<string> */
+	{
+		return ['scpp/core/scalars.hpp', 'memory', 'vector', 'scpp/detail/weak_identity_table.hpp'];
+	}
+
+	/** @return type_definition[] */
 	public function concrete_types(): array /** array<string,type_definition> */
 	{
 		return ['key' => $this->key, 'observer' => $this->key->payload->weak, 'value' => $this->value];
 	}
-	public function recipe_arguments(): array /** array<string,string> */ { return []; }
-	public function iteration_value_type(): type_definition { return $this->value; }
-	public function iteration_key_type(): ?type_definition { return $this->key; }
-	public function iteration_method(): ?ast_function_declaration { return null; }
-	public function lower_cpp_iteration_storage(bool $keyed): string { return $this->cpp_type() . '::cursor iteration_cursor{};'; }
+
+	/** @return string[] */
+	public function recipe_arguments(): array /** array<string,string> */
+	{
+		return [];
+	}
+
+	public function iteration_value_type(): type_definition
+	{
+		return $this->value;
+	}
+
+	public function iteration_key_type(): ?type_definition
+	{
+		return $this->key;
+	}
+
+	public function iteration_method(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	public function lower_cpp_iteration_storage(bool $keyed): string
+	{
+		return $this->cpp_type() . '::cursor iteration_cursor{};';
+	}
+
 	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
 	{
 		return $prefix . 'iteration_cursor = (' . $receiver . ').begin_live();';
 	}
+
 	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
 	{
 		return "($receiver).next({$prefix}iteration_cursor, $value, " . ($key === null ? 'nullptr' : '&' . $key) . ')';
 	}
 
+	/** Cache weak map method signatures with the key, value and receiver contracts of this instance. */
 	public function runtime_method(string $name): ?runtime_function
 	{
 		$header = 'scpp/core/scalars.hpp';
@@ -313,5 +353,11 @@ final class weak_key_map_type extends type_definition implements application_col
 			'prune_expired' => new runtime_function($name, [$this], type_int64::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			default => null,
 		};
+	}
+
+	/** STATIC METHODS */
+	public static function concrete_recipe(): string
+	{
+		return 'collections/weak_key_map';
 	}
 }

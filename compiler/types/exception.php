@@ -18,6 +18,7 @@ final class type_exception extends inheritable_type_definition implements ordina
 	public private(set) bool $nullable;
 
 	/** CONSTRUCTOR */
+	/** Bind the native exception representation to its factory and message access. */
 	private function __construct(string $name, string $header, string $handle, string $factory, string $message, bool $nullable = false)
 	{
 		parent::__construct($name);
@@ -131,6 +132,7 @@ final class type_exception extends inheritable_type_definition implements ordina
 		return 'if (!' . $this->lower_cpp_presence($value) . ') throw std::runtime_error("ownership_empty_access");';
 	}
 
+	/** @return string[] */
 	public function scalar_conversion_headers(int $conversion): array
 	{
 		return $conversion === value_conversion::require_owner ? [...$this->cpp_headers(), 'stdexcept'] : parent::scalar_conversion_headers($conversion);

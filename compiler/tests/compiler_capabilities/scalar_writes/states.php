@@ -11,6 +11,10 @@ const ALTERNATIVES = [
 	'result_or_bool' => ['true' => 'true_sentinel', 'false' => 'false_sentinel'],
 ];
 
+/**
+ * Observe the destination in a finally block so a failing operation also exposes its write order.
+ * @return mixed[]
+ */
 function traced_write(string $place, string $type, string $initial, string $statement,
 	string $helper, string $output, string $error, int $index, bool $nullable = true): array
 {
@@ -22,6 +26,7 @@ function traced_write(string $place, string $type, string $initial, string $stat
 	return witness($source . ' ' . $helper, $output, $error, profile: TYPES[$type][4]);
 }
 
+/** Exercise absent payloads, result alternatives and conditional operand evaluation at runtime. */
 function runtime_states(): \Generator
 {
 	$index = 2000000;
@@ -100,6 +105,10 @@ function runtime_states(): \Generator
 	yield 'owner.lazy' => witness('class A { public ?int $v; } function change(A &$a): int { echo "R"; $a = new A(); return 2; } $a A = new A(); $old = $a; $a->v ??= change($a); echo $old->v ?? 99, $a->v ?? 99;', 'R299');
 }
 
+/**
+ * Index runtime state witnesses and check their inventory.
+ * @return mixed[][]
+ */
 function state_table(): array
 {
 	$cases = [];

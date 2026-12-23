@@ -199,20 +199,8 @@ final class prepared_program
  */
 final class preparation_work
 {
+	/** @var bool[] */
 	private array $receiver_contracts /** array<string,bool> */ = [];
-
-	public function has_receiver_contracts(): bool
-	{
-		return $this->receiver_contracts !== [];
-	}
-
-	/** A changed hidden parameter also changes already emitted callers in other units. */
-	public function publish_receiver_contracts(array $contracts /** array<string,bool> */, array $files /** array<string,ast_file_node> */): void
-	{
-		if ($this->receiver_contracts == $contracts) return;
-		$this->receiver_contracts = $contracts;
-		foreach ($files as $key => $_) $this->change_source($key);
-	}
 
 	/**
 	 * Native non-owning pending bodies grouped by session source key.
@@ -223,6 +211,24 @@ final class preparation_work
 	private int $total /** uint32 */ = 0;
 	/** @var bool[] Source keys awaiting successful downstream publication; survives body completion and retries. */
 	private array $changed_sources /** array<string,bool> */ = [];
+
+	public function has_receiver_contracts(): bool
+	{
+		return $this->receiver_contracts !== [];
+	}
+
+	/**
+	 * A changed hidden parameter also changes already emitted callers in other units.
+	 *
+	 * @param bool[] $contracts
+	 * @param ast_file_node[] $files
+	 */
+	public function publish_receiver_contracts(array $contracts /** array<string,bool> */, array $files /** array<string,ast_file_node> */): void
+	{
+		if ($this->receiver_contracts == $contracts) return;
+		$this->receiver_contracts = $contracts;
+		foreach ($files as $key => $_) $this->change_source($key);
+	}
 
 	/** Includes declaration-only changes that do not enqueue a body. */
 	public function change_source(string $source_key): void

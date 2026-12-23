@@ -13,21 +13,24 @@ interface callable_signature
 /** Statement-position invocation owns the same call expression used in value positions: ping(); */
 final class ast_call_statement extends ast_statement
 {
+	/** PROPERTIES */
 	/** Native owning call expression. */
 	public private(set) ast_call_expression $value;
 	public private(set) ?string $private_delivery = null;
 
-	public function prepare_delivery(?string $projection): void
-	{
-		$this->private_delivery = $projection;
-	}
-
+	/** CONSTRUCTOR */
 	/** $start/$end: statement token positions including its semicolon. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_call_expression $value)
 	{
 		parent::__construct($start, $end);
 		$this->value = $value;
 		$value->attach($this, observe: true);
+	}
+
+	/** METHODS */
+	public function prepare_delivery(?string $projection): void
+	{
+		$this->private_delivery = $projection;
 	}
 
 	public function symbol_key(): string
@@ -322,6 +325,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->attach_call_operands($receiver, $arguments);
 	}
 
+	/** METHODS */
 	/** @param list<ast_expression> $arguments */
 	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
 	{
@@ -331,7 +335,6 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		}
 	}
 
-	/** METHODS */
 	/** A value followed by :: selects a static method through its declared type. */
 	public function expression_qualified(): bool
 	{
@@ -441,6 +444,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		return $this->receiver === null || $binding?->type_qualified ? $this->arguments : [$this->receiver, ...$this->arguments];
 	}
 
+	/** @param int[] $conversions Approved payload argument conversions. */
 	public function settle_payload_case(ast_payload_enum_case $case, record_type_definition $type, array $conversions): void
 	{
 		$this->payload_case = $case;
@@ -595,17 +599,14 @@ final class ast_parallel_expression extends ast_call_expression
 /** Written labels and the recomputable parameter permutation of a labeled call or construction. */
 final class Named_Arguments
 {
-	/** PROPERTIES */
 	/** @var int[] Prepared parameter slots in written order, then omitted defaults in declaration order. */
 	public private(set) array $slots /** list<uint32> */ = [];
 
-	/** CONSTRUCTOR */
 	/** @param string[] $labels Written labels indexed by source argument position. */
 	public function __construct(public private(set) array $labels /** array<uint32,string> */)
 	{
 	}
 
-	/** METHODS */
 	/** Resolve against the current published signature. Only explicit operands can consume a slot. */
 	public function bind_slots(ast_invocation_expression $site, ast_function_declaration|runtime_function|ast_lambda_expression|data_constructor_signature $function,
 		?int $variadic = null): void
@@ -691,12 +692,16 @@ final class ast_named_call extends ast_call_expression
  */
 final class ast_function_body extends ast_statement_block implements dependency_watcher, reference_call_node
 {
-	public bool $owns_receiver = false;
-	/** Calls that forward the current payload, separated from calls made without a transferable owner. */
-	public array $receiver_calls /** list<ast_call_expression> */ = [];
-	public array $unavailable_receiver_calls /** list<ast_call_expression> */ = [];
-
 	/** PROPERTIES */
+	public bool $owns_receiver = false;
+	/**
+	 * Calls that forward the current payload, separated from calls made without a transferable owner.
+	 *
+	 * @var ast_call_expression[] Non-owning references to calls in the body.
+	 */
+	public array $receiver_calls /** list<ast_call_expression> */ = [];
+	/** @var ast_call_expression[] Non-owning references to calls without an available receiver. */
+	public array $unavailable_receiver_calls /** list<ast_call_expression> */ = [];
 	/** Native non-owning queue reference; null outside incremental ownership or after retirement. */
 	private ?preparation_work $preparation_work = null;
 	/** Native weak<ast_local_declaration>; the statement tree owns the selected length initializer. */
@@ -868,9 +873,9 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 {
 	use ast_declaration { name as private namespace_name; }
 	use ast_parameter_list;
+	use trait_member_origin;
 
 	/** PROPERTIES */
-	use trait_member_origin;
 	public private(set) bool $exported = false;
 
 	public private(set) bool $is_private;
@@ -922,7 +927,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public bool $method_contract_ready = false;
 	/** Prepared fact: nearest overridden declaration needing a shared-value bridge; native non-owning. */
 	public ?self $adapted_base = null;
-	/** Prepared calling convention, shared by every implementation of a virtual slot. */
+	/** Prepared fact: calling convention shared by every implementation of a virtual slot. */
 	public bool $needs_receiver_control = false;
 	/** Prepared fact: this override introduces its own signature alongside the inherited slots. */
 	public bool $introduces_slot = false;
@@ -1366,6 +1371,7 @@ final class ast_file_body extends ast_function_declaration
 	}
 }
 
+/** A require or require_once call with its resolved file path. */
 final class ast_file_call extends ast_call_expression
 {
 	/** @param ast_expression[] $arguments */

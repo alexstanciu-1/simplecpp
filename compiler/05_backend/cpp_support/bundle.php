@@ -18,12 +18,21 @@ interface cpp_bundle_prior
  * The reader validates the artifact inventory before handing it to publication. */
 final class cpp_manifest_contents implements cpp_bundle_prior
 {
+	/** PROPERTIES */
+	/** @var mixed[] */
 	public private(set) array $document /** array<string,mixed> */;
 	public private(set) ?string $format;
 	public private(set) ?string $source_root;
+	/** @var string[] */
 	public private(set) array $translation_units /** list<string> */;
+	/** @var string[] */
 	public private(set) array $headers /** list<string> */;
 
+	/** CONSTRUCTOR */
+	/**
+	 * Extract the output inventory while preserving the original manifest for reuse checks.
+	 * @param mixed[] $document
+	 */
 	public function __construct(array $document /** array<string,mixed> */)
 	{
 		$this->document = $document;
@@ -33,6 +42,7 @@ final class cpp_manifest_contents implements cpp_bundle_prior
 		$this->headers = is_array($document['headers'] ?? null) ? $document['headers'] : [];
 	}
 
+	/** METHODS */
 	public function contents(): cpp_manifest_contents
 	{
 		return $this;

@@ -10,6 +10,10 @@ require_once __DIR__ . '/plain.php';
 require_once __DIR__ . '/carriers.php';
 require_once __DIR__ . '/states.php';
 
+/**
+ * Assemble the selected witness partitions and reject duplicate identifiers.
+ * @return mixed[][]
+ */
 function inventory(): array
 {
 	$cases = [];
@@ -30,6 +34,11 @@ function inventory(): array
 	return $cases;
 }
 
+/**
+ * Identify the first disagreement in parsing, admission, diagnostics or prepared facts.
+ * @param mixed[] $case
+ * @param mixed[] $actual
+ */
 function mismatch(array $case, array $actual): string
 {
 	if (isset($actual['internal'])) return 'internal';
@@ -51,11 +60,19 @@ function mismatch(array $case, array $actual): string
 	return '';
 }
 
+/**
+ * @param mixed[] $case
+ * @return array{int,string,string}
+ */
 function expected(array $case): array
 {
 	return $case['error'] === '' ? [0, $case['output'], ''] : [1, $case['output'], $case['error'] . "\n"];
 }
 
+/**
+ * @param mixed[] $case
+ * @param mixed[]|null $actual
+ */
 function verdict(array $case, ?array $actual, string $mode): string
 {
 	if ($actual === null) return 'missing';
@@ -64,6 +81,11 @@ function verdict(array $case, ?array $actual, string $mode): string
 	return $actual === expected($case) ? '' : 'runtime';
 }
 
+/**
+ * Summarize the observed outcomes and retain individual mismatches for replay.
+ * @param mixed[][] $cases
+ * @param mixed[][] $results
+ */
 function report(array $cases, array $results, string $mode, string $directory): int
 {
 	$failed = 0;

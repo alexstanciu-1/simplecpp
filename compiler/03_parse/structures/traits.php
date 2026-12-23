@@ -36,17 +36,17 @@ final class trait_file_context
 	/** Original parse of this file if recomposition preserves trait declarations from it. */
 	public private(set) ?ast_file_node $authored_root = null;
 
-	public function retain_origins(ast_file_node $input): void
-	{
-		$context = $input->trait_context;
-		$this->origins = $context->origins;
-		if ($this->origins !== []) $this->authored_root = $context->authored_root ?? $input;
-	}
-
 	/** @var ast_trait_declaration[] */
 	public array $origins /** array<string,ast_trait_declaration> */ = [];
 	/** @var ast_type_reference[] */
 	public array $uses /** list<ast_type_reference> */ = [];
 	/** @var array<string,array<string,ast_trait_declaration>> Direct spelling to reachable origins in composition order. */
 	public array $bindings /** array<string,array<string,ast_trait_declaration>> */ = [];
+
+	public function retain_origins(ast_file_node $input): void
+	{
+		$context = $input->trait_context;
+		$this->origins = $context->origins;
+		if ($this->origins !== []) $this->authored_root = $context->authored_root ?? $input;
+	}
 }

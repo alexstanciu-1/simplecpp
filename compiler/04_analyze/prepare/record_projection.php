@@ -98,7 +98,11 @@ final class record_projection
 		return true;
 	}
 
-	/** Request optional private delivery separately from ordinary range movement. */
+	/**
+	 * Request optional private delivery separately from ordinary range movement.
+	 *
+	 * @param type_definition[] $binders
+	 */
 	public function request_transfer(type_definition $element, array $binders): ?string
 	{
 		$slot = self::position($element, $binders);

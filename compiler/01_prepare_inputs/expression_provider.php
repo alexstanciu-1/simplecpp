@@ -35,8 +35,13 @@ final class provider_registration
 	public private(set) bool $pipe;
 	public private(set) string $units;
 	public private(set) string $cache;
+	/** @var string[] */
 	public private(set) array $dependencies /** array<string,string> */;
 
+	/**
+	 * Retain the resolved provider settings and the dependencies used to validate its cache.
+	 * @param string[] $dependencies
+	 */
 	public function __construct(string $resolved,
 		string $id,
 		string $script,
@@ -65,6 +70,7 @@ final class Expression_Providers
 	public private(set) array $inputs /** array<string,string> */;
 	public private(set) string $fingerprint;
 
+	/** CONSTRUCTOR */
 	/** Read registrations in authored order. Only the fingerprint consumes the original JSON representation. */
 	public function __construct(mixed $entries, module $module)
 	{
@@ -90,6 +96,60 @@ final class Expression_Providers
 		$this->fingerprint = self::selection_fingerprint($entries, $inputs, $selected, $providers);
 	}
 
+	/** METHODS */
+	/** Seed native adapters with handle-free records from a successful publication.
+	 * @param array<string,array<string,provider_source_cache>> $cache */
+	public function restore_sites(array $cache /** array<string,array<string,provider_source_cache>> */): void
+	{
+		foreach ($this->providers as $provider) {
+			if ($provider instanceof Pipe_Provider) $provider->restore($cache[$provider->identity] ?? []);
+		}
+	}
+
+	/**
+	 * Hold a snapshot of the mutable source maps. Their leaf records are immutable.
+	 *
+	 * @return provider_source_cache[][]
+	 */
+	public function saved_sites(): array /** array<string,array<string,provider_source_cache>> */
+	{
+		$cache = [];
+		foreach ($this->providers as $provider) {
+			if (!$provider instanceof Pipe_Provider) continue;
+			foreach ($provider->files as $key => $file) $cache[$provider->identity][$key] = clone $file;
+		}
+		return $cache;
+	}
+
+	/** Read only the selected provider and source when importing the bundle. */
+	public function restore_published_sites(mixed $cache): void
+	{
+		foreach ($this->providers as $provider) {
+			if (!$provider instanceof Pipe_Provider) continue;
+			$rows = $cache[$provider->identity] ?? null;
+			$provider->restore([], is_array($rows) ? new provider_bundle_reader($rows) : null);
+		}
+	}
+
+	/**
+	 * Source records for synchronous bundle publication, keyed by provider identity and logical path.
+	 *
+	 * @return provider_source_cache[][]
+	 */
+	public function published_sites(): array /** array<string,array<string,provider_source_cache>> */
+	{
+		$cache = [];
+		foreach ($this->providers as $provider) {
+			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = $provider->files;
+		}
+		return $cache;
+	}
+
+	/** STATIC METHODS */
+	/**
+	 * Validate an installed provider entry and resolve its inputs relative to the project root.
+	 * @param mixed[] $installed
+	 */
 	private static function registration(string $name, mixed $entry, array $installed /** array<string,mixed> */, string $root): provider_registration
 	{
 		if (!preg_match('/^[A-Za-z_][A-Za-z_0-9]*$/D', $name) || keyword_block::tryFrom($name) !== null
@@ -127,48 +187,6 @@ final class Expression_Providers
 		return $provider;
 	}
 
-	/** METHODS */
-	/** Seed native adapters with handle-free records from a successful publication.
-	 * @param array<string,array<string,provider_source_cache>> $cache */
-	public function restore_sites(array $cache /** array<string,array<string,provider_source_cache>> */): void
-	{
-		foreach ($this->providers as $provider) {
-			if ($provider instanceof Pipe_Provider) $provider->restore($cache[$provider->identity] ?? []);
-		}
-	}
-
-	/** Hold a snapshot of the mutable source maps. Their leaf records are immutable. */
-	public function saved_sites(): array /** array<string,array<string,provider_source_cache>> */
-	{
-		$cache = [];
-		foreach ($this->providers as $provider) {
-			if (!$provider instanceof Pipe_Provider) continue;
-			foreach ($provider->files as $key => $file) $cache[$provider->identity][$key] = clone $file;
-		}
-		return $cache;
-	}
-
-	/** Read only the selected provider and source when importing the bundle. */
-	public function restore_published_sites(mixed $cache): void
-	{
-		foreach ($this->providers as $provider) {
-			if (!$provider instanceof Pipe_Provider) continue;
-			$rows = $cache[$provider->identity] ?? null;
-			$provider->restore([], is_array($rows) ? new provider_bundle_reader($rows) : null);
-		}
-	}
-
-	/** Source records for synchronous bundle publication, keyed by provider identity and logical path. */
-	public function published_sites(): array /** array<string,array<string,provider_source_cache>> */
-	{
-		$cache = [];
-		foreach ($this->providers as $provider) {
-			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = $provider->files;
-		}
-		return $cache;
-	}
-
-	/** STATIC METHODS */
 	/** @param array<string,string> $dependencies */
 	private static function provider_identity(string $root, string $name, string $provider, array $dependencies /** array<string,string> */, string $cache): string
 	{

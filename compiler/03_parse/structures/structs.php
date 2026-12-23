@@ -15,9 +15,9 @@ enum record_kind: int
 final class ast_instance_field extends ast_node implements ast_declaration_interface
 {
 	use ast_declaration;
+	use trait_member_origin;
 
 	/** PROPERTIES */
-	use trait_member_origin;
 	/** Native owning written field type. */
 	public private(set) ast_type_reference $type_reference;
 	/** Native owning optional literal or enum-case default written on the field. */
@@ -133,13 +133,12 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 /** Source-owned class or struct, with one nominal payload and original member owners. */
 class ast_record_declaration extends ast_field_owner implements ast_method_owner
 {
-	/** Prepared constructor demand for a pending weak receiver. */
-	public bool $observes_constructing_receiver = false;
-
 	use ast_declaration;
 	use ast_methods;
 
 	/** PROPERTIES */
+	/** Prepared constructor demand for a pending weak receiver. */
+	public bool $observes_constructing_receiver = false;
 	/** @var array<string,list<ast_function_declaration>> Bodyless trait requirements grouped by effective method name. */
 	public private(set) array $trait_hooks /** array<string,list<ast_function_declaration>> */;
 	/** @var ast_constant_declaration[] Public constants indexed independently of fields and methods. */
@@ -280,6 +279,7 @@ final class application_index
 /** A source generic family owns its field syntax and interns the concrete records used by consumers. */
 final class ast_generic_record_declaration extends ast_record_declaration
 {
+	/** PROPERTIES */
 	private application_index $specializations;
 	public private(set) bool $exported = false;
 	/** @var array<string,list<string>> */
@@ -295,6 +295,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** @var array<string,int> Capability flags keyed by binder in declaration order. */
 	public private(set) array $generic_parameters /** array<string,int> */;
 
+	/** CONSTRUCTOR */
 	/**
 	 * @param array<string,ast_instance_field> $fields
 	 * @param array<string,int> $generic_parameters
@@ -311,6 +312,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		$this->specializations = new application_index();
 	}
 
+	/** METHODS */
 	/** @param array<string,list<string>> $roles */
 	public function adopt(array $roles): void
 	{
@@ -402,9 +404,11 @@ final class ast_generic_record_declaration extends ast_record_declaration
 /** Ordered initialization operands and their prepared conversions; the payload owns the constructor declaration. */
 abstract class ast_construction_expression extends ast_invocation_expression
 {
+	/** PREP FACTS */
 	/** Prepared fact: positional conversions. @var int[]. */
 	private array $conversions /** list<uint16> */ = [];
 
+	/** CONSTRUCTOR */
 	/** @param ast_expression[] $arguments */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */ = [],
 		public private(set) ?Named_Arguments $named = null, public private(set) bool $unpacked = false)
@@ -413,6 +417,7 @@ abstract class ast_construction_expression extends ast_invocation_expression
 		$this->attach_arguments($arguments);
 	}
 
+	/** METHODS */
 	/** @param list<ast_expression> $arguments */
 	protected function attach_arguments(array $arguments): void
 	{

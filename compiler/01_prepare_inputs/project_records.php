@@ -9,8 +9,10 @@ interface bundle_record
 	public function fields(bundle_field_writer $out): void;
 }
 
+/** Collect named fields in the order specified by a bundle record. */
 final class bundle_field_writer
 {
+	/** @var mixed[] */
 	private array $values /** array<string,mixed> */ = [];
 
 	public function field(string $key, mixed $value): void
@@ -18,7 +20,11 @@ final class bundle_field_writer
 		$this->values[$key] = $value;
 	}
 
-	/** Materialize one ordered record for comparison or publication. */
+	/**
+	 * Materialize one ordered record for comparison or publication.
+	 *
+	 * @return mixed[]
+	 */
 	public static function record(bundle_record $row): array /** array<string,mixed> */
 	{
 		$out = new self();
@@ -94,6 +100,7 @@ final class project_module_inputs implements bundle_record
 	}
 
 	/** METHODS */
+	/** Write the module inputs used to decide whether project discovery can be reused. */
 	public function fields(bundle_field_writer $out): void
 	{
 		$out->field('root', $this->root);
@@ -165,6 +172,7 @@ final class project_input_snapshot implements bundle_record
 	}
 
 	/** METHODS */
+	/** Publish the source inventory and other inputs needed to validate a project snapshot. */
 	public function fields(bundle_field_writer $out): void
 	{
 		if ($this->generic_policy !== '') $out->field('generic_policy', $this->generic_policy);

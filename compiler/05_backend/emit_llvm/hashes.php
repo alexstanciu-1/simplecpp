@@ -10,6 +10,7 @@ final class Llvm_Native_Optional_Hash
 	{
 	}
 
+	/** Emit the native operations for the selected optional hash value and key representation. */
 	public function adapter(): string
 	{
 		$name = $this->storage->value;

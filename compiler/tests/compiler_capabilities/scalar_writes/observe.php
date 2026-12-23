@@ -10,7 +10,11 @@ use scpp\compiler\{ast_assignment_statement, ast_update_statement, Declaration_D
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 
-/** Read just the marked terminal write. Do not query eager facts for plain or lazy stores. */
+/**
+ * Read just the marked terminal write. Do not query eager facts for plain or lazy stores.
+ *
+ * @return mixed[]
+ */
 function write_facts(object $node, bool $prepared): array
 {
 	if ($node instanceof \scpp\compiler\ast_field_assignment) {
@@ -28,6 +32,11 @@ function write_facts(object $node, bool $prepared): array
 	return $facts;
 }
 
+/**
+ * Collect parse, preparation and lowering observations for one isolated write.
+ * @param mixed[] $case
+ * @return mixed[]
+ */
 function observe(array $case): array
 {
 	$result = [];

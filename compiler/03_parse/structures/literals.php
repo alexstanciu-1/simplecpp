@@ -9,9 +9,9 @@ abstract class ast_literal_declaration extends ast_node implements ast_record_me
 	use direct_name_target;
 
 	use ast_declaration;
+	use trait_member_origin;
 
 	/** PROPERTIES */
-	use trait_member_origin;
 	public private(set) member_visibility $visibility;
 	/** Native owning written type; null requests scalar-literal inference in this slice. */
 	public private(set) ?ast_type_reference $type_reference;

@@ -30,9 +30,7 @@ final class Native_Build
 		}
 	}
 
-	/**
-	 * Read an explicit host configuration; relative flag operands are interpreted in the native build directory.
-	 */
+	/** Read an explicit host configuration; relative flag operands are interpreted in the native build directory. */
 	public static function configuration(string $path): native_toolchain_configuration
 	{
 		$text = @file_get_contents($path);
@@ -76,9 +74,7 @@ final class Native_Build
 		});
 	}
 
-	/**
-	 * The reader reservation spans manifest interpretation and all Ninja reads.
-	 */
+	/** The reader reservation spans manifest interpretation and all Ninja reads. */
 	private static function run_with_bundle(string $bundle, string $directory,
 		native_toolchain_configuration $toolchain, bool $publish_only): native_build_report
 	{

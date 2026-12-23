@@ -664,22 +664,6 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 	}
 
-	/** Walk prepared inline storage, including fields inherited by a nested payload. */
-	private static function trivial_union_payload(?type_definition $type): bool
-	{
-		if ($type instanceof self) {
-			if ($type->declaration->kind !== record_kind::structure || $type->polymorphic()
-				|| $type->declaration->method('__destruct') !== null) return false;
-			if ($type->base() !== null && !self::trivial_union_payload($type->base())) return false;
-			foreach ($type->declaration->fields as $member) {
-				if (!self::trivial_union_payload($member->type_def())) return false;
-			}
-			return true;
-		}
-		return $type instanceof fixed_array_type || $type instanceof enum_type_definition
-			|| $type === type_bool::instance() || ($type !== null && type_registry::is_numeric_scalar($type));
-	}
-
 	/** Finish only dirty holders. A failed resolution remains pending for the next generation. */
 	public function finish_union_fields(scope $symbols): void
 	{
@@ -1155,6 +1139,22 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** STATIC METHODS */
+	/** Walk prepared inline storage, including fields inherited by a nested payload. */
+	private static function trivial_union_payload(?type_definition $type): bool
+	{
+		if ($type instanceof self) {
+			if ($type->declaration->kind !== record_kind::structure || $type->polymorphic()
+				|| $type->declaration->method('__destruct') !== null) return false;
+			if ($type->base() !== null && !self::trivial_union_payload($type->base())) return false;
+			foreach ($type->declaration->fields as $member) {
+				if (!self::trivial_union_payload($member->type_def())) return false;
+			}
+			return true;
+		}
+		return $type instanceof fixed_array_type || $type instanceof enum_type_definition
+			|| $type === type_bool::instance() || ($type !== null && type_registry::is_numeric_scalar($type));
+	}
+
 	/** Struct fields permit an empty class handle even when a value of the declared type requires presence. */
 	public static function struct_field_type(type_definition $declared): type_definition
 	{

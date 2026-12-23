@@ -652,7 +652,11 @@ final class Scalar_Llvm
 		return $text;
 	}
 
-	/** Assemble declarations and definitions for this source unit. */
+	/**
+	 * Assemble declarations and definitions for this source unit.
+	 *
+	 * @param array<string,array{body:string,declarations:string[]}> $optimization
+	 */
 	public function finish(array $optimization = []): string
 	{
 		$imports = '';

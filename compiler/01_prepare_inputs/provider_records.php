@@ -13,6 +13,7 @@ interface provider_cache_record
 final class provider_field_writer
 {
 	/** PROPERTIES */
+	/** @var mixed[] */
 	public private(set) array $fields /** array<string,mixed> */ = [];
 
 	/** METHODS */
@@ -38,27 +39,36 @@ final class provider_field_writer
 		$this->fields[$key] = $value;
 	}
 
+	/** @param int[] $values */
 	public function offsets(string $key, array $values /** list<uint32> */): void
 	{
 		$this->fields[$key] = $values;
 	}
 
+	/** @param provider_saved_syntax[] $rows */
 	public function syntax(string $key, array $rows /** array<uint32,provider_saved_syntax> */): void
 	{
 		$this->fields[$key] = array_map(self::record(...), $rows);
 	}
 
+	/** @param provider_saved_block[] $rows */
 	public function blocks(string $key, array $rows /** array<string,provider_saved_block> */): void
 	{
 		$this->fields[$key] = array_map(self::record(...), $rows);
 	}
 
+	/** @param provider_generated_site[] $rows */
 	public function sites(string $key, array $rows /** array<string,provider_generated_site> */): void
 	{
 		$this->fields[$key] = array_map(self::record(...), $rows);
 	}
 
-	/** Materialize one object at the bundle boundary. */
+	/** STATIC METHODS */
+	/**
+	 * Materialize one object at the bundle boundary.
+	 *
+	 * @return mixed[]
+	 */
 	public static function record(provider_cache_record $row): array /** array<string,mixed> */
 	{
 		$out = new self();
@@ -213,6 +223,7 @@ final class provider_parse_request implements provider_operation
 		$out->offset('opening', $request->offset);
 	}
 
+	/** Validate the provider response and capture order before accepting the parsed expression. */
 	public function accept(mixed $data, provider_exchange_request $request, string $provider_id): void
 	{
 		$property = $data['result_property'] ?? null;
@@ -239,16 +250,19 @@ final class provider_parse_request implements provider_operation
 /** One queued typed generation request and its validated companion body. */
 final class provider_generate_request implements provider_operation
 {
+	/** PROPERTIES */
 	private provider_generation_payload $payload;
 	private string $handle;
 	public private(set) string $body = "";
 
+	/** CONSTRUCTOR */
 	public function __construct(provider_generation_payload $payload, string $handle)
 	{
 		$this->payload = $payload;
 		$this->handle = $handle;
 	}
 
+	/** METHODS */
 	public function name(): string
 	{
 		return 'generate';
@@ -277,6 +291,7 @@ final class provider_pending_generation
 	public private(set) string $signature;
 	public private(set) string $digest;
 
+	/** Associate an outstanding request with its source location and eventual publication site. */
 	public function __construct(source_file $source, int $offset /** uint32 */, provider_generate_request $request, provider_site_destination $destination, string $signature, string $digest)
 	{
 		$this->source = $source;
@@ -422,13 +437,19 @@ final class provider_block_cache extends provider_source_cache
 /** Decode handle-free bundle data only for a selected source with a matching digest or flavor. */
 final class provider_bundle_reader
 {
+	/** PROPERTIES */
+	/** @var mixed[] */
 	private array $sources /** array<string,mixed> */;
 
+	/** CONSTRUCTOR */
+	/** @param mixed[] $sources */
 	public function __construct(array $sources /** array<string,mixed> */)
 	{
 		$this->sources = $sources;
 	}
 
+	/** METHODS */
+	/** Restore valid syntax and generated sites only for a matching file digest. */
 	public function file(string $key, string $digest): ?provider_file_cache
 	{
 		$row = $this->sources[$key] ?? null;
@@ -443,6 +464,7 @@ final class provider_bundle_reader
 		return $file;
 	}
 
+	/** Restore block metadata and generated sites for the requested syntax flavor. */
 	public function block(string $key, string $flavor): ?provider_block_cache
 	{
 		$row = $this->sources[$key] ?? null;
@@ -457,6 +479,7 @@ final class provider_bundle_reader
 		return $file;
 	}
 
+	/** STATIC METHODS */
 	/** Accept cached syntax only when its types and capture offsets match the wire format. */
 	private static function valid_syntax(mixed $row): bool
 	{
@@ -470,6 +493,7 @@ final class provider_bundle_reader
 		return true;
 	}
 
+	/** Retain only cache entries with a named site, digest and generated body. */
 	private static function read_sites(provider_source_cache $file, mixed $rows): void
 	{
 		if (!is_array($rows)) return;

@@ -3,7 +3,12 @@ declare(strict_types=1);
 
 namespace scpp\coverage;
 
-/** Keep compiler output and generated sources in the private run directory. */
+/**
+ * Keep compiler output and generated sources in the private run directory.
+ *
+ * @param string[] $args
+ * @return array{int,string|false,string|false}
+ */
 function command(array $args, string $work, int $seconds = 120): array
 {
 	$process = proc_open(['timeout', (string)$seconds, ...$args], [
@@ -13,12 +18,17 @@ function command(array $args, string $work, int $seconds = 120): array
 	return [proc_close($process), file_get_contents("$work/stdout"), file_get_contents("$work/stderr")];
 }
 
+/** @param string[] $args */
 function build(array $args, string $work): void
 {
 	[$status, $out, $err] = command($args, $work);
 	check($status === 0, $args[0] . " failed ($status) " . substr($err . $out, 0, 1200));
 }
 
+/**
+ * Build a module whose entry selects a single witness by argument count.
+ * @param mixed[][] $cases
+ */
 function module(array $cases, string $work, string $profile): void
 {
 	$sources = ['main.phs'];
@@ -38,6 +48,7 @@ function module(array $cases, string $work, string $profile): void
 	file_put_contents("$work/module.json", json_encode($manifest, JSON_THROW_ON_ERROR));
 }
 
+/** Compile and link the selected backend's output for one witness batch. */
 function compile_native(string $work, string $backend): void
 {
 	$root = dirname(__DIR__, 4);
@@ -64,6 +75,11 @@ function compile_native(string $work, string $backend): void
 		'-o', "$work/app"], $work);
 }
 
+/**
+ * Compile once and collect a separate process outcome for each selected witness.
+ * @param mixed[][] $group
+ * @return mixed[][]
+ */
 function run_batch(array $group, string $work, string $profile, string $backend): array
 {
 	check(mkdir($work, 0700), 'Cannot create native directory');
@@ -83,7 +99,12 @@ function run_batch(array $group, string $work, string $profile, string $backend)
 	return $outcomes;
 }
 
-/** Bound module size and argv length independently of the size of the catalog. */
+/**
+ * Bound module size and argv length independently of the size of the catalog.
+ *
+ * @param mixed[][] $cases
+ * @return mixed[][]
+ */
 function native_outcomes(array $cases, string $directory, string $backend): array
 {
 	$groups = [];

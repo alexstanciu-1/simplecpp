@@ -630,6 +630,7 @@ final class Generic_Functions
 		return $prepared;
 	}
 
+	/** Publish the shared plans and expose each requested body to the sources that call it. */
 	public function publish_graph(Shared_Generics $graph, ?preparation_work $work): void
 	{
 		$this->shared = $graph->publish($this->shared, $work);

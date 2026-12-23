@@ -2093,80 +2093,6 @@ final class Preparation
 		$this->record_assignment($local, $statement);
 	}
 
-	/** Prepare ordered elements once using the destination contract; nested literals inherit their element destination. */
-	private static function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, callable $prepare): void
-	{
-		if ($type instanceof fixed_array_type && count($syntax->elements) !== $type->extent) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Fixed-array initializer must match extent ' . $type->extent);
-		}
-		if ($syntax->elements === []) {
-			$syntax->settle_collection($type);
-			return;
-		}
-		if (!($type instanceof sequence_initializer_type || $type instanceof fixed_array_type)) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Populated literal requires a sequence-initializable destination');
-		}
-		$destination = $type->write_type();
-		$conversions = [];
-		foreach ($syntax->elements as $element) {
-			$prepare($element, $destination);
-			$conversions[] = $destination->prepare_conversion($element, conversion_context::typed_destination);
-		}
-		$syntax->settle_collection($type, $conversions);
-	}
-
-	/** Only published typed lists and maps support collection literals in declaration defaults. */
-	public static function collection_default_type(type_definition $type): bool
-	{
-		return ($type instanceof record_type_definition && $type->application?->origin->standard_family !== null)
-			|| ($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type)
-				&& !($type instanceof boxed_type_definition));
-	}
-
-	/** Field defaults have no local scope. Resolve scalar leaves and watch constants on the declaring layout. */
-	public static function field_collection(ast_collection_expression|ast_keyed_collection_expression $syntax,
-		type_definition $type, dependency_watcher $watcher, scope $symbols, ?Dependency_Watches $dependencies): void
-	{
-		if (!self::collection_default_type($type) || $syntax instanceof ast_tuple_expression) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Collection field default requires a typed vector or hash');
-		}
-		$prepare = static function (ast_expression $element) use ($watcher, $symbols, $dependencies): void {
-			$element->reset_preparation();
-			if ($element instanceof ast_unary_expression && $element->operator !== unary_operator::bit_not
-				&& ($element->operand instanceof ast_integer_expression || $element->operand instanceof ast_float_expression)) {
-				$element->operand->reset_preparation();
-				type_registry::prepare_literal($element->operand);
-				$element->operand->type_def()->prepare_unary($element);
-				return;
-			}
-			if (($literal = type_registry::literal_type($element)) !== null) {
-				$literal->prepare_literal($element);
-				return;
-			}
-			if ($element::class === ast_name_expression::class && !str_contains($element->name, '::')
-				&& ($element->constant_only || $element->source()->flavor !== flavor::php)) {
-				$file = $element->lexical_root();
-				$entry = $symbols->entry($file->constant_key($element->name));
-				$dependencies?->watch($entry, $watcher);
-				if ($entry->declaration() instanceof ast_constant_declaration) {
-					$element->settle_constant($entry);
-					return;
-				}
-				$builtin = $file->type_availability->runtime_constant($file->runtime_constant_key($element->name), $element->source()->flavor);
-				if ($builtin !== null) {
-					$element->settle_runtime_constant($builtin);
-					return;
-				}
-				throw new diagnostic($element->source(), $element->byte_start(), 'Unknown field initializer constant: ' . $element->name);
-			}
-			throw new diagnostic($element->source(), $element->byte_start(), 'Collection field default requires scalar literals or constants');
-		};
-		if ($type instanceof record_type_definition) self::standard_literal($syntax, $type, $prepare, $symbols, $watcher, $dependencies);
-		elseif ($syntax instanceof ast_collection_expression) self::collection($syntax, $type, $prepare);
-		elseif ($type instanceof keyed_initializer_type) self::keyed_collection($syntax, $type, $prepare);
-		else throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');
-	}
-
 	/** A nested keyed literal with a family-specific spelling keeps that family. */
 	private function collection_element(ast_expression $element, type_definition $destination, ?string $initializing): void
 	{
@@ -2227,94 +2153,6 @@ final class Preparation
 			if ($destination !== null) $this->collection_element($element, $destination, $initializing);
 			elseif ($element !== $prepared_key) $this->value($element, $initializing);
 		});
-	}
-
-	/** Prepare keys and values in source order before binding the keyed initializer. */
-	private static function keyed_collection(ast_keyed_collection_expression $syntax, type_definition&keyed_initializer_type $type, callable $prepare): void
-	{
-		foreach ($syntax->entries as $entry) {
-			$prepare($entry->key, null);
-			$type->prepare_key($entry->key);
-			$prepare($entry->value, $type->write_type());
-			$entry->conversion = $type->write_type()->prepare_conversion($entry->value, conversion_context::typed_destination);
-		}
-		$syntax->settle_collection($type);
-	}
-
-	/** Index syntax retains its operand rules when bound to an ordinary provider method. */
-	private static function prepare_collection_key(ast_collection_call $call, ast_expression $argument, type_definition $key): void
-	{
-		$site = $call->parent;
-		if (($site instanceof ast_index_expression || $site instanceof ast_index_assignment) && $site->index === $argument) {
-			$type = $call->receiver->member_type();
-			$family = $type instanceof record_type_definition ? $type->application?->origin->standard_family : null;
-			if ($family !== null && !$argument->prepare_exact_operand($key)) {
-				$label = $family === 'hash' ? 'Hash key' : 'Vector index';
-				throw new diagnostic($argument->source(), $argument->byte_start(), $label . ' requires ' . $key->name);
-			}
-		} elseif ($site instanceof ast_call_expression && ($site->arguments[1] ?? null) === $argument
-			&& $site->source()->flavor === flavor::php && $argument->type_def() !== $key) {
-			throw new diagnostic($site->source(), $argument->byte_start(), $site->name . ' requires ' . $key->diagnostic_name());
-		}
-	}
-
-	/** Read only the published lookup permission. Never use a legacy implementation or storage layout. */
-	private static function copied_lookup_available(type_definition $value, type_definition $key): bool
-	{
-		if ($value instanceof record_type_definition && ($family = $value->application?->origin->standard_family)) {
-			$value = type_registry::specialize($family, ...$value->application->arguments);
-			if (!$value) return false;
-		}
-		return type_registry::specialize('hash', $value, $key) instanceof key_lookup_type;
-	}
-
-	/** Start with the ordinary empty record. Each call consumes original syntax exactly once.
-	 * @param list<int>|null $tail */
-	private static function standard_literal(ast_collection_literal $literal, record_type_definition $type, ?callable $prepare,
-		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
-		?array $tail /** list<uint16>|null */ = null): void
-	{
-		$family = $type->application->origin->standard_family;
-		$keyed = $literal instanceof ast_keyed_collection_expression;
-		if ($literal instanceof ast_tuple_expression || ($keyed && $family !== 'hash')
-			|| (!$keyed && $literal->elements && $family !== 'vector')) {
-			throw new diagnostic($literal->source(), $literal->byte_start(), 'Invalid initializer for ' . $type->diagnostic_name());
-		}
-		$construction = new ast_data_construction($literal->start, $literal->end, [], new Named_Arguments([]));
-		$construction->attach($literal);
-		$type->require_complete_value($literal, false);
-		$construction->settle_construction($type, []);
-		$literal->settle_record($construction);
-		[$element, $key] = $type->application->arguments + [1=>null];
-		foreach ($keyed ? $literal->entries : $literal->elements as $position => $entry) {
-			if ($keyed) {
-				$prepare($entry->key, $key);
-				if (!$entry->key->prepare_exact_operand($key)) throw new diagnostic($entry->source(), $entry->byte_start(), 'Expected hash key of type ' . $key->diagnostic_name());
-			}
-			$value = $keyed ? $entry->value : $entry;
-			if ($prepare !== null) $prepare($value, $element);
-			self::initializer_call($literal, $keyed ? 'insert_initial' : 'append', $keyed ? [$entry->key, $value] : [$value],
-				$symbols, $watcher, $dependencies, $tail === null ? null : [$tail[$position]]);
-		}
-	}
-
-	/** Bind already prepared initializer operands to the installed method. @param list<ast_expression> $arguments
-	 * @param list<int>|null $approved */
-	private static function initializer_call(ast_collection_literal $literal, string $method, array $arguments,
-		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
-		?array $approved /** list<uint16>|null */ = null): void
-	{
-		$type = $literal->type_def();
-		$call = new ast_collection_call($literal->start, $literal->end, $method, token_kind::member, $arguments);
-		$call->attach($literal);
-		$binding = $type->method_symbol($method, $symbols, $watcher, $dependencies, $call);
-		if (!$binding instanceof generic_call_binding) throw new diagnostic($literal->source(), $literal->byte_start(), 'Unavailable collection initializer: ' . $method);
-		$conversions = $approved ?? [];
-		if ($approved === null) foreach ($arguments as $i => $argument) {
-			$conversions[] = $binding->parameter_type($i)->prepare_conversion($argument, conversion_context::typed_destination);
-		}
-		$call->settle_function($binding, $conversions);
-		$literal->record_call->initialize_with($call);
 	}
 
 	/** Bind a keyed literal against the same typed inputs used by constructor invocation. */
@@ -3594,61 +3432,6 @@ final class Preparation
 		$type = $typed ? $argument->value_type() : $argument->type_def();
 		if ($compact && ($published = Type_Resolution::published_collection($type)) !== null && isset($rule_types[$published::class])) return $type;
 		return $rule_types[$type::class] ?? type_string::instance();
-	}
-
-	/** A trusted spare-slot append may receive an independent result from a synchronous reader. */
-	private static function prepare_fresh_append(ast_append_statement $site, type_definition $type): void
-	{
-		$source = $site->receiver;
-		$value = $site->value;
-		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)
-			|| !$source instanceof ast_name_expression || !($local = $source->local_binding())
-			|| $local::class !== ast_local_declaration::class || $local->type_def() !== $type
-			|| !$value instanceof ast_call_expression || $value->receiver || !$value->has_direct_signature()
-			|| !($fn = $value->runtime_binding()) || !$fn->synchronous_reader || $value->suspending_operands
-			|| !$value->type_def() instanceof private_value_transfer_type || $value->type_def()->scalar_kind() !== value_kind::string
-			|| $site->collection_call->conversion(0) !== value_conversion::identity) return;
-		$projection = $site->root()->type_availability->collection_projections[$family] ?? null;
-		if (!($projection['fresh_append'] ?? false)) return;
-		$field = $projection['values'];
-		$buffer = $type->declaration->fields[$field]->type_def();
-		if (!$buffer instanceof buffer_type_definition || $buffer->inline || $buffer->element_type !== $value->type_def()) return;
-		foreach ($value->arguments as $i => $arg) {
-			if ($value->conversion($i) !== value_conversion::identity || !self::inert_reader_operand($arg)
-				|| $fn->is_reference($value->named->slots[$i] ?? $i)) return;
-		}
-		$site->allow_fresh_append($field);
-	}
-
-	/** An input may stay borrowed through a suffix of plain reads and prepared integer operations. */
-	private static function inert_reader_operand(ast_expression $value): bool
-	{
-		if ($value instanceof ast_name_expression) {
-			$binding = $value->local_binding();
-			return ($binding instanceof ast_parameter_declaration && !$binding->type_reference instanceof ast_variadic_type_reference)
-				|| ($binding !== null && $binding::class === ast_local_declaration::class);
-		}
-		if (!$value instanceof ast_binary_expression) return $value->is_effect_free_literal();
-		return ($value->numeric_execution === numeric_execution::integer_word || $value->numeric_execution === numeric_execution::native_word)
-			&& $value->left_conversion === value_conversion::identity && $value->right_conversion === value_conversion::identity
-			&& self::inert_reader_operand($value->left) && self::inert_reader_operand($value->right);
-	}
-
-	/** Preserve written order even when names reorder the physical slots.
-	 * @param list<ast_expression> $operands
-	 * @param list<int> $conversions
-	 */
-	private static function stable_reads(ast_call_expression $call, runtime_function $fn, array $operands, array $conversions): int
-	{
-		if (!$fn->synchronous_reader || $call->suspending_operands) return 0;
-		$stable = 0;
-		for ($i = count($operands) - 1; $i >= 0; --$i) {
-			$value = $operands[$i];
-			if (($conversions[$i] ?? value_conversion::identity) !== value_conversion::identity || !self::inert_reader_operand($value)) break;
-			$slot = $call->named->slots[$i] ?? $i;
-			if ($i < 32 && $value instanceof ast_name_expression && $fn->is_const_reference($slot)) $stable |= 1 << $i;
-		}
-		return $stable;
 	}
 
 	/** Resolve only the selected declaration in this source generation. */
@@ -5685,6 +5468,223 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** Prepare ordered elements once using the destination contract; nested literals inherit their element destination. */
+	private static function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, callable $prepare): void
+	{
+		if ($type instanceof fixed_array_type && count($syntax->elements) !== $type->extent) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Fixed-array initializer must match extent ' . $type->extent);
+		}
+		if ($syntax->elements === []) {
+			$syntax->settle_collection($type);
+			return;
+		}
+		if (!($type instanceof sequence_initializer_type || $type instanceof fixed_array_type)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Populated literal requires a sequence-initializable destination');
+		}
+		$destination = $type->write_type();
+		$conversions = [];
+		foreach ($syntax->elements as $element) {
+			$prepare($element, $destination);
+			$conversions[] = $destination->prepare_conversion($element, conversion_context::typed_destination);
+		}
+		$syntax->settle_collection($type, $conversions);
+	}
+
+	/** Only published typed lists and maps support collection literals in declaration defaults. */
+	public static function collection_default_type(type_definition $type): bool
+	{
+		return ($type instanceof record_type_definition && $type->application?->origin->standard_family !== null)
+			|| ($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type)
+				&& !($type instanceof boxed_type_definition));
+	}
+
+	/** Field defaults have no local scope. Resolve scalar leaves and watch constants on the declaring layout. */
+	public static function field_collection(ast_collection_expression|ast_keyed_collection_expression $syntax,
+		type_definition $type, dependency_watcher $watcher, scope $symbols, ?Dependency_Watches $dependencies): void
+	{
+		if (!self::collection_default_type($type) || $syntax instanceof ast_tuple_expression) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Collection field default requires a typed vector or hash');
+		}
+		$prepare = static function (ast_expression $element) use ($watcher, $symbols, $dependencies): void {
+			$element->reset_preparation();
+			if ($element instanceof ast_unary_expression && $element->operator !== unary_operator::bit_not
+				&& ($element->operand instanceof ast_integer_expression || $element->operand instanceof ast_float_expression)) {
+				$element->operand->reset_preparation();
+				type_registry::prepare_literal($element->operand);
+				$element->operand->type_def()->prepare_unary($element);
+				return;
+			}
+			if (($literal = type_registry::literal_type($element)) !== null) {
+				$literal->prepare_literal($element);
+				return;
+			}
+			if ($element::class === ast_name_expression::class && !str_contains($element->name, '::')
+				&& ($element->constant_only || $element->source()->flavor !== flavor::php)) {
+				$file = $element->lexical_root();
+				$entry = $symbols->entry($file->constant_key($element->name));
+				$dependencies?->watch($entry, $watcher);
+				if ($entry->declaration() instanceof ast_constant_declaration) {
+					$element->settle_constant($entry);
+					return;
+				}
+				$builtin = $file->type_availability->runtime_constant($file->runtime_constant_key($element->name), $element->source()->flavor);
+				if ($builtin !== null) {
+					$element->settle_runtime_constant($builtin);
+					return;
+				}
+				throw new diagnostic($element->source(), $element->byte_start(), 'Unknown field initializer constant: ' . $element->name);
+			}
+			throw new diagnostic($element->source(), $element->byte_start(), 'Collection field default requires scalar literals or constants');
+		};
+		if ($type instanceof record_type_definition) self::standard_literal($syntax, $type, $prepare, $symbols, $watcher, $dependencies);
+		elseif ($syntax instanceof ast_collection_expression) self::collection($syntax, $type, $prepare);
+		elseif ($type instanceof keyed_initializer_type) self::keyed_collection($syntax, $type, $prepare);
+		else throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');
+	}
+
+	/** Prepare keys and values in source order before binding the keyed initializer. */
+	private static function keyed_collection(ast_keyed_collection_expression $syntax, type_definition&keyed_initializer_type $type, callable $prepare): void
+	{
+		foreach ($syntax->entries as $entry) {
+			$prepare($entry->key, null);
+			$type->prepare_key($entry->key);
+			$prepare($entry->value, $type->write_type());
+			$entry->conversion = $type->write_type()->prepare_conversion($entry->value, conversion_context::typed_destination);
+		}
+		$syntax->settle_collection($type);
+	}
+
+	/** Index syntax retains its operand rules when bound to an ordinary provider method. */
+	private static function prepare_collection_key(ast_collection_call $call, ast_expression $argument, type_definition $key): void
+	{
+		$site = $call->parent;
+		if (($site instanceof ast_index_expression || $site instanceof ast_index_assignment) && $site->index === $argument) {
+			$type = $call->receiver->member_type();
+			$family = $type instanceof record_type_definition ? $type->application?->origin->standard_family : null;
+			if ($family !== null && !$argument->prepare_exact_operand($key)) {
+				$label = $family === 'hash' ? 'Hash key' : 'Vector index';
+				throw new diagnostic($argument->source(), $argument->byte_start(), $label . ' requires ' . $key->name);
+			}
+		} elseif ($site instanceof ast_call_expression && ($site->arguments[1] ?? null) === $argument
+			&& $site->source()->flavor === flavor::php && $argument->type_def() !== $key) {
+			throw new diagnostic($site->source(), $argument->byte_start(), $site->name . ' requires ' . $key->diagnostic_name());
+		}
+	}
+
+	/** Read only the published lookup permission. Never use a legacy implementation or storage layout. */
+	private static function copied_lookup_available(type_definition $value, type_definition $key): bool
+	{
+		if ($value instanceof record_type_definition && ($family = $value->application?->origin->standard_family)) {
+			$value = type_registry::specialize($family, ...$value->application->arguments);
+			if (!$value) return false;
+		}
+		return type_registry::specialize('hash', $value, $key) instanceof key_lookup_type;
+	}
+
+	/** Start with the ordinary empty record. Each call consumes original syntax exactly once.
+	 * @param list<int>|null $tail */
+	private static function standard_literal(ast_collection_literal $literal, record_type_definition $type, ?callable $prepare,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
+		?array $tail /** list<uint16>|null */ = null): void
+	{
+		$family = $type->application->origin->standard_family;
+		$keyed = $literal instanceof ast_keyed_collection_expression;
+		if ($literal instanceof ast_tuple_expression || ($keyed && $family !== 'hash')
+			|| (!$keyed && $literal->elements && $family !== 'vector')) {
+			throw new diagnostic($literal->source(), $literal->byte_start(), 'Invalid initializer for ' . $type->diagnostic_name());
+		}
+		$construction = new ast_data_construction($literal->start, $literal->end, [], new Named_Arguments([]));
+		$construction->attach($literal);
+		$type->require_complete_value($literal, false);
+		$construction->settle_construction($type, []);
+		$literal->settle_record($construction);
+		[$element, $key] = $type->application->arguments + [1=>null];
+		foreach ($keyed ? $literal->entries : $literal->elements as $position => $entry) {
+			if ($keyed) {
+				$prepare($entry->key, $key);
+				if (!$entry->key->prepare_exact_operand($key)) throw new diagnostic($entry->source(), $entry->byte_start(), 'Expected hash key of type ' . $key->diagnostic_name());
+			}
+			$value = $keyed ? $entry->value : $entry;
+			if ($prepare !== null) $prepare($value, $element);
+			self::initializer_call($literal, $keyed ? 'insert_initial' : 'append', $keyed ? [$entry->key, $value] : [$value],
+				$symbols, $watcher, $dependencies, $tail === null ? null : [$tail[$position]]);
+		}
+	}
+
+	/** Bind already prepared initializer operands to the installed method. @param list<ast_expression> $arguments
+	 * @param list<int>|null $approved */
+	private static function initializer_call(ast_collection_literal $literal, string $method, array $arguments,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
+		?array $approved /** list<uint16>|null */ = null): void
+	{
+		$type = $literal->type_def();
+		$call = new ast_collection_call($literal->start, $literal->end, $method, token_kind::member, $arguments);
+		$call->attach($literal);
+		$binding = $type->method_symbol($method, $symbols, $watcher, $dependencies, $call);
+		if (!$binding instanceof generic_call_binding) throw new diagnostic($literal->source(), $literal->byte_start(), 'Unavailable collection initializer: ' . $method);
+		$conversions = $approved ?? [];
+		if ($approved === null) foreach ($arguments as $i => $argument) {
+			$conversions[] = $binding->parameter_type($i)->prepare_conversion($argument, conversion_context::typed_destination);
+		}
+		$call->settle_function($binding, $conversions);
+		$literal->record_call->initialize_with($call);
+	}
+
+	/** A trusted spare-slot append may receive an independent result from a synchronous reader. */
+	private static function prepare_fresh_append(ast_append_statement $site, type_definition $type): void
+	{
+		$source = $site->receiver;
+		$value = $site->value;
+		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)
+			|| !$source instanceof ast_name_expression || !($local = $source->local_binding())
+			|| $local::class !== ast_local_declaration::class || $local->type_def() !== $type
+			|| !$value instanceof ast_call_expression || $value->receiver || !$value->has_direct_signature()
+			|| !($fn = $value->runtime_binding()) || !$fn->synchronous_reader || $value->suspending_operands
+			|| !$value->type_def() instanceof private_value_transfer_type || $value->type_def()->scalar_kind() !== value_kind::string
+			|| $site->collection_call->conversion(0) !== value_conversion::identity) return;
+		$projection = $site->root()->type_availability->collection_projections[$family] ?? null;
+		if (!($projection['fresh_append'] ?? false)) return;
+		$field = $projection['values'];
+		$buffer = $type->declaration->fields[$field]->type_def();
+		if (!$buffer instanceof buffer_type_definition || $buffer->inline || $buffer->element_type !== $value->type_def()) return;
+		foreach ($value->arguments as $i => $arg) {
+			if ($value->conversion($i) !== value_conversion::identity || !self::inert_reader_operand($arg)
+				|| $fn->is_reference($value->named->slots[$i] ?? $i)) return;
+		}
+		$site->allow_fresh_append($field);
+	}
+
+	/** An input may stay borrowed through a suffix of plain reads and prepared integer operations. */
+	private static function inert_reader_operand(ast_expression $value): bool
+	{
+		if ($value instanceof ast_name_expression) {
+			$binding = $value->local_binding();
+			return ($binding instanceof ast_parameter_declaration && !$binding->type_reference instanceof ast_variadic_type_reference)
+				|| ($binding !== null && $binding::class === ast_local_declaration::class);
+		}
+		if (!$value instanceof ast_binary_expression) return $value->is_effect_free_literal();
+		return ($value->numeric_execution === numeric_execution::integer_word || $value->numeric_execution === numeric_execution::native_word)
+			&& $value->left_conversion === value_conversion::identity && $value->right_conversion === value_conversion::identity
+			&& self::inert_reader_operand($value->left) && self::inert_reader_operand($value->right);
+	}
+
+	/** Preserve written order even when names reorder the physical slots.
+	 * @param list<ast_expression> $operands
+	 * @param list<int> $conversions
+	 */
+	private static function stable_reads(ast_call_expression $call, runtime_function $fn, array $operands, array $conversions): int
+	{
+		if (!$fn->synchronous_reader || $call->suspending_operands) return 0;
+		$stable = 0;
+		for ($i = count($operands) - 1; $i >= 0; --$i) {
+			$value = $operands[$i];
+			if (($conversions[$i] ?? value_conversion::identity) !== value_conversion::identity || !self::inert_reader_operand($value)) break;
+			$slot = $call->named->slots[$i] ?? $i;
+			if ($i < 32 && $value instanceof ast_name_expression && $fn->is_const_reference($slot)) $stable |= 1 << $i;
+		}
+		return $stable;
+	}
+
 	/** Only the verified dense prefixes participate. Private lookup state is never a source field. */
 	private static function structural_collection(type_definition $type, ast_node $site): ?structural_collection
 	{

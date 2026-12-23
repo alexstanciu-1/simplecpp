@@ -79,9 +79,20 @@ final class Scoped_Byte_View
 /** Private capability. No registry entry, storage export or writable indexing. */
 final class runtime_byte_view extends type_definition implements index_read_type
 {
-	public function __construct() { parent::__construct('runtime byte view'); }
-	public function cpp_type(): string { return 'scpp::detail::checked_byte_view'; }
-	public function supports_inferred_local(): bool { return true; }
+	public function __construct()
+	{
+		parent::__construct('runtime byte view');
+	}
+
+	public function cpp_type(): string
+	{
+		return 'scpp::detail::checked_byte_view';
+	}
+
+	public function supports_inferred_local(): bool
+	{
+		return true;
+	}
 
 	public function prepare_index(ast_index_expression $value): void
 	{
@@ -100,6 +111,7 @@ final class runtime_byte_view extends type_definition implements index_read_type
 /** Granted by the runtime build host only. All arguments have exact types. */
 final class runtime_byte_operation extends runtime_function
 {
+	/** Resolve a trusted byte operation with its exact operand types and borrowing modes. */
 	public static function resolve(string $key): ?self
 	{
 		static $view;
@@ -124,6 +136,7 @@ final class runtime_byte_operation extends runtime_function
 			php_exact_inputs: 15);
 	}
 
+	/** Check storage and operand restrictions at the byte operation's call site. */
 	public static function check(ast_function_body $body, ast_call_expression $call): void
 	{
 		$op = $call->runtime_binding()->symbol;
@@ -153,7 +166,11 @@ final class runtime_byte_operation extends runtime_function
 		}
 	}
 
-	/** Check every occurrence, including writes and captures absent from the read index. */
+	/**
+	 * Check every occurrence, including writes and captures absent from the read index.
+	 *
+	 * @param ast_call_expression[] $calls
+	 */
 	public static function verify(ast_function_body $body, array $calls): void
 	{
 		foreach ($calls as $factory) {
@@ -195,6 +212,10 @@ final class runtime_byte_operation extends runtime_function
 		}
 	}
 
+	/**
+	 * Record the token positions of scoped reads that consume the view without letting it escape.
+	 * @param bool[] $allowed
+	 */
 	private static function reads(ast_statement_block $block, ast_local_declaration $view, array &$allowed): void
 	{
 		foreach ($block->references as $read) {

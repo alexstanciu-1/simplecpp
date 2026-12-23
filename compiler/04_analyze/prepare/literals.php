@@ -248,7 +248,11 @@ final class Literal_Declaration_Preparation
 		return $entry;
 	}
 
-	/** Resolve a written base before layout publication, observing each cross-file edge. */
+	/**
+	 * Resolve a written base before layout publication, observing each cross-file edge.
+	 *
+	 * @param bool[] $visited
+	 */
 	private static function constant_base(ast_record_declaration $record, scope $symbols, ?Dependency_Watches $dependencies,
 		dependency_watcher $owner, array &$visited /** array<string,bool> */): ?ast_record_declaration
 	{

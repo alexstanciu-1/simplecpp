@@ -3,7 +3,11 @@ declare(strict_types=1);
 
 namespace scpp\coverage;
 
-/** Pin the independent pilot scope so a dropped renderer cannot shrink its denominator. */
+/**
+ * Pin the independent pilot scope so a dropped renderer cannot shrink its denominator.
+ *
+ * @param mixed[][] $cases
+ */
 function validate_inventory(array $cases): void
 {
 	$counts = [];
@@ -28,6 +32,7 @@ function validate_inventory(array $cases): void
 	check($counts === $scope, 'Pilot scope drift ' . json_encode($counts));
 }
 
+/** Require an injected fault to trigger the expected validation error. */
 function must_fail(\Closure $test, string $reason): void
 {
 	try {
@@ -39,6 +44,10 @@ function must_fail(\Closure $test, string $reason): void
 	throw new \RuntimeException("Undetected fault $reason");
 }
 
+/**
+ * Verify that the oracle catches deliberately corrupted write facts and outcomes.
+ * @param mixed[][] $cases
+ */
 function self_test(array $cases): void
 {
 	must_fail(fn() => decision('integer', 'math', []), '0 decisions');
@@ -62,7 +71,12 @@ function self_test(array $cases): void
 	echo "Pilot inventory and fault controls passed\n";
 }
 
-/** Native runs only depend on admitted sources, profiles and process contracts. */
+/**
+ * Native runs only depend on admitted sources, profiles and process contracts.
+ *
+ * @param mixed[][] $cases
+ * @return mixed[][]
+ */
 function inputs(array $cases, string $mode): array
 {
 	if ($mode === 'stage') return $cases;
@@ -73,12 +87,20 @@ function inputs(array $cases, string $mode): array
 	return $inputs;
 }
 
+/**
+ * @param mixed[][] $cases
+ * @param mixed[][] $saved
+ */
 function verify_inputs(array $cases, array $saved, string $mode): void
 {
 	check(inputs($cases, $mode) === inputs($saved, $mode), "Stale $mode inputs");
 }
 
-/** Content fingerprints for replay across worktrees and configured runtime publications. */
+/**
+ * Content fingerprints for replay across worktrees and configured runtime publications.
+ *
+ * @return string[]
+ */
 function fingerprints(string $mode): array
 {
 	$root = dirname(__DIR__, 4);
@@ -99,7 +121,11 @@ function fingerprints(string $mode): array
 	return $hashes;
 }
 
-/** Compare independently expanded rules with the earlier matrix, never seed from it. */
+/**
+ * Compare independently expanded rules with the earlier matrix, never seed from it.
+ *
+ * @param mixed[][] $cases
+ */
 function reconcile(array $cases): void
 {
 	$root = dirname(__DIR__, 4);
@@ -137,6 +163,7 @@ function reconcile(array $cases): void
 	echo "224 core compound and update decisions agree with the PHS matrix\n";
 }
 
+/** Check scalar identities and module requirements against the compiler's published registry. */
 function check_publication(): void
 {
 	require_once __DIR__ . '/../../../boot.php';

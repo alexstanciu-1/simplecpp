@@ -218,6 +218,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 		return 'std::array<' . $stored . ', ' . $this->extent . '>';
 	}
 
+	/** @return string[] */
 	public function cpp_headers(): array /** list<string> */
 	{
 		return $this->element === type_string::instance() ? ['array', 'string_view', 'scpp/fixed_array.hpp'] : ['array', 'scpp/fixed_array.hpp'];

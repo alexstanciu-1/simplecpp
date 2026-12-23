@@ -35,6 +35,7 @@ const FLOAT_EXAMPLES = [
 	'/=' => ['10.5', '2', '5.25'], '%=' => ['10.5', '2', '0.5'], '**=' => ['2.5', '2', '6.25'],
 ];
 
+/** Classify operand relationships for the eager conversion rules. */
 function relationship(string $left, string $right): string
 {
 	if ($left === 'bool' || $right === 'bool') return 'boolean-operand';
@@ -45,7 +46,11 @@ function relationship(string $left, string $right): string
 	return 'promoted-integer';
 }
 
-/** Return execution, old-value conversion, RHS conversion and write-back. */
+/**
+ * Return execution, old-value conversion, RHS conversion and write-back.
+ *
+ * @return string[]|null
+ */
 function eager_answer(string $left, string $right, string $group): ?array
 {
 	$row = EAGER_RULES[relationship($left, $right)];
@@ -59,6 +64,7 @@ function eager_answer(string $left, string $right, string $group): ?array
 	};
 }
 
+/** Render a literal that exercises the requested scalar representation. */
 function literal(string $type, string $number): string
 {
 	return match (TYPES[$type][0]) {
@@ -69,6 +75,10 @@ function literal(string $type, string $number): string
 	};
 }
 
+/**
+ * Build one write with the admission, conversion and runtime outcomes predicted by the table.
+ * @return mixed[]
+ */
 function plain_case(string $left, ?string $right, string $op, string $place, int $index): array
 {
 	[$group, $operator, $output] = OPS[$op];
@@ -110,7 +120,11 @@ function plain_case(string $left, ?string $right, string $op, string $place, int
 		profile: $profile, facts: $facts, suffix: observe_slot($left, $slot));
 }
 
-/** Enumerate from the input axes before applying admission. No operator can disappear on rejection. */
+/**
+ * Enumerate from the input axes before applying admission. No operator can disappear on rejection.
+ *
+ * @return mixed[][]
+ */
 function plain_inventory(): array
 {
 	$cases = [];
@@ -118,7 +132,10 @@ function plain_inventory(): array
 		$counts = ['store' => 0, 'compound' => 0, 'step' => 0];
 		foreach (TYPES as $left => $_) {
 			foreach (OPS as $op => [$group]) {
-				$kind = match ($group) { 'store', 'step' => $group, default => 'compound' };
+				$kind = match ($group) {
+					'store', 'step' => $group,
+					default => 'compound'
+				};
 				foreach ($kind === 'step' ? [null] : array_keys(TYPES) as $right) {
 					$id = "$place.$left." . ($right ?? 'unary') . ".$op";
 					check(!isset($cases[$id]), "Duplicate $id");
@@ -134,7 +151,11 @@ function plain_inventory(): array
 	return $cases;
 }
 
-/** Independently count the allowed shapes at each place, including the denied complements. */
+/**
+ * Independently count the allowed shapes at each place, including the denied complements.
+ *
+ * @param mixed[][] $cases
+ */
 function validate_plain(array $cases): void
 {
 	$counts = [];
@@ -160,7 +181,12 @@ function validate_plain(array $cases): void
 	}
 }
 
-/** Compare shared semantic obligations without imposing pilot inputs on new witnesses. */
+/**
+ * Compare shared semantic obligations without imposing pilot inputs on new witnesses.
+ *
+ * @param mixed[][] $cases
+ * @param mixed[][] $pilot
+ */
 function reconcile_plain(array $cases, array $pilot): void
 {
 	$matches = [];
@@ -197,6 +223,10 @@ function reconcile_plain(array $cases, array $pilot): void
 	echo "1,665 plain write decisions agree with the pilot\n";
 }
 
+/**
+ * Exercise the plain write oracle with deliberate changes to expected decisions.
+ * @param mixed[][] $cases
+ */
 function test_plain(array $cases): void
 {
 	must_fail(fn() => validate_plain(array_slice($cases, 1, null, true)), 'scope drift');

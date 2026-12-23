@@ -193,6 +193,7 @@ final class compilation_session
 /** Common source/runtime module owner; e.g. app depends on core through a non-owning link. */
 final class module
 {
+	/** PROPERTIES */
 	public ?Expression_Providers $expressions = null;
 	public private(set) string $name;
 	public private(set) string $root;
@@ -209,8 +210,11 @@ final class module
 	/** Select the current source at this relative path; absent for libraries. */
 	public ?string $entry_path = null;
 
-	public ?source_unit $entry { get => $this->entry_source(); }
+	public ?source_unit $entry {
+		get => $this->entry_source();
+	}
 
+	/** CONSTRUCTOR */
 	/** @param string[] $artifacts */
 	public function __construct(string $name, string $root, string $type = 'default', ?string $manifest = null,
 		array $artifacts /** list<string> */ = [])
@@ -222,6 +226,7 @@ final class module
 		$this->artifacts = $artifacts;
 	}
 
+	/** METHODS */
 	public function entry_source(): ?source_unit
 	{
 		$path = $this->entry_path;
@@ -234,7 +239,9 @@ final class source_unit
 {
 	/** Non-owning module backlink. @var \WeakReference<module> */
 	private \WeakReference $owner;
-	public ?module $module { get => $this->owner->get(); }
+	public ?module $module {
+		get => $this->owner->get();
+	}
 	/** Published logical key and disk path remain valid after the module expires. */
 	public private(set) string $key;
 	public private(set) string $disk_path;

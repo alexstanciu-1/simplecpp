@@ -108,7 +108,12 @@ final class Program_Preparation
 		return new prepared_program($entry_path, $files, $entry, $session, $dependencies);
 	}
 
-	/** Bind owners and collect field and signature errors before preparing dependent bodies. @param array<string,ast_file_node> $files */
+	/**
+	 * Bind owners and collect field and signature errors before preparing dependent bodies.
+	 *
+	 * @param array<string,ast_file_node> $files
+	 * @return ast_generic_record_declaration[]
+	 */
 	public static function declaration_contracts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
 		?preparation_work $work = null, bool $reflection = false): array /** list<ast_generic_record_declaration> */
 	{

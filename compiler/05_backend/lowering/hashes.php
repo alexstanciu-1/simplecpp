@@ -78,6 +78,7 @@ enum lowered_nullable_hash_key: string
 	case integer = 'i64';
 	case text = 'string';
 
+	/** Select a supported key transport for a native hash with optional values. */
 	public static function for_type(type_definition $key): ?self
 	{
 		if (!$key->hash_key_supported()) return null;

@@ -23,9 +23,11 @@ final class enum_type_definition extends type_definition implements nullable_pro
 	use nominal_async_task;
 	use collection_specializations;
 
-	/** PROPERTIES */
+	/** STATIC PROPERTIES */
 	/** @var \WeakMap<enum_type_definition,enum_type_links>|null */
 	private static ?\WeakMap $links = null;
+
+	/** PROPERTIES */
 	private string $cpp_scope;
 	private string $cpp_name;
 
@@ -56,6 +58,7 @@ final class enum_type_definition extends type_definition implements nullable_pro
 	private ?runtime_function $name_function = null;
 
 	/** CONSTRUCTOR */
+	/** Bind the enum identity to its declaration and derive its native qualified name. */
 	public function __construct(ast_enum_declaration $declaration)
 	{
 		parent::__construct($declaration->name());
@@ -209,6 +212,7 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		return $this->lookup_function(false);
 	}
 
+	/** Reuse or rebuild the runtime signature for the selected enum lookup mode. */
 	private function lookup_function(bool $nullable): runtime_function
 	{
 		$links = self::$links[$this];

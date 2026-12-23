@@ -217,23 +217,30 @@ final class lowered_union_selection
 /** Local or borrowed i64 storage. Only loads produce values that can be used as arithmetic operands. */
 final class scalar_place
 {
+	/** PROPERTIES */
 	public private(set) string $name;
 	public private(set) ?string $buffer = null;
 	private ?buffer_policy $policy = null;
-	public bool $wide_header { get => $this->policy?->wide ?? false; }
-	public int $inline_slots { get => $this->policy?->slots ?? 0; }
+	public bool $wide_header {
+		get => $this->policy?->wide ?? false;
+	}
+	public int $inline_slots {
+		get => $this->policy?->slots ?? 0;
+	}
 
+	/** CONSTRUCTOR */
+	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
+		public private(set) ?lowered_union_selection $union_selection = null)
+	{
+		$this->name = $name;
+	}
+
+	/** METHODS */
 	public function bind_policy(bool $wide, int $slots): void
 	{
 		if (!$this->policy) $this->policy = new buffer_policy($wide, $slots);
 		elseif ($this->policy->wide !== $wide || $this->policy->slots !== $slots)
 			throw new \LogicException('Conflicting buffer storage policies');
-	}
-
-	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
-		public private(set) ?lowered_union_selection $union_selection = null)
-	{
-		$this->name = $name;
 	}
 
 	/** The layout belongs to this typed place, never to its object bytes. */

@@ -69,6 +69,10 @@ enum passing_mode: int
  */
 abstract class ast_node
 {
+	/** STATIC PROPERTIES */
+	/** @var \WeakMap<ast_node,\WeakReference<ast_node>>|null The entry survives parent expiry to enforce single attachment. */
+	private static ?\WeakMap $observed_parents = null;
+
 	/** PROPERTIES */
 	/** Inclusive token position. */
 	public private(set) int $start /** uint32 */;
@@ -78,8 +82,6 @@ abstract class ast_node
 	public private(set) ?ast_node $parent = null {
 		get => $this->parent ?? (self::$observed_parents[$this] ?? null)?->get();
 	}
-	/** @var \WeakMap<ast_node,\WeakReference<ast_node>>|null The entry survives parent expiry to enforce single attachment. */
-	private static ?\WeakMap $observed_parents = null;
 
 	/** CONSTRUCTOR */
 	/**

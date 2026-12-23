@@ -285,13 +285,11 @@ final class project_build_report
 /** Result of one successfully published resident compilation. */
 final class incremental_build_report
 {
-	/** PROPERTIES */
 	public private(set) preparation_counts $preparation;
 	/** @var string[] */
 	public private(set) array $emitted_sources /** list<string> */;
 	public private(set) string $manifest;
 
-	/** CONSTRUCTOR */
 	/** @param string[] $emitted_sources */
 	public function __construct(preparation_counts $preparation, array $emitted_sources /** list<string> */, string $manifest)
 	{
@@ -300,7 +298,10 @@ final class incremental_build_report
 		$this->manifest = $manifest;
 	}
 
-	/** METHODS */
+	/**
+	 * Collect the incremental build results for the report consumer.
+	 * @return mixed[]
+	 */
 	public function fields(): array /** array<string,mixed> */
 	{
 		require_once __DIR__ . '/inspection_writer.php';
@@ -378,6 +379,7 @@ final class frontend_service_status
 		return $this->ordered_fields()->fields;
 	}
 
+	/** Preserve the service status field order for inspection and serialization. */
 	public function ordered_fields(): inspection_writer
 	{
 		require_once __DIR__ . '/inspection_writer.php';

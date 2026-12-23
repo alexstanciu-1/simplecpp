@@ -154,11 +154,10 @@ final class ast_foreach_statement extends ast_repeating_statement
 	/** JS for-in requires keys; Python for selects keys or values from its source. */
 	public private(set) bool $requires_key;
 	public private(set) scope $scope;
-
-	/** PREP FACTS */
 	/** Prepared after the body has been checked. */
 	public private(set) iteration_delivery $mode = iteration_delivery::owned;
 
+	/** PREP FACTS */
 	/** Prepared fact: count, value and optional key calls for a static collection. */
 	public private(set) ?ast_collection_call $limit_call = null;
 	/** Prepared fact: value observation for the current position. */
