@@ -49,6 +49,12 @@ function choose<T>(T $a, T $b, int $n): T {
 function right_count(mixed &$x): int8 { echo "R"; $x = 0; return 2; }
 function first(): dynamic { echo "L"; return "wrong"; }
 function second(): int16 { echo "R"; return 64; }
+function partial(mixed $x): Iterator<int> {
+    foreach ($x as $item) { yield (int)$item; }
+}
+function complete(dynamic $x): Iterator<int> {
+    foreach ($x as $item) { yield (int)$item; }
+}
 
 function exercise(mixed &$m, dynamic &$d, bool $fail): void {
     $ma = duplicate($m);
@@ -91,13 +97,40 @@ echo (int)$m["x"], (int)$d["x"], ":";
 $s mixed = "ab\0c";
 $t dynamic = "ab\0d";
 echo $s . "!", "?" . $t, $s < "ab\0d", "ab\0c" < $t;
+$m["y"] = 3;
+$d["y"] = 4;
+foreach (partial($m) as $i) { echo $i; break; }
+foreach (complete($d) as $j) { echo $j; }
 return 0;
 '''
 
 
+def check_delivery(client):
+    out, _, _ = client.build('direct', '''
+function duplicate<T>(T $x): T where T: Copyable { return $x; }
+$x mixed = 1;
+$y dynamic = 2;
+$a = duplicate($x);
+$b = duplicate($y);
+echo (int)$a, (int)$b, $a & $x, $b << $y;
+return 0;
+''')
+    assert observe(out / 'bin/program') == (0, b'1218', b'')
+    gen = out / 'gen'
+    llvm = client.target == 'llvm'
+    text = '\n'.join(path.read_text() for path in gen.rglob('*.ll' if llvm else '*.cpp'))
+    for symbol in ('boxed_bit_and_mixed_mixed', 'boxed_shift_left_dynamic_dynamic'):
+        expected = '@scpp_' + symbol + '(' if llvm else 'scpp::' + symbol + '_value('
+        assert expected in text, (out, expected)
+    if llvm:
+        assert text.count('define void @scpp_g_duplicate(') == 1, out
+        assert '%generic.out.' not in text and '_box_null(' not in text, out
+        assert not list(gen.rglob('runtime_bindings.cpp')), out
+
+
 def verify(exe):
     shift = b'shift_count_out_of_range\n'
-    expected = [(0, b'R520:1099511627776:197919:ab\0c!?ab\0dtruetrue', b''),
+    expected = [(0, b'R520:1099511627776:197919:ab\0c!?ab\0dtruetrue194', b''),
                 (1, b'', shift), (1, b'', shift), (1, b'LR', b'boxed_scalar_kind\n'),
                 (1, b'', shift), (1, b"owned value beyond inline storage", b"division_by_zero\n"),
                 (1, b"", b"division_by_zero\n")]
@@ -111,6 +144,7 @@ if __name__ == '__main__':
     work = Path(tempfile.mkdtemp(prefix='box-delivery-', dir=root))
     source, expected = peers()
     for client, sanitized in clients(root, work):
+        check_delivery(client)
         for label, code in [('peers', source), ('delivery', DELIVERY)]:
             out, _, paths = client.build(label, code, modules=['numeric'])
             if label == 'delivery':
