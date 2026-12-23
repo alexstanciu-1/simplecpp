@@ -147,6 +147,10 @@ trait Lowered_Collections
 		$this->scoped(function () use ($out, $done, $entry, $empty) {
 			$slot = $this->projected_probe_slot($entry, $done);
 			if ($empty) {
+				if ($entry->member_borrow && !$empty->collection_call) {
+					$this->function->store($out, $this->native_cardinality($entry, collection_cardinality::empty, $empty->type_def(), fn() => $slot));
+					return;
+				}
 				if ($entry->member_borrow) $slot = $this->live_collection($this->optional_record_parts($slot));
 				$size = ($call = $empty->collection_call)
 					? $this->emit_bound_call($call, $this->published_direct_signature($call), null, $slot, null, null, [])
@@ -384,16 +388,23 @@ trait Lowered_Collections
 	/** Observe required collection cardinality through the payload's native recipe. */
 	private function nullable_cardinality(ast_call_expression $site, ast_expression $source): string
 	{
-		$carrier = $source->member_borrow;
 		$type = $source->member_type();
 		if (($kind = self::owner_optional($source->type_def())) !== null) {
 			$payload = $this->optional_collection_payload($this->optional_operand($source, $kind, value_conversion::identity));
 			$count = $this->function->define($type instanceof vector_type_definition ? scalar_opcode::sequence_size : scalar_opcode::hash_size, [$payload]);
 			return $site->cardinality === collection_cardinality::count ? $count : $this->function->define(scalar_opcode::is_zero, [$count]);
 		}
-		[$parameters, $args] = $this->nullable_collection_operands($source, null, false);
-		$count = $type->lower_cpp_cardinality($site->cardinality, $carrier->lower_cpp_borrow('receiver'));
-		$recipe = new cpp_inline_adapter('nullable_collection_cardinality', $parameters, $site->type_def(),
+		return $this->native_cardinality($source, $site->cardinality, $site->type_def());
+	}
+
+	/** A projected leaf already owns the evaluated receiver and selectors. */
+	private function native_cardinality(ast_expression $source, collection_cardinality $operation, type_definition $result, ?\Closure $select = null): string
+	{
+		$carrier = $source->member_borrow;
+		$type = $source->member_type();
+		[$parameters, $args] = $this->nullable_collection_operands($source, null, false, $select);
+		$count = $type->lower_cpp_cardinality($operation, $carrier->lower_cpp_borrow('receiver'));
+		$recipe = new cpp_inline_adapter('nullable_collection_cardinality', $parameters, $result,
 			"return $count;", false, headers: [...$carrier->cpp_headers(), ...$type->cpp_headers()]);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, $args, $out);

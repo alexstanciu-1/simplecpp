@@ -58,6 +58,10 @@ FAILURES = {
         ('$v vector<int> = [3]; try {$v[0]/=0;} finally {echo $v[0];}', '3', 'division_by_zero'),
     ],
     'conditional': [
+        ('$v vector<vector<?string>>=[[null]]; try {echo empty($v[0][0]);} finally {echo "F";}',
+         'F', 'carrier_no_value'),
+        ('function later():string {echo "unexpected"; return "x";} '
+         '$v vector<?hash<string,string>>=[null]; echo empty($v[0][later()]);', '', 'carrier_no_value'),
         (PROBE + '$xs vector<int> = []; $xs[0] ??= unexpected();', '', 'sequence_index_out_of_range'),
         (PROBE + '$m hash<vector<int>,string> = []; $m["k"][0] ??= unexpected();', '', 'hash_missing_key'),
         ('function lose(vector<hash<int,string>> &$v):int {echo "R"; $v=[]; return 1;} '

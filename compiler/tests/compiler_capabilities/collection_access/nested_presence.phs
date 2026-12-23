@@ -59,4 +59,15 @@ $matrix vector<vector<string>> = [["0",""]];
 if (empty($matrix[0][0]) || !empty($matrix[0][1])) {return 18;}
 try {echo empty($names["r"][fail_key()]); return 19;}
 catch (Exception $failure) {if ($failure->get_message()!=="key failure") {return 20;}}
+function change_key(string &$row):string {
+    $row = "other";
+    return "a";
+}
+$key = "row";
+$optional_names hash<hash<?string,string>,string> = ["row"=>["a"=>""],"other"=>["a"=>"N"]];
+if (!empty($optional_names[$key][change_key($key)]) || $key!=="other") {return 21;}
+if (empty($optional_names[$key]["a"])) {return 22;}
+$optional_words vector<vector<?string>> = [[null,""]];
+if (!empty($optional_words[0][1])) {return 23;}
+if (empty($sets["r"]["b"])) {return 24;}
 echo "ok";
