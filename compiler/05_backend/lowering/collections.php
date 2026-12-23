@@ -301,7 +301,10 @@ trait Lowered_Collections
 		$this->scoped(function () use ($site, $type, $out) {
 			$kind = vector_storage_kind::of($type);
 			$writable = $site->runtime_binding()->is_reference(0);
-			$receiver = $this->vector_address($site->receiver, $kind);
+			// Only effect-free literal arguments may follow this immediate borrow.
+			$receiver = $site->receiver->member_borrow
+				? $this->nullable_vector_selector($site->receiver, $writable)()
+				: $this->vector_address($site->receiver, $kind);
 			$count = $site->arguments ? $this->word_operand(type_int64::instance(), $site->arguments[0], $site->conversion(1)) : null;
 			if ($site->name === 'has' || $site->name === 'capacity') {
 				$word = $site->name === 'has' ? $this->function->define(scalar_opcode::sequence_has, [$receiver, $count])
@@ -1287,12 +1290,12 @@ trait Lowered_Collections
 		$this->function->store($dest, $this->function->load($out));
 	}
 
-	/** Reborrow only for the next native iteration operation. */
-	private function nullable_vector_selector(ast_expression $source): \Closure
+	/** Borrow only through the next native iteration or immediate member operation. */
+	private function nullable_vector_selector(ast_expression $source, bool $write = false): \Closure
 	{
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
-		[$parameters, $args] = $this->nullable_collection_operands($source, null, false);
+		[$parameters, $args] = $this->nullable_collection_operands($source, null, $write);
 		$recipe = new cpp_inline_adapter('nullable_iteration_payload', $parameters, $type,
 			'return const_cast<' . $type->cpp_type() . '*>(&' . $carrier->lower_cpp_borrow('receiver') . ');',
 			false, headers: $carrier->cpp_headers());

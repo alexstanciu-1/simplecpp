@@ -325,7 +325,9 @@ trait Scalar_Calls
 			});
 			return 0;
 		}
-		if ($method?->receiver_method && ($vector = $site->receiver?->type_def()) instanceof vector_type_definition
+		if ($method?->receiver_method && ($vector = $site->receiver?->member_type()) instanceof vector_type_definition
+			&& (!$site->receiver->member_borrow || (self::nullable_native_vector($site->receiver->type_def())
+				&& array_all($site->arguments, static fn(ast_expression $arg): bool => $arg->is_effect_free_literal() || $arg instanceof ast_string_expression)))
 			&& (in_array($site->name, ['resize', 'compact', 'capacity'], true)
 				|| (in_array($site->name, ['has', 'reserve', 'clear'], true) && vector_storage_kind::of($vector) !== null))) return $this->vector_member_call($site, $vector);
 		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
