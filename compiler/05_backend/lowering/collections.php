@@ -20,10 +20,10 @@ final readonly class lowered_vector_binding implements lowered_operation
 trait Lowered_Collections
 {
 	/** @return array{ast_expression,list<ast_index_expression>} */
-	private function collection_path(ast_expression $receiver): array
+	private function collection_path(ast_expression $receiver, bool $sequences = false): array
 	{
 		$path = [];
-		while ($receiver instanceof ast_index_expression) {
+		while ($receiver instanceof ast_index_expression && (!$sequences || $receiver->receiver->type_def() instanceof vector_type_definition)) {
 			$path[] = $receiver;
 			$receiver = $receiver->receiver;
 		}
@@ -112,20 +112,29 @@ trait Lowered_Collections
 	 * reselect the prefix after evaluating it. Missing entries skip all remaining keys. */
 	private function projected_probe_slot(ast_index_expression $entry, ?lowered_label $missing): scalar_place
 	{
-		[$source, $path] = $this->collection_path($entry);
-		$optional = $source->member_borrow ? $this->optional_collection_receiver($source) : null;
+		$sequences = $missing && $entry->receiver->type_def() instanceof vector_type_definition;
+		[$source, $path] = $this->collection_path($entry, $sequences);
 		$native = $source->type_def() instanceof nested_index_storage_type;
-		$root = $native ? $this->collection_place($source) : ($optional?->payload ?? $this->inline_receiver($source));
+		$optional = !$native && $source->member_borrow ? $this->optional_collection_receiver($source) : null;
+		$root = match (true) {
+			$sequences => $this->sequence_source($source),
+			$native => $this->collection_place($source),
+			default => $optional?->payload ?? $this->inline_receiver($source),
+		};
 		$saved = [];
 		if ($optional) $this->probe_payload($optional, $missing);
 		foreach ($path as $part) {
-			$saved[] = [$part, $this->hash_key($part->index)];
+			$saved[] = [$part, $sequences ? $this->value($part->index) : $this->hash_key($part->index)];
 			if ($optional) $this->probe_payload($optional, $missing);
 			$slot = $root;
 			foreach ($saved as [$step, $key]) {
 				if ($native) {
 					$type = $step->receiver->type_def();
-					$slot = $step === $entry ? $this->published_checked_slot($type, $slot, $key)
+					if ($missing) {
+						$this->sequence_present($slot, $key, $missing);
+						if ($step === $part && $step !== $entry) continue;
+					}
+					$slot = !$missing && $step === $entry ? $this->published_checked_slot($type, $slot, $key)
 						: $this->nested_slot($type, $slot, $key);
 					continue;
 				}
@@ -170,7 +179,7 @@ trait Lowered_Collections
 			$type = $entry->type_def();
 			$presence = match (true) {
 				$type instanceof owned_callable_type => $this->slot_presence($slot, carrier_storage::owner),
-				$entry->collection_call->name === 'has' => 1,
+				$entry->collection_call?->name === 'has' => 1,
 				default => $this->slot_presence(self::record_carrier($type) ? $this->optional_record_parts($slot) : $slot,
 					carrier_storage::of($type)),
 			};

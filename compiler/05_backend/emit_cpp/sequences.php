@@ -99,7 +99,7 @@ trait Cpp_Sequences
 			$op = match ($s->action) {
 				sequence_action::initialize => "$type $slot",
 				sequence_action::copy => "$type $slot($item)",
-				sequence_action::select => "auto& $item = reinterpret_cast<$value*>($data)[$index]",
+				sequence_action::select => "[[maybe_unused]] auto& $item = reinterpret_cast<$value*>($data)[$index]",
 				sequence_action::clear => $s->container->inline_slots ? "$slot.ref().truncate(0)" : "scpp_ir::buffer_shrink($slot.layout, $slot, 0)",
 			};
 			return "    $op;\n";
@@ -113,7 +113,7 @@ trait Cpp_Sequences
 			return "    {$s->destination->name} = $value;\n";
 		}
 		if ($s->action === sequence_action::select && vector_storage_kind::tryFrom($s->container->type)?->native_slot()) {
-			$binding = $s->item === null ? '(void)' : "auto& {$s->item->name} = ";
+			$binding = $s->item === null ? '(void)' : "[[maybe_unused]] auto& {$s->item->name} = ";
 			return "    $binding{$s->container->name}.checked_slot({$this->value($s->index)});\n";
 		}
 		if ($s->action === sequence_action::reserve) return "    {$s->container->name}.checked_reserve({$this->value($s->index)});\n";
@@ -171,7 +171,7 @@ trait Cpp_Sequences
 			sequence_action::initialize => "    scpp_ir::sequence $slot($layout);\n",
 			sequence_action::copy => "    scpp_ir::sequence $slot($item);\n",
 			sequence_action::select => $item === null ? "    (void)scpp_ir::sequence_slot<$element>($slot, $index);\n"
-				: "    auto& $item = scpp_ir::sequence_slot<$element>($slot, $index)$projection;\n",
+				: "    [[maybe_unused]] auto& $item = scpp_ir::sequence_slot<$element>($slot, $index)$projection;\n",
 			sequence_action::append => $typed_value ? "    scpp_ir::append_sequence($slot, $argument);\n" : "    scpp_ir::append_record($slot, &$item, $drop);\n",
 			sequence_action::set => $typed_value ? "    scpp_ir::set_sequence($slot, $index, $argument);\n" : "    scpp_ir::set_record($slot, $index, &$item, sizeof($type), $drop);\n",
 		};

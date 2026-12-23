@@ -238,7 +238,8 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_hash_slot) {
-				$text .= "    auto& {$step->slot->name} = {$step->table->name}.checked_slot({$this->value($step->key)});\n";
+				// A prefix probe only needs the slot check before evaluating the next key.
+				$text .= "    [[maybe_unused]] auto& {$step->slot->name} = {$step->table->name}.checked_slot({$this->value($step->key)});\n";
 				continue;
 			}
 			if ($step instanceof lowered_hash_binding) {
@@ -477,7 +478,7 @@ trait Scalar_Cpp_Function
 					continue;
 				}
 				if ($step->access === native_access::borrow) {
-					$text .= "    auto& {$step->result->name} = *$call;\n";
+					$text .= "    [[maybe_unused]] auto& {$step->result->name} = *$call;\n";
 					continue;
 				}
 				if (in_array($step->result?->type, ['ir_false_int64', 'ir_nullable_int64', 'ir_nullable_bool_t'], true)) {

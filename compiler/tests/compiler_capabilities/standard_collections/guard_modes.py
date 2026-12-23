@@ -5,7 +5,7 @@ import tempfile
 
 from census import census
 from fields import clients, observe
-from run import TESTS, TARGETS
+from run import FLAGS, TESTS, TARGETS
 
 BOUNDS = b'sequence_index_out_of_range'
 MISSING = b'hash_missing_key'
@@ -42,6 +42,8 @@ def verify(program, cases=CASES):
 
 
 if __name__ == '__main__':
+    # Prefix checks may intentionally discard a checked borrow before the next key.
+    FLAGS.extend(['-Wall', '-Wextra', '-Werror'])
     work = Path(sys.argv[1]).resolve()
     source = (TESTS/'guard_modes.phs').read_text()
     with tempfile.TemporaryDirectory(prefix='guard-modes-', dir=work) as directory:

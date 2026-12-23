@@ -6,10 +6,11 @@ import tempfile
 from census import census
 from fields import clients
 from modules import generated
-from run import TARGETS
+from run import FLAGS, TARGETS
 
 
 CASES = {
+    'callback_presence': 'K6;Rfalse0;falseKfalsetrue;falsetruefalse;truefalse',
     'callback_reference': '10010932',
     'callback_table_cursor': '55001550;2122232;57stop2042;6273',
     'callback_rows': 'leftzrightchanged23;120zchanged;stop20retained value;1first01first01z0;120170',
@@ -17,6 +18,8 @@ CASES = {
 
 
 if __name__ == '__main__':
+    # Prefix checks may intentionally discard a checked borrow before the next key.
+    FLAGS.extend(['-Wall', '-Wextra', '-Werror'])
     root = Path(sys.argv[1]).resolve()
     work = Path(tempfile.mkdtemp(prefix='callback-parity-', dir=root))
     print(work, flush=True)

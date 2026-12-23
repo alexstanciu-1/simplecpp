@@ -258,7 +258,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
 			&& $value->operand->receiver->type_def() instanceof vector_type_definition
 			&& ($value->operand->type_def() instanceof owned_callable_type || self::uses_owner_presence($value->operand->type_def()))) {
-			return $this->sequence_owner_presence($value->operand);
+			return $this->projected_entry_observation($value->operand);
 		}
 		if ($value instanceof ast_isset_expression && $value->ordinary_presence) {
 			$out = $this->function->place();

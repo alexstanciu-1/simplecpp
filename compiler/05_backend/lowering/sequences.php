@@ -489,27 +489,6 @@ trait Lowered_Sequences
 		$this->function->instructions[] = $found;
 	}
 
-	/** A vector entry is present only when its index exists and its owner is present. */
-	private function sequence_owner_presence(ast_index_expression $entry): string
-	{
-		$this->begin_flow();
-		$out = $this->function->place();
-		$this->function->store($out, 0);
-		$done = $this->label('tested');
-		$this->scoped(function () use ($entry, $out, $done) {
-			$base = $this->sequence_source($entry->receiver);
-			$index = $this->value($entry->index);
-			$this->sequence_present($base, $index, $done);
-			$this->scoped(function () use ($entry, $base, $index, $out) {
-				$selected = $this->function->temporary_place('shared');
-				$this->sequence_op(sequence_action::select, $entry->receiver->type_def(), $base, $selected, $index);
-				$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$selected]));
-			});
-			$this->function->instructions[] = $done;
-		});
-		return $this->function->load($out);
-	}
-
 	/** Walk the original extent against live storage and publish each selected element before entering the body. */
 	private function sequence_loop(ast_foreach_statement $s, ?\Closure $source = null): void
 	{
