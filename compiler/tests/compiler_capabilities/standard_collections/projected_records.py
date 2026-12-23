@@ -27,7 +27,7 @@ def check_lifetime(out, sanitize):
 def main(work):
     trial = Path(tempfile.mkdtemp(prefix='projection-', dir=work)).resolve()
     for client, sanitized in clients(work, trial):
-        for name in ('import-record', 'paired'):
+        for name in ('import-record', 'paired', 'member-vectors'):
             expected, sources = CASES[name]
             helpers = [(path, body) for path, body in sources.items() if path != 'main.phs']
             out, _, paths = client.build(name, sources['main.phs'], helpers=helpers)

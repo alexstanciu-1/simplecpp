@@ -214,8 +214,9 @@ final class lowered_layout
 	public function native_sequence_element(): ?string
 	{
 		if ($this->fields && array_all(array_keys($this->fields), fn($field) => $this->buffer_slot($field) !== null)) return $this->name;
-		if (!in_array('string', $this->fields, true)) return $this->owner_element_type();
-		return array_diff($this->fields, ['string', ...self::DIRECT_WORDS]) ? null : $this->name;
+		$members = array_keys(lowered_stored_value::NATIVE_MEMBERS);
+		if (!array_intersect($this->fields, $members)) return $this->owner_element_type();
+		return array_diff($this->fields, [...$members, ...self::DIRECT_WORDS]) ? null : $this->name;
 	}
 
 	/** Native value fields whose lifetimes begin in the owned payload. */
@@ -977,16 +978,24 @@ final class Lowered_Declarations
 	/** These managed structures use native member-wise lifetime for every field. */
 	public static function native_member_record(type_definition $type): bool
 	{
-		return self::managed_record($type) && $type->declaration->method('__destruct') === null && self::word_and_string_fields($type);
+		if (!self::managed_record($type) || $type->declaration->method('__destruct') !== null) return false;
+		$vectors = $type->declaration->kind === record_kind::structure && $type->base() === null;
+		return self::direct_native_fields($type, $vectors);
 	}
 
 	/** Check whether native word and string fields cover the complete record. */
 	public static function word_and_string_fields(type_definition $type): bool
 	{
+		return self::direct_native_fields($type, false);
+	}
+
+	/** Sequence elements can also use direct vector members with a published native layout. */
+	private static function direct_native_fields(type_definition $type, bool $vectors): bool
+	{
 		foreach ($type->declaration->fields as $field) {
 			$member = $field->type_def();
-			if ($member !== type_string::instance() && !Lowered_Declarations::integer($member)
-				&& !Scalar_Function_Lowering::word_scalar($member)) return false;
+			if ($member === type_string::instance() || self::integer($member) || Scalar_Function_Lowering::word_scalar($member)) continue;
+			if (!$vectors || !isset(lowered_stored_value::NATIVE_MEMBERS[vector_storage_kind::of($member)?->value])) return false;
 		}
 		return true;
 	}

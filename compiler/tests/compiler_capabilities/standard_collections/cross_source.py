@@ -11,6 +11,45 @@ from run import ENV
 
 
 CASES = {
+    'member-vectors': ('7:one:true|9:two:false|7:one:true', {
+        'data.phs': r'''data struct Sample {
+    public vector<int> $numbers;
+    public vector<string> $words;
+    public vector<bool> $flags;
+}
+data struct Batch {public vector<Sample> $samples;}
+function samples():vector<Sample> {
+    $value Sample;
+    $value->numbers=[7];
+    $value->words=["one"];
+    $value->flags=[true];
+    $rows vector<Sample>=[];
+    $rows[]=$value;
+    return $rows;
+}
+function show(vector<Sample> &$rows):void {
+    $value=$rows[0];
+    $a=$value->numbers;
+    $b=$value->words;
+    $c=$value->flags;
+    echo $a[0],":",$b[0],":",$c[0];
+}''',
+        'main.phs': r'''$rows=samples();
+$batch Batch={samples:$rows};
+$rows->reserve(32);
+show($rows);
+$changed=$rows[0];
+$changed->numbers=[9];
+$changed->words=["two"];
+$changed->flags=[false];
+$rows[0]=$changed;
+echo "|";
+show($rows);
+$rows->clear();
+$copy=$batch->samples;
+echo "|";
+show($copy);''',
+    }),
     'import-default': ('29:1:0', {
         'library.phs': r'''namespace Data {
     use vector as Words;
