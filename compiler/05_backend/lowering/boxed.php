@@ -384,16 +384,52 @@ trait Lowered_Boxes
 			$read = new cpp_inline_adapter('box_path_require', $params, $type, 'return ' . $type->lower_cpp_path_read('target', $parents, $key) . ';', false, headers: $type->cpp_headers());
 			$this->numeric_recipe($read, $args, $previous);
 		}
-		$value = $this->boxed_input($kind, $site->value, $site instanceof ast_field_assignment ? $site->conversion : $site->conversion());
-		if ($compound) {
-			$result = $this->empty_box($kind);
-			$op = new cpp_inline_adapter('box_path_' . $site->operator->name, [
-				new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::const_reference), new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::const_reference)
-			], $type, 'return ' . $type->lower_prepared_compound($site, 'left', 'right') . ';', false, headers: [...$type->cpp_headers(), ...$type->binary_headers($site->operator)]);
-			$this->numeric_recipe($op, [new lowered_runtime_argument($kind->value, $previous), new lowered_runtime_argument($kind->value, $value)], $result);
-			$value = $result;
-		}
+		$value = $compound ? $this->box_compound_result($site, $kind, $previous)
+			: $this->boxed_input($kind, $site->value, $site instanceof ast_field_assignment ? $site->conversion : $site->conversion());
 		$this->store_box_path($type, $params, $args, $parents, $key, $value, $compound);
+	}
+
+	/** Select the original binding and copy its value before any RHS effects. */
+	private function box_direct_update(ast_assignment_statement|ast_update_statement $site, boxed_type_definition $type): void
+	{
+		$slot = $site instanceof ast_property_compound || $site instanceof ast_property_update ? $this->field_write_destination($site->target)
+			: ($this->aliases[$site->name] ?? $this->locals[spl_object_id($site->local_def())]);
+		if ($site instanceof ast_update_statement) {
+			$this->box_step($site, $type, $slot);
+			return;
+		}
+		$kind = self::box_kind($type);
+		$previous = $this->empty_box($kind);
+		$this->function->define(scalar_opcode::box_assign, [$previous, $slot]);
+		$result = $this->box_compound_result($site, $kind, $previous);
+		$this->function->define(scalar_opcode::box_assign, [$slot, $result]);
+	}
+
+	/** Compute before replacing one selected binding or an owned collection snapshot. */
+	private function box_step(ast_update_statement $site, boxed_type_definition $type, scalar_place $slot): void
+	{
+		$body = $type->lower_cpp_update($site->operator, 'target', $site->postfix) . ';';
+		$recipe = new cpp_inline_adapter('box_step_' . $site->operator->name,
+			[new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)], type_void::instance(),
+			$body, false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+			[new lowered_runtime_argument($slot->type . '_ref', $slot)], null, adapter: new lowered_native_adapter($recipe));
+	}
+
+	/** Direct and keyed writes share the prepared operation and checked stored-kind rule. */
+	private function box_compound_result(ast_assignment_statement $site, builtin_drop $kind, scalar_place $previous): scalar_place
+	{
+		$type = $site->execution_type();
+		$right = $this->boxed_input($kind, $site->value, $site->conversion());
+		$result = $this->empty_box($kind);
+		$body = 'auto result = ' . $type->lower_prepared_compound($site, 'left', 'right') . '; '
+			. 'if (result.kind() != left.kind()) throw std::runtime_error("boxed_scalar_kind"); return result;';
+		$op = new cpp_inline_adapter('box_compound_' . $site->operator->name, [
+			new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::const_reference),
+			new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::const_reference),
+		], $type, $body, false, headers: [...$type->cpp_headers(), ...$type->binary_headers($site->operator), 'stdexcept']);
+		$this->numeric_recipe($op, [new lowered_runtime_argument($kind->value, $previous), new lowered_runtime_argument($kind->value, $right)], $result);
+		return $result;
 	}
 
 	/** Publish through the saved root and keys after the RHS succeeds.
@@ -818,7 +854,7 @@ trait Lowered_Boxes
 	/** Extract an integer from the selected boxed operand. */
 	private function box_to_integer(ast_expression $operand): string
 	{
-		if (!$operand instanceof ast_index_expression
+		if (!$operand instanceof ast_index_expression || $operand->collection_call
 			|| !$operand->receiver instanceof ast_name_expression || $operand->source()->flavor === flavor::python) {
 			if ($operand instanceof ast_name_expression) return $this->function->define(scalar_opcode::box_extract, [$this->reference($operand)]);
 			$result = $this->function->place();

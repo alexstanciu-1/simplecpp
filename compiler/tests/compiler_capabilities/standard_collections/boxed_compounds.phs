@@ -1,0 +1,51 @@
+class Holder { public mixed $number; }
+struct Pair { public mixed $number; public dynamic $other; }
+
+function effect(mixed &$v, int &$calls):int {
+    $v = 100;
+    ++$calls;
+    return 3;
+}
+
+function swap_holder(Holder &$target):int {
+    $target = new Holder();
+    $target->number = 25;
+    return 3;
+}
+
+function change(dynamic &$v):void {
+    $v += 4;
+    ++$v;
+}
+
+$m mixed = 6;
+$d dynamic = 6;
+$m += 2; $m -= 2; $m *= 3; $m /= 3; $m %= 5; $m **= 3;
+$m <<= 3; $m >>= 1; $m &= 7; $m |= 3; $m ^= 1; ++$m; $m--;
+$d += 2; $d -= 2; $d *= 3; $d /= 3; $d %= 5; $d **= 3;
+$d <<= 3; $d >>= 1; $d &= 7; $d |= 3; $d ^= 1; ++$d; $d--;
+echo (int)$m,":",(int)$d,"\n";
+$calls = 0;
+$m += effect($m, $calls);
+change($d);
+echo (int)$m,":",(int)$d,":",$calls,"\n";
+$m = "ab"; $d = "xy";
+$m .= "c"; $d .= "z";
+echo (string)$m,":",(string)$d,"\n";
+$p = new Pair();
+$p->number = 5; $p->number += 1; ++$p->number;
+$p->other = 4; $p->other *= 2; $p->other--;
+echo (int)$p->number,":",(int)$p->other,"\n";
+$selected = new Holder();
+$selected->number = 10;
+$original = $selected;
+$selected->number += swap_holder($selected);
+echo (int)$original->number,":",(int)$selected->number,"\n";
+$nested mixed = ["entry" => 2];
+$copy = $nested;
+$nested["entry"] += 4;
+$group dynamic = ["entry" => 2];
+$shared = $group;
+$group["entry"] += 3;
+echo (int)$copy["entry"],":",(int)$nested["entry"],":",(int)$shared["entry"],"\n";
+return 0;

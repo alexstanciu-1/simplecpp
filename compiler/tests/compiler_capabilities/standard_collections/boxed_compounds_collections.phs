@@ -1,0 +1,15 @@
+function key_once(int &$calls):int { ++$calls; return 0; }
+function replace_entry(vector<mixed> &$values, int &$calls):int {
+    ++$calls;
+    $values[0] = 100;
+    return 3;
+}
+$boxed_left mixed = 7; $boxed_right dynamic = 4;
+$values vector<mixed> = [$boxed_left];
+$map hash<dynamic,int> = [0 => $boxed_right];
+$calls = 0;
+$values[key_once($calls)] += replace_entry($values, $calls);
+$map[key_once($calls)] *= 2;
+++$map[0]; $values[0]--;
+echo (int)$values[0],":",(int)$map[0],":",$calls,"\n";
+return 0;

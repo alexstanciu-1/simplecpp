@@ -261,7 +261,12 @@ trait Lowered_Collections
 		}
 		$read = $entry->collection_call;
 		$input = $this->published_direct_signature($read);
-		if ($site instanceof ast_index_compound && $site->string_append) {
+		if ($kind = self::box_kind($type)) {
+			$item = $this->empty_box($kind);
+			$this->emit_bound_call($read, $input, $item, $owner, null, null, [$key]);
+			if ($site instanceof ast_index_compound) $item = $this->box_compound_result($site, $kind, $item);
+			else $this->box_step($site, $type, $item);
+		} elseif ($site instanceof ast_index_compound && $site->string_append) {
 			$item = $this->function->place('string');
 			$this->function->instructions[] = new lowered_string_result($item);
 			$this->emit_bound_call($read, $input, $item, $owner, null, null, [$key]);

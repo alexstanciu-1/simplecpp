@@ -1925,7 +1925,7 @@ final class Preparation
 		$string_append = $operand->uses_string_append($site->operator);
 		$direct_field = $target instanceof ast_field_expression && $target->field_access !== null
 			&& $target->key_write_root === null;
-		$prepared_field = $direct_field && ($conditional || type_registry::is_numeric_scalar($operand) || $string_append);
+		$prepared_field = $direct_field && ($conditional || type_registry::is_numeric_scalar($operand) || $operand instanceof boxed_type_definition || $string_append);
 		$root = $prepared_field ? $target->record_field_root() : null;
 		$simple = $site->value instanceof ast_integer_expression || $site->value instanceof ast_float_expression
 			|| ($string_append && $site->value instanceof ast_string_expression)

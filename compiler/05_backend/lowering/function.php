@@ -630,6 +630,18 @@ final class Scalar_Function_Lowering
 				$this->scoped(fn() => $this->box_path_write($statement, $target->key_write_root, $target->receiver, $target->field));
 				continue;
 			}
+			if (($statement::class === ast_assignment_statement::class || $statement instanceof ast_property_compound)
+				&& $statement->calculates_value() && $statement->execution_type() instanceof boxed_type_definition) {
+				$this->scoped(fn() => $this->box_direct_update($statement, $statement->execution_type()));
+				continue;
+			}
+			if ($statement::class === ast_update_statement::class || $statement instanceof ast_property_update) {
+				$type = $statement instanceof ast_property_update ? $statement->target->type_def() : $statement->local_def()->type_def();
+				if ($type instanceof boxed_type_definition) {
+					$this->scoped(fn() => $this->box_direct_update($statement, $type));
+					continue;
+				}
+			}
 			if ($statement instanceof ast_index_compound || $statement instanceof ast_index_update) {
 				$this->scoped(fn() => $this->indexed_mutation($statement));
 				continue;
