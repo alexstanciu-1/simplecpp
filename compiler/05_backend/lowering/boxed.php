@@ -37,7 +37,7 @@ trait Lowered_Boxes
 			$box = $this->box_operand($source);
 			$recipe = new cpp_inline_adapter('kind_' . $predicate->name(),
 				[new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)], type_bool::instance(),
-				'return ' . $type->lower_cpp_kind_test('input', $predicate->kind) . ';', true, headers: $type->cpp_headers());
+				"return input.kind() == scpp::boxed_kind::{$predicate->kind->name};", true, headers: $type->cpp_headers());
 			$this->numeric_recipe($recipe, [new lowered_runtime_argument($kind->value, $box)], $out);
 		});
 		return $this->function->load($out);

@@ -60,9 +60,9 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 			. 'case scpp::boxed_kind::container: scpp::echo_bytes("' . $label . '", ' . strlen($label) . '); break; }';
 	}
 
-	public function lower_cpp_kind_test(string $operand, value_kind $kind): string
+	public function possible_kinds(): int /** uint16 */
 	{
-		return "(($operand).kind() == scpp::boxed_kind::{$kind->name})";
+		return value_kind::ALL;
 	}
 
 	public function mapped_result_type(type_definition $element): ?type_definition

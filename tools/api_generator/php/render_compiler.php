@@ -984,7 +984,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@generic_flags@' => var_export($genericFlags, true),
         '@generic_implications@' => var_export($implications, true),
         '@native_destructors@' => implode("\n", $nativeDestructors),
-        '@value_kinds@' => implode("\n\t", array_map(static fn(string $kind): string => "case $kind;", array_keys(valueKinds()))),
+        '@value_kinds@' => implode("\n\t", array_map(static fn(string $kind, int $index): string =>
+            "case $kind = " . (1 << $index) . ";", array_keys(valueKinds()), array_keys(array_keys(valueKinds())))),
+        '@all_kinds@' => (1 << count(valueKinds())) - 1,
         '@record_result_header@' => isset($runtime['structural_decoder'])
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,

@@ -9,8 +9,9 @@ require_once __DIR__ . '/hashes.php';
 @optional_requires@
 // Generated from runtime compiler module metadata. Do not edit.
 /** Value kinds shared by static providers and runtime tag observations. */
-enum value_kind
+enum value_kind: int
 {
+	public const int ALL = @all_kinds@;
 	@value_kinds@
 }
 

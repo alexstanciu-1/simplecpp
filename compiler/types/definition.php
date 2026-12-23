@@ -609,10 +609,47 @@ interface container_type
 {
 }
 
-/** Compare the current stored kind with a requested value kind, evaluating the operand once. */
+/** Runtime observation is independent of the ABI used to read a tag. */
 interface runtime_kind_type
 {
-	public function lower_cpp_kind_test(string $operand, value_kind $kind): string;
+	public function possible_kinds(): int /** uint16 */;
+}
+
+/** Availability of an operation after source permissions have been checked. */
+enum kind_support
+{
+	case unsupported;
+	case guaranteed;
+	case runtime_checked;
+
+	/** Zero denotes a type with no published observation. */
+	public static function possible(type_definition $type): int /** uint16 */
+	{
+		if ($type instanceof runtime_kind_type) return $type->possible_kinds();
+		if ($kind = $type->scalar_kind()) return $kind->value;
+		return $type instanceof container_type || Type_Resolution::published_collection($type) instanceof container_type
+			? value_kind::container->value : 0;
+	}
+
+	public static function query(int $possible, int $accepted): self
+	{
+		if (!($possible & $accepted)) return self::unsupported;
+		return ($possible & ~$accepted) ? self::runtime_checked : self::guaranteed;
+	}
+
+	/** Rows map each possible left tag to the mask of compatible right tags.
+	 * @param array<int,int> $rows */
+	public static function pair(int $left, int $right, array $rows): self
+	{
+		$any = $covered = 0;
+		foreach ($rows as $kind => $allowed) {
+			if (!($left & $kind)) continue;
+			$any |= $allowed & $right;
+			if (!($right & ~$allowed)) $covered |= $kind;
+		}
+		if (!$any) return self::unsupported;
+		return $covered === $left ? self::guaranteed : self::runtime_checked;
+	}
 }
 
 /** Entry traversal supplies the key and value from the same successful advance. */

@@ -3741,12 +3741,16 @@ final class Preparation
 			$arg = $operands[0];
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? type_mixed::instance() : null);
 			$type = $arg->type_def();
-			$kind = $type instanceof container_type || Type_Resolution::published_collection($type) instanceof container_type
-				? value_kind::container : $type->scalar_kind();
-			if ($kind === null && !($type instanceof runtime_kind_type)) {
+			$possible = kind_support::possible($type);
+			if (!$possible) {
 				throw new diagnostic($arg->source(), $arg->byte_start(), $call->name . ' requires a type with a PHP kind; received ' . $type->diagnostic_name());
 			}
-			$call->settle_runtime(new prepared_kind_predicate($call->name, $type, $runtime->kind, $kind === null ? null : $kind === $runtime->kind));
+			$answer = match (kind_support::query($possible, $runtime->kind->value)) {
+				kind_support::guaranteed => true,
+				kind_support::unsupported => false,
+				kind_support::runtime_checked => null,
+			};
+			$call->settle_runtime(new prepared_kind_predicate($call->name, $type, $runtime->kind, $answer));
 			return;
 		}
 		$overloaded = $runtime instanceof runtime_overloads;
