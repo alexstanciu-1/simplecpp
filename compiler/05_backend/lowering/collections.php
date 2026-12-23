@@ -1373,26 +1373,62 @@ trait Lowered_Collections
 		else $this->initialize($binding, $this->value($call));
 	}
 
+	/** An owned traversal publishes one logical output. The checked projection
+	 * supplies only the source of the copy and cannot survive into the body. */
+	private function collection_record_output(ast_foreach_statement $s): scalar_place|lowered_optional_record|null
+	{
+		if ($s->mode !== iteration_delivery::owned || $s->keys_only || $s->conversion !== value_conversion::identity
+			|| !Lowered_Declarations::collection_record($s->source_value->member_type())) return null;
+		$type = $s->value->type_def();
+		$payload = $type instanceof nullable_record_type_definition ? $type->payload_type : $type;
+		if (!$payload instanceof record_type_definition
+			|| !($payload->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) return null;
+		if ($type instanceof nullable_record_type_definition) return $this->optional_iteration_slot($s, $type);
+		if ($s->delivery) return $this->locals[spl_object_id($s->destination)] ?? null;
+		$output = $this->locals[spl_object_id($s->value)] = $this->record_slot($type);
+		$this->defer_record($type, $output);
+		return $output;
+	}
+
+	/** Publish the copied value before entering the body or bind the prepared borrow. */
+	private function collection_iteration_value(ast_foreach_statement $s, scalar_place $owner, string $index,
+		scalar_place|lowered_optional_record|null $output): void
+	{
+		$id = spl_object_id($s->value);
+		if ($s->mode !== iteration_delivery::owned || $output !== null) {
+			$slot = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list');
+			if ($output instanceof lowered_optional_record) {
+				$this->copy_optional_record($output, $this->optional_record_parts($slot), assign_payload: true);
+			} elseif ($output !== null) {
+				$this->replace_record($output, $slot);
+				foreach ($this->pending_records[$output->name] ?? [] as $live) $this->function->store($live, 1);
+			} elseif ($s->value->type_def() instanceof nullable_record_type_definition) {
+				$this->optional_records[$id] = $this->optional_record_parts($slot);
+			} else $this->locals[$id] = $slot;
+		} else {
+			$this->iteration_result($s->value, $s->keys_only ? $s->key_call : $s->item_call);
+			if ($s->delivery) $this->statements([$s->delivery]);
+		}
+	}
+
 	/** Retain a selected source for the loop, and bind actual slots only inside the protected body. */
 	private function collection_loop(ast_foreach_statement $s): void
 	{
 		$this->begin_flow();
-		$this->scoped(fn() => $this->bounded_collection_loop($s->limit_call->receiver, $s->limit_call, $s, function (string $index, scalar_place $owner) use ($s) {
-			$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
-			if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
-			if ($s->key && $s->key_call) $this->iteration_result($s->key, $s->key_call);
-			elseif ($s->key) $this->initialize($s->key, $index);
-			$id = spl_object_id($s->value);
-			if ($s->mode !== iteration_delivery::owned) {
-				$slot = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list');
-				if ($s->value->type_def() instanceof nullable_record_type_definition) $this->optional_records[$id] = $this->optional_record_parts($slot);
-				else $this->locals[$id] = $slot;
-			} else {
-				$this->iteration_result($s->value, $s->keys_only ? $s->key_call : $s->item_call);
-				if ($s->delivery) $this->statements([$s->delivery]);
-			}
-			$this->block_statements($s->body);
-		}));
+		$this->scoped(function () use ($s) {
+			$output = null;
+			$prepare = function () use ($s, &$output) {
+				$output = $this->collection_record_output($s);
+			};
+			$this->bounded_collection_loop($s->limit_call->receiver, $s->limit_call, $s, function (string $index, scalar_place $owner) use ($s, &$output) {
+				$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
+				if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
+				if ($s->key && $s->key_call) $this->iteration_result($s->key, $s->key_call);
+				elseif ($s->key) $this->initialize($s->key, $index);
+				$this->collection_iteration_value($s, $owner, $index, $output);
+				$this->block_statements($s->body);
+			}, $prepare);
+		});
 	}
 
 	/** Cap visits at the initial count and recheck the live prefix after each body. */
