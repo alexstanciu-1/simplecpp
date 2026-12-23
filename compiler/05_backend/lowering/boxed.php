@@ -3,6 +3,26 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One normalized input to a keyed factory. A missing kind identifies a saved argument by index. */
+final class lowered_box_entry
+{
+	public function __construct(public private(set) int|string $key /** int64|string */, public private(set) ?value_kind $kind,
+		public private(set) int|string $payload /** int64|string */)
+	{
+	}
+}
+
+/** Retain decisions that cannot be recovered from a runtime operation's operand types alone. */
+final class lowered_box_plan
+{
+	/** @param list<lowered_box_entry> $entries */
+	public function __construct(public private(set) array $entries = [], public private(set) bool $append = false,
+		public private(set) bool $require_leaf = false, public private(set) ?value_kind $kind = null,
+		public private(set) bool $negate = false)
+	{
+	}
+}
+
 /** Boxed locals use the prepared value family for copy, mutation and checked reads. */
 trait Lowered_Boxes
 {
@@ -35,7 +55,9 @@ trait Lowered_Boxes
 			$recipe = new cpp_inline_adapter('kind_' . $predicate->name(),
 				[new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)], type_bool::instance(),
 				"return input.kind() == scpp::boxed_kind::{$predicate->kind->name};", true, headers: $type->cpp_headers());
-			$this->numeric_recipe($recipe, [new lowered_runtime_argument($kind->value, $box)], $out);
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+				[new lowered_runtime_argument($kind->value, $box)], $out, adapter: new lowered_native_adapter($recipe),
+				box_plan: new lowered_box_plan(kind: $predicate->kind));
 		});
 		return $this->function->load($out);
 	}
@@ -107,7 +129,7 @@ trait Lowered_Boxes
 		$type = $source->type_def();
 		$out = $this->empty_box($kind);
 		$this->scoped(function () use ($kind, $source, $type, $out) {
-			$params = $args = $entries = [];
+			$params = $args = $entries = $inputs = [];
 			$headers = $type->cpp_headers();
 			foreach ($source->entries as $entry) {
 				$key = $entry->key;
@@ -119,23 +141,36 @@ trait Lowered_Boxes
 					$value instanceof ast_float_expression, $value instanceof ast_keyword_expression => $value->type_def()->lower_cpp_literal($value),
 					default => null,
 				};
+				$input_key = $key instanceof ast_string_expression ? $key->bytes() : $key->integer();
 				if ($literal !== null) {
+					$tag = $value instanceof ast_collection_expression ? value_kind::container : $value->type_def()->scalar_kind();
+					$payload = match ($tag) {
+						value_kind::string => $value->bytes(),
+						value_kind::floating => self::float_bits($value->floating()),
+						value_kind::integer => $value->integer(),
+						value_kind::boolean => (int)$value->constant(),
+						default => 0,
+					};
+					$inputs[] = new lowered_box_entry($input_key, $tag, $payload);
 					$operand = $type->lower_cpp_exact_argument($value, $entry->conversion, $literal);
 					array_push($headers, ...$type->conversion_headers($entry->conversion));
 				} else {
+					$inputs[] = new lowered_box_entry($input_key, null, count($args));
 					$operand = 'item' . count($args);
 					$params[] = new cpp_adapter_parameter($type, $operand, cpp_adapter_mode::const_reference);
-				$item = $value->type_def() instanceof type_nullable_string
-					&& $entry->conversion === (value_conversion::EXTRACT | value_conversion::box_scalar)
-					? $this->box_nullable_text_field($type, $value)
-					: $this->boxed_input($type, $value, $entry->conversion);
-				$args[] = new lowered_runtime_argument($kind->value, $item);
+					$item = $value->type_def() instanceof type_nullable_string
+						&& $entry->conversion === (value_conversion::EXTRACT | value_conversion::box_scalar)
+						? $this->box_nullable_text_field($type, $value)
+						: $this->boxed_input($type, $value, $entry->conversion);
+					$args[] = new lowered_runtime_argument($kind->value, $item);
 				}
 				$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', ' . $operand . '}';
 			}
 			$expression = Cpp_List_Initialization::expression($type->keyed_initialization(), $entries);
-			$this->numeric_recipe(new cpp_inline_adapter('initialize_box', $params, $type, 'return ' . $expression . ';',
-				false, headers: array_values(array_unique($headers))), $args, $out);
+			$recipe = new cpp_inline_adapter('initialize_box', $params, $type, 'return ' . $expression . ';',
+				false, headers: array_values(array_unique($headers)));
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, $out,
+				adapter: new lowered_native_adapter($recipe), box_plan: new lowered_box_plan($inputs));
 		});
 		return $out;
 	}
@@ -418,13 +453,8 @@ trait Lowered_Boxes
 		$type = $site->execution_type();
 		$right = $this->boxed_input($type, $site->value, $site->conversion());
 		$result = $this->empty_box($kind);
-		$body = 'auto result = ' . $type->lower_prepared_compound($site, 'left', 'right') . '; '
-			. 'if (result.kind() != left.kind()) throw std::runtime_error("boxed_scalar_kind"); return result;';
-		$op = new cpp_inline_adapter('box_compound_' . $site->operator->name, [
-			new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::const_reference),
-			new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::const_reference),
-		], $type, $body, false, headers: [...$type->cpp_headers(), ...$type->binary_headers($site->operator), 'stdexcept']);
-		$this->numeric_recipe($op, [new lowered_runtime_argument($kind->value, $previous), new lowered_runtime_argument($kind->value, $right)], $result);
+		$this->numeric_recipe($type->compound_adapter($site->operator), [new lowered_runtime_argument($kind->value, $previous),
+			new lowered_runtime_argument($kind->value, $right), $type->compound_flags($site)], $result);
 		return $result;
 	}
 
@@ -439,7 +469,8 @@ trait Lowered_Boxes
 		$args[] = new lowered_runtime_argument($value->type, $value);
 		$store = new cpp_inline_adapter('box_path_store', $params, type_void::instance(),
 			$type->lower_cpp_path_store('target', $parents, $key, 'value', $compound), false, headers: $type->cpp_headers());
-		$this->function->instructions[] = new lowered_runtime_call($store->pattern, $store->headers[0], $args, null, adapter: new lowered_native_adapter($store));
+		$this->function->instructions[] = new lowered_runtime_call($store->pattern, $store->headers[0], $args, null, adapter: new lowered_native_adapter($store),
+			box_plan: new lowered_box_plan(append: $key === null, require_leaf: $compound));
 	}
 
 	/** Lower an indexed write through the receiver's boxed storage. */
@@ -629,7 +660,7 @@ trait Lowered_Boxes
 				type_bool::instance(), "return $body;", false, headers: $type->cpp_headers());
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [
 				new lowered_runtime_argument($table->type, $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
-			], $out, adapter: new lowered_native_adapter($recipe));
+			], $out, adapter: new lowered_native_adapter($recipe), box_plan: new lowered_box_plan(negate: $test->operator === binary_operator::identical));
 		});
 		return $this->function->load($out);
 	}

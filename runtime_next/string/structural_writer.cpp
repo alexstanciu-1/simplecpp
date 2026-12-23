@@ -80,8 +80,10 @@ void scpp_structural_result_int64(Encoder& out, const scpp::result_int64& value)
 void scpp_structural_result_bool_t(Encoder& out, const scpp::result_bool_t& value) { write_result(out, value); }
 void scpp_structural_result_float64(Encoder& out, const scpp::result_float64& value) { write_result(out, value); }
 void scpp_structural_result_string(Encoder& out, const scpp::result_string& value) { write_result(out, value); }
-#if defined(SCPP_SDK_BOXED)
+#if defined(SCPP_SDK_BOXED) && (__has_include(<scpp/json/decode_mixed.hpp>) || __has_include(<scpp/curl/getinfo.hpp>))
 void scpp_structural_result_mixed(Encoder& out, const scpp::result_mixed& value) { write_result(out, value); }
+#endif
+#if defined(SCPP_SDK_BOXED) && __has_include(<scpp/json/decode.hpp>)
 void scpp_structural_result_dynamic(Encoder& out, const scpp::result_dynamic& value) { write_result(out, value); }
 #endif
 }

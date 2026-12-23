@@ -443,10 +443,31 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		$value->settle_compound($this, value_conversion::identity, $conversion, value_conversion::identity);
 	}
 
+	public function compound_flags(ast_assignment_statement $site): int /** uint8 */
+	{
+		return $this->flavor_mask($site);
+	}
+
+	private function compound_call(binary_operator $operator, string $left, string $right, string $flags): string
+	{
+		return "scpp::boxed_{$operator->name}_{$this->name}_{$this->name}($left, $right, $flags)";
+	}
+
 	public function lower_prepared_compound(ast_assignment_statement $site, string $left, string $right): string
 	{
-		return 'scpp::boxed_' . $site->operator->name . '_' . $this->name . '_' . $this->name
-			. '(' . $left . ', ' . $right . ', ' . $this->flavor_mask($site) . ')';
+		return $this->compound_call($site->operator, $left, $right, (string)$this->compound_flags($site));
+	}
+
+	/** The stored kind check precedes publication. The flavor travels as data to the same SDK operation. */
+	public function compound_adapter(binary_operator $operator): cpp_inline_adapter
+	{
+		$body = 'auto result = ' . $this->compound_call($operator, 'left', 'right', 'flags') . '; '
+			. 'if (result.kind() != left.kind()) throw std::runtime_error("boxed_scalar_kind"); return result;';
+		return new cpp_inline_adapter('box_compound_' . $operator->name, [
+			new cpp_adapter_parameter($this, 'left', cpp_adapter_mode::const_reference),
+			new cpp_adapter_parameter($this, 'right', cpp_adapter_mode::const_reference),
+			new cpp_adapter_parameter(type_registry::integer(), 'flags', cpp_adapter_mode::value),
+		], $this, $body, false, headers: [...$this->cpp_headers(), ...$this->binary_headers($operator), 'stdexcept']);
 	}
 
 	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string

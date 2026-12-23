@@ -54,3 +54,47 @@ function publish_boxes(string $dir, string $root): array
         'boxed_support.o'=>"$root/compiler/05_backend/emit_llvm/native/boxed.cpp",
     ];
 }
+
+/** Publish the same checked conversion bodies and transport as ordinary lowered calls.
+ * @return list<lowered_runtime_call>
+ */
+function sdk_box_operations(): array
+{
+    [$plan] = sdk_runtime_plan(dirname(__DIR__, 2));
+    $calls = [];
+    foreach (array_keys(type_registry::BOXED_STORAGE) as $family) {
+        $box = type_registry::resolve($family);
+        $args = [new lowered_runtime_argument($family, new scalar_place('input', $family))];
+        $parameters = [new cpp_adapter_parameter($box, 'input', cpp_adapter_mode::const_reference)];
+        foreach (array_keys($plan['boxed_dispatch']['casts']) as $name) {
+            $target = type_registry::resolve(type_registry::scalar_source_spelling($name));
+            $text = $target === type_string::instance();
+            foreach ([value_conversion::unbox_explicit => conversion_context::explicit_cast,
+                value_conversion::unbox_typed => conversion_context::typed_destination,
+                value_conversion::unbox_assignment => conversion_context::assignment] as $conversion => $context) {
+                if (!$box->admits_extraction($target, $context)) continue;
+                $body = $target->lower_cpp_conversion($conversion, 'input', source_type: $box);
+                $headers = $text ? [...$target->cpp_headers(), ...$box->cpp_headers(), ...$target->conversion_headers($conversion)] : [];
+                $recipe = new cpp_inline_adapter($text ? 'convert_text' : 'unbox_word', $parameters, $target,
+                    "return $body;", false, headers: $headers);
+                $calls[] = new lowered_runtime_call($recipe->pattern, $headers[0] ?? $box->cpp_headers()[0], $args,
+                    new scalar_place('out', $text ? 'string' : 'i64'), adapter: new lowered_native_adapter($recipe),
+                    float_result_bits: $target->scalar_kind() === value_kind::floating);
+            }
+        }
+        foreach (binary_operator::cases() as $operator) {
+            if (!$box->supports_compound($operator)) continue;
+            $recipe = $box->compound_adapter($operator);
+            $calls[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+                [$args[0], $args[0], new lowered_runtime_argument('int', 0)], new scalar_place('out', $family),
+                adapter: new lowered_native_adapter($recipe));
+        }
+        foreach (array_keys(type_registry::BOXED_STORAGE) as $other) {
+            if ($other === $family || !$plan['boxed']['scalar_conversions']) continue;
+            $recipe = type_registry::resolve($other)->cpp_conversion_adapter(value_conversion::box_family_scalar, $box);
+            $calls[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, new scalar_place('out', $other),
+                adapter: new lowered_native_adapter($recipe));
+        }
+    }
+    return $calls;
+}

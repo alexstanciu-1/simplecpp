@@ -1,4 +1,4 @@
-"""Run with the installed JSON SDKs in the work directory used by fields.py."""
+"""Installed structural writer oracles for independent.py."""
 import json
 from pathlib import Path
 
