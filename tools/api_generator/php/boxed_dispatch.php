@@ -31,7 +31,9 @@ function boxedScalarPlan(object $metadata, array $facts, array $providers, array
     }
     $headers = [];
     $casts = [];
+    $widen = [];
     foreach ($conversions as $row) {
+        if ($row['operation'] === 'integer_widen' && $row['to'] === 'int64') $widen[$row['from']] = $row['to'];
         if (!isset($kinds[$row['from']])) continue;
         $binding = $row['binding'];
         if ($binding !== null) $headers[$binding['header']] = true;
@@ -65,7 +67,7 @@ function boxedScalarPlan(object $metadata, array $facts, array $providers, array
         }
     }
     $updates = compilerUpdatePlan($compiler, $defs);
-    return compact('kinds', 'cpp', 'casts', 'pairs', 'updates') + ['headers' => array_keys($headers)];
+    return compact('kinds', 'cpp', 'casts', 'pairs', 'updates', 'widen') + ['headers' => array_keys($headers)];
 }
 
 
@@ -96,8 +98,9 @@ function boxedBinaryBindings(array $plan, string $family): array {
         foreach ($operands as $left) foreach ($operands as $right) {
             if ($left !== $family && $right !== $family) continue;
             if ($op === 'equal' && ($left !== $family || $right !== $family)) continue;
-            $canonical = ($left === $family || isset($plan['kinds'][$left]))
-                && ($right === $family || isset($plan['kinds'][$right]));
+            $lhs = $plan['widen'][$left] ?? $left;
+            $rhs = $plan['widen'][$right] ?? $right;
+            $canonical = $left === $lhs && $right === $rhs;
             $output = match ($op) {
                 'equal', 'less', 'less_equal', 'greater', 'greater_equal' => 'bool',
                 'bit_and', 'bit_or', 'bit_xor', 'shift_left', 'shift_right' => $canonical ? 'int64' : $family,
@@ -106,6 +109,25 @@ function boxedBinaryBindings(array $plan, string $family): array {
             };
             $ls = $left === $family ? $plan['kinds'] : [$left => null];
             $rs = $right === $family ? $plan['kinds'] : [$right => null];
+            if (!$canonical) {
+                // Forward only when all observed payloads (including missing cases) use the same scalar plan.
+                $present = false;
+                $compatible = true;
+                foreach ($plan['kinds'] as $id => $_) {
+                    $decision = $left === $family ? ($rows[$id][$right] ?? null) : ($rows[$left][$id] ?? null);
+                    $normalized = $left === $family ? ($rows[$id][$rhs] ?? null) : ($rows[$lhs][$id] ?? null);
+                    if ($decision !== null) $present = true;
+                    if ($decision !== $normalized) $compatible = false;
+                }
+                if (!$present) continue;
+                requireThat($compatible, "Boxed $op peer has different checked execution after widening");
+                $a = $left === $lhs ? 'a' : "static_cast<$lhs>(a)";
+                $b = $right === $rhs ? 'b' : "static_cast<$rhs>(b)";
+                $bindings[] = ['op' => $op, 'left' => $left, 'right' => $right, 'canonical' => false,
+                    'name' => "boxed_{$op}_{$left}_$right", 'result' => $output,
+                    'body' => "return boxed_{$op}_{$lhs}_$rhs($a, $b, flavor_mask);"];
+                continue;
+            }
             $outer = [];
             foreach ($ls as $l => $ltag) {
                 $inner = [];
@@ -163,6 +185,8 @@ function boxedBinaryEntry(array $row, string $family, string $callee): string {
     $params[] = 'unsigned flavor_mask';
     $args[] = 'flavor_mask';
     $call = $callee . '(' . implode(', ', $args) . ')';
+    // Bit 3 is the private inequality request. Invert only a successful comparison.
+    if ($row['op'] === 'equal') $call = "($call != ((flavor_mask & 8u) != 0))";
     $store = match ($row['result']) {
         $family => "*static_cast<$family*>(out) = $call",
         'string' => "::new (out) string($call)",
@@ -206,7 +230,7 @@ function renderBoxedDispatch(array $plan, string $family): array {
             $factory = $plan['kinds'][$result];
             $emit("$family {$row['name']}$inputs", "return $family::from_$factory($callee(a, b, flavor_mask));");
         }
-        $emit("$result $callee$inputs", "(void)flavor_mask;\n" . $row['body']);
+        $emit("$result $callee$inputs", ($row['canonical'] ? "(void)flavor_mask;\n" : '') . $row['body']);
         if ($row['canonical']) $impl .= boxedBinaryEntry($row, $family, $callee);
     }
     foreach (['increment' => '++', 'decrement' => '--'] as $op => $spelling) {

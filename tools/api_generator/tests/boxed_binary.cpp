@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string_view>
 
+extern "C" void scpp_boxed_equal_mixed_mixed(void*, const void*, const void*, unsigned);
 extern "C" void scpp_boxed_bit_and_mixed_mixed(void*, const void*, const void*, unsigned);
 extern "C" void scpp_boxed_shift_left_int64_dynamic(void*, std::int64_t, const void*, unsigned);
 extern "C" void scpp_boxed_less_mixed_float64(void*, const void*, double, unsigned);
@@ -27,7 +28,19 @@ int main() {
     auto output = dynamic::from_integer(int64{9});
     scpp_boxed_add_float64_dynamic(&output, 1.5, &count, 1);
     if (output.get_floating() != 3.5) return 4;
+    if (boxed_subtract_int16_mixed(int16{-2}, left, 1).get_integer() != -8) return 10;
+    if (boxed_subtract_mixed_uint32(left, uint32{4294967295}, 1).get_integer() != -4294967289) return 11;
+    scpp_boxed_equal_mixed_mixed(&result, &left, &right, 1);
+    if (result != 0) return 12;
+    scpp_boxed_equal_mixed_mixed(&result, &left, &right, 1 | 8);
+    if (result != 1) return 13;
     const auto text = mixed::from_string(string{"a\0", 2});
+    try {
+        scpp_boxed_equal_mixed_mixed(&result, &left, &text, 1 | 8);
+        return 14;
+    } catch (const std::runtime_error& error) {
+        if (std::string_view(error.what()) != "boxed_scalar_kind" || result != 1) return 15;
+    }
     const string suffix{"b", 1};
     alignas(string) unsigned char storage[sizeof(string)];
     try {
