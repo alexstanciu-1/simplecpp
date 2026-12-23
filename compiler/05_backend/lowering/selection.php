@@ -375,7 +375,8 @@ trait Lowered_Selection
 					if (!$literal instanceof ast_keyword_expression) Scalar_Lowering::unsupported($e);
 					$body = $type->lower_prepared_binary($e, $first ? 'carrier' : $literal->word, $first ? $literal->word : 'carrier');
 					$recipe = new cpp_inline_adapter('carrier_compare', [new cpp_adapter_parameter($type, 'carrier', cpp_adapter_mode::const_reference)],
-						type_bool::instance(), "return $body;", false, headers: $type->cpp_headers());
+						type_bool::instance(), "return $body;", false, headers: $type->cpp_headers(),
+						variant: $literal->word . '/' . $e->operator->name);
 					$out = $this->function->place();
 					$this->numeric_recipe($recipe, [new lowered_runtime_argument('native_result', $this->runtime_carrier_operand($carrier))], $out);
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);

@@ -69,10 +69,12 @@ final class Independent_Operations
                     $body = $type->lower_cpp_conversion(value_conversion::sentinel_carrier, 'input', source_type: $sentinel);
                     $this->recipe(new cpp_inline_adapter("wrap_{$name}_$sentinel->state", [], $type,
                         "return $body;", false, headers: $type->cpp_headers()), [], $name);
-                    foreach (['', '!'] as $negate) {
+                    foreach ([binary_operator::identical, binary_operator::not_identical] as $operator) {
+                        $negate = $operator === binary_operator::not_identical ? '!' : '';
                         $parameter = new cpp_adapter_parameter($type, 'carrier', cpp_adapter_mode::const_reference);
                         $this->recipe(new cpp_inline_adapter('carrier_compare', [$parameter], type_bool::instance(),
-                            "return {$negate}(carrier).is_$sentinel->state();", false, headers: $type->cpp_headers()),
+                            "return {$negate}(carrier).is_$sentinel->state();", false, headers: $type->cpp_headers(),
+                            variant: $sentinel->state . '/' . $operator->name),
                             [new lowered_runtime_argument('native_result', $slot)], 'i64');
                     }
                 }
@@ -117,7 +119,7 @@ final class Independent_Operations
                     $peer->settle_operands($left, $right);
                     $body = carrier_type_definition::peer_comparison($peer, $operator, $left, $right, 'left', 'right', []);
                     $headers = [...$left->cpp_headers(), ...$right->cpp_headers()];
-                    $this->recipe(Native_Carrier_Recipes::peer($parameters, $headers, $body), $args, 'i64');
+                    $this->recipe(Native_Carrier_Recipes::peer($parameters, $headers, $body, $operator), $args, 'i64');
                 }
             }
         }
