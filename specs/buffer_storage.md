@@ -183,3 +183,12 @@ relocation, erasure, reset, owner replacement or suspension. Protect aliases
 and unwind the borrow on every exit. A saved path must perform fresh checked
 selection after any potentially invalidating user operation. Ordinary
 read_initialized still delivers an independent value and exposes no address.
+
+### Boxed elements
+
+A qualified [boxed Element](boxed_slice.md#managed-element-composition)
+uses managed range operations for its whole lifetime. A copy acquires an
+independent binding. Relocation transfers the binding without observing its
+payload kind. Preserve the family’s alias semantics on replacement, aliased
+growth and repeated construction. Release completed private acquisitions
+on rollback and retire only published values on erase or clear.

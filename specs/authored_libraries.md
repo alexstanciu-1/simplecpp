@@ -424,3 +424,13 @@ collection in fresh caller storage and publish ownership only on success.
 Neither byte views nor native container representations cross the source
 boundary. The production runtime remains independently selectable during
 qualification.
+
+### Boxed Element arguments
+
+Shared Element and Copyable bodies receive the existing physical descriptor
+for each [published boxed family](boxed_slice.md#managed-element-composition).
+Qualify each operation from the target layout and provider lifetime evidence.
+Keep descriptors external to values. Argument forwarding preserves the
+association with each binder through reordering and record projection.
+A provider-specific storage operation does not require a separate algorithm
+body. Preserve the declared constraint when it replaces implicit Element.
