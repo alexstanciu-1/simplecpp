@@ -61,7 +61,7 @@ final class llvm_toolchain
 			array_unshift($this->flags, '--no-default-config');
 			$abi = self::key([$layout, Installed_Sdk::fingerprint()]);
 			[$this->qualification, $this->cached, $this->codegen] =
-				Llvm_Qualification::qualify($this, $cache, $abi, $linker);
+				Llvm_Qualification::qualify($this, $cache, $abi, $linker, $config->jobs);
 			return;
 		}
 		$context = $this->qualify($config, $cache);

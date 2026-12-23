@@ -249,6 +249,18 @@ separates emitted work from `native.compiled` (dirty IR paths), `reused`,
 Run `python3 -B compiler/tests/retention/llvm_native.py` for focused recovery.
 Use `--full` on dev002 for clean equivalence, fault injection and timing.
 
+### Installed IR qualification
+
+With `llvm_independent`, every build inspects the Clang IR and link jobs,
+resolves compiler libraries and checks tool bytes. The IR receipt has its
+own lock and includes the normalized jobs, target and ABI. Only a matching
+receipt skips the IR probe. A changed compiler job invalidates object reuse.
+Large compiler components use the system `/usr/bin/sha256sum` when available,
+with at most two concurrent reads within the job budget. PHP computes the
+same SHA-256 otherwise. Path aliases share a read within one qualification.
+Keep tool installations stable throughout a build. No digest is carried
+from an earlier request based on file size or timestamps.
+
 ### Build-scoped LLVM executor
 
 `llvm_executor` in the toolchain JSON defaults to `"clang"`. To use the optional

@@ -13,8 +13,10 @@ final class Llvm_Qualification
 	 * Ask the driver for the actual jobs even on reuse. A wrapper, linker or compiler library can change in place.
 	 * @return array{string,bool,string}
 	 */
-	public static function qualify(llvm_toolchain $tools, string $cache, string $abi, string $linker): array
+	public static function qualify(llvm_toolchain $tools, string $cache, string $abi, string $linker,
+		int $parallelism /** uint32 */): array /** array{string,bool,string} */
 	{
+		clearstatcache(true);
 		foreach (['CCC_OVERRIDE_OPTIONS', 'LD_PRELOAD'] as $name) {
 			if ((string)getenv($name) !== '') {
 				throw new \RuntimeException("Unsupported LLVM driver environment: $name");
@@ -30,19 +32,31 @@ final class Llvm_Qualification
 			|| !str_contains($jobs[1][2], '"elf_x86_64"')) {
 			throw new \RuntimeException('Expected Linux x86-64 Clang IR and linker jobs');
 		}
-		$components = self::components($tools->driver, $jobs[0][1]);
-		$codegen = llvm_toolchain::key(['installed-ir-v1', $abi, $components, $target[1], self::LAYOUT,
-			strtok($plan, "\n"), $tools->flags, getcwd()]);
 		// Clang chooses a new temporary object name on every dry run.
 		if (!preg_match('/"-o" "([^"]+\.o)"/', $jobs[0][2], $output)) {
 			throw new \RuntimeException('Missing Clang IR object output');
 		}
+		$components = self::components($tools->driver, $jobs[0][1], $parallelism);
+		$codegen = llvm_toolchain::key(['installed-ir-v2', $abi, $components, $target[1], self::LAYOUT,
+			strtok($plan, "\n"), str_replace($output[1], '<object>', $jobs[0][2]), $tools->flags, getcwd()]);
 		$key = llvm_toolchain::key([$codegen, self::PROBE, str_replace($output[1], '<object>', $plan),
 			llvm_toolchain::digest($linker)]);
 		$record = "$cache/llvm-ir-$key";
-		$cached = @file_get_contents($record) === $key;
-		if (!$cached)
+		if (!is_dir($cache) && !@mkdir($cache, 0777, true) && !is_dir($cache)) {
+			throw new \RuntimeException('Cannot create LLVM qualification cache');
+		}
+		$lock = @fopen("$record.lock", 'c');
+		if ($lock === false) {
+			throw new \RuntimeException('Cannot open LLVM qualification lock');
+		}
+		try
 		{
+			if (!flock($lock, \LOCK_EX)) {
+				throw new \RuntimeException('Cannot lock LLVM qualification record');
+			}
+			if (@file_get_contents($record) === $key) {
+				return [$key, true, $codegen];
+			}
 			$ir = self::invoke([...$command, '-S', '-emit-llvm', '-o', '-'])->stdout;
 			if (!str_contains($ir, 'target datalayout = "' . self::LAYOUT . '"')
 				|| !str_contains($ir, 'target triple = "' . $target[1] . '"')) {
@@ -62,25 +76,86 @@ final class Llvm_Qualification
 			}
 			Cpp_Publication::write($record, $key);
 		}
-		return [$key, $cached, $codegen];
+		finally {
+			fclose($lock);
+		}
+		return [$key, false, $codegen];
 	}
 
 	/**
 	 * Digest the selected tools and the shared libraries that implement IR code generation.
 	 * @return array<string,string>
 	 */
-	private static function components(string $driver, string $compiler): array
+	private static function components(string $driver, string $compiler, int $parallelism /** uint32 */): array /** array<string,string> */
 	{
 		$paths = [$driver => $driver, $compiler => $compiler];
 		$result = Native_Build::execute(['ldd', $compiler], getcwd());
-		if (($result->exit_code !== 0) && !str_contains($result->stderr . $result->stdout, 'not a dynamic executable')) {
+		if (str_contains($result->stdout, '=> not found')
+			|| (($result->exit_code !== 0) && !str_contains($result->stderr . $result->stdout, 'not a dynamic executable'))) {
 			throw new \RuntimeException('Cannot inspect LLVM compiler libraries');
 		}
 		preg_match_all('/^\s*lib(?:clang|LLVM)\S* => (.+) \(0x/m', $result->stdout, $libraries);
 		foreach ($libraries[1] as $path) {
 			$paths[$path] = $path;
 		}
-		return array_map(llvm_toolchain::digest(...), $paths);
+		// Aliases retain their original job names in the key. Share bytes only within this request.
+		$files = [];
+		$large = [];
+		foreach ($paths as $name)
+		{
+			$path = realpath($name);
+			if (!$path || !is_file($path)) {
+				throw new \RuntimeException('Missing native input: ' . $name);
+			}
+			$paths[$name] = $path;
+			if ((filesize($path) >= 1048576) && is_executable('/usr/bin/sha256sum')) {
+				$large[$path] = $path;
+			}
+			else {
+				$files[$path] ??= llvm_toolchain::digest($path);
+			}
+		}
+		foreach (array_chunk($large, min(2, $parallelism)) as $group) {
+			$files += self::digests($group);
+		}
+		return array_map(static fn(string $path): string => $files[$path], $paths);
+	}
+
+	/**
+	 * Use the system SHA-256 implementation for large libraries. Always join all readers.
+	 * @param string[] $paths
+	 * @return array<string,string>
+	 */
+	private static function digests(array $paths /** list<string> */): array /** array<string,string> */
+	{
+		$active = [];
+		$files = [];
+		try
+		{
+			foreach ($paths as $path)
+			{
+				$process = proc_open(['/usr/bin/sha256sum'], [['file', $path, 'r'], ['pipe', 'w'], \STDERR], $pipes);
+				if (!is_resource($process)) {
+					throw new \RuntimeException('Cannot start SHA-256 reader');
+				}
+				$active[$path] = [$process, $pipes[1]];
+			}
+		}
+		finally
+		{
+			foreach ($active as $path => [$process, $pipe])
+			{
+				$output = stream_get_contents($pipe);
+				fclose($pipe);
+				if ((proc_close($process) === 0) && is_string($output) && preg_match('/^([a-f0-9]{64})  -\n$/D', $output, $match)) {
+					$files[$path] = $match[1];
+				}
+			}
+		}
+		if (count($files) !== count($paths)) {
+			throw new \RuntimeException('Cannot digest LLVM components');
+		}
+		return $files;
 	}
 
 	/** @param string[] $command */

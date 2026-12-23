@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -23,7 +24,18 @@ if ($argv[2] === "archive") {
     echo json_encode($host->archive("archive", ["$name.o"=>"$name.ll"]));
 } else {
     $data = json_decode(file_get_contents("bundle/llvm-manifest.json"), true);
-    echo json_encode(Llvm_Build::run("bundle", "native", $config, $facts, $data["inventory_digest"]));
+    $run = fn() => Llvm_Build::run("bundle", "native", $config, $facts, $data["inventory_digest"]);
+    if ($argv[2] === "retained") {
+        $first = $run();
+        $warm = $run();
+        $driver = $config->cxx;
+        $stamp = filemtime($driver);
+        file_put_contents($driver, str_replace("# A", "# B", file_get_contents($driver)));
+        touch($driver, $stamp);
+        echo json_encode([$first, $warm, $run()]);
+    } else {
+        echo json_encode($run());
+    }
 }
 '''
 
@@ -75,6 +87,22 @@ define i32 @main() {
     objects[0].write_bytes(objects[1].read_bytes())
     objects[0].with_suffix('.o.sha256').write_bytes(objects[1].with_suffix('.o.sha256').read_bytes())
     assert len(host()['compiled']) == 1 and objects[0].read_bytes() == original
+    # Concurrency changes neither qualification nor generated objects. Verify a replaced
+    # wrapper with unchanged file size and timestamp in the same PHP process.
+    toolchain.write_text(json.dumps({**config, 'jobs': 2}))
+    parallel = host()
+    assert parallel['qualification_cached'] and not parallel['compiled'] and not parallel['linked'], parallel
+    wrapper = work / 'driver'
+    wrapper.write_text(f'#!/bin/sh\n# A\nexec {shlex.quote(config["cxx"])} "$@"\n')
+    wrapper.chmod(0o755)
+    toolchain.write_text(json.dumps({**config, 'jobs': 2, 'cxx': str(wrapper)}))
+    first, retained, changed = host('retained')
+    assert first['linked'] and len(first['compiled']) == 2 and not first['qualification_cached']
+    assert retained['qualification_cached'] and not retained['compiled'] and not retained['linked']
+    assert changed['qualification_key'] != first['qualification_key'] and not changed['qualification_cached']
+    assert len(changed['compiled']) == 2 and changed['linked']
+    toolchain.write_text(json.dumps(config))
+    assert host()['linked']
     for changes in (dict(native_sources=['injected.cpp']), dict(adapters={'main': ['x']})):
         publish(**changes)
         host(error='cannot use native sources or C++ adapters')
