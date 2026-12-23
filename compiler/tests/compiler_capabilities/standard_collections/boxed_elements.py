@@ -92,7 +92,7 @@ def check_edit(client):
 def implementations(out, case):
     text = '\n'.join(f.read_text() for f in (out / 'gen').rglob('*') if f.suffix in ('.ll', '.cpp'))
     names = re.findall(r'^(?:define void @|extern "C" .*?void )(scpp_g_\w+)\([^;\n]*\{', text, re.M)
-    expected = dict(boxed_elements=7, boxed_elements_buffer=2, boxed_elements_records=1)
+    expected = dict(boxed_elements=7, boxed_elements_buffer=2, boxed_elements_records=1, boxed_delivery=2)
     assert len(set(names)) == len(names) == expected.get(case, 0), (case, names)
     assert 'fn_Q_0__internal_7_generic_internal_' not in text, case
 
