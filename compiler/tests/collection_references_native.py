@@ -31,7 +31,7 @@ def prove_parameter_reassignment(work):
     ''')
     output = work / 'reassignment-out'
     compiler = success(run(['php', ROOT / 'compiler/main.php', 'project', app,
-                            ROOT / 'build/clang/native-layout/facts.json', output]))
+                            ROOT / 'build/clang/native-layout/facts.json', output, '--native-reference']))
     assert compiler.stderr == '', compiler.stderr
     measure(output, work / 'reassignment-native', b'71:2:3:5;83:1:7')
 

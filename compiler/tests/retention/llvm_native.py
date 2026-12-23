@@ -23,7 +23,7 @@ class Build(Session):
         self.app, self.out, self.native, self.config = [base/n for n in ('app', 'ir', 'native', 'config')]
         base.mkdir(exist_ok=True)
         module(self.app, sources, next(iter(sources)))
-        self.options = dict(cxx=CXX, flags=FLAGS, jobs=8, cache=str(base.parent/'qualification'),
+        self.options = dict(runtime_provider="native-reference", cxx=CXX, flags=FLAGS, jobs=8, cache=str(base.parent/'qualification'),
                             link_flags=['-fuse-ld=mold', '-Wl,--gc-sections'])
         if os.getenv('SCPP_TEST_THREADED'):
             self.options['llvm_executor'] = 'threaded'

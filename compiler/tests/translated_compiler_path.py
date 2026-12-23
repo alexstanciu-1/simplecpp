@@ -23,7 +23,7 @@ def run(*args, cwd=None, expected=0):
 
 
 def project(app, output, expected=0):
-    return run(PHP, ROOT / 'compiler/main.php', 'project', app, FACTS, output, expected=expected)
+    return run(PHP, ROOT / 'compiler/main.php', 'project', app, FACTS, output, '--native-reference', expected=expected)
 
 
 def native_binary(units, libraries, binary):

@@ -30,7 +30,7 @@ def reduced_provider(work, app, baseline):
                     ROOT / 'build/clang/runtime-publication.json', layout / 'facts.json', layout / 'context.json',
                     root / 'compiler/generated'], check=True, stdout=subprocess.DEVNULL)
     output = root / 'out'
-    args = ['php', root / 'compiler/main.php', 'project', app, work / 'facts.json', output]
+    args = ['php', root / 'compiler/main.php', 'project', app, work / 'facts.json', output, '--native-reference']
     subprocess.run(args, check=True, stdout=subprocess.DEVNULL)
     ordinary = artifacts(output)
     assert all(b'friend struct destination_' not in data for data in ordinary.values())
@@ -84,7 +84,7 @@ def prove(work, flavor, library, *, quick=False):
         if changed is not None:
             assert set(report['emitted_sources']) == {relative(n) for n in changed}, report
             assert rebuilt == {unit(n) for n in changed}, rebuilt
-        args = ['php', ROOT / 'compiler/main.php', 'project', app, work / 'facts.json', fresh, '--force',
+        args = ['php', ROOT / 'compiler/main.php', 'project', app, work / 'facts.json', fresh, '--native-reference', '--force',
                 *['--optimize-function=' + name for name in selection]]
         subprocess.run(args, check=True, stdout=subprocess.DEVNULL)
         assert current == artifacts(fresh), (flavor, selection)
@@ -118,7 +118,7 @@ struct Result { Tokens tokens; };
         if quick:
             assert run([], [], ['scan']) == baseline
             # Reuse the same object directory with fresh compiler processes and unchanged input files.
-            args = ['php', ROOT / 'compiler/main.php', 'project', app, work / 'facts.json', output]
+            args = ['php', ROOT / 'compiler/main.php', 'project', app, work / 'facts.json', output, '--native-reference']
             native = work / ('native-' + flavor)
             for selection, target, changed in [([], baseline, False), (['--optimize-function=scan'], selected, True),
                                               (['--optimize-function=scan'], selected, False), ([], baseline, True)]:
@@ -140,7 +140,7 @@ struct Result { Tokens tokens; };
         source_edit(path, body)
         assert run(['scan'], ['scan'], ['scan']) == selected
         # Project cache keys include the selection even with all source stats unchanged.
-        args = ['php', ROOT / 'compiler/main.php', 'project', app, work / 'facts.json', fresh]
+        args = ['php', ROOT / 'compiler/main.php', 'project', app, work / 'facts.json', fresh, '--native-reference']
         for selection, rebuilt, expected in [([], True, baseline), ([], False, baseline),
                                              (['--optimize-function=scan'], True, selected)]:
             assert json.loads(subprocess.check_output([*args, *selection]))['rebuilt'] == rebuilt

@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-incremental-') as temporary:
     facts = work/'facts.json'
     facts.write_bytes((root/'build/clang/native-layout/facts.json').read_bytes())
     command = [os.environ.get('PHP_EXECUTABLE', 'php'), str(root/'compiler/main.php'),
-               'project', str(app), str(facts), str(output)]
+               'project', str(app), str(facts), str(output), '--native-reference']
 
     def run(rebuilt=None, failure=False, force=False, models=()):
         result = subprocess.run(command + (['--force'] if force else []) + [f'--native-model={name}' for name in models], capture_output=True, text=True,

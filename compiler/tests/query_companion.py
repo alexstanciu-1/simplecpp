@@ -32,7 +32,9 @@ with tempfile.TemporaryDirectory() as directory:
     assert not compile_project()
     bundle = json.loads(manifest.read_text())
     by_source = {key: out/path for key, path in bundle['sources'].items()}
-    assert len(by_source) == 4, by_source
+    assert {key for key in by_source if not key.startswith('interface_')} == {
+        'billing/main.phs', 'billing/lookup.js', 'billing/main.phs#generated.phs', 'billing/lookup.js#generated.phs'}
+    assert sum(key.startswith('interface_') for key in by_source) == 2
     companion = by_source['billing/main.phs#generated.phs']
     caller = by_source['billing/main.phs']
     emitted = caller.read_text()
@@ -48,9 +50,11 @@ with tempfile.TemporaryDirectory() as directory:
         assert len(set(calls)) == 2 and all(name in companion.read_text() for name in calls)
         assert re.search(r'return \(scpp_expr_\w+\(var_id\)\)\.Invoices;', emitted)
         assert re.search(r'return scpp_expr_\w+\(var_id\);', emitted)
-    subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-fuse-ld=mold', '-I', repo/'runtime/generated/public',
-                    *(out/path for path in bundle['translation_units']), *bundle['link_inputs'], '-o', work/'invoice'], check=True)
-    assert subprocess.check_output([work/'invoice']).strip() == b'7 11 19'
+    config = work/'toolchain.json'
+    config.write_text(json.dumps(dict(cxx=sys.argv[1], flags=['-std=c++23', '-stdlib=libc++'])))
+    subprocess.run(['php', repo/'compiler/main.php', 'build', app, build/'native-layout/facts.json',
+                    out, work/'native', config], env=env, check=True)
+    assert subprocess.check_output([work/'native/program']).strip() == b'7 11 19'
 
     source = app/'main.phs'
     original = source.read_text()
@@ -94,11 +98,14 @@ with tempfile.TemporaryDirectory() as directory:
 
     retained = r'''
 require $argv[1];
+require dirname($argv[1]).'/host/library.php';
 $p = new scpp\compiler\Incremental_Project($argv[2], $argv[3],new scpp\compiler\entry_target(31));
-$p->run();
-if ($p->run()['emitted_sources'] !== []) throw new Exception('Warm build emitted code');
+$run = fn() => scpp\compiler\Library_Build::with_project($argv[2], $argv[3], null, false,
+    fn($session) => $p->run(candidate: $session));
+$run();
+if ($run()['emitted_sources'] !== []) throw new Exception('Warm build emitted code');
 file_put_contents($argv[2].'/lookup.js','function jsLookup(id:int):int {return id;}');
-$p->run();
+$run();
 '''
     subprocess.run(['php','-r',retained,repo/'compiler/boot.php',app,work/'live'],env=env,check=True)
     live = json.loads((work/'live/manifest.json').read_text())

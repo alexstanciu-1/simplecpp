@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-launcher-') as directory:
 function host_write_error(string $message): void { throw Exception::make("Host adapter required"); }
 ''')
     facts = Path(RUNTIME).parent / 'native-layout/facts.json'
-    subprocess.run([PHP, CLI, 'project', app, facts, bundle], check=True)
+    subprocess.run([PHP, CLI, 'project', app, facts, bundle, '--native-reference'], check=True)
     manifest = json.loads((bundle / 'manifest.json').read_text())
     host_unit = next(unit for source, unit in manifest['sources'].items() if source.endswith('/host.phs'))
     units = [bundle / unit for unit in manifest['translation_units'] if unit != host_unit]

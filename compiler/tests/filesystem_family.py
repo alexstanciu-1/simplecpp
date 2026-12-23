@@ -14,7 +14,7 @@ include = root / 'runtime/generated/public'
 
 
 def compile_app(app, out, error=None):
-    result = subprocess.run([php, root / 'compiler/main.php', 'project', app, facts, out], capture_output=True, text=True)
+    result = subprocess.run([php, root / 'compiler/main.php', 'project', app, facts, out, '--native-reference'], capture_output=True, text=True)
     if error:
         assert result.returncode and error in result.stderr, (error, result.stderr)
         return

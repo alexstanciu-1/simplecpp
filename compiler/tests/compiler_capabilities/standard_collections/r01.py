@@ -14,6 +14,7 @@ import tempfile
 from types import SimpleNamespace
 
 import library_clients
+from independent import Independent, retained
 from modules import generated
 from run import FLAGS, ROOT, archive_symbols, run
 
@@ -99,13 +100,39 @@ def check(work):
         library_clients.check(client, (target,))
         clients.append(client)
 
+    # Retain a single frontend process while the SDK is unavailable, then recover.
+    def frontend(status=0):
+        return run('php', 'compiler/main.php', 'frontend', app, status=status, cwd=consumer)
+    selection = package.parent / 'selection.json'
+    original = selection.read_bytes()
+    try:
+        first = json.loads(frontend().stdout)
+        second = json.loads(frontend().stdout)
+        assert second['pid'] == first['pid'] and second['counts']['reused'] == first['sources']
+        selection.unlink()
+        assert 'SDK' in frontend(1).stderr
+        selection.write_bytes(original)
+        assert json.loads(frontend().stdout)['pid'] == first['pid']
+    finally:
+        selection.write_bytes(original)
+        run('php', 'compiler/main.php', 'frontend', app, 'stop', cwd=consumer)
+
+    if (package / 'modules/json').is_dir():
+        (consumer / 'app').mkdir()
+        base = work / 'implicit-retained'
+        base.mkdir()
+        client = Independent(base, consumer, package)
+        fields = json.loads(client.config.read_text())
+        del fields['sdk']
+        client.config.write_text(json.dumps(fields))
+        retained(client)
+        print('Implicit SDK retained versus fresh IR, recovery and no-op passed', flush=True)
+
     # Put complete reference inputs within reach. A broken SDK must still fail
     # rather than silently acquire native collections or reuse a stale program.
     shutil.copytree(ROOT / 'runtime', consumer / 'runtime')
     for name in ('libscpp_runtime.a', 'libscpp_filesystem.a'):
         shutil.copyfile(ROOT / 'build/clang' / name, consumer / 'build/clang' / name)
-    selection = package.parent / 'selection.json'
-    original = selection.read_bytes()
     (package.parent / 'current').write_text(package.name)
     selection.unlink()
     for client in clients:

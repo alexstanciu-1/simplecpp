@@ -27,7 +27,7 @@ def verify(work, publisher, cxx, linker):
 
     def lower():
         subprocess.run(['php', ROOT/'compiler/main.php', 'project', app, ROOT/'build/clang/native-layout/facts.json',
-                        bundle], check=True, stdout=subprocess.DEVNULL)
+                        bundle, '--native-reference'], check=True, stdout=subprocess.DEVNULL)
         return json.loads((bundle/'manifest.json').read_text())
 
     def publish():

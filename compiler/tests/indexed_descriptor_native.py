@@ -48,7 +48,7 @@ def prove(work, flavor, family, php, cxx, linker, archive):
     output = work / (app.name + '-out')
     write_app(app, flavor, {'main': fixture(flavor, family)})
     root = Path(__file__).resolve().parents[2]
-    subprocess.run([php, root/'compiler/main.php', 'project', app, archive.parent/'native-layout/facts.json', output],
+    subprocess.run([php, root/'compiler/main.php', 'project', app, archive.parent/'native-layout/facts.json', output, '--native-reference'],
                    check=True, stdout=subprocess.DEVNULL)
     units = json.loads((output/'manifest.json').read_text())['translation_units']
     unit, = [output/name for name in units if name != 'entry.cpp']

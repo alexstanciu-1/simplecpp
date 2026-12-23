@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def prepare(body, error=None):
         (app / "main.phs").write_text(body)
-        run = subprocess.run([php, "compiler/main.php", "project", app, facts, out, "--force"],
+        run = subprocess.run([php, "compiler/main.php", "project", app, facts, out, '--native-reference', "--force"],
                              cwd=repo, capture_output=True, text=True)
         if error:
             assert run.returncode and error in run.stderr, run.stderr

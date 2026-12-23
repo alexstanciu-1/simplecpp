@@ -52,7 +52,7 @@ def prove(work):
 
 def compile_fresh(app, output, *flags):
     return subprocess.run(['php', ROOT / 'compiler/main.php', 'project', app,
-                           Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build/clang/native-layout/facts.json', output, '--force', *flags],
+                           Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build/clang/native-layout/facts.json', output, '--native-reference', '--force', *flags],
                           text=True, capture_output=True)
 
 

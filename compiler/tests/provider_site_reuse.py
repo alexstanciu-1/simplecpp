@@ -62,7 +62,7 @@ def verify(work, facts, files, sites, resident):
                SCPP_EXPRESSION_PROVIDERS=json.dumps(dict(openm3=dict(executable=str(provider)))))
     out = work/'out'
     disk = ['php', ROOT/'compiler/main.php', 'project', app, facts]
-    process = subprocess.Popen(['php', ROOT/'compiler/tests/incremental_executable.php', app, out],
+    process = subprocess.Popen(['php', ROOT/'compiler/tests/incremental_executable.php', app, out, '--standard'],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) if resident else None
 
     def build(label, expected, noop=False, failure=False):

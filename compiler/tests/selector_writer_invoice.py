@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as directory:
     header=subprocess.check_output(cli+['selector-writer','project',w,facts,'invoice',full,narrow,shallow,recursive])
     (w/'writer.hpp').write_bytes(header)
     exports = ['InvoiceData', 'DeliveryNoteData', 'InvoiceItemData', 'sample_invoice()']
-    subprocess.run(cli+['project',w,facts,w/'out',*(f'--native-model={name}' for name in exports)],check=True)
+    subprocess.run(cli+['project',w,facts,w/'out', '--native-reference',*(f'--native-model={name}' for name in exports)],check=True)
     manifest=json.loads((w/'out/manifest.json').read_text())
     models = w/'out'/manifest['artifact_names']['units/native_models.hpp']
     units = [w/'out'/path for path in manifest['translation_units'] if path != 'entry.cpp']

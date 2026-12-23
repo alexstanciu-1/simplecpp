@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-publisher-cleanup-') as directory:
     app.mkdir()
     (app / 'module.json').write_text('{"general_api":true,"dependencies":{"runtime":{"modules":["filesystem"]}}}')
     shutil.copyfile(fixture, app / 'main.phs')
-    run(php, ROOT / 'compiler/main.php', 'project', app, facts, compiled)
+    run(php, ROOT / 'compiler/main.php', 'project', app, facts, compiled, '--native-reference')
 
     output = json.loads((compiled / 'manifest.json').read_text())
     assert [Path(path).name for path in output['link_inputs']] == ['libscpp_filesystem.a', 'libscpp_runtime.a']

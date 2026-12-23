@@ -111,14 +111,18 @@ def prepare(name, source):
         shutil.copytree(SOURCES[name], source, ignore=shutil.ignore_patterns('module.sources.json'))
 
 
-def inspect(base, name, cwd, sdk, target, stage_source, oracle):
+def inspect(base, name, cwd, sdk, target, stage_source, oracle, *, standard=False, independent=False):
     base.mkdir(parents=True)
     source = base/'app'
     stage_source(name, source)
     options = dict(cxx='clang++', flags=list(FLAGS), cache=str(base.parent/'cache'))
-    if sdk:
+    if standard:
+        if independent and target == 'llvm':
+            options['llvm_independent'] = True
+    elif sdk:
         options['sdk'] = dict(root=str(sdk.parent), sha256=sdk.name)
     else:
+        options['runtime_provider'] = 'native-reference'
         options['flags'] += ['-I', str(ROOT/'runtime/generated/public')]
     config = base/'toolchain.json'
     config.write_text(json.dumps(options))
