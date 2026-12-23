@@ -122,7 +122,7 @@ final class Llvm_Objects
 	public function compile(Llvm_Store $store, llvm_toolchain $tools, int $jobs /** uint32 */): array
 	{
 		if (!$this->dirty) return [];
-		if ($tools->threaded !== null) return $tools->threaded->batch($store, $this->dirty, $jobs);
+		if ($tools->threaded !== null) return $tools->threaded->batch($store->accept(...), $this->dirty, $jobs);
 		llvm_compile_job::batch($store, $tools, $jobs, $this->dirty);
 		return [];
 	}

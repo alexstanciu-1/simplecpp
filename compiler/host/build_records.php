@@ -17,6 +17,7 @@ final class native_toolchain_configuration
 	public private(set) string $python;
 	public private(set) int $jobs /** uint32 */;
 	public private(set) string $llvm_executor;
+	public private(set) ?string $llvm_executor_path = null;
 	public private(set) bool $llvm_independent = false;
 	public private(set) ?string $llvm_imports;
 	public private(set) ?string $sdk = null;
@@ -75,7 +76,8 @@ final class native_toolchain_configuration
 	public static function from_fields(mixed $config): native_toolchain_configuration
 	{
 		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
-		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs', 'llvm_executor', 'llvm_imports', 'llvm_independent', 'sdk']) !== []) {
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs', 'llvm_executor',
+			'llvm_executor_path', 'llvm_imports', 'llvm_independent', 'sdk']) !== []) {
 			throw new \RuntimeException('Unknown native toolchain configuration field');
 		}
 		$flags = self::string_list($config['flags'] ?? null, 'flags');
@@ -106,9 +108,21 @@ final class native_toolchain_configuration
 				throw new \RuntimeException('Independent LLVM requires a pinned SDK');
 			}
 		}
+		if ($toolchain->llvm_independent && ($executor === 'threaded')) {
+			$path = self::string($config['llvm_executor_path'] ?? null, 'llvm_executor_path');
+			if (!str_starts_with($path, '/') || ($imports !== null)) {
+				throw new \RuntimeException('Expected absolute installed LLVM executor path without imports');
+			}
+			$toolchain->llvm_executor_path = $path;
+		}
+		elseif (array_key_exists('llvm_executor_path', $config)) {
+			throw new \RuntimeException('Only independent threaded LLVM accepts llvm_executor_path');
+		}
 		if (array_key_exists('sdk', $config)) {
 			require_once __DIR__ . '/sdk.php';
-			if ($executor !== 'clang' || $link_flags) throw new \RuntimeException('Expected an isolated SDK link with ordinary Clang');
+			if ($link_flags || (!$toolchain->llvm_independent && ($executor !== 'clang'))) {
+				throw new \RuntimeException('Expected an isolated SDK link without custom flags and a supported executor');
+			}
 			$toolchain->sdk = Installed_Sdk::resolve($config['sdk']);
 			$toolchain->collections = Installed_Sdk::collections($toolchain->sdk);
 			if ($toolchain->llvm_independent && !isset($toolchain->collections['independent'])) {

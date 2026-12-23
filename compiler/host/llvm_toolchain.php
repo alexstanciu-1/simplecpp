@@ -60,19 +60,21 @@ final class llvm_toolchain
 			require_once __DIR__ . '/llvm_store.php';
 			array_unshift($this->flags, '--no-default-config');
 			$abi = self::key([$layout, Installed_Sdk::fingerprint()]);
-			[$this->qualification, $this->cached, $this->codegen] =
+			[$this->qualification, $this->cached, $this->codegen, $context] =
 				Llvm_Qualification::qualify($this, $cache, $abi, $linker, $config->jobs);
-			return;
 		}
-		$context = $this->qualify($config, $cache);
-		if (!str_contains($context['version'], 'clang version') || !preg_match('/^x86_64-.*linux-gnu$/D', $context['target'])) {
-			throw new \RuntimeException('LLVM builds require a qualified Linux x86-64 Clang driver');
+		else
+		{
+			$context = $this->qualify($config, $cache);
+			if (!str_contains($context['version'], 'clang version') || !preg_match('/^x86_64-.*linux-gnu$/D', $context['target'])) {
+				throw new \RuntimeException('LLVM builds require a qualified Linux x86-64 Clang driver');
+			}
+			$this->codegen = self::key(['llvm-text-v1', $this->driver, $context['components'], $context['target'],
+				$context['version'], $layout, $this->flags, getcwd()]);
 		}
-		$this->codegen = self::key(['llvm-text-v1', $this->driver, $context['components'], $context['target'],
-			$context['version'], $layout, $this->flags, getcwd()]);
 		if ($config->llvm_executor === 'threaded') {
 			require_once __DIR__ . '/llvm_threaded.php';
-			$this->threaded = new llvm_threaded($sdk, $context, $this->flags, $config->llvm_imports);
+			$this->threaded = new llvm_threaded($sdk, $context, $this->flags, $config->llvm_imports, $config->llvm_executor_path);
 			$this->codegen = self::key([$this->codegen, $this->threaded->identity]);
 		}
 	}

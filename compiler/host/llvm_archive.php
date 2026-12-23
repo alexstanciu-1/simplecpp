@@ -36,8 +36,11 @@ final class Llvm_Archive
 	private static function archive(array $objects /** array<string,string> */,
 		native_toolchain_configuration $config, llvm_toolchain $tools): bool
 	{
-		$command = Native_Build::shell([$tools->driver, ...$tools->flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir']);
-		$lines = ['rule ir', '  command = ' . $command . ' -c $in -o $out'];
+		$lines = [];
+		if ($tools->threaded === null) {
+			$command = Native_Build::shell([$tools->driver, ...$tools->flags, '-Qunused-arguments', '-Wno-override-module', '-x', 'ir']);
+			$lines = ['rule ir', '  command = ' . $command . ' -c $in -o $out'];
+		}
 		$keys = [];
 		foreach ($objects as $object => $source)
 		{
@@ -46,7 +49,9 @@ final class Llvm_Archive
 				throw new \RuntimeException('Expected generated LLVM library IR');
 			}
 			$keys[$object] = llvm_toolchain::key([$tools->codegen, $source, llvm_toolchain::digest($source)]);
-			$lines[] = "build $object: ir $source";
+			if ($tools->threaded === null) {
+				$lines[] = "build $object: ir $source";
+			}
 		}
 		$ar = Native_Build::executable('ar');
 		$keys['provider.a'] = llvm_toolchain::key([$keys, $ar, llvm_toolchain::digest($ar)]);
@@ -61,6 +66,28 @@ final class Llvm_Archive
 				}
 			}
 		}
+		$dirty = [];
+		if ($tools->threaded !== null)
+		{
+			foreach ($objects as $object => $source) {
+				if (!is_file($object)) {
+					$dirty[$source] = $object;
+				}
+			}
+			if ($dirty)
+			{
+				// Preserve completed siblings under the library lock even if another unit fails.
+				$accept = static function(string $temporary, string $object) use ($keys): void
+				{
+					if (!Llvm_Store::elf($temporary, true)) {
+						throw new \RuntimeException('Invalid LLVM library object');
+					}
+					Cpp_Publication::replace($temporary, $object);
+					Cpp_Publication::write("$object.sha256", $keys[$object] . llvm_toolchain::digest($object));
+				};
+				$tools->threaded->batch($accept, $dirty, $config->jobs);
+			}
+		}
 		$lines[] = 'rule archive';
 		$lines[] = '  command = rm -f $out.tmp && ' . Native_Build::shell([$ar]) . ' rcs $out.tmp $in && mv $out.tmp $out';
 		$lines[] = 'build provider.a: archive ' . implode(' ', array_keys($objects));
@@ -73,8 +100,10 @@ final class Llvm_Archive
 			if (($path !== 'provider.a') && !Llvm_Store::elf($path, true)) {
 				throw new \RuntimeException('Invalid LLVM library object');
 			}
-			Cpp_Publication::write("$path.sha256", $key . llvm_toolchain::digest($path));
+			if (($tools->threaded === null) || ($path === 'provider.a')) {
+				Cpp_Publication::write("$path.sha256", $key . llvm_toolchain::digest($path));
+			}
 		}
-		return !str_contains($result->stdout, 'no work to do');
+		return ($dirty !== []) || !str_contains($result->stdout, 'no work to do');
 	}
 }

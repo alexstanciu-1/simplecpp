@@ -11,10 +11,10 @@ final class Llvm_Qualification
 
 	/**
 	 * Ask the driver for the actual jobs even on reuse. A wrapper, linker or compiler library can change in place.
-	 * @return array{string,bool,string}
+	 * @return array{string,bool,string,array<string,mixed>}
 	 */
 	public static function qualify(llvm_toolchain $tools, string $cache, string $abi, string $linker,
-		int $parallelism /** uint32 */): array /** array{string,bool,string} */
+		int $parallelism /** uint32 */): array /** array{string,bool,string,array<string,mixed>} */
 	{
 		clearstatcache(true);
 		foreach (['CCC_OVERRIDE_OPTIONS', 'LD_PRELOAD'] as $name) {
@@ -36,9 +36,12 @@ final class Llvm_Qualification
 		if (!preg_match('/"-o" "([^"]+\.o)"/', $jobs[0][2], $output)) {
 			throw new \RuntimeException('Missing Clang IR object output');
 		}
-		$components = self::components($tools->driver, $jobs[0][1], $parallelism);
+		$libraries = self::libraries($jobs[0][1]);
+		$components = self::components($tools->driver, $jobs[0][1], $libraries, $parallelism);
+		$context = ['target' => $target[1], 'version' => strtok($plan, "\n"),
+			'components' => $components, 'libraries' => $libraries];
 		$codegen = llvm_toolchain::key(['installed-ir-v2', $abi, $components, $target[1], self::LAYOUT,
-			strtok($plan, "\n"), str_replace($output[1], '<object>', $jobs[0][2]), $tools->flags, getcwd()]);
+			$context['version'], str_replace($output[1], '<object>', $jobs[0][2]), $tools->flags, getcwd()]);
 		$key = llvm_toolchain::key([$codegen, self::PROBE, str_replace($output[1], '<object>', $plan),
 			llvm_toolchain::digest($linker)]);
 		$record = "$cache/llvm-ir-$key";
@@ -55,7 +58,7 @@ final class Llvm_Qualification
 				throw new \RuntimeException('Cannot lock LLVM qualification record');
 			}
 			if (@file_get_contents($record) === $key) {
-				return [$key, true, $codegen];
+				return [$key, true, $codegen, $context];
 			}
 			$ir = self::invoke([...$command, '-S', '-emit-llvm', '-o', '-'])->stdout;
 			if (!str_contains($ir, 'target datalayout = "' . self::LAYOUT . '"')
@@ -79,23 +82,38 @@ final class Llvm_Qualification
 		finally {
 			fclose($lock);
 		}
-		return [$key, false, $codegen];
+		return [$key, false, $codegen, $context];
+	}
+
+	/**
+	 * Resolve the shared compiler components chosen by the system loader.
+	 * @return array<string,string> Absolute paths keyed by soname.
+	 */
+	public static function libraries(string $binary): array /** array<string,string> */
+	{
+		$result = Native_Build::execute(['ldd', $binary], getcwd());
+		if (str_contains($result->stdout, '=> not found')
+			|| (($result->exit_code !== 0) && !str_contains($result->stderr . $result->stdout, 'not a dynamic executable'))) {
+			throw new \RuntimeException('Cannot inspect LLVM compiler libraries: ' . $binary);
+		}
+		preg_match_all('/^\s*(lib(?:clang|LLVM)\S*) => (.+) \(0x/m', $result->stdout, $libraries);
+		return array_combine($libraries[1], $libraries[2]);
 	}
 
 	/**
 	 * Digest the selected tools and the shared libraries that implement IR code generation.
+	 * @param array<string,string> $selected
 	 * @return array<string,string>
 	 */
-	private static function components(string $driver, string $compiler, int $parallelism /** uint32 */): array /** array<string,string> */
+	private static function components(string $driver, string $compiler, array $selected /** array<string,string> */,
+		int $parallelism /** uint32 */): array /** array<string,string> */
 	{
 		$paths = [$driver => $driver, $compiler => $compiler];
-		$result = Native_Build::execute(['ldd', $compiler], getcwd());
-		if (str_contains($result->stdout, '=> not found')
-			|| (($result->exit_code !== 0) && !str_contains($result->stderr . $result->stdout, 'not a dynamic executable'))) {
-			throw new \RuntimeException('Cannot inspect LLVM compiler libraries');
+		$libraries = array_values($selected);
+		if (realpath($driver) !== realpath($compiler)) {
+			array_push($libraries, ...array_values(self::libraries($driver)));
 		}
-		preg_match_all('/^\s*lib(?:clang|LLVM)\S* => (.+) \(0x/m', $result->stdout, $libraries);
-		foreach ($libraries[1] as $path) {
+		foreach ($libraries as $path) {
 			$paths[$path] = $path;
 		}
 		// Aliases retain their original job names in the key. Share bytes only within this request.

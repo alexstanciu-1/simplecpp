@@ -18,22 +18,38 @@ final class llvm_threaded
 	/** @param array<string,mixed> $context
 	 * @param string[] $flags
 	 */
-	public function __construct(string $sdk, array $context, array $flags, ?string $profile)
+	public function __construct(string $sdk, array $context /** array<string,mixed> */, array $flags /** list<string> */,
+		?string $profile, ?string $installed)
 	{
-		$this->executable = $sdk . '/scpp_llvm_executor';
-		if (!is_executable($this->executable)) throw new \RuntimeException('Build the scpp_llvm_executor SDK target first');
+		$this->executable = $installed ?? $sdk . '/scpp_llvm_executor';
+		if (!is_file($this->executable) || !is_executable($this->executable)) {
+			throw new \RuntimeException('Unavailable scpp_llvm_executor: ' . $this->executable);
+		}
 		if ($context['target'] !== 'x86_64-pc-linux-gnu' || !str_contains($context['version'], 'clang version 18.')) {
 			throw new \RuntimeException('Threaded LLVM requires Linux x86-64 Clang 18');
 		}
 		$installation = @file($this->executable . '.sdk', \FILE_IGNORE_NEW_LINES);
 		$library = null;
-		if ($installation && count($installation) === 2 && str_contains($context['version'], 'clang version ' . $installation[0])) {
+		if ($installation && (count($installation) === 2)
+			&& preg_match('/clang version (18\.\d+\.\d+)\b/', $context['version'], $version)
+			&& ($installation[0] === $version[1]) && str_starts_with($installation[1], '/')) {
 			$path = realpath($installation[1]);
 			foreach ($context['components'] as $component => $digest) {
 				if ($path && realpath($component) === $path) $library = $digest;
 			}
 		}
 		if ($library === null) throw new \RuntimeException('Threaded executor and Clang must share the same LLVM SDK');
+		if ($installed !== null)
+		{
+			// The loader can select a different library from the one recorded at build time.
+			$loaded = Llvm_Qualification::libraries($installed);
+			$name = array_key_first($loaded);
+			if ((count($loaded) !== 1) || !str_starts_with($name, 'libLLVM')
+				|| !isset($context['libraries'][$name]) || (realpath($context['libraries'][$name]) !== $path)
+				|| (realpath($loaded[$name]) !== $path)) {
+				throw new \RuntimeException('Installed executor must load the qualified Clang LLVM library');
+			}
+		}
 		$level = 0;
 		$pie = true;
 		$include = false;
@@ -56,15 +72,20 @@ final class llvm_threaded
 		}
 		$this->options = ['version' => 1, 'level' => $level, 'pie' => $pie,
 			'functions' => in_array('-ffunction-sections', $flags, true), 'data' => in_array('-fdata-sections', $flags, true)];
-		$this->identity = llvm_toolchain::key(['threaded', $library, llvm_toolchain::digest($this->executable), $this->options]);
+		$identity = ['threaded', $library, llvm_toolchain::digest($this->executable), $this->options];
+		if ($installed !== null) {
+			$identity[] = $installation;
+		}
+		$this->identity = llvm_toolchain::key($identity);
 	}
 
 	/** METHODS */
 	/** Only a complete, validated response can authorize publishing any finished siblings.
+	 * @param \Closure(string,string):void $accept Publish a validated temporary object to its planned destination.
 	 * @param array<string,string> $dirty
 	 * @return array<string,float>
 	 */
-	public function batch(Llvm_Store $store, array $dirty, int $jobs /** uint32 */): array
+	public function batch(\Closure $accept, array $dirty /** array<string,string> */, int $jobs /** uint32 */): array /** array<string,float> */
 	{
 		$units = [];
 		try {
@@ -83,7 +104,10 @@ final class llvm_threaded
 					|| !is_string($row['diagnostic'] ?? null) || (!$process->exit_code && $row['status'] !== 'ok')) {
 					throw new \RuntimeException('Invalid LLVM job response');
 				}
-				if (!is_int($row['imported'] ?? null) || $row['imported'] < 0) throw new \RuntimeException('Invalid import count');
+				if (!is_int($row['imported'] ?? null) || ($row['imported'] < 0)
+					|| (($this->imports === null) && ($row['imported'] !== 0))) {
+					throw new \RuntimeException('Invalid import count');
+				}
 				$this->imported += $row['imported'];
 				if ($row['status'] === 'error') $errors[] = $units[$i][0] . ': ' . $row['diagnostic'];
 				foreach ($totals as $name => $time) {
@@ -93,7 +117,7 @@ final class llvm_threaded
 			}
 			if ($process->exit_code && !$errors) throw new \RuntimeException('Incomplete LLVM batch');
 			foreach ($units as $i => [$input, $temporary]) {
-				if ($rows[$i]['status'] === 'ok') $store->accept($temporary, $dirty[$input]);
+				if ($rows[$i]['status'] === 'ok') $accept($temporary, $dirty[$input]);
 			}
 			if ($errors) throw new \RuntimeException('LLVM compilation failed: ' . implode("\n", $errors));
 			return $totals;

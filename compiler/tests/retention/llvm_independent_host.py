@@ -40,7 +40,7 @@ if ($argv[2] === "archive") {
 '''
 
 
-def verify(work, config):
+def verify(work, config, executor=None):
     config.update(llvm_independent=True, cache=str(work / 'qualification'), jobs=1)
     toolchain = work / 'toolchain.json'
     toolchain.write_text(json.dumps(config))
@@ -143,7 +143,71 @@ define i32 @main() {
     assert host('archive') and obj.read_bytes() == original
     assert "'-x' 'ir'" in (archive / 'build.ninja').read_text()
 
+    if executor is None:
+        return
+    worker = work / 'scpp_llvm_executor'
+    companion = worker.with_suffix('.sdk')
+    threaded = dict(config, llvm_executor='threaded', llvm_executor_path=str(worker))
+    toolchain.write_text(json.dumps(threaded))
+    host(error='Unavailable scpp_llvm_executor')
+    shutil.copy(executor, worker)
+    host(error='must share the same LLVM SDK')
+    installation = Path(str(executor) + '.sdk').read_text()
+    companion.write_text(installation)
+    shutil.copy('/usr/bin/true', worker)
+    host(error='must load the qualified Clang LLVM library')
+    shutil.copy(executor, worker)
+    switched = host()
+    assert switched['executor'] == 'threaded' and switched['imported'] == switched['cpp_objects'] == 0
+    assert switched['linked'] and len(switched['compiled']) == 2 and switched['worker_ms']['codegen'] > 0
+    assert subprocess.run([switched['executable']]).returncode == ord('.')
+    toolchain.write_text(json.dumps({**threaded, 'jobs': 2}))
+    warm = host()
+    assert not warm['linked'] and not warm['compiled'] and warm['qualification_cached']
+    assert host('archive') and not host('archive')
+    assert "'-x' 'ir'" not in (archive / 'build.ninja').read_text()
+    obj.write_bytes(b'wrong object')
+    assert host('archive') and not host('archive')
+    for change, error in ((dict(llvm_imports='owners'), 'without imports'),
+                          (dict(link_flags=['-pie']), 'isolated SDK link'),
+                          (dict(flags=[*config['flags'], '-Os']), 'Unsupported threaded LLVM option')):
+        toolchain.write_text(json.dumps({**threaded, **change}))
+        host(error=error)
+    toolchain.write_text(json.dumps(threaded))
+    for bad in ('18.1\n' + installation.splitlines()[1], installation.splitlines()[0] + '\n/usr/bin/ld'):
+        companion.write_text(bad)
+        host(error='must share the same LLVM SDK')
+    companion.write_text(installation)
+    # A binary change creates fresh object identities even when the SDK and Clang are unchanged.
+    with worker.open('ab') as stream:
+        stream.write(b'new build')
+    assert len(host()['compiled']) == 2
+    assert host('archive')
+    # One lane makes the valid sibling finish before the malformed second input.
+    other = 'llvm-' + hashlib.sha256(b'other').hexdigest() + '.ll'
+    ir = ir.replace(b'ret i32 %value', b'ret i32 42')
+    (bundle / unit).write_bytes(ir)
+
+    def sibling(text):
+        (bundle / other).write_bytes(text)
+        publish(sources={'main': unit, 'other': other}, adapters={'main': [], 'other': []},
+                artifacts={unit: hashlib.sha256(ir).hexdigest(), other: hashlib.sha256(text).hexdigest()})
+
+    sibling(b'bad input')
+    host(error='LLVM compilation failed')
+    assert subprocess.run([switched['executable']]).returncode == ord('.')
+    sibling(b'define i32 @other() { ret i32 1 }\n')
+    recovered = host()
+    assert recovered['compiled'] == [str(bundle / other)] and recovered['reused'] == 2, recovered
+    assert subprocess.run([recovered['executable']]).returncode == 42
+    assert not host()['linked']
+    toolchain.write_text(json.dumps(config))
+    reference = host()
+    assert reference['executor'] == 'clang' and reference['linked'] and len(reference['compiled']) == 3
+    assert subprocess.run([reference['executable']]).returncode == 42
+    assert host('archive') and not host('archive')
+
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as root:
-        verify(Path(root), json.loads(Path(sys.argv[1]).read_text()))
+        verify(Path(root), json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2]) if len(sys.argv) > 2 else None)

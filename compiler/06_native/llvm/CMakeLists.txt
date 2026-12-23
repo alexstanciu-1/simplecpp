@@ -25,3 +25,7 @@ target_link_libraries(scpp_llvm_executor PRIVATE scpp_llvm_batch "${llvm_shared}
 set_target_properties(scpp_llvm_executor PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 target_link_options(scpp_llvm_visibility PRIVATE -stdlib=libstdc++)
 target_link_libraries(scpp_llvm_visibility PRIVATE "${llvm_shared}")
+
+# The optional host executor belongs to the qualified LLVM installation, outside the runtime SDK.
+install(TARGETS scpp_llvm_executor RUNTIME DESTINATION bin COMPONENT llvm-executor EXCLUDE_FROM_ALL)
+install(FILES "${CMAKE_BINARY_DIR}/scpp_llvm_executor.sdk" DESTINATION bin COMPONENT llvm-executor EXCLUDE_FROM_ALL)

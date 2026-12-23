@@ -282,6 +282,25 @@ CPU overrides, size optimization and debug generation. The host tool links
 the distribution LLVM SDK using libstdc++. Emitted applications continue to
 use libc++. Keep tool installations stable throughout the build.
 
+For an installed IR build, install the host tool separately from the pinned
+runtime SDK. After building the target, run the following command on the
+matching LLVM installation.
+
+```sh
+cmake --install build/clang --prefix "$HOME/.local" --component llvm-executor
+```
+
+Set `llvm_independent` to `true`, select `"llvm_executor": "threaded"` and
+supply `llvm_executor_path` as the absolute path to the installed
+`bin/scpp_llvm_executor`. Omit `llvm_imports` and custom `link_flags`.
+Every request checks the executable, adjacent `.sdk` version and library
+path, and the library actually resolved by the loader against qualified
+Clang. Application and source dependency IR use the selected executor.
+Ninja still assembles dependency archives. Clang still probes IR and links
+the application. To check both executors and recovery on dev002, run
+`python3 -B compiler/tests/retention/llvm_independent_host.py TOOLCHAIN_JSON EXECUTOR_PATH`
+with an ordinary pinned Clang configuration and the installed executable.
+
 Only dirty IR launches a batch. One process uses at most the smallest of
 `jobs`, 256 and the dirty count, including the calling thread. Set `jobs` to
 the available CPU and memory budget. Ninja and the link run after the batch.
