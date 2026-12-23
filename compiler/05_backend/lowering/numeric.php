@@ -96,13 +96,14 @@ trait Lowered_Numeric
 	 * Publish the selected native recipe after its scalar operands have been evaluated.
 	 * @param list<int|string|lowered_runtime_argument> $operands
 	 */
-	private function numeric_recipe(cpp_inline_adapter $recipe, array $operands, scalar_place $out, bool $float_result_bits = false): void
+	private function numeric_recipe(cpp_inline_adapter $recipe, array $operands, scalar_place $out, bool $float_result_bits = false,
+		?binary_operator $arithmetic = null): void
 	{
 		$arguments = [];
 		foreach ($operands as $value) $arguments[] = $value instanceof lowered_runtime_argument ? $value : new lowered_runtime_argument('int', $value);
 		$header = $recipe->headers[0] ?? $recipe->parameters[0]->type->cpp_headers()[0];
 		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $header, $arguments, $out,
-			adapter: new lowered_native_adapter($recipe), float_result_bits: $float_result_bits);
+			adapter: new lowered_native_adapter($recipe), float_result_bits: $float_result_bits, arithmetic: $arithmetic);
 	}
 
 	/** Compare the input bytes once against the published cases. A nullable lookup uses -1 for a miss internally. */
@@ -235,6 +236,12 @@ trait Lowered_Numeric
 		$write_back = $carrier === null ? $site->write_back() : $site->write_back() & ~value_conversion::WRAP;
 		[$left_type, $old] = $this->numeric_argument($execution, $target, $site->left_conversion(), $old);
 		[$right_type, $rhs] = $this->numeric_input($execution, $site->value, $site->conversion());
+		if ($write_back === value_conversion::identity
+			&& $execution->numeric_execution_strategy($site->operator) === numeric_execution::integer_word) {
+			$this->function->store($slot, $this->function->define(self::integer_word_opcode($site->operator), [$old, $rhs]));
+			if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
+			return;
+		}
 		$result = $execution->lower_prepared_compound($site, 'left', 'right');
 		if ($write_back !== value_conversion::identity) $result = $target->lower_scalar_conversion($write_back, $result, source_type: $execution);
 		$headers = [...$execution->binary_headers($site->operator), ...$target->scalar_conversion_headers($write_back)];
@@ -244,7 +251,8 @@ trait Lowered_Numeric
 		], $target, "return $result;", false, headers: $headers);
 		if ($floating || in_array($slot->type, lowered_layout::NARROW_WORDS, true)) {
 			$result_slot = $this->function->place();
-			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $floating);
+			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $floating,
+				$floating && $write_back === value_conversion::identity ? $site->operator : null);
 			$this->function->store($slot, $this->function->load($result_slot));
 		} else $this->numeric_recipe($recipe, [$old, $rhs], $slot);
 		if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
@@ -331,7 +339,7 @@ trait Lowered_Numeric
 		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator));
 		$out = $this->function->place();
 		$floating = $site->type_def()->scalar_kind() === value_kind::floating;
-		$this->numeric_recipe($recipe, [$left, $right], $out, $floating);
+		$this->numeric_recipe($recipe, [$left, $right], $out, $floating, $floating ? $site->operator : null);
 		return $this->function->load($out);
 	}
 

@@ -94,7 +94,9 @@ final class lowered_runtime_call implements lowered_operation
 		public private(set) ?lowered_native_adapter $adapter = null,
 		public private(set) bool $float_result_bits = false,
 		public private(set) ?string $policy_argument = null,
-		public private(set) ?array $abi = null)
+		public private(set) ?array $abi = null,
+		public private(set) ?binary_operator $arithmetic = null,
+		public private(set) ?lowered_box_plan $box_plan = null)
 	{
 	}
 
