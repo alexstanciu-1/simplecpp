@@ -159,7 +159,7 @@ template<class Layout> struct range_value : element_descriptor {
     }
     static void release(const descriptor* d, void* dst) noexcept {
         auto l = static_cast<const range_value*>(d)->layout;
-        l->destroy(l, static_cast<unsigned char*>(dst), 1);
+        l->discard(static_cast<unsigned char*>(dst), 1);
     }
     // Range move leaves a live source. A field commit consumes it.
     static void publish(const descriptor* d, void* dst, void* src) noexcept {

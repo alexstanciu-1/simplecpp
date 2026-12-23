@@ -959,7 +959,20 @@ trait Scalar_Calls
 			}
 			if ($signature->projected && ($binding ? $target : $target->shared_body)->parameters[$slot]->type_def() instanceof generic_parameter_type
 				&& $parameter->mode === passing_mode::value && !$parameter_type instanceof native_module_value && $parameter_type !== type_string::instance()) {
-				$args[$slot] = $this->physical_input($parameter_type, $operand, $conversion);
+				$owner = $binding?->receiver;
+				if (Lowered_Declarations::collection_record($owner) && $parameter_type instanceof nullable_record_type_definition) {
+					// Private transport owns resources, but never publishes a payload lifetime.
+					$storage = $this->record_layout_slot($this->optional_record_layout($parameter_type, $operand));
+					$this->function->store($this->function->field($storage, 'present'), 0);
+					$this->initialize_optional_record($storage, $operand, $conversion);
+					$args[$slot] = $storage;
+				} else {
+					$args[$slot] = $this->physical_input($parameter_type, $operand, $conversion);
+					if ($parameter_type instanceof record_type_definition && $owner && isset(Collection_Roles::of($owner)['List'])
+						&& ($parameter_type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
+						$this->complete_record($parameter_type, $args[$slot]);
+					}
+				}
 				continue;
 			}
 			if ($parameter_type instanceof generator_type_definition) {
