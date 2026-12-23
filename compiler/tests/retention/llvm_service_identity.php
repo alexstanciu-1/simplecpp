@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../../boot.php';
 require_once __DIR__ . '/../../05_backend/emit_llvm/program.php';
+require_once __DIR__ . '/../../../runtime_next/string/independent.php';
 
 // Changing the provider implementation must not change the consumer contract.
 function service_call(string $source, string $symbol, string $header, string $kind, bool $ref = false): lowered_runtime_call
@@ -18,6 +19,18 @@ function service_call(string $source, string $symbol, string $header, string $ki
 $base = Fixed_Operations::runtime_symbol(service_call('checked', 'v1', 'a.hpp', 'int'));
 if (Fixed_Operations::runtime_symbol(service_call('checked', 'v2', 'b.hpp', 'int')) !== $base) {
 	throw new \RuntimeException('Implementation change invalidated a stable service');
+}
+// Implementations may change between SDKs, but a single publication must be unambiguous.
+$duplicate = \Closure::bind(static function (string $key, lowered_runtime_call $first, lowered_runtime_call $next): void {
+	Independent_Operations::check_duplicate($key, $first, $next);
+}, null, Independent_Operations::class);
+$first = service_call('checked', 'v1', 'a.hpp', 'int');
+$duplicate($base, $first, service_call('checked', 'v1', 'a.hpp', 'int'));
+try {
+	$duplicate($base, $first, service_call('checked', 'v2', 'b.hpp', 'int'));
+	throw new \RuntimeException('Conflicting implementations were accepted');
+} catch (\LogicException $error) {
+	if ($error->getMessage() !== "Ambiguous SDK service $base") throw $error;
 }
 foreach ([service_call('other', 'v1', 'a.hpp', 'int'), service_call('checked', 'v1', 'a.hpp', 'exact_int'),
 	service_call('checked', 'v1', 'a.hpp', 'int', true)] as $call) {

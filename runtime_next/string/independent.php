@@ -13,14 +13,19 @@ final class Independent_Operations
     private function add(lowered_runtime_call $call): void
     {
         $key = Fixed_Operations::runtime_symbol($call);
-        if (isset($this->calls[$key])) {
-            $old = $this->calls[$key];
-            if ($old->operation !== $call->operation || $old->policy_argument !== $call->policy_argument
-                || $old->adapter?->lambda !== $call->adapter?->lambda) {
-                throw new \LogicException('Ambiguous SDK service ' . json_encode(Fixed_Operations::service($call)));
-            }
-        }
+        if (isset($this->calls[$key])) self::check_duplicate($key, $this->calls[$key], $call);
         $this->calls[$key] = $call;
+    }
+
+    private static function check_duplicate(string $key, lowered_runtime_call|Llvm_Field_Adapter $old,
+        lowered_runtime_call|Llvm_Field_Adapter $call): void
+    {
+        if ($old instanceof Llvm_Field_Adapter || $call instanceof Llvm_Field_Adapter) {
+            if ($old == $call) return;
+        } elseif ($old->operation === $call->operation && $old->policy_argument === $call->policy_argument
+            && $old->adapter?->lambda === $call->adapter?->lambda
+            && Fixed_Operations::service($old) === Fixed_Operations::service($call)) return;
+        throw new \LogicException("Ambiguous SDK service $key");
     }
 
     private static function slot(type_definition $type): string
@@ -321,9 +326,13 @@ final class Independent_Operations
                     || $type->payload_type instanceof boxed_type_definition)) $core->storage($type);
             }
         }
-        $published = $objects = [];
+        $published = $objects = $definitions = [];
         foreach ($groups as $alias => $group) {
-            $calls = array_diff_key($group->calls, $published);
+            foreach (array_intersect_key($group->calls, $definitions) as $key => $op) {
+                self::check_duplicate($key, $definitions[$key], $op);
+            }
+            $calls = array_diff_key($group->calls, $definitions);
+            $definitions += $calls;
             if (!$calls) continue;
             $code = Scalar_Llvm::runtime_adapters($calls);
             $file = "private_$alias";

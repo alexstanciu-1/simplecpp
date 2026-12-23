@@ -12,6 +12,22 @@ Published fixed services separate declaration and policy from ordered physical t
 
 The integrated five-module SDK published locally from LLVM. The [host test](../../../compiler/tests/retention/llvm_independent_host.py) passed with ordinary Clang and an installed executor, including a rehashed manifest with a changed failure convention, tool mutation, object corruption and recovery after a failed sibling. The installed inventory and process trace still need an integrated dev002 replay.
 
+The publisher checks repeated definitions within and across modules before sharing an archive member. The local signature discovery check found 571 entries for the five-module profile and 1,048 for twelve modules, including fixed entries. These counts use existing profile metadata and exclude linking and execution.
+
+### Single baseline observation on dev002
+
+The pre-L5 installed LLVM SDK and compiler built the original Hotel round trip with Clang, libc++, `-O1`, no debug flags, one job, the default linker and a reused runtime archive. Each row used a separate PHP process. The first request had an empty application cache. Removing the public executable link alone restored it from the stored generation, so the relink row below removes the actual generation executable in the disposable test. The body edit changed the printed result from 0 to 1.
+
+| Request | Wall ms | Qualification ms | Objects ms | Link and publication ms | Objects reused |
+|---|---:|---:|---:|---:|---:|
+| Cold | 490 | 228.6 | 56.6 | 60.2 | 0 |
+| No change | 290 | 151.1 | 0.1 | 0.1 | 3 |
+| Relink | 350 | 150.5 | 0.1 | 62.6 | 3 |
+| Edit | 390 | 150.7 | 26.2 | 62.1 | 2 |
+| No change after edit | 290 | 151.5 | 0.1 | 0.2 | 3 |
+
+These are baseline observations only. An integrated paired run is required to assess the change.
+
 ## Projections, codecs and installation
 
 Lowering selects physical collection slots. The independent reader uses decoded field names and an immutable lookup index. Parser duplicate state is independent of construction and rollback state. Both emitters share the decision to borrow eligible input or retain a snapshot.
