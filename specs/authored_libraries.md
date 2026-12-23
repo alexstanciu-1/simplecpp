@@ -327,9 +327,14 @@ and clients.
   order. Missing reads fail, missing removal returns false and presence
   tests include stored nulls. Replacement retains position. This trial uses
   dense traversal positions. Erase releases the entry immediately, shifts
-  survivors in order and rebuilds the index without fallible acquisition.
+  survivors in order and repairs or rebuilds the private index without fallible acquisition.
   Reinsertion goes last. Clear releases the storage. The existing native
   hash retains its separate physical hole contract.
+
+The standard SDK may scan 32 packed control bytes at once. Only a trusted
+provider may request the checked group read. The entire group must lie in
+the initialized prefix. Fingerprints filter candidates and never establish
+key identity. Internal position encoding stays private to one SDK generation.
 
 The compiler's internal `__scpp_key_hash` projects a nonnegative integer
 from the same HashKey policy as key equivalence. Equivalent keys must hash

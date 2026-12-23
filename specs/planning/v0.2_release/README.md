@@ -84,7 +84,7 @@ Preserve source compatibility within the published stable subset, with reviewed 
 
 [R02 verification](r02_results.md) records the [16 original rejections](r01_independent_gaps.tsv), both migration checkpoints and the installed consumer tests. Standard `project` and `build` commands select independent LLVM, including source library dependencies. Keep the authored SDK fixed when using `--ir-cpp` to compare backends.
 
-Repeat the emitter exclusion and process trace on the actual R04 installation. Keep native support and application emission separate. The checkout still has development workflows that generate C++ and the producer builds native support before distribution. The release packaging gate must exclude those application workflows and qualify discovery on a clean host.
+Repeat emitter exclusion and the process trace on the relocated R04 consumer. R05 owns clean discovery and R08 qualifies the distribution. Keep native support and application emission separate. The checkout still has development workflows that generate C++ and the producer builds native support before distribution. The release packaging gate must exclude those application workflows and qualify discovery on a clean host.
 
 ### R03 — Close generic and language composition gaps
 
@@ -93,6 +93,8 @@ Use the [v0.2 support matrix](support_v02.tsv) and early application failures to
 Extend the existing declarative matrices across operators, conversions, calls, storage, aliases, lifetime, control flow, suspension, declarations and binding. Exercise nested vectors and maps in both directions. Check each published case from parsing and symbol collection through preparation, lowering and execution. Distinguish intentional diagnostics, unpublished combinations and implementation failures. Keep generated programs outside Git.
 
 ### R04 — Establish release reliability
+
+Qualify the ordered hash from `dd84a3314` against the pinned R03C SDK, including ordered deletion, collisions, copy isolation, failure rollback and baseline CPU support. Promote only after equivalence on both backends. Preserve the existing four-buffer ABI and exclude experimental calling conventions.
 
 Classify every default failure by reproducer, baseline, environment, owner and disposition. Review frozen expectations against the owning contracts before changing them. Qualify diagnostics, construction rollback, relocation, exceptional exits, final release, concurrency and thread confinement. Verify clean and incremental equivalence after edits, removals, invalid inputs and recovery. Check deterministic SDK publication and rejection of incompatible artifacts.
 
