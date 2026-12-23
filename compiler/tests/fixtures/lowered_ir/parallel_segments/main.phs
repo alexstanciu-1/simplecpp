@@ -17,7 +17,7 @@ if ($offset === 4) { $second = 1; $bonus_offset = 1; }
 if ($offset === 5) { $second = 1; }
 try {
     if ($offset === 6) {
-        $failures vector<int> = mt_join(fail_left(segment($values,0,1)), fail_right(segment($values,1,1)));
+        mt_join(fail_left(segment($values,0,1)), fail_right(segment($values,1,1)));
         return 6;
     }
     if ($offset === 7) {

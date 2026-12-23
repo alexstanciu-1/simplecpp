@@ -94,7 +94,8 @@ trait Scalar_Calls
 			$this->dump_operand($site->arguments[0], $dump);
 			return;
 		}
-		if ($site->runtime_binding()?->name() === 'vector_filled' && ($type = $site->type_def()) instanceof vector_type_definition) {
+		if (($site->mt_operation === 'mt_join' || $site->runtime_binding()?->name() === 'vector_filled')
+			&& ($type = $site->type_def()) instanceof vector_type_definition) {
 			$this->scoped(fn() => match ($type) {
 				type_vector_int64::instance() => $this->scalar_collection_operand($site),
 				type_vector_string::instance() => $this->string_vector_operand($site, false),
