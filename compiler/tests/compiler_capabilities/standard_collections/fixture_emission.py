@@ -101,10 +101,11 @@ def main():
     parser.add_argument('work', type=Path)
     parser.add_argument('--jobs', choices=range(1, 5), type=int, default=2)
     parser.add_argument('--only', action='append')
+    parser.add_argument('--all', action='store_true', help='Include implicit and non-collection control projects')
     args = parser.parse_args()
     work = args.work.resolve(strict=True)
     cases = [p for p in projects() if (not args.only or p[0] in args.only)
-             and any(TYPES.search(s.read_bytes()) for s in p[1])]
+             and (args.all or any(TYPES.search(s.read_bytes()) for s in p[1]))]
     if not cases or len(cases) > 150 or args.only and set(args.only) - {p[0] for p in cases}:
         parser.error('Check fixture selection and audit bounds')
     counts = collections.Counter()

@@ -810,7 +810,7 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_throw) {
 				$this->uses_throw = true;
-				$call = 'void @scpp_cleanup_throw(ptr ' . $this->literal($step->message) . ', i64 ' . strlen($step->message)
+				$call = "void @$this->literal_failure(ptr " . $this->literal($step->message) . ', i64 ' . strlen($step->message)
 					. ", i64 $step->line, ptr " . $this->literal($step->file) . ')';
 				$text .= $flow->call($call, '', $actions) . "  unreachable\n";
 				$flow->open = false;

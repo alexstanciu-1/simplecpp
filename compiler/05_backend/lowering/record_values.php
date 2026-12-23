@@ -305,7 +305,9 @@ trait Lowered_Record_Values
 			return $slot;
 		}
 		if ($source instanceof ast_name_expression && $source->payload_case !== null) return $this->payload_enum_value($source->payload_case, null);
-		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression || $source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition) return $this->reference($source);
+		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression
+			|| ($source instanceof ast_call_expression && $source->reference_origin() !== null)
+			|| ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition)) return $this->reference($source);
 		$type = $source->type_def();
 		if (self::selects_record_value($source)) return $this->snapshot_record($type, $source);
 		$slot = $type->declaration->is_restricted_union || ($type->declaration instanceof ast_payload_enum_declaration && !Lowered_Declarations::managed_record($type))

@@ -23,7 +23,7 @@ function publish_value_carriers(string $dir, string $root): array
     }
     $plan['carriers'] = array_values($active);
     $groups = [];
-    [$header, $body] = \Scpp\Api\renderCarriers($plan, $groups, literalFailure: 'scpp_boot::raise');
+    [$header, $body] = \Scpp\Api\renderCarriers($plan, $groups, literalFailure: 'scpp_boot::guard');
     $includes = "#pragma once\n#include <scpp/core/scalars.hpp>\n#include <scpp/numeric/scalars.hpp>\n#include <scpp/string.hpp>\n";
     if (sdk_boxed($plan)) $includes .= "#include <scpp/boxed.hpp>\n";
     foreach ($groups as $group) {

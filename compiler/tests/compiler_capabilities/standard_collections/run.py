@@ -251,6 +251,19 @@ def fresh_edits(client):
         assert len(blocks) == expected, (label, blocks)
 
 
+def check_unwinding(case, program):
+    bounds = 'sequence_index_out_of_range'
+    modes = {
+        'capture': [('first', bounds), ('okanother long string requiring heap allocation'
+                                         'long string requiring heap allocation', bounds)],
+        'destructure': [('12:2:3', 'hash_missing_key')],
+        'suspended_destructure': [('1', bounds)],
+    }
+    for count, (trace, diagnostic) in enumerate(modes.get(case, ()), 1):
+        p = run(program, *(['x'] * count), status=1)
+        assert (p.stdout, p.stderr) == (trace, diagnostic + '\n'), (case, count, p)
+
+
 def exercise(client, symbols, sanitized):
     source = (TESTS / 'main.phs').read_text()
     out, paths = client.incremental(source, '101ok')
@@ -260,8 +273,11 @@ def exercise(client, symbols, sanitized):
         client.sanitize(out, paths, sanitized, '101ok')
     for case in ('carriers', 'capture', 'frames', 'destructure', 'suspended_destructure', 'suspended_iteration', 'task_snapshots', 'callable_collections'):
         carrier, _, links = client.check(case, (TESTS / f'{case}.phs').read_text(), 'ok')
+        check_unwinding(case, carrier/'bin/program')
         if sanitized:
-            client.sanitize(carrier, links, sanitized, 'ok')
+            checked = client.instrument(carrier, links, sanitized)
+            execute(checked, 'ok')
+            check_unwinding(case, checked)
     client.build('record-callback', 'struct R {public int $x;} $op function<int(R)>=fn($r)=>$r->x;',
                  error='Unsupported callback signature component')
     for denied in [
@@ -280,17 +296,18 @@ def exercise(client, symbols, sanitized):
     ]:
         client.build('task-denial', denied + ' return 0;', error=message)
     surface = (TESTS / 'surface.phs').read_text()
-    output = '121345050fallback19missabc1falseok'
+    output = '050fallback19missabc1falseok'
     bundle, _, links = client.check('surface', surface, output)
     counts(bundle, symbols)
     if sanitized:
         client.sanitize(bundle, links, sanitized, output)
     for label, code, expected, failure in [
+        ('reference-snapshots', (TESTS / 'reference_snapshots.phs').read_text(), 'LLLLLLMMR', False),
         ('results', (TESTS / 'results.phs').read_text(), '0', False),
         ('fresh', (TESTS / 'fresh.phs').read_text(), 'ok', False),
         ('foreach', (TESTS / 'foreach.phs').read_text(), 'ok', False),
         ('foreach-bounds', '$v vector<string> = ["abcdefghijklmnopqrstuvwxyz"]; '
-         'foreach ($v as $word) {$bad = (int)$word[strlen($word)];}', 'text index', True),
+         'foreach ($v as $word) {$bad = (int)$word[strlen($word)];}', 'sequence_index_out_of_range', True),
     ]:
         bundle, _, links = client.check(label, code, expected, failure=failure)
         if sanitized:

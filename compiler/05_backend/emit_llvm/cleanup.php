@@ -191,7 +191,7 @@ trait Llvm_Cleanup_Unit
 			. ($this->uses_repeat ? "declare void @scpp_output_repeat(ptr, i64, i64)\n" : '')
 			. ($this->uses_output ? "declare void @scpp_output_bytes(ptr, i64)\n" : '')
 			. implode('', $this->scalar_helpers)
-			. ($this->uses_throw ? "declare void @scpp_cleanup_throw(ptr, i64, i64, ptr) noreturn\n" : '')
+			. ($this->uses_throw ? "declare void @$this->literal_failure(ptr, i64, i64, ptr) noreturn\n" : '')
 			. ($this->uses_personality ? "declare i32 @__gxx_personality_v0(...)\n" : '');
 	}
 }

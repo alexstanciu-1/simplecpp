@@ -63,7 +63,7 @@ final class Scalar_Llvm
 	public private(set) array $provider_calls = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly bool $cross_unit = false)
+	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw')
 	{
 	}
 

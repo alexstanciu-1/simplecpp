@@ -34,15 +34,15 @@ $text = "";
 foreach ($m as $part) { $text .= $part; }
 if ($text !== "another long string requiring heap allocationend") { return 3; }
 foreach (ignored(["a"=>1]) as $n) { if ($n !== 7) { return 4; } }
-$caught = false;
-try {
-    foreach (words(["single long string requiring heap allocation"]) as $first) {
-        if ($first !== "single long string requiring heap allocation") { return 5; }
-    }
-} catch (Exception $error) {
-    $caught = true;
+if (cli_argc() === 2) {
+    try {
+        foreach (words(["single long string requiring heap allocation"]) as $first) {
+            if ($first !== "single long string requiring heap allocation") { return 5; }
+            echo "first";
+        }
+    } catch (Exception $error) { echo "wrong"; }
+    return 6;
 }
-if (!$caught) { return 6; }
 $owned vector<int> = [4,5];
 $transferred = items(move($owned));
 $total = 0;
@@ -78,10 +78,13 @@ foreach (locals() as $part) {
     if ($part !== "another long string requiring heap allocation") { return 9; }
     break;
 }
-$failed = false;
-$joined = "";
-try {
-    foreach (locals() as $part) { $joined .= $part; }
-} catch (Exception $failure) { $failed = true; }
-if (!$failed || $joined !== "another long string requiring heap allocationlong string requiring heap allocation") { return 10; }
+if (cli_argc() === 3) {
+    $joined = "";
+    try {
+        foreach (locals() as $part) { $joined .= $part; }
+    } catch (Exception $failure) { echo "wrong"; }
+    finally { echo $joined; }
+    return 10;
+}
+echo "k";
 return 0;

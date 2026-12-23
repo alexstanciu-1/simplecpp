@@ -212,3 +212,40 @@ a whole-record address can be provided with the required lifetime. In the
 C++ SDK/C++ client composed-generics fixture the distinct concrete symbols
 were copy_row (3), copy_table (2), fixed (2), nested (2), relay (2) and
 staged (1). These counts describe the client, separate from the SDK exports.
+
+### Whole-value reference calls and guard propagation
+
+The broader replay through `fixture_emission.py WORK --all` identified
+126 projects emitted on all six paths, 21 missing safe relocation and
+one FastCGI project requiring the expanded module build. The independent
+runtime oracles now cover 54 projects. A separate set of 70 service-free
+controls compares exit status and exact output across providers for a
+bounded set of argument counts. The first run exposed these gaps.
+
+* A call returning a managed record by reference produced a valid reference
+  and left an unrelated temporary empty. Lowering now selects the returned
+  place before copying. The existing explicit alias path still borrows it.
+  `reference_snapshots.phs` checks call counts, self-assignment, aliasing,
+  forwarded returns and independent copies of lists, maps and a text record.
+* The installed client could catch a runtime guard at a language exception
+  handler. Use the existing literal failure binding for private units whose
+  only failures are standard guards (the collection library and ordinal
+  helper). Reserve this binding for guard-only units. A future implementation
+  needing both kinds of explicit throws in one unit requires a separate
+  decision. Ordinary exports and application throws retain their language
+  semantics. Carrier absent access follows its native guard contract.
+* An invalid public buffer operation must remain catchable. Keep that
+  distinction in the boot reason, independent of the diagnostic bytes.
+  Destructuring and generator checks now observe failure after finally and
+  verify their exact progress before unwinding. A source throw with the
+  same message as a bounds guard is still caught. Rebuild installed SDK
+  archives as well as clients for the changed LLVM handler.
+
+The initial corrected replay passed 54 × 6 oracle builds and 70 × 6
+differential builds on dev002. The separate reference checks passed both
+production emitters and four installed pairs, including sanitizer runs.
+All 24 guard modes passed on six configurations plus four instrumented
+pairs (240 observations). Only the two instrumented fixed-array failure
+modes use the dev002 libc++abi allocator mismatch workaround. The SDK
+observation import test verified profile changes, no-op reuse, clean
+equivalence, rollback and integrity with each publisher.

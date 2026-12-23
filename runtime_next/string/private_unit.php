@@ -16,7 +16,7 @@ function check(bool $valid, string $where): void
 }
 
 /** The SDK chooses support bindings. Application manifests cannot supply them. */
-function private_unit(string $source, string $facts, string $mode): array
+function private_unit(string $source, string $facts, string $mode, bool $runtime_guards = false): array
 {
     check(in_array($mode, ['cpp','llvm'], true) && Generic_Policy::compact_buffers(), 'target');
     library_package::check_target($facts);
@@ -25,14 +25,14 @@ function private_unit(string $source, string $facts, string $mode): array
     $units = (new Lowering_Publication($program))->finish();
     check(count($units) === 1, 'one private unit');
     $unit = reset($units);
-    return emit_storage($program, $unit, $mode);
+    return emit_storage($program, $unit, $mode, $runtime_guards);
 }
 
-function emit_storage(prepared_program $program, structured_unit $unit, string $mode): array
+function emit_storage(prepared_program $program, structured_unit $unit, string $mode, bool $runtime_guards = false): array
 {
     $emitter = $mode === 'cpp'
-        ? new Scalar_Cpp(true, sequence_header: "#include \"storage.hpp\"\n", literal_failure: 'scpp_boot::raise')
-        : new Scalar_Llvm(true);
+        ? new Scalar_Cpp(true, sequence_header: "#include \"storage.hpp\"\n", literal_failure: $runtime_guards ? 'scpp_boot::guard' : 'scpp_boot::raise')
+        : new Scalar_Llvm(true, $runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw');
     $emitter->unit($unit);
     return [$program, $unit, $emitter, $emitter->finish()];
 }
@@ -40,7 +40,7 @@ function emit_storage(prepared_program $program, structured_unit $unit, string $
 /** One private algorithm for standard integer-key append. Read the compact key prefix synchronously. */
 function bind_ordinal(string $dir, string $root, string $facts, string $mode): array
 {
-    [, $unit, , $body] = private_unit("$root/runtime_next/src/ordinal", $facts, $mode);
+    [, $unit, , $body] = private_unit("$root/runtime_next/src/ordinal", $facts, $mode, runtime_guards: true);
     $sig = $unit->symbols['func:next_index']->contract;
     check($sig->inputs === ['view'] && $sig->parameter_types === ['sequence'] && $sig->output === 'i64'
         && !$sig->void, 'next index');

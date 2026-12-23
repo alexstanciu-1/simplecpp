@@ -3,6 +3,9 @@
 #include <new>
 #include <compare>
 #include <stdexcept>
+#ifdef SCPP_SDK_SOURCE_EXCEPTIONS
+extern "C" [[noreturn]] void scpp_byte_bounds_failure();
+#endif
 namespace scpp {
 namespace detail { class checked_byte_view; }
 // Isolated SDK only. Match the currently emitted slot reservation without aliasing legacy objects.
@@ -25,9 +28,18 @@ public:
     bool empty() const { return size() == 0; }
     detail::checked_byte_view checked_bytes() const &;
     detail::checked_byte_view checked_bytes() const && = delete;
-    int64_t byte_at(int64_t i) const { return value.read(i); }
+    int64_t byte_at(int64_t i) const {
+#ifdef SCPP_SDK_SOURCE_EXCEPTIONS
+        // Public indexing propagates a runtime guard past language catches.
+        if (uint64_t(i) >= uint64_t(size())) scpp_byte_bounds_failure();
+#endif
+        return value.read(i);
+    }
     void set_byte(int64_t i, int64_t v) {
         if (uint64_t(v)>UINT8_MAX) throw std::out_of_range("byte");
+#ifdef SCPP_SDK_SOURCE_EXCEPTIONS
+        if (uint64_t(i) >= uint64_t(size())) scpp_byte_bounds_failure();
+#endif
         value.write(i,static_cast<uint8_t>(v));
     }
     void push(uint8_t byte) { value.push(byte); }

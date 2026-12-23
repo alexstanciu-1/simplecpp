@@ -13,6 +13,7 @@ parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--check-leaks', action='store_true')
+parser.add_argument('--check-program', type=Path, help='Run the runtime oracle on a previously built application')
 parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits',
                                        'scalar_carrier_calls', 'nullable_float_updates', 'string_result_dispatch', 'string_match_throw',
                                        'boxed_float_extraction', 'boxed_result_extraction', 'record_result_fields', 'falseable_mixed',
@@ -101,11 +102,15 @@ def verify(mode, fixture, work, cases):
                 job.result()
         units = objects
     subprocess.run([*clang, *units, args.archive, *(['-fsanitize=leak'] if args.check_leaks else []), '-o', app], check=True)
+    check_program(app, fixture, mode, cases)
+    if fixture == 'bundle_reuse_enum':
+        check_rejected_reuse(mode, source, out)
+
+
+def check_program(app, fixture, mode, cases):
     for argv, expected in cases:
         run = subprocess.run([app, *argv], capture_output=True, timeout=5)
         assert (run.returncode, run.stdout, run.stderr) == expected, (fixture, mode, run)
-    if fixture == 'bundle_reuse_enum':
-        check_rejected_reuse(mode, source, out)
 
 
 def check_rejected_reuse(mode, source, out):
@@ -147,6 +152,10 @@ string_flags_trace = (
 )
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
+    # Module builds qualify __FILE__ with the application name.
+    prefix = b'app/' if args.check_program else b''
+    main_file = prefix + b'main.phs'
+    provider_file = prefix + b'provider.phs'
     cases = {
         'string_flags': [([], (0, string_flags_trace, b''))],
         'sorted_key_vectors': [([], (0, sorted_key_trace, b''))],
@@ -254,19 +263,24 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                         (['saved'] * 2, (0, b'DIOinstead', b'')),
                         (['rethrow'] * 3, (0, b'Ffirst', b'')),
                         (['range'] * 4, (1, b'F', b'Entry return is outside native int range\n'))],
-        'error_result': [([], (0, b'17:Exception:provider.phs:9:Exception:' + b'A\0B' * 24 + b':7D', b'')),
+        'error_result': [([], (0, b'17:Exception:' + provider_file + b':9:Exception:' + b'A\0B' * 24 + b':7D', b'')),
                          (['success', 'error'], (1, b'', b'result_no_error\n')),
                          (['dump'] * 3, (0,
                                          b'object(result)(1) {\n  ["success"]=>\n  int(0)\n}\n' * 2
                                          + (b'object(result)(1) {\n  ["failure"]=>\n  object(BookingFailure)(3) {\n'
                                             b'    ["message"]=>\n    string(9) "Exception"\n'
-                                            b'    ["file"]=>\n    string(8) "main.phs"\n'
-                                            b'    ["line"]=>\n    int(1)\n  }\n}\n') * 2,
+                                            b'    ["file"]=>\n    string(%d) "%s"\n'
+                                            b'    ["line"]=>\n    int(1)\n  }\n}\n') % (len(main_file), main_file) * 2,
                                          b'')),
-                         (['constructor'], (0, b'17:Exception:provider.phs:9:ExceptionD:constructor failed', b''))],
+                         (['constructor'], (0, b'17:Exception:' + provider_file + b':9:ExceptionD:constructor failed', b''))],
         'error_regions': [([], (0, b'17:Bsame:parent:DF17:DIODIO7', b'')),
                           (['fail'], (0, b'17:Bsame:parent:DF17:DIOreplacement', b''))],
     }
+    if args.check_program:
+        if not args.case or args.check_leaks or not __debug__:
+            parser.error('External checks require --case and enabled assertions without --check-leaks')
+        check_program(args.check_program.resolve(strict=True), args.case, 'external', cases[args.case])
+        raise SystemExit(0)
     jobs = [pool.submit(verify, mode, case, Path(tmp), expected)
             for case, expected in cases.items() if args.case in (None, case) for mode in ('cpp', 'llvm')]
     for job in jobs:

@@ -34,11 +34,13 @@ function truncated(): Iterator<string> {
     [$first,$second] = $values;
     yield $second;
 }
-$failed = false;
-$seen = 0;
-try {
-    foreach (truncated() as $part) { $seen++; }
-} catch (Exception $e) { $failed = true; }
-if (!$failed || $seen !== 1) { return 4; }
+if (cli_argc() > 1) {
+    $seen = 0;
+    try {
+        foreach (truncated() as $part) { $seen++; }
+    } catch (Exception $e) { echo "wrong"; }
+    finally { echo $seen; }
+    return 4;
+}
 echo "ok";
 return 0;

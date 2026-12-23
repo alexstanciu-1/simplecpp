@@ -55,7 +55,7 @@ final class Library_Build
 	}
 
 	/** @return array<string,mixed> */
-	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null): array
+	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false): array
 	{
 		require_once __DIR__ . '/../05_backend/lowering/scalars.php';
 		if ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
@@ -88,12 +88,18 @@ final class Library_Build
 			$objects = [];
 			$bytes_emitted = 0;
 			$failure = null;
-			if (!$this->llvm && $session->value_abi() !== type_registry::STRING_PROVIDER['fingerprint']) {
+			if ($runtime_guards) {
+				// Only the SDK publisher selects this binding for guard-only implementation units.
+				if ($session->value_abi() !== Installed_Sdk::fingerprint()) throw new \RuntimeException('Expected SDK value ABI');
+				$failure = 'scpp_boot::guard';
+			} elseif (!$this->llvm && $session->value_abi() !== type_registry::STRING_PROVIDER['fingerprint']) {
 				require_once __DIR__ . '/sdk.php';
 				if ($session->value_abi() === Installed_Sdk::fingerprint()) $failure = 'scpp_boot::raise';
 			}
 			foreach ($units as $path => $unit) {
-				$emitter = $this->llvm ? new Scalar_Llvm(true) : new Scalar_Cpp(true, literal_failure: $failure);
+				$emitter = $this->llvm
+					? new Scalar_Llvm(true, $runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw')
+					: new Scalar_Cpp(true, literal_failure: $failure);
 				$emitter->unit($unit);
 				$base = hash('sha256', $path);
 				$source = $base . ($this->llvm ? '.ll' : '.cpp');

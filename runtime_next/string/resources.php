@@ -73,7 +73,7 @@ extern "C" void $symbol(void* output, const void* input) {
 CPP;
         }
     }
-    \Scpp\Api\renderResourceModules($plan, $files, literalFailure: 'scpp_boot::raise',
+    \Scpp\Api\renderResourceModules($plan, $files, literalFailure: 'scpp_boot::guard',
         fieldStorage: ['vector_string'=>['std::vector<string>', 'vector']], compactLists: true);
     if ($projections !== '') {
         $files["private/{$alias}_values.hpp"] .= "#include \"string_list.hpp\"\n" . $projections;

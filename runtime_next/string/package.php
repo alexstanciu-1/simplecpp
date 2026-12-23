@@ -103,6 +103,8 @@ $report = $builder->publish($session, $work, $output,
             Library_Build::write("$dir/scpp/owner_access.hpp", file_get_contents("$root/runtime/generated/public/scpp/owner_access.hpp"));
             Library_Build::write("$dir/scpp/exception.hpp", "#include \"../boot.hpp\"\n" . file_get_contents("$root/runtime/generated/public/scpp/exception.hpp"));
             $objects['exception.o'] = __DIR__ . '/exception.cpp';
+            $objects['owner_access.o'] = "$root/runtime/src/ownership/owner_access.cpp";
+            $objects['fixed_array.o'] = "$root/runtime/src/sequence/fixed_array.cpp";
             $objects += ['collection_io.o'=>__DIR__.'/collection_io.cpp', 'owner.o'=>__DIR__.'/owner.cpp',
                 'owners.o'=>"$root/compiler/05_backend/emit_llvm/native/owners.cpp"];
         }
@@ -120,7 +122,7 @@ if ($collections) {
     $session = (new Module_Loader())->load("$root/runtime_next/src/collections/module.json");
     $session->bind_value_abi(Installed_Sdk::fingerprint());
     $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
-    $published = $publisher->publish($session, "$work/collections", $package);
+    $published = $publisher->publish($session, "$work/collections", $package, runtime_guards: true);
     $pin = basename(dirname($published['interface']));
     $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
     $mapping = Installed_Sdk::validate_collections($package, ['publication'=>$pin] + $profile);

@@ -171,7 +171,7 @@ CPP;
         if ($decode) \Scpp\Api\renderStructuralDecoder($encoder, $files);
         $files['public/scpp/encoder.hpp'] = file_get_contents("$root/runtime/generated/public/scpp/encoder.hpp");
         \Scpp\Api\renderJsonOperations($encoder, $files, $headers, $decode);
-        \Scpp\Api\renderJsonHandles($plan, $files, literalFailure: 'scpp_boot::raise');
+        \Scpp\Api\renderJsonHandles($plan, $files, literalFailure: 'scpp_boot::guard');
         $keys = ['type:json_document', 'type:json_node', 'type:json_parse_error'];
         foreach (\Scpp\Api\JSON_DOCUMENT_OPERATIONS as $method => $_) $keys[] = "general:func:json_$method";
         if (isset($plan['json_handles']['json_pull_reader'])) {

@@ -37,10 +37,12 @@ $partial hash<int,string> = ["first"=>12];
 $x = 1;
 $y = 2;
 $z = 3;
-$caught = false;
-try {
-    ["first"=>$x,"absent"=>$y,"first"=>$z] = $partial;
-} catch (Exception $error) { $caught = true; }
-if (!$caught || $x !== 12 || $y !== 2 || $z !== 3) { return 10; }
+if (cli_argc() > 1) {
+    try {
+        ["first"=>$x,"absent"=>$y,"first"=>$z] = $partial;
+    } catch (Exception $error) { echo "wrong"; }
+    finally { echo $x, ":", $y, ":", $z; }
+    return 10;
+}
 echo "ok";
 return 0;

@@ -51,7 +51,7 @@ function sdk_llvm_observation(string $dir, string $symbol): array
     preg_match_all('/^declare (.*?@([.\w]+)\([^)]*\))/m', $ir, $deps, PREG_SET_ORDER);
     foreach ($deps as $dep) {
         if (!str_contains($code, '@' . $dep[2] . '(')) continue;
-        check(in_array($dep[2], ['llvm.usub.sat.i64', 'scpp_buffer_failure', 'scpp_cleanup_throw'], true),
+        check(in_array($dep[2], ['llvm.usub.sat.i64', 'scpp_buffer_failure', 'scpp_cleanup_throw', 'scpp_byte_bounds_failure'], true),
             'unexpected observation dependency');
         $declarations[$dep[2]] = 'declare ' . str_replace(' noundef', '', $dep[1]);
     }

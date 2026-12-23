@@ -9,9 +9,13 @@ extern "C" void scpp_output_php_bool(int64_t value) {
 #include "../../compiler/05_backend/emit_llvm/native/pending.inc"
 #include "../../compiler/05_backend/emit_llvm/native/fixed_index.inc"
 
+#ifdef SCPP_SDK_SOURCE_EXCEPTIONS
+#include <scpp/fixed_array.hpp>
+#else
 void scpp::throw_fixed_array_bounds() {
     scpp_ir::buffer_failure(4);
 }
+#endif
 
 #include <scpp/detail/vector_application_storage.hpp>
 

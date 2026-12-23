@@ -50,7 +50,7 @@ namespace scpp_ir { using sequence_layout = scpp::detail::element_layout; }
 
 // Internal to the standalone SDK link. Messages and file names have static storage.
 namespace scpp_boot {
-enum class reason { full, index, truncate, capacity, literal };
+enum class reason { full, index, truncate, capacity, literal, guard };
 struct failure {
     reason code;
     const char* message;
@@ -58,6 +58,9 @@ struct failure {
     std::int64_t line;
     const char* file;
 };
+[[noreturn]] inline void guard(const char* bytes, std::size_t size, std::int64_t line, const char* file) {
+    throw failure{reason::guard, bytes, size, line, file};
+}
 [[noreturn]] inline void raise(const char* bytes, std::size_t size, std::int64_t line, const char* file) {
     throw failure{reason::literal, bytes, size, line, file};
 }
@@ -70,8 +73,8 @@ namespace scpp_ir {
         {reason::index, "buffer_index_out_of_range", sizeof("buffer_index_out_of_range")-1, 0, nullptr},
         {reason::truncate, "buffer_truncate_out_of_range", sizeof("buffer_truncate_out_of_range")-1, 0, nullptr},
         {reason::capacity, "buffer_capacity_out_of_range", sizeof("buffer_capacity_out_of_range")-1, 0, nullptr},
-        {reason::literal, "sequence_index_out_of_range", sizeof("sequence_index_out_of_range")-1, 0, nullptr},
-        {reason::literal, "hash_missing_key", sizeof("hash_missing_key")-1, 0, nullptr},
+        {reason::guard, "sequence_index_out_of_range", sizeof("sequence_index_out_of_range")-1, 0, nullptr},
+        {reason::guard, "hash_missing_key", sizeof("hash_missing_key")-1, 0, nullptr},
     };
     throw errors[static_cast<unsigned>(code) < 6 ? code : 3];
 }
