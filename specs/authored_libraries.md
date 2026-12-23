@@ -361,7 +361,7 @@ is a build error. Never retry with native collections or another emitter.
 The SDK producer uses an explicit bootstrap configuration. Checkout-native
 reference builds, the translated native frontend and implementation-specific
 proofs are development configurations. They cannot change selection for
-ordinary consumers. After qualification, ordinary application and library
+ordinary consumers. Ordinary application and library
 builds select independent LLVM when the emitter is omitted. Preserve explicit
 C++ reference selection. Resolve the backend once for all participants in a
 build, including retained sessions. Keep backend outputs distinct and reject

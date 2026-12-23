@@ -2,10 +2,10 @@
 
 Doc Status: supporting
 
-The PHP host owns the `build` command: source compilation and C++ bundle publication,
+The PHP host owns the `build` command: source compilation and bundle publication,
 qualification cache lookup, Ninja graph publication and native invocation happen in
 one PHP process. Preparation and lowering remain independent of native compilation.
-Use [LLVM native builds](#llvm-native-builds) for the opt-in LLVM path.
+Use [LLVM native builds](#llvm-native-builds) for the default path. The C++ reference instructions below require `--ir-cpp`.
 
 ```sh
 XDEBUG_MODE=off php compiler/main.php build \
@@ -57,6 +57,8 @@ reuses a matching published bundle, Ninja objects and qualification state across
 invocations. Keep the generated and native directories between builds. A source
 change on the one-shot CLI still runs full semantic preparation.
 
+## C++ reference builds
+
 The C++ emitter can split a secondary unit with at least four concrete function
 definitions into four translation units sharing a private declaration header.
 Units with global storage definitions or generator bodies stay whole. Eligible
@@ -89,19 +91,19 @@ compiler and standard library. The default runtime manifest selects the existing
 Clang/libc++ archive; it does not automatically substitute a GCC archive.
 
 `Native_Build::configuration()` validates the JSON file when it is loaded and
-returns a readonly `native_toolchain_configuration`. A retained caller can pass
+returns a validated `native_toolchain_configuration`. A retained caller can pass
 this record to successive builds. PHP callers that supply an associative array
 to `run()` or `report()` get the same field validation on entry. Optional null
 fields use their defaults. Flag and link-flag lists preserve order and duplicates.
 
-A retained PHP caller uses the same host without starting another PHP process:
+A retained C++ reference caller uses the same host without starting another PHP process.
 
 ```php
 require_once 'compiler/boot.php';
 require_once 'compiler/host/native_build.php';
 
-$project = new \scpp\compiler\Incremental_Project($app, $generated, $target);
-$config = \scpp\compiler\Native_Build::configuration($toolchain_file);
+$project = new \scpp\compiler\Incremental_Project($app, $generated, $target, llvm: false);
+$config = \scpp\compiler\Native_Build::configuration($toolchain_file, llvm: false);
 $report = $project->run(); // Do not build if source preparation/publication throws.
 $native = \scpp\compiler\Native_Build::run($generated, $native_directory, $config);
 // Reuse $project; call run() and Native_Build::run() after subsequent source edits.
@@ -229,13 +231,19 @@ The toolchain example above uses SDK-provided headers.
 ```sh
 cmake --preset default
 cmake --build --preset default --target scpp_standard_sdk
-php compiler/main.php build app build/clang/native-layout/facts.json generated-llvm native-llvm toolchain.json --ir-llvm
+php compiler/main.php build app build/clang/native-layout/facts.json generated-llvm native-llvm toolchain.json
 native-llvm/program
 ```
 
-This opt-in path uses [LLVM text publication](incremental_executable.md#llvm-text-bundles).
-C++ remains the default. The native build requires full matching SDK layout facts,
-Linux x86-64 Clang, C++23 and libc++. Native model exports require C++.
+The default path uses [LLVM text publication](incremental_executable.md#llvm-text-bundles).
+The native build requires full matching SDK layout facts,
+Linux x86-64 Clang, C++23 and libc++. Native model exports require `--ir-cpp`.
+The SDK defaults to independent LLVM for applications and their source libraries.
+Clang compiles IR and drives the link against prebuilt native support. The
+SDK producer still needs C++. Missing operations fail during the consumer
+build. Only explicit development configurations such as
+`"llvm_independent": false` may generate native companion sources.
+Changing the runtime provider and changing the emitter are independent choices.
 Use explicit CPU names. The bounded [driver options](../host/llvm_toolchain.php)
 accept ordinary optimization and warning flags, include paths and explicit
 linker selection such as `-fuse-ld=lld` or `-fuse-ld=mold`. Custom link options and explicit archives in `link_flags` require the native reference configuration. Unsupported flags fail before compilation.

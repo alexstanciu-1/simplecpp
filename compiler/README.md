@@ -297,8 +297,8 @@ The example exits with status 0 and produces no output.
 
 Use `project <module-dir|module.json> <facts.json> <output-dir>` for the common
 manifest loader, discovery, runtime defaults and additive submodule activation.
-C++ remains the default. Add `--ir-llvm` to `project` to publish a [text LLVM bundle](docs/incremental_executable.md#llvm-text-bundles).
-Use [`build ... --ir-llvm`](docs/native_build.md#llvm-native-builds) to compile the bundle and publish a runnable generation. Clang is the reference executor. [Threaded LLVM](docs/native_build.md#build-scoped-llvm-executor) is opt-in.
+By default, `project` publishes a [text LLVM bundle](docs/incremental_executable.md#llvm-text-bundles).
+Use [`build`](docs/native_build.md#llvm-native-builds) to compile the bundle and publish a runnable generation. Use `--ir-cpp` for the C++ reference backend. Clang is the reference executor. [Threaded LLVM](docs/native_build.md#build-scoped-llvm-executor) is opt-in.
 See [the module format and native boundary](docs/modules.md). The [standard SDK](docs/native_build.md#standard-runtime-selection) supplies the authored string and collection declarations. Source libraries are built recursively. Verified packages supply metadata and link inputs without provider source.
 
 The manifest command supports whole-project change detection: any changed input

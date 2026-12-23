@@ -3,8 +3,8 @@
 Doc Status: supporting
 
 The boundary is body preparation, source-unit lowering/emission, and native object
-rebuilding. The `project` and `build` commands default to Lowered IR → C++
-and accept `--ir-cpp` as an explicit spelling. Repeat `--native-model=NAME` to export
+rebuilding. The `project` and `build` commands default to Lowered IR → LLVM
+and accept `--ir-llvm` as an explicit spelling. Select `--ir-cpp` for C++ reference builds. Repeat `--native-model=NAME` to export
 concrete models for supported native consumers. The bundle records the emitter
 version and export set so switching either revalidates the generated output.
 Pass `--native-model=NAME()` to publish a synchronous free function in the same native
@@ -21,7 +21,7 @@ Generated reflection is disabled for every emitter. Both drivers reject a module
 ## Ownership and use
 
 ```php
-$project = new Incremental_Project($application, $output_directory, new entry_target(31));
+$project = new Incremental_Project($application, $output_directory, new entry_target(31), llvm: false);
 $report = $project->run();
 // Host builds manifest.json translation_units with the existing Ninja writer, then runs the executable.
 // Edit source files; retain $project and the native build directory.
@@ -29,7 +29,10 @@ $report = $project->run();
 // Host updates the graph if membership changed and invokes Ninja again.
 ```
 
-For retained LLVM emission pass `llvm: true` to the constructor. The C++ backend
+For retained LLVM emission pass `llvm: true` to the constructor.
+When omitted, the first independent SDK session selects LLVM. A standalone
+coordinator without such a session retains the checkout C++ convention.
+The backend stays fixed for the lifetime of the coordinator. The C++ backend
 alone accepts `native_models`.
 
 `Incremental_Project` owns one current session and the last successfully published
@@ -119,10 +122,10 @@ failures while preserving current symbols, watches and pending retry work.
 ## LLVM text bundles
 
 ```sh
-php compiler/main.php project app build/clang/native-layout/facts.json generated-llvm --ir-llvm
+php compiler/main.php project app build/clang/native-layout/facts.json generated-llvm
 ```
 
-This optional emission path requires 31 signed native int value bits for the
+This default emission path requires 31 signed native int value bits for the
 existing entry adapter. This validates the entry contract only. Native toolchain
 qualification, object selection and linking run in the [LLVM native build](native_build.md#llvm-native-builds).
 Use a dedicated output directory. `--ir-cpp` and `--ir-llvm` are mutually exclusive.
@@ -131,7 +134,9 @@ Use a dedicated output directory. `--ir-cpp` and `--ir-llvm` are mutually exclus
 `llvm-manifest.json` maps logical source keys to stable text files and records
 artifact SHA-256 digests, per-source adapter names, the optional shared
 `runtime_bindings.cpp`, the native support archive source inventory, external
-native files and link inputs. Support paths describe inputs for a compatible
+native files and link inputs. Independent SDK builds require empty adapter,
+binding and native source inventories. In checkout development builds,
+support paths describe inputs for a compatible
 archive. The CLI does not build the archive. Consumers must hold the shared
 bundle reservation through their last read. A writer stages changed files,
 withdraws obsolete ones and commits the manifest last. An invalid manifest

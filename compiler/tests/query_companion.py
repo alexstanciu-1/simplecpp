@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as directory:
     config = work/'toolchain.json'
     config.write_text(json.dumps(dict(cxx=sys.argv[1], flags=['-std=c++23', '-stdlib=libc++'])))
     subprocess.run(['php', repo/'compiler/main.php', 'build', app, build/'native-layout/facts.json',
-                    out, work/'native', config], env=env, check=True)
+                    work/'llvm', work/'native', config], env=env, check=True, timeout=60)
     assert subprocess.check_output([work/'native/program']).strip() == b'7 11 19'
 
     source = app/'main.phs'

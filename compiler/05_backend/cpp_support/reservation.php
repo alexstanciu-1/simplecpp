@@ -29,7 +29,7 @@ final class cpp_bundle_reservation
 		if (is_link($path) || (file_exists($path) && !is_file($path))) {
 			throw new \RuntimeException('Invalid program bundle lock');
 		}
-		$lock = @fopen($path, !$writing && is_file($path) ? 'r' : 'c');
+		$lock = @fopen($path, !$writing && is_file($path) ? 're' : 'ce');
 		if ($lock === false) throw new \RuntimeException('Cannot open program bundle lock');
 		try {
 			if (!flock($lock, $writing ? \LOCK_EX : \LOCK_SH)) throw new \RuntimeException('Cannot lock program bundle');

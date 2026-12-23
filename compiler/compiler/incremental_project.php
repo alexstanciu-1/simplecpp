@@ -39,7 +39,7 @@ final class Incremental_Project
 		array $native_models = [], ?bool $llvm = null)
 	{
 		if ($llvm && $native_models) throw new \InvalidArgumentException('Native model exports require C++ emission');
-		$this->llvm = $llvm;
+		$this->llvm = $native_models ? false : $llvm;
 		$this->application = $application;
 		$this->directory = $directory;
 		$this->target = $target;
