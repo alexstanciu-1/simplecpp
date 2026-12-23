@@ -1,12 +1,13 @@
 """Replay the RT-C inventory with strace on Linux. Run with a fresh work directory.
-python3 -B independent_inventory.py SDK_ROOT WORK [--reference]
+python3 -B independent_inventory.py SDK_ROOT WORK [--reference] [--extended] [--threaded EXECUTOR] [--workers N]
 The optional reference builds the same projects through the ordinary LLVM route.
 """
+import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
 import subprocess
-import sys
 
 from run import FLAGS, ROOT, TESTS, ENV
 from independent import pinned
@@ -26,7 +27,8 @@ CASES = {
     'split': '$v=explode(",","a,b"); echo trim($v[0]);',
     'encode': HOTEL + '$s string=json_encode($h);echo $s;',
     'decode': HOTEL + """$x Hotel=json_decode_as<Hotel>('{"id":17,"name":"ok"}');echo $x->id;""",
-    'roundtrip': HOTEL + '$s string=json_encode($h);$x Hotel=json_decode_as<Hotel>($s); echo $x->id;',
+    'roundtrip': HOTEL + '$h->id=37;$h->name="Ada";$s string=json_encode($h);'
+                         '$x Hotel=json_decode_as<Hotel>($s); echo $x->id,$x->name;',
     'dump': HOTEL + 'var_dump($h);',
     'boxed': HOTEL + '$x mixed=(mixed)$h; echo $x;',
 }
@@ -46,7 +48,7 @@ def verify_trace(trace):
             assert '"-x", "ir"' in line, line
 
 
-def verify(work, sdk, name, source, reference):
+def verify(work, sdk, name, source, reference, executor=None):
     app = work / name / 'app'
     app.mkdir(parents=True)
     (app / 'main.phs').write_text(source)
@@ -58,13 +60,19 @@ def verify(work, sdk, name, source, reference):
         module['dependencies'] = dict(runtime=dict(modules=[alias]))
     (app / 'module.json').write_text(json.dumps(module))
     previous = None
-    for mode in (['ordinary', 'independent'] if reference else ['independent']):
+    modes = ['ordinary', 'independent'] if reference else ['independent']
+    if executor:
+        modes.append('threaded')
+    for mode in modes:
         out = app.parent / mode
         out.mkdir()
         config = out / 'config.json'
-        strict = mode == 'independent'
-        config.write_text(json.dumps(dict(llvm_independent=strict, cxx='clang++', flags=FLAGS, jobs=1,
-                                          cache=str(work / mode), sdk=dict(root=str(sdk.parent), sha256=sdk.name))))
+        strict = mode != 'ordinary'
+        settings = dict(llvm_independent=strict, cxx='clang++', flags=FLAGS, jobs=1,
+                        cache=str(work / mode), sdk=dict(root=str(sdk.parent), sha256=sdk.name))
+        if mode == 'threaded':
+            settings.update(llvm_executor='threaded', llvm_executor_path=str(executor), jobs=2)
+        config.write_text(json.dumps(settings))
         cmd = ['php', 'compiler/main.php', 'build', app, sdk / 'native-layout/facts.json',
                out / 'gen', out / 'bin', config, '--ir-llvm']
         trace = out / 'trace'
@@ -73,6 +81,8 @@ def verify(work, sdk, name, source, reference):
         report = json.loads(subprocess.check_output(cmd, env=ENV))
         if strict:
             verify_trace(trace)
+            if mode == 'threaded':
+                assert f'execve("{executor}",' in trace.read_text(), name
             assert not list(out.rglob('*.cpp'))
             if name != 'library':
                 data = json.loads(Path(report['manifest']).read_text())
@@ -87,6 +97,8 @@ def verify(work, sdk, name, source, reference):
                 assert observation == previous, (name, previous, observation)
             if name == 'queue':
                 assert observation == (0, (QUEUE / 'expected.txt').read_bytes(), b'')
+            if name == 'roundtrip':
+                assert p.stdout == b'37Ada', observation
             if name == 'path':
                 assert p.stdout == f'{app}/main.phs{app}'.encode()
             (out / 'stdout').write_bytes(p.stdout)
@@ -95,8 +107,20 @@ def verify(work, sdk, name, source, reference):
 
 
 if __name__ == '__main__':
-    folder = Path(sys.argv[2]).resolve()
-    if "--extended" in sys.argv:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('sdk', type=Path)
+    parser.add_argument('work', type=Path)
+    parser.add_argument('--reference', action='store_true')
+    parser.add_argument('--extended', action='store_true')
+    parser.add_argument('--threaded', type=Path)
+    parser.add_argument('--workers', type=int, default=1)
+    args = parser.parse_args()
+    if args.extended:
         CASES.update(corpus(), dumps=BODY)
-    for name, source in CASES.items():
-        verify(folder, pinned(Path(sys.argv[1])), name, source, '--reference' in sys.argv)
+    sdk = pinned(args.sdk)
+    executor = args.threaded.resolve(strict=True) if args.threaded else None
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        jobs = [pool.submit(verify, args.work.resolve(), sdk, name, source, args.reference, executor)
+                for name, source in CASES.items()]
+        for job in jobs:
+            job.result()

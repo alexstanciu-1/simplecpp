@@ -122,4 +122,3 @@ if __name__ == '__main__':
         trial = Path(tempfile.mkdtemp(prefix='modules-', dir=work))
         print(mode, trial, flush=True)
         check(pinned(work / ('sdk-' + mode)), trial)
-

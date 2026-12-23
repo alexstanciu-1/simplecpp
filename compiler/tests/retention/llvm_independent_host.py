@@ -124,12 +124,23 @@ define i32 @main() {
     host(error='Incompatible string SDK artifact independent.a')
     (package / 'missing').rename(archive_file)
     api = json.loads((package / 'interface.json').read_text())
+    def repin():
+        nonlocal package
+        stale = json.dumps(api).encode()
+        digest = hashlib.sha256(stale).hexdigest()
+        package = package.rename(root / digest)
+        (package / 'interface.json').write_bytes(stale)
+        toolchain.write_text(json.dumps({**config, 'sdk': dict(root=str(root), sha256=digest)}))
+
+    # A legitimate manifest digest cannot make a mismatched physical signature valid.
+    service = next(v for k, v in api['independent'].items() if k.startswith('scpp_runtime_'))
+    signature = service[1][1]
+    signature[-1] = not signature[-1]
+    repin()
+    host(error='Incompatible independent LLVM SDK service')
+    signature[-1] = not signature[-1]
     del api['independent']['scpp_resolve_source_path']
-    stale = json.dumps(api).encode()
-    digest = hashlib.sha256(stale).hexdigest()
-    package.rename(root / digest)
-    (root / digest / 'interface.json').write_bytes(stale)
-    toolchain.write_text(json.dumps({**config, 'sdk': dict(root=str(root), sha256=digest)}))
+    repin()
     host(error='Incomplete independent LLVM SDK profile')
     toolchain.write_text(json.dumps(config))
     archive = work / 'archive'
