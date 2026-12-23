@@ -7,13 +7,14 @@ Use --group identity at the physical qualification checkpoint.
 """
 import argparse
 from pathlib import Path
+import re
 import runpy
 import shutil
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
-GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement', 'callable', 'enums')
+GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement', 'callable', 'enums', 'exceptions')
 
 
 def identity_edits(client, source):
@@ -66,7 +67,7 @@ def exercise(client, groups, symbols, sanitized):
     for group in groups:
         source = (HERE / (group + '.phs')).read_text()
         expected = {'enums': '[D]enums', 'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '12|12|12|21|[3]4432',
-                    'callable': '[D12]'}.get(group, group)
+                    'exceptions': '[D][D!', 'callable': '[D12]'}.get(group, group)
         out, _, paths = client.check(group, source, expected)
         SDK['counts'](out, symbols)
         if sanitized:
@@ -75,6 +76,12 @@ def exercise(client, groups, symbols, sanitized):
             client.build('nominal', 'enum Left:int {case Z=0;} enum Right:int {case Z=0;} '
                          '$v buffer<?Left>; $r ?Right=Right::Z; $v->construct_next($r);',
                          error='construct_next requires')
+        if group == 'exceptions':
+            text = '\n'.join(file.read_text() for file in (out / 'gen').rglob('*')
+                             if file.suffix in ('.cpp', '.ll'))
+            calls = re.findall(r'^[ \t]*(?:(?:invoke|call) void @)?scpp_g_first\(', text, re.M)
+            assert len(calls) == 3, calls
+            client.build('budget', '$b buffer<?Exception,128>;', error='exceeds local storage budget')
         if group == 'retirement':
             retirement_edits(client)
         if group == 'identity':

@@ -233,11 +233,11 @@ final class Scalar_Llvm
 					$assign = "g.replace.$copy";
 					$move = "g.commit.$copy";
 					$boxed = isset(type_registry::BOXED_STORAGE[$copy]);
-					if (!$boxed && lowered_element_layout::native_profile($copy) && (!isset(type_registry::NATIVE_STORAGE[$copy]) || $copy === 'exception')) {
+					if (!$boxed && lowered_element_layout::native_profile($copy) && !isset(type_registry::NATIVE_STORAGE[$copy])) {
 						if ($copy !== 'hash_vector_string_string' && str_starts_with($copy, 'hash_')) {
 							$this->bind_native_optional_hash($copy);
 							$acquire = "scpp_{$copy}_copy";
-						} elseif (in_array($copy, ['nullable_string', 'exception'], true)) $acquire = "scpp_{$copy}_acquire";
+						} elseif ($copy === 'nullable_string') $acquire = "scpp_{$copy}_acquire";
 						else $acquire = $this->field_binding($copy, 'acquire');
 						$this->scalar_helpers[$acquire] = "declare void @$acquire(ptr, ptr)\n";
 						$this->scalar_helpers[$copy] = "declare void @scpp_{$copy}_drop(ptr) nounwind\n";
@@ -249,9 +249,9 @@ final class Scalar_Llvm
 						continue;
 					}
 					if ($boxed || isset(type_registry::NATIVE_STORAGE[$copy])) {
-						if ($boxed) {
-							$acquire = "scpp_{$copy}_box_copy";
-							$replace = "scpp_{$copy}_box_assign";
+						if ($boxed || $copy === 'exception') {
+							$acquire = $boxed ? "scpp_{$copy}_box_copy" : "scpp_{$copy}_acquire";
+							$replace = $boxed ? "scpp_{$copy}_box_assign" : "scpp_{$copy}_assign";
 							foreach ([$acquire, $replace] as $symbol) $this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
 						} else {
 							$acquire = $this->field_binding($copy, 'acquire');

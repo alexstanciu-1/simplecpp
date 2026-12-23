@@ -243,9 +243,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			if ($plan->collection === 'rows') return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
-				if (!vector_storage_kind::of($this->parameters[0])
-					|| !self::vector_operations($this->parameters[0] instanceof buffer_type_definition
-						? $this->parameters[0]->element_type : $this->generic_arguments[0], $plan->uses, $plan->collection === 'vector')) return false;
+				if (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
 			}
 			return array_all($this->generic_arguments, static fn($type) => Element_Provider::value($type, $plan->storage_only));
@@ -377,8 +375,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 
 	/** A vector can widen a compact tag on delivery. Other elements need a compatible physical transfer.
 	 * @param array<string,true> $uses */
-	public static function vector_operations(type_definition $element, array $uses, bool $slots): bool
+	public static function vector_operations(type_definition $receiver, array $uses, bool $slots): bool
 	{
+		if (!vector_storage_kind::of($receiver)) return false;
+		$element = $receiver->element_type;
+		if ($receiver instanceof buffer_type_definition && Generic_Policy::compact_buffers()) return Element_Provider::range($element);
 		if (isset($uses['remove']) && !vector_storage_kind::removable($element)) return false;
 		if (!$slots && !isset($uses['insert'])) return true;
 		if (isset($uses['replace'])) return vector_storage_kind::replaceable($element);

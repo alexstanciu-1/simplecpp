@@ -38,6 +38,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 		if ($type instanceof generic_parameter_type) return 0; // Charged when bound.
 		$stride = 8;
 		if ($type instanceof self) $stride = $type->storage_bound();
+		elseif (type_exception::uses_handle($type)) $stride = type_registry::NATIVE_STORAGE['exception']['size'];
 		elseif ($type instanceof native_snapshot_value) $stride = type_registry::NATIVE_STORAGE[$type->name]['size'] ?? 8;
 		elseif ($type instanceof nullable_record_type_definition) $stride = 8 + self::record_bound($type->payload_type);
 		elseif ($type instanceof record_type_definition) $stride = self::record_bound($type);

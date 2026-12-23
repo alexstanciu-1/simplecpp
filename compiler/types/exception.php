@@ -137,6 +137,12 @@ final class type_exception extends inheritable_type_definition implements ordina
 	}
 
 	/** STATIC METHODS */
+	/** The required and optional root and shared descendants retain both control and view. */
+	public static function uses_handle(type_definition $type): bool
+	{
+		return $type instanceof self || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant());
+	}
+
 	public static function instance(string $name, string $header, string $handle, string $factory, string $message): self
 	{
 		static $type = null;

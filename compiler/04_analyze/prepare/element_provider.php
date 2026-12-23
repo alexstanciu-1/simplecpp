@@ -11,10 +11,15 @@ final class Element_Provider
 	/** A complete external managed slot. Payload kind never participates in layout selection. */
 	public static function managed_slot(type_definition $type): ?string
 	{
-		if (!$type instanceof boxed_type_definition) return null;
-		$layout = type_registry::BOXED_STORAGE[$type->name] ?? null;
+		if (type_exception::uses_handle($type)) {
+			$slot = 'exception';
+			$layout = type_registry::NATIVE_STORAGE[$slot] ?? null;
+		} elseif ($type instanceof boxed_type_definition) {
+			$slot = $type->name;
+			$layout = type_registry::BOXED_STORAGE[$slot] ?? null;
+		} else return null;
 		return $layout && $layout['size'] <= Generic_Capabilities::SLOT_BYTES && $layout['alignment'] <= 8
-			&& Generic_Capabilities::supports_element($type) ? $type->name : null;
+			&& Generic_Capabilities::supports_element($type) ? $slot : null;
 	}
 
 	public static function value(type_definition $type, bool $addressable): bool

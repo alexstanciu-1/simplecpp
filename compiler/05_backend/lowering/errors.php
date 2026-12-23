@@ -110,10 +110,11 @@ trait Lowered_Errors
 		$source = $e->type_def();
 		if ($type === 'exception' && $conversion === value_conversion::require_owner) {
 			$slot = $this->error_value($e, $type);
+			$handle = type_registry::exception();
 			$recipe = new cpp_inline_adapter('require_exception', [
-				new cpp_adapter_parameter($source, 'error', cpp_adapter_mode::const_reference),
-			], type_void::instance(), $source->lower_cpp_require('error'),
-				false, headers: type_registry::exception()->scalar_conversion_headers($conversion));
+				new cpp_adapter_parameter($handle, 'error', cpp_adapter_mode::const_reference),
+			], type_void::instance(), $handle->lower_cpp_require('error'),
+				false, headers: $handle->scalar_conversion_headers($conversion));
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
 				[new lowered_runtime_argument($type, $slot)], null, adapter: new lowered_native_adapter($recipe));
 			return $slot;
@@ -126,7 +127,9 @@ trait Lowered_Errors
 			$this->value($e);
 			return $slot;
 		}
-		if ($type === 'exception' && $e instanceof ast_ownership_expression && $e->operation === 'lock') {
+		if ($same && self::buffer_read($e)) {
+			$this->buffer_operation($e, $slot);
+		} elseif ($type === 'exception' && $e instanceof ast_ownership_expression && $e->operation === 'lock') {
 			$this->function->define(scalar_opcode::error_lock, [$slot, $this->reference($e->operand)]);
 		} elseif (($e instanceof ast_ternary_expression || $e instanceof ast_match_expression) && $same && $conversion === value_conversion::identity) {
 			if ($e instanceof ast_ternary_expression && $e->when_true === null) $this->write_result_elvis($slot, $e);

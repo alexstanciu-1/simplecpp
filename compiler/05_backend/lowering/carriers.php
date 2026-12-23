@@ -55,10 +55,8 @@ enum carrier_storage
 	/** Classify a canonical value without retaining it or changing the source contract. */
 	public static function of(type_definition $type): ?self
 	{
-		if ($type instanceof type_exception) return self::exception;
-		if ($type instanceof record_handle_definition) {
-			return $type instanceof shared_record_type_definition && $type->payload->exception_descendant() ? self::exception : self::owner;
-		}
+		if (type_exception::uses_handle($type)) return self::exception;
+		if ($type instanceof record_handle_definition) return self::owner;
 		if (!$type instanceof carrier_type_definition) return null;
 		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
 		/** @var \WeakMap<carrier_type_definition,self|null> $storage */

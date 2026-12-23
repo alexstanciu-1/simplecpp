@@ -247,9 +247,7 @@ final class record_projection
 				[$parameter, $field] = explode('/', $i, 2);
 				$type = self::input($header, (int)$parameter)->declaration->fields[$field]->type_def();
 			} else $type = self::input($header, $i);
-			if (!vector_storage_kind::of($type)) return false;
-			if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers() && Element_Provider::range($type->element_type)) continue;
-			if (!generic_call_binding::vector_operations($type->element_type, $uses, isset($this->providers["stride$slot"]))) return false;
+			if (!generic_call_binding::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}
 		return true;
 	}

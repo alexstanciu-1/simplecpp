@@ -1189,7 +1189,7 @@ final class Lowered_Declarations
 		if ($element instanceof owned_callable_type) return builtin_drop::shared;
 		$owner = Resolved_Value::record_owner($element);
 		if ($owner === null) return null;
-		$kind = self::owner_kind($owner);
+		$kind = self::signature_owner($owner);
 		return $kind === builtin_drop::unique ? null : $kind;
 	}
 

@@ -359,6 +359,11 @@ trait Lowered_Sequences
 	/** Snapshot an address argument in its physical layout at its written position. */
 	private function physical_input(type_definition $type, ast_expression $value, int $conversion): scalar_place
 	{
+		if (self::error_type($type) === 'exception') {
+			$slot = $this->native_value_slot('exception');
+			$this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($value, 'exception', $conversion)]);
+			return $slot;
+		}
 		if ($type instanceof boxed_type_definition) return $this->boxed_input($type, $value, $conversion);
 		if ($type instanceof native_snapshot_value) return $this->native_snapshot($type, $value, $conversion);
 		if ($type === type_string::instance()) return $this->string_operand($value, $conversion);
@@ -697,7 +702,8 @@ trait Lowered_Sequences
 			$this->function->instructions[] = new lowered_nullable_string_write($output, $slot);
 			return;
 		}
-		if (self::optional_collection_element($type->element_type) !== null && self::nullable_native_vector($type->element_type)) {
+		if ($output->type === 'exception'
+			|| (self::optional_collection_element($type->element_type) !== null && self::nullable_native_vector($type->element_type))) {
 			$this->function->define(scalar_opcode::error_assign, [$output, $slot]);
 			return;
 		}

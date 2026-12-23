@@ -955,11 +955,6 @@ trait Scalar_Calls
 					$args[$slot] = $this->reference($operand);
 					continue;
 				}
-				if (isset($target->physical_inputs[$slot]) && self::error_type($input) === 'exception') {
-					$args[$slot] = $this->native_value_slot('exception');
-					$this->function->define(scalar_opcode::error_assign, [$args[$slot], $this->error_value($operand, 'exception', $conversion)]);
-					continue;
-				}
 				if ($signature->inputs[$slot] === 'value' && $input instanceof hash_type_definition && ($table = self::table_drop($input))) {
 					$args[$slot] = $this->hash_snapshot($input, $table, $operand);
 					continue;
