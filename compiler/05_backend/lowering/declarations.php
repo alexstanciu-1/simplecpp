@@ -48,6 +48,7 @@ final class lowered_layout
 	public const string COMPLETE = '@complete_';
 	public const string UNION_ACTIVE = '@union_active';
 	/** Private record_field discriminator shared with buffer_record.hpp. */
+	public const int DIRECT_FIELD /** uint8 */ = 0;
 	public const int TAGGED_FIELD /** uint8 */ = 1;
 	public const array DIRECT_WORDS = ['i64', 'u64', 'f64', ...self::NARROW_WORDS];
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
@@ -109,7 +110,8 @@ final class lowered_layout
 	public private(set) array $owned_subobjects;
 	/** Lexical member guards must interleave native and authored cleanup. */
 	public private(set) bool $ordered_inline_cleanup;
-	public private(set) bool $range_required = false;
+	/** @var array<string,array{string,int,int}>|null Physical slot, mode and extent, only for published ranges. */
+	public private(set) ?array $range_fields = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -119,7 +121,7 @@ final class lowered_layout
 	 * @param array<string,lowered_record_table> $record_tables Storage contracts keyed by lowered table type.
 	 * @param array<string,string> $owned_subobjects Tracked heap subobjects and their completion slots.
 	 * @param ?string $optional_payload Source record identity for presence-guarded destruction.
-	 * @param array<int,list<string>> $alternatives Active field names in declaration order by tag.
+	 * @param array<string,list<int>> $active_cases Tags by physical field, ordered by payload position.
 	 * @param bool $has_optional_fields Whether nested field cleanup uses a presence guard.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
@@ -127,7 +129,7 @@ final class lowered_layout
 		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
 		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false,
 		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
-		public private(set) array $alternatives = [])
+		public private(set) array $active_cases = [])
 	{
 		$this->name = $name;
 		$this->fields = $fields;
@@ -155,42 +157,49 @@ final class lowered_layout
 	 */
 	public function require_range(array $layouts): void
 	{
-		if (!$this->composed_range || $this->range_required) return;
-		$this->range_required = true;
-		foreach ($this->buffer_fields() as [$child]) {
+		if (!$this->composed_range || $this->range_fields !== null) return;
+		$children = [];
+		foreach ($this->fields as $field => $kind) {
+			$slot = $this->buffer_slot($field);
+			$guard = Physical_Storage::guard_offset($kind);
+			if (($guard && $slot !== null) || ($this->active_cases && ($guard || $slot !== null))) {
+				throw new \LogicException('Incompatible record field lifetime modes');
+			}
+			$children[$field] = $slot === null ? [$kind, self::DIRECT_FIELD, $guard]
+				: [compact_buffer::provider($slot), compact_buffer::wide($slot) ? 64 : 32, compact_buffer::extent($slot)];
+		}
+		$this->range_fields = $children;
+		foreach ($children as [$child]) {
 			$child = compact_buffer::child($child);
 			if (isset($layouts[$child])) $layouts[$child]->require_range($layouts);
 		}
 	}
 
-	/** Physical slot, counter width and inline extent. With zero counter width, extent gives the live flag offset or zero.
-	 * @return array<string,array{string,int,int}>|null
-	 */
-	public function buffer_fields(): ?array
+	/** A trivial tagged aggregate can travel by value. Initialize even its inactive words. */
+	public function inert_words(): bool
 	{
-		if (!$this->composed_range) return null;
-		$children = [];
-		foreach ($this->fields as $field => $kind) {
-			$slot = $this->buffer_slot($field);
-			$children[$field] = $slot === null ? [$kind, 0, field_lifetime::guarded($kind) ? type_registry::NATIVE_STORAGE[$kind]['size'] : 0]
-				: [compact_buffer::provider($slot), compact_buffer::wide($slot) ? 64 : 32, compact_buffer::extent($slot)];
-		}
-		return $children;
+		return $this->active_cases && !$this->managed_value;
 	}
 
-	/** A tagged field carries its zero-based case number in the extent word.
-	 * Publish the tag first so partial cleanup can always select the same fields.
+	/** Only ordinary fields have a default lifetime to end before fresh construction. */
+	public function end_default(string $field): bool
+	{
+		[, $mode, $extent] = $this->range_fields[$field];
+		return $mode === self::DIRECT_FIELD && !$extent && !$this->inert_words();
+	}
+
+	/** Publish the tag first so partial cleanup can always select the same fields.
 	 * @return iterable<string,array{string,int,int}>
 	 */
 	public function range_entries(): iterable
 	{
-		if (!$this->alternatives) {
-			yield from $this->buffer_fields();
+		if (!$this->active_cases) {
+			yield from $this->range_fields;
 			return;
 		}
-		yield 'case_tag' => [$this->fields['case_tag'], 0, 0];
-		foreach ($this->alternatives as $tag => $fields) {
-			foreach ($fields as $field) yield $field => [$this->fields[$field], self::TAGGED_FIELD, $tag];
+		yield 'case_tag' => $this->range_fields['case_tag'];
+		foreach ($this->active_cases as $field => $tags) {
+			foreach ($tags as $tag) yield $field => [$this->range_fields[$field][0], self::TAGGED_FIELD, $tag];
 		}
 	}
 
@@ -649,20 +658,22 @@ final class Lowered_Declarations
 			$fields = [];
 			$text = [];
 			$owners = [];
-			$alternatives = [];
+			$positions = [];
 			foreach ($record->variants as $variant) {
 				$slots = self::variant_slots($variant);
-				foreach ($slots as $slot) {
-					$alternatives[$variant->tag][] = $slot->field;
+				foreach ($slots as $position => $slot) {
+					$positions[$position][$slot->field][] = $variant->tag;
 					if ($slot->storage === 'string') $text[$slot->field] = $slot->storage;
 					elseif ($slot->storage === 'shared') $owners[$slot->field] = $slot->storage;
 					else $fields[$slot->field] = $slot->storage;
 				}
 				$this->payload_enum_slots[spl_object_id($variant)] = $slots;
 			}
+			$active_cases = [];
+			foreach ($positions as $position) $active_cases += $position;
 			$fields['case_tag'] = 'i64';
 			return $layouts[$name] = $this->layouts[$name] = new lowered_layout($name, $text + $owners + $fields, managed_value: $text !== [] || $owners !== [],
-				composed_range: Element_Provider::composed_record($type), alternatives: $alternatives);
+				composed_range: Element_Provider::composed_record($type), active_cases: $active_cases);
 		}
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$fields = [];
@@ -1094,13 +1105,13 @@ final class Lowered_Declarations
 	/** Settle the field and the operand strategy, including text reads followed by other arguments. */
 	private static function payload_enum_slot(type_definition $type, int $position /** uint32 */, bool $last): lowered_payload_enum_slot
 	{
-		[$field, $storage, $operand] = match (true) {
-			$type instanceof shared_record_type_definition => ['case_owner', 'shared', payload_enum_operand::owner],
-			$type === type_string::instance() => ['case_text', 'string', $last ? payload_enum_operand::text : payload_enum_operand::text_snapshot],
-			$type->scalar_kind() === value_kind::floating => ['case_float', 'f64', payload_enum_operand::word],
-			default => ['case_word', 'i64', payload_enum_operand::word],
+		[$field, $storage] = Physical_Storage::variant($type, $position);
+		$operand = match ($storage) {
+			'shared' => payload_enum_operand::owner,
+			'string' => $last ? payload_enum_operand::text : payload_enum_operand::text_snapshot,
+			default => payload_enum_operand::word,
 		};
-		return new lowered_payload_enum_slot($field . '_' . $position, $storage, $type, $operand);
+		return new lowered_payload_enum_slot($field, $storage, $type, $operand);
 	}
 
 	/** A standard collection has an applied record layout after source admission. */
@@ -1228,7 +1239,7 @@ final class Lowered_Declarations
 	public static function addressable_word(type_definition $type): ?string
 	{
 		if ($type instanceof enum_type_definition) return 'i64';
-		return $type === type_uint8::instance() ? self::integer_layout_kind($type) : null;
+		return Physical_Storage::byte_member($type) ? self::integer_layout_kind($type) : null;
 	}
 
 	/** Normalized scalar storage, including the null placeholder. Field layout may use narrower slots. */

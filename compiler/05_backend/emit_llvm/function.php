@@ -427,7 +427,7 @@ trait Scalar_Llvm_Function
 				}
 				$this->declare_native_drop($step->destructor, (isset(type_registry::NATIVE_STORAGE[$kind]) || isset(type_registry::OPTIONAL_COLLECTION_HEADERS[$kind])) ? $kind : null);
 			}
-			$cleanup = $step instanceof lowered_optional_record_reset ? $step->cleanup : $step;
+			$cleanup = $step instanceof lowered_record_reset ? $step->cleanup : $step;
 			if ($cleanup instanceof lowered_cleanup_local && $cleanup->destructor === inline_member_reset::slot) {
 				$this->field_adapter($cleanup->receiver->type, 'drop');
 			} elseif ($cleanup instanceof lowered_cleanup_local && $cleanup->destructor instanceof inline_member_reset
@@ -921,7 +921,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_record_begin) continue;
-			if ($step instanceof lowered_optional_record_reset) {
+			if ($step instanceof lowered_record_reset) {
 				$text .= $flow->drops([$step->cleanup]);
 				continue;
 			}

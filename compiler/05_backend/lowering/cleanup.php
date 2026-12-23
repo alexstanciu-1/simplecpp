@@ -292,8 +292,8 @@ final class lowered_cleanup_local
 	}
 }
 
-/** End an optional payload's authored lifetime and clear its presence flag. */
-final class lowered_optional_record_reset implements lowered_operation
+/** Run a prepared cleanup now when a live record changes state. */
+final class lowered_record_reset implements lowered_operation
 {
 	public private(set) lowered_cleanup_local $cleanup;
 

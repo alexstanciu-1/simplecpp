@@ -33,21 +33,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 	/** Bound inline owner storage once the element has a physical layout. */
 	public function storage_bound(): int
 	{
-		if (!$this->inline) return $this->wide ? 24 : 16;
-		$type = $this->element_type;
-		if ($type instanceof generic_parameter_type) return 0; // Charged when bound.
-		$stride = 8;
-		if ($type instanceof self) $stride = $type->storage_bound();
-		elseif (type_exception::uses_handle($type)) $stride = type_registry::NATIVE_STORAGE['exception']['size'];
-		elseif ($type instanceof native_snapshot_value) $stride = type_registry::NATIVE_STORAGE[$type->name]['size'] ?? 8;
-		elseif ($type instanceof nullable_record_type_definition) $stride = 8 + self::record_bound($type->payload_type);
-		elseif ($type instanceof record_type_definition) $stride = self::record_bound($type);
-		elseif ($type instanceof nullable_type_definition) $stride = 16;
-		elseif ($type->scalar_kind() === value_kind::string) $stride = type_registry::STRING_PROVIDER['size'];
-		elseif ($bits = $type->integer_value_bits()) $stride = intdiv($bits + 7, 8);
-		if ($stride > intdiv(Generic_Capabilities::FRAME_BYTES, $this->inline)) return Generic_Capabilities::FRAME_BYTES + 1;
-		$count = $this->inline > 127 ? ($this->wide ? 8 : 4) : 0;
-		return max(24, ($this->inline * $stride + $count + 8) & -8);
+		return Physical_Storage::owner($this);
 	}
 
 	public function supports_value_copy(): bool
@@ -108,44 +94,6 @@ final class buffer_type_definition extends dense_storage_type implements private
 			receiver_method: true, retains_receiver: false);
 	}
 
-	/** STATIC METHODS */
-	/** Include the guard and tail padding of an inactive-capable native member. */
-	private static function native_field_bound(type_definition $field): int /** uint32 */
-	{
-		$profile = type_registry::NATIVE_STORAGE[$field->name];
-		return ($profile['size'] + (int)!$profile['inert_default'] + 7) & -8;
-	}
-
-	/** Conservatively charge field padding without creating synthetic buffer types. */
-	private static function record_bound(record_type_definition $type): int
-	{
-		if ($type->declaration instanceof ast_payload_enum_declaration) {
-			// Bound the tag and all positional slots, conservatively counting shared slots twice.
-			$bytes = 8;
-			foreach ($type->declaration->variants as $variant) {
-				foreach ($variant->payloads as $payload) {
-					$bytes += $payload->type->scalar_kind() === value_kind::string ? type_registry::STRING_PROVIDER['size'] : 8;
-					if ($bytes > Generic_Capabilities::FRAME_BYTES) return $bytes;
-				}
-			}
-			return $bytes;
-		}
-		$bytes = 0;
-		foreach ($type->declaration->fields as $field) {
-			$t = $field->type_def();
-			$bytes += match (true) {
-				$t instanceof native_snapshot_value => self::native_field_bound($t),
-				$t instanceof self => $t->storage_bound(),
-				$t instanceof record_type_definition => self::record_bound($t),
-				$t instanceof nullable_record_type_definition => 8 + self::record_bound($t->payload_type),
-				$t instanceof nullable_type_definition => 16,
-				$t->scalar_kind() === value_kind::string => type_registry::STRING_PROVIDER['size'],
-				default => 8,
-			};
-			if ($bytes > Generic_Capabilities::FRAME_BYTES) break;
-		}
-		return max(8, $bytes);
-	}
 }
 
 /** Python uses value equality for numeric and text elements and identity for shared handles. */

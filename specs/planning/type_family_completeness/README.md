@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-The [post-K-C results](results.md) supersede the historical measurements below.
+See the [Goal T results](results.md) and [T-C1 and T-C2 consolidation measurements](consolidation_results.md) for the current evidence.
 
 Original plan — run [Goal T](goal_t.md) after [K-C](../boxed_values/goal_kc.md) and review its results before [LLVM consumer independence](../v0.2_release/llvm_application_build.md). The principal gap is composing an enclosing value's physical operations from its children. The principal migration cost is repeated representation selection in shared lowering.
 

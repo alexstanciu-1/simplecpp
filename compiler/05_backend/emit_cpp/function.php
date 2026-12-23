@@ -616,7 +616,7 @@ trait Scalar_Cpp_Function
 				$text .= $step->destructor->needs_receiver() ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard guard_$step->name{};\n";
 				continue;
 			}
-			if ($step instanceof lowered_optional_record_reset) {
+			if ($step instanceof lowered_record_reset) {
 				$cleanup = $step->cleanup;
 				$drop = $cleanup->destructor instanceof inline_member_reset
 					? self::reset_member($cleanup->destructor, $cleanup->name) . ';'

@@ -468,7 +468,7 @@ IR;
 			$this->scalar_helpers[$body] = "define internal void $body(ptr %row) nounwind {\n  call void @drop_$record->name($arg)\n  ret void\n}\n";
 		}
 		$begin = 'null';
-		if ($record->alternatives && !$record->managed_value) {
+		if ($record->inert_words()) {
 			// Trivial aggregates also cross the ordinary by-value ABI with inert words.
 			$begin = "$name.begin";
 			$this->scalar_helpers[$begin] = "define internal void $begin(ptr %row) nounwind {\n  store $type zeroinitializer, ptr %row\n  ret void\n}\n";

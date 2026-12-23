@@ -382,7 +382,7 @@ trait Lowered_Optional_Records
 	private function retire_optional_record(lowered_optional_record $slot): void
 	{
 		if (!$slot->cleanup) $this->function->store($slot->present, 0);
-		foreach (array_reverse($slot->cleanup) as $guard) $this->function->instructions[] = new lowered_optional_record_reset($guard);
+		foreach (array_reverse($slot->cleanup) as $guard) $this->function->instructions[] = new lowered_record_reset($guard);
 	}
 
 	/** Reset releases owned payload members without constructing a new source value. */
@@ -419,8 +419,7 @@ trait Lowered_Optional_Records
 			} elseif ($nested?->managed_value) {
 				$this->reset_record_members($this->function->field($target, $field));
 			} elseif (($reset = inline_member_reset::tryFrom($kind)) !== null) {
-				$member = $this->function->field($target, $field);
-				$this->function->instructions[] = new lowered_optional_record_reset(new lowered_cleanup_local($reset, $member));
+				$this->reset_inline_member($target, $field, $reset);
 			} elseif (field_lifetime::guarded($kind)) {
 				$this->function->instructions[] = new lowered_field_lifetime($this->function->field($target, $field), field_lifetime::finish);
 			} elseif (isset(type_registry::NATIVE_STORAGE[$kind]) || $kind === 'sequence' || in_array($kind, lowered_layout::VECTOR_MEMBERS, true)) {

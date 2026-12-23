@@ -3,8 +3,6 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-require_once __DIR__ . '/sequence_header.php';
-
 /** Static projection of the same physical slot used by a dense sequence. */
 final class compact_buffer
 {
@@ -18,15 +16,14 @@ final class compact_buffer
 		$element ??= self::slot($type->element_type);
 		$prefix = $type->wide ? 'wide_' : '';
 		if (!$type->inline) return $prefix . $element;
-		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
-		$stride = self::physical_size($type->element_type, $element)[0];
-		$size = $header->layout($stride, 1, $type->inline)['size'];
+		$size = $type->storage_bound();
+		if (!$size || $size > Generic_Capabilities::FRAME_BYTES) throw new \LogicException('Unqualified inline buffer owner');
 		return $prefix . "in{$type->inline}x{$size}_$element";
 	}
 
 	public static function wide(?string $owner): bool
 	{
-		return $owner !== null && str_starts_with($owner, 'wide_');
+		return $owner !== null && sequence_header::owner($owner) === sequence_header::wide;
 	}
 
 	/** A dense map owns each published value in insertion order. Its scratch
@@ -65,55 +62,6 @@ final class compact_buffer
 	public static function bytes(string $owner): int
 	{
 		return self::extent($owner) ? (int)substr($owner, strpos($owner, 'x') + 1) : sequence_header::owner($owner)->size();
-	}
-
-	/** Inline storage needs the actual record stride including tail padding.
-	 * @return array{int,int} Size and alignment in the qualified LP64 profile.
-	 */
-	private static function physical_size(type_definition $type, string $element): array
-	{
-		if ($type instanceof nullable_record_type_definition) {
-			[$size] = self::physical_size($type->payload_type, '');
-			return [8 + (($size + 7) & -8), 8];
-		}
-		if ($type instanceof buffer_type_definition) return [self::bytes(self::owner($type)), 8];
-		if (!$type instanceof record_type_definition && !lowered_layout::carrier_layout_name($element)) {
-			$slot = new lowered_element_layout($element);
-			return [$slot->stride, $slot->alignment];
-		}
-		if ($type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration) {
-			$widths = ['case_tag' => 8];
-			foreach ($type->declaration->variants as $variant) {
-				foreach (Lowered_Declarations::variant_slots($variant) as $slot) {
-					$widths[$slot->field] ??= (new lowered_element_layout($slot->storage))->stride;
-				}
-			}
-			return [array_sum($widths), 8];
-		}
-		$align = 1;
-		$bytes = 0;
-		$fields = $type instanceof record_type_definition ? $type->declaration->fields : lowered_layout::scalar_carrier($element)->fields;
-		foreach ($fields as $field) {
-			if (is_string($field)) {
-				$width = $a = intdiv((int)substr($field, 1), 8);
-			} else {
-				$t = $field->type_def();
-				if ($t instanceof native_snapshot_value) {
-					$profile = type_registry::NATIVE_STORAGE[$t->name];
-					$a = $profile['alignment'];
-					$width = $profile['size'] + (field_lifetime::guarded($t->name) ? $a : 0);
-				} else {
-					$slot = $t instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($t->storage())
-						: (Lowered_Declarations::addressable_word($t) ?? Lowered_Declarations::owned_text_storage($t)
-							?? Element_Provider::managed_slot($t) ?? Lowered_Declarations::scalar_storage($t) ?? Lowered_Declarations::sequence_handle($t)?->value
-							?? carrier_storage::direct_name($t) ?? '');
-					[$width, $a] = self::physical_size($t, $slot);
-				}
-			}
-			$align = max($align, $a);
-			$bytes = (($bytes + $a - 1) & -$a) + $width;
-		}
-		return [($bytes + $align - 1) & -$align, $align];
 	}
 
 	public static function slot(type_definition $type): string

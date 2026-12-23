@@ -15,6 +15,16 @@ copy and release contracts, and thread confinement continue to apply.
 
 N is an exact count of inline element slots. Positive N requires descriptor-free storage. A fresh positive-N owner has capacity N and no live values. Inline storage is part of the owner, aligned for T. It has no separate allocation and holds no pointer to itself. W limits both modes equally. Check extent, stride, alignment, rounding and temporary storage budgets before using a layout. A provider must have complete lifetime and physical evidence. Reject unsupported layouts before emission. On LP64 a descriptor-free heap owner contains a data pointer followed by two unsigned W-bit counters for live slots and capacity, occupying 16 or 24 bytes respectively with alignment eight. Width is static. The intrinsic selects physical counter access at compilation and shares element operations without requiring per-element algorithm instantiation. No per-owner layout pointer or runtime width switch is required. Existing retained sequence providers remain separate and cannot substitute for a wide owner.
 
+For a concrete inline owner, preparation and lowering use the same physical
+size and alignment evidence. Charge the actual child stride, field padding,
+live flags, counter storage and tag, including nested inline owners. Charge a
+shared variant slot once. At the current 2,048-byte local owner limit, accept
+an exact fit and diagnose an excess during preparation. Check arithmetic
+before multiplication. A generic extent whose child is still abstract is
+charged when bound. A deferred size is never an empty physical slot.
+Keep generic scratch and source admission requirements independent.
+
+
 A buffer owns a dense live prefix of contiguous, correctly aligned slots. Empty construction makes no heap allocation and does not construct T. The compiler provides the storage operations independently of imported generic publications. The name `Buffer` remains available to authored declarations. No default constructor, comparison or key operation on T is implied. Confinement propagates through the owner.
 
 Copies own independent storage for the live prefix and use each element's ordinary copy semantics. Capacity after copy is unspecified. An explicit buffer move preserves the exact capacity and initialized prefix, including an empty or short prefix in a previously grown allocation. This applies to initialization, replacement, by-value arguments and returns. Transfer heap ownership directly and relocate live inline elements into the receiving owner. Self-replacement preserves the owner. A moved-from slot is empty and safe to destroy. The ordinary [move rules](metaprogramming_contract.md#L282) govern when the source binding becomes available again.
@@ -159,6 +169,13 @@ canonical string provider. Otherwise derive the description from the stored
 fields in declaration order. The selected storage representation determines
 each offset, stride, alignment and lifetime operation. Reuse the same evidence
 when binding shared methods and when admitting buffer elements.
+
+Describe each physical position once. Its case memberships govern which
+positions are active. A local shell and a fresh range can use the same
+membership facts with different initialization and replacement obligations.
+Guarded children, tagged alternatives and nested buffer policies retain
+distinct meanings when encoded in the existing range descriptor. Never
+infer activity from payload bytes or from a child type name.
 
 Copy a live field according to its own contract. Retain shared and weak
 handles independently, preserve nullable presence, and recurse into supported

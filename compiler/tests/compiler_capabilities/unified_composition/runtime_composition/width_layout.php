@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use scpp\compiler\sequence_header;
 
-require_once __DIR__ . '/../../../../05_backend/lowering/sequence_header.php';
+require_once __DIR__ . '/../../../../types/sequence_header.php';
 
 foreach ([
 	[sequence_header::compact, 1, 1, 0, 16, 8, null, 4294967295],

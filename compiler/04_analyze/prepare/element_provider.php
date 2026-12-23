@@ -11,13 +11,9 @@ final class Element_Provider
 	/** A complete external managed slot. Payload kind never participates in layout selection. */
 	public static function managed_slot(type_definition $type): ?string
 	{
-		if (type_exception::uses_handle($type)) {
-			$slot = 'exception';
-			$layout = type_registry::NATIVE_STORAGE[$slot] ?? null;
-		} elseif ($type instanceof boxed_type_definition) {
-			$slot = $type->name;
-			$layout = type_registry::BOXED_STORAGE[$slot] ?? null;
-		} else return null;
+		$slot = Physical_Storage::managed_kind($type);
+		if ($slot === null) return null;
+		$layout = type_registry::NATIVE_STORAGE[$slot] ?? type_registry::BOXED_STORAGE[$slot] ?? null;
 		return $layout && $layout['size'] <= Generic_Capabilities::SLOT_BYTES && $layout['alignment'] <= 8
 			&& Generic_Capabilities::supports_element($type) ? $slot : null;
 	}
@@ -72,14 +68,14 @@ final class Element_Provider
 	/** Check the physical boundary after semantic eligibility, including deferred record fields. */
 	public static function require_range(type_definition $element, ast_type_reference $site): void
 	{
+		if (Generic_Policy::compact_buffers() && !self::range($element))
+			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
 		$extent = $site->next_sibling;
 		if ($extent instanceof ast_extent_literal && $extent->extent > 0) {
 			$owner = $element->buffer_type(($extent->next_sibling?->extent ?? 32) === 64, $extent->extent);
 			if ($owner->storage_bound() > Generic_Capabilities::FRAME_BYTES)
 				throw new diagnostic($site->source(), $site->byte_start(), 'Inline buffer exceeds local storage budget');
 		}
-		if (Generic_Policy::compact_buffers() && !self::range($element))
-			throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable experimental buffer layout: ' . $element->name);
 	}
 
 	/** Qualify field operations separately from the fixed-size generic scratch ABI. */
@@ -110,9 +106,7 @@ final class Element_Provider
 		if ($drop && ($drop->is_private || $drop->is_protected)) return false;
 		foreach ($type->declaration->fields as $field) {
 			$t = $field->type_def();
-			if ($t instanceof buffer_type_definition) {
-				if (!self::range($t->element_type)) return false;
-			} elseif ($t instanceof record_type_definition) {
+			if ($t instanceof record_type_definition) {
 				if (!self::composed_record($t)) return false;
 			} elseif (!self::range($t)) return false;
 		}

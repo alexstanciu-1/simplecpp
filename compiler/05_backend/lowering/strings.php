@@ -304,7 +304,7 @@ trait Lowered_String_Output
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
 		if ($expr instanceof ast_index_expression && $expr->collection_call) $expr = $expr->collection_call;
-		if ($expr instanceof ast_call_expression && $expr->runtime_binding()?->receiver_method && $expr->receiver?->type_def() instanceof buffer_type_definition && $expr->name === 'read_initialized') {
+		if ($conversion === value_conversion::identity && self::buffer_read($expr)) {
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;

@@ -82,6 +82,8 @@ require_once __DIR__ . '/types/generator.php';
 require_once __DIR__ . '/types/struct.php';
 require_once __DIR__ . '/types/exception.php';
 require_once __DIR__ . '/types/enum.php';
+require_once __DIR__ . '/types/sequence_header.php';
+require_once __DIR__ . '/types/physical_storage.php';
 require_once __DIR__ . '/types/vector.php';
 require_once __DIR__ . '/types/position_index.php';
 require_once __DIR__ . '/types/segment.php';

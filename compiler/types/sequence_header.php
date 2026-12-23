@@ -20,7 +20,7 @@ enum sequence_header
 
 	public static function owner(string $slot): self
 	{
-		return compact_buffer::wide($slot) ? self::wide : self::compact;
+		return str_starts_with($slot, 'wide_') ? self::wide : self::compact;
 	}
 
 	public function size(): int

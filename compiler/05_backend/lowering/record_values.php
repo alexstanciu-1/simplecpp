@@ -30,7 +30,7 @@ enum field_lifetime
 
 	public static function guarded(string $kind): bool
 	{
-		return !(type_registry::NATIVE_STORAGE[$kind]['inert_default'] ?? true);
+		return Physical_Storage::guard_offset($kind) !== 0;
 	}
 }
 
@@ -176,7 +176,7 @@ trait Lowered_Record_Values
 			return;
 		}
 		$layout = $this->function->layouts[$target->type];
-		if ($layout->alternatives && $layout->managed_value) {
+		if ($layout->active_cases && $layout->managed_value) {
 			$this->copy_alternative($layout, $target, $source, $move_strings, $transfer_members, $fresh);
 			return;
 		}
@@ -206,11 +206,7 @@ trait Lowered_Record_Values
 	{
 		$this->begin_flow();
 		$tag = $this->function->load($this->function->field($source, 'case_tag'));
-		$guards = [];
-		foreach ($layout->alternatives as $case => $fields) {
-			foreach ($fields as $field) $guards[$field][] = $case;
-		}
-		foreach ($guards as $field => $cases) {
+		foreach ($layout->active_cases as $field => $cases) {
 			$active = $this->label('active');
 			$done = $this->label('copied');
 			foreach ($cases as $case) {
@@ -219,13 +215,8 @@ trait Lowered_Record_Values
 				$this->function->instructions[] = $next;
 			}
 			// A local owns a complete shell. Retire a previous case when replacing it.
-			if (!$fresh && in_array($layout->fields[$field], ['shared', 'string'], true)) {
-				$this->scoped(function () use ($target, $field) {
-					$to = $this->function->field($target, $field);
-					$this->function->instructions[] = $to->type === 'shared'
-						? new lowered_owner_write($to, owner_opcode::empty, null, null, false)
-						: new lowered_string_transfer(string_transfer::move, $to, $this->string_literal_slot(''));
-				});
+			if (!$fresh && ($reset = inline_member_reset::tryFrom($layout->fields[$field])) !== null) {
+				$this->scoped(fn() => $this->reset_inline_member($target, $field, $reset));
 			}
 			$this->jump($done);
 			$this->function->instructions[] = $active;
@@ -475,5 +466,11 @@ trait Lowered_Record_Values
 		$authored = [];
 		foreach ($layout->subobject_drops as $step) if (count($step->path) === 1) $authored[$step->path[0]] = $step->record;
 		return $authored;
+	}
+
+	private function reset_inline_member(scalar_place $target, string $field, inline_member_reset $reset): void
+	{
+		$member = $this->function->field($target, $field);
+		$this->function->instructions[] = new lowered_record_reset(new lowered_cleanup_local($reset, $member));
 	}
 }

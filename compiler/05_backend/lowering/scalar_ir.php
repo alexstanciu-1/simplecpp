@@ -857,7 +857,7 @@ final class scalar_function
 				$text .= "  live $step->name drop " . $step->type_name() . " at scope exit$condition\n";
 				continue;
 			}
-			if ($step instanceof lowered_optional_record_reset) {
+			if ($step instanceof lowered_record_reset) {
 				$text .= $step->cleanup->present === null ? "  reset.member {$step->cleanup->name}\n"
 					: "  reset.optional {$step->cleanup->name} if {$step->cleanup->present->name}\n";
 				continue;
