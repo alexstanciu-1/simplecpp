@@ -112,3 +112,52 @@ source or architectural decision separately and continue other work.
   checks cover reentrant replacement counts, key order, duplicate group names,
   empty matches, invalid patterns, snapshot retention and offsets. These
   observations concern typed outputs. Boxed outputs need a separate provider.
+
+## Integrated checkpoint at b60710cce
+
+The observations above are chronological. The later checks supersede the
+initial limitations on packs, nullable references, process fragments, named
+regex captures and boxed output. Production still selects native collections.
+
+* The process profile now projects the read-only parameters field through
+  the installed list contract (`8b5586bfe`). [Process tests](../../../compiler/tests/compiler_capabilities/standard_collections/processes.py)
+  cover retention after close, long parameter storage and denial of direct
+  writes. Boxed CLI, JSON, regex, query and diagnostic output reuse checked
+  boundary projections. Curl, MySQLi and GTK profiles have separate pins.
+  MySQLi checks cover compilation, linking and offline behavior. The GTK
+  tests run headless. Neither establishes a live service or desktop session.
+* Twelve partial module combinations passed with 48 incremental checks.
+  The [callback matrix](../../../compiler/tests/compiler_capabilities/standard_collections/regex_callbacks.py)
+  passed 43 cases on both native consumers and four installed pairings.
+  Rewrites, typed and boxed match delivery, callback state and exception
+  handling are distinct from checking that an entry point links.
+* The published collection identity now carries the existing permissions for
+  nullable borrows, callback and interface parameters and returns. The change
+  preserves ordinary record restrictions. The [nullable place replay](../../../compiler/tests/compiler_capabilities/standard_collections/nullable_places.py)
+  ran 37 modes including key and RHS effects. The [worker and suspension
+  checkpoint](collections_g4b_boundaries.md) records the frame and segment
+  restrictions. High-bit unsigned words retain all bits in keys, values and
+  traversal. This does not enable unsigned arithmetic.
+* An observer test reproduced a 128-byte leak in an LLVM scalar-returning
+  function that temporarily owned a shared record. The cleanup planner now
+  releases outermost guards on return or escape and retains local handler
+  prefixes. Both emitters passed the strict sanitizer success path. The
+  exception tests on dev002 use the documented libc++abi allocator mismatch
+  workaround only on processes that need it.
+* [Static collection properties](../../../compiler/tests/compiler_capabilities/standard_collections/static_collections.py)
+  use the prepared literal operations and compact field layouts. Four SDK
+  pairings passed cross-unit reads, writes, nested snapshots, teardown and
+  sanitized execution. Changing the constant, removing the populated
+  initializer and restoring it produced the same emitted files and runtime
+  results as clean builds. No-op rebuilds skipped linking.
+* [Fixture emission](../../../compiler/tests/compiler_capabilities/standard_collections/fixture_emission.py)
+  passed 57 of 78 projects in all six configurations. All 78 emitted under
+  both native consumers. The other 21 require Element evidence for records
+  with authored destruction or their enclosing values. Moving such a value
+  cannot introduce extra observable destructor calls. Keep the relocation
+  requirement intact until that proof exists.
+* Executing the duplicate-key modes of hash_nested_fields exposed a
+  discrepancy hidden by emission and the success path. Native typed literals
+  evaluate their inputs, then reject duplicate keys. The installed surface
+  test expects replacement. Track this separately from ordinary indexed
+  writes, which must continue to replace.
