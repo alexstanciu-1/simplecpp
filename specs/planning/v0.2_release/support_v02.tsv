@@ -1,22 +1,22 @@
-id	flavor	profile	operation	requires	scope	expected	contract	witness
-G01	php	core	record binding with one or more ordered parameters	distinct binders and matching arguments	supported	run	type_use_modifiers.md	arity
-G02	php	core	repeated binder or incorrect record arity	declaration and type resolution	restricted	diagnostic	type_use_modifiers.md	arity
-G03	php	wide	generic calls, methods, inference, permutations and destinations	declared capabilities	supported	run	metaprogramming_contract.md	composition
-G04	php	wide	invalid generic calls	violated promises	restricted	diagnostic	metaprogramming_contract.md	composition
-G05	php	core	independent shared export	Element or Integer and published ABI	supported	run	authored_libraries.md	library
-G06	php	core	export requiring consumer monomorphization	source body	deferred	outside	authored_libraries.md	-
-E01	php	core	copy, range storage, list and map delivery	Element and published representation	supported	run	metaprogramming_contract.md	element
-E02	php	core	unique owner as Element	missing copy	restricted	diagnostic	metaprogramming_contract.md	element
-E03	php	core	module-only types without imports	numeric or json binding	unpublished	diagnostic	runtime_api_summary.md	element
-E04	php	core	oversized inline buffer	physical owner bound	restricted	diagnostic	buffer_storage.md	element
-E05	php	core	nested record and collection traversal	Element, HashKey for keys and access grants	supported	run	authored_libraries.md	element
-E06	php	wide	managed argument forwarding and temporary lifetime	Element and legal delivery	supported	run	metaprogramming_contract.md	physical
-H01	php	wide	operators, conversion and checked failures	published operand and context	supported	run	expression_evaluation.md	horizontal
-H02	php	wide	calls, aliases, assignment and lifetime	legal access and transfer	supported	run	metaprogramming_contract.md	horizontal
-H03	php	wide	selection, traversal, transfer and suspension	admitted control context	supported	run	collection_traversal.md	horizontal
-H04	php	wide	declarations, binding and invalid carrier contexts	source restrictions	restricted	diagnostic	type_use_modifiers.md	horizontal
-H05	cpp	wide	existing C++ syntax application subset	published fixtures	supported	run	compiler_frontends.md	differential
-H06	js	wide	existing JavaScript syntax application subset	published fixtures	supported	run	compiler_frontends.md	differential
-H07	python	wide	existing Python syntax application subset	published fixtures	supported	run	compiler_frontends.md	differential
-P01	php	wide	module integration	imported module plus dependencies	supported	run	runtime_api_summary.md	differential
-P02	php	wide	forced generic specialization	development policy	experimental	outside	metaprogramming_contract.md	-
+id	flavor	profile	targets	operation	requires	scope	expected	contract	witness
+G01	php	core	llvm,cpp	record binding with one or more ordered parameters	distinct binders and matching arguments	supported	run	type_use_modifiers.md	arity
+G02	php	core	llvm,cpp	repeated binder or incorrect record arity	declaration and type resolution	restricted	diagnostic	type_use_modifiers.md	arity
+G03	php	wide	llvm,cpp	generic calls, methods, inference, permutations and destinations	declared capabilities	supported	run	metaprogramming_contract.md	composition
+G04	php	wide	llvm,cpp	invalid generic calls	violated promises	restricted	diagnostic	metaprogramming_contract.md	composition
+G05	php	core	llvm,cpp	independent shared export	Element or Integer and published ABI	supported	run	authored_libraries.md	library
+G06	php	core	llvm,cpp	export requiring consumer monomorphization	source body	deferred	outside	authored_libraries.md	-
+E01	php	core	llvm,cpp	copy, range storage, list and map delivery	Element and published representation	supported	run	metaprogramming_contract.md	element
+E02	php	core	llvm,cpp	unique owner as Element	missing copy	restricted	diagnostic	metaprogramming_contract.md	element
+E03	php	core	llvm,cpp	module-only types without imports	numeric or json binding	unpublished	diagnostic	runtime_api_summary.md	element
+E04	php	core	llvm,cpp	oversized inline buffer	physical owner bound	restricted	diagnostic	buffer_storage.md	element
+E05	php	core	llvm,cpp	nested record and collection traversal	Element, HashKey for keys and access grants	supported	run	authored_libraries.md	element
+E06	php	core	llvm,cpp	managed argument forwarding and temporary lifetime	Element and legal delivery	supported	run	metaprogramming_contract.md	physical
+H01	php	wide	llvm,cpp	operators, conversion and checked failures	published operand and context	supported	run	expression_evaluation.md	horizontal
+H02	php	wide	llvm,cpp	calls, aliases, assignment and lifetime	legal access and transfer	supported	run	metaprogramming_contract.md	horizontal
+H03	php	wide	llvm,cpp	selection, traversal, transfer and suspension	admitted control context	supported	run	collection_traversal.md	horizontal
+H04	php	wide	llvm,cpp	declarations, binding and invalid carrier contexts	source restrictions	restricted	diagnostic	type_use_modifiers.md	horizontal
+H05	cpp	wide	llvm,cpp	existing C++ syntax application subset	published fixtures	supported	run	compiler_frontends.md	composition
+H06	js	wide	llvm,cpp	existing JavaScript syntax application subset	published fixtures	supported	run	compiler_frontends.md	composition
+H07	python	wide	llvm,cpp	existing Python syntax application subset	published fixtures	supported	run	compiler_frontends.md	composition
+P01	php	wide	llvm,cpp	module integration	imported module plus dependencies	supported	run	runtime_api_summary.md	differential
+P02	php	wide	llvm,cpp	forced generic specialization	development policy	experimental	outside	metaprogramming_contract.md	-

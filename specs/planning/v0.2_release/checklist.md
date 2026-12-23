@@ -28,11 +28,11 @@ Use this file as the release index. Link detailed investigations and measurement
 
 ## Migration checkpoints
 
-[R02 verification](r02_results.md) covers the standard SDK candidate on dev002. Repeat the packaging checks on a clean host for R04.
+[R02 verification](r02_results.md) covers the standard SDK candidate on dev002. Repeat clean-host discovery in R05 and packaging checks in R08.
 
 Use one unchanged source corpus and ordinary Clang throughout. Attach the commit, rollback point, SDK identity where applicable, actual backend and test report to each row.
 
-- [ ] Agree on the [versioned support matrix](README.md#scope-and-compatibility) before R03. Assign supported, restricted, unpublished, experimental or deferred status by operation and profile.
+- [x] Establish the [versioned support matrix](support_v02.tsv) by operation, profile, flavor and target. Review changes to scope and freeze at Beta.
 - [x] [Capture the pre-switch reference](release_baseline.md#r01-and-r02-probes) with explicit C++ emission, unchanged queue inputs, expected failures and separately packaged library clients.
 - [x] Audit R01 and R02 together. Exercise installed builds outside the checkout, no-flag selection and cross-backend output protection.
 - [ ] Verify actual relocation on a clean host, flag-free discovery and recovery using isolated backend directories within one cache root.
@@ -59,7 +59,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 |---|---|---|
 | R01 Runtime | Opt-in SDK qualified | Default authored collections, supported profiles, retained frontend distribution, fresh SDK pins, native boundaries and retirement inventory verified |
 | R02 LLVM | Installed profile qualified | Ordinary CLI, SDK, library, retained and incremental builds select LLVM. Supported exports work without full C++ application emission. No silent fallback |
-| R03 Composition | K and T matrices | Published combinations, nested records and collections, managed values and forwarding checked against independent expectations. Unexpected fallbacks resolved |
+| R03 Composition | [Installed composition replay](r03_results.md) | Review the local collection specialization inventory separately from the shared provider. Requalify the matrix at Beta. |
 | R04 Reliability | 42 wide failures after retries | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
 | R05 Developer workflow | Internal CLI | Clean user can discover, check, build, run, test and rebuild a project outside the source tree |
 | R06 Applications | Queue and fixtures | Portfolio executes from the installed distribution with independent expected output and documented service prerequisites |

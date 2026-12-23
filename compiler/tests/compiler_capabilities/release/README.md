@@ -1,0 +1,44 @@
+# v0.2 composition qualification
+
+The [scope table](../../../../specs/planning/v0.2_release/support_v02.tsv) identifies the witness for each release claim. Run on demand on dev002, from the checkout root with the indicated standard SDK built. Use a fresh absolute scratch directory outside the checkout for each run. Keep Python assertions enabled. Use the same compiler revision for both profiles.
+
+## Core
+
+```sh
+tests=compiler/tests/compiler_capabilities
+python3 -B "$tests/release/arity.py"
+python3 -B "$tests/release/physical.py" "$WORK" --sanitize
+mkdir "$WORK/element"
+ln -s "$PWD/build/clang/standard-sdk" "$WORK/element/llvm-release"
+python3 -B "$tests/element_eligibility/run.py" "$WORK/element" --reuse --provider llvm --sanitize
+```
+
+On dev002 the checked exception can hit the host libc++abi exception allocation mismatch. Only for that case, pass `--libcxxabi-workaround` to physical.py to permit the same trace-checked retry as the installed fixture suite.
+
+## Both profiles
+
+Run the four Element probes with a separate WORK per profile. Set WIDE to `--wide` only for the all-module checkout. This imports numeric and JSON. These are preparation and emission probes. The grouped clients above check execution and the physical budget.
+
+```sh
+for modes in "" "--access" "--composition" "--composition --access"; do
+    php compiler/tests/compiler_capabilities/element_eligibility/matrix.php \
+        "$PWD/build/clang/standard-sdk" "$WORK/el${modes// /_}" $modes ${WIDE:-}
+done
+ctest --preset default -j24
+```
+
+## All modules
+
+```sh
+tests=compiler/tests/compiler_capabilities
+python3 -B "$tests/release/composition.py" "$WORK/integrated" --jobs 12
+python3 -B "$tests/release/horizontal.py" "$WORK/horizontal"
+python3 -B "$tests/standard_collections/r01_matrix.py" "$WORK" --independent
+for backend in cpp llvm; do
+    for extra in "" --methods --slots; do
+        php "$tests/unified_composition/edits.php" "$WORK/edit-$backend$extra" "$backend" visible "$extra"
+    done
+done
+```
+
+Composition reuses the multi-file syntax fixture and verifies each generic case independently before running grouped programs. Inspect `probes/*/results.csv`, `local-routes.txt`, `physical-hooks.json` and `native/outcomes.json` separately. The route fingerprint guards against a silent change of which local algorithms specialize, even at constant totals. Compare inventories before updating it. A route change does not change the source oracle. Generated programs stay in scratch storage.
