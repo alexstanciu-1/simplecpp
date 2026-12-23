@@ -428,7 +428,8 @@ trait Scalar_Llvm_Function
 			$cleanup = $step instanceof lowered_optional_record_reset ? $step->cleanup : $step;
 			if ($cleanup instanceof lowered_cleanup_local && $cleanup->destructor === inline_member_reset::slot) {
 				$this->field_adapter($cleanup->receiver->type, 'drop');
-			} elseif ($cleanup instanceof lowered_cleanup_local && $cleanup->destructor instanceof inline_member_reset) {
+			} elseif ($cleanup instanceof lowered_cleanup_local && $cleanup->destructor instanceof inline_member_reset
+				&& $cleanup->destructor !== inline_member_reset::buffer) {
 				$helper = "scpp_member_reset_{$cleanup->destructor->value}";
 				$this->scalar_helpers[$helper] = "declare void @$helper(ptr) nounwind\n";
 			}

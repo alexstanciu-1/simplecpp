@@ -390,8 +390,8 @@ trait Lowered_Record_Values
 	/** Clear each native resource at its lexical position, before earlier siblings drop. */
 	private function arm_inline_member_reset(scalar_place $slot, string $field): void
 	{
-		$kind = $this->function->layouts[$slot->type]->fields[$field];
-		if (($reset = inline_member_reset::for_storage($kind)) === null) return;
+		$layout = $this->function->layouts[$slot->type];
+		if (($reset = inline_member_reset::for_storage($layout->fields[$field], $layout->sequence_elements[$field] ?? null)) === null) return;
 		$this->function->instructions[] = new lowered_cleanup_local($reset, $this->function->field($slot, $field));
 		++$this->next_guard;
 	}

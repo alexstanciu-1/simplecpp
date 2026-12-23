@@ -239,9 +239,11 @@ enum inline_member_reset: string
 	case shared = 'shared';
 	case weak = 'weak';
 	case slot = 'slot';
+	case buffer = 'buffer';
 
-	public static function for_storage(string $kind): ?self
+	public static function for_storage(string $kind, string|compact_buffer|null $element): ?self
 	{
+		if ($element instanceof compact_buffer) return self::buffer;
 		return field_lifetime::guarded($kind) ? self::slot : self::tryFrom($kind);
 	}
 }

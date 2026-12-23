@@ -844,7 +844,7 @@ final class Lowered_Declarations
 		if ($drops && !$owned_subobjects && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
 		$completed = $drops && (!$owned_subobjects || $inline_subobjects) ? self::subobject_cleanup($fields, $layouts, $drops) : [];
 		$ordered_inline_cleanup = $completed === null;
-		if ($ordered_inline_cleanup && (!$inline_subobjects || !self::supports_ordered_inline_cleanup($fields, $layouts))) Scalar_Lowering::unsupported($record);
+		if ($ordered_inline_cleanup && (!$inline_subobjects || !self::supports_ordered_inline_cleanup($fields, $elements, $layouts))) Scalar_Lowering::unsupported($record);
 		foreach ($owned_subobjects as $flag) $fields[$flag] = 'i64';
 		if ($record->is_restricted_union) {
 			$bytes = 0;
@@ -949,13 +949,19 @@ final class Lowered_Declarations
 		return $completed;
 	}
 
-	/** @param array<string,string> $fields @param array<string,lowered_layout> $layouts */
-	private static function supports_ordered_inline_cleanup(array $fields, array $layouts): bool
+	/** Each managed field must have a reset that leaves its storage guard safe.
+	 * @param array<string,string> $fields
+	 * @param array<string,string|compact_buffer> $elements
+	 * @param array<string,lowered_layout> $layouts
+	 */
+	private static function supports_ordered_inline_cleanup(array $fields, array $elements, array $layouts): bool
 	{
-		foreach ($fields as $kind) {
-			if (inline_member_reset::for_storage($kind) !== null || self::plain_subobject_storage($kind, $layouts)) continue;
-			if (!($layouts[$kind]->managed_value ?? false) || $layouts[$kind]->optional_payload !== null
-				|| !self::supports_ordered_inline_cleanup($layouts[$kind]->fields, $layouts)) return false;
+		foreach ($fields as $field => $kind) {
+			if (inline_member_reset::for_storage($kind, $elements[$field] ?? null) !== null
+				|| self::plain_subobject_storage($kind, $layouts)) continue;
+			$nested = $layouts[$kind] ?? null;
+			if (!$nested?->managed_value || $nested->optional_payload !== null
+				|| !self::supports_ordered_inline_cleanup($nested->fields, $nested->sequence_elements, $layouts)) return false;
 		}
 		return true;
 	}

@@ -25,7 +25,7 @@ trait Llvm_Cleanup
 	/** Destroy live storage that has no presence condition. */
 	private function drop_local(lowered_cleanup_local $local): string
 	{
-		if ($local->destructor === builtin_drop::sequence && $local->receiver->buffer !== null) {
+		if (($local->destructor === builtin_drop::sequence || $local->destructor === inline_member_reset::buffer) && $local->receiver->buffer !== null) {
 			if ($local->receiver->inline_slots) return '  call ' . $this->unit->inline_drop($local->receiver->buffer, "%$local->name") . "\n";
 			$kind = compact_buffer::child($local->receiver->buffer);
 			$args = "ptr @g_buffer_$kind, ptr %$local->name";
