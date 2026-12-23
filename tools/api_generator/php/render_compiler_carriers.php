@@ -67,7 +67,6 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
         $storable = $nullable && $carrier['lifecycle'] === 'owned_copy_move_resets_source_to_default';
         if ($nullable && isset($collections[$carrier['payload']])) {
             requireThat($storable && $carrier['payload_access'] === 'value' && $valuePresence === 'has_value'
-                && $carrier['extraction'] === 'implicit_checked_one_layer_value_copy'
                 && count($carrier['states']) === 2 && array_key_exists('empty', $carrier['states'])
                 && !$sentinelCases && !$hasTrueState && $export['symbol'] === 'scpp::' . $carrier['name'],
                 'Unsupported published optional collection contract');
@@ -75,7 +74,8 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
             $collectionHeaders[$storage] = $carrier['header'] ?? providerHeader($runtime['submodules'], $export['provider']);
             $field = var_export($carrier['instance_field'], true);
             $same = var_export($carrier['homogeneous_coalescing'] ?? false, true);
-            $cases['nullable'][] = "\t\t\t" . $payload['class'] . "::instance() => published_collection_optional::of(\$element, '$storage', $field, $same),";
+            $implicit = var_export($carrier['extraction'] === 'implicit_checked_one_layer_value_copy', true);
+            $cases['nullable'][] = "\t\t\t" . $payload['class'] . "::instance() => published_collection_optional::of(\$element, '$storage', $field, $same, $implicit),";
             continue;
         }
         $code .= strtr(readFile(__DIR__ . '/../templates/carriers/carrier_type.php.tpl'), [

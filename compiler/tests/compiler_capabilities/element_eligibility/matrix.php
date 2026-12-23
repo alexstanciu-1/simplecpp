@@ -25,6 +25,14 @@ $cases = explode(' ', 'int int8 int16 int32 byte uint16 uint32 uint64 float bool
 	. '?int ?float ?bool ?string ?int8 ?int16 ?uint32 ?S vector<int> vector<string> hash<int,string> hash<string,string> '
 	. 'text_builder string_parts_builder Exception ?Exception json_document json_pull_reader function<int()> '
 	. 'unique<S> Drop Outer ?Drop mixed dynamic ?E R ?R buffer<int> buffer<string,2,64> buffer<R> buffer<?R> buffer<buffer<int>>');
+if (in_array('--composition', $argv, true)) {
+	$types .= 'struct Document {public text_builder $text;} struct Renamed {public text_builder $other;} '
+		. 'struct Parts {public string_parts_builder $items;} struct Nest {public int $id;public Document $doc;} '
+		. 'enum Reading {case Idle;case Sample(int);} ';
+	$cases = explode(' ', 'S R C value<C> shared<S> weak<S> ?int ?string ?R E Drop buffer<int> float bool text_builder string_parts_builder mixed dynamic '
+		. 'Reading Document Exception ?Exception vector<int> hash<int,string> function<int()> unique<S> ?E '
+		. 'Renamed Parts Nest vector<vector<Document>> vector<hash<Document,string>> hash<vector<Document>,string>');
+}
 $operations = [
 	'copy'=>'function copyIt<T>(T $x):T{return $x;} function f(@T $x):@T{return copyIt($x);}',
 	'buffer'=>'function f(@T $x):@T{$b buffer<@T>; $b->grow_to(1);$b->construct_next($x);return $b->read_initialized(0);}',
@@ -41,14 +49,11 @@ if (in_array('--access', $argv, true)) {
 }
 $unpublished = explode(' ', 'int8 int16 int32 uint16 uint32 uint64 ?int8 ?int16 ?uint32 json_document json_pull_reader');
 $denied = ['unique<S>'];
-$single = ['Exception', '?Exception'];
 $unexpected = [];
 foreach ($cases as $type) {
 	foreach ($operations as $name => $body) {
 		file_put_contents("$project/main.phs", $types . str_replace('@T', $type, $body) . ' return 0;');
-		$expected = !in_array($type, $unpublished, true) && !in_array($type, $denied, true)
-			&& ($name === 'copy' || !in_array($type, $single, true))
-			&& !($name === 'buffer' && $type === 'function<int()>');
+		$expected = !in_array($type, $unpublished, true) && !in_array($type, $denied, true);
 		$stage = 'prepare';
 		try {
 			$session = $build->session($project, "$root/tmp");

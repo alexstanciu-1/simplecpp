@@ -302,7 +302,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $metadata = compilerProviderMetadata($metadata, $providers);
     $types = registry($metadata, $facts);
     $compiler = at($metadata, 'compiler');
-    fields($compiler, ['capability_flags', 'positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'from_string', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
+    fields($compiler, ['capability_flags', 'positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'optional_collection_abi', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'from_string', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
     $phpAdmission = object($compiler->php_builtin_admission ?? new \stdClass());
     if (isset($metadata->string->functions, $compiler->php_kind_predicates)) {
         foreach ($phpAdmission as $name => $_) {
@@ -629,6 +629,22 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     [$vectorCode, $vectorCases, $vectorFamily, $applicationVectors, $fillFactories] = compilerVectorTypes($metadata, $runtime, $definitions);
     $files['types/vectors.php'] = $vectorCode;
     [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes, $collectionHeaders] = compilerCarrierTypes($runtime, $definitions, $metadata->carriers->payload_writes ?? null);
+    // Bind only helpers supplied by this publication. A reduced SDK may omit the entire family.
+    $precompiled = [];
+    $tableValue = null;
+    if (isset($compiler->optional_collection_abi)) {
+        $abi = $compiler->optional_collection_abi;
+        fields($abi, ['table_value', 'precompiled']);
+        $tablePayload = at($abi, 'table_value');
+        requireThat(is_string($tablePayload), 'Expected optional table payload');
+        $provided = names(at($abi, 'precompiled'));
+        foreach ($runtime['carriers'] ?? [] as $carrier) {
+            $storage = $carrier['name'];
+            if (!isset($collectionHeaders[$storage])) continue;
+            if ($carrier['payload'] === $tablePayload) $tableValue = $storage;
+            if (in_array($carrier['payload'], $provided, true)) $precompiled[$storage] = true;
+        }
+    }
     $files['types/carriers.php'] = $carrierCode . compilerPeerEquality($metadata->carriers ?? null, $promotions, $binary);
     $literalCases = array_merge($literalCases, $carrierLiterals);
     $genericCases = [];
@@ -985,6 +1001,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
     }
     $files['types/registry.php'] = strtr(readFile(__DIR__ . '/../templates/core/type_registry.php.tpl'), [
+        '@precompiled_optionals@' => var_export($precompiled, true),
+        '@optional_table_value@' => var_export($tableValue, true),
         '@collection_headers@' => var_export($collectionHeaders, true),
         '@integer_common_max@' => (string)$commonMax,
         '@integer_compounds@' => var_export($integerCompounds, true),

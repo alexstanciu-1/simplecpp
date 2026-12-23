@@ -60,6 +60,12 @@ def retirement_edits(client):
             SDK['execute'](out / 'bin/program', drop + '|' + drop * 2)
         _, report, _ = client.build('edit', source, helpers=helpers)
         assert not report['rebuilt'] and not report['native'].get('linked'), report
+    (client.app / 'entry.phs').unlink()
+    standalone = 'echo "removed"; return 0;'
+    for label in ('edit', 'clean-removed'):
+        client.check(label, standalone, 'removed')
+    out, _, _ = client.build('edit', source, helpers=helpers)
+    SDK['execute'](out / 'bin/program', '|')
     print(client.name, 'cross-unit retirement edits passed', flush=True)
 
 
@@ -76,9 +82,14 @@ def exercise(client, groups, symbols, sanitized):
             client.build('nominal', 'enum Left:int {case Z=0;} enum Right:int {case Z=0;} '
                          '$v buffer<?Left>; $r ?Right=Right::Z; $v->construct_next($r);',
                          error='construct_next requires')
-        if group == 'exceptions':
+        counts = {'documents': 5, 'exceptions': 3, 'callable': 1, 'enums': 1}
+        if group in counts:
             text = '\n'.join(file.read_text() for file in (out / 'gen').rglob('*')
                              if file.suffix in ('.cpp', '.ll'))
+            names = re.findall(r'^(?:define void @|extern "C" .*?void )(scpp_g_\w+)\([^;\n]*\{', text, re.M)
+            assert len(set(names)) == len(names) == counts[group], (group, names)
+            assert 'fn_Q_0__internal_7_generic_internal_' not in text, group
+        if group == 'exceptions':
             calls = re.findall(r'^[ \t]*(?:(?:invoke|call) void @)?scpp_g_first\(', text, re.M)
             assert len(calls) == 3, calls
             client.build('budget', '$b buffer<?Exception,128>;', error='exceeds local storage budget')

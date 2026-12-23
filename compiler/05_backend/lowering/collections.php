@@ -708,7 +708,8 @@ trait Lowered_Collections
 			$this->sequence_op(sequence_action::select, $type, $table, $slot, $key);
 			return $slot;
 		}
-		$element = lowered_hash_storage::from($table->type)->entry_lifetime()->value;
+		$storage = lowered_hash_storage::from($table->type);
+		$element = $storage->native_optional_value() ?? $storage->entry_lifetime()->value;
 		$slot = $this->function->temporary_place($element);
 		$this->function->instructions[] = new lowered_hash_slot($table, $key, $slot);
 		return $slot;

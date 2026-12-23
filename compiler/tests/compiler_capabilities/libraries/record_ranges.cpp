@@ -239,7 +239,36 @@ static void check_alternatives() {
     tracked::budget = -1;
 }
 
+static void check_guarded() {
+    struct slot { alignas(tracked) unsigned char storage[sizeof(tracked)]; unsigned char live; };
+    static constexpr record_field field{0, &buffer_owner<tracked>::layout, 0, offsetof(slot, live)};
+    const buffer_record_layout layout{
+        {sizeof(slot), alignof(slot), buffer_record_layout::copy, buffer_record_layout::move,
+         buffer_record_layout::destroy, buffer_record_layout::shift, buffer_record_layout::release}, &field, nullptr, 1
+    };
+    slot rows[3]{}, copied[3]{}, moved[3]{};
+    for (auto i : {0, 2}) {
+        ::new (rows[i].storage) tracked(i);
+        rows[i].live = 1;
+    }
+    const auto* l = &layout.range;
+    auto bytes = [](slot* p) { return reinterpret_cast<unsigned char*>(p); };
+    tracked::budget = 1;
+    try { l->copy(l, bytes(copied), bytes(rows), 3); assert(false); }
+    catch (int error) { assert(error == 17); }
+    assert(tracked::live == 2 && !copied[0].live);
+    tracked::budget = -1;
+    l->copy(l, bytes(copied), bytes(rows), 3);
+    l->move(l, bytes(moved), bytes(copied), 3);
+    l->discard(bytes(copied), 3);
+    assert(tracked::live == 4 && !moved[1].live);
+    l->destroy(l, bytes(moved), 3);
+    l->destroy(l, bytes(rows), 3);
+}
+
 int main() {
+    check_guarded();
+    assert(!tracked::live);
     check_alternatives();
     assert(!tracked::live);
     check_mixed(true);

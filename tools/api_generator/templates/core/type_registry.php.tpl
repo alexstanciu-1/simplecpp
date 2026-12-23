@@ -28,6 +28,8 @@ final class type_registry
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
 	public const array STRING_PROVIDER = @string_provider@;
 	public const array BOXED_STORAGE = @boxed_storage@;
+	public const array PRECOMPILED_OPTIONALS = @precompiled_optionals@;
+	public const ?string OPTIONAL_TABLE_VALUE = @optional_table_value@;
 	public const array OPTIONAL_COLLECTION_HEADERS = @collection_headers@;
 	public const array NATIVE_STORAGE = @native_storage@;
 	public const array BUILDER_HEADERS = @builder_headers@;

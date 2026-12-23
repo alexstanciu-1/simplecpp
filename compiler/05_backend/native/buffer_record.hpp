@@ -53,7 +53,8 @@ struct record_field {
         if (counter_bits == 32) move_owner<uint32_t>(dst, src);
         else if (counter_bits == 64) move_owner<uint64_t>(dst, src);
         else buffer_relocate(*child, dst, src, 1);
-        if (guarded()) { dst[extent] = 1; src[extent] = 0; }
+        // Relocation leaves a live source shell until its caller discards the range.
+        if (guarded()) dst[extent] = 1;
     }
     void drop(unsigned char* p, bool retire, bool assigning) const noexcept {
         if (guarded()) {

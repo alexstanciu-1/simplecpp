@@ -34,7 +34,7 @@ trait Lowered_Native_Values
 
 	public static function optional_text_vector(type_definition $type): bool
 	{
-		return self::nullable_native_vector($type) && $type->payload_type->element_type === type_string::instance();
+		return self::nullable_native_vector($type) && vector_storage_kind::of($type->payload_type) === vector_storage_kind::strings;
 	}
 
 	/** Published aggregates with typed text collection slots used across ordinary calls. */

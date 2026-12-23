@@ -6,10 +6,37 @@ struct Document {
 struct Renamed { public text_builder $other; }
 struct Envelope { public int $id; public Document $doc; }
 function duplicate<T>(T $x):T { return $x; }
+function store<T>(buffer<T> &$slot,T $x):void {
+    $slot->grow_to(1);
+    $slot->construct_next($x);
+    $slot->grow_to(8);
+}
+function pairStore<A,B>(buffer<A> &$a,buffer<B> &$b,A $x,B $y):void {
+    store<B>($b,$y);
+    store<A>($a,$x);
+}
+function rotate<A,B,C>(buffer<A> &$a,buffer<B> &$b,buffer<C> &$c,A $x,B $y,C $z):void {
+    pairStore<C,A>($c,$a,$z,$x);
+    store<B>($b,$y);
+}
+data struct Slots<A,B> {
+    public buffer<A> $left;
+    public buffer<B> $right;
+    public function send<C>(buffer<C> &$other,A $x,B $y,C $z):void {
+        rotate<B,C,A>($this->right,$other,$this->left,$y,$z,$x);
+    }
+}
 $a Document;
 $a->add("a long managed value with a heap allocation");
 $r Renamed;
 $r->other=$a->text;
+$slots Slots<Document,Renamed>;
+$thirdSlot buffer<int>;
+$slots->send<int>($thirdSlot,$a,$r,42);
+$sent=$slots->left->read_initialized(0);
+$other=$slots->right->read_initialized(0);
+if ($thirdSlot->read_initialized(0)!==42 || string_parts_builder_count($sent->parts)!==1) {return 8;}
+if (text_builder_to_string($other->other)!==text_builder_to_string($a->text)) {return 9;}
 $alt buffer<Renamed,2>;
 $alt->construct_next($r);
 $alt->grow_to(8);

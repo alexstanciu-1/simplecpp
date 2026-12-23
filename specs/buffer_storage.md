@@ -167,7 +167,8 @@ counter width. Inline elements belong to their destination after movement.
 A published native field uses the same range evidence as a standalone
 element. A reserved field carries its existing live flag through composition.
 Only acquire an active child and publish its destination flag after success.
-Relocation transfers that state and vacates the old slot. An inactive field
+Relocation transfers that state. Keep a live moved-from shell until the
+range owner discards it, then vacate the old slot. An inactive field
 requires no default construction or destruction. Preserve the provider's
 aliasing and confinement requirements through every enclosing record.
 Never copy padding as a managed value. Roll back only completed acquisitions

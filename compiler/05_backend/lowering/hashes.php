@@ -174,9 +174,7 @@ enum lowered_hash_storage: string
 	/** A native optional value can use the table's ordinary typed copy, move and destruction. */
 	public function native_optional_value(): ?string
 	{
-		if ($this->native_optional_key() === null) return null;
-		$payload = type_registry::specialize('vector', type_registry::integer());
-		return type_registry::specialize('nullable', $payload)->storage;
+		return $this->native_optional_key() === null ? null : type_registry::OPTIONAL_TABLE_VALUE;
 	}
 
 	public function native_optional_key(): ?lowered_nullable_hash_key
@@ -663,7 +661,7 @@ trait Lowered_Hashes
 		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;
 		if ($type instanceof hash_type_definition && $type instanceof application_collection_type
 			&& self::nullable_native_vector($type->value_type) && $type->value_type->supports_collection_copy()
-			&& $type->value_type->payload_type->element_type === type_registry::integer()) {
+			&& $type->value_type->storage === type_registry::OPTIONAL_TABLE_VALUE) {
 			$key = lowered_nullable_hash_key::for_type($type->key_type);
 			if ($key === lowered_nullable_hash_key::text) return lowered_hash_storage::string_optional_vector->value;
 			if (Lowered_Declarations::word_hash_key($type->key_type)) return lowered_hash_storage::integer_optional_vector->value;

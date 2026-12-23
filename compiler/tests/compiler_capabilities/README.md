@@ -2,6 +2,16 @@
 
 Doc Status: supporting
 
+[Type-family composition](element_eligibility/run.py) runs on demand on dev002 with
+`python3 -B compiler/tests/compiler_capabilities/element_eligibility/run.py WORK --sanitize`
+using a fresh directory. It publishes both SDKs and cross-checks both clients.
+Run `php compiler/tests/compiler_capabilities/element_eligibility/matrix.php SDK_ROOT FRESH_DIR --composition`
+with an installed SDK root containing `current`. Add `--access` for traversal.
+Omit `--composition` for the wider publication matrix. Keep generated probes outside Git.
+Run `bash compiler/tests/compiler_capabilities/element_eligibility/providers.sh FRESH_DIR`
+for the checkout's native module profiles and `bash compiler/tests/compiler_capabilities/libraries/nesting.sh`
+for failing acquisitions and recursive storage. Build the enabled module archives first.
+
 [Shared generics](shared_generics/run.sh) runs on demand with `bash compiler/tests/compiler_capabilities/shared_generics/run.sh` from the repository root. Set `OPT=-O2` for the optimized sanitizer run. Use Linux Clang, libc++ and the built runtime and LLVM support archives. The driver compares specialization and descriptor sharing, checks implementation counts and incremental publication, and injects copy failures through an over-aligned composed descriptor.
 
 [Generic capabilities](generic_capabilities/run.sh) runs with `bash compiler/tests/compiler_capabilities/generic_capabilities/run.sh` from the root with numeric and JSON published and Linux Clang, libc++ and both support archives available. Set `OPT=-O2` for the optimized sanitizer run. It includes the Element matrix, replacement evidence, incremental edits and grouped native execution. For the expanded provider publication, run `php compiler/tests/compiler_capabilities/generic_capabilities/providers.php "$(mktemp -d)"` to check by-value forwarding through both emitters.

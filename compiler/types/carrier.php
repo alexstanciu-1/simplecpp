@@ -488,10 +488,17 @@ final class published_collection_optional extends application_optional_type
 	use collection_specializations;
 	use concrete_value_storage;
 
+	/** CONSTRUCTOR */
 	protected function __construct(type_definition $payload, public private(set) string $storage,
-		private bool $field, private bool $homogeneous)
+		private bool $field, private bool $homogeneous, private bool $implicit)
 	{
 		parent::__construct($payload);
+	}
+
+	/** METHODS */
+	public function implicit_extraction(): bool
+	{
+		return $this->implicit;
 	}
 
 	public function dispatch_label_type(): type_definition
@@ -525,16 +532,18 @@ final class published_collection_optional extends application_optional_type
 		return 'scpp::' . $this->storage;
 	}
 
-	public function cpp_headers(): array /** list<string> */
+	/** @return list<string> */
+	public function cpp_headers(): array
 	{
 		return [type_registry::OPTIONAL_COLLECTION_HEADERS[$this->storage]];
 	}
 
+	/** STATIC METHODS */
 	/** Only generated singleton payloads enter this registry. */
-	public static function of(type_definition $payload, string $storage, bool $field, bool $homogeneous): self
+	public static function of(type_definition $payload, string $storage, bool $field, bool $homogeneous, bool $implicit): self
 	{
 		static $published = [];
-		return $published[spl_object_id($payload)] ??= new self($payload, $storage, $field, $homogeneous);
+		return $published[spl_object_id($payload)] ??= new self($payload, $storage, $field, $homogeneous, $implicit);
 	}
 }
 

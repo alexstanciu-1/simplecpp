@@ -1557,6 +1557,10 @@
       "str_ireplace": [["search", "typed"], ["replace", "typed"], ["subject", "typed"], ["count", "writable"]],
       "str_replace": [["search", "typed"], ["replace", "typed"], ["subject", "typed"], ["count", "writable"]]
     },
+    "optional_collection_abi": {
+      "table_value": "vector_int64",
+      "precompiled": ["vector_string"]
+    },
     "published_transport_types": {"uint64": "runtime-numeric"},
     "generic_syntax": { "fixed_array": ["type", "integer_extent"] },
     "exception": {

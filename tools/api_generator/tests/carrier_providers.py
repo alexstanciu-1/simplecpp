@@ -84,6 +84,13 @@ def proof(work):
         assert before['registry.php'].count(old_constant) == 1
         expected = before.copy()
         expected['registry.php'] = before['registry.php'].replace(old_constant, new_constant)
+        for carrier in default['carriers']:
+            name = carrier['name']
+            entry = f"'{name}' => '{old_header}'".encode()
+            if entry in before['registry.php']:
+                binding = plan['submodules']['type_exports'][name]['provider']
+                target = plan['submodules']['nodes'][binding]['header']
+                expected['registry.php'] = expected['registry.php'].replace(entry, f"'{name}' => '{target}'".encode())
         assert {k:v for k,v in expected.items() if k != 'carriers.php'} == {k:v for k,v in after.items() if k != 'carriers.php'}
         assert not (runtime / 'public/scpp/carriers.hpp').exists()
         consumer = work / 'consumer.cpp'

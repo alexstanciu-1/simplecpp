@@ -944,13 +944,6 @@ CPP;
 		return [$headers, $bodies, $native_values];
 	}
 
-	/** The runtime already supplies the optional text sequence helpers. */
-	private static function precompiled_text_optional(): ?string
-	{
-		$payload = type_registry::specialize('vector', type_string::instance());
-		return $payload ? type_registry::specialize('nullable', $payload)?->storage : null;
-	}
-
 	/** Assemble the deterministic union, including singleton helpers shared by several symbols.
 	 * @param array<string,array{array<string,string>,string,array<string,bool>}> $parts
 	 */
@@ -974,7 +967,7 @@ CPP;
 	private static function finish_adapters(array $headers, string $bodies, array $native_values): string
 	{
 		foreach (array_keys($native_values) as $type) {
-			if ($type === self::precompiled_text_optional() || in_array($type, ['nullable_string', 'result_bool_t', 'result_float64', 'result_or_false_float64',
+			if (isset(type_registry::PRECOMPILED_OPTIONALS[$type]) || in_array($type, ['nullable_string', 'result_bool_t', 'result_float64', 'result_or_false_float64',
 				'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string',
 				'result_vector_string', 'vector_bool_t', ...array_keys(type_registry::BOXED_STORAGE)], true)) continue; // Already supplied by the native helpers.
 			if ($type === 'exception') {
