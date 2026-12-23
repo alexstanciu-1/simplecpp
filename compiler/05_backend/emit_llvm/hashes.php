@@ -48,8 +48,9 @@ trait Llvm_Hashes
 	}
 
 	/** Register the same native value lifetime helpers used by addressable table locals. */
-	private function text_hash_constructor(string $type): string
+	private function text_hash_constructor(string $type): ?string
 	{
+		if (!in_array($type, ['hash_string_int64', 'hash_string_string'], true)) return null;
 		$symbol = 'scpp_field_init_' . $type;
 		$this->runtime_calls[$symbol] = new lowered_runtime_call("scpp::$type", 'scpp/hashes.hpp', [], new scalar_place('field', $type), native_access::construct);
 		$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr) nounwind\n";
@@ -64,6 +65,9 @@ trait Llvm_Hashes
 	private function hash_instruction(scalar_instruction $step, Llvm_Control $flow, array $actions): string
 	{
 		$table = $step->arguments[0]->type;
+		if ($step->op === scalar_opcode::hash_init && ($init = $this->text_hash_constructor($table)) !== null) {
+			return "  call void @$init(ptr " . self::operand($step->arguments[0]) . ")\n";
+		}
 		$this->bind_native_optional_hash($table);
 		$name = 'scpp_' . $table . '_' . explode('.', $step->op->value)[0];
 		$return = $step->result === '' ? 'void' : 'i64';

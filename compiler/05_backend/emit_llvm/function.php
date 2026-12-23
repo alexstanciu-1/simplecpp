@@ -962,8 +962,7 @@ trait Scalar_Llvm_Function
 					$text .= "  call void @$init(ptr %{$step->slot->name})\n";
 					continue;
 				}
-				if (in_array($kind, ['hash_string_int64', 'hash_string_string'], true)) {
-					$init = $this->text_hash_constructor($kind);
+				if (($init = $this->text_hash_constructor($kind)) !== null) {
 					$text .= "  call void @$init(ptr %{$step->slot->name})\n";
 					continue;
 				}

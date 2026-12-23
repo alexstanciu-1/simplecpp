@@ -442,9 +442,8 @@ final class Scalar_Llvm
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @scpp_vector_bool_t_init(ptr %f$i)\n";
 						continue;
 					}
-					if (in_array($type, ['hash_string_int64', 'hash_string_string'], true)) {
+					if (($init = $this->text_hash_constructor($type)) !== null) {
 						$i = $layout->indices[$field];
-						$init = $this->text_hash_constructor($type);
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$init(ptr %f$i)\n";
 						continue;
 					}
@@ -629,8 +628,8 @@ final class Scalar_Llvm
 			} elseif (in_array($global->type, [...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS], true)) {
 				$type = $global->type;
 				$text .= "@$global->name = global ptr null\n";
-				if (in_array($type, ['hash_string_int64', 'hash_string_string'], true)) $init = $this->text_hash_constructor($type);
-				else {
+				$init = $this->text_hash_constructor($type);
+				if ($init === null) {
 					$init = "scpp_{$type}_init";
 					$this->scalar_helpers[$init] = "declare void @$init(ptr)\n";
 					$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr) nounwind\n";
