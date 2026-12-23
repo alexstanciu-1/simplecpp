@@ -13,8 +13,13 @@ extern "C" I scpp_sparse_insert(const void* l,const void* h,I i,I tag,const void
     construct_fields(owner(h),layout(l),i,tag,fields,2);
     return 1;
 }
+extern "C" I g_key_equal_word(const void*,const void*) noexcept;
 extern "C" I scpp_sparse_equal(const void* l,const void* h,I i,const void* key,scpp_generic::equal_fn eq){
-    return eq(checked(owner(h),layout(l),i),key);
+    auto* entry=checked(owner(h),layout(l),i);
+#ifdef SPARSE_WORD_EQUAL
+    if(eq==&g_key_equal_word) return __builtin_memcmp(entry,key,sizeof(uint64_t))==0;
+#endif
+    return eq(entry,key);
 }
 extern "C" I scpp_sparse_hash(const void* l,const void* h,I i,scpp_generic::hash_fn hash){
     return hash(checked(owner(h),layout(l),i));

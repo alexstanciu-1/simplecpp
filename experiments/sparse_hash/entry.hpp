@@ -1,6 +1,12 @@
 #pragma once
 #include "sparse.hpp"
 #include <array>
+#ifdef SPARSE_PROFILE
+void sparse_stamp(unsigned);
+#define SPARSE_PHASE(i) sparse_stamp(i)
+#else
+#define SPARSE_PHASE(i) ((void)0)
+#endif
 namespace sparse {
 // Compose in declaration order. The descriptor and field array share a lifetime.
 template<size_t N> struct Record {
@@ -24,6 +30,13 @@ template<size_t N> struct Record {
         if (!bytes || bytes>PTRDIFF_MAX) buffer_failure(3);
         using R=buffer_record_layout;
         layout={{bytes,align,R::copy,R::move,R::destroy,R::shift,R::release},fields.data(),nullptr,N};
+#ifdef SPARSE_COMPOSE_TRIVIAL
+        // This plain product has no record-level guards or authored body.
+        for(auto* c:children) if(c->move || c->destroy || c->release) return;
+        layout.range.move=nullptr;
+        layout.range.destroy=nullptr;
+        layout.range.release=nullptr;
+#endif
     }
 };
 inline void construct_fields(Header& b,const Layout& l,uint64_t i,uint64_t tag,
@@ -41,31 +54,50 @@ inline void construct_fields(Header& b,const Layout& l,uint64_t i,uint64_t tag,
     });
 }
 // plan[destination] = 128 * (source + 1) + tag, or zero. No references escape.
-inline void relocate(Header& b,const Layout& l,const buffer_header& plan) {
+static inline void relocate(Header& b,const Layout& l,const buffer_header& plan) {
+    SPARSE_PHASE(1);
     if (plan.live<b.live) buffer_failure(3);
     auto* words=reinterpret_cast<const int64_t*>(plan.data);
     auto seen=std::make_unique<byte[]>(b.limit);
+#ifdef SPARSE_DENSE_PLAN
+    auto dest=std::make_unique_for_overwrite<unsigned[]>(b.live);
+#endif
     unsigned count=0;
     for(unsigned i=0;i<plan.live;++i) {
         uint64_t word=words[i];
         if (!word) continue;
         auto src=(word>>7)-1;
         if (control(b,src)>=empty || seen[src]) buffer_failure(1);
+#ifdef SPARSE_DENSE_PLAN
+        if(count>=b.live) buffer_failure(1);
+        dest[count]=i;
+#endif
         seen[src]=1; ++count;
     }
     if (count!=b.live) buffer_failure(1);
+    SPARSE_PHASE(2);
     Header next;
     allocate(next,l,plan.live);
+    SPARSE_PHASE(3);
     // From here to publication every operation is nonthrowing.
+#ifdef SPARSE_DENSE_PLAN
+    for(unsigned j=0;j<count;++j) {
+        auto i=dest[j];
+        uint64_t word=words[i];
+#else
     for(unsigned i=0;i<plan.live;++i) {
         uint64_t word=words[i];
         if (!word) continue;
+#endif
         auto src=(word>>7)-1;
         buffer_relocate(l,next.data+i*l.width,b.data+src*l.width,1);
         mark(next.ctrl,next.limit,i,word&127);
         ++next.live;
     }
+    SPARSE_PHASE(4);
     b.swap(next);
     reset(next,l,false);
+    SPARSE_PHASE(5);
 }
 }
+#undef SPARSE_PHASE

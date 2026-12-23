@@ -39,4 +39,26 @@ All values are ns per operation, per element for build and traversal, or per rem
 - hand uses a separately compiled erased algorithm with an explicit context. typed exposes the key type to hashing and equality. Both use the same physical entry descriptors and placement algorithm. Their calling conventions and helper visibility differ from the generated exports, so the gap cannot be attributed entirely to code generation.
 - swiss uses unordered Abseil. Each timed build and mutation is validated by checking every key, value and missing counterpart. Iteration compares order-independent checksums.
 
-The largest common gap is growth. A useful next experiment would measure plan construction, validation, relocation and allocations separately before optimizing. Integer lookup also warrants testing optimizer visibility of the checked comparison and capacity operations.
+## Growth and lookup follow-up
+
+Use the same OUT as build.sh and bench.sh. Run growth.sh and lookup.sh with Bash from this directory. Copy the resulting executables and the two Python drivers to a dedicated benchmark directory on dev002. Run each driver there separately with taskset -c 14 python3 followed by the script name. Both runs here used that CPU on a shared host, one warmup, 31 measured repetitions and shuffled arms. The tables report medians, with no guaranteed core isolation. No generated source or IR was edited. All variants are experimental and opt-in.
+
+### Growth
+
+[growth.csv](growth.csv) covers 2,232 checked doublings. Each starts at the 7/8 threshold with a populated table. Building it and verifying every key and value afterwards are outside the timed interval. Times are ns per existing entry. Plan includes the authored placement loop and plan initialization. Validate includes temporary storage. Allocate includes control initialization. Move includes first touches of new data pages. Free includes discarding moved-from shells. Tail includes releasing scratch and returning. Each column has its own median.
+
+At 3,584 integer pairs, LLVM took 61.56 ns per entry. Validation was 6.04, allocation 0.43, relocation 30.76 and release 9.10. Allocation alone understates memory costs because pages may be backed on first write.
+
+- Dense saves the occupied destination indices during preflight and avoids a second sparse scan. It costs four additional bytes per live entry plus an allocation. LLVM took 56.10 ns.
+- Trivial propagates absent move and retirement callbacks across the plain product when all children allow it. Copy stays independent. LLVM took 41.46 ns. This inference requires the plain unguarded product contract and cannot be assumed for authored destruction or arbitrary records.
+- Combined took 36.31 ns in LLVM and 36.04 in C++. String keys took 88.84 to 84.78 ns in LLVM and nested values 68.56 to 63.34. Managed shells retain their normal retirement.
+
+Prefer preserving trivial physical evidence first. The destination list trades peak memory for less branching. Evaluate a lower-memory alternative before making it the default.
+
+### Integer lookup
+
+[lookup.csv](lookup.csv) contains 28,210 checksum-verified timings summarized by median. The growth arm uses both growth changes without lookup changes. The four lookup arms use the original growth path. Opaque links ordinary objects. Word adds a checked comparison using the existing word equality function identity. Visible uses full LTO only between the emitted provider and its native helpers. Both combines visibility with the word path. The caller and concrete descriptors always stay in a separate native object. All four use LLD. Visibility can affect other optimizations too, so this measures the build configuration as a whole.
+
+At 4,096 integer pairs LLVM hit/miss times in ns were 9.27/8.26 opaque, 9.21/8.11 word, 8.21/7.31 visible and 8.08/7.27 both. Typed handwritten C++ took 5.46/5.09 and unordered Abseil 4.84/4.81. The small differences between visible and both do not establish a reliable benefit from adding the word check. Separate growth changes reduced total LLVM build time per inserted element from 125.49 to 89.85 ns, including insertion and every growth step.
+
+In objdump -d of both generated providers, visibility removes calls to scpp_sparse_capacity and scpp_sparse_equal from probe. The combined variant has a direct word comparison with indirect fallback. LLVM retains pcmpeqb and pmovmskb, the position-to-probe call, and empty/deleted handling for a shared search and insertion result. Next isolate that call and the cost of computing insertion positions on read-only searches. This run does not attribute the remaining gap to either one.
