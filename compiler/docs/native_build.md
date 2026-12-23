@@ -12,12 +12,36 @@ XDEBUG_MODE=off php compiler/main.php build \
   /path/to/app /path/to/facts.json /path/to/generated /path/to/native /path/to/toolchain.json
 ```
 
-The explicit toolchain file is a JSON object, for example:
+## Standard runtime selection
+
+On Linux x86-64 use the default preset and build `scpp_standard_sdk` before
+compiling projects. The normal preset build includes this target. It builds
+the bootstrap and authored providers independently of application code.
+The host reads `build/clang/standard-sdk/selection.json` relative to the
+compiler installation and verifies the sibling generation named by its
+SHA-256 pin. Keep those files together when relocating them. The diagnostic
+`current` pointer does not select a consumer generation.
+
+The standard application, library, project and PHP frontend paths share the
+same provider selection. Preserve the toolchain's isolated link. Custom
+`link_flags` are rejected. An explicit trusted `sdk` object containing an
+absolute `root` and `sha256` can select an existing publication. Missing or
+damaged standard artifacts fail the build. Restore a verified generation
+and its selection file before retrying.
+
+For checkout-only development, set `"runtime_provider":"native-reference"`
+in the toolchain and supply the checkout include directory, or pass
+`--native-reference` to the source-only `project` command. Remove that
+selection and checkout include path to return to the standard SDK. Preserve
+separate C++ and LLVM output directories. The translated frontend, native
+model and selector tools remain development workflows.
+
+The standard toolchain file is a JSON object, for example:
 
 ```json
 {
   "cxx": "clang++",
-  "flags": ["-std=c++23", "-O2", "-g0", "-stdlib=libc++", "-Wall", "-Wextra", "-Werror", "-I", "/path/to/runtime/generated/public"],
+  "flags": ["-std=c++23", "-O2", "-g0", "-stdlib=libc++", "-Wall", "-Wextra", "-Werror"],
   "link_flags": [],
   "jobs": 4
 }
@@ -200,11 +224,11 @@ for its installation layout. The default places the executable at the source roo
 ## LLVM native builds
 
 Use dedicated generated and native directories. Build the default SDK first.
-The toolchain JSON example above works with the actual public include path.
+The toolchain example above uses SDK-provided headers.
 
 ```sh
 cmake --preset default
-cmake --build --preset default --target scpp_llvm_support
+cmake --build --preset default --target scpp_standard_sdk
 php compiler/main.php build app build/clang/native-layout/facts.json generated-llvm native-llvm toolchain.json --ir-llvm
 native-llvm/program
 ```
@@ -214,8 +238,7 @@ C++ remains the default. The native build requires full matching SDK layout fact
 Linux x86-64 Clang, C++23 and libc++. Native model exports require C++.
 Use explicit CPU names. The bounded [driver options](../host/llvm_toolchain.php)
 accept ordinary optimization and warning flags, include paths and explicit
-linker selection such as `-fuse-ld=lld` or `-fuse-ld=mold`. Put link options
-and explicit archives in `link_flags`. Unsupported flags fail before compilation.
+linker selection such as `-fuse-ld=lld` or `-fuse-ld=mold`. Custom link options and explicit archives in `link_flags` require the native reference configuration. Unsupported flags fail before compilation.
 Install the SDK, compiler and system libraries as a consistent unit. Rebuild
 the SDK after native support changes. Keep toolchains, headers and libraries
 stable during a build. Implicit system libraries remain installation inputs.
@@ -375,7 +398,7 @@ adjusted to the checkout and the existing `build ... --ir-llvm` command.
 ```json
 {
   "cxx": "clang++-18",
-  "flags": ["-std=c++23", "-stdlib=libc++", "-O2", "-g0", "-I", "/path/to/runtime/generated/public"],
+  "flags": ["-std=c++23", "-stdlib=libc++", "-O2", "-g0"],
   "link_flags": ["-fuse-ld=lld", "-Wl,--gc-sections"],
   "jobs": 8,
   "llvm_executor": "threaded",

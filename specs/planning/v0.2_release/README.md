@@ -10,7 +10,7 @@ A developer can install Simple C++, build a multi-module application using strin
 
 ## Agreed preview decisions
 
-These are release targets. The current checkout still requires explicit SDK and LLVM selection for independent builds. The linked contracts own language behavior.
+These are release targets. The default preset publishes the authored SDK. Independent LLVM still requires explicit selection. The linked contracts own language behavior.
 
 1. Ship a developer preview with an explicit compatibility matrix.
 2. Target Linux x86-64 with qualified Clang/LLVM and libc++. Qualify WSL2 separately before claiming support.
@@ -72,6 +72,8 @@ Preserve source compatibility within the published stable subset, with reviewed 
 
 ### R01 — Complete runtime migration
 
+[Provider switch and verification](r01_results.md) records the development-only native frontend decision, the new default, reference rollback and module limitations.
+
 1. Preserve the G4G evidence and reconcile the development line with `v0.2/develop-php`. Review divergent changes before integration. Keep a reproducible pre-switch reference.
 2. Qualify the retained frontend against the same runtime as applications. Separate the PHP analysis service from the translated native development tool. If shipped, qualify the latter’s private adapter, binary64 support and OpenSSL through declared native dependencies and artifacts. Keep linker selection in the qualified build configuration. Keep ordinary installed SDK dependency validation intact.
 3. Qualify supported optional modules, partial profiles, removal and recovery. Republish SDKs from clean inputs. Exercise source and installed clients, including clients without provider sources.
@@ -79,6 +81,9 @@ Preserve source compatibility within the published stable subset, with reviewed 
 5. Switch authored vector and hash together as the standard collection provider. Check one canonical applied identity per binding across inference, calls, fields, nested carriers and native boundaries. Retire obsolete publication recipes only after establishing reachability and compatibility. Delivered collection generics must work without imported specialization lists.
 
 ### R02 — Make LLVM the production backend
+
+Start with the [independent LLVM failure inventory](r01_independent_gaps.tsv) from the R01 differential corpus. Reproduce all 16 rejected projects before changing emission or the default. Review the 15 non-mysqli cases alongside the two native argument packs.
+
 
 1. Inventory explicit and implicit backend selection across CLI, retained sessions, project bundles, examples, SDK publication, libraries, build scripts and tests. Cover [host options](../../../compiler/host/program.php), [incremental builds](../../../compiler/compiler/incremental_project.php) and the [native build guide](../../../compiler/docs/native_build.md). Resolve the C++-only `program` route and native model exports explicitly.
 2. Compare the supported language and runtime surface across emitters. Close LLVM gaps using ordinary preparation and common lowering. Retain the installed structural JSON and dump paths and qualify native record layout requirements separately. Record any remaining generated native adapter units and why they are needed.

@@ -42,7 +42,7 @@ php compiler/main.php build math build/clang/native-layout/facts.json \
   out/math-work out/math-package toolchain.json --ir-llvm
 ```
 
-Use the ordinary build toolchain configuration and absolute include paths.
+Use the [standard SDK configuration](native_build.md#standard-runtime-selection) for both producer and consumer.
 Select `--ir-cpp` for C++ output. Use a separate work and package directory
 per product. The package contains module.json selecting an immutable generation
 with interface.json and content-addressed static archives. Copy the manifest
