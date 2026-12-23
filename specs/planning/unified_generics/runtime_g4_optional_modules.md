@@ -258,3 +258,52 @@ spellings usable via the remaining grant on both backends. Both spellings
 share the same argument modes and operation. This preserves current
 publication semantics. Restricting one spelling independently would need a
 source visibility decision and declaration-specific grants.
+
+## G4F module grants and native callback boundary
+
+On dev002 at `53ba929f7` the ten-switch build granted all 313 generated
+call keys, 218 distinct direct symbols, 148 fixed or selector overload
+entries, 53 integer constant keys and 35 direct type names. The two regex
+callback groups count toward call keys. All 50 fields had storage or a
+projection. The only list or map projections were `curl_response.headers`
+and `function_fragment.parameters`. Counts describe admission and storage.
+The survey discovers keys in generated match arms, so check the census
+if the generator changes how it publishes names.
+
+Eight field owners are native records outside pointer-shaped handle
+storage. They are `regex_offset_capture`, `regex_nullable_offset_capture`,
+`json_parse_error`, `curl_response`, `mysqli_transaction_state`,
+`function_fragment`, `process_output` and `file_stamp`.
+
+Each record was tested as a by-value lambda argument, a returned captured
+record and a capture read through a scalar field, for production and one
+installed C++ SDK with C++ and LLVM consumers. All 96 builds reached
+unsupported scalar lowering. The first two forms stopped at lambda
+signature selection (64), the third at capture storage (32).
+`compiler/05_backend/lowering/callables.php` uses `stored_native_handle`
+in both places. A record with owned fields needs its own proven storage,
+copy and release behavior throughout invocation and cleanup. Expanding
+pointer transport would lose that distinction. This is shared compiler
+work. No module grant or native ABI was changed for callbacks.
+
+From the checkout root with the usual libc++ and PHP 8.5 environment,
+set `WORK` to an existing disposable directory. This uses only local
+compilation. No application calls a network service or opens a display.
+
+```bash
+cmake --preset default -DSCPP_ENABLE_NUMERIC=ON -DSCPP_ENABLE_DATETIME=ON \
+  -DSCPP_ENABLE_JSON=ON -DSCPP_ENABLE_REGEX=ON -DSCPP_ENABLE_FILESYSTEM=ON \
+  -DSCPP_ENABLE_IO=ON -DSCPP_ENABLE_PROCESS=ON -DSCPP_ENABLE_CURL=ON \
+  -DSCPP_ENABLE_MYSQLI=ON -DSCPP_ENABLE_UI=ON -DSCPP_ENABLE_WEBVIEW=OFF -DSCPP_ENABLE_FCGI=OFF
+cmake --build --preset default -j4 --target scpp_compiler_publication scpp_runtime scpp_llvm_support \
+  scpp_process scpp_curl scpp_mysqli scpp_regex scpp_filesystem scpp_json
+php runtime_next/string/package.php publish-collections "$WORK/sdk-cpp" cpp \
+  "$PWD/runtime_next/string/src" "$PWD/runtime_next/string/provider.json"
+python3 -B compiler/tests/compiler_capabilities/standard_collections/module_census.py "$WORK"
+```
+
+The trial directory holds `grants.json`, `callbacks.json`, generated
+sources and diagnostics. The survey accepts a row when all four builds
+share its known diagnostic or all four compile and run the empty entry
+point. This checks lowering only. Executing a callback with a live record
+and verifying ownership require a separate behavior test.
