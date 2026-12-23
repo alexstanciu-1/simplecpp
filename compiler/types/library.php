@@ -64,20 +64,40 @@ final class library_package
 		$facts = json_decode(file_get_contents($path), true);
 		if (($facts['char_bits'] ?? null) !== 8 || ($facts['pointer_bytes'] ?? null) !== 8
 			|| ($facts['native_integers']['long']['size'] ?? null) !== 8 || ($facts['native_integers']['int']['size'] ?? null) !== 4) {
-			throw new \RuntimeException('Incompatible library target facts');
+			throw new \RuntimeException("Incompatible library target facts in $path. Regenerate layout facts for " . self::target() . '.');
 		}
 	}
 
 	/** Load without consulting the provider checkout or its private bindings. */
 	public static function load(string $root, string $name, string $digest, ?string $string_abi = null): self
 	{
-		if (!preg_match('/^[a-f0-9]{64}$/D', $digest)) throw new \RuntimeException("Invalid library generation: $name");
+		if (!preg_match('/^[a-f0-9]{64}$/D', $digest)) {
+			throw new \RuntimeException("Invalid library generation: $name. Restore $root/module.json from the published package.");
+		}
+		try {
+			return self::verify($root, $name, $digest, $string_abi);
+		}
+		catch (\RuntimeException $error) {
+			throw new \RuntimeException($error->getMessage() . " (library $name at $root/$digest). "
+				. "Reinstall $name or rebuild it with the selected SDK and target.", previous: $error);
+		}
+	}
+
+	/** Validate the interface, archive identities and transitive closure together. */
+	private static function verify(string $root, string $name, string $digest, ?string $string_abi): self
+	{
 		$bytes = @file_get_contents("$root/$digest/interface.json");
-		if ($bytes === false || hash('sha256', $bytes) !== $digest) throw new \RuntimeException("Stale library interface: $name");
+		if ($bytes === false || hash('sha256', $bytes) !== $digest) {
+			$reason = $bytes === false ? 'missing or unreadable' : 'SHA-256 mismatch';
+			throw new \RuntimeException("Stale library interface: $name (interface.json $reason)");
+		}
 		$meta = json_decode($bytes, true);
-		if (($meta['schema'] ?? null) !== 1 || $meta['module'] !== $name || $meta['target'] !== self::target()
+		if (($meta['target'] ?? null) !== self::target()) {
+			throw new \RuntimeException("Incompatible library: $name. Expected target " . self::target());
+		}
+		if (($meta['schema'] ?? null) !== 1 || ($meta['module'] ?? null) !== $name
 			|| empty($meta['archives']) || !is_array($meta['archives']) || !array_is_list($meta['archives'])
-			|| (empty($meta['functions']) && empty($meta['records'])) || !is_array($meta['functions'])) throw new \RuntimeException("Incompatible library: $name");
+			|| (empty($meta['functions']) && empty($meta['records'])) || !is_array($meta['functions'] ?? null)) throw new \RuntimeException("Incompatible library: $name");
 		$required = array_key_exists('value_abis', $meta) ? $meta['value_abis'] : ['string' => self::LEGACY_STRING_ABI];
 		if ($required !== ['string'=>$string_abi ?? self::VALUE_ABIS['string']]) throw new \RuntimeException("Incompatible canonical value ABI: $name");
 		$exports = $artifacts = [];
@@ -107,7 +127,9 @@ final class library_package
 		foreach ($meta['archives'] as $hash) {
 			if (!is_string($hash) || !preg_match('/^[a-f0-9]{64}$/D', $hash)) throw new \RuntimeException('Invalid archive identity');
 			$path = "$root/$digest/$hash.a";
-			if (!is_file($path) || hash_file('sha256', $path) !== $hash) throw new \RuntimeException("Missing or stale archive for $name");
+			if (!is_file($path) || @hash_file('sha256', $path) !== $hash) {
+				throw new \RuntimeException("Missing or stale archive for $name ($hash.a)");
+			}
 			$artifacts[] = $path;
 		}
 		$providers = [$name => $digest];

@@ -79,18 +79,32 @@ final class Installed_Sdk
 		$pin = $selection['sha256'] ?? null;
 		$root = $selection['root'] ?? null;
 		if (!is_string($root) || !str_starts_with($root, '/') || !is_string($pin) || !preg_match('/^[a-f0-9]{64}$/D', $pin)) {
-			throw new \RuntimeException('Expected absolute SDK root and SHA-256 pin');
+			throw new \RuntimeException('Expected absolute SDK root and SHA-256 pin. Restore the trusted SDK selection.');
 		}
-		$dir = realpath("$root/$pin");
-		if (!$dir || basename($dir) !== $pin || !is_file("$dir/interface.json")) throw new \RuntimeException('Missing pinned SDK');
-		$bytes = file_get_contents("$dir/interface.json");
-		if (hash('sha256', $bytes) !== $pin) throw new \RuntimeException('SDK pin mismatch');
-		$api = json_decode($bytes, true);
+		try {
+			return self::verify("$root/$pin", $pin);
+		}
+		catch (\RuntimeException $error) {
+			throw new \RuntimeException($error->getMessage() . " (SDK $root/$pin). "
+				. 'Reinstall the pinned SDK or rebuild it for this compiler and target.', previous: $error);
+		}
+	}
+
+	/** Verify the selected interface and its complete payload before admitting the generation. */
+	private static function verify(string $path, string $pin): string
+	{
+		$dir = realpath($path);
+		if (!$dir || basename($dir) !== $pin || !is_file("$dir/interface.json")) {
+			throw new \RuntimeException('Missing pinned SDK or interface.json');
+		}
+		$api = self::interface_data($dir);
 		$contract = self::contract();
 		$modules = $api['modules'] ?? [];
 		if (!is_array($modules)) throw new \RuntimeException('Incompatible SDK modules');
-		if (($api['schema'] ?? null) !== 2 || ($api['target'] ?? null) !== library_package::target()
-			|| ($api['supplies'] ?? null) !== ['string'=>self::fingerprint()]
+		if (($api['target'] ?? null) !== library_package::target()) {
+			throw new \RuntimeException('Incompatible string SDK target. Expected ' . library_package::target());
+		}
+		if (($api['schema'] ?? null) !== 2 || ($api['supplies'] ?? null) !== ['string'=>self::fingerprint()]
 			|| ($api['contract'] ?? null) !== $contract || ($api['requires'] ?? null) !== []
 			|| ($api['functions'] ?? null) !== [] || ($api['module'] ?? null) !== 'runtime'
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
@@ -118,17 +132,22 @@ final class Installed_Sdk
 		foreach ($api['files'] as $name => $hash) {
 			$file = "$dir/$name";
 			$header = null;
-			if (realpath($file) === $file && is_file($file)) {
-				if ($name === 'scpp/carriers.hpp' && !isset($api['files']['scpp/boxed.hpp'], $api['files']['scpp/carriers/result_or_false_int64.hpp'])) {
-					$header = file_get_contents($file);
-				}
-				$digest = $header === null ? hash_file('sha256', $file) : hash('sha256', $header);
-				if ($digest === $hash) {
-					if ($header !== null) self::validate_carrier_preamble($header, $api['files']);
-					continue;
+			if (realpath($file) !== $file || !is_file($file)) {
+				throw new \RuntimeException("Incompatible string SDK artifact $name (missing or unexpected path)");
+			}
+			if ($name === 'scpp/carriers.hpp' && !isset($api['files']['scpp/boxed.hpp'], $api['files']['scpp/carriers/result_or_false_int64.hpp'])) {
+				$header = @file_get_contents($file);
+				if ($header === false) {
+					throw new \RuntimeException("Incompatible string SDK artifact $name (unreadable)");
 				}
 			}
-			throw new \RuntimeException("Incompatible string SDK artifact $name");
+			$digest = $header === null ? @hash_file('sha256', $file) : hash('sha256', $header);
+			if ($digest === false || $digest !== $hash) {
+				throw new \RuntimeException("Incompatible string SDK artifact $name (SHA-256 mismatch)");
+			}
+			if ($header !== null) {
+				self::validate_carrier_preamble($header, $api['files']);
+			}
 		}
 		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest($modules)) throw new \RuntimeException('SDK dependency conflict');
 		foreach ($modules as $alias => $profile) {
@@ -215,9 +234,18 @@ final class Installed_Sdk
 	/** @return array<string,mixed> */
 	private static function interface_data(string $dir): array
 	{
-		$bytes = file_get_contents("$dir/interface.json");
-		if (hash('sha256', $bytes) !== basename($dir)) throw new \RuntimeException('SDK pin mismatch');
-		return json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		$bytes = @file_get_contents("$dir/interface.json");
+		if ($bytes === false) {
+			throw new \RuntimeException("Cannot read SDK interface $dir/interface.json");
+		}
+		if (hash('sha256', $bytes) !== basename($dir)) {
+			throw new \RuntimeException('SDK pin mismatch for interface.json');
+		}
+		$api = json_decode($bytes, true);
+		if (!is_array($api)) {
+			throw new \RuntimeException('Incompatible string SDK interface.json');
+		}
+		return $api;
 	}
 
 	/** @return array<string,mixed> */
@@ -357,7 +385,7 @@ final class Installed_Sdk
 	{
 		library_package::check_target($facts);
 		if (json_decode(file_get_contents("$dir/native-layout/facts.json"), true) != json_decode(file_get_contents($facts), true)) {
-			throw new \RuntimeException('SDK target mismatch');
+			throw new \RuntimeException("SDK target mismatch for $dir. Use the matching native layout facts or rebuild the SDK for $facts.");
 		}
 	}
 }
