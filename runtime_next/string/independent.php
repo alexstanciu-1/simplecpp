@@ -25,6 +25,7 @@ final class Independent_Operations
 
     private static function slot(type_definition $type): string
     {
+        if ($type instanceof type_uint64) return 'u64';
         return $type->scalar_kind() !== null && $type->scalar_kind() !== value_kind::string
             && ($type->integer_fits_int64() || in_array($type->scalar_kind(), [value_kind::boolean, value_kind::floating], true))
             ? 'i64' : Scalar_Function_Lowering::native_value_name($type);
@@ -56,6 +57,30 @@ final class Independent_Operations
                 foreach ($recipes as $recipe) $this->add(new lowered_runtime_call($recipe->pattern, $header,
                     [new lowered_runtime_argument($name, $slot)], new scalar_place('out'), adapter: new lowered_native_adapter($recipe)));
             }
+            if ($payload === type_string::instance()) $this->text_carrier($type, $slot);
+            if ($payload instanceof native_module_value) {
+                $argument = new lowered_runtime_argument(self::slot($payload), new scalar_place('input', self::slot($payload)));
+                $body = $type->lower_cpp_conversion(value_conversion::WRAP | value_conversion::identity, 'input', source_type: $payload);
+                $this->recipe(new cpp_inline_adapter("wrap_$name",
+                    [new cpp_adapter_parameter($payload, 'input', cpp_adapter_mode::const_reference)],
+                    $type, "return $body;", false, headers: $type->cpp_headers()), [$argument], $name);
+                foreach ([type_false_sentinel::instance(), type_true_sentinel::instance()] as $sentinel) {
+                    if ($type->sentinel_factory($sentinel->state) === null) continue;
+                    $body = $type->lower_cpp_conversion(value_conversion::sentinel_carrier, 'input', source_type: $sentinel);
+                    $this->recipe(new cpp_inline_adapter("wrap_{$name}_$sentinel->state", [], $type,
+                        "return $body;", false, headers: $type->cpp_headers()), [], $name);
+                    foreach (['', '!'] as $negate) {
+                        $parameter = new cpp_adapter_parameter($type, 'carrier', cpp_adapter_mode::const_reference);
+                        $this->recipe(new cpp_inline_adapter('carrier_compare', [$parameter], type_bool::instance(),
+                            "return {$negate}(carrier).is_$sentinel->state();", false, headers: $type->cpp_headers()),
+                            [new lowered_runtime_argument('native_result', $slot)], 'i64');
+                    }
+                }
+            }
+            if ($type->family === 'nullable' && !isset(type_registry::NATIVE_STORAGE[$name])) {
+                $this->add(new lowered_runtime_call("scpp::$name", $header,
+                    [new lowered_runtime_argument($name, $slot)], $slot, native_access::construct));
+            }
             $success = $type->family !== 'nullable';
             $recipe = Native_Carrier_Recipes::presence($type, $success);
             $this->add(new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
@@ -64,6 +89,37 @@ final class Independent_Operations
         }
         if (!in_array($name, ['result_string','exception'], true)) {
             $this->add(new lowered_runtime_call("scpp::$name", $header, [], $slot, native_access::construct));
+        }
+    }
+
+    /** Qualify both operand orders using the generated PHP peer contract. */
+    private function text_carrier(carrier_type_definition $type, scalar_place $slot): void
+    {
+        $parameter = new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference);
+        $body = $type->output_state('input', 'scpp::echo_string((input).checked_ref());');
+        $this->recipe(new cpp_inline_adapter('tagged_output', [$parameter], type_void::instance(), $body,
+            false, headers: $type->output_headers()), [new lowered_runtime_argument($slot->type, $slot)], null);
+        $others = [type_string::instance()];
+        if ($type->result_protocol()?->projection->has_sentinel()) $others[] = type_bool::instance();
+        foreach ($others as $other) {
+            foreach ([[$type, $other], [$other, $type]] as [$left, $right]) {
+                $args = $parameters = [];
+                foreach (['left'=>$left, 'right'=>$right] as $name => $input) {
+                    $word = $input === type_bool::instance();
+                    $parameters[] = new cpp_adapter_parameter($input, $name,
+                        $word ? cpp_adapter_mode::value : cpp_adapter_mode::const_reference);
+                    $args[] = $word ? new lowered_runtime_argument('bool', 0)
+                        : new lowered_runtime_argument(self::slot($input), new scalar_place($name, self::slot($input)));
+                }
+                foreach ([binary_operator::identical, binary_operator::not_identical] as $operator) {
+                    $peer = peer_equality_binding($left, $right, flavor::php, $operator);
+                    if (!$peer?->admitted(flavor::php)) continue;
+                    $peer->settle_operands($left, $right);
+                    $body = carrier_type_definition::peer_comparison($peer, $operator, $left, $right, 'left', 'right', []);
+                    $headers = [...$left->cpp_headers(), ...$right->cpp_headers()];
+                    $this->recipe(Native_Carrier_Recipes::peer($parameters, $headers, $body), $args, 'i64');
+                }
+            }
         }
     }
 
@@ -105,6 +161,12 @@ final class Independent_Operations
             $this->recipe(new cpp_inline_adapter($type->name . '_output', $parameters, type_void::instance(),
                 "scpp::$symbol($operand);", false, headers: $type->output_headers()), $arguments, null);
         }
+        if (($unsigned = type_registry::resolve('uint64')) !== null) {
+            $symbol = $metadata->compiler->php_scalar_output->{$unsigned->name};
+            $this->recipe(new cpp_inline_adapter($unsigned->name . '_output',
+                [new cpp_adapter_parameter($unsigned, 'value', cpp_adapter_mode::value)], type_void::instance(),
+                "scpp::$symbol(value);", false, headers: $unsigned->output_headers()), [new lowered_runtime_argument('uint64', 0)], null);
+        }
         foreach ([$integer, type_float64::instance()] as $type) {
             $kind = $type === $integer ? 'int' : 'float64_bits';
             foreach (binary_operator::cases() as $op) {
@@ -135,6 +197,7 @@ final class Independent_Operations
 
     private function operation(runtime_function $fn, int $arity): void
     {
+        if ($fn->retained_slot_types || $fn->value_tail_types) return;
         $args = [];
         foreach (array_slice($fn->parameters, 0, $arity) as $i => $type) {
             if ($type instanceof callback_type_definition) {
@@ -159,6 +222,7 @@ final class Independent_Operations
                 } elseif ($name !== 'string' && !isset(type_registry::MODULE_VALUE_HEADERS[$name])
                     && !isset(type_registry::BOXED_STORAGE[$name])) return;
                 $kind = Scalar_Function_Lowering::native_parameter_kind($type, $fn, $i, $name);
+                if ($fn->is_reference($i) && isset(type_registry::BOXED_STORAGE[$name])) $kind .= '_ref';
                 $args[] = new lowered_runtime_argument($kind, new scalar_place('input', $name));
             }
         }
@@ -171,7 +235,8 @@ final class Independent_Operations
                 $split = (new lowered_carrier_descriptor($result))->split();
                 if (in_array($split, ['ir_nullable_int64','ir_nullable_bool_t','ir_false_int64'], true)) $name = $split;
                 else $this->storage($result);
-            } elseif (!in_array($name, ['string','i64'], true) && !isset(type_registry::MODULE_VALUE_HEADERS[$name])) return;
+            } elseif (!in_array($name, ['string','i64','u64'], true) && !isset(type_registry::MODULE_VALUE_HEADERS[$name])
+                && !isset(type_registry::BOXED_STORAGE[$name])) return;
             $out = new scalar_place('out', $name);
         }
         $this->add(new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, $args, $out,
@@ -219,25 +284,39 @@ final class Independent_Operations
         if (is_file("$dir/scpp/boxed.hpp")) foreach (sdk_box_operations() as $call) $core->add($call);
         $core->scalar_services($dir);
         $core->storage(type_registry::specialize('result', type_string::instance()));
+        $core->storage(type_registry::specialize('nullable', type_string::instance()));
+        [$plan] = sdk_runtime_plan(dirname(__DIR__, 2));
+        $records = ($plan['resource_types'] ?? []) + ($plan['regex_records'] ?? []) + ($plan['json_handles'] ?? []);
         $groups = ['core'=>$core];
         foreach ($modules as $alias => $profile) {
-            if (!in_array($alias, ['filesystem', 'datetime', 'numeric', 'io', 'json'], true)) continue;
             $group = $groups[$alias] = new self();
-            // The collections ABI already publishes projections and callbacks separately.
-            foreach (array_keys($profile) as $key) {
-                if (!str_starts_with($key, 'general:func:') && !str_starts_with($key, 'overload:')) continue;
-                if (!Sdk_Modules::projected($key)) $group->bind([$key]);
+            foreach ($profile as $key => $signature) {
+                if (isset($signature['type'], $signature['headers'])) {
+                    $name = $signature['type'];
+                    $fields = [];
+                    foreach ($records[$name]['fields'] ?? [] as $field => $_) {
+                        if (!isset($profile["field:$name:$field"])) $fields[] = $field;
+                    }
+                    $type = type_registry::resolve($name);
+                    $group->fields($type, $fields);
+                    // A projected call can still deliver a native carrier (e.g. process_start).
+                    foreach (['nullable', 'result', 'result_or_false', 'result_or_bool'] as $family) {
+                        $carrier = type_registry::specialize($family, $type);
+                        if ($carrier !== null) $group->storage($carrier);
+                    }
+                }
+                // Follow the published signature across source aliases, constructors and methods.
+                // Projected calls already have their own compact provider entry.
+                if (isset($signature['inputs'], $signature['symbol']) && !Sdk_Modules::projected($key)) {
+                    $group->bind([$key]);
+                }
             }
-            if ($alias === 'json') {
-                foreach (['json_node','json_document'] as $name) $group->storage(type_registry::resolve($name));
-                $group->fields(type_registry::resolve('json_parse_error'), ['category','message','byte_offset']);
-            }
-            if ($alias === 'io') $group->storage(type_registry::resolve('file_stream'));
         }
         // An archive member pulled for a common carrier must not pull in a sibling module.
         foreach ($groups as $group) {
             foreach ($group->types as $type) {
-                if ($type instanceof carrier_type_definition && $type->payload_type->scalar_kind() !== null) $core->storage($type);
+                if ($type instanceof carrier_type_definition && ($type->payload_type->scalar_kind() !== null
+                    || $type->payload_type instanceof boxed_type_definition)) $core->storage($type);
             }
         }
         $published = $objects = [];

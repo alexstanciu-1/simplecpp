@@ -96,6 +96,12 @@ abstract class carrier_type_definition extends type_definition implements presen
 		$reference = "($operand).checked_ref()";
 		$payload = $this->payload_type === type_string::instance() ? "scpp::echo_string($reference);"
 			: $this->payload_type->lower_cpp_output($value, $reference);
+		return $this->output_state($operand, $payload);
+	}
+
+	/** Emit the selected payload writer only while the stored value is active. */
+	public function output_state(string $operand, string $payload): string
+	{
 		$alternate = match ($this->family) {
 			'result' => " else if (($operand).has_error()) scpp::echo_string(($operand).error().get_message());",
 			'result_or_bool' => " else scpp::echo_php_bool(($operand).is_true());",
@@ -192,21 +198,8 @@ abstract class carrier_type_definition extends type_definition implements presen
 			return $bool->lower_cpp_binary($expr->operator, $left, $right, $bool);
 		}
 		if ($peer !== null) {
-			[$lp, $lv, $lb] = self::peer_input($expr->left, $peer->left, $left, isset($split['left']));
-			[$rp, $rv, $rb] = self::peer_input($expr->right, $peer->right, $right, isset($split['right']));
-			$execution = $peer->execution;
-			$equal = 'false';
-			if ($execution !== null) {
-				$test = $execution->lower_cpp_binary($peer->operator, $execution->lower_scalar_conversion($peer->left_conversion, $lv),
-					$execution->lower_scalar_conversion($peer->right_conversion, $rv), $execution);
-				$equal = "($lp && $rp && $test)";
-			}
-			if ($peer->left === value_projection::nullable && $peer->right === value_projection::nullable) {
-				$equal = "($equal || (!$lp && !$rp))";
-			} elseif ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
-				$equal = "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
-			}
-			return $expr->operator !== $peer->operator ? '!' . $equal : $equal;
+			return self::peer_comparison($peer, $expr->operator, value_projection::comparison_type($expr->left),
+				value_projection::comparison_type($expr->right), $left, $right, $split);
 		}
 		$carrier_first = $expr->left->type_def() === $this;
 		$literal = $carrier_first ? $expr->right : $expr->left;
@@ -318,11 +311,33 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** STATIC METHODS */
+	/** Share the selected comparison with fixed services without manufacturing source expressions.
+	 * @param array<string,bool> $split
+	 */
+	public static function peer_comparison(prepared_peer_equality $peer, binary_operator $operator,
+		type_definition $first, type_definition $second, string $left, string $right, array $split /** array<string,bool> */): string
+	{
+		[$lp, $lv, $lb] = self::peer_input($first, $peer->left, $left, isset($split['left']));
+		[$rp, $rv, $rb] = self::peer_input($second, $peer->right, $right, isset($split['right']));
+		$execution = $peer->execution;
+		$equal = 'false';
+		if ($execution !== null) {
+			$test = $execution->lower_cpp_binary($peer->operator, $execution->lower_scalar_conversion($peer->left_conversion, $lv),
+				$execution->lower_scalar_conversion($peer->right_conversion, $rv), $execution);
+			$equal = "($lp && $rp && $test)";
+		}
+		if ($peer->left === value_projection::nullable && $peer->right === value_projection::nullable) {
+			$equal = "($equal || (!$lp && !$rp))";
+		} elseif ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
+			$equal = "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
+		}
+		return $operator !== $peer->operator ? '!' . $equal : $equal;
+	}
+
 	/** Read a split input directly, or borrow the native wrapper only on its active edge.
 	 * @return array{string,string,array{string,string}|null} Presence, payload and optional boolean test/value. */
-	private static function peer_input(ast_expression $operand, value_projection $projection, string $name, bool $split): array
+	private static function peer_input(type_definition $type, value_projection $projection, string $name, bool $split): array
 	{
-		$type = value_projection::comparison_type($operand);
 		$present = $split ? $name . '_present' : ($type instanceof self ? "($name).has_value()" : 'true');
 		$value = $split ? $name . '_value' : ($type instanceof self ? $type->lower_cpp_extract($name) : $name);
 		$boolean = match ($projection) {
