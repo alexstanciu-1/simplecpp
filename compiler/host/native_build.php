@@ -31,7 +31,7 @@ final class Native_Build
 	}
 
 	/** Read an explicit host configuration; relative flag operands are interpreted in the native build directory. */
-	public static function configuration(string $path): native_toolchain_configuration
+	public static function configuration(string $path, bool $llvm = true): native_toolchain_configuration
 	{
 		$text = @file_get_contents($path);
 		if ($text === false) {
@@ -43,11 +43,11 @@ final class Native_Build
 		catch (\JsonException $error) {
 			throw new \RuntimeException('Invalid native toolchain configuration: ' . $error->getMessage());
 		}
-		return self::consumer($config);
+		return self::consumer($config, $llvm);
 	}
 
 	/** Resolve only host-owned build inputs. Provider publication uses from_fields directly. */
-	public static function consumer(mixed $config): native_toolchain_configuration
+	public static function consumer(mixed $config, bool $llvm = true): native_toolchain_configuration
 	{
 		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
 		if (array_key_exists('runtime_provider', $config)) {
@@ -57,6 +57,9 @@ final class Native_Build
 			unset($config['runtime_provider']);
 			return native_toolchain_configuration::from_fields($config);
 		}
+		// The production SDK publishes its native services ahead of the application.
+		// Only explicit reference profiles can opt into companion generation.
+		if ($llvm && !array_key_exists('llvm_independent', $config)) $config['llvm_independent'] = true;
 		if (array_key_exists('sdk', $config)) return native_toolchain_configuration::from_fields($config);
 		$root = dirname(__DIR__, 2) . '/build/clang/standard-sdk';
 		$selection = json_decode((string)@file_get_contents("$root/selection.json"), true);

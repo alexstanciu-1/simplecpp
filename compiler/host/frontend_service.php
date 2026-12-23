@@ -255,7 +255,7 @@ final class Frontend_Service
 					{
 						$start = hrtime(true);
 						require_once __DIR__ . '/library.php';
-						$candidate = Library_Build::with_project($root, $root . '/.scpp', null, false,
+						$candidate = Library_Build::with_project($root, $root . '/.scpp', null, true,
 							static fn(compilation_session $session) => $compiler->frontend($root, $current, candidate: $session));
 						$elapsed = (hrtime(true) - $start) / 1e6;
 						$counts = new frontend_change_counts(0, 0, count($candidate->removed_sources), 0);

@@ -14,7 +14,7 @@ while (($line = fgets(STDIN)) !== false) {
 	try {
 		if (trim($line) !== 'build') throw new RuntimeException('Expected build request');
 		clearstatcache();
-		$config = $configuration !== '' ? Native_Build::configuration($configuration) : [
+		$config = $configuration !== '' ? Native_Build::configuration($configuration, llvm: false) : [
 			'cxx' => 'clang++', 'flags' => ['-std=c++23', '-stdlib=libc++', '-I', dirname(__DIR__, 2) . '/runtime/generated/public'],
 		];
 		// The resident frontend uses whole-second mtimes. Editors can replace bytes

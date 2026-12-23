@@ -44,7 +44,7 @@ require 'compiler/boot.php';
 require 'compiler/host/native_build.php';
 require 'compiler/host/library.php';
 [, $app, $facts, $out, $toolchain, $emitter] = $argv;
-$config = Native_Build::configuration($toolchain);
+$config = Native_Build::configuration($toolchain, $emitter === 'llvm');
 $config->bind_sdk($facts, $out . '/bin');
 Generic_Policy::select_compact($config->collections ? true : null);
 $build = new Library_Build($config, $facts, $out . '/deps', $emitter === 'llvm');

@@ -210,7 +210,7 @@ def native_proof(work, compiler, flavor, runtime=None, *, quick=False):
         flags += ['-stdlib=libc++']
     config = dict(cxx=compiler, flags=flags)
     cfg = work/'toolchain.json'; cfg.write_text(json.dumps(dict(config, runtime_provider='native-reference')))
-    args = ['php', ROOT/'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json', bundle, native, cfg]
+    args = ['php', ROOT/'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json', bundle, native, cfg, '--ir-cpp']
     def invoke():
         if runtime is None:
             return run(args)

@@ -50,7 +50,7 @@ def build(client, app, *, reference=False, reject=False):
     out = client.base / 'queue'
     program = out / 'bin/program'
     llvm = client.target == 'llvm'
-    options = ['--ir-llvm'] if llvm else []  # The C++ default is part of this proof.
+    options = [] if llvm else ['--ir-cpp']
     result = run('php', 'compiler/main.php', 'build', app, client.consumer / 'build/clang/native-layout/facts.json',
                  out / 'gen', out / 'bin', client.config, *options, cwd=client.consumer, status=1 if reject else 0)
     if reject:
@@ -91,13 +91,11 @@ def check(work):
         base = work / target
         base.mkdir()
         config = base / 'toolchain.json'
-        fields = dict(cxx='clang++', flags=FLAGS, cache=str(base / 'cache'))
-        if target == 'llvm':
-            fields['llvm_independent'] = True
+        fields = dict(cxx='clang++', flags=FLAGS, cache=str(work / 'cache'))
         config.write_text(json.dumps(fields))
         client = SimpleNamespace(base=base, name=target, target=target, consumer=consumer, pkg=package, config=config)
         replay(client, app)
-        library_clients.check(client, (target,))
+        library_clients.check(client, (target,), default=target == 'llvm')
         clients.append(client)
 
     # Retain a single frontend process while the SDK is unavailable, then recover.

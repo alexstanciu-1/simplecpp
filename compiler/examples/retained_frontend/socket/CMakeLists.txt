@@ -30,7 +30,7 @@ add_custom_target(scpp_native_frontend ALL
     -DOUT=${app}/punctuation.phs -P ${CMAKE_CURRENT_SOURCE_DIR}/punctuation.cmake
   COMMAND ${PHP_EXECUTABLE} ${PROJECT_SOURCE_DIR}/compiler/main.php build
     ${app} ${native_facts} ${CMAKE_CURRENT_BINARY_DIR}/bundle ${CMAKE_CURRENT_BINARY_DIR}/native
-    ${CMAKE_CURRENT_BINARY_DIR}/toolchain.json
+    ${CMAKE_CURRENT_BINARY_DIR}/toolchain.json --ir-cpp
   DEPENDS scpp_frontend_host scpp_compiler_binary64 scpp_filesystem scpp_json scpp_datetime
   BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/native/program
   VERBATIM)

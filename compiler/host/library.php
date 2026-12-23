@@ -204,7 +204,7 @@ final class Library_Build
 		require_once __DIR__ . '/native_build.php';
 		$fields = ['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++']];
 		if ($reference) $fields['runtime_provider'] = 'native-reference';
-		$config = Native_Build::consumer($fields);
+		$config = Native_Build::consumer($fields, $llvm);
 		$facts ??= $config->sdk . '/native-layout/facts.json';
 		$config->bind_sdk($facts, $output . '/dependencies');
 		return $config->with_storage(static function () use ($config, $path, $output, $facts, $llvm, $visit): mixed {

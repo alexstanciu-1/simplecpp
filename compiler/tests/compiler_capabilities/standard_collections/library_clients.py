@@ -44,12 +44,13 @@ EXPECTED = "a name longer than the inline limit:a name longer than the inline li
 
 
 def build(client, app, out, mode):
+    flags = [] if mode is None else ["--ir-" + mode]
     result = run("php", "compiler/main.php", "build", app, client.pkg / "native-layout/facts.json",
-                 out / "gen", out / "bin", client.config, "--ir-" + mode, cwd=client.consumer)
+                 out / "gen", out / "bin", client.config, *flags, cwd=client.consumer)
     return json.loads(result.stdout)
 
 
-def check(client, producers=("cpp", "llvm")):
+def check(client, producers=("cpp", "llvm"), *, default=False):
     folder = client.base / (client.name + "-libraries")
     library = folder / "support"
     library.mkdir(parents=True)
@@ -64,7 +65,7 @@ def check(client, producers=("cpp", "llvm")):
         manifest = dict(name="app", general_api=True, sources=["main.phs"],
                         dependencies={"support": dict(path="../"+dep)})
         (app / "module.json").write_text(json.dumps(manifest))
-        report = build(client, app, out, client.target)
+        report = build(client, app, out, None if default else client.target)
         program = out / "bin/program"
         execute(program, EXPECTED)
         if installed:
@@ -78,13 +79,16 @@ def check(client, producers=("cpp", "llvm")):
             symbols.extend(m["symbol"] for m in interface["records"]["Values"]["methods"].values())
             definitions = [line.split()[-1] for line in run("nm", "--defined-only", program).stdout.splitlines() if line.strip()]
             assert len(symbols) == 4 and all(definitions.count(s) == 1 for s in symbols), symbols
-        cached = build(client, app, out, client.target)
+        cached = build(client, app, out, None if default else client.target)
         assert not cached["rebuilt"] and not cached["native"].get("linked"), cached
         print(client.name, name, dep, "passed", flush=True)
 
     verify("support", "source")
     for backend in producers:
-        build(client, library, folder / backend, backend)
+        build(client, library, folder / backend, None if default else backend)
+        if default:
+            assert list((folder / backend / "gen/library-llvm").glob("*.ll"))
+            assert not list((folder / backend).rglob("*.cpp"))
         shutil.move(folder / backend / "bin", folder / ("package-" + backend))
     shutil.rmtree(library)
     for backend in producers:

@@ -12,7 +12,7 @@ $project = new Incremental_Project($argv[2], $argv[3], $target);
 while (fgets(STDIN) !== false) {
 	try {
 		$result = $project->run();
-		$result['native'] = Native_Build::run($argv[3], $argv[4], Native_Build::configuration($argv[5]));
+		$result['native'] = Native_Build::run($argv[3], $argv[4], Native_Build::configuration($argv[5], llvm: false));
 	} catch (Throwable $error) {
 		$result = ['error' => $error->getMessage()];
 	}

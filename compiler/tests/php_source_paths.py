@@ -35,8 +35,7 @@ with tempfile.TemporaryDirectory() as temporary:
         '-I', str(ROOT/'runtime/generated/public')], 'cache': str(ROOT/'build/clang/native-qualification')}))
     cmd = ['php', ROOT/'compiler/main.php', 'build', package, ROOT/'build/clang/native-layout/facts.json',
            bundle, native, config]
-    if '--llvm' in sys.argv:
-        cmd.append('--ir-llvm')
+    cmd.append('--ir-llvm' if '--llvm' in sys.argv else '--ir-cpp')
     env = dict(os.environ, XDEBUG_MODE='off')
     def compile_project():
         return subprocess.run(cmd, capture_output=True, text=True, env=env)

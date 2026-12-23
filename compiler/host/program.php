@@ -12,7 +12,7 @@ final class program_options
 	public private(set) array $functions /** list<string> */;
 
 	/** @param string[] $functions @param string[] $models */
-	public function __construct(bool $force, array $functions /** list<string> */, public private(set) array $models /** list<string> */ = [], bool $llvm = false, public private(set) bool $reference = false)
+	public function __construct(bool $force, array $functions /** list<string> */, public private(set) array $models /** list<string> */ = [], bool $llvm = true, public private(set) bool $reference = false)
 	{
 		$this->force = $force;
 		$this->llvm = $llvm;
@@ -20,7 +20,7 @@ final class program_options
 	}
 }
 
-/** Adapts the program CLI arguments into source inventory, preparation, C++ generation and bundle publication. */
+/** Adapts the program CLI arguments into source inventory, preparation, emission and bundle publication. */
 final class Program_Command
 {
 	/**
@@ -35,7 +35,7 @@ final class Program_Command
 			return 2;
 		}
 		require_once __DIR__ . '/native_build.php';
-		$config = Native_Build::configuration($arguments[6]);
+		$config = Native_Build::configuration($arguments[6], $options->llvm);
 		require_once __DIR__ . '/library.php';
 		$config->bind_sdk($arguments[3], $arguments[5]);
 		return $config->with_storage(static fn() => self::compile($arguments, $options, $config));
@@ -100,17 +100,17 @@ final class Program_Command
 	{
 		$force = $reference = false;
 		$functions = $models = [];
-		$explicit_ir = $llvm = false;
+		$llvm = null;
 		foreach ($flags as $flag) {
 			if ($flag === '--force' && !$force) $force = true;
 			elseif ($flag === '--native-reference' && !$reference && $project) $reference = true;
-			elseif ($flag === '--ir-llvm' && !$explicit_ir) $llvm = $explicit_ir = true;
-			elseif ($flag === '--ir-cpp' && !$explicit_ir) $explicit_ir = true;
+			elseif ($flag === '--ir-llvm' && $llvm === null) $llvm = true;
+			elseif ($flag === '--ir-cpp' && $llvm === null) $llvm = false;
 			elseif (str_starts_with($flag, '--native-model=') && ($name = substr($flag, strlen('--native-model='))) !== '') $models[] = $name;
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
 			else return null;
 		}
-		return new program_options($force, $functions, $models, $llvm, $reference);
+		return new program_options($force, $functions, $models, $llvm ?? true, $reference);
 	}
 
 	/**

@@ -10,7 +10,7 @@ require_once 'compiler/host/llvm_build.php';
 require_once 'compiler/host/library.php';
 
 [, $app, $out, $toolchain] = $argv;
-$project = new Incremental_Project($app, "$out/gen", new entry_target(31), llvm: true);
+$project = new Incremental_Project($app, "$out/gen", new entry_target(31));
 while (fgets(STDIN) !== false) {
 	try {
 		$config = Native_Build::configuration($toolchain);
