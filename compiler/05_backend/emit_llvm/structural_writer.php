@@ -189,7 +189,7 @@ trait Llvm_Structural_Writer
 		$advance = "visit.$next";
 		$this->scalar_helpers[$advance] = "define internal i64 @$advance(ptr %table, ptr %position, i64 %limit, ptr %key, ptr %value) {\n"
 			. "  %ok = call i64 @$next(ptr %table, ptr %position, i64 %limit, ptr %key, ptr %value)\n  ret i64 %ok\n}\n";
-		$slot = $shape->storage === 'hash_byte' ? 'u8' : $shape->element->storage;
+		$slot = $shape->slot;
 		$type = self::sequence_ir_type($slot);
 		$visit = "$prefix$id.entry";
 		$this->writer_callback($visit, $this->writer_value($shape->element, '%input', $prefix, $slot));
@@ -228,10 +228,8 @@ trait Llvm_Structural_Writer
 			if ($shape->text_key) $body .= $this->writer_event('text_key', "ptr %$id.key.item");
 			else $body .= "  %$id.number = load i64, ptr %$id.key.item\n" . $this->writer_event('integer_key', "i64 %$id.number");
 		}
-		$storage = $buffer !== null ? compact_buffer::child($buffer)
-			: ($shape->storage === 'vector_bool_t' ? 'u8' : $shape->element->storage);
 		return $body . self::writer_slot($id, "%$id.i")
-			. $this->writer_value($shape->element, "%$id.item", $prefix, $storage)
+			. $this->writer_value($shape->element, "%$id.item", $prefix, $shape->slot)
 			. "  br label %$id.advance\n$id.advance:\n  %$id.next = add nuw i64 %$id.i, 1\n  br label %$id.test\n$id.end:\n"
 			. $this->writer_event($mapping ? 'end_object' : 'end_array');
 	}

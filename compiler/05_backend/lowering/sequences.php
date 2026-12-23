@@ -225,10 +225,16 @@ trait Lowered_Sequences
 				if ($element instanceof nullable_record_type_definition) return Lowered_Declarations::optional_record_name($element);
 			}
 			if (Element_Provider::composed_record($element)) return 'r_' . Lowered_Declarations::symbol($element->name);
-			if ($kind = self::vector_word($element) ?? Lowered_Declarations::integer_layout_kind($element)) return $kind;
-			if ($kind = Lowered_Declarations::owned_text_storage($element)) return $kind;
+			if ($kind = self::dense_scalar_slot($element)) return $kind;
 		}
 		return self::sequence_slot_kind($element);
+	}
+
+	/** Dense scalar elements retain their physical widths even when a call widens the value. */
+	public static function dense_scalar_slot(type_definition $element): ?string
+	{
+		return self::vector_word($element) ?? Lowered_Declarations::integer_layout_kind($element)
+			?? Lowered_Declarations::owned_text_storage($element);
 	}
 
 	/** Keep the extra borrowed record forms separate from owned result eligibility. */

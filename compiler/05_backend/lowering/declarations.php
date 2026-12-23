@@ -521,7 +521,7 @@ final class Lowered_Declarations
 
 	/** CONSTRUCTOR */
 	/** Source location constants are relative to the application entry module. */
-	public function __construct(public readonly ?string $source_root = null)
+	public function __construct(public private(set) ?string $source_root = null, public private(set) bool $independent_llvm = false)
 	{
 	}
 

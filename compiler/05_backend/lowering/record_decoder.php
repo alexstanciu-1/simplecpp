@@ -25,6 +25,14 @@ final class lowered_json_record_decode implements lowered_operation
 	}
 }
 
+/** Only a qualified compact owner can build, grow, roll back and transfer a staged list. */
+final class lowered_decode_buffer
+{
+	public function __construct(public private(set) string $owner, public private(set) int $index /** uint32 */)
+	{
+	}
+}
+
 /** Prepared input for one field of a native structural decoder. */
 final class lowered_decode_field
 {
@@ -41,7 +49,7 @@ final class lowered_decode_field
 	/** Capture the field's native reader and missing-input policy. */
 	public function __construct(string $name, string $storage, ?string $reader, bool $sequence, bool $required,
 		int|bool|string|null $default, ?string $record_element, ?string $owner_record, bool $nullable_owner,
-		public private(set) ?string $projection = null)
+		public private(set) ?string $projection = null, public private(set) ?lowered_decode_buffer $buffer = null)
 	{
 		$this->name = $name;
 		$this->storage = $storage;
@@ -132,8 +140,20 @@ final class Record_Decode_Publication
 					if ($default instanceof constant_evaluation || is_float($default)) Scalar_Lowering::unsupported($field);
 				}
 			}
+			$buffer = null;
+			if ($sequence && $source_json && $declarations->independent_llvm)
+			{
+				$container = $layouts[$storage] ?? null;
+				$member = $list?->values;
+				$provider = $member === null ? null : $container?->buffer_slot($member);
+				$slot = $owner_record ? 'shared' : ($record_element ?? Scalar_Function_Lowering::dense_scalar_slot($leaf));
+				if (($provider === null) || (compact_buffer::child($provider) !== $slot)) {
+					throw new \RuntimeException("No independent JSON construction and rollback provider for $type->name::$name");
+				}
+				$buffer = new lowered_decode_buffer($provider, $container->indices[$member]);
+			}
 			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
-				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values);
+				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values, $buffer);
 			$input_fields[$name] = $storage;
 			if ($record_element !== null) $input_sequences[$name] = $record_element;
 		}

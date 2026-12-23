@@ -61,7 +61,7 @@ final class lowered_structural_shape
 {
 	public function __construct(public private(set) encoding_shape $shape, public private(set) string $storage,
 		public private(set) ?self $element = null, public private(set) ?string $record = null, public private(set) bool $text_key = false, public private(set) ?string $projection = null,
-		public private(set) ?string $keys = null)
+		public private(set) ?string $keys = null, public private(set) ?string $slot = null)
 	{
 	}
 }
@@ -157,8 +157,10 @@ trait Lowered_Dumps
 		if ($field = $lists[$type->name] ?? null) {
 			$layout = $this->declarations->layout($type, $this->function, true);
 			$element = $this->structural_shape($field->element, $site, $records, $visited, $lists);
+			$buffer = $layout->buffer_slot($field->values);
+			$slot = $buffer === null ? $layout->sequence_element($field->values) : compact_buffer::child($buffer);
 			return new lowered_structural_shape($field->keys === null ? encoding_shape::sequence : encoding_shape::mapping,
-				$layout->name, $element, text_key: $field->text_key, projection: $field->values, keys: $field->keys);
+				$layout->name, $element, text_key: $field->text_key, projection: $field->values, keys: $field->keys, slot: $slot);
 		}
 		$shape = $type->structural_encoding() ?? Scalar_Lowering::unsupported($site);
 		if ($shape === encoding_shape::record || $shape === encoding_shape::owner) {
@@ -187,18 +189,20 @@ trait Lowered_Dumps
 			return new lowered_structural_shape(encoding_shape::optional, $storage, $this->structural_shape($type->payload_type, $site, $records, $visited, $lists));
 		}
 		if ($shape === encoding_shape::sequence || $shape === encoding_shape::mapping) {
-			$element = $this->structural_shape($type->write_type(), $site, $records, $visited, $lists);
+			$value = $type->write_type();
+			$element = $this->structural_shape($value, $site, $records, $visited, $lists);
+			$slot = self::dense_scalar_slot($value) ?? $element->storage;
 			if ($shape === encoding_shape::sequence) {
 				$kind = vector_storage_kind::of($type);
 				$storage = match (true) {
 					$kind?->scalar_wrapper(), $kind === vector_storage_kind::integers, $kind === vector_storage_kind::strings => $kind->value,
 					default => $element->shape === encoding_shape::record ? 'sequence' : Scalar_Lowering::unsupported($site),
 				};
-				return new lowered_structural_shape($shape, $storage, $element);
+				return new lowered_structural_shape($shape, $storage, $element, slot: $slot);
 			}
 			$kind = self::native_integer_hash($type) ?? self::record_hash($type);
 			if ($kind === null || lowered_record_table::from($type) !== null) Scalar_Lowering::unsupported($site);
-			return new lowered_structural_shape($shape, $kind->value, $element, text_key: $type->key_type === type_string::instance());
+			return new lowered_structural_shape($shape, $kind->value, $element, text_key: $type->key_type === type_string::instance(), slot: $slot);
 		}
 		$storage = $type instanceof boxed_type_definition ? $type->name : match ($type) {
 			type_string::instance() => 'string',

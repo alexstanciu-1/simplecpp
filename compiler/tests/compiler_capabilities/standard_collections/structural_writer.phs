@@ -31,3 +31,7 @@ if ($calls !== 3 || $encoded !== '{"id":42,"name":"hotel"}') { return 4; }
 var_dump($boxed);
 var_dump($other);
 var_dump(json_encode($pair));
+$bits vector<bool> = [false,true,true,false];
+$bytes hash<uint8,int> = [9 => 255, 2 => 0, 3 => 128];
+var_dump($bits);
+var_dump($bytes);

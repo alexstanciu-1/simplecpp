@@ -128,24 +128,29 @@ trait Llvm_Structural_Reader
 	private function input_list(lowered_decode_field $field, string $id, string $read, string $release,
 		string $type): array /** array{string,string,string,string} */
 	{
-		$layout = $this->layouts[$field->storage] ?? null;
-		$member = $field->projection;
-		$owner = $member === null ? null : $layout?->buffer_slot($member);
-		if ($owner === null) throw new \RuntimeException("Missing LLVM input buffer projection for $field->name");
+		$owner = $field->buffer->owner;
 		$this->buffer_provider($owner);
-		$index = $layout->indices[$member];
-		$slot = "  %items = getelementptr %$layout->name, ptr %out, i32 0, i32 $index\n";
+		$index = $field->buffer->index;
+		$slot = "  %items = getelementptr %$field->storage, ptr %out, i32 0, i32 $index\n";
 		$init = $slot . $this->empty_owner($owner, '%items');
 		$grow = $this->owner_operation($owner, 'grow', 'ptr %items, i64 %capacity');
-		$append = $this->owner_operation($owner, 'append', 'ptr %items, ptr %item');
+		$slot_for_byte = '';
+		$argument = '%item';
+		if (compact_buffer::child($owner) === 'u8') {
+			// The scalar reader returns a normalized word. Append the actual byte, independent of byte order.
+			$slot_for_byte = "  %word = load i64, ptr %item\n  %flag = trunc i64 %word to i8\n"
+				. "  %byte = alloca i8\n  store i8 %flag, ptr %byte\n";
+			$argument = '%byte';
+		}
+		$append = $this->owner_operation($owner, 'append', "ptr %items, ptr $argument");
 		$drop = $this->owner_operation($owner, 'drop', 'ptr %items');
 		$move = $this->owner_operation($owner, 'replace', 'ptr %items, ptr %source');
 		$release_ptr = $release ? "@$release" : 'null';
 		$this->definitions .= "define internal void @$id.empty(ptr %unused, ptr %out) nounwind {\n$init  ret void\n}\n"
-			. "define internal void @$id.append(ptr %out, ptr %item, i64 %capacity) {\n$slot  call $grow\n  call $append\n  ret void\n}\n"
+			. "define internal void @$id.append(ptr %out, ptr %item, i64 %capacity) {\n$slot$slot_for_byte  call $grow\n  call $append\n  ret void\n}\n"
 			. "define internal void @$id.release(ptr %out) nounwind {\n$slot  call $drop\n  ret void\n}\n"
 			. "define internal void @$id.transfer(ptr %out, ptr %src) nounwind {\n$slot"
-			. "  %source = getelementptr %$layout->name, ptr %src, i32 0, i32 $index\n  call $move\n  ret void\n}\n"
+			. "  %source = getelementptr %$field->storage, ptr %src, i32 0, i32 $index\n  call $move\n  ret void\n}\n"
 			. "define internal void @$id.list(ptr %cursor, ptr %out) {\n$init  %item = alloca $type\n"
 			. "  call void @scpp_input_array(ptr %cursor, ptr %out, ptr %item, ptr @$read, ptr $release_ptr, "
 			. "ptr @$id.append, ptr @$id.release)\n  ret void\n}\n";

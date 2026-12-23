@@ -25,6 +25,24 @@ object(result)(1) {
   ["success"]=>
   string(68) "{"left":{"id":23,"name":"shared"},"right":{"id":23,"name":"shared"}}"
 }
+array(4) {
+  [0]=>
+  bool(false)
+  [1]=>
+  bool(true)
+  [2]=>
+  bool(true)
+  [3]=>
+  bool(false)
+}
+array(3) {
+  [9]=>
+  int(255)
+  [2]=>
+  int(0)
+  [3]=>
+  int(128)
+}
 '''
 
 

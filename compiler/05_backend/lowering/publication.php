@@ -106,7 +106,8 @@ final class Lowering_Publication
 		$prepared->require_prepared();
 		$entry = $prepared instanceof prepared_entry ? $prepared : $prepared->entry;
 		if (($main = $entry->file->main()) !== null && !$main->is_implicit_entry) throw new \LogicException('Expected implicit entry');
-		$this->layouts = new Lowered_Declarations($prepared instanceof prepared_program ? $prepared->session?->entry->root : null);
+		$session = $prepared instanceof prepared_program ? $prepared->session : null;
+		$this->layouts = new Lowered_Declarations($session?->entry->root, $session?->independent_llvm ?? false);
 		foreach ($prepared instanceof prepared_entry ? ['' => $entry->file] : $prepared->files as $path => $file) {
 			foreach ($file->file_calls as $call) {
 				if ($call->once) $this->file_slots[spl_object_id($call->function_def())] ??= count($this->file_slots);
