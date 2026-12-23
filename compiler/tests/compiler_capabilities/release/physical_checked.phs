@@ -1,0 +1,23 @@
+class Token {
+    public function __destruct() {echo "|drop";}
+}
+struct Named {
+    public string $text;
+    public Token $held;
+}
+function checked():void {
+    $source Named;
+    $source->held=new Token();
+    $source->text="borrowed name longer than inline storage";
+    $target=copy_ref<Named>($source);
+    $source->text="replacement";
+    $n byte=245;
+    $n=plus_ten<byte>($n);
+    try {
+        $target=select_middle<Named,Named,byte>($source,$source,plus_ten<byte>($n));
+    } finally {
+        echo $target->text,"|",(int)$n;
+    }
+}
+checked();
+return 0;

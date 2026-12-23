@@ -1,0 +1,14 @@
+function relay<T>(T $x):T {
+    $one T=$x;
+    $two T=$one;
+    return keep<T>($two);
+}
+$slots buffer<string,85>;
+$slots->construct_next("first managed string longer than inline");
+$copy=keep<buffer<string,85>>($slots);
+$temp=relay<buffer<string,85>>($copy);
+$more=deep_copy<buffer<string,85>>($temp);
+$slots->clear();
+$copy->clear();
+$temp->clear();
+echo $more->read_initialized(0);
