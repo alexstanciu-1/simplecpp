@@ -222,6 +222,30 @@ trait Lowered_Records
 	/** Preserve the normal projected call ABI while the guarded receiver is still private. */
 	private function populate_record(scalar_place $place, ast_data_construction $construction): void
 	{
+		if ($construction->parent instanceof ast_keyed_collection_expression && count($construction->initializers) > 1) {
+			// Duplicate detection follows all input effects. Keep every by-value argument
+			// live until the ordered insertions complete or unwind the private receiver.
+			$this->scoped(function () use ($place, $construction) {
+				$staged = [];
+				foreach ($construction->initializers as $call) {
+					$this->declarations->require_generic_layout($call->implementation()->receiver);
+					$signature = $this->published_direct_signature($call);
+					$staged[] = [$call, $signature, $this->arguments($call, $signature, true)];
+				}
+				// Arm the partial table after its inputs. On failure it drops before
+				// the not-yet-consumed snapshots, just like native keyed construction.
+				$building = $this->empty_collection_record($construction->type_def());
+				foreach ($staged as [$call, $signature, $arguments]) {
+					$this->emit_bound_call($call, $signature, null, $building, null, null, $arguments);
+					$value = $arguments[1];
+					if ($value instanceof scalar_place && $value->type === 'shared' && !($call->arguments[1]->call_borrow ?? false)) {
+						$this->function->instructions[] = new lowered_owner_write($value, owner_opcode::empty, null, null, false);
+					}
+				}
+				$this->copy_record($place, $building, move_strings: true, transfer_members: true);
+			});
+			return;
+		}
 		foreach ($construction->initializers as $call) {
 			$this->declarations->require_generic_layout($call->implementation()->receiver);
 			$this->scoped(fn() => $this->bound_call($call, $this->published_direct_signature($call), null, $place));

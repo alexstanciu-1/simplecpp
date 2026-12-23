@@ -26,7 +26,7 @@ ENV = {key: value for key, value in os.environ.items()
 ENV.update(XDEBUG_MODE='off', ASAN_OPTIONS='detect_leaks=1')
 OPERATIONS = {
     'RuntimeVector': 'size capacity compact has reserve append at replace clear resize remove',
-    'RuntimeHash': 'size key_at value_at position has at reserve replace put remove clear',
+    'RuntimeHash': 'size key_at value_at position has at reserve replace insert_initial put remove clear',
 }
 
 
@@ -66,8 +66,8 @@ def archive_symbols(pkg):
         expected.update({method['symbol']: f'{family}::{name}' for name, method in methods.items()})
     symbols = run('nm', '-g', '--defined-only', *folder.glob('*.a')).stdout
     defined = re.findall(r'\bT (scpp_g_\w+)$', symbols, re.M)
-    assert len(expected) == 22 and all(defined.count(name) == 1 for name in expected)
-    assert len(defined) == 25 and len(set(defined)) == 25, defined
+    assert len(expected) == 23 and all(defined.count(name) == 1 for name in expected)
+    assert len(defined) == 26 and len(set(defined)) == 26, defined
     return expected
 
 
@@ -280,7 +280,7 @@ def exercise(client, symbols, sanitized):
     ]:
         client.build('task-denial', denied + ' return 0;', error=message)
     surface = (TESTS / 'surface.phs').read_text()
-    output = '1213050fallback19missabc1falseok'
+    output = '121345050fallback19missabc1falseok'
     bundle, _, links = client.check('surface', surface, output)
     counts(bundle, symbols)
     if sanitized:
@@ -357,6 +357,7 @@ def exercise(client, symbols, sanitized):
         ("namespace Client { use RuntimeVector as Leaked; echo 3; }", "unknown .*import"),
         ('$v vector<int> = []; $v->append(1);', 'Unknown method vector'),
         ('$h hash<int,int> = []; echo $h->position(0);', 'Unknown method hash'),
+        ('$h hash<int,int> = []; $h->insert_initial(1,2);', 'Unknown method hash'),
         ('$h hash<int,string> = []; $h[]=1;', 'appendable'),
         ('$v vector<int> = [1=>2];', 'Invalid initializer'),
         ('$h hash<int,int> = []; $bad=hash_find($h,1.5);', 'requires int64'),
@@ -422,7 +423,7 @@ def main():
         shutil.copytree(published, pkg)
         assert not list(pkg.rglob('*.phs'))
         symbols = archive_symbols(pkg)
-        print(mode, '22 provider methods, 3 private helpers', flush=True)
+        print(mode, '23 provider methods, 3 private helpers', flush=True)
         sanitized = package(work, mode, True, args.reuse) if args.sanitize else None
         base = trial / mode
         base.mkdir()

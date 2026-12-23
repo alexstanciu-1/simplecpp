@@ -12,6 +12,7 @@ from fixture_emission import projects, stage_project
 from run import ENV, ROOT
 
 CASES = (
+    'hash_literals', 'hash_nested_fields',
     'hash_nullable_coalesce_store', 'hash_callback_capture', 'owner_hash', 'value_hash',
     'hash_record_shared', 'vector_prices', 'writable_vector', 'writable_records',
     'named_vector_callback', 'record_map', 'nullable_collection_quick', 'nullable_keys',

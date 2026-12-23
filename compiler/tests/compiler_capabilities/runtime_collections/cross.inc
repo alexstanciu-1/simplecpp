@@ -40,7 +40,9 @@ $backup->compact(0);
 if ($backup->capacity()!==9 || $backup[0]!==$backup[8]) {return 41;}
 
 $m RuntimeHash<string,string>;
-$m["a"]="plain";
+$m->insert_initial("a","plain");
+try {$m->insert_initial("a","duplicate");return 45;} catch (Exception $e) {}
+if ($m["a"]!=="plain") {return 46;}
 $m["a\0b"]="a long managed string owned by the map";
 $m["a\0c"]=$m["a\0b"];
 $m[""]="";

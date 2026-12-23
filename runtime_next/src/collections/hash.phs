@@ -101,6 +101,12 @@ export data struct RuntimeHash<V,K> where K:HashKey implements Map<V,K>, IndexIn
         $this->values->replace_initialized($i, $value);
     }
 
+    // The caller has evaluated and retained the entire keyed input before the first insert.
+    public function insert_initial(K $key, V $value):void {
+        if ($this->has($key)) { throw new Exception("duplicate_initializer_key"); }
+        $this->put($key, $value);
+    }
+
     public function put(K $key, V $value):void {
         $hash = __scpp_key_hash($key);
         $i = runtime_hash_position<K>($this->keys, $this->hashes, $this->buckets, $key, $hash);

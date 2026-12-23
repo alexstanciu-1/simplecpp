@@ -232,10 +232,11 @@ final class Installed_Sdk
 			if (($required['element_access'] ?? null) !== true || ($required['writable_iteration'] ?? null) !== true) {
 				throw new \RuntimeException("Invalid SDK access permissions: $name");
 			}
-			if (($required['internal'] ?? []) !== ($map ? ['position'=>['int', 1]] : [])
-				|| array_key_exists('position', $required['operations'])
+			if (($required['internal'] ?? []) !== ($map ? ['position'=>['int', 1], 'insert_initial'=>['void', 1, 0]] : [])
+				|| array_intersect_key($required['operations'], $required['internal'] ?? [])
+				|| ($map && ($row['methods']['insert_initial']['projection']['mutates_receiver'] ?? null) !== true)
 				|| ($map && ($row['methods']['position']['projection']['mutates_receiver'] ?? true) !== false)) {
-				throw new \RuntimeException("Invalid SDK position operation: $name");
+				throw new \RuntimeException("Invalid SDK internal operation: $name");
 			}
 			$binders = array_keys($row['binders']);
 			$resolve = static fn(int|string $t): string => is_int($t) ? ($binders[$t] ?? throw new \RuntimeException('Unknown binder')) : $t;
@@ -252,11 +253,11 @@ final class Installed_Sdk
 					|| ($projection['next_index'] ?? null) !== 'scpp_next_index'))) {
 				throw new \RuntimeException("Incompatible SDK $family storage projection");
 			}
+			if (array_values($row['fields']) !== array_map($resolve, $required['fields'])) throw new \RuntimeException("Invalid SDK layout: $name");
 			if (($profile['segment_storage'] ?? false) && ($required['fields'] !== ($map ? [1, 0, 'int', 'int'] : [0])
 				|| array_slice(array_keys($row['fields']), 0, $map ? 2 : 1) !== ($map ? [$keys, $values] : [$values]))) {
 				throw new \RuntimeException("Incompatible SDK segment projection: $name");
 			}
-			if (array_values($row['fields']) !== array_map($resolve, $required['fields'])) throw new \RuntimeException("Invalid SDK layout: $name");
 			foreach ($roles as $role => $arguments) {
 				if (($row['roles'][$role] ?? null) !== array_map($resolve, $arguments)) throw new \RuntimeException("Invalid SDK role: $role");
 			}

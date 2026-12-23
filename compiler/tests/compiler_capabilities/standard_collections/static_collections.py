@@ -9,8 +9,34 @@ from run import ROOT
 
 
 def verify(program):
-    actual = observe(program)
-    assert actual == (0, b'227!782|227!782|227!782', b''), actual
+    for count in range(4):
+        expected = (0, b'227!782|227!782|227!782', b'') if not count else (
+            1, b'|'.join([b'227!782'] * (count - 1) + [b'227!7']), b'duplicate_initializer_key\n')
+        actual = observe(program, *['duplicate'] * count, host_exception=bool(count))
+        assert actual == expected, (count, actual, expected)
+
+
+def staged_inputs(client, sanitized):
+    source = r'''
+function rename_entry(string &$value):string { $value = "changed"; return "next"; }
+function later_error():int { throw new Exception("last value"); }
+$name = "original key and retained payload";
+$map hash<string,string> = [$name=>$name, rename_entry($name)=>$name];
+if ($map["original key and retained payload"] !== "original key and retained payload"
+    || $map["next"] !== "changed") { return 61; }
+$existing hash<int,int> = [2=>19];
+try {
+    $existing = [1=>7, 1=>9, 3=>later_error()];
+    return 62;
+} catch (Exception $failure) {
+    if ($failure->get_message() !== "last value" || count($existing)!==1 || $existing[2]!==19) { return 63; }
+}
+return 0;
+'''
+    out, _, links = client.build('staged', source)
+    assert observe(out / 'bin/program') == (0, b'', b'')
+    if sanitized:
+        assert observe(client.instrument(out, links, sanitized)) == (0, b'', b'')
 
 
 def edits(client):
@@ -36,5 +62,6 @@ if __name__ == '__main__':
             verify(out / 'bin/program')
             if sanitized:
                 verify(client.instrument(out, links, sanitized))
+            staged_inputs(client, sanitized)
             edits(client)
             print(client.name, 'static collection storage and incremental defaults passed', flush=True)

@@ -48,3 +48,12 @@ The installed builds printed no diagnostic. The runtime gate requires the
 production behavior, including the original destruction order. This sample
 excludes dedicated existing SDK tests, other known duplicate and nested
 field investigations, and projects blocked by Element eligibility.
+
+## Integrated replay
+
+The installed provider now stages all literal entries in source order before
+checked insertion. Ordinary indexed replacement still uses put. Both nested
+field and literal projects joined the replay. All 27 projects and 145 input
+variants matched the production oracles in each of six configurations on
+dev002, including duplicate diagnostics and owner destruction order.
+The four sanitized SDK pairings also passed the nested-field checks.

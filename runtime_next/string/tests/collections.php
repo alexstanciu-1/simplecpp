@@ -81,9 +81,9 @@ foreach ($checks as $case) {
         case 'replace-key': $changed['records'][$map]['methods']['replace']['parameters']['key'][0] = 'V';
             $error = 'SDK operation'; break;
         case 'method': unset($changed['records'][$vector]['methods']['resize']); $error = 'SDK operation'; break;
-        case 'position': unset($changed['records'][$map]['methods']['position']); $error = 'SDK position'; break;
+        case 'position': unset($changed['records'][$map]['methods']['position']); $error = 'SDK internal'; break;
         case 'position-effect': $changed['records'][$map]['methods']['position']['projection']['mutates_receiver'] = true;
-            $error = 'SDK position'; break;
+            $error = 'SDK internal'; break;
         case 'projection': $changed['records'][$map]['fields']['keys2'] = $changed['records'][$map]['fields']['keys'];
             unset($changed['records'][$map]['fields']['keys']); $error = 'storage projection'; break;
         case 'archive': $error = 'Missing or stale archive'; break;
@@ -119,8 +119,10 @@ $probes = [
     ['hash', 'projection', 'values', 'keys', 'storage projection'],
     ['vector', 'projection', 'position', 'position', 'storage projection'],
     ['hash', 'projection', 'position', 'size', 'storage projection'],
-    ['hash', 'internal', 'position', ['int', 0], 'SDK position'],
-    ['hash', 'operations', 'position', ['int', 1], 'SDK position'],
+    ['hash', 'internal', 'insert_initial', ['void', 0, 1], 'SDK internal'],
+    ['hash', 'operations', 'insert_initial', ['void', 1, 0], 'SDK internal'],
+    ['hash', 'internal', 'position', ['int', 0], 'SDK internal'],
+    ['hash', 'operations', 'position', ['int', 1], 'SDK internal'],
     ['vector', null, 'writable_iteration', 1, 'SDK access permissions'],
     ['hash', null, 'element_access', false, 'SDK access permissions'],
 ];

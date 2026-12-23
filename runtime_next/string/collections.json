@@ -33,7 +33,7 @@
             "element_access": true,
             "writable_iteration": true,
             "projection": {"position": "position", "keys": "keys", "values": "values", "next_index": "scpp_next_index"},
-            "internal": {"position": ["int", 1]},
+            "internal": {"position": ["int", 1], "insert_initial": ["void", 1, 0]},
             "operations": {
                 "reserve": ["void", "int"],
                 "has": ["bool", 1],

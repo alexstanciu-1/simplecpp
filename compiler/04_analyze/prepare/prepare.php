@@ -2298,7 +2298,7 @@ final class Preparation
 			}
 			$value = $keyed ? $entry->value : $entry;
 			if ($prepare !== null) $prepare($value, $element);
-			self::initializer_call($literal, $keyed ? 'put' : 'append', $keyed ? [$entry->key, $value] : [$value],
+			self::initializer_call($literal, $keyed ? 'insert_initial' : 'append', $keyed ? [$entry->key, $value] : [$value],
 				$symbols, $watcher, $dependencies, $tail === null ? null : [$tail[$position]]);
 		}
 	}

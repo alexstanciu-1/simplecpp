@@ -161,3 +161,10 @@ regex captures and boxed output. Production still selects native collections.
   evaluate their inputs, then reject duplicate keys. The installed surface
   test expects replacement. Track this separately from ordinary indexed
   writes, which must continue to replace.
+
+### Typed map initialization
+
+Resolved the duplicate-key discrepancy using the production evaluation and
+failure contract. Republish the opt-in SDK to include insert_initial. The
+provider now has 23 shared exported methods and three shared private helpers,
+with zero concrete provider methods. See [runtime replay](runtime_g4_fixture_runtime.md).
