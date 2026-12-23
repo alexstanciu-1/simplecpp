@@ -469,17 +469,27 @@ final class ast_unary_expression extends ast_expression
 	}
 }
 
-/** Experiment-only pure word operations. No pointers leave checked storage. */
+/** Runtime word operations consume checked integer inputs. Group offsets count elements. */
 final class ast_probe_word extends ast_expression
 {
-    public function __construct(int $start,int $end,public private(set) string $op,public private(set) array $args) {
-        parent::__construct($start,$end);
-        foreach ($args as $child) $child->attach($this,observe:true);
-    }
-    public function settle_word():void { $this->settle_value(type_registry::integer(),null); }
+	public private(set) int $stride = 0;
+
+	/** @param list<ast_expression> $args */
+	public function __construct(int $start, int $end, public private(set) string $op, public private(set) array $args)
+	{
+		parent::__construct($start, $end);
+		foreach ($args as $child) $child->attach($this, observe: true);
+	}
+
+	public function settle_word(int $stride): void
+	{
+		$this->stride = $stride;
+		// Packed masks and bit scans have the same canonical result as a key hash.
+		$this->settle_value(type_registry::integer(), null);
+	}
 }
 
-		/** Internal HashKey observation. Its only child supplies the canonical key policy. */
+/** Internal HashKey observation. Its only child supplies the canonical key policy. */
 final class ast_key_hash extends ast_expression
 {
 	public function __construct(int $start, int $end, public private(set) ast_expression $operand)

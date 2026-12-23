@@ -17,10 +17,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work', type=Path)
     parser.add_argument('--independent', action='store_true', help='Probe stricter R02 publication requirements')
+    parser.add_argument('--ordered-hash', action='store_true')
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError('Assertions required')
-    root = ROOT / 'build/clang/standard-sdk'
+    root = ROOT / 'build/clang' / ('ordered-hash-sdk' if args.ordered_hash else 'standard-sdk')
     sdk = root / json.loads((root / 'selection.json').read_text())['sha256']
     trial = Path(tempfile.mkdtemp(dir=args.work, prefix='matrix-'))
     print(trial, flush=True)
@@ -37,7 +38,7 @@ def main():
                 for target in TARGETS:
                     tag = mode + '-' + target
                     rows[tag] = pool.submit(compatibility.inspect, trial/tag/name, name, ROOT, package,
-                                            target, stage, oracle, standard=package is not None,
+                                            target, stage, oracle, standard=package is not None and not args.ordered_hash,
                                             independent=args.independent)
             pending[name] = rows
         for name, jobs in pending.items():

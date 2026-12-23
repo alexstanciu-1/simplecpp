@@ -2881,23 +2881,30 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_probe_word) {
-            foreach ($syntax->args as $i=>$x) {
-                $this->value($x,$initializing);
-                if ($syntax->op === '__lab_masks' && $i === 0) {
-                    $type = $x->type_def();
-                    if (!$syntax->lexical_root()->type_availability->buffer_operations
-                        || !$type instanceof buffer_type_definition || $type->inline || $type->wide
-                        || $type->element_type !== type_registry::integer()
-                        || !($x instanceof ast_name_expression || ($x instanceof ast_field_expression && $x->receiver instanceof ast_this_expression))) {
-                        throw new diagnostic($x->source(),$x->byte_start(),'Expected a runtime compact integer buffer');
-                    }
-                    continue;
-                }
-                if ($x->type_def() !== type_registry::integer()) throw new diagnostic($x->source(),$x->byte_start(),'Expected integer word');
-            }
-            $syntax->settle_word();
-            return;
-        }
+			$stride = 0;
+			foreach ($syntax->args as $i => $x) {
+				$this->value($x, $initializing);
+				$type = $x->type_def();
+				if ($syntax->op === '__runtime_group_masks' && $i === 0) {
+					if (!$type instanceof buffer_type_definition || $type->inline || $type->wide
+						|| !($x instanceof ast_name_expression || ($x instanceof ast_field_expression && $x->receiver instanceof ast_this_expression))) {
+						throw new diagnostic($x->source(), $x->byte_start(), 'Expected a stable compact runtime buffer');
+					}
+					$element = $type->element_type;
+					if (!$element->integer_fits_int64()) {
+						throw new diagnostic($x->source(), $x->byte_start(), 'Expected fixed-width integer storage');
+					}
+					$stride = Physical_Storage::integer_stride($element);
+					if ($stride < 1 || 32 % $stride !== 0) {
+						throw new diagnostic($x->source(), $x->byte_start(), 'Control group must contain complete slots');
+					}
+				} elseif (!$type->integer_fits_int64()) {
+					throw new diagnostic($x->source(), $x->byte_start(), 'Expected an integer representable in a word');
+				}
+			}
+			$syntax->settle_word($stride);
+			return;
+		}
 		if ($syntax instanceof ast_key_hash) {
 			$this->value($syntax->operand, $initializing);
 			$key = $syntax->operand->type_def();

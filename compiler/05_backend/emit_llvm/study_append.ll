@@ -20,6 +20,13 @@ fresh:
   %raw = icmp eq ptr %copy, null
   br i1 %raw, label %plain, label %managed
 plain:
+  %fixed = icmp eq i64 %width, 8
+  br i1 %fixed, label %word, label %bytes
+word:
+  %value = load i64, ptr %src, align 1
+  store i64 %value, ptr %dest, align 1
+  br label %publish
+bytes:
   call void @llvm.memcpy.p0.p0.i64(ptr %dest, ptr %src, i64 %width, i1 false)
   br label %publish
 managed:

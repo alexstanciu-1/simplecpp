@@ -50,17 +50,17 @@ final class Physical_Storage
 		if ($type instanceof nullable_type_definition) {
 			$payload = $type->operand_payload();
 			if ($type instanceof published_collection_optional || $payload->scalar_kind() === value_kind::string) return [8, 8];
-			$width = $payload->integer_value_bits() === null ? 8 : self::width($payload);
+			$width = $payload->integer_value_bits() === null ? 8 : self::integer_stride($payload);
 			return [2 * $width, $width];
 		}
 		if ($type->scalar_kind() === value_kind::string) {
 			return [type_registry::STRING_PROVIDER['size'], type_registry::STRING_PROVIDER['alignment']];
 		}
 		$width = match (true) {
-			$type instanceof enum_type_definition => self::width($field ? $type->storage() : $type->backing()),
+			$type instanceof enum_type_definition => self::integer_stride($field ? $type->storage() : $type->backing()),
 			$field => self::byte_member($type) ? 1 : 8,
 			$type->scalar_kind() === value_kind::boolean => 1,
-			$type->integer_value_bits() !== null => self::width($type),
+			$type->integer_value_bits() !== null => self::integer_stride($type),
 			default => 8,
 		};
 		return [$width, $width];
@@ -137,8 +137,9 @@ final class Physical_Storage
 	}
 
 	/** Integer value bits exclude the sign. */
-	private static function width(type_definition $type): int
+	public static function integer_stride(type_definition $type): int
 	{
-		return intdiv($type->integer_value_bits() + (int)$type->integer_is_signed(), 8);
+		$bits = $type->integer_value_bits() ?? throw new \LogicException('Integer storage required');
+		return intdiv($bits + (int)$type->integer_is_signed(), 8);
 	}
 }

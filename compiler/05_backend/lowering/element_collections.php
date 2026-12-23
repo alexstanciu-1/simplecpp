@@ -117,12 +117,18 @@ trait Element_Collections
 		return isset($plan->uses['stride']) && $plan->collection === 'vector' ? 'stride0' : 'd0';
 	}
 
+	/** A normalized word can be used directly only when the physical slot has the same width. */
+	private static function direct_integer_slot(type_definition $type): bool
+	{
+		return $type->integer_fits_int64() && Physical_Storage::integer_stride($type) === 8;
+	}
+
 	/** The only differing slot representation admitted by preparation is an integral word. */
 	private function slot_input(scalar_place $source, type_definition $element, ?string $destination = null, ?scalar_place &$staged_word = null): scalar_place
 	{
 		$value = $this->element_descriptor($element);
 		$slot = $destination ?? $this->slot_stride($element);
-		$integer = $element === type_registry::integer()
+		$integer = self::direct_integer_slot($element)
 			|| ($element instanceof generic_parameter_type && $element->promises(Generic_Capabilities::INTEGER));
 		if ($slot === $value || (!$destination && $integer)) return $source;
 		$address = $this->function->temporary_place('element');
@@ -210,7 +216,7 @@ trait Element_Collections
 			return $result === null ? 0 : $this->function->define(scalar_opcode::sign, [$result, 0]);
 		}
 		// Preserve the known physical word layout even inside a shared generic body.
-        $fixed = defined('STUDY_BUNDLE') && $shared && $element === type_registry::integer() && !$type->inline && $layout !== null;
+        $fixed = defined('SCPP_RUNTIME_PRIMITIVES') && $shared && self::direct_integer_slot($element) && !$type->inline && !$type->wide && $layout !== null;
         if ($fixed && in_array($call->name, ['read_initialized','construct_next','replace_initialized'],true))
             $layout = 'buffer_' . compact_buffer::slot($element);
         if ($append || $call->name === 'replace_initialized' || $call->name === 'construct_repeated') {
@@ -248,7 +254,7 @@ trait Element_Collections
 				$this->function->instructions[] = new lowered_field_lifetime($destination, field_lifetime::copy_new, $slot, standalone: true);
 				return $destination;
 			}
-			if ($shared && $element === type_registry::integer()) {
+			if ($shared && self::direct_integer_slot($element)) {
 				$slot = $this->function->temporary_place('element');
 				$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, buffer: $layout);
 				$out = $destination ?? $this->function->place();

@@ -73,7 +73,7 @@ void check_failures(){
    k.destroy=drop;
    if(which)v.copy=fail;else k.copy=fail;
    ctx.layout1=&k;ctx.layout0=&v;
-   try{scpp_g_Q_64_Q_export_636f6c6c656374696f6e73_52756e74696d65486173683a3a707574(&ctx,&key,&value,&t.keys,&t.values,&t.hashes,&t.buckets,nullptr);std::abort();}
+   try{t.call_put(&ctx,&key,&value,&t.keys,&t.values,&t.hashes,&t.buckets,nullptr);std::abort();}
    catch(const Failed&){CHECK(Failed::live==1);}
    CHECK(Failed::live==0);
    CHECK(t.keys.live==1 && t.values.live==1 && t.hashes.live==1);
@@ -97,8 +97,8 @@ void boundaries(){
   S k=make<S>(n),prev=make<S>(n/2);
   auto put=t.meta_put;auto replace=t.meta_replace;
   L bad=*put.layout0;bad.copy=fail;put.layout0=&bad;replace.layout0=&bad;
-  try{scpp_g_Q_72_Q_export_636f6c6c656374696f6e73_52756e74696d65486173683a3a7265706c616365(&replace,&prev,&v,&t.keys,&t.values,&t.hashes,&t.buckets,nullptr);std::abort();}catch(const Failed&){}
-  try{scpp_g_Q_64_Q_export_636f6c6c656374696f6e73_52756e74696d65486173683a3a707574(&put,&k,&v,&t.keys,&t.values,&t.hashes,&t.buckets,nullptr);std::abort();}catch(const Failed&){}
+  try{t.call_replace(&replace,&prev,&v,&t.keys,&t.values,&t.hashes,&t.buckets,nullptr);std::abort();}catch(const Failed&){}
+  try{t.call_put(&put,&k,&v,&t.keys,&t.values,&t.hashes,&t.buckets,nullptr);std::abort();}catch(const Failed&){}
   CHECK(!Failed::live && t.keys.live==n && t.values.live==n && t.hashes.live==n && !t.position(k));
   for(I i=0;i<n;i++){CHECK(t.position(make<S>(i))==i+1 && eq(t.values.at(i),val));}
   t.put(k,v);t.replace(prev,v);CHECK(t.position(k)==n+1 && eq(t.values.at(n/2),v));
@@ -137,4 +137,45 @@ void stress(){
  }
 }
 
-int main(){check_failures();boundaries();randomized();stress();}
+// Distinct widths must use the paired policy even though the same method body runs.
+template<class K> void narrow_keys() {
+    Table<K,I> t;
+    for (I i=0;i<120;++i) {
+        K k=static_cast<K>(i-60);
+        t.put(k,i);
+        CHECK(t.hashes.at(i)==key_policy<K>::hash(&k));
+    }
+    for (I i=0;i<120;++i) {
+        K k=static_cast<K>(i-60);
+        CHECK(t.position(k)==i+1);
+        t.replace(k, -i);
+        CHECK(t.values.at(i)==-i);
+    }
+    for (I i=0;i<120;i+=2) CHECK(t.remove(static_cast<K>(i-60)));
+    for (I i=0;i<120;++i) CHECK(t.position(static_cast<K>(i-60))==(i%2 ? i/2+1 : 0));
+}
+// Same width as the native word, but keys are compared modulo 16.
+static void custom_policy() {
+    Table<I,I> t;
+    t.reserve(8);
+    auto put = t.meta_put;
+    put.hash1 = [](const void* k) -> I { return *static_cast<const I*>(k) & 15; };
+    put.eq1 = [](const void* a, const void* b) -> I {
+        return ((*static_cast<const I*>(a) ^ *static_cast<const I*>(b)) & 15) == 0;
+    };
+    for (I key : {5, 21, 37}) {
+        t.call_put(&put, &key, &key, &t.keys, &t.values, &t.hashes, &t.buckets, nullptr);
+        CHECK(t.keys.live == 1 && t.keys.at(0) == 5 && t.hashes.at(0) == 5 && t.values.at(0) == key);
+    }
+    puts("Custom same-width key policy and narrow key projections passed");
+}
+int main(){
+    custom_policy();
+    narrow_keys<uint8_t>();
+    narrow_keys<int16_t>();
+    narrow_keys<int32_t>();
+    check_failures();
+    boundaries();
+    randomized();
+    stress();
+}

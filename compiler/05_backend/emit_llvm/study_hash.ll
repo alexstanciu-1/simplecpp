@@ -1,5 +1,6 @@
+declare i64 @g_key_hash_word(ptr) nounwind
 define internal i64 @study.hash(ptr %fn, ptr %key) alwaysinline nounwind {
-  %word = icmp eq ptr %fn, null
+  %word = icmp eq ptr %fn, @g_key_hash_word
   br i1 %word, label %mix, label %callback
 callback:
   %r = call i64 %fn(ptr %key) nounwind

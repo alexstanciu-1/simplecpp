@@ -47,7 +47,7 @@ final class Cpp_Scalar_Uses
 				$this->count($step->at);
 				$this->count($step->start);
 				$this->count($step->count);
-			} elseif ($step instanceof study_word) { foreach ($step->args as $arg) $this->count($arg); }
+			} elseif ($step instanceof runtime_word_operation) { foreach ($step->args as $arg) $this->count($arg); }
 		elseif ($step instanceof collection_leaf) $this->count($step->index);
 			elseif ($step instanceof collection_word_result) $this->count($step->word);
 			elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);

@@ -59,7 +59,7 @@ trait Llvm_Cleanup
 			builtin_drop::vector => 'scpp_vec_drop',
 			default => "scpp_{$kind->value}_drop",
 		};
-		if ($binding === 'scpp_pending_drop' && (defined('STUDY_BUNDLE') && getenv('S7_PENDING'))) $binding = 'study.drop';
+		if ($binding === 'scpp_pending_drop' && defined('SCPP_RUNTIME_PRIMITIVES')) $binding = 'study.drop';
 		return "  call void @$binding(ptr %$local->name)\n";
 	}
 
@@ -88,7 +88,7 @@ trait Llvm_Cleanup
 		$this->has_landing_pad = true;
 		$edge = $this->name('unwind');
 		if ($target) {
-			$capture = (defined('STUDY_BUNDLE') && getenv('S7_PENDING')) ? 'study.capture' : 'scpp_pending_capture';
+			$capture = defined('SCPP_RUNTIME_PRIMITIVES') ? 'study.capture' : 'scpp_pending_capture';
 			$handler = "catch ptr null\n" . $drops . "  %$edge.object = extractvalue {ptr, i32} %$edge.ex, 0\n"
 				. "  call void @$capture(ptr %{$target->pending->name}, ptr %$edge.object)\n  br label %{$target->handler->name}\n";
 		} elseif ($this->in_task) {

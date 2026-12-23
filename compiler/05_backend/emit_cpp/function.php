@@ -116,38 +116,23 @@ trait Scalar_Cpp_Function
 					. "    {$step->out->name} = static_cast<int64_t>(static_cast<__int128>($a) $op ($b));\n";
 				continue;
 			}
-			if ($step instanceof study_word) {
+			if ($step instanceof runtime_word_operation) {
                 $a=array_map($this->value(...),$step->args);
                 [$x,$y,$z]=$a+[1=>0,2=>0];
                 $expr=match($step->op){
                      '__runtime_first64'=>"std::countr_zero(uint64_t($x))",
                     '__runtime_rest64'=>"([](uint64_t m){return __builtin_bit_cast(int64_t,m & (m-1));})($x)",
-                    '__lab_first'=>"std::countr_zero(uint32_t($x))",
-                    '__lab_rest'=>"([](uint32_t m){return m & (m-1u);})($x)",
-                    '__lab_bits'=>"((uint64_t($x) >> (uint64_t($y)&63)) & uint64_t($z))",
-                    '__lab_set'=>"([](uint64_t v,uint64_t i,uint64_t c){unsigned b=8*(i&7);return (v&~(255ULL<<b))|((c&255)<<b);})($x,$y,$z)",
-                    '__lab_next'=>"([](int64_t a,int64_t b,int64_t c,int64_t d,int64_t tag,uint64_t from)->int64_t{
-                        int64_t data[4]={a,b,c,d};
-                        if(from>=32)return 32;
-                        #ifdef MEMSEARCH
-                        auto p=(const unsigned char*)data;
-                        auto q=(const unsigned char*)__builtin_memchr(p+from,(int)tag,32-from);
-                        return q?q-p:32;
-                        #else
-                        using Bytes=unsigned char __attribute__((ext_vector_type(32)));
-                        Bytes x;__builtin_memcpy(&x,data,32);
-                        auto matches=__builtin_convertvector(x==(unsigned char)tag, bool __attribute__((ext_vector_type(32))));
-                        uint32_t mask=__builtin_bit_cast(uint32_t,matches);
-                        return std::countr_zero(mask & (~0u << from));
-                        #endif
-                    })(".implode(',',$a).")"
+                    '__runtime_first32'=>"std::countr_zero(uint32_t($x))",
+                    '__runtime_rest32'=>"([](uint32_t m){return m & (m-1u);})($x)",
+                    '__runtime_bits'=>"((uint64_t($x) >> (uint64_t($y)&63)) & uint64_t($z))",
+                    '__runtime_set_byte'=>"([](uint64_t v,uint64_t i,uint64_t c){unsigned b=8*(i&7);return (v&~(255ULL<<b))|((c&255)<<b);})($x,$y,$z)",
                 };
                 $text.="    {$step->out->name} = $expr;\n";
                 continue;
             }
 		if ($step instanceof element_key_hash) {
-				$hash = (defined('STUDY_BUNDLE') && getenv('S7_HASH')) ? "([](scpp_generic::hash_fn fn,const void* key) noexcept -> int64_t {
-        if(fn) return fn(key);
+				$hash = defined('SCPP_RUNTIME_PRIMITIVES') ? "([](scpp_generic::hash_fn fn,const void* key) noexcept -> int64_t {
+        if (fn != &g_key_hash_word) return fn(key);
         uint64_t v; __builtin_memcpy(&v,key,8);
         v^=v>>16;v*=0x85ebca6bULL;v^=v>>13;v*=0xc2b2ae35ULL;v^=v>>16;
         return v & INT64_MAX;
@@ -159,7 +144,7 @@ trait Scalar_Cpp_Function
 				$a = $step->left->name;
 				$b = $step->right->name;
 				$equal = "$step->provider($a, $b)";
-				if (defined('STUDY_BUNDLE')) $equal = "$step->provider ? $equal : __builtin_memcmp($a, $b, 8) == 0";
+				if (defined('SCPP_RUNTIME_PRIMITIVES')) $equal = "$step->provider != &g_key_equal_word ? $equal : __builtin_memcmp($a, $b, 8) == 0";
 				$text .= "    {$step->out->name} = $equal;\n";
 				continue;
 			}

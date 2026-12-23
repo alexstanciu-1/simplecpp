@@ -45,13 +45,13 @@ def execute(program, expected, failure=False):
         raise AssertionError((program, actual, wanted))
 
 
-def package(work, mode, sanitize, reuse):
-    out = work / (mode + ('-san' if sanitize else '-release'))
+def package(work, mode, sanitize, reuse, ordered=False):
+    out = work / (mode + ('-ordered' if ordered else '') + ('-san' if sanitize else '-release'))
     if reuse and (out / "current").is_file():
         return out / (out / 'current').read_text().strip()
     env = dict(ENV, SANITIZE='1') if sanitize else ENV
     proc = run('php', RUNTIME / 'package.php', 'publish-collections', out, mode,
-               RUNTIME / 'src', RUNTIME / 'provider.json', env=env)
+               RUNTIME / 'src', RUNTIME / 'provider.json', *(['--ordered-hash'] if ordered else []), env=env)
     return Path(proc.stdout.strip())
 
 
@@ -184,7 +184,8 @@ class Client:
         if provider == 'llvm':
             # Instrument the actual provider definition units as well. Linking
             # them first prevents the archive from supplying unchecked copies.
-            provider_ir = list((sanitized.parent / 'work/collections/library-llvm').glob('*.ll'))
+            work = 'work-ordered' if sanitized.parent.name.endswith('-ordered-san') else 'work'
+            provider_ir = list((sanitized.parent / work / 'collections/library-llvm').glob('*.ll'))
             assert provider_ir
             units.extend(provider_ir)
         if self.target == 'llvm':
@@ -299,7 +300,9 @@ def exercise(client, symbols, sanitized):
     output = '050fallback19missabc1falseok'
     bundle, _, links = client.check('surface', surface, output)
     counts(bundle, symbols)
+    grouped, _, group_links = client.check('grouped-growth', (TESTS / 'grouped_growth.phs').read_text(), 'ok')
     if sanitized:
+        client.sanitize(grouped, group_links, sanitized, 'ok')
         client.sanitize(bundle, links, sanitized, output)
     for label, code, expected, failure in [
         ('reference-snapshots', (TESTS / 'reference_snapshots.phs').read_text(), 'LLLLLLMMR', False),
@@ -423,6 +426,8 @@ def main():
     parser.add_argument('out', type=Path)
     parser.add_argument('--reuse', action='store_true')
     parser.add_argument('--sanitize', action='store_true')
+    parser.add_argument('--ordered-hash', action='store_true')
+    parser.add_argument('--provider', choices=TARGETS)
     args = parser.parse_args()
     work = args.out.resolve()
     work.mkdir(parents=True, exist_ok=args.reuse)
@@ -433,15 +438,15 @@ def main():
     for src in ('tools/layout_probe', 'tools/api_generator/php'):
         shutil.copytree(ROOT / src, consumer / src)
     (consumer / 'app').mkdir()
-    for mode in TARGETS:
-        published = package(work, mode, False, args.reuse)
+    for mode in ((args.provider,) if args.provider else TARGETS):
+        published = package(work, mode, False, args.reuse, args.ordered_hash)
         run('php', TESTS / 'observation.php', published.parent, trial / ('proof-' + mode))
         pkg = trial / 'installed' / published.name
         shutil.copytree(published, pkg)
         assert not list(pkg.rglob('*.phs'))
         symbols = archive_symbols(pkg)
         print(mode, '23 provider methods, 3 private helpers', flush=True)
-        sanitized = package(work, mode, True, args.reuse) if args.sanitize else None
+        sanitized = package(work, mode, True, args.reuse, args.ordered_hash) if args.sanitize else None
         base = trial / mode
         base.mkdir()
         for target in TARGETS:

@@ -1357,12 +1357,12 @@ final class Parser
 		$args = $this->arguments(allow_labels: true, allow_unpack: true);
 		if ($args->labels !== []) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked);
 		if ($args->unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
-		if (defined('STUDY_BUNDLE') && !$receiver && $name === '__runtime_inline' && count($args->operands) === 1 && $args->operands[0] instanceof ast_call_expression) {
+		if (defined('SCPP_RUNTIME_PRIMITIVES') && !$receiver && $name === '__runtime_inline' && count($args->operands) === 1 && $args->operands[0] instanceof ast_call_expression) {
 			$site = $args->operands[0];
 			$site->request_inline();
 			return $site;
 		}
-		if (defined('STUDY_BUNDLE') && !$receiver && (['__lab_bits'=>3,'__lab_set'=>3,'__lab_next'=>6,'__lab_masks'=>3,'__runtime_first64'=>1,'__runtime_rest64'=>1,'__lab_first'=>1,'__lab_rest'=>1][$name] ?? -1) === count($args->operands))
+		if (defined('SCPP_RUNTIME_PRIMITIVES') && !$receiver && (['__runtime_bits'=>3,'__runtime_set_byte'=>3,'__runtime_group_masks'=>3,'__runtime_first64'=>1,'__runtime_rest64'=>1,'__runtime_first32'=>1,'__runtime_rest32'=>1][$name] ?? -1) === count($args->operands))
             return new ast_probe_word($start,$this->cursor->position(),$name,$args->operands);
 		if (!$receiver && $name === '__scpp_key_hash' && count($args->operands) === 1 && $qualifier === call_qualifier::ordinary) {
 			return new ast_key_hash($start, $this->cursor->position(), $args->operands[0]);

@@ -1,61 +1,7 @@
 #include "map_io.hpp"
 #include <bit>
 #include <stdexcept>
-struct ctx_Q_74_Q_export_636f6c6c656374696f6e73_52756e74696d65486173683a3a706f736974696f6e {
-    const scpp_generic::descriptor* d1;
-    scpp_generic::hash_fn hash1;
-    const scpp_generic::descriptor* dword;
-    scpp_generic::equal_fn eq1;
-    const scpp::detail::element_layout* layout1;
-    const scpp::detail::element_layout* layoutword;
-    const scpp_generic::descriptor* stride1;
-    const scpp_generic::descriptor* strideword;
-};
-struct ctx_Q_64_Q_export_636f6c6c656374696f6e73_52756e74696d65486173683a3a707574 {
-    const scpp_generic::descriptor* d0;
-    const scpp_generic::descriptor* d1;
-    const scpp_generic::descriptor* dword;
-    scpp_generic::hash_fn hash1;
-    const scpp::detail::element_layout* layout0;
-    const scpp::detail::element_layout* layout1;
-    const scpp::detail::element_layout* layoutword;
-    const scpp_generic::descriptor* stride0;
-    const scpp_generic::descriptor* stride1;
-    const scpp_generic::descriptor* strideword;
-    scpp_generic::equal_fn eq1;
-};
-struct ctx_Q_72_Q_export_636f6c6c656374696f6e73_52756e74696d65486173683a3a72657365727665 {
-    const scpp_generic::descriptor* dword;
-    const scpp::detail::element_layout* layout0;
-    const scpp::detail::element_layout* layout1;
-    const scpp::detail::element_layout* layoutword;
-    const scpp_generic::descriptor* strideword;
-};
-struct ctx_Q_70_Q_export_636f6c6c656374696f6e73_52756e74696d65486173683a3a72656d6f7665 {
-    const scpp_generic::descriptor* d1;
-    const scpp_generic::descriptor* dword;
-    scpp_generic::hash_fn hash1;
-    const scpp::detail::element_layout* layout0;
-    const scpp::detail::element_layout* layout1;
-    const scpp::detail::element_layout* layoutword;
-    const scpp_generic::descriptor* strideword;
-    scpp_generic::equal_fn eq1;
-    const scpp_generic::descriptor* stride1;
-};
-struct ctx_Q_72_Q_export_636f6c6c656374696f6e73_52756e74696d65486173683a3a7265706c616365 {
-    const scpp_generic::descriptor* d0;
-    const scpp_generic::descriptor* d1;
-    scpp_generic::hash_fn hash1;
-    const scpp::detail::element_layout* layout0;
-    const scpp_generic::descriptor* stride0;
-    const scpp::detail::element_layout* transfer0;
-    const scpp_generic::descriptor* dword;
-    scpp_generic::equal_fn eq1;
-    const scpp::detail::element_layout* layout1;
-    const scpp::detail::element_layout* layoutword;
-    const scpp_generic::descriptor* stride1;
-    const scpp_generic::descriptor* strideword;
-};
+#include "contexts.inc"
 using I=int64_t;
 using U=uint64_t;
 using Header=scpp_ir::buffer_header;
@@ -92,7 +38,7 @@ extern "C" void scpp_g_Q_73_Q_local_636f6c6c656374696f6e73_72756e74696d655f68617
     if(get(hashes,i)!=h)continue;
     if(i>=keys.live)buffer_failure(1);
     auto* candidate=keys.data+i*layout0->width;
-    if(eq0 ? eq0(candidate,p3) : __builtin_memcmp(candidate,p3,8)==0){::new(out) I(i);return;}
+    if(eq0 != &g_key_equal_word ? eq0(candidate,p3) : __builtin_memcmp(candidate,p3,8)==0){::new(out) I(i);return;}
    }
 
   }
@@ -139,7 +85,7 @@ extern "C" void scpp_g_Q_74_Q_export_636f6c6c656374696f6e73_52756e74696d65486173
  auto strideword=ctx->strideword;
 
  I h=([](scpp_generic::hash_fn fn,const void* key) noexcept -> int64_t {
-        if(fn) return fn(key);
+        if(fn != &g_key_hash_word) return fn(key);
         uint64_t v; __builtin_memcpy(&v,key,8);
         v^=v>>16;v*=0x85ebca6bULL;v^=v>>13;v*=0xc2b2ae35ULL;v^=v>>16;
         return v & INT64_MAX;
@@ -161,7 +107,7 @@ extern "C" void scpp_g_Q_64_Q_export_636f6c6c656374696f6e73_52756e74696d65486173
  auto eq1=ctx->eq1;
 
  I h=([](scpp_generic::hash_fn fn,const void* key) noexcept -> int64_t {
-        if(fn) return fn(key);
+        if(fn != &g_key_hash_word) return fn(key);
         uint64_t v; __builtin_memcpy(&v,key,8);
         v^=v>>16;v*=0x85ebca6bULL;v^=v>>13;v*=0xc2b2ae35ULL;v^=v>>16;
         return v & INT64_MAX;
@@ -193,7 +139,7 @@ extern "C" void scpp_g_Q_72_Q_export_636f6c6c656374696f6e73_52756e74696d65486173
  auto strideword=ctx->strideword;
 
  I h=([](scpp_generic::hash_fn fn,const void* key) noexcept -> int64_t {
-        if(fn) return fn(key);
+        if(fn != &g_key_hash_word) return fn(key);
         uint64_t v; __builtin_memcpy(&v,key,8);
         v^=v>>16;v*=0x85ebca6bULL;v^=v>>13;v*=0xc2b2ae35ULL;v^=v>>16;
         return v & INT64_MAX;
@@ -214,7 +160,7 @@ extern "C" void scpp_g_Q_70_Q_export_636f6c6c656374696f6e73_52756e74696d65486173
  auto stride1=ctx->stride1;
 
  I h=([](scpp_generic::hash_fn fn,const void* key) noexcept -> int64_t {
-        if(fn) return fn(key);
+        if(fn != &g_key_hash_word) return fn(key);
         uint64_t v; __builtin_memcpy(&v,key,8);
         v^=v>>16;v*=0x85ebca6bULL;v^=v>>13;v*=0xc2b2ae35ULL;v^=v>>16;
         return v & INT64_MAX;

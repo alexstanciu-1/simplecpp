@@ -30,14 +30,15 @@ final class Cpp_Generics
 		$out = $s->output?->name;
 		$slot = $s->slot?->name;
 		if ($s->op === 'group_masks') {
+			$tail = intdiv(32, (int)$s->stride) - 1;
             return "    {
                 const auto& buf=*static_cast<const scpp_ir::buffer_header*>($base);
                 const uint64_t start=uint64_t($index);
-                if (start >= (buf.live > 3 ? buf.live-3 : 0)) scpp_ir::buffer_failure(1);
+                if (start >= (buf.live > $tail ? buf.live-$tail : 0)) scpp_ir::buffer_failure(1);
                 using Bytes=unsigned char __attribute__((ext_vector_type(32)));
                 using Mask=bool __attribute__((ext_vector_type(32)));
                 Bytes block;
-                __builtin_memcpy(&block,buf.data+start*8,32);
+                __builtin_memcpy(&block,buf.data+start*$s->stride,32);
                 const auto candidates=__builtin_convertvector(block==static_cast<unsigned char>($input), Mask);
                 const auto empty=__builtin_convertvector(block==static_cast<unsigned char>(0), Mask);
                 $out=__builtin_bit_cast(int64_t, (uint64_t(__builtin_bit_cast(uint32_t,empty))<<32) | __builtin_bit_cast(uint32_t,candidates));
@@ -266,6 +267,10 @@ final class Cpp_Generics
 		$imports = $unit->shared_imports;
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
+		if (defined('SCPP_RUNTIME_PRIMITIVES')) {
+			$text .= "extern \"C\" int64_t g_key_hash_word(const void*) noexcept;\n"
+				. "extern \"C\" int64_t g_key_equal_word(const void*, const void*) noexcept;\n";
+		}
 		$sets = $imports;
 		foreach ($bodies as $plan) $sets[$plan->link_name] = [$plan->projections(),count($plan->inputs)];
 		foreach ($sets as $link => [$providers]) {

@@ -130,21 +130,21 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if ($value instanceof ast_probe_word && $value->op === '__lab_masks') {
+		if ($value instanceof ast_probe_word && $value->op === '__runtime_group_masks') {
             [$base,$offset,$tag]=$value->args;
             $owner=$this->reference($base);
             $index=$this->value($offset);
             $byte=$this->function->place();
             $this->function->store($byte,$this->value($tag));
             $out=$this->function->place();
-            $this->function->instructions[]=new collection_leaf('group_masks',$owner,$index,input:$byte,output:$out);
+            $this->function->instructions[]=new collection_leaf('group_masks', $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
             return $this->function->load($out);
         }
         if ($value instanceof ast_probe_word) {
             $out=$this->function->place();
             $args=[];
             foreach ($value->args as $arg) $args[]=$this->value($arg);
-            $this->function->instructions[]=new study_word($value->op,$args,$out);
+            $this->function->instructions[]=new runtime_word_operation($value->op,$args,$out);
             return $this->function->load($out);
         }
 		if ($value instanceof ast_key_hash) {

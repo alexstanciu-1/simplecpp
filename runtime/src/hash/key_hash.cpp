@@ -22,3 +22,7 @@ extern "C" int64_t g_key_hash_16(const void* p) noexcept { return scpp_ir::key_h
 extern "C" int64_t g_key_hash_32(const void* p) noexcept { return scpp_ir::key_hash<uint32_t>(p); }
 extern "C" int64_t g_key_hash_word(const void* p) noexcept { return scpp_ir::key_hash<uint64_t>(p); }
 extern "C" int64_t g_key_hash_text(const void* p) noexcept { return scpp_ir::key_hash_text(p); }
+
+extern "C" int64_t g_key_equal_word(const void* a, const void* b) noexcept {
+    return __builtin_memcmp(a, b, sizeof(uint64_t)) == 0;
+}

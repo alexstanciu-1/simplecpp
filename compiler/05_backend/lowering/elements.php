@@ -154,7 +154,7 @@ final class integer_quotient implements lowered_operation
 }
 
 /** Pure bit operations on already materialized words. */
-final class study_word implements lowered_operation {
+final class runtime_word_operation implements lowered_operation {
     public function __construct(public private(set) string $op,public private(set) array $args, public private(set) scalar_place $out){}
     public function may_throw(): bool {return false;}
 }
@@ -343,7 +343,7 @@ trait Lowered_Elements
 			});
 		} elseif ($value instanceof ast_call_expression && $value->runtime_binding()?->receiver_method && $value->receiver?->type_def() instanceof buffer_type_definition
 			&& $value->name === 'read_initialized') {
-			$slot = $this->study_slot($value);
+			$slot = $this->checked_element_slot($value);
             $this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($value->type_def()));
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
 			$this->function->instructions[] = new lowered_vector_construct($to, $this->reference($value));
@@ -380,7 +380,7 @@ trait Lowered_Elements
 	}
 
 	/** Checked address valid through immediate comparison or copying only. */
-    private function study_slot(ast_call_expression $value): scalar_place
+    private function checked_element_slot(ast_call_expression $value): scalar_place
     {
         $base = $this->reference($value->receiver);
 			$policy = $value->receiver->type_def();
@@ -407,11 +407,11 @@ trait Lowered_Elements
 		$result = $this->function->place();
 		$this->scoped(function () use ($site, $result) {
 			// The other operand is just a bound name. No effects or invalidation before equality.
-            $observe = defined('STUDY_BUNDLE') && $site instanceof ast_key_equivalence && self::buffer_read($site->left)
+            $observe = defined('SCPP_RUNTIME_PRIMITIVES') && $site instanceof ast_key_equivalence && self::buffer_read($site->left)
                 && $site->right instanceof ast_name_expression && $site->right->local_binding() instanceof ast_parameter_declaration
                 && $site->left->receiver instanceof ast_name_expression && $site->left->arguments[0] instanceof ast_name_expression
                 && $site->left->type_def() === $site->right->type_def() && $site->left->type_def()->has_hash_policy();
-            $left = $observe ? $this->study_slot($site->left) : $this->comparison_input($site->left);
+            $left = $observe ? $this->checked_element_slot($site->left) : $this->comparison_input($site->left);
 			$right = $this->comparison_input($site->right);
 			$provider = $this->function->signature->shared->record ? $this->equality_for($site->left->type_def()) : 'eq';
 			$this->function->instructions[] = new element_comparison($left, $right, $result, $provider);

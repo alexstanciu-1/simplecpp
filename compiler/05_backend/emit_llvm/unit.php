@@ -307,7 +307,7 @@ final class Scalar_Llvm
 		foreach ($bodies as $name => $plan) {
 			$prefix = isset($unit->algorithms[$name]) ? '' : 'available_externally ';
 			$force = $unit->visibility?->inline($plan) ? ' alwaysinline' : '';
-			if (defined('STUDY_BUNDLE') && getenv('STUDY_ASAN')) $force .= ' sanitize_address';
+			if (defined('SCPP_RUNTIME_PRIMITIVES') && getenv('SANITIZE') === '1') $force .= ' sanitize_address';
 			$params = array_map(static fn(string $id): string => "ptr %$id", array_keys($plan->projections()));
 			$entry = '';
 			if ($params && shared_generic_plan::bundled($plan->link_name)) {

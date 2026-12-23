@@ -25,7 +25,8 @@ $facts = "$root/build/clang/native-layout/facts.json";
 // The standard build reuses one publication root across module profiles.
 // Keep module-specific generated headers and archives in separate build trees.
 $standard = $collections && ($argv[6] ?? null) === '--standard';
-$work = "$output/work";
+$ordered = $collections && in_array('--ordered-hash', $argv, true);
+$work = $ordered ? "$output/work-ordered" : "$output/work";
 if ($standard) $work .= '/' . hash_file('sha256', "$root/build/clang/runtime-publication.json");
 $dir = "$work/library-$mode";
 $flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
@@ -126,9 +127,20 @@ if ($collections) {
     // ordinary package has no SDK imports until it becomes part of the SDK.
     $fields = "$work/fields-$mode";
     $package = "$fields/collections";
-    $session = (new Module_Loader())->load("$root/runtime_next/src/collections/module.json");
+    $sources = "$root/runtime_next/src/collections";
+    if ($ordered) {
+        define('SCPP_RUNTIME_PRIMITIVES', true);
+        $staged = "$fields/ordered-source";
+        if (!is_dir($staged)) mkdir($staged, 0777, true);
+        foreach (['module.json', 'vector.phs'] as $name) {
+            Library_Build::write("$staged/$name", file_get_contents("$sources/$name"));
+        }
+        Library_Build::write("$staged/hash.phs", file_get_contents("$root/experiments/ordered_hash/hash.phs"));
+        $sources = $staged;
+    }
+    $session = (new Module_Loader())->load("$sources/module.json");
     foreach ($session->entry->sources as $unit) {
-        if (basename($unit->disk_path) === 'vector.phs') $session->authorize_buffer_operations($unit);
+        if (basename($unit->disk_path) === 'vector.phs' || ($ordered && basename($unit->disk_path) === 'hash.phs')) $session->authorize_buffer_operations($unit);
     }
     $session->bind_value_abi(Installed_Sdk::fingerprint());
     $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
