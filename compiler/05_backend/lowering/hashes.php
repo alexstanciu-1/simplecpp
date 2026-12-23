@@ -146,7 +146,7 @@ enum lowered_hash_storage: string
 	}
 
 	/** Copying a table copies these values. A shared slot retains its original pointee. */
-	public function entry_lifetime(): builtin_drop
+	public function entry_lifetime(): ?builtin_drop
 	{
 		return match ($this) {
 			self::integer_vectors, self::string_vectors => builtin_drop::vector,
@@ -158,7 +158,7 @@ enum lowered_hash_storage: string
 			self::string_integer_table_maps => builtin_drop::hash_nested_integer,
 			self::string_text_tables => builtin_drop::hash_string_string,
 			self::optional_text, self::integer_optional_text => builtin_drop::nullable_string,
-			self::integer_optional_vector, self::string_optional_vector => builtin_drop::nullable_vector_int64,
+			self::integer_optional_vector, self::string_optional_vector => null,
 			self::optional_text_tables => builtin_drop::hash_optional_text,
 			self::string_observer_tables => builtin_drop::hash_weak_string,
 			self::integer_owner_tables => builtin_drop::hash_integer_owner,
@@ -174,8 +174,9 @@ enum lowered_hash_storage: string
 	/** A native optional value can use the table's ordinary typed copy, move and destruction. */
 	public function native_optional_value(): ?string
 	{
-		$type = $this->entry_lifetime()->value;
-		return str_starts_with($type, 'nullable_') && isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) ? $type : null;
+		if ($this->native_optional_key() === null) return null;
+		$payload = type_registry::specialize('vector', type_registry::integer());
+		return type_registry::specialize('nullable', $payload)->storage;
 	}
 
 	public function native_optional_key(): ?lowered_nullable_hash_key
@@ -661,7 +662,8 @@ trait Lowered_Hashes
 	{
 		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;
 		if ($type instanceof hash_type_definition && $type instanceof application_collection_type
-			&& self::optional_collection_element($type->value_type) === builtin_drop::nullable_vector_int64->value) {
+			&& self::nullable_native_vector($type->value_type) && $type->value_type->supports_collection_copy()
+			&& $type->value_type->payload_type->element_type === type_registry::integer()) {
 			$key = lowered_nullable_hash_key::for_type($type->key_type);
 			if ($key === lowered_nullable_hash_key::text) return lowered_hash_storage::string_optional_vector->value;
 			if (Lowered_Declarations::word_hash_key($type->key_type)) return lowered_hash_storage::integer_optional_vector->value;

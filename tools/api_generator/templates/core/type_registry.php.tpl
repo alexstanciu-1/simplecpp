@@ -28,6 +28,7 @@ final class type_registry
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
 	public const array STRING_PROVIDER = @string_provider@;
 	public const array BOXED_STORAGE = @boxed_storage@;
+	public const array OPTIONAL_COLLECTION_HEADERS = @collection_headers@;
 	public const array NATIVE_STORAGE = @native_storage@;
 	public const array BUILDER_HEADERS = @builder_headers@;
 	public const array MODULE_VALUE_HEADERS = @module_value_headers@;
@@ -42,7 +43,7 @@ final class type_registry
 		static $destructors = [
 @native_destructors@
 		];
-		if (isset(self::NATIVE_STORAGE[$storage])) return $destructors[$storage] ??= new native_destructor("scpp_{$storage}_drop");
+		if (isset(self::NATIVE_STORAGE[$storage]) || isset(self::OPTIONAL_COLLECTION_HEADERS[$storage])) return $destructors[$storage] ??= new native_destructor("scpp_{$storage}_drop");
 		return $destructors[$storage] ?? null;
 	}
 

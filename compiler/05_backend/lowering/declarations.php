@@ -70,20 +70,14 @@ final class lowered_layout
 	public const array VECTOR_MEMBERS = ['vector', 'vector_string', 'vector_bool_t'];
 	public const array OPTIONAL_COLLECTION_WORDS = ['optional_sequence' => 4, 'optional_owner_hash' => 2];
 	public const array NATIVE_FIELDS = type_registry::MODULE_VALUE_HEADERS + type_registry::BUILDER_HEADERS + self::NATIVE_POINTER_FIELDS;
-	public const array NATIVE_POINTER_FIELDS = type_registry::RESOURCE_HANDLE_HEADERS + [
+	public const array NATIVE_POINTER_FIELDS = type_registry::RESOURCE_HANDLE_HEADERS + type_registry::OPTIONAL_COLLECTION_HEADERS + [
 		'json_document' => 'scpp/json/document.hpp',
 		'json_node' => 'scpp/json/document.hpp',
 		'exception' => 'scpp/exception.hpp',
-		'nullable_vector_string' => 'scpp/carriers.hpp',
-		'nullable_vector_int64' => 'scpp/carriers.hpp',
 		'result_bool_t' => 'scpp/carriers.hpp',
 		'result_float64' => 'scpp/carriers.hpp',
 		'result_or_false_float64' => 'scpp/carriers.hpp',
 		'result_or_false_string' => 'scpp/carriers.hpp',
-		'nullable_hash_bool_t_string' => 'scpp/hashes.hpp',
-		'nullable_hash_uint16_string' => 'scpp/hashes.hpp',
-		'nullable_hash_int64_string' => 'scpp/hashes.hpp',
-		'nullable_hash_string_string' => 'scpp/hashes.hpp',
 	];
 	public const array APPLICATION_HASH_MEMBERS = ['hash_owner', 'hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_string_vector', 'hash_string_vector_string', 'hash_string_integer_table_map', 'hash_string_text_table', 'hash_optional_text', 'hash_integer_optional_text', 'hash_integer_optional_vector', 'hash_string_optional_vector', 'hash_optional_word', 'hash_string_optional_word', 'hash_optional_text_table', 'hash_string_observer_table', 'hash_string_integer_owner_table', 'hash_integer_observer_table', 'hash_integer_grouped_owner_table', 'hash_integer_name_owner_table', 'hash_integer_flag_table', 'weak_identity_flags', 'weak_identity_owners', 'hash_string_owner_table', 'hash_string_vector_table', 'hash_integer_sequence', 'hash_string_sequence', 'hash_weak_string', 'hash_weak_integer', 'hash_live_weak_string', 'hash_live_weak_integer', 'hash_weak_owner', 'hash_live_weak_owner'];
 	public const array HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string', 'hash_record', 'hash_record_string'];
@@ -729,7 +723,7 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = $optional;
 				continue;
 			}
-			if ($t instanceof native_field_value || Scalar_Function_Lowering::native_nullable_handle_signature($t) || $t instanceof type_nullable_vector_string || Scalar_Function_Lowering::nullable_hash($t)) {
+			if ($t instanceof native_field_value || Scalar_Function_Lowering::native_nullable_handle_signature($t) || $t instanceof published_collection_optional) {
 				if ((!($t instanceof native_field_value) && $record->kind !== record_kind::class_type) || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = Scalar_Function_Lowering::native_value_name($t);
 				continue;

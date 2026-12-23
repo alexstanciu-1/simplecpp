@@ -801,7 +801,7 @@ final class Scalar_Function_Lowering
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()
 				&& ($statement->initializer->type_def() instanceof type_result_vector_string
 				|| ($statement->initializer instanceof ast_index_expression && (self::native_collection($statement->initializer->receiver->type_def())
-				|| self::nested_sequence($statement->initializer->receiver->type_def()) || self::application_hash_field($statement->initializer->receiver->type_def()) === 'hash_string_vector_string')) || $statement->initializer instanceof ast_collection_expression || self::falseable_string_vector($statement->initializer->type_def()) || $statement->initializer->type_def() instanceof type_nullable_vector_string)) {
+				|| self::nested_sequence($statement->initializer->receiver->type_def()) || self::application_hash_field($statement->initializer->receiver->type_def()) === 'hash_string_vector_string')) || $statement->initializer instanceof ast_collection_expression || self::falseable_string_vector($statement->initializer->type_def()) || self::optional_text_vector($statement->initializer->type_def()))) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->string_vector_slot();
 				$this->scoped(fn() => $this->write_string_vector($slot, $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() === type_vector_string::instance() && $statement->operator === null) {

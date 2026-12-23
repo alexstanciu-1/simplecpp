@@ -1047,7 +1047,7 @@ trait Lowered_Collections
 	/** Extract a checked vector before replacement, preserving the destination on failure. */
 	private function write_string_vector(scalar_place $slot, ast_expression $source, int $conversion): void
 	{
-		if ($source->type_def() instanceof type_result_vector_string || $source->type_def() instanceof type_nullable_vector_string
+		if ($source->type_def() instanceof type_result_vector_string || self::optional_text_vector($source->type_def())
 			|| self::falseable_string_vector($source->type_def()) || ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def()))) {
 			$this->write_native_value($slot, type_vector_string::instance(), $source, $conversion);
 			return;
@@ -1093,7 +1093,7 @@ trait Lowered_Collections
 			});
 			return $slot;
 		}
-		if ($argument->type_def() instanceof type_nullable_vector_string) {
+		if (self::optional_text_vector($argument->type_def())) {
 			$slot = $this->string_vector_slot();
 			$this->copy_nullable_vector_payload($slot, $argument);
 			return $slot;
@@ -1104,7 +1104,7 @@ trait Lowered_Collections
 			return $slot;
 		}
 		if ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce
-			&& $argument->left->type_def() instanceof type_nullable_vector_string) return $this->coalesce_string_vector($argument);
+			&& self::optional_text_vector($argument->left->type_def())) return $this->coalesce_string_vector($argument);
 		if (($input = self::mapped_rows($argument)) !== null) {
 			$slot = $this->string_vector_slot();
 			$this->map_vector_entries($argument, $input, $slot);

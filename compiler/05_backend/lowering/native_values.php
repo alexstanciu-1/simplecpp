@@ -22,14 +22,19 @@ trait Lowered_Native_Values
 	/** Spelling of a published storage type in the lowered ABI. */
 	public static function native_value_name(type_definition $type): string
 	{
+		if ($type instanceof published_collection_optional) return $type->storage;
 		return substr(ltrim(self::native_storage_type($type)->cpp_type(), ':'), strlen('scpp::'));
 	}
 
 	/** Published carriers use their native hash payload at the carrier boundary. */
 	public static function nullable_hash(type_definition $type): bool
 	{
-		return $type instanceof type_nullable_hash_bool_t_string || $type instanceof type_nullable_hash_uint16_string
-			|| $type instanceof type_nullable_hash_int64_string || $type instanceof type_nullable_hash_string_string;
+		return $type instanceof published_collection_optional && $type->payload_type instanceof hash_type_definition;
+	}
+
+	public static function optional_text_vector(type_definition $type): bool
+	{
+		return self::nullable_native_vector($type) && $type->payload_type->element_type === type_string::instance();
 	}
 
 	/** Published aggregates with typed text collection slots used across ordinary calls. */
@@ -105,8 +110,7 @@ trait Lowered_Native_Values
 	/** Published nullable vectors copy the payload through the native vector ABI. */
 	public static function nullable_native_vector(type_definition $type): bool
 	{
-		return $type instanceof nullable_type_definition
-			&& ($type->payload_type === type_vector_int64::instance() || $type->payload_type === type_vector_string::instance());
+		return $type instanceof published_collection_optional && $type->payload_type instanceof vector_type_definition;
 	}
 
 	/** Scalar result signatures that use the published native carrier storage. */

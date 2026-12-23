@@ -53,9 +53,10 @@ final class lowered_element_layout extends lowered_slot_layout
 	/** Physical facts for native values reused by both emitters. @return array<string,int|bool>|null */
 	public static function native_profile(string $kind): ?array
 	{
+		if (isset(type_registry::OPTIONAL_COLLECTION_HEADERS[$kind])) return ['size'=>8, 'alignment'=>8];
 		if ($kind !== 'hash_vector_string_string' && str_starts_with($kind, 'hash_') && !generic_collection_layout::tryFrom($kind)) return ['size'=>8, 'alignment'=>8];
 		return type_registry::NATIVE_STORAGE[$kind] ?? type_registry::BOXED_STORAGE[$kind] ?? match ($kind) {
-			'nullable_string', 'nullable_vector_int64', 'nullable_vector_string', 'nullable_hash_string_string', 'nullable_hash_int64_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'hash_vector_string_string' => ['size'=>8, 'alignment'=>8],
+			'nullable_string', 'hash_vector_string_string' => ['size'=>8, 'alignment'=>8],
 			'vector_float64' => ['size'=>24, 'alignment'=>8],
 			default => null,
 		};

@@ -198,7 +198,7 @@ trait Lowered_Collection_Algorithms
 		$kind = $storage->entry_lifetime();
 		$row = $source->value_type;
 		$input = Lowered_Declarations::native_vector_storage($row) ?? self::native_integer_hash($row)?->value;
-		return $input === $kind->value ? $kind : null;
+		return $input === $kind?->value ? $kind : null;
 	}
 
 	/** Select the IR cursor for mapped results without a native adapter ABI. */

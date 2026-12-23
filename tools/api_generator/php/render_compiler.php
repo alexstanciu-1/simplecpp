@@ -628,7 +628,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     }
     [$vectorCode, $vectorCases, $vectorFamily, $applicationVectors, $fillFactories] = compilerVectorTypes($metadata, $runtime, $definitions);
     $files['types/vectors.php'] = $vectorCode;
-    [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes] = compilerCarrierTypes($runtime, $definitions, $metadata->carriers->payload_writes ?? null);
+    [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes, $collectionHeaders] = compilerCarrierTypes($runtime, $definitions, $metadata->carriers->payload_writes ?? null);
     $files['types/carriers.php'] = $carrierCode . compilerPeerEquality($metadata->carriers ?? null, $promotions, $binary);
     $literalCases = array_merge($literalCases, $carrierLiterals);
     $genericCases = [];
@@ -955,6 +955,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     }
     $exception = $runtime === null ? coreExceptionBinding($metadata) : ($runtime['exception'] ?? null);
     $asyncTypes = array_map(static fn(string $name): string => 'type_' . $name . '::class', array_unique($runtimeTypes));
+    if ($collectionHeaders) {
+        $asyncTypes = array_diff($asyncTypes, array_map(static fn(string $name): string => "type_$name::class", array_keys($collectionHeaders)));
+        $asyncTypes[] = 'published_collection_optional::class';
+    }
     [$genericFlags, $capabilities, $implications] = compilerCapabilityFlags($compiler);
     $numericScalars = [];
     foreach ($definitions as $definition) {
@@ -981,6 +985,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
     }
     $files['types/registry.php'] = strtr(readFile(__DIR__ . '/../templates/core/type_registry.php.tpl'), [
+        '@collection_headers@' => var_export($collectionHeaders, true),
         '@integer_common_max@' => (string)$commonMax,
         '@integer_compounds@' => var_export($integerCompounds, true),
         '@integer_arithmetic@' => implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $integerOps)),

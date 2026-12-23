@@ -127,13 +127,13 @@ trait Lowered_Dumps
 				return;
 			}
 			$shape = $this->structural_shape($type, $source, $records, $visited, $binding->collections);
-			$value = $shape->projection !== null ? $this->record_source($source) : match ($shape->storage) {
+			$value = $shape->projection !== null ? $this->record_source($source) : match ($type instanceof published_collection_optional ? 'native_optional' : $shape->storage) {
 				'string' => $this->string_operand($source),
 				'mixed', 'dynamic' => $this->box_operand($source),
 				'f64' => $this->float_operand($source),
 				'shared' => $this->owner_snapshot(builtin_drop::shared, $source),
 				'nullable_string' => $this->nullable_string_operand($source),
-				'nullable_vector_string' => $this->runtime_carrier_operand($source),
+				'native_optional' => $this->runtime_carrier_operand($source),
 				default => match ($shape->shape) {
 					encoding_shape::record => $this->record_source($source),
 					encoding_shape::sequence => $this->vector_address($source, vector_storage_kind::of($type)),
@@ -183,7 +183,7 @@ trait Lowered_Dumps
 			$storage = $type instanceof nullable_record_type_definition
 				? Lowered_Declarations::optional_record_name($type) : $this->carrier_name($type);
 			$storage ??= $type instanceof type_nullable_string ? 'nullable_string'
-				: ($type instanceof type_nullable_vector_string ? 'nullable_vector_string' : Scalar_Lowering::unsupported($site));
+				: (self::optional_text_vector($type) ? $type->storage : Scalar_Lowering::unsupported($site));
 			return new lowered_structural_shape(encoding_shape::optional, $storage, $this->structural_shape($type->payload_type, $site, $records, $visited, $lists));
 		}
 		if ($shape === encoding_shape::sequence || $shape === encoding_shape::mapping) {

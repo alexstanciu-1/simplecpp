@@ -29,6 +29,9 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
     $cases = [];
     $literals = [];
     $typeNames = [];
+    $collectionHeaders = [];
+    $collections = array_fill_keys(array_merge(array_column($runtime['vectors'] ?? [], 'name'),
+        array_column($runtime['hashes']['specializations'] ?? [], 'name')), true);
     foreach ($runtime['carrier_sentinels'] ?? [] as $state => $sentinel) {
         $class = 'type_' . $sentinel['literal'];
         $name = var_export($sentinel['literal'], true);
@@ -62,6 +65,19 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
         $strategy = $definitions[$carrier['payload']]['strategy'] ?? null;
         $presence = $nullable && in_array($strategy, ['integer', 'floating', 'boolean', 'string'], true);
         $storable = $nullable && $carrier['lifecycle'] === 'owned_copy_move_resets_source_to_default';
+        if ($nullable && isset($collections[$carrier['payload']])) {
+            requireThat($storable && $carrier['payload_access'] === 'value' && $valuePresence === 'has_value'
+                && $carrier['extraction'] === 'implicit_checked_one_layer_value_copy'
+                && count($carrier['states']) === 2 && array_key_exists('empty', $carrier['states'])
+                && !$sentinelCases && !$hasTrueState && $export['symbol'] === 'scpp::' . $carrier['name'],
+                'Unsupported published optional collection contract');
+            $storage = $carrier['name'];
+            $collectionHeaders[$storage] = $carrier['header'] ?? providerHeader($runtime['submodules'], $export['provider']);
+            $field = var_export($carrier['instance_field'], true);
+            $same = var_export($carrier['homogeneous_coalescing'] ?? false, true);
+            $cases['nullable'][] = "\t\t\t" . $payload['class'] . "::instance() => published_collection_optional::of(\$element, '$storage', $field, $same),";
+            continue;
+        }
         $code .= strtr(readFile(__DIR__ . '/../templates/carriers/carrier_type.php.tpl'), [
             '@ordinary_presence@' => $presence ? ' implements ordinary_presence_type' : '',
             '@storage_traits@' => ($storable && isset($writes[$strategy]) ? "\tuse writable_nullable_payload;\n" : '')
@@ -86,7 +102,7 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
         ]);
         $cases[$carrier['family']][] = "\t\t\t" . $payload['class'] . "::instance() => $class::instance(),";
     }
-    return [$code, $cases, $literals, $typeNames];
+    return [$code, $cases, $literals, $typeNames, $collectionHeaders];
 }
 
 /** Publish shared operand participation and the equality group that consumes it. */

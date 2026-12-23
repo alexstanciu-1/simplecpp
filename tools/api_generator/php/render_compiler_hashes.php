@@ -61,8 +61,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         if ($find !== null) {
             requireThat(!$find['mutates'] && $find['missing'] === 'empty_nullable' && $carrier !== null,
                 'Compiler hash requires copied lookup with a published nullable payload');
-            $lookup = "\t\t\$this->lookup_binding = new runtime_function('{$provider->copied_lookup->source}', [\$this, $key::instance()], type_"
-                . $carrier['name'] . "::instance(), " . var_export($find['name'], true)
+            $lookup = "\t\t\$this->lookup_binding = new runtime_function('{$provider->copied_lookup->source}', [\$this, $key::instance()], "
+                . "type_registry::specialize('nullable', $value::instance()), " . var_export($find['name'], true)
                 . ", \$this->cpp_headers()[0], const_reference_mask: 3, receiver_method: true, php_exact_inputs: 2);\n";
         }
         $export = isset($hash['module']) ? ['symbol' => 'scpp::' . $hash['name']] : typeExport($runtime['submodules'], $hash['name']);

@@ -480,6 +480,64 @@ abstract class application_optional_type extends nullable_type_definition
 	}
 }
 
+/** A published optional collection shares the ordinary presence and extraction
+ * contract. Only its payload identity, permissions and native binding vary.
+ */
+final class published_collection_optional extends application_optional_type
+{
+	use collection_specializations;
+	use concrete_value_storage;
+
+	protected function __construct(type_definition $payload, public private(set) string $storage,
+		private bool $field, private bool $homogeneous)
+	{
+		parent::__construct($payload);
+	}
+
+	public function dispatch_label_type(): type_definition
+	{
+		return $this->payload_type;
+	}
+
+	public function supports_instance_field(): bool
+	{
+		return $this->field;
+	}
+
+	public function supports_homogeneous_coalescing(): bool
+	{
+		return $this->homogeneous;
+	}
+
+	public function lower_cpp_borrow(string $value): string
+	{
+		return '(' . $value . ').checked_ref()';
+	}
+
+	public function lower_cpp_condition(string $value, bool $negated = false): string
+	{
+		return '([&]() { const auto &carrier = ' . $value . '; return carrier.has_value() ? '
+			. $this->payload_type->lower_cpp_condition('carrier.value()') . ' : false; }())';
+	}
+
+	public function cpp_type(): string
+	{
+		return 'scpp::' . $this->storage;
+	}
+
+	public function cpp_headers(): array /** list<string> */
+	{
+		return [type_registry::OPTIONAL_COLLECTION_HEADERS[$this->storage]];
+	}
+
+	/** Only generated singleton payloads enter this registry. */
+	public static function of(type_definition $payload, string $storage, bool $field, bool $homogeneous): self
+	{
+		static $published = [];
+		return $published[spl_object_id($payload)] ??= new self($payload, $storage, $field, $homogeneous);
+	}
+}
+
 /** Nullable nominal enum preserving its dispatch label type. */
 final class nullable_enum_type_definition extends application_optional_type implements ordinary_presence_type
 {

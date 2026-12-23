@@ -91,12 +91,6 @@ final readonly class lowered_destructor
 enum builtin_drop: string
 {
 	case result_or_bool_string = 'result_or_bool_string';
-	case nullable_hash_bool_t_string = 'nullable_hash_bool_t_string';
-	case nullable_hash_uint16_string = 'nullable_hash_uint16_string';
-	case nullable_hash_int64_string = 'nullable_hash_int64_string';
-	case nullable_hash_string_string = 'nullable_hash_string_string';
-	case nullable_vector_string = 'nullable_vector_string';
-	case nullable_vector_int64 = 'nullable_vector_int64';
 	case result_or_false_string = 'result_or_false_string';
 	case job_batch = 'job_batch';
 	case vector_string = 'vector_string';
