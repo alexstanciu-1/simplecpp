@@ -403,18 +403,33 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 				return '((' . $operand . ').kind() ' . ($expr->operator === binary_operator::identical ? '==' : '!=') . ' scpp::boxed_kind::null)';
 			}
 		}
-		$negate = $expr->operator === binary_operator::not_equal;
-		$operator = $negate ? binary_operator::equal : $expr->operator;
+		return $this->binary_call($expr, $this->binary_symbol($expr), $left, $right, (string)$this->flavor_mask($expr));
+	}
+
+	/** One canonical native binding per operand order. Integer peers widen losslessly. */
+	public function binary_symbol(ast_binary_expression $expr): ?string
+	{
+		if ($this->python_equality($expr) || $expr->operator === binary_operator::identical
+			|| $expr->operator === binary_operator::not_identical) return null;
+		$operator = $expr->operator === binary_operator::not_equal ? binary_operator::equal : $expr->operator;
 		$lhs = $expr->left->type_def();
 		$rhs = $expr->right->type_def();
-		if ($expr->type_def() === type_registry::integer()) {
-			if ($lhs !== $this) $lhs = type_registry::integer();
-			if ($rhs !== $this) $rhs = type_registry::integer();
-		}
+		return 'boxed_' . $operator->name . '_' . (self::integer_input($lhs) ? type_registry::integer() : $lhs)->name
+			. '_' . (self::integer_input($rhs) ? type_registry::integer() : $rhs)->name;
+	}
+
+	/** The C entry negates a successful equality when bit 3 is set. */
+	public function binary_flags(ast_binary_expression $expr): int /** uint8 */
+	{
+		return $this->flavor_mask($expr) | ($expr->operator === binary_operator::not_equal ? 8 : 0);
+	}
+
+	/** The C++ provider exposes fixed scalar results alongside the original whole-box signatures. */
+	public function binary_call(ast_binary_expression $expr, string $symbol, string $left, string $right, string $flags): string
+	{
 		$direct = $expr->type_def() === type_registry::integer() || $expr->type_def() === type_string::instance();
-		$call = 'scpp::boxed_' . $operator->name . '_' . $lhs->name . '_' . $rhs->name . ($direct ? '_value' : '')
-			. '(' . $left . ', ' . $right . ', ' . $this->flavor_mask($expr) . ')';
-		return $negate ? '!' . $call : $call;
+		$call = 'scpp::' . $symbol . ($direct ? '_value' : '') . '(' . $left . ', ' . $right . ', ' . $flags . ')';
+		return $expr->operator === binary_operator::not_equal ? '!' . $call : $call;
 	}
 
 	abstract protected function flavor_mask(ast_node $site): int /** uint8 */;

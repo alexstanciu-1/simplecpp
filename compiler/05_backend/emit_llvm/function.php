@@ -671,14 +671,16 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				$this->uses_string_storage = true;
-				$symbol = 'scpp_runtime_' . $step->access->name . '_' . ($step->result?->type ?? 'void') . '_' . implode('_', array_column($step->arguments, 'kind')) . '_' . bin2hex($step->operation);
-				if ($step->policy_argument !== null) $symbol .= '_' . hash('sha256', $step->policy_argument);
-				if ($step->adapter !== null) $symbol .= '_' . hash('sha256', $step->header . "\0" . $step->adapter->lambda);
-				foreach ($step->arguments as $arg) {
-					foreach ($arg->captures as $capture) $symbol .= '_capture_' . ($capture instanceof scalar_place ? 'ptr_' . $capture->type : 'i64');
-				}
 				if ($step->access === native_access::output_slot) $symbol = $step->operation;
-				else $this->runtime_calls[$symbol] = $step;
+				else {
+					$symbol = 'scpp_runtime_' . $step->access->name . '_' . ($step->result?->type ?? 'void') . '_' . implode('_', array_column($step->arguments, 'kind')) . '_' . bin2hex($step->operation);
+					if ($step->policy_argument !== null) $symbol .= '_' . hash('sha256', $step->policy_argument);
+					if ($step->adapter !== null) $symbol .= '_' . hash('sha256', $step->header . "\0" . $step->adapter->lambda);
+					foreach ($step->arguments as $arg) {
+						foreach ($arg->captures as $capture) $symbol .= '_capture_' . ($capture instanceof scalar_place ? 'ptr_' . $capture->type : 'i64');
+					}
+					$this->runtime_calls[$symbol] = $step;
+				}
 				if ($step->access === native_access::construct) {
 					$type = $step->result->type;
 					$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
@@ -688,6 +690,13 @@ trait Scalar_Llvm_Function
 				$types = $arguments ? ['ptr'] : [];
 				foreach ($step->arguments as $arg)
 				{
+					if ($step->access === native_access::output_slot && $arg->kind === 'float64_bits') {
+						$id = 'argument.fp.' . $this->next_access++;
+						$text .= "  %$id = bitcast i64 " . self::operand($arg->value) . " to double\n";
+						$types[] = 'double';
+						$arguments[] = "double %$id";
+						continue;
+					}
 					if ($arg->kind === 'render' || $arg->kind === 'render_entry') {
 						$text .= $this->render_context($arg, 'render.' . $renderer++, $scratch, $arguments);
 						array_push($types, 'ptr', 'ptr');
@@ -709,6 +718,10 @@ trait Scalar_Llvm_Function
 						$types[] = $type;
 						$arguments[] = "$type " . self::operand($operand);
 					}
+				}
+				if ($step->access === native_access::output_slot && $step->policy_argument !== null) {
+					$types[] = 'i32';
+					$arguments[] = "i32 $step->policy_argument";
 				}
 				$signature = implode(', ', $types);
 				$result = $borrow ? 'ptr' : 'void';

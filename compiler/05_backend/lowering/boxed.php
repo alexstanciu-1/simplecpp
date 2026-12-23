@@ -808,14 +808,22 @@ trait Lowered_Boxes
 				elseif ($input === type_null::instance() && $source instanceof ast_keyword_expression) {
 					$names[array_key_last($names)] = 'nullptr';
 					continue;
-				} elseif ($input === type_int64::instance() || self::word_scalar($input)) $args[] = $this->value($source);
-				else Scalar_Lowering::unsupported($source);
+				} elseif (boxed_type_definition::integer_input($input)) {
+					$input = type_registry::integer();
+					$args[] = new lowered_runtime_argument('int', $this->value($source));
+				} else Scalar_Lowering::unsupported($source);
 				$params[] = new cpp_adapter_parameter($input, $name, $mode);
 			}
-			$body = $type->lower_prepared_binary($expr, ...$names);
+			$symbol = $type->binary_symbol($expr);
+			if ($symbol !== null) {
+				$params[] = new cpp_adapter_parameter(type_registry::integer(), 'flags', cpp_adapter_mode::value);
+				$body = $type->binary_call($expr, $symbol, $names[0], $names[1], 'flags');
+			} else $body = $type->lower_prepared_binary($expr, ...$names);
 			$recipe = new cpp_inline_adapter('boxed_' . $expr->operator->name, $params, $expr->type_def(), "return $body;", false,
 				headers: [...$type->cpp_headers(), ...$type->binary_headers($expr->operator)]);
-			$this->numeric_recipe($recipe, $args, $out);
+			$this->function->instructions[] = new lowered_runtime_call($symbol ? 'scpp_' . $symbol : $recipe->pattern,
+				$recipe->headers[0], $args, $out, $symbol ? native_access::output_slot : native_access::function_call,
+				new lowered_native_adapter($recipe), policy_argument: $symbol ? (string)$type->binary_flags($expr) : null);
 		});
 	}
 

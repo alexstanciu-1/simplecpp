@@ -423,7 +423,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {
-				if ($step->access === native_access::output_slot) {
+				if ($step->access === native_access::output_slot && $step->adapter === null) {
 					$text .= $this->output_slot_call($step);
 					continue;
 				}
