@@ -1,5 +1,5 @@
-// The generated Packet header is supplied by the test runner.
-#include SCPP_PACKET_HEADER
+// Compile the entry unit here so the native observer can call its inline schema visitors.
+#include SCPP_PACKET_UNIT
 #include <scpp/json/encode_fields.hpp>
 #include <scpp/json/decode_record.hpp>
 #include <cstdlib>
@@ -7,18 +7,16 @@
 #include <string_view>
 #include <type_traits>
 
-namespace App {
-using Result = record_result_Packet;
-scpp::int64 forwardedPacketLine_(scpp::result_string);
-scpp::int64 forwardedTextLine_(scpp::result_string);
-Result readPacket_(scpp::string);
-scpp_records::Packet snapshot_(Result&);
-scpp::result_string encodeLate_();
-void growNullable_(scpp::nullable_vector_string&);
-void growResult_(scpp::result_vector_string&);
-void growFalseable_(scpp::result_or_false_vector_string&);
-void growBoolean_(scpp::result_or_bool_vector_string&);
-int scpp_entry_body();
+namespace scpp_scalar {
+int64_t fn_forwardedPacketLine(scpp::exception&, int64_t);
+int64_t fn_forwardedTextLine(scpp::exception&, int64_t);
+int64_t fn_snapshot(scpp::string&);
+void fn_growNullable(scpp::nullable_vector_string&);
+// Only the native API accepts result references. Exercise all three live
+// payloads, the error and both sentinel states independently of source take.
+template<class Carrier>
+void growChecked(Carrier& slot) { slot.checked_ref().resize(scpp::int64{2}, scpp::string{"x"}); }
+
 }
 
 static unsigned copies;
@@ -110,30 +108,41 @@ static bool checked_growth(Carrier& slot, void (*grow)(Carrier&), bool present) 
 }
 
 int main() {
-    for (auto forward : {App::forwardedPacketLine_, App::forwardedTextLine_}) {
-        if (forward(scpp::result_string{scpp::error_t{scpp::string{}, scpp::int64{37}}}) != 37) return 61;
-        try { (void)forward(scpp::result_string{scpp::string{}}); return 62; }
+    for (auto forward : {scpp_scalar::fn_forwardedPacketLine, scpp_scalar::fn_forwardedTextLine}) {
+        scpp::exception problem{scpp::string{"expected"}, scpp::int64{37}};
+        if (forward(problem, 1) != 37) return 61;
+        try { (void)forward(problem, 0); return 62; }
         catch (const std::invalid_argument& e) {
             if (std::string_view(e.what()) != "result_requires_real_error") return 63;
         }
     }
     scpp::nullable_vector_string empty;
+    scpp::nullable_vector_string present{scpp::vector_string{}};
     scpp::result_vector_string success;
-    auto failed = App::readPacket_(scpp::string{"{"});
+    scpp::result_or_false_vector_string falseable{scpp::vector_string{}};
+    scpp::result_or_bool_vector_string boolean{scpp::vector_string{}};
+    auto failed = scpp_scalar::decode_json_r_Packet(scpp::string{"{"});
     scpp::result_vector_string error(failed.error());
     auto no = scpp::result_or_false_vector_string::from_false();
     auto yes = scpp::result_or_bool_vector_string::from_true();
-    if (!checked_growth(empty, App::growNullable_, false) || !checked_growth(success, App::growResult_, true)
-        || !checked_growth(error, App::growResult_, false) || !checked_growth(no, App::growFalseable_, false)
-        || !checked_growth(yes, App::growBoolean_, false)) return 58;
-    if (const auto status = App::scpp_entry_body()) return status;
+    if (!checked_growth(empty, scpp_scalar::fn_growNullable, false) || !checked_growth(present, scpp_scalar::fn_growNullable, true)
+        || !checked_growth(success, scpp_scalar::growChecked, true) || !checked_growth(error, scpp_scalar::growChecked, false)
+        || !checked_growth(falseable, scpp_scalar::growChecked, true) || !checked_growth(no, scpp_scalar::growChecked, false)
+        || !checked_growth(boolean, scpp_scalar::growChecked, true) || !checked_growth(yes, scpp_scalar::growChecked, false)) return 58;
+    for (auto check : {scpp_scalar::fn_failedLeft, scpp_scalar::fn_failedRight, scpp_scalar::fn_failedInverse}) {
+        try { (void)check(); return 60; }
+        catch (const std::runtime_error& e) {
+            if (std::string_view(e.what()) != "carrier_no_value") return 67;
+        }
+    }
+    if (const auto status = scpp_scalar::entry()) return status;
     for (auto bytes : {21u, 22u, 23u, 65536u})
         if (!check_publication(bytes)) return 47;
     scpp::string input(R"({"version":9,"data":[1,2,3,4]})");
     auto snapshot_error = scpp::json::read_record(input, &input, [](void* alias, scpp::Decoder& decoder) {
         static_cast<scpp::string*>(alias)->clear();
-        auto packet = App::scpp_records::Packet::decode(decoder);
-        if (packet.version != 9 || packet.data.size() != 4 || packet.data.at(3) != 4) std::abort();
+        auto packet = scpp_scalar::decode_r_Packet(decoder);
+        if (packet.value.f_version != 9 || packet.value.f_data.size() != 4 || packet.value.f_data.at(3) != 4) std::abort();
     });
     if (snapshot_error.has_error()) return 55;
     // The owning callback may replace the source before decoding a full prefix and its escape.
@@ -152,32 +161,34 @@ int main() {
     if (string_error.has_error() || string_read.decoded.size() != 4096
         || std::string_view(string_read.decoded.data(), 4095) != prefix || string_read.decoded.data()[4095] != 0) return 56;
     VersionReader reader;
-    auto decoded = App::scpp_records::Packet::decode(reader);
-    if (decoded.version != 6 || decoded.data.size() != 2 || decoded.data.at(1) != 2) return 38;
+    auto decoded = scpp_scalar::decode_r_Packet(reader);
+    if (decoded.value.f_version != 6 || decoded.value.f_data.size() != 2 || decoded.value.f_data.at(1) != 2) return 38;
     scpp::vector_string words;
     reader.read_strings(words);
     if (words.size() != 2 || words.at(0) != scpp::string("first") || words.at(1) != scpp::string("second")) return 54;
-    auto bad = App::readPacket_(scpp::string{R"({"data":[10,false,30]})"});
-    if (!bad.has_error()) return 30;
+    auto bad = scpp_scalar::decode_json_r_Packet(scpp::string{R"({"data":[10,false,30]})"});
+    if (bad.has_value()) return 30;
     auto message = bad.error().get_message();
     if (std::string_view(message.data(), message.size()).find(R"($["data"][1])") == std::string_view::npos) return 31;
     // A duplicate is diagnosed at the second opening quote, even before a missing colon.
-    auto duplicate = App::readPacket_(scpp::string{R"({"data":[],"\u0064ata" 42})"});
-    if (!duplicate.has_error()) return 50;
+    auto duplicate = scpp_scalar::decode_json_r_Packet(scpp::string{R"({"data":[],"\u0064ata" 42})"});
+    if (duplicate.has_value()) return 50;
     auto diagnostic = duplicate.error().get_message();
     if (std::string_view(diagnostic.data(), diagnostic.size()) !=
         R"(: byte 11 at $["\u0064ata"]: duplicate object key "\u0064ata")") return 51;
-    auto saved = App::readPacket_(scpp::string{R"({"data":[3,4]})"});
+    auto saved = scpp_scalar::decode_json_r_Packet(scpp::string{R"({"data":[3,4]})"});
     PacketEvents encoder;
-    saved.value().encode(encoder);
+    scpp_scalar::scpp_export_result_string_r_Packet_abi::visit_r_Packet(saved->value, encoder);
     if (encoder.events != "object data array 3 4 end version 1 end ") return 44;
-    auto failure = App::encodeLate_();
+    auto failure = scpp_scalar::fn_encodeLate();
     if (failure.has_value() || !failure.has_error()) return 45;
     auto detail = failure.error().get_message();
     if (std::string_view(detail.data(), detail.size()) != "json_encode: non-finite float is not supported") return 46;
     if (copies != 0) return 32;
-    auto copy = App::snapshot_(saved);
-    copy.data.append(5);
-    if (copies != 1 || saved.value().data.size() != 2 || copy.data.size() != 3) return 33;
+    scpp::string snapshot_input{R"({"data":[3,4]})"};
+    if (scpp_scalar::fn_snapshot(snapshot_input) != 3 || copies != 1) return 33;
+    auto copy = saved->value;
+    copy.f_data.append(5);
+    if (copies != 2 || saved->value.f_data.size() != 2 || copy.f_data.size() != 3) return 34;
     return 0;
 }

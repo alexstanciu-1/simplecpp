@@ -261,7 +261,7 @@ trait Lowered_Optional_Records
 		foreach ($binding->schemas as $type) {
 			$stage = isset($owned_children[$type->name]) || ($type->declaration->kind === record_kind::class_type
 				&& ($type->base() !== null || isset($owner_inputs[$type->name])));
-			$schema = Record_Decode_Publication::publish($type, $this->declarations, $stage, source_json: true, lists: $binding->lists);
+			$schema = Record_Decode_Publication::publish($type, $this->declarations, $stage, source_json: true, lists: $binding->lists, contract: $binding->contract);
 			$schemas[$schema->layout->name] = $schema;
 			if (isset($owned_children[$type->name])) {
 				$factories[$schema->layout->name] = $this->decoded_owner_factory($type, $schema);
@@ -269,7 +269,7 @@ trait Lowered_Optional_Records
 			if ($stage && isset($inline_inputs[$type->name])) {
 				// An inline use needs the actual struct layout as well as the factory's inputs.
 				$stage = false;
-				$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true, lists: $binding->lists);
+				$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true, lists: $binding->lists, contract: $binding->contract);
 				$schemas[$schema->layout->name] = $schema;
 			}
 			if ($type === $binding->target) $root = $schema;
@@ -587,7 +587,12 @@ trait Lowered_Optional_Records
 	{
 		if (self::record_carrier($source->type_def()) && $source->type_def()->payload_type instanceof record_type_definition) {
 			$this->scoped(function () use ($target, $source) {
-				$this->copy_record($target, $this->checked_record_payload($source));
+				if ($source instanceof ast_call_expression && $source->type_def() instanceof aggregate_result_type_definition
+					&& $source->type_def()->payload_type->supports_value_move() && !isset($this->staged_operands[spl_object_id($source)])) {
+					$operand = $this->evaluate_carrier($source, outer: true);
+					$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+					$this->transfer_success($target, $operand->slot, true);
+				} else $this->copy_record($target, $this->checked_record_payload($source));
 			});
 			return true;
 		}

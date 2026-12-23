@@ -468,7 +468,11 @@ trait Lowered_Records
 				$this->function->instructions[] = new lowered_empty_field($place);
 				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
 			} elseif (isset($values[$field->short_name]) && Lowered_Declarations::managed_record($field->type_def())) {
-				$this->copy_record($place, $values[$field->short_name], true, transfer_members: Lowered_Declarations::collection_record($field->type_def()), heap: $heap, arm_inline_fields: $arm_inline_fields);
+				// The argument is a private snapshot. A pending authored drop must still observe its fields.
+				$nested = $field->type_def();
+				$transfer = Lowered_Declarations::collection_record($nested) || ($nested->supports_value_move()
+					&& !$this->function->layouts[$place->type]->subobject_drops && !isset($this->declarations->destructors[$nested->name]));
+				$this->copy_record($place, $values[$field->short_name], true, transfer_members: $transfer, heap: $heap, arm_inline_fields: $arm_inline_fields);
 			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
 			elseif ($field->initializer instanceof ast_collection_literal && $field->initializer->record_call) {
 				$this->populate_record($place, $field->initializer->record_call);

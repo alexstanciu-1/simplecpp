@@ -49,7 +49,8 @@ final class lowered_decode_field
 	/** Capture the field's native reader and missing-input policy. */
 	public function __construct(string $name, string $storage, ?string $reader, bool $sequence, bool $required,
 		int|bool|string|null $default, ?string $record_element, ?string $owner_record, bool $nullable_owner,
-		public private(set) ?string $projection = null, public private(set) ?lowered_decode_buffer $buffer = null)
+		public private(set) ?string $projection = null, public private(set) ?lowered_decode_buffer $buffer = null,
+		public private(set) ?string $bulk_reader = null)
 	{
 		$this->name = $name;
 		$this->storage = $storage;
@@ -99,7 +100,8 @@ final class Record_Decode_Publication
 	/** Check that the data schema can be staged and construct the field contracts in storage order.
 	 * @param array<string,structural_collection> $lists */
 	public static function publish(record_type_definition $type, Lowered_Declarations $declarations,
-		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,structural_collection> */ = []): lowered_record_decoder
+		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,structural_collection> */ = [],
+		?json_decoder_contract $contract = null): lowered_record_decoder
 	{
 		$record = $type->declaration;
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
@@ -157,7 +159,8 @@ final class Record_Decode_Publication
 				}
 			}
 			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
-				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values, $buffer);
+				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values, $buffer,
+				$contract?->sequences[$input::class] ?? null);
 			$input_fields[$name] = $storage;
 			if ($record_element !== null) $input_sequences[$name] = $record_element;
 		}

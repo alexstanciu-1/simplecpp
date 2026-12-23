@@ -80,9 +80,11 @@ trait Scalar_Cpp_Record_Decoder
 			} else {
 				$locals[] = "$type $slot{};";
 				$read = "d.{$field->reader}()";
-				$cases[] = $field->sequence
-					? "    case $index: {$mark}d.begin_array(); while (d.next_element()) $slot.append($read); break;"
-					: "    case $index: $mark$slot = $read; break;";
+				$cases[] = match (true) {
+					$field->bulk_reader !== null => "    case $index: {$mark}d.{$field->bulk_reader}($slot); break;",
+					$field->sequence => "    case $index: {$mark}d.begin_array(); while (d.next_element()) $slot.append($read); break;",
+					default => "    case $index: $mark$slot = $read; break;",
+				};
 				$members[] = "std::move($slot)";
 				if ($field->sequence || $field->storage === 'string') {
 					$cleanup[] = 'value.' . self::field_name($field->name) . ' = {};';

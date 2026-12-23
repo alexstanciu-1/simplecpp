@@ -150,7 +150,8 @@ trait Lowered_Record_Values
 			$this->function->instructions[] = new lowered_field_lifetime($destination, $transfer, $value);
 			return;
 		}
-		$operation = isset(type_registry::NATIVE_STORAGE[$value->type]) ? scalar_opcode::collection_move_replace : scalar_opcode::collection_assign;
+		$owned = isset(type_registry::NATIVE_STORAGE[$value->type]) || in_array($value->type, lowered_layout::VECTOR_MEMBERS, true);
+		$operation = $owned ? scalar_opcode::collection_move_replace : scalar_opcode::collection_assign;
 		$this->function->define($operation, [$destination, $value]);
 	}
 
@@ -293,7 +294,7 @@ trait Lowered_Record_Values
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
 				$this->initialize_record_value($slot, $arm, $fresh);
 			});
-		} elseif ($source instanceof ast_call_expression && ($source->mt_operation === 'mt_join'
+		} elseif ($source instanceof ast_call_expression && ($source->runtime_binding() instanceof record_decode_function || $source->mt_operation === 'mt_join'
 			|| ($source->has_direct_signature() && ($source instanceof ast_collection_call || $source->runtime_binding() instanceof Collection_IO || $source->runtime_binding() instanceof prepared_collection_scan
 				|| ($source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference))))) {
 			if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
