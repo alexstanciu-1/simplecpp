@@ -142,7 +142,7 @@ trait Scalar_Expressions
 			$index = $this->locals[spl_object_id($value)];
 			return $index instanceof scalar_place ? $this->function->load($index) : $index;
 		}
-		if ($value instanceof ast_call_expression && $value->cardinality === collection_cardinality::projected_empty) {
+		if ($value instanceof ast_call_expression && $value->project_cardinality) {
 			return $this->projected_entry_observation($value->arguments[0], $value);
 		}
 		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call) {

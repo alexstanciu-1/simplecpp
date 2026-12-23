@@ -4873,7 +4873,7 @@ final class Preparation
 			if ($operation === collection_cardinality::empty && $type === type_string::instance()
 				&& $receiver instanceof ast_index_expression && $receiver->receiver instanceof ast_index_expression
 				&& !$receiver->member_borrow && self::native_probe_path($receiver)) {
-				$call->settle_cardinality(collection_cardinality::projected_empty, type_bool::instance());
+				$call->settle_cardinality($operation, type_bool::instance(), project: true);
 				return;
 			}
 			if ($operation === collection_cardinality::empty && $receiver instanceof ast_index_expression
@@ -4881,7 +4881,7 @@ final class Preparation
 				&& ($type === type_string::instance() || ($roles & Generic_Capabilities::COLLECTION))) {
 				$this->prepare_projection($receiver);
 				if ($roles & Generic_Capabilities::COLLECTION) $this->collection_call($call, $receiver, 'size', [], $initializing);
-				$call->settle_cardinality(collection_cardinality::projected_empty, type_bool::instance());
+				$call->settle_cardinality($operation, type_bool::instance(), project: true);
 				return;
 			}
 			if ($roles & Generic_Capabilities::COLLECTION) {

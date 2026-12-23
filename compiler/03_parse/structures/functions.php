@@ -290,6 +290,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public bool $interface_dispatch = false;
 	/** Prepared fact: builtin operation when the watched name resolves to a collection query. */
 	public private(set) ?collection_cardinality $cardinality = null;
+	/** Prepared fact: reselect each reached prefix after the next key effect. */
+	public private(set) bool $project_cardinality = false;
 	/** Prepared fact: evaluating the receiver or an argument can suspend this coroutine. */
 	public bool $suspending_operands = false;
 	/** Prepared fact: earlier reader inputs stable until invocation, indexed in written order. */
@@ -348,9 +350,10 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->settle_value($type, null);
 	}
 
-	public function settle_cardinality(collection_cardinality $operation, type_definition $result): void
+	public function settle_cardinality(collection_cardinality $operation, type_definition $result, bool $project = false): void
 	{
 		$this->cardinality = $operation;
+		$this->project_cardinality = $project;
 		$this->conversions = [value_conversion::identity];
 		$this->settle_value($result, null);
 	}
@@ -530,6 +533,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->mt_operation = null;
 		$this->segment_borrow = null;
 		$this->cardinality = null;
+		$this->project_cardinality = false;
 		$this->suspending_operands = false;
 		$this->stable_reads = 0;
 		$this->conversions = [];
