@@ -348,6 +348,32 @@ switches. SDK construction starts with the independent boot and string
 closure, then builds the ordinary collections provider without self-import.
 Existing SDKs without these bindings retain their current profile.
 
+### Standard runtime selection for the v0.2 preview
+
+The standard application and library build uses one authored string and
+collections generation selected by trusted build configuration. The SDK
+producer publishes the generation before application compilation. The host
+supplies its pin independently of the consumer and of the publisher's mutable
+inspection pointer. No source import, environment switch or user-supplied
+pin is necessary. A missing, incomplete or incompatible standard generation
+is a build error. Never retry with native collections or another emitter.
+
+The SDK producer uses an explicit bootstrap configuration. Checkout-native
+reference builds, the translated native frontend and implementation-specific
+proofs are development configurations. They cannot change selection for
+ordinary consumers. Keep C++ as the default application emitter for the
+provider transition. Independent LLVM remains explicitly selected.
+
+Resolve the same provider before analysis, cache lookup and lowering for a
+project, its retained session and its source library dependencies. Verify
+installed dependencies against that selection. Preserve explicit module
+grants. A provider change invalidates incompatible retained state and
+artifacts. An implementation-only change requires relinking at minimum.
+Rollback selects a complete previously qualified configuration explicitly.
+Never reuse incompatible outputs after rollback or failed validation.
+
+### Collection package validation
+
 Validate the package, its target, required value ABI, ordered binders,
 collection roles, physical fields, operations and archives before use.
 The standard declarations are available to dependent library and application
