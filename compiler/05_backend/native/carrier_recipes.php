@@ -30,6 +30,15 @@ final class Native_Carrier_Recipes
 			$target, "return $expression;", false, headers: [...$input->cpp_headers(), ...$target->conversion_headers($conversion)], variant: (string)$conversion);
 	}
 
+	/** The explicit cast of an active boolean alternative uses the ordinary scalar conversion. */
+	public static function alternative(type_definition $target, int $conversion /** uint16 */): cpp_inline_adapter
+	{
+		$bool = type_bool::instance();
+		$body = $target->lower_cpp_conversion($conversion, 'input', source_type: $bool);
+		return new cpp_inline_adapter('convert_alternative', [new cpp_adapter_parameter($bool, 'input', cpp_adapter_mode::value)],
+			$target, "return $body;", false, headers: $target->conversion_headers($conversion));
+	}
+
 	/** A failure alternative must contain a real error before publication. */
 	public static function validate_error(scalar_place $error): lowered_runtime_call
 	{
@@ -49,7 +58,7 @@ final class Native_Carrier_Recipes
 		$input = $split ? $type->payload_type : $type;
 		if ($split) $conversion &= ~value_conversion::EXTRACT;
 		$present = $split ? 'present' : 'input.has_value()';
-		$sentinel = $type->false_only_sentinel() ? 'false' : ($split ? 'bool(input)' : 'input.is_true()');
+		$sentinel = $split ? 'bool(input)' : ($type->false_only_sentinel() ? 'false' : 'input.is_true()');
 		$value = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
 		$other = $target->lower_cpp_conversion($alternate, $sentinel, source_type: type_bool::instance());
 		$headers = [...$input->cpp_headers(), ...$target->conversion_headers($conversion), ...$target->conversion_headers($alternate)];

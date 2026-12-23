@@ -1,0 +1,30 @@
+function replace_peer(?int &$left): result_or_false<float> {
+    $left = 8;
+    echo "R";
+    return 7.0;
+}
+
+$first ?int = 7;
+if ($first != replace_peer($first) || $first !== 8) { return 1; }
+
+$missing ?int = null;
+$inactive ?bool = null;
+$yes ?bool = true;
+$no ?bool = false;
+$true_case result_or_bool<int> = true_sentinel;
+$false_case result_or_false<int> = false_sentinel;
+if ($missing !== $inactive || $missing === false || true === $missing) { return 2; }
+if ($inactive === $true_case || $false_case === $inactive) { return 3; }
+if ($yes !== $true_case || $false_case !== $no || $no === $true_case || $yes === $false_case) { return 4; }
+if (!(bool)$true_case || (bool)$false_case || (string)$true_case !== "true" || (string)$false_case !== "false") { return 5; }
+
+$zero result_or_false<float> = 0.0;
+$none result_or_false<float> = false_sentinel;
+$zero_int result_or_bool<int> = 0;
+if ($zero != $zero_int || $zero_int != $zero || $zero === $zero_int || $zero_int === $zero) { return 6; }
+if ($none != $false_case || $true_case == $none || $none == $zero_int || $zero_int == $none) { return 7; }
+
+$empty ?string = null;
+$text result_or_bool<string> = true_sentinel;
+if ($empty === $text || $text === $empty || $text !== $true_case || $false_case === $text) { return 8; }
+echo "ok";

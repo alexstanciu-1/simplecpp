@@ -79,15 +79,17 @@ final class Independent_Operations
                     }
                 }
             }
-            if ($type->family === 'nullable' && !isset(type_registry::NATIVE_STORAGE[$name])) {
+            $sentinels = carrier_storage::of($type) === carrier_storage::native_scalar && $type->result_protocol()?->projection->has_sentinel();
+            if (($type->family === 'nullable' || $sentinels) && !isset(type_registry::NATIVE_STORAGE[$name])) {
                 $this->add(new lowered_runtime_call("scpp::$name", $header,
                     [new lowered_runtime_argument($name, $slot)], $slot, native_access::construct));
             }
-            $success = $type->family !== 'nullable';
-            $recipe = Native_Carrier_Recipes::presence($type, $success);
-            $this->add(new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
-                [new lowered_runtime_argument($success ? 'native_result' : $name, $slot)], new scalar_place('out'),
-                adapter: new lowered_native_adapter($recipe)));
+            foreach ($sentinels ? [false, true] : [$type->family !== 'nullable'] as $success) {
+                $recipe = Native_Carrier_Recipes::presence($type, $success);
+                $this->add(new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+                    [new lowered_runtime_argument($success ? 'native_result' : $name, $slot)], new scalar_place('out'),
+                    adapter: new lowered_native_adapter($recipe)));
+            }
         }
         if (!in_array($name, ['result_string','exception'], true)) {
             $this->add(new lowered_runtime_call("scpp::$name", $header, [], $slot, native_access::construct));
@@ -108,6 +110,7 @@ final class Independent_Operations
         $error = new scalar_place('error', 'exception');
         $this->error_access(null, $error);
         $this->add(Native_Carrier_Recipes::validate_error($error));
+        $texts = [];
         foreach (sdk_value_carriers($plan, $boxed) as $row) {
             $payload = type_registry::resolve(type_registry::scalar_source_spelling($row['payload']));
             $type = type_registry::specialize($row['family'], $payload);
@@ -120,7 +123,12 @@ final class Independent_Operations
                         [new lowered_runtime_argument($family, new scalar_place('box', $family))], $descriptor->direct);
                 }
             }
-            if ($descriptor->split() !== null) continue;
+            if ($descriptor->split() !== null) {
+                if ($type->result_protocol()?->projection->has_sentinel() && $payload->integer_fits_int64()) {
+                    $this->split_conversions($type);
+                }
+                continue;
+            }
             $this->storage($type);
             $name = self::slot($type);
             $slot = new scalar_place('slot', $name);
@@ -158,9 +166,30 @@ final class Independent_Operations
             $this->recipe(new cpp_inline_adapter('tagged_output', [new cpp_adapter_parameter($type, 'input', $ref)],
                 type_void::instance(), $body, false, headers: $type->output_headers()), $args, null);
             if ($payload instanceof scoped_byte_read_type) {
-                $this->text_carrier($type);
+                $texts[] = $type;
+                $this->recipe(Native_Carrier_Recipes::conversion($type, type_registry::integer(), $ref,
+                    value_conversion::EXTRACT | value_conversion::decimal_text), $args, 'i64');
                 if ($type->accepts_empty()) $this->optional_bytes($type, $slot, $plan);
             }
+        }
+        foreach ($texts as $type) $this->text_carrier($type, $texts);
+    }
+
+    /** The split payload word carries the normalized boolean on the failed edge. */
+    private function split_conversions(carrier_type_definition $type): void
+    {
+        $mode = cpp_adapter_mode::value;
+        $payload = $type->payload_type;
+        $bool = type_bool::instance();
+        $text = type_string::instance();
+        $input = new lowered_runtime_argument('int', 0);
+        $flag = new lowered_runtime_argument('bool', 0);
+        $parameters = [new cpp_adapter_parameter($bool, 'present', $mode), new cpp_adapter_parameter($payload, 'input', $mode)];
+        $this->recipe(Native_Carrier_Recipes::conversion($payload, $text, $mode, value_conversion::format_int64), [$input], 'string');
+        $this->recipe(Native_Carrier_Recipes::alternative($text, $text->explicit_boolean_conversion()), [$flag], 'string');
+        foreach ([[$text, value_conversion::format_int64], [$bool, value_conversion::integer_boolean]] as [$target, $conversion]) {
+            $active = Native_Carrier_Recipes::active($type, $target, $parameters, true, $conversion, $target->explicit_boolean_conversion());
+            $this->recipe($active, [$flag, $input], self::slot($target));
         }
     }
 
@@ -197,9 +226,9 @@ final class Independent_Operations
     }
 
     /** Qualify both operand orders using the generated PHP peer contract. */
-    private function text_carrier(carrier_type_definition $type): void
+    private function text_carrier(carrier_type_definition $type, array $texts): void
     {
-        $others = [type_string::instance()];
+        $others = [type_string::instance(), ...$texts];
         if ($type->result_protocol()?->projection->has_sentinel()) $others[] = type_bool::instance();
         foreach ($others as $other) {
             foreach ([[$type, $other], [$other, $type]] as [$left, $right]) {
@@ -211,7 +240,7 @@ final class Independent_Operations
                     $args[] = $word ? new lowered_runtime_argument('bool', 0)
                         : new lowered_runtime_argument(self::slot($input), new scalar_place($name, self::slot($input)));
                 }
-                foreach ([binary_operator::identical, binary_operator::not_identical] as $operator) {
+                foreach ([binary_operator::identical, binary_operator::not_identical, binary_operator::equal, binary_operator::not_equal] as $operator) {
                     $peer = peer_equality_binding($left, $right, flavor::php, $operator);
                     if (!$peer?->admitted(flavor::php)) continue;
                     $peer->settle_operands($left, $right);
@@ -268,21 +297,26 @@ final class Independent_Operations
                 [new cpp_adapter_parameter($unsigned, 'value', cpp_adapter_mode::value)], type_void::instance(),
                 "scpp::$symbol(value);", false, headers: $unsigned->output_headers()), [new lowered_runtime_argument('uint64', 0)], null);
         }
-        foreach ([$integer, type_float64::instance()] as $type) {
+        $float = type_float64::instance();
+        $this->recipe(Native_Carrier_Recipes::truth($float, cpp_adapter_mode::value, false),
+            [new lowered_runtime_argument('float64_bits', 0)], 'i64');
+        foreach ([$integer, $float] as $type) {
             $kind = $type === $integer ? 'int' : 'float64_bits';
             foreach (binary_operator::cases() as $op) {
                 if (!in_array($type->numeric_execution_strategy($op), [numeric_execution::native_floating, numeric_execution::native_word], true)) continue;
-                // Native comparisons and the three direct IEEE operations do not need a bridge.
-                if (in_array($op, [binary_operator::compare, binary_operator::add, binary_operator::subtract, binary_operator::multiply], true)) continue;
+                // The three direct IEEE operations do not need a bridge.
+                if (in_array($op, [binary_operator::add, binary_operator::subtract, binary_operator::multiply], true)) continue;
                 $result = $type->binary_result($op, $type);
                 if (!$result) continue;
-                $expression = $type->lower_cpp_binary($op, 'left', 'right', $type);
-                $arg = new lowered_runtime_argument($kind, 0);
-                $this->recipe(new cpp_inline_adapter('numeric_arithmetic', [
-                    new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::value),
-                    new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::value),
-                ], $result, "return $expression;", false, headers: $type->binary_headers($op), variant: $op->name), [$arg, $arg], 'i64',
-                    $result->scalar_kind() === value_kind::floating);
+                foreach ($op === binary_operator::power && $type === $float ? [$type, $integer] : [$type] as $right) {
+                    $expression = $type->lower_cpp_binary($op, 'left', 'right', $right);
+                    $args = [new lowered_runtime_argument($kind, 0), new lowered_runtime_argument(Scalar_Function_Lowering::payload_argument($right), 0)];
+                    $this->recipe(new cpp_inline_adapter('numeric_arithmetic', [
+                        new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::value),
+                        new cpp_adapter_parameter($right, 'right', cpp_adapter_mode::value),
+                    ], $result, "return $expression;", false, headers: $type->binary_headers($op), variant: $op->name), $args, 'i64',
+                        $result->scalar_kind() === value_kind::floating);
+                }
             }
         }
     }

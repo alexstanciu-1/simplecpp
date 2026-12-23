@@ -374,6 +374,9 @@ trait Lowered_Numeric
 	{
 		$left_type ??= $execution;
 		$right_type ??= $execution;
+		// Integral exponents already arrive as normalized words, irrespective of source width.
+		if ($op === binary_operator::power && $execution->scalar_kind() === value_kind::floating
+			&& $right_type->integer_fits_int64()) $right_type = type_registry::integer();
 		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
 		$body = match (true) {
 			$site instanceof ast_assignment_statement => $execution->lower_prepared_compound($site, 'left', 'right'),

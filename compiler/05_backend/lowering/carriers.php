@@ -370,10 +370,7 @@ trait Lowered_Carriers
 	private function convert_sentinel(scalar_place $out, ast_cast_expression $cast, string $word): void
 	{
 		$target = $cast->type_def();
-		$bool = type_bool::instance();
-		$body = $target->lower_cpp_conversion($cast->alternative_conversion, 'input', source_type: $bool);
-		$recipe = new cpp_inline_adapter('convert_alternative', [new cpp_adapter_parameter($bool, 'input', cpp_adapter_mode::value)],
-			$target, "return $body;", false, headers: $target->conversion_headers($cast->alternative_conversion));
+		$recipe = Native_Carrier_Recipes::alternative($target, $cast->alternative_conversion);
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument('bool', $word)], $out, $target === type_float64::instance());
 	}
 
@@ -840,40 +837,66 @@ trait Lowered_Carriers
 			return true;
 		}
 		$peer = $e->peer_equality;
-		if ($peer === null || $peer->observation !== null) return false;
-		// Decide eligibility before either operand can have effects.
+		if ($peer === null) return false;
 		$execution = $peer->execution;
-		if ($execution === null) {
-			$sentinel = $left === type_bool::instance() ? $right : ($right === type_bool::instance() ? $left : null);
-			if ($sentinel === null || $this->carrier_name($sentinel) === null || !$sentinel->result_protocol()?->projection->has_sentinel()) return false;
-		} else {
+		if ($peer->observation !== null) {
+			// A split sentinel and its scalar payload are both distinct from null.
+			$result = $left === type_null::instance() ? $right : $left;
+			if ($this->carrier_name($result) === null || $result->can_hold_null_payload()) return false;
+			$execution = null;
+		}
+		if ($execution !== null) {
 			if (!value_conversion::predicate_inputs($peer->left_conversion, $peer->right_conversion)) return false;
 			if (!$execution instanceof enum_type_definition && !$execution->integer_fits_int64()
 				&& !in_array($execution->scalar_kind(), [value_kind::floating, value_kind::boolean], true)) return false;
-			foreach ([$left, $right] as $type) {
-				if ($type instanceof carrier_type_definition && carrier_storage::of($type) !== carrier_storage::split) return false;
-			}
 		}
-		$states = $words = [];
+		foreach ([$left, $right] as $type) {
+			if ($type instanceof carrier_type_definition && !in_array(carrier_storage::of($type),
+				[carrier_storage::split, carrier_storage::native_scalar, carrier_storage::nullable_text], true)) return false;
+			if ($type === type_string::instance()) return false;
+		}
+		$states = $words = $native = [];
+		$boolean = null;
+		$boolean_peer = $execution === null && ($peer->left->has_sentinel() || $peer->right->has_sentinel());
 		foreach (['left' => $left, 'right' => $right] as $name => $type) {
 			$operand = $e->$name;
 			if (!$type instanceof carrier_type_definition) {
-				$words[] = $this->comparison_word($operand, $type);
+				$words[$name] = $type === type_null::instance() ? $this->value($operand) : $this->comparison_word($operand, $type);
+				if ($boolean_peer && $type === type_bool::instance()) $boolean = $words[$name];
 				continue;
 			}
-			$input = $this->evaluate_carrier($operand);
-			$words[] = $word = $this->carrier_word($input, true);
-			$states[] = [$this->carrier_success($input), match ($peer->$name) {
-				value_projection::bool_sentinel => $word,
-				value_projection::false_sentinel => 0,
-				default => null,
-			}];
+			$storage = carrier_storage::of($type);
+			if ($storage === carrier_storage::split) {
+				$input = $this->evaluate_carrier($operand);
+				$words[$name] = $this->carrier_word($input, true);
+				$present = $this->carrier_success($input);
+			} else {
+				// Freeze the left value before any mutating RHS. Extract only on the payload edge.
+				$slot = $this->comparison_snapshot($operand, $type, $peer->$name, $name === 'left' ? $e->right : null);
+				$input = new lowered_carrier_operand($operand, $storage, $slot);
+				$native[$name] = $slot;
+				$present = $storage === carrier_storage::nullable_text
+					? $this->native_carrier_presence($operand, $slot) : $this->snapshot_success($input);
+			}
+			if ($boolean_peer && $type->operand_payload() === type_bool::instance()) {
+				// A present optional boolean can match the other operand's boolean alternative.
+				$states[] = [$this->function->define(scalar_opcode::is_zero, [$present]), $words[$name]];
+			} else $states[] = [$present, $peer->$name->has_sentinel() ? $this->sentinel_word($input) : null];
 		}
-		$boolean = $execution === null ? $words[$left === type_bool::instance() ? 0 : 1] : null;
-		if ($this->comparison_states($states, $boolean, $predicate, $yes, $no)) {
-			$this->function->instructions[] = new lowered_branch(self::predicate($e->operator, $execution),
-				$this->promote_word($words[0], $peer->left_conversion), $this->promote_word($words[1], $peer->right_conversion), $yes, $no);
+		if (!$this->comparison_states($states, $boolean, $predicate, $yes, $no)) return true;
+		if ($execution === null) {
+			$this->jump($predicate === 'eq' ? $no : $yes);
+			return true;
 		}
+		foreach ($native as $name => $slot) {
+			$operand = $e->$name;
+			$out = $this->function->place();
+			$this->with_operands([spl_object_id($operand) => $slot], fn() => $this->write_carrier_conversion(
+				$out, $operand->value_type(), $operand, value_conversion::EXTRACT | value_conversion::identity));
+			$words[$name] = $this->function->load($out);
+		}
+		$this->function->instructions[] = new lowered_branch(self::predicate($e->operator, $execution),
+			$this->promote_word($words['left'], $peer->left_conversion), $this->promote_word($words['right'], $peer->right_conversion), $yes, $no);
 		return true;
 	}
 
