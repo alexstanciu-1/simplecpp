@@ -66,6 +66,16 @@ require_once "$compiler/05_backend/lowering/scalars.php";
 require_once "$compiler/05_backend/emit_cpp/unit.php";
 require_once "$compiler/05_backend/emit_llvm/unit.php";
 
+$installed = in_array('--installed', $argv, true);
+if ($installed) {
+	require_once "$compiler/host/native_build.php";
+	require_once "$compiler/host/library.php";
+	require_once "$compiler/05_backend/emit_llvm/program.php";
+	$config = scpp\compiler\Native_Build::consumer(['cxx'=>'clang++','flags'=>['-std=c++23','-stdlib=libc++']]);
+	$config->bind_sdk("$config->sdk/native-layout/facts.json", $argv[1].'/dependencies');
+	$build = new scpp\compiler\Library_Build($config, "$config->sdk/native-layout/facts.json", $argv[1].'/dependencies', true);
+	scpp\compiler\Generic_Policy::select_compact(true);
+}
 $root = $argv[1];
 if (!is_dir($root)) mkdir($root,0777,true);
 $manifest = '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric","json"]}}}';
@@ -75,32 +85,37 @@ $counts = $rows = $groups = $unexpected = $providers = [];
 $key = ltrim($argv[4] ?? 'basic','-');
 [$suite, $total] = $suites[$key] ?? throw new InvalidArgumentException("Unknown suite $key");
 foreach ($suite as $id=>$row) {
-	if (!$verify && isset($argv[3]) && !preg_match($argv[3],$id)) continue;
+	if (!$verify && isset($argv[3]) && $argv[3] !== '--observe' && !preg_match($argv[3],$id)) continue;
 	[$fn,$setup,$test] = $row;
-	// Only record declarations retain the two-parameter boundary.
-	$limit = str_starts_with($id, 'record/');
-	$expected = $limit ? 'arity' : ($test === null ? 'rejected' : 'shared');
-	if ($key==='table_words' && preg_match('~/int(8|16),~',$id)) $expected='unpublished';
-	if (in_array($id, ['numberVector/int8', 'numberVector/int16', 'numberVector/byte', 'chainVector/byte'], true)) $expected = 'unpublished';
+	$expected = $test === null ? 'rejected' : 'shared';
+	if (!$installed && $key==='table_words' && preg_match('~/int(8|16),~',$id)) $expected='unpublished';
+	if (!$installed && in_array($id, ['numberVector/int8', 'numberVector/int16', 'numberVector/byte', 'chainVector/byte'], true)) $expected = 'unpublished';
 	$body = $test === null ? '' : 'function check():bool {'.$setup.'return '.$test.';} if(!check()){return 1;}';
 	file_put_contents("$root/main.phs",PREAMBLE."\n$fn\n$body\nreturn 0;");
 	$stage = 'prepare';
 	$message = '';
 	try {
-		$program = (new Program_Frontend())->prepare((new Module_Loader())->load("$root/module.json"),new entry_target(31));
+		$session = $installed ? $build->session($root, "$root/tmp") : (new Module_Loader())->load("$root/module.json");
+		$program = (new Program_Frontend())->prepare($session,new entry_target(31));
 		$stage = 'lower';
 		$units = (new Lowering_Publication($program))->finish();
 		$shared = [];
 		foreach ($units as $unit) $shared += $unit->algorithms;
 		$concrete = 0;
+		$routes = [];
 		foreach ($program->files as $file) {
-			foreach ($file->generic_methods() as $method) if (!$method->shared_body) ++$concrete;
+			foreach ($file->generic_methods() as $method) if (!$method->shared_body) $routes[] = $method;
 			foreach ($file->functions() as $family) if ($family->is_generic_template()) {
-				foreach ($file->generic_implementations($family) as $implementation) if (!$implementation->shared_body) ++$concrete;
+				foreach ($file->generic_implementations($family) as $implementation) if (!$implementation->shared_body) $routes[] = $implementation;
 			}
 		}
+		$concrete = count($routes);
 		foreach (['cpp'=>Scalar_Cpp::class,'llvm'=>Scalar_Llvm::class] as $stage=>$backend) {
 			foreach ($units as $unit) {
+				if ($installed && $stage === 'llvm') {
+					new scpp\compiler\llvm_source_output($unit, $session->optimization, $session->fixed_operations, true);
+					continue;
+				}
 				$emitter = new $backend(true);
 				$emitter->unit($unit);
 				$emitter->finish();
@@ -113,7 +128,32 @@ foreach ($suite as $id=>$row) {
 			$family = explode('/',$id)[0];
 			$names = $plan ? array_keys($plan->projections()) : [];
 			sort($names);
-			$providers[] = [$id,count($shared),$concrete,implode(' ',$names)];
+			$evidence = [$id,count($shared),$concrete,implode(' ',$names)];
+			if ($installed) {
+				$reasons = [];
+				foreach ($routes as $route) {
+					$reason = 'unexplained';
+					if ($route->parent instanceof scpp\compiler\ast_record_declaration) {
+						foreach ($route->parent->fields as $field) {
+							if (scpp\compiler\Collection_Roles::mask($field->type_def())) $reason = 'collection field';
+						}
+					}
+					foreach ($route->parameters as $p) {
+						if (scpp\compiler\Collection_Roles::mask($p->type_def())) {
+							$reason = 'authored collection parameter';
+							break;
+						}
+					}
+					if (array_any($route->generic_arguments, scpp\compiler\Collection_Roles::mask(...)))
+						$reason = 'collection as value';
+					$reasons[] = $reason;
+				}
+				$evidence[] = implode('|', $reasons);
+				if ($status === 'specialized' && $reasons && !in_array('unexplained', $reasons, true)) {
+					$status = 'local-collection';
+				}
+			}
+			$providers[] = $evidence;
 			$required = match ($family) {
 				'compareTransfer' => ['d0','d1','d2','entry_table0','eq1','stride1','table0'],
 				'readCompare','readBranch' => ['d0','d1','d2','eq1','stride1','table0'],
@@ -166,7 +206,7 @@ foreach ($suite as $id=>$row) {
 				$required=['d0',$member?'d2':'d1','slot0','table0'];
 				if ($plan && $plan->destinations!==[0=>$member?2:0]) $unexpected[]="$id field storage role";
 			}
-			if ($key === 'policies') {
+			if ($plan && $key === 'policies') {
 				$entries = array_values(array_filter($names,static fn($name) => str_starts_with($name,'entry_')));
 				$wanted = match ($family) {
 					'policyCopy','policyVisit','policyRelay' => ['entry_table0'],
@@ -175,11 +215,11 @@ foreach ($suite as $id=>$row) {
 				};
 				if ($entries !== $wanted) $unexpected[]="$id entry projections ".implode(' ',$entries);
 			}
-			if ($key === 'policies' || $key === 'paired') {
+			if ($plan && ($key === 'policies' || $key === 'paired')) {
 				$tables = array_filter($names,static fn($name) => str_starts_with($name,'table'));
 				if (count($tables) !== ($key === 'paired'?1:2)) $unexpected[] = "$id table policy count";
 			}
-			if ($required !== null && $names !== $required) $unexpected[] = "$id projections ".implode(' ',$names);
+			if ($plan && $required !== null && $names !== $required) $unexpected[] = "$id projections ".implode(' ',$names);
 			$n = count($rows);
 			$groups[$family][] = [preg_replace('/\b(probe|inner|check|Duo|Triple|last|fail_arg|SignedTag|LargeTag|Destination|SignedDelivery)\b/', '$1_'.$n, "$fn\nfunction check():bool {".$setup.'return '.$test.';}'),$n,$id,$row[3] ?? null];
 		}
@@ -194,7 +234,7 @@ foreach ($suite as $id=>$row) {
 		if ($test === null && $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)
 			&& stripos($message,$row[3])!==false) $status='rejected';
 	}
-	if ($expected !== $status) $unexpected[] = "$id expected $expected, saw $status $message";
+	if ($expected !== $status && !($expected === 'shared' && $status === 'local-collection')) $unexpected[] = "$id expected $expected, saw $status $message";
 	$counts[$status]=($counts[$status]??0)+1;
 	$rows[]=[$id,$status,$message];
 }

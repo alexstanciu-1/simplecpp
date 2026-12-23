@@ -830,7 +830,7 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = 'sequence';
 				continue;
 			}
-			if (($kind = $t instanceof enum_type_definition ? self::integer_layout_kind($t->storage()) : self::addressable_word($t)) !== null) {
+			if (($kind = self::addressable_word($t)) !== null) {
 				if ($kind === 'u64') Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $kind;
 				continue;
@@ -1235,10 +1235,10 @@ final class Lowered_Declarations
 		return $kind === 'i64' ? null : $kind;
 	}
 
-	/** Use the canonical local slot for ordinary references. Fields and retained collections can be narrower. */
+	/** Addressable locals and fields must agree on the width of a borrowed slot. */
 	public static function addressable_word(type_definition $type): ?string
 	{
-		if ($type instanceof enum_type_definition) return 'i64';
+		if ($type instanceof enum_type_definition) return self::integer_layout_kind($type->storage());
 		return Physical_Storage::byte_member($type) ? self::integer_layout_kind($type) : null;
 	}
 

@@ -4,19 +4,23 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 // On demand. Pass an installed SDK root and a disposable project directory.
+// Add --wide for explicitly imported numeric and JSON modules.
 // Measure source admission separately from lowering and emission. This probe
 // does not link clients. The grouped native tests cover executed operations.
 require_once __DIR__ . '/../../../boot.php';
-foreach (['host/sdk', 'host/library', '05_backend/lowering/scalars', '05_backend/emit_cpp/unit', '05_backend/emit_llvm/unit'] as $file)
+foreach (['05_backend/emit_llvm/program', 'host/sdk', 'host/library', '05_backend/lowering/scalars', '05_backend/emit_cpp/unit', '05_backend/emit_llvm/unit'] as $file)
 	require_once __DIR__ . "/../../../$file.php";
 
 [, $sdk, $root] = $argv;
 $project = "$root/app";
 mkdir($project, recursive: true);
-$config = native_toolchain_configuration::from_fields(['cxx'=>'clang++', 'flags'=>[],
+$config = native_toolchain_configuration::from_fields(['cxx'=>'clang++', 'flags'=>[], 'llvm_independent'=>true,
 	'sdk'=>['root'=>$sdk, 'sha256'=>trim(file_get_contents("$sdk/current"))]]);
 $build = new Library_Build($config, "$config->sdk/native-layout/facts.json", $root, true);
-file_put_contents("$project/module.json", '{"name":"app","general_api":true,"sources":["main.phs"]}');
+$wide = in_array('--wide', $argv, true);
+$manifest = ['name'=>'app', 'general_api'=>true, 'sources'=>['main.phs']];
+if ($wide) $manifest['dependencies'] = ['runtime'=>['modules'=>['numeric','json']]];
+file_put_contents("$project/module.json", json_encode($manifest, JSON_THROW_ON_ERROR));
 Generic_Policy::select_compact(true);
 $types = 'struct S {public int $x;} class C {public int $x;} enum E:int {case X=1;} '
 	. 'struct Drop {public int $x;public function __destruct(){}} struct Outer {public Drop $d;} '
@@ -47,7 +51,7 @@ if (in_array('--access', $argv, true)) {
 		$operations["$name-write"] = 'function f(' . $type . ' &$v,@T $y):void{foreach($v as &$x){$x=$y;}}';
 	}
 }
-$unpublished = explode(' ', 'int8 int16 int32 uint16 uint32 uint64 ?int8 ?int16 ?uint32 json_document json_pull_reader');
+$unpublished = $wide ? [] : explode(' ', 'int8 int16 int32 uint16 uint32 uint64 ?int8 ?int16 ?uint32 json_document json_pull_reader');
 $denied = ['unique<S>'];
 $unexpected = [];
 foreach ($cases as $type) {
@@ -57,11 +61,15 @@ foreach ($cases as $type) {
 		$stage = 'prepare';
 		try {
 			$session = $build->session($project, "$root/tmp");
-			$prepared = (new Program_Frontend())->prepare($session, new entry_target(63));
+			$prepared = (new Program_Frontend())->prepare($session, new entry_target(31));
 			$stage = 'lower';
 			$units = (new Lowering_Publication($prepared, []))->finish();
 			foreach (['cpp'=>Scalar_Cpp::class, 'llvm'=>Scalar_Llvm::class] as $stage => $emit) {
 				foreach ($units as $unit) {
+					if ($stage === 'llvm') {
+						new llvm_source_output($unit, $session->optimization, $session->fixed_operations, true);
+						continue;
+					}
 					$emitter = new $emit(true);
 					$emitter->unit($unit);
 					$emitter->finish();
@@ -70,7 +78,8 @@ foreach ($cases as $type) {
 			echo "$type $name ok\n";
 			if (!$expected) $unexpected[] = "$type $name accepted";
 		} catch (diagnostic|diagnostic_group $error) {
-			if ($expected || $stage !== 'prepare') $unexpected[] = "$type $name $stage";
+			$denial = in_array($type, $denied, true) ? 'Element' : ltrim($type, '?');
+			if ($expected || $stage !== 'prepare' || !str_contains($error->getMessage(), $denial)) $unexpected[] = "$type $name $stage";
 			echo "$type $name $stage ", str_replace("\n", ' ', $error->getMessage()), "\n";
 		}
 	}
