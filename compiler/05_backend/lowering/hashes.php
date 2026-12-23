@@ -929,6 +929,13 @@ trait Lowered_Hashes
 					? $this->hash_snapshot($row->type_def(), $kind, $row) : $this->collection_place($row);
 				$key = $this->hash_key($e->index);
 			}
+			if ($e->coalescing_lookup !== null && $e->type_def() instanceof nullable_record_type_definition) {
+				$done = $this->label('lookup_done');
+				$this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $done);
+				$this->function->define(scalar_opcode::hash_read, [$table, $key, $out]);
+				$this->function->instructions[] = $done;
+				return;
+			}
 			$transport = $this->optional_hash_transport($out);
 			$this->function->define(scalar_opcode::hash_read, [$table, $key, $transport]);
 			$this->copy_optional_hash_fields($out, $transport);
@@ -945,16 +952,18 @@ trait Lowered_Hashes
 			return $this->function->load($out);
 		}
 		$owner = self::owner_hash_kind($type);
-		if (self::native_integer_hash($type) === null && $owner === null) Scalar_Lowering::unsupported($entry);
+		$optional = $entry->type_def() instanceof nullable_type_definition;
+		if (!$optional && self::native_integer_hash($type) === null && $owner === null) Scalar_Lowering::unsupported($entry);
 		if ($owner !== null && $entry->receiver instanceof ast_index_expression
 			&& $entry->receiver->receiver->type_def() instanceof nested_index_storage_type) {
 			return $this->projected_entry_observation($entry);
 		}
 		$out = $this->function->place();
-		$this->scoped(function () use ($entry, $owner, $out) {
-			$table = $this->collection_place($entry->receiver);
+		$this->scoped(function () use ($entry, $owner, $out, $optional) {
+			$table = $this->hash_lookup_receiver($entry->receiver);
 			$key = $this->hash_key($entry->index);
-			$this->probe_hash_entry($table, $key, $out, $owner !== null);
+			if ($optional) $this->function->store($out, $this->function->define(scalar_opcode::hash_has_value, [$table, $key]));
+			else $this->probe_hash_entry($table, $key, $out, $owner !== null);
 		});
 		return $this->function->load($out);
 	}

@@ -63,8 +63,7 @@ trait Lowered_Records
 			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
 			$place = $this->locals[spl_object_id($local)] = $this->function->place($layout->name);
 			$init = $local->initializer;
-			if ($init instanceof ast_binary_expression && $init->operator === binary_operator::coalesce
-				&& $init->left instanceof ast_index_expression && $init->left->coalescing_lookup !== null && self::record_hash($init->left->receiver->type_def()) !== null) {
+			if (self::plain_record_lookup($init)) {
 				$this->coalesce_hash_record($place, $init);
 			} else $this->initialize_record($place, $init);
 		} else {

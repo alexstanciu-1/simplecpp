@@ -56,7 +56,8 @@ extern "C" int64_t {$prefix}_iteration_value(table_type* p, int64_t* pos, int64_
 extern "C" int64_t {$prefix}_select(table_type* p, int64_t* pos, int64_t end, key_type* k) { return p->select(*pos, end, k); }
 
 CPP;
-		if (!$table->optional) $text .= "extern \"C\" row* {$prefix}_current(table_type* p, const int64_t* pos) { return &p->current(*pos); }\n";
+		if ($table->optional) $text .= "extern \"C\" int64_t {$prefix}_has_value(const table_type* p, $input) { return p->has_value($k); }\n";
+		else $text .= "extern \"C\" row* {$prefix}_current(table_type* p, const int64_t* pos) { return &p->current(*pos); }\n";
 		if ($table->authored_drop && !$table->optional) $text .= "extern \"C\" void {$prefix}_insert(table_type* p, $input, const row* v) { p->insert_value($k, *v); }\n";
 		return $text . "}\n";
 	}

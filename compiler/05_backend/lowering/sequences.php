@@ -388,7 +388,8 @@ trait Lowered_Sequences
 		$vector = vector_storage_kind::of($element);
 		$hash = self::owner_hash_kind($element) === builtin_drop::hash_callable ? 'hash_callable' : self::sequence_collection_element($element);
 		$stage_hash = in_array($hash, ['hash_callable', 'hash_nested_string', 'hash_nested_integer'], true);
-		if ($physical || $stage_hash || $vector === vector_storage_kind::strings || self::string_hash($element) || $vector?->native_slot()
+		if ($physical || $stage_hash || self::published_text_collection($type)
+			|| $vector === vector_storage_kind::strings || self::string_hash($element) || $vector?->native_slot()
 			|| ($vector === vector_storage_kind::sequence && $value instanceof ast_collection_expression)) {
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $element, $stage_hash, $hash) {
 				$item = $stage_hash ? $this->staged_hash_element($hash, $value) : $this->physical_input($element, $value, $conversion);

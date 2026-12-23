@@ -5,6 +5,7 @@ import tempfile
 
 from census import census
 from fields import clients, observe
+from modules import generated
 from run import FLAGS, TESTS, TARGETS
 
 BOUNDS = b'sequence_index_out_of_range'
@@ -41,6 +42,22 @@ def verify(program, cases=CASES):
     print(program, len(cases), 'guard outcomes passed', flush=True)
 
 
+def member_edits(client, source, expected):
+    unchanged, report, _ = client.build('members', source)
+    assert not report['rebuilt'] and not report['native'].get('linked'), report
+    original = generated(unchanged)
+    edited = source.replace('public int $x;', 'public int $pad=13; public int $x;')
+    assert edited != source
+    updated, _, _ = client.check('members', edited, expected)
+    clean, _, _ = client.check('edited_clean', edited, expected)
+    assert original != generated(updated) == generated(clean)
+    client.build('members', edited.replace('isset($rows[3])', 'isset($a->x)'),
+                 error='requires a carrier or owned callable')
+    restored, _, _ = client.check('members', source, expected)
+    assert original == generated(restored)
+    print(client.name, 'optional record layout edit and recovery passed', flush=True)
+
+
 if __name__ == '__main__':
     # Prefix checks may intentionally discard a checked borrow before the next key.
     FLAGS.extend(['-Wall', '-Wextra', '-Werror'])
@@ -48,8 +65,10 @@ if __name__ == '__main__':
     source = (TESTS/'guard_modes.phs').read_text()
     with tempfile.TemporaryDirectory(prefix='guard-modes-', dir=work) as directory:
         trial = Path(directory)
-        programs = {'guards': source, 'nested': NESTED}
-        checks = {'guards': CASES, 'nested': ((MISSING, b'F'),)}
+        programs = {'guards': source, 'nested': NESTED, 'members': (TESTS/'optional_members.phs').read_text()}
+        members = (b'FKKFKF:971191111:falsetruefalsefalsetruefalse33;oldnewfalsefalsetrue;falsefalsetruefalse'
+                   b'OIfalse0;falsetruefalsefalse;falsetruefalse2;falsetruefalse;falsetruefalse')
+        checks = {'guards': CASES, 'nested': ((MISSING, b'F'),), 'members': ((None, members),)}
         for target in TARGETS:
             label, rows = census(trial, programs, 'production', target, None)
             for name in programs:
@@ -61,3 +80,4 @@ if __name__ == '__main__':
                 verify(out/'bin/program', checks[name])
                 if sanitized:
                     verify(client.instrument(out, paths, sanitized), checks[name])
+            member_edits(client, programs['members'], members.decode())

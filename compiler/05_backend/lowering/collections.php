@@ -131,7 +131,16 @@ trait Lowered_Collections
 				if ($native) {
 					$type = $step->receiver->type_def();
 					if ($missing) {
-						if ($type instanceof vector_type_definition) $this->sequence_present($slot, $key, $missing);
+						if ($type instanceof vector_type_definition) {
+							$count = null;
+							if (self::published_text_collection($type)) {
+								$size = $this->function->place();
+								$this->function->instructions[] = new lowered_runtime_call('size', $type->cpp_headers()[0],
+									[new lowered_runtime_argument($slot->type, $slot)], $size, native_access::method);
+								$count = $this->function->load($size);
+							}
+							$this->sequence_present($slot, $key, $missing, $count);
+						}
 						elseif ($step === $entry) return $this->probed_hash_owner($slot, $key);
 						else $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$slot, $key]), $missing);
 						if ($step === $part && $step !== $entry) continue;
@@ -179,11 +188,12 @@ trait Lowered_Collections
 				return;
 			}
 			$type = $entry->type_def();
+			$storage = carrier_storage::of($type);
 			$presence = match (true) {
 				$type instanceof owned_callable_type => $this->slot_presence($slot, carrier_storage::owner),
 				$entry->collection_call?->name === 'has' => 1,
-				default => $this->slot_presence(self::record_carrier($type) ? $this->optional_record_parts($slot) : $slot,
-					carrier_storage::of($type)),
+				$storage === null => $this->native_carrier_presence($entry, $slot),
+				default => $this->slot_presence($storage === carrier_storage::aggregate ? $this->optional_record_parts($slot) : $slot, $storage),
 			};
 			$this->function->store($out, $presence);
 		});

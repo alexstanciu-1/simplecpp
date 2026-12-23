@@ -253,14 +253,9 @@ trait Scalar_Expressions
 		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null && $entry->receiver->member_borrow !== null) {
 			return $this->nullable_collection_entry_presence($entry);
 		}
-		if ($value instanceof ast_isset_expression && $value->indexed_entry !== null && $value->indexed_entry->receiver->type_def() instanceof hash_type_definition)
-			return $this->hash_entry_presence($value->indexed_entry);
-		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
-			&& ($value->operand->type_def() instanceof owned_callable_type || self::uses_owner_presence($value->operand->type_def()))) {
-			$entry = $value->operand;
-			$provider = $entry->receiver->type_def();
-			if ($provider instanceof vector_type_definition) return $this->projected_entry_observation($entry);
-			if (self::owner_hash_kind($provider) !== null) return $this->hash_entry_presence($entry);
+		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null) {
+			if ($entry->receiver->type_def() instanceof hash_type_definition) return $this->hash_entry_presence($entry);
+			if ($entry->receiver->type_def() instanceof vector_type_definition) return $this->projected_entry_observation($entry);
 		}
 		if ($value instanceof ast_isset_expression && $value->ordinary_presence) {
 			$out = $this->function->place();

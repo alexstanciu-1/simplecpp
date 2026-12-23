@@ -294,12 +294,20 @@ trait Lowered_Record_Values
 				&& $source->left->type_def() instanceof nullable_record_type_definition);
 	}
 
+	/** Optional entries use the carrier's guarded destination even for a trivial payload. */
+	private static function plain_record_lookup(ast_expression $source): bool
+	{
+		return $source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
+			&& $source->left instanceof ast_index_expression && $source->left->coalescing_lookup !== null
+			&& !$source->left->type_def() instanceof nullable_record_type_definition
+			&& self::record_hash($source->left->receiver->type_def()) !== null;
+	}
+
 	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
 	private function record_source(ast_expression $source): scalar_place
 	{
 		$source = $this->awaited_operand($source);
-		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce && $source->left instanceof ast_index_expression
-			&& $source->left->coalescing_lookup !== null && self::record_hash($source->left->receiver->type_def()) !== null) {
+		if (self::plain_record_lookup($source)) {
 			$slot = $this->record_slot($source->type_def());
 			$this->coalesce_hash_record($slot, $source);
 			return $slot;

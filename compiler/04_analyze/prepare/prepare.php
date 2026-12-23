@@ -3032,7 +3032,11 @@ final class Preparation
 			if (!($type instanceof presence_test_type) && !($type instanceof enum_type_definition && !$entry instanceof ast_index_expression)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'This isset slice requires a carrier or owned callable');
 			}
-			$syntax->settle_presence();
+			// A missing entry cannot be read as a value before checking the payload's presence.
+			$probe = $entry instanceof ast_index_expression && $entry->receiver->member_borrow === null
+				&& $entry->receiver->type_def() instanceof nested_index_storage_type
+				&& ($type instanceof nullable_type_definition || $type instanceof owned_callable_type || Resolved_Value::is_strong_owner($type));
+			$syntax->settle_presence($probe ? $entry : null);
 			return;
 		}
 		if ($syntax instanceof ast_key_hash) {
@@ -5716,9 +5720,10 @@ final class Preparation
 	{
 		$probe = $entry->collection_call;
 		if (!$probe) return false;
-		$owner = $entry->type_def() instanceof owned_callable_type
-			|| ($probe->name === 'at' && Resolved_Value::is_strong_owner($entry->type_def()));
-		if (!$owner && (!$entry->receiver instanceof ast_index_expression
+		$observe = $entry->type_def() instanceof owned_callable_type
+			|| ($probe->name === 'at' && ($entry->type_def() instanceof nullable_type_definition
+				|| Resolved_Value::is_strong_owner($entry->type_def())));
+		if (!$observe && (!$entry->receiver instanceof ast_index_expression
 			|| ($probe->name !== 'has' && !$probe->runtime_binding() instanceof prepared_map_lookup))) return false;
 		return self::projectable_path($entry);
 	}

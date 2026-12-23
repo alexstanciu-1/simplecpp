@@ -38,7 +38,9 @@ trait Lowered_Native_Values
 		if (!$type instanceof nested_index_storage_type || $type instanceof application_collection_type) return false;
 		if (self::published_optional_collection($type)) return true;
 		if ($type instanceof hash_type_definition) return $type->key_type === type_string::instance() && $type->value_type === type_vector_string::instance();
-		return $type instanceof vector_type_definition && ($type->element_type === type_vector_string::instance() || self::string_hash($type->element_type));
+		return $type instanceof vector_type_definition && ($type->element_type === type_vector_string::instance()
+			|| self::string_hash($type->element_type)
+			|| ($type->element_type instanceof vector_type_definition && self::published_optional_collection($type->element_type)));
 	}
 
 	/** Published optional collections retain their provider storage even outside capture calls. */

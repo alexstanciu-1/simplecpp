@@ -620,7 +620,8 @@ final class Lowered_Declarations
 		$payload = $this->collect_layout($type, $layouts);
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
-			$fields, managed_value: true, optional_payload: $type->name, composed_range: $payload->composed_range);
+			$fields, managed_value: true, optional_payload: $type->name,
+			composed_range: Element_Provider::composed_record($type));
 	}
 
 	/** @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order. */
