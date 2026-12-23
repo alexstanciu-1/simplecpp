@@ -70,7 +70,7 @@ final class Element_Provider
 	/** Qualify field operations separately from the fixed-size generic scratch ABI. */
 	public static function composed_record(type_definition $type): bool
 	{
-		return $type instanceof record_type_definition && !$type->declaration->method('__destruct')
+		return Generic_Policy::compact_buffers() && $type instanceof record_type_definition
 			&& Generic_Capabilities::supports_element($type) && self::record_lifetime($type);
 	}
 

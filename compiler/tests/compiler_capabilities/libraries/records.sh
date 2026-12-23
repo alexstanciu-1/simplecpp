@@ -174,7 +174,7 @@ cp accepted app/main.phs
 echo '$r->items->clear();' >>app/main.phs
 if build app denied cpp >error; then exit 1; fi
 grep -Eiq 'private|inaccessible|visibility' error || { cat error; exit 1; }
-for invalid in 'struct Bad {public string $t;public function __destruct() {echo 1;}} $bad Box<Bad>;' \
+for invalid in 'struct Bad {public string $t;private function __destruct() {echo 1;}} $bad Box<Bad>;' \
                'struct Bad {public unique<Asset> $held;} $bad Box<Bad>;' ; do
     cp accepted app/main.phs
     echo "$invalid" >>app/main.phs

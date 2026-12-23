@@ -25,9 +25,12 @@ def identity_edits(client, source):
     reordered = source.replace(fields, 'public string $text; public int $id;')
     client.check(label, reordered, label)
     client.check('clean', reordered, label)
-    invalid = source.replace(fields, fields + ' public function __destruct() {}')
+    authored = source.replace(fields, fields + ' public function __destruct() {}')
+    client.check(label, authored, label)
+    client.check('clean-authored', authored, label)
+    invalid = authored.replace('public function __destruct', 'private function __destruct')
     for output in (label, 'clean-invalid'):
-        client.build(output, invalid, error='must satisfy Element')
+        client.build(output, invalid, error='must satisfy Element|Inaccessible destructor')
     client.check(label, source, label)
     client.check('recovered-clean', source, label)
     for container in ('buffer<unique<Token>>', 'vector<unique<Token>>', 'hash<unique<Token>,int>'):

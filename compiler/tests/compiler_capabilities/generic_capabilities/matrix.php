@@ -80,6 +80,25 @@ foreach (['A', '?A'] as $type) {
 		$check($box . $a, $error);
 	}
 }
+// A composed range can transfer an authored record without granting public move.
+$previous = scpp\compiler\Generic_Policy::select_compact(true);
+try {
+	$accept = 'function accept<T>():int where T: Element {return 1;} ';
+	$move = 'function transfer<T>():int where T: Movable {return 1;} ';
+	foreach (['Drop', 'Outer', '?Drop'] as $name) {
+		$check($types . $accept . 'accept<' . $name . '>();');
+	}
+	foreach (['Drop', 'Outer', '?Drop'] as $name) $check($types . $move . 'transfer<' . $name . '>();', 'must satisfy Movable');
+	foreach (['private', 'protected'] as $visibility) {
+		$hidden = 'struct Hidden {public int $x;' . $visibility . ' function __destruct(){}} ';
+		$check($hidden . $accept . 'accept<Hidden>();', 'must satisfy Element');
+	}
+	$check($types . $accept . 'accept<unique<Drop>>();', 'must satisfy Element');
+	$check($types . $accept . 'accept<shared<Drop>>(); accept<weak<Drop>>();');
+	$check('struct EmptyDrop {public function __destruct(){}} ' . $accept . 'accept<EmptyDrop>();', 'must satisfy Element');
+} finally {
+	scpp\compiler\Generic_Policy::select_compact($previous);
+}
 $check('function f<A,B>(const A &$a,const B &$b):bool where B: Equatable, A: Copyable {return $b !== $b;}');
 $check('function f<T>(T $x):bool {return $x === $x;}', 'Unsupported binary');
 $check('function f<T>(T $x):bool where T: Equatable {return $x == $x;}', 'Unsupported binary');

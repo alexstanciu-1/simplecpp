@@ -40,7 +40,7 @@ if (in_array('--access', $argv, true)) {
 	}
 }
 $unpublished = explode(' ', 'int8 int16 int32 uint16 uint32 uint64 ?int8 ?int16 ?uint32 json_document json_pull_reader');
-$denied = explode(' ', 'unique<S> Drop Outer ?Drop mixed dynamic ?E');
+$denied = explode(' ', 'unique<S> mixed dynamic ?E');
 $single = ['Exception', '?Exception', 'function<int()>'];
 $unexpected = [];
 foreach ($cases as $type) {
