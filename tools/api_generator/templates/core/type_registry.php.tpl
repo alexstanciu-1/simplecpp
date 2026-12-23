@@ -32,6 +32,7 @@ final class type_registry
 	public const ?string OPTIONAL_TABLE_VALUE = @optional_table_value@;
 	public const array OPTIONAL_COLLECTION_HEADERS = @collection_headers@;
 	public const array NATIVE_STORAGE = @native_storage@;
+	public const array BUILDER_OPERATIONS = @builder_operations@;
 	public const array BUILDER_HEADERS = @builder_headers@;
 	public const array MODULE_VALUE_HEADERS = @module_value_headers@;
 	public const array MODULE_CARRIER_HEADERS = @module_carrier_headers@;

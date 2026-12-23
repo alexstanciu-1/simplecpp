@@ -6,6 +6,8 @@ Supply --reuse to share the publications from standard_collections/run.py.
 Use --group identity at the physical qualification checkpoint.
 """
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import re
 import runpy
@@ -14,7 +16,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
-GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement', 'callable', 'enums', 'exceptions', 'budget')
+GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement', 'callable', 'enums', 'exceptions', 'budget', 'fixed')
 
 
 def identity_edits(client, source):
@@ -95,6 +97,49 @@ def budget_edits(client, source, text):
                 SDK['execute'](out / 'bin/program', '854')
 
 
+def no_bindings(out):
+    gen = out / 'gen'
+    data = json.loads((gen / 'llvm-manifest.json').read_text())
+    assert data['bindings'] is None and not any(data['adapters'].values()), data['adapters']
+    assert not data['native_sources'] and not list(gen.rglob('*.cpp')), out
+
+
+def fixed_edits(client):
+    main = '$v vector<int> = []; $v[]=4; echo make_text($v[0]); return 0;'
+    for i, prefix in enumerate(('X', 'X', 'Y', 'X')):
+        body = ('function make_text(int $i):string { $b=text_builder_create(); '
+                'text_builder_append_string($b,"' + prefix + '"); text_builder_append_int($b,$i); '
+                'return text_builder_to_string($b); }')
+        for label in ('fixed-edit', f'fixed-clean-{i}'):
+            out, report, _ = client.build(label, main, helpers=[('make.phs', body)])
+            SDK['execute'](out / 'bin/program', prefix + '4')
+            if i == 1 and label == 'fixed-edit':
+                assert not report['rebuilt'] and not report['native'].get('linked'), report
+            if client.target == 'llvm':
+                no_bindings(out)
+
+
+def reject_invalid_provider(pkg):
+    api = json.loads((pkg / 'interface.json').read_bytes())
+    del api['fixed']['provider.a']['g_buffer_exception']
+    data = json.dumps(api, separators=(',', ':')).encode()
+    pin = hashlib.sha256(data).hexdigest()
+    with tempfile.TemporaryDirectory(dir=pkg.parent) as tmp:
+        root = Path(tmp)
+        shutil.copytree(pkg, root / pin)
+        (root / pin / 'interface.json').write_bytes(data)
+        (root / 'current').write_text(pin)
+        def reject(message):
+            failed = SDK['run']('php', SDK['RUNTIME'] / 'package.php', 'check', root, status=255)
+            assert message in failed.stderr, failed.stderr
+
+        reject('Incompatible SDK fixed operations')
+        (root / pin / 'libscpp_llvm_support.a').unlink()
+        reject('Incompatible string SDK artifact libscpp_llvm_support.a')
+        (root / pin / 'interface.json').write_bytes(data + b' ')
+        reject('SDK pin mismatch')
+
+
 def exercise(client, groups, symbols, sanitized):
     for group in groups:
         source = (HERE / (group + '.phs')).read_text()
@@ -104,6 +149,10 @@ def exercise(client, groups, symbols, sanitized):
         SDK['counts'](out, symbols)
         if sanitized:
             client.sanitize(out, paths, sanitized, expected)
+        if client.target == 'llvm' and group in ('fixed', 'exceptions', 'documents', 'enums', 'callable'):
+            no_bindings(out)
+        if group == 'fixed':
+            fixed_edits(client)
         if group == 'enums':
             client.build('nominal', 'enum Left:int {case Z=0;} enum Right:int {case Z=0;} '
                          '$v buffer<?Left>; $r ?Right=Right::Z; $v->construct_next($r);',
@@ -176,6 +225,8 @@ def main():
         assert not list(pkg.rglob('*.phs'))
         symbols = SDK['archive_symbols'](pkg)
         sanitized = SDK['package'](work, mode, True, args.reuse) if args.sanitize else None
+        if not args.group or 'fixed' in args.group:
+            reject_invalid_provider(pkg)
         base = trial / mode
         base.mkdir()
         for target in ([args.client] if args.client else SDK['TARGETS']):

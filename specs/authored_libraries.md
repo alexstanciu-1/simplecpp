@@ -434,3 +434,22 @@ Keep descriptors external to values. Argument forwarding preserves the
 association with each binder through reordering and record projection.
 A provider-specific storage operation does not require a separate algorithm
 body. Preserve the declared constraint when it replaces implicit Element.
+
+## Fixed runtime operations in installed builds
+
+Runtime publication owns application-independent operations selected by the
+installed provider profile. The implementation may use Simple C++ or native
+code. Qualify the target signature, storage and alignment, input borrowing,
+fresh construction versus live replacement, cleanup and failure behavior
+before substituting a published operation. Bind each operation or descriptor
+to its providing archive through the existing pinned interface. Reject a
+missing or incompatible promised operation. Do not repair it by compiling a
+private copy in the application.
+
+A descriptor for an application record can refer to published child operations.
+Its offsets, active alternatives, live guards, rollback and authored behavior
+remain the responsibility of ordinary preparation and lowering. A published
+physical operation grants no new source permission. Preserve private native
+import restrictions and ordinary library export restrictions. A separately
+compiled library must carry its required link dependencies for either consumer
+backend, including when it exports only scalar signatures.

@@ -673,13 +673,11 @@ trait Scalar_Llvm_Function
 				$this->uses_string_storage = true;
 				if ($step->access === native_access::output_slot) $symbol = $step->operation;
 				else {
-					$symbol = 'scpp_runtime_' . $step->access->name . '_' . ($step->result?->type ?? 'void') . '_' . implode('_', array_column($step->arguments, 'kind')) . '_' . bin2hex($step->operation);
-					if ($step->policy_argument !== null) $symbol .= '_' . hash('sha256', $step->policy_argument);
-					if ($step->adapter !== null) $symbol .= '_' . hash('sha256', $step->header . "\0" . $step->adapter->lambda);
-					foreach ($step->arguments as $arg) {
-						foreach ($arg->captures as $capture) $symbol .= '_capture_' . ($capture instanceof scalar_place ? 'ptr_' . $capture->type : 'i64');
-					}
-					$this->runtime_calls[$symbol] = $step;
+					$symbol = Fixed_Operations::runtime_symbol($step);
+					if ($step->access === native_access::construct && !$step->arguments && !$step->adapter
+						&& in_array($step->result->type, ['exception', 'result_string'], true)) {
+						$symbol = 'scpp_' . $step->result->type . '_init';
+					} elseif (!isset($this->fixed[$symbol])) $this->runtime_calls[$symbol] = $step;
 				}
 				if ($step->access === native_access::construct) {
 					$type = $step->result->type;

@@ -1,5 +1,6 @@
 entry.cpp
 cleanup.cpp
+integer_error.cpp
 errors.cpp
 owners.cpp
 boxed.cpp

@@ -17,7 +17,7 @@ require_once __DIR__ . '/stored_value.php';
 require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/tasks.php';
-require_once __DIR__ . '/fields.php';
+require_once __DIR__ . '/fixed.php';
 
 /** Render scalar functions directly as LLVM IR. The native entry bridge supplies the runtime ABI. */
 final class Scalar_Llvm
@@ -63,7 +63,8 @@ final class Scalar_Llvm
 	public private(set) array $provider_calls = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw')
+	/** @param array<string,array> $fixed Qualified provider operations by link symbol. */
+	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw', private array $fixed = [])
 	{
 	}
 
@@ -676,8 +677,11 @@ final class Scalar_Llvm
 	private function native_field_initializer(string $type): string
 	{
 		$init = "scpp_{$type}_default_field";
-		$this->runtime_calls[$init] = new lowered_runtime_call("scpp::$type", lowered_layout::NATIVE_FIELDS[$type], [],
-			new scalar_place('field', $type), native_access::construct);
+		if ($type === 'exception') $init = 'scpp_exception_init';
+		elseif (!isset($this->fixed[$init])) {
+			$this->runtime_calls[$init] = new lowered_runtime_call("scpp::$type", lowered_layout::NATIVE_FIELDS[$type], [],
+				new scalar_place('field', $type), native_access::construct);
+		}
 		$this->scalar_helpers[$init] = "declare void @$init(ptr)\n";
 		$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
 		return $init;

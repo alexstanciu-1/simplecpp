@@ -126,8 +126,20 @@ final class Installed_Sdk
 		}
 		$keys = isset($api['files']['scpp/position_index.hpp']) ? type_registry::POSITION_INDEX_KEYS : [];
 		if (($api['collections']['position_index_keys'] ?? []) !== $keys) throw new \RuntimeException('Incompatible SDK position index keys');
-		if (array_key_exists('collections', $api)) self::validate_collections("$dir/collections", $api['collections']);
+		if (array_key_exists('collections', $api)) {
+			self::validate_collections("$dir/collections", $api['collections']);
+			if (($api['fixed'] ?? null) !== self::fixed_contract()) throw new \RuntimeException('Incompatible SDK fixed operations');
+		}
 		return $dir;
+	}
+
+	/** @return array<string,mixed> Private operations qualified by the collection publisher. */
+	public static function fixed_contract(): array
+	{
+		require_once __DIR__ . '/../05_backend/lowering/scalar_ir.php';
+		require_once __DIR__ . '/../05_backend/lowering/runtime_calls.php';
+		require_once __DIR__ . '/../05_backend/emit_llvm/fixed.php';
+		return Fixed_Operations::contract();
 	}
 
 	/** In reduced SDKs the generated carrier header can still require an omitted group.
@@ -197,6 +209,7 @@ final class Installed_Sdk
 		// Earlier SDKs omit complete provider groups. Derive their availability only from verified artifacts.
 		$optional = ['scpp/detail/weak_identity_table.hpp', ...Sdk_Text::CLI_HEADERS, ...Sdk_Text::BOXED_HEADERS, ...Sdk_Text::HEADERS];
 		$profile = $api['collections'];
+		$profile['fixed'] = $api['fixed']['provider.a'];
 		$profile['missing_headers'] = array_diff_key(array_fill_keys($optional, true), $api['files']);
 		return $profile;
 	}

@@ -35,6 +35,8 @@ final class compilation_session
 	public private(set) array $library_providers = [];
 	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
 	public private(set) array $optimization = [];
+	/** @var array<string,array> Private fixed operations of the selected SDK archive. */
+	public private(set) array $fixed_operations = [];
 	private string $value_abi = type_registry::STRING_PROVIDER['fingerprint'];
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
@@ -85,8 +87,12 @@ final class compilation_session
 		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records);
 	}
 
-	public function bind_value_abi(string $fingerprint, array $optimization = []): void
+	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
+	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
+	 */
+	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = []): void
 	{
+		$this->fixed_operations = $fixed;
 		$this->optimization = $optimization;
 		$this->value_abi = $fingerprint;
 	}

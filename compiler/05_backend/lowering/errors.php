@@ -110,13 +110,7 @@ trait Lowered_Errors
 		$source = $e->type_def();
 		if ($type === 'exception' && $conversion === value_conversion::require_owner) {
 			$slot = $this->error_value($e, $type);
-			$handle = type_registry::exception();
-			$recipe = new cpp_inline_adapter('require_exception', [
-				new cpp_adapter_parameter($handle, 'error', cpp_adapter_mode::const_reference),
-			], type_void::instance(), $handle->lower_cpp_require('error'),
-				false, headers: $handle->scalar_conversion_headers($conversion));
-			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
-				[new lowered_runtime_argument($type, $slot)], null, adapter: new lowered_native_adapter($recipe));
+			$this->function->instructions[] = lowered_runtime_call::require_exception($slot);
 			return $slot;
 		}
 		$same = self::error_type($source) === $type || ($type === 'result_string' && self::string_result_carrier($source));

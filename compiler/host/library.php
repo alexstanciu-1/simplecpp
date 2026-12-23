@@ -36,7 +36,7 @@ final class Library_Build
 				|| ($application && ($session->modules['runtime']->root ?? null) !== $sdk)) {
 				throw new \RuntimeException('Incompatible SDK dependency closure');
 			}
-			$session->bind_value_abi(Installed_Sdk::fingerprint(), $this->llvm ? $this->config->optimization : []);
+			$session->bind_value_abi(Installed_Sdk::fingerprint(), $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? []);
 		}
 		return $session;
 	}
@@ -87,6 +87,7 @@ final class Library_Build
 			}
 			$objects = [];
 			$bytes_emitted = 0;
+			$needs_support = $this->llvm && $records;
 			$failure = null;
 			if ($runtime_guards) {
 				// Only the SDK publisher selects this binding for guard-only implementation units.
@@ -98,7 +99,7 @@ final class Library_Build
 			}
 			foreach ($units as $path => $unit) {
 				$emitter = $this->llvm
-					? new Scalar_Llvm(true, $runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw')
+					? new Scalar_Llvm(true, $runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw', $session->fixed_operations)
 					: new Scalar_Cpp(true, literal_failure: $failure);
 				$emitter->unit($unit);
 				$base = hash('sha256', $path);
@@ -108,16 +109,13 @@ final class Library_Build
 				self::write("$dir/$source", $contents);
 				if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');
 				$objects["$base.o"] = $source;
-				if ($this->llvm && str_contains($contents, 'void @scpp_generic_integer_error(i32 ')) {
-					self::write("$dir/integer_error.cpp", file_get_contents(__DIR__ . '/../05_backend/emit_llvm/native/integer_error.hpp'));
-					$objects['integer_error.o'] = 'integer_error.cpp';
-				}
+				if ($this->llvm && str_contains($contents, 'void @scpp_generic_integer_error(i32 ')) $needs_support = true;
 			}
 			$rebuilt = $this->archive($dir, $objects);
 			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
 			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
 			// A C++ consumer also needs the native operations referenced by an LLVM provider.
-			if ($this->llvm && $records) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
+			if ($needs_support) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
 			$archives = [];
 			foreach ($files as $file) {
 				if (!is_file($file) || !str_ends_with($file, '.a')) throw new \RuntimeException('Only static library dependencies supported');

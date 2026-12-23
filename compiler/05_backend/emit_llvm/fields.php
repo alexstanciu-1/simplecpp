@@ -38,7 +38,8 @@ trait Llvm_Fields
 	private function field_binding(string $type, string $operation): string
 	{
 		$name = "scpp_{$type}_slot_$operation";
-		$this->runtime_calls[$name] ??= new Llvm_Field_Adapter($type, $operation);
+		$symbol = $operation === 'drop' ? "scpp_{$type}_drop" : $name;
+		if (!isset($this->fixed[$symbol])) $this->runtime_calls[$name] ??= new Llvm_Field_Adapter($type, $operation);
 		if ($operation !== 'drop') $this->scalar_helpers[$name] = "declare void @$name(ptr, ptr)\n";
 		return $name;
 	}

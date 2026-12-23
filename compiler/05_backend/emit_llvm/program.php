@@ -19,9 +19,12 @@ final class llvm_source_output
 	/** @var array<string,array{array<string,string>,string,array<string,bool>}> */
 	public private(set) array $parts;
 
-	public function __construct(structured_unit $unit, array $optimization = [])
+	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
+	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
+	 */
+	public function __construct(structured_unit $unit, array $optimization = [], array $fixed = [])
 	{
-		$emitter = new Scalar_Llvm(true);
+		$emitter = new Scalar_Llvm(true, fixed: $fixed);
 		$emitter->unit($unit);
 		$this->text = $emitter->finish($optimization);
 		$this->provider_calls = $emitter->provider_calls;
@@ -42,6 +45,8 @@ final class llvm_program_output
 	private array $slots;
 	/** @var array<string,string> */
 	private array $optimization = [];
+	/** @var array<string,array> Provider changes invalidate the retained adapter partition. */
+	private array $fixed;
 	public private(set) ?string $bindings = null;
 
 	/** @param array<string,bool> $changed
@@ -61,7 +66,8 @@ final class llvm_program_output
 		}
 		$this->slots = array_keys($slots);
 		foreach ($program->session?->optimization ?? [] as $name => $record) $this->optimization[$name] = $record['digest'];
-		if ($previous?->entry_path !== $this->entry_path || $previous->slots !== $this->slots) $previous = null;
+		$this->fixed = $program->session?->fixed_operations ?? [];
+		if ($previous?->entry_path !== $this->entry_path || $previous->fixed !== $this->fixed || $previous->slots !== $this->slots) $previous = null;
 		$selected = [];
 		foreach ($program->files as $path => $_) {
 			$old = $previous->sources[$path] ?? null;
@@ -71,7 +77,7 @@ final class llvm_program_output
 		$units = $selected ? (new Lowering_Publication($program, $plans))->finish($selected) : [];
 		$this->emitted_sources = array_keys($units);
 		foreach ($program->files as $path => $_) {
-			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? []) : $previous->sources[$path];
+			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [], $this->fixed) : $previous->sources[$path];
 		}
 		if ($this->sources === $previous?->sources) {
 			$this->bindings = $previous->bindings;

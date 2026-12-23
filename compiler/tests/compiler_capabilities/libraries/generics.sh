@@ -138,7 +138,10 @@ for provider in cpp llvm; do
     fi
     sdk=("$root"/build/clang/libscpp_{llvm_support,json,runtime}.a)
     driver=()
-    if [[ $provider == llvm ]]; then driver+=(base-llvm/gen/library-llvm/integer_error.cpp); fi
+    if [[ $provider == llvm ]]; then
+        [[ ! -e base-llvm/gen/library-llvm/integer_error.cpp ]]
+        driver+=("${sdk[0]}")
+    fi
     env -u CPLUS_INCLUDE_PATH clang++ "${flags[@]}" -stdlib=libstdc++ "$qa/generic_driver.cpp" "${files[@]}" "${driver[@]}" -o driver
     ASAN_OPTIONS=detect_leaks=1 ./driver
     clang++ "${flags[@]}" "${client[@]}" "${files[@]}" "${sdk[@]}" -o checked

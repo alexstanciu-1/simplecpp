@@ -24,7 +24,6 @@ extern "C" const scpp::detail::element_layout g_buffer_string = scpp::detail::ve
 
 #include <scpp/conversions.hpp>
 #include <scpp/detail/qualification_scalar.hpp>
-#include "../../compiler/05_backend/emit_llvm/native/integer_error.hpp"
 
 namespace scpp {
 #define SDK_NARROW(T) T checked_int64_to_##T(int64 value) { return detail::checked_integer_cast<T>(value); }

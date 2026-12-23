@@ -63,7 +63,7 @@ $report = $builder->publish($session, $work, $output,
         Library_Build::write("$dir/native-layout/facts.json", file_get_contents($facts));
         Library_Build::write("$dir/boot.hpp", file_get_contents(__DIR__ . '/boot.hpp'));
         Library_Build::write("$dir/scpp/detail/buffer_boot.hpp", file_get_contents(__DIR__ . '/storage.hpp'));
-        $objects = ['provider.o'=>'provider.cpp', 'client.o'=>__DIR__.'/llvm_client.cpp',
+        $objects = ['integer_error.o'=>"$root/compiler/05_backend/emit_llvm/native/integer_error.cpp", 'provider.o'=>'provider.cpp', 'client.o'=>__DIR__.'/llvm_client.cpp',
             'arithmetic.o'=>"$root/runtime/src/numeric/arithmetic.cpp",
             'key_hash.o'=>"$root/runtime/src/hash/key_hash.cpp",
             'output.o'=>"$root/runtime/src/output/output.cpp", 'entry.o'=>__DIR__.'/entry.cpp', 'entry_exit.o'=>"$root/runtime/src/entry/entry.cpp",
@@ -97,6 +97,9 @@ $report = $builder->publish($session, $work, $output,
             $objects['weak_tables.o'] = "$root/compiler/05_backend/emit_llvm/native/weak_tables.cpp";
             require_once __DIR__ . '/scalar_text.php';
             $objects += publish_scalar_text($dir, $root);
+            require_once "$root/compiler/05_backend/emit_llvm/unit.php";
+            Library_Build::write("$dir/fixed.cpp", Scalar_Llvm::runtime_adapters(Fixed_Operations::bindings()));
+            $objects['fixed.o'] = 'fixed.cpp';
             $objects += publish_diagnostic_output($dir, $root);
             $objects += publish_boxes($dir, $root);
             $objects += bind_ordinal($dir, $root, $facts, $mode);
@@ -109,7 +112,7 @@ $report = $builder->publish($session, $work, $output,
                 'owners.o'=>"$root/compiler/05_backend/emit_llvm/native/owners.cpp"];
         }
         if ($mode === 'llvm') $objects['storage.o'] = 'storage.ll';
-        return ['objects'=>$objects, 'support'=>['main.o'], 'interface'=>Installed_Sdk::contract()];
+        return ['objects'=>$objects, 'support'=>['main.o','integer_error.o'], 'interface'=>Installed_Sdk::contract()];
     });
 $contract = $report['interface'];
 require_once __DIR__ . '/modules.php';
@@ -172,6 +175,15 @@ if ($collections) {
     require_once __DIR__ . '/fields.php';
     $archive = publish_fields($dir, $fields, $mode, $api['collections'], $flags);
     $api['files']['provider.a'] = hash_file('sha256', $archive);
+    $api['fixed'] = Installed_Sdk::fixed_contract();
+    foreach (['provider.a'=>$archive, 'libscpp_llvm_support.a'=>"$dir/libscpp_llvm_support.a"] as $owner => $file) {
+        $symbols = sdk_llvm_command($dir, ['nm', '--defined-only', '-g', $file]);
+        preg_match_all('/^\w+ [A-Z] (\w+)$/m', $symbols, $matches);
+        $counts = array_count_values($matches[1]);
+        foreach ($api['fixed'][$owner] as $symbol => $_) {
+            check(($counts[$symbol] ?? 0) === 1, "Expected one definition of $symbol in $owner");
+        }
+    }
 }
 $bytes = json_encode($api, JSON_THROW_ON_ERROR);
 $hash = hash('sha256', $bytes);

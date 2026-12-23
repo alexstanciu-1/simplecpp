@@ -4,8 +4,6 @@
 #include <scpp/output.hpp>
 #include <scpp/string.hpp>
 
-#include "integer_error.hpp"
-
 #include "cursor_cleanup.inc"
 
 extern "C" [[noreturn]] void scpp_cleanup_throw(const char* message, int64_t size, int64_t line, const char* file) {

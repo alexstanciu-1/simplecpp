@@ -1024,6 +1024,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             ['size'=>$family['size'], 'alignment'=>$family['alignment']],
             array_column($runtime['boxed']['families'] ?? [], null, 'name')), true),
         '@native_storage@' => var_export($runtime['native_storage'] ?? [], true),
+        '@builder_operations@' => var_export(array_map(static fn(array $record): array => array_keys($record['operations']), $runtime['text_builders'] ?? []), true),
         '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $runtime['text_builders'] ?? []), true),
         '@module_value_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $moduleTypes), true),
         '@module_carrier_headers@' => var_export(array_column(array_merge(

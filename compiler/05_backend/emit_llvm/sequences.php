@@ -548,8 +548,9 @@ IR;
 			$this->buffer_record_range($name, $record);
 			return;
 		}
-		if (isset(type_registry::NATIVE_STORAGE[$type])) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Field_Adapter($type, 'range');
-		elseif ($record?->managed_value) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Stored_Value($record, $this->layouts);
+		if (isset(type_registry::NATIVE_STORAGE[$type])) {
+			if (!isset($this->fixed["g_buffer_$type"])) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Field_Adapter($type, 'range');
+		} elseif ($record?->managed_value) $this->runtime_calls["g_buffer_$type"] ??= new Llvm_Stored_Value($record, $this->layouts);
 		elseif (self::sequence_runtime_kind($type) === 'record') {
 			$this->record_elements($type, 'null', $name);
 			return;

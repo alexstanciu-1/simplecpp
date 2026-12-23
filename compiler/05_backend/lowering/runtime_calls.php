@@ -14,6 +14,12 @@ final readonly class lowered_runtime_argument
 	public function __construct(public string $kind, public int|string|scalar_place $value, public array $captures = [], public ?lowered_layout $row = null)
 	{
 	}
+
+	public static function word_kind(type_definition $type, runtime_function $fn, int $slot): string
+	{
+		if ($type === type_bool::instance()) return 'bool';
+		return ($fn->overloaded_first && $slot === 0) || $fn->exact_arguments ? 'exact_int' : 'int';
+	}
 }
 
 /** Operation selected at a published native API boundary. */
@@ -95,6 +101,18 @@ final class lowered_runtime_call implements lowered_operation
 	public function may_throw(): bool
 	{
 		return true;
+	}
+
+	/** The same checked owner conversion is used for application calls and precompiled support. */
+	public static function require_exception(scalar_place $slot): self
+	{
+		$handle = type_registry::exception();
+		$recipe = new cpp_inline_adapter('require_exception', [
+			new cpp_adapter_parameter($handle, 'error', cpp_adapter_mode::const_reference),
+		], type_void::instance(), $handle->lower_cpp_require('error'),
+			false, headers: $handle->scalar_conversion_headers(value_conversion::require_owner));
+		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+			[new lowered_runtime_argument('exception', $slot)], null, adapter: new lowered_native_adapter($recipe));
 	}
 }
 
@@ -458,11 +476,7 @@ trait Lowered_Runtime_Calls
 					$kind = (self::box_kind($type)?->value ?? 'int') . '_ref';
 					$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));
 				} else {
-					$kind = match (true) {
-						$type === type_bool::instance() => 'bool',
-						($fn->overloaded_first && $slot === 0) || $fn->exact_arguments => 'exact_int',
-						default => 'int',
-					};
+					$kind = lowered_runtime_argument::word_kind($type, $fn, $slot);
 					$args[$slot] = new lowered_runtime_argument($kind, $type === type_int64::instance() ? $this->word_operand($type, $argument, $site->conversion($i)) : $this->value($argument));
 				}
 				continue;
