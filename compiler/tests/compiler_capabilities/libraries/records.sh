@@ -179,5 +179,5 @@ for invalid in 'struct Bad {public string $t;private function __destruct() {echo
     cp accepted app/main.phs
     echo "$invalid" >>app/main.phs
     if build app denied cpp >error; then exit 1; fi
-    grep -Eq 'must satisfy (implicit )?Element|unique owners require move-only' error || { cat error; exit 1; }
+    grep -Eq 'must satisfy (implicit )?Element|Inaccessible destructor: Bad|unique owners require move-only' error || { cat error; exit 1; }
 done
