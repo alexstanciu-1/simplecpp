@@ -361,8 +361,21 @@ is a build error. Never retry with native collections or another emitter.
 The SDK producer uses an explicit bootstrap configuration. Checkout-native
 reference builds, the translated native frontend and implementation-specific
 proofs are development configurations. They cannot change selection for
-ordinary consumers. Keep C++ as the default application emitter for the
-provider transition. Independent LLVM remains explicitly selected.
+ordinary consumers. After qualification, ordinary application and library
+builds select independent LLVM when the emitter is omitted. Preserve explicit
+C++ reference selection. Resolve the backend once for all participants in a
+build, including retained sessions. Keep backend outputs distinct and reject
+stale selections before publishing an executable. A failed build never
+changes the selected backend.
+
+Independent LLVM builds may consume precompiled native runtime support.
+They must require no application C++ translation units, headers or C++
+compiler probes, even on a cold build. Lower application data, including
+constant tables and argument packs, through the ordinary physical contracts.
+Preserve checked indexing, evaluation order and lifetime. Synchronous packs
+may use call-local storage. Retained bindings must refer to the original live
+slots for their full permitted lifetime. Diagnose unavailable operations
+without retrying through another emitter or generating native adapters.
 
 Resolve the same provider before analysis, cache lookup and lowering for a
 project, its retained session and its source library dependencies. Verify
