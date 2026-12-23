@@ -61,7 +61,9 @@ final class Native_Build
 		// Only explicit reference profiles can opt into companion generation.
 		if ($llvm && !array_key_exists('llvm_independent', $config)) $config['llvm_independent'] = true;
 		if (array_key_exists('sdk', $config)) return native_toolchain_configuration::from_fields($config);
-		$root = dirname(__DIR__, 2) . '/build/clang/standard-sdk';
+		$installation = dirname(__DIR__, 2);
+		$root = is_dir("$installation/sdk") || is_link("$installation/sdk")
+			? "$installation/sdk" : "$installation/build/clang/standard-sdk";
 		$selection = json_decode((string)@file_get_contents("$root/selection.json"), true);
 		if (!is_array($selection) || array_keys($selection) !== ['sha256']) {
 			throw new \RuntimeException('Missing or invalid standard SDK selection. Build scpp_standard_sdk or reinstall the SDK.');

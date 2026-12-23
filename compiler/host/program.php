@@ -36,35 +36,45 @@ final class Program_Command
 		}
 		require_once __DIR__ . '/native_build.php';
 		$config = Native_Build::configuration($arguments[6], $options->llvm);
-		require_once __DIR__ . '/library.php';
-		$config->bind_sdk($arguments[3], $arguments[5]);
-		return $config->with_storage(static fn() => self::compile($arguments, $options, $config));
+		$result = self::compile($arguments[2], $arguments[3], $arguments[4], $arguments[5], $options, $config);
+		if ($result instanceof project_build_report) {
+			self::report($result);
+			return $result->native->process->exit_code === 0 ? 0 : 1;
+		}
+		fwrite(\STDOUT, json_encode($result, \JSON_THROW_ON_ERROR | (isset($result['native']) ? \JSON_PRETTY_PRINT : 0)) . "\n");
+		return 0;
 	}
 
-	/** @param string[] $arguments */
-	private static function compile(array $arguments /** list<string> */, program_options $options, native_toolchain_configuration $config): int /** int32 */
+	/** One SDK binding and dependency session for internal and public consumers.
+	 * @return array<string,mixed>|project_build_report|null
+	 */
+	public static function compile(string $path, string $facts, string $generated, string $native, program_options $options,
+		native_toolchain_configuration $config, bool $check = false): array|project_build_report|null
 	{
-		$libraries = new Library_Build($config, $arguments[3], $arguments[4] . '/dependencies', $options->llvm);
-		$session = $libraries->session($arguments[2], $arguments[4]);
-		if ($session->type_availability->library !== null) {
-			if ($options->models || $options->functions) throw new \RuntimeException('Library builds do not accept application optimizations');
-			$result = $libraries->publish($session, $arguments[4], $arguments[5]);
-			fwrite(\STDOUT, json_encode($result, JSON_THROW_ON_ERROR) . "\n");
-			return 0;
-		}
-		if ($options->llvm) {
-			require_once __DIR__ . '/llvm_build.php';
-			$report = Project_Compiler::llvm_report($arguments[2], $arguments[3], $arguments[4], false, $options->functions, $session);
-			$fields = $report->fields(json_changes: true);
-			$fields['native'] = Llvm_Build::run($arguments[4], $arguments[5], $config, $arguments[3], $report->llvm_identity, $config->sdk);
-			fwrite(\STDOUT, json_encode($fields, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n");
-			return 0;
-		}
-		Native_Build::check_dependencies($session);
-		$report = (new Project_Compiler(native_models: $options->models))->project_report($session, $arguments[3], $arguments[4], false, $options->functions);
-		$native = Native_Build::report($arguments[4], $arguments[5], $config);
-		self::report($report->with_native($native));
-		return $native->process->exit_code === 0 ? 0 : 1;
+		require_once __DIR__ . '/library.php';
+		$config->bind_sdk($facts, $native);
+		return $config->with_storage(static function () use ($path, $facts, $generated, $native, $options, $config, $check) {
+			$libraries = new Library_Build($config, $facts, $generated . '/dependencies', $options->llvm);
+			$session = $libraries->session($path, $generated);
+			if ($check) {
+				(new Program_Frontend())->prepare($session, Native_Target::load($facts));
+				return null;
+			}
+			if ($session->type_availability->library !== null) {
+				if ($options->models || $options->functions) throw new \RuntimeException('Library builds do not accept application optimizations');
+				return $libraries->publish($session, $generated, $native);
+			}
+			if ($options->llvm) {
+				require_once __DIR__ . '/llvm_build.php';
+				$report = Project_Compiler::llvm_report($path, $facts, $generated, false, $options->functions, $session);
+				$fields = $report->fields(json_changes: true);
+				$fields['native'] = Llvm_Build::run($generated, $native, $config, $facts, $report->llvm_identity, $config->sdk);
+				return $fields;
+			}
+			Native_Build::check_dependencies($session);
+			$report = (new Project_Compiler(native_models: $options->models))->project_report($session, $facts, $generated, false, $options->functions);
+			return $report->with_native(Native_Build::report($generated, $native, $config));
+		});
 	}
 
 	/**
