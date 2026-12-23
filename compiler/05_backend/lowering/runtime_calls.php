@@ -132,7 +132,7 @@ final class lowered_runtime_call implements lowered_operation
 	{
 		if ($binding === null) return;
 		$signature = $binding->physical_signature();
-		$this->declaration = [$binding->name(), $binding->adapter_flavor,
+		$this->declaration = [$binding->service_name ?? $binding->name(), $binding->adapter_flavor,
 			$policy_argument === null ? null : $binding->policy_name, $signature['inputs'], $signature['result']];
 	}
 

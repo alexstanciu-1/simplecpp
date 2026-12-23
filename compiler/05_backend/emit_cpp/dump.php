@@ -163,7 +163,7 @@ trait Cpp_Dumps
 		$key = "key_$depth";
 		$entry = "entry_$depth";
 		$key_type = $shape->text_key ? 'scpp::string' : 'scpp::int64';
-		$entry_type = self::result_type($shape->element->storage);
+		$entry_type = self::result_type($shape->slot);
 		$next = $record ? "advance(position, limit, &$key, &$entry)" : "iteration_next(position, limit, $key, $entry)";
 		$label = $shape->text_key ? "out.field({{$key}.data(), static_cast<size_t>({$key}.size())});" : "out.integer_key($key);";
 		return "{ const auto& $values = $input; out.mapping($values.size()); int64_t position = 0; const auto limit = $values.iteration_limit(); "

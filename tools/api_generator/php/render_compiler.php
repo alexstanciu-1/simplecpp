@@ -925,7 +925,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         $admission = $op['required'] < count($arguments) ? "required_parameters: {$op['required']}" : 'exact_arguments: true';
         foreach ($sourceNames as $surface => $name) {
             $runtimeCases[] = "\t\t\t'$surface:func:$name' => \$bindings[\$key] ??= new runtime_function('$name', ["
-                . implode(', ', $arguments) . "], type_$result::instance(), '$symbol', '{$op['header']}', const_reference_mask: $mask, required_module: 'runtime-datetime', $admission),";
+                . implode(', ', $arguments) . "], type_$result::instance(), '$symbol', '{$op['header']}', const_reference_mask: $mask, required_module: 'runtime-datetime', service_name: 'datetime:{$op['name']}', $admission),";
         }
     }
     array_push($runtimeCases, ...compilerModuleFunctionCases($runtime, $runtimeTypes));

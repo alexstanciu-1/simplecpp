@@ -270,7 +270,7 @@ function compilerResourceCases(?array $runtime, array $types): array {
                     $accepted = array_map(fn($t) => "type_{$types[$t]}::class => true", $op['valueTail']);
                     $member .= ', value_tail_types: [' . implode(', ', $accepted) . ']';
                 }
-                $require = $module === 'boxed_php' ? '' : ", required_module: 'runtime-$module'";
+                $require = $module === 'boxed_php' ? '' : ", required_module: 'runtime-$module', service_name: '$module:$native'";
                 $call = "new runtime_function('$name', [" . implode(', ', $args) . "], type_{$types[$op['result']]}::instance(), '::scpp::$namespace::$native', '{$op['header']}', required_parameters: {$op['required']}, const_reference_mask: {$op['mask']}$require$member)";
                 $groups[$key][] = [$op, $call];
             }

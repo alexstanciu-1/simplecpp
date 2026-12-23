@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 import json_indexed
+import structural_writer
 from fields import clients, observe
 from run import FLAGS, ROOT, TARGETS, TESTS, execute, run
 
@@ -47,6 +48,10 @@ def production(trial, target):
         run('php', 'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
             base/'gen', base/'bin', config, '--ir-' + target)
         execute(base/'bin/program', f'2|42|{revision}')
+    (app / 'main.phs').write_text(structural_writer.SOURCE)
+    run('php', 'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
+        base/'gen', base/'bin', config, '--ir-' + target)
+    execute(base/'bin/program', structural_writer.EXPECTED)
     print(target, 'production structural codecs passed', flush=True)
 
 
