@@ -29,3 +29,17 @@ At `307163e31` both reproducers above failed in production on dev002 with native
 Traversal now uses the qualified vector address and the existing nested value destination. Mapping reuses the bounded record cursor, selects each row through checked storage, and gives the callback an owned copy. The grouped `nested-rows` workload checks temporary evaluation counts, fresh and reused bindings, whole-row writable traversal, empty inputs, integer and text outputs, named and captured callbacks, exception unwinding and record mapping.
 
 The expanded gate passed 72/72 on dev002. The final nested workload, including added record and replacement assertions, passed all six configurations and all four installed sanitizer and unchanged incremental checks. The production compiler still rejects a callback capturing the enclosing native row vector by reference, before the traversal body executes. A separate capture review owns this case.
+
+## Lexical captures
+
+Local captures of native vectors and hashes use the original named slot
+for a borrow and a private copy for a snapshot. The installed provider
+continues to use managed record storage. The grouped program includes 11
+collection shapes plus nested row mapping with source clear, growth and
+replacement. The callback receives a private copy of its current row. The
+cursor observes later replacements, respects the initial iteration bound,
+and stops at a shortened live length.
+
+The expanded 13 applications passed in six configurations on dev002
+(78 executions). The new lexical program also passed all four installed
+ASan and UBSan pairings and unchanged rebuild checks.

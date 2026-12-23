@@ -160,6 +160,23 @@ final readonly class lowered_view_invoke implements lowered_operation
 /** Publish a closure body with explicit parameters for captured values and borrowed slots. */
 trait Lowered_Closures
 {
+	/** Reuse the physical copy operations for private, read-only lexical snapshots. */
+	private function collection_capture(ast_closure_capture $capture, vector_type_definition|hash_type_definition $type): scalar_place
+	{
+		$source = $capture->initializer;
+		$kind = vector_storage_kind::of($type);
+		if ($kind === vector_storage_kind::integers) {
+			$slot = $this->function->place($kind->value);
+			$this->initialize_vector($slot, $source);
+			return $slot;
+		}
+		if ($kind === vector_storage_kind::strings) return $this->string_vector_operand($source, true);
+		if ($kind === vector_storage_kind::sequence) return $this->sequence_snapshot($type, $source);
+		if ($kind?->native_slot() || self::published_text_collection($type) || self::string_hash($type)) return $this->native_snapshot($type, $source, $capture->initialization());
+		$drop = self::table_drop($type);
+		return $this->hash_snapshot($type, $drop ?? Scalar_Lowering::unsupported($capture), $source);
+	}
+
 	/** Snapshot value captures and select the original slot for each lexical borrow. */
 	private function closure(ast_lambda_expression $e): lowered_closure
 	{
@@ -176,9 +193,12 @@ trait Lowered_Closures
 					: $this->owner_snapshot($owner, $capture->initializer, $capture->initialization());
 				continue;
 			}
-			if (Lowered_Declarations::managed_record($type)) {
-				$slot = $capture->by_reference ? $this->reference($capture->initializer)
-					: $this->snapshot_record($type, $capture->initializer);
+			if (Lowered_Declarations::managed_record($type) || $type instanceof vector_type_definition || $type instanceof hash_type_definition) {
+				$slot = match (true) {
+					$capture->by_reference => $this->reference($capture->initializer),
+					$type instanceof record_type_definition => $this->snapshot_record($type, $capture->initializer),
+					default => $this->collection_capture($capture, $type),
+				};
 				$types[count($inputs)] = $slot->type;
 				$inputs[] = $capture->by_reference && Readonly_Access::readonly_origin($capture) === null ? 'place' : 'view';
 				$captures[] = $slot;
@@ -190,13 +210,6 @@ trait Lowered_Closures
 				$place = $this->opaque_slot($type);
 				$this->write_native_value($place, $type, $capture->initializer, $capture->initialization());
 				$captures[] = $place;
-				continue;
-			}
-			if (!$capture->by_reference && self::string_hash($type) && $type->key_type === type_string::instance()) {
-				$kind = builtin_drop::hash_string_string;
-				$types[count($inputs)] = $kind->value;
-				$inputs[] = 'value';
-				$captures[] = $this->hash_snapshot($type, $kind, $capture->initializer);
 				continue;
 			}
 			if ($capture->type_def() === type_string::instance()) {

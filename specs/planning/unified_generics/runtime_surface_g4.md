@@ -183,3 +183,15 @@ and traversal checks verify contents, effects and ordering.
 The SDK replay after typed literal validation passed all 137 applications
 in each of six configurations. All 47 boundary probes agree across both
 profiles, including the two expected preparation failures.
+
+### Distribution boundary for the retained frontend
+
+The ordinary CMake frontend uses a separate compiler-private C++ adapter,
+the binary64 helper, OpenSSL and explicit linker selection. Running
+`compiler/main.php build` on `build/clang/native-frontend/app` with its
+toolchain plus an installed SDK pin rejects the custom link flags. Removing
+the flags and checkout runtime includes still rejects the dependency closure
+in `Library_Build::session`. This is an intentional boundary. A complete
+switch needs a qualified distribution of the private providers or a separate
+decision about compiler bootstrapping. Keep the existing SDK isolation
+and the ordinary frontend build until reviewed.

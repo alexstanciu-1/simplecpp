@@ -1,0 +1,100 @@
+struct Item {public int $x;}
+function check_v(): void {
+    $a vector<int>=[3];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_v();
+function check_s(): void {
+    $a vector<string>=["a"];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_s();
+function check_n(): void {
+    $a=vector_filled(3,explode(",","z,b"));
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_n();
+function check_h(): void {
+    $a hash<int,string>=["s"=>3];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_h();
+function check_w(): void {
+    $a hash<string,string>=["s"=>"a"];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_w();
+function check_i(): void {
+    $a hash<int,int>=[5=>2];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_i();
+function check_b(): void {
+    $a vector<bool>=[true];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_b();
+function check_d(): void {
+    $a vector<float64>=[1.5];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_d();
+function check_r(): void {
+    $item Item; $item->x=1; $a vector<Item>=[$item];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_r();
+function check_si(): void {
+    $a hash<string,int>=[1=>"first long value using extra storage"];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_si();
+function check_u(): void {
+    $a vector<uint16>=[2];
+    $before=fn():int=>count($a);
+    $clear=function() use (&$a):int { $n=count($a); $a->clear(); return $n; };
+    echo $clear(),count($a),$before();
+}
+check_u();
+function test_live_rows(): void {
+    $rows=vector_filled(3,explode(",","z,b"));
+    $nums=array_map(function(vector<string> $v) use (&$rows):int {
+        $rows->clear();
+        return count($v);
+    },$rows);
+    echo count($nums),$nums[0],count($rows);
+    $rows=vector_filled(2,explode(",","a,b"));
+    $nums=array_map(function(vector<string> $v) use (&$rows):int {
+        $rows[]=explode(",","a,b,c");
+        return count($v);
+    },$rows);
+    echo count($nums),$nums[0],count($rows);
+    $rows=vector_filled(3,explode(",","a,b"));
+    $nums=array_map(function(vector<string> $v) use (&$rows):int {
+        $rows[1]=explode(",","q,r,s");
+        return count($v);
+    },$rows);
+    echo count($nums),$nums[0],$nums[1],$nums[2];
+}
+test_live_rows();
+return 0;
