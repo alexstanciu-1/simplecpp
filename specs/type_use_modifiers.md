@@ -271,7 +271,7 @@ callers.
 
 ## Authored generic data structs
 
-PHP flavor supports a data struct family with one or two type parameters,
+PHP flavor supports a data struct family with one or more distinct type parameters,
 each constrained by the declared capabilities. See [default construction](metaprogramming_contract.md#default-construction).
 
 ```php
@@ -285,7 +285,7 @@ $message Located<string> = {start: 4, end: 9, value: "expected identifier"};
 ```
 
 A type use supplies all arguments explicitly. The family and ordered concrete
-arguments identify one nominal record. Changing either argument gives a
+arguments identify one nominal record. Changing any argument gives a
 distinct record type.
 
 ```php
