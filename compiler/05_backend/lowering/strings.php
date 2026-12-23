@@ -433,7 +433,10 @@ trait Lowered_String_Output
 			}
 			return;
 		} elseif ($this->borrowed_string($expr)) $init = new lowered_string_transfer(string_transfer::copy, $place, $this->reference($expr));
-		elseif ($expr instanceof ast_binary_expression && $expr->string_append
+		elseif ($expr instanceof ast_binary_expression && $expr->execution_type() instanceof boxed_type_definition) {
+			$this->boxed_operation($expr, $place);
+			$init = null;
+		} elseif ($expr instanceof ast_binary_expression && $expr->string_append
 			&& in_array($expr->left_conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)
 			&& in_array($expr->right_conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)) {
 			if ($expr->string_append === string_construction::join) {

@@ -59,25 +59,6 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 		};
 	}
 
-	public function admits_pair(binary_operator $operator, type_definition $peer, bool $box_left): bool
-	{
-		return match ($operator) {
-@ops@			default => false,
-		};
-	}
-
-	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
-	{
-		return $this->admits_pair($operator, $right, true) ? $this->boxed_result($operator) : null;
-	}
-
-	protected function boxed_result(binary_operator $operator): ?type_definition
-	{
-		return match ($operator) {
-@results@			default => null,
-		};
-	}
-
 	public function supports_compound(binary_operator $operator): bool
 	{
 		return match ($operator) { @compounds@ => true, default => false };

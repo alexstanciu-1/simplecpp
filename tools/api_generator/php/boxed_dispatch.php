@@ -40,8 +40,15 @@ function boxedScalarPlan(object $metadata, array $facts, array $providers, array
     $integerOnly = names(at($metadata->boxed, 'integer_only_operators'));
     requireThat(array_diff($integerOnly, ['remainder', 'power']) === [], 'Unsupported boxed integer restriction');
     $pairs = [];
-    foreach (['add', 'subtract', 'multiply', 'divide', 'remainder', 'power', 'bit_and', 'bit_or', 'bit_xor', 'shift_left', 'shift_right', 'concatenate', 'less', 'less_equal', 'greater', 'greater_equal'] as $op) {
+    foreach (['add', 'subtract', 'multiply', 'divide', 'remainder', 'power', 'bit_and', 'bit_or', 'bit_xor', 'shift_left', 'shift_right', 'concatenate', 'equal', 'less', 'less_equal', 'greater', 'greater_equal'] as $op) {
         foreach ($defs as $l => $_) foreach ($defs as $r => $_right) {
+            if ($op === 'equal') {
+                if (!isset($kinds[$l], $kinds[$r])) continue;
+                if ($kinds[$l] === 'null' || $kinds[$r] === 'null') {
+                    $pairs[$op][$l][$r] = ['constant' => $l === $r, 'compound' => false];
+                    continue;
+                }
+            }
             $execution = $l === $r ? $l : null;
             foreach ($promotions[$l] ?? [] as $row) {
                 if ($row['right'] === $r && in_array($op, $row['operators'], true)) $execution = $row['execution'];
@@ -88,6 +95,7 @@ function boxedBinaryBindings(array $plan, string $family): array {
     foreach ($plan['pairs'] as $op => $rows) {
         foreach ($operands as $left) foreach ($operands as $right) {
             if ($left !== $family && $right !== $family) continue;
+            if ($op === 'equal' && ($left !== $family || $right !== $family)) continue;
             $ls = $left === $family ? $plan['kinds'] : [$left => null];
             $rs = $right === $family ? $plan['kinds'] : [$right => null];
             $outer = [];
@@ -96,6 +104,10 @@ function boxedBinaryBindings(array $plan, string $family): array {
                 foreach ($rs as $r => $rtag) {
                     if (!isset($rows[$l][$r])) continue;
                     $decision = $rows[$l][$r];
+                    if (isset($decision['constant'])) {
+                        $inner[$rtag] = $decision['constant'] ? 'return true;' : 'return false;';
+                        continue;
+                    }
                     $execution = $decision['execution'];
                     $result = $decision['result'];
                     $spelling = $decision['spelling'] ?? '';
@@ -106,7 +118,7 @@ function boxedBinaryBindings(array $plan, string $family): array {
                     if ($r !== $execution && !isset($decision['counts'])) $b = "static_cast<$cpp>($b)";
                     $expr = isset($decision['binding']['symbol'])
                         ? $decision['binding']['symbol'] . "($a, $b)" : "($a $spelling $b)";
-                    if (!in_array($op, ['less', 'less_equal', 'greater', 'greater_equal'], true)) {
+                    if (!in_array($op, ['equal', 'less', 'less_equal', 'greater', 'greater_equal'], true)) {
                         $expr = $family . '::from_' . $plan['kinds'][$result] . "($expr)";
                     }
                     $guard = isset($decision['flavors'])
@@ -117,7 +129,7 @@ function boxedBinaryBindings(array $plan, string $family): array {
             }
             if (!$outer) continue;
             $bindings[] = ['op' => $op, 'left' => $left, 'right' => $right,
-                'name' => "boxed_{$op}_{$left}_$right", 'result' => in_array($op, ['less', 'less_equal', 'greater', 'greater_equal'], true) ? 'bool' : $family,
+                'name' => "boxed_{$op}_{$left}_$right", 'result' => in_array($op, ['equal', 'less', 'less_equal', 'greater', 'greater_equal'], true) ? 'bool' : $family,
                 'body' => $left === $family ? boxedSwitch('a', $outer) : $outer['plain']];
         }
     }
@@ -166,6 +178,27 @@ function renderBoxedDispatch(array $plan, string $family): array {
 function compilerBoxedDefinitions(array $runtime, array &$cases, object $provider): string {
     $plan = $runtime['boxed_dispatch'];
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n// Generated from boxed kinds and validated scalar plans.\n";
+    // One compatibility table for both providers. Keep source-specific rows separate.
+    $bits = array_flip(array_keys(valueKinds()));
+    $groups = [];
+    foreach ($plan['pairs'] as $op => $lefts) foreach ($lefts as $l => $rights) foreach ($rights as $r => $decision) {
+        if (!isset($plan['kinds'][$l], $plan['kinds'][$r])) continue;
+        $left = 1 << $bits[$plan['kinds'][$l]];
+        $right = 1 << $bits[$plan['kinds'][$r]];
+        $mask = isset($decision['flavors']) ? boxedFlavorMask($decision['flavors']) : 7;
+        $groups[$op][$mask][$left] = ($groups[$op][$mask][$left] ?? 0) | $right;
+    }
+    $code .= "\nfinal class boxed_operations\n{\n\tpublic const array PAIRS = [\n";
+    foreach ($groups as $op => $masks) {
+        $parts = [];
+        foreach ($masks as $mask => $rows) {
+            $entries = [];
+            foreach ($rows as $left => $right) $entries[] = "$left => $right";
+            $parts[] = "$mask => [" . implode(', ', $entries) . "]";
+        }
+        $code .= "\t\t'$op' => [" . implode(', ', $parts) . "],\n";
+    }
+    $code .= "\t];\n}\n";
     foreach ($runtime['boxed']['families'] as $family) {
         $name = $family['name'];
         $peer = $name === 'mixed' ? 'dynamic' : 'mixed';
@@ -187,13 +220,6 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
         foreach (array_intersect_key($plan['kinds'], $runtime['structural_encoder'] ?? []) as $type => $tag) {
             $exportFactories .= "\t\t\t'$type' => 'scpp::$name::from_$tag',\n";
         }
-        $pairs = [];
-        $results = [];
-        foreach (boxedBinaryBindings($plan, $name) as $row) {
-            $results[$row['op']] = $row['result'] === $name ? '$this' : 'type_bool::instance()';
-            if ($row['left'] === $name) $pairs[$row['op']]['left'][] = "'{$row['right']}'";
-            if ($row['right'] === $name) $pairs[$row['op']]['right'][] = "'{$row['left']}'";
-        }
         $destinations = '';
         foreach (['typed_destination', 'explicit_cast', 'assignment'] as $context) {
             $targets = array_keys($plan['kinds']);
@@ -203,33 +229,19 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
             $allowed = implode(', ', array_map(fn($id) => "'$id'", array_unique($targets)));
             $destinations .= "\t\t\tconversion_context::$context => match (\$target->name) { $allowed => true, default => false },\n";
         }
-        $ops = '';
-        foreach ($pairs as $op => $keys) {
-            $admission = [];
-            foreach (['left', 'right'] as $side) {
-                $peers = $keys[$side] ?? [];
-                sort($peers, SORT_STRING);
-                $admission[$side] = $peers ? "match (\$peer->name) { " . implode(', ', $peers) . " => true, default => false }" : 'false';
-            }
-            $expression = $admission['left'] === $admission['right'] ? $admission['left']
-                : "(\$box_left ? {$admission['left']} : {$admission['right']})";
-            $ops .= "\t\t\tbinary_operator::$op => $expression,\n";
-        }
         $updateCases = [];
         foreach ($plan['kinds'] as $id => $_) foreach ($plan['updates'][$id] ?? [] as $op) $updateCases[$op] = 'update_operator::' . $op;
         $compounds = [];
         foreach ($plan['pairs'] as $op => $lefts) foreach ($lefts as $l => $rights) foreach ($rights as $r => $decision) {
             if ($decision['compound'] && isset($plan['kinds'][$l], $plan['kinds'][$r])) $compounds[$op] = 'binary_operator::' . $op;
         }
-        $resultCode = '';
-        foreach ($results as $op => $result) $resultCode .= "\t\t\tbinary_operator::$op => $result,\n";
         $flavorCode = '';
         foreach (['php', 'cpp', 'js'] as $flavor) $flavorCode .= "flavor::$flavor => " . boxedFlavorMask([$flavor]) . ', ';
         $code .= strtr(readFile(__DIR__ . '/../templates/boxed/compiler_boxed.php.tpl'), [
             '@scalar_crossing@' => $runtime['boxed']['scalar_conversions']
                 ? "\tprotected function scalar_crossing_factory(boxed_type_definition \$source): ?string\n\t{\n"
                     . "\t\treturn \$source instanceof type_$peer ? 'scpp::$name::from_{$peer}_scalar' : null;\n\t}\n\n" : '',
-            '@compounds@' => implode(', ', $compounds), '@updates@' => implode(', ', $updateCases), '@results@' => $resultCode, '@flavor_mask@' => $flavorCode,
+            '@compounds@' => implode(', ', $compounds), '@updates@' => implode(', ', $updateCases), '@flavor_mask@' => $flavorCode,
             '@export_factory@' => $exportFactories === '' ? '' : "\tpublic function supports_record_export(): bool { return true; }\n\n\tprotected function export_factory(type_definition \$element): ?string\n\t{\n"
                 . "\t\treturn match (\$element->name) {\n" . $exportFactories . "\t\t\tdefault => null,\n\t\t};\n\t}\n\n",
             '@literal_methods@' => $runtime['boxed']['initialization'] === 'ordered_family_literals'
@@ -244,7 +256,7 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
             '@empty_method@' => $family['source_collection']['empty_method'],
             '@count_method@' => $family['source_collection']['count_method'],
             '@iteration@' => compilerTraversalMethods($family['traversal'], 'self::instance()', isset($runtime['submodules']['type_exports']['mixed']) ? 'type_mixed::instance()' : 'null', true),
-            '@access@' => $access, '@name@' => $name, '@header@' => $header, '@ops@' => $ops, '@factories@' => $factories,
+            '@access@' => $access, '@name@' => $name, '@header@' => $header, '@factories@' => $factories,
             '@targets@' => $destinations, '@sources@' => implode(', ', array_map(fn($s) => "'$s'", array_keys($input))),
         ]);
     }
