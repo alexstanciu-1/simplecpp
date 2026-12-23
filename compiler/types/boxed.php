@@ -46,10 +46,13 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return ['scpp/output.hpp', ...$this->cpp_headers(), ...type_string::instance()->cpp_headers()];
 	}
 
+	abstract protected function container_output_label(): string;
+	abstract protected function bootstraps_null_write(): bool;
+
 	/** Use the shared scalar writers and the label for this boxed family. */
 	public function lower_cpp_output(ast_expression $value, ?string $operand): string
 	{
-		$label = $this instanceof type_mixed ? 'Array' : 'Object';
+		$label = $this->container_output_label();
 		return "switch (($operand).kind()) {\n"
 			. "case scpp::boxed_kind::null: scpp::echo_null(nullptr); break;\n"
 			. "case scpp::boxed_kind::boolean: scpp::echo_php_bool(($operand).get_boolean()); break;\n"
@@ -137,7 +140,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public function lower_cpp_entry_presence(string $receiver, string $key): string
 	{
 		$probe = "($receiver.source_check_container(), $receiver.source_read($key).kind() != scpp::boxed_kind::null)";
-		return $this instanceof type_mixed ? "($receiver.kind() != scpp::boxed_kind::null && $probe)" : $probe;
+		return $this->bootstraps_null_write() ? "($receiver.kind() != scpp::boxed_kind::null && $probe)" : $probe;
 	}
 
 	/** Generated source_has applies the same source-key normalization as indexed reads. */

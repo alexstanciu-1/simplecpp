@@ -1486,7 +1486,7 @@
     "default_reset": true,
     "transform_domain": {"operations": ["map", "filter"], "kind": "collection", "publication": "boxed.scalar_dispatch"},
     "access_contracts": ["runtime_kind", "python_index_read_snapshot"],
-    "family_access_contracts": {"mixed": ["literal_key_interpolation"]},
+    "family_access_contracts": {"mixed": ["literal_key_interpolation"], "dynamic": ["named_key_access"]},
     "initialization": "ordered_family_literals",
     "transfer_assignment": "private_value_nothrow",
     "scalar_kinds": ["null_t", "bool_t", "int64", "float64", "string"],
@@ -1507,6 +1507,7 @@
       "append_method": "append",
       "instance_field_default": "null",
       "null_static_properties": ["dynamic"],
+      "output_labels": {"mixed": "Array", "dynamic": "Object"},
       "key_types": ["int64", "string"],
       "methods": {"has": "source_has", "remove": "source_remove", "clear": "clear"}
     }

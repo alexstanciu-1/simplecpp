@@ -638,7 +638,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 
 	public function is_dynamic_key(): bool
 	{
-		return $this->receiver->type_def() instanceof type_dynamic;
+		return $this->receiver->type_def() instanceof named_key_access_type;
 	}
 
 	public function is_restricted_union_member(): bool

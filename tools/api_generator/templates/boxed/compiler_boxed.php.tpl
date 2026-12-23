@@ -5,6 +5,10 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 @literal_methods@
 @iteration@
 @append_method@
+	protected function container_output_label(): string { return '@output_label@'; }
+
+	protected function bootstraps_null_write(): bool { return @null_bootstrap@; }
+
 	public function mutates_referenced_value(): bool { return @reference_mutation@; }
 
 	public function supports_instance_field(): bool { return @field_admission@; }

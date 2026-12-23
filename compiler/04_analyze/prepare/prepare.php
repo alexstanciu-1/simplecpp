@@ -447,7 +447,7 @@ final class Preparation
 				}
 				$type = $receiver->prepare_collection_borrow();
 				$this->require_index_write_available($receiver);
-				if ($statement instanceof ast_computed_member_assignment && (!($type instanceof type_dynamic)
+				if ($statement instanceof ast_computed_member_assignment && (!($type instanceof named_key_access_type)
 					|| ($receiver instanceof ast_index_expression && !($prepared_root?->type_def() instanceof boxed_type_definition))
 					|| ($receiver instanceof ast_name_expression && $prepared_root === null && !($binding instanceof ast_local_binding)))) {
 					throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Computed member assignment requires a dynamic local, writable instance field or named static property');
@@ -2893,7 +2893,7 @@ final class Preparation
 			$type = $syntax->receiver instanceof ast_nullsafe_member ? $syntax->receiver->type_def()
 				: $syntax->receiver->prepare_collection_borrow();
 			if ($syntax instanceof ast_computed_member_read) {
-				if (!($type instanceof type_dynamic)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
+				if (!($type instanceof named_key_access_type)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
 			}
 			$roles = Collection_Roles::mask($type);
 			if (($syntax::class === ast_index_expression::class || $syntax instanceof ast_destructure_read)

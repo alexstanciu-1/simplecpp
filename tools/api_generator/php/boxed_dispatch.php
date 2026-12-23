@@ -249,6 +249,8 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
             '@literal_interfaces@' => $runtime['boxed']['initialization'] === 'ordered_family_literals'
                 ? ', sequence_initializer_type, keyed_initializer_type' : '',
             '@transfer@' => $runtime['boxed']['transfer_assignment'] ? ', private_value_transfer_type' : '',
+            '@null_bootstrap@' => $family['null_write'] === 'bootstrap' ? 'true' : 'false',
+            '@output_label@' => $family['output_label'],
             '@reference_mutation@' => $family['copy'] === 'shared_container_identity' ? 'true' : 'false',
             '@static_default@' => in_array($name, $family['source_collection']['null_static_properties'], true) ? 'true' : 'false',
             '@field_admission@' => $family['source_collection']['instance_field_default'] === 'null' ? 'true' : 'false',

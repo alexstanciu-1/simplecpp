@@ -119,9 +119,12 @@ def methods(suffix):
 
 
 def verify(work, trial):
+    policy = Path(__file__).with_name('boxed_policies.phs').read_text()
+    policy_output = 'Array|Object|yes'
     expected = None
     for target in TARGETS:
-        _, rows = census(trial, {'boxes': BODY}, 'production', target, None)
+        _, rows = census(trial, {'boxes': BODY, 'policies': policy}, 'production', target, None)
+        assert rows['policies'] == ['run', 0, policy_output.encode().hex(), ''], rows['policies']
         row = rows['boxes']
         assert row[:2] == ['run', 0] and row[3] == '', row
         current = (0, bytes.fromhex(row[2]), b'')
@@ -132,6 +135,9 @@ def verify(work, trial):
     assert expected[1].count(b'float(-1.25)') == 3 and expected[1].count(b'bool(true)') == 4, expected
     print('production C++ and LLVM matched', flush=True)
     for client, sanitized in clients(work, trial):
+        out, _, paths = client.check('policies', policy, policy_output)
+        if sanitized:
+            client.sanitize(out, paths, sanitized, policy_output)
         out, _, paths = client.build('boxes', BODY)
         assert client.pkg/'modules/json/provider.a' not in paths, paths
         program = out/'bin/program'

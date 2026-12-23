@@ -10,6 +10,10 @@ function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $r
         requireThat($runtimeKind && !in_array('container', $contracts, true),
             'Runtime kind observation requires a tag binding and no static container guarantee');
     }
+    if (in_array('named_key_access', $contracts, true)) {
+        requireThat($indexed && $runtimeKind && in_array('named_key_access', $familyContracts, true),
+            'Named key access requires a boxed family with indexed storage');
+    }
     $readModes = array_intersect($contracts, ['python_index_read', 'python_index_read_snapshot']);
     requireThat(count($readModes) <= 1 && (!$readModes || $indexed), 'Python index access requires one bound read mode');
     $interfaces = compilerDefaultResetInterface($provider);
@@ -19,6 +23,7 @@ function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $r
             'container' => ', container_type',
             'runtime_kind' => ', runtime_kind_type',
             'literal_key_interpolation' => ', literal_key_interpolation_type',
+            'named_key_access' => ', named_key_access_type',
             'readonly_slot' => ', readonly_collection_slot',
             'python_index_read' => ', python_index_read_type',
             'python_index_read_snapshot' => ', python_snapshot_index_read_type',

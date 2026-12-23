@@ -757,9 +757,9 @@ trait Lowered_Boxes
 	}
 
 	/** Read the literal key before formatting, preserving missing and stored-null as distinct states. */
-	private function boxed_interpolation_entry(ast_index_expression $operand, type_mixed $type): scalar_place
+	private function boxed_interpolation_entry(ast_index_expression $operand, boxed_type_definition $type): scalar_place
 	{
-		$out = $this->empty_box(builtin_drop::mixed);
+		$out = $this->empty_box(self::box_kind($type));
 		$this->scoped(function () use ($operand, $type, $out) {
 			$source = $this->box_operand($operand->receiver);
 			$key = $this->hash_key($operand->index);
@@ -770,7 +770,7 @@ trait Lowered_Boxes
 			$normalized = $type->lower_cpp_key($operand->index, 'key');
 			$lookup = new cpp_inline_adapter('boxed_interpolation_entry', $signature, $type,
 				"return row.source_require($normalized);", false, headers: $type->cpp_headers());
-			$this->numeric_recipe($lookup, [new lowered_runtime_argument('mixed', $source),
+			$this->numeric_recipe($lookup, [new lowered_runtime_argument($type->name, $source),
 				new lowered_runtime_argument('string', $key)], $out);
 		});
 		return $out;

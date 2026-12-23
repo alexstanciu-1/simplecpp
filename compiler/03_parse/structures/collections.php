@@ -188,9 +188,9 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		$place = $root->type_def() instanceof boxed_type_definition ? self::collection_storage_root($root) : null;
 		if ($computed_key && $root instanceof ast_name_expression && $root->source()->flavor === flavor::php
 			&& !($root instanceof ast_qualified_data || $root instanceof ast_called_type_name)
-			&& $root->type_def() instanceof type_dynamic && $root->declaration() instanceof ast_global_declaration
+			&& $root->type_def() instanceof named_key_access_type && $root->declaration() instanceof ast_global_declaration
 			&& $root->declaration()->parent instanceof ast_record_declaration) return $root;
-		if ($computed_key && (!($root->type_def() instanceof type_dynamic) || $place === null)) {
+		if ($computed_key && (!($root->type_def() instanceof named_key_access_type) || $place === null)) {
 			throw new diagnostic($row->source(), $row->byte_start(), 'Computed member write requires a dynamic local, stable instance field or named static property');
 		}
 		return $root === $row ? null : $place;

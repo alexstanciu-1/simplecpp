@@ -15,11 +15,16 @@ function prepareBoxed(mixed $metadata, mixed $publication, array $facts, array &
     requireThat(names(at($m, 'families'), 'Duplicate boxed policy') === ['dynamic', 'mixed'], 'Unsupported boxed families');
     if (isset($m->family_access_contracts)) fields($m->family_access_contracts, $m->families);
     $source = at($m, 'source_collection');
-    fields($source, ['count_method', 'empty_method', 'append_method', 'instance_field_default', 'null_static_properties', 'key_types', 'methods']);
+    fields($source, ['count_method', 'empty_method', 'append_method', 'instance_field_default', 'null_static_properties', 'key_types', 'methods', 'output_labels']);
     literals($source, ['count_method' => 'container_size', 'empty_method' => 'empty', 'append_method' => 'append', 'instance_field_default' => 'null']);
     requireThat(names(at($source, 'key_types')) === ['int64', 'string'], 'Unsupported boxed source keys');
     fields($source->methods, ['has', 'remove', 'clear']);
     literals($source->methods, ['has' => 'source_has', 'remove' => 'source_remove', 'clear' => 'clear']);
+    $labels = fields(at($source, 'output_labels'), $m->families);
+    foreach ($m->families as $family) {
+        requireThat(isset($labels[$family]) && preg_match('/^[A-Za-z]+$/D', textValue($labels[$family])) === 1,
+            "Missing or invalid boxed output label: $family");
+    }
     $nullStatics = names($source->null_static_properties ?? [], 'Duplicate boxed static property family');
     requireThat(array_diff($nullStatics, $m->families) === [], 'Unknown boxed static property family');
     $sourceCollection = ['null_static_properties' => $nullStatics, 'count_method' => $source->count_method, 'empty_method' => $source->empty_method, 'append_method' => $source->append_method, 'instance_field_default' => $source->instance_field_default, 'key_types' => names($source->key_types),
@@ -51,7 +56,7 @@ function prepareBoxed(mixed $metadata, mixed $publication, array $facts, array &
         requireThat(isset($facts['boxed'][$family]), 'Boxed requires measured native layout');
         $families[] = ['name' => $family, 'native' => 'detail::'.$family.'_value',
             'copy' => $family === 'mixed' ? 'cow' : 'shared_container_identity',
-            'traversal' => collectionTraversalPlan(), 'source_collection' => $sourceCollection,
+            'traversal' => collectionTraversalPlan(), 'source_collection' => $sourceCollection, 'output_label' => $labels[$family],
             'null_write' => $family === 'mixed' ? 'bootstrap' : 'reject'] + $facts['boxed'][$family];
     }
     if (boolean($p->scalar_dispatch ?? false)) {

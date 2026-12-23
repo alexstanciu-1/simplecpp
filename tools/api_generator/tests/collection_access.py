@@ -27,12 +27,21 @@ def prove(work):
     metadata['boxed']['access_contracts'].remove('runtime_kind')
     metadata['hash']['access_contracts'].remove('literal_key_interpolation')
     metadata['boxed']['family_access_contracts']['mixed'].remove('literal_key_interpolation')
+    metadata['boxed']['family_access_contracts']['dynamic'].remove('named_key_access')
     del metadata['hash']['default_reset']
     metadata['compiler']['value_types']['int64']['default_reset'] = False
     fixture = work / 'metadata.json'
+    generate = ['php', GENERATOR, 'emit-compiler', fixture, ROOT / 'runtime/metadata/publication.json',
+                layout / 'facts.json', layout / 'context.json', generated]
+    labels = metadata['boxed']['source_collection']['output_labels']
+    original = labels['mixed']
+    labels['mixed'] = 'bad"label'
     fixture.write_text(json.dumps(metadata))
-    subprocess.run(['php', GENERATOR, 'emit-compiler', fixture, ROOT / 'runtime/metadata/publication.json',
-                    layout / 'facts.json', layout / 'context.json', generated], check=True)
+    malformed = subprocess.run(generate, capture_output=True, text=True)
+    assert malformed.returncode and 'invalid boxed output label' in malformed.stderr, malformed
+    labels['mixed'] = original
+    fixture.write_text(json.dumps(metadata))
+    subprocess.run(generate, check=True)
 
     def emit(flavor, source, error=None):
         result = subprocess.run(['php', '-r', EMIT, boot, flavor, source, ROOT / 'compiler/05_backend/emit_cpp/program.php'], capture_output=True, text=True)
@@ -75,6 +84,8 @@ def prove(work):
          'Cannot write through read-only reference')
     emit('php', '$v vector<int>=[]; return is_array($v) ? 1 : 0;', 'requires a type with a PHP kind')
     emit('php', '$d dynamic=[]; return is_array($d) ? 1 : 0;', 'requires a type with a PHP kind')
+    emit('php', '$d dynamic=[]; return (int)$d->{"key"};', 'Computed member read requires a dynamic receiver')
+    emit('php', '$d dynamic=[]; $d->{"key"}=1; return 8;', 'Computed member assignment requires a dynamic')
     emit('py', 'items: vector<int> = [8]\nreturn items[0]', 'Provider does not support Python indexed reads')
     emit('py', 'h: hash<int,int> = {3: 8}\nd: dynamic = [7]\ns: string = "XA"\nbyte_value: int = s[1]\nif d[0] != 7 or byte_value != 65:\n    return 1\nreturn h[3]')
 

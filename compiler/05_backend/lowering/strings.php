@@ -232,7 +232,7 @@ trait Lowered_String_Output
 			$arguments = $parameters = [];
 			$operand = 'nullptr';
 		} elseif ($boxed) {
-			$box = $interpolation && $type instanceof type_mixed && $input instanceof ast_index_expression && $input->index instanceof ast_string_expression
+			$box = $interpolation && $type instanceof literal_key_interpolation_type && $input instanceof ast_index_expression && $input->index instanceof ast_string_expression
 				? $this->boxed_interpolation_entry($input, $type) : $this->box_operand($input);
 			$arguments = [new lowered_runtime_argument($type->name, $box)];
 			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];

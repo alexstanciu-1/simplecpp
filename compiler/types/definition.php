@@ -1020,6 +1020,11 @@ interface indexed_mutation_type extends indexed_collection_type, index_replace_t
 	public function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string;
 }
 
+/** Member names use the same normalized keys and slot operations as bracket access. */
+interface named_key_access_type extends indexed_mutation_type
+{
+}
+
 /** A keyed write can descend through an existing slot, rechecking its saved key after user code. */
 interface nested_index_storage_type extends indexed_mutation_type
 {
