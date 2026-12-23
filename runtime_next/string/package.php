@@ -45,8 +45,8 @@ if ($collections) {
     [$plan] = sdk_runtime_plan($root);
     $algorithms = \Scpp\Api\collectionAlgorithms($plan);
 }
-$report = $builder->publish($session, $work, $output,
-    function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts, $collections, $algorithms) {
+try {
+    $report = $builder->publish($session, $work, $output, function ($program, $unit, $dir) use ($mode, $metadata, $root, $facts, $collections, $algorithms) {
         bind_storage($mode, $dir, $metadata, emit_storage($program, $unit, $mode), $collections);
         $tasks = $collections && type_registry::HAS_ASYNC_FRAMES;
         $headers = $tasks ? [...Installed_Sdk::HEADERS, ...Installed_Sdk::TASK_HEADERS] : Installed_Sdk::HEADERS;
@@ -118,6 +118,10 @@ $report = $builder->publish($session, $work, $output,
         if ($mode === 'llvm') $objects['storage.o'] = 'storage.ll';
         return ['objects'=>$objects, 'support'=>['main.o','integer_error.o'], 'interface'=>Installed_Sdk::contract()];
     });
+} catch (\UnexpectedValueException $error) {
+    fwrite(STDERR, $error->getMessage() . ". Check $metadata against the SDK provider declarations and rebuild.\n");
+    exit(1);
+}
 $contract = $report['interface'];
 require_once __DIR__ . '/modules.php';
 $bridges = [];

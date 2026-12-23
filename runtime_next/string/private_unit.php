@@ -12,7 +12,7 @@ require_once "$root/compiler/06_native/target.php";
 
 function check(bool $valid, string $where): void
 {
-    if (!$valid) throw new \RuntimeException("Invalid SDK string binding: $where");
+    if (!$valid) throw new \UnexpectedValueException("Invalid SDK string binding: $where");
 }
 
 /** The SDK chooses support bindings. Application manifests cannot supply them. */

@@ -27,7 +27,7 @@ def publications(work):
     metadata = RUNTIME / 'provider.json'
 
     def publish(root, provider, status=0):
-        return run('php', '-d', 'display_errors=stderr', RUNTIME / 'package.php', 'publish-collections', root, 'llvm',
+        return run('php', RUNTIME / 'package.php', 'publish-collections', root, 'llvm',
                    RUNTIME / 'src', provider, '--standard', status=status)
 
     def pointers(root):
@@ -49,8 +49,9 @@ def publications(work):
     # A rejected provider must not advance either pointer or damage the last good generation.
     invalid = work / 'invalid.json'
     invalid.write_text(json.dumps(dict(json.loads(metadata.read_text()), size=0)))
-    failure = publish(first, invalid, status=255)
-    assert 'Invalid SDK string binding: size' in failure.stderr, failure
+    failure = publish(first, invalid, status=1)
+    assert 'Invalid SDK string binding: size' in failure.stderr and str(invalid) in failure.stderr, failure
+    assert 'Fatal error' not in failure.stderr and 'Warning:' not in failure.stderr, failure
     assert pointers(first) == pointers(second) and inventory(first / pin) == before
     assert Path(run('php', RUNTIME / 'package.php', 'check', first).stdout.strip()) == first / pin
     print('Identical publication and failed producer rollback passed', flush=True)

@@ -9,14 +9,19 @@ require_once "$root/compiler/host/sdk.php";
 
 function bind_storage(string $mode, string $dir, string $metadata, array $prepared, bool $collections = false): void
 {
-    $abi = json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR);
+    $bytes = @file_get_contents($metadata);
+    check($bytes !== false, 'unreadable provider metadata');
+    $abi = json_decode($bytes, true);
+    check(is_array($abi), 'invalid provider metadata');
     $physical = Installed_Sdk::contract();
-    foreach (['identity','profile','size','alignment','storage'] as $key) check($abi[$key] === $physical[$key], $key);
+    foreach (['identity','profile','size','alignment','storage'] as $key) check(($abi[$key] ?? null) === $physical[$key], $key);
     check(!array_diff(array_keys($abi), ['identity','profile','record','field','size','alignment','storage','roles','optimization']), 'unknown provider attribute');
     sdk_optimization_roles($abi);
     [$program, $unit, $emitter, $body] = $prepared;
+    check(is_string($abi['record'] ?? null) && is_string($abi['field'] ?? null) && is_array($abi['roles'] ?? null), 'record, field or roles');
     $record = $abi['record'];
     $field = $abi['field'];
+    check(isset($unit->symbols["class:$record"]), 'record');
     $layout = $unit->symbols["class:$record"]->layout;
     check($layout->fields === [$field => 'sequence'] && !$layout->union_words && !$layout->has_optional_fields, 'byte field');
     $owner = $layout->buffer_slot($field);
@@ -54,6 +59,7 @@ function bind_storage(string $mode, string $dir, string $metadata, array $prepar
 
     foreach ($roles as $role => $contract) {
         $id = $abi['roles'][$role] ?? '';
+        check(is_string($id), $role);
         $fn = $methods[$id] ?? null;
         $mutates = str_ends_with($contract, 'w');
         $symbol = $unit->symbols[(str_contains($id, '::') ? 'method:' : 'func:') . $id] ?? null;
