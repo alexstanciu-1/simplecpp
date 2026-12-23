@@ -186,15 +186,16 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
         $left = 1 << $bits[$plan['kinds'][$l]];
         $right = 1 << $bits[$plan['kinds'][$r]];
         $mask = isset($decision['flavors']) ? boxedFlavorMask($decision['flavors']) : 7;
-        $groups[$op][$mask][$left] = ($groups[$op][$mask][$left] ?? 0) | $right;
+        $result = 1 << $bits[isset($decision['constant']) ? 'boolean' : $plan['kinds'][$decision['result']]];
+        $groups[$op][$mask][$result][$left] = ($groups[$op][$mask][$result][$left] ?? 0) | $right;
     }
     $code .= "\nfinal class boxed_operations\n{\n\tpublic const array PAIRS = [\n";
     foreach ($groups as $op => $masks) {
         $parts = [];
-        foreach ($masks as $mask => $rows) {
+        foreach ($masks as $mask => $results) foreach ($results as $result => $rows) {
             $entries = [];
             foreach ($rows as $left => $right) $entries[] = "$left => $right";
-            $parts[] = "$mask => [" . implode(', ', $entries) . "]";
+            $parts[] = "[$mask, $result, [" . implode(', ', $entries) . "]]";
         }
         $code .= "\t\t'$op' => [" . implode(', ', $parts) . "],\n";
     }
@@ -233,9 +234,9 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
         foreach ($plan['kinds'] as $id => $_) foreach ($plan['updates'][$id] ?? [] as $op) $updateCases[$op] = 'update_operator::' . $op;
         $compounds = [];
         foreach ($plan['pairs'] as $op => $lefts) foreach ($lefts as $l => $rights) foreach ($rights as $r => $decision) {
-            if ($decision['compound'] && isset($plan['kinds'][$l], $plan['kinds'][$r])) $compounds[$op] = 'binary_operator::' . $op;
+            if ($decision['compound'] && $plan['kinds'][$decision['result']] !== 'boolean' && isset($plan['kinds'][$l], $plan['kinds'][$r])) $compounds[$op] = 'binary_operator::' . $op;
         }
-        $flavorCode = '';
+        $flavorCode = 'flavor::python => 0, ';
         foreach (['php', 'cpp', 'js'] as $flavor) $flavorCode .= "flavor::$flavor => " . boxedFlavorMask([$flavor]) . ', ';
         $code .= strtr(readFile(__DIR__ . '/../templates/boxed/compiler_boxed.php.tpl'), [
             '@scalar_crossing@' => $runtime['boxed']['scalar_conversions']

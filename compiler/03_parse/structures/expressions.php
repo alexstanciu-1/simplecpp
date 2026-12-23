@@ -252,6 +252,8 @@ class ast_binary_expression extends ast_expression
 	public private(set) ast_collection_call|vector_membership|null $membership = null;
 	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
+	/** Prepared fact: possible successful payloads of a runtime-dispatched operation. */
+	public private(set) int $result_kinds /** uint16 */ = 0;
 	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
 	public private(set) ?numeric_execution $numeric_execution = null;
 	/** Prepared fact: compare the byte sequences of the approved operand payloads. */
@@ -292,12 +294,13 @@ class ast_binary_expression extends ast_expression
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
 	public function settle_binary(type_definition $result, ?type_definition $execution = null,
 		int $left /** uint16 */ = value_conversion::identity, int $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null,
-		?owner_comparison $owner_comparison = null): void
+		?owner_comparison $owner_comparison = null, int $result_kinds /** uint16 */ = 0): void
 	{
 		$this->settle_value($result, $folded);
 		$peer_equality?->settle_operands($this->left->type_def(), $this->right->type_def());
 		$this->peer_equality = $peer_equality;
 		$this->owner_comparison = $owner_comparison;
+		$this->result_kinds = $result_kinds;
 		$this->execution_type = $execution ?? $this->left->value_type();
 		$this->left_conversion = $left;
 		$this->right_conversion = $right;
@@ -388,6 +391,7 @@ class ast_binary_expression extends ast_expression
 		$this->membership = null;
 		$this->execution_type = null;
 		$this->numeric_execution = null;
+		$this->result_kinds = 0;
 		$this->byte_comparison = null;
 		$this->string_append = null;
 		$this->fixed_comparison = null;

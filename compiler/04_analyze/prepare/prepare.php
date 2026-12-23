@@ -3741,7 +3741,7 @@ final class Preparation
 			$arg = $operands[0];
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? type_mixed::instance() : null);
 			$type = $arg->type_def();
-			$possible = kind_support::possible($type);
+			$possible = kind_support::expression($arg);
 			if (!$possible) {
 				throw new diagnostic($arg->source(), $arg->byte_start(), $call->name . ' requires a type with a PHP kind; received ' . $type->diagnostic_name());
 			}

@@ -622,6 +622,13 @@ enum kind_support
 	case guaranteed;
 	case runtime_checked;
 
+	/** A successful subexpression may rule out some of its type's possible kinds. */
+	public static function expression(ast_expression $value): int /** uint16 */
+	{
+		if ($value instanceof ast_binary_expression && $value->result_kinds) return $value->result_kinds;
+		return self::possible($value->type_def());
+	}
+
 	/** Zero denotes a type with no published observation. */
 	public static function possible(type_definition $type): int /** uint16 */
 	{

@@ -22,7 +22,8 @@ trait Lowered_Boxes
 		if ($predicate->answer !== null) {
 			if ($source instanceof ast_name_expression && $source->local_binding() !== null) return (int)$predicate->answer;
 			$this->scoped(function () use ($type, $source) {
-				if ($type === type_string::instance()) $this->string_operand($source);
+				if ($type instanceof boxed_type_definition) $this->box_operand($source);
+				elseif ($type === type_string::instance()) $this->string_operand($source);
 				elseif ($type === type_float64::instance()) $this->float_operand($source);
 				elseif ($type instanceof record_type_definition) $this->record_source($source);
 				elseif ($type === type_vector_string::instance()) $this->string_vector_operand($source, false);

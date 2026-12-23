@@ -222,38 +222,39 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return 'scpp::' . $this->name;
 	}
 
-	/** Only published scalar integers whose full domain fits the canonical payload can be boxed. */
-	public static function integer_input(type_definition $source): bool
-	{
-		return $source->integer_fits_int64() && type_registry::is_numeric_scalar($source);
-	}
-
 	abstract public function accepts_scalar(type_definition $source): bool;
 	abstract public function admits_extraction(type_definition $target, conversion_context $context): bool;
 	abstract public function box_cpp(ast_expression $syntax, string $value): string;
 	/** Compare possible payloads only after checking static family and source permissions. */
-	private function admits_pair(binary_operator $operator, type_definition $peer, bool $box_left, ?ast_node $site = null): bool
+	private function operation_kinds(binary_operator $operator, type_definition $peer, bool $box_left, ?ast_node $site = null): int /** uint16 */
 	{
 		if ($peer !== $this) {
-			if (!$this->accepts_scalar($peer) || $operator === binary_operator::equal || $operator === binary_operator::not_equal) return false;
-			if ($operator === binary_operator::power && $peer !== type_registry::integer()) return false;
+			if (!$this->accepts_scalar($peer) || $operator === binary_operator::equal || $operator === binary_operator::not_equal) return 0;
+			if ($operator === binary_operator::power && $peer !== type_registry::integer()) return 0;
 		}
 		if ($operator === binary_operator::not_equal) $operator = binary_operator::equal;
 		$domain = $this->possible_kinds();
 		$other = kind_support::possible($peer);
+		$left = $site instanceof ast_binary_expression ? kind_support::expression($site->left) : ($box_left ? $domain : $other);
+		$right = match (true) {
+			$site instanceof ast_binary_expression => kind_support::expression($site->right),
+			$site instanceof ast_assignment_statement => kind_support::expression($site->value),
+			default => $box_left ? $other : $domain,
+		};
 		$mask = $site === null ? 7 : $this->flavor_mask($site);
-		foreach (boxed_operations::PAIRS[$operator->name] ?? [] as $flavors => $rows) {
-			if (!($mask & $flavors)) continue;
-			if (kind_support::pair($box_left ? $domain : $other, $box_left ? $other : $domain, $rows) !== kind_support::unsupported) return true;
+		$kinds = 0;
+		foreach (boxed_operations::PAIRS[$operator->name] ?? [] as [$flavors, $result, $rows]) {
+			if (($mask & $flavors) && kind_support::pair($left, $right, $rows) !== kind_support::unsupported) $kinds |= $result;
 		}
-		return false;
+		return $kinds;
 	}
 
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
-		return $this->admits_pair($operator, $right, true) ? $this->boxed_result($operator) : null;
+		return $this->operation_kinds($operator, $right, true) ? $this->boxed_result($operator) : null;
 	}
 
+	/** Fixed scalar results are independent of the runtime family. */
 	private function boxed_result(binary_operator $operator): type_definition
 	{
 		return match ($operator) {
@@ -369,10 +370,11 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 			$value->settle_binary(type_bool::instance(), $this);
 			return;
 		}
-		if (!$this->admits_pair($value->operator, $peer, $box_left, $value)) {
+		$kinds = $this->operation_kinds($value->operator, $peer, $box_left, $value);
+		if (!$kinds) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported boxed binary operands or operator');
 		}
-		$value->settle_binary($this->boxed_result($value->operator), $this);
+		$value->settle_binary($this->boxed_result($value->operator), $this, result_kinds: $kinds);
 	}
 
 	/** Complement produces an integer after checking the stored kind. */
@@ -422,7 +424,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 
 	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
 	{
-		if (!$this->supports_compound($value->operator) || !$this->admits_pair($value->operator, $right, true, $value)) {
+		if (!$this->supports_compound($value->operator) || !$this->operation_kinds($value->operator, $right, true, $value)) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported compound operands or write-back type');
 		}
 		$conversion = $this->prepare_scalar_conversion($value->value, conversion_context::typed_destination);
@@ -438,5 +440,11 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string
 	{
 		return $target . ' = scpp::boxed_' . $operator->name . '_' . $this->name . '(' . $target . ')';
+	}
+
+	/** Only published scalar integers whose full domain fits the canonical payload can be boxed. */
+	public static function integer_input(type_definition $source): bool
+	{
+		return $source->integer_fits_int64() && type_registry::is_numeric_scalar($source);
 	}
 }
