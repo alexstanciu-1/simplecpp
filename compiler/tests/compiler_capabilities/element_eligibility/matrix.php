@@ -78,7 +78,11 @@ foreach ($cases as $type) {
 			echo "$type $name ok\n";
 			if (!$expected) $unexpected[] = "$type $name accepted";
 		} catch (diagnostic|diagnostic_group $error) {
-			$denial = in_array($type, $denied, true) ? 'Element' : ltrim($type, '?');
+			$denial = match (true) {
+				in_array($type, $denied, true) => 'Element: unique<S> (Element requires Copyable)',
+				str_starts_with($type, 'json_') => "Type $type requires module runtime-json",
+				default => 'Type ' . ltrim($type, '?') . ' requires module runtime-numeric',
+			};
 			if ($expected || $stage !== 'prepare' || !str_contains($error->getMessage(), $denial)) $unexpected[] = "$type $name $stage";
 			echo "$type $name $stage ", str_replace("\n", ' ', $error->getMessage()), "\n";
 		}

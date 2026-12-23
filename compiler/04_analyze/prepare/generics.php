@@ -864,8 +864,17 @@ final class Generic_Capabilities
 		$implicit = $flags === self::IMPLICIT_ELEMENT;
 		$flags = self::closure($flags);
 		$missing = self::missing($type, $flags, $flavor);
-		if ($implicit && $missing === 'Element') $missing = 'implicit Element';
-		if ($missing !== null) throw new diagnostic($site->source(), $site->byte_start(), $subject . ' must satisfy ' . $missing . ': ' . $type->diagnostic_name());
+		if ($missing === null) return;
+
+		$requirement = ($implicit && ($missing === 'Element')) ? 'implicit Element' : $missing;
+		$reason = match ($missing) {
+			'Element' => !self::supports_copy($type) ? ' (Element requires Copyable)' : '',
+			'HashKey' => ' (missing hash key policy)',
+			'Integer' => ' (requires an arithmetic integer type)',
+			default => '',
+		};
+		throw new diagnostic($site->source(), $site->byte_start(),
+			"$subject must satisfy $requirement: " . $type->diagnostic_name() . $reason);
 	}
 
 	private static function supports_default(type_definition $type): bool

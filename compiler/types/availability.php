@@ -210,6 +210,12 @@ final class type_availability
 		return in_array($binding->physical_signature(), $grants, true);
 	}
 
+	public function unavailable_type(string $name, string $module): string
+	{
+		return isset($this->modules[$module]) ? "Type $name is not published by installed module $module"
+			: "Type $name requires module $module";
+	}
+
 	public function unavailable_call(string $name, published_runtime_call $call): string
 	{
 		$module = $call->required_module;

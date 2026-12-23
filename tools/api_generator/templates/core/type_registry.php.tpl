@@ -78,7 +78,7 @@ final class type_registry
 		};
 	}
 
-	/** Optional module owner of a known scalar name; null keeps default and unregistered names unchanged. */
+	/** Source module ownership also identifies omitted exports for diagnostics. Only resolve() grants a definition. */
 	public static function required_module(string $name): ?string
 	{
 		return match ($name) {

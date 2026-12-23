@@ -2,6 +2,13 @@
 declare(strict_types=1);
 namespace Scpp\Api;
 
+// Module ownership survives a reduced publication. Only selected groups supply type definitions.
+const JSON_HANDLE_MODULE = 'runtime-json';
+const JSON_HANDLE_GROUPS = [
+    'pull_reader' => ['json_pull_reader'],
+    'document' => ['json_document', 'json_node', 'json_parse_error'],
+];
+
 // Source signatures are shared by native declaration and compiler binding emission.
 const JSON_DOCUMENT_OPERATIONS = [
     'document_parse' => ['result_json_document','string','nullable_json_parse_error','int64'],
@@ -14,22 +21,22 @@ const JSON_DOCUMENT_OPERATIONS = [
 ];
 
 function prepareJsonHandles(mixed $publication, string $header, array &$plan): void {
-    if (boolean($publication->pull_reader ?? false)) {
+    foreach (JSON_HANDLE_GROUPS as $group => $types) {
+        if (!boolean($publication->$group ?? false)) continue;
+        $binding = ['header' => moduleOperationHeader($header, $group), 'module' => JSON_HANDLE_MODULE, 'strategy' => 'json_handle'];
+        foreach ($types as $type) $plan['json_handles'][$type] = $binding;
+    }
+    if (isset($plan['json_handles']['json_pull_reader'])) {
         foreach (['result_bool_t','result_int64','result_string'] as $type) moduleFunctionTypeExport($plan, $type);
-        $plan['json_handles']['json_pull_reader'] = ['header' => moduleOperationHeader($header, 'pull_reader'),
-            'module' => 'runtime-json', 'strategy' => 'json_handle'];
     }
-    if (!boolean($publication->document ?? false)) return;
-    $header = moduleOperationHeader($header, 'document');
-    foreach (['json_document','json_node','json_parse_error'] as $type) {
-        $plan['json_handles'][$type] = ['header' => $header, 'module' => 'runtime-json', 'strategy' => 'json_handle'];
-    }
+    if (!isset($plan['json_handles']['json_document'])) return;
+    $header = $plan['json_handles']['json_document']['header'];
     $plan['json_handles']['json_parse_error']['fields'] = ['category' => 'string', 'message' => 'string', 'byte_offset' => 'int64'];
     $carriers = array_column($plan['carriers'] ?? [], null, 'name');
     foreach (['result_bool_t','result_int64','result_string','nullable_string'] as $type) {
         requireThat(isset($carriers[$type]), 'JSON documents require ' . $type);
     }
-    foreach (['json_document','json_node','json_parse_error'] as $payload) {
+    foreach (JSON_HANDLE_GROUPS['document'] as $payload) {
         $family = $payload === 'json_parse_error' ? 'nullable' : 'result';
         $name = $family . '_' . $payload;
         $plan['json_carriers'][] = compact('name', 'payload', 'header') + $carriers[$family . '_string'];

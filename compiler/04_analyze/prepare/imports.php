@@ -58,9 +58,9 @@ final class Import_Preparation
 						|| ($file->source()->flavor === flavor::php && Type_Resolution::registered_builtin($import->target)),
 				};
 				if (!$runtime) continue;
-				if ($kind === 'class' && ($module = type_registry::required_module($import->target)) !== null
+				if (($kind === 'class') && (($module = type_registry::required_module($import->target)) !== null)
 					&& !$file->type_availability->allows_type($module, $import->target)) {
-					return 'Type ' . $import->target . ' requires module ' . $module;
+					return $file->type_availability->unavailable_type($import->target, $module);
 				}
 			}
 			$found = true;
@@ -79,6 +79,10 @@ final class Import_Preparation
 			if (($local_key !== $key) && (isset($traits[$local_key]) || $symbols->resolve($local_key) !== null)) {
 				return ucfirst($label) . ' import conflicts with namespace declaration: ' . $import->local_name;
 			}
+		}
+		if (!$found && ($import->kind === import_kind::symbol) && ($file->source()->flavor === flavor::php)
+			&& (($module = type_registry::required_module($import->target)) !== null)) {
+			return $file->type_availability->unavailable_type($import->target, $module);
 		}
 		return $found ? null : 'Unknown ' . ($import->kind === import_kind::constant_only ? 'constant' : 'function') . ' import: ' . $import->target;
 	}

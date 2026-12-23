@@ -364,6 +364,13 @@ final class Type_Resolution
 			|| ($syntax->name === $name && $file->imported_type_target($name) === null))) {
 			return $symbols->stringable->type_definition();
 		}
+		// Omitted exports are hints only. A source declaration and its watch take precedence.
+		$target = $file->imported_type_target($syntax->name) ?? ltrim($syntax->name, '\\');
+		$module = type_registry::required_module($target);
+		if ($module !== null) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(),
+				$file->type_availability->unavailable_type($target, $module));
+		}
 		return self::core_class($syntax->root(), $syntax->name);
 	}
 
@@ -462,8 +469,9 @@ final class Type_Resolution
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
 			}
 			$module = type_registry::required_module($family);
-			if ($type !== null && $module !== null && !$syntax->root()->type_availability->allows_type($module, $type->name)) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type ' . $family . ' requires module ' . $module);
+			if ($module !== null && !$syntax->root()->type_availability->allows_type($module, $type->name)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(),
+					$syntax->root()->type_availability->unavailable_type($family, $module));
 			}
 			return $type;
 		}

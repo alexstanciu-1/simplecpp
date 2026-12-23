@@ -9,6 +9,7 @@ require_once __DIR__ . '/render_compiler_vectors.php';
 require_once __DIR__ . '/render_compiler_carriers.php';
 require_once __DIR__ . '/render_compiler_hashes.php';
 require_once __DIR__ . '/boxed_dispatch.php';
+require_once __DIR__ . '/json_handles.php';
 
 /** Key-preserving subsets retain the source type or specialize a family with the traversed value and key. */
 function compilerSubsetResult(object $result): string {
@@ -968,6 +969,11 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ($definition['required_module'] === null) continue;
         $aliases = implode(', ', array_map(static fn(string $name): string => var_export($name, true), $definition['aliases']));
         $moduleCases[] = "\t\t\t$aliases => " . var_export($definition['required_module'], true) . ',';
+    }
+    if ($runtime !== null && isset($metadata->json)) {
+        foreach (array_merge(...array_values(JSON_HANDLE_GROUPS)) as $name) {
+            if (!isset($definitions[$name])) $moduleCases[] = "\t\t\t'$name' => " . var_export(JSON_HANDLE_MODULE, true) . ',';
+        }
     }
     $exception = $runtime === null ? coreExceptionBinding($metadata) : ($runtime['exception'] ?? null);
     $asyncTypes = array_map(static fn(string $name): string => 'type_' . $name . '::class', array_unique($runtimeTypes));
