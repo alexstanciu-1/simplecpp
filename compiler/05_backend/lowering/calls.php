@@ -306,7 +306,7 @@ trait Scalar_Calls
 			return $this->function->load($out);
 		}
 		if ($method?->receiver_method && $site->name === 'clear' && ($type = $site->receiver?->type_def()) instanceof hash_type_definition
-			&& ($kind = self::owner_hash_kind($type) ?? self::record_hash($type)) !== null) {
+			&& ($kind = self::owner_hash_kind($type) ?? self::record_hash($type) ?? self::application_hash_result($type)) !== null) {
 			$this->scoped(function () use ($site, $kind) {
 				$table = $this->collection_place($site->receiver);
 				$empty = $this->function->place($table->type);
@@ -1051,6 +1051,11 @@ trait Scalar_Calls
 				$place = $this->record_slot($record);
 				$this->initialize_record_value($place, $operand, fresh: true);
 				$args[$slot] = $this->function->load($place);
+				continue;
+			}
+			if ($parameter === null && ($signature->inputs[$slot] ?? null) === 'snapshot'
+				&& ($table = self::native_integer_hash($operand->type_def())) !== null && $type === $table->value) {
+				$args[$slot] = $this->hash_snapshot($operand->type_def(), $table, $operand);
 				continue;
 			}
 			if ($type === 'vector' && ($signature->inputs[$slot] ?? null) === 'snapshot') {

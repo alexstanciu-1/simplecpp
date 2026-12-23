@@ -1,0 +1,75 @@
+// The cursor publishes an owned row before the callback can replace or clear the source.
+function first(hash<vector<int>,int> &$rows): int {
+    $mapped = array_map(function(vector<int> $v) use (&$rows): int {
+        $rows->clear();
+        if (count($v)) { return $v[0]; }
+        return 0;
+    }, $rows);
+    if (count($mapped) === 1) { return $mapped[123]; }
+    return -1;
+}
+
+function indexed_rows(): void {
+    $values vector<int> = [55];
+    $rows hash<vector<int>,int> = [123=>$values, 2=>$values];
+    echo first($rows), count($rows);
+    $empty = keyed_filter($rows, function(vector<int> $v): bool { throw new Exception("not called"); });
+    echo count($empty);
+    $rows = [99=>$values, 17=>$values];
+    $kept = array_filter($rows, function(vector<int> $v) use (&$rows): bool {
+        $rows->clear();
+        $v[0] = 9;
+        return true;
+    });
+    echo count($kept), $kept[99][0], count($rows);
+}
+
+function live_rows(): void {
+    $values vector<int> = [2,3];
+    $rows hash<vector<int>,string> = ["first"=>$values, "second"=>$values];
+    $mapped = collection_map($rows, function(vector<int> $v) use (&$rows): int {
+        $v[0] += 10;
+        $rows["second"] = $v;
+        $rows["new"] = $v;
+        return $v[0];
+    });
+    echo count($mapped), $mapped["first"], $mapped["second"], count($rows), $rows["first"][0];
+}
+
+function keyed_rows(): void {
+    $value hash<int,string> = ["text"=>5];
+    $rows hash<hash<int,string>,string> = ["a long key that owns heap bytes"=>$value, "another key"=>$value];
+    $kept = keyed_filter($rows, function(hash<int,string> $v) use (&$rows): bool {
+        $v["text"] = 7;
+        $rows["another key"] = $v;
+        return true;
+    });
+    echo $kept["a long key that owns heap bytes"]["text"], $kept["another key"]["text"];
+    $visits = 0;
+    $previous hash<int,string> = ["key"=>42];
+    try {
+        $previous = keyed_map($rows, function(hash<int,string> $v) use (&$visits, &$rows): int {
+            $v["text"] = 11;
+            ++$visits;
+            if ($visits === 2) { $rows->clear(); throw new Exception("stop"); }
+            return $v["text"];
+        });
+    } catch (Exception $e) { echo $e->get_message(), $visits, count($rows), $previous["key"]; }
+}
+
+function snapshots(): void {
+    $table hash<int,string> = ["a"=>2];
+    $list vector<int> = [3];
+    $change_table = function(hash<int,string> $a): int { $a["a"]=6; return $a["a"]; };
+    $change_list = function(vector<int> $a): int { $a[0]=7; return $a[0]; };
+    echo $change_table($table), $table["a"], $change_list($list), $list[0];
+}
+
+indexed_rows();
+echo ";";
+live_rows();
+echo ";";
+keyed_rows();
+echo ";";
+snapshots();
+return 0;

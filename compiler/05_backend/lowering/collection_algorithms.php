@@ -175,6 +175,18 @@ trait Lowered_Collection_Algorithms
 		return $scan->needle ? $this->function->load($out) : $out;
 	}
 
+	/** A nested application table publishes each managed value into an owned iteration slot. */
+	private static function cursor_row(type_definition $source): ?builtin_drop
+	{
+		if (!$source instanceof application_collection_type || !$source instanceof hash_type_definition) return null;
+		$storage = lowered_hash_storage::tryFrom(self::application_hash_field($source) ?? '');
+		if ($storage === null) return null;
+		$kind = $storage->entry_lifetime();
+		$row = $source->value_type;
+		$input = Lowered_Declarations::native_vector_storage($row) ?? self::native_integer_hash($row)?->value;
+		return $input === $kind->value ? $kind : null;
+	}
+
 	/** Select the IR cursor for mapped results without a native adapter ABI. */
 	private static function uses_lowered_hash_cursor(collection_transform_function $fn): bool
 	{
@@ -182,6 +194,9 @@ trait Lowered_Collection_Algorithms
 		$output = $fn->return_type_def();
 		if (!$output instanceof hash_type_definition || (!$source instanceof hash_type_definition && !($fn->filter && $source instanceof vector_type_definition))
 			|| ($source instanceof hash_type_definition ? $source->key_type : type_int64::instance()) !== $output->key_type) return false;
+		if (self::cursor_row($source) !== null && count($fn->parameters) === 2) {
+			return $fn->filter ? $source === $output : $output->value_type === type_int64::instance();
+		}
 		// Application word tables use the same cursor as inline record maps. The generated
 		// adapter only has a native return ABI for published specializations.
 		if (!$fn->filter && count($fn->parameters) === 2 && $source instanceof hash_type_definition
@@ -212,7 +227,16 @@ trait Lowered_Collection_Algorithms
 		$input_type = $fn->parameters[$source_index];
 		$vector = $input_type instanceof vector_type_definition;
 		$element = $input_type->write_type();
-		$item = $element instanceof record_type_definition ? $this->record_slot($element) : $this->function->place();
+		$row = self::cursor_row($input_type);
+		$snapshot = null;
+		if ($row !== null) {
+			$item = $this->function->place($row->value);
+			if ($fn->filter) $snapshot = $this->function->place($row->value);
+			foreach ($snapshot ? [$item, $snapshot] : [$item] as $slot) {
+				$this->function->define($element instanceof vector_type_definition ? scalar_opcode::vector_init : scalar_opcode::hash_init, [$slot]);
+				$this->guard_native_slot($slot);
+			}
+		} else $item = $element instanceof record_type_definition ? $this->record_slot($element) : $this->function->place();
 		$key = !$vector && $input_type->key_type === type_string::instance() ? $this->string_literal_slot('') : $this->function->place();
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -240,9 +264,11 @@ trait Lowered_Collection_Algorithms
 			$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $done);
 		}
 		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($fn, $signature, $captures, $item, $key, $out, $test) {
-			$value = $this->function->load($item);
-			$answer = $this->function->define(scalar_opcode::call, [$value, ...$captures], $signature);
+		$this->scoped(function () use ($fn, $signature, $captures, $item, $key, $out, $test, $row, $snapshot) {
+			$value = $row ? $item : $this->function->load($item);
+			// A filter stores the visited value even if its predicate changes the private parameter.
+			if ($snapshot) $this->function->define(scalar_opcode::collection_assign, [$snapshot, $item]);
+			$answer = $this->function->define(scalar_opcode::call, [$snapshot ?? $value, ...$captures], $signature);
 			if ($fn->filter) {
 				$keep = $this->label('keep');
 				$this->function->instructions[] = new lowered_branch('ne', $answer, 0, $keep, $test);
@@ -286,7 +312,7 @@ trait Lowered_Collection_Algorithms
 			if ($first) $params = array_reverse($params);
 		}
 		$recipe = new cpp_inline_adapter($fn->name(), $params, $output, $body, false,
-			headers: ["scpp/collection_$operation.hpp", ...$type->cpp_headers(), ...($callback === null ? $element->condition_headers() : []), ...$output->cpp_headers()]);
+			headers: ["scpp/collection_$operation.hpp", ...($callback === null ? $element->condition_headers() : []), ...$output->cpp_headers()]);
 		return new lowered_runtime_call($fn->name(), $fn->header, $args, $destination, adapter: new lowered_native_adapter($recipe, callable: $callback));
 	}
 

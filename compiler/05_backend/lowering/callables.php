@@ -59,11 +59,15 @@ final class Lowered_Callables
 				array_push($native_headers, ...$input->cpp_headers());
 				continue;
 			}
-			if (!$closure && $type->input_mode($i) === passing_mode::value
-				&& ($storage = Lowered_Declarations::native_vector_storage($input)) !== null) {
-				$types[$i] = $storage;
-				$inputs[] = 'snapshot';
-				continue;
+			if ((!$closure || $local_closure) && $type->input_mode($i) === passing_mode::value) {
+				$storage = Lowered_Declarations::native_vector_storage($input);
+				if ($local_closure) $storage ??= Scalar_Function_Lowering::native_integer_hash($input)?->value;
+				// Published capture rows already own the parameter delivered by their adapter.
+				if ($storage !== null && (!$closure || !self::capture_row($storage))) {
+					$types[$i] = $storage;
+					$inputs[] = 'snapshot';
+					continue;
+				}
 			}
 			if (($borrow = Lowered_Declarations::collection_borrow($input, $type->input_mode($i))) !== null) {
 				[$types[$i], $mode] = $borrow;
