@@ -259,7 +259,7 @@ final class Project_Changes
 		}
 		foreach ($entries as $entry)
 		{
-			if (in_array($entry, ['.', '..', '.git', 'module.sources.json'], true)
+			if (in_array($entry, ['.', '..', '.git', '.scpp', 'module.sources.json'], true)
 				|| str_starts_with($entry, '.module-sources-')) {
 				continue;
 			}

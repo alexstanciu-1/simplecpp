@@ -46,20 +46,134 @@ HELP;
 			$command = 'run';
 		}
 		$path = $words[0] ?? null;
-		if (count($words) > 1 || !in_array($command, ['build', 'check'], true) || $tail
-			|| ($path !== null && str_starts_with($path, '-'))) {
-			Compiler_Cli::report_failure(new \RuntimeException("Invalid arguments. See scpp --help."), $json);
+		$exec = $command === 'run' || $command === 'test';
+		if (count($words) > 1 || !in_array($command, ['build', 'check', 'run', 'test', 'clean', 'new'], true)
+			|| ($tail && !$exec) || ($release && in_array($command, ['new', 'clean'], true))
+			|| ($command === 'new' && $path === null)
+			|| ($path !== null && str_starts_with($path, '-') && !($path === '-' && $command === 'run'))) {
+			Compiler_Cli::report_failure(new \RuntimeException('Invalid arguments. See scpp --help.'), $json);
 			return 2;
 		}
 		try {
-			$root = self::project($path);
-			$product = self::compile($root, $release ? 'release' : 'debug', $command === 'check');
+			if ($command === 'new') {
+				self::starter($path);
+				return 0;
+			}
+			return self::invoke($command, $path, $release ? 'release' : 'debug', array_slice($tail, 1));
+		}
+		catch (\RuntimeException|\JsonException $error) {
+			Compiler_Cli::report_failure($error instanceof \RuntimeException ? $error : new \RuntimeException($error->getMessage()), $json);
+			return 1;
+		}
+	}
+
+	/** Dispose standalone projects after execution or failure.
+	 * @param string[] $arguments
+	 */
+	private static function invoke(string $command, ?string $path, string $profile, array $arguments /** list<string> */): int /** int32 */
+	{
+		$scratch = null;
+		try {
+			if ($command === 'run' && $path !== null && ($path === '-' || (self::source($path) && !is_dir($path)))) {
+				$scratch = sys_get_temp_dir() . '/scpp-' . bin2hex(random_bytes(12));
+				if (!@mkdir($scratch, 0700)) {
+					$scratch = null;
+					throw new \RuntimeException('Cannot create a temporary project. Check TMPDIR.');
+				}
+				$root = $scratch;
+				$source = $path === '-' ? stream_get_contents(\STDIN)
+					: (is_file($path) ? @file_get_contents($path) : false);
+				if ($source === false) throw new \RuntimeException("Cannot read source $path");
+				$file = $path === '-' ? 'stdin.phs' : basename($path);
+				self::write($root, $file, $source, 'snippet');
+			} else {
+				$root = self::project($path);
+			}
+			if ($command === 'clean') {
+				self::clean($root);
+				if (!is_link("$root/tests") && is_file("$root/tests/module.json")) self::clean("$root/tests");
+				return 0;
+			}
+			if ($command === 'test') {
+				if (!is_file("$root/tests/module.json")) throw new \RuntimeException("Missing test project $root/tests/module.json");
+				$root = self::project("$root/tests");
+			}
+			$product = self::compile($root, $profile, $command === 'check');
+			if ($exec) return self::execute($product, $arguments, $scratch === null);
 			if ($product !== null) echo $product, "\n";
 			return 0;
 		}
-		catch (\RuntimeException $error) {
-			Compiler_Cli::report_failure($error, $json);
-			return 1;
+		finally {
+			if ($scratch !== null) self::discard($scratch);
+		}
+	}
+
+	/** Inherit all three streams and keep application arguments out of shell syntax.
+	 * @param string[] $arguments
+	 */
+	private static function execute(string $program, array $arguments /** list<string> */, bool $replace): int /** int32 */
+	{
+		if (!is_file($program) || !is_executable($program)) throw new \RuntimeException('Expected an executable application.');
+		if ($replace && function_exists('pcntl_exec')) {
+			// A project needs no temporary cleanup and can receive signals directly.
+			@pcntl_exec($program, $arguments);
+			throw new \RuntimeException("Cannot execute $program");
+		}
+		$process = proc_open([$program, ...$arguments], [\STDIN, \STDOUT, \STDERR], $pipes);
+		if (!$process) throw new \RuntimeException("Cannot execute $program");
+		$status = proc_close($process);
+		return $status < 0 ? 1 : $status;
+	}
+
+	/** Write ordinary explicit source inventories in a newly created directory. */
+	private static function write(string $dir, string $file, string $text, string $name): void
+	{
+		$manifest = json_encode(['name'=>$name, 'entry'=>$file, 'general_api'=>true, 'sources'=>[$file]], \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR);
+		if (@file_put_contents("$dir/$file", $text) !== strlen($text) || !@file_put_contents("$dir/module.json", "$manifest\n")) {
+			throw new \RuntimeException("Cannot write project in $dir");
+		}
+	}
+
+	/** Refuse an existing project even if the directory appears empty. */
+	private static function starter(string $path): void
+	{
+		if (!@mkdir($path)) throw new \RuntimeException("Cannot create $path. Choose a new directory in a writable parent.");
+		$name = basename($path);
+		if (!preg_match('/^[A-Za-z_][A-Za-z0-9_.-]*$/D', $name)) $name = 'app';
+		self::write($path, 'main.phs', 'echo "Hello, world!\\n";' . "\nreturn 0;\n", $name);
+		self::directory("$path/tests");
+		self::write("$path/tests", 'main.phs', 'if (10 + 20 !== 30) { return 1; }' . "\nreturn 0;\n", 'app_tests');
+		if (!@file_put_contents("$path/.gitignore", ".scpp/\nbuild/\nmodule.sources.json\n")) {
+			throw new \RuntimeException("Cannot write project ignore rules in $path");
+		}
+		echo "Created $path\n";
+	}
+
+	/** Remove only the compiler's private tree, without following nested symlinks. */
+	private static function discard(string $path): void
+	{
+		if (is_link($path) || !is_dir($path)) {
+			if (!@unlink($path)) throw new \RuntimeException("Cannot remove $path");
+			return;
+		}
+		foreach (new \FilesystemIterator($path) as $entry) self::discard($entry->getPathname());
+		if (!@rmdir($path)) throw new \RuntimeException("Cannot remove $path");
+	}
+
+	/** Keep foreign build products and unmanaged caches untouched. */
+	private static function clean(string $root): void
+	{
+		foreach (['debug', 'release'] as $profile) {
+			$work = "$root/.scpp/$profile/compiler";
+			if (is_link("$root/.scpp") || is_link(dirname($work)) || is_link($work) || is_link("$work/.scpp-owned") || !is_file("$work/.scpp-owned")) continue;
+			$path = "$root/build/$profile/" . basename($root);
+			if (!is_link("$root/build") && !is_link(dirname($path)) && is_link($path)) {
+				$target = "../../.scpp/$profile/compiler/native";
+				if (in_array(readlink($path), [$target, "$target/program"], true) && !@unlink($path)) {
+					throw new \RuntimeException("Cannot remove $path");
+				}
+			}
+			self::discard($work);
 		}
 	}
 
@@ -71,6 +185,7 @@ HELP;
 		return false;
 	}
 
+	/** Only implicit selection walks up to a containing module. */
 	private static function project(?string $path): string
 	{
 		$dir = realpath($path ?? '.');
@@ -90,6 +205,7 @@ HELP;
 		}
 	}
 
+	/** Bind the installed target, isolate profile state and expose the successful native generation. */
 	private static function compile(string $root, string $profile, bool $check): ?string
 	{
 		$flags = ['-std=c++23', '-stdlib=libc++', ...($profile === 'debug' ? ['-O0', '-g'] : ['-O2'])];
@@ -99,11 +215,10 @@ HELP;
 		self::directory("$root/.scpp");
 		self::directory($cache);
 		$work = "$cache/compiler";
-		if (!file_exists($work)) {
-			self::directory($work);
+		if (!file_exists($work) && !is_link($work) && @mkdir($work)) {
 			if (!@touch("$work/.scpp-owned")) throw new \RuntimeException("Cannot initialize $work");
 		}
-		if (is_link($work) || !is_file("$work/.scpp-owned")) throw new \RuntimeException("Foreign cache directory $work");
+		if (is_link($work) || is_link("$work/.scpp-owned") || !is_file("$work/.scpp-owned")) throw new \RuntimeException("Foreign cache directory $work");
 		$result = Program_Command::compile($root, $facts, "$work/generated", "$work/native", new program_options(false, []), $config, $check);
 		if ($check) return null;
 		$dir = "$root/build/$profile";
@@ -112,7 +227,7 @@ HELP;
 		$path = $dir . '/' . basename($root);
 		$target = "../../.scpp/$profile/compiler/native" . (isset($result['native']) ? '/program' : '');
 		if (is_link($path) && readlink($path) === $target) return $path;
-		if (!@symlink($target, $path)) throw new \RuntimeException("Cannot publish $path. Check for an existing file.");
+		if (!@symlink($target, $path) && !(is_link($path) && readlink($path) === $target)) throw new \RuntimeException("Cannot publish $path. Check for an existing file.");
 		return $path;
 	}
 }

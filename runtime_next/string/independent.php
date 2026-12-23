@@ -257,6 +257,9 @@ final class Independent_Operations
     {
         [$plan, $metadata] = sdk_runtime_plan(dirname(__DIR__, 2));
         $keys = ['func:string_byte_from_int'];
+        foreach ($plan['cli_helpers'] ?? [] as $helper) {
+            if (is_file("$dir/" . $helper['header'])) array_push($keys, ...$helper['keys']);
+        }
         if (is_file("$dir/scpp/mt_segment.hpp")) $keys[] = 'func:balanced_range';
         foreach ($plan['string_functions'] as $binding) {
             foreach ($binding['adapters'] ?? [] as $flavor => $entry) {

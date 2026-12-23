@@ -3146,7 +3146,8 @@ final class Preparation
 			if ($this->resolve_value_name($syntax, $initializing, $allow_callback || $destination instanceof owned_callable_type, $destination)) return;
 			$name = $syntax->name;
 			throw new diagnostic($syntax->source(), $syntax->byte_start(),
-				$syntax->constant_only ? 'Unknown constant: ' . $name : 'Unknown or not-yet-initialized local/global: ' . $name);
+				$syntax->constant_only ? 'Unknown constant: ' . $name : 'Unknown or not-yet-initialized local/global: ' . $name,
+				$syntax->byte_start(), $syntax->byte_end());
 		}
 		throw new \LogicException('Unhandled expression preparation');
 	}
