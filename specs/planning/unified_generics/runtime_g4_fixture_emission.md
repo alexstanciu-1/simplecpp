@@ -117,3 +117,31 @@ arguments, as in `hash_staging` with both `Held` and `Row`.
 Use the unmodified projects and their destruction traces for any future
 relocation change. A copy followed by destruction of the source can change
 observable behavior even if the remaining fields compare equal.
+
+### What a relocation proof has to cover
+
+The [hash contract](../../hash_slice.md#api-and-states) already distinguishes
+the end of an entry's lifetime from cleanup of its temporary storage. Removing
+a live entry runs its authored destructor. Replacing an occupied value
+assigns into that entry. Discarding an internal snapshot releases its managed
+fields without a second observable destructor call.
+
+The existing [record table lowering](../../../compiler/05_backend/lowering/hashes.php)
+keeps authored subobject drops in destruction order alongside the managed
+field paths. The shared [buffer range contract](../../buffer_storage.md)
+leaves the moved-from source live. Both
+[`buffer_rehome`](../../../compiler/05_backend/native/compact_buffer.hpp)
+and [generic field publication](../../../compiler/05_backend/native/generic_storage.hpp)
+then release that source. Simply admitting the record would leave open
+whether that release represents a logical lifetime ending. Simply skipping
+it can leak managed members.
+
+For the next audit trace the existing evidence for those two effects through
+growth, occupied replacement, shift-left removal, failed staging and final
+release. Start with [hash_staging](../../../compiler/tests/fixtures/lowered_ir/hash_staging/main.phs)
+for separate entry and owner effects and
+[record_vectors](../../../compiler/tests/fixtures/lowered_ir/record_vectors/main.phs)
+for nested copies. The [existing oracle](../../../compiler/tests/lowered_ir_collections.py)
+checks exact destructor traces on success and exception paths. Then repeat
+with a nullable payload, including transitions to and from absence. No
+change to descriptor layout or Element admission has been approved here.
