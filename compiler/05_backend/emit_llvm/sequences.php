@@ -349,6 +349,31 @@ trait Llvm_Sequences
 		return in_array($type, lowered_layout::DIRECT_WORDS, true) ? 'i' . substr($type, 1) : "%$type";
 	}
 
+	/** Use the same retained layout for authored construction and generated field initialization. */
+	private function initialize_sequence_field(string $type, string $slot, string $temporary): string
+	{
+		if ($this->uses_native_sequence_policy($type)) return $this->initialize_stored_sequence($type, $slot);
+		$kind = self::sequence_runtime_kind($type);
+		$prefix = '';
+		$descriptor = $kind === 'record' ? $this->record_elements($type, 'null')
+			: $this->retained_descriptor($type, $kind, $temporary, $prefix);
+		$this->scalar_helpers['void @scpp_seq_init'] = "declare void @scpp_seq_init(ptr, ptr)\n";
+		$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
+		return $prefix . "  call void @scpp_seq_init(ptr $slot, ptr $descriptor)\n";
+	}
+
+	/** Reuse published range constants directly when available. */
+	private function retained_descriptor(string $type, string $kind, string $temporary, string &$prefix): string
+	{
+		if (isset(type_registry::BOXED_STORAGE[$type])) {
+			$this->buffer_provider($type);
+			return "@g_buffer_$type";
+		}
+		$this->scalar_helpers["layout_$kind"] = "declare ptr @scpp_seq_{$kind}_layout() nounwind\n";
+		$prefix = "  $temporary = call ptr @scpp_seq_{$kind}_layout()\n";
+		return $temporary;
+	}
+
 	/** Select the same element lifetime for a local vector and an embedded vector. */
 	private static function sequence_runtime_kind(string $type): string
 	{
@@ -719,13 +744,8 @@ IR;
 		switch ($s->action) {
 			case sequence_action::initialize:
 				$layout = "@elements_$type";
-				if (isset(type_registry::BOXED_STORAGE[$type])) {
-					$this->buffer_provider($type);
-					$layout = "@g_buffer_$type";
-				} elseif ($kind !== 'record') {
-					$layout = '%' . $flow->name('layout');
-					$this->scalar_helpers["layout_$kind"] = "declare ptr @scpp_seq_{$kind}_layout() nounwind\n";
-					$prefix = "  $layout = call ptr @scpp_seq_{$kind}_layout()\n";
+				if ($kind !== 'record') {
+					$layout = $this->retained_descriptor($type, $kind, '%' . $flow->name('layout'), $prefix);
 				} else {
 					$destroy = 'null';
 					if ($s->drop !== null) {

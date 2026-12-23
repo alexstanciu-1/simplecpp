@@ -109,8 +109,9 @@ def main():
     cases = {name: (TESTS / (name + '.phs')).read_text() for name in GROUPS}
     for target in TARGETS:
         case = 'boxed_elements'
-        programs = {case: cases[case], 'mixed': DIRECT, 'dynamic': DIRECT.replace('mixed', 'dynamic')}
+        programs = {case: cases[case], 'buffer': cases['boxed_elements_buffer'], 'mixed': DIRECT, 'dynamic': DIRECT.replace('mixed', 'dynamic')}
         label, rows = census(work, programs, 'production', target, None)
+        assert rows['buffer'] == ['run', 0, b'buffers'.hex(), ''], rows
         assert rows['mixed'] == ['run', 0, '3137', ''], rows
         assert rows['dynamic'] == ['run', 0, '3737', ''], rows
         assert rows[case] == ['run', 0, GROUPS[case].encode().hex(), ''], (label, rows)

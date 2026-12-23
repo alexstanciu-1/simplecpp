@@ -473,18 +473,7 @@ final class Scalar_Llvm
 							$text .= $this->empty_owner($compact, "%f$i");
 							continue;
 						}
-						if ($this->uses_native_sequence_policy($element)) {
-							$text .= $this->initialize_stored_sequence($element, "%f$i");
-							continue;
-						}
-						if (($kind = self::sequence_runtime_kind($element)) !== 'record') {
-							$this->scalar_helpers["layout_$kind"] = "declare ptr @scpp_seq_{$kind}_layout() nounwind\n";
-							$descriptor = "%layout$i";
-							$text .= "  $descriptor = call ptr @scpp_seq_{$kind}_layout()\n";
-						} else $descriptor = $this->record_elements($element, 'null');
-						$this->scalar_helpers['void @scpp_seq_init'] = "declare void @scpp_seq_init(ptr, ptr)\n";
-						$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
-						$text .= "  call void @scpp_seq_init(ptr %f$i, ptr $descriptor)\n";
+						$text .= $this->initialize_sequence_field($element, "%f$i", "%layout$i");
 						continue;
 					}
 					if (in_array($type, lowered_layout::BOX_MEMBERS, true)) {

@@ -929,20 +929,7 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				if ($step->element !== null) {
-					if ($this->uses_native_sequence_policy($step->element)) {
-						$text .= $this->initialize_stored_sequence($step->element, "%{$step->slot->name}");
-						continue;
-					}
-					$element_kind = self::sequence_runtime_kind($step->element);
-					if ($element_kind === 'record') $descriptor = $this->record_elements($step->element, 'null');
-					else {
-						$descriptor = '%' . $flow->name('layout');
-						$this->scalar_helpers["layout_$element_kind"] = "declare ptr @scpp_seq_{$element_kind}_layout() nounwind\n";
-						$text .= "  $descriptor = call ptr @scpp_seq_{$element_kind}_layout()\n";
-					}
-					$this->scalar_helpers['void @scpp_seq_init'] = "declare void @scpp_seq_init(ptr, ptr)\n";
-					$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
-					$text .= "  call void @scpp_seq_init(ptr %{$step->slot->name}, ptr $descriptor)\n";
+					$text .= $this->initialize_sequence_field($step->element, "%{$step->slot->name}", '%' . $flow->name('layout'));
 					continue;
 				}
 				if (in_array($kind, lowered_layout::BOX_MEMBERS, true)) {
