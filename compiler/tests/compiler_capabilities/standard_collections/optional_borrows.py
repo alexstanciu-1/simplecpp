@@ -46,7 +46,7 @@ if ($items[0]!=="replacement before exception") return 7;
 echo "ok";
 '''
 DENIED = [
-    ('struct R {public int $x;} function clear(?R &$v):void {$v=null;}', 'Nullable records require a by-value parameter'),
+    ('struct R {public int $x;} function clear(?R &$v):void {$v=null;}', 'Nullable records require a synchronous by-value parameter'),
     ('function clear(const ?vector<int> &$v):void {$v=null;}', 'Cannot write through read-only'),
     ('function clear(?vector<int> &$v):void {$v=null;} $v vector<int>=[1];clear($v);', 'exact storage type nullable<vector<.+>>, received vector<'),
     ('function clear(?vector<int> &$v):void {$v=null;} clear(null);', 'requires stable'),

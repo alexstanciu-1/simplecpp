@@ -393,7 +393,10 @@ final class Function_Preparation
 					// Only a published nullable collection may retain its existing whole-slot borrow.
 					// No projection of a nullable payload is itself a reference.
 					$published = Type_Resolution::published_collection($parameter_type->payload_type);
-					if (!$published || !Type_Resolution::nullable_value($published) || !$declaration->supports_scoped_borrow()
+					if (!$published || !Type_Resolution::nullable_value($published)) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a synchronous by-value parameter');
+					}
+					if (!$declaration->supports_scoped_borrow()
 						|| $parameter->default_value !== null || $parameter->type_reference instanceof ast_variadic_type_reference) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a by-value parameter');
 					}
