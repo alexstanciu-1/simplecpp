@@ -434,6 +434,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					continue;
 				}
 				if (!$type?->supports_default_static_property()) throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type');
+				if ($type instanceof self) $type->prepare_layout($symbols, $active, $work, $failed);
 				if ($collection) Preparation::field_collection($initializer, $type, $this, $symbols, $this->dependencies);
 				$property->settle_type($type);
 			} catch (diagnostic|diagnostic_group $error) {
@@ -1033,6 +1034,11 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		if ($this->application?->origin->standard_family !== null)
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported condition type: ' . $this->diagnostic_name());
+	}
+
+	public function supports_default_static_property(): bool
+	{
+		return Type_Resolution::published_collection($this)?->supports_default_static_property() ?? false;
 	}
 
 	/** Check ownership of every base and embedded field before publishing its task binding. */

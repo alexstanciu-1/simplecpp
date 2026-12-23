@@ -52,6 +52,7 @@ trait Scalar_Expressions
 		if ($argument instanceof ast_name_expression && ($global = $argument->declaration()) instanceof ast_global_declaration) {
 			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
 			$name = 'g_' . Lowered_Declarations::symbol($global->name());
+			if ($global->type_def() instanceof record_type_definition) $this->declarations->layout($global->type_def(), $this->function);
 			$place = $this->function->globals[$name] ??= new scalar_place($name, Lowered_Declarations::storage($global, $this->declarations)->type, global: true);
 			if (lowered_layout::carrier_layout_name($place->type)) $this->carrier_layout($place->type);
 			return $place;

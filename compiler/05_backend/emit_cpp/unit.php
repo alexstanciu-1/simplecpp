@@ -193,6 +193,7 @@ final class Scalar_Cpp
 	public function storage(lowered_global $global): void
 	{
 		$this->storage[$global->name] = $global;
+		$this->layouts += $global->layouts;
 		if (lowered_layout::carrier_layout_name($global->type)) $this->layouts[$global->type] ??= lowered_layout::scalar_carrier($global->type);
 		if ($global->type === 'dynamic') $this->box_types['dynamic'] = true;
 		if ($global->type === 'string') $this->uses_repeat = true;
@@ -434,6 +435,10 @@ final class Scalar_Cpp
 			};
 			if ($global->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
 			$text .= self::result_type($global->type) . " $global->name = $value;\n";
+			if ($global->initializer !== null) {
+				$text .= self::signature($global->initializer) . ";\n";
+				$text .= "[[maybe_unused]] static const bool init_$global->name = (fn_{$global->initializer->name}(), true);\n";
+			}
 			if ($global->type === 'shared') $text .= "scpp_ir::scope_drop guard_$global->name{{$global->name}, scpp_ir::drop_shared};\n";
 		}
 		return $text;

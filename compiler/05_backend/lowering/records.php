@@ -206,6 +206,19 @@ trait Lowered_Records
 		if ($call) $this->populate_record($place, $call);
 	}
 
+	/** Static literals use the same prepared operations as instance defaults. */
+	public function initialize_static(lowered_global $global, ast_data_construction $construction): scalar_function
+	{
+		$this->function = new scalar_function($global->initializer);
+		$this->declarations->use_layout($global->type, $this->function);
+		$place = $this->function->globals[$global->name] = new scalar_place($global->name, $global->type, global: true);
+		$this->begin_flow();
+		$this->populate_record($place, $construction);
+		$this->function->return_kind = scalar_return::absent;
+		(new Cleanup_Planner())->finish($this->function);
+		return $this->function;
+	}
+
 	/** Preserve the normal projected call ABI while the guarded receiver is still private. */
 	private function populate_record(scalar_place $place, ast_data_construction $construction): void
 	{

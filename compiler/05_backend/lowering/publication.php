@@ -81,6 +81,8 @@ final class Lowering_Publication
 	public array $units = [];
 	/** @var array<string,array<string,ast_function_declaration>> */
 	private array $pending = [];
+	/** @var array<string,array<string,ast_data_construction>> */
+	private array $initializers = [];
 	/** @var array<string,ast_function_declaration> Owner declarations for shared statement lowering. */
 	private array $shared = [];
 	/** @var array<int,int> Prepared file body identity to invocation-local marker. */
@@ -217,8 +219,11 @@ final class Lowering_Publication
 						$symbol = new structured_record_symbol($layout, $required);
 					}
 					$unit->symbols[$decl->symbol_key()] = $symbol;
-				} elseif ($decl instanceof ast_global_declaration) $unit->symbols[$decl->symbol_key()] = Lowered_Declarations::storage($decl, $this->layouts);
-				elseif ($decl instanceof ast_member_table_constant) {
+				} elseif ($decl instanceof ast_global_declaration) {
+					$key = $decl->symbol_key();
+					$global = $unit->symbols[$key] = Lowered_Declarations::storage($decl, $this->layouts);
+					if ($global->initializer !== null) $this->initializers[$path][$key] = $decl->initializer->record_call;
+				} elseif ($decl instanceof ast_member_table_constant) {
 					$key = $decl->symbol_key();
 					$unit->symbols[$key] = $this->layouts->constant_tables[$key] = lowered_constant_table::from($decl);
 				} elseif ($decl instanceof ast_constant_declaration) {
@@ -337,6 +342,13 @@ final class Lowering_Publication
 			}
 		}
 		foreach ($units as $path => $_unit) {
+			foreach ($this->initializers[$path] ?? [] as $key => $construction) {
+				$global = $_unit->symbols[$key];
+				$helper = new structured_function_symbol($global->initializer);
+				$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts))->initialize_static($global, $construction);
+				$_unit->collect_shared($helper->body);
+				$_unit->symbols[$global->initializer->name] = $helper;
+			}
 			$functions = $this->pending[$path] ?? [];
 			foreach ($functions as $key => $_) $_unit->collect_shared($this->lower($path, $key));
 			foreach ($_unit->descriptors as $descriptor) {

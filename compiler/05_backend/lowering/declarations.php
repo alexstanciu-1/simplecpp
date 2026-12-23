@@ -335,10 +335,13 @@ final readonly class lowered_method_binding implements lowered_operation
 }
 
 /** An initialized definition in exactly one unit. Other units can import its address. */
-final readonly class lowered_global
+final class lowered_global
 {
-	/** @param list<int> $words */
-	public function __construct(public string $name, public int|string|null $initial, public string $type = 'i64', public array $words = [])
+	/** @param list<int> $words
+	 * @param array<string,lowered_layout> $layouts */
+	public function __construct(public private(set) string $name, public private(set) int|string|null $initial,
+		public private(set) string $type = 'i64', public private(set) array $words = [],
+		public private(set) array $layouts = [], public private(set) ?scalar_signature $initializer = null)
 	{
 	}
 
@@ -1268,6 +1271,17 @@ final class Lowered_Declarations
 				$initial = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (is_bool($value) ? (int)$value : $value);
 			}
 			return new lowered_global('g_' . self::symbol($global->name()), $initial, $layout);
+		}
+		if ($global->parent instanceof ast_record_declaration && $type instanceof record_type_definition
+			&& $type->application?->origin->standard_family !== null) {
+			$layouts->require_generic_layout($type);
+			$name = 'g_' . self::symbol($global->name());
+			$kind = 'r_' . self::symbol($type->name);
+			$layout = $layouts->layouts[$kind];
+			// A zero-initialized owner is fresh only for compact, descriptor-free buffers.
+			foreach ($layout->fields as $field => $_) if ($layout->buffer_slot($field) === null) Scalar_Lowering::unsupported($global);
+			$initialize = $global->initializer?->record_call?->initializers ? new scalar_signature('Q_initialize_' . $name, [], null, true) : null;
+			return new lowered_global($name, null, $kind, layouts: $layouts->required_layouts[$kind], initializer: $initialize);
 		}
 		if ($global->parent instanceof ast_record_declaration && $type === type_vector_int64::instance()
 			&& ($global->initializer === null || $global->initializer instanceof ast_collection_expression)) {

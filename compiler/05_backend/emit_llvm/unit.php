@@ -311,6 +311,8 @@ final class Scalar_Llvm
 	public function storage(lowered_global $global): void
 	{
 		$this->storage[$global->name] = $global;
+		$this->layouts += $global->layouts;
+		if ($global->layouts) $this->owned_layouts[$global->type] = $global->layouts[$global->type];
 		if (lowered_layout::carrier_layout_name($global->type)) $this->layouts[$global->type] ??= lowered_layout::scalar_carrier($global->type);
 	}
 
@@ -563,14 +565,18 @@ final class Scalar_Llvm
 				'string' => self::TEXT_STORAGE,
 				'vector' => '[4 x i64]',
 				'shared', 'nullable_string' => 'ptr',
-				default => lowered_layout::carrier_layout_name($place->type) ? '%' . $place->type
+				default => isset($this->layouts[$place->type]) ? '%' . $place->type
 					: (in_array($place->type, [...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS], true) ? 'ptr' : 'i64'),
 			};
 			$text .= "@$place->name = external global $type\n";
 		}
 		$constructors = $destructors = [];
 		foreach ($this->storage as $global) {
-			if (lowered_layout::carrier_layout_name($global->type)) {
+			if ($global->layouts) {
+				$text .= "@$global->name = global %$global->type zeroinitializer, align 8\n";
+				if ($global->initializer !== null) $constructors[] = "call void @fn_{$global->initializer->name}()";
+				$destructors[] = "call void @destroy_$global->type(ptr @$global->name)";
+			} elseif (lowered_layout::carrier_layout_name($global->type)) {
 				$layout = $this->layouts[$global->type];
 				$state = self::layout_member_type($layout, $layout->fields['present']);
 				$payload = self::layout_member_type($layout, $layout->fields['payload']);
