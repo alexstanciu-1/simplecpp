@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 define('SCPP_RUNTIME_PRIMITIVES', true);
+if (getenv('SPARSE_POLICIES') === '1') define('SCPP_PROVIDER_LOOPS', true);
 define('SCPP_SPARSE_STUDY', true);
 define('SCPP_BENCHMARK_CONTEXT', true);
 require_once dirname(__DIR__, 2) . '/compiler/boot.php';
@@ -11,7 +12,7 @@ require_once dirname(__DIR__, 2) . '/compiler/host/sdk.php';
 require_once dirname(__DIR__, 2) . '/runtime_next/string/publish.php';
 require_once "$root/compiler/host/native_build.php";
 [, $output, $mode] = $argv;
-$source = __DIR__;
+$source = getenv('SPARSE_SCAN') === '1' ? __DIR__ . '/scan' : __DIR__;
 Generic_Policy::select_compact(true);
 check(in_array($mode, ['cpp','llvm'], true) && Generic_Policy::compact_buffers(), 'build');
 if (!is_dir($output)) mkdir($output, 0777, true);

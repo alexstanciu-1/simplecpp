@@ -3,6 +3,52 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One bounded provider guard for a shared loop. The fallback keeps its ordinary ABI. */
+final class lowered_provider_loop
+{
+	/** Count nested operations too. This is a conservative study budget, not machine bytes. */
+	private const MAX_STEPS = 160;
+
+	/** @param list<object> $steps */
+	private static function fits(array $steps, int &$remaining, bool &$loop): bool
+	{
+		foreach ($steps as $step) {
+			if (--$remaining < 0) return false;
+			if ($step instanceof structured_region) {
+				$loop = $loop || in_array($step->role, ['while', 'do_while', 'while_else', 'for'], true);
+				if (!self::fits($step->steps, $remaining, $loop)) return false;
+			} elseif ($step instanceof structured_for || $step instanceof structured_if) {
+				if ($step instanceof structured_for) $loop = true;
+				elseif (!self::fits([$step->test], $remaining, $loop)) return false;
+				if (!self::fits($step->body, $remaining, $loop)) return false;
+			} elseif ($step instanceof structured_logical) {
+				if (!self::fits($step->left, $remaining, $loop) || !self::fits($step->right, $remaining, $loop)) return false;
+			}
+		}
+		return true;
+	}
+
+	/** @return array<string,string> Projected operand to physical provider symbol. */
+	public static function bindings(shared_generic_plan $plan, scalar_function $body): array
+	{
+		if (!defined('SCPP_PROVIDER_LOOPS') || !defined('SCPP_RUNTIME_PRIMITIVES') || $body->signature->async) return [];
+		$equal = $hash = [];
+		foreach ($plan->projections() as $name => [$slot, $kind]) {
+			if ($kind === generic_projection::equality) $equal[$name] = $slot;
+			if ($kind === generic_projection::hashing) $hash[$slot] = $name;
+		}
+		if (count($equal) !== 1) return [];
+		$remaining = self::MAX_STEPS;
+		$loop = false;
+		if (!self::fits($body->instructions, $remaining, $loop) || !$loop) return [];
+		$key = array_key_first($equal);
+		$bindings = [$key => 'g_key_equal_word'];
+		$paired = $hash[$equal[$key]] ?? null;
+		if ($paired !== null) $bindings[$paired] = 'g_key_hash_word';
+		return $bindings;
+	}
+}
+
 /** Shared physical contract for both targets. */
 final class lowered_element_layout extends lowered_slot_layout
 {

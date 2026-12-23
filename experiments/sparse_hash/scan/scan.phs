@@ -1,0 +1,13 @@
+export data struct Samples<K> where K:HashKey {
+    private buffer<K> $items;
+
+    public function first(K $key):int {
+        $size = $this->items->initialized_count();
+        $i = 0;
+        while ($i < $size) {
+            if (__scpp_key_equal($this->items->read_initialized($i),$key)) {return $i + 1;}
+            $i = $i + 1;
+        }
+        return 0;
+    }
+}

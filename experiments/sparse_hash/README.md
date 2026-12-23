@@ -116,3 +116,31 @@ The experimental C++ binding obtains the hash and equality fields from exported 
 At 4,096 integer pairs LLVM splitpair took 4.82 ns per hit versus 6.61 base, 4.77 typed and 4.34 Abseil. At 7,168 it took 5.30 versus 7.16, 5.24 and 4.91. The repeat gave 4.79 and 5.34. Timings for integer keys with nested values also improved. In the general run at 4,096 string keys with integer values LLVM splitpair took 34.87/17.41 ns hit/miss versus 34.20/16.85 base. The fallback is not free.
 
 Both split modes passed 40,000 randomized operations per backend per mode plus forced collisions, invalid accesses and tombstones with ASan and C++ UBSan, linking the dispatch binding, generated provider and checked helpers with LTO. This is a feasibility study. A general compiler policy needs code-size limits and a way to bypass redundant entry checks when the caller can already select the correct shared physical entry.
+
+## Compiler-selected physical providers
+
+[CPU 14](policy.csv) and [CPU 15 repeat](policy_repeat.csv) each include 15,128 verified timings on dev002. The isolated publisher opts in with SPARSE_POLICIES=1. The ordinary PHP lowering policy examines structured loops and existing physical projections. The prototype admits synchronous bodies with one equality projection and up to 160 counted steps including nested regions. It tests the identity of word equality, plus word hashing if requested for the same binder. Other binders and every remaining provider stay dynamic. This heuristic checks for a loop and a projected equality provider anywhere in the function. It does not yet prove the comparison is hot or even inside the loop.
+
+Both emitters render the ordinary lowered body once as a private function. The original entry checks provider identities, requests call-site inlining for the matching call and keeps the general call out of line. The final variant passes the original arguments unchanged through both branches. The optimizer uses the guard facts. There is no handwritten dispatch wrapper in either policy arm. The earlier wrapper only supplies a comparison. The compiler still knows two physical marker symbols. Other equality contracts, including same-width custom policies, stay on the fallback. No language permissions or public signatures change.
+
+### Reproduce
+
+Build the preceding read, candidate and dispatch controls with the optimization disabled in build/read1. Use distinct output directories when changing the study switch, which is not an incremental cache option.
+
+```sh
+s=experiments/sparse_hash
+export REF=build/read1 OUT=build/policy3
+SPARSE_POLICIES=1 bash "$s/build.sh"
+bash "$s/policy.sh"
+```
+
+Run policy.py in the policy output directory with taskset on each pinned CPU in turn. It needs the *-bench, *-general, *-control and scan-* executables. Each arm has one warmup and 31 measured repetitions with shuffled order. The scan argument is a repetition multiplier. Scan reports ns per inspected element when finding the last of 256 words or 32 strings. Candidate and general retain the previous study's separate workload definitions. Compare only within each cohort. Base is the unguarded provider with callback equality. E and general control use visible physical word equality inside the helper. Policy and general use that same helper and compiler selection. Opaque pairs keep the helper in a separate native object. All concrete callers stay outside LTO.
+
+### Findings
+
+- Both hash builds still export eight methods with unchanged interface bindings. Position and probe each get one additional physical path. Integer keys with plain and nested values share the same position symbol and loop. LLVM position has 369 bytes of guarded code and 516 bytes of fallback. GNU size reports 1,072 more text bytes across both methods on each backend compared with base. The fast path retains the bounds and live checks without a normal-path call or SIMD stack spill.
+- LLVM integer hits at 4,096 entries measured 6.468 ns base, 6.159 inside-helper equality, 4.694 handwritten dispatch, 4.635 compiler policy and 4.698 typed C++. The repeat measured 4.650 for the compiler policy. Without visibility the corresponding opaque pair measured 6.962 and 6.968. Provider-only LTO currently exposes sparse candidate access and equality.
+- A separate linear search over buffer<K> uses equality alone. Without LTO, LLVM word scanning improved from 2.468 to 2.245 ns per element. C++ was essentially unchanged. Candidate copy and drop callbacks remain. The same export passed custom parity equality, a distinct ordinary callback and string comparisons.
+- String-key integer-value misses regressed from 16.671 to 20.771 ns on LLVM, reproduced on the second CPU. An earlier flattened argument experiment also regressed. The exact cause is unresolved. The fallback tail jump still follows register saves and restores. Leave disabled until the trade-off, ordinary helper visibility, cache keys and profitability are addressed.
+
+Both providers passed randomized, collision, rollback and invalid-slot checks including sanitizer runs with the bitmap implementation. The scan fixtures passed with sanitizer instrumentation too. LLVM IR was verified and C++ used ASan and UBSan. Prebuilt archives remain uninstrumented. With the switch off, both generated hash sources matched their pre-experiment references byte for byte.

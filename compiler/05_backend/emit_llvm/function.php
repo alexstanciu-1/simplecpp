@@ -399,7 +399,8 @@ trait Scalar_Llvm_Function
 				$id = $flow->name('same');
 				$op = "%$step->provider(";
 				if (defined('SCPP_RUNTIME_PRIMITIVES')) {
-					$this->scalar_helpers['study_equal'] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\ndefine internal i64 @runtime.equal(ptr %fn, ptr %a, ptr %b) alwaysinline {
+					$this->scalar_helpers['word_equal_decl'] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
+					$this->scalar_helpers['study_equal'] = "define internal i64 @runtime.equal(ptr %fn, ptr %a, ptr %b) alwaysinline {
   %word = icmp eq ptr %fn, @g_key_equal_word
   br i1 %word, label %bits, label %callback
 bits:

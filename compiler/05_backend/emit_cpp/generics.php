@@ -318,10 +318,24 @@ final class Cpp_Generics
 			if ($force) $prefix .= '__attribute__((always_inline)) ';
 			$header = $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ") {\n";
 			$header .= $context;
+			$bindings = $foreign ? [] : lowered_provider_loop::bindings($plan, $unit->operations[$plan->name]);
+			$dispatch = '';
+			if ($bindings) {
+				$id = 'body_' . Lowered_Declarations::symbol($plan->link_name);
+				$args = $context ? ['ctx'] : array_keys($plan->projections());
+				foreach ($plan->inputs as $i => $slot) $args[] = $slot < 0 ? "raw$i" : "p$i";
+				$args[] = 'out';
+				$guards = [];
+				foreach ($bindings as $field => $symbol) $guards[] = "$field == &$symbol";
+				$dispatch = $header . '    if (' . implode(' && ', $guards) . ") {\n"
+					. "        [[clang::always_inline]] $id(" . implode(', ', $args) . ");\n"
+					. "    } else {\n        [[clang::noinline]] $id(" . implode(', ', $args) . ");\n    }\n}\n";
+				$header = "static void $id(" . implode(', ', $params) . ") {\n" . $context;
+			}
 			foreach ($plan->inputs as $i => $slot) {
 				if ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
 			}
-			$text .= $definition($unit->operations[$plan->name], $header) . ($foreign ? "}\n" : '');
+			$text .= $definition($unit->operations[$plan->name], $header) . $dispatch . ($foreign ? "}\n" : '');
 		}
 		return $text;
 	}

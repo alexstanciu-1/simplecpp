@@ -315,6 +315,8 @@ final class Scalar_Llvm
 				foreach (array_keys($plan->projections()) as $i => $key)
 					$entry .= "  %$key.addr.ctx = getelementptr ptr, ptr %ctx, i64 $i\n  %$key = load ptr, ptr %$key.addr.ctx, align 8\n";
 			}
+			$context = $entry;
+			$entry = '';
 			foreach ($plan->inputs as $i => $slot) {
 				$params[] = $slot < 0 ? "ptr %raw$i" : "ptr %p$i";
 				if ($slot < 0) $entry .= "  %p$i = alloca i64\n  %fixed$i = load i64, ptr %raw$i\n  store i64 %fixed$i, ptr %p$i\n";
@@ -322,7 +324,26 @@ final class Scalar_Llvm
 			$params[] = 'ptr %out';
 			$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ')' . $force;
 			unset($external[$plan->link_name]);
-			$this->definitions .= $this->definition($unit->operations[$name], $header, $entry);
+			$bindings = $prefix === '' ? lowered_provider_loop::bindings($plan, $unit->operations[$name]) : [];
+			if (!$bindings) {
+				$this->definitions .= $this->definition($unit->operations[$name], $header, $context . $entry);
+				continue;
+			}
+			$this->scalar_helpers['word_equal_decl'] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
+			$id = 'body_' . Lowered_Declarations::symbol($plan->link_name);
+			$dispatch = "$header {\n" . $context;
+			$guard = null;
+			foreach ($bindings as $field => $symbol) {
+				if ($symbol === 'g_key_hash_word') $this->study_helper('hash');
+				$dispatch .= "  %is.$field = icmp eq ptr %$field, @$symbol\n";
+				if ($guard !== null) $dispatch .= "  %both = and i1 $guard, %is.$field\n";
+				$guard = $guard === null ? "%is.$field" : '%both';
+			}
+			$this->definitions .= $dispatch . "  br i1 $guard, label %direct, label %general\ndirect:\n"
+				. "  call void @$id(" . implode(', ', $params) . ") alwaysinline\n  ret void\ngeneral:\n"
+				. "  call void @$id(" . implode(', ', $params) . ") noinline\n  ret void\n}\n";
+			$body = "define internal void @$id(" . implode(', ', $params) . ')' . $force;
+			$this->definitions .= $this->definition($unit->operations[$name], $body, $context . $entry);
 		}
 		foreach ($external as $name => [$descriptors, $inputs]) {
 			$this->definitions .= 'declare void @scpp_g_' . Lowered_Declarations::symbol($name) . '('
