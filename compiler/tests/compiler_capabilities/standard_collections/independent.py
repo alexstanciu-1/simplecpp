@@ -5,6 +5,7 @@ instrumentation is a separate test pass outside the traced application build.
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -41,6 +42,40 @@ def pinned(root):
     return root.resolve() / (root / 'current').read_text().strip()
 
 
+def retained(client):
+    """Compare every successful retained layout with fresh IR and a fresh executable."""
+    out = client.base / 'retained'
+    out.mkdir()
+    cmd = ['php', ROOT / 'compiler/tests/retention/llvm_installed.php', client.app, out, client.config]
+    with subprocess.Popen(cmd, cwd=client.consumer, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True) as host:
+        try:
+            for index, fields in enumerate(('int $id; public string $text;', 'string $text; public int $id;',
+                                            'int $id;', 'int $id; public string $text;')):
+                source = ('data struct Row { public ' + fields + ' } '
+                          '''$row Row=json_decode_as<Row>('{"text":"x","id":9}');echo $row->text,$row->id;''')
+                bad = index == 2
+                fresh = client.build('edit' + str(index), source, modules=('json',), error='text' if bad else None)
+                host.stdin.write('edit\n')
+                host.stdin.flush()
+                result = json.loads(host.stdout.readline())
+                if bad:
+                    assert 'text' in result['error'], result
+                    continue
+                assert 'error' not in result, result
+                execute(out / 'bin/program', 'x9')
+                execute(fresh[0] / 'bin/program', 'x9')
+                def ir(folder):
+                    return {p.name: p.read_bytes() for p in (folder / 'gen').glob('*.ll')}
+                assert ir(out) == ir(fresh[0])
+            host.stdin.write('noop\n')
+            host.stdin.flush()
+            native = json.loads(host.stdout.readline())['native']
+            assert not native['compiled'] and not native['linked']
+        finally:
+            host.stdin.close()
+
+
 def check(work, trial, mode):
     consumer = trial / 'client'
     shutil.copytree(ROOT / 'compiler', consumer / 'compiler',
@@ -49,7 +84,8 @@ def check(work, trial, mode):
     (consumer / 'app').mkdir()
     sdk = pinned(work / ('sdk-' + mode))
     client = Independent(trial, consumer, sdk)
-    san = pinned(work / 'san' / sdk.parent.name) if '--sanitize' in sys.argv else None
+    retained(client)
+    san = pinned(work / 'san' / ('sdk-' + mode)) if '--sanitize' in sys.argv else None
     for name, trace in (authored_lifetime.SHARED | authored_lifetime.INSTALLED).items():
         source = (TESTS / (name + '.phs')).read_text()
         out, _, paths = client.check(name, source, trace)
@@ -62,6 +98,10 @@ def check(work, trial, mode):
     execute(out / 'bin/program', '')
     if san:
         assert observe(client.instrument(out, paths, san), host_exception=True) == (0, b'', b'')
+    for case, output in [('boxed_policies', 'Array|Object|yes'), ('boxed_writer', 'Array|Object|4')]:
+        out, _, paths = client.check(case, (TESTS / (case + '.phs')).read_text(), output)
+        if san:
+            client.sanitize(out, paths, san, output)
     structural_writer.exercise(client)
     client.check('enum', (TESTS / 'enum_cases.phs').read_text(), 'ok')
     library_clients.check(client, ('llvm',))

@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -82,6 +83,26 @@ define i32 @main() {
     publish()
     toolchain.write_text(json.dumps({**config, 'flags': [*config['flags'], '-x', 'c++']}))
     host(error='Unsupported LLVM compile option')
+    toolchain.write_text(json.dumps(config))
+    # A previous executable and clean receipt cannot excuse a missing or stale SDK.
+    published = config['sdk']
+    root = work / 'sdk'
+    package = root / published['sha256']
+    shutil.copytree(Path(published['root']) / package.name, package)
+    selected = dict(root=str(root), sha256=package.name)
+    toolchain.write_text(json.dumps({**config, 'sdk': selected}))
+    archive_file = package / 'independent.a'
+    archive_file.rename(package / 'missing')
+    host(error='Incompatible string SDK artifact independent.a')
+    (package / 'missing').rename(archive_file)
+    api = json.loads((package / 'interface.json').read_text())
+    del api['independent']['scpp_resolve_source_path']
+    stale = json.dumps(api).encode()
+    digest = hashlib.sha256(stale).hexdigest()
+    package.rename(root / digest)
+    (root / digest / 'interface.json').write_bytes(stale)
+    toolchain.write_text(json.dumps({**config, 'sdk': dict(root=str(root), sha256=digest)}))
+    host(error='Incomplete independent LLVM SDK profile')
     toolchain.write_text(json.dumps(config))
     archive = work / 'archive'
     archive.mkdir()

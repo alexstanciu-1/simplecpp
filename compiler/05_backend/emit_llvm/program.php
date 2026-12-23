@@ -12,6 +12,7 @@ require_once __DIR__ . '/bundle.php';
 final class llvm_source_output
 {
 	public private(set) string $text;
+	public private(set) bool $source_path;
 	/** @var list<string> Direct native calls, independent of the installed SDK policy. */
 	public private(set) array $helper_calls;
 	/** @var array<string,true> */
@@ -22,13 +23,23 @@ final class llvm_source_output
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
 	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
 	 */
-	public function __construct(structured_unit $unit, array $optimization = [], array $fixed = [])
+	public function __construct(structured_unit $unit, array $optimization = [], array $fixed = [], bool $independent = false)
 	{
-		$emitter = new Scalar_Llvm(true, fixed: $fixed);
+		$emitter = new Scalar_Llvm(true, fixed: $fixed, independent: $independent);
 		$emitter->unit($unit);
 		$this->text = $emitter->finish($optimization);
 		$this->provider_calls = $emitter->provider_calls;
 		$this->helper_calls = array_keys(array_filter($emitter->owner_uses));
+		$this->source_path = $emitter->source_path;
+		if ($independent && $emitter->runtime_calls) {
+			$missing = [];
+			foreach ($emitter->runtime_calls as $symbol => $binding) {
+				$missing[] = $binding instanceof lowered_runtime_call
+					? $binding->operation . '(' . implode(', ', array_column($binding->arguments, 'kind')) . ')'
+					: $symbol;
+			}
+			throw new \RuntimeException('Unpublished LLVM operations: ' . implode(', ', array_unique($missing)));
+		}
 		$this->parts = Scalar_Llvm::adapter_parts($emitter->runtime_calls);
 	}
 }
@@ -47,6 +58,8 @@ final class llvm_program_output
 	private array $optimization = [];
 	/** @var array<string,array> Provider changes invalidate the retained adapter partition. */
 	private array $fixed;
+	private bool $independent;
+	public private(set) bool $source_path = false;
 	public private(set) ?string $bindings = null;
 
 	/** @param array<string,bool> $changed
@@ -66,8 +79,9 @@ final class llvm_program_output
 		}
 		$this->slots = array_keys($slots);
 		foreach ($program->session?->optimization ?? [] as $name => $record) $this->optimization[$name] = $record['digest'];
+		$this->independent = $program->session?->independent_llvm ?? false;
 		$this->fixed = $program->session?->fixed_operations ?? [];
-		if ($previous?->entry_path !== $this->entry_path || $previous->fixed !== $this->fixed || $previous->slots !== $this->slots) $previous = null;
+		if ($previous?->entry_path !== $this->entry_path || $previous->independent !== $this->independent || $previous->fixed !== $this->fixed || $previous->slots !== $this->slots) $previous = null;
 		$selected = [];
 		foreach ($program->files as $path => $_) {
 			$old = $previous->sources[$path] ?? null;
@@ -77,7 +91,8 @@ final class llvm_program_output
 		$units = $selected ? (new Lowering_Publication($program, $plans))->finish($selected) : [];
 		$this->emitted_sources = array_keys($units);
 		foreach ($program->files as $path => $_) {
-			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [], $this->fixed) : $previous->sources[$path];
+			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [], $this->fixed, $this->independent) : $previous->sources[$path];
+			if ($this->sources[$path]->source_path) $this->source_path = true;
 		}
 		if ($this->sources === $previous?->sources) {
 			$this->bindings = $previous->bindings;

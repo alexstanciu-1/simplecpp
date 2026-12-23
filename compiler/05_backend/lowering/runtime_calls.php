@@ -286,6 +286,14 @@ trait Lowered_Runtime_Calls
 		return $fn;
 	}
 
+	/** SDK publication and application calls must agree on writable physical arguments. */
+	public static function native_parameter_kind(type_definition $type, runtime_function $fn, int $slot, string $storage): string
+	{
+		if (!$fn->is_reference($slot)) return $storage;
+		if ($type instanceof text_builder_type || self::native_collection($type)) return $storage . '_ref';
+		return $type instanceof type_file_lock_handle ? 'file_lock_ref' : $storage;
+	}
+
 	/** Snapshot arguments in written order before placing them in native parameter order. */
 	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call|lowered_structural_export
 	{
@@ -442,7 +450,7 @@ trait Lowered_Runtime_Calls
 						? $this->collection_place($argument) : $this->reference($argument);
 					if (!$fn->is_reference($slot) && $i !== array_key_last($operands) && $fn->borrowed_local !== $slot) $place = $this->opaque_slot($type, $place);
 				}
-				$args[$slot] = new lowered_runtime_argument($fn->is_reference($slot) && ($type instanceof text_builder_type || self::native_collection($type)) ? $place->type . '_ref' : ($type instanceof type_file_lock_handle && $fn->is_reference($slot) ? 'file_lock_ref' : $place->type), $place);
+				$args[$slot] = new lowered_runtime_argument(self::native_parameter_kind($type, $fn, $slot, $place->type), $place);
 				continue;
 			}
 			if ($type instanceof type_json_pull_reader) {

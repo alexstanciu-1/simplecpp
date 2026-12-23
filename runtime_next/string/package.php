@@ -147,12 +147,17 @@ foreach (array_keys($modules) as $alias) {
 }
 Library_Build::write("$dir/module.json", json_encode(Installed_Sdk::manifest($modules), JSON_THROW_ON_ERROR));
 $files = [];
+if ($collections) {
+    require_once __DIR__ . '/independent.php';
+    $independent = Independent_Operations::publish($dir, $modules, $flags);
+}
 $symbols = $collections && getenv('SANITIZE') !== '1'
     ? sdk_optimization_roles(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR)) : [];
 if ($symbols) sdk_publish_optimization($dir, $mode, $flags, $symbols);
 $selected = ['scpp/cli/argument_count.hpp'=>true];
 if ($collections) {
     $selected += array_filter([
+        'independent.a'=>true,
         'optimization.json'=>(bool)$symbols, 'scpp/str/checked_byte_view.hpp'=>true, 'scpp/php/string.hpp'=>true,
         'scpp/mt_segment.hpp'=>type_registry::HAS_MT_SEGMENTS,
         'scpp/async/frame.hpp'=>type_registry::HAS_ASYNC_FRAMES, 'scpp/fixed_array.hpp'=>true,
@@ -176,6 +181,7 @@ if ($collections) {
     $archive = publish_fields($dir, $fields, $mode, $api['collections'], $flags);
     $api['files']['provider.a'] = hash_file('sha256', $archive);
     $api['fixed'] = Installed_Sdk::fixed_contract();
+    $api['independent'] = $independent;
     foreach (['provider.a'=>$archive, 'libscpp_llvm_support.a'=>"$dir/libscpp_llvm_support.a"] as $owner => $file) {
         $symbols = sdk_llvm_command($dir, ['nm', '--defined-only', '-g', $file]);
         preg_match_all('/^\w+ [A-Z] (\w+)$/m', $symbols, $matches);

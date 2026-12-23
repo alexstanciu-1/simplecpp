@@ -33,12 +33,15 @@ final class Project_Compiler
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
 	 * @param array<string,array<string,provider_source_cache>> $provider_sites */
 	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
-		array $provider_sites /** array<string,array<string,provider_source_cache>> */ = [], ?int $previous_read /** int64 */ = null): compilation_session
+		array $provider_sites /** array<string,array<string,provider_source_cache>> */ = [], ?int $previous_read /** int64 */ = null,
+		?compilation_session $candidate = null): compilation_session
 	{
-		$candidate = (new Module_Loader($this->runtime))->load($path, $output_directory);
+		$candidate ??= (new Module_Loader($this->runtime))->load($path, $output_directory);
 		$candidate->entry->expressions?->restore_sites($provider_sites);
 		$selection_changed = $previous !== null && (!$candidate->type_availability->same_as($previous->type_availability)
 			|| $candidate->native_abi?->fingerprint !== $previous->native_abi?->fingerprint
+			|| $candidate->independent_llvm !== $previous->independent_llvm
+			|| $candidate->value_abi() !== $previous->value_abi()
 			|| $candidate->generated_target !== $previous->generated_target);
 		// Providers may depend on any prepared model in their module.
 		$selection_changed = $selection_changed || ($previous !== null && $candidate->entry->expressions?->fingerprint !== $previous->entry->expressions?->fingerprint);

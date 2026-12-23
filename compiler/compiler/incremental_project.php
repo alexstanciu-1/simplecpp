@@ -53,13 +53,13 @@ final class Incremental_Project
 	 * @param string[] $optimize_functions
 	 * @return mixed[]
 	 */
-	public function run(array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
+	public function run(array $optimize_functions /** list<string> */ = [], ?compilation_session $candidate = null): array /** array<string,mixed> */
 	{
 		$started = time();
 		$sharing = Generic_Policy::cache_key(Generic_Policy::route());
 		$previous = $this->sharing === $sharing ? $this->session : null;
 		$this->session = $this->compiler->frontend($this->application, $previous, $this->directory,
-			$this->provider_sites, $this->previous_read);
+			$this->provider_sites, $this->previous_read, $candidate);
 		if ($this->sharing !== $sharing) {
 			$this->output = null;
 			$this->destination_plans = $this->visibility = $this->routes = [];
@@ -108,7 +108,7 @@ final class Incremental_Project
 			if (($plans[$path] ?? []) !== ($this->destination_plans[$path] ?? [])) $changed[$path] = true;
 		}
 		if ($this->llvm) {
-			$bundle = new Llvm_Bundle($this->directory);
+			$bundle = new Llvm_Bundle($this->directory, independent: $session->independent_llvm);
 			$output = new llvm_program_output($program, $session->previous === null ? null : $this->output, $changed, $plans);
 			$bundle->publish($program, $output);
 			$manifest = $bundle->manifest;

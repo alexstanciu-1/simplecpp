@@ -62,6 +62,7 @@ final class Installed_Sdk
 			if (!isset($selected['scpp/position_index.hpp'])) $files[] = 'scpp/detail/concrete_index.hpp';
 			array_push($files, 'scpp/detail/weak_identity_table.hpp', 'scpp/detail/hash_storage.hpp');
 		}
+		if ($collections && isset($selected['independent.a'])) $files[] = 'independent.a';
 		if (isset($selected['optimization.json'])) $files[] = 'optimization.json';
 		array_push($files, ...Sdk_Modules::files($modules));
 		if (isset($selected['scpp/encoder.hpp'])) $files[] = 'scpp/encoder.hpp';
@@ -95,6 +96,20 @@ final class Installed_Sdk
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
 			|| !is_array($api['files'] ?? null) || array_keys($api['files']) !== self::files(isset($api['collections']), $modules, $api['files'])) {
 			throw new \RuntimeException('Incompatible string SDK');
+		}
+		if (array_key_exists('independent', $api) || isset($api['files']['independent.a'])) {
+			$services = $api['independent'] ?? null;
+			if (!isset($api['files']['independent.a']) || !is_array($services)
+				|| ($services['scpp_resolve_source_path'] ?? null) !== ['support']) {
+				throw new \RuntimeException('Incomplete independent LLVM SDK profile');
+			}
+			foreach ($services as $symbol => $binding) {
+				if (!preg_match('/^(?:scpp_|g_buffer_)\w+$/D', $symbol) || !is_array($binding)
+					|| !array_is_list($binding) || count($binding) !== 1 || !is_string($binding[0])
+					|| (!isset($modules[$binding[0]]) && !in_array($binding[0], ['core', 'support'], true))) {
+					throw new \RuntimeException('Incompatible independent LLVM SDK service');
+				}
+			}
 		}
 		foreach ($api['files'] as $name => $hash) {
 			$file = "$dir/$name";
@@ -209,6 +224,7 @@ final class Installed_Sdk
 		// Earlier SDKs omit complete provider groups. Derive their availability only from verified artifacts.
 		$optional = ['scpp/detail/weak_identity_table.hpp', ...Sdk_Text::CLI_HEADERS, ...Sdk_Text::BOXED_HEADERS, ...Sdk_Text::HEADERS];
 		$profile = $api['collections'];
+		if (isset($api['files']['independent.a'])) $profile['independent'] = $api['independent'];
 		$profile['fixed'] = $api['fixed']['provider.a'];
 		$profile['missing_headers'] = array_diff_key(array_fill_keys($optional, true), $api['files']);
 		return $profile;

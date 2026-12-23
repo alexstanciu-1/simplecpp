@@ -651,6 +651,10 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_json_record_decode) {
+				if ($this->independent) {
+					$text .= $this->structural_read($step, $flow, $actions);
+					continue;
+				}
 				foreach (Llvm_Native_Record_Layout::decoder_elements($step) as $element => $label) {
 					$this->external_elements['@' . $label] = true;
 					$this->record_elements($element, 'null', '@' . $label);
@@ -666,6 +670,31 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {
+				if ($this->independent && ($boxed = $this->independent_box($step, $flow, $actions, $scratch)) !== null) {
+					$text .= $boxed;
+					continue;
+				}
+				if ($this->independent && $step->enum_cases !== null) {
+					$text .= $this->enum_call($step, $flow, $actions);
+					continue;
+				}
+				if ($this->independent && $step->arithmetic !== null
+					&& array_column($step->arguments, 'kind') === ['float64_bits', 'float64_bits']) {
+					$op = match ($step->arithmetic) {
+						binary_operator::add => 'fadd',
+						binary_operator::subtract => 'fsub',
+						binary_operator::multiply => 'fmul',
+						default => null,
+					};
+					if ($op !== null) {
+						$id = 'fp.' . $this->next_access++;
+						foreach ($step->arguments as $i => $arg) {
+							$text .= "  %$id.$i = bitcast i64 " . self::operand($arg->value) . " to double\n";
+						}
+						$text .= "  %$id = $op double %$id.0, %$id.1\n  store double %$id, ptr " . self::operand($step->result) . "\n";
+						continue;
+					}
+				}
 				if ($step->abi !== null) {
 					$text .= $this->native_abi($step, $flow, $actions, $scratch);
 					continue;
@@ -728,6 +757,10 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_structural_export) {
+				if ($this->independent) {
+					$text .= $this->structural_write($step, $flow, $actions);
+					continue;
+				}
 				$symbol = $step->symbol();
 				$this->runtime_calls[$symbol] ??= new Llvm_Structural_Export($step, $this->layouts);
 				$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
@@ -735,6 +768,10 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_dump) {
+				if ($this->independent) {
+					$text .= $this->structural_dump($step, $flow, $actions);
+					continue;
+				}
 				$adapter = new Llvm_Structural_Dump($step, $this->layouts);
 				$symbol = $adapter->symbol();
 				$this->runtime_calls[$symbol] ??= $adapter;
@@ -760,6 +797,13 @@ trait Scalar_Llvm_Function
 			}
 			if ($step instanceof lowered_source_path) {
 				$this->uses_string_storage = true;
+				if ($this->independent) {
+					$this->source_path = true;
+					$this->scalar_helpers['scpp_source_path'] = "@scpp_source_root = external constant [0 x i8]\ndeclare void @scpp_resolve_source_path(ptr, ptr, ptr)\n";
+					$args = "ptr %{$step->place->name}, ptr @scpp_source_root, ptr " . $this->literal($step->path);
+					$text .= $flow->call("void @scpp_resolve_source_path($args)", '', $actions);
+					continue;
+				}
 				$this->runtime_calls['scpp_source_path'] = $step;
 				$this->scalar_helpers['scpp_source_path'] = "declare void @scpp_source_path(ptr, ptr)\n";
 				$args = "ptr %{$step->place->name}, ptr " . $this->literal($step->path);

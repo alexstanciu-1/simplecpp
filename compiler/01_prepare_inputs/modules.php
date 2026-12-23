@@ -37,6 +37,8 @@ final class compilation_session
 	public private(set) array $optimization = [];
 	/** @var array<string,array> Private fixed operations of the selected SDK archive. */
 	public private(set) array $fixed_operations = [];
+	public private(set) bool $independent_llvm = false;
+
 	private string $value_abi = type_registry::STRING_PROVIDER['fingerprint'];
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
@@ -95,6 +97,14 @@ final class compilation_session
 		$this->fixed_operations = $fixed;
 		$this->optimization = $optimization;
 		$this->value_abi = $fingerprint;
+	}
+
+	/** @param array<string,array> $operations Verified prebuilt support for IR consumers. */
+	public function select_independent_llvm(array $operations): void
+	{
+		if (!$operations) throw new \RuntimeException('SDK lacks independent LLVM support');
+		$this->fixed_operations += $operations;
+		$this->independent_llvm = true;
 	}
 
 	public function value_abi(): string

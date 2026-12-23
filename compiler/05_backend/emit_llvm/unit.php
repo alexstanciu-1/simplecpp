@@ -18,11 +18,14 @@ require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/tasks.php';
 require_once __DIR__ . '/fixed.php';
+require_once __DIR__ . '/structural_writer.php';
+require_once __DIR__ . '/structural_reader.php';
+require_once __DIR__ . '/enum_cases.php';
 
 /** Render scalar functions directly as LLVM IR. The native entry bridge supplies the runtime ABI. */
 final class Scalar_Llvm
 {
-	use Llvm_Sequences, Llvm_Hashes, Llvm_Fields;
+	use Llvm_Enum_Cases, Llvm_Structural_Reader, Llvm_Structural_Writer, Llvm_Sequences, Llvm_Hashes, Llvm_Fields;
 	use Scalar_Llvm_Function, Scalar_Llvm_Packs, Llvm_Cleanup_Unit, Llvm_Owners, Llvm_Generators, Llvm_Tasks;
 
 	/** CONSTANTS */
@@ -62,9 +65,11 @@ final class Scalar_Llvm
 	/** @var array<string,true> Direct observations in this unit. */
 	public private(set) array $provider_calls = [];
 
+	public private(set) bool $source_path = false;
+
 	/** CONSTRUCTOR */
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol. */
-	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw', private array $fixed = [])
+	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw', private array $fixed = [], private bool $independent = false)
 	{
 	}
 
