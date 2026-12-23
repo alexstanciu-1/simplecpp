@@ -1,0 +1,41 @@
+data class InputBase {
+    public readonly int $id;
+    public string $origin = "base";
+}
+
+data class InputNode extends InputBase {
+    public ?InputNode $next = null;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+
+data struct InputLabel {
+    public string $name = "a long default beyond inline capacity";
+    public bool $active = true;
+}
+
+data struct InputPage {
+    public InputLabel $label;
+    public InputNode $entry;
+}
+
+function check_input(): int {
+    $saved InputPage = json_decode_as<InputPage>('{"entry":{"next":{"id":2,"next":null},"id":1}}');
+    if ($saved->entry->id !== 1 || $saved->entry->origin !== "base") { return 81; }
+    $child = $saved->entry->next;
+    if (!$child || $child->id !== 2 || $child->next) { return 82; }
+    if (!$saved->label->active || $saved->label->name !== "a long default beyond inline capacity") { return 83; }
+    if (cli_argc() === 1) {
+        take($saved, $error, $ok) = json_decode_as<InputPage>('{"entry":{"next":{"id":3}}}');
+        if ($ok || !$error || InputNode::$drops !== 1) { return 84; }
+        take($saved, $error, $ok) = json_decode_as<InputPage>('{"entry":{"id":4},"entry":{"id":5}}');
+        if ($ok || !$error || InputNode::$drops !== 2) { return 85; }
+        take($saved, $error, $ok) = json_decode_as<InputPage>('{"entry":{"id":6}} trailing');
+        if ($ok || !$error || InputNode::$drops !== 3 || $saved->entry->id !== 1) { return 86; }
+    }
+    return 0;
+}
+
+$input_status = check_input();
+if ($input_status !== 0) { return $input_status; }
+if (InputNode::$drops !== (cli_argc() === 1 ? 5 : 2)) { return 87; }
