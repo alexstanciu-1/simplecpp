@@ -182,6 +182,25 @@ source location may carry program-relative data and a relocation base.
 It must continue to resolve relative to the published executable.
 Qualification failures must not silently reuse a different executable.
 
+An installed service identifies a semantic operation and variant separately
+from its ordered physical signature. Include receiver, argument and capture
+transports, result delivery and failure convention where applicable. A change
+to implementation spelling alone preserves that identity. The SDK pin still
+covers implementation bytes. Reject incompatible or ambiguous entries.
+The experimental SDK may require republication.
+
+Installed IR builds may explicitly select a qualified threaded executor
+with matching target and LLVM installation. Keep ordinary Clang as default.
+Executor changes invalidate affected objects. Validate the selected jobs,
+tools, dependencies and retained artifacts even on reuse. An unsupported
+executor or module combination fails explicitly. Raw native source compilation
+and native model exports remain outside this build mode.
+
+Structural output consumes the selected provider's element representation
+and traversal facts. Input additionally requires proven fresh construction,
+transfer and rollback. Preserve existing source permissions independently
+of which physical provider is selected.
+
 ## Shared collection record profile
 
 An individual exported generic data struct may publish synchronous public
