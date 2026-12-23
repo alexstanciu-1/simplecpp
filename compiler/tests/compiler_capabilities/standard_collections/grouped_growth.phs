@@ -1,0 +1,29 @@
+// Cross several index growth boundaries through the ordinary installed SDK.
+$rows hash<vector<string>,int> = [];
+$i = 0;
+while ($i < 257) {
+    $rows[$i] = ["item", "payload"];
+    $i++;
+}
+$snapshot = $rows;
+$rows->reserve(1024);
+$i = 0;
+while ($i < 257) {
+    if (!$rows->remove($i) || $rows->has($i)) {return 1;}
+    $rows[$i] = ["again"];
+    $i += 2;
+}
+$index = 0;
+foreach ($rows as $key => $row) {
+    if ($index < 128) {
+        if ($key !== 2*$index+1 || $row[1] !== "payload") {return 2;}
+    } else {
+        if ($key !== 2*($index-128) || $row[0] !== "again") {return 3;}
+    }
+    $index++;
+}
+$rows->clear();
+if (count($rows) !== 0 || $index !== 257 || $snapshot[256][1] !== "payload") {return 4;}
+$rows[1] = $snapshot[0];
+if ($rows[1][0] !== "item") {return 5;}
+echo "ok";

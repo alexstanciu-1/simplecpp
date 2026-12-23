@@ -153,6 +153,20 @@ final class integer_quotient implements lowered_operation
 	}
 }
 
+/** Pure bit operations on already materialized words. */
+final class runtime_word_operation implements lowered_operation
+{
+	/** @param list<int|string> $args */
+	public function __construct(public private(set) string $op, public private(set) array $args, public private(set) scalar_place $out)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Observe a live key using the policy supplied by its caller. */
 final class element_key_hash implements lowered_operation
 {

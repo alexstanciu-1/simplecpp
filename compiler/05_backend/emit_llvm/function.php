@@ -85,6 +85,27 @@ trait Scalar_Llvm_Function
 		$out = $s->output ? self::operand($s->output) : 'null';
 		$key = $s->key ? self::operand($s->key) : 'null';
 		$id = $flow->name('collection');
+		if ($s->op === 'group_masks') {
+			$tail = intdiv(32, (int)$s->stride) - 1;
+			$bits = 8 * (int)$s->stride;
+			$this->scalar_helpers['group_limit'] = "declare i32 @llvm.usub.sat.i32(i32, i32)\n";
+			$offset = sequence_header::compact->counter(false);
+			return "  %$id.addr = getelementptr i8, ptr $base, i64 $offset\n"
+				. "  %$id.live = load i32, ptr %$id.addr\n"
+				. "  %$id.starts = call i32 @llvm.usub.sat.i32(i32 %$id.live, i32 $tail)\n"
+				. "  %$id.limit = zext i32 %$id.starts to i64\n"
+				. $this->buffer_guard($flow, $actions, $id,"ult i64 $index, %$id.limit", 1)
+				. "  %$id.data = load ptr, ptr $base\n  %$id.p = getelementptr i$bits, ptr %$id.data, i64 $index\n"
+				. "  %$id.block = load <32 x i8>, ptr %$id.p, align 1\n"
+				. "  %$id.tag = load i64, ptr $input\n  %$id.byte = trunc i64 %$id.tag to i8\n"
+				. "  %$id.one = insertelement <32 x i8> poison, i8 %$id.byte, i32 0\n"
+				. "  %$id.tags = shufflevector <32 x i8> %$id.one, <32 x i8> poison, <32 x i32> zeroinitializer\n"
+				. "  %$id.hit = icmp eq <32 x i8> %$id.block, %$id.tags\n"
+				. "  %$id.free = icmp eq <32 x i8> %$id.block, zeroinitializer\n"
+				. "  %$id.lo = bitcast <32 x i1> %$id.hit to i32\n  %$id.hi = bitcast <32 x i1> %$id.free to i32\n"
+				. "  %$id.l = zext i32 %$id.lo to i64\n  %$id.h = zext i32 %$id.hi to i64\n"
+				. "  %$id.upper = shl i64 %$id.h, 32\n  %$id.pair = or i64 %$id.upper, %$id.l\n  store i64 %$id.pair, ptr $out\n";
+		}
 		if ($s->policy !== null) {
 			$op = array_search($s->op, table_provider::OPS, true);
 			if ($s->op === 'snapshot') {
@@ -309,6 +330,30 @@ trait Scalar_Llvm_Function
 				$code = $step->remainder ? 2 : 1;
 				$error = $flow->call("void @scpp_generic_integer_error(i32 $code)", '', $actions);
 				$text .= self::checked_quotient($id, $op, $a, $b, $error) . "  store i64 %$id, ptr %{$step->out->name}\n";
+				continue;
+			}
+			if ($step instanceof runtime_word_operation) {
+				$id = $flow->name('lanes');
+				$args = array_map(self::operand(...), $step->args);
+				[$x, $y, $z] = $args + [1=>0, 2=>0];
+				if ($step->op === '__runtime_first64') {
+					$this->scalar_helpers['runtime_cttz64'] = "declare i64 @llvm.cttz.i64(i64, i1 immarg)\n";
+					$text .= "  %$id = call i64 @llvm.cttz.i64(i64 $x, i1 false)\n";
+				} elseif ($step->op === '__runtime_rest64') {
+					$text .= "  %$id.prev = sub i64 $x, 1\n  %$id = and i64 $x, %$id.prev\n";
+				} elseif ($step->op === '__runtime_first32') {
+					$this->scalar_helpers['runtime_cttz'] = "declare i32 @llvm.cttz.i32(i32, i1 immarg)\n";
+					$text .= "  %$id.low = trunc i64 $x to i32\n  %$id.bit = call i32 @llvm.cttz.i32(i32 %$id.low, i1 false)\n  %$id = zext i32 %$id.bit to i64\n";
+				} elseif ($step->op === '__runtime_rest32') {
+					$text .= "  %$id.low = and i64 $x, 4294967295\n  %$id.prev = sub i64 %$id.low, 1\n  %$id = and i64 %$id.low, %$id.prev\n";
+				} elseif ($step->op === '__runtime_bits') {
+					$text .= "  %$id.shift = and i64 $y, 63\n  %$id.part = lshr i64 $x, %$id.shift\n  %$id = and i64 %$id.part, $z\n";
+				} elseif ($step->op === '__runtime_set_byte') {
+					$text .= "  %$id.lane = and i64 $y, 7\n  %$id.shift = shl i64 %$id.lane, 3\n  %$id.mask = shl i64 255, %$id.shift\n  %$id.keep = xor i64 %$id.mask, -1\n  %$id.old = and i64 $x, %$id.keep\n  %$id.c = and i64 $z, 255\n  %$id.byte = shl i64 %$id.c, %$id.shift\n  %$id = or i64 %$id.old, %$id.byte\n";
+				} else {
+					throw new \LogicException('Unrecognized runtime bit operation');
+				}
+				$text .= "  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
 			if ($step instanceof element_key_hash) {

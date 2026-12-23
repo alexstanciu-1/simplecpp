@@ -116,6 +116,20 @@ trait Scalar_Cpp_Function
 					. "    {$step->out->name} = static_cast<int64_t>(static_cast<__int128>($a) $op ($b));\n";
 				continue;
 			}
+			if ($step instanceof runtime_word_operation) {
+				$a = array_map($this->value(...), $step->args);
+				[$x, $y, $z] = $a + [1=>0, 2=>0];
+				$expr = match ($step->op) {
+					'__runtime_first64' => "std::countr_zero(uint64_t($x))",
+					'__runtime_rest64' => "([](uint64_t m){return __builtin_bit_cast(int64_t,m & (m-1));})($x)",
+					'__runtime_first32' => "std::countr_zero(uint32_t($x))",
+					'__runtime_rest32' => "([](uint32_t m){return m & (m-1u);})($x)",
+					'__runtime_bits' => "((uint64_t($x) >> (uint64_t($y)&63)) & uint64_t($z))",
+					'__runtime_set_byte' => "([](uint64_t v,uint64_t i,uint64_t c){unsigned b=8*(i&7);return (v&~(255ULL<<b))|((c&255)<<b);})($x,$y,$z)",
+				};
+				$text .= "    {$step->out->name} = $expr;\n";
+				continue;
+			}
 			if ($step instanceof element_key_hash) {
 				$text .= "    {$step->out->name} = {$step->provider}({$step->input->name});\n";
 				continue;

@@ -203,6 +203,8 @@ class Client:
                 libraries.append(sanitized / path.relative_to(self.pkg))
         if self.target == 'llvm':
             libraries.append(sanitized / 'libscpp_llvm_support.a')
+            if (sanitized / 'independent.a').is_file():
+                libraries.append(sanitized / 'independent.a')
         run('clang++', *FLAGS, *CHECK, '-Wno-override-module', '-I', sanitized, '-I', out / 'gen',
             *sources, '-Wl,--start-group', *dict.fromkeys(libraries), '-Wl,--end-group',
             '-o', staging / 'program', cwd=self.consumer)
@@ -302,6 +304,7 @@ def exercise(client, symbols, sanitized):
     if sanitized:
         client.sanitize(bundle, links, sanitized, output)
     for label, code, expected, failure in [
+        ('grouped-growth', (TESTS / 'grouped_growth.phs').read_text(), 'ok', False),
         ('reference-snapshots', (TESTS / 'reference_snapshots.phs').read_text(), 'LLLLLLMMR', False),
         ('results', (TESTS / 'results.phs').read_text(), '0', False),
         ('fresh', (TESTS / 'fresh.phs').read_text(), 'ok', False),
