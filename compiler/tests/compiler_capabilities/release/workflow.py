@@ -31,7 +31,9 @@ EXPECTED = 'two words||--release|from caller'
 
 def qualify(work):
     consumer = work / 'installed tools'
-    install(consumer)
+    package = install(consumer)
+    modules = json.loads((package / 'interface.json').read_text())['modules']
+    shutil.rmtree(consumer / 'compiler/05_backend/emit_cpp')
     shutil.copy2(ROOT / 'scpp', consumer / 'scpp')
     (consumer / 'build/clang/standard-sdk').rename(consumer / 'sdk')
     (consumer / 'build/clang/native-layout').rename(work / 'unused-layout')
@@ -107,6 +109,56 @@ def qualify(work):
         result = cli(*args, *ARGS, stdin=stdin, status=17)
         assert (result.stdout, result.stderr) == (EXPECTED, ''), result
         assert set(temp.iterdir()) == existing and set(caller.iterdir()) == {app, standalone}
+
+    # All extensions still go through the public module loader and LLVM build.
+    for flavor in ('phs', 'cpp', 'js', 'py'):
+        file = caller / ('single.' + flavor)
+        file.write_text('return 23' + ('\n' if flavor == 'py' else ';\n'))
+        cli(file, status=23)
+    cli('check', cwd=caller, status=1)
+    cli('run', app, '--', 'a', 'b', 'c', status=17)
+
+    # A real exported generic, installed once from source and again from its archive.
+    from library_clients import LIBRARY, APPLICATION, EXPECTED as library_output
+    provider = caller / 'support'
+    provider.mkdir()
+    (provider / 'module.json').write_text(json.dumps(dict(name='support', kind='library', sources=['ops.phs'])))
+    (provider / 'ops.phs').write_text(LIBRARY)
+    client = caller / 'client'
+    client.mkdir()
+    (client / 'main.phs').write_text(APPLICATION)
+
+    def verify(dep):
+        config = dict(name='client', general_api=True, sources=['main.phs'], dependencies={'support': dict(path=dep)})
+        (client / 'module.json').write_text(json.dumps(config))
+        cli('check', client)
+        assert cli('run', client).stdout == library_output
+
+    verify('../support')
+    cli('check', provider)
+    cli('build', provider)
+    shutil.copytree(provider / 'build/debug/support', caller / 'package')
+    provider.rename(caller / 'off-line')
+    verify('../package')
+    assert not list((client / '.scpp').rglob('*.cpp'))
+
+    queue = caller / 'queue-report'
+    shutil.copytree(ROOT / 'examples/queue-report', queue)
+    if 'filesystem' in modules:
+        result = cli('run', queue, '--', 'queue-report/snapshot.txt')
+        assert result.stdout == (queue / 'expected.txt').read_text()
+    else:
+        assert 'filesystem' in cli('check', queue, status=1).stderr.lower()
+
+    # Missing tools must not execute a previously published application.
+    only = work / 'php only'
+    only.mkdir()
+    (only / 'php').symlink_to(shutil.which('php'))
+    path = env['PATH']
+    env['PATH'] = str(consumer) + os.pathsep + str(only)
+    failure = cli('run', app, '--diagnostics=json', status=1)
+    assert 'clang++' in json.loads(failure.stderr)['diagnostics'][0]['message'] and not failure.stdout
+    env['PATH'] = path
 
     selection = consumer / 'sdk/selection.json'
     selection.rename(work / 'saved-selection.json')
