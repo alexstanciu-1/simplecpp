@@ -77,7 +77,7 @@ def oracle(work, groups):
 #include <scpp/cpp/string_vectors.hpp>
 #include <scpp/js/string_vectors.hpp>
 #include <scpp/php/string_vectors.hpp>
-#include <scpp/value_error.hpp>
+#include <scpp/entry.hpp>
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
@@ -88,19 +88,22 @@ static scpp::vector_string fields(std::string_view key) {
     throw std::logic_error("unknown case");
 }
 
+static std::string_view selected;
+
+static int report() {
+    const auto result = fields(selected);
+    for (scpp::int64 i = 0; i < result.size(); ++i) {
+        const auto field = result.at(i);
+        std::fwrite(field.data(), 1, field.size(), stdout);
+        std::putchar('|');
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
-    try {
-        const auto result = fields(argv[1]);
-        for (scpp::int64 i = 0; i < result.size(); ++i) {
-            const auto field = result.at(i);
-            std::fwrite(field.data(), 1, field.size(), stdout);
-            std::putchar('|');
-        }
-    } catch (const scpp::ValueError &error) {
-        std::fputs(error.what(), stderr);
-        return 1;
-    }
+    selected = argv[1];
+    return scpp::run_entry_with_exceptions(report);
 }
 ''')
     program = work / 'production'

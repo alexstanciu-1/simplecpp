@@ -3,7 +3,8 @@
     python3 -B compiler/tests/compiler_capabilities/collection_access/run.py OUT --sanitize
 
 Use --reuse with unchanged standard_collections publications. For the write
-checkpoint select --group writes --group conditional together.
+checkpoint select --group writes --group conditional together. On dev002
+--libcxxabi-workaround applies only to the failing fixed-array guard.
 """
 import argparse
 from pathlib import Path
@@ -104,7 +105,7 @@ def guards(client):
     print(client.name, 'writable guards, reference escape boundary and source flavors passed', flush=True)
 
 
-def exercise(client, groups, symbols, sanitized):
+def exercise(client, groups, symbols, sanitized, host_exception):
     for group in groups:
         for label, expected in GROUPS[group].items():
             source = (HERE / (label + '.phs')).read_text()
@@ -154,7 +155,15 @@ def exercise(client, groups, symbols, sanitized):
             result = SDK['run'](out / 'bin/program', cwd=out / 'bin', status=1)
             assert (result.stdout, result.stderr) == (before, message + '\n'), (group, index, result)
             if sanitized and not before and index == 0:
-                client.sanitize(out, paths, sanitized, message, failure=True)
+                if host_exception and group == 'fixed':
+                    # dev002's libc++abi frees std::out_of_range's message through free().
+                    program = client.instrument(out, paths, sanitized)
+                    env = SDK['ENV']
+                    result = SDK['run'](program, cwd=program.parent, status=1,
+                                        env=dict(env, ASAN_OPTIONS=env['ASAN_OPTIONS'] + ':alloc_dealloc_mismatch=0'))
+                    assert (result.stdout, result.stderr) == ('', message + '\n'), result
+                else:
+                    client.sanitize(out, paths, sanitized, message, failure=True)
         print(client.name, group, 'checked failures passed', flush=True)
 
 
@@ -163,6 +172,7 @@ def main():
     parser.add_argument('out', type=Path)
     parser.add_argument('--reuse', action='store_true')
     parser.add_argument('--sanitize', action='store_true')
+    parser.add_argument('--libcxxabi-workaround', action='store_true')
     parser.add_argument('--group', choices=GROUPS, action='append')
     parser.add_argument('--provider', choices=SDK['TARGETS'])
     parser.add_argument('--client', choices=SDK['TARGETS'])
@@ -187,7 +197,7 @@ def main():
         base.mkdir()
         for target in ([args.client] if args.client else SDK['TARGETS']):
             client = SDK['Client'](base, consumer, pkg, target)
-            exercise(client, args.group or GROUPS, symbols, sanitized)
+            exercise(client, args.group or GROUPS, symbols, sanitized, args.libcxxabi_workaround)
 
 
 if __name__ == '__main__':
