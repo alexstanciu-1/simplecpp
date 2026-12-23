@@ -118,7 +118,7 @@ final class Scalar_Cpp
 				if ($projection instanceof lowered_element_layout && $projection->owner) $this->uses_owners = true;
 
 			}
-			$this->definitions .= Cpp_Generics::algorithms($unit, $this->definition(...));
+			$this->definitions .= Cpp_Generics::algorithms($unit, $this->definition(...), $this->module_headers);
 		}
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof structured_function_symbol) {

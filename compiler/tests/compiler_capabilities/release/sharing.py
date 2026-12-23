@@ -40,7 +40,13 @@ def verify(work, fixture='sharing'):
     app = work / 'app'
     app.mkdir(parents=True)
     (app / 'module.json').write_text('{"entry":"main.phs"}')
-    (app / 'main.phs').write_bytes((HERE / (fixture + '.phs')).read_bytes())
+    source = (HERE / (fixture + '.phs')).read_text()
+    if fixture == 'owned':
+        definitions, entry, main = source.partition('function check():void')
+        assert entry
+        (app / 'ops.phs').write_text(definitions)
+        source = entry + main
+    (app / 'main.phs').write_text(source)
     config = work / 'toolchain.json'
     config.write_text(json.dumps(dict(cxx='clang++', flags=FLAGS, jobs=2, cache=str(work / 'cache'))))
     facts = ROOT / 'build/clang/native-layout/facts.json'

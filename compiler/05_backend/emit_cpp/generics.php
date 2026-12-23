@@ -122,11 +122,16 @@ final class Cpp_Generics
 		return "    $expr;\n";
 	}
 
-	/** Select the private transport for one required physical projection. */
-	private static function parameter(generic_projection $projection): string
+	/** Select the private transport for one required physical projection.
+	 * @param array<string,string> $headers */
+	private static function parameter(generic_projection $projection, array &$headers): string
 	{
+		// A forwarding unit can use layout parameters without owning any concrete buffer.
+		if ($projection === generic_projection::buffer || $projection === generic_projection::transfer) {
+			$headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
+			return 'const scpp::detail::element_layout*';
+		}
 		return match ($projection) {
-			generic_projection::buffer, generic_projection::transfer => 'const scpp::detail::element_layout*',
 			generic_projection::initialize => 'scpp_generic::init_fn',
 			generic_projection::hashing => 'scpp_generic::hash_fn',
 			generic_projection::equality => 'scpp_generic::equal_fn',
@@ -136,15 +141,19 @@ final class Cpp_Generics
 	}
 
 	/** Declare the same descriptor-first boundary for application and private module callers.
-	 * @param array<string,array{int|string,generic_projection}> $descriptors */
-	public static function import_declaration(string $symbol, array $descriptors, int $inputs): string
+	 * @param array<string,array{int|string,generic_projection}> $descriptors
+	 * @param array<string,string> $headers */
+	public static function import_declaration(string $symbol, array $descriptors, int $inputs, array &$headers = []): string
 	{
-		$params = [...array_map(static fn(array $d): string => self::parameter($d[1]), array_values($descriptors)), ...array_fill(0, $inputs, 'const void*'), 'void*'];
+		$params = [];
+		foreach ($descriptors as [, $projection]) $params[] = self::parameter($projection, $headers);
+		$params = [...$params, ...array_fill(0, $inputs, 'const void*'), 'void*'];
 		return 'extern "C" void ' . $symbol . '(' . implode(', ', $params) . ");\n";
 	}
 
-	/** Emit source-owned definitions and the declarations for forwarded calls. */
-	public static function algorithms(structured_unit $unit, \Closure $definition): string
+	/** Emit source-owned definitions and the declarations for forwarded calls.
+	 * @param array<string,string> $headers */
+	public static function algorithms(structured_unit $unit, \Closure $definition, array &$headers): string
 	{
 		$text = '';
 		$kinds = $unit->descriptors;
@@ -253,11 +262,11 @@ final class Cpp_Generics
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
 		foreach ($imports as $name => [$descriptors, $inputs]) {
-			$text .= self::import_declaration('scpp_g_' . Lowered_Declarations::symbol($name), $descriptors, $inputs);
+			$text .= self::import_declaration('scpp_g_' . Lowered_Declarations::symbol($name), $descriptors, $inputs, $headers);
 		}
 		foreach ($bodies as $plan) {
 			$params = [];
-			foreach ($plan->projections() as $name => [, $projection]) $params[] = self::parameter($projection) . " $name";
+			foreach ($plan->projections() as $name => [, $projection]) $params[] = self::parameter($projection, $headers) . " $name";
 			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
