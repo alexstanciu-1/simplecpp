@@ -70,10 +70,21 @@ final class Element_Provider
 	/** Qualify field operations separately from the fixed-size generic scratch ABI. */
 	public static function composed_record(type_definition $type): bool
 	{
-		if (!Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
-			|| !$type->supports_inline_layout() || $type->polymorphic() || $type->base() || !$type->declaration->fields
-			|| $type->declaration->is_restricted_union || $type->declaration instanceof ast_payload_enum_declaration
-			|| $type->declaration->method('__destruct') || !Generic_Capabilities::supports_element($type)) return false;
+		return $type instanceof record_type_definition && !$type->declaration->method('__destruct')
+			&& Generic_Capabilities::supports_element($type) && self::record_lifetime($type);
+	}
+
+	/** Called while publishing the record's Element bit. Query settled children only.
+	 * The range provider moves into inactive storage and can shift by the same
+	 * nonthrowing field transfers after releasing the old physical slot.
+	 */
+	public static function record_lifetime(record_type_definition $type): bool
+	{
+		if (!Generic_Policy::compact_buffers() || !$type->supports_inline_layout()
+			|| $type->polymorphic() || $type->base() || !$type->declaration->fields
+			|| $type->declaration->is_restricted_union || $type->declaration instanceof ast_payload_enum_declaration) return false;
+		$drop = $type->declaration->method('__destruct');
+		if ($drop && ($drop->is_private || $drop->is_protected)) return false;
 		foreach ($type->declaration->fields as $field) {
 			$t = $field->type_def();
 			if ($t instanceof native_field_value) return false;
