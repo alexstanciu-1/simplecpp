@@ -669,6 +669,20 @@ trait Scalar_Calls
 		return $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $control);
 	}
 
+	/** Only newly allocated, disjoint slots enter here. Keep argument cleanup inside the acquisition scope. */
+	private function construct_shared_result(ast_expression $source, scalar_place $slot, builtin_drop|native_destructor $drop): bool
+	{
+		if (!$source instanceof ast_call_expression || !$source->has_direct_signature()
+			|| !$source->implementation() instanceof generic_call_binding || $source->implementation()->receiver) return false;
+		$signature = $this->published_direct_signature($source);
+		if (!$signature?->shared || $signature->output !== $slot->type) return false;
+		$signature->construct_into($slot);
+		$this->scoped(fn() => $this->bound_call($source, $signature, $slot));
+		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, activate_result: true);
+		++$this->next_guard;
+		return true;
+	}
+
 	/** Publish one whole value from either a projected method or a free function. @param list<scalar_place> $ordered */
 	private function deliver_element(scalar_signature $signature, array $ordered, ?scalar_place $destination): string
 	{

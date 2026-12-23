@@ -712,6 +712,7 @@ trait Lowered_Boxes
 		if (self::buffer_read($operand) || ($operand instanceof ast_call_expression && $operand->has_direct_signature()
 			&& ($operand->implementation() instanceof ast_function_declaration || $operand->implementation() instanceof generic_call_binding))) {
 			$slot = $this->function->place($kind->value);
+			if ($this->construct_shared_result($operand, $slot, $kind)) return $slot;
 			$this->function->define(scalar_opcode::box_null, [$slot]);
 			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 			++$this->next_guard;

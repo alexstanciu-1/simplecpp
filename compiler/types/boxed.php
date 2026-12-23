@@ -411,13 +411,10 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 			if ($lhs !== $this) $lhs = type_registry::integer();
 			if ($rhs !== $this) $rhs = type_registry::integer();
 		}
-		$call = 'scpp::boxed_' . $operator->name . '_' . $lhs->name . '_' . $rhs->name
+		$direct = $expr->type_def() === type_registry::integer() || $expr->type_def() === type_string::instance();
+		$call = 'scpp::boxed_' . $operator->name . '_' . $lhs->name . '_' . $rhs->name . ($direct ? '_value' : '')
 			. '(' . $left . ', ' . $right . ', ' . $this->flavor_mask($expr) . ')';
-		return match ($expr->type_def()) {
-			type_int64::instance() => $call . '.get_integer()',
-			type_string::instance() => $call . '.get_string()',
-			default => $negate ? '!' . $call : $call,
-		};
+		return $negate ? '!' . $call : $call;
 	}
 
 	abstract protected function flavor_mask(ast_node $site): int /** uint8 */;
