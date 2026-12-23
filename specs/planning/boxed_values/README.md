@@ -2,11 +2,11 @@
 
 Doc Status: planning
 
-The [K1–K8 audit](audit.md) records the baseline at `be4611ff3`. The three goals below are agreed work, pending implementation. Update the owning contracts before changing admissions. Record the tested revision, results and remaining exceptions here after each goal.
+The [K1–K8 audit](audit.md) records the baseline at `be4611ff3`. Review each goal before starting the next. Update the owning contracts before changing admissions. Record the tested revision, results and remaining exceptions here after each goal.
 
 | Order | Goal | Exit criterion | Status |
 |---|---|---|---|
-| 1 | [K-A — Physical descriptors and generic composition](goal_ka.md) | Both boxes work as Elements through shared algorithms, including field and range lifetimes. | Ready |
+| 1 | [K-A — Physical descriptors and generic composition](goal_ka.md) | Both boxes work as Elements through shared algorithms, including field and range lifetimes. | [Measured, pending review](ka_results.md) |
 | 2 | [K-B — Runtime kinds and semantics](goal_kb.md) | Preparation selects the operation and runtime checks from shared rules. | After K-A review |
 | 3 | [K-C — Lowering and generated bindings](goal_kc.md) | Lowering consumes prepared facts and measured consolidation preserves behavior. | After K-B review |
 
