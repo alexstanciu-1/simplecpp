@@ -185,13 +185,11 @@ final class Independent_Operations
                 if (!$result) continue;
                 $expression = $type->lower_cpp_binary($op, 'left', 'right', $type);
                 $arg = new lowered_runtime_argument($kind, 0);
-                foreach (['scalar_compound','numeric_arithmetic'] as $pattern) {
-                    $this->recipe(new cpp_inline_adapter($pattern, [
-                        new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::value),
-                        new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::value),
-                    ], $result, "return $expression;", false, headers: $type->binary_headers($op), variant: $pattern === 'scalar_compound' ? $op->name . '/' . value_conversion::identity : $op->name), [$arg, $arg], 'i64',
-                        $result->scalar_kind() === value_kind::floating);
-                }
+                $this->recipe(new cpp_inline_adapter('numeric_arithmetic', [
+                    new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::value),
+                    new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::value),
+                ], $result, "return $expression;", false, headers: $type->binary_headers($op), variant: $op->name), [$arg, $arg], 'i64',
+                    $result->scalar_kind() === value_kind::floating);
             }
         }
     }
