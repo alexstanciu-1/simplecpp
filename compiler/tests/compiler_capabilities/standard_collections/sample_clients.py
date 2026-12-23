@@ -17,6 +17,8 @@ USAGE = {
     'ticket-report': 'SOCKET STATE...',
 }
 PROGRAMS = {name: QOS / name for name in USAGE}
+VARIANTS = ('checked-count', 'query-states')
+PROGRAMS.update({name: QOS / 'ticket-report' for name in VARIANTS})
 PROGRAMS.update({size: SAMPLES / 'capability-benchmarks' / size for size in ('small', 'medium', 'large')})
 PROGRAMS.update({name: SAMPLES / name for name in ('shared-route-50k', 'my-try-simple')})
 
@@ -24,6 +26,10 @@ PROGRAMS.update({name: SAMPLES / name for name in ('shared-route-50k', 'my-try-s
 def stage(name, source):
     source.mkdir()
     parent = PROGRAMS[name]
+    if name in VARIANTS:
+        (source / 'module.json').write_text('{"general_api":true,"dependencies":{"runtime":{"modules":["mysqli"]}}}')
+        shutil.copyfile(parent / (name + '.phs'), source / 'main.phs')
+        return
     manifest = parent / 'module.json'
     shutil.copyfile(manifest, source / 'module.json')
     for unit in json.loads(manifest.read_text())['sources']:
@@ -35,6 +41,8 @@ def verify(name, program, folder):
     folder.mkdir()
     if name in USAGE:
         code, stdout = 2, f'usage: {name} {USAGE[name]}\n'
+    elif name in VARIANTS:
+        code, stdout = 2, ''
     elif name == 'my-try-simple':
         code, stdout = 8, 'my-try-simple: OK\n'
     else:
