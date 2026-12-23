@@ -8,18 +8,31 @@ require __DIR__ . '/../host/frontend_service.php';
 /** Deterministic short writes and stalls without relying on socket buffer sizes. */
 final class short_write_stream
 {
-	public $context;
+	/** STATIC PROPERTIES */
 	public static string $bytes = '';
 	public static int $limit = 3;
 	public static int $closed = 0;
 
-	public function stream_open($path, $mode, $options, &$opened_path): bool { return true; }
-	public function stream_write(string $bytes): int {
+	/** PROPERTIES */
+	public $context;
+
+	/** METHODS */
+	public function stream_open($path, $mode, $options, &$opened_path): bool
+	{
+		return true;
+	}
+
+	public function stream_write(string $bytes): int
+	{
 		$count = min(strlen($bytes), self::$limit);
 		self::$bytes .= substr($bytes, 0, $count);
 		return $count;
 	}
-	public function stream_close(): void { self::$closed++; }
+
+	public function stream_close(): void
+	{
+		self::$closed++;
+	}
 }
 
 stream_wrapper_register('shortwrite', short_write_stream::class);

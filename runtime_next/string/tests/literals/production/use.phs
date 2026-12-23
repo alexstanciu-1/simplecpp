@@ -1,0 +1,23 @@
+struct Box {public string $s;}
+function extend(Box &$b):void {$b->s .= "ab\0c";}
+function suffix(?string &$s):void {$s .= "";}
+export function check(int $n):int {
+    $b Box; $b->s="old";
+    extend($b);
+    if ($b->s!=="oldab\0c") {return 1;}
+    $s ?string="old";
+    $s .= "ab\0c";
+    if ($s!=="oldab\0c") {return 2;}
+    $v vector<string> =["x","y"];
+    $v[$n] .= "!";
+    if ($n===1 && $v[$n]!=="y!") {return 3;}
+    $h hash<string,string> = ["k" => "x"];
+    $h["k"] .= "z";
+    if ($h["k"]!=="xz") {return 5;}
+    if ($n===0) {
+        $s=null;
+        suffix($s);
+        return 4;
+    }
+    return 0;
+}

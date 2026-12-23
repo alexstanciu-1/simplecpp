@@ -1,0 +1,87 @@
+# v0.2 release checklist
+
+Doc Status: planning
+
+[Roadmap and scope](README.md) · [Release procedure](../../git_workflow_release_procedure.md)
+
+Use this file as the release index. Link detailed investigations and measurements from the relevant row. Mark a gate complete only with evidence for the candidate being qualified. When a change invalidates that evidence, reopen the affected gate. Record a named decision and its scope for any accepted limitation.
+
+## Baseline
+
+- [x] [G4G at be4611ff3](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) recorded 148 projects across six configurations, 888 matching executions and incremental equivalence on four installed pairings.
+- [x] The same report records 580 instrumented service-free clients and 12 service configurations. Of the 580 clients, 112 required the scoped libc++abi allocator mismatch workaround on 392 invocations. Retain the qualification caveat when reporting these results.
+- [x] [Release baseline](release_baseline.md) at `7bfc8bc99`. Default 965/986 and all modules 1,010/1,056 on first pass. Fresh G4G all-module comparison 1,026/1,056. All [46 initial failures](baseline_failures.tsv) classified, including 27 inherited after isolation.
+- [x] Verify local and live integration refs. `209da5043` is 452 commits behind the candidate with no unique integration commits. Recheck before publication.
+- [x] [S1–S8 at 18f542af8](stabilization_results.md) corrected 14 LLVM support link failures and the hash relocation assertion. Clean default 986/986 and all modules 1,056/1,056.
+- [x] [Inherited and environmental failures](stabilization_results.md#changes-by-cause) resolved in both tested profiles, including header isolation and mysqli repeatability. All 46 original wide failures passed by name.
+
+## Before the default switches
+
+- [x] [K-A](../boxed_values/ka_results.md) — Boxed descriptors and generic composition.
+- [x] [K-B](../boxed_values/kb_results.md) — Runtime kinds and checked conversions.
+- [x] [K-C](../boxed_values/kc_results.md) — Consolidated lowering and generation. Post-K revision `cbf347e51`.
+- [x] [T](../type_family_completeness/results.md) and [T-C1/T-C2](../type_family_completeness/consolidation_results.md) — Physical composition and lifetime, through `432ee7209`.
+- [x] [RT-C](rt_c_results.md) — Fixed runtime services through `9e2e44135`.
+- [x] [L1–L4](llvm_application_results.md) and [L5](llvm_l5_results.md) — Opt-in installed independence through `7bfc8bc99`. Requalify the actual release package after each switch.
+- [x] Review R01–R09 and agree on the [thirteen preview decisions](README.md#agreed-preview-decisions).
+- [ ] Preserve the checkpoint remotely and integrate through the reviewed branch procedure before either switch.
+
+## Migration checkpoints
+
+Use one unchanged source corpus and ordinary Clang throughout. Attach the commit, rollback point, SDK identity where applicable, actual backend and test report to each row.
+
+- [ ] Agree on the [versioned support matrix](README.md#scope-and-compatibility) before R03. Assign supported, restricted, unpublished, experimental or deferred status by operation and profile.
+- [x] [Capture the pre-switch reference](release_baseline.md#r01-and-r02-probes) with explicit C++ emission, unchanged queue inputs, expected failures and separately packaged library clients.
+- [x] Audit R01 and R02 together. Exercise installed builds outside the checkout, no-flag selection and cross-backend output protection.
+- [ ] Verify actual relocation on a clean host, flag-free discovery and recovery using isolated backend directories within one cache root.
+- [ ] Qualify the [LLVM application build](llvm_application_build.md) against the installed candidate before switching defaults. Confirm zero generated C++ units and zero C++ frontend calls on cold, incremental and library builds, including qualification.
+- [ ] Switch the runtime first. Verify authored collections with C++ emission, qualified private frontend dependencies and ordinary application isolation. Test rollback.
+- [ ] Switch the emitter second. Verify LLVM selection without flags and rebuild in an existing cache. Test rollback without changing the provider.
+- [ ] Disable the full C++ application emitter. Exercise JSON decode, dumps, managed layouts, library exports and ordinary builds. Inventory generated C++ units and reasons. Keep native support enabled.
+- [ ] Exercise version, check, build and run from outside the checkout without manual toolchain files, layout facts, SDK pins or backend selection.
+- [ ] Run queue-report and the first multi-module or data-processing workload before R03 closure. Track composition failures against the original sources.
+- [ ] Confirm missing or incompatible SDKs fail with actionable diagnostics. Verify no implicit provider or backend fallback.
+
+## Continuous checks
+
+- [ ] Triage each unexpected case with an owner, reproducer and disposition. Require a tested fix, reviewed restriction or documented deferral. Treat internal compiler failures as defects.
+- [ ] Check source locations, operation names, unmet generic capabilities and dependency recovery advice. Resolve unexplained lowering and verifier failures on supported inputs.
+- [ ] Track collection complexity, nesting growth, retained memory, unchanged rebuilds and allocation amplification. Record baseline, budget and disposition for each material regression. Qualify G4.H under R07.
+- [ ] Document stable-subset source compatibility, corrections, preview binary compatibility limits, exact artifact validation and rebuild instructions.
+- [ ] Recheck installation and update documentation as dependencies and defaults change.
+
+## Release gates
+
+| Track | Current evidence | Evidence needed to close |
+|---|---|---|
+| R01 Runtime | Opt-in SDK qualified | Default authored collections, supported profiles, retained frontend distribution, fresh SDK pins, native boundaries and retirement inventory verified |
+| R02 LLVM | Installed profile qualified | Ordinary CLI, SDK, library, retained and incremental builds select LLVM. Supported exports work without full C++ application emission. No silent fallback |
+| R03 Composition | K and T matrices | Published combinations, nested records and collections, managed values and forwarding checked against independent expectations. Unexpected fallbacks resolved |
+| R04 Reliability | 42 wide failures after retries | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
+| R05 Developer workflow | Internal CLI | Clean user can discover, check, build, run, test and rebuild a project outside the source tree |
+| R06 Applications | Queue and fixtures | Portfolio executes from the installed distribution with independent expected output and documented service prerequisites |
+| R07 Performance | Subsystem baselines | Comparable compile, execution, memory, size, allocation, generic scaling and incremental measurements reviewed |
+| R08 Distribution | SDK and source ZIP | Reproducible packages, installation, dependency manifests, documentation, release CI and distribution permissions reviewed |
+| R09 Candidates | Open | Exact release candidate qualified, approved and published according to the release procedure |
+
+## Decisions and evidence still needed
+
+- [ ] Publish exact flavor, module and target rows. Keep offline checks separate from live service claims.
+- [ ] Qualify retained frontend private artifacts without weakening SDK isolation. Resolve or explicitly restrict both mysqli variadic packs.
+- [ ] Classify raw native sources, model exports and the C++-only legacy `program` command.
+- [ ] Record provider and backend switch commits, independent rollback tests and proof of no silent fallback.
+- [ ] Confirm the release package omits the C++ application emitter while keeping native runtime support.
+- [ ] Approve measured budgets including qualification time, managed record traversal and ordered hash complexity.
+
+## Milestones
+
+- [ ] **Alpha** — R01–R05 accepted. Architecture and defaults frozen, basic installation usable, known issues classified.
+- [ ] **Beta** — R06–R08 accepted. Supported surface frozen, release configuration green, applications, performance and clean installation verified.
+- [ ] **RC1** — Exact artifacts tested from a clean environment. Review known issues, compatibility notes, checksums and rollback. No unresolved release-blocking correctness issues.
+- [ ] **Final** — Integration lines reconciled, release branch reviewed, root changelog finalized, approved main commit tagged and matching assets and notes published.
+
+## Evidence to retain per checkpoint
+
+Record commit, reference, toolchain, SDK pins, module profile, backend and executor, host, command, counts, failures, retries, sanitizer exclusions, performance deltas and outstanding decisions. Keep generated test corpora and build outputs outside version control.
+
+Run focused checks locally. Use dev002 for long tests, full matrices and sustained timing. Keep disposable work under `/home/alex-ai/tmp/` and source control in WSL. Use the root configure and build presets and `ctest --preset default -j24` for the default suite. Rerun slow tests individually before changing suite placement. Keep benchmark runs isolated from other builds.

@@ -96,6 +96,7 @@ final class Function_Preparation
 			if ($statement instanceof ast_field_assignment) {
 				$statement->select_write_destination(field_write_selection::after_rhs);
 				$statement->transfer = false;
+				$statement->select_replacement(null);
 				$statement->conversion = null;
 				self::expression($statement->target);
 				self::expression($statement->value);
@@ -349,7 +350,7 @@ final class Function_Preparation
 					$field = $parameter->field() ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a declared instance field: ' . $parameter->short_name);
 					$dependencies?->watch($symbols->entry($declaration->parent->symbol_key()), $watcher);
 					$parameter_type = $field->type_def();
-					if ($parameter_type instanceof fixed_array_type || $parameter_type->concrete_storage_support('copy_constructible') === false) {
+					if ($parameter_type instanceof fixed_array_type || !$parameter_type->supports_value_copy()) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a copyable field: ' . $parameter->short_name);
 					}
 				} elseif (in_array($parameter->type_reference->name, ['segment', 'read_segment', 'hash_segment', 'read_hash_segment'], true) && $parameter->type_reference->first_child !== null) {
@@ -362,7 +363,7 @@ final class Function_Preparation
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Segment requires an ordinary free-function parameter');
 					}
 					$element = Type_Resolution::signature($child, $symbols, $declaration, $dependencies, watcher: $watcher);
-					if ($element === null || !Mt_Rules::isolated($element)) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
+					if ($element === null || !thread_access::segment_element($element)) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
 					$key = $hash ? Type_Resolution::signature($key_syntax, $symbols, $declaration, $dependencies, watcher: $watcher) : null;
 					if ($hash && $key !== type_int64::instance() && $key !== type_string::instance())
 						throw new diagnostic($key_syntax->source(), $key_syntax->byte_start(), 'Hash segment keys must be int or string');
@@ -388,8 +389,17 @@ final class Function_Preparation
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
 				Type_Resolution::require_parameter($parameter_type, $parameter);
-				if ($parameter_type instanceof nullable_record_type_definition && ($parameter->mode !== passing_mode::value || $declaration->is_async)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a synchronous by-value parameter');
+				if ($parameter_type instanceof nullable_record_type_definition && $parameter->mode !== passing_mode::value) {
+					// Only a published nullable collection may retain its existing whole-slot borrow.
+					// No projection of a nullable payload is itself a reference.
+					$published = Type_Resolution::published_collection($parameter_type->payload_type);
+					if (!$published || !Type_Resolution::nullable_value($published)) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a synchronous by-value parameter');
+					}
+					if (!$declaration->supports_scoped_borrow()
+						|| $parameter->default_value !== null || $parameter->type_reference instanceof ast_variadic_type_reference) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a by-value parameter');
+					}
 				}
 				if ($parameter_type instanceof generator_type_definition && ($declaration->is_async || $declaration->returns_reference
 					|| $declaration->parent instanceof ast_method_owner || $is_producer
@@ -407,8 +417,11 @@ final class Function_Preparation
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), ($parameter_type instanceof class_union_type_definition ? 'Union' : 'Intersection') . ' requires an ordinary required by-value parameter');
 				}
 				if ($parameter_type instanceof record_type_definition && $parameter->mode === passing_mode::reference
-					&& (!$parameter_type->supports_inline_layout() || !$declaration->supports_scoped_borrow())) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Writable inline record parameters require a direct synchronous call without reference escape');
+					&& !($declaration->has_virtual_dispatch() && !$declaration->is_async && !$is_producer && !$declaration->returns_reference
+						&& Type_Resolution::published_collection($parameter_type) !== null)
+					&& (!$parameter_type->supports_inline_layout() || !$declaration->supports_direct_borrow()
+						|| ($declaration->returns_reference && $parameter_type->declaration instanceof ast_payload_enum_declaration))) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Writable inline record parameters require a direct synchronous call with an eligible borrow origin');
 				}
 				if ($parameter->type_reference instanceof ast_variadic_type_reference) {
 					if (($declaration->parent instanceof ast_enum_declaration && !$declaration->is_static)
@@ -490,9 +503,8 @@ final class Function_Preparation
 			return;
 		}
 		if ($default instanceof ast_collection_expression && !($default instanceof ast_tuple_expression) && $default->elements === []
-			&& ($parameter_type instanceof sequence_initializer_type || $parameter_type instanceof keyed_initializer_type)
-			&& $parameter_type instanceof indexed_collection_type && !($parameter_type instanceof boxed_type_definition)) {
-			$default->settle_collection($parameter_type);
+			&& Preparation::collection_default_type($parameter_type)) {
+			Preparation::field_collection($default, $parameter_type, $watcher, $symbols, $dependencies);
 			$parameter->settle_default(value_conversion::identity);
 			return;
 		}

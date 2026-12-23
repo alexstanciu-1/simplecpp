@@ -3,8 +3,8 @@
 #include <gtk/gtk.h>
 #include <atomic>
 #include <deque>
+#include <exception>
 #include <memory>
-#include <thread>
 #include <utility>
 
 namespace scpp::detail {
@@ -30,7 +30,7 @@ struct ui_event_state {
     string type, message, url, command, payload;
     int64 id{};
 };
-bool ui_thread();
+bool ui_thread() noexcept;
 void enqueue_event(const ui_window &, const char *type, std::shared_ptr<void> view = {}, string message = {},
                    string url = {}, int64 id = 0, string command = {}, string payload = {});
 } // namespace scpp::detail

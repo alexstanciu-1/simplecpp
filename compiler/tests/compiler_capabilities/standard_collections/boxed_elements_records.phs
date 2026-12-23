@@ -1,0 +1,51 @@
+data struct Payload {
+    public int $id;
+    public mixed $data;
+    public dynamic $context;
+    public string $label;
+}
+function snapshot<T>(T $x): T { $local T = $x; return $local; }
+function unwind(Payload $item): void {
+    $items vector<Payload> = [$item];
+    $items->resize(9, $items[0]);
+    $rows hash<Payload,string> = ["row" => $items[5]];
+    $slots buffer<Payload>;
+    $slots->grow_to(1);
+    $slots->construct_next($rows["row"]);
+    throw new Exception("rollback");
+}
+$m mixed = ["x" => 1];
+$d dynamic = ["x" => 2];
+$text string = "inline\0and heap-backed fields together";
+$p Payload = {id: 42, data: $m, context: $d, label: $text};
+$copy = snapshot<Payload>($p);
+$items vector<Payload> = [$copy];
+$items[] = $items[0];
+$items->reserve(32);
+$table hash<Payload,string> = ["row" => $items[0]];
+$nested vector<vector<Payload>> = [$items];
+$items->clear();
+$detached = $table["row"];
+$first = $detached->data;
+$second = $detached->context;
+$first["x"] = 6;
+$second["x"] = 7;
+$detached->data = $first;
+$detached->label = "replacement";
+$table["row"] = $detached;
+$before = $nested[0][1];
+$after = $table["row"];
+$table->clear();
+$nested->clear();
+$left = $before->data;
+$right = $before->context;
+$changed = $after->data;
+if ($before->id !== 42 || $before->label !== $text || $after->label !== "replacement") { return 1; }
+if ((int)$left["x"] !== 1 || (int)$changed["x"] !== 6 || (int)$m["x"] !== 1) { return 2; }
+if ((int)$right["x"] !== 7 || (int)$d["x"] !== 7) { return 3; }
+try { unwind($before); return 4; }
+catch (Exception $error) { echo "caught"; }
+$right["x"] = 8;
+if ((int)$d["x"] !== 8 || $before->label !== $text) { return 5; }
+echo "records";
+return 0;

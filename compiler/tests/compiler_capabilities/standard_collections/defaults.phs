@@ -1,0 +1,64 @@
+function next(vector<string> $items=[], int $n=2):int {
+    $items[]="default string with storage beyond inline bytes";
+    return count($items)+$n;
+}
+$words vector<string>=["supplied"];
+if (next()!==3 || next(n:4)!==5 || next($words)!==4 || count($words)!==1) {return 1;}
+
+class CollectionDefaults {
+    public hash<int,string> $items;
+    public function __construct(hash<int,string> $items=[]) {
+        echo "C";
+        $this->items=$items;
+        $this->items["ctor"]=1;
+    }
+    public function change(vector<int> &$target,vector<int> $input=[]):void {
+        $target=$input;
+        $target[]=7;
+    }
+    public static function sizes(hash<vector<int>,string> $map=[]):int {
+        $map["new"]=[2];
+        return count($map);
+    }
+}
+class DerivedDefaults extends CollectionDefaults {}
+function fresh(int $n, CollectionDefaults $store=new CollectionDefaults()):int {
+    $store->items["added"]=$n;
+    return count($store->items);
+}
+function marker():int {echo "A";return 1;}
+if (fresh(marker())!==2 || fresh(2)!==2) {return 2;}
+$s=new DerivedDefaults();
+if (count($s->items)!==1 || CollectionDefaults::sizes()!==1) {return 3;}
+$a vector<int>=[1,2];
+$s->change($a,$a);
+if (count($a)!==3 || $a[2]!==7) {return 4;}
+$s->change($a);
+if (count($a)!==1 || $a[0]!==7) {return 5;}
+
+struct Numbers {
+    public vector<int> $values;
+    public function __construct(vector<int> $xs=[]) {
+        echo "N";
+        $this->values=$xs;
+        $this->values[]=9;
+    }
+}
+class Wrapper {public Numbers $numbers;}
+$wrap=new Wrapper();
+if ($wrap->numbers->values[0]!==9) {return 6;}
+class FieldInput {
+    public vector<int> $items=[8,9];
+    public function __construct(set:$items) {}
+}
+$field=new FieldInput();
+if ($field->items[1]!==9) {return 7;}
+
+function fill(hash<int,string> &$out,hash<int,string> $values=[]):void {
+    $out=$values;
+    $out["done"]=8;
+}
+$table hash<int,string>=["before"=>3];
+fill($table);
+if (count($table)!==1 || $table["done"]!==8) {return 8;}
+echo "ok";

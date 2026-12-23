@@ -1,0 +1,5 @@
+namespace Console;
+
+export function probe(int $value): int {
+    return \native_leaf($value);
+}

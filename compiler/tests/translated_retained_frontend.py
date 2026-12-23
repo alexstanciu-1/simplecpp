@@ -177,10 +177,11 @@ def verify_decimal_returns(work, exe, cxx, linker):
             bundle, manifest = oracle
             units = [bundle/path for source, path in manifest['sources'].items()
                      if Path(source).name in ('decimal.phs', 'forward.phs')]
-            name = 'App::forwarded_'
-            declaration = 'namespace App { double forwarded_(); }'
+            # The ordinary backend transports float64 as an integer bit pattern.
+            name = 'scpp_scalar::fn_forwarded'
+            declaration = 'namespace scpp_scalar { int64_t fn_forwarded(); }'
         probe = work/'observe.cpp'
-        probe.write_text('#include <bit>\n#include <cstdio>\n' + declaration +
+        probe.write_text('#include <bit>\n#include <cstdint>\n#include <cstdio>\n' + declaration +
                          '\nint main() { std::printf("%016llx", std::bit_cast<unsigned long long>(' + name + '())); }')
         binary = work/'observe'
         subprocess.run([cxx, '-std=c++23', '-stdlib=libc++', f'--ld-path={linker}', '-I',
@@ -260,10 +261,10 @@ def verify_checked_return(work, exe, cxx, linker):
     sample_unit = 'unit-sample.phs.cpp'
 
     def observe(units, production=False):
-        name = 'App::whole_' if production else 'source_' + 'whole'.encode().hex()
-        declaration = 'namespace App { scpp::int64 whole_(); }' if production else f'scpp::int64 {name}();'
+        name = 'scpp_scalar::fn_whole' if production else 'source_' + 'whole'.encode().hex()
+        declaration = 'namespace scpp_scalar { int64_t fn_whole(); }' if production else f'scpp::int64 {name}();'
         probe = work/'observe-int.cpp'
-        probe.write_text('#include <scpp/core/scalars.hpp>\n#include <cstdio>\n#include <stdexcept>\n' +
+        probe.write_text('#include <scpp/core/scalars.hpp>\n#include <cstdint>\n#include <cstdio>\n#include <stdexcept>\n' +
                          declaration + '\nint main() { try { std::printf("%lld", static_cast<long long>(' +
                          name + '())); } catch (const std::out_of_range& e) { std::fputs(e.what(), stdout); } }')
         binary = work/'observe-int'
@@ -332,14 +333,14 @@ def verify_literal_returns(work, exe, cxx, linker, adapter, radix):
             bundle = work/'php-output'
             manifest = fresh(app, bundle)
             units = [bundle/v for k, v in manifest['sources'].items() if Path(k).stem in ('caller', 'whole', 'rounded')]
-            declarations = 'namespace App { scpp::int64 caller_(); double rounded_(); }'
-            caller, rounded = 'App::caller_', 'App::rounded_'
+            declarations = 'namespace scpp_scalar { int64_t fn_caller(); int64_t fn_rounded(); }'
+            caller, rounded = 'scpp_scalar::fn_caller', 'scpp_scalar::fn_rounded'
         else:
             units = [out/'definition.cpp', out/unit, out/'unit-rounded.phs.cpp']
             caller, rounded = ['source_' + s.encode().hex() for s in ('caller', 'rounded')]
             declarations = f'scpp::int64 {caller}(); double {rounded}();'
         probe = work/'probe.cpp'
-        probe.write_text('#include <scpp/core/scalars.hpp>\n#include <bit>\n#include <cstdio>\n' +
+        probe.write_text('#include <scpp/core/scalars.hpp>\n#include <bit>\n#include <cstdint>\n#include <cstdio>\n' +
                          declarations + '\nint main() { std::printf("%lld %016llx", static_cast<long long>(' +
                          caller + '()), std::bit_cast<unsigned long long>(' + rounded + '())); }')
         binary = work/'probe'

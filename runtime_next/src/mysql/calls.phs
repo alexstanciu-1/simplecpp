@@ -1,0 +1,14 @@
+use function scpp\native\mysql\available;
+use function scpp\native\mysql\bind_matches;
+
+function change_input(string &$value): string {
+    $value = "changed";
+    return "A\0B";
+}
+
+function check_connector(): int {
+    if (available() !== 1) { return 6; }
+    $text = "abc";
+    if (bind_matches($text, change_input($text)) !== 1 || $text !== "changed") { return 7; }
+    return 0;
+}

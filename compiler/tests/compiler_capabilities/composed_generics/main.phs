@@ -1,0 +1,41 @@
+function verify():int {
+    $a vector<int> = [11,22];
+    $b vector<string> = ["hello","world"];
+    $x vector<int> = copy_row<int>($a);
+    $y vector<string> = copy_row<string>($b);
+    $x[0] = 77;
+    $y[1] = "changed";
+    if ($x[0] !== 77 || $a[0] !== 11 || $b[1] !== "world" || $y[1] !== "changed") {return 1;}
+    $rows vector<vector<int>> = [$a];
+    $names vector<vector<string>> = [$b];
+    if (nested<int>($rows) !== 1 || nested<string>($names) !== 1) {return 2;}
+    $i hash<int,int> = [];
+    $s hash<int,string> = [];
+    $i[1] = 8;
+    $s["a"] = 9;
+    $j hash<int,int> = relay<int,int>($i);
+    $t hash<int,string> = relay<int,string>($s);
+    $j[1] = 22;
+    $t["a"] = 33;
+    if ($i[1] !== 8 || $s["a"] !== 9 || $j[1] !== 22 || $t["a"] !== 33) {return 3;}
+    $u hash<string,int> = [];
+    $v hash<string,string> = [];
+    if (read_only<int,int>($i) !== 2 || read_only<int,string>($s) !== 2) {return 4;}
+    if (read_only<string,int>($u) !== 2 || read_only<string,string>($v) !== 2) {return 5;}
+    if (fixed<string>($v) !== 1 || fixed<int>($s) !== 1) {return 6;}
+    $other vector<vector<int>> = copy_row<vector<int>>($rows);
+    $other[0][0] = 123;
+    if ($rows[0][0] !== 11 || $other[0][0] !== 123) {return 7;}
+    $again vector<int> = staged<int>($a,$x);
+    if ($again[0] !== 11) {return 8;}
+    duplicate<vector<int>>($a);
+    copy_row<string>($b);
+    relay<int,string>($s);
+    copy_row<vector<int>>($rows);
+    $a = copy_row<int>($a);
+    $remote vector<vector<int>> = remote_copy($rows);
+    $remote[0][0] = 51;
+    if ($a[0] !== 11 || $remote[0][0] !== 51 || $rows[0][0] !== 11) {return 9;}
+    return 0;
+}
+return verify();

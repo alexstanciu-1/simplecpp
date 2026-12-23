@@ -1,0 +1,13 @@
+backend,layout,mode,optimized_ir_bytes,main_bytes,max_rss_kib
+cpp,explicit16,split,135665,3541,6628
+cpp,explicit16,thin,195182,6640,6632
+cpp,explicit24,split,140149,3796,7652
+cpp,explicit24,thin,199428,6906,7400
+cpp,stored24,split,140562,3796,7404
+cpp,stored24,thin,204467,6916,7652
+llvm,explicit16,split,132992,3541,6380
+llvm,explicit16,thin,192544,6979,6380
+llvm,explicit24,split,137247,3796,7656
+llvm,explicit24,thin,196647,7294,7404
+llvm,stored24,split,137563,3796,7404
+llvm,stored24,thin,201761,7485,7656

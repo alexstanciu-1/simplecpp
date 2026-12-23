@@ -1,0 +1,8 @@
+$rows vector<vector<string>> = regex_match_all("/(a)?b/", "bab");
+$rows->reserve(9);
+$rows->resize(6,$rows[1]);
+$captureRow vector<string> = $rows[5];
+if ($captureRow[0] !== "ab" || $rows->capacity() < 9) {return 135;}
+$rows->clear();
+if (count($rows) !== 0 || $rows->capacity() < 9) {return 136;}
+return 0;

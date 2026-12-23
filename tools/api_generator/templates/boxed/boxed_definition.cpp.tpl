@@ -7,6 +7,13 @@ static_assert(static_cast<unsigned>(boxed_kind::container) == static_cast<unsign
 static_assert(static_cast<unsigned>(boxed_kind::tuple) == static_cast<unsigned>(@native@::kind::tuple));
 static_assert(sizeof(@n@) == sizeof(@native@) && alignof(@n@) == alignof(@native@));
 static_assert(sizeof(@native@) == @size@ && alignof(@native@) == @alignment@);
+// A complete slot can be acquired, transferred, replaced and released without inspecting its tag.
+static_assert(std::is_nothrow_default_constructible_v<@native@> && std::is_nothrow_default_constructible_v<@n@>);
+static_assert(std::is_nothrow_copy_constructible_v<@native@> && std::is_nothrow_copy_constructible_v<@n@>);
+static_assert(std::is_nothrow_move_constructible_v<@native@> && std::is_nothrow_move_constructible_v<@n@>);
+static_assert(std::is_nothrow_copy_assignable_v<@native@> && std::is_nothrow_copy_assignable_v<@n@>);
+static_assert(std::is_nothrow_move_assignable_v<@native@> && std::is_nothrow_move_assignable_v<@n@>);
+static_assert(std::is_nothrow_destructible_v<@native@> && std::is_nothrow_destructible_v<@n@>);
 @n@::@n@() noexcept { detail::ownership_access::construct<@native@>(*this); }
 @n@::~@n@() noexcept { detail::ownership_access::destroy<@native@>(*this); }
 @n@::@n@(const @n@& other) noexcept { detail::ownership_access::construct<@native@>(*this, @other@); }

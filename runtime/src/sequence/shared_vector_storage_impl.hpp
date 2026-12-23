@@ -29,7 +29,7 @@ void vector_storage::release(unsigned char* buffer) const noexcept {
 }
 
 void vector_storage::copy_into(unsigned char* dst, const unsigned char* src, std::size_t count) const {
-    if (layout_->copy) layout_->copy(dst, src, count);
+    if (layout_->copy) layout_->copy(layout_, dst, src, count);
     else std::memcpy(dst, src, count * layout_->width);
 }
 
@@ -75,7 +75,7 @@ vector_storage& vector_storage::operator=(vector_storage&& other) {
 }
 
 void vector_storage::clear() noexcept {
-    if (size_ && layout_->destroy) layout_->destroy(data_, size_);
+    if (size_ && layout_->destroy) layout_->destroy(layout_, data_, size_);
     size_ = 0;
 }
 
@@ -100,9 +100,9 @@ static void copy_relocated_bytes(unsigned char* dst, const unsigned char* src, s
 
 void vector_storage::relocate_to(unsigned char* buffer, std::uint32_t capacity) noexcept {
     if (size_) {
-        if (layout_->move) layout_->move(buffer, data_, size_);
+        if (layout_->move) layout_->move(layout_, buffer, data_, size_);
         else copy_relocated_bytes(buffer, data_, size_ * layout_->width);
-        if (layout_->destroy) layout_->destroy(data_, size_);
+        if (layout_->move) layout_->discard(data_, size_);
     }
     release(data_);
     data_ = buffer;
@@ -130,7 +130,7 @@ void vector_storage::resize(std::uint64_t requested, const void* fill) {
     const auto width = layout_->width;
     if (requested <= size_) {
         if (requested < size_ && layout_->destroy)
-            layout_->destroy(data_ + requested * width, size_ - requested);
+            layout_->destroy(layout_, data_ + requested * width, size_ - requested);
         size_ = static_cast<std::uint32_t>(requested);
         return;
     }
@@ -142,8 +142,7 @@ void vector_storage::resize(std::uint64_t requested, const void* fill) {
         for (; end < requested; ++end)
             copy_into(buffer + end * width, static_cast<const unsigned char*>(fill), 1);
     } catch (...) {
-        if (end > size_ && layout_->destroy)
-            layout_->destroy(buffer + size_ * width, end - size_);
+        if (end > size_) layout_->discard(buffer + size_ * width, end - size_);
         if (grow) release(buffer);
         throw;
     }
@@ -185,11 +184,11 @@ bool vector_storage::remove(std::uint64_t index) noexcept {
     auto* first = data_ + index * layout_->width;
     const auto suffix = size_ - index - 1;
     if (suffix) {
-        if (layout_->shift_left) layout_->shift_left(first, suffix);
+        if (layout_->shift_left) layout_->shift_left(layout_, first, suffix);
         else std::memmove(first, first + layout_->width, suffix * layout_->width);
     }
     --size_;
-    if (layout_->destroy) layout_->destroy(data_ + size_ * layout_->width, 1);
+    if (layout_->destroy) layout_->destroy(layout_, data_ + size_ * layout_->width, 1);
     return true;
 }
 

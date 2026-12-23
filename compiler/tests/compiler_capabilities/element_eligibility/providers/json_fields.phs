@@ -1,0 +1,21 @@
+struct Parser {public int $id; public json_pull_reader $reader; public json_document $doc;}
+$a Parser;
+$a->id=7;
+$why ?json_parse_error=null;
+$doc json_document=json_document_parse('{"retained":42}',$why);
+$a->doc=$doc;
+$reader=$a->reader;
+$slots buffer<Parser,2>;
+$slots->construct_next($a);
+$slots->construct_next($a);
+$slots->grow_to(6);
+$slots->replace_initialized(1,$a);
+$slots->erase(0);
+$b=$slots->read_initialized(0);
+$slots->reset();
+$alias=$b->reader;
+if (!$reader->start("[42]","retained.json",32)) {return 1;}
+if (!$alias->begin_array()) {return 2;}
+if (!$reader->next_element()) {return 3;}
+if ($alias->read_integer()!==42 || $b->id!==7) {return 4;}
+return 0;

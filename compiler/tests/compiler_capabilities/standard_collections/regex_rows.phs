@@ -1,0 +1,41 @@
+function mutate(vector<string> &$values): int {
+    $values[0] = "changed";
+    return 1;
+}
+function pieces(string $text): result_or_false<vector<string>> {
+    return preg_split("/(,)/", $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+}
+$row vector<string> = regex_match("/(a)?(b)(z)?/", "xxb", -1);
+if (implode("|", $row) !== "b||b") { return 1; }
+$none vector<string> = regex_match("/x/", "B");
+if (count($none) !== 0) { return 2; }
+take($row, $ok) = regex_match("/[/", "bad");
+if ($ok || implode("|", $row) !== "b||b") { return 3; }
+$fields vector<string> = pieces("A\0B,,C");
+if (implode("|", $fields) !== "A\0B|,||,|C") { return 4; }
+$fields2 vector<string> = regex_split("/,+/", "a,,b,c,", 2);
+if (implode("|", $fields2) !== "a|b,c,") { return 5; }
+$fields3 vector<string> = preg_split("/,/", ",a,,,b,", -1, PREG_SPLIT_NO_EMPTY);
+if (implode("|", $fields3) !== "a|b") { return 6; }
+$words vector<string> = ["aba","bad","zzz","A\0B"];
+$kept vector<string> = regex_grep("/^a|d$/", $words);
+if (implode("|",$kept) !== "aba|bad") { return 7; }
+$filtered vector<string> = regex_filter("/a/", "x", $words, mutate($words));
+if ($words[0] !== "changed" || implode("|",$filtered) !== "xba|bxd") { return 8; }
+$changed string = regex_replace("/a/", "x", "aba");
+if ($changed !== "xbx") { return 9; }
+if (is_success(regex_grep("/[/", ["a"])) || is_success(regex_filter("/[/", "a", []))) { return 10; }
+$default vector<string> = regex_split("/,/", "a,,b");
+$implicit vector<string> = regex_filter("/x/", "p", ["xx","z"]);
+if (implode("|",$default) !== "a||b" || implode("|",$implicit) !== "pp") { return 11; }
+$words = ["aaa","b","a\0a"];
+$replaced vector<string> = preg_replace("/a/","!",$words);
+if (implode("|",$replaced) !== "!!!|b|!\0!") { return 12; }
+$n int = 1;
+take($replaced, $ok) = preg_replace("/a/","!",$words,$n,$n);
+if (!$ok || $n !== 2 || implode("|",$replaced) !== "!aa|b|!\0a") { return 13; }
+take($replaced, $ok) = preg_replace("/[/","!",$words,-1,$n);
+if ($ok || $n !== 0 || count($replaced) !== 3) { return 14; }
+take($replaced, $ok) = preg_replace("/a/","!",$words,mutate($words));
+if (!$ok || $words[0] !== "changed" || $replaced[0] !== "!aa") { return 15; }
+echo "ok";

@@ -1,0 +1,98 @@
+struct S {public int $n;}
+class C {public int $n;}
+struct M {public string $text;}
+struct H {public C $object;}
+class Holder {public vector<int> $items = [];}
+function rebind(Holder &$h):int {$h=new Holder();return 88;}
+function replaceTexts(vector<string> &$a):string {$a=["replaced","kept"];return "new";}
+function verify():int {
+    $a vector<int> = [];
+    if (vshift<int>($a)) {return 1;}
+    vpush<int>($a,1); vpush<int>($a,2); vpush<int>($a,3); vpush<int>($a,4);
+    $cap=$a->capacity();
+    if (verase<int>($a,-1) || verase<int>($a,4) || !verase<int>($a,1)) {return 2;}
+    if ($a[1]!==3 || $a[2]!==4 || !verase<int>($a,2) || !vshift<int>($a)) {return 3;}
+    if ($a[0]!==3 || count($a)!==1 || $a->capacity()!==$cap) {return 4;}
+    $h=new Holder(); $h->items[] = 1; $old=$h;
+    vset<int>($h->items,0,rebind($h));
+    if ($old->items[0]!==88 || count($h->items)!==0) {return 5;}
+    $x M; $x->text="original managed text longer than a short string";
+    $m vector<M> = [$x]; vpush<M>($m,$x); vresize<M>($m,5,$x);
+    $y=vat<M>($m,4); $x->text="changed"; vset<M>($m,1,$x);
+    if (!vshift<M>($m) || $m[0]->text!=="changed" || $y->text!==$m[1]->text) {return 6;}
+    $s S; $s->n=9; $r vector<S> = [];
+    vpush<S>($r,$s); $s->n=21; vset<S>($r,0,$s);
+    if ($r[0]->n!==21 || !vshift<S>($r)) {return 7;}
+    $c=new C(); $c->n=8; $owner H; $owner->object=$c;
+    $handles vector<H> = [$owner,$owner];
+    vresize<H>($handles,4,$owner);
+    if (!vshift<H>($handles) || $handles[0]->object->n!==8) {return 8;}
+    $o vector<C> = []; vpush<C>($o,$c); vpush<C>($o,$o[0]);
+    if (!vshift<C>($o) || $o[0]->n!==8) {return 9;}
+    $w weak<C> = weak($c); $weak vector<weak<C>> = []; vpush<weak<C>>($weak,$w);
+    if (!vshift<weak<C>>($weak)) {return 10;}
+    $t vector<string> = ["one","two"]; vset<string>($t,0,$t[1]); vset<string>($t,1,$t[1]);
+    if (!vshift<string>($t) || $t[0]!=="two") {return 11;}
+    $u vector<uint32> = []; vpush<uint32>($u,42); vhead<uint32>($u,4000000000);
+    if (vat<uint32>($u,0)!=4000000000) {return 17;}
+    if ($u[0]!=4000000000 || !vshift<uint32>($u)) {return 12;}
+    $b vector<bool> = []; vpush<bool>($b,true); vset<bool>($b,0,false);
+    if (vat<bool>($b,0)) {return 18;}
+    if ($b[0] || !vshift<bool>($b)) {return 13;}
+    $f vector<float> = []; vpush<float>($f,3.5); vset<float>($f,0,2.25);
+    if (vat<float>($f,0)!==2.25) {return 19;}
+    if ($f[0]!==2.25 || !vshift<float>($f)) {return 14;}
+    $q vector<?int> = []; vpush<?int>($q,null); vpush<?int>($q,12);
+    if (!vshift<?int>($q) || $q[0]!=12) {return 15;}
+    $rows vector<vector<S>> = []; vpush<vector<S>>($rows,$r);
+    if (!vshift<vector<S>>($rows)) {return 16;}
+    $neg vector<int32> = []; vpush<int32>($neg,-78);
+    if ((int)vat<int32>($neg,0)!==-78) {return 20;}
+    $target=new C(); $ref=weak($target); $keep vector<C> = []; vpush<C>($keep,$target);
+    $target=new C();
+    if (lock($ref)===null || !vshift<C>($keep) || lock($ref)!==null) {return 22;}
+    $other=new C(); $other->n=71;
+    vpush<C>($keep,$target); $gone=weak($target); $target=$other;
+    vset<C>($keep,0,$other);
+    if (lock($gone)!==null || $keep[0]->n!==71) {return 23;}
+    vset<C>($keep,0,$keep[0]);
+    $observer weak<C> = weak($other);
+    vpush<weak<C>>($weak,$w); vhead<weak<C>>($weak,$observer);
+    vhead<?int>($q,null);
+    if ($q[0]!==null) {return 24;}
+    vset<?int>($q,0,9);
+    if ($q[0]!==9) {return 25;}
+    $numbers vector<int> = [4,5];
+    $nested vector<vector<int>> = [$numbers];
+    $numbers[0]=6;
+    vset<vector<int>>($nested,0,$numbers);
+    $numbers[0]=7;
+    if ($nested[0][0]!==6) {return 28;}
+    $texts vector<vector<string>> = [$t];
+    vset<vector<string>>($texts,0,$t);
+    $t[0]="unrelated";
+    if ($texts[0][0]!=="two") {return 29;}
+    vset<string>($t,0,replaceTexts($t));
+    if ($t[0]!=="new" || $t[1]!=="kept") {return 32;}
+    $b[]=false;
+    $flags vector<vector<bool>> = [$b];
+    vhead<vector<bool>>($flags,$b);
+    if ($flags[0][0]) {return 30;}
+    $r[]=$s; $rows[]=$r;
+    vhead<vector<S>>($rows,$r);
+    $r[]=$s;
+    $row vector<S> = $rows[0];
+    if (count($row)!==1) {return 31;}
+    // Spare-capacity copies must preserve physical width. Reads alone widen the slot.
+    $neg->reserve(8); vpush<int32>($neg,-2147483647); vpush<int32>($neg,111);
+    vset<int32>($neg,1,-17);
+    if ((int)vat<int32>($neg,0)!==-78 || (int)vat<int32>($neg,1)!==-17 || (int)vat<int32>($neg,2)!==111) {return 33;}
+    $b->reserve(8); vpush<bool>($b,true); vpush<bool>($b,false);
+    vset<bool>($b,1,false); vset<bool>($b,2,true);
+    if ($b[0] || $b[1] || !vat<bool>($b,2)) {return 34;}
+    $u->reserve(8); $u[]=4000000000; vpush<uint32>($u,4294967295); vpush<uint32>($u,21);
+    vset<uint32>($u,1,4000000001);
+    if ((int)$u[0]!==4000000000 || (int)vat<uint32>($u,1)!==4000000001 || (int)$u[2]!==21) {return 35;}
+    return 0;
+}
+return verify();

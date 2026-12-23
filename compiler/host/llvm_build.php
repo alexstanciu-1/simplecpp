@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/native_build.php';
+require_once __DIR__ . '/../05_backend/emit_llvm/bundle.php';
+require_once __DIR__ . '/llvm_toolchain.php';
+require_once __DIR__ . '/llvm_store.php';
+require_once __DIR__ . '/llvm_objects.php';
+
+/** Consume one published LLVM bundle. Native failure never changes semantic or emission work. */
+final class Llvm_Build
+{
+	/** Hold the bundle reader before the native lock. Resolve toolchain paths from the native directory.
+	 * @return array<string,mixed>
+	 */
+	public static function run(string $bundle, string $directory, native_toolchain_configuration $config,
+		string $facts, string $identity, ?string $sdk = null): array /** array<string,mixed> */
+	{
+		$start = hrtime(true);
+		$reader = new Llvm_Bundle($bundle, false, $config->llvm_independent);
+		if ($reader->identity !== $identity) throw new \RuntimeException('LLVM publication changed before native build, retry');
+		$manifest = $reader->inputs();
+		$bundle = realpath($bundle);
+		$facts = realpath($facts);
+		if ($config->llvm_independent) {
+			$sdk = $config->sdk;
+		}
+		$sdk = realpath($sdk ?? dirname(__DIR__, 2) . '/build/clang');
+		$cwd = getcwd();
+		if (!$bundle || !$sdk || !$facts || !$cwd || is_link($directory)
+			|| (!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory))
+			|| realpath($directory) === $bundle || !chdir($directory)) {
+			throw new \RuntimeException('Expected layout facts, SDK and separate LLVM build directory');
+		}
+		try {
+			$lock = Llvm_Store::acquire();
+			$store = new Llvm_Store($config->llvm_independent);
+			$tools = new llvm_toolchain($config, $facts, $sdk);
+			$qualified = hrtime(true);
+
+			$success = false;
+			try {
+				$native = $manifest['native_sources'];
+				if ($manifest['bindings'] !== null) $native[] = $bundle . '/' . $manifest['bindings'];
+				// /proc/self/exe resolves the program symlink to the immutable generation directory.
+				$generation = 'llvm-generations/' . bin2hex(random_bytes(16));
+				$displacement = isset($manifest['source_root'])
+					? Program_Loader::displacement(getcwd() . '/' . $generation, $manifest['source_root']) : null;
+				$plan = new Llvm_Objects($store, $tools, $bundle, $manifest);
+				if ($config->llvm_independent && ($displacement !== null)) {
+					$plan->source_root($store, $tools, $displacement);
+				}
+				$timers = $plan->compile($store, $tools, $config->jobs);
+				$compiled = hrtime(true);
+				$cpp = $config->llvm_independent ? [] : Llvm_Objects::cpp($store, $tools, $config, $native, $displacement);
+				$objects = [...array_values($plan->planned), ...$cpp];
+				$libraries = [$tools->support];
+				if ($config->llvm_independent) {
+					$libraries[] = $sdk . '/independent.a';
+				}
+				array_push($libraries, ...$manifest['link_inputs']);
+				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
+				$group = $config->link_group($libraries);
+				$inputs = $tools->link_plan($ordered, $libraries, $group);
+				$key = llvm_toolchain::key($inputs);
+				$link = !$store->runnable($key);
+				$planned = hrtime(true);
+				if ($link) {
+					if (!mkdir($generation)) throw new \RuntimeException('Cannot stage executable');
+					$result = Native_Build::execute([$tools->driver, ...$tools->flags, ...$objects, ...$group,
+						...$tools->link, '-o', $generation . '/program'], getcwd());
+					if ($result->exit_code !== 0) throw new \RuntimeException('LLVM link failed: ' . $result->stdout . $result->stderr);
+					if ($tools->link_plan($ordered, $libraries, $group) !== $inputs) {
+						throw new \RuntimeException('Native inputs changed during link, retry');
+					}
+					$store->publish($generation, $key, $inputs);
+				} else {
+					$store->expose();
+				}
+				$success = true;
+			}
+			finally {
+				$store->retire($success);
+			}
+			$end = hrtime(true);
+			return ['exit_code' => 0, 'executable' => getcwd() . '/program', 'qualification_key' => $tools->qualification,
+				'imported' => $tools->threaded?->imported ?? 0, 'executor' => $config->llvm_executor, 'worker_ms' => (object)$timers,
+				'qualification_cached' => $tools->cached, 'compiled' => array_keys($plan->dirty),
+				'reused' => count($plan->planned) - count($plan->dirty), 'cpp_objects' => count($cpp),
+				'linked' => $link, 'link_key' => $key, 'qualification_ms' => ($qualified - $start) / 1e6,
+				'objects_ms' => ($compiled - $qualified) / 1e6, 'cpp_and_plan_ms' => ($planned - $compiled) / 1e6,
+				'link_and_publish_ms' => ($end - $planned) / 1e6, 'native_ms' => ($end - $start) / 1e6];
+		}
+		finally {
+			if (isset($lock)) fclose($lock);
+			chdir($cwd);
+		}
+	}
+}

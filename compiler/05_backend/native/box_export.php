@@ -4,10 +4,22 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Render the runtime's synchronous structural writer over borrowed lowered storage. */
-final class Native_Box_Export
+final class Native_Structural_Export
 {
+
 	/** @param callable(string,string):string $field */
-	public static function visitors(lowered_box_export $export, callable $field): string
+	public static function access(lowered_structural_record $record, string $owner, string $member, callable $field): string
+	{
+		$input = 'item.';
+		foreach ($record->bases[$member] ?? [] as $base) {
+			$input .= $field($owner, lowered_layout::BASE) . '.';
+			$owner = $base;
+		}
+		return $input . $field($owner, $member);
+	}
+
+	/** @param callable(string,string):string $field */
+	public static function visitors(lowered_structural_export $export, callable $field): string
 	{
 		$text = '';
 		foreach ($export->records as $name => $record) $text .= "inline void visit_$name(const $name&, scpp::Encoder&);\n";
@@ -17,15 +29,22 @@ final class Native_Box_Export
 			$text .= "inline void visit_$name([[maybe_unused]] const $name& item, scpp::Encoder& out) {\n"
 				. "    out.record($label, $count);\n";
 			foreach ($record->fields as $member => $shape) {
+				$input = self::access($record, $name, $member, $field);
+				if ($shape->projection !== null) $input .= '.' . $field($shape->storage, $shape->projection);
 				$text .= '    out.field(' . self::literal($member) . '); '
-					. self::visit($shape, 'item.' . $field($name, $member)) . "\n";
+					. self::visit($shape, $input) . "\n";
 			}
 			$text .= "    out.end_object();\n}\n";
 		}
-		$type = $export->shape->storage === 'sequence' ? 'scpp_ir::sequence' : $export->shape->storage;
+		$type = match ($export->shape->storage) {
+			'sequence' => 'scpp_ir::sequence',
+			'shared' => 'scpp::application_control*',
+			default => $export->shape->storage,
+		};
+		$input = $export->shape->projection === null ? 'item' : 'item.' . $field($type, $export->shape->projection);
 		return $text . "inline void visit_root(const void* raw, scpp::Encoder& out) {\n"
-			. "    const auto& item = *static_cast<const $type*>(raw);\n    "
-			. self::visit($export->shape, 'item') . "\n}\n";
+			. "    const auto& item = *static_cast<$type const*>(raw);\n    "
+			. self::visit($export->shape, $input) . "\n}\n";
 	}
 
 	/** Render one visit using the published encoding operation and its lowered storage. */
@@ -33,16 +52,28 @@ final class Native_Box_Export
 	{
 		return match ($shape->shape) {
 			encoding_shape::record => "visit_{$shape->record}($input, out);",
+			encoding_shape::owner => "out.owned($input ? scpp_ir::require($input) : nullptr, "
+				. "+[](const void* raw, scpp::Encoder& nested) { visit_{$shape->record}(*static_cast<const {$shape->record}*>(raw), nested); });",
+			encoding_shape::optional => self::optional($shape, $input, $depth),
 			encoding_shape::sequence => self::sequence($shape, $input, $depth),
 			encoding_shape::signed_integer => "out.write(static_cast<scpp::int64>($input));",
 			encoding_shape::unsigned_integer => "out.write_unsigned($input);",
 			encoding_shape::leaf => $shape->storage === 'bool' ? "out.write(static_cast<scpp::bool_t>($input));" : "out.write($input);",
 			encoding_shape::null_value => 'out.write_null();',
-			default => throw new \LogicException('Unpublished boxed export shape'),
+			default => throw new \LogicException('Unpublished structural export shape'),
 		};
 	}
 
-	/** The boxed writer cannot mutate the source, so element visits borrow occupied slots. */
+	/** Split fields keep presence and payload in separate words. */
+	private static function optional(lowered_structural_shape $shape, string $input, int $depth): string
+	{
+		if (!str_starts_with($shape->storage, 'ir_')) return "out.write($input);";
+		$value = "$input.f_payload";
+		if ($shape->element->storage === 'f64') $value = "__builtin_bit_cast(double, $value)";
+		return "if ($input.f_present) { " . self::visit($shape->element, $value, $depth + 1) . " } else out.write_null();";
+	}
+
+	/** The writer cannot mutate the source, so element visits borrow occupied slots. */
 	private static function sequence(lowered_structural_shape $shape, string $input, int $depth): string
 	{
 		$sequence = "items_$depth";

@@ -2,6 +2,40 @@
 
 Doc Status: normative
 
+## Copying imported handles
+
+These handles satisfy [Copyable](metaprogramming_contract.md#copy-construction)
+by retaining the same native state. Each binding can end independently.
+Replacing one binding leaves the others attached to the original state.
+Copying grants no additional thread, borrowing or lifetime permissions.
+
+- A `mysqli_layout` shares an immutable column description. Cursors made
+  from that description have independent output slots.
+- A `mysqli_result` shares buffered rows and one fetch position. Fetching
+  through either alias advances the next read through both.
+- A `mysqli_stmt` shares one prepared statement, execution state and close
+  state. The existing confinement proof for `bind_param` applies throughout
+  the receiver's lifetime. An alias before or after binding, including a
+  copy through a generic call, cannot bypass that proof.
+- A `ui_app` shares one event queue and exit state. Polling, removing an
+  event or exiting through one alias affects every alias.
+- A `ui_event` retains one delivered event and its associated window and
+  view when present. Copying neither enqueues another event nor creates
+  another reply ticket.
+- A `webview` shares the browsing context, navigation and close state,
+  and pending requests. Replying through one alias consumes the ticket
+  for all aliases. Existing invalidation rules apply to every alias.
+
+The UI thread requirements still apply to desktop handles. Retention does
+not make toolkit operations or final toolkit cleanup safe on a worker.
+The thread that first successfully initializes GTK owns desktop operations
+and final release of application, window, event and Webview state. This
+includes indirect release through the queue, a retained view, a capture,
+frame abandonment, exception unwinding and shutdown. Native callers must
+end these lifetimes on the owner thread. A wrong-thread last release terminates
+before state destruction. No deferred disposal queue is provided.
+Database handle aliasing alone grants no concurrent access.
+
 A project selects each provider through its runtime module dependencies. Webview also selects UI. PHP projects can use mysqli receiver syntax when mysqli is selected. General database and desktop names follow the project general-API visibility rules. Generated bindings call the native target directly. Native SDK types stay in the compiled providers.
 
 ## mysqli

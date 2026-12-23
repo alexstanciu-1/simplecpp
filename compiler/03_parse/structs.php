@@ -22,7 +22,7 @@ final class trait_method_adaptation
 final class Record_Syntax
 {
 	/** Parse members in source order. @param ast_record_member[] $members */
-	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */, ?string $specialized_name = null): ast_field_owner
+	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */): ast_field_owner
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;
@@ -108,7 +108,7 @@ final class Record_Syntax
 		$adaptations_by_trait = [];
 		$previous = $parser->enter_declaring_type($name);
 		try {
-			$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $adaptations_by_trait, readonly_class: $readonly_class);
+			$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $adaptations_by_trait, readonly_class: $readonly_class, receiver_parameters: $generic);
 		} finally {
 			$parser->enter_declaring_type($previous);
 		}
@@ -122,6 +122,11 @@ final class Record_Syntax
 		$end = $c->position();
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
+		}
+		$roles = [];
+		if ($generic && $interfaces) {
+			$roles = $interfaces;
+			$interfaces = [];
 		}
 		if ($generic !== [] && ($base !== null || $interfaces !== [] || $uses !== [])) {
 			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$name_at]->offset,
@@ -137,7 +142,7 @@ final class Record_Syntax
 						'Generic data structs support ordinary public instance methods');
 				}
 				if (($parameter = array_key_first($member->generic_parameters)) !== null
-					&& (in_array($parameter, $generic, true) || Type_Resolution::registered_builtin($parameter))) {
+					&& (isset($generic[$parameter]) || Type_Resolution::registered_builtin($parameter))) {
 					throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset,
 						'A method type parameter must differ from the receiver type parameter and runtime type names');
 				}
@@ -154,20 +159,18 @@ final class Record_Syntax
 				}
 			}
 		}
-		if ($generic !== [] && $specialized_name === null) {
-			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members);
+		if ($generic !== []) {
+			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members, $roles);
 			$members = [];
 			return $template;
 		}
-		// Receiver-bound implementations are materialized by method demand.
-		if ($specialized_name !== null) $members = [];
-		$record = new ast_record_declaration($specialized_name ?? $name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
+		$record = new ast_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class, $union);
 		foreach ($uses as $use) $use->attach($record);
 		return $record;
 	}
 
-	/** Read one or two distinct record binders and their Copyable constraints. @return string[] */
-	private static function generic_parameters(Syntax_Cursor $c, string $record): array /** list<string> */
+	/** Read one or two distinct record binders and their constraints. @return array<string,int> */
+	private static function generic_parameters(Syntax_Cursor $c, string $record): array /** array<string,int> */
 	{
 		$c->take(token_kind::less, '<');
 		$parameters = [];
@@ -184,36 +187,48 @@ final class Record_Syntax
 			$parameters[] = $name;
 		} while ($c->is(token_kind::comma));
 		$c->close_type();
-		$at = $c->offset();
-		if ($c->name(token_kind::identifier) !== 'where') {
-			throw new diagnostic($c->tokens->source, $at, 'Generic data structs require Copyable constraints');
-		}
-		$unbound = array_fill_keys($parameters, true);
-		foreach ($parameters as $position => $_) {
-			if ($position > 0) $c->take(token_kind::comma, ', between type parameter constraints');
+		return self::constraints($c, $parameters);
+	}
+
+	/** Preserve declaration order even when where clauses appear in a different order.
+	 * @param string[] $parameters @return array<string,int> */
+	public static function constraints(Syntax_Cursor $c, array $parameters /** list<string> */): array /** array<string,int> */
+	{
+		$constraints = array_fill_keys($parameters, Generic_Capabilities::IMPLICIT_ELEMENT);
+		if (!$c->is(token_kind::identifier) || $c->tokens->text_at($c->position()) !== 'where') return $constraints;
+		$c->take(token_kind::identifier, 'where');
+		do {
 			$at = $c->offset();
 			$name = $c->name(token_kind::identifier);
-			if (!isset($unbound[$name])) {
-				throw new diagnostic($c->tokens->source, $at, 'Expected one Copyable constraint for each type parameter: ' . $name);
+			if (($constraints[$name] ?? null) !== Generic_Capabilities::IMPLICIT_ELEMENT) {
+				throw new diagnostic($c->tokens->source, $at, 'Unknown or duplicate constrained type parameter: ' . $name);
 			}
-			unset($unbound[$name]);
 			$c->take(token_kind::colon, ':');
-			$at = $c->offset();
-			if ($c->name(token_kind::identifier) !== 'Copyable') {
-				throw new diagnostic($c->tokens->source, $at, 'Generic data struct type parameters require Copyable: ' . $name);
-			}
-		}
-		return $parameters;
+			$constraints[$name] = 0;
+			do {
+				$at = $c->offset();
+				$word = $c->name(token_kind::identifier);
+				$flag = Generic_Capabilities::FLAGS[$word] ?? 0;
+				if (!$flag || ($constraints[$name] & $flag)) {
+					throw new diagnostic($c->tokens->source, $at, 'Unknown or duplicate generic capability: ' . $word);
+				}
+				$constraints[$name] |= $flag;
+				if (!$c->is(token_kind::comma)) return $constraints;
+				$c->take(token_kind::comma, ',');
+			} while (!$c->next_is(token_kind::colon));
+		} while (true);
 	}
 
 	/**
 	 * @param ast_record_member[] $members
 	 * @param array<string,list<trait_method_adaptation>> $adaptations_by_trait Trait method adaptations in source order.
 	 * @param ast_type_reference[] $uses
+	 * @param array<string,int> $receiver_parameters
 	 * @return ast_instance_field[]
 	 */
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, array &$members /** list<ast_record_member> */, array &$uses /** array<string,ast_type_reference> */, array &$adaptations_by_trait /** array<string,list<trait_method_adaptation>> */, ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
+		bool $derived, bool $trait, array &$members /** list<ast_record_member> */, array &$uses /** array<string,ast_type_reference> */, array &$adaptations_by_trait /** array<string,list<trait_method_adaptation>> */, ?string $origin_name = null, bool $readonly_class = false,
+		array $receiver_parameters = [] /** array<string,int> */): array /** array<string,ast_instance_field> */
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;
@@ -406,7 +421,7 @@ final class Record_Syntax
 				if ($method->is_abstract) {
 					$method->complete_abstract($c->take(token_kind::semicolon, '; after abstract method') + 1);
 					$members[] = $method;
-				} else $members[] = $parser->callable_body($grammar, $method, $name, $constructor && $derived);
+				} else $members[] = $parser->callable_body($grammar, $method, $name, $constructor && $derived, $receiver_parameters);
 				continue;
 			}
 			if ($kind === record_kind::interface_type) throw new diagnostic($c->tokens->source, $c->offset(), 'Interface fields are forbidden');

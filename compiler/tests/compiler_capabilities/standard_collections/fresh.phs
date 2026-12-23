@@ -1,0 +1,22 @@
+// The first slice takes the ordinary growth path, the next fits directly.
+$text = "abcdefghijklmnopqrstuvwxyz";
+$fields vector<string> = [];
+$fields[] = string_byte_slice($text, 0, 100);
+$fields->reserve(6);
+$fields[] = string_byte_slice($text, 1, 23);
+$fields[] = string_byte_slice($text, 0, 0);
+$fields[] = string_byte_slice($fields[1], 0, 2);
+$fields[] = string_byte_slice($text, 25, 1);
+if (count($fields) !== 5 || $fields[0] !== $text || strlen($fields[1]) !== 23 ||
+    $fields[2] !== "" || $fields[3] !== "bc" || $fields[4] !== "z") {return 1;}
+
+// An operand can invalidate previously available space. Evaluate it exactly once.
+function reset_fields(vector<string> &$values, int &$calls):int {
+    ++$calls;
+    $values->clear();
+    return 2;
+}
+$calls = 0;
+$fields[] = string_byte_slice($text, reset_fields($fields, $calls), 1);
+if ($calls !== 1 || count($fields) !== 1 || $fields[0] !== "c") {return 2;}
+echo "ok";

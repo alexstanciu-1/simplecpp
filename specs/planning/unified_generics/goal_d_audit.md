@@ -1,0 +1,56 @@
+# Goal D — Runtime loading and shared collection declarations
+
+Doc Status: planning
+
+Baseline `46342fb33`. [Roadmap](runtime_roadmap.md) · [Compiler knowledge](../../authored_libraries.md#compiler-knowledge-and-type-descriptions) · [R3 qualification](r3_results.md) · [Buffer](../../buffer_storage.md) · [Vector](../../vector_slice.md) · [Hash](../../hash_slice.md)
+
+## Decision to make
+
+Use the same module and declaration pipeline for ordinary libraries and the SDK. Prove it with a small exported generic record and two real collection operations before filling in collection algorithms. Keep the existing string build working. This audit describes the starting point. See the [implemented profile and remaining limits](goal_d_results.md).
+
+## Current flow and gaps
+
+| Stage | Reuse | Gap for D |
+|---|---|---|
+| Boot | [CMake](../../../cmake/AuthoredString.cmake) prepares the string unit from compiler and runtime declarations plus target facts. [Private provider](../../../runtime_next/string/production.php) packages emitted code without requiring the runtime archive. | String-specific include assembly and support symbol remapping are private to that integration. Avoid repeating this procedure for every library. Separate declaration dependencies from native link dependencies. |
+| Source and installed loading | [Library_Build](../../../compiler/host/library.php#L22) builds source dependencies to packages. [Package loader](../../../compiler/types/library.php#L72) verifies a pinned generation and builds function declarations. | The [installed SDK](../../../compiler/host/sdk.php) is a string qualification profile. Its session requires exactly the application and runtime and rejects additional providers. Compose the verified runtime closure with ordinary dependencies while keeping native permissions private. |
+| Parse and bind | Existing generic records, member visibility and generic methods work within source. [Parser](../../../compiler/03_parse/parser.php#L263) recognizes individual exports. | Only functions may follow export. Add an exported record owner, public member lookup and private storage metadata. Qualify names by module. Bind declaration identities before resolving dependent signatures. |
+| Prepare and publish | [Export roots](../../../compiler/04_analyze/prepare/program.php#L296), [generic graph](../../../compiler/04_analyze/prepare/generics.php#L997), [header](../../../compiler/types/library_generic.php#L84) and [publisher](../../../compiler/host/library.php#L161) already settle demands and serialize binder slots. | Root public members without local instantiations. Export record receivers, mutations, fixed results and composed type references. Current header excludes record, collection, write and fixed-result plans. Publish the call contract only, never the provider's body plan. |
+| Resolve types and physical evidence | [Type resolution](../../../compiler/types/resolution.php#L511) preserves canonical identities. [Substitution](../../../compiler/04_analyze/prepare/generics.php#L159) already handles binders and several constructed types. | Current fallback asks for published specializations or type-specific factories. The [compact provider](../../../compiler/04_analyze/prepare/generics.php#L422) excludes collections. Compose layout and lifetime evidence for fixed-size owners, including when nested. Descriptor addresses supplied by a caller must never outlive their validity. |
+| Prepare syntax | [Collection interfaces](../../../compiler/types/definition.php#L746) distinguish traversal, presence, lookup, reads, insertion, replacement and nested writes. [Append](../../../compiler/04_analyze/prepare/prepare.php#L484) already checks writability and prepares conversion. | Attach the selected implementation to the prepared operation so method and syntax forms can use the same target. Keep place and evaluation rules in preparation. |
+| Lower and emit | [Record buffer operations](../../../compiler/04_analyze/prepare/element_contract.php#L143) already request layout and slot projections. Both emitters support shared calls. | [Generic stores](../../../compiler/05_backend/lowering/element_collections.php#L153) distinguish hash from vector and select a table policy or sequence leaf. [Table policy](../../../compiler/04_analyze/prepare/generics.php#L365) still selects a concrete provider. Route newly bound operations through ordinary calls. Keep native bridges for consumers that still need them. |
+| Link and invalidate | R2/R3 dependency closure, generation pins, atomic publication, source-free clients and mixed backend tests. | Include record layout, capabilities, signatures and requirements in compatibility checks. Reprepare affected declarations on semantic changes, rebuild dependents on layout changes and relink body-only edits. Reject mixed generations and preserve the last working package on failure. |
+
+## Focused evidence
+
+Local PHP 8.5.7. All 15 existing [visibility cases](../../../compiler/tests/compiler_capabilities/libraries/visibility.php) passed. Disposable library probes used the same frontend in library mode followed by the generic header writer. Identity over T prepared and produced a header. Identity over K constrained by HashKey prepared but header generation rejected it. An exported generic struct failed parsing. A buffer read returning T failed parameter validation. Mutating append, keyed put and count failed generic result validation. Removing only the parser restriction would leave independent blockers.
+
+Local PHS probes used `SCPP_COMPACT_BUFFER=1 SCPP_SHARED_GENERICS=unified` with [lowered_ir.php](../../../compiler/tools/lowered_ir.php) in cpp and llvm modes. These probes test existing behavior, without modifying production code.
+
+| Probe | Both backends |
+|---|---|
+| Generic Box with a buffer field, grow to count + 1, construct and read slot zero, instantiated with int and string | Compiled, linked and printed `9alpha`. One shared put and one shared get for the two bindings. Also verified emission with private storage. |
+| PairStore<V,K> with separate key and value buffers, instantiated with string and int | Compiled, linked and printed `text`. Shared add requested both layouts. Read requested only the value layout. This tests descriptor routing, not atomic insertion. |
+| Native vector append and generic hash put | Emitted. LLVM put still receives the concrete `g_policy_hash_int64_string` table operation. |
+| Vector of vector, hash of vector and vector of hash with integer leaves and string keys | Emitted for these examples through existing collection support. No claim of arbitrary nesting. |
+| Compact buffer holding vector of int, hash of int by string, or the authored Box of int | All rejected during physical qualification. This is the path needed by nested authored collections. |
+| Generic K constrained by HashKey compared with == or === | Both rejected. Ordinary equality is independent of key equivalence. Buffer range comparison is restricted to unsigned bytes. |
+
+Starting fixtures for implementation are [compact methods](../../../compiler/tests/compiler_capabilities/unified_composition/runtime_composition/compact/ops.phs), [descriptor forwarding](../../../compiler/tests/compiler_capabilities/unified_composition/runtime_composition/permutations/ops.phs), [collection syntax](../../../compiler/tests/compiler_capabilities/unified_collections/ops.phs) and [installed generics](../../../compiler/tests/compiler_capabilities/libraries/generics.sh).
+
+## Minimum for the first two providers
+
+- **Common owner.** Start with synchronous, fixed-layout generic value records containing private zero-inline buffers. Publish size, alignment, construction, independent copy, relocation, replacement and destruction requirements, including cleanup on failure. Include only physical projections needed by the consumer. Derive a descriptor for the whole owner from its children. No per-object descriptor is needed for these layouts. No public raw field access.
+- **Methods.** Publish receiver access, ordered binder references, value and borrowed operands, fixed int/bool/void and binder results, effects and a module-qualified shared target. Support nested applications of a declared type. Keep type binding separate from code instantiation. Reject an unshareable export at publication. Do not silently instantiate it in the consumer.
+- **Vector proof.** One buffer of T. Empty construction, append, size, copied read and checked replacement. Compare explicit calls with indexed syntax. Secure the value of an aliased source before growth. No default T is needed. Prove a nested owner survives copying and clearing its original.
+- **Hash proof.** V requires Element, K requires HashKey. Forward the key contract independently from the value contract even if the types coincide. Start with ordered linear search using trusted key equality. Do not expose a new public equality operator or hash function. Defer actual hashing until an algorithm needs it. Require first insert, overwrite, has, checked read and missing-key behavior. A two-buffer prototype needs rollback if the second append fails. Restore the first live count without losing an existing value. A single entry buffer is an alternative once generic entry layouts qualify.
+- **Subsequent language coverage.** Vector resizing, erase, writable iteration, nested writes, hash removal/reinsertion, integer-key append, coalescing, traversal and failure order remain required for the collection goals. A linear implementation must preserve lookup and insertion order. Do not claim a capability before its behavior is executable. Retain independent tests for missing entries versus present empty values. Keep existing native consumers on a compatible single provider per link closure.
+
+## Proposed four stages
+
+1. **Boot and load.** Exercise a normal app with the runtime and a separate shared library in source and installed forms. Reuse an existing identity export as the control. Verify pins, conflicts and no source access after installation.
+2. **Publish a record and its methods.** Run the Box test as a library compiled without a caller. Verify client-defined element types, private field rejection and mutating versus read-only receivers. Check one body per exported method and zero client implementations across C++ and LLVM.
+3. **Compose owner storage.** Run Box of Box and the independent two-buffer record through the installed boundary. Verify nested lifetime, call forwarding, self-aliasing, throwing acquisition and cleanup. Resolve the physical qualification gap before implementing the full collections.
+4. **Bind two collection operations.** Connect append and keyed store plus their observation methods to declared targets. Prove existing source syntax reaches shared symbols and correct key policy in all four provider/client pairings. Check edits, failure recovery and equivalence to a clean build. Keep performance work deferred.
+
+Do not require unrestricted public record layouts, foreign templates, monomorphization, default arguments, generic callbacks or a general cross-platform exception ABI for this proof. No new compiler path for standard library bodies. Switch a canonical provider only when its required consumers agree on the layout and operations.

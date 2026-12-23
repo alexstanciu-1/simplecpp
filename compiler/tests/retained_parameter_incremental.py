@@ -14,12 +14,12 @@ def native(directory, units, links, expected, results, php, cxx, linker):
         # Compile every emitted unit with normal header dependencies. Link a separate
         # observer so both direct callers execute without narrowing int64 to an exit code.
         names = list(results)
-        symbols = [name+'_' if php else 'source_'+name.encode().hex() for name in names]
+        symbols = ['fn_'+name if php else 'source_'+name.encode().hex() for name in names]
         declarations = ''.join(f'scpp::int64 {name}();' for name in symbols)
         if php:
-            declarations = 'namespace App {' + declarations + '}'
-            symbols = ['App::'+name for name in symbols]
-        (directory/'probe.cpp').write_text('#include <scpp/core/scalars.hpp>\n#include <cstdio>\n' +
+            declarations = 'namespace scpp_scalar {' + ''.join(f'int64_t {name}();' for name in symbols) + '}'
+            symbols = ['scpp_scalar::'+name for name in symbols]
+        (directory/'probe.cpp').write_text('#include <scpp/core/scalars.hpp>\n#include <cstdint>\n#include <cstdio>\n' +
             declarations + '\nint main() { std::printf("' + ' '.join(['%lld'] * len(names)) + '", ' +
             ', '.join(f'static_cast<long long>({symbol}())' for symbol in symbols) + '); }')
     rules = [f'rule cc\n  command = {cxx} -std=c++23 -stdlib=libc++ -I{ROOT}/runtime/generated/public -MMD -MF $out.d -c $in -o $out\n  depfile = $out.d\n  deps = gcc',
@@ -97,16 +97,12 @@ def verify(work, exe, cxx, linker, adapter, service, forwarding=False):
                 assert set(filter(None, emitted.split(','))) == {n+'.phs' for n in expected}, emitted
             retained_units, php_units, links = emitted_units(app, facts, production, retained)
             results = {'caller': 7, 'large': large}
-            # A rename changes the PHP parameter spelling in C++. The retained unit
-            # uses a positional name, so its bytes and object stay identical.
+            # Both backends publish positional parameters, so a rename changes no objects.
             retained_expected = set() if stage == 'rename' else expected
             if retained_expected is not None:
                 assert set(filter(None, written.split(','))) == {retained_units[n].name for n in retained_expected}
             native(work/'retained-objs', retained_units, links, retained_expected, results, False, cxx, linker)
-            # Production publishes parameter names in the shared header, so its
-            # dependent objects also rebuild on this name-only edit.
-            php_expected = dependents if stage == 'rename' else expected
-            native(work/'php-objs', php_units, links, php_expected, results, True, cxx, linker)
+            native(work/'php-objs', php_units, links, retained_expected, results, True, cxx, linker)
 
         definition.write_text('function identity(): int { return 7; }')
         saved = {p.name: p.read_bytes() for p in retained.glob('*.cpp')}
@@ -389,7 +385,7 @@ def verify_call_retargeting(work, exe, cxx, linker, adapter, service):
             (app/(source+'.phs')).write_text(contents)
             verify_rebinding_stage(work, app, exe, request, service, cxx, linker, adapter, stage,
                                    sources, objects, {'caller': caller, 'control': control},
-                                   production_objects={'caller', 'right'} if stage == 'switch' else objects)
+                                   production_objects=objects)
 
 
 def verify_missing_call_repair(work, exe, cxx, linker, adapter, service):

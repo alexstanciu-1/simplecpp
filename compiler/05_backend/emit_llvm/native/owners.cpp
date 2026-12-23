@@ -42,11 +42,18 @@ extern "C" void scpp_owner_identify(control* c, const char* const* ids, const sc
 extern "C" const scpp_ir::erased_method* scpp_owner_method(control** c, const char* id) { return scpp_ir::lookup(*c, id); }
 extern "C" __INT64_TYPE__ scpp_owner_is_type(control** c, const char* id) noexcept { return scpp_ir::is_type(*c, id); }
 extern "C" void scpp_owner_check_type(control** c, const char* id) { scpp_ir::check_type(*c, id); }
-extern "C" void* scpp_owner_require_callable(control** slot) { return scpp_ir::require_callable(*slot); }
+// Keep the exception and its C++ library dependencies in the native archive.
+extern "C" [[noreturn, gnu::noinline]] void scpp_owner_throw_empty_callable() { throw std::bad_function_call(); }
+extern "C" void* scpp_owner_require_callable(control** slot) {
+    return scpp_ir::require_callable(*slot, scpp_owner_throw_empty_callable);
+}
 
-// owner_fast_paths.ll reads only the strong count, payload and method table.
-// Check the private ABI against the target C++ compiler, including entry stride.
+// A distributed optimization fragment embeds these offsets. Guard archive builds
+// even on machines without the LLVM development tools needed for regeneration.
 static_assert(__builtin_offsetof(control, count) == 0 && sizeof(control::count) == 4);
+static_assert(__builtin_offsetof(control, weak_count) == 4 && sizeof(control::weak_count) == 4);
+static_assert(__builtin_offsetof(control::lifecycle, dispose) == sizeof(void*));
+static_assert(sizeof(control::lifecycle) == 2 * sizeof(void*));
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"
 static_assert(__builtin_offsetof(scpp_ir::allocation, payload) == sizeof(control) + 2 * sizeof(void*));
@@ -57,12 +64,12 @@ static_assert(__builtin_offsetof(scpp_ir::method_entry, id) == 0);
 static_assert(__builtin_offsetof(scpp_ir::method_entry, method) == sizeof(void*));
 static_assert(sizeof(scpp_ir::method_entry) == 2 * sizeof(void*));
 
+// Retained for previously emitted callers.
 extern "C" void scpp_owner_destroy_last(control* c) noexcept {
     c->ops->destroy(c);
     c->release_weak();
 }
 extern "C" [[noreturn]] void scpp_owner_throw_empty() { scpp::throw_empty_owner(); }
-extern "C" [[noreturn]] void scpp_owner_throw_empty_callable() { throw std::bad_function_call(); }
 extern "C" [[noreturn]] void scpp_owner_throw_invalid_cast() { scpp::throw_invalid_object_cast(); }
 
 extern "C" void scpp_cursor_init_owners(control*** slots, __SIZE_TYPE__ count) {

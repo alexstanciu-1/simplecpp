@@ -1,0 +1,16 @@
+const int HASH_GROUP_WIDTH = 16;
+const int HASH_GROUP_SHIFT = 4;
+const int HASH_GROUP_WORD_SHIFT = 1;
+
+function group_candidates(const buffer<int> &$storage, int $group, int $fingerprint): int {
+    return $storage->match_initialized_bytes16($group * 2, $fingerprint | 128);
+}
+
+function group_empty_lanes(const buffer<int> &$storage, int $group): int {
+    return $storage->match_initialized_bytes16($group * 2, 0);
+}
+
+function first_group_lane(int $mask): int {
+    return count_trailing_zeros($mask);
+}
+

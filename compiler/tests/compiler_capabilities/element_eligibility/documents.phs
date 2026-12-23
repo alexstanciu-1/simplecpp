@@ -1,0 +1,92 @@
+struct Document {
+    public text_builder $text;
+    public string_parts_builder $parts;
+    public function add(string $s):void {text_builder_append_string($this->text,$s);string_parts_builder_append_string($this->parts,$s);}
+}
+struct Renamed { public text_builder $other; }
+struct Envelope { public int $id; public Document $doc; }
+function duplicate<T>(T $x):T { return $x; }
+function store<T>(buffer<T> &$slot,T $x):void {
+    $slot->grow_to(1);
+    $slot->construct_next($x);
+    $slot->grow_to(8);
+}
+function pairStore<A,B>(buffer<A> &$a,buffer<B> &$b,A $x,B $y):void {
+    store<B>($b,$y);
+    store<A>($a,$x);
+}
+function rotate<A,B,C>(buffer<A> &$a,buffer<B> &$b,buffer<C> &$c,A $x,B $y,C $z):void {
+    pairStore<C,A>($c,$a,$z,$x);
+    store<B>($b,$y);
+}
+data struct Slots<A,B> {
+    public buffer<A> $left;
+    public buffer<B> $right;
+    public function send<C>(buffer<C> &$other,A $x,B $y,C $z):void {
+        rotate<B,C,A>($this->right,$other,$this->left,$y,$z,$x);
+    }
+}
+$a Document;
+$a->add("a long managed value with a heap allocation");
+$r Renamed;
+$r->other=$a->text;
+$slots Slots<Document,Renamed>;
+$thirdSlot buffer<int>;
+$slots->send<int>($thirdSlot,$a,$r,42);
+$sent=$slots->left->read_initialized(0);
+$other=$slots->right->read_initialized(0);
+if ($thirdSlot->read_initialized(0)!==42 || string_parts_builder_count($sent->parts)!==1) {return 8;}
+if (text_builder_to_string($other->other)!==text_builder_to_string($a->text)) {return 9;}
+$alt buffer<Renamed,2>;
+$alt->construct_next($r);
+$alt->grow_to(8);
+$kept=$alt->read_initialized(0);
+$alt->reset();
+$e Envelope;
+$e->id=42;
+$e->doc=$a;
+$slot buffer<Envelope>;
+$slot->grow_to(2);
+$slot->construct_next($e);
+$slot->construct_next($slot->read_initialized(0));
+$slot->grow_to(8);
+$slot->replace_initialized(1,$e);
+$slot->erase(0);
+$b=$slot->read_initialized(0);
+$slot->reset();
+if ($b->id!==42) {return 1;}
+$doc=$b->doc;
+if (text_builder_to_string($doc->text)!==text_builder_to_string($kept->other)) {return 2;}
+$v vector<Document> = [];
+$v[]=$a;
+$v[]=$v[0];
+$a->add("!");
+$v[1]=$a;
+$h hash<Document,string> = [];
+$h["first"]=$v[0];
+$h["second"]=$v[1];
+$h["first"]=$h["second"];
+$vv vector<vector<Document>> = [];
+$vv[]=$v;
+$vh vector<hash<Document,string>> = [];
+$vh[]=$h;
+$hv hash<vector<Document>,string> = [];
+$hv["original"]=$v;
+$v->clear();
+$h->clear();
+$first=duplicate($vv[0]);
+$second=$vh[0];
+$third=$hv["original"];
+$vv->clear();
+$vh->clear();
+$hv->clear();
+$z=$first[0];
+if (string_parts_builder_count($z->parts)!==1) {return 3;}
+$x=$second["first"];
+if (string_parts_builder_count($x->parts)!==2) {return 4;}
+$y=$third[1];
+if (text_builder_to_string($y->text)!==text_builder_to_string($a->text)) {return 5;}
+foreach ($second as $k=>$item) { if (string_parts_builder_count($item->parts)!==2) {return 6;} }
+if (!$second->remove("first") || !$third->remove(0)) {return 7;}
+echo "documents";
+return 0;

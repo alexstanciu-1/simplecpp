@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Prove that a prepared value loop observes a stable slot for at most one visit. */
+final class Iteration_Observation
+{
+	/** Called only for a provider with validated element access. Keep admission and key delivery intact. */
+	public static function eligible(ast_foreach_statement $loop): bool
+	{
+		if ($loop->mode !== iteration_delivery::owned || $loop->keys_only || $loop->destination !== $loop->value
+			|| $loop->conversion !== value_conversion::identity || !$loop->value->type_def() instanceof scoped_byte_read_type
+			|| !$loop->value->type_def()->private_copy_allocation_only()
+			|| !$loop->source_value instanceof ast_name_expression) return false;
+		$source = $loop->source_value->local_binding();
+		if (!$source || ($source::class !== ast_local_declaration::class && !$source instanceof ast_parameter_declaration)) return false;
+		return self::stable($loop->body, $loop->value);
+	}
+
+	/** No address escapes. Only writes to independent ordinary locals are admitted, even for const sources. */
+	private static function stable(ast_block $block, ast_produced_binding $item): bool
+	{
+		foreach ($block->statements as $s) {
+			if ($s instanceof ast_break_statement || $s instanceof ast_continue_statement) continue;
+			if ($s instanceof ast_if_statement) {
+				foreach ($s->arms as $arm) {
+					if ($arm->condition && !self::scalar($arm->condition, $item)) return false;
+					if (!self::stable($arm->body, $item)) return false;
+				}
+			} elseif ($s instanceof ast_block_statement) {
+				if (!self::stable($s->body, $item)) return false;
+			} elseif ($s instanceof ast_return_statement) {
+				if ($s->value && !self::scalar($s->value, $item)) return false;
+			} elseif ($s::class === ast_local_declaration::class) {
+				if (!self::plain($s->type_def()) || !self::scalar($s->initializer, $item)) return false;
+			} elseif ($s::class === ast_assignment_statement::class || $s::class === ast_update_statement::class) {
+				$target = $s->local_def();
+				if ($target::class !== ast_local_declaration::class) return false;
+				if ($s instanceof ast_assignment_statement && $s->string_append) {
+					if (!self::text($s->value, $item)) return false;
+					continue;
+				}
+				if (!self::plain($target->type_def()) || ($s instanceof ast_assignment_statement && !self::scalar($s->value, $item))) return false;
+			} else return false;
+		}
+		return true;
+	}
+
+	/** A text operand cannot invoke user code or expose ownership. */
+	private static function text(ast_expression $e, ast_produced_binding $item): bool
+	{
+		return ($e instanceof ast_name_expression && $e->refers_to($item))
+			|| $e instanceof ast_string_expression;
+	}
+
+	private static function plain(type_definition $type): bool
+	{
+		return in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true);
+	}
+
+	/** Check the entire expression, including index effects and both sides of short-circuit operations. */
+	private static function scalar(ast_expression $e, ast_produced_binding $item): bool
+	{
+		if (!self::plain($e->type_def())) return false;
+		if ($e->is_effect_free_literal()) return true;
+		if ($e::class === ast_name_expression::class) return $e->local_binding() !== null;
+		if ($e instanceof ast_cast_expression || $e instanceof ast_not_expression || $e instanceof ast_unary_expression)
+			return self::scalar($e->operand, $item);
+		if ($e::class === ast_binary_expression::class) {
+			if ($e->byte_comparison !== null) return self::text($e->left, $item) && self::text($e->right, $item);
+			return self::scalar($e->left, $item) && self::scalar($e->right, $item);
+		}
+		if ($e::class === ast_index_expression::class)
+			return $e->receiver instanceof ast_name_expression && $e->receiver->refers_to($item)
+				&& $item->type_def() instanceof scoped_byte_read_type && self::scalar($e->index, $item);
+		return $e instanceof ast_call_expression && !$e->receiver && count($e->arguments) === 1
+			&& $e->arguments[0] instanceof ast_name_expression && $e->arguments[0]->refers_to($item)
+			&& ($type = $item->type_def()) instanceof scoped_byte_read_type
+			&& ($binding = $e->runtime_binding()) !== null && $type->is_byte_length($binding);
+	}
+}

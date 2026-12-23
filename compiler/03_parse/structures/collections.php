@@ -39,7 +39,7 @@ class ast_collection_expression extends ast_collection_literal
 
 	/** METHODS */
 	/** @param int[] $conversions */
-	public function settle_collection(type_definition&indexed_collection_type $type, array $conversions /** list<uint16> */ = []): void
+	public function settle_collection((type_definition&indexed_collection_type)|buffer_type_definition $type, array $conversions /** list<uint16> */ = []): void
 	{
 		$this->conversions = $conversions;
 		$this->settle_value($type, null);
@@ -54,6 +54,16 @@ class ast_collection_expression extends ast_collection_literal
 	{
 		parent::reset_preparation();
 		$this->conversions = [];
+	}
+
+	/** STATIC METHODS */
+	/** A prepared argument pack observes existing syntax. Do not reparent the written operands. */
+	public static function argument_tail(ast_invocation_expression $site, int $first /** uint32 */): self
+	{
+		$view = new self($site->start, $site->end);
+		$view->attach($site);
+		$view->elements = array_slice($site->arguments, $first);
+		return $view;
 	}
 }
 
@@ -112,6 +122,8 @@ enum byte_index_access
 /** Value-copy indexed read, e.g. values[0]; owns its receiver and index, never represents mutable element storage. */
 class ast_index_expression extends ast_index_path implements boxed_key_site, ast_chain_site
 {
+	use prepared_collection_site;
+
 	/** PROPERTIES */
 	/** Native owning receiver expression. */
 	public private(set) ast_expression $receiver;
@@ -121,6 +133,8 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	/** PREP FACTS */
 	/** Prepared fact: provider for the direct indexed operand of PHP ??; selects an owned hit/miss snapshot. */
 	public ?coalescing_index_read_type $coalescing_lookup = null;
+	/** Prepared fact: saved Map key to current ordinal for scoped storage access. */
+	public private(set) ?ast_collection_call $position_probe = null;
 	/** Prepared fact: checked byte read, or null for a different indexed operation. */
 	public private(set) ?byte_index_access $byte_access = null;
 
@@ -135,22 +149,18 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	}
 
 	/** METHODS */
+	public function select_probe(ast_collection_call $probe): void
+	{
+		$this->position_probe = $probe;
+	}
+
 	public function reset_preparation(): void
 	{
+		$this->position_probe = null;
+		$this->collection_call = null;
 		parent::reset_preparation();
 		$this->coalescing_lookup = null;
 		$this->byte_access = null;
-	}
-
-	/** A run of successive receivers ends at its guard; an index inside a key is a separate expression. */
-	public function in_nullsafe_index_run(): bool
-	{
-		$read = $this;
-		while (($parent = $read->parent) instanceof ast_index_expression || $parent instanceof ast_field_expression || $parent instanceof ast_call_expression) {
-			if ($parent->receiver !== $read) return false;
-			$read = $parent;
-		}
-		return $read->parent instanceof ast_nullsafe_member && $read->parent->operand === $read;
 	}
 
 	public function settle_element(type_definition $type, ?byte_index_access $byte_access = null): void
@@ -178,9 +188,9 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		$place = $root->type_def() instanceof boxed_type_definition ? self::collection_storage_root($root) : null;
 		if ($computed_key && $root instanceof ast_name_expression && $root->source()->flavor === flavor::php
 			&& !($root instanceof ast_qualified_data || $root instanceof ast_called_type_name)
-			&& $root->type_def() instanceof type_dynamic && $root->declaration() instanceof ast_global_declaration
+			&& $root->type_def() instanceof named_key_access_type && $root->declaration() instanceof ast_global_declaration
 			&& $root->declaration()->parent instanceof ast_record_declaration) return $root;
-		if ($computed_key && (!($root->type_def() instanceof type_dynamic) || $place === null)) {
+		if ($computed_key && (!($root->type_def() instanceof named_key_access_type) || $place === null)) {
 			throw new diagnostic($row->source(), $row->byte_start(), 'Computed member write requires a dynamic local, stable instance field or named static property');
 		}
 		return $root === $row ? null : $place;
@@ -192,10 +202,12 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 		if (!($row instanceof ast_index_expression)) return null;
 		$root = $row;
 		do {
-			if (!($root->member_type() instanceof nested_index_storage_type)) return null;
+			if (!($root->member_type() instanceof nested_index_storage_type)
+				&& !(Collection_Roles::mask($root->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) return null;
 			$root = $root->receiver;
 		} while ($root instanceof ast_index_expression);
-		if (!($root->type_def() instanceof nested_index_storage_type)) return null;
+		if (!($root->type_def() instanceof nested_index_storage_type)
+			&& !(Collection_Roles::mask($root->type_def()) & Generic_Capabilities::ELEMENT_ACCESS)) return null;
 		return self::collection_storage_root($root);
 	}
 
@@ -203,7 +215,9 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	public static function collection_storage_root(ast_expression $root): ?ast_storage_root
 	{
 		$base = $root instanceof ast_field_expression && $root->member_borrow !== null
-			&& $root->member_type() instanceof indexed_collection_type && !$root->receiver->member_type() instanceof runtime_field_type
+			&& ($root->member_type() instanceof indexed_collection_type
+				|| (Collection_Roles::mask($root->member_type()) & Generic_Capabilities::ELEMENT_ACCESS))
+			&& !$root->receiver->member_type() instanceof runtime_field_type
 			? $root->receiver : $root;
 		while ($base instanceof ast_field_expression && $base->shares_receiver_storage()) {
 			$base = $base->receiver;
@@ -231,6 +245,8 @@ final class ast_computed_member_read extends ast_index_expression
 /** Append statement, e.g. values[] = 8; owns operands and caches the approved element conversion. */
 final class ast_append_statement extends ast_statement
 {
+	use prepared_collection_site;
+
 	/** PROPERTIES */
 	/** Native owning receiver; preparation requires a writable local, field or indexed local path. */
 	public private(set) ast_index_path $receiver;
@@ -238,6 +254,8 @@ final class ast_append_statement extends ast_statement
 	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
+	/** Prepared fact: inactive destination, valid only under a successful capacity check. */
+	public private(set) ?string $fresh_field = null;
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
 	public ?ast_storage_root $prepared_root = null;
 	/** Prepared fact: checked element conversion; null until preparation succeeds or after reset. */
@@ -254,6 +272,11 @@ final class ast_append_statement extends ast_statement
 	}
 
 	/** METHODS */
+	public function allow_fresh_append(string $field): void
+	{
+		$this->fresh_field = $field;
+	}
+
 	public function settle_append(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
 	{
 		$this->conversion = $conversion;
@@ -267,6 +290,8 @@ final class ast_append_statement extends ast_statement
 
 	public function reset_preparation(): void
 	{
+		$this->collection_call = null;
+		$this->fresh_field = null;
 		$this->conversion = null;
 		$this->prepared_root = null;
 	}
@@ -275,6 +300,8 @@ final class ast_append_statement extends ast_statement
 /** Keyed store, e.g. values["count"] = 8; owns syntax and retains the approved value conversion. */
 class ast_index_assignment extends ast_statement implements boxed_key_site
 {
+	use prepared_collection_site;
+
 	/** PROPERTIES */
 	/** Native owning writable storage expression. */
 	public private(set) ast_index_path $receiver;
@@ -317,6 +344,7 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 
 	public function reset_preparation(): void
 	{
+		$this->collection_call = null;
 		$this->conversion = null;
 		$this->prepared_root = null;
 		$this->byte_access = null;
@@ -335,12 +363,20 @@ final class ast_computed_member_assignment extends ast_index_assignment {
 /** Non-owning prepared root shared by indexed compound and update statements. */
 trait prepared_index_mutation
 {
+	public private(set) ?ast_collection_call $store_call = null;
+
+	public function select_store(ast_collection_call $call): void
+	{
+		$this->store_call = $call;
+	}
+
 	/** Prepared fact: storage selected before evaluating the keys. */
 	public ?ast_storage_root $prepared_root = null;
 
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->store_call = null;
 		$this->prepared_root = null;
 	}
 }

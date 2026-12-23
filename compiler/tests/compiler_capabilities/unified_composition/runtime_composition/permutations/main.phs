@@ -1,0 +1,48 @@
+function verify():int {
+    $a buffer<byte>;
+    $b buffer<int>;
+    $c buffer<string>;
+    $a->grow_to(1);
+    $b->grow_to(1);
+    $c->grow_to(1);
+    $a->construct_next((byte)4);
+    $b->construct_next(10);
+    $c->construct_next("previous text with independent allocation");
+    foo<byte,int>($a,$b,(byte)213,12345678901);
+    if ((int)$a->read_initialized(0) !== 213 || $b->read_initialized(0) !== 12345678901) {return 1;}
+    triple<byte,int,string>($a,$b,$c,(byte)251,9876543210,"replaced text surviving truncation");
+    if ((int)$a->read_initialized(0) !== 251 || $b->read_initialized(0) !== 9876543210
+        || $c->read_initialized(0) !== "replaced text surviving truncation") {return 2;}
+    $pair Pair<Label,string>;
+    $old Label;
+    $old->text="old record with a long owned string";
+    $new Label;
+    $new->text="new record with a long owned string";
+    $pair->left->grow_to(1);
+    $pair->right->grow_to(1);
+    $pair->left->construct_next($old);
+    $pair->right->construct_next("old independently allocated text");
+    $pair->relay<byte>($a,$new,"new independently allocated text",(byte)177);
+    $read = $pair->left->read_initialized(0);
+    if ($read->text !== $new->text || $pair->right->read_initialized(0) !== "new independently allocated text"
+        || (int)$a->read_initialized(0) !== 177) {return 3;}
+    $left = $pair->left;
+    $right = $pair->right;
+    reorder<Label,byte,string>($left,$a,$right);
+    if ($left->capacity() < 13 || $a->capacity() < 17 || $right->capacity() < 11) {return 4;}
+    foo<string,Label>($right,$left,"another string replacing the first",$old);
+    $r = $left->read_initialized(0);
+    if ($r->text !== $old->text || $right->read_initialized(0) !== "another string replacing the first") {return 5;}
+    again<string,string,int>($c,$right,$b,"first distinct long string value","second distinct long string value",7777777777);
+    if ($c->read_initialized(0) !== "first distinct long string value"
+        || $right->read_initialized(0) !== "second distinct long string value"
+        || $b->read_initialized(0) !== 7777777777) {return 6;}
+    if ($a->initialized_count() !== 1 || $b->initialized_count() !== 1 || $c->initialized_count() !== 1
+        || $left->initialized_count() !== 1 || $right->initialized_count() !== 1) {return 7;}
+    finish<string,byte,int>($c,$a,$b);
+    if ($a->initialized_count() || $b->initialized_count() || $c->initialized_count()) {return 8;}
+    $left->clear();
+    $right->clear();
+    return 0;
+}
+return verify();

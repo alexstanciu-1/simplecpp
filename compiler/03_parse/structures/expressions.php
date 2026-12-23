@@ -189,6 +189,12 @@ final class prepared_peer_equality
 	}
 
 	/** METHODS */
+	/** Distinct strict scalar kinds have a fixed outcome. Other peers need a payload comparator. */
+	public function admitted(flavor $flavor): bool
+	{
+		return $this->execution === null || $this->execution->calculation($this->operator, $this->execution, $flavor) === type_bool::instance();
+	}
+
 	public function settle_operands(type_definition $left, type_definition $right): void
 	{
 		$this->left = value_projection::resolve($left);
@@ -196,10 +202,28 @@ final class prepared_peer_equality
 	}
 }
 
+/** How to preserve the converted left bytes until the right operand is ready. */
+enum byte_comparison
+{
+	case borrow_left;
+	case snapshot_left;
+	case literal_left;
+	case literal_right;
+	case literal_pair;
+}
+
+/** Fresh text may join two stable spans or build the left value before reading the suffix. */
+enum string_construction
+{
+	case sequential;
+	case join;
+}
+
 /** Shared execution strategies for prepared numeric binary operations. */
 enum numeric_execution
 {
 	case integer_word;
+	case integer_order;
 	case predicate;
 	case native_word;
 	case native_floating;
@@ -224,14 +248,18 @@ class ast_binary_expression extends ast_expression
 	public private(set) binary_operator $operator;
 
 	/** PREP FACTS */
+	/** Prepared fact: a standard map selects its provider method. A vector selects its value comparison. */
+	public private(set) ast_collection_call|vector_membership|null $membership = null;
 	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
+	/** Prepared fact: possible successful payloads of a runtime-dispatched operation. */
+	public private(set) int $result_kinds /** uint16 */ = 0;
 	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
 	public private(set) ?numeric_execution $numeric_execution = null;
 	/** Prepared fact: compare the byte sequences of the approved operand payloads. */
-	public private(set) bool $byte_comparison = false;
-	/** Prepared fact: build binary text by appending the converted right operand. */
-	public private(set) bool $string_append = false;
+	public private(set) ?byte_comparison $byte_comparison = null;
+	/** Prepared fact: selected text construction, absent for other binary expressions. */
+	public private(set) ?string_construction $string_append = null;
 	/** Prepared fact: fixed comparison outcome that still requires both operands to be evaluated. */
 	public private(set) ?bool $fixed_comparison = null;
 	/** Prepared fact: presence or owner identity comparison strategy; null for other comparisons. */
@@ -257,15 +285,22 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	public function settle_membership(type_definition $receiver, ?ast_collection_call $probe): void
+	{
+		$this->membership = $receiver instanceof vector_type_definition ? $receiver->membership($this->left->type_def()) : $probe;
+		$this->settle_binary(type_bool::instance(), $receiver);
+	}
+
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
 	public function settle_binary(type_definition $result, ?type_definition $execution = null,
 		int $left /** uint16 */ = value_conversion::identity, int $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null,
-		?owner_comparison $owner_comparison = null): void
+		?owner_comparison $owner_comparison = null, int $result_kinds /** uint16 */ = 0): void
 	{
 		$this->settle_value($result, $folded);
 		$peer_equality?->settle_operands($this->left->type_def(), $this->right->type_def());
 		$this->peer_equality = $peer_equality;
 		$this->owner_comparison = $owner_comparison;
+		$this->result_kinds = $result_kinds;
 		$this->execution_type = $execution ?? $this->left->value_type();
 		$this->left_conversion = $left;
 		$this->right_conversion = $right;
@@ -284,11 +319,41 @@ class ast_binary_expression extends ast_expression
 			}
 		}
 		if ($kind === value_kind::boolean && !($conversions & value_conversion::EXTRACT)) $this->settle_scalar_equality();
-		$this->byte_comparison = $folded === null && $peer_equality === null
+		$this->byte_comparison = null;
+		if ($folded === null && $peer_equality === null
 			&& $this->execution_type->uses_byte_comparison($this->operator)
 			&& $this->left->value_type() === $this->execution_type
-			&& $this->right->value_type() === $this->execution_type;
-		$this->string_append = $this->execution_type->uses_string_append($this->operator);
+			&& $this->right->value_type() === $this->execution_type) {
+			// A direct local read or literal cannot write through an alias. Calls and
+			// converted or guarded reads keep the snapshot even if they return a reference.
+			$stable = $conversions === value_conversion::identity
+				&& $this->left instanceof ast_name_expression && $this->left->declaration() instanceof ast_local_binding
+				&& $this->right instanceof ast_name_expression && $this->right->declaration() instanceof ast_local_binding;
+			$l = $this->left instanceof ast_string_expression && $this->left->static_bytes($this->left_conversion) !== null;
+			$r = $this->right instanceof ast_string_expression && $this->right->static_bytes($this->right_conversion) !== null;
+			$this->byte_comparison = match (true) {
+				$l && $r => byte_comparison::literal_pair,
+				$l => byte_comparison::literal_left,
+				$r => byte_comparison::literal_right,
+				$stable => byte_comparison::borrow_left,
+				default => byte_comparison::snapshot_left,
+			};
+		}
+		$this->string_append = $this->execution_type->uses_string_append($this->operator)
+			? ($this->static_join() ? string_construction::join : string_construction::sequential) : null;
+	}
+
+	/** Only a literal and a side-effect-free local or another literal can share one acquisition. */
+	private function static_join(): bool
+	{
+		if ($this->left_conversion !== value_conversion::identity
+			|| $this->right_conversion !== value_conversion::identity) return false;
+		$literal = false;
+		foreach ([$this->left, $this->right] as $input) {
+			if ($input instanceof ast_string_expression && $input->static_bytes(value_conversion::identity) !== null) $literal = true;
+			elseif (!$input instanceof ast_name_expression || !$input->declaration() instanceof ast_local_binding) return false;
+		}
+		return $literal;
 	}
 
 	/** Same-domain scalar equality uses a direct predicate. Distinct strict identities can have a fixed outcome. */
@@ -323,16 +388,23 @@ class ast_binary_expression extends ast_expression
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->membership = null;
 		$this->execution_type = null;
 		$this->numeric_execution = null;
-		$this->byte_comparison = false;
-		$this->string_append = false;
+		$this->result_kinds = 0;
+		$this->byte_comparison = null;
+		$this->string_append = null;
 		$this->fixed_comparison = null;
 		$this->owner_comparison = null;
 		$this->peer_equality = null;
 		$this->left_conversion = value_conversion::identity;
 		$this->right_conversion = value_conversion::identity;
 	}
+}
+
+/** Key policy equality is distinct from general source equality. */
+final class ast_key_equivalence extends ast_binary_expression
+{
 }
 
 /** Its left operand is a non-owning link to the previous comparison's right operand. */
@@ -365,11 +437,13 @@ enum unary_operator: int
 /** Owns the operand of e.g. -count(); inherited readiness stores only the approved result type. */
 final class ast_unary_expression extends ast_expression
 {
+	/** PROPERTIES */
 	public private(set) unary_operator $operator;
 	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
 	/** Native owning operand; the result is a value, never assignable storage. */
 	public private(set) ast_expression $operand;
 
+	/** CONSTRUCTOR */
 	/** $start/$end: token positions spanning the sign and operand, including operand grouping. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, unary_operator $operator,
 		ast_expression $operand)
@@ -380,6 +454,7 @@ final class ast_unary_expression extends ast_expression
 		$operand->attach($this, observe: true);
 	}
 
+	/** METHODS */
 	/** Only declaration folding supplies a known integer result. */
 	public function settle_unary(type_definition $type, ?int $folded /** ?int64 */ = null): void
 	{
@@ -391,6 +466,21 @@ final class ast_unary_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->conversion = value_conversion::identity;
+	}
+}
+
+/** Internal HashKey observation. Its only child supplies the canonical key policy. */
+final class ast_key_hash extends ast_expression
+{
+	public function __construct(int $start, int $end, public private(set) ast_expression $operand)
+	{
+		parent::__construct($start, $end);
+		$operand->attach($this, observe: true);
+	}
+
+	public function settle_hash(): void
+	{
+		$this->settle_value(type_registry::integer(), null);
 	}
 }
 
@@ -426,6 +516,8 @@ final class ast_cast_expression extends ast_expression
 	/** PREP FACTS */
 	/** Prepared fact: conversion of a reached boolean alternative. Null requires checked payload access. */
 	public private(set) ?int $alternative_conversion /** uint16 */ = null;
+	/** Prepared fact: standard list projections captured by a structural boxed cast. @var array<string,structural_collection> */
+	public private(set) array $export_lists = [];
 	/** Prepared fact: selected text strategy for a string cast, null for other casts or before preparation. */
 	public private(set) ?prepared_text_format $text_format = null;
 	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
@@ -443,9 +535,11 @@ final class ast_cast_expression extends ast_expression
 	}
 
 	/** METHODS */
-	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior. */
-	public function settle_cast(type_definition $type, int $conversion /** uint16 */): void
+	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior.
+	 * @param array<string,structural_collection> $lists */
+	public function settle_cast(type_definition $type, int $conversion /** uint16 */, array $lists /** array<string,structural_collection> */ = []): void
 	{
+		$this->export_lists = $lists;
 		$this->settle_value($type, $type->evaluate_constant($conversion, $this->operand), true);
 		$this->conversion = $conversion;
 		$protocol = $this->operand->checked_result ?? $this->operand->type_def()->result_protocol();
@@ -470,6 +564,7 @@ final class ast_cast_expression extends ast_expression
 		parent::reset_preparation();
 		$this->conversion = null;
 		$this->alternative_conversion = null;
+		$this->export_lists = [];
 		$this->text_format = null;
 	}
 }

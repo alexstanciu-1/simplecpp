@@ -1,0 +1,72 @@
+// Reservation is a bounded hint only. Escapes and malformed quotes can
+// change the actual field count. Stop early for sparse inputs and small caps.
+function field_capacity(const string &$input, const string &$separator, int $quote, int $cap):int {
+    $sep = __scpp_bytes($separator);
+    $needle = $sep[0];
+    $bytes = __scpp_bytes($input);
+    $n = __scpp_length($bytes);
+    if ($n > 4096) { $n = 4096; }
+    $sample = $n;
+    if ($sample > 64) { $sample = 64; }
+    $prefix = __scpp_slice($bytes, 0, $sample);
+    if (__scpp_find_byte($prefix, $needle, 0) === $sample) { return 1; }
+    $slots = 1;
+    if ($quote < 0 && $cap > $n) {
+        for ($j = 0; $j < $n; ++$j) {
+            if ($bytes[$j] === $needle) { ++$slots; }
+        }
+        return $slots;
+    }
+    $quoted = false;
+    for ($i = 0; $i < $n && $slots < $cap; ++$i) {
+        if ($i === 64 && $slots === 1) { break; }
+        $b = $bytes[$i];
+        if ((int)$b === $quote) { $quoted = !$quoted; }
+        if ($b === $needle && !$quoted) { ++$slots; }
+    }
+    return $slots;
+}
+
+function split_fields(const string &$input, const string &$separator, int $limit, int $remainder):vector<string> {
+    $fields vector<string> = [];
+    if ($limit > 1 && strlen($separator) === 1) {
+        $slots = field_capacity($input, $separator, -1, $limit);
+        if ($slots > 1) { $fields->reserve($slots); }
+    }
+    $bytes = __scpp_bytes($input);
+    $delimiter = __scpp_bytes($separator);
+    $width = __scpp_length($delimiter);
+    $first = $delimiter[0];
+    $length = __scpp_length($bytes);
+    // Negative PHP limits count fields to keep without negating INT64_MIN.
+    $counting = $limit < 0;
+    $start = 0;
+    while ($counting || $limit > 0) {
+        $end = $length;
+        if ($remainder === 0 || $limit !== 1 || $counting) {
+            if ($start < $length && $bytes[$start] === $first) {
+                $end = $start;
+            } else {
+                $end = __scpp_find_byte($bytes, $first, $start);
+            }
+            while ($width > 1 && $end < $length && !__scpp_matches($bytes, $delimiter, $end)) {
+                $end = __scpp_find_byte($bytes, $first, $end + 1);
+            }
+        }
+        if ($counting) {
+            ++$limit;
+            if ($end === $length) {
+                $counting = false;
+                $remainder = 0;
+                $start = 0;
+                continue;
+            }
+        } else {
+            $fields[] = string_byte_slice($input, $start, $end - $start);
+            if ($end === $length) { break; }
+            --$limit;
+        }
+        $start = $end + $width;
+    }
+    return move($fields);
+}

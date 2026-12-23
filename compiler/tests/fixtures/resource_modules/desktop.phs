@@ -3,7 +3,7 @@ $window ui_window=ui_window_create($app,"Simple C++",380,260);
 $view webview=webview_create($window);
 $shown bool=ui_window_show($window);
 if(!$shown){return 1;}
-if(isset(webview_load_app($view,"missing"))){return 2;}
+if(is_success(webview_load_app($view,"missing"))){return 2;}
 $loaded bool=webview_load_app($view,"assets");
 if(!$loaded){return 3;}
 $ok=false;$bad=false;$ready=false;$site="";$ticket=0;
@@ -15,13 +15,15 @@ for($i=0;$i<2000000;$i++){
         $kind=ui_event_type($event);
         if($kind==="webview_ready"){$ready=true;}
         if($kind==="webview_message"){
-            $id=webview_message_id($event);
+            $event_alias=$event;
+            $id=webview_message_id($event_alias);
             $cmd=webview_message_command($event);
             if(!isset(ui_event_webview($event)) || $id<=0){return 4;}
             if($cmd==="ok"){
                 if(webview_message_payload_json($event)!=="42"){return 5;}
-                $reply bool=webview_reply_ok($view,$id,"43");
-                if(!$reply || isset(webview_reply_ok($view,$id,"43"))){return 6;}
+                $reply_view=$view;
+                $reply bool=webview_reply_ok($reply_view,$id,"43");
+                if(!$reply || is_success(webview_reply_ok($view,$id,"43"))){return 6;}
             }
             if($cmd==="bad"){$reject bool=webview_reply_error($view,$id,"expected","fail");}
             if(str_starts_with($cmd,"http://127.0.0.1:")){$site=$cmd;$ticket=$id;}
@@ -34,7 +36,7 @@ for($i=0;$i<2000000;$i++){
 if(!$ok || !$bad || !$ready){return 7;}
 if($site===""){return 11;}
 $opened bool=webview_load_url($view,$site);
-if(!$opened || isset(webview_eval($view,"1")) || isset(webview_reply_ok($view,$ticket,"null"))){return 12;}
+if(!$opened || is_success(webview_eval($view,"1")) || is_success(webview_reply_ok($view,$ticket,"null"))){return 12;}
 $display=false;
 for($j=0;$j<2000000;$j++){
     ui_app_poll($app);
@@ -50,7 +52,7 @@ for($j=0;$j<2000000;$j++){
 if(!$display){return 14;}
 $alias=$view;
 webview_close($view);
-if(isset(webview_load_html($alias,"closed"))){return 8;}
+if(is_success(webview_load_html($alias,"closed"))){return 8;}
 $closed bool=ui_window_close($window);
 if(!$closed){return 9;}
 $received=false;

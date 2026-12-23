@@ -1,0 +1,100 @@
+function comparison():int {
+    $a buffer<byte>;
+    $b buffer<byte>;
+    if (compare($a,$b,0)!==0) {return 31;}
+    $a->grow_to(10);
+    $b->grow_to(10);
+    $a->construct_next((byte)0);
+    $a->construct_next((byte)127);
+    $a->construct_next((byte)128);
+    $a->construct_next((byte)255);
+    $b->construct_next((byte)0);
+    $b->construct_next((byte)255);
+    if ($a->compare_range(4,$b,2,0)!==0 || compare($a,$b,2)!==-1 || compare($b,$a,2)!==1) {return 32;}
+    if ($a->compare_range(0,$a,1,3)!==-1 || $a->compare_range(2,$a,1,1)!==1) {return 33;}
+    if ($a->compare_range(0,$a,0,4)!==0 || $b->compare_range(1,$a,3,1)!==0) {return 34;}
+    try { $a->compare_range(-1,$b,0,0); return 35; } catch(Exception $e) {}
+    try { $a->compare_range(0,$b,-1,0); return 36; } catch(Exception $e) {}
+    try { $a->compare_range(5,$a,5,0); return 37; } catch(Exception $e) {}
+    try { $a->compare_range(0,$b,3,0); return 38; } catch(Exception $e) {}
+    try { $a->compare_range(0,$b,0,-1); return 39; } catch(Exception $e) {}
+    try { $a->compare_range(3,$b,0,2); return 40; } catch(Exception $e) {}
+    try { $a->compare_range(0,$b,1,2); return 41; } catch(Exception $e) {}
+    try { $a->compare_range(1,$a,1,9223372036854775807); return 42; } catch(Exception $e) {}
+    $order=0;
+    $x=$a->compare_range(mark($order,1,0),$b,mark($order,2,0),replace_source($b,$order));
+    if ($order!==123 || $x!==-1) {return 43;}
+    $order=0;
+    if ($a->compare_range(0,$b,0,replace_source($a,$order))!==0 || $order!==3) {return 44;}
+    return 0;
+}
+function check_ranges():int {
+    $a buffer<byte>;
+    $b buffer<int>;
+    $c buffer<string>;
+    $a->copy_from(0,$a,0,0);
+    $a->grow_to(8);
+    $a->construct_next((byte)1);
+    $b->grow_to(2);
+    $b->construct_next(12345678901);
+    $c->grow_to(6);
+    $c->construct_next("first text longer than the inline limit");
+    rotate<byte,int,string>($a,$b,$c);
+    if ((int)$a->read_initialized(1)!==1 || $b->read_initialized(1)!==12345678901
+        || $c->read_initialized(1)!=="first text longer than the inline limit") {return 1;}
+    if ($a->capacity()<10 || $b->capacity()<10 || $c->capacity()<10) {return 15;}
+    $a->replace_initialized(1,(byte)2);
+    $a->construct_next((byte)3);
+    $a->copy_from(1,$a,0,3);
+    if ($a->initialized_count()!==4 || (int)$a->read_initialized(2)!==2 || (int)$a->read_initialized(3)!==3) {return 2;}
+    $a->copy_from(0,$a,1,3);
+    if ($a->initialized_count()!==4 || (int)$a->read_initialized(1)!==2 || (int)$a->read_initialized(3)!==3) {return 3;}
+    $a->copy_from(4,$a,4,0);
+    $c->replace_initialized(1,"second text longer than the inline limit");
+    $c->copy_from(1,$c,0,2);
+    $c->copy_from(0,$c,1,2);
+    if ($c->initialized_count()!==3 || $c->read_initialized(1)!=="second text longer than the inline limit") {return 4;}
+    $x Pack<string>;
+    $y Pack<string>;
+    $x->items->grow_to(2);
+    $y->items->grow_to(2);
+    $y->items->construct_next("another independent managed string");
+    $x->acquire($y);
+    $y->items->clear();
+    $x->acquire($x);
+    if ($x->items->read_initialized(0)!=="another independent managed string") {return 5;}
+    try { $a->copy_from(-1,$a,0,0); return 6; } catch(Exception $e) {}
+    try { $a->copy_from(5,$a,0,0); return 7; } catch(Exception $e) {}
+    try { $a->copy_from(0,$a,5,0); return 8; } catch(Exception $e) {}
+    try { $a->copy_from(0,$a,-1,1); return 9; } catch(Exception $e) {}
+    try { $a->copy_from(0,$a,0,-1); return 10; } catch(Exception $e) {}
+    try { $a->copy_from(0,$a,1,9223372036854775807); return 11; } catch(Exception $e) {}
+    $dst buffer<byte>;
+    try { $dst->copy_from(0,$a,0,1); return 12; } catch(Exception $e) {}
+    if ($dst->initialized_count()!==0 || $a->initialized_count()!==4) {return 13;}
+    $dst->grow_to(1);
+    $order=0;
+    $dst->copy_from(mark($order,1,0),$a,mark($order,2,0),replace_source($a,$order));
+    if ($order!==123 || (int)$dst->read_initialized(0)!==99) {return 14;}
+    $order=0;
+    $dst->grow_and_copy_from(mark($order,1,16),mark($order,2,1),$a,mark($order,3,0),replace_source($a,$order));
+    if ($order!==1233 || $dst->capacity()<16 || (int)$dst->read_initialized(1)!==99) {return 16;}
+    $prior=$dst->capacity();
+    try { $dst->grow_and_copy_from(99,0,$a,0,2); return 17; } catch(Exception $e) {}
+    try { $dst->grow_and_copy_from(-1,0,$a,0,0); return 18; } catch(Exception $e) {}
+    try { $dst->grow_and_copy_from(4294967296,0,$a,0,0); return 19; } catch(Exception $e) {}
+    try { $dst->grow_and_copy_from(99,3,$a,0,0); return 20; } catch(Exception $e) {}
+    if ($dst->capacity()!==$prior || $dst->initialized_count()!==2) {return 21;}
+    $dst->grow_and_copy_from(64,1,$dst,2,0);
+    if ($dst->capacity()<64 || $dst->initialized_count()!==2 || (int)$dst->read_initialized(1)!==99) {return 22;}
+    $grow buffer<byte>;
+    $grow->grow_and_copy_from(0,0,$dst,0,2);
+    $grow->grow_and_copy_from(0,2,$grow,0,2);
+    if ($grow->initialized_count()!==4 || (int)$grow->read_initialized(3)!==99) {return 23;}
+    $c->grow_and_copy_from(20,1,$c,0,1);
+    if ($c->read_initialized(1)!==$c->read_initialized(0) || $c->read_initialized(2)!=="second text longer than the inline limit") {return 24;}
+    return 0;
+}
+$result=comparison();
+if ($result!==0) {return $result;}
+return check_ranges();

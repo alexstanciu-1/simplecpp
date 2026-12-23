@@ -3,9 +3,30 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Prove transfers from private owned storage into a distinct value-record field. */
+/** Prove transfers from private owned storage into a distinct destination. */
 final class Last_Use_Transfer
 {
+	/** A private source can transfer if its type supports the ordinary move contract. */
+	public static function private_return(ast_return_statement $statement): bool
+	{
+		return $statement->parent instanceof ast_function_body
+			&& ($statement->parent->statements[array_key_last($statement->parent->statements)] ?? null) === $statement
+			&& self::fresh_result($statement->parent)?->type_def() instanceof private_value_transfer_type;
+	}
+
+	/** The local is unobserved between initialization and its sole use as the result.
+	 * This proof only permits destination reuse after ordinary preparation has succeeded. */
+	public static function fresh_result(ast_function_body $body): ?ast_local_declaration
+	{
+		$last = count($body->statements) - 1;
+		$return = $body->statements[$last] ?? null;
+		$source = $body->statements[$last - 1] ?? null;
+		if (!$return instanceof ast_return_statement || !$return->value instanceof ast_name_expression
+			|| $return->conversion() !== value_conversion::identity || !$source || $source::class !== ast_local_declaration::class
+			|| !$return->value->refers_to($source)) return null;
+		return $source;
+	}
+
 	/** Only eligible assignments require use checks; no additional expression facts survive preparation. */
 	public static function prepare(ast_function_body $body): void
 	{
@@ -52,20 +73,39 @@ final class Last_Use_Transfer
 			if (self::destination($write) === null) continue;
 			$source = $write->value->local_binding();
 			if ($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value) {
-				$candidates[$source->name()] = $write;
+				$candidates[$source->name()] = $write->value;
 			}
 		}
 		self::exclude_observed_parameters($body, $candidates);
-		foreach ($candidates as $write) $write->transfer = true;
+		foreach ($candidates as $read) $read->parent->transfer = true;
 	}
 
-	/** The field assignment must be the parameter's only use. Unknown header bindings keep the copy. @param ast_field_assignment[] $candidates */
-	private static function exclude_observed_parameters(ast_statement_block $block, array &$candidates /** array<string,ast_field_assignment> */): void
+	/** Only a terminal operation on a private by-value input may request physical delivery. */
+	public static function terminal_buffer_write(ast_function_body $body): ?ast_call_expression
+	{
+		$last = $body->statements[array_key_last($body->statements)] ?? null;
+		if (!$last instanceof ast_call_statement || generator_type_definition::produces($body->parent)) return null;
+		$call = $last->value;
+		if (!in_array($call->name, ['construct_next', 'replace_initialized'], true) || !$call->receiver instanceof ast_field_expression) return null;
+		$type = $call->receiver->type_def();
+		$position = $call->name === 'construct_next' ? 0 : 1;
+		$read = $call->arguments[$position] ?? null;
+		if (!$type instanceof buffer_type_definition || $type->inline || !$read instanceof ast_name_expression
+			|| $read->type_def() !== $type->element_type || $call->conversion($position + 1) !== value_conversion::identity) return null;
+		$source = $read->local_binding();
+		if (!$source instanceof ast_parameter_declaration || $source->mode !== passing_mode::value) return null;
+		$candidates = [$source->name() => $read];
+		self::exclude_observed_parameters($body, $candidates);
+		return $candidates ? $call : null;
+	}
+
+	/** The candidate must be the parameter's only use. Unknown header bindings keep the copy. @param ast_name_expression[] $candidates */
+	private static function exclude_observed_parameters(ast_statement_block $block, array &$candidates /** array<string,ast_name_expression> */): void
 	{
 		if ($candidates === []) return;
 		foreach ($block->references as $read) {
 			$write = $candidates[$read->name] ?? null;
-			if ($write !== null && $read !== $write->value && $read->refers_to($write->value->local_def())) {
+			if ($write !== null && $read !== $write && $read->refers_to($write->local_def())) {
 				unset($candidates[$read->name]);
 			}
 		}
@@ -76,7 +116,7 @@ final class Last_Use_Transfer
 				return;
 			}
 			if ($statement instanceof ast_storage_write && isset($candidates[$statement->name])
-				&& $statement->writes_to($candidates[$statement->name]->value->local_def())) unset($candidates[$statement->name]);
+				&& $statement->writes_to($candidates[$statement->name]->local_def())) unset($candidates[$statement->name]);
 			if ($statement instanceof ast_block_statement || $statement instanceof ast_loop_statement) self::exclude_observed_parameters($statement->body, $candidates);
 			if ($statement instanceof ast_while_else_statement) self::exclude_observed_parameters($statement->otherwise, $candidates);
 			if ($statement instanceof ast_branch_statement) {

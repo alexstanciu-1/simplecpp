@@ -1,0 +1,46 @@
+// A fixed-width record still has observable retirement even without managed fields.
+struct Tag {
+    public int $id;
+    public function __destruct() { echo "T", $this->id; }
+}
+
+function vector_growth(): void {
+    $a Tag; $a->id = 1;
+    $b Tag; $b->id = 2;
+    $c Tag; $c->id = 3;
+    $rows vector<Tag> = [];
+    echo "append[";
+    $rows[] = $a;
+    $rows[] = $b;
+    $rows[] = $c;
+    echo "]reserve[";
+    $rows->reserve(64);
+    echo "]alias[";
+    $rows[] = $rows[0];
+    echo "/";
+    $rows[1] = $rows[2];
+    echo "]clear[";
+    $rows->clear();
+    echo "]";
+}
+
+function nested_growth(): void {
+    $a Tag; $a->id = 4;
+    $b Tag; $b->id = 5;
+    $rows vector<Tag> = [];
+    $rows[] = $a;
+    $rows[] = $b;
+    $matrix vector<vector<Tag>> = [];
+    echo "nested[";
+    $matrix[] = $rows;
+    $matrix->reserve(32);
+    echo "/";
+    $matrix[0] = $rows;
+    echo "]";
+}
+
+vector_growth();
+echo "|";
+nested_growth();
+echo "|";
+return 0;

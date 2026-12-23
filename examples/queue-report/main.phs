@@ -5,7 +5,7 @@ if (count($args) !== 2) {
     return 2;
 }
 $source result<string> = fs_get($args[1]);
-if (!isset($source)) {
+if (!is_success($source)) {
     echo "unable to read snapshot\n";
     return 1;
 }

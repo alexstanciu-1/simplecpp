@@ -1,0 +1,25 @@
+data struct Slot<T> {
+    public T $value;
+
+    public function read(): T {
+        $temporary = $this->value;
+        return $temporary;
+    }
+
+    public function relay<U>(U $other): U {
+        return pass_through<U>($other);
+    }
+}
+
+data struct Pair<T,U> {
+    public T $left;
+    public U $right;
+
+    public function read(): T {
+        return $this->left;
+    }
+
+    public function reversed(): Pair<U,T> {
+        return pair_of<U,T>($this->right, $this->left);
+    }
+}

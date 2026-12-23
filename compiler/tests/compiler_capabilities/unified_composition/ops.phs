@@ -1,0 +1,12 @@
+function choose_arg<A,B>(A $a,B $x,bool $flag):B {
+    $q B=$x;
+    if ($flag) { $p A=$a; return $q; }
+    return $x;
+}
+function replace_arg<A,B>(A $a,B $before,B $after):B {
+    $p A=$a;
+    $q B=$before;
+    $q=$after;
+    return $q;
+}
+function copy_arg<A,B>(A $a,B $x):B { $p A=$a; $q B=$x; return $q; }

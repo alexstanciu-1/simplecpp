@@ -126,7 +126,7 @@ def settings_patch(exe, work):
     check_cli(control[0], [*control[1:], repeated], 0, '{"enabled":true,"limit":3}\n')
 
 
-def ticket_report(exe, work):
+def ticket_report(exe, work, *, checked=None, alternate=None):
     # An isolated database on a private Unix socket. No system service or TCP listener.
     address, data = work/'m.sock', work/'db'
     env = dict(os.environ, TICKETS_DB_USER='root', TICKETS_DB_PASSWORD='')
@@ -150,10 +150,12 @@ def ticket_report(exe, work):
             subprocess.run([*client, '-e', 'CREATE DATABASE tickets'], capture_output=True, timeout=10, check=True)
             variant = work/'checked'
             app = variant/'app'
-            app.mkdir(parents=True)
-            (app/'module.json').write_text('{"general_api":true,"dependencies":{"runtime":{"modules":["mysqli"]}}}')
-            shutil.copy(suite/'ticket-report/checked-count.phs', app/'main.phs')
-            checked = build(app, variant)
+            if checked is None or alternate is None:
+                app.mkdir(parents=True)
+                (app/'module.json').write_text('{"general_api":true,"dependencies":{"runtime":{"modules":["mysqli"]}}}')
+            if checked is None:
+                shutil.copy(suite/'ticket-report/checked-count.phs', app/'main.phs')
+                checked = build(app, variant)
             check_cli(checked, [address, 'open'], 1, 'prepare failed\n', env)
             check_cli(exe, [address, 'open'], 1, 'prepare failed\n', env)
             sql = """USE tickets;
@@ -164,8 +166,9 @@ INSERT INTO tickets VALUES ('mail','open'),('mail','open'),('api','open'),('api'
             subprocess.run(client, input=sql.encode(), capture_output=True, timeout=10, check=True)
             check_cli(checked, [address, 'open'], 0, '3\n', env)
             check_cli(checked, [address, 'unknown'], 0, '0\n', env)
-            shutil.copy(suite/'ticket-report/query-states.phs', app/'main.phs')
-            alternate = build(app, variant)
+            if alternate is None:
+                shutil.copy(suite/'ticket-report/query-states.phs', app/'main.phs')
+                alternate = build(app, variant)
             check_cli(alternate, [address], 0, 'error\ncommand\ncount 6\n', env)
             check_cli(exe, [address, 'triage'], 0, 'triage:\n  (unassigned) 1\n   1\n', env)
             check_cli(exe, [address, 'open', 'done', 'unknown'], 0,
@@ -255,6 +258,10 @@ def preference_client(exe, work):
     app = backend/'app'
     shutil.copytree(suite/'preferences-api', app, ignore=shutil.ignore_patterns('module.sources.json'))
     server_exe = build(app, backend)
+    check_preference_pair(exe, server_exe, work)
+
+
+def check_preference_pair(exe, server_exe, work):
     address = work/'prefs.sock'
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))

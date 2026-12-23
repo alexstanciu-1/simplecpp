@@ -42,7 +42,11 @@ final class Cpp_Partitions
 		return new cpp_split_partition($row['header'], $row['files'], $row['groups'] ?? [], $row['locations'] ?? null);
 	}
 
-	/** Decode usable partition hints once at the manifest boundary. */
+	/**
+	 * Decode usable partition hints once at the manifest boundary.
+	 *
+	 * @return cpp_partition[]
+	 */
 	public static function restore_plans(mixed $rows): array /** array<string,cpp_partition> */
 	{
 		$plans = [];

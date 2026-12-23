@@ -1,0 +1,88 @@
+struct Price {
+    public int $id;
+    public string $label = "original-label-with-heap-storage";
+    public function __destruct() { echo "P", $this->id; }
+}
+
+struct Invoice {
+    public Price $left;
+    public Price $right;
+    public function __destruct() { echo "I", $this->left->id, $this->right->id; }
+}
+
+function erase_entries(): void {
+    $a Price; $a->id = 1;
+    $b Price; $b->id = 2;
+    $c Price; $c->id = 3;
+    $rows hash<Price,int> = [];
+    $rows[10] = $a;
+    $rows[20] = $b;
+    $rows[30] = $c;
+    echo "erase[";
+    $rows->remove(20);
+    echo "/";
+    $rows->remove(10);
+    echo "/";
+    $rows->remove(30);
+    echo "]";
+}
+
+function aliases(): void {
+    $a Price; $a->id = 1;
+    $b Price; $b->id = 2;
+    $rows hash<Price,int> = [];
+    $rows[10] = $a;
+    $rows[20] = $b;
+    echo "alias[";
+    $rows[10] = $rows[20];
+    echo "/";
+    $rows[20] = $rows[20];
+    echo "/";
+    $rows->remove(10);
+    echo "]";
+}
+
+function optional_values(): void {
+    $a Price; $a->id = 1;
+    $b Price; $b->id = 2;
+    $c Price; $c->id = 3;
+    $rows vector<?Price> = [$a,null];
+    $map hash<?Price,string> = ["k"=>$a];
+    echo "optional[";
+    $rows[0] = $b;
+    $map["k"] = $b;
+    echo "/";
+    $rows[0] = null;
+    $map["k"] = null;
+    echo "/";
+    $rows[1] = $c;
+    $map["k"] = $c;
+    echo "]";
+}
+
+function nested_values(): void {
+    $invoice Invoice;
+    $invoice->left->id = 1;
+    $invoice->right->id = 2;
+    $map hash<Invoice,int> = [];
+    $map[0] = $invoice;
+    echo "nested[";
+    $copy = $map;
+    $invoice->left->id = 3;
+    $map[0] = $invoice;
+    echo "/";
+    $copy->remove(0);
+    echo "/";
+    $map->remove(0);
+    echo "]";
+}
+
+erase_entries();
+echo "|";
+aliases();
+echo "|";
+optional_values();
+echo "|";
+nested_values();
+echo "|";
+return 0;

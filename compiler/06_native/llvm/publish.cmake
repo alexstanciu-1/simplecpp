@@ -1,0 +1,12 @@
+# Publish the descriptor last. A reader verifies the exact bytes before using either artifact.
+file(READ "${POLICY}" manifest)
+foreach(input IN ITEMS BITCODE DRIVER SUPPORT FACTS)
+  file(SHA256 "${${input}}" digest)
+  string(TOLOWER "${input}" key)
+  string(JSON manifest SET "${manifest}" "${key}" "\"${digest}\"")
+endforeach()
+string(JSON manifest SET "${manifest}" version 1)
+file(COPY_FILE "${BITCODE}" "${OUTPUT}.bc.tmp")
+file(RENAME "${OUTPUT}.bc.tmp" "${OUTPUT}.bc")
+file(WRITE "${OUTPUT}.json.tmp" "${manifest}\n")
+file(RENAME "${OUTPUT}.json.tmp" "${OUTPUT}.json")

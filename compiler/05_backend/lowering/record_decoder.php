@@ -3,25 +3,33 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Decode text into initialized payload, presence and error storage. */
+/** Decode text or a started reader into initialized payload, presence and error storage. */
 final class lowered_json_record_decode implements lowered_operation
 {
 	/** @param array<string,lowered_record_decoder> $schemas @param array<string,lowered_destructor> $drops @param array<string,scalar_signature> $factories */
 	public function __construct(public private(set) string $record, public private(set) array $schemas,
-		public private(set) array $drops, public private(set) scalar_place $text, public private(set) scalar_place $payload,
+		public private(set) array $drops, public private(set) scalar_place $input, public private(set) scalar_place $payload,
 		public private(set) scalar_place $present, public private(set) scalar_place $error,
-		public private(set) array $factories = [])
+		public private(set) array $factories = [], public private(set) bool $cursor = false)
 	{
 	}
 
 	public function symbol(): string
 	{
-		return 'scpp_json_decode_' . $this->record;
+		return ($this->cursor ? 'scpp_json_cursor_' : 'scpp_json_decode_') . $this->record;
 	}
 
 	public function may_throw(): bool
 	{
 		return true;
+	}
+}
+
+/** Only a qualified compact owner can build, grow, roll back and transfer a staged list. */
+final class lowered_decode_buffer
+{
+	public function __construct(public private(set) string $owner, public private(set) int $index /** uint32 */)
+	{
 	}
 }
 
@@ -40,7 +48,9 @@ final class lowered_decode_field
 
 	/** Capture the field's native reader and missing-input policy. */
 	public function __construct(string $name, string $storage, ?string $reader, bool $sequence, bool $required,
-		int|bool|string|null $default, ?string $record_element, ?string $owner_record, bool $nullable_owner)
+		int|bool|string|null $default, ?string $record_element, ?string $owner_record, bool $nullable_owner,
+		public private(set) ?string $projection = null, public private(set) ?lowered_decode_buffer $buffer = null,
+		public private(set) ?string $bulk_reader = null)
 	{
 		$this->name = $name;
 		$this->storage = $storage;
@@ -55,22 +65,27 @@ final class lowered_decode_field
 }
 
 /** An ordered schema and its lowered storage for a synchronous native Decoder consumer. */
-final readonly class lowered_record_decoder
+final class lowered_record_decoder
 {
-	public lowered_layout $layout;
-	/** @var lowered_layout[] */
-	public array $layouts;
-	/** @var lowered_decode_field[] */
-	public array $fields;
-	public bool $authored_drop;
-
-	/** @param lowered_layout[] $layouts @param lowered_decode_field[] $fields */
-	public function __construct(lowered_layout $layout, array $layouts, array $fields, bool $authored_drop)
+	/** @param array<string,lowered_layout> $layouts @param list<lowered_decode_field> $fields */
+	public function __construct(public private(set) lowered_layout $layout,
+		public private(set) array $layouts /** array<string,lowered_layout> */,
+		public private(set) array $fields /** list<lowered_decode_field> */, public private(set) bool $authored_drop)
 	{
-		$this->layout = $layout;
-		$this->layouts = $layouts;
-		$this->fields = $fields;
-		$this->authored_drop = $authored_drop;
+	}
+
+	/** Nested construction and authored cleanup may invalidate the input through another alias. */
+	public function borrows_input(): bool
+	{
+		if ($this->authored_drop) {
+			return false;
+		}
+		foreach ($this->fields as $field) {
+			if ($field->reader === null) {
+				return false;
+			}
+		}
+		return true;
 	}
 }
 
@@ -82,9 +97,11 @@ final class Record_Decode_Publication
 		return 'json_inputs_r_' . Lowered_Declarations::symbol($type->declaration->name());
 	}
 
-	/** Check that the data schema can be staged and construct the field contracts in storage order. */
+	/** Check that the data schema can be staged and construct the field contracts in storage order.
+	 * @param array<string,structural_collection> $lists */
 	public static function publish(record_type_definition $type, Lowered_Declarations $declarations,
-		bool $stage_inputs = false, bool $source_json = false): lowered_record_decoder
+		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,structural_collection> */ = [],
+		?json_decoder_contract $contract = null): lowered_record_decoder
 	{
 		$record = $type->declaration;
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
@@ -99,23 +116,25 @@ final class Record_Decode_Publication
 			if (isset($input_fields[$name])) Scalar_Lowering::unsupported($field);
 			$storage = $owner->fields[$name] ?? Scalar_Lowering::unsupported($field);
 			$input = $field->storage_type();
-			$sequence = $input instanceof native_sequence_type;
-			$leaf = $sequence ? $input->write_type() : $input;
+			$list = $lists[$input->name] ?? null;
+			$sequence = $list !== null || $input instanceof native_sequence_type;
+			$leaf = $list ? $list->element : ($sequence ? $input->write_type() : $input);
 			$reader = $leaf->structural_reader();
-			$record_element = $owner->sequence_elements[$name] ?? null;
+			$record_element = $list && $leaf instanceof record_type_definition
+				? $declarations->collect_layout($leaf, $layouts)->name : ($owner->sequence_elements[$name] ?? null);
 			$owner_record = null;
 			$nullable_owner = false;
-			if ($source_json && $storage === 'shared' && $input instanceof shared_record_type_definition) {
-				$owner_record = self::inputs_name($input->payload);
-				$nullable_owner = !$input->required;
+			if ($source_json && ($storage === 'shared' || $list) && $leaf instanceof shared_record_type_definition) {
+				$owner_record = self::inputs_name($leaf->payload);
+				$nullable_owner = !$leaf->required;
 				$reader = null;
 			} elseif ($leaf instanceof record_type_definition && !$sequence && str_starts_with($storage, 'r_')) {
 				$reader = null;
-			} elseif ($leaf instanceof record_type_definition && $sequence && $storage === 'sequence' && $record_element !== null
+			} elseif ($leaf instanceof record_type_definition && $sequence && ($list || $storage === 'sequence') && $record_element !== null
 				&& !$layouts[$record_element]->has_raw_owner_members($layouts)
 				&& !$layouts[$record_element]->subobject_drops && $leaf->declaration->method('__destruct') === null && $field->initializer === null) {
 				$reader = null;
-			} elseif ($reader === null || !in_array($storage, ['i64', 'bool', 'string', 'vector', 'vector_string'], true)) {
+			} elseif ($reader === null || (!$list && !in_array($storage, ['i64', 'bool', 'string', 'vector', 'vector_string'], true))) {
 				Scalar_Lowering::unsupported($field);
 			}
 			$default = null;
@@ -128,8 +147,20 @@ final class Record_Decode_Publication
 					if ($default instanceof constant_evaluation || is_float($default)) Scalar_Lowering::unsupported($field);
 				}
 			}
+			$buffer = null;
+			if ($list && $source_json)
+			{
+				$container = $layouts[$storage] ?? null;
+				$member = $list->values;
+				$provider = $container?->buffer_slot($member);
+				$slot = $owner_record ? 'shared' : ($record_element ?? Scalar_Function_Lowering::dense_scalar_slot($leaf));
+				if (($provider !== null) && (compact_buffer::child($provider) === $slot)) {
+					$buffer = new lowered_decode_buffer($provider, $container->indices[$member]);
+				}
+			}
 			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
-				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner);
+				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values, $buffer,
+				$contract?->sequences[$input::class] ?? null);
 			$input_fields[$name] = $storage;
 			if ($record_element !== null) $input_sequences[$name] = $record_element;
 		}

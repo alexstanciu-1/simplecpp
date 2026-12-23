@@ -93,6 +93,7 @@ function prepareRuntime(mixed $metadata, mixed $publication, array $facts): arra
         if (in_array($name, $transforms, true)) $plan['collection_transforms'][] = $name;
     }
     prepareTextBuilders($metadata, $publication, $plan);
+    if (isset($metadata->capabilities)) fields($metadata->capabilities, ['to_string', 'copyable', 'native_storage']);
     prepareStringable($metadata, $plan);
     prepareCliHelpers($publication, $plan);
     prepareTextHelpers($metadata, $publication, $plan);
@@ -123,6 +124,8 @@ function prepareRuntime(mixed $metadata, mixed $publication, array $facts): arra
     }
     $plan['async_frames'] = $publication->async_frames ?? false;
     requireThat(is_bool($plan['async_frames']), 'Invalid async frame selection');
+    prepareCopyable($metadata, $plan);
+    prepareNativeStorage($metadata, $plan);
     return $plan;
 }
 
@@ -173,9 +176,9 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     if ($m === null) {
         return;
     }
-    fields($m, ['access_contracts', 'type', 'source_type', 'storage', 'count_type', 'construction', 'null_pointer', 'text_casts', 'operations', 'provider', 'library_provider', 'functions', 'trim_defaults', 'search_policy_provider', 'search_offsets', 'explicit_formatters', 'index_read', 'index_write', 'transfer_assignment', 'lifetime']);
+    fields($m, ['access_contracts', 'type', 'source_type', 'count_type', 'construction', 'null_pointer', 'text_casts', 'operations', 'provider', 'library_provider', 'functions', 'trim_defaults', 'search_policy_provider', 'search_offsets', 'explicit_formatters', 'index_read', 'index_write', 'private_observation', 'transfer_assignment', 'lifetime']);
     $transfer = privateValueTransfer($m);
-    literals($m, ['type' => 'string', 'source_type' => 'string', 'storage' => 'inline_22_private_std_string', 'construction' => 'explicit', 'null_pointer' => 'reject']);
+    literals($m, ['type' => 'string', 'source_type' => 'string', 'construction' => 'explicit', 'null_pointer' => 'reject']);
     $count = textValue(at($m, 'count_type'));
     requireThat($registry[$count]['signed'] ?? false, 'String count requires a signed integer type');
     $caps = names(at($m, 'operations'), 'Duplicate string operation');
@@ -186,19 +189,15 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     foreach ($casts as $cast) {
         requireThat(in_array($cast, ['decimal_integer', 'decimal_float', 'boolean_words'], true), 'Unsupported text cast policy');
     }
-    $lifetime = at($m, 'lifetime');
-    fields($lifetime, ['destruction', 'llvm_drop_binding']);
-    literals($lifetime, ['destruction' => 'native_destructor']);
-    $drop = textValue(at($lifetime, 'llvm_drop_binding'));
-    requireThat(preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $drop) === 1, 'Invalid native destructor binding');
+    $abi = $plan['submodules']['value_abi']['string'];
     if (!property_exists($publication, 'string')) {
         return;
     }
-    $plan['native_destructors'][$m->source_type] = $drop;
+    $plan['native_destructors'][$m->source_type] = $abi['drop'];
     $p = $publication->string;
     fields($p, ['header', 'operations', 'casts', 'functions', 'explicit_formatters', 'index_read', 'index_write']);
-    $provider = textValue(at($m, 'provider'));
-    $header = providerHeader($plan['submodules'], $provider);
+    $provider = $abi['owner'];
+    $header = $abi['header'];
     $libraryProvider = textValue($m->library_provider ?? $provider);
     $libraryHeader = providerHeader($plan['submodules'], $libraryProvider);
     if (isset($p->header)) requireThat(in_array(headerPath($p->header), [$header, $libraryHeader], true), 'String publication header conflicts with provider');
@@ -508,8 +507,12 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
     if (isset($plan['search_policy'])) $libraryRequires[] = $plan['search_policy']['provider'];
     if (isset($plan['string_view'])) $libraryRequires[] = $plan['string_view']['provider'];
     $plan['string_library'] = ['provider' => $libraryProvider, 'requires' => $libraryRequires];
-    $plan['string'] = ['provider' => $provider, 'requires' => $requirements, 'name' => 'string', 'count_type' => $count, 'count_representation' => $countRepresentation, 'header' => $header, 'storage' => 'inline_22_private_std_string', 'lifecycle' => 'owned_copy_noexcept_move', 'inline_capacity' => 22, 'empty_state' => 'inline', 'operations' => $operations, 'methods' => $methods, 'construction' => [['arguments' => ['const char*'], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true], ['arguments' => ['const char*', $countRepresentation], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true]]];
+    $plan['string'] = ['provider' => $provider, 'requires' => $requirements, 'name' => 'string', 'count_type' => $count, 'count_representation' => $countRepresentation, 'header' => $header, 'storage' => $abi, 'operations' => $operations, 'methods' => $methods, 'construction' => [['arguments' => ['const char*'], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true], ['arguments' => ['const char*', $countRepresentation], 'explicit' => true, 'null_pointer' => 'reject', 'can_fail' => true]]];
     if ($transfer) $plan['string']['transfer_assignment'] = true;
+    if (property_exists($m, 'private_observation')) {
+        literals($m, ['private_observation' => 'elide_copy']);
+        $plan['string']['private_observation'] = true;
+    }
 }
 
 /** Resolve the batch result request before the sequence provider publishes its specializations. */
@@ -1164,4 +1167,50 @@ function stringAdapterOrder(array $arguments, array $adapter): array {
         [$arguments[0], $arguments[1]] = [$arguments[1], $arguments[0]];
     }
     return $arguments;
+}
+
+/** Publish only reviewed source copies. An opaque provider's storage does not imply a copy. */
+function prepareCopyable(object $metadata, array &$plan): void {
+    if (!isset($metadata->capabilities->copyable)) return;
+    $contract = $metadata->capabilities->copyable;
+    fields($contract, ['builders', 'record_fields', 'retained_json_handles']);
+    foreach (names(at($contract, 'builders')) as $name) {
+        requireThat(isset($metadata->text_builders->$name), "Unknown Copyable builder: $name");
+        if (isset($plan['text_builders'][$name])) $plan['copyable'][$name] = true;
+    }
+    foreach (names(at($contract, 'retained_json_handles')) as $name) {
+        requireThat(in_array($name, ['json_document', 'json_node', 'json_pull_reader'], true), "Invalid retained JSON handle: $name");
+        if (isset($plan['json_handles'][$name])) $plan['copyable'][$name] = true;
+    }
+    $fields = names(at($contract, 'record_fields'));
+    foreach ($fields as $field) {
+        requireThat(isset($metadata->compiler->value_types->$field) || in_array($field, ['nullable_string', 'vector_string'], true), "Invalid Copyable field: $field");
+    }
+    $records = ($plan['resource_types'] ?? []) + ($plan['regex_records'] ?? []) + ($plan['json_handles'] ?? []);
+    foreach ($records as $name => $record) {
+        if (isset($record['fields']) && !array_diff($record['fields'], $fields)) $plan['copyable'][$name] = true;
+    }
+}
+
+/** Validate the static storage profiles before publishing any field recipes. */
+function prepareNativeStorage(object $metadata, array &$plan): void {
+    $values = ($plan['resource_types'] ?? []) + ($plan['regex_records'] ?? []) + ($plan['json_handles'] ?? []);
+    $values += $plan['text_builders'] ?? [];
+    if (isset($plan['exception'])) $values['exception'] = $plan['exception'];
+    $profiles = [];
+    foreach ($metadata->capabilities->native_storage ?? [] as $group) {
+        fields($group, ['size', 'alignment', 'inert_default', 'fallible_default', 'fallible_copy', 'types']);
+        $size = at($group, 'size');
+        $alignment = at($group, 'alignment');
+        requireThat(is_int($size) && $size > 0 && in_array($alignment, [1, 2, 4, 8], true)
+            && $size % $alignment === 0, 'Invalid native storage layout');
+        requireThat(is_bool(at($group, 'fallible_default')) && is_bool(at($group, 'fallible_copy')), 'Invalid native operation profile');
+        requireThat(is_bool(at($group, 'inert_default')) && !($group->inert_default && $group->fallible_default), 'Invalid native storage inactivity profile');
+        foreach (names(at($group, 'types')) as $name) {
+            requireThat(!isset($profiles[$name]), "Duplicate native storage: $name");
+            $profiles[$name] = compact('size', 'alignment') + ['inert_default' => $group->inert_default, 'fallible_default' => $group->fallible_default, 'fallible_copy' => $group->fallible_copy];
+        }
+    }
+    foreach ($values as $name => $record) requireThat(isset($profiles[$name]), "Missing native storage: $name");
+    $plan['native_storage'] = array_intersect_key($profiles, $values);
 }

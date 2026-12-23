@@ -1,0 +1,32 @@
+// Each vector holds its object's last strong reference. Release that object
+// after its branch destructor and before the previous branch destructor.
+class Token {
+    public int $id;
+    public function __destruct() { echo "P", $this->id; }
+}
+struct Branch {
+    public vector<Token> $items;
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+struct Pair {
+    public Branch $left;
+    public Branch $right;
+}
+function exercise(bool $fail):void {
+    $pair Pair;
+    $pair->left->id = 1;
+    $pair->right->id = 2;
+    {
+        $a = new Token();
+        $a->id = 1;
+        $pair->left->items[] = $a;
+        $b = new Token();
+        $b->id = 2;
+        $pair->right->items[] = $b;
+    }
+    if ($fail) {throw new Exception("!");}
+}
+exercise(false);
+echo "|";
+try {exercise(true);} catch (Exception $error) {echo $error->get_message();}

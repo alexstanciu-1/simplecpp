@@ -1,0 +1,12 @@
+function first<T>(const vector<T> &$items):T {return $items[0];}
+function relay<T>(const vector<T> &$items):T {return first<T>($items);}
+function lookup<V,K>(const hash<V,K> &$items, K $key):V where K:HashKey {return $items[$key];}
+function forward_key<K,V>(const hash<V,K> &$items, K $key):V where K:HashKey {
+    return lookup<V,K>($items,$key);
+}
+$list vector<int> = [];
+$list[]=123;
+$map hash<vector<int>,string> = [];
+$map["one"]=$list;
+$got=forward_key<string,vector<int>>($map,"one");
+echo relay($got);

@@ -1,0 +1,12 @@
+function nested<T>(const vector<vector<T>> &$v):int {return ignore<vector<vector<T>>>($v);}
+function copy_row<T>(const vector<T> &$v):vector<T> {
+    $local = duplicate<vector<T>>($v);
+    $snapshot = $local;
+    return choose<vector<T>>($snapshot, $local);
+}
+function relay<V,K>(const hash<V,K> &$h):hash<V,K> where K: HashKey {
+    $saved = copy_table<V,K>($h);
+    return copy_table<V,K>($saved);
+}
+function fixed<V>(const hash<V,string> &$h):int {return ignore<hash<V,string>>($h);}
+function staged<T>(const vector<T> &$a,const vector<T> &$b):vector<T> {return choose<vector<T>>($a,$b);}

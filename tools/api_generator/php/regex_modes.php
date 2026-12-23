@@ -158,10 +158,9 @@ function prepareRegexModes(object $catalog, object $request, string $moduleHeade
     return $signatures;
 }
 
-function renderRegexModeTypes(array $plan, array &$files, array &$groups): void {
-    if (!isset($plan['regex_mode_publication'])) return;
-    $publication = $plan['regex_mode_publication'];
-    $decl = $body = $hashBody = $isset = '';
+/** Capture cells are independent of the collection and carrier providers that store them. */
+function renderRegexCells(array $plan): string {
+    $decl = '';
     foreach ($plan['regex_records'] ?? [] as $name => $record) {
         $nullable = $record['fields']['text'] === 'nullable_string';
         $result = $nullable ? 'nullable_string' : 'string';
@@ -170,6 +169,14 @@ function renderRegexModeTypes(array $plan, array &$files, array &$groups): void 
             . "    $name() noexcept = default;\n    $name(string value, int64 start) noexcept : value_(static_cast<string&&>(value)), start_(start) {}\n"
             . "    $result text() const { $read }\n    int64 byte_offset() const noexcept { return start_; }\n};\n}\n";
     }
+    return $decl;
+}
+
+function renderRegexModeTypes(array $plan, array &$files, array &$groups): void {
+    if (!isset($plan['regex_mode_publication'])) return;
+    $publication = $plan['regex_mode_publication'];
+    $decl = renderRegexCells($plan);
+    $body = $hashBody = $isset = '';
     foreach (array_keys($plan['regex_shapes'] ?? []) as $name) {
         if (isset($plan['regex_mode_vectors'][$name])) {
             $copy = $plan;

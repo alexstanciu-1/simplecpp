@@ -1,0 +1,15 @@
+// Implementation names do not occupy source symbols without a direct import.
+class RuntimeVector { public int $id; }
+class RuntimeHash { public int $id; }
+$v=new RuntimeVector();
+$h=new RuntimeHash();
+$v->id=19;
+$h->id=23;
+$items vector<RuntimeVector> = [];
+$items[]=$v;
+$map hash<RuntimeHash,int> = [];
+$map[1]=$h;
+$a=$items[0];
+$b=$map[1];
+echo $a->id;
+echo $b->id;

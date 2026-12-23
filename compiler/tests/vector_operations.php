@@ -74,10 +74,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		[$decl('vector<int>', 'values', '[]') . "$v" . '[0] = "bad";', 'conversion'],
 		[$decl('vector<string>', 'strings', '[]') . "$s" . '[0] = 1;', 'conversion'],
 		[$decl('vector<int>', 'values', '[]') . $decl('vector<string>', 'copy', $v), 'conversion'],
-		['echo [];', $flavor === flavor::cpp ? 'explicitly typed local initializer' : ($flavor === flavor::php ? 'Echo requires' : 'Echo currently supports')],
 	] as [$text, $message]) {
 		rejects(fn() => $prepare($text . 'return 8;'), $message);
 	}
+	// PHP infers mixed for bare bracket literals. A statically typed vector still has no output conversion.
+	if ($flavor === flavor::php) {
+		$fixtures['php-bare-literals'] = ['cpp'=>Lowered_Cpp_Program::standalone($prepare('echo [],[1],[1=>2];return 8;')), 'stdout_hex'=>bin2hex('ArrayArrayArray')];
+		rejects(fn() => $prepare($decl('vector<int>', 'values', '[]').'echo '.$v.';return 8;'), 'Echo requires');
+	} else rejects(fn() => $prepare('echo [];return 8;'), $flavor === flavor::cpp ? 'explicitly typed local initializer' : 'Echo currently supports');
 	$overflow = $prepare($function('float', 'huge', 'return 1e100;') . $decl('vector<int>', 'values', '[]')
 		. "$v" . '[] = huge(); return 8;');
 	$fixtures[$flavor->name . '-conversion-overflow'] = ['cpp' => Lowered_Cpp_Program::standalone($overflow),

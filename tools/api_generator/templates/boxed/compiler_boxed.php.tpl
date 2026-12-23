@@ -5,6 +5,10 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 @literal_methods@
 @iteration@
 @append_method@
+	protected function container_output_label(): string { return '@output_label@'; }
+
+	protected function bootstraps_null_write(): bool { return @null_bootstrap@; }
+
 	public function mutates_referenced_value(): bool { return @reference_mutation@; }
 
 	public function supports_instance_field(): bool { return @field_admission@; }
@@ -36,7 +40,7 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 
 @export_factory@@scalar_crossing@	public function accepts_scalar(type_definition $source): bool
 	{
-		return match ($source->name) { @sources@ => true, default => false };
+		return self::integer_input($source) || match ($source->name) { @sources@ => true, default => false };
 	}
 
 	public function admits_extraction(type_definition $target, conversion_context $context): bool
@@ -49,27 +53,13 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 	public function box_cpp(ast_expression $syntax, string $value): string
 	{
 		$source = $syntax->value_type();
+		if (self::integer_input($source)) {
+			$integer = type_registry::integer();
+			$conversion = $source === $integer ? value_conversion::identity : value_conversion::integer_widen;
+			return 'scpp::@name@::from_integer(' . $integer->lower_cpp_exact_argument($syntax, $conversion, $value) . ')';
+		}
 		return match ($source->name) {
 @factories@			default => throw new \LogicException('Unprepared boxing operation'),
-		};
-	}
-
-	public function admits_pair(binary_operator $operator, type_definition $peer, bool $box_left): bool
-	{
-		return match ($operator) {
-@ops@			default => false,
-		};
-	}
-
-	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
-	{
-		return $this->admits_pair($operator, $right, true) ? $this->boxed_result($operator) : null;
-	}
-
-	protected function boxed_result(binary_operator $operator): ?type_definition
-	{
-		return match ($operator) {
-@results@			default => null,
 		};
 	}
 
@@ -86,12 +76,6 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 	protected function flavor_mask(ast_node $site): int /** uint8 */
 	{
 		return match ($site->source()->flavor) { @flavor_mask@ };
-	}
-
-	/** Each admitted pair calls a checked helper; its borrowed operands must survive sibling evaluation. */
-	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
-	{
-		return self::stable_cpp_operand($expr->left) && self::stable_cpp_operand($expr->right);
 	}
 
 	/** STATIC METHODS */

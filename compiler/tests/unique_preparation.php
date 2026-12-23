@@ -14,7 +14,7 @@ $reject = [
 	['function relay(unique<P> $p): unique<P> { return $p; }', 'requires move'],
 	['function relay(const unique<P> &$p): unique<P> { return move($p); }', 'read-only'],
 	[$local . '$q = weak($p);', 'weak() requires shared'],
-	['$p = new P(); $q = move($p);', 'move() requires a writable named unique owner'],
+	['$p = new P(); $q = move($p); echo $p->n;', 'already be moved'],
 	['function borrow(unique<P> &$p): void {} ' . $local . 'borrow(move($p));', 'stable variable storage'],
 	['struct Container { public unique<P> $p; }', 'move-only aggregate support'],
 ];

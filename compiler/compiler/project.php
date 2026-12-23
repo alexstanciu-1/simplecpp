@@ -33,11 +33,15 @@ final class Project_Compiler
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
 	 * @param array<string,array<string,provider_source_cache>> $provider_sites */
 	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
-		array $provider_sites /** array<string,array<string,provider_source_cache>> */ = []): compilation_session
+		array $provider_sites /** array<string,array<string,provider_source_cache>> */ = [], ?int $previous_read /** int64 */ = null,
+		?compilation_session $candidate = null): compilation_session
 	{
-		$candidate = (new Module_Loader($this->runtime))->load($path, $output_directory);
+		$candidate ??= (new Module_Loader($this->runtime))->load($path, $output_directory);
 		$candidate->entry->expressions?->restore_sites($provider_sites);
 		$selection_changed = $previous !== null && (!$candidate->type_availability->same_as($previous->type_availability)
+			|| $candidate->native_abi?->fingerprint !== $previous->native_abi?->fingerprint
+			|| $candidate->independent_llvm !== $previous->independent_llvm
+			|| $candidate->value_abi() !== $previous->value_abi()
 			|| $candidate->generated_target !== $previous->generated_target);
 		// Providers may depend on any prepared model in their module.
 		$selection_changed = $selection_changed || ($previous !== null && $candidate->entry->expressions?->fingerprint !== $previous->entry->expressions?->fingerprint);
@@ -50,7 +54,7 @@ final class Project_Compiler
 				}
 			}
 		}
-		$result = (new Incremental_Frontend())->collect($candidate, $selection_changed ? null : $previous);
+		$result = (new Incremental_Frontend())->collect($candidate, $selection_changed ? null : $previous, $previous_read);
 		if ($selection_changed) $previous->is_current = false;
 		return $result;
 	}
@@ -90,6 +94,7 @@ final class Project_Compiler
 	public function project_report(compilation_session $session, string $facts, string $directory, bool $force,
 		array $optimize_functions /** list<string> */): project_build_report
 	{
+		if ($session->type_availability->library !== null) throw new \RuntimeException("Use build to publish a library");
 		$stamps = Project_Changes::capture($session, $facts, $directory, $optimize_functions);
 		$decision = Cpp_Bundle::with_reader($directory,
 			function (bool $present) use ($directory, $force, $stamps): project_reuse_decision {
@@ -185,5 +190,54 @@ final class Project_Compiler
 		}
 		Cpp_Bundle::write_expected($directory, $output, $inputs, $state, $previous, $session->entry->expressions?->published_sites() ?? []);
 		return new project_build_report($directory . '/manifest.json', count($program->files), count($output->translation_units()), true, $changes);
+	}
+
+	/** STATIC METHODS */
+	/** The CLI reuses a complete verified text bundle. Body-level reuse belongs to Incremental_Project.
+	 * @param string[] $functions
+	 */
+	public static function llvm_report(string $path, string $facts, string $directory, bool $force,
+		array $functions /** list<string> */, ?compilation_session $session = null): project_build_report
+	{
+		require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
+		$session ??= (new Module_Loader())->load($path, $directory);
+		if ($session->type_availability->library !== null) throw new \RuntimeException('Use build to publish a library');
+		$bundle = new Llvm_Bundle($directory, independent: $session->independent_llvm);
+		$key = self::llvm_inputs($session, $facts, $directory, $functions);
+		$target = Native_Target::load($facts);
+		if (!$force && ($cached = $bundle->reuse($key)) !== null) return $cached;
+		$program = (new Program_Frontend())->prepare($session, $target);
+		$output = new llvm_program_output($program, null, [], Destination_Plan::select($program, $functions));
+		if (self::llvm_inputs($session, $facts, $directory, $functions) !== $key) {
+			throw new \RuntimeException('Project inputs changed during LLVM emission; retry');
+		}
+		$bundle->publish($program, $output, $key);
+		return new project_build_report($bundle->manifest, count($output->sources),
+			count($output->sources) + (int)($output->bindings !== null), true, llvm_identity: $bundle->identity);
+	}
+
+	/** Include source content even when the filesystem reports the same second and size.
+	 * @param string[] $functions
+	 */
+	private static function llvm_inputs(compilation_session $session, string $facts, string $directory,
+		array $functions /** list<string> */): string
+	{
+		$state = Project_Changes::capture($session, $facts, $directory, $functions);
+		// The shared input scan covers compiler PHP. LLVM also embeds IR and support header text.
+		$backend = __DIR__ . '/../05_backend';
+		$digests = [array_column($session->optimization, 'digest'), Project_Changes::digest($facts), Project_Changes::digest($backend . '/emit_llvm/owner_fast_paths.json')];
+		if ($session->independent_llvm) {
+			$digests[] = ['installed-ir-only-v1', $session->fixed_operations];
+		}
+		else {
+			foreach (glob($backend . '/native/*.hpp') as $header) {
+				$digests[$header] = Project_Changes::digest($header);
+			}
+		}
+		foreach ($session->entry->sources as $unit) $digests[] = Project_Changes::digest($unit->disk_path);
+		foreach ($session->modules as $module) {
+			if ($module->manifest !== null) $digests[] = Project_Changes::digest($module->manifest);
+		}
+		return hash('sha256', json_encode([bundle_field_writer::record($state), $digests], \JSON_THROW_ON_ERROR));
 	}
 }

@@ -1,0 +1,179 @@
+struct S {public int $n;}
+class C {public int $n;}
+class Holder {public vector<string> $names = [];}
+function rebind(Holder &$h):string {$h = new Holder();return "second";}
+function effect(int &$i):int {$i+=1;return 12;}
+function verify():int {
+    $s S; $s->n=11;
+    $c = new C(); $c->n=12;
+    $ws weak<C> = weak($c);
+    $i=0;
+    $n vector<int> = [17];
+    $n->resize(0,effect($i));
+    $n->resize(0,effect($i));
+    if ($i!==2 || count($n)!==0) {return 80;}
+    vfixed<int>($n,17);
+    vresize<int>($n,20,$n[0]);
+    if ($n[19]!==17) {return 81;}
+    $h = new Holder(); $h->names[]="first"; $saved=$h;
+    vresize<string>($h->names,3,rebind($h));
+    if (count($h->names)!==0 || $saved->names[2]!=="second") {return 82;}
+    $ir vector<int> = [44];
+    $sr vector<string> = ["the managed text inside a nested vector"];
+    $br vector<bool> = [true];
+    $orow vector<?int> = [null];
+    $rec vector<S> = [$s];
+    $cls vector<C> = [$c];
+    $a0 vector<int> = [45];
+    vreserve<int>($a0,4);
+    vresize<int>($a0,3,45);
+    if (count($a0)!==3 || $a0[2]!==45) {return 1;}
+    $a0->resize(9,$a0[0]);
+    if (count($a0)!==9 || $a0[8]!==45) {return 21;}
+    $a0->reserve(12);
+    $cap0=$a0->capacity();
+    vclear<int>($a0);
+    if (count($a0)!==0 || $cap0<12 || $a0->capacity()!==$cap0) {return 41;}
+    $a1 vector<string> = ["text"];
+    vreserve<string>($a1,4);
+    vresize<string>($a1,3,"text");
+    if (count($a1)!==3 || $a1[2]!=="text") {return 2;}
+    $a1->resize(9,$a1[0]);
+    if (count($a1)!==9 || $a1[8]!=="text") {return 22;}
+    $a1->reserve(12);
+    $cap1=$a1->capacity();
+    vclear<string>($a1);
+    if (count($a1)!==0 || $cap1<12 || $a1->capacity()!==$cap1) {return 42;}
+    $a2 vector<bool> = [true];
+    vreserve<bool>($a2,4);
+    vresize<bool>($a2,3,true);
+    if (count($a2)!==3 || !$a2[2]) {return 3;}
+    $a2->resize(9,$a2[0]);
+    if (count($a2)!==9 || !$a2[8]) {return 23;}
+    $a2->reserve(12);
+    $cap2=$a2->capacity();
+    vclear<bool>($a2);
+    if (count($a2)!==0 || $cap2<12 || $a2->capacity()!==$cap2) {return 43;}
+    $a3 vector<float> = [1.75];
+    vreserve<float>($a3,4);
+    vresize<float>($a3,3,1.75);
+    if (count($a3)!==3 || $a3[2]!==1.75) {return 4;}
+    $a3->resize(9,$a3[0]);
+    if (count($a3)!==9 || $a3[8]!==1.75) {return 24;}
+    $a3->reserve(12);
+    $cap3=$a3->capacity();
+    vclear<float>($a3);
+    if (count($a3)!==0 || $cap3<12 || $a3->capacity()!==$cap3) {return 44;}
+    $a4 vector<uint32> = [4294967295];
+    vreserve<uint32>($a4,4);
+    vresize<uint32>($a4,3,4294967295);
+    if (count($a4)!==3 || (int)$a4[2]!==4294967295) {return 5;}
+    $a4->resize(9,$a4[0]);
+    if (count($a4)!==9 || (int)$a4[8]!==4294967295) {return 25;}
+    $a4->reserve(12);
+    $cap4=$a4->capacity();
+    vclear<uint32>($a4);
+    if (count($a4)!==0 || $cap4<12 || $a4->capacity()!==$cap4) {return 45;}
+    $a5 vector<?int> = [null];
+    vreserve<?int>($a5,4);
+    vresize<?int>($a5,3,null);
+    if (count($a5)!==3 || $a5[2]!==null) {return 6;}
+    $a5->resize(9,$a5[0]);
+    if (count($a5)!==9 || $a5[8]!==null) {return 26;}
+    $a5->reserve(12);
+    $cap5=$a5->capacity();
+    vclear<?int>($a5);
+    if (count($a5)!==0 || $cap5<12 || $a5->capacity()!==$cap5) {return 46;}
+    $a6 vector<S> = [$s];
+    vreserve<S>($a6,4);
+    vresize<S>($a6,3,$s);
+    if (count($a6)!==3 || $a6[2]->n!==11) {return 7;}
+    $a6->resize(9,$a6[0]);
+    if (count($a6)!==9 || $a6[8]->n!==11) {return 27;}
+    $a6->reserve(12);
+    $cap6=$a6->capacity();
+    vclear<S>($a6);
+    if (count($a6)!==0 || $cap6<12 || $a6->capacity()!==$cap6) {return 47;}
+    $a7 vector<C> = [$c];
+    vreserve<C>($a7,4);
+    vresize<C>($a7,3,$c);
+    if (count($a7)!==3 || $a7[2]!==$c) {return 8;}
+    $a7->resize(9,$a7[0]);
+    if (count($a7)!==9 || $a7[8]!==$c) {return 28;}
+    $a7->reserve(12);
+    $cap7=$a7->capacity();
+    vclear<C>($a7);
+    if (count($a7)!==0 || $cap7<12 || $a7->capacity()!==$cap7) {return 48;}
+    $a8 vector<weak<C>> = [$ws];
+    vreserve<weak<C>>($a8,4);
+    vresize<weak<C>>($a8,3,$ws);
+    if (count($a8)!==3 || lock($a8[2])!==$c) {return 9;}
+    $a8->resize(9,$ws);
+    if (count($a8)!==9 || lock($a8[8])!==$c) {return 29;}
+    $a8->reserve(12);
+    $cap8=$a8->capacity();
+    vclear<weak<C>>($a8);
+    if (count($a8)!==0 || $cap8<12 || $a8->capacity()!==$cap8) {return 49;}
+    $a9 vector<vector<int>> = [$ir];
+    vreserve<vector<int>>($a9,4);
+    vresize<vector<int>>($a9,3,$ir);
+    if (count($a9)!==3 || $a9[2][0]!==44) {return 10;}
+    $a9->resize(9,$a9[0]);
+    if (count($a9)!==9 || $a9[8][0]!==44) {return 30;}
+    $a9->reserve(12);
+    $cap9=$a9->capacity();
+    vclear<vector<int>>($a9);
+    if (count($a9)!==0 || $cap9<12 || $a9->capacity()!==$cap9) {return 50;}
+    $a10 vector<vector<string>> = [$sr];
+    vreserve<vector<string>>($a10,4);
+    vresize<vector<string>>($a10,3,$sr);
+    if (count($a10)!==3 || $a10[2][0]!==$sr[0]) {return 11;}
+    $a10->resize(9,$a10[0]);
+    if (count($a10)!==9 || $a10[8][0]!==$sr[0]) {return 31;}
+    $a10->reserve(12);
+    $cap10=$a10->capacity();
+    vclear<vector<string>>($a10);
+    if (count($a10)!==0 || $cap10<12 || $a10->capacity()!==$cap10) {return 51;}
+    $a11 vector<vector<bool>> = [$br];
+    vreserve<vector<bool>>($a11,4);
+    vresize<vector<bool>>($a11,3,$br);
+    if (count($a11)!==3 || !$a11[2][0]) {return 12;}
+    $a11->resize(9,$a11[0]);
+    if (count($a11)!==9 || !$a11[8][0]) {return 32;}
+    $a11->reserve(12);
+    $cap11=$a11->capacity();
+    vclear<vector<bool>>($a11);
+    if (count($a11)!==0 || $cap11<12 || $a11->capacity()!==$cap11) {return 52;}
+    $a12 vector<vector<?int>> = [$orow];
+    vreserve<vector<?int>>($a12,4);
+    vresize<vector<?int>>($a12,3,$orow);
+    if (count($a12)!==3 || $a12[2][0]!==null) {return 13;}
+    $a12->resize(9,$a12[0]);
+    if (count($a12)!==9 || $a12[8][0]!==null) {return 33;}
+    $a12->reserve(12);
+    $cap12=$a12->capacity();
+    vclear<vector<?int>>($a12);
+    if (count($a12)!==0 || $cap12<12 || $a12->capacity()!==$cap12) {return 53;}
+    $a13 vector<vector<S>> = [$rec];
+    vreserve<vector<S>>($a13,4);
+    vresize<vector<S>>($a13,3,$rec);
+    if (count($a13)!==3 || $a13[2][0]->n!==11) {return 14;}
+    $a13->resize(9,$a13[0]);
+    if (count($a13)!==9 || $a13[8][0]->n!==11) {return 34;}
+    $a13->reserve(12);
+    $cap13=$a13->capacity();
+    vclear<vector<S>>($a13);
+    if (count($a13)!==0 || $cap13<12 || $a13->capacity()!==$cap13) {return 54;}
+    $a14 vector<vector<C>> = [$cls];
+    vreserve<vector<C>>($a14,4);
+    vresize<vector<C>>($a14,3,$cls);
+    if (count($a14)!==3 || $a14[2][0]!==$c) {return 15;}
+    $a14->resize(9,$a14[0]);
+    if (count($a14)!==9 || $a14[8][0]!==$c) {return 35;}
+    $a14->reserve(12);
+    $cap14=$a14->capacity();
+    vclear<vector<C>>($a14);
+    if (count($a14)!==0 || $cap14<12 || $a14->capacity()!==$cap14) {return 55;}
+    return 0;
+}
+return verify();

@@ -1,0 +1,7 @@
+function integer_key_hash(int $key): int {
+    $word = $key ^ word_logical_shift_right($key, 33);
+    // Signed spelling of the odd 64-bit golden-ratio multiplier.
+    $mixed = word_wrapping_multiply($word, -7046029254386353131);
+    return $mixed ^ word_logical_shift_right($mixed, 29);
+}
+

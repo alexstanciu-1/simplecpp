@@ -26,7 +26,7 @@ final class Mt_Provisioning
 							$prepare($input);
 							if ($launch->suspending_operands) self::reject($input, 'Await a scalar before binding it to an inline job');
 							$type = $input->type_def();
-							if (!Mt_Rules::scalar($type))
+							if (!thread_access::transferable($type))
 								self::reject($input, 'Inline job value binding requires a numeric or boolean scalar');
 							$inputs[] = $type;
 						} else $inputs[] = self::grant($input, $prepare, read_only: $launch->binding_kinds[$slot] === 'read');
@@ -67,7 +67,11 @@ final class Mt_Provisioning
 			$launch->settle_function($symbol, $conversions);
 		}
 		if ($batch->suspending_operands) self::reject($batch, 'Await batch inputs before the parallel block');
-		$batch->settle_mt('mt_join', type_registry::mt_join_result());
+		$result = type_registry::mt_join_result();
+		if ($batch->root()->type_availability->segment_storage) {
+			$result = Type_Resolution::standard_collection('vector', $result->element_type, null, $batch, $symbols, $caller, $dependencies);
+		}
+		$batch->settle_mt('mt_join', $result);
 		$dependencies->worker_batch($caller, $batch);
 	}
 
@@ -81,6 +85,11 @@ final class Mt_Provisioning
 		$read_only = $expected instanceof segment_type ? $expected->read_only : $read_only;
 		$prepare($owner, writable_segment: !$read_only);
 		$container = $owner->type_def();
+		$installed = $container instanceof record_type_definition && $range->root()->type_availability->segment_storage;
+		if ($installed) {
+			// The published type grants each mode independently. Keep the actual owner for storage.
+			$container = Type_Resolution::published_collection($container);
+		}
 		if ($owner::class !== ast_name_expression::class || $owner->local_binding() === null || ($read_only
 			? !($container instanceof read_segment_source)
 			: !($container instanceof write_segment_source)))
@@ -91,7 +100,7 @@ final class Mt_Provisioning
 		if ($key !== null && $key !== type_int64::instance() && $key !== type_string::instance())
 			self::reject($range, 'Hash segment keys must be int or string');
 		if ($expected === null) {
-			if (!Mt_Rules::isolated($element)) self::reject($range, 'Segment requires isolated inline elements');
+			if (!thread_access::segment_element($element)) self::reject($range, 'Segment requires isolated inline elements');
 			$expected = new segment_type($element, $read_only, $key);
 		} elseif (!($expected instanceof segment_type) || $expected->element !== $element || $expected->key !== $key)
 			self::reject($range, 'Segment requires a matching local vector or hash');
@@ -107,7 +116,9 @@ final class Mt_Provisioning
 				|| ($bound::class === ast_name_expression::class && $bound->local_binding() !== null)))
 				self::reject($bound, 'Segment bounds require int locals or literals');
 		}
-		$range->settle_mt('segment', $expected, $read_only ? $container->read_segment_borrow() : $container->write_segment_borrow());
+		$borrow = $read_only ? $container->read_segment_borrow() : $container->write_segment_borrow();
+		if ($installed && $key === null) $borrow = '::scpp::mt::job::borrow_storage';
+		$range->settle_mt('segment', $expected, $borrow);
 		return $expected;
 	}
 

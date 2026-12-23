@@ -1,0 +1,23 @@
+function change(vector<string> &$values, int &$calls): string {
+    $values[0] = "changed";
+    ++$calls;
+    return ";";
+}
+$h file_stream = fopen("fields.csv", "w+b");
+$values vector<string> = ["left;right", "a\0b"];
+$calls = 0;
+$n int = 0;
+take($n, $ok) = fputcsv($h, $values, change($values, $calls));
+if (!$ok || $n !== 17 || $calls !== 1 || $values[0] !== "changed") { return 1; }
+take($n, $ok) = fputcsv($h, ["a,b","c"]);
+if (!$ok || $n !== 8) { return 2; }
+fputcsv($h, ["a;b", "it's"], ";", "'");
+fputcsv($h, ["a'b", "c"], ";", "'", "");
+fputcsv($h, ["q", "r"], ":", "'", "", "\r\n");
+fputcsv($h, ["s", "t"], ":", "'", "", "");
+fputcsv($h, []);
+if (!rewind($h)) { return 3; }
+$bytes string = fread($h, 2048);
+echo $bytes;
+if (!fclose($h)) { return 4; }
+return 0;

@@ -18,4 +18,10 @@ replace_members();
 $p Holder = new Holder();
 update($p->data, replace_holder($p));
 echo $p->data->n;
+$row =& forward_row($x);
+$row->n = 33;
+$label =& label_slot($c);
+$label->s = "ok";
+$text = "abc";
+if ($x->n !== 33 || $c->s !== "ok" || snapshot($text, $text) !== 3) { return 1; }
 return 0;

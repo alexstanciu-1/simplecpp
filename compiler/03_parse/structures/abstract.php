@@ -3,6 +3,17 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Ordinary method selected for a syntax operation during preparation. */
+trait prepared_collection_site
+{
+	public private(set) ?ast_call_expression $collection_call = null;
+
+	public function select_collection_call(ast_call_expression $call): void
+	{
+		$this->collection_call = $call;
+	}
+}
+
 /** A contributed member observes its authored declaration for token and import lookup. */
 trait trait_member_origin
 {
@@ -20,7 +31,6 @@ trait trait_member_origin
 		return $this->trait_origin->get() ?? throw new \LogicException('Trait lexical source expired');
 	}
 }
-
 
 /** Declared visibility of a static property or constant; native uint8. */
 enum member_visibility: int
@@ -59,6 +69,10 @@ enum passing_mode: int
  */
 abstract class ast_node
 {
+	/** STATIC PROPERTIES */
+	/** @var \WeakMap<ast_node,\WeakReference<ast_node>>|null The entry survives parent expiry to enforce single attachment. */
+	private static ?\WeakMap $observed_parents = null;
+
 	/** PROPERTIES */
 	/** Inclusive token position. */
 	public private(set) int $start /** uint32 */;
@@ -68,8 +82,6 @@ abstract class ast_node
 	public private(set) ?ast_node $parent = null {
 		get => $this->parent ?? (self::$observed_parents[$this] ?? null)?->get();
 	}
-	/** @var \WeakMap<ast_node,\WeakReference<ast_node>>|null The entry survives parent expiry to enforce single attachment. */
-	private static ?\WeakMap $observed_parents = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -270,12 +282,6 @@ interface ast_take_output
 {
 	public function attach(ast_node $parent): void;
 	public function reset_preparation(): void;
-}
-
-/** A lexical block or traversal owning resources in a suspended generator. */
-interface ast_resume_scope
-{
-	public function lexical_root(): ast_file_node;
 }
 
 /** Resolve a prepared name without pinning a declaration replaced by a later edit. */
@@ -479,7 +485,9 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function prepare_collection_borrow(): type_definition
 	{
 		$type = $this->type_def();
-		if (Resolved_Value::implicit_nullable_payload($type) instanceof index_read_type) {
+		$payload = Resolved_Value::implicit_nullable_payload($type);
+		if ($payload instanceof index_read_type || ($payload instanceof record_type_definition
+			&& $payload->application?->origin->standard_family !== null)) {
 			$this->prepare_member_borrow();
 		}
 		return $this->member_type();
@@ -626,11 +634,25 @@ abstract class ast_invocation_expression extends ast_expression
 	/** @var ast_expression[] */
 	public private(set) array $arguments /** list<ast_expression> */;
 
+	/** Prepared fact: vector initializer observing the written tail. Unpack supplies its own vector. */
+	public private(set) ?ast_collection_expression $argument_pack = null;
+
 	/** @param list<ast_expression> $arguments */
 	protected function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */)
 	{
 		parent::__construct($start, $end);
 		$this->arguments = $arguments;
+	}
+
+	public function settle_pack(ast_collection_expression $pack): void
+	{
+		$this->argument_pack = $pack;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->argument_pack = null;
 	}
 }
 
@@ -725,7 +747,6 @@ enum update_operator: int
 	case increment = 1;
 	case decrement = 2;
 }
-
 
 /** A published nominal application type; struct layout and enum cases keep their distinct owners. */
 interface ast_type_declaration extends ast_file_declaration

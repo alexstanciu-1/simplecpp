@@ -48,7 +48,7 @@ function check_cursor_calls(mysqli $db): bool {
     $callback function<mysqli_cursor(mysqli,const vector<int>&,bool)> = function(mysqli $connection, const vector<int> &$expected, bool $enabled)
         use ($readers): mysqli_cursor {
         $opened = db_open_typed_cursor($connection,"SELECT 17 UNION ALL SELECT 41",db_cursor_layout("i"));
-        if (!$opened || !$enabled || $expected[0] !== 17) { throw new Exception("cursor setup failed"); }
+        if (!is_success($opened) || !$enabled || $expected[0] !== 17) { throw new Exception("cursor setup failed"); }
         $cursor mysqli_cursor = $opened;
         return forward_cursor_probe($readers[0],$cursor);
     };

@@ -2,6 +2,30 @@
 
 Doc Status: normative
 
+### Runtime observation and operation admission
+
+A kind query distinguishes unavailable observation from a set of possible
+kinds. After checking source permissions and flavor, reject an operation if
+no possible operand combination is allowed. Omit a kind guard only if every
+possible combination is allowed. Otherwise check the actual combination at
+execution. Preserve operand effects even for predetermined predicates.
+Kind guarantees leave all value checks, including range and overflow, intact.
+A successful expression can have a narrower set of possible kinds than its
+canonical type. This does not grant a static generic constraint or authorize
+implicit extraction from a carrier.
+
+Ordinary integer sources with a permitted lossless widening to int64 use
+the canonical integer factory for either family. Keep uint64 deferred.
+For extraction use the ordinary conversion in the requested context. A
+typed declaration, assignment, explicit cast and reference binding remain
+distinct. Check a replacement before committing it.
+
+For an admitted compound, select the writable destination and snapshot its
+value before evaluating the right operand. Apply the operation to the
+snapshot and commit only after successful checked write-back. Side effects
+of evaluating operands remain visible on failure. Preserve the existing
+indexed path and receiver revalidation rules.
+
 ### v0.2 scalar results and typed destinations — 2026-11-07
 
 For scalar expressions involving `mixed` or `dynamic`, preparation uses the
@@ -129,9 +153,11 @@ The subsequent [checked-count contract](numeric_module.md#checked-shift-counts)
 requires `ValueError` for negative counts or counts of 64 or greater on these
 canonical integer payloads, after integer-kind validation.
 
-The v0.2 admission slice is homogeneous boxed expressions only. Cross-family and
-boxed/scalar pairs, compounds and indexed updates remain separate. Existing
-numeric arithmetic/comparison/concatenation contracts are unchanged.
+The same binary operators accept an ordinary integer peer in either order
+when it can widen to the canonical int64 payload and the ordinary operation
+is available in the source flavor. Successful results are int64. Cross-family
+operations remain unavailable. A compound operation additionally requires
+a writable destination and an admitted write-back.
 
 ### v0.2 checked boxed scalar equality — 2026-10-27
 

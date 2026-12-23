@@ -12,7 +12,7 @@ Runtime text conversions described below are not enabled in that compiler slice.
 
 Reviewed `runtime/include/scpp/string_t.hpp` and
 `runtime/include/scpp/support/string_representation.hpp`: retain owned
-`std::string` bytes, embedded NUL preservation, value copies and append behavior.
+bytes, embedded NUL preservation, value copies and append behavior.
 Keep standard storage private instead of exposing native containers publicly.
 Do not import UTF-8, slicing, instrumentation or implicit null-pointer-to-empty
 behavior. Checked pointer inputs reject null, including zero-length construction;
@@ -68,7 +68,7 @@ focused UBSan proof; public consumer checks now cover generated behavior as well
 
 ## Metadata and generated public API
 
-The `string` record in runtime.json owns the byte-storage binding, signed count
+The `string` record in runtime.json selects a canonical SDK provider and owns the signed count
 identity (currently int64), explicit pointer construction, null rejection,
 operator capabilities and text-cast policies. The optional publication `string`
 record requests a header, operator names and scalar cast peers. Each requested
@@ -77,6 +77,12 @@ Preparation resolves the native count representation from target facts and check
 published boolean dependencies, permitted cast families,
 header conflicts and duplicate/unknown requests. Absence of the publication record
 emits no string class or text conversions.
+
+The provider publishes the native storage contract separately from the semantic
+operations. The compiler consumes validated size, alignment, representation and
+lifetime facts. The allocator and private long-string algorithm are implementation
+details. Preserve the published inline capacity, binary data, trailing zero,
+borrow stability and checked failures.
 
 The prepared artifact records operator symbols, execution/result identities,
 implementation bindings, result categories, text conversion algorithms/failure
@@ -101,8 +107,8 @@ Use `a + string{"Ada"}`. C-string construction consumes up to the first NUL;
 pointer/count construction preserves every supplied byte. Size measures bytes.
 
 The public object occupies 24 bytes. Up to 22 payload bytes live inline, with a
-separate byte length and trailing NUL. Longer strings own private std::string
-storage. Default and moved-from values are inline and empty. Native consumers
+separate byte length and trailing NUL. Longer strings own private buffer storage.
+Default and moved-from values are inline and empty. Native consumers
 can inspect the limit via `string::inline_capacity` and the current form via
 `is_inline()`. Neither form adds standard-library includes to the public API.
 Copies own independent bytes; moves leave an empty, reusable source. Copy assignment
@@ -111,6 +117,14 @@ self-append are supported. Clear releases the stored value. `data()` is a native
 read-only byte view, valid only until mutation, move or destruction of its owner;
 callers must not retain it across those operations. No mutable native storage or
 standard-library references are exposed.
+
+A decoded literal keeps its canonical string identity and ordinary overload and conversion rules. An identity-converted literal used only by binary byte comparison or canonical byte length may supply static bytes directly. Such use need not construct an owner, allocate, throw for a skipped allocation or register cleanup. Required size checks, effects, conversions and failures of actual acquisitions remain observable. Length counts all decoded bytes including embedded zeros, excluding any extra terminator. Comparison uses unsigned lexicographic order, breaking equal prefixes by length. Three-way comparison returns exactly -1, 0 or 1.
+
+A compiler-internal read-only byte view consists of data and length. Static data remains live with its module. An owner-backed view is valid only during the proven stable use, ending before mutation, move, destruction, unknown invalidating effects or suspension. It cannot escape. Preserve required snapshots and temporary owners until the last read on every path. No access to data is needed for an empty prefix. An ordinary operation requiring ownership still obtains a string. This grants no public view type, raw pointer conversion or implicit borrowing in arbitrary calls.
+
+An identity literal may also supply counted static bytes to append, including interpolation tails, and to concatenation. Static bytes cannot alias a growing destination. Preserve destination selection, presence and bounds checks, and required write-back even for empty suffixes. Check the combined logical length before growth. A failed append leaves the value unchanged. Keep ordinary alias-aware append for owner sources.
+
+A fresh concatenation with a literal may construct its final owned value directly from two stable inputs. Preserve left-to-right effects, conversions, checked reads and required snapshots. Finish construction before replacing an existing target. Skipped intermediates require neither allocation nor cleanup. Failures of actual acquisitions propagate and only completed values become live. This permission does not reassociate arbitrary chains.
 
 The generated implementation is grouped in src/runtime.cpp with scalar definitions;
 integer/value headers forward-declare string for explicit text constructors.
@@ -192,9 +206,21 @@ with its type name and an underscore, for example `text_builder_take_string`.
 | `string_parts_builder` | create, reserve, capacity, count, byte_len, append_string, append_int, append_bool, to_string, clear |
 | `text_builder` | create, reserve_bytes, capacity_bytes, byte_len, append_string, append_int, append_bool, to_string, take_string, clear |
 
-Construction produces an empty builder. Assignment and by-value parameters copy
+Both builders satisfy `DefaultConstructible`. An omitted local or instance
+field initializer constructs an empty builder. Inline records copy their
+builders independently. If copying fails, retire completed members and leave
+an existing replacement destination unchanged. Holder records may participate
+in nullable and result storage under the ordinary composition rules. This
+does not publish direct builder carriers.
+
+Synchronous builder helpers that borrow a builder without retaining it accept
+the same [scoped field slots](native_reference_safety.md#explicit-whole-field-borrows)
+as direct source calls. Queries preserve readonly access and mutations require
+writable storage. Select the receiver before evaluating later arguments.
+
+Assignment and by-value parameters copy
 the contents independently. Mutating helpers take a writable reference to an
-exact-type variable. Queries borrow their operand for the call. A PHP-flavor
+exact-type slot. Queries borrow their operand for the call. A PHP-flavor
 synchronous free function may declare a readonly builder parameter with
 `const text_builder &$value` or `const string_parts_builder &$value`.
 
@@ -322,3 +348,81 @@ produces an empty result. Valid NUL and other control bytes survive. Unsupported
 flags (including other document types and `ENT_DISALLOWED`), an explicit encoding
 outside UTF-8 (including empty), and false double encoding raise a value error
 before processing any bytes.
+
+## Authored string storage
+
+The canonical implementation owns one `buffer<byte,23,64>` with room for 22 inline payload bytes. Nonempty values include one
+live trailing zero beyond the logical length. An empty value may have no live
+slots and exposes a stable zero for synchronous native reads. Embedded zero
+bytes are data. Check length plus terminator before growth. Copies are
+independent, moves empty the source and failed acquisition preserves a live
+destination. Borrowed bytes cannot survive invalidation, including callback
+mutation. Never expose a mutable raw pointer to application code.
+
+The implementation accepts at most INT64_MAX minus one logical bytes, reserving
+one trailing slot. Check sums and saturate growth before arithmetic can
+overflow. Representability does not imply successful allocation. Fresh values
+through 22 bytes need no heap allocation. Reserve never shrinks storage.
+Truncation retains capacity, including on an empty value. Move preserves
+the source capacity in the destination and leaves an empty inline source.
+Clear releases any heap allocation and restores empty inline storage.
+The generated native surface preserves the published constructors, operators,
+checked views and errors. Native pointer construction rejects null even at
+length zero. Private bootstrap failures must not cross this boundary as new
+application exception types. Keep checked acquisition and cleanup independent
+of a functioning high-level string implementation.
+
+## Capturing synchronous string inputs
+
+An earlier identity-converted string argument may use its stable source
+storage for a synchronous non-retaining read when preparation establishes
+that later argument evaluation and the call cannot invalidate or change the
+observed value. Preserve source evaluation, conversion, failure and cleanup
+rules. A const reference parameter alone does not establish this proof.
+Keep the independent value when later effects, writable aliases, callbacks,
+suspension or retention may affect it. This grants no additional reference
+permissions to callers.
+
+## Private contiguous observations
+
+Only compiler-authorized runtime code may explicitly bind an immutable byte
+view of a stable named string. Its representation is the contiguous address
+and logical element count of a read view, with no ownership or storage
+obligation of its own. Exclude the terminator and include embedded zero bytes.
+The initial element domain is unsigned bytes. No public pointer, view type
+constructor or general borrowing permission is introduced.
+
+Bind a view at most for the lexical scope of its owner and local binding.
+Reject escape, retention, rebinding, mutation of the owner, unproven aliases
+or calls that could invalidate the view, callback capture, suspension and
+worker transfer. Independent local output construction is permitted when
+proven disjoint. Subranges inherit the same restrictions. Require checked
+indices and ranges unless already proven in bounds. Read-only traversal
+cannot publish writable slots. A materialized string owns its bytes.
+Use the provider's checked push and range operations for separate output.
+Preserve existing public byte helper bounds, failure and result contracts.
+
+### Runtime byte search and delimiter scanning
+
+A trusted runtime body can call `__scpp_find_byte(view, byte, start)` on a
+scoped byte view. Evaluate operands once in order. Require an unsigned byte
+and an integer offset in [0, length]. An invalid start follows the checked
+view bounds failure path. Search the half-open suffix for the first equal
+byte, including zero and high bytes. Return its index relative to this view
+or the view length on a miss. An empty suffix performs no read. No address
+escapes. The same lifetime and visibility restrictions as indexed reads apply.
+
+A checked region comparison may test a nonempty delimiter at a candidate
+position without constructing an owner. Check the start before subtraction.
+An insufficient suffix cannot match. Multi-byte splitting consumes complete
+nonoverlapping matches and preserves empty fields and trailing separators.
+The public string_byte_find result and failure rules remain unchanged.
+
+PHP explode takes separator then subject. An omitted limit keeps all fields,
+zero behaves as one, positive limits retain the unsplit remainder in the
+last field and negative limits omit that many final fields, including at the
+minimum signed integer. C++ and JS split take the subject first and cap the
+number of fields without retaining a remainder. C++ rejects negative caps.
+JS converts the explicit cap to its low 32 bits. All three reject an empty
+separator before applying the limit. Preserve the metadata-defined flavor
+surface and the existing ValueError diagnostics.

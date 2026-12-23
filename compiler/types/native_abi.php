@@ -1,0 +1,59 @@
+<?php
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Verified C signature and source projections. Only the SDK loader creates these bindings. */
+final class native_abi_function extends runtime_function
+{
+	/** @param array<string,mixed> $plan @param string[] $headers */
+	public function __construct(public private(set) array $plan, public private(set) array $headers)
+	{
+		$parameters = array_map(static fn(string $kind): type_definition => match ($kind) {
+			'int' => type_int64::instance(),
+			'string' => type_string::instance(),
+		}, $plan['inputs']);
+		parent::__construct(substr($plan['key'], 5), $parameters, type_int64::instance(), $plan['symbol'], $headers[0]);
+	}
+}
+
+/** Internal SDK publication. An application manifest never selects its own privilege or bindings. */
+final class native_abi_package
+{
+	/** @var array<string,native_abi_function> */
+	private array $bindings = [];
+
+	/** @param string[] $inputs @param string[] $libraries @param array<string,mixed> $publication */
+	private function __construct(public private(set) string $fingerprint, public private(set) array $inputs,
+		public private(set) array $libraries, private array $publication)
+	{
+	}
+
+	public function allows(source_unit $unit): bool
+	{
+		return in_array($unit->path, $this->publication['units'], true) && realpath($unit->disk_path) === $unit->disk_path;
+	}
+
+	public function resolve(string $key): ?native_abi_function
+	{
+		if (!isset($this->publication['calls'][$key])) return null;
+		return $this->bindings[$key] ??= new native_abi_function($this->publication['calls'][$key], $this->publication['headers']);
+	}
+
+	/** Resolve only installed SDK manifests and check the offline qualification digest. */
+	public static function load(module $entry): ?self
+	{
+		$root = dirname(__DIR__, 2);
+		$sdk = $root . '/runtime_next';
+		if ($entry->manifest === null || dirname($entry->root) !== $sdk . '/src') return null;
+		$profile = basename($entry->root);
+		if (!in_array($entry->manifest, [$entry->root . '/module.json', $entry->root . '/library.json'], true) || $entry->name !== 'sdk-' . $profile) return null;
+		$metadata = "$sdk/metadata/$profile.json";
+		$path = "$root/build/clang/runtime_next/$profile/abi.json";
+		if (!is_file($path)) throw new \RuntimeException("Build scpp_abi_$profile before compiling the SDK module");
+		$bytes = file_get_contents($path);
+		$plan = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		if (hash_file('sha256', $metadata) !== $plan['digest']
+			|| hash_file('sha256', "$sdk/qualify.php") !== $plan['qualifier']) throw new \RuntimeException("Stale ABI publication for $profile");
+		return new self(hash('sha256', $bytes), [$metadata, $path], $plan['libraries'], $plan);
+	}
+}

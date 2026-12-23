@@ -11,8 +11,14 @@ require_once __DIR__ . '/collection_algorithms.php';
 final readonly class lowered_runtime_argument
 {
 	/** @param list<int|string|scalar_place> $captures */
-	public function __construct(public string $kind, public int|string|scalar_place $value, public array $captures = [])
+	public function __construct(public string $kind, public int|string|scalar_place $value, public array $captures = [], public ?lowered_layout $row = null)
 	{
+	}
+
+	public static function word_kind(type_definition $type, runtime_function $fn, int $slot): string
+	{
+		if ($type === type_bool::instance()) return 'bool';
+		return ($fn->overloaded_first && $slot === 0) || $fn->exact_arguments ? 'exact_int' : 'int';
 	}
 }
 
@@ -24,6 +30,8 @@ enum native_access
 	case construct;
 	case field;
 	case borrow;
+	/** SDK procedure receiving a caller-owned output slot and synchronous input addresses. */
+	case output_slot;
 }
 
 /** Freeze the native adapter recipe while its prepared types are available. */
@@ -32,12 +40,18 @@ final class lowered_native_adapter
 	/** @var string[] */
 	public private(set) array $headers;
 	public private(set) string $lambda;
+	/** @var array<mixed> Logical signature frozen before the source types leave lowering. */
+	public private(set) array $signature;
 	/** Capture-free body that the C++ emitter can declare once per source unit. */
 	public private(set) ?string $shared_symbol;
 
 	/** Freeze the native parameter spellings and result conversion for both emitters. */
 	public function __construct(cpp_inline_adapter $adapter, ?type_definition $table = null, ?type_definition $callable = null, bool $shared = false)
 	{
+		$inputs = [];
+		foreach ($adapter->parameters as $parameter) $inputs[] = [$parameter->type->name, $parameter->mode->name];
+		$this->signature = [$adapter->pattern, $adapter->variant, $inputs, $adapter->result->name,
+			$adapter->pointer_result, $adapter->noexcept, array_column($adapter->body_types, 'name')];
 		$headers = $adapter->headers;
 		$parameters = [];
 		$alias = '';
@@ -66,17 +80,92 @@ final class lowered_native_adapter
 	}
 }
 
-/** Native binding with its arguments in parameter order and an explicit destination. */
-final readonly class lowered_runtime_call implements lowered_operation
+/** Select a checked backing conversion, a nullable lookup or a text projection. */
+enum enum_case_use
 {
-	/** @param lowered_runtime_argument[] $arguments */
-	public function __construct(public string $operation, public string $header, public array $arguments, public ?scalar_place $result, public native_access $access = native_access::function_call, public ?lowered_native_adapter $adapter = null, public bool $float_result_bits = false, public ?string $policy_argument = null)
+	case membership;
+	case lookup;
+	case try_lookup;
+	case name;
+	case value;
+}
+
+/** Settled case constants of a nominal enum at an application-defined helper call. */
+final class lowered_enum_cases
+{
+	public private(set) string $name;
+	public private(set) enum_case_use $use;
+	/** @var lowered_constant[] Published cases keyed by their source spelling. */
+	public private(set) array $cases /** array<string,lowered_constant> */;
+
+	/** @param lowered_constant[] $cases */
+	public function __construct(string $name, enum_case_use $use, array $cases /** array<string,lowered_constant> */)
 	{
+		$this->name = $name;
+		$this->use = $use;
+		$this->cases = $cases;
+	}
+}
+
+/** Native binding with its arguments in parameter order and an explicit destination. */
+final class lowered_runtime_call implements lowered_operation
+{
+	/** PROPERTIES */
+	public private(set) bool $in_slot = false;
+	/** @var array<mixed>|null Stable declaration and overload facts, without native spelling. */
+	public private(set) ?array $declaration = null;
+
+	/** CONSTRUCTOR */
+	/** @param lowered_runtime_argument[] $arguments @param array<string,mixed>|null $abi */
+	public function __construct(public private(set) string $operation,
+		public private(set) string $header,
+		public private(set) array $arguments,
+		public private(set) ?scalar_place $result,
+		public private(set) native_access $access = native_access::function_call,
+		public private(set) ?lowered_native_adapter $adapter = null,
+		public private(set) bool $float_result_bits = false,
+		public private(set) ?string $policy_argument = null,
+		public private(set) ?array $abi = null,
+		public private(set) ?binary_operator $arithmetic = null,
+		public private(set) ?lowered_box_plan $box_plan = null,
+		public private(set) ?lowered_enum_cases $enum_cases = null, ?runtime_function $binding = null)
+	{
+		if ($binding === null) return;
+		$signature = $binding->physical_signature();
+		$this->declaration = [$binding->service_name ?? $binding->name(), $binding->adapter_flavor,
+			$policy_argument === null ? null : $binding->policy_name, $signature['inputs'], $signature['result']];
+	}
+
+	/** METHODS */
+	/** The caller owns an inactive destination and publishes it only on normal return. */
+	public function construct_in_slot(): void
+	{
+		$this->in_slot = true;
 	}
 
 	public function may_throw(): bool
 	{
 		return true;
+	}
+
+	/** STATIC METHODS */
+	/** A nullary provider factory initializes fresh storage using its own declaration identity. */
+	public static function construct(runtime_function $fn, scalar_place $place): self
+	{
+		return new self(ltrim($fn->symbol, ':'), $fn->header, [], $place,
+			native_access::construct, policy_argument: $fn->full_arity_argument, binding: $fn);
+	}
+
+	/** The same checked owner conversion is used for application calls and precompiled support. */
+	public static function require_exception(scalar_place $slot): self
+	{
+		$handle = type_registry::exception();
+		$recipe = new cpp_inline_adapter('require_exception', [
+			new cpp_adapter_parameter($handle, 'error', cpp_adapter_mode::const_reference),
+		], type_void::instance(), $handle->lower_cpp_require('error'),
+			false, headers: $handle->scalar_conversion_headers(value_conversion::require_owner));
+		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+			[new lowered_runtime_argument('exception', $slot)], null, adapter: new lowered_native_adapter($recipe));
 	}
 }
 
@@ -85,30 +174,87 @@ trait Lowered_Runtime_Calls
 {
 	use Lowered_Native_Fields, Lowered_Native_Values, Lowered_Collection_Algorithms;
 
+	/** SDK validation proves that the list record consists of one compact field. */
+	private function collection_prefix(scalar_place $owner, ?record_type_definition $type = null): scalar_place
+	{
+		$layout = $this->function->layouts[$owner->type];
+		$field = array_key_first($layout->fields);
+		$element = $type?->application->arguments[0] ?? type_string::instance();
+		if (count($layout->fields) !== 1 || $layout->fields[$field] !== 'sequence'
+			|| $layout->buffer_slot($field) !== compact_buffer::slot($element)) {
+			throw new \LogicException('Expected one compact buffer at the SDK boundary');
+		}
+		return $this->function->field($owner, $field);
+	}
+
+	/** Only the verified compact fields cross the module boundary.
+	 * @return list<lowered_runtime_argument> */
+	private function map_outputs(scalar_place $owner): array /** list<lowered_runtime_argument> */
+	{
+		$layout = $this->function->layouts[$owner->type];
+		if (array_values($layout->fields) !== array_fill(0, 4, 'sequence')) throw new \LogicException('Unqualified map output');
+		$fields = [];
+		foreach ($layout->fields as $name => $storage) {
+			$fields[] = new lowered_runtime_argument('sequence_ref', $this->function->field($owner, $name));
+		}
+		return $fields;
+	}
+
+	/** A renderer borrows one private capture row for the duration of a synchronous call. */
+	private function render_argument(Collection_IO $fn, lowered_closure $renderer): lowered_runtime_argument
+	{
+		$row = $fn->callback->signature->inputs[0];
+		$layout = $row instanceof record_type_definition ? $this->declarations->layout($row, $this->function, true) : null;
+		if ($layout && array_values($layout->fields) !== array_fill(0, $row->application->origin->standard_family === 'hash' ? 4 : 1, 'sequence')) {
+			throw new \LogicException('Unqualified capture row');
+		}
+		return new lowered_runtime_argument($fn->binding->table ? 'render_entry' : 'render',
+			new scalar_place($renderer->entry->name, 'function'), $renderer->captures, $layout);
+	}
+
+	/** Use the native cursor only when both the source and its copied callback row have published storage. */
+	private static function transform_row(type_definition $source): ?string
+	{
+		if (!self::published_text_collection($source)) return null;
+		$row = $source->iteration_value_type();
+		if (!$row instanceof vector_type_definition && !$row instanceof hash_type_definition) return null;
+		$name = self::native_value_name($row);
+		return Lowered_Callables::capture_row($name) ? $name : null;
+	}
+
 	/** Select a published operation with supported argument conversions and passing modes. */
 	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
 	{
 		if ($site instanceof ast_new_expression) {
 			if (!$output instanceof runtime_handle_type || $site->unpacked) return null;
-			$fn = runtime_functions::resolve($site->source()->flavor->name . ':new:' . $output->name);
+			$fn = $site->runtime_factory;
 			$receiver = null;
 		} else {
 			if (!$site->has_direct_signature()) return null;
 			$receiver = $site->receiver;
 			$fn = $site->runtime_binding();
 		}
-		if (!$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
+		if ($fn instanceof library_function || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
+		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn->type_qualified) $receiver = null;
+		$table = $fn->parameters[0] ?? null;
+		$native_presence = $table instanceof key_presence_type && self::published_optional_collection($table) && $fn === $table->presence_function();
 		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
 			&& ($fn->parameters[0] ?? null) === $receiver->type_def() && in_array($fn->name(), ['has', 'remove', 'clear'], true);
 		if ($receiver !== null && ((!$boxed_method && !in_array($receiver->type_def(), [type_string::instance(), type_vector_string::instance()], true) && !$receiver->type_def() instanceof type_json_pull_reader && !($fn instanceof runtime_function && $fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
-		if (($fn->receiver_method && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
+		if (($fn->receiver_method && !$native_presence && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
 			|| $fn->symbol === '' || $fn->header === '' || ($fn->overloaded_first && !in_array($fn->parameters[0], [type_int64::instance(), type_float64::instance()], true))) return null;
 		if ($fn instanceof collection_transform_function) {
 			$source = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
 			if (self::box_kind($source) !== null) return $fn;
 			if (!$source instanceof vector_type_definition && !$source instanceof hash_type_definition && !($source instanceof fixed_array_type && $source->element === type_uint8::instance())) return null;
+			if (count($fn->parameters) === 2 && self::transform_row($source) !== null) {
+				if ($fn->filter) return $source === $output ? $fn : null;
+				if (self::mapped_rows($site) !== null) return null;
+				return self::native_integer_hash($output) !== null || self::string_hash($output)
+					|| Lowered_Declarations::native_vector_storage($output) !== null ? $fn : null;
+			}
 			if (count($fn->parameters) === 2 && (!in_array($source->iteration_value_type(), [type_int64::instance(), type_string::instance(), type_uint8::instance()], true)
 				|| !in_array($output->iteration_value_type(), [type_int64::instance(), type_string::instance(), type_uint8::instance()], true))) return null;
 			return self::native_integer_hash($output) !== null || self::string_hash($output) || in_array($output, [type_vector_int64::instance(), type_vector_string::instance()], true) ? $fn : null;
@@ -124,12 +270,17 @@ trait Lowered_Runtime_Calls
 			if (!isset($fn->parameters[$slot]) || $slot >= count($operands)) return null;
 			$type = $fn->parameters[$slot];
 			if ($fn instanceof regex_callback_function && $type instanceof hash_type_definition && $type->value_type === $fn->callback && $site->conversion($i) === value_conversion::identity) continue;
-			if ($fn instanceof regex_callback_function && $type === $fn->callback && (($argument instanceof ast_call_expression && $argument->type_def() instanceof owned_callable_type) || $argument instanceof ast_lambda_expression || ($argument instanceof ast_name_expression && $argument->local_binding() !== null))) continue;
+			if ($fn instanceof regex_callback_function && $type === $fn->callback
+				&& ($argument instanceof ast_callable_reference || $argument instanceof ast_lambda_expression
+					|| ($argument instanceof ast_call_expression && $argument->type_def() instanceof owned_callable_type)
+					|| ($argument instanceof ast_name_expression && $argument->local_binding() !== null))) continue;
 			if ($type instanceof callback_type_definition && $type->result === type_bool::instance() && $type->inputs === [type_int64::instance()] && $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null && !$fn->is_reference($slot)) continue;
-			if ($type instanceof type_nullable_string && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
-			if (in_array(self::carrier_name($type), ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true) && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
+			if ($this->declarations->carrier($type)?->native_input !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot) && !$fn->is_reference($slot) && self::native_extract($type, $argument, $site->conversion($i))) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && self::box_kind($argument->type_def()) !== null && $site->conversion($i) === value_conversion::unbox_typed) continue;
+			if (self::nullable_native_vector($argument->type_def()) && $argument->type_def()->payload_type === $type
+				&& $fn->is_const_reference($slot) && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && $argument->type_def() instanceof carrier_type_definition
 				&& $argument->type_def()->payload_type === $type && $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if ($type === type_int64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
@@ -158,25 +309,21 @@ trait Lowered_Runtime_Calls
 		return $fn;
 	}
 
-	/** Reader copies retain the native cursor shared by both source handles. */
-	private function reader_copy(type_json_pull_reader $type, scalar_place $source): scalar_place
+	/** SDK publication and application calls must agree on writable physical arguments. */
+	public static function native_parameter_kind(type_definition $type, runtime_function $fn, int $slot, string $storage): string
 	{
-		$place = $this->function->place('json_pull_reader');
-		$this->function->instructions[] = new lowered_runtime_call(ltrim($type->cpp_type(), ':'), $type->cpp_headers()[0],
-			[new lowered_runtime_argument('json_pull_reader', $source)], $place);
-		$this->reader_live($place);
-		return $place;
-	}
-
-	private function reader_live(scalar_place $place): void
-	{
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::json_pull_reader, $place);
-		++$this->next_guard;
+		if (!$fn->is_reference($slot)) return $storage;
+		if ($type instanceof text_builder_type || self::native_collection($type)) return $storage . '_ref';
+		return $type instanceof type_file_lock_handle ? 'file_lock_ref' : $storage;
 	}
 
 	/** Snapshot arguments in written order before placing them in native parameter order. */
-	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call
+	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call|lowered_structural_export
 	{
+		if ($fn instanceof record_encode_function) {
+			$destination ??= $this->native_value_slot('result_string');
+			return $this->structural_export($site->arguments[0], $destination, $fn->symbol, $fn->header, $fn->lists);
+		}
 		if ($fn instanceof result_error_function && $site instanceof ast_call_expression) {
 			return $this->checked_result_error($site->receiver, $destination);
 		}
@@ -185,6 +332,40 @@ trait Lowered_Runtime_Calls
 		foreach ($operands as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
 			$type = $fn->parameters[$slot];
+			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {
+				if ($fn->is_reference($slot)) {
+					// Reference binding selected a stable owner. Later arguments can replace its contents.
+					$place = $this->reference($argument);
+					$args[$slot] = $type->application->origin->standard_family === 'hash'
+						? new lowered_runtime_argument('map_ref', $place)
+						: new lowered_runtime_argument('sequence_ref', $this->collection_prefix($place, $type));
+					continue;
+				}
+				$owner = ($site->conversion($i) & value_conversion::EXTRACT)
+					? $this->checked_record_payload($argument) : $this->record_source($argument);
+				// A later operand can replace the source. Finish the snapshot at its written position.
+				if ($fn->abi === collection_abi::callback || ($i !== array_key_last($operands)
+					&& array_any(array_slice($operands, $i + 1), static fn(ast_expression $arg): bool => !$arg->is_effect_free_literal()))) {
+					$snapshot = $this->record_slot($type);
+					$this->copy_record($snapshot, $owner, fresh: true);
+					$owner = $snapshot;
+				}
+				$profile = $site->root()->type_availability->collection_projections[$type->application->origin->standard_family];
+				$values = $this->function->field($owner, $profile['values']);
+				if ($fn->abi === collection_abi::callback && !$slot && $fn->binding->table) {
+					$renderer = $this->runtime_renderer($argument, $fn->callback, $values);
+					$args[0] = new lowered_runtime_argument('sequence', $this->function->field($owner, $profile['keys']));
+					$table_renderer = $this->render_argument($fn, $renderer);
+					continue;
+				}
+				$args[$slot] = new lowered_runtime_argument('sequence', $values);
+				// Only the subject's keys participate in ordered replacements.
+				if ($fn->abi === collection_abi::callback ? $slot === $fn->required_parameters - 1
+					: ($fn->abi !== collection_abi::ordered_rules || $slot === 2)) {
+					$keys = isset($profile['keys']) ? $this->function->field($owner, $profile['keys']) : null;
+				}
+				continue;
+			}
 			if ($fn instanceof collection_transform_function && $type instanceof fixed_array_type) {
 				$args[$slot] = new lowered_runtime_argument('fixed_bytes', $this->fixed_source($argument));
 				continue;
@@ -212,9 +393,9 @@ trait Lowered_Runtime_Calls
 					default => null,
 				};
 				$input = $fn->parameters[1 - $slot]->iteration_value_type();
-				$string_input = $input === type_string::instance();
+				$row = $input === type_string::instance() ? 'string' : self::transform_row($fn->parameters[1 - $slot]);
 				$string_output = !$fn->filter && $fn->return_type_def()->iteration_value_type() === type_string::instance();
-				$kind = $string_input ? ($string_output ? 'callback_string' : 'string_word_callback')
+				$kind = $row !== null ? ($string_output ? "callback_$row" : $row . '_word_callback')
 					: ($string_output ? 'word_string_callback' : 'word_callback');
 				if (($box = self::box_kind($input)) !== null) $kind = $fn->filter ? $box->value . '_word_callback' : 'callback_box_' . $box->value;
 				$args[$slot] = $closure instanceof lowered_closure
@@ -227,7 +408,7 @@ trait Lowered_Runtime_Calls
 					$type === type_float64::instance() => 'float_ref',
 					$type === type_int64::instance() => 'int_ref',
 					$type === type_string::instance() => 'string_ref',
-					$type instanceof type_mixed => 'mixed_ref',
+					$type instanceof boxed_type_definition => $type->name . '_ref',
 					default => Scalar_Lowering::unsupported($argument),
 				};
 				$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));
@@ -245,13 +426,18 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('table_' . $renderer->contract->parameter_types[0], new scalar_place($renderer->entry->name, 'function'), [$table]);
 				continue;
 			}
-			if ($fn instanceof regex_callback_function && $type === $fn->callback) {
+			if (($fn instanceof regex_callback_function || $fn instanceof Collection_IO) && $type === $fn->callback) {
 				$closure = match (true) {
+					$argument instanceof ast_callable_reference => $this->named_closure($argument),
 					$argument instanceof ast_lambda_expression => $this->closure($argument),
 					$argument->type_def() instanceof owned_callable_type => $this->runtime_renderer($argument, $argument->type_def()),
 					default => $this->locals[spl_object_id($argument->local_binding())] ?? null,
 				};
 				if (!$closure instanceof lowered_closure || !$closure->entry->string_result()) Scalar_Lowering::unsupported($argument);
+				if ($fn instanceof Collection_IO) {
+					$args[$slot] = $this->render_argument($fn, $closure);
+					continue;
+				}
 				$row = $closure->entry->parameter_types[0] ?? '';
 				if (!Lowered_Callables::capture_row($row)) Scalar_Lowering::unsupported($argument);
 				$args[$slot] = new lowered_runtime_argument('callback_' . $row, new scalar_place($closure->entry->name, 'function'), $closure->captures);
@@ -261,40 +447,46 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('byte_predicate', $this->callback_operand($argument));
 				continue;
 			}
-			if ($type instanceof type_nullable_string) {
+			$plan = $this->declarations->carrier($type);
+			if ($plan?->storage === carrier_storage::nullable_text) {
 				if ($site->conversion($i) === value_conversion::identity && ($i === array_key_last($operands) || $fn->borrowed_local === $slot)) $place = $this->reference($argument);
 				else {
 					$place = $this->native_value_slot('nullable_string');
 					$this->write_nullable_string($place, $argument, $site->conversion($i));
 				}
-				$args[$slot] = new lowered_runtime_argument('nullable_string', $place);
+				$args[$slot] = new lowered_runtime_argument($plan->native_input, $place);
 				continue;
 			}
 			if (self::native_handle($type) || $type instanceof type_nullable_json_parse_error) {
 				$conversion = $site instanceof ast_call_expression && $argument === $site->receiver && $argument->member_borrow !== null
 					? value_conversion::EXTRACT | value_conversion::identity : $site->conversion($i);
-				if (self::native_hash_literal($type, $argument) || (($type instanceof type_vector_float64 || $type instanceof type_vector_bool_t) && $argument instanceof ast_collection_expression) || self::native_extract($type, $argument, $conversion)
-					|| (self::native_handle($type) && !$fn->is_reference($slot) && ($argument instanceof ast_new_expression || ($argument instanceof ast_call_expression && $argument->reference_origin() === null)))) {
+				// Keep writable aliases intact. Non-place inputs (including collection reads)
+				// use the same prepared producer and conversion as a native local initializer.
+				$snapshot = !$fn->is_reference($slot) && self::native_handle($type)
+					&& !$argument instanceof ast_name_expression && !$argument instanceof ast_field_expression
+					&& !($argument instanceof ast_call_expression && $argument->reference_origin() !== null);
+				if ($snapshot || self::native_extract($type, $argument, $conversion)) {
 					$place = $this->opaque_slot($type);
 					$this->write_native_value($place, $type, $argument, $conversion);
 				} else {
-					$place = $this->reference($argument);
+					$place = $argument instanceof ast_field_expression && $argument->call_borrow
+						? $this->collection_place($argument) : $this->reference($argument);
 					if (!$fn->is_reference($slot) && $i !== array_key_last($operands) && $fn->borrowed_local !== $slot) $place = $this->opaque_slot($type, $place);
 				}
-				$args[$slot] = new lowered_runtime_argument($fn->is_reference($slot) && ($type instanceof text_builder_type || self::native_collection($type)) ? $place->type . '_ref' : ($type instanceof type_file_lock_handle && $fn->is_reference($slot) ? 'file_lock_ref' : $place->type), $place);
+				$args[$slot] = new lowered_runtime_argument(self::native_parameter_kind($type, $fn, $slot, $place->type), $place);
 				continue;
 			}
 			if ($type instanceof type_json_pull_reader) {
 				$reader = $this->reference($argument);
-				if ($i !== array_key_last($operands)) $reader = $this->reader_copy($type, $reader);
+				if ($i !== array_key_last($operands)) $reader = $this->opaque_slot($type, $reader);
 				$args[$slot] = new lowered_runtime_argument('json_pull_reader', $reader);
 				continue;
 			}
-			$carrier = self::carrier_name($type);
-			if (in_array($carrier, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true)) {
+			if ($plan?->native_input !== null) {
+				$carrier = $plan->direct;
 				$slot_value = $this->function->place($carrier);
 				$this->function->store($slot_value, $this->carrier_value($carrier, $argument, $site->conversion($i)));
-				$args[$slot] = new lowered_runtime_argument(substr($carrier, 3), $slot_value);
+				$args[$slot] = new lowered_runtime_argument($plan->native_input, $slot_value);
 				continue;
 			}
 			if (($box = self::box_kind($type)) !== null && !$fn->is_reference($slot)) {
@@ -319,7 +511,7 @@ trait Lowered_Runtime_Calls
 				continue;
 			}
 			if ($type === type_vector_int64::instance()) {
-				if ($fn->borrowed_local === $slot || ($argument instanceof ast_name_expression && $i === array_key_last($operands))) $place = $this->reference($argument);
+				if ($fn->borrowed_local === $slot || ($argument instanceof ast_name_expression && $argument->type_def() === $type && $i === array_key_last($operands))) $place = $this->reference($argument);
 				else {
 					$place = $this->function->place('vector');
 					$this->initialize_vector($place, $argument);
@@ -345,24 +537,52 @@ trait Lowered_Runtime_Calls
 					$kind = (self::box_kind($type)?->value ?? 'int') . '_ref';
 					$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));
 				} else {
-					$kind = match (true) {
-						$type === type_bool::instance() => 'bool',
-						($fn->overloaded_first && $slot === 0) || $fn->exact_arguments => 'exact_int',
-						default => 'int',
-					};
+					$kind = lowered_runtime_argument::word_kind($type, $fn, $slot);
 					$args[$slot] = new lowered_runtime_argument($kind, $type === type_int64::instance() ? $this->word_operand($type, $argument, $site->conversion($i)) : $this->value($argument));
 				}
 				continue;
 			}
+			if ($fn instanceof native_abi_function && $argument instanceof ast_string_expression
+				&& ($bytes = $argument->static_bytes($site->conversion($i))) !== null) {
+				$args[$slot] = new lowered_runtime_argument('static_bytes', $bytes);
+				continue;
+			}
 			// Complete the checked conversion, or snapshot an earlier borrow, before later operands run.
 			if ($site->conversion($i) !== value_conversion::identity
-				|| ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local && $this->borrowed_string($argument))) {
+				|| ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local
+					&& !(($site->stable_reads ?? 0) & (1 << $i)) && $this->borrowed_string($argument))) {
 				$place = $this->function->place('string');
 				$this->initialize_string($place, $argument, $site->conversion($i));
 			} else $place = $this->string_operand($argument);
 			$args[$slot] = new lowered_runtime_argument('string', $place);
 		}
 		ksort($args);
+		if ($fn instanceof Collection_IO) {
+			if ($fn->abi === collection_abi::list_with_tail) {
+				// The ordinary typed native call packs the prepared scalar tail. Only the list transport changes.
+				return new lowered_runtime_call(ltrim($fn->binding->symbol, ':'), $fn->binding->header, $args, $destination, binding: $fn->binding);
+			}
+			if ($fn->abi === collection_abi::callback) {
+				if ($fn->binding->table) array_splice($args, 1, 0, [$table_renderer]);
+				$row = $fn->binding->callback->signature->inputs[0];
+				$kind = $row instanceof type_mixed ? 0 : ($row instanceof vector_type_definition ? 1 : 2);
+				$mode = $fn->binding->table ? 2 : (int)($args[0]->kind === 'sequence');
+				$args = [$args[0], new lowered_runtime_argument('int', $mode), $args[1],
+					new lowered_runtime_argument('int', $kind), new lowered_runtime_argument('int', $fn->binding->capture_flags ?? 0),
+					isset($keys) ? new lowered_runtime_argument('sequence', $keys) : new lowered_runtime_argument('omitted', 0),
+					$args[2], $args[3] ?? new lowered_runtime_argument('int', -1),
+					isset($args[4]) ? new lowered_runtime_argument('payload_out', $args[4]->value) : new lowered_runtime_argument('omitted_out', 0),
+					$args[5] ?? new lowered_runtime_argument('int', 0)];
+				if (!$fn->return_type_def()->result_protocol()?->payload_type instanceof record_type_definition) {
+					return new lowered_runtime_call($fn->symbol, '', $args, $destination, native_access::output_slot);
+				}
+			}
+			return $this->collection_output_call($fn, $args, $destination, $keys ?? null);
+		}
+		if ($fn instanceof native_abi_function) {
+			return new lowered_runtime_call($fn->symbol, $fn->header, $args, $destination,
+				abi: $fn->plan + ['headers' => $fn->headers]);
+		}
 		if ($fn instanceof collection_transform_function) return $this->collection_transform_call($fn, $args, $destination);
 		if ($fn instanceof collection_membership_function) return $this->collection_membership_call($fn, $args, $destination);
 		if ($fn instanceof regex_callback_function) {
@@ -370,6 +590,119 @@ trait Lowered_Runtime_Calls
 		}
 		return new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, $args, $destination, $fn->receiver_method ? native_access::method : native_access::function_call,
 			float_result_bits: $fn->return_type_def() === type_float64::instance(),
-			policy_argument: count($args) === count($fn->parameters) ? $fn->full_arity_argument : null);
+			policy_argument: count($args) === count($fn->parameters) ? $fn->full_arity_argument : null, binding: $fn);
+	}
+
+	/** The compact query boundary receives independent physical kinds for keys and values. */
+	private static function query_kind(?scalar_place $field): lowered_runtime_argument
+	{
+		return new lowered_runtime_argument('int', match ($field?->buffer) {
+			null => 0, 'string' => 1, 'i64' => 2, 'u8' => 3, 'f64' => 4,
+			default => throw new \LogicException('Unpublished query field representation'),
+		});
+	}
+
+	/**
+	 * Normalize only completed operands. A missing CSV control is distinct from an explicit empty escape.
+	 * @param lowered_runtime_argument[] $args
+	 */
+	private function collection_output_call(Collection_IO $fn, array $args /** list<lowered_runtime_argument> */,
+		scalar_place $destination, ?scalar_place $keys): lowered_runtime_call
+	{
+		if ($fn->abi === collection_abi::ordered_rules) {
+			$args[3] ??= new lowered_runtime_argument('int', -1);
+			$args[4] = isset($args[4]) ? new lowered_runtime_argument('payload_out', $args[4]->value)
+				: new lowered_runtime_argument('omitted_out', 0);
+			array_splice($args, 2, 0, [new lowered_runtime_argument('int', (int)($args[1]->kind === 'sequence'))]);
+			if (!$fn->return_type_def()->result_protocol()?->payload_type instanceof record_type_definition) {
+				return new lowered_runtime_call($fn->symbol, '', $args, $destination, native_access::output_slot);
+			}
+		}
+		if ($fn->return_type_def()->result_protocol()?->payload_type instanceof record_type_definition) {
+			// A producer writes a fresh list and publishes its presence only on success.
+			if (in_array($fn->abi, [collection_abi::match_row, collection_abi::match_rows, collection_abi::match_columns], true)) $args[2] ??= new lowered_runtime_argument('int', 0);
+			if ($fn->abi === collection_abi::split_rows) {
+				$args[2] ??= new lowered_runtime_argument('int', -1);
+				$args[3] ??= new lowered_runtime_argument('int', 0);
+			}
+			if (in_array($fn->abi, [collection_abi::filter_rows, collection_abi::replace_rows, collection_abi::filter_map, collection_abi::replace_map], true)) {
+				$args[3] ??= new lowered_runtime_argument('int', -1);
+				if ($fn->abi !== collection_abi::filter_rows) {
+					$args[4] = isset($args[4]) ? new lowered_runtime_argument('payload_out', $args[4]->value)
+						: new lowered_runtime_argument('omitted_out', 0);
+				}
+			}
+			$slot = $this->optional_record_parts($destination);
+			$destination = $slot->present;
+			$payload = $fn->return_type_def()->result_protocol()->payload_type;
+			if ($payload->application->origin->standard_family === 'hash') {
+				if ($fn->abi === collection_abi::filter_map || $fn->abi === collection_abi::replace_map) {
+					array_splice($args, 2, 0, [$keys ? new lowered_runtime_argument('sequence', $keys) : new lowered_runtime_argument('omitted', 0)]);
+				}
+				if ($fn->abi === collection_abi::ordered_rules) {
+					array_splice($args, 3, 0, [$keys ? new lowered_runtime_argument('sequence', $keys) : new lowered_runtime_argument('omitted', 0)]);
+					$args[] = new lowered_runtime_argument('int', (int)($fn->name() === 'preg_filter'));
+				}
+				$args = [...$this->map_outputs($slot->payload), ...$args];
+			} else {
+				$prefix = $this->collection_prefix($slot->payload, $payload);
+				if (in_array($fn->abi, [collection_abi::match_rows, collection_abi::match_columns], true)) {
+					$args[] = new lowered_runtime_argument('sequence_layout', $prefix->buffer);
+				}
+				$args = [new lowered_runtime_argument('sequence_ref', $prefix),
+					new lowered_runtime_argument($slot->error ? 'error_out' : 'omitted_out', $slot->error ?? 0), ...$args];
+			}
+		}
+		elseif (in_array($fn->abi, [collection_abi::write_csv, collection_abi::list_option, collection_abi::list_input, collection_abi::capture_row,
+			collection_abi::capture_matrix, collection_abi::capture_rows, collection_abi::capture_columns, collection_abi::start_process, collection_abi::open_channel], true)) {
+			// The providers distinguish omitted trailing text from an explicitly empty string.
+			$capturing = $fn->is_reference(2);
+			$args = array_pad($args, count($fn->parameters), new lowered_runtime_argument($capturing ? 'int' : 'omitted', 0));
+			if ($capturing && $fn->abi !== collection_abi::capture_row) {
+				if ($fn->abi !== collection_abi::capture_matrix) {
+					$args[4] = $args[3];
+					$args[3] = new lowered_runtime_argument('int', $fn->abi === collection_abi::capture_rows ? 2 : 1);
+				}
+				$args[] = new lowered_runtime_argument('sequence_layout', compact_buffer::slot($fn->parameters[2]->application->arguments[0]));
+			}
+			if ($capturing && $args[2]->kind === 'map_ref') {
+				array_splice($args, 2, 1, $this->map_outputs($args[2]->value));
+			}
+			if ($fn->return_type_def() === type_result_or_false_int64::instance()) {
+				array_unshift($args, new lowered_runtime_argument('payload_out', $this->function->field($destination, 'payload')));
+				$destination = $this->function->field($destination, 'present');
+			}
+		}
+		elseif ($fn->abi === collection_abi::query) {
+			$absent = new lowered_runtime_argument('omitted', 0);
+			$args = [
+				$keys === null ? $absent : new lowered_runtime_argument('sequence', $keys), self::query_kind($keys),
+				$args[0], self::query_kind($args[0]->value), $args[1] ?? $absent, $args[2] ?? $absent,
+				$args[3] ?? new lowered_runtime_argument('int', 1),
+			];
+		}
+		elseif ($fn->abi === collection_abi::join) {
+			if ($args[0]->kind === 'string') {
+				$args = array_reverse($args);
+			}
+		}
+		else
+		{
+			$destination = $this->collection_prefix($destination);
+			if ($fn->abi === collection_abi::csv) {
+				$args = array_pad($args, count($fn->parameters), new lowered_runtime_argument('omitted', 0));
+			}
+			elseif ($fn->abi !== collection_abi::arguments)
+			{
+				if (!isset($args[2])) {
+					$args[2] = new lowered_runtime_argument('int', PHP_INT_MAX);
+				}
+				elseif ($fn->abi === collection_abi::split_js) {
+					$cap = $this->function->define(scalar_opcode::bit_and, [$args[2]->value, 0xFFFFFFFF]);
+					$args[2] = new lowered_runtime_argument('int', $cap);
+				}
+			}
+		}
+		return new lowered_runtime_call($fn->symbol, '', $args, $destination, native_access::output_slot);
 	}
 }

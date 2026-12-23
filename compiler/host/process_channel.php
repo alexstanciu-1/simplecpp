@@ -6,11 +6,13 @@ namespace scpp\compiler;
 /** PHP host implementation of the process module's interactive channel. */
 final class process_channel
 {
+	/** PROPERTIES */
 	private mixed $child;
 	private mixed $input;
 	private mixed $output;
 	private int $deadline = 0;
 
+	/** CONSTRUCTOR */
 	/** @param list<string> $args */
 	public function __construct(string $executable, array $args, string $cwd)
 	{
@@ -23,13 +25,18 @@ final class process_channel
 		}
 	}
 
-	private function __clone() {}
-
+	/** DESTRUCTOR */
 	public function __destruct()
 	{
 		$this->close();
 	}
 
+	/** METHODS */
+	private function __clone()
+	{
+	}
+
+	/** Close both pipes and reap the child once, including on destruction. */
 	public function close(): void
 	{
 		if (!is_resource($this->child)) return;
@@ -47,6 +54,7 @@ final class process_channel
 		$this->deadline = hrtime(true) + $timeout_ms * 1000000;
 	}
 
+	/** Advance the send offset and collect available output within the current deadline. */
 	public function step(string $wire, int &$sent): string
 	{
 		if (!is_resource($this->child)) throw new \RuntimeException('closed channel');

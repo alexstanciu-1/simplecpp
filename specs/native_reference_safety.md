@@ -48,8 +48,8 @@ ordinary assignment cleanup and any earlier effects if evaluation fails.
 Two arguments may designate the same slot. A write through one is visible
 through the other, including after whole replacement. A by-value argument
 still observes its independently selected value. Argument selection follows
-written order. This borrow grants no permission to escape, return a reference,
-capture a reference beyond the call, or suspend the callee. It does not extend
+written order. Returning the whole slot follows the same-origin rule below.
+A borrow cannot otherwise escape, be captured beyond the call or suspend the callee. It does not extend
 constructor, generator, callback, virtual dispatch or indexed borrow admission.
 
 ## Reference parameters and defaults
@@ -62,7 +62,7 @@ A write through the view, its lexical alias or an inline field is invalid. The v
 
 ### Explicit whole-field borrows
 
-A direct synchronous source function or nonvirtual method can bind an exact reference parameter to a declared field of the current receiver or a named local or parameter holding a shared record owner. Semantic preparation enforces this rule independently of optimization. Writable binding requires writable storage. A read-only binding uses the existing parameter capability. A value parameter still takes its ordinary snapshot.
+A direct synchronous source function, nonvirtual method or synchronous nonretaining builder helper can bind an exact reference parameter to a declared field of the current receiver or a named local or parameter holding a shared record owner. Semantic preparation enforces this rule independently of optimization. Writable binding requires writable storage. A read-only binding uses the existing parameter capability. A value parameter still takes its ordinary snapshot.
 
 The call selects the field slot when its argument is evaluated in written order, including for named arguments. A shared receiver stays alive through return or exception. Rebinding the holder later leaves the original field selected. Replacing the field on that same object is visible through the borrow. A helper can keep an ordinary value or shared handle read from the field under its normal assignment rules. Reference-returning, indirect, suspending and retaining calls, constructor arguments, and relocatable indexed elements remain outside this field-slot rule.
 
@@ -97,4 +97,24 @@ Only a writable input can supply a reference result.
 
 ## Same-origin returns
 
+For an ordinary direct synchronous function or eligible final method, a writable
+reference result designates exactly one fixed writable parameter of the same
+canonical type. Its argument must be a surviving whole slot. This includes
+inline structs and `value<C>`, handles, provider values, boxes and collections
+with admitted writable parameters. Returning that slot requires neither copying
+nor moving its contents. Replacement through the result is visible to the caller
+and follows ordinary assignment permissions. The caller retains cleanup.
+A field lent only for a call, an iteration element, a temporary and an extracted
+payload cannot supply this origin. Cursor parameters retain their separate
+[synchronous limits](generators_v0_2.md).
+
 Every returning path must identify the same surviving reference parameter. A local alias may name that storage. Returning the alias does not extend a local variable's lifetime. Follow the source and callable-specific preparation checks for admitted forms.
+
+## Physical borrowing of value inputs
+
+A by-value input must first satisfy ordinary value admission. An implementation
+may borrow storage for a snapshot only when the selected value stays valid
+and unchanged for every observation, including later argument effects and
+writes through aliases. Preserve copy failures, destruction, transfer and
+exception order. In the absence of that proof, materialize the snapshot.
+This choice cannot grant reference permissions or change a callable signature.

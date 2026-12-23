@@ -1,0 +1,7 @@
+function retained<T>(T $input):T where T: Copyable {
+    $out T = $input;
+    return $out;
+}
+function transferred<T>(T $input):T where T: Movable {
+    return move($input);
+}

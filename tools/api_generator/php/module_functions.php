@@ -196,6 +196,7 @@ function prepareModuleFunctions(string $family, mixed $metadata, mixed $publicat
         }
         if (isset($alias->overload)) applyModuleOverload($catalog, textValue($alias->overload), $binding);
         $binding['symbol'] = $symbol;
+        if ($symbol === $namespace . '::' . $functions[$target]['native_name']) $binding['service_name'] = $target;
         $plan[$family]['php_exposures'][$name] = $binding;
     }
 }
@@ -387,6 +388,7 @@ function compilerModuleFunctionCases(?array $runtime, array $runtimeTypes): arra
             $refs = $binding['reference_mask'] ? ', reference_mask: ' . $binding['reference_mask'] : '';
             $mask = $binding['const_reference_mask'];
             if ($binding['required_parameters'] < count($types)) $refs .= ', required_parameters: ' . $binding['required_parameters'];
+            $service = $binding['service_name'] ?? $name;
             $surface = $binding['flavor'] ?? $binding['surface'] ?? null;
             $name = $binding['overload'] ?? $name;
             $key = ($surface === null ? '' : $surface . ':') . 'func:' . $name;
@@ -399,7 +401,7 @@ function compilerModuleFunctionCases(?array $runtime, array $runtimeTypes): arra
                 $policy = compilerPhpAdmission([$name => $binding['arguments']], $name, count($types), $references);
             }
             $call = "new runtime_function('$name', [" . implode(', ', $arguments)
-                . "], type_$result::instance(), $symbol, $header$refs, const_reference_mask: $mask, required_module: $module$policy)";
+                . "], type_$result::instance(), $symbol, $header$refs, const_reference_mask: $mask, required_module: $module, service_name: '$family:$service'$policy)";
             if (isset($binding['overload'])) {
                 $index = $binding['selector'];
                 $type = $types[$index];

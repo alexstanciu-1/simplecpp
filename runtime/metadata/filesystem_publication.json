@@ -1,8 +1,8 @@
 {
   "resources": {
     "types": {
-      "file_lock_handle": {"carriers": ["result"]},
-      "file_pin_handle": {"carriers": ["result"]},
+      "file_lock_handle": {"copy": "retain", "carriers": ["result"]},
+      "file_pin_handle": {"copy": "retain", "carriers": ["result"]},
       "file_stamp": {"fields": {"mtime": "int64", "size": "int64"}, "carriers": ["result"]}
     },
     "operations": [

@@ -1,0 +1,58 @@
+function change(vector<string> $v):string {
+    $v[0]="changed";
+    return $v[0];
+}
+function swap(vector<string> $v):vector<string> {
+    $v[0]="changed";
+    return $v;
+}
+function makeReader():function<string(int)> {
+    $x vector<string>=["this is a very long captured string"];
+    $y hash<string,string>=["a"=>"also beyond the inline string limit"];
+    $f function<string(int)>=fn($i)=>$x[$i].$y["a"];
+    $x[0]="replaced";
+    $y["a"]="replaced";
+    return $f;
+}
+function invoke(function<int(vector<int>)> $f,vector<int> $x):int {
+    return $f($x);
+}
+$a vector<string>=["old"];
+$edit function<string(vector<string>)>=change(...);
+if ($edit($a)!=="changed" || $a[0]!=="old") {return 1;}
+$swap function<vector<string>(vector<string>)>=swap(...);
+$new=$swap($a);
+if ($new[0]!=="changed" || $a[0]!=="old") {return 2;}
+$make function<vector<int>(int)>=fn($i)=>[$i];
+$copy function<vector<int>(vector<int>)>=fn($v)=>$v;
+$initial=$make(7);
+$next=$copy($initial);
+$initial[0]=0;
+if (invoke(fn($x)=>$x[0],$next)!==7) {return 3;}
+$b hash<int,string>=["k"=>3];
+$read function<int(hash<int,string>)>=function(hash<int,string> $x):int {
+    $x["k"]=12;
+    return $x["k"];
+};
+if ($read($b)!==12 || $b["k"]!==3) {return 4;}
+$reader=makeReader();
+$alias=$reader;
+unset($reader);
+if ($alias(0)!=="this is a very long captured stringalso beyond the inline string limit") {return 5;}
+function makeEntry(int $n):vector<int> { return [$n]; }
+function readEntry(vector<int> $list):int { return $list[0]; }
+function fold(callback<int,vector<int>> $read, callback<vector<int>,int> $build):int {
+    $values=$build(9);
+    return $read($values);
+}
+if (fold(readEntry(...),makeEntry(...))!==9) {return 6;}
+$vectorRead function<int(const vector<int>&)>=fn(const &$x)=>$x[0];
+$mapRead function<int(const hash<int,string>&)>=fn(const &$x)=>$x["k"];
+if ($vectorRead($next)!==7 || $mapRead($b)!==3) {return 7;}
+$throwing function<string(vector<string>)>=function(vector<string> $x):string {
+    $x[0]="changed and beyond the inline length";
+    throw new Exception("failed");
+};
+try { $throwing($a); return 8; }
+catch(Exception $e) { if ($a[0]!=="old") {return 9;} }
+echo "ok";

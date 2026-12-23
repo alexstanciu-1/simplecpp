@@ -120,8 +120,32 @@ final class ast_continue_statement extends ast_loop_transfer
 {
 }
 
-/** foreach (items as key => value) owns its source, produced bindings and braced body. */
-final class ast_foreach_statement extends ast_repeating_statement implements ast_resume_scope
+/** Compiler-owned index for traversal, lookup or a deferred append key. */
+final class ast_collection_position extends ast_expression
+{
+	/** @param array<string,string> $append Only an integer-key append needs the provider projection. */
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) array $append = [],
+		private ?type_definition $saved_type = null)
+	{
+		parent::__construct($start, $end);
+	}
+
+	public function prepare_position(): void
+	{
+		$this->settle_value($this->saved_type ?? type_registry::integer(), null);
+	}
+}
+
+/** Physical delivery for one iteration. Value admission remains independent of borrowing. */
+enum iteration_delivery
+{
+	case owned;
+	case borrowed_read;
+	case borrowed_write;
+}
+
+/** Traversal owns its source, produced bindings and braced body. */
+final class ast_foreach_statement extends ast_repeating_statement
 {
 	/** PROPERTIES */
 	public private(set) ast_expression $source_value;
@@ -130,8 +154,19 @@ final class ast_foreach_statement extends ast_repeating_statement implements ast
 	/** JS for-in requires keys; Python for selects keys or values from its source. */
 	public private(set) bool $requires_key;
 	public private(set) scope $scope;
+	/** Prepared after the body has been checked. */
+	public private(set) iteration_delivery $mode = iteration_delivery::owned;
 
 	/** PREP FACTS */
+	/** Prepared fact: count, value and optional key calls for a static collection. */
+	public private(set) ?ast_collection_call $limit_call = null;
+	/** Prepared fact: value observation for the current position. */
+	public private(set) ?ast_collection_call $item_call = null;
+	/** Prepared fact: keyed traversal only. */
+	public private(set) ?ast_collection_call $key_call = null;
+	/** Prepared fact: ordinary delivery into a pre-existing binding. */
+	public private(set) ?ast_assignment_statement $delivery = null;
+
 	/** Prepared fact: non-owning existing local/parameter or this header's value; null until prepared. */
 	public ?ast_local_binding $destination = null;
 	/** Prepared fact: approved per-element assignment; null until prepared. */
@@ -153,4 +188,29 @@ final class ast_foreach_statement extends ast_repeating_statement implements ast
 		$this->attach_children([$body, $source, $key, $value]);
 	}
 
+	/** METHODS */
+	public function traversal(?ast_collection_call $limit, ?ast_collection_call $item, ?ast_collection_call $key): void
+	{
+		$this->mode = $this->value instanceof ast_writable_element ? iteration_delivery::borrowed_write : iteration_delivery::owned;
+		$this->limit_call = $limit;
+		$this->item_call = $item;
+		$this->key_call = $key;
+		$this->delivery = null;
+	}
+
+	/** Retain the checked value contract and observe the slot for this visit only. */
+	public function borrow_read(): void
+	{
+		$this->mode = iteration_delivery::borrowed_read;
+	}
+
+	/** Reuse the normal assignment contract for an owned iteration value. */
+	public function prepare_delivery(ast_local_binding $destination): void
+	{
+		$source = new ast_name_expression($this->value->short_name, $this->start, $this->end);
+		$source->settle_local($this->value, unknown: true);
+		$this->delivery = new ast_assignment_statement($this->start, $this->end, $destination->short_name, $source, assignment_intent::existing_binding);
+		$this->delivery->attach($this);
+		$this->delivery->settle_assignment($destination, $this->conversion);
+	}
 }

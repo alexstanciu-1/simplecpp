@@ -1,0 +1,14 @@
+$single int = preg_match("/a/", "aaa");
+$all int = preg_match_all("/a/", "aba");
+$zero int = preg_match_all("/a/", "bbb");
+if ($single !== 1 || $all !== 2 || $zero !== 0) { return 1; }
+if (is_success(preg_match("/[/","x")) || is_success(preg_match_all("/[/","x"))) { return 2; }
+$count int = -1;
+$some string = preg_replace("/a/", "X", "aba", 1, $count);
+if ($some !== "Xba" || $count !== 1) { return 3; }
+$none ?string = preg_filter("/q/", "X", "aba", -1, $count);
+if (isset($none) || $count !== 0) { return 4; }
+$more ?string = preg_filter("/a/", "X", "aba", 2);
+$rest string = preg_replace("/a/", "X", "aba");
+if ($more !== "XbX" || $rest !== "XbX") { return 5; }
+echo "ok";

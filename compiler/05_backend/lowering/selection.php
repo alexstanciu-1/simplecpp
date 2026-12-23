@@ -7,7 +7,7 @@ namespace scpp\compiler;
 trait Lowered_Selection
 {
 	/** Floating inequality includes unordered operands. Other floating predicates are ordered. */
-	private static function predicate(binary_operator $op, ?type_definition $execution = null): ?string
+	public static function predicate(binary_operator $op, ?type_definition $execution = null): ?string
 	{
 		$float = $execution?->scalar_kind() === value_kind::floating;
 		return match ($op) {
@@ -151,7 +151,14 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
-		if ($e->has_projected_sentinel()) {
+		if ($this->compares_elements($e)) {
+			$this->scoped(function () use ($e, $yes, $no) {
+				if ($e->left->type_def()->promises(Generic_Capabilities::INTEGER)) {
+					$left = $this->value($e->left);
+					$this->function->instructions[] = new lowered_branch(self::predicate($e->operator), $left, $this->value($e->right), $yes, $no);
+				} else $this->function->instructions[] = new lowered_branch('ne', $this->element_comparison($e), 0, $yes, $no);
+			});
+		} elseif ($e->has_projected_sentinel()) {
 			$this->scoped(fn() => $this->active_result($e, fn() => $this->payload_condition($e, $yes, $no),
 				fn($word) => $this->function->instructions[] = new lowered_branch('ne', $word, 0, $yes, $no), branches: true));
 		} elseif ($e instanceof ast_binary_expression && ($e->left->has_projected_sentinel() || $e->right->has_projected_sentinel())
@@ -194,7 +201,7 @@ trait Lowered_Selection
 			});
 			return;
 		}
-		if (self::carrier_name($e->type_def()) !== null) {
+		if ($this->carrier_name($e->type_def()) !== null) {
 			$word = $this->split_truth($this->evaluate_carrier($e)->place(), $e->type_def()->operand_payload());
 			$this->function->instructions[] = new lowered_branch('ne', $word, 0, $yes, $no);
 			return;
@@ -203,18 +210,31 @@ trait Lowered_Selection
 			$this->scoped(function () use ($e, $yes, $no) {
 				$left = null;
 				foreach ($e->links as $i => $link) {
-					if ($link->numeric_execution !== numeric_execution::predicate) Scalar_Lowering::unsupported($link);
 					$next = $i === array_key_last($e->links) ? $yes : $this->label('compare');
-					$left = $this->branch_numeric_comparison($link, $next, $no, $left);
+					if ($link->numeric_execution === numeric_execution::predicate) {
+						$left = $this->branch_numeric_comparison($link, $next, $no, $left);
+					} elseif ($link->byte_comparison !== null) {
+						$left ??= $this->materialize_string($link->left, $link->left_conversion);
+						$right = $this->materialize_string($link->right, $link->right_conversion);
+						$word = $this->function->define(scalar_opcode::string_compare, [$left, $right]);
+						$this->function->instructions[] = new lowered_branch(self::predicate($link->operator), $word, 0, $next, $no);
+						$left = $right;
+					} elseif ($link->operator->membership() && $next === $yes && !self::box_kind($link->right->type_def())) {
+						$this->typed_membership($link, $yes, $no, $left);
+					} else Scalar_Lowering::unsupported($link);
 					if ($next !== $yes) $this->function->instructions[] = $next;
 				}
 			});
 			return;
 		}
+		if ($e instanceof ast_binary_expression && $e->operator->membership() && !self::box_kind($e->right->type_def())) {
+			$this->scoped(fn() => $this->typed_membership($e, $yes, $no));
+			return;
+		}
 		if ($e instanceof ast_binary_expression && $e->operator->membership() && ($kind = self::box_kind($e->right->type_def())) !== null) {
 			$this->scoped(function () use ($e, $kind, $yes, $no) {
 				$type = $e->right->type_def();
-				$key = $this->boxed_input($kind, $e->left);
+				$key = $this->boxed_input($type, $e->left);
 				$table = $this->box_operand($e->right);
 				$params = [new cpp_adapter_parameter($type, 'item', cpp_adapter_mode::const_reference),
 					new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::const_reference)];
@@ -344,20 +364,21 @@ trait Lowered_Selection
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
 					return;
 				}
-				if (($left_type instanceof type_result_or_bool_mysqli_result || $right_type instanceof type_result_or_bool_mysqli_result)
+				// Preparation selected a literal alternative of an opaque handle result.
+				$type = $e->execution_type();
+				if ($type instanceof result_type_definition && $type->payload_type instanceof runtime_handle_type
+					&& $type->projection->has_sentinel() && $e->peer_equality === null
 					&& in_array($e->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
-					$first = $left_type instanceof type_result_or_bool_mysqli_result;
+					$first = $left_type === $type;
 					$carrier = $first ? $e->left : $e->right;
 					$literal = $first ? $e->right : $e->left;
-					if (!$literal instanceof ast_keyword_expression || !in_array($literal->word, ['true', 'false'], true)) Scalar_Lowering::unsupported($e);
-					$type = $carrier->type_def();
-					$observed = $e->peer_equality?->observation;
-					$operand = $observed === null ? 'carrier' : $type->lower_result_observation($observed, 'carrier');
-					$body = $type->lower_prepared_binary($e, $first ? $operand : $literal->word, $first ? $literal->word : $operand);
+					if (!$literal instanceof ast_keyword_expression) Scalar_Lowering::unsupported($e);
+					$body = $type->lower_prepared_binary($e, $first ? 'carrier' : $literal->word, $first ? $literal->word : 'carrier');
 					$recipe = new cpp_inline_adapter('carrier_compare', [new cpp_adapter_parameter($type, 'carrier', cpp_adapter_mode::const_reference)],
-						type_bool::instance(), "return $body;", false, headers: $type->cpp_headers());
+						type_bool::instance(), "return $body;", false, headers: $type->cpp_headers(),
+						variant: $literal->word . '/' . $e->operator->name);
 					$out = $this->function->place();
-					$this->numeric_recipe($recipe, [new lowered_runtime_argument('result_or_bool_mysqli_result', $this->runtime_carrier_operand($carrier))], $out);
+					$this->numeric_recipe($recipe, [new lowered_runtime_argument('native_result', $this->runtime_carrier_operand($carrier))], $out);
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
 					return;
 				}
@@ -478,7 +499,7 @@ trait Lowered_Selection
 	{
 		$recipe = new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
 			'return ' . ($checked && $type->result_protocol()?->family === 'result'
-				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers());
+				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers(), variant: $checked ? 'checked' : null);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);
 		return $this->function->load($out);

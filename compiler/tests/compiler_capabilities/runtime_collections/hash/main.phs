@@ -1,0 +1,76 @@
+// With the current integer policy all five keys start in bucket 7 of 8.
+// Force wraparound, an unsuccessful probe, replacement and dense reindexing.
+$h RuntimeHash<string,int>;
+if (!empty($h) || $h->remove(-19) || $h->has(1)) { return 1; }
+$h->reserve(4);
+$h[-19] = "first long payload retained across rehash";
+$h[-4] = "second";
+$h[-2] = "third";
+$h[1] = "fourth";
+if ($h->has(3) || $h->remove(3) || $h[1] !== "fourth") { return 2; }
+$h->replace(-4, $h[-19]);
+try { $h->replace(3, "missing"); return 40; } catch (Exception $absent) {}
+if ($h->has(3) || $h->size() !== 4) { return 41; }
+if ($h->key_at(1) !== -4 || $h->value_at(1) !== $h[-19]) { return 3; }
+if (!$h->remove(-19) || $h->has(-19) || $h->key_at(0) !== -4) { return 4; }
+if ($h[-2] !== "third" || $h[1] !== "fourth") { return 5; }
+$h[-19] = "last";
+if ($h->key_at(3) !== -19 || $h->at(-19) !== "last") { return 6; }
+$h->reserve(25);
+$h->reserve(0);
+$copy = $h;
+$copy[3] = $copy[-4];
+$copy[-4] = "copy";
+if (isset($h[3]) || $copy[3] !== $h[-4] || $h[-4] === "copy") { return 7; }
+try { $copy->reserve(-1); return 8; } catch (Exception $negative) {}
+try { $copy->reserve(2147483648); return 9; } catch (Exception $large) {}
+try { $copy->reserve(9223372036854775807); return 10; } catch (Exception $overflow) {}
+try { echo $copy[18]; return 11; } catch (Exception $missing) {}
+if (count($copy) !== 5 || $copy[3] !== $h[-4] || $copy->has(18)) { return 12; }
+$copy->clear();
+$copy->clear();
+$copy[0] = "reused";
+if ($copy->size() !== 1 || $copy->key_at(0) !== 0 || count($h) !== 4) { return 13; }
+
+// Growth, ordered traversal, removal of an interior run and reuse after emptying.
+$numbers RuntimeHash<int,int>;
+$i = 0;
+while ($i < 100) {
+    $numbers[$i] = $i * 3;
+    $i = $i + 1;
+}
+$i = 30;
+while ($i < 60) {
+    if (!$numbers->remove($i)) { return 14; }
+    $i = $i + 1;
+}
+$next = 0;
+foreach ($numbers as $key => $value) {
+    if ($next === 30) { $next = 60; }
+    if ($key !== $next || $value !== $next * 3 || $numbers[$key] !== $value) { return 15; }
+    $next = $next + 1;
+}
+if ($next !== 100 || count($numbers) !== 70) { return 16; }
+while (!empty($numbers)) {
+    if (!$numbers->remove($numbers->key_at(0))) { return 17; }
+}
+$numbers[0] = 77;
+if ($numbers[0] !== 77 || $numbers->size() !== 1) { return 18; }
+
+// String keys and values both own their bytes. Embedded zeros are significant.
+$words RuntimeHash<string,string>;
+$long = "long enough to exceed the inline string capacity";
+$words["a\0b"] = $long;
+$words["a"] = "short";
+$words[$long] = "1";
+$words["01"] = "leading";
+$words["1"] = "plain";
+$words[""] = "empty";
+$words->reserve(50);
+if ($words["a"] !== "short" || $words["a\0b"] !== $long || $words->has("a\0c")) { return 19; }
+if ($words["01"] !== "leading" || $words["1"] !== "plain" || $words[""] !== "empty") { return 20; }
+$snapshot = $words;
+if (!$words->remove($long) || $words->key_at(2) !== "01") { return 21; }
+$words->clear();
+if (!empty($words) || $snapshot[$long] !== "1" || $snapshot["a\0b"] !== $long) { return 22; }
+echo "hash passed";

@@ -96,7 +96,7 @@ final class Constructor_Initialization
 		$this->record = $record;
 		foreach ($record->fields as $field) {
 			$type = $field->type_def();
-			if ($field->is_readonly || ($type instanceof shared_record_type_definition && $type->required)
+			if ($field->is_readonly || default_construction::of($type) === default_construction::deferred
 				|| ($type instanceof enum_type_definition && $field->initializer === null && ($field->is_private || $field->is_private_set)
 					&& $field->source()->flavor === flavor::php)) {
 				$this->states[$field->short_name] = $field->initializer === null ? 0 : 1;

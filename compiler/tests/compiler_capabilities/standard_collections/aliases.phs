@@ -1,0 +1,14 @@
+// An explicit dependency makes the private names visible. The same value
+// must pass through both spellings, including writable reference arguments.
+function vector_alias(RuntimeVector<int> &$items):void { $items[]=9; }
+function map_alias(RuntimeHash<int,string> &$items):void { $items["key"]=8; }
+function read_vector(const vector<int> &$items):int { return $items[0]; }
+function read_map(const hash<int,string> &$items):int { return $items["key"]; }
+$list vector<int> = [];
+$map hash<int,string> = [];
+vector_alias($list);
+map_alias($map);
+$alias RuntimeVector<int> = $list;
+$other RuntimeHash<int,string> = $map;
+echo read_vector($alias);
+echo read_map($other);

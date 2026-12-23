@@ -93,8 +93,8 @@ byte-for-byte with the default metadata, including the inventory version.
 - `accepts_name()` and `type_registry::resolve()` provide canonical registration.
 - `type_registry::literal()` supplies generated literal spelling lookup to the parser.
 - Generated `supports_compound($operator)` separates compound syntax availability from arithmetic admission.
-- Generated `binary_result(operator, right_type)` supplies shared operator admission without requiring syntax.
-- `prepare_binary()` attaches ordinary expression facts using that query; compound writes use it directly.
+- Generated `binary_result(operator, right_type)` supplies direct rules. The shared `calculation()` query also checks flavor, promotion and compound permissions and returns execution and conversion facts.
+- `prepare_binary()` and `prepare_compound()` attach these facts to their respective nodes. Whole-value `supports_identity()` answers the generic strict comparison requirement, including shared identity and state-preserving nullable comparison.
 - `lower_cpp_binary()` emits the approved operation.
 - `prepare_literal()` validates a literal and attaches its value/type to the AST.
 - `prepare_conversion(value, context)` selects a packed `value_conversion` integer at a destination boundary.
@@ -103,7 +103,7 @@ byte-for-byte with the default metadata, including the inventory version.
 - `supports_update()` and `lower_cpp_update()` admit and emit discarded-value updates.
 - `cpp_type()` and `lower_cpp_literal()` consume settled source facts.
 - `lower_cpp_conversion(conversion, expression)` emits the approved operation, without resolving types again.
-- `cpp_trivial_value()` and `cpp_binary_reorderable()` are generated backend-only safety queries; see [direct lowering](direct_lowering.md).
+- `cpp_trivial_value()` describes copy semantics. [Shared lowering](direct_lowering.md) handles operand evaluation.
 - `cpp_headers()` declares public storage headers; `conversion_headers()` adds conversion-specific headers.
 
 Common same-type identity behavior lives in the base definition. Generated overrides
@@ -118,8 +118,15 @@ initializer's type except null; it does not authorize explicit conversion. Writt
 ## Value storage evidence
 
 The [record and optional contracts](../../specs/type_use_modifiers.md#record-storage-and-access)
-govern source behavior. The compiler separates three questions.
+govern source behavior. See also the [implicit storage contract](../../specs/metaprogramming_contract.md#implicit-storage-capability).
 
+- `supports_storage()` reports evidence for occupying a slot within a valid
+  lifetime. The implicit promise survives symbolic preparation without
+  publishing native operations. Borrow checks, initializer checks and
+  destination rules still apply. `permits_program_storage()` combines this
+  evidence with the applicable global or literal static permission.
+  A completed abstract base contributes storage to a concrete descendant
+  while remaining ineligible as a standalone value.
 - `supports_value_copy()` answers the source Copyable question. A generic
   promise is sufficient inside a constrained body. An approved transfer
   still needs a suitable source, destination and lifetime.
@@ -133,8 +140,15 @@ govern source behavior. The compiler separates three questions.
   construction, nonthrowing move assignment and nonthrowing destruction.
   The next four bits represent explicit negative evidence. Remaining bits
   identify staged replacement, managed members, raw handles and authored
-  drops at the current or a nested level. The native port needs 16 bits
+  drops at the current or a nested level. STORABLE intersects across
+  subobjects. IN_PLACE_ONLY propagates from any subobject and distinguishes
+  an immovable value from one lacking a nonthrowing move guarantee.
+  The native port needs 16 bits
   for this model. PHP uses one integer property on a record definition.
+
+Scalar lifecycle evidence comes from the published scalar kind. The generator
+binds collection copy permission separately. A published opaque native value
+can provide storage alone. Neither proof expands the set of available recipes.
 
 Record layout preparation folds bases, fields and payload enum alternatives
 into a local mask, publishes it after successful binding and clears it on

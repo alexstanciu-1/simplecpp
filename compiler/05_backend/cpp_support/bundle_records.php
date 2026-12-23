@@ -130,6 +130,7 @@ final class cpp_published_inventory implements bundle_record
 	}
 
 	/** METHODS */
+	/** Publish the partition and artifact inventory for the generated C++ units. */
 	public function fields(bundle_field_writer $out): void
 	{
 		$out->field('format', $this->format);
@@ -179,6 +180,7 @@ final class cpp_build_reuse_metadata implements bundle_record
 	}
 
 	/** METHODS */
+	/** Record the build inputs and artifact stamps required for native reuse. */
 	public function fields(bundle_field_writer $out): void
 	{
 		$out->field('lowering', $this->lowering);

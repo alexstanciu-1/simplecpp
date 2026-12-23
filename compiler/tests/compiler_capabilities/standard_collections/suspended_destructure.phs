@@ -1,0 +1,46 @@
+function digits(vector<int> $values): Iterator<int> {
+    [$first,$last] = $values;
+    yield $first;
+    $values[1]++;
+    [$ignored,$again] = $values;
+    yield $last + $again;
+}
+function pair(): vector<string> {
+    return ["temporary first string longer than inline storage", "temporary last string longer than inline storage"];
+}
+function keyed(): Iterator<string> {
+    [$first,$last] = pair();
+    $labels hash<string,string> = ["name"=>$first, "other"=>$last];
+    ["other"=>$a, "name"=>$b] = $labels;
+    yield $a;
+    $labels->clear();
+    yield $b;
+    [$x,$y] = pair();
+    yield $x;
+}
+$numbers = 0;
+foreach (digits([4,8]) as $digit) { $numbers += $digit; }
+if ($numbers !== 21) { return 1; }
+$joined = "";
+foreach (keyed() as $part) { $joined .= $part; }
+if ($joined !== "temporary last string longer than inline storagetemporary first string longer than inline storagetemporary first string longer than inline storage") { return 2; }
+foreach (keyed() as $word) {
+    if ($word !== "temporary last string longer than inline storage") { return 3; }
+    break;
+}
+function truncated(): Iterator<string> {
+    $values vector<string> = ["one string longer than inline storage"];
+    yield $values[0];
+    [$first,$second] = $values;
+    yield $second;
+}
+if (cli_argc() > 1) {
+    $seen = 0;
+    try {
+        foreach (truncated() as $part) { $seen++; }
+    } catch (Exception $e) { echo "wrong"; }
+    finally { echo $seen; }
+    return 4;
+}
+echo "ok";
+return 0;

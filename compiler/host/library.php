@@ -1,0 +1,237 @@
+<?php
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One build's dependency traversal. Each library has an isolated ordinary preparation session. */
+final class Library_Build
+{
+	/** PROPERTIES */
+	/** @var array<string,true> */
+	private array $active = [];
+	/** @var array<string,library_package> */
+	private array $built = [];
+
+	/** CONSTRUCTOR */
+	public function __construct(private native_toolchain_configuration $config, private string $facts,
+		private string $cache, private bool $llvm)
+	{
+		if ($config->llvm_independent && !$llvm) {
+			throw new \RuntimeException('Independent LLVM requires --ir-llvm');
+		}
+	}
+
+	/** METHODS */
+	/** Select a single runtime closure before admitting application declarations. */
+	public function session(string $path, string $output): compilation_session
+	{
+		$sdk = $this->config->sdk;
+		$abi = $sdk === null ? null : Installed_Sdk::fingerprint();
+		$standard = $this->config->collections;
+		$session = (new Module_Loader($sdk, $this->dependency(...), $abi, $standard))->load($path, $output);
+		if ($sdk !== null) {
+			$application = $session->type_availability->library === null;
+			$allowed = [$session->entry->name=>true] + $session->library_providers;
+			if ($application) {
+				$allowed['runtime'] = true;
+				$allowed += Installed_Sdk::activate_modules($sdk, $session);
+			}
+			if ($session->native_abi || $session->entry->artifacts || array_diff_key($session->modules, $allowed)
+				|| ($application && ($session->modules['runtime']->root ?? null) !== $sdk)) {
+				throw new \RuntimeException('Incompatible SDK dependency closure');
+			}
+			$session->bind_value_abi(Installed_Sdk::fingerprint(), $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? []);
+			if ($this->config->llvm_independent) {
+				$session->select_independent_llvm($standard['independent'] ?? []);
+			}
+		}
+		return $session;
+	}
+
+	/** Resolve each source package once and retain the same interface as an installed consumer. */
+	private function dependency(string $path, string $name): library_package
+	{
+		if (isset($this->active[$path])) throw new \RuntimeException("Circular library dependency: $name");
+		if (isset($this->built[$path])) return $this->built[$path];
+		$this->active[$path] = true;
+		$base = $this->cache . '/' . hash('sha256', $path);
+		$session = $this->session($path, $base);
+		unset($this->active[$path]);
+		$this->publish($session, "$base/work", "$base/package");
+		return $this->built[$path];
+	}
+
+	/** @return array<string,mixed> */
+	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false): array
+	{
+		if ($this->config->llvm_independent && (!$session->independent_llvm || ($provider !== null) || $runtime_guards)) {
+			throw new \RuntimeException('Expected an independent LLVM library consumer');
+		}
+		require_once __DIR__ . '/../05_backend/lowering/scalars.php';
+		if ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
+		else require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
+		library_package::check_target($this->facts);
+		$root = self::directory($output);
+		$dir = self::directory($work . '/library-' . ($this->llvm ? 'llvm' : 'cpp'));
+		if ($root === $session->entry->root || is_file("$root/module.json") &&
+			(json_decode(file_get_contents("$root/module.json"), true)['kind'] ?? '') !== 'archive') {
+			throw new \RuntimeException('Expected a dedicated library output directory');
+		}
+		$lock = fopen("$dir/build.lock", 'c');
+		if (!$lock || !flock($lock, LOCK_EX)) throw new \RuntimeException('Cannot lock library build');
+		try {
+			$program = (new Program_Frontend())->prepare($session, Native_Target::load($this->facts));
+			require_once __DIR__ . '/../types/library_record.php';
+			$records = Library_Record::headers($program);
+			$exports = self::declarations($program, $provider !== null || $records !== []);
+			$units = (new Lowering_Publication($program))->finish();
+			// Only the SDK build tool supplies a binding. No manifest can request private publication.
+			if ($provider !== null) {
+				if ($exports || $records || count($units) !== 1 || $session->entry->dependencies || $session->native_abi !== null) {
+					throw new \RuntimeException('Expected an independent private provider');
+				}
+				$unit = reset($units);
+				$plan = $provider($program, $unit, $dir);
+				$rebuilt = $this->archive($dir, $plan['objects'], $plan['support']);
+				return ['rebuilt'=>$rebuilt, 'directory'=>$dir, 'interface'=>$plan['interface']];
+			}
+			$objects = [];
+			$bytes_emitted = 0;
+			$needs_support = $this->llvm && $records;
+			$failure = null;
+			if ($runtime_guards) {
+				// Only the SDK publisher selects this binding for guard-only implementation units.
+				if ($session->value_abi() !== Installed_Sdk::fingerprint()) throw new \RuntimeException('Expected SDK value ABI');
+				$failure = 'scpp_boot::guard';
+			} elseif (!$this->llvm && $session->value_abi() !== type_registry::STRING_PROVIDER['fingerprint']) {
+				require_once __DIR__ . '/sdk.php';
+				if ($session->value_abi() === Installed_Sdk::fingerprint()) $failure = 'scpp_boot::raise';
+			}
+			foreach ($units as $path => $unit) {
+				$emitter = $this->llvm
+					? new Scalar_Llvm(true, $runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw',
+						$session->fixed_operations, $this->config->llvm_independent)
+					: new Scalar_Cpp(true, literal_failure: $failure);
+				$emitter->unit($unit);
+				$base = hash('sha256', $path);
+				$source = $base . ($this->llvm ? '.ll' : '.cpp');
+				$contents = $this->llvm ? $emitter->finish($session->optimization) : $emitter->finish();
+				$bytes_emitted += strlen($contents);
+				self::write("$dir/$source", $contents);
+				if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');
+				$objects["$base.o"] = $source;
+				if ($this->llvm && str_contains($contents, 'void @scpp_generic_integer_error(i32 ')) $needs_support = true;
+			}
+			$rebuilt = $this->archive($dir, $objects);
+			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
+			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
+			// A C++ consumer also needs the native operations referenced by an LLVM provider.
+			if ($needs_support) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
+			if ($needs_support && $this->config->llvm_independent) {
+				$files[] = $this->config->sdk . '/independent.a';
+			}
+			$archives = [];
+			foreach ($files as $file) {
+				if (!is_file($file) || !str_ends_with($file, '.a')) throw new \RuntimeException('Only static library dependencies supported');
+				$archives[hash_file('sha256', $file)] = $file;
+			}
+			$name = $session->entry->name;
+			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target(),
+				'value_abis'=>['string'=>$session->value_abi()], 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+			$digest = hash('sha256', $bytes);
+			$generation = self::directory("$root/$digest");
+			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));
+			self::write("$generation/interface.json", $bytes);
+			$package = library_package::load($root, $name, $digest, $session->value_abi());
+			self::write("$root/module.json", json_encode(['name'=>$name,'kind'=>'archive','publication'=>$digest], JSON_THROW_ON_ERROR));
+			$this->built[$session->entry->manifest] = $package;
+			return ['module'=>$name,'exports'=>count($exports) + count($records),'units'=>count($units),'emitted_bytes'=>$bytes_emitted,'rebuilt'=>$rebuilt,
+				'interface'=>"$generation/interface.json",'archive'=>$package->artifacts[0]];
+		} finally {
+			fclose($lock);
+		}
+	}
+
+	/** @param array<string,string> $objects @param string[] $support @param string[] $c_flags @param string[] $cxx_flags */
+	public function archive(string $dir, array $objects, array $support /** list<string> */ = [], array $c_flags = [], array $cxx_flags = []): bool
+	{
+		$config = $this->config;
+		if ($config->llvm_independent)
+		{
+			if ($support || $c_flags || $cxx_flags) {
+				throw new \RuntimeException('Independent LLVM cannot compile native library support');
+			}
+			require_once __DIR__ . '/llvm_archive.php';
+			return Llvm_Archive::build($dir, $objects, $config, $this->facts);
+		}
+		$cxx = Native_Build::executable($config->cxx);
+		$compile = Native_Build::shell([$cxx, ...$config->flags, '-I', dirname(__DIR__) . '/05_backend/native']);
+		$cpp = $cxx_flags ? $compile . ' ' . Native_Build::shell($cxx_flags) : $compile;
+		$lines = ['rule compile', '  command = ' . $cpp . ' -MD -MF $out.d -c $in -o $out',
+			'  depfile = $out.d', '  deps = gcc', 'rule ir', '  command = ' . $compile . ' -c $in -o $out'];
+		if (array_any($objects, static fn(string $source): bool => str_ends_with($source, '.c'))) {
+			$common = array_filter($config->flags, static fn(string $flag): bool =>
+				!str_starts_with($flag, '-std=') && !str_starts_with($flag, '-stdlib='));
+			$c = Native_Build::shell([$cxx, '-x', 'c', '-std=gnu17', ...$common, ...$c_flags]);
+			array_push($lines, 'rule compile_c', '  command = ' . $c . ' -MD -MF $out.d -c $in -o $out',
+				'  depfile = $out.d', '  deps = gcc');
+		}
+		foreach ($objects as $object => $source) {
+			$rule = match (pathinfo($source, \PATHINFO_EXTENSION)) {
+				'll' => 'ir',
+				'c' => 'compile_c',
+				default => 'compile',
+			};
+			$lines[] = "build $object: $rule " . Native_Build::ninja_path($source) . ' | ' . Native_Build::ninja_path($cxx);
+		}
+		$lines[] = 'rule archive';
+		$lines[] = '  command = rm -f $out.tmp && ar rcs $out.tmp $in && mv $out.tmp $out';
+		$targets = ['provider.a'];
+		$lines[] = 'build provider.a: archive ' . implode(' ', array_diff(array_keys($objects), $support));
+		if ($support) {
+			$targets[] = 'libscpp_llvm_support.a';
+			$lines[] = 'build libscpp_llvm_support.a: archive ' . implode(' ', $support);
+		}
+		self::write("$dir/build.ninja", implode("\n", $lines) . "\n");
+		$result = Native_Build::execute([$config->ninja, '-j', (string)$config->jobs, ...$targets], $dir);
+		if ($result->exit_code) throw new \RuntimeException($result->stdout . $result->stderr);
+		return !str_contains($result->stdout, 'no work to do');
+	}
+
+	/** STATIC METHODS */
+	private static function directory(string $path): string
+	{
+		if (!is_dir($path) && !mkdir($path, 0777, true) && !is_dir($path)) throw new \RuntimeException("Cannot create $path");
+		return realpath($path);
+	}
+
+	public static function write(string $path, string $bytes): void
+	{
+		if (is_file($path) && file_get_contents($path) === $bytes) return;
+		$tmp = $path . '.' . bin2hex(random_bytes(6));
+		if (file_put_contents($tmp, $bytes) !== strlen($bytes) || !rename($tmp, $path)) throw new \RuntimeException("Cannot publish $path");
+	}
+
+	/** @return array<string,mixed> */
+	private static function declarations(prepared_program $program, bool $private): array
+	{
+		$exports = [];
+		foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
+			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
+			$name = $fn->name();
+			if ($fn->generic_parameters) {
+				require_once __DIR__ . '/../types/library_generic.php';
+				$exports[$name] = library_generic::header($fn);
+				continue;
+			}
+			$parameters = [];
+			foreach ($fn->parameters as $p) {
+				$parameters[] = ['name'=>$p->name(), 'mode'=>'value', 'type'=>'int64'];
+			}
+			$exports[$name] = ['parameters'=>$parameters, 'result'=>'int64',
+				'symbol'=>'fn_' . library_function::identity($file->type_availability->library, $name)];
+		}
+		if (!$private && !$exports) throw new \RuntimeException('Library requires at least one export');
+		ksort($exports);
+		return $exports;
+	}
+}

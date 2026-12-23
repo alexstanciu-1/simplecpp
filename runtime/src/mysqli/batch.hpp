@@ -50,3 +50,9 @@ struct mysqli_batch_state {
     }
 };
 }
+
+namespace scpp::mysqli_api {
+// The caller owns both the ID prefix and every scalar binding until execution returns.
+bool_t execute_id_range(const mysqli_stmt&, const int64* data, int64 size, int64 offset, int64 count,
+                        const string& types, const scalar_bind* tail, size_t tail_count);
+}

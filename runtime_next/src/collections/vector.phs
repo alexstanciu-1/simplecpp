@@ -1,0 +1,75 @@
+export data struct RuntimeVector<T> implements List<T>, Appendable<T>, IndexReplaceable<T,int> {
+    private buffer<T> $items;
+
+    public function size():int {
+        return $this->items->initialized_count();
+    }
+
+    public function capacity():int {
+        return $this->items->capacity();
+    }
+
+    public function has(int $index):bool {
+        return $index >= 0 && $index < $this->items->initialized_count();
+    }
+
+    public function reserve(int $count):void {
+        if ($count < 0) { throw new Exception("negative_vector_capacity"); }
+        if ($count > 4294967295) { throw new Exception("vector_too_large"); }
+        $this->items->grow_to($count);
+    }
+
+    public function append(T $value):void {
+        $capacity = $this->items->capacity();
+        if ($this->items->initialized_count() === $capacity) {
+            // Saturate geometric growth at the compact owner's unsigned limit.
+            $next = $capacity * 2 + 1;
+            if ($next > 4294967295) {
+                $next = 4294967295;
+            }
+            $this->items->grow_to($next);
+        }
+        $this->items->construct_next($value);
+    }
+
+    public function at(int $index):T {
+        if ($index < 0 || $index >= $this->items->initialized_count()) { throw new Exception("sequence_index_out_of_range"); }
+        return $this->items->read_initialized($index);
+    }
+
+    public function replace(int $index, T $value):void {
+        if ($index < 0 || $index >= $this->items->initialized_count()) { throw new Exception("sequence_index_out_of_range"); }
+        $this->items->replace_initialized($index, $value);
+    }
+
+    public function compact(int $minimumCapacity):void {
+        if ($minimumCapacity < 0) { throw new Exception("negative_vector_capacity"); }
+        if ($minimumCapacity > 4294967295) { throw new Exception("vector_too_large"); }
+        $this->items->compact($minimumCapacity);
+    }
+
+    public function clear():void {
+        $this->items->clear();
+    }
+
+    public function resize(int $count, T $fill):void {
+        if ($count < 0) { throw new Exception("negative_vector_size"); }
+        if ($count > 4294967295) { throw new Exception("vector_too_large"); }
+        $old = $this->items->initialized_count();
+        if ($count <= $old) {
+            $this->items->truncate($count);
+            return;
+        }
+
+        $this->items->grow_to($count);
+        $this->items->construct_repeated($count - $old, $fill);
+    }
+
+    public function remove(int $index):bool {
+        if ($index < 0 || $index >= $this->items->initialized_count()) {
+            return false;
+        }
+        $this->items->erase($index);
+        return true;
+    }
+}

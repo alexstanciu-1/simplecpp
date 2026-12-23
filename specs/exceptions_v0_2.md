@@ -213,3 +213,13 @@ union catches, arbitrary source-to-runtime inheritance,
 general throw expressions, exception chaining and static exception-effect
 analysis remain deferred. Runtime-handle identity operators and ownership transformations
 such as `weak(Exception)` are not added by this slice. LLVM remains deferred.
+
+## Embedded diagnostic handles
+
+Structs and inline value classes can store both `Exception` and `?Exception`
+under the same absence, retained identity and final release rules as ordinary
+classes. A record containing either handle may compose with nullable and
+result storage under the ordinary member requirements. The direct
+`result<Exception>` reservation remains in force. Physical handle transfer
+inside a record does not grant explicit source `move` on either exception
+spelling.

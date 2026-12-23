@@ -116,7 +116,7 @@ int main() {
         assert(reinterpret_cast<std::uintptr_t>(input) % alignof(scpp::string) == 0);
         const auto before = allocations;
         auto copied = scpp::vector_string::from_list(input, 2);
-        assert(allocations - before == 1 + 4); // vector storage and two heap-string copies
+        assert(allocations - before == 1 + 2); // vector storage and one allocation per heap-string copy
         assert(copied.capacity() == 2);
         bool copied_success = false;
         for (long allowance = 0; allowance < 32; ++allowance) {

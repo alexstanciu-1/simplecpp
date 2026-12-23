@@ -6,7 +6,7 @@ require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
 use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
-	Incremental_Project, type_float64, binary_operator};
+	Incremental_Project};
 
 function verify(bool $condition, string $message): void
 {
@@ -135,7 +135,6 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		remove_tree($directory);
 	}
 }
-verify(!type_float64::instance()->cpp_binary_reorderable(binary_operator::divide), 'Checked division classified as reorderable');
 if (isset($argv[1])) {
 	file_put_contents($argv[1], json_encode($fixtures, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");
 }

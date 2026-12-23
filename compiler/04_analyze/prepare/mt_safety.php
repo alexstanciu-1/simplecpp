@@ -3,23 +3,74 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Closed admission rules for isolated inline slots and operations reachable from a segment worker. */
-final class Mt_Rules
+/** Only a transferred scalar may become a worker value. An isolated aggregate needs a joined borrow. */
+enum thread_access
 {
-	public static function scalar(type_definition $type): bool
+	case scalar;
+	case isolated;
+	case confined;
+	case ui;
+
+	public static function transferable(type_definition $type): bool
 	{
 		return type_registry::is_numeric_scalar($type) || $type === type_bool::instance();
 	}
 
-	public static function isolated(type_definition $type): bool
+	public static function segment_element(type_definition $type): bool
 	{
-		if (self::scalar($type)) return true;
-		if (!($type instanceof record_type_definition) || $type->declaration->kind !== record_kind::structure
-			|| $type->base() !== null || $type->declaration->methods !== []) return false;
-		foreach ($type->declaration->fields as $field) if (!self::isolated($field->type_def())) return false;
-		return true;
+		return in_array(self::of($type), [self::scalar, self::isolated], true);
 	}
 
+	/** Inspect settled declarations only. A recursive owner edge never establishes isolation. */
+	public static function of(type_definition $type): self
+	{
+		$seen = [];
+		return self::resolve($type, $seen);
+	}
+
+	/** A captured environment remains confined even when every capture is a scalar. */
+	public static function environment(ast_lambda_expression $lambda): self
+	{
+		foreach ($lambda->captures as $capture) if (self::of($capture->type_def()) === self::ui) return self::ui;
+		return self::confined;
+	}
+
+	/** @param array<int,self> $seen */
+	private static function resolve(type_definition $type, array &$seen): self
+	{
+		if (self::transferable($type)) return self::scalar;
+		if ($type instanceof ui_thread_handle) return self::ui;
+		$id = spl_object_id($type);
+		if (isset($seen[$id])) return $seen[$id];
+		$seen[$id] = self::confined;
+		$isolated = false;
+		$parts = [];
+		if ($type instanceof record_type_definition) {
+			$record = $type->declaration;
+			$isolated = $record->kind === record_kind::structure && $type->base() === null && $record->methods === [];
+			if ($type->base() !== null) $parts[] = $type->base();
+			foreach ($record->fields as $field) $parts[] = $field->type_def();
+			if ($record instanceof ast_payload_enum_declaration) {
+				foreach ($record->variants as $variant) foreach ($variant->payloads as $payload) $parts[] = $payload->type;
+			}
+		} elseif ($type instanceof carrier_type_definition) $parts[] = $type->payload_type;
+		elseif ($type instanceof record_handle_definition) $parts[] = $type->payload;
+		elseif ($type instanceof class_union_type_definition) $parts = $type->arms();
+		elseif ($type instanceof intersection_type_definition) $parts[] = $type->base;
+		elseif ($type instanceof dense_storage_type) $parts[] = $type->element_type;
+		elseif ($type instanceof hash_type_definition) $parts = [$type->key_type, $type->value_type];
+		foreach ($parts as $part) {
+			$access = self::resolve($part, $seen);
+			if ($access === self::ui) return $seen[$id] = self::ui;
+			if ($access === self::confined) $isolated = false;
+		}
+		return $seen[$id] = $isolated ? self::isolated : self::confined;
+	}
+}
+
+/** Closed admission rules for operations reachable from a segment worker. */
+final class Mt_Rules
+{
 	/** Recognize local accesses and return the next direct callee for independent inspection. */
 	public static function inspect(ast_node $node, bool $known): ?ast_function_declaration
 	{
@@ -29,12 +80,12 @@ final class Mt_Rules
 			if ($binding instanceof runtime_integer_constant) return null;
 			if ($binding instanceof ast_constant_declaration) {
 				$type = $binding->type_def();
-				if (self::scalar($type)) return null;
+				if (thread_access::transferable($type)) return null;
 				self::reject($node, 'worker requires a numeric or boolean constant');
 			}
 			self::reject($node, 'worker cannot access global or static storage');
 		}
-		if ($node instanceof ast_local_declaration && !self::scalar($node->type_def()))
+		if ($node instanceof ast_local_declaration && !thread_access::transferable($node->type_def()))
 			self::reject($node, 'worker locals must be scalar; a segment cannot escape');
 		if ($node instanceof ast_call_expression) {
 			if ($node instanceof ast_file_call && $node->once) self::reject($node, 'worker cannot access invocation-local require_once state');
@@ -42,12 +93,21 @@ final class Mt_Rules
 			if (!$node->has_direct_signature() || $node->receiver !== null || $node->member_separator !== null || $node->runtime_binding() !== null)
 				self::reject($node, 'worker requires a direct checked helper');
 			$function = $node->implementation();
+			// Exact forwarding only transports checked inputs. The graph proves every edge passes by value.
+			if ($function instanceof generic_call_binding) {
+				if (!thread_access::transferable($function->return_type_def())) self::reject($node, 'unsupported worker helper contract');
+				if (!$function->shared_plan?->worker_values) self::reject($node, 'worker helper requires scalar or segment parameters');
+				foreach ($node->arguments as $i => $_) {
+					if (!thread_access::transferable($function->parameter_type($i))) self::reject($node, 'worker helper requires scalar or segment parameters');
+				}
+				return null;
+			}
 			if (!($function instanceof ast_function_declaration) || $function->is_async || $function->returns_reference
 				|| $function->parent instanceof ast_method_owner || count($function->parameters) !== count($node->arguments)
-				|| !($function->return_type_def() === type_void::instance() || self::scalar($function->return_type_def())))
+				|| !($function->return_type_def() === type_void::instance() || thread_access::transferable($function->return_type_def())))
 				self::reject($node, 'unsupported worker helper contract');
 			foreach ($function->parameters as $parameter) {
-				if ($parameter->mode !== passing_mode::value || !($parameter->type_def() instanceof segment_type || self::scalar($parameter->type_def())))
+				if ($parameter->mode !== passing_mode::value || !($parameter->type_def() instanceof segment_type || thread_access::transferable($parameter->type_def())))
 					self::reject($node, 'worker helper requires scalar or segment parameters');
 			}
 			return $function;
@@ -71,7 +131,9 @@ final class Mt_Safety
 		foreach ($batches as $sites) {
 			foreach ($sites as $batch) {
 				foreach ($batch->arguments as $launch) {
-					$pending[] = $launch instanceof ast_inline_job ? $launch->receiver->body : $launch->implementation()->body();
+					if ($launch instanceof ast_inline_job) $pending[] = $launch->receiver->body;
+					elseif ($launch->implementation() instanceof generic_call_binding) Mt_Rules::inspect($launch, true);
+					else $pending[] = $launch->implementation()->body();
 				}
 			}
 		}

@@ -442,6 +442,10 @@ field calls. Install the callable in executable code after declaration.
 A typed vector or hash can store an owned callable, for example
 `$ops vector<function<int(int)>> = [fn($n) => $n + 1];` or
 `$ops hash<function<int(int)>,string> = ["add" => fn($n) => $n + 1];`.
+A buffer such as `buffer<function<int()>>` stores the same owned value under the
+ordinary Element and range requirements. Relocation preserves the target and
+its captured environment. A borrowed callback view cannot occupy the slot.
+
 A collection provider's `source_families` metadata grants `owned_callable_element` to
 individual source families. The grant applies to the first type argument (the element
 or mapped value). Each family uses its provider's canonical storage and ordinary key
@@ -546,6 +550,14 @@ structurally guaranteed return remain rejected. Value facts no longer cross bran
 boundaries, while existing reference-call invalidation remains in effect.
 
 ## Parallel block expressions
+
+Worker transfer, shared access and isolated borrowing are separate permissions.
+Copyability grants none of them. Only numeric and boolean scalars can be
+transferred as inline value bindings. A segment borrows eligible elements
+through join. Eligible elements are those scalars and recursively isolated
+structs without bases or methods. No handle or captured environment may
+cross through a wrapper. The caller can compute an eligible scalar using
+thread-confined state before launch. This adds no public generic constraint.
 
 In the PHP, C++, and JS flavors, `parallel` followed by `{` introduces a
 joined batch in expression position. Ordinary calls such as `parallel()`
@@ -718,3 +730,9 @@ contiguous chunks. Each chunk runs its iterations sequentially. Fewer pool
 participants can run several chunks in sequence. Batch admission still checks
 all grants together, including grants in the same chunk. Results and worker
 failures retain their original iteration slots.
+
+### Segment binding stability
+
+A worker segment parameter identifies its granted range through join.
+Plain assignment cannot rebind the segment, including to itself. Permission
+to write elements within a writable grant is independent of this restriction.

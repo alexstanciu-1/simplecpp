@@ -91,7 +91,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			verify(Lowered_Cpp_Program::standalone($entry) === $before, 'Reset/reprepare changed mixed output');
 		}
 	}
-	foreach (['8+2' => numeric_execution::integer_word, '(byte)8-(byte)2' => numeric_execution::native_word,
+	foreach (['8+2' => numeric_execution::integer_word, '8&2' => numeric_execution::integer_word,
+		'(byte)8-(byte)2' => numeric_execution::native_word,
 		'8*(byte)2' => numeric_execution::native_word, '8.0+2.0' => numeric_execution::native_floating] as $expression => $strategy) {
 		$entry = $prepare('return (int)(' . $expression . ');');
 		verify($entry->body()->statements[0]->value->operand->numeric_execution === $strategy, 'Wrong strategy for ' . $expression);

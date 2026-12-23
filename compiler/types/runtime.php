@@ -46,7 +46,7 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	public private(set) bool $retains_receiver;
 	public private(set) int $required_parameters /** uint32 */;
 	/** One bit per mutable reference argument in the generated signature. */
-	private int $reference_mask /** uint32 */;
+	protected private(set) int $reference_mask /** uint32 */;
 	protected private(set) int $const_reference_mask /** uint32 */;
 
 	/** CONSTRUCTOR */
@@ -57,7 +57,9 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	 * @param array<class-string,bool> $value_tail_types Exact scalar types accepted after fixed inputs for a synchronous call.
 	 * @param string[] $php_argument_labels Diagnostic labels for slots with a published PHP admission policy.
 	 */
-	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, public private(set) ?string $required_module = null, public private(set) ?string $full_arity_argument = null, public private(set) ?array $parameter_names /** list<string>|null */ = null, public private(set) bool $exact_arguments = false, public private(set) bool $free_receiver = false, public private(set) bool $fresh_owner = false, public private(set) array $retained_slot_types /** array<class-string,bool> */ = [], public private(set) array $php_argument_labels /** list<string> */ = [], public private(set) int $php_exact_inputs /** uint32 */ = 0, public private(set) array $value_tail_types /** array<class-string,bool> */ = [], public private(set) ?int $borrowed_local /** uint32 */ = null)
+	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, public private(set) ?string $required_module = null, public private(set) ?string $full_arity_argument = null, public private(set) ?array $parameter_names /** list<string>|null */ = null, public private(set) bool $exact_arguments = false, public private(set) bool $free_receiver = false, public private(set) bool $fresh_owner = false, public private(set) array $retained_slot_types /** array<class-string,bool> */ = [], public private(set) array $php_argument_labels /** list<string> */ = [], public private(set) int $php_exact_inputs /** uint32 */ = 0, public private(set) array $value_tail_types /** array<class-string,bool> */ = [], public private(set) ?int $borrowed_local /** uint32 */ = null,
+		public private(set) bool $synchronous_reader = false, public private(set) ?string $policy_name = null,
+		public private(set) ?string $service_name = null)
 	{
 		$this->retains_receiver = $retains_receiver;
 		$this->type_qualified = $type_qualified;
@@ -75,6 +77,30 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	}
 
 	/** METHODS */
+	/** Compact providers cannot pass a generated native container in either direction. */
+	public function requires_collection_bridge(): bool
+	{
+		$result = $this->result->result_protocol()?->payload_type ?? $this->result;
+		if (self::projected_container($result)) return true;
+		foreach ($this->parameters as $type) {
+			if (self::projected_container($type)) return true;
+		}
+		return false;
+	}
+
+	/** Qualified SDK aliases must agree on native argument passing as well as the symbol.
+	 * @return array<string,mixed>
+	 */
+	public function physical_signature(): array
+	{
+		$inputs = [];
+		foreach ($this->parameters as $slot => $type) {
+			$inputs[] = [$type->name, $this->is_reference($slot), $this->is_const_reference($slot)];
+		}
+		return ['symbol'=>$this->symbol, 'header'=>$this->header, 'inputs'=>$inputs, 'result'=>$this->result->name,
+			'required'=>$this->required_parameters, 'full_arity_argument'=>$this->full_arity_argument];
+	}
+
 	public function is_reference(int $index /** uint32 */): bool
 	{
 		return ($this->reference_mask & (1 << $index)) !== 0;
@@ -111,6 +137,13 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	{
 		return $this->result;
 	}
+
+	/** STATIC METHODS */
+	/** Weak maps preserve their own liveness policy and never bind to the standard map provider. */
+	private static function projected_container(type_definition $type): bool
+	{
+		return $type instanceof vector_type_definition || ($type instanceof hash_type_definition && !$type instanceof weak_hash_type);
+	}
 }
 
 /** Checked inspection of the structured error on the wrapper itself. */
@@ -126,6 +159,7 @@ final class result_error_function extends runtime_function
 /** Published runtime signatures selected by arity and one exact operand type: number_format or boxed has/remove. */
 class runtime_overloads implements published_runtime_call
 {
+	/** PROPERTIES */
 	/** @var array<int,array<class-string<type_definition>,runtime_function>> */
 	public private(set) array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */;
 	/** @var array<int,runtime_function> Arity-only bindings whose selector operand is omitted. */
@@ -134,6 +168,7 @@ class runtime_overloads implements published_runtime_call
 	public private(set) int $argument_index /** uint32 */;
 	public private(set) bool $receiver_method;
 
+	/** CONSTRUCTOR */
 	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity @param array<int,runtime_function> $fixed */
 	public function __construct(array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, public private(set) ?type_definition $list_context = null, public private(set) ?string $required_module = null, public private(set) bool $project_selector = false, array $fixed /** array<uint32,runtime_function> */ = [])
 	{
@@ -143,6 +178,7 @@ class runtime_overloads implements published_runtime_call
 		$this->receiver_method = $receiver_method;
 	}
 
+	/** METHODS */
 	/** Rank an exact selector before its published payload projection. @param array<class-string<type_definition>,runtime_function> $variants */
 	public function selector_type(type_definition $source, array $variants /** array<class-string<type_definition>,runtime_function> */, flavor $flavor): type_definition
 	{
@@ -153,11 +189,36 @@ class runtime_overloads implements published_runtime_call
 
 		$payload = $source->result_protocol() === null ? Resolved_Value::implicit_nullable_payload($source) : carrier_operand_payload($source);
 		if ($payload === null) return $source;
-		$candidate = $variants[$payload::class] ?? null;
+		$selector = Type_Resolution::published_collection($payload) ?? $payload;
+		$candidate = $variants[$selector::class] ?? null;
 		if ($candidate?->php_value_input($this->argument_index) || ($candidate === null && $this instanceof json_encoder_overloads)) {
 			return $payload;
 		}
 		return $source;
+	}
+
+	/** STATIC METHODS */
+	/** Resolve one pinned overload by supplied arity and canonical selector. '-' means no selector.
+	 * @return array{runtime_function,int}
+	 */
+	public static function published_variant(string $key): array
+	{
+		[, $arity, $selector, $surface] = array_pad(explode(':', $key, 4), 4, null);
+		$group = $surface !== null ? runtime_functions::resolve($surface) : null;
+		if (!$group instanceof runtime_overloads || !preg_match('/^(0|[1-9][0-9]*)$/D', $arity)) {
+			throw new \RuntimeException('Incompatible SDK overload group');
+		}
+		$binding = $selector === '-' ? ($group->fixed[$arity] ?? null) : null;
+		foreach ($group->by_arity[$arity] ?? [] as $variant) {
+			if ($variant->parameters[$group->argument_index]->name === $selector) {
+				if ($binding !== null) throw new \RuntimeException('Ambiguous SDK overload');
+				$binding = $variant;
+			}
+		}
+		if (!$binding instanceof runtime_function || $binding->required_module !== $group->required_module) {
+			throw new \RuntimeException('Unknown SDK overload');
+		}
+		return [$binding, (int)$arity];
 	}
 }
 
@@ -197,10 +258,20 @@ final class layout_query_function extends runtime_function
 	}
 }
 
+/** Prepared, synchronous access to a standard collection's live values and optional dense keys. */
+final class structural_collection
+{
+	public function __construct(public private(set) type_definition $element, public private(set) string $values,
+		public private(set) ?string $keys = null, public private(set) bool $text_key = false)
+	{
+	}
+}
+
 /** One synchronous observation of the prepared operand. */
 final class dump_function extends runtime_function
 {
-	public function __construct(type_definition $input)
+	/** @param array<string,structural_collection> $collections */
+	public function __construct(type_definition $input, public private(set) array $collections /** array<string,structural_collection> */)
 	{
 		parent::__construct('var_dump', [$input], type_void::instance(), '::scpp::dump_value', 'scpp/encoder.hpp', const_reference_mask: 1);
 	}
@@ -219,9 +290,11 @@ final class json_encoder_overloads extends runtime_overloads
 /** Keep the borrowed argument and its concrete record declaration available to the calling unit. */
 final class record_encode_function extends runtime_function
 {
-	public function __construct(public private(set) record_type_definition $target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders)
+	/** @param array<string,structural_collection> $lists */
+	public function __construct(public private(set) record_type_definition $target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders,
+		public private(set) array $lists /** array<string,structural_collection> */)
 	{
-		parent::__construct($published->name(), [$input], $published->return_type_def(), $input->cpp_type() . '::scpp_escape_json_encode',
+		parent::__construct($published->name(), [$input], $published->return_type_def(), '::scpp::json::encode_fields',
 			$encoders->record_header, const_reference_mask: 1, required_module: $encoders->required_module);
 	}
 }
@@ -239,9 +312,10 @@ final class json_decoder_contract extends runtime_overloads
 /** Nominal target used both for source typing and its concrete C++ declaration. */
 final class record_decode_function extends runtime_function
 {
-	/** @param array<string,record_type_definition> $schemas */
-	public function __construct(public private(set) record_type_definition $target, json_decoder_contract $contract, bool $cursor,
-		public private(set) array $schemas)
+	/** @param array<string,record_type_definition> $schemas
+	 * @param array<string,structural_collection> $lists */
+	public function __construct(public private(set) record_type_definition $target, public private(set) json_decoder_contract $contract, public private(set) bool $cursor,
+		public private(set) array $schemas, public private(set) array $lists /** array<string,structural_collection> */)
 	{
 		$result = $target->record_result();
 		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$cursor ? type_json_pull_reader::instance() : type_string::instance()],
@@ -288,6 +362,42 @@ final class prepared_kind_predicate extends runtime_function
 /** Free factory names are visible before their operand-dependent signatures are known. */
 interface inferred_runtime_factory
 {
+}
+
+/** Bind one position search and a conditional owned value read to the same receiver. */
+final class prepared_map_lookup extends runtime_function
+{
+	public function __construct(type_definition $result, public private(set) ast_collection_call $probe,
+		public private(set) ast_collection_call $read, public private(set) ast_instance_field $values)
+	{
+		parent::__construct('map_lookup', [$probe->receiver->type_def(), $probe->arguments[0]->type_def()], $result, '', '');
+	}
+}
+
+/** Ordinary provider calls and per-visit values selected for a synchronous transform or membership test. */
+final class prepared_collection_scan extends runtime_function
+{
+	/** Fixed byte arrays supply their own logical extent and indexed read. */
+	public function __construct(ast_call_expression $site, public private(set) ast_expression $source,
+		public private(set) ?ast_collection_call $limit, public private(set) ?ast_collection_call $read,
+		public private(set) ast_produced_binding $item,
+		public private(set) ?ast_collection_call $read_key, public private(set) ?ast_produced_binding $key,
+		public private(set) ?ast_produced_binding $callback, public private(set) ?ast_expression $predicate,
+		public private(set) ?ast_produced_binding $needle, public private(set) ?ast_collection_literal $output)
+	{
+		parent::__construct($site->name, array_map(static fn($arg) => $arg->type_def(), $site->arguments),
+			$output?->type_def() ?? type_bool::instance(), '', '');
+	}
+}
+
+/** A standard fill factory delivers a guarded construction through the selected provider. */
+final class prepared_collection_factory extends runtime_function
+{
+	public function __construct(string $name, public private(set) ast_collection_literal $construction)
+	{
+		$type = $construction->type_def();
+		parent::__construct($name, [type_registry::integer(), $type->application->arguments[0]], $type, '', '');
+	}
 }
 
 /** Publication selects the result family. The resolved provider supplies its count and fill signature. */
@@ -342,10 +452,23 @@ final class regex_callback_overloads extends runtime_overloads
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
 	 * @param array<class-string,type_definition> $pattern_inputs
 	 */
-	public function __construct(private string $name, public private(set) bool $table, private int $allowed_flags, private array $rows /** array<string,regex_callback_overload_row> */, private array $subjects /** array<class-string,type_definition> */, public private(set) array $pattern_inputs /** array<class-string,type_definition> */)
+	public function __construct(public private(set) string $name, public private(set) bool $table, private int $allowed_flags, private array $rows /** array<string,regex_callback_overload_row> */, private array $subjects /** array<class-string,type_definition> */, public private(set) array $pattern_inputs /** array<class-string,type_definition> */)
 	{
 		parent::__construct([], argument_index: $table ? 0 : 1,
 			list_context: isset($subjects[type_vector_string::class]) ? type_vector_string::instance() : null, required_module: 'runtime-regex');
+	}
+
+	/** The SDK grants the generated family together. Pin its complete input and output domain.
+	 * @return array<string,mixed> */
+	public function callback_profile(): array
+	{
+		$rows = $subjects = [];
+		foreach ($this->rows as $name => $row) {
+			$rows[$name] = [$row->flags, array_values($row->headers)];
+		}
+		foreach ($this->subjects as $type => $result) $subjects[$type::instance()->name] = $result->name;
+		return ['table'=>$this->table, 'allowed'=>$this->allowed_flags, 'rows'=>$rows, 'subjects'=>$subjects,
+			'patterns'=>array_values(array_map(static fn(type_definition $type) => $type->name, $this->pattern_inputs))];
 	}
 
 	/** Resolve a concrete adapter from the row type of its single string-producing callback. */
@@ -365,7 +488,7 @@ final class regex_callback_function extends runtime_function
 	public private(set) owned_callable_type $callback;
 
 	/** Resolve the canonical capture callback and the ordered hash used by the array form. */
-	public function __construct(string $name, type_definition $input, private bool $table, string $header, bool $count_output = false, private ?int $capture_flags = null, private int $allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
+	public function __construct(string $name, type_definition $input, public private(set) bool $table, string $header, bool $count_output = false, public private(set) ?int $capture_flags = null, private int $allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
 	{
 		$string = type_string::instance();
 		$this->callback = callable_signature_index::element(new callback_type_definition($string, [$input]));
@@ -432,7 +555,6 @@ final class regex_callback_function extends runtime_function
 			headers: $headers, body_types: [$this->callback]);
 	}
 }
-
 
 /** The variadic tail consists of exact caller slots whose lifetime preparation has proven. */
 final class borrowed_slot_function extends runtime_function

@@ -1,0 +1,5 @@
+function ignore<T>(const T &$x):int {return 1;}
+function duplicate<T>(const T &$x):T {return $x;}
+function read_only<V,K>(const hash<V,K> &$x):int where K: HashKey {return 2;}
+function copy_table<V,K>(const hash<V,K> &$x):hash<V,K> where K: HashKey {return $x;}
+function choose<T>(T $a,T $b):T {return $a;}

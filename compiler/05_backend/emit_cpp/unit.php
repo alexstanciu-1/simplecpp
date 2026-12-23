@@ -67,7 +67,7 @@ final class Scalar_Cpp
 	private bool $uses_tasks = false;
 	private bool $uses_owners = false;
 	private bool $uses_callable_check = false;
-	private bool $uses_byte_conversion = false;
+	private bool $uses_integer_conversion = false;
 	private bool $uses_repeat = false;
 	private bool $uses_string_library = false;
 	private bool $uses_output = false;
@@ -80,6 +80,8 @@ final class Scalar_Cpp
 	private bool $uses_callback_views = false;
 	private bool $uses_hashes = false;
 	private bool $uses_sequences = false;
+	private bool $uses_buffer_range = false;
+	private bool $uses_inline_buffers = false;
 	private bool $uses_destination_append = false;
 	private bool $uses_fixed = false;
 	private bool $uses_pack = false;
@@ -90,7 +92,8 @@ final class Scalar_Cpp
 	/** CONSTRUCTOR */
 	public function __construct(private readonly bool $cross_unit = false, private readonly ?Cpp_Native_Models $native_models = null,
 		private readonly string $application_scope = 'scpp_scalar', private readonly bool $partitionable = false,
-		private readonly int $entry_digits /** uint8 */ = 31)
+		private readonly int $entry_digits /** uint8 */ = 31, private ?string $sequence_header = null,
+		private ?string $literal_failure = null)
 	{
 	}
 
@@ -98,6 +101,25 @@ final class Scalar_Cpp
 	/** Emit the lowered definitions belonging to this source. */
 	public function unit(structured_unit $unit): void
 	{
+		if ($unit->algorithms || $unit->shared_imports) {
+			require_once __DIR__ . '/generics.php';
+			$this->module_headers['generic_storage'] ??= file_get_contents(__DIR__ . '/../native/generic_storage.hpp');
+			foreach ($unit->descriptors as $name => $projection) {
+				if ($projection === generic_collection_layout::compact) $this->buffer_dependencies(substr($name, 8));
+				if ($name === 'equal_text') {
+					$this->uses_string_library = true;
+					$this->definitions .= "static int64_t g_equal_text(const void* a, const void* b) { return scpp::str::compare_bytes(*static_cast<const scpp::string*>(a), *static_cast<const scpp::string*>(b), false) == 0; }\n";
+				} elseif ($projection instanceof lowered_equality) $this->definitions .= Cpp_Generics::equality($name, $projection);
+				if ($projection instanceof table_provider) {
+					$this->module_headers['hashes'] = "#include <scpp/hashes.hpp>\n";
+					if ($projection->kind === 'hash_owner') $this->uses_application_hashes = true;
+					$this->module_headers['generic_table'] ??= file_get_contents(__DIR__ . '/../native/generic_table.hpp');
+				}
+				if ($projection instanceof lowered_element_layout && $projection->owner) $this->uses_owners = true;
+
+			}
+			$this->definitions .= Cpp_Generics::algorithms($unit, $this->definition(...));
+		}
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof structured_function_symbol) {
 				if (!$symbol->abstract) $this->function($symbol->body);
@@ -168,18 +190,33 @@ final class Scalar_Cpp
 		}
 	}
 
+	/** Register the global slot and its dependent layouts before emitting the unit. */
 	public function storage(lowered_global $global): void
 	{
 		$this->storage[$global->name] = $global;
+		$this->layouts += $global->layouts;
 		if (lowered_layout::carrier_layout_name($global->type)) $this->layouts[$global->type] ??= lowered_layout::scalar_carrier($global->type);
-		if ($global->type === 'dynamic') $this->box_types['dynamic'] = true;
+		if (isset(type_registry::BOXED_STORAGE[$global->type])) $this->box_types[$global->type] = true;
 		if ($global->type === 'string') $this->uses_repeat = true;
 		if ($global->type === 'nullable_string') $this->uses_carriers = true;
+	}
+
+	/** An empty outer buffer can be the only reference to its child's owner or native header. */
+	private function buffer_dependencies(string $owner): void
+	{
+		if (compact_buffer::extent($owner)) $this->uses_inline_buffers = true;
+		$child = compact_buffer::child($owner);
+		if (str_starts_with($child, 'compact_')) $this->buffer_dependencies(substr($child, 8));
+		if (($header = lowered_layout::NATIVE_FIELDS[$child] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";
 	}
 
 	/** Render one definition and record its direct dependencies. */
 	public function function(scalar_function $fn): void
 	{
+		foreach ($fn->places as $place) {
+			if ($place->buffer !== null) $this->buffer_dependencies($place->buffer);
+			elseif ($place->inline_slots) $this->uses_inline_buffers = true;
+		}
 		foreach ($fn->closures as $closure) $this->function($closure);
 		$this->record_tables += $fn->record_tables;
 		foreach ($fn->record_tables as $table) {
@@ -189,6 +226,7 @@ final class Scalar_Cpp
 		}
 		if ($fn->record_tables) $this->uses_application_hashes = true;
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
+			foreach ($contract->buffers as $owner) $this->buffer_dependencies($owner);
 			if ($contract->output === 'cursor_frame' || in_array('cursor_frame', $contract->parameter_types, true))
 				$this->uses_cursors = $this->uses_owners = true;
 			foreach ($contract->callbacks as $callback) {
@@ -197,7 +235,7 @@ final class Scalar_Cpp
 			foreach ([...$contract->parameter_types, $contract->output] as $kind) {
 				if (lowered_weak_hash::uses_storage($kind)) $this->uses_weak_hashes = true;
 			}
-			if (array_intersect(lowered_layout::APPLICATION_HASH_MEMBERS, [...$contract->parameter_types, $contract->output])) $this->uses_application_hashes = true;
+			if (array_any([...$contract->parameter_types, $contract->output], self::needs_hash_aliases(...))) $this->uses_application_hashes = true;
 			if (in_array('optional_owner_hash', $contract->parameter_types, true) || $contract->output === 'optional_owner_hash') $this->uses_application_hashes = true;
 			if (array_intersect(['hash_integer_sequence', 'hash_string_sequence'], [...$contract->parameter_types, $contract->output]) || in_array('optional_sequence', $contract->parameter_types, true) || $contract->output === 'optional_sequence' || $contract->sequence_element !== null || in_array('sequence', $contract->parameter_types, true)) $this->uses_sequences = true;
 			if ($contract->async && ($contract->record_table !== null || $contract->sequence_element !== null)) {
@@ -211,8 +249,7 @@ final class Scalar_Cpp
 					$native = match ($contract->output) {
 						'vector' => type_vector_int64::instance(),
 						'hash_int64' => type_hash_int64_int64::instance(),
-						'mixed' => type_mixed::instance(),
-						'dynamic' => type_dynamic::instance(),
+						default => type_registry::resolve($contract->output) ?? throw new \LogicException('Missing task result provider'),
 					};
 					$this->module_headers[$name] = \Scpp\Api\asyncTaskHeader(new cpp_concrete_type($native, ''), $name, true, 'scpp_ir', standalone: false);
 				}
@@ -223,7 +260,7 @@ final class Scalar_Cpp
 			}
 			foreach ($contract->native_headers as $header) $this->module_headers[$header] = "#include <$header>\n";
 			if (in_array($contract->output, ['vector', 'vector_string'], true) || in_array('vector_string', $contract->parameter_types, true)) $this->uses_pack = true;
-			if (in_array('mixed', $contract->parameter_types, true)) $this->box_types['mixed'] = true;
+			foreach ($contract->parameter_types as $kind) if (isset(type_registry::BOXED_STORAGE[$kind])) $this->box_types[$kind] = true;
 			if (in_array($contract->output, ['result_int64', 'exception'], true) || array_intersect(['exception', 'result_int64'], $contract->parameter_types)) $this->uses_errors = true;
 		}
 		$this->uses_tasks = $this->uses_tasks || $fn->signature->async;
@@ -249,7 +286,7 @@ final class Scalar_Cpp
 		$this->owned_layouts += $fn->owned_layouts;
 		$this->imports += $fn->globals;
 		foreach ($fn->globals as $place) {
-			if ($place->type === 'dynamic') $this->box_types['dynamic'] = true;
+			if (isset(type_registry::BOXED_STORAGE[$place->type])) $this->box_types[$place->type] = true;
 			if ($place->type === 'string') $this->uses_repeat = true;
 			if ($place->type === 'nullable_string') $this->uses_carriers = true;
 		}
@@ -299,6 +336,8 @@ final class Scalar_Cpp
 					$text .= '    ' . self::result_type($type) . ' ' . self::field_name($field) . "{};\n";
 				} elseif (str_starts_with($type, 'bytes_')) {
 					$text .= '    unsigned char ' . self::field_name($field) . '[' . substr($type, 6) . "];\n";
+				} elseif ($compact = $layout->buffer_slot($field)) {
+					$text .= '    ' . self::owner_type($compact) . ' ' . self::field_name($field) . "{};\n";
 				} elseif ($type === 'sequence') {
 					$element = $layout->sequence_elements[$field];
 					$descriptor = match (true) {
@@ -309,14 +348,44 @@ final class Scalar_Cpp
 					$text .= '    scpp_ir::sequence ' . self::field_name($field) . "{{$descriptor}};\n";
 				} elseif ($type === 'method') {
 					$slot = $layout->slots[$field];
-					$text .= '    ' . self::method_result($slot) . ' (*' . self::field_name($field) . ')(' . self::method_parameters($slot, false) . "void*);\n";
+					$text .= '    ' . self::signature_result($slot) . ' (*' . self::field_name($field) . ')(' . self::method_parameters($slot, false) . "void*);\n";
 				} else {
 					$table = $layout->record_tables[$type] ?? null;
 					$storage = $table === null ? self::result_type($type) : Native_Record_Table::storage($table, $this->layouts, 'nullptr');
+					if (field_lifetime::guarded($type)) $storage = "scpp_ir::inactive_field<$storage>";
 					$text .= '    ' . $storage . ' ' . self::field_name($field) . ";\n";
 				}
 			}
+			$children = $layout->range_fields;
+			if ($children) $text .= "    static const scpp_ir::buffer_record_layout scpp_range;\n";
 			$text .= "};\n";
+			if ($children) {
+				$name = $layout->name;
+				$text .= "static_assert(__is_standard_layout($name));\ninline constexpr scpp_ir::record_field fields_$name" . "[] = {\n";
+				$begin = "auto* row = ::new (p) $name{}; (void)row;";
+				$count = 0;
+				foreach ($layout->range_entries() as $field => [$child, $bits, $extent]) {
+					++$count;
+					$member = self::field_name($field);
+					$text .= "    {offsetof($name, $member), &" . self::buffer_layout($child) . ", $bits, $extent},\n";
+				}
+				foreach ($children as $field => $_) {
+					$member = self::field_name($field);
+					// A trivial aggregate may be returned by value. Keep its inert words initialized.
+					if ($layout->end_default($field)) $begin .= " scpp_ir::end_default(row->$member);";
+				}
+				$body = 'nullptr';
+				if ($drop = $this->defined_drops[$name] ?? null) {
+					$body = "retire_$name";
+					$text .= "};\ninline void $body(const void*) noexcept;\n";
+					$arg = $drop->needs_receiver() ? 'row' : '';
+					$this->cleanup_types .= "inline void $body([[maybe_unused]] const void* row) noexcept { cleanup_$name::drop($arg); }\n";
+				} else $text .= "};\n";
+				$optional = $layout->optional_payload !== null ? 'true' : 'false';
+				$text .= "inline constexpr scpp_ir::buffer_record_layout $name::scpp_range{{ sizeof($name), alignof($name),"
+					. " scpp_ir::buffer_record_layout::copy, scpp_ir::buffer_record_layout::move, scpp_ir::buffer_record_layout::destroy,"
+					. " scpp_ir::buffer_record_layout::shift, scpp_ir::buffer_record_layout::release }, fields_$name, [](void* p) noexcept { $begin }, " . $count . ", $body, $optional};\n";
+			}
 		}
 		$text .= $this->cleanup_types;
 		if ($this->uses_stored_optional) foreach ($this->layouts as $layout) {
@@ -380,6 +449,10 @@ final class Scalar_Cpp
 			};
 			if ($global->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
 			$text .= self::result_type($global->type) . " $global->name = $value;\n";
+			if ($global->initializer !== null) {
+				$text .= self::signature($global->initializer) . ";\n";
+				$text .= "[[maybe_unused]] static const bool init_$global->name = (fn_{$global->initializer->name}(), true);\n";
+			}
 			if ($global->type === 'shared') $text .= "scpp_ir::scope_drop guard_$global->name{{$global->name}, scpp_ir::drop_shared};\n";
 		}
 		return $text;
@@ -395,7 +468,7 @@ final class Scalar_Cpp
 		if ($layout->optional_payload !== null && ($drop = $this->defined_drops[$layout->fields['payload']] ?? null) !== null) {
 			$text .= '    ' . self::optional_record_drop($drop, 'row->f_present', '&row->f_payload') . "\n";
 		}
-		foreach (array_reverse($layout->fields, true) as $field => $type) {
+		foreach ($layout->release_fields($this->owned_layouts) as $field => $type) {
 			$slot = 'row->' . $this->projected_field($name, $field);
 			$flag = $layout->owned_subobjects[$field] ?? null;
 			$nested = $this->owned_layouts[$type] ?? null;
@@ -452,8 +525,9 @@ final class Scalar_Cpp
 		if (!$this->has_entry) $text .= "namespace {$this->application_scope} { int entry() { return 0; } }\n";
 		if ($this->uses_parallel) {
 			$native = __DIR__ . '/../native/';
-			$text .= file_get_contents($native . 'sequence.hpp') . file_get_contents($native . 'application_hash.hpp');
-			$impl = file_get_contents($native . 'parallel_impl.hpp');
+			$text .= file_get_contents($native . 'sequence.hpp') . Native_Record_Table::header();
+			$impl = str_replace('#include "parallel_jobs.hpp"', file_get_contents($native . 'parallel_jobs.hpp'),
+				file_get_contents($native . 'parallel_impl.hpp'));
 			// Its generated local includes are already embedded in this translation unit.
 			$text .= str_replace(["#include \"parallel.hpp\"\n", "#include \"sequence.hpp\"\n", "#include \"application_hash.hpp\"\n"], '', $impl);
 		}
@@ -488,24 +562,32 @@ final class Scalar_Cpp
 				foreach ($slot->native_headers as $header) $this->module_headers[$header] = "#include <$header>\n";
 			}
 			if ($stored_header === '' && $layout->stored_value !== null) $stored_header = file_get_contents(__DIR__ . '/../native/stored_value.hpp');
-			foreach (array_intersect($layout->fields, lowered_layout::BOX_MEMBERS) as $kind) $this->box_types[$kind] = true;
+			foreach (array_intersect($layout->fields, array_keys(type_registry::BOXED_STORAGE)) as $kind) $this->box_types[$kind] = true;
 			if (in_array('nullable_string', $layout->fields, true)) $this->uses_carriers = true;
 			if (in_array('optional_owner_hash', $layout->fields, true)) $this->uses_application_hashes = true;
+			if ($layout->range_fields !== null) {
+				$this->uses_sequences = true;
+				$this->uses_inline_buffers = true;
+			}
 			if (in_array('optional_sequence', $layout->fields, true) || $layout->sequence_elements || array_intersect(['hash_integer_sequence', 'hash_string_sequence'], $layout->fields)) $this->uses_sequences = true;
-			if (array_intersect($layout->sequence_elements, lowered_layout::APPLICATION_HASH_MEMBERS)) $this->uses_application_hashes = true;
+			foreach ($layout->sequence_elements as $slot)
+				if ($slot instanceof compact_buffer) $this->buffer_dependencies($slot->element);
+			if (array_any($layout->sequence_elements, static fn($slot): bool => in_array($slot, lowered_layout::APPLICATION_HASH_MEMBERS, true))) $this->uses_application_hashes = true;
 			foreach ($layout->fields as $kind) {
-				if (($header = lowered_layout::NATIVE_POINTER_FIELDS[$kind] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";
+				if (($header = lowered_layout::NATIVE_FIELDS[$kind] ?? null) !== null) $this->module_headers[$header] = "#include <$header>\n";
+				if (field_lifetime::guarded($kind)) $this->module_headers['inactive_field'] ??= file_get_contents(__DIR__ . '/../native/inactive_field.hpp');
+				if (isset(type_registry::NATIVE_STORAGE[$kind])) $this->module_headers["check_$kind"] = lowered_layout::storage_checks($kind);
 				if (lowered_weak_hash::uses_storage($kind)) $this->uses_weak_hashes = true;
 			}
-			if ($layout->record_tables || array_intersect($layout->fields, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'])) $this->uses_application_hashes = true;
+			if ($layout->record_tables || array_any($layout->fields, self::needs_hash_aliases(...))) $this->uses_application_hashes = true;
 			if (in_array('hash_string', $layout->sequence_elements, true) || array_intersect($layout->fields, lowered_layout::HASH_MEMBERS)) $this->uses_hashes = true;
-			if ($layout->has_native_fields()) $this->module_headers['vectors'] = "#include <scpp/vectors.hpp>\n";
+			if ($this->sequence_header === null && $layout->has_native_fields()) $this->module_headers['vectors'] = "#include <scpp/vectors.hpp>\n";
 		}
 		foreach ($this->storage + $this->imports as $global) {
 			if ($global->type === 'vector') $this->uses_pack = true;
 			if (in_array($global->type, ['hash_record', 'hash_record_string'], true)) $this->uses_application_hashes = true;
 			if (in_array($global->type, lowered_layout::HASH_MEMBERS, true)) $this->uses_hashes = true;
-			if (in_array($global->type, lowered_layout::APPLICATION_HASH_MEMBERS, true)) $this->uses_application_hashes = true;
+			if (self::needs_hash_aliases($global->type)) $this->uses_application_hashes = true;
 			if (lowered_weak_hash::uses_storage($global->type)) $this->uses_weak_hashes = true;
 		}
 		if ($stored_header !== '') $this->uses_repeat = true;
@@ -519,8 +601,11 @@ final class Scalar_Cpp
 		if ($this->uses_repeat && !$this->uses_string_library) {
 			foreach (type_string::instance()->cpp_headers() as $header) $string_headers .= "#include <$header>\n";
 		}
-		return $stored_header . ($this->native_models !== null ? "#include \"native_models.hpp\"\n" : '') . ($this->uses_parallel ? file_get_contents(__DIR__ . '/../native/parallel.hpp') : '') . implode('', $this->module_headers) . ($this->uses_errors ? file_get_contents(__DIR__ . '/../native/errors.hpp') : '') . ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '') . implode('', array_map(static fn($type) => "#include <scpp/$type.hpp>\n", array_keys($this->box_types))) . ($this->uses_box_cursor ? file_get_contents(__DIR__ . '/../native/generator_box.hpp') : '') . ($this->uses_hash_cursor ? file_get_contents(__DIR__ . '/../native/generator_hash.hpp') : '') . ($this->uses_vector_cursor ? file_get_contents(__DIR__ . '/../native/generator_vector.hpp') : '') . ($this->uses_application_hashes ? file_get_contents(__DIR__ . '/../native/application_hash.hpp') : '') . ($this->uses_weak_hashes ? file_get_contents(__DIR__ . '/../native/weak_hash.hpp') : '') . ($this->uses_callback_tables ? file_get_contents(__DIR__ . '/../native/callback_table.hpp') : '') . ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : "") . ($this->uses_sequences ? file_get_contents(__DIR__ . '/../native/sequence.hpp') : '') . ($this->uses_destination_append ? file_get_contents(__DIR__ . '/destination_append.hpp') : '') . ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_fixed ? "#include <scpp/fixed_array.hpp>\n" : '') . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
-			. ($this->uses_byte_conversion ? "#include <scpp/conversions.hpp>\n" : '')
+		return $stored_header . ($this->native_models !== null ? "#include \"native_models.hpp\"\n" : '') . ($this->uses_parallel ? file_get_contents(__DIR__ . '/../native/parallel.hpp') : '') . implode('', $this->module_headers) . ($this->uses_errors ? file_get_contents(__DIR__ . '/../native/errors.hpp') : '') . ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '') . implode('', array_map(static fn($type) => "#include <scpp/$type.hpp>\n", array_keys($this->box_types))) . ($this->uses_box_cursor ? file_get_contents(__DIR__ . '/../native/generator_box.hpp') : '') . ($this->uses_hash_cursor ? file_get_contents(__DIR__ . '/../native/generator_hash.hpp') : '') . ($this->uses_vector_cursor ? file_get_contents(__DIR__ . '/../native/generator_vector.hpp') : '') . (($this->uses_application_hashes || $this->uses_weak_hashes) ? Native_Record_Table::header($this->uses_application_hashes) : '') . ($this->uses_weak_hashes ? file_get_contents(__DIR__ . '/../native/weak_hash.hpp') : '') . ($this->uses_callback_tables ? file_get_contents(__DIR__ . '/../native/callback_table.hpp') : '') . ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : "") . ($this->uses_sequences ? ($this->sequence_header ?? file_get_contents(__DIR__ . '/../native/sequence.hpp')) . ((Generic_Policy::compact_buffers() || $this->uses_buffer_range) ? file_get_contents(__DIR__ . '/../native/compact_buffer.hpp') : '')
+			. ($this->uses_buffer_range || $this->uses_inline_buffers ? file_get_contents(__DIR__ . '/../native/buffer_range.hpp') : '')
+			. ($this->uses_inline_buffers ? str_replace('#include "buffer_range.hpp"', '', file_get_contents(__DIR__ . '/../native/inline_buffer.hpp')) : '')
+			. (array_any($this->layouts, static fn(lowered_layout $l): bool => $l->range_fields !== null) ? file_get_contents(__DIR__ . '/../native/buffer_record.hpp') : '') : '') . ($this->uses_destination_append ? file_get_contents(__DIR__ . '/destination_append.hpp') : '') . ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_fixed ? "#include <scpp/fixed_array.hpp>\n" : '') . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
+			. ($this->uses_integer_conversion ? "#include <scpp/conversions.hpp>\n" : '')
 			. $string_headers . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
 			. "SCPP_REQUIRE_ENTRY_TARGET({$this->entry_digits});\nnamespace $scope {\n" . ($this->uses_callback_views ? "struct callback_view { const void* context; void (*invoke)(const void*); };\n" : '') . ($this->uses_cursors ? self::cursor_frame() : '') . $this->declarations()
 			. ($this->record_tasks ? "}\n" . implode('', $this->record_tasks) . "namespace $scope {\n" : '')
@@ -536,6 +621,7 @@ final class Scalar_Cpp
 	}
 
 	/** STATIC METHODS */
+	/** Map synthetic fields to the native member names used by generated record layouts. */
 	private static function field_name(string $field): string
 	{
 		if (str_starts_with($field, '@method_') || str_starts_with($field, lowered_layout::COMPLETE)) return substr($field, 1);

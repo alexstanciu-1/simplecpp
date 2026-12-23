@@ -1,0 +1,12 @@
+// Ordinary consumer without the private byte-operation entitlement.
+function workload(int $kind, const string &$input):int {
+    if ($kind === 2) {
+        $parts = explode(",", $input);
+        return field_checksum($parts);
+    }
+    if ($kind === 4) {
+        $row = str_getcsv($input);
+        return field_checksum($row);
+    }
+    return -1;
+}

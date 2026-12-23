@@ -6,13 +6,18 @@ namespace scpp\compiler;
 /** Emit operations over the two native integer-value hash specializations. */
 trait Cpp_Hashes
 {
+	private static function needs_hash_aliases(string $kind): bool
+	{
+		return !lowered_weak_hash::uses_storage($kind)
+			&& in_array($kind, [...lowered_layout::APPLICATION_HASH_MEMBERS, 'hash_record', 'hash_record_string'], true);
+	}
+
 	/**
 	 * Emit the runtime operation for the table's lowered key and value representation.
 	 * @param string[] $args
 	 */
 	private function hash_instruction(scalar_instruction $step, array $args): string
 	{
-		$this->uses_hashes = true;
 		$kind = $step->arguments[0]->type;
 		$table = $this->record_tables[$kind] ?? null;
 		$weak = lowered_weak_hash::tryFrom($kind);
@@ -24,7 +29,10 @@ trait Cpp_Hashes
 			'hash_vector_string_string', 'hash_string_int64', 'hash_string_string' => 'scpp::' . $kind,
 			'hash_byte' => 'scpp::hash_uint8_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_int64' => 'scpp::hash_int64_int64',
 		});
-		if ($step->op === scalar_opcode::hash_absent || str_starts_with($type, 'scpp_ir::')) $this->uses_application_hashes = true;
+		if (!lowered_weak_hash::uses_storage($kind)) {
+			$this->uses_hashes = true;
+			if ($step->op === scalar_opcode::hash_absent || str_starts_with($type, 'scpp_ir::')) $this->uses_application_hashes = true;
+		}
 		if ($optional_word !== null) {
 			if ($step->op === scalar_opcode::hash_set) $args[2] = "{ $args[2].f_present, $args[2].f_payload }";
 			if ($step->op === scalar_opcode::hash_append) $args[1] = "{ $args[1].f_present, $args[1].f_payload }";

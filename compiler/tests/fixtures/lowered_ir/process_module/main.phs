@@ -1,5 +1,10 @@
 function required_channel(?process_channel $input): process_channel { return $input; }
 function close_channel(process_channel $channel): void { $channel->close(); }
+function checked_handle(process_handle $child, bool $fail): result<process_handle> {
+    if ($fail) { return new Exception("unavailable"); }
+    return $child;
+}
+function collect_output(process_handle $child): result<process_output> { return process_result($child); }
 $channel ?process_channel = null;
 if (cli_argc() <= 2) {
     $channel = process_channel_open("/bin/true", [], "");
@@ -10,19 +15,24 @@ if (memory_get_usage() <= 0 || memory_get_peak_usage(true) <= 0) { return 1; }
 $word string = "";
 take($word, $ok) = shell_exec("printf x");
 if (!$ok || $word !== "x") { return 2; }
-$child process_handle = process_start("/bin/sh", ["-c", 'cat; printf "|%s" "$1"; printf problem >&2; exit 127', "child", "a b;*"], "A\0B", 0, "/tmp");
-$alias = $child;
+$child process_handle = process_start("/bin/sh", ["-c", 'cat; printf "|%s" "$1"; printf problem >&2; exit 127', "child", "a b;*"], "A\0B", 0, "/proc/self/cwd");
+if (is_success(checked_handle($child, true))) { return 21; }
+$alias process_handle = checked_handle($child, false);
 $done bool = false;
 take($done, $error, $ok) = process_wait($alias);
 if (!$ok || !$done) { return 3; }
 $out process_output = process_result($child);
-$packed = process_result($child);
+// specs/carrier_slice.md requires extraction before member access or replacement.
+$saved = collect_output($child);
+$packed process_output = $saved;
+$again process_output = process_result($child);
 if ($packed->stdout_text !== $out->stdout_text || $packed->exit_code !== $out->exit_code
-    || $packed->timed_out || process_result($child)->stderr_text !== $out->stderr_text) { return 18; }
+    || $packed->timed_out || $again->stderr_text !== $out->stderr_text) { return 18; }
 take($done, $error, $ok) = process_close($alias);
 if (!$ok || !$done) { return 4; }
 if (cli_argc() > 1) {
-    echo process_result($alias)->stdout_text, "unreachable";
+    $closed process_output = collect_output($alias);
+    echo $closed->stdout_text, "unreachable";
     return 19;
 }
 take($done, $error, $ok) = process_poll($child);
@@ -34,7 +44,7 @@ if (!$ok || !$done || $out->signal !== 0 || $out->stopped || $out->timed_out) { 
 echo $out->stdout_text, "|", $out->stderr_text, "|", $out->exit_code;
 take($child, $error, $ok) = process_start("/missing/scpp-program", [], "", 0);
 if ($ok || !$error) { return 7; }
-$child = process_start("/bin/sleep", ["10"], "", 0);
+$child = (process_handle)process_start("/bin/sleep", ["10"], "", 0);
 take($done, $error, $ok) = process_poll($child);
 if (!$ok || $done) { return 8; }
 take($out, $error, $ok) = process_result($child);
@@ -43,20 +53,26 @@ take($done, $error, $ok) = process_stop($child);
 if (!$ok || !$done) { return 10; }
 take($done, $error, $ok) = process_wait($child);
 if (!$ok || !$done) { return 11; }
-$out = process_result($child);
+$out = (process_output)process_result($child);
 if (!$out->stopped || $out->timed_out || $out->signal === 0) { return 12; }
-$child = process_start("/bin/sleep", ["10"], "", 1);
+$child = (process_handle)process_start("/bin/sleep", ["10"], "", 1);
 take($done, $error, $ok) = process_wait($child);
 if (!$ok || !$done) { return 13; }
-$out = process_result($child);
+$out = (process_output)process_result($child);
 if (!$out->timed_out || $out->stopped) { return 14; }
 class FragmentHolder { public fragment_session $session; }
+function return_fragment(function_fragment $input): function_fragment { return $input; }
 $session = fragment_open("/proc/self/cwd/fixture-php", "worker.php");
 $holder = new FragmentHolder();
 $holder->session = $session;
 $second = $holder->session;
 $id = fragment_register($session, "invoice.model", "fn(a,b) { return a; }");
 $good = fragment_parse($second, $id, 0);
+if (!fragment_parse($second, $id, 0)->ok || return_fragment($good)->body_start !== 8) { return 22; }
+if (return_fragment($good)->parameters[1] !== "b" || count(fragment_parse($session, $id, 0)->parameters) !== 2) { return 23; }
+$names string = "";
+foreach (fragment_parse($session, $id, 0)->parameters as $name) { $names .= $name; }
+if ($names !== "ab") { return 24; }
 $id = fragment_register($second, "bad.model", "fn(x) { return x !== ; }");
 $bad = fragment_parse($session, $id, 0);
 fragment_close($second);

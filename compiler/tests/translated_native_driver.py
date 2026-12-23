@@ -93,7 +93,7 @@ def verify(work, cxx, linker):
     project = work/'vector with spaces'
     project.mkdir()
     with closing(vector_bundles(project, cxx, linker)) as snapshots:
-        source, links, expected = next(snapshots)
+        source, _, _, links, expected = next(snapshots)
     vector_manifest = json.loads((source/'manifest.json').read_text())
     include = str(ROOT/'runtime/generated/public')
     flags = ['-std=c++23', '-stdlib=libc++', f'--ld-path={linker}', '-I', include]

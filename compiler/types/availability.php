@@ -7,8 +7,53 @@ namespace scpp\compiler;
 final class type_availability
 {
 	/** PROPERTIES */
+	public private(set) bool $byte_operations = false;
+	public private(set) bool $buffer_operations = false;
+
+	private ?native_abi_package $native = null;
+	public private(set) ?string $library = null;
+	/** @var array<string,library_function|library_generic> */
+	private array $imports = [];
+	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
+	public private(set) array $records = [];
+	/** @var array<string,string> Canonical family to installed declaration in this source closure. */
+	public private(set) array $standard_collections = [];
+	/** @var array<string,bool> Available key representations under the active vector provider. */
+	public private(set) array $position_index_keys = type_registry::POSITION_INDEX_KEYS;
+	/** The provider supplies the job bridge and owns the joined list result. */
+	public private(set) bool $segment_storage = false;
+	/** @var array<string,string> Qualified output-slot symbols indexed by source binding. */
+	public private(set) array $collection_io = [];
+	/** @var array<string,true> Optional provider headers absent from this verified SDK. */
+	private array $missing_headers = [];
+	/** @var array<string,array<string,string>> Copy-out symbols for native fields returning standard collections. */
+	public private(set) array $collection_fields = [];
+	/** @var array<string,array<string,list<string|int>>> Source-visible operations from the selected profile. */
+	public private(set) array $collection_methods = [];
+	/** @var array<string,array<string,string>> */
+	public private(set) array $collection_projections = [];
+	/** @var array<string,int> Internal grants validated by the active SDK. */
+	public private(set) array $collection_access = [];
+	public private(set) bool $explicit_collections = false;
+	public private(set) ?string $interface_digest = null;
+
 	/** @var bool[] Native owning membership index; no module or session references. */
 	private array $modules /** array<string,bool> */;
+
+	/** @var array<string,array<string,array>> Activated SDK subsets, indexed by native symbol. */
+	private array $partial_modules = [];
+	/** @var array<string,true> Synchronous renderer families with a verified row and subject profile. */
+	public private(set) array $callback_groups = [];
+	/** @var array<string,true> Ordered pattern inputs in addition to the selected subject grants. */
+	public private(set) array $rewrite_rules = [];
+	/** @var array<string,array<string,array<int,list<array>>>> Grants per family, supplied arity and physical signature. */
+	private array $partial_overloads = [];
+	/** @var array<string,array<string,true>> Verified structural providers by their visitor entry header. */
+	private array $partial_structural = [];
+	/** @var array<string,array<string,true>> Canonical names explicitly supplied by a partial module. */
+	private array $partial_types = [];
+	/** @var array<string,array<string,true>> Exact constant symbols, including their language surface. */
+	private array $partial_constants = [];
 
 	/** CONSTRUCTOR */
 	/** @param string[] $modules */
@@ -20,15 +65,176 @@ final class type_availability
 	}
 
 	/** METHODS */
+	/** @param array<string,library_function|library_generic> $imports @param array<string,array> $records */
+	public function with_library(?string $library, array $imports, array $records = []): self
+	{
+		$copy = clone $this;
+		$copy->library = $library;
+		$copy->imports = $imports;
+		$copy->records = $records;
+		$copy->interface_digest = hash('sha256', json_encode([$library, $records, array_map(static fn($fn) => $fn instanceof library_generic
+			? [$fn->semantic_digest, $fn->physical_digest] : [$fn->symbol, $fn->labels], $imports)], JSON_THROW_ON_ERROR));
+		return $copy;
+	}
+
+	/** @param array<string,mixed> $profile */
+	public function bind_standard_collections(array $profile, bool $explicit): void
+	{
+		$bindings = $profile['bindings'];
+		if (!$bindings || $this->standard_collections) throw new \LogicException('Expected one standard collection provider');
+		$this->segment_storage = $profile['segment_storage'] ?? false;
+		$this->position_index_keys = $profile['position_index_keys'] ?? [];
+		$this->collection_io = Collection_IO::operations($profile['native']);
+		$this->missing_headers = $profile['missing_headers'] ?? [];
+		foreach ($profile['requirements'] as $family => $contract) {
+			$this->collection_methods[$family] = $contract['operations'];
+			$this->collection_projections[$family] = $contract['projection'];
+			$this->collection_access[$family] = ($contract['element_access'] ? Generic_Capabilities::ELEMENT_ACCESS : 0)
+				| ($contract['writable_iteration'] ? Generic_Capabilities::WRITABLE_ITERATION : 0);
+		}
+		$this->standard_collections = $bindings;
+		$this->explicit_collections = $explicit;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->missing_headers, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
+	}
+
+	/** Explicit imports and the canonical spelling reference a single stable entry. */
+	public function collection_symbol(string $family): string
+	{
+		return $this->explicit_collections ? 'class:' . $this->standard_collections[$family] : 'sdk:' . $family;
+	}
+
+	/** Authorize checked suffix construction only in the selected runtime unit. */
+	public function with_buffer_operations(): self
+	{
+		$copy = clone $this;
+		$copy->buffer_operations = true;
+		return $copy;
+	}
+
+	/** The host grants this only to a runtime compilation unit. */
+	public function with_byte_operations(): self
+	{
+		$copy = clone $this;
+		$copy->byte_operations = true;
+		return $copy;
+	}
+
+	/** Only reviewed SDK units receive the package's private declarations. */
+	public function with_native(native_abi_package $package): self
+	{
+		$copy = clone $this;
+		$copy->native = $package;
+		return $copy;
+	}
+
+	/** @param array<string,array> $profile Validated declarations, with no implicit type or constant grants. */
+	public function bind_partial_module(string $name, array $profile): void
+	{
+		if (!$this->allows($name) || !$profile) throw new \LogicException('Expected an activated SDK module');
+		$this->partial_modules[$name] = [];
+		foreach ($profile as $signature) {
+			if (isset($signature['type'])) $this->partial_types[$name][$signature['type']] = true;
+			elseif (isset($signature['field'])) $this->collection_fields[$signature['owner']][$signature['field']] = $signature['symbol'];
+			elseif (isset($signature['constant'])) $this->partial_constants[$name][$signature['constant']] = true;
+			elseif (isset($signature['callback'])) $this->callback_groups[$signature['callback']] = true;
+			elseif (isset($signature['rules'])) $this->rewrite_rules[$signature['rules']] = true;
+			elseif (isset($signature['structural'])) $this->partial_structural[$name][$signature['structural']] = true;
+			elseif (isset($signature['overload'])) {
+				$family = $signature['overload'];
+				$arity = $signature['arity'];
+				unset($signature['overload'], $signature['arity']);
+				$this->partial_overloads[$name][$family][$arity][] = $signature;
+			}
+			else $this->partial_modules[$name][$signature['symbol']] = $signature;
+		}
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $name, $profile], JSON_THROW_ON_ERROR));
+	}
+
+	public function allows_type(string $module, string $name): bool
+	{
+		return $this->allows($module) || isset($this->partial_types[$module][$name]);
+	}
+
+	public function supplies_storage(type_definition $type): bool
+	{
+		if (!$this->missing_headers) return true;
+		foreach ($type->cpp_headers() as $header) {
+			if (isset($this->missing_headers[$header])) return false;
+		}
+		return true;
+	}
+
+	/** A projected call uses its provider symbol instead of its original native header. */
+	private function supplies_builtin(runtime_function $binding): bool
+	{
+		if (!$this->collection_io || isset($this->collection_io[$binding->symbol])) return true;
+		return !isset($this->missing_headers[$binding->header]) && !$binding->requires_collection_bridge();
+	}
+
+	/** Check the installed signature when a module supplies only part of its overload set. */
+	public function allows_call(published_runtime_call|inferred_runtime_factory $call): bool
+	{
+		if ($call instanceof runtime_function && $call->required_module === null) return $this->supplies_builtin($call);
+		if ($call instanceof inferred_runtime_factory || $this->allows($call->required_module)) return true;
+		if ($call instanceof regex_callback_overloads) return isset($this->callback_groups[$call->name]);
+		if ($call instanceof regex_callback_function) return isset($this->callback_groups[$call->name()]);
+		if ($call instanceof json_decoder_contract || $call instanceof record_decode_function) return isset($this->partial_structural[$call->required_module][$call->header]);
+		if ($call instanceof runtime_overloads) {
+			$groups = $this->partial_overloads[$call->required_module] ?? [];
+			if (!$groups) return false;
+			foreach ($call->fixed as $binding) if (isset($groups[$binding->name()])) return true;
+			foreach ($call->by_arity as $variants) {
+				foreach ($variants as $binding) if (isset($groups[$binding->name()])) return true;
+			}
+			return false;
+		}
+		return $call instanceof runtime_function
+			&& ($this->partial_modules[$call->required_module][$call->symbol] ?? null) === $call->physical_signature();
+	}
+
+	/** A scalar-only structural provider cannot treat opaque collection storage as a data schema. */
+	public function allows_structural_input(string $module, type_definition $type): bool
+	{
+		if ($this->allows($module)) return true;
+		return !$type instanceof native_sequence_type
+			&& !($type instanceof record_type_definition && $type->application?->origin->standard_family !== null);
+	}
+
+	/** Test the final binding after selector projection and any rewrite of input modes. */
+	public function allows_overload(runtime_function $binding, int $arity): bool
+	{
+		if ($binding->required_module === null) return $this->supplies_builtin($binding);
+		if ($this->allows($binding->required_module)) return true;
+		if ($binding instanceof record_encode_function) return isset($this->partial_structural[$binding->required_module][$binding->header]);
+		$grants = $this->partial_overloads[$binding->required_module][$binding->name()][$arity] ?? [];
+		return in_array($binding->physical_signature(), $grants, true);
+	}
+
+	public function unavailable_call(string $name, published_runtime_call $call): string
+	{
+		$module = $call->required_module;
+		if ($module === null) return "Function $name is not published by installed SDK";
+		return isset($this->partial_modules[$module]) ? "Function $name is not published by installed module $module"
+			: "Function $name requires module $module";
+	}
+
 	/** Null denotes an always-available export. */
 	public function allows(?string $module): bool
 	{
-		return $module === null || isset($this->modules[$module]);
+		return $module === null || (isset($this->modules[$module]) && !isset($this->partial_modules[$module]));
+	}
+
+	/** Resolve authored names before unqualified builtins. */
+	public function imported(string $key): library_function|library_generic|null
+	{
+		return $this->imports[$key] ?? null;
 	}
 
 	/** Select a published free name under this project's source-surface policy. */
 	public function runtime_function(string $key, flavor $flavor): published_runtime_call|inferred_runtime_factory|null
 	{
+		if ($this->byte_operations && $flavor === flavor::php && str_starts_with($key, 'func:__scpp_')) return runtime_byte_operation::resolve($key);
+		if (str_starts_with($key, 'func:scpp\\native\\')) return $this->native?->resolve($key);
 		if ($flavor === flavor::php && isset($this->modules['compiler-private-frontend']) && str_starts_with($key, 'func:host_')) {
 			require_once __DIR__ . '/../examples/retained_frontend/socket/bindings.php';
 			$binding = private_frontend_binding($key);
@@ -42,12 +248,13 @@ final class type_availability
 	{
 		$constant = $flavor === flavor::php ? runtime_constants::integer($key) : null;
 		if ($constant === null && ($this->general_api || $flavor === flavor::cpp)) $constant = runtime_constants::integer('general:' . $key);
-		return $constant !== null && $this->allows($constant->required_module) ? $constant : null;
+		if ($constant === null || $this->allows($constant->required_module)) return $constant;
+		return isset($this->partial_constants[$constant->required_module][$constant->symbol_key()]) ? $constant : null;
 	}
 
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	public function same_as(self $other): bool
 	{
-		return $this->general_api === $other->general_api && $this->modules === $other->modules;
+		return $this->buffer_operations === $other->buffer_operations && $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}
 }

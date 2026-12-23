@@ -1,0 +1,36 @@
+class Row {public int $value;}
+function index():int {echo "I"; return 1;}
+function find():?int {echo "F"; return 1;}
+function key():string {echo "K"; return "x";}
+function resetRows(vector<Row> &$rows):int {
+    echo "V";
+    $rows=[new Row()];
+    return 17;
+}
+function resetMap(hash<Row,string> &$rows):int {
+    echo "M";
+    $rows->remove("x");
+    return 22;
+}
+function fail(vector<Row> &$rows):int {
+    echo "E";
+    $rows=[];
+    throw new Exception("stop");
+}
+
+$first=new Row();
+$second=new Row();
+$rows vector<Row>=[$first,$second];
+$rows[0]->value=2;
+$rows[find() ?? 99]->value=81;
+if ($first->value!==2 || $second->value!==81) {return 1;}
+$rows[index()]->value=resetRows($rows);
+if ($second->value!==17 || $rows[0]->value!==0) {return 2;}
+$map hash<Row,string>=["x"=>$first];
+$map[key()]->value=resetMap($map);
+if ($first->value!==22 || count($map)!==0) {return 3;}
+// The selected owner loses its last container reference before the RHS throws.
+try {$rows[0]->value=fail($rows); return 4;}
+catch (Exception $e) {echo "C";}
+if (count($rows)!==0) {return 5;}
+echo "ok";

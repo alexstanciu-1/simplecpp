@@ -184,7 +184,7 @@ if("${runtime_generated}/public/scpp/encoder.hpp" IN_LIST runtime_outputs)
   target_sources(scpp_runtime PRIVATE runtime/src/output/var_dump.cpp)
 endif()
 if("${runtime_generated}/public/scpp/string.hpp" IN_LIST runtime_outputs)
-  target_sources(scpp_runtime PRIVATE runtime/src/entry/source_path.cpp)
+  target_sources(scpp_runtime PRIVATE runtime/src/entry/source_path.cpp runtime/src/hash/key_hash.cpp)
 endif()
 if(mt_segments)
   find_package(Threads REQUIRED)
@@ -210,6 +210,50 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
     DEPENDS scpp_layout_facts ${generator_sources} ${native_facts} ${native_context} ${runtime_metadata} ${runtime_publication}
     VERBATIM)
   add_dependencies(scpp_runtime scpp_compiler_publication)
+  if("${runtime_generated}/public/scpp/string.hpp" IN_LIST runtime_outputs)
+    include(cmake/AuthoredString.cmake)
+  endif()
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+    add_subdirectory(compiler/06_native/llvm)
+  endif()
+  # The LLVM SDK owns the same archive input list as the emitted bundle.
+  set(llvm_native_dir "${CMAKE_CURRENT_SOURCE_DIR}/compiler/05_backend/emit_llvm/native")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${llvm_native_dir}/sources.txt")
+  file(STRINGS "${llvm_native_dir}/sources.txt" llvm_native_sources)
+  list(TRANSFORM llvm_native_sources PREPEND "${llvm_native_dir}/")
+  add_library(scpp_llvm_support STATIC EXCLUDE_FROM_ALL ${llvm_native_sources})
+  target_link_libraries(scpp_llvm_support PRIVATE scpp_runtime)
+  target_compile_options(scpp_llvm_support PRIVATE -ffunction-sections -fdata-sections)
+  set_target_properties(scpp_llvm_support PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  if(TARGET scpp_llvm_executor AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 18
+     AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19 AND CMAKE_BUILD_TYPE STREQUAL "Release"
+     AND NOT "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_RELEASE}" MATCHES "sanitize|profile|coverage|instrument|march=|mcpu=|flto")
+    # Same driver, include search, configuration and source as the native archive.
+    add_library(scpp_llvm_helper_ir OBJECT EXCLUDE_FROM_ALL "${llvm_native_dir}/owners.cpp")
+    target_link_libraries(scpp_llvm_helper_ir PRIVATE scpp_runtime)
+    target_compile_options(scpp_llvm_helper_ir PRIVATE -ffunction-sections -fdata-sections -g0 -emit-llvm)
+    set_target_properties(scpp_llvm_helper_ir PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    set(helper_output "${CMAKE_BINARY_DIR}/scpp_llvm_helpers")
+    set(helper_policy "${llvm_native_dir}/owners.imports.json")
+    set(helper_publisher "${CMAKE_CURRENT_SOURCE_DIR}/compiler/06_native/llvm/publish.cmake")
+    add_custom_command(OUTPUT "${helper_output}.json" "${helper_output}.bc"
+      COMMAND ${CMAKE_COMMAND} -DBITCODE=$<TARGET_OBJECTS:scpp_llvm_helper_ir>
+        -DPOLICY=${helper_policy} -DOUTPUT=${helper_output} -DDRIVER=${CMAKE_CXX_COMPILER}
+        -DSUPPORT=$<TARGET_FILE:scpp_llvm_support> -DFACTS=${native_facts} -P ${helper_publisher}
+      DEPENDS scpp_llvm_helper_ir $<TARGET_OBJECTS:scpp_llvm_helper_ir> scpp_llvm_support
+        ${helper_policy} ${helper_publisher} ${native_facts} VERBATIM)
+    add_custom_target(scpp_owner_visibility
+      COMMAND scpp_llvm_visibility $<TARGET_OBJECTS:scpp_llvm_helper_ir> ${helper_policy}
+        "${CMAKE_BINARY_DIR}/owner_fast_paths"
+      COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/compiler/06_native/llvm/index.py"
+        "${CMAKE_BINARY_DIR}/owner_fast_paths"
+      DEPENDS scpp_llvm_visibility scpp_llvm_helper_ir ${helper_policy} VERBATIM)
+    add_custom_target(scpp_check_owner_visibility
+      COMMAND ${CMAKE_COMMAND} -E compare_files "${CMAKE_BINARY_DIR}/owner_fast_paths.json"
+        "${llvm_native_dir}/../owner_fast_paths.json"
+      DEPENDS scpp_owner_visibility VERBATIM)
+    add_custom_target(scpp_llvm_helpers DEPENDS "${helper_output}.json" "${helper_output}.bc")
+  endif()
 endif()
 target_include_directories(scpp_runtime
   PUBLIC ${runtime_generated}/public
@@ -259,6 +303,8 @@ if(SCPP_ENABLE_REGEX)
   # The native app builder consumes module-owned file paths from regex.module.json.
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/regex-deps)
   file(CREATE_LINK "${PCRE2_LIBRARY}" "${CMAKE_CURRENT_BINARY_DIR}/regex-deps/libpcre2-8.so" SYMBOLIC)
+  # Installed SDK modules compile against the same selected private PCRE2 header.
+  configure_file("${PCRE2_INCLUDE_DIR}/pcre2.h" "${CMAKE_CURRENT_BINARY_DIR}/regex-deps/pcre2.h" COPYONLY)
   add_library(scpp_regex STATIC runtime/src/regex/regex.cpp runtime/src/regex/graphemes.cpp)
   target_link_libraries(scpp_regex PUBLIC scpp_runtime ${PCRE2_LIBRARY})
   target_include_directories(scpp_regex PRIVATE ${runtime_generated}/private ${PCRE2_INCLUDE_DIR})
@@ -296,6 +342,15 @@ function(scpp_attach_sdk family)
     find_library(SCPP_LIB_${lib} NAMES lib${lib}.so REQUIRED)
     file(CREATE_LINK "${SCPP_LIB_${lib}}" "${CMAKE_CURRENT_BINARY_DIR}/${family}-deps/lib${lib}.so" SYMBOLIC)
   endforeach()
+  # Recompile the private provider with the same configured package headers for SDK publication.
+  set(provider_flags ${SDK_${family}_CFLAGS_OTHER})
+  foreach(dir IN LISTS SDK_${family}_INCLUDE_DIRS)
+    if(NOT dir IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+      list(APPEND provider_flags -isystem "${dir}")
+    endif()
+  endforeach()
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${family}-deps/provider-flags.txt"
+       CONTENT "$<JOIN:${provider_flags},\n>\n")
 endfunction()
 if(SCPP_ENABLE_UI)
   scpp_attach_sdk(ui PACKAGES gtk+-3.0 LIBRARIES gtk-3 gobject-2.0 glib-2.0)
@@ -308,24 +363,33 @@ if(SCPP_ENABLE_MYSQLI)
   scpp_attach_sdk(mysqli PACKAGES libmariadb LIBRARIES mariadb)
   target_sources(scpp_mysqli PRIVATE runtime/src/mysqli/batch.cpp)
 endif()
+add_subdirectory(runtime_next)
+# Directly discovered libraries use the same private includes for both providers.
+function(scpp_attach_library family include_dir library linker_name)
+  target_include_directories(scpp_${family} PRIVATE "${include_dir}")
+  target_link_libraries(scpp_${family} PRIVATE "${library}")
+  set(deps "${CMAKE_CURRENT_BINARY_DIR}/${family}-deps")
+  file(MAKE_DIRECTORY "${deps}")
+  file(CREATE_LINK "${library}" "${deps}/${linker_name}" SYMBOLIC)
+  set(flags "")
+  if(NOT include_dir IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+    set(flags "-I${include_dir}")
+  endif()
+  file(GENERATE OUTPUT "${deps}/provider-flags.txt" CONTENT "${flags}\n")
+endfunction()
+
 if(SCPP_ENABLE_FCGI)
   if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     message(FATAL_ERROR "The FastCGI host requires Linux")
   endif()
   find_path(SCPP_FCGI_INCLUDE fcgiapp.h REQUIRED)
   find_library(SCPP_FCGI_LIBRARY NAMES libfcgi.so REQUIRED)
-  target_include_directories(scpp_fcgi PRIVATE "${SCPP_FCGI_INCLUDE}")
-  target_link_libraries(scpp_fcgi PRIVATE "${SCPP_FCGI_LIBRARY}")
-  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/fcgi-deps")
-  file(CREATE_LINK "${SCPP_FCGI_LIBRARY}" "${CMAKE_CURRENT_BINARY_DIR}/fcgi-deps/libfcgi.so" SYMBOLIC)
+  scpp_attach_library(fcgi "${SCPP_FCGI_INCLUDE}" "${SCPP_FCGI_LIBRARY}" libfcgi.so)
 endif()
 if(SCPP_ENABLE_CURL)
   find_path(SCPP_CURL_INCLUDE curl/curl.h REQUIRED)
   find_library(SCPP_CURL_LIBRARY NAMES libcurl.so REQUIRED)
-  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/curl-deps")
-  file(CREATE_LINK "${SCPP_CURL_LIBRARY}" "${CMAKE_CURRENT_BINARY_DIR}/curl-deps/libcurl.so" SYMBOLIC)
-  target_include_directories(scpp_curl PRIVATE "${SCPP_CURL_INCLUDE}")
-  target_link_libraries(scpp_curl PRIVATE "${SCPP_CURL_LIBRARY}")
+  scpp_attach_library(curl "${SCPP_CURL_INCLUDE}" "${SCPP_CURL_LIBRARY}" libcurl.so)
 endif()
 if(SCPP_ENABLE_PROCESS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(Threads REQUIRED)
@@ -351,6 +415,10 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+  # Backend tests consume the same native support archive as the LLVM SDK.
+  if(TARGET scpp_llvm_support)
+    set_target_properties(scpp_llvm_support PROPERTIES EXCLUDE_FROM_ALL OFF)
+  endif()
   function(scpp_fixture_test feature)
     add_test(NAME compiler_${feature}_native COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py --fixture ${feature}.php --cases ${ARGN})
@@ -393,6 +461,10 @@ if(BUILD_TESTING)
   add_executable(checked_conversions_test tests/checked_conversions.cpp)
   target_link_libraries(checked_conversions_test PRIVATE checked_conversion_runtime)
   add_test(NAME checked_conversions COMMAND checked_conversions_test)
+  add_test(NAME isolated_string_publication COMMAND bash
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/string/tests/publication.sh ${PHP_EXECUTABLE} ${native_facts})
+  add_test(NAME canonical_string_provider COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/string_provider.php)
   add_test(NAME checked_conversion_generation COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/checked_conversions.php ${native_facts} ${native_context})
   add_executable(byte_consumer_test tests/byte_consumer.cpp)
@@ -440,17 +512,21 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME compiler_style COMMAND ${CMAKE_COMMAND} -E env PHP_EXECUTABLE=${PHP_EXECUTABLE}
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_style.py)
+  add_test(NAME compiler_native_abi_access COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/native_abi/access.php)
+  add_test(NAME compiler_library_visibility COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/libraries/visibility.php)
   add_test(NAME compiler_scopes COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scopes.php)
   add_test(NAME compiler_ast_file COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/ast_file.php)
   add_test(NAME compiler_list_initialization COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/list_initialization.php ${CMAKE_CURRENT_BINARY_DIR}/list-fixtures.json)
   add_test(NAME compiler_list_initialization_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py --fixture list_initialization.php --cases php-order-0 php-entry-failure php-strings)
-  add_test(NAME compiler_list_initialization_ownership COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/list_initialization_ownership.py --out ${CMAKE_CURRENT_BINARY_DIR}/list-ownership --fixtures ${CMAKE_CURRENT_BINARY_DIR}/list-fixtures.json)
+  # These two standalone proofs intercept allocation and use the host standard
+  # library. Keep staged SDK libc++ headers out of the default Clang search path.
+  add_test(NAME compiler_list_initialization_ownership COMMAND ${CMAKE_COMMAND} -E env --unset=CPLUS_INCLUDE_PATH ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/list_initialization_ownership.py --cxx ${CMAKE_CXX_COMPILER} --out ${CMAKE_CURRENT_BINARY_DIR}/list-ownership --fixtures ${CMAKE_CURRENT_BINARY_DIR}/list-fixtures.json)
   add_test(NAME list_initialization_providers COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/list_initialization.py --quick --out ${CMAKE_CURRENT_BINARY_DIR}/list-providers)
   set_tests_properties(compiler_list_initialization_ownership PROPERTIES DEPENDS compiler_list_initialization)
   set_tests_properties(compiler_list_initialization_native compiler_list_initialization_ownership list_initialization_providers PROPERTIES TIMEOUT 300)
   add_test(NAME compiler_keyed_initialization COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_initialization.php ${CMAKE_CURRENT_BINARY_DIR}/keyed-fixtures.json)
   add_test(NAME compiler_keyed_initialization_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_initialization_quick.py)
-  add_test(NAME compiler_keyed_initialization_ownership COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_initialization_ownership.py --quick --out ${CMAKE_CURRENT_BINARY_DIR}/keyed-ownership --fixtures ${CMAKE_CURRENT_BINARY_DIR}/keyed-fixtures.json)
+  add_test(NAME compiler_keyed_initialization_ownership COMMAND ${CMAKE_COMMAND} -E env --unset=CPLUS_INCLUDE_PATH ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_initialization_ownership.py --cxx ${CMAKE_CXX_COMPILER} --quick --out ${CMAKE_CURRENT_BINARY_DIR}/keyed-ownership --fixtures ${CMAKE_CURRENT_BINARY_DIR}/keyed-fixtures.json)
   add_test(NAME compiler_bootstrap_runtime_lookup_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/bootstrap_runtime_lookup_native.py --quick)
   foreach(member_case properties methods constants construction)
     add_test(NAME compiler_incremental_member_${member_case} COMMAND ${Python3_EXECUTABLE} -B
@@ -579,7 +655,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_optional_integers COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/optional_integers.php)
   scpp_fixture_test(optional_integers php php_overflow_int8 php_widening_include)
   set_tests_properties(compiler_optional_integers compiler_optional_integers_native PROPERTIES TIMEOUT 120)
-  foreach(capability_fixture IN ITEMS generator_finally global_writes integer_control integer_enums floating_boolean null_presence void_never scalar_local_writes scalar_payload_enums inline_structs owned_strings numeric_payloads nullable_results generalized_results record_references async_delivery value_storage record_field_reads scalar_field_writes managed_field_writes carrier_value_arguments owner_construction owner_formation owner_collection_storage owner_capture_lifetime required_owner_initialization)
+  foreach(capability_fixture IN ITEMS generator_finally global_writes integer_control integer_enums floating_boolean null_presence void_never scalar_local_writes scalar_payload_enums inline_structs owned_strings numeric_payloads nullable_results generalized_results record_references async_delivery value_storage value_construction value_copy value_move record_field_reads scalar_field_writes managed_field_writes carrier_value_arguments owner_construction owner_formation owner_collection_storage owner_capture_lifetime required_owner_initialization)
     add_test(NAME compiler_capabilities_${capability_fixture} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/run.py ${capability_fixture}
       --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -1021,6 +1097,18 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} ${family})
     endif()
   endforeach()
+  set(copy_modules)
+  foreach(family IN ITEMS webview ui mysqli)
+    if(TARGET scpp_${family})
+      list(APPEND copy_modules ${family})
+    endif()
+  endforeach()
+  if(copy_modules AND TARGET scpp_llvm_support AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set_target_properties(scpp_llvm_support PROPERTIES EXCLUDE_FROM_ALL OFF)
+    add_test(NAME compiler_capabilities_imported_copy COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/imported_copy.py
+      ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} $<TARGET_FILE:scpp_runtime> ${copy_modules})
+  endif()
   foreach(family IN ITEMS mysqli ui webview)
     string(TOUPPER "${family}" upper)
     if(SCPP_ENABLE_${upper})
@@ -1562,6 +1650,16 @@ if(BUILD_TESTING)
   add_test(NAME compiler_publication_gates COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/gates.php)
   add_test(NAME compiler_symbol_retirement COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/retirement.php)
   add_test(NAME compiler_failure_cleanup COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/failures.php)
+  if(CMAKE_BINARY_DIR STREQUAL "${CMAKE_SOURCE_DIR}/build/clang" AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
+     AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+    set_target_properties(scpp_llvm_support PROPERTIES EXCLUDE_FROM_ALL OFF)
+    add_test(NAME compiler_incremental_llvm_native COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/llvm_native.py)
+    set_tests_properties(compiler_incremental_llvm_native PROPERTIES TIMEOUT 60
+      ENVIRONMENT "PHP_EXECUTABLE=${PHP_EXECUTABLE};CXX=${CMAKE_CXX_COMPILER};XDEBUG_MODE=off")
+  endif()
+  add_test(NAME compiler_incremental_llvm COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/llvm_emission.py)
+  set_tests_properties(compiler_incremental_llvm PROPERTIES TIMEOUT 60 ENVIRONMENT "PHP_EXECUTABLE=${PHP_EXECUTABLE};XDEBUG_MODE=off")
   add_test(NAME compiler_incremental_equivalence COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/retention/equivalence.py --quick)
   set_tests_properties(compiler_incremental_equivalence PROPERTIES TIMEOUT 120 ENVIRONMENT "PHP_EXECUTABLE=${PHP_EXECUTABLE}")
   add_test(NAME compiler_dependency_watches COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/dependency_watches.php)
@@ -1621,7 +1719,7 @@ if(BUILD_TESTING)
     --work ${CMAKE_CURRENT_BINARY_DIR}/scalar-contract --emit
     --cxx ${CMAKE_CXX_COMPILER} --flag=-stdlib=libc++)
   add_test(NAME native_qualification_cache COMMAND ${Python3_EXECUTABLE} -B
-    ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/test_qualification.py --quick --cxx ${CMAKE_CXX_COMPILER})
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/test_qualification.py --flag=-stdlib=libc++ --quick --cxx ${CMAKE_CXX_COMPILER})
   add_test(NAME native_probe_contract COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/test_integration.py --seed-cache ${CMAKE_CURRENT_BINARY_DIR}/native-layout
     --generator ${api_tooling} --cxx ${CMAKE_CXX_COMPILER}

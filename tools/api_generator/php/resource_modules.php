@@ -23,9 +23,17 @@ function prepareResourceModules(object $publication, array &$plan): void {
         $types = [];
         foreach (object(at($catalog, 'types')) as $name => $type) {
             requireThat(preg_match('/^[a-z][a-z_0-9]*$/D', $name) === 1, 'Invalid module type');
-            fields($type, ['fields', 'carriers']);
+            fields($type, ['fields', 'carriers', 'copy', 'affinity']);
+            if (property_exists($type, 'copy')) {
+                requireThat(!isset($type->fields) && $type->copy === 'retain', 'Invalid handle copy convention');
+                $plan['copyable'][$name] = true;
+            }
             $header = $base . $name . '.hpp';
             $record = ['header' => $header, 'module' => "runtime-$module", 'strategy' => 'module_value'];
+            if (property_exists($type, 'affinity')) {
+                requireThat(in_array($module, ['ui', 'webview'], true) && isset($type->copy) && $type->affinity === 'ui', 'Invalid handle affinity');
+                $record['affinity'] = $type->affinity;
+            }
             if (isset($type->fields)) {
                 $record['fields'] = object($type->fields);
                 foreach ($record['fields'] as $field => $identity) {
@@ -160,20 +168,26 @@ function resourceNamespace(string $module): string {
     return in_array($module, ['mysqli','webview'], true) ? $module . '_api' : $module;
 }
 
-function renderResourceModules(array $plan, array &$files): void {
+function renderResourceModules(array $plan, array &$files, ?string $literalFailure = null, array $fieldStorage = [], bool $compactLists = false): void {
     foreach ($plan['resource_modules'] ?? [] as $module => $catalog) {
         $bridge = $defs = BANNER;
         foreach ($catalog['types'] as $name => $header) {
             $h = BANNER . "#pragma once\n";
             if (isset($plan['resource_carriers'][$name])) {
                 $carrier = $plan['resource_carriers'][$name];
-                [$decl, $impl] = renderCarrier($plan, $carrier);
+                [$decl, $impl] = renderCarrier($plan, $carrier, $literalFailure);
                 $h .= includeHeader($plan['carriers_header']) . includeHeader($catalog['types'][$carrier['payload']]) . "namespace scpp {\n$decl}\n";
                 $defs .= includeHeader($header) . "namespace scpp {\n$impl}\n";
             } elseif (isset($plan['resource_types'][$name]['fields'])) {
                 $decl = '';
                 $includes = [];
                 foreach ($plan['resource_types'][$name]['fields'] as $field => $id) {
+                    if (isset($fieldStorage[$id])) {
+                        [$storage, $include] = $fieldStorage[$id];
+                        $includes[$include] = true;
+                        $decl .= "    $storage $field{};\n";
+                        continue;
+                    }
                     $export = moduleFunctionTypeExport($plan, $id);
                     $includes[providerHeader($plan['submodules'], $export['provider'])] = true;
                     $decl .= "    $id $field{};\n";
@@ -183,7 +197,9 @@ function renderResourceModules(array $plan, array &$files): void {
             } else {
                 $h .= template('resources/handle', ['name' => $name]);
                 $bridge .= includeHeader($header) . template('resources/access', ['name' => $name]);
-                $defs .= template('resources/lifecycle', ['name' => $name]);
+                $release = isset($plan['resource_types'][$name]['affinity'])
+                    ? '{ if (!detail::ui_thread()) std::terminate(); delete state_; }' : 'delete state_;';
+                $defs .= template('resources/lifecycle', ['name' => $name, 'release' => $release]);
             }
             $files['public/' . $header] = $h;
         }
@@ -194,7 +210,10 @@ function renderResourceModules(array $plan, array &$files): void {
                 continue;
             }
             if ($op['valueTail']) {
-                $files['public/' . $op['header']] = BANNER . template("$module/$native", []);
+                $files['public/' . $op['header']] = BANNER . template("$module/$native", [
+                    'list_include' => $compactLists ? '' : includeHeader('scpp/vectors.hpp'),
+                    'list_input' => $compactLists ? 'const void*' : 'const vector_int64&',
+                ]);
                 $bridge .= includeHeader($op['header']);
                 continue;
             }
@@ -251,7 +270,7 @@ function compilerResourceCases(?array $runtime, array $types): array {
                     $accepted = array_map(fn($t) => "type_{$types[$t]}::class => true", $op['valueTail']);
                     $member .= ', value_tail_types: [' . implode(', ', $accepted) . ']';
                 }
-                $require = $module === 'boxed_php' ? '' : ", required_module: 'runtime-$module'";
+                $require = $module === 'boxed_php' ? '' : ", required_module: 'runtime-$module', service_name: '$module:$native'";
                 $call = "new runtime_function('$name', [" . implode(', ', $args) . "], type_{$types[$op['result']]}::instance(), '::scpp::$namespace::$native', '{$op['header']}', required_parameters: {$op['required']}, const_reference_mask: {$op['mask']}$require$member)";
                 $groups[$key][] = [$op, $call];
             }

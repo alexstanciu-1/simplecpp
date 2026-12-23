@@ -63,7 +63,7 @@ trait Lowered_Errors
 	/** Register only after construction succeeds, before any potentially throwing payload write. */
 	private function guard_native_slot(scalar_place $place): scalar_place
 	{
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($place->type), $place);
+		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
 		return $place;
 	}
@@ -110,12 +110,7 @@ trait Lowered_Errors
 		$source = $e->type_def();
 		if ($type === 'exception' && $conversion === value_conversion::require_owner) {
 			$slot = $this->error_value($e, $type);
-			$recipe = new cpp_inline_adapter('require_exception', [
-				new cpp_adapter_parameter($source, 'error', cpp_adapter_mode::const_reference),
-			], type_void::instance(), $source->lower_cpp_require('error'),
-				false, headers: type_registry::exception()->scalar_conversion_headers($conversion));
-			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
-				[new lowered_runtime_argument($type, $slot)], null, adapter: new lowered_native_adapter($recipe));
+			$this->function->instructions[] = lowered_runtime_call::require_exception($slot);
 			return $slot;
 		}
 		$same = self::error_type($source) === $type || ($type === 'result_string' && self::string_result_carrier($source));
@@ -126,7 +121,9 @@ trait Lowered_Errors
 			$this->value($e);
 			return $slot;
 		}
-		if ($type === 'exception' && $e instanceof ast_ownership_expression && $e->operation === 'lock') {
+		if ($same && self::buffer_read($e)) {
+			$this->buffer_operation($e, $slot);
+		} elseif ($type === 'exception' && $e instanceof ast_ownership_expression && $e->operation === 'lock') {
 			$this->function->define(scalar_opcode::error_lock, [$slot, $this->reference($e->operand)]);
 		} elseif (($e instanceof ast_ternary_expression || $e instanceof ast_match_expression) && $same && $conversion === value_conversion::identity) {
 			if ($e instanceof ast_ternary_expression && $e->when_true === null) $this->write_result_elvis($slot, $e);
@@ -136,7 +133,7 @@ trait Lowered_Errors
 			});
 		} elseif ($type === 'exception' && $e instanceof ast_call_expression && ($binding = $e->runtime_binding()) instanceof result_error_function) {
 			$this->scoped(fn() => $this->function->instructions[] = $this->runtime_call($binding, $e, $slot));
-		} elseif ($e instanceof ast_call_expression && $e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration && $same) $this->call($e, $slot);
+		} elseif ($e instanceof ast_call_expression && $e->has_direct_signature() && ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding) && $same) $this->call($e, $slot);
 		elseif (in_array($type, ['result_int64', 'result_string'], true)) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {
 				$this->function->instructions[] = $this->runtime_call($binding, $e, $slot);

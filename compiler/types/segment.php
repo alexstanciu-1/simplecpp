@@ -25,6 +25,8 @@ interface write_segment_source extends segment_source
 /** Borrowed worker parameter. Only the joined launch can create a view over collection slots. */
 final class segment_type extends type_definition implements python_index_read_type, index_write_type, counted_collection_type
 {
+	use stored_value_type;
+
 	public function __construct(public private(set) type_definition $element, public private(set) bool $read_only, public private(set) ?type_definition $key = null)
 	{
 		$family = ($read_only ? 'read_' : '') . ($key === null ? 'segment' : 'hash_segment');
@@ -44,6 +46,8 @@ final class segment_type extends type_definition implements python_index_read_ty
 
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
+		if ($context === conversion_context::assignment)
+			throw new diagnostic($value->source(), $value->byte_start(), 'Cannot rebind a segment parameter');
 		if ($value->type_def() instanceof self && $value->type_def()->element === $this->element
 			&& $value->type_def()->key === $this->key && ($this->read_only || !$value->type_def()->read_only)) return value_conversion::identity;
 		return parent::prepare_scalar_conversion($value, $context);
@@ -93,6 +97,9 @@ final class segment_type extends type_definition implements python_index_read_ty
 /** Two owned coordinates returned by balanced_range; no collection or grant is retained. */
 final class type_segment_range extends type_definition
 {
+	use copyable_value_type;
+	use stored_value_type;
+
 	private function __construct()
 	{
 		parent::__construct('segment_range');

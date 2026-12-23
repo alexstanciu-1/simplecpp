@@ -57,6 +57,12 @@ def proof(work, quick=False):
     assert default['submodules']['nodes']['core.hashes']['requires'] == ['core.carriers', 'core.scalars', 'core.string', 'numeric.scalars']
     assert '#include <scpp/numeric.hpp>' not in (runtime / 'public/scpp/hashes.hpp').read_text()
     before = {p.name: p.read_bytes() for p in (compiler / 'types').glob('*.php')}
+    # Nullable hash storage belongs to the same provider as the underlying hash.
+    optional = {f"nullable_hash_{row['value']}_{row['key']}"
+                for row in publication['hashes']['specializations'] if row.get('nullable')}
+    for name in optional:
+        assert default['submodules']['type_exports'][name]['provider'] == 'core.hashes'
+        assert before['registry.php'].count(f"'{name}' => 'scpp/hashes.hpp'".encode()) == 1
     for variant in (('shared_carriers',) if quick else ('relocated', 'shared_carriers')):
         m = copy.deepcopy(metadata)
         if variant == 'relocated': m['submodules']['core.hashes']['header'] = 'scpp/maps/typed.hpp'
@@ -68,9 +74,20 @@ def proof(work, quick=False):
         after = {p.name: p.read_bytes() for p in (compiler / 'types').glob('*.php')}
         assert {k:v for k,v in before.items() if k not in ('hashes.php', 'registry.php', 'carriers.php')} == {k:v for k,v in after.items() if k not in ('hashes.php', 'registry.php', 'carriers.php')}
         assert before['carriers.php'].replace(b'scpp/hashes.hpp', header.encode()) == after['carriers.php']
-        normalized = b''.join(line.replace(header.encode(), b'scpp/hashes.hpp') if b'new runtime_function' in line and b'type_hash_' in line else line
-                              for line in after['registry.php'].splitlines(keepends=True))
-        assert normalized == before['registry.php'], 'Unexpected registry changes beyond method provider relocation'
+        assert provider == m['hash']['provider']
+        assert header == m['submodules'][provider]['header']
+        assert {c['name']: c['header'] for c in plan['hash_carriers']} == dict.fromkeys(optional, header)
+        for name in optional:
+            assert plan['submodules']['type_exports'][name]['provider'] == provider
+        # Derive the exact expected edits from the original registry. Normalizing the
+        # relocated file backwards would also accept a stale original header.
+        expected = b''.join(line.replace(b'scpp/hashes.hpp', header.encode())
+                            if b'new runtime_function' in line and b'type_hash_' in line else line
+                            for line in before['registry.php'].splitlines(keepends=True))
+        for name in optional:
+            expected = expected.replace(f"'{name}' => 'scpp/hashes.hpp'".encode(),
+                                        f"'{name}' => '{header}'".encode())
+        assert after['registry.php'] == expected, 'Unexpected registry changes during hash provider relocation'
         assert not (runtime / 'public/scpp/hashes.hpp').exists()
         consumer = work / 'consumer.cpp'
         consumer.write_text(f'#include <{header}>\nvoid f(scpp::hash_int64_string, scpp::hash_string_int64, scpp::hash_int64_int64, scpp::hash_string_string) {{}}\n')

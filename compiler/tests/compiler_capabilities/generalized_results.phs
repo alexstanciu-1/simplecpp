@@ -126,6 +126,21 @@ function text_alt(bool $fail):result_or_bool<?string> {
     if ($fail) { return false_sentinel; }
     return "a";
 }
+function native_alternate(int $state):result_or_bool<string> {
+    if ($state === 1) { return true_sentinel; }
+    if ($state === 2) { return false_sentinel; }
+    return "a managed string from a direct result call";
+}
+function native_forward(int $state):result_or_bool<string> {
+    return native_alternate($state);
+}
+if (native_alternate(1) !== true || native_alternate(2) !== false || native_alternate(0) === true) { return 31; }
+$sentinel = native_forward(1);
+if (is_success($sentinel) || $sentinel !== true) { return 32; }
+$published = native_forward(0);
+if (take($payload) = $published) {
+    if ($payload !== "a managed string from a direct result call") { return 33; }
+} else { return 34; }
 function text_peer():string { echo "P"; return "a"; }
 $native_false result_or_bool<string> = false_sentinel;
 $native_true result_or_bool<string> = true_sentinel;
@@ -183,5 +198,35 @@ function transfer_states():int {
     if (!$ok || $error || isset($optional)) { return 7; }
     return 0;
 }
+// A saved return must transfer only the selected alternative across both finalizers.
+function saved_text(int $mode, int &$exits):result<?string> {
+    try {
+        try {
+            if ($mode === 0) { return null; }
+            if ($mode === 1) { return "present"; }
+            return new Exception("saved");
+        } finally { ++$exits; }
+    } finally { ++$exits; }
+}
+function saved_flag(bool $flag, int &$exits):result_or_bool<?string> {
+    try {
+        if ($flag) { return true_sentinel; }
+        return false_sentinel;
+    } finally { ++$exits; }
+}
+function check_saved():int {
+    $exits = 0;
+    $value ?string = "initial";
+    take($value, $error, $ok) = saved_text(0, $exits);
+    if (!$ok || $error || isset($value)) { return 1; }
+    take($value, $error, $ok) = saved_text(1, $exits);
+    if (!$ok || $error || ($value ?? "") !== "present") { return 2; }
+    take($value, $error, $ok) = saved_text(2, $exits);
+    if ($ok || $error->get_message() !== "saved" || ($value ?? "") !== "present") { return 3; }
+    if (saved_flag(true, $exits) !== true || saved_flag(false, $exits) !== false) { return 4; }
+    if ($exits !== 8) { return 5; }
+    return 0;
+}
+if (check_saved() !== 0) { return 92; }
 if (transfer_states() !== 0) { return 91; }
 return 0;

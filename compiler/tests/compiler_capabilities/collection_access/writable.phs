@@ -1,0 +1,37 @@
+function touch(const int &$read,int &$write):void { $write+=10; echo $read; }
+function early(vector<int> &$xs):int {
+    foreach ($xs as &$x) { $x++; return $xs[0]; }
+    return 0;
+}
+$xs vector<int> = [1,2,3];
+$alias =& $xs;
+foreach ($xs as $i=>&$item) {
+    touch($item,$item);
+    if ($alias[$i]!==$item) {return 1;}
+    $alias[$i]=20;
+    echo $item;
+    if ($i===0) {continue;}
+    break;
+}
+echo $xs[2],early($xs);
+$xs[]=4;
+
+$map hash<int,string> = ["a"=>1,"b"=>2,"c"=>3];
+$also =& $map;
+$map->remove("b");
+$map["b"]=4;
+foreach ($map as $key=>&$value) {
+    $saved=$key;
+    $key="changed";
+    $value+=10;
+    echo $saved,$also[$saved];
+}
+try {
+    foreach ($map as &$cell) {
+        $cell=42;
+        throw new Exception("stop");
+    }
+    return 2;
+} catch (Exception $e) {echo $map["a"];}
+$also["after"]=1;
+echo count($map);

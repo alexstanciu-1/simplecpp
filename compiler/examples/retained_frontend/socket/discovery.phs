@@ -11,7 +11,7 @@ function manifest_location(string $base, string $location): string {
     if ($base !== "" && !str_starts_with($location, "/")) $location = $base . "/" . $location;
     if (fs_is_dir($location)) $location = rtrim($location, "/") . "/module.json";
     if (!fs_is_file($location)) throw Exception::make("Missing module manifest: " . $location);
-    return fs_realpath($location);
+    return (string)fs_realpath($location);
 }
 
 function discover_sources(string $root, string $prefix, hash<string,string> &$excluded,
@@ -42,11 +42,11 @@ function explicit_sources(json_node $selection, hash<string,string> &$sources): 
         $path = "";
         $label = "";
         if ($kind === "object") {
-            $path = json_node_key($selection, $i);
+            $path = (string)json_node_key($selection, $i);
             $label = member_text($selection, $path);
         } else {
             $item json_node = json_node_at($selection, $i);
-            $path = json_node_string($item);
+            $path = (string)json_node_string($item);
             $label = source_flavor($path);
         }
         if (str_ends_with($path, ".php")) throw Exception::make("Classic PHP file: " . $path . "; use .phs for PHP-flavor source");

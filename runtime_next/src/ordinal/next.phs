@@ -1,0 +1,14 @@
+// Take the live key prefix after evaluating the append value.
+function next_index(const buffer<int> &$keys):int {
+    $next = 0;
+    $i = 0;
+    while ($i < $keys->initialized_count()) {
+        $key = $keys->read_initialized($i);
+        if ($key >= $next) {
+            if ($key === 9223372036854775807) { throw new Exception("hash_append_key_overflow"); }
+            $next = $key + 1;
+        }
+        $i = $i + 1;
+    }
+    return $next;
+}

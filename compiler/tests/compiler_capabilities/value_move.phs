@@ -1,0 +1,312 @@
+function deliver<T>(T $x):T where T: Movable {
+    return move($x);
+}
+function relay<T>(T $x):T where T: Movable {
+    return deliver<T>(move($x));
+}
+function make_empty<T>():T where T: DefaultConstructible, Movable {
+    $out T;
+    return move($out);
+}
+enum Payload { case Vacant; case Count(int $n); }
+function count_of(Payload $p):int {
+    return match ($p) { Payload::Vacant => 0, Payload::Count($n) => $n, };
+}
+struct Row { public int $n = 19; }
+class Label { public string $name = "hello"; }
+data struct Envelope<T> where T: Movable { public T $value; }
+function replace_and_read(string $input):string {
+    $save = move($input);
+    $input = "new";
+    return $save . $input;
+}
+function private_result(string $input):string { $out = $input; return $out; }
+function traced():string {
+    $s = "original";
+    try { return move($s); } finally { echo "F"; }
+}
+function throw_later():int { throw new Exception("second"); }
+function pair(string $first, int $second):int { return $second; }
+function run_moves():int {
+    $a = 3;
+    $b = relay<int>(move($a));
+    $a = 5;
+    if ($b !== 3 || $a !== 5) {return 1;}
+    $f = 1.25;
+    if (deliver<float>(move($f)) !== 1.25) {return 2;}
+    $yes = true;
+    if (!deliver<bool>(move($yes))) {return 3;}
+    $text = "abc";
+    $out = relay<string>(move($text));
+    if ($out !== "abc" || replace_and_read("old") !== "oldnew") {return 4;}
+    $retained = "keep";
+    if (deliver<string>($retained) !== "keep" || $retained !== "keep" || private_result($retained) !== "keep") { return 18; }
+    if (traced() !== "original") {return 5;}
+    $local = "held";
+    try { pair(move($local), throw_later()); return 6; }
+    catch (Exception $error) { $local = "again"; }
+    $empty unique<Row> = make_empty<unique<Row>>();
+    if ($empty !== null) {return 7;}
+    $one unique<Row> = new Row();
+    $two unique<Row> = relay<unique<Row>>(move($one));
+    if ($one !== null || $two->n !== 19) {return 8;}
+    $holder shared<Row> = new Row();
+    $observer = weak($holder);
+    $held = deliver<shared<Row>>(move($holder));
+    $watch = deliver<weak<Row>>(move($observer));
+    if (lock($watch)->n !== 19) {return 9;}
+    $held = null;
+    if (lock($watch) !== null) {return 10;}
+    $item Row;
+    $received = deliver<Row>(move($item));
+    if ($received->n !== 19) {return 11;}
+    $label value<Label> = new Label();
+    $new_label = deliver<value<Label>>(move($label));
+    if ($new_label->name !== "hello") {return 12;}
+    $some ?int = 4;
+    $number ?int = deliver<?int>(move($some));
+    if ($number !== 4) {return 13;}
+    $none ?string = null;
+    $again ?string = deliver<?string>(move($none));
+    if (isset($again)) {return 14;}
+    $items vector<int> = [2,3];
+    $more = deliver<vector<int>>(move($items));
+    if ($more[1] !== 3) {return 15;}
+    $lookup hash<int,string> = ["k"=>8];
+    $next = deliver<hash<int,string>>(move($lookup));
+    if ($next["k"] !== 8) {return 16;}
+    $box mixed = 3;
+    $new_box mixed = deliver<mixed>(move($box));
+    if ((int)$new_box !== 3) {return 17;}
+    $active = Payload::Count(7);
+    $absent = Payload::Vacant;
+    if (count_of(deliver<Payload>(move($active))) !== 7 || count_of(move($absent)) !== 0) {return 19;}
+    $wrapped Envelope<int> = {value: 23};
+    $received_box = deliver<Envelope<int>>(move($wrapped));
+    if ($received_box->value !== 23) { return 20; }
+    $self = "unchanged";
+    $self = move($self);
+    if ($self !== "unchanged") { return 21; }
+    return 0;
+}
+struct Message { public string $text; public int $index; }
+struct Holder { public Message $entry; }
+class Shelf { public Message $entry; }
+struct TracedValue {
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+function copy_into<T>(T &$slot, T $value):void where T: Copyable { $slot = $value; }
+function move_into<T>(T &$slot, T $value):void where T: Movable { $slot = move($value); }
+function alias_into(Message &$slot, Message &$value):void { $slot = $value; }
+function checked_message(int &$steps):Message {
+    ++$steps;
+    throw new Exception("incomplete");
+}
+function replacements():int {
+    $old Message;
+    $old->text = "old";
+    $new Message;
+    $new->text = "ready";
+    $new->index = 7;
+    $old = move($new);
+    $old = move($old);
+    alias_into($old, $old);
+    if ($old->text !== "ready" || $old->index !== 7) {return 31;}
+    $new = $old;
+    $new->text = "changed";
+    move_into<Message>($old, move($new));
+    if ($old->text !== "changed") {return 32;}
+    $steps = 0;
+    try { $old = checked_message($steps); return 33; }
+    catch (Exception $e) { if ($steps !== 1 || $old->text !== "changed") {return 34;} }
+    $a Holder;
+    $a->entry = move($old);
+    $b shared<Holder> = new Holder();
+    $first = $a->entry;
+    $b->entry = move($first);
+    $c unique<Holder> = new Holder();
+    $second = $b->entry;
+    $c->entry = move($second);
+    $shelf = new Shelf();
+    $third = $c->entry;
+    $shelf->entry = move($third);
+    if ($shelf->entry->text !== "changed") {return 35;}
+    $label value<Label> = new Label();
+    $other value<Label> = new Label();
+    $other->name = "replaced";
+    $label = move($other);
+    if ($label->name !== "replaced") {return 36;}
+    $x mixed = [1];
+    $y dynamic = [2];
+    $copy = $x;
+    $alias = $y;
+    $new_x = move($x);
+    $new_y = move($y);
+    $new_x[0] = 3;
+    $new_y[0] = 4;
+    if ((int)$copy[0] !== 1 || (int)$alias[0] !== 4) {return 37;}
+    $x = move($new_x);
+    $y = move($new_y);
+    if ((int)$x[0] !== 3 || (int)$y[0] !== 4) {return 38;}
+    $scalar = 3;
+    copy_into<int>($scalar, 7);
+    if ($scalar !== 7) {return 39;}
+    $owner unique<Row> = new Row();
+    $owner = move($owner);
+    if ($owner === null || $owner->n !== 19) {return 40;}
+    $left TracedValue;
+    $left->id = 1;
+    $right TracedValue;
+    $right->id = 2;
+    $left = $right;
+    echo "A";
+    return 0;
+}
+class FirstHold { public function __destruct() { echo "A"; } }
+class LastHold { public function __destruct() { echo "B"; } }
+struct Holds { public FirstHold $first; public LastHold $last; public weak<FirstHold> $observer; }
+struct NestedHolds { public Holds $inner; }
+function holds():?Holds {
+    $v Holds;
+    $v->first = new FirstHold();
+    $v->last = new LastHold();
+    $v->observer = weak($v->first);
+    return $v;
+}
+function nested_holds():?NestedHolds {
+    $v NestedHolds;
+    $v->inner->first = new FirstHold();
+    $v->inner->last = new LastHold();
+    return $v;
+}
+function failed_holds():?Holds { throw new Exception("acquire"); }
+function reset_holds():void {
+    $x = holds();
+    $x = null;
+    $x = null;
+    echo "1";
+    $a = holds();
+    $b = move($a);
+    $view Holds = $b;
+    $watch = $view->observer;
+    if (lock($watch) !== $view->first) { throw new Exception("observer"); }
+    $empty Holds;
+    $view = $empty;
+    unset($b);
+    if (lock($watch) !== null) { throw new Exception("still live"); }
+    echo "2";
+    $c = holds();
+    $c = holds();
+    echo "3";
+    unset($c);
+    echo "4";
+    $d = holds();
+    $e = $d;
+    unset($d);
+    echo "5";
+    unset($e);
+    echo "6";
+    $f = nested_holds();
+    $g = move($f);
+    unset($g);
+    echo "7";
+    $h = holds();
+    $h = $h;
+    try { $h = failed_holds(); } catch (Exception $ex) { echo "8"; }
+    unset($h);
+    echo "9";
+}
+function clean_words(int $i, bool $b):int {
+    $n int8 = 12;
+    clean($i);
+    clean($b);
+    clean($n);
+    if ($i !== 0 || $b || $n != 0) {return 41;}
+    $flags vector<bool> = [true];
+    $numbers vector<float> = [1.5];
+    $texts hash<string,string> = ["k" => "v"];
+    clean($flags);
+    clean($numbers);
+    clean($texts);
+    if (in_array(true,$flags) || in_array(1.5,$numbers) || in_array("v",$texts)) {return 43;}
+    $ints ?vector<int> = [2];
+    unset($ints);
+    $map ?hash<int,string> = ["k" => 1];
+    unset($map);
+    if (isset($ints) || isset($map)) {return 42;}
+    return 0;
+}
+struct LabelPart { public ?string $text; }
+struct Parcel { public ?LabelPart $part; }
+function make_parcel(bool $fail):result<Parcel> {
+    if ($fail) { return new Exception("absent"); }
+    $item LabelPart;
+    $item->text = "a persistent label that outlives the source";
+    $p Parcel;
+    $p->part = $item;
+    return $p;
+}
+function forward_parcel(bool $fail):result<Parcel> { return make_parcel($fail); }
+function parcel_alt(bool $fail):result_or_bool<?Parcel> {
+    if ($fail) {return true_sentinel;}
+    return null;
+}
+function parcel_label(Parcel $v):string {
+    $part LabelPart = $v->part;
+    return $part->text ?? "empty";
+}
+function unexpected_parcel():Parcel {throw new Exception("eager fallback");}
+function check_parcel():int {
+    $r = forward_parcel(false);
+    if (!(take($a) = $r)) { return 61; }
+    if (!(take($b) = $r)) { return 62; }
+    $x ?Parcel = $a;
+    $a->part = null;
+    $c Parcel = $x;
+    $x = $b;
+    unset($x);
+    $x = null;
+    if (isset($x)) {return 63;}
+    $x ??= $c;
+    $x ??= unexpected_parcel();
+    unset($x);
+    if (take($c) = forward_parcel(true)) {return 64;}
+    if (parcel_label($c) !== "a persistent label that outlives the source") {return 65;}
+    if (!(take($x) = parcel_alt(false))) {return 66;}
+    if (isset($x) || is_success(parcel_alt(true))) {return 67;}
+    return 0;
+}
+struct Guarded { public int $n; public function __destruct() {echo "G", $this->n;} }
+struct GuardPair {public Guarded $one; public Guarded $two;}
+function checked_envelope(bool $fail):result_or_false<GuardPair> {
+    if ($fail) {return false_sentinel;}
+    $e GuardPair;
+    $e->one->n=1;
+    $e->two->n=2;
+    return $e;
+}
+function check_envelope():void {
+    $missing ?GuardPair = null;
+    unset($missing);
+    $failure = checked_envelope(true);
+    if (take($never) = $failure) {throw new Exception("unexpected");}
+    echo "a";
+    $r = checked_envelope(false);
+    echo "b";
+    if (take($live) = $r) {
+        $optional ?GuardPair = $live;
+        echo "c";
+        unset($optional);
+        echo "d";
+    }
+    echo "e";
+}
+if (check_parcel() !== 0) {return 60;}
+check_envelope();
+reset_holds();
+$cleaned = clean_words(17, true);
+if ($cleaned !== 0) { return $cleaned; }
+$result = run_moves();
+if ($result !== 0) {return $result;}
+return replacements();

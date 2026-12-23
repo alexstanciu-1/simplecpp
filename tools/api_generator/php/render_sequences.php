@@ -192,8 +192,8 @@ function renderString(array $plan, array &$groups): array {
     $s = $plan['string'];
     $n = $s['name'];
     $count = $s['count_representation'];
-    $lh = template('core/lifecycle_declaration', ['n' => $n]);
-    $vars = compact('n', 'count', 'lh') + ['inline_capacity' => $s['inline_capacity']];
+    $lh = str_replace(' noexcept = default;', ' noexcept;', template('core/lifecycle_declaration', ['n' => $n]));
+    $vars = compact('n', 'count', 'lh') + $s['storage'];
     $read = $plan['string_index_read'] ?? null;
     $h = template('strings/string_declaration', $vars + ['view_forward' => $read ? ' class checked_byte_view;' : '']);
     $inputs = [];
@@ -217,7 +217,7 @@ function renderString(array $plan, array &$groups): array {
     $h .= template('strings/string_methods_declaration', $vars);
     $classic = array_column($plan['string_functions'] ?? [], 'implementation');
     $usesClassicStorage = array_intersect($classic, ['html_escape', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode', 'reverse_bytes', 'ascii_rot13', 'ascii_words', 'newline_breaks', 'add_slashes', 'strip_slashes', 'quoted_printable_encode', 'quoted_printable_decode', 'chunk_bytes', 'wrap_words', 'format_number', 'hex_encode', 'hex_decode', 'repeat', 'ascii_lower', 'ascii_upper', 'increment_alnum', 'decrement_alnum', 'replace_bytes', 'ascii_replace_bytes', 'translate_bytes', 'pad_bytes', 'join_bytes']);
-    $vars['classic_storage'] = ($usesClassicStorage || isset($plan['json'])) ? template('strings/string_own', ['n' => $n]) : '';
+    $vars['classic_storage'] = template('strings/string_own', $vars);
     if ($usesClassicStorage) $vars['classic_storage'] .= template('strings/string_classic_storage', ['n' => $n]);
     $d = template('strings/string_storage', $vars) . template('strings/string_methods_definition', $vars);
     if (isset($plan['json'])) {
@@ -237,8 +237,7 @@ function renderString(array $plan, array &$groups): array {
     if ($write) {
         $d .= "void $n::{$write['name']}({$write['key']} index, {$write['value']} value) {\n"
             . "    const auto offset = detail::sequence_index(index, detail::string_access::read(*this).size());\n"
-            . "    char* bytes = is_inline() ? rep_.small.bytes : rep_.large.ptr->bytes.data();\n"
-            . "    bytes[offset] = static_cast<char>(value);\n}\n";
+            . "    sdk_text_write(offset, value, slot_);\n}\n";
     }
     foreach($s['operations'] as $op) {
         $append = $op['implementation'] === 'string_append';
@@ -252,6 +251,17 @@ function renderString(array $plan, array &$groups): array {
     $typeDeclarations = $h . "}\n";
     if ($read) $typeDeclarations .= "#define SCPP_STRING_INDEX_READ_MEMBER {$read['name']}\n";
     if ($write) $typeDeclarations .= "#define SCPP_STRING_INDEX_WRITE_MEMBER {$write['name']}\n";
+    [$declarations, $definitions] = renderStringOperations($plan, $groups);
+    if ($plan['string_library']['provider'] === $s['provider']) $typeDeclarations .= $declarations;
+    else $groups[] = ['provider' => $plan['string_library']['provider'], 'declarations' => $declarations, 'system' => []];
+    return [$typeDeclarations, $d . $definitions];
+}
+
+/** Generate the scalar operations independently of the provider's string storage and lifecycle. */
+function renderStringOperations(array $plan, array &$groups): array {
+    $count = $plan['string']['count_representation'];
+    $classic = array_column($plan['string_functions'] ?? [], 'implementation');
+    $d = '';
     $h = "namespace scpp {\n";
     foreach ($plan['explicit_formatters'] ?? [] as $source => $formatter) {
         $argument = $formatter['policy'] === 'null_word' ? $source : "$source value";
@@ -460,9 +470,7 @@ function renderString(array $plan, array &$groups): array {
             $d .= "namespace str { $signature { $body } }\n";
         }
     }
-    if ($plan['string_library']['provider'] === $s['provider']) $typeDeclarations .= $h . "}\n";
-    else $groups[] = ['provider' => $plan['string_library']['provider'], 'declarations' => $h . "}\n", 'system' => []];
-    return [$typeDeclarations, $d];
+    return [$h . "}\n", $d];
 }
 
 function renderVectors(array $plan, string $access = 'vector_access'): array {
@@ -581,7 +589,7 @@ function renderVectors(array $plan, string $access = 'vector_access'): array {
     return [$h . "}\n", $d];
 }
 
-function renderCarriers(array $plan, array &$groups): array {
+function renderCarriers(array $plan, array &$groups, ?string $literalFailure = null): array {
     $h = '';
     $payloadHeaders = [];
     foreach ($plan['carriers'] as $carrier) {
@@ -596,7 +604,7 @@ function renderCarriers(array $plan, array &$groups): array {
     $d = '';
     foreach($plan['carriers'] as $c) {
         $n = $c['name'];
-        [$class, $implementation] = renderCarrier($plan, $c);
+        [$class, $implementation] = renderCarrier($plan, $c, $literalFailure);
         $d .= $implementation;
         $provider = typeExport($plan['submodules'], $n)['provider'];
         if ($provider === $plan['carrier_publication']['provider']) $h .= $class;
@@ -612,7 +620,7 @@ function renderCarriers(array $plan, array &$groups): array {
 }
 
 /** Render one concrete carrier; module-owned payloads can use the same transport in their own archive. */
-function renderCarrier(array $plan, array $c): array {
+function renderCarrier(array $plan, array $c, ?string $literalFailure = null): array {
     $d = '';
     $n = $c['name'];
     $p = $c['payload'];
@@ -632,8 +640,10 @@ function renderCarrier(array $plan, array $c): array {
     if($result) {
         $d .= "if (!storage_) return $p{}; ";
     }
-    $d .= "if (!storage_) throw std::runtime_error(\"carrier_no_value\"); return storage_->content.value(); }\n$n::operator $p() const { return value(); }\n";
-    $missingRead = $result ? "static const $p empty{}; return empty;" : 'throw std::runtime_error("carrier_no_value");';
+    $absent = $literalFailure === null ? 'throw std::runtime_error("carrier_no_value");'
+        : $literalFailure . '("carrier_no_value", sizeof("carrier_no_value") - 1, 0, nullptr);';
+    $d .= "if (!storage_) $absent return storage_->content.value(); }\n$n::operator $p() const { return value(); }\n";
+    $missingRead = $result ? "static const $p empty{}; return empty;" : $absent;
     $missingWrite = $result ? "storage_ = new storage{storage::content_type{" . $p . "{}}};" : $missingRead;
     $d .= "const $p& $n::checked_ref() const { if (!storage_) { $missingRead } return storage_->content.checked_ref(); }\n";
     $d .= "$p& $n::checked_ref() { if (!storage_) { $missingWrite } return storage_->content.checked_ref(); }\n";

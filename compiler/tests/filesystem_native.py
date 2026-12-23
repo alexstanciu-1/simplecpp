@@ -177,19 +177,19 @@ with tempfile.TemporaryDirectory(prefix='scpp-filesystem-native-') as directory:
             source += ('\nfunction file_length(string $path):result<int> {'
                        'return (($text,$error)=fs_get($path)) ? strlen($text) : $error; }'
                        '$len int=file_length("empty"); if ($len!==0) {return 10;}'
-                       '$len=file_length("bytes"); if ($len!==' + str(len(contents)) + ') {return 11;}'
+                       '$len=(int)file_length("bytes"); if ($len!==' + str(len(contents)) + ') {return 11;}'
                        '$failedLength=file_length("missing"); '
-                       'if ($failedLength!==false) {return 12;}')
+                       'if (is_success($failedLength)) {return 12;}')
         source += (
-            f'\nif (!isset({variable}empty) || isset({variable}missing) || isset({variable}invalid)) {{return 3;}}'
+            f'\nif (!is_success({variable}empty) || is_success({variable}missing) || is_success({variable}invalid)) {{return 3;}}'
             f'''
             {stage}
             {confirmed}
             {failed}
             {invalid}
             {empty_write}
-            if ({variable}confirmed !== {len(contents)} || isset({variable}failed) ||
-                isset({variable}badPath) || {variable}emptyWrite !== 0) {{return 4;}}
+            if ({variable}confirmed !== {len(contents)} || is_success({variable}failed) ||
+                is_success({variable}badPath) || {variable}emptyWrite !== 0) {{return 4;}}
             {local('route', 'int', '0')}
             switch ({variable}failed) {{
                 case 0: return 7;
@@ -214,8 +214,8 @@ with tempfile.TemporaryDirectory(prefix='scpp-filesystem-native-') as directory:
             {before}
             if (!{variable}caught || !{variable}cleaned || fs_remove("stage") ||
                 {variable}before !== "last good") {{return 5;}}
-            {variable}written = fs_put("stage", {variable}bytes);
-            if (!isset({variable}written) || !fs_rename("stage", "published")) {{return 6;}}
+            {local('retry', 'result<int>', f'fs_put("stage", {variable}bytes)')}
+            if (!is_success({variable}retry) || !fs_rename("stage", "published")) {{return 6;}}
             echo {variable}bytes; return 0;
             '''
         )

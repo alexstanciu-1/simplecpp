@@ -1,0 +1,10 @@
+function bconstant(int $x):int { return outer<int>(1); }
+function bidentity(int $x):int { return relay<int>($x); }
+function bborrow(int $x):int { return ignored<int>($x); }
+function bforward(int $x):int { return outer<int>($x); }
+function brepeat(int $x):int { return twice<int>($x); }
+function bdeep(int $x):int { return fourth<int>($x); }
+function bpair(int $x):int { return reverse_pair<int,int>($x, 17); }
+function bmixed(int $x):int { return reverse_pair<int,string>($x, "retained"); }
+function bstring(int $x):int { return (int)(outer<string>("retained") === "retained"); }
+return 0;

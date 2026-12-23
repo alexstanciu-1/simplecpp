@@ -10,7 +10,7 @@ require_once __DIR__ . '/../05_backend/native/selector_header.php';
 
 [, $model, $facts, $output] = $argv;
 $frontend = new Source_Frontend();
-$file = $frontend->parse(File_Loader::load($model, flavor::php));
+$file = $frontend->collect(File_Loader::load($model, flavor::php), availability: new type_availability(['runtime-json']));
 $files = ['model.phs' => $file];
 $symbols = Symbol_Publication::completed($files);
 $program = Program_Preparation::prepare('model.phs', $files, Native_Target::load($facts), $symbols);

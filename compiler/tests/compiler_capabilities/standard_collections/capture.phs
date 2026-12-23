@@ -1,0 +1,90 @@
+function items(vector<int> $v): Iterator<int> {
+    yield $v[0];
+    yield $v[1];
+    yield count($v);
+}
+function words(vector<string> $v): Iterator<string> {
+    yield $v[0];
+    yield $v[1];
+}
+function lookup(hash<string, string> $h): Iterator<string> {
+    yield $h["key"];
+    yield $h["other"];
+}
+function ignored(hash<int, string> $h): Iterator<int> {
+    yield 7;
+}
+$v vector<int> = [2,3];
+$cursor = items($v);
+$v[0] = 4;
+$sum = 0;
+foreach ($cursor as $x) { $sum += $x; }
+if ($sum !== 7) { return 1; }
+$w vector<string> = ["long string requiring heap allocation", "second long string requiring heap allocation"];
+$c = words($w);
+$w[0] = "changed";
+foreach ($c as $word) {
+    if ($word !== "long string requiring heap allocation") { return 2; }
+    break;
+}
+$h hash<string, string> = ["key"=>"another long string requiring heap allocation", "other"=>"end"];
+$m = lookup($h);
+$h["key"] = "changed";
+$text = "";
+foreach ($m as $part) { $text .= $part; }
+if ($text !== "another long string requiring heap allocationend") { return 3; }
+foreach (ignored(["a"=>1]) as $n) { if ($n !== 7) { return 4; } }
+if (cli_argc() === 2) {
+    try {
+        foreach (words(["single long string requiring heap allocation"]) as $first) {
+            if ($first !== "single long string requiring heap allocation") { return 5; }
+            echo "first";
+        }
+    } catch (Exception $error) { echo "wrong"; }
+    return 6;
+}
+$owned vector<int> = [4,5];
+$transferred = items(move($owned));
+$total = 0;
+foreach ($transferred as $i) { $total += $i; }
+if ($total !== 11) { return 7; }
+function stages(vector<int> $input): Iterator<int> {
+    $copy vector<int> = $input;
+    yield $copy[0];
+    $input = [5];
+    $input[0]++;
+    $copy[0] += 2;
+    yield $copy[0] + $input[0];
+}
+function locals(): Iterator<string> {
+    $words vector<string> = ["long string requiring heap allocation"];
+    $map hash<string,string> = ["key"=>"another long string requiring heap allocation"];
+    try {
+        yield $map["key"];
+        $map = ["key"=>$words[0]];
+        yield $map["key"];
+        yield $words[1];
+    } finally {
+        if (count($words) === 1) {
+            if ($map["key"] === $words[0]) { echo "k"; }
+            else { echo "o"; }
+        }
+    }
+}
+$numbers = 0;
+foreach (stages([3]) as $number) { $numbers += $number; }
+if ($numbers !== 14) { return 8; }
+foreach (locals() as $part) {
+    if ($part !== "another long string requiring heap allocation") { return 9; }
+    break;
+}
+if (cli_argc() === 3) {
+    $joined = "";
+    try {
+        foreach (locals() as $part) { $joined .= $part; }
+    } catch (Exception $failure) { echo "wrong"; }
+    finally { echo $joined; }
+    return 10;
+}
+echo "k";
+return 0;

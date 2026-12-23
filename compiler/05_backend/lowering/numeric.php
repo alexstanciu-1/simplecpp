@@ -43,22 +43,10 @@ trait Lowered_Numeric
 			$this->write_carrier_conversion($out, $target, $source, $conversion);
 			return $this->function->load($out);
 		}
-		if ($target === type_int64::instance() && in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true)
-			&& self::box_kind($source->type_def()) !== null) {
-			$out = $this->function->place();
-			$this->scoped(fn() => $this->write_boxed_integer($out, $source, $conversion));
-			return $this->function->load($out);
-		}
-		if ($target === type_float64::instance() && ($input = $source->type_def()) instanceof boxed_type_definition
+		if (($input = $source->type_def()) instanceof boxed_type_definition
 			&& in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment, value_conversion::unbox_explicit], true)) {
 			$out = $this->function->place();
-			$this->scoped(function () use ($source, $input, $target, $conversion, $out) {
-				$value = $this->box_operand($source);
-				$body = $target->lower_cpp_conversion($conversion, 'input', source_type: $input);
-				$recipe = new cpp_inline_adapter('unbox_float', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)],
-					$target, "return $body;", false);
-				$this->numeric_recipe($recipe, [new lowered_runtime_argument($value->type, $value)], $out, true);
-			});
+			$this->scoped(fn() => $this->unbox_word($out, $target, $input, $this->box_operand($source), $conversion));
 			return $this->function->load($out);
 		}
 		$input = $source->type_def();
@@ -85,8 +73,10 @@ trait Lowered_Numeric
 	{
 		if (in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
 			value_conversion::boolean_integer, value_conversion::numeric_floating], true)) return $this->promote_word($value, $conversion, $input);
-		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::integer_layout_kind($target) === 'u8') {
-			return $this->function->define(scalar_opcode::checked_byte, [$value]);
+		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::subword_integer($target)
+			&& $input->integer_fits_int64()) {
+			$signed = (int)$target->integer_is_signed();
+			return $this->function->define(scalar_opcode::checked_integer, [$value, $target->integer_value_bits() + $signed, $signed]);
 		}
 		if ($input->scalar_kind() === value_kind::floating) $value = new lowered_runtime_argument('float64_bits', $value);
 		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $input);
@@ -102,36 +92,30 @@ trait Lowered_Numeric
 		return Lowered_Declarations::narrow_integer($type);
 	}
 
-	/** Evaluate a field input with its prepared conversion. The caller owns the destination and store. */
-	private function scalar_field_operand(type_definition $target, ast_expression $source, int $conversion): int|string
-	{
-		return Lowered_Declarations::integer_layout_kind($target) === 'u8'
-			? $this->byte_operand($source, $conversion)
-			: $this->word_operand($target, $source, $conversion);
-	}
-
 	/**
 	 * Publish the selected native recipe after its scalar operands have been evaluated.
 	 * @param list<int|string|lowered_runtime_argument> $operands
 	 */
-	private function numeric_recipe(cpp_inline_adapter $recipe, array $operands, scalar_place $out, bool $float_result_bits = false): void
+	private function numeric_recipe(cpp_inline_adapter $recipe, array $operands, scalar_place $out, bool $float_result_bits = false,
+		?binary_operator $arithmetic = null): void
 	{
 		$arguments = [];
 		foreach ($operands as $value) $arguments[] = $value instanceof lowered_runtime_argument ? $value : new lowered_runtime_argument('int', $value);
 		$header = $recipe->headers[0] ?? $recipe->parameters[0]->type->cpp_headers()[0];
 		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $header, $arguments, $out,
-			adapter: new lowered_native_adapter($recipe), float_result_bits: $float_result_bits);
+			adapter: new lowered_native_adapter($recipe), float_result_bits: $float_result_bits, arithmetic: $arithmetic);
 	}
 
 	/** Compare the input bytes once against the published cases. A nullable lookup uses -1 for a miss internally. */
 	private function lookup_string_enum(enum_type_definition $type, ast_call_expression $site, bool $nullable): string
 	{
-		$clauses = [];
+		$clauses = $cases = [];
 		$headers = ['scpp/string.hpp' => true];
 		foreach ($type->declaration->cases as $case) {
 			$key = 'case:' . $type->name . '::' . $case->short_name;
 			$contract = $this->declarations->constants[$key];
 			$this->function->constants[$key] = $contract->value;
+			$cases[$case->short_name] = $contract;
 			$test = Cpp_String_Literals::equal_bytes('input', $contract->backing_bytes, $headers);
 			$clauses[] = "if ($test) return $contract->value;";
 		}
@@ -140,9 +124,11 @@ trait Lowered_Numeric
 		$recipe = new cpp_inline_adapter('string_enum_lookup', [new cpp_adapter_parameter(type_string::instance(), 'input', cpp_adapter_mode::const_reference)],
 			type_int64::instance(), implode(' ', $clauses), false, headers: array_keys($headers));
 		$out = $this->function->place();
-		$this->scoped(function () use ($recipe, $site, $out) {
+		$plan = new lowered_enum_cases($type->name, $nullable ? enum_case_use::try_lookup : enum_case_use::lookup, $cases);
+		$this->scoped(function () use ($recipe, $site, $out, $plan) {
 			$operand = $this->string_operand($site->runtime_operands()[0]);
-			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $operand)], $out);
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+				[new lowered_runtime_argument('string', $operand)], $out, adapter: new lowered_native_adapter($recipe), enum_cases: $plan);
 		});
 		return $this->function->load($out);
 	}
@@ -157,13 +143,16 @@ trait Lowered_Numeric
 		$this->function->constants += $lookup->embeds;
 		$out = $this->function->place();
 		$argument = new lowered_runtime_argument('int', $this->word_operand($word, $input, $site->conversion(0)));
-		$this->function->instructions[] = new lowered_runtime_call('checked_enum_value', 'stdexcept', [$argument], $out, adapter: $lookup->membership($word));
+		$this->function->instructions[] = new lowered_runtime_call('checked_enum_value', 'stdexcept', [$argument], $out, adapter: $lookup->membership($word),
+			enum_cases: new lowered_enum_cases($type->name, enum_case_use::membership, $lookup->cases));
 		return $this->function->load($out);
 	}
 
 	/** Transport binary64 by its exact bits until a native parameter consumes it. */
 	private function float_operand(ast_expression $source): int|string
 	{
+		if (($moved = self::moved_source($source)) !== null)
+			return $this->float_operand($moved);
 		if (!$source->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($source)) !== null) {
 			return $this->function->load($slot);
 		}
@@ -172,7 +161,7 @@ trait Lowered_Numeric
 			return $this->value($source);
 		}
 		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
-			&& (self::carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
+			&& ($this->carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
 		if ($source instanceof ast_ternary_expression) {
 			if ($source->when_true === null) return $this->short_word($source);
 			$result = $this->function->place();
@@ -189,7 +178,7 @@ trait Lowered_Numeric
 			$this->function->instructions[] = $this->runtime_call($fn, $source, $out);
 			return $this->function->load($out);
 		}
-		if ($source instanceof ast_call_expression && $source->type_def() === type_float64::instance() && $source->has_direct_signature()) return $this->call($source);
+		if ($source instanceof ast_call_expression && $source->type_def() === type_float64::instance()) return $this->read_call($source);
 		if ($source instanceof ast_index_expression && $source->receiver->member_borrow !== null) return $this->value($source);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof type_vector_float64) return $this->native_scalar_vector_read($source);
 		if ($source instanceof ast_field_expression && $source->type_def() === type_float64::instance()) return $this->read_record_field($source);
@@ -208,8 +197,8 @@ trait Lowered_Numeric
 				|| $source->conversion() === value_conversion::unbox_explicit)) {
 			return $this->word_operand($source->type_def(), $source->operand, $source->conversion());
 		}
-		if ($source instanceof ast_name_expression && ($binding = $source->local_binding()) !== null && isset($this->locals[spl_object_id($binding)])) {
-			$local = $this->locals[spl_object_id($binding)];
+		if ($source instanceof ast_name_expression && ($binding = $source->local_binding()) !== null) {
+			$local = $this->aliases[$source->name] ?? $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($source);
 			return $local instanceof scalar_place ? $this->function->load($local) : $local;
 		}
 		Scalar_Lowering::unsupported($source);
@@ -251,16 +240,23 @@ trait Lowered_Numeric
 		$write_back = $carrier === null ? $site->write_back() : $site->write_back() & ~value_conversion::WRAP;
 		[$left_type, $old] = $this->numeric_argument($execution, $target, $site->left_conversion(), $old);
 		[$right_type, $rhs] = $this->numeric_input($execution, $site->value, $site->conversion());
+		if ($write_back === value_conversion::identity
+			&& $execution->numeric_execution_strategy($site->operator) === numeric_execution::integer_word) {
+			$this->function->store($slot, $this->function->define(self::integer_word_opcode($site->operator), [$old, $rhs]));
+			if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
+			return;
+		}
 		$result = $execution->lower_prepared_compound($site, 'left', 'right');
 		if ($write_back !== value_conversion::identity) $result = $target->lower_scalar_conversion($write_back, $result, source_type: $execution);
 		$headers = [...$execution->binary_headers($site->operator), ...$target->scalar_conversion_headers($write_back)];
 		$recipe = new cpp_inline_adapter('scalar_compound', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
-		], $target, "return $result;", false, headers: $headers);
+		], $target, "return $result;", false, headers: $headers, variant: $site->operator->name . '/' . $write_back);
 		if ($floating || in_array($slot->type, lowered_layout::NARROW_WORDS, true)) {
 			$result_slot = $this->function->place();
-			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $floating);
+			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $floating,
+				$floating && $write_back === value_conversion::identity ? $site->operator : null);
 			$this->function->store($slot, $this->function->load($result_slot));
 		} else $this->numeric_recipe($recipe, [$old, $rhs], $slot);
 		if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
@@ -337,14 +333,17 @@ trait Lowered_Numeric
 		$execution = $site->execution_type();
 		[$left_type, $left] = $this->numeric_input($execution, $site->left, $site->left_conversion);
 		[$right_type, $right] = $this->numeric_input($execution, $site->right, $site->right_conversion);
+		if ($site->numeric_execution === numeric_execution::integer_order) {
+			return $this->function->define(scalar_opcode::sign, [$left, $right]);
+		}
 		$body = $execution->lower_prepared_binary($site, 'left', 'right');
 		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
-		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator));
+		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator), variant: $site->operator->name);
 		$out = $this->function->place();
 		$floating = $site->type_def()->scalar_kind() === value_kind::floating;
-		$this->numeric_recipe($recipe, [$left, $right], $out, $floating);
+		$this->numeric_recipe($recipe, [$left, $right], $out, $floating, $floating ? $site->operator : null);
 		return $this->function->load($out);
 	}
 
@@ -355,6 +354,7 @@ trait Lowered_Numeric
 			binary_operator::add => scalar_opcode::add,
 			binary_operator::subtract => scalar_opcode::subtract,
 			binary_operator::multiply => scalar_opcode::multiply,
+			binary_operator::bit_and => scalar_opcode::bit_and,
 			binary_operator::bit_or => scalar_opcode::bit_or,
 			binary_operator::bit_xor => scalar_opcode::bit_xor,
 		};

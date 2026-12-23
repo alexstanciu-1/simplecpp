@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 PHP = os.environ.get('PHP_EXECUTABLE', 'php')
 # PHP's lexer keeps source examples, interpolated strings and heredocs opaque to layout checks.
 LEXER = r'''
-$out = [];
 foreach (array_slice($argv, 1) as $file) {
     $raw = token_get_all(file_get_contents($file), TOKEN_PARSE);
     $items = [];
@@ -38,9 +37,9 @@ foreach (array_slice($argv, 1) as $file) {
         $line += substr_count($text, "\n");
         $gap = '';
     }
-    $out[$file] = $items;
+    echo json_encode([$file, $items], JSON_THROW_ON_ERROR), PHP_EOL;
+    unset($items, $raw);
 }
-echo json_encode($out, JSON_THROW_ON_ERROR);
 '''
 MODIFIERS = {'T_PUBLIC', 'T_PRIVATE', 'T_PROTECTED', 'T_STATIC', 'T_FINAL', 'T_ABSTRACT', 'T_READONLY', 'T_PRIVATE_SET', 'T_PROTECTED_SET'}
 COMMENTS = {'T_DOC_COMMENT', 'T_COMMENT'}
@@ -256,8 +255,15 @@ def audit(path: str, tokens: list[list]) -> list[str]:
 def main() -> int:
     """Audit all handwritten PHP compiler files, or explicit files supplied for focused checks."""
     files = sys.argv[1:] or sorted(str(p) for p in ROOT.rglob('*.php') if 'generated' not in p.parts)
-    result = subprocess.run([PHP, '-r', LEXER, '--', *files], check=True, capture_output=True, text=True)
-    errors = [error for path, tokens in json.loads(result.stdout).items() for error in audit(path, tokens)]
+    # Consume each unit as soon as PHP finishes tokenizing it. The complete compiler
+    # exceeds a 256 MiB PHP memory limit when the lexer retains every token array.
+    errors = []
+    with subprocess.Popen([PHP, '-r', LEXER, '--', *files], stdout=subprocess.PIPE, text=True) as lexer:
+        for record in lexer.stdout:
+            path, tokens = json.loads(record)
+            errors.extend(audit(path, tokens))
+        if lexer.wait():
+            return lexer.returncode
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1

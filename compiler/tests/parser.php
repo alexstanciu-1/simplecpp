@@ -13,7 +13,7 @@ function check(bool $condition, string $message): void
 	}
 }
 
-// A failed constructor must release only the links it installed, including duplicate list elements.
+/** A failed constructor must release only the links it installed, including duplicate list elements. */
 function rejected_attachment(Closure $attempt): void
 {
 	try {

@@ -1,0 +1,87 @@
+class Entry {
+    public string $label = "the only retained instance of an allocated label";
+    public function add(string $suffix): string {
+        echo "M";
+        return $this->label . $suffix;
+    }
+    public function __destruct() { echo "D"; }
+}
+class Store {
+    public vector<hash<Entry,string>> $items;
+    public function first(): Entry { return $this->items[0]["k"]; }
+}
+function selectKey(): string { echo "K"; return "k"; }
+function sever(Store $store): string { echo "S"; $store->items->clear(); return "!"; }
+$bag = new Store();
+$bag->items = [["k"=>new Entry()]];
+$observed = $bag->items[0][selectKey()]->add(sever($bag));
+if ($observed !== "the only retained instance of an allocated label!" || count($bag->items) !== 0) {return 1;}
+$bag->items = [["k"=>new Entry()]];
+$again = $bag->first()->add(sever($bag));
+if ($observed !== $again) {return 2;}
+
+function severAndThrow(Store $store): string {
+    $store->items->clear();
+    echo "T";
+    throw new Exception("stop before invocation");
+}
+$bag->items = [["k"=>new Entry()]];
+try {
+    $discarded = $bag->items[0][selectKey()]->add(severAndThrow($bag));
+    return 7;
+} catch (Exception $expected) {
+    echo "C";
+}
+
+struct Line {
+    public vector<hash<string,string>> $fields;
+    public function snapshot(): vector<hash<string,string>> {return $this->fields;}
+}
+class Bundle {
+    public hash<Line,string> $lines;
+    public function first(): Line {return $this->lines["line"];}
+}
+function change(Line &$value):void { $value->fields[0]["id"] .= " modified"; }
+function read(const Line &$value):string { return $value->fields[0]["id"]; }
+$line Line;
+$line->fields = [["id"=>"a long string that requires allocated storage"]];
+$pack = new Bundle();
+$pack->lines = ["line"=>$line];
+$before = $pack->first();
+function update(hash<Line,string> &$lines): int {
+    foreach ($lines as &$item) {
+        change($item);
+        if (read($item) !== "a long string that requires allocated storage modified") {return 3;}
+    }
+    return 0;
+}
+if (update($pack->lines) !== 0) {return 3;}
+$after = $pack->first()->snapshot();
+$pack->lines->clear();
+if ($before->fields[0]["id"] !== "a long string that requires allocated storage") {return 4;}
+if ($after[0]["id"] !== "a long string that requires allocated storage modified") {return 5;}
+
+class Data {
+    public hash<string,string> $words;
+    public function copy(): hash<string,string> {return $this->words;}
+}
+function alter(value<Data> &$data):void { $data->words["name"] = "replacement longer than inline storage"; }
+$original value<Data> = new Data();
+$original->words = ["name"=>"initial"];
+$rows vector<value<Data>> = [$original];
+foreach ($rows as &$row) { alter($row); }
+$copied = $rows[0]->copy();
+$rows->clear();
+if ($copied["name"] !== "replacement longer than inline storage" || $original->words["name"] !== "initial") {return 6;}
+data struct Slot<T> {
+    public T $value;
+    public function read(): T { return $this->value; }
+}
+$items vector<hash<Line,string>> = [["origin"=>$line]];
+$slot Slot<vector<hash<Line,string>>> = {value:$items};
+$items->clear();
+$line->fields->clear();
+$held = $slot->read()[0]["origin"]->snapshot();
+$slot->value->clear();
+if ($held[0]["id"] !== "a long string that requires allocated storage") {return 8;}
+echo "ok";

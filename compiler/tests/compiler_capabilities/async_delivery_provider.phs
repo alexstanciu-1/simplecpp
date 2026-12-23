@@ -46,3 +46,34 @@ async function finalize(bool $fail):Receipt {
         if ($fail) { throw new Exception("rollback"); }
     }
 }
+
+async function list_int(vector<int> $v): vector<int> {
+    await async_sleep_ms(1);
+    $v[0] += 2;
+    try { return $v; } finally { await async_sleep_ms(1); }
+}
+async function list_text(bool $fail): vector<string> {
+    await async_sleep_ms(1);
+    try { return ["return a long managed string from a suspended function"]; }
+    finally { await async_sleep_ms(1); if ($fail) { throw new Exception("rollback"); } }
+}
+async function int_table(hash<int, int> $h): hash<int, int> {
+    await async_sleep_ms(1);
+    try { return $h; } finally { await async_sleep_ms(1); }
+}
+async function table(): hash<int, string> {
+    await async_sleep_ms(1);
+    try { return ["hello"=>42]; } finally { await async_sleep_ms(1); }
+}
+async function text_table(): hash<string,string> {
+    await async_sleep_ms(1);
+    try { return ["k"=>"a long managed string for the table"]; } finally { await async_sleep_ms(1); }
+}
+async function names(): hash<string,int> {
+    await async_sleep_ms(1);
+    try { return [5=>"a value on an integer key"]; } finally { await async_sleep_ms(1); }
+}
+async function small_table(): hash<byte,int> {
+    await async_sleep_ms(1);
+    try { return [3=>8]; } finally { await async_sleep_ms(1); }
+}

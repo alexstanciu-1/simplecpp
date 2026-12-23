@@ -1,0 +1,93 @@
+enum Status:byte {case Zero=0; case Other=7;}
+class Probe { public int $id; public function __destruct(){echo "D";} }
+enum Reading {case Idle; case Count(int); case Note(string); case Pair(string,Probe); }
+function duplicate<T>(T $x):T {return $x;}
+function inspect(Reading $r):int {
+    return match ($r) {
+        Reading::Idle => -1,
+        Reading::Count($n) => $n,
+        Reading::Note($s) => $s === "long text that will not fit in inline string storage" ? 9 : 0,
+        Reading::Pair($s,$p) => $s === "hello" ? $p->id : 0,
+    };
+}
+function attach(buffer<Reading,2> &$b):void {
+    $p=new Probe();
+    $p->id=43;
+    $value=Reading::Pair("hello",$p);
+    $b->construct_next(duplicate($value));
+    $p->id=44;
+}
+$zero ?Status=Status::Zero;
+$none ?Status=null;
+$states buffer<?Status,2>;
+$states->grow_to(2);
+$states->construct_next(duplicate($zero));
+$states->construct_next(duplicate($none));
+$states->grow_to(8);
+$a=$states->read_initialized(0);
+$b=$states->read_initialized(1);
+if (!isset($a) || isset($b)) {return 1;}
+$status Status=$a;
+if ($status!==Status::Zero) {return 2;}
+$plain buffer<Status>;
+$plain->grow_to(1);
+$plain->construct_next(duplicate($status));
+$plain->grow_to(7);
+if ($plain->read_initialized(0)!==Status::Zero) {return 11;}
+
+$rows buffer<Reading,2>;
+$rows->grow_to(2);
+attach($rows);
+$rows->construct_next(Reading::Idle);
+$rows->grow_to(8);
+if (inspect($rows->read_initialized(0))!==44 || inspect($rows->read_initialized(1))!==-1) {return 3;}
+$rows->replace_initialized(1,Reading::Note("long text that will not fit in inline string storage"));
+$rows->copy_from(2,$rows,0,2);
+$rows->replace_initialized(0,Reading::Count(7));
+if (inspect($rows->read_initialized(0))!==7 || inspect($rows->read_initialized(2))!==44) {return 4;}
+// Removing the last range reference must leave the local's strong reference alive.
+$retained=$rows->read_initialized(2);
+$rows->erase(2);
+echo "[";
+$retained=Reading::Idle;
+echo "]";
+$rows->erase(0);
+if (inspect($rows->read_initialized(0))!==9 || inspect($rows->read_initialized(1))!==9) {return 5;}
+$rows->replace_initialized(1,Reading::Idle);
+$rows->reset();
+
+enum Measure {case Empty; case Sample(int,bool,float); case Other(float);}
+
+function measure(Measure $r):int {
+    return match ($r) {
+        Measure::Empty => -1,
+        Measure::Sample($n,$ok,$f) => $ok && $f===3.5 ? $n : 0,
+        Measure::Other($f) => $f===2.5 ? 2 : 0,
+    };
+}
+$measurements buffer<Measure,2>;
+$measurements->construct_next(duplicate(Measure::Sample(11,true,3.5)));
+$measurements->construct_next(Measure::Empty);
+$measurements->grow_to(8);
+if (measure($measurements->read_initialized(0))!==11 || measure($measurements->read_initialized(1))!==-1) {return 6;}
+$measurements->replace_initialized(1,Measure::Other(2.5));
+if (measure($measurements->read_initialized(1))!==2) {return 7;}
+
+// Installed authored collections forward the same nominal and range descriptors.
+$list vector<?Status> = [];
+$list[]=$zero;
+$list[]=$none;
+$list[]=$list[0];
+$list[0]=$none;
+$kept=$list[2];
+if (isset($list[0]) || !isset($kept)) {return 8;}
+$selected Status=$kept;
+if ($selected!==Status::Zero) {return 9;}
+$map hash<Reading,int> = [];
+$map[1]=Reading::Idle;
+$map[2]=Reading::Count(71);
+$map[1]=$map[2];
+$map[2]=Reading::Idle;
+if (!$map->remove(2) || inspect($map[1])!==71) {return 10;}
+echo "enums";
+return 0;

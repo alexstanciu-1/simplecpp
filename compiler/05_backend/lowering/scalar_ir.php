@@ -71,12 +71,18 @@ enum scalar_opcode: string
 	case owner_same = 'same.owner';
 	case echo_int = 'echo.i64';
 	case echo_php_bool = 'echo.php_bool';
+	case byte_push = 'push.byte.string';
+	case byte_append = 'append.range.string';
+	case view_find = 'find.bytes.view';
+	case view_matches = 'matches.bytes.view';
+	case view_slice = 'slice.bytes.view';
 	case byte_view = 'borrow.bytes.string';
 	case view_size = 'size.bytes.view';
 	case view_at = 'at.bytes.view';
 	case string_at = 'at.byte.string';
 	case string_set = 'set.byte.string';
-	case checked_byte = 'checked.byte';
+	/** Normalized word, physical bit width and signedness. */
+	case checked_integer = 'checked.integer';
 	case string_size = 'size.string';
 	case string_compare = 'compare.string';
 	case bytes_zero = 'zero.bytes';
@@ -117,6 +123,7 @@ enum scalar_opcode: string
 	/** Consume a private source and release the replaced value before the next operation. */
 	case collection_move_replace = 'move.replace.collection';
 	case sequence_size = 'size.sequence';
+	case sequence_has = 'has.sequence';
 	case sequence_capacity = 'capacity.sequence';
 	case sequence_remove = 'remove.sequence';
 	case vector_size = 'size.vector.i64';
@@ -128,9 +135,13 @@ enum scalar_opcode: string
 	case pack_size = 'count.pack.i64';
 	case pack_at = 'at.pack.i64';
 	case pack_set = 'set.pack.i64';
+	case wrapping_add = 'add.wrap.i64';
+	case wrapping_subtract = 'sub.wrap.i64';
+	case wrapping_multiply = 'mul.wrap.i64';
 	case add = 'add.i64';
 	case subtract = 'sub.i64';
 	case multiply = 'mul.i64';
+	case bit_and = 'and.i64';
 	case bit_or = 'or.i64';
 	case bit_xor = 'xor.i64';
 	case call = 'call.i64';
@@ -160,8 +171,9 @@ enum scalar_opcode: string
 	public function may_throw(): bool
 	{
 		return match ($this) {
-			self::file_try, self::segment_string_key, self::segment_key, self::segment_value, self::each_bound, self::worker_limit, self::segment_read, self::segment_write, self::error_file, self::exit_check, self::pending_rethrow, self::error_assign, self::error_lock, self::error_make, self::error_throw, self::error_message, self::result_success, self::result_failure, self::result_copy_payload, self::optional_collection_payload, self::result_payload, self::box_append, self::box_size, self::box_has_index, self::box_lookup, self::box_lookup_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::coalesce_checked, self::union_require, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_begin_live, self::hash_next_live, self::hash_lock, self::hash_prune, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_probe, self::hash_append, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_read_string, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::view_at, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
-			self::file_enter, self::file_finish, self::integer_to_float, self::is_zero, self::sign, self::segment_next, self::segment_size, self::error_line, self::error_present, self::pending_matches, self::error_same, self::error_owner_same, self::error_observe, self::error_init, self::result_present, self::result_error, self::box_floating, self::box_assign, self::collection_move_replace, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_has, self::hash_has_value, self::hash_size, self::hash_init, self::hash_limit, self::bytes_contains, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::sequence_capacity, self::sequence_remove, self::vector_size, self::vector_next, self::owner_present, self::owner_same, self::byte_view, self::view_size, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::bit_or, self::bit_xor, self::multiply => false,
+			self::file_try, self::segment_string_key, self::segment_key, self::segment_value, self::each_bound, self::worker_limit, self::segment_read, self::segment_write, self::error_file, self::exit_check, self::pending_rethrow, self::error_assign, self::error_lock, self::error_make, self::error_throw, self::error_message, self::result_success, self::result_failure, self::result_copy_payload, self::optional_collection_payload, self::result_payload, self::box_append, self::box_size, self::box_has_index, self::box_lookup, self::box_lookup_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::coalesce_checked, self::union_require, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_begin_live, self::hash_next_live, self::hash_lock, self::hash_prune, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_probe, self::hash_append, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_read_string, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::byte_push, self::byte_append, self::view_find, self::view_matches, self::view_slice, self::view_at, self::string_at, self::string_set, self::checked_integer, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
+			self::wrapping_add, self::wrapping_subtract, self::wrapping_multiply,
+			self::file_enter, self::file_finish, self::integer_to_float, self::is_zero, self::sign, self::segment_next, self::segment_size, self::error_line, self::error_present, self::pending_matches, self::error_same, self::error_owner_same, self::error_observe, self::error_init, self::result_present, self::result_error, self::box_floating, self::box_assign, self::collection_move_replace, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_has, self::hash_has_value, self::hash_size, self::hash_init, self::hash_limit, self::bytes_contains, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::sequence_has, self::sequence_capacity, self::sequence_remove, self::vector_size, self::vector_next, self::owner_present, self::owner_same, self::byte_view, self::view_size, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::bit_and, self::bit_or, self::bit_xor, self::multiply => false,
 		};
 	}
 }
@@ -203,14 +215,40 @@ final class lowered_union_selection
 }
 
 /** Local or borrowed i64 storage. Only loads produce values that can be used as arithmetic operands. */
-final readonly class scalar_place
+final class scalar_place
 {
-	public string $name;
+	/** PROPERTIES */
+	public private(set) string $name;
+	public private(set) ?string $buffer = null;
+	private ?buffer_policy $policy = null;
+	public bool $wide_header {
+		get => $this->policy?->wide ?? false;
+	}
+	public int $inline_slots {
+		get => $this->policy?->slots ?? 0;
+	}
 
-	public function __construct(string $name, public string $type = 'i64', public bool $global = false, public ?self $aggregate = null,
-		public ?lowered_union_selection $union_selection = null)
+	/** CONSTRUCTOR */
+	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
+		public private(set) ?lowered_union_selection $union_selection = null)
 	{
 		$this->name = $name;
+	}
+
+	/** METHODS */
+	public function bind_policy(bool $wide, int $slots): void
+	{
+		if (!$this->policy) $this->policy = new buffer_policy($wide, $slots);
+		elseif ($this->policy->wide !== $wide || $this->policy->slots !== $slots)
+			throw new \LogicException('Conflicting buffer storage policies');
+	}
+
+	/** The layout belongs to this typed place, never to its object bytes. */
+	public function bind_buffer(string $slot): void
+	{
+		if ($this->buffer !== null && $slot !== $this->buffer) throw new \LogicException('Conflicting buffer layout');
+		$this->buffer = $slot;
+		$this->bind_policy(compact_buffer::wide($slot), compact_buffer::extent($slot));
 	}
 }
 
@@ -304,13 +342,30 @@ final class scalar_signature
 	public private(set) bool $static_method;
 	/** Published native storage for a result written using ordinary native value operations. */
 	public private(set) ?type_definition $native_result_storage;
+	public private(set) ?shared_generic_plan $shared = null;
+	/** Physical call after ordinary argument and receiver evaluation. */
+	public private(set) ?scalar_signature $projected = null;
+	/** Fresh result storage is inactive until this call returns normally. */
+	public private(set) ?scalar_place $fresh_result = null;
+	/** @var list<?string> Null selects the retained append policy for a physical snapshot. */
+	public private(set) array $descriptors = [];
+	/** @var array<int,string> Physical callback adapters by input position. */
+	public private(set) array $adapters = [];
+	/** A symbolic caller passes its own private parameters in the callee's projection order. */
+	public private(set) bool $forwarded = false;
+	public private(set) string $result_slot = 'i64';
+	/** A transparent managed record borrows its sole member's physical provider. */
+	public private(set) bool $managed_output = false;
+	public private(set) ?string $element_member = null;
+	/** @var array<int,string> Field projection for each managed input, independent of the result. */
+	public private(set) array $input_members = [];
 
 	/** CONSTRUCTOR */
 	/**
 	 * @param list<string> $inputs @param array<int,string> $parameter_types @param array<int,int|string|null> $defaults @param array<int,string> $owner_payloads @param array<int,scalar_signature> $callbacks @param string[] $native_headers
-	 * @param array<int,string> $default_symbols
+	 * @param array<int,string> $default_symbols @param array<int|string,string> $buffers
 	 */
-	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null, bool $task_slot = false)
+	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null, bool $task_slot = false, public private(set) array $buffers = [], public private(set) bool $c_linkage = false)
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
@@ -337,27 +392,186 @@ final class scalar_signature
 	}
 
 	/** METHODS */
+	public function construct_into(scalar_place $place): void
+	{
+		if (!$this->shared || $this->fresh_result || $place->type !== $this->output || $place->aggregate || $place->global)
+			throw new \LogicException('Invalid fresh result binding');
+		if (isset($this->buffers['result'])) $place->bind_buffer($this->buffers['result']);
+		$this->fresh_result = $place;
+	}
+
+	/** The caller already owns and guards every managed member of the destination. */
+	public function project_fields(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $fn): void
+	{
+		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
+		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
+			$this->void || $template->return_type_def() instanceof record_type_definition, output: $this->output, buffers: $this->buffers);
+		$physical->shared = $plan;
+		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
+		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
+		foreach ($plan->projections() as [$i, $kind]) {
+			$type = record_projection::provider_type($fn, $i, $kind);
+			if ($values && $kind === generic_projection::buffer && $type === $values->type_def()->element_type) {
+				$physical->descriptors[] = 'buffer_forward_' . compact_buffer::slot($type);
+			} else $physical->bind_projection($kind, $type, $i === $plan->result);
+		}
+		foreach ($template->parameters as $i => $parameter) {
+			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
+			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $fn->parameters[$i]->type_def();
+			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && !Element_Provider::composed_record($type))
+				$physical->input_members[$i] = current($type->declaration->fields)->short_name;
+		}
+		$this->projected = $physical;
+	}
+
+	/** Ordered arguments may use different positions in the outer declaration. @param list<string> $providers */
+	public function forward_providers(shared_generic_plan $plan, array $providers): void
+	{
+		$this->shared = $plan;
+		$this->forwarded = true;
+		$this->descriptors = $providers;
+	}
+
+	public function forward_element(shared_generic_plan $plan): void
+	{
+		$this->forward_providers($plan, array_keys($plan->projections()));
+	}
+
+	/** Bind the private calling convention after semantic substitution. */
+	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
+	{
+		$this->shared = $plan;
+		foreach ($plan->projections() as [$i, $projection]) {
+			$type = $projection === generic_projection::table || $projection === generic_projection::entry ? $binding->parameter_type(0) : $binding->descriptor_type($plan, $i);
+			$this->bind_projection($projection, $type, $i === ($plan->collection === 'hash' ? 0 : $plan->result));
+		}
+		foreach ($plan->inputs as $index => $slot) {
+			$input = $binding->parameter_type($index);
+			if (!$plan->storage_only && $input instanceof record_type_definition && Lowered_Declarations::managed_record($input) && !Element_Provider::composed_record($input))
+				$this->input_members[$index] = current($input->declaration->fields)->short_name;
+		}
+		foreach ($plan->callbacks as $index => $borrow) {
+			$input = $binding->parameter_type($index)->inputs[0];
+			$transport = $borrow || Lowered_Declarations::shared_slot($input) ? 'address'
+				: (Scalar_Function_Lowering::vector_word($input) ?? 'i64');
+			$this->adapters[$index] = $transport . ($binding->parameter_type($index)->result === type_bool::instance() ? '_flag' : '');
+		}
+		if ($plan->callbacks || $plan->vector_output) $this->result_slot = $binding->return_type_def() === type_bool::instance() ? 'u8' : 'i64';
+		if ($plan->fixed_result) $this->result_slot = 'i64';
+	}
+
+	/** A normalized local and a compact field can both be bound to the same writable parameter.
+	 * Keep the published signature immutable across independent calls. @param list<scalar_place|string> $arguments */
+	public function for_destinations(array $arguments): self
+	{
+		$bound = $this;
+		$position = count($this->descriptors) - count($this->shared->destinations);
+		foreach ($this->shared->destinations as $index => $_) {
+			$place = $arguments[$index];
+			if ($place instanceof scalar_place && $place->type === 'i64'
+				&& in_array(substr($this->descriptors[$position], strlen('element_')), lowered_layout::NARROW_WORDS, true)) {
+				if ($bound === $this) $bound = clone $this;
+				$bound->descriptors[$position] = 'element_i64';
+			}
+			++$position;
+		}
+		return $bound;
+	}
+
+	/** Free calls and record projections share one physical provider selection. */
+	private function bind_projection(generic_projection $projection, type_definition $type, bool $result): void
+	{
+		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()
+			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery, generic_projection::stride], true)) {
+			$kind = 'compact_' . compact_buffer::owner($type);
+			$this->descriptors[] = $projection === generic_projection::storage ? $kind : 'element_' . $kind;
+			return;
+		}
+		$this->descriptors[] = match ($projection) {
+			generic_projection::hashing => 'key_hash_' . generic_call_binding::equality_provider($type),
+			generic_projection::equality => 'equal_' . ($type instanceof nullable_type_definition
+				? carrier_storage::direct_name($type) : generic_call_binding::equality_provider($type)),
+			generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
+			generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
+			generic_projection::entry => 'element_' . ($type->normalized_word_table() ? 'i64' : $this->element_storage($type->value_type, false)),
+			generic_projection::transfer => ($type instanceof private_value_transfer_type && Lowered_Declarations::owned_text_storage($type))
+				|| Element_Provider::composed_record($type)
+				? 'buffer_' . compact_buffer::slot($type) : null,
+			generic_projection::buffer => 'buffer_' . compact_buffer::slot($type),
+			generic_projection::stride => 'element_' . $this->element_storage($type, false),
+			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
+				&& record_type_definition::struct_field_type($type) !== $type ? 'element_required'
+					: 'element_' . $this->element_storage($type instanceof enum_type_definition ? $type->storage() : $type, $result && !$this->shared->fixed_result),
+			generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared'
+				: generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
+		};
+	}
+
+	/** Aggregate slots retain their physical type through the result reload. */
+	private function element_storage(type_definition $type, bool $result): string
+	{
+		if ($slot = Element_Provider::managed_slot($type)) return $slot;
+		if ($type instanceof native_field_value) return Scalar_Function_Lowering::native_value_name($type);
+		if ($type instanceof nullable_record_type_definition) {
+			if ($result) $this->managed_output = true;
+			return Lowered_Declarations::optional_record_name($type);
+		}
+		if ($type->integer_value_bits() === 64) return 'i64';
+		if ($type === type_string::instance()) return 'string';
+		if ($layout = generic_collection_layout::of($type)) return $layout->value;
+		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return $kind;
+		if ($owner = Lowered_Declarations::sequence_handle($type)) return $owner->value;
+		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
+			if ($this->shared->storage_only || Element_Provider::composed_record($type)) {
+				$kind = 'r_' . Lowered_Declarations::symbol($type->declaration->name());
+				if ($result) {
+					$this->managed_output = true;
+					$this->output = $kind;
+				}
+				return $kind;
+			}
+			if ($result) {
+				$this->element_member = current($type->declaration->fields)->short_name;
+				$this->output = 'string';
+			}
+			return 'string';
+		}
+		$kind = match (true) {
+			$type instanceof record_type_definition => 'r_' . Lowered_Declarations::symbol($type->name),
+			$type instanceof nullable_type_definition => carrier_storage::direct_name($type),
+			default => Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type),
+		};
+		if ($result) $this->result_slot = $kind;
+		return $kind;
+	}
+
 	public function owner_result(): bool
 	{
 		return $this->owner_result_payload !== null && $this->return_origin === null;
 	}
 
+	/** Synchronous authored producers construct into a private fresh output. */
+	public function constructs_native_result(): bool
+	{
+		return !$this->async && $this->native_result_storage instanceof native_module_value && field_lifetime::guarded($this->output);
+	}
+
 	public function indirect_result(): bool
 	{
-		if ($this->return_origin === null && $this->output === 'result_vector_string') return true;
-		return $this->native_task_carrier || $this->record_table !== null || $this->record_result || $this->return_origin === null && (isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output]) || lowered_hash_storage::tryFrom($this->output) !== null || lowered_weak_hash::tryFrom($this->output) !== null || in_array($this->output, ['optional_sequence', 'optional_owner_hash', 'text_builder', 'string_parts_builder', 'sequence', 'hash_owner', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_record', 'hash_record_string', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'vector', 'vector_string', 'string', 'nullable_string', 'mixed', 'dynamic', 'exception', 'result_int64', 'result_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed'], true));
+		if ($this->native_result_storage !== null || $this->boxed_result()) return true;
+		return $this->native_task_carrier || $this->record_table !== null || $this->record_result || $this->return_origin === null && (isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output]) || lowered_hash_storage::tryFrom($this->output) !== null || lowered_weak_hash::tryFrom($this->output) !== null || in_array($this->output, ['optional_sequence', 'optional_owner_hash', 'text_builder', 'string_parts_builder', 'sequence', 'hash_owner', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_record', 'hash_record_string', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'vector', 'vector_string', 'string', 'nullable_string', 'exception', 'result_int64', 'result_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed'], true));
 	}
 
 	/** These task results own a native payload until delivery or frame destruction. */
 	public function owned_task_result(): bool
 	{
 		return $this->async && !$this->task_slot && ($this->record_table !== null
-			|| in_array($this->output, ['sequence', 'vector', 'hash_int64', 'mixed', 'dynamic'], true));
+			|| in_array($this->output, ['sequence', 'vector', 'hash_int64'], true) || isset(type_registry::BOXED_STORAGE[$this->output]));
 	}
 
 	public function boxed_result(): bool
 	{
-		return $this->return_origin === null && in_array($this->output, ['mixed', 'dynamic'], true);
+		return $this->return_origin === null && isset(type_registry::BOXED_STORAGE[$this->output]);
 	}
 
 	public function string_result(): bool
@@ -393,12 +607,18 @@ final class scalar_function
 {
 	/** PROPERTIES */
 	public readonly scalar_signature $signature;
+	/** @var list<scalar_signature> Shared calls consume private descriptors instead of typed imports. */
+	public private(set) array $shared_calls = [];
 	private int $next_value = 0;
 	/** @var list<scalar_function> Nested callable definitions owned by this body. */
 	public array $closures = [];
 	/** @var list<scalar_place> */
 	public array $places = [];
-	/** @var list<scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
+	/** @var array<string,string> Forwarding storage with size and alignment supplied by the caller. */
+	public array $forwarded_storage = [];
+	/** @var array<string,string> Inactive projected outputs sized and aligned by their applied record layout. */
+	public private(set) array $projected_storage = [];
+	/** @var list<lowered_element|lowered_slot_input|lowered_buffer_range|append_window|collection_leaf|integer_quotient|element_comparison|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
 	public array $instructions = [];
 	/** @var array<string,scalar_signature> Direct call dependencies. */
 	public array $signatures = [];
@@ -438,11 +658,12 @@ final class scalar_function
 	/** @param list<int|string|scalar_place> $arguments */
 	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
 	{
-		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::file_enter, scalar_opcode::file_finish, scalar_opcode::segment_string_key, scalar_opcode::vector_read_string, scalar_opcode::result_copy_payload, scalar_opcode::segment_write, scalar_opcode::error_file, scalar_opcode::pending_rethrow, scalar_opcode::error_init, scalar_opcode::union_require, scalar_opcode::error_assign, scalar_opcode::error_observe, scalar_opcode::error_lock, scalar_opcode::error_make, scalar_opcode::error_throw, scalar_opcode::error_message, scalar_opcode::result_success, scalar_opcode::result_failure, scalar_opcode::result_error, scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_lookup, scalar_opcode::box_lookup_index, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::collection_move_replace, scalar_opcode::hash_begin_live, scalar_opcode::hash_lock, scalar_opcode::hash_read, scalar_opcode::hash_append, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
+		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::byte_push, scalar_opcode::byte_append, scalar_opcode::file_enter, scalar_opcode::file_finish, scalar_opcode::segment_string_key, scalar_opcode::vector_read_string, scalar_opcode::result_copy_payload, scalar_opcode::segment_write, scalar_opcode::error_file, scalar_opcode::pending_rethrow, scalar_opcode::error_init, scalar_opcode::union_require, scalar_opcode::error_assign, scalar_opcode::error_observe, scalar_opcode::error_lock, scalar_opcode::error_make, scalar_opcode::error_throw, scalar_opcode::error_message, scalar_opcode::result_success, scalar_opcode::result_failure, scalar_opcode::result_error, scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_lookup, scalar_opcode::box_lookup_index, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::collection_move_replace, scalar_opcode::hash_begin_live, scalar_opcode::hash_lock, scalar_opcode::hash_read, scalar_opcode::hash_append, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
 		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
 			in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true) && in_array($arguments[0]->type, ['hash_record', 'hash_record_string'], true) ? ($this->destructors[$arguments[2]->type] ?? null) : null);
-		if ($callee !== null && $indirect === null) $this->signatures[$callee->name] = $callee;
+		if ($callee?->shared !== null) $this->shared_calls[] = $callee;
+		elseif ($callee !== null && $indirect === null) $this->signatures[$callee->name] = $callee;
 		return $result;
 	}
 
@@ -490,6 +711,7 @@ final class scalar_function
 		}
 		$result = new scalar_place('v' . $this->next_value++, $layout->fields[$field], aggregate: $base->aggregate ?? $base,
 			union_selection: $selection);
+		if ($slot = $layout->buffer_slot($field)) $result->bind_buffer($slot);
 		$this->instructions[] = new lowered_projection($base, $layout, $index, $field, $result, $activate);
 		return $result;
 	}
@@ -515,9 +737,24 @@ final class scalar_function
 		return $this->places[] = new scalar_place('s' . count($this->places), $type);
 	}
 
+	/** A projected callee acquires into inactive storage before committing to an initialized field. */
+	public function projected_output(scalar_place $slot, string $provider): lowered_field_commit
+	{
+		$fresh = $this->place('element');
+		if (str_starts_with($provider, 'element_compact_')) $fresh->bind_buffer(substr($provider, 16));
+		elseif (isset($this->layouts[$slot->type]) && $provider === 'element_' . $slot->type)
+			$this->projected_storage[$fresh->name] = $slot->type;
+		return new lowered_field_commit($slot, $fresh, $provider);
+	}
+
+	public function fresh_word(): string
+	{
+		return 'v' . $this->next_value++;
+	}
+
 	public function load(scalar_place $place): string
 	{
-		$result = 'v' . $this->next_value++;
+		$result = $this->fresh_word();
 		$this->instructions[] = new scalar_load($result, $place);
 		return $result;
 	}
@@ -627,8 +864,9 @@ final class scalar_function
 				$text .= "  live $step->name drop " . $step->type_name() . " at scope exit$condition\n";
 				continue;
 			}
-			if ($step instanceof lowered_optional_record_reset) {
-				$text .= "  reset.optional {$step->cleanup->name} if {$step->cleanup->present->name}\n";
+			if ($step instanceof lowered_record_reset) {
+				$text .= $step->cleanup->present === null ? "  reset.member {$step->cleanup->name}\n"
+					: "  reset.optional {$step->cleanup->name} if {$step->cleanup->present->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_nullable_string_write) {
@@ -641,7 +879,7 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {
-				$text .= '  ' . ($step->result === null ? '' : $step->result->name . ' = ') . 'call.runtime.' . ($step->result?->type ?? 'void') . " $step->operation " . implode(', ', array_map(fn($arg) => $arg->kind . ' ' . ($arg->value instanceof scalar_place ? $arg->value->name : $arg->value), $step->arguments)) . "\n";
+				$text .= '  ' . ($step->result === null ? '' : $step->result->name . ' = ') . 'call.runtime.' . ($step->result?->type ?? 'void') . " $step->operation " . implode(', ', array_map(fn($arg) => $arg->kind . ' ' . ($arg->kind === 'static_bytes' ? bin2hex($arg->value) : ($arg->value instanceof scalar_place ? $arg->value->name : $arg->value)), $step->arguments)) . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_string_init) {
@@ -653,10 +891,10 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_json_record_decode) {
-				$text .= "  decode.json {$step->record} {$step->text->name} -> {$step->payload->name}\n";
+				$text .= "  decode.json {$step->record} {$step->input->name} -> {$step->payload->name}\n";
 				continue;
 			}
-			if ($step instanceof lowered_box_export) {
+			if ($step instanceof lowered_structural_export) {
 				$text .= "  {$step->destination->name} = export.{$step->destination->type}<{$step->shape->storage}> {$step->source->name}\n";
 				continue;
 			}
@@ -750,6 +988,10 @@ final class scalar_function
 				$text .= "  $step->role {\n" . preg_replace('/^(.+)/m', '  $1', $this->dump_steps($step->steps)) . "  }\n";
 				continue;
 			}
+			if ($step instanceof append_window) {
+				$text .= '  append.' . ($step->publish ? 'publish' : 'begin') . " {$step->owner->name} {$step->index->name}\n";
+				continue;
+			}
 			if ($step instanceof structured_for) {
 				$initial = $step->initial instanceof scalar_place ? $step->initial->name : $step->initial;
 				$limit = $step->limit instanceof scalar_place ? $step->limit->name : $step->limit;
@@ -797,12 +1039,20 @@ final class scalar_function
 				$text .= $this->dump_exit($step->kind, $step->value);
 				continue;
 			}
+			if ($step instanceof lowered_field_lifetime) {
+				$text .= "  field.{$step->operation->name} {$step->slot->name}\n";
+				continue;
+			}
 			if ($step instanceof lowered_record_begin || $step instanceof lowered_member_init) {
 				$text .= "  init.{$step->slot->type} {$step->slot->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_projection) {
 				$text .= "  {$step->result->name} = field {$step->base->name}.{$step->field}\n";
+				continue;
+			}
+			if ($step instanceof lowered_field_commit) {
+				$text .= "  field.commit.$step->provider {$step->target->name}, {$step->source->name}\n";
 				continue;
 			}
 			if ($step instanceof scalar_store) {

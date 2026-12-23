@@ -12,7 +12,6 @@ extern "C" void scpp_hash_int64_set(scpp::hash_int64_int64* table, int64_t key, 
 extern "C" void scpp_hash_int64_append(scpp::hash_int64_int64* table, int64_t value) { table->append(value); }
 extern "C" void scpp_hash_string_int64_append(scpp::hash_string_int64* table, const scpp::string* value) { table->append(*value); }
 extern "C" int64_t scpp_hash_int64_at(const scpp::hash_int64_int64* table, int64_t key) { return table->at(key); }
-extern "C" int64_t scpp_hash_int64_iteration_limit(const scpp::hash_int64_int64* table) { return table->iteration_limit(); }
 extern "C" int64_t scpp_hash_int64_iteration_next(const scpp::hash_int64_int64* table, int64_t* pos, int64_t limit,
         scpp::int64* key, int64_t* out) {
     return table->iteration_next(*pos, limit, *key, *out);
@@ -24,7 +23,6 @@ extern "C" void scpp_hash_string_copy(void* dst, const scpp::hash_int64_string* 
 extern "C" void scpp_hash_string_drop(scpp::hash_int64_string* table) noexcept { table->~hash_int64_string(); }
 extern "C" void scpp_hash_string_set(scpp::hash_int64_string* table, const scpp::string* key, int64_t value) { table->set(*key, value); }
 extern "C" int64_t scpp_hash_string_at(const scpp::hash_int64_string* table, const scpp::string* key) { return table->at(*key); }
-extern "C" int64_t scpp_hash_string_iteration_limit(const scpp::hash_int64_string* table) { return table->iteration_limit(); }
 extern "C" int64_t scpp_hash_string_iteration_next(const scpp::hash_int64_string* table, int64_t* pos, int64_t limit,
         scpp::string* key, int64_t* out) {
     return table->iteration_next(*pos, limit, *key, *out);
@@ -39,46 +37,7 @@ extern "C" int64_t scpp_hash_string_has(const scpp::hash_int64_string* table, co
 #include "../../native/weak_hash.hpp"
 using namespace scpp_ir;
 
-// A weak-key map owns one optional table. Key and payload lifetimes belong to its entries.
-#define SCPP_WEAK_IDENTITY_STORAGE(TYPE) \
-    static_assert(sizeof(TYPE) == sizeof(void*) && alignof(TYPE) == alignof(void*)); \
-    extern "C" void scpp_##TYPE##_init(void* dst) noexcept { new (dst) TYPE(); } \
-    extern "C" void scpp_##TYPE##_copy(void* dst, const TYPE* src) { new (dst) TYPE(*src); } \
-    extern "C" void scpp_##TYPE##_assign(TYPE* dst, const TYPE* src) { *dst = *src; } \
-    extern "C" void scpp_##TYPE##_move_replace(TYPE* dst, TYPE* src) noexcept { *dst = std::move(*src); } \
-    extern "C" void scpp_##TYPE##_drop(TYPE* table) noexcept { table->~TYPE(); }
-SCPP_WEAK_IDENTITY_STORAGE(weak_identity_flags)
-SCPP_WEAK_IDENTITY_STORAGE(weak_identity_owners)
-#define SCPP_WEAK_IDENTITY_LOOKUP(TYPE) \
-    extern "C" int64_t scpp_##TYPE##_has(TYPE* table, scpp::application_control* const* key) { return table->has(strong_key(*key)); } \
-    extern "C" int64_t scpp_##TYPE##_remove(TYPE* table, scpp::application_control* const* key) { return table->remove(strong_key(*key)); } \
-    extern "C" int64_t scpp_##TYPE##_prune(TYPE* table) { return table->prune_expired(); }
-SCPP_WEAK_IDENTITY_LOOKUP(weak_identity_flags)
-SCPP_WEAK_IDENTITY_LOOKUP(weak_identity_owners)
-#undef SCPP_WEAK_IDENTITY_LOOKUP
-extern "C" int64_t scpp_weak_identity_flags_at(weak_identity_flags* table, scpp::application_control* const* key) {
-    return table->get(strong_key(*key));
-}
-extern "C" void scpp_weak_identity_flags_set(weak_identity_flags* table, scpp::application_control* const* key, int64_t value) {
-    table->put(strong_key(*key), value != 0);
-}
-extern "C" void scpp_weak_identity_owners_set(weak_identity_owners* table, scpp::application_control* const* key, scpp::application_control* const* value) {
-    table->put(strong_key(*key), strong_key(*value));
-}
-extern "C" void scpp_weak_identity_owners_read(weak_identity_owners* table, scpp::application_control* const* key, scpp::application_control** out) {
-    publish_hash_key(*out, table->get(strong_key(*key)));
-}
-#define SCPP_WEAK_IDENTITY_CURSOR(TYPE, SLOT) \
-    extern "C" void scpp_##TYPE##_begin_live(const TYPE* map, void* dst) { new (dst) hash_identity_cursor(open_identity_cursor(*map)); } \
-    extern "C" int64_t scpp_##TYPE##_next_live(const TYPE* map, hash_identity_cursor* cursor, SLOT* value, scpp::application_control** key) { \
-        return next_identity(*map, *cursor, *value, key); \
-    }
-SCPP_WEAK_IDENTITY_CURSOR(weak_identity_flags, int64_t)
-SCPP_WEAK_IDENTITY_CURSOR(weak_identity_owners, scpp::application_control*)
-#undef SCPP_WEAK_IDENTITY_CURSOR
-static_assert(sizeof(hash_identity_cursor) == sizeof(void*) && alignof(hash_identity_cursor) == alignof(void*));
-extern "C" void scpp_hash_identity_cursor_drop(hash_identity_cursor* cursor) noexcept { cursor->~hash_identity_cursor(); }
-#undef SCPP_WEAK_IDENTITY_STORAGE
+#include "weak_tables.inc"
 
 #define SCPP_NATIVE_HASH_REPLACE(NAME, TYPE) \
     static_assert(noexcept(std::declval<scpp::TYPE&>() = std::declval<scpp::TYPE&&>())); \
@@ -186,9 +145,6 @@ extern "C" int64_t scpp_hash_callable_has(const callable_hash* table, const scpp
 extern "C" int64_t scpp_hash_string_int64_has(const scpp::hash_string_int64* table, int64_t key) { return table->has(key); }
 extern "C" int64_t scpp_hash_string_string_has(const scpp::hash_string_string* table, const scpp::string* key) { return table->has(*key); }
 
-extern "C" int64_t scpp_hash_string_int64_iteration_limit(const scpp::hash_string_int64* table) {
-    return table->iteration_limit();
-}
 extern "C" int64_t scpp_hash_string_int64_iteration_next(const scpp::hash_string_int64* table,
         int64_t* pos, int64_t limit, scpp::int64* key, scpp::string* out) {
     return table->iteration_next(*pos, limit, *key, *out);
@@ -198,9 +154,6 @@ extern "C" int64_t scpp_hash_string_int64_iteration_value(const scpp::hash_strin
     return table->iteration_next(*pos, limit, *out);
 }
 
-extern "C" int64_t scpp_hash_string_string_iteration_limit(const scpp::hash_string_string* table) {
-    return table->iteration_limit();
-}
 extern "C" int64_t scpp_hash_string_string_iteration_next(const scpp::hash_string_string* table,
         int64_t* pos, int64_t limit, scpp::string* key, scpp::string* out) {
     return table->iteration_next(*pos, limit, *key, *out);
@@ -302,48 +255,41 @@ SCPP_NESTED_HASH_SEQUENCE(hash_nested_integer, integer_keyed_hash_table)
 extern "C" scpp::vector_int64* scpp_hash_vector_slot(vector_hash* table, int64_t key) { return &table->checked_slot(key); }
 
 static_assert(sizeof(string_sequence_hash) == sizeof(void*) && alignof(string_sequence_hash) == alignof(void*));
-static_assert(sizeof(string_text_vector_hash) == sizeof(void*) && alignof(string_text_vector_hash) == alignof(void*));
-extern "C" void scpp_hash_string_vector_string_init(void* dst) noexcept { new (dst) string_text_vector_hash(); }
-extern "C" void scpp_hash_string_vector_string_copy(void* dst, const string_text_vector_hash* src) { new (dst) string_text_vector_hash(*src); }
-extern "C" void scpp_hash_string_vector_string_drop(string_text_vector_hash* table) noexcept { table->~string_text_vector_hash(); }
-extern "C" void scpp_hash_string_vector_string_assign(string_text_vector_hash* dst, const string_text_vector_hash* src) { *dst = *src; }
-extern "C" scpp::vector_string* scpp_hash_string_vector_string_slot(string_text_vector_hash* table, const scpp::string* key) { return &table->checked_slot(*key); }
-extern "C" int64_t scpp_hash_string_vector_string_remove(string_text_vector_hash* table, const scpp::string* key) { return table->remove(*key); }
-extern "C" void scpp_hash_string_vector_string_set(string_text_vector_hash* table, const scpp::string* key, const scpp::vector_string* src) { table->set(*key, *src); }
-extern "C" void scpp_hash_string_vector_string_read(const string_text_vector_hash* table, const scpp::string* key, scpp::vector_string* dst) { *dst = table->at(*key); }
-extern "C" void scpp_hash_string_vector_string_require_absent(const string_text_vector_hash* table, const scpp::string* key) { require_absent(*table, *key); }
-
 #include "../../native/application_hash_bindings.hpp"
 
+// These tables share lookup even when their storage and delivery bindings differ.
+SCPP_TABLE_HAS(hash_nested, nested_hash, int64_t)
+// The generated named capture-column table belongs to the optional regex provider.
+#if __has_include(<scpp/regex.hpp>)
+SCPP_TABLE_HAS(hash_vector_string_string, scpp::hash_vector_string_string, const scpp::string*)
+#endif
+
+SCPP_VALUE_TABLE(hash_string_vector, string_vector_hash, scpp::vector_int64, scpp::string, const scpp::string*)
+SCPP_VALUE_TABLE(hash_string_vector_table, string_vector_table, string_vector_hash, scpp::string, const scpp::string*)
+SCPP_VALUE_TABLE(hash_string_vector_string, string_text_vector_hash, scpp::vector_string, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_string_sequence, string_sequence_hash, sequence, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_integer_sequence, integer_sequence_hash, sequence, int64_t, int64_t)
 SCPP_VALUE_TABLE(hash_nested_string, string_keyed_hash_table, scpp::hash_int64_string, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_nested_integer, integer_keyed_hash_table, scpp::hash_int64_int64, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_string_integer_table_map, string_integer_table_map, integer_keyed_hash_table, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_string_text_table, string_text_table, scpp::hash_string_string, scpp::string, const scpp::string*)
-SCPP_VALUE_TABLE(hash_optional_text, optional_text_hash, scpp::nullable_string, scpp::string, const scpp::string*)
-SCPP_VALUE_TABLE(hash_integer_optional_text, integer_optional_text_hash, scpp::nullable_string, int64_t, int64_t)
-extern "C" void scpp_hash_integer_optional_text_append(integer_optional_text_hash* table, const scpp::nullable_string* value) {
-    table->append(*value);
-}
-extern "C" int64_t scpp_hash_integer_optional_text_has_value(const integer_optional_text_hash* table, int64_t key) noexcept {
-    return table->has_value(key);
-}
-#define SCPP_OPTIONAL_WORD_TABLE(NAME, TYPE, KEY, INPUT) \
-    SCPP_VALUE_TABLE(NAME, TYPE, optional_word, KEY, INPUT) \
-    extern "C" int64_t scpp_##NAME##_probe(const TYPE* table, INPUT key, optional_word* out) { \
-        *out = {}; \
+#define SCPP_OPTIONAL_TABLE(NAME, TYPE, VALUE, KEY, INPUT) \
+    SCPP_VALUE_TABLE(NAME, TYPE, VALUE, KEY, INPUT) \
+    extern "C" int64_t scpp_##NAME##_probe(const TYPE* table, INPUT key, VALUE* out) { \
+        *out = VALUE{}; \
         return table->probe(hash_binding_key(key), out); \
     } \
     extern "C" int64_t scpp_##NAME##_has_value(const TYPE* table, INPUT key) noexcept { \
         return table->has_value(hash_binding_key(key)); \
     }
-SCPP_OPTIONAL_WORD_TABLE(hash_optional_word, optional_word_hash, int64_t, int64_t)
-SCPP_OPTIONAL_WORD_TABLE(hash_string_optional_word, string_optional_word_hash, scpp::string, const scpp::string*)
-#undef SCPP_OPTIONAL_WORD_TABLE
+SCPP_OPTIONAL_TABLE(hash_optional_word, optional_word_hash, optional_word, int64_t, int64_t)
+SCPP_OPTIONAL_TABLE(hash_string_optional_word, string_optional_word_hash, optional_word, scpp::string, const scpp::string*)
+SCPP_OPTIONAL_TABLE(hash_optional_text, optional_text_hash, scpp::nullable_string, scpp::string, const scpp::string*)
+SCPP_OPTIONAL_TABLE(hash_integer_optional_text, integer_optional_text_hash, scpp::nullable_string, int64_t, int64_t)
+#undef SCPP_OPTIONAL_TABLE
 extern "C" void scpp_hash_optional_word_append(optional_word_hash* table, const optional_word* value) { table->append(*value); }
-extern "C" int64_t scpp_hash_optional_text_has_value(const optional_text_hash* table, const scpp::string* key) noexcept {
-    return table->has_value(*key);
+extern "C" void scpp_hash_integer_optional_text_append(integer_optional_text_hash* table, const scpp::nullable_string* value) {
+    table->append(*value);
 }
 SCPP_VALUE_TABLE(hash_optional_text_table, optional_text_table, optional_text_hash, scpp::string, const scpp::string*)
 SCPP_VALUE_TABLE(hash_string_observer_table, string_observer_table, hash_weak_string, scpp::string, const scpp::string*)
@@ -354,32 +300,6 @@ SCPP_VALUE_TABLE(hash_integer_grouped_owner_table, integer_grouped_owner_table, 
 SCPP_VALUE_TABLE(hash_integer_name_owner_table, integer_name_owner_table, callable_hash, int64_t, int64_t)
 SCPP_VALUE_TABLE(hash_integer_flag_table, integer_flag_table, scpp::hash_int64_string, int64_t, int64_t)
 #undef SCPP_VALUE_TABLE
-
-static_assert(sizeof(string_vector_hash) == sizeof(void*) && alignof(string_vector_hash) == alignof(void*));
-extern "C" void scpp_hash_string_vector_init(void* dst) noexcept { new (dst) string_vector_hash(); }
-extern "C" void scpp_hash_string_vector_drop(string_vector_hash* table) noexcept { table->~string_vector_hash(); }
-extern "C" void scpp_hash_string_vector_set(string_vector_hash* table, const scpp::string* key, const scpp::vector_int64* src) {
-    table->set(*key, *src);
-}
-extern "C" void scpp_hash_string_vector_read(const string_vector_hash* table, const scpp::string* key, scpp::vector_int64* dst) {
-    *dst = table->at(*key);
-}
-
-extern "C" string_vector_hash* scpp_hash_string_vector_table_slot(string_vector_table* table, const scpp::string* key) { return &table->checked_slot(*key); }
-extern "C" scpp::vector_int64* scpp_hash_string_vector_slot(string_vector_hash* table, const scpp::string* key) { return &table->checked_slot(*key); }
-extern "C" void scpp_hash_string_vector_take(string_vector_hash* dst, string_vector_hash* src) noexcept { dst->take(*src); }
-extern "C" void scpp_hash_string_vector_table_take(string_vector_table* dst, string_vector_table* src) noexcept { dst->take(*src); }
-extern "C" void scpp_hash_string_vector_assign(string_vector_hash* dst, const string_vector_hash* src) { *dst = *src; }
-extern "C" void scpp_hash_string_vector_copy(void* dst, const string_vector_hash* src) { new (dst) string_vector_hash(*src); }
-extern "C" void scpp_hash_string_vector_require_absent(const string_vector_hash* table, const scpp::string* key) { require_absent(*table, *key); }
-static_assert(sizeof(string_vector_table) == sizeof(void*) && alignof(string_vector_table) == alignof(void*));
-extern "C" void scpp_hash_string_vector_table_init(void* dst) noexcept { new (dst) string_vector_table(); }
-extern "C" void scpp_hash_string_vector_table_drop(string_vector_table* table) noexcept { table->~string_vector_table(); }
-extern "C" void scpp_hash_string_vector_table_assign(string_vector_table* dst, const string_vector_table* src) { *dst = *src; }
-extern "C" void scpp_hash_string_vector_table_copy(void* dst, const string_vector_table* src) { new (dst) string_vector_table(*src); }
-extern "C" void scpp_hash_string_vector_table_set(string_vector_table* table, const scpp::string* key, const string_vector_hash* src) { table->set(*key, *src); }
-extern "C" void scpp_hash_string_vector_table_read(const string_vector_table* table, const scpp::string* key, string_vector_hash* dst) { *dst = string_vector_hash(table->at(*key)); }
-extern "C" void scpp_hash_string_vector_table_require_absent(const string_vector_table* table, const scpp::string* key) { require_absent(*table, *key); }
 
 static_assert(sizeof(vector_hash) == sizeof(void*) && alignof(vector_hash) == alignof(void*));
 extern "C" void scpp_hash_vector_init(void* dst) noexcept { new (dst) vector_hash(); }
@@ -409,6 +329,7 @@ extern "C" void scpp_hash_record_read(const record_hash* table, int64_t key, voi
 }
 extern "C" int64_t scpp_hash_record_has(const record_hash* table, int64_t key) { return table->has(key); }
 extern "C" int64_t scpp_hash_record_size(const record_hash* table) { return table->size(); }
+extern "C" int64_t scpp_hash_vector_has(const vector_hash* table, int64_t key) { return table->has(key); }
 extern "C" int64_t scpp_hash_vector_size(const vector_hash* table) { return table->size(); }
 extern "C" int64_t scpp_hash_string_size(const scpp::hash_int64_string* table) { return table->size(); }
 extern "C" int64_t scpp_hash_int64_size(const scpp::hash_int64_int64* table) { return table->size(); }
@@ -471,12 +392,10 @@ extern "C" void scpp_hash_byte_set(scpp::hash_uint8_int64* table, int64_t key, i
 extern "C" void scpp_hash_byte_append(scpp::hash_uint8_int64* table, int64_t value) { table->append(static_cast<scpp::uint8>(value)); }
 extern "C" int64_t scpp_hash_byte_at(const scpp::hash_uint8_int64* table, int64_t key) { return table->at(key); }
 extern "C" int64_t scpp_hash_byte_remove(scpp::hash_uint8_int64* table, int64_t key) { return table->remove(key); }
-extern "C" int64_t scpp_hash_byte_iteration_limit(const scpp::hash_uint8_int64* table) { return table->iteration_limit(); }
 extern "C" int64_t scpp_hash_byte_iteration_next(const scpp::hash_uint8_int64* table, int64_t* pos, int64_t limit,
         int64_t* key, scpp::uint8* out) {
     return table->iteration_next(*pos, limit, *key, *out);
 }
-extern "C" void* scpp_hash_byte_current(scpp::hash_uint8_int64* table, const int64_t* pos) { return &table->iteration_reference(*pos); }
 extern "C" int64_t scpp_hash_byte_size(const scpp::hash_uint8_int64* table) { return table->size(); }
 extern "C" void scpp_hash_byte_require_absent(const scpp::hash_uint8_int64* table, int64_t key) { require_absent(*table, key); }
 
@@ -516,8 +435,6 @@ extern "C" void* scpp_hash_nested_current(nested_hash* table, const int64_t* pos
 extern "C" void scpp_hash_string_assign(scpp::hash_int64_string* dst, const scpp::hash_int64_string* src) { *dst = *src; }
 extern "C" void scpp_hash_byte_assign(scpp::hash_uint8_int64* dst, const scpp::hash_uint8_int64* src) { *dst = *src; }
 extern "C" void scpp_hash_int64_assign(scpp::hash_int64_int64* dst, const scpp::hash_int64_int64* src) { *dst = *src; }
-extern "C" void* scpp_hash_int64_current(scpp::hash_int64_int64* table, const int64_t* pos) { return &table->iteration_reference(*pos); }
-extern "C" void* scpp_hash_string_current(scpp::hash_int64_string* table, const int64_t* pos) { return &table->iteration_reference(*pos); }
 
 extern "C" void scpp_hash_int64_reserve(scpp::hash_int64_int64* table, int64_t count) { table->reserve(count); }
 extern "C" void scpp_hash_string_reserve(scpp::hash_int64_string* table, int64_t count) { table->reserve(count); }
@@ -564,6 +481,7 @@ extern "C" void scpp_hash_record_string_insert(string_record_hash* table, const 
 #include "../../native/generator_hash.hpp"
 using scpp_ir::generator_hash;
 extern "C" generator_hash* scpp_cursor_copy_hash(const scpp::hash_int64_string* src) { return new generator_hash(*src); }
+extern "C" scpp::hash_int64_string* scpp_cursor_hash_values(generator_hash* frame) noexcept { return &frame->values; }
 extern "C" void scpp_cursor_drop_hash(generator_hash* frame) noexcept { delete frame; }
 extern "C" void scpp_cursor_start_hash(generator_hash* frame) { frame->start(); }
 extern "C" void scpp_cursor_clear_hash(generator_hash* frame) { frame->values.clear(); }
@@ -581,47 +499,9 @@ extern "C" void scpp_cursor_release_hash_result(generator_hash** slot) noexcept 
 }
 
 
-#define SCPP_WEAK_HASH(T, K, KEY) \
-    static_assert(sizeof(scpp_ir::T) == sizeof(void*) && alignof(scpp_ir::T) == alignof(void*)); \
-    extern "C" void scpp_##T##_init(void* p) noexcept { new(p) scpp_ir::T(); } \
-    extern "C" void scpp_##T##_copy(void* p, const scpp_ir::T* src) { new(p) scpp_ir::T(*src); } \
-    extern "C" void scpp_##T##_assign(scpp_ir::T* p, const scpp_ir::T* src) { *p = *src; } \
-    extern "C" void scpp_##T##_take(scpp_ir::T* p, scpp_ir::T* src) noexcept { p->take(*src); } \
-    extern "C" void scpp_##T##_move_replace(scpp_ir::T* p, scpp_ir::T* src) noexcept { p->move_replace(*src); } \
-    extern "C" void scpp_##T##_drop(scpp_ir::T* p) noexcept { p->~T(); } \
-    extern "C" void scpp_##T##_reserve(scpp_ir::T* p, int64_t n) { p->reserve(n); } \
-    extern "C" void scpp_##T##_set(scpp_ir::T* p, K key, scpp::application_control* const* val) { p->set(KEY, *val); } \
-    extern "C" void scpp_##T##_read(const scpp_ir::T* p, K key, scpp::application_control** out) { p->read_value(KEY, *out); } \
-    extern "C" void scpp_##T##_require_absent(const scpp_ir::T* p, K key) { scpp_ir::require_absent(*p, KEY); } \
-    extern "C" int64_t scpp_##T##_has(const scpp_ir::T* p, K key) { return p->has(KEY); } \
-    extern "C" int64_t scpp_##T##_remove(scpp_ir::T* p, K key) { return p->remove(KEY); } \
-    extern "C" int64_t scpp_##T##_size(const scpp_ir::T* p) { return p->size(); } \
-    extern "C" int64_t scpp_##T##_iteration_limit(const scpp_ir::T* p) { return p->iteration_limit(); } \
-    extern "C" int64_t scpp_##T##_select(const scpp_ir::T* p, int64_t* pos, int64_t limit, scpp_ir::T::key_type* key) { return p->select(*pos, limit, key); } \
-    extern "C" int64_t scpp_##T##_iteration_next(const scpp_ir::T* p, int64_t* pos, int64_t limit, scpp_ir::T::key_type* key, scpp::application_control** out) { return p->advance(*pos, limit, key, out); } \
-    extern "C" int64_t scpp_##T##_iteration_value(const scpp_ir::T* p, int64_t* pos, int64_t limit, scpp::application_control** out) { return p->advance(*pos, limit, nullptr, out); }
-
-#define SCPP_LIVE_WEAK_HASH(T, K, KEY) \
-    SCPP_WEAK_HASH(T, K, KEY) \
-    extern "C" void scpp_##T##_lock(scpp_ir::T* p, K key, scpp::application_control** out) { p->lock_entry(KEY, *out); } \
-    extern "C" int64_t scpp_##T##_prune(scpp_ir::T* p) { return p->prune_expired(); }
-
-#define SCPP_STORED_WEAK_HASH(T, K, KEY) \
-    SCPP_WEAK_HASH(T, K, KEY) \
-    extern "C" scpp::application_control** scpp_##T##_current(scpp_ir::T* p, const int64_t* pos) { return &p->current(*pos).control; }
-
-SCPP_STORED_WEAK_HASH(hash_weak_string, const scpp::string*, *key)
-SCPP_STORED_WEAK_HASH(hash_weak_integer, int64_t, key)
-SCPP_STORED_WEAK_HASH(hash_weak_owner, scpp::application_control* const*, scpp_ir::strong_key(*key))
-SCPP_LIVE_WEAK_HASH(hash_live_weak_owner, scpp::application_control* const*, scpp_ir::strong_key(*key))
-SCPP_LIVE_WEAK_HASH(hash_live_weak_string, const scpp::string*, *key)
-SCPP_LIVE_WEAK_HASH(hash_live_weak_integer, int64_t, key)
-
-#undef SCPP_STORED_WEAK_HASH
-#undef SCPP_LIVE_WEAK_HASH
-#undef SCPP_WEAK_HASH
-
 #define SCPP_NATIVE_HASH_SELECT(kind, table, key_type) \
+    extern "C" int64_t scpp_##kind##_iteration_limit(const scpp::table* hash) { return hash->iteration_limit(); } \
+    extern "C" void* scpp_##kind##_current(scpp::table* hash, const int64_t* pos) { return &hash->iteration_reference(*pos); } \
     extern "C" int64_t scpp_##kind##_select(const scpp::table* hash, int64_t* pos, int64_t limit, key_type* key) { \
         return hash->iteration_next_key(*pos, limit, *key); \
     }
@@ -632,6 +512,9 @@ SCPP_NATIVE_HASH_SELECT(hash_byte, hash_uint8_int64, int64_t)
 SCPP_NATIVE_HASH_SELECT(hash_string_int64, hash_string_int64, int64_t)
 SCPP_NATIVE_HASH_SELECT(hash_string_string, hash_string_string, scpp::string)
 
+#if __has_include(<scpp/regex.hpp>)
+SCPP_NATIVE_HASH_SELECT(hash_vector_string_string, hash_vector_string_string, scpp::string)
+#endif
 #undef SCPP_NATIVE_HASH_SELECT
 
 static_assert(sizeof(scpp_ir::optional_owner_hash) == 16 && alignof(scpp_ir::optional_owner_hash) == 8);

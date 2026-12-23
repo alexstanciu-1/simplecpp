@@ -11,11 +11,10 @@ specifies the checked operations and integer exponents. [Discarded-value updates
 ## Ownership and preparation
 
 Runtime metadata adds `compiler.arithmetic.float64` and `compiler.unary.float64`.
-The existing generator produces admission, result identity, C++ expressions, required
-headers and reorderability methods on the canonical `type_float64` singleton.
-Generation validates same-type results, native overflow and checked division;
-removing an operator or capability removes its generated support. Inventory version
-14 causes a clean regeneration of generator-owned compiler artifacts.
+The generator produces admission, result identity, C++ expressions and required
+headers on the canonical `type_float64` singleton. It validates same-type
+results, native overflow and checked division. Removing an operator or capability
+removes its generated support.
 
 The existing `ast_binary_expression` and `ast_unary_expression` retain their children
 and inherited prepared result-type fact. There are no new AST classes, copied operands,

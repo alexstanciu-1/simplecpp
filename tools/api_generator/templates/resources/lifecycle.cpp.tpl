@@ -1,5 +1,5 @@
 namespace scpp {
-@name@::~@name@() { if (state_ && state_->references.fetch_sub(1, std::memory_order_acq_rel) == 1) delete state_; }
+@name@::~@name@() { if (state_ && state_->references.fetch_sub(1, std::memory_order_acq_rel) == 1) @release@ }
 @name@::@name@(const @name@& other) noexcept : state_(other.state_) {
     if (state_) state_->references.fetch_add(1, std::memory_order_relaxed);
 }

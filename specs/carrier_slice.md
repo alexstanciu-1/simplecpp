@@ -20,7 +20,8 @@ their permitted payload shapes.
 A result is a return protocol with local use. An admitted callable can declare
 a result return type, construct a result at the return boundary or forward a
 compatible result without extracting its payload. A local may bind a result
-once at initialization for local handling. Reassignment and updates of the
+once from a fresh producer for local handling. Copying a bound whole result
+into another binding is forbidden, even with a copyable payload. Reassignment and updates of the
 whole result are rejected. Result values cannot be ordinary call arguments
 or parameters, including reference parameters. Neither classes nor structs can
 store results in instance fields or static properties. Globals and collection
@@ -35,6 +36,21 @@ available at that boundary. Failure constructs no live payload. Destroy
 only the active alternative, including on exceptional exit. Published
 runtime functions retain their existing ABI. Collections, mixed and dynamic
 gain no additional publications here.
+
+Formation requires inactive storage and safe destruction of the active
+alternative. Constructing success requires the selected initialization.
+Copying out requires payload copy construction. Consuming or forwarding
+requires the corresponding delivery operation. A result has no general
+requirement to retire a payload to reusable absence or replace it.
+Taking into an existing variable requires replacement on that destination.
+Taking into fresh storage requires initialization only. These rules apply
+equally to all three result protocols and compose with the exact success type.
+
+The [destination lifetime rules](data_initialization.md#destination-lifetime)
+apply to each alternative. Reserving success storage must never invoke a
+fallible payload default. This includes nested fields with provider-defined
+lifetimes. Publish success only after construction completes. On failure a
+fresh take destination remains inactive.
 
 For a copyable success type, repeated extraction produces independent value
 copies under its usual rules, including retaining shared handles. For a

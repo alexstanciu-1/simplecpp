@@ -1,0 +1,28 @@
+function mutateMap(hash<string,string> &$items):int {
+    $items->clear();
+    return 1;
+}
+$words vector<string> = ["none","abc","nothing","aaa"];
+$selected hash<string,int> = preg_grep("/a/", $words);
+if (count($selected) !== 2 || $selected[1] !== "abc" || $selected[3] !== "aaa" || isset($selected[0])) { return 1; }
+$selected[] = "next";
+if ($selected[4] !== "next") { return 2; }
+$n int = 1;
+$filtered hash<string,int> = preg_filter("/a/", "X", $words, $n, $n);
+if ($n !== 2 || count($filtered) !== 2 || $filtered[1] !== "Xbc" || $filtered[3] !== "Xaa") { return 3; }
+$named hash<string,string> = ["b"=>"none", "a\0k"=>"aa", "z"=>"a managed string with enough bytes to require external storage"];
+$result hash<string,string> = preg_replace("/a/", "X", $named);
+if (count($result) !== 3 || $result["b"] !== "none" || $result["a\0k"] !== "XX") { return 4; }
+$sequence = "";
+foreach ($result as $key => $value) { $sequence .= $key; }
+if ($sequence !== "ba\0kz") { return 5; }
+take($result,$ok) = preg_filter("/a/", "Y", $named, mutateMap($named), $n);
+if (!$ok || count($named) !== 0 || count($result) !== 2 || $result["a\0k"] !== "Ya" || $n !== 2) { return 6; }
+take($result,$ok) = preg_replace("/[/","X",$result,-1,$n);
+if ($ok || $n !== 0 || count($result) !== 2) { return 7; }
+$odd hash<string,int> = [31=>"aba", -3=>"b", 9=>"a"];
+take($filtered,$ok) = preg_replace("/a/","!",$odd,0);
+if (!$ok || count($filtered) !== 3 || $filtered[-3] !== "b" || $filtered[31] !== "aba") { return 8; }
+take($filtered,$ok) = preg_filter("/a/","!",$odd);
+if (!$ok || count($filtered) !== 2 || $filtered[31] !== "!b!" || $filtered[9] !== "!") { return 9; }
+echo "ok";

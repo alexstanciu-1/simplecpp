@@ -1,0 +1,40 @@
+class State {
+    public vector<string> $words=["a long word that is retained across the call"];
+    public hash<int,string> $scores=["first"=>1];
+    public function clearAndRestore(hash<int,string> &$target,hash<int,string> $snapshot=[]):void {
+        $target=[];
+        $target=$snapshot;
+    }
+}
+function selectAgain(State &$state):int {
+    echo "S";
+    $state=new State();
+    return 7;
+}
+function replace(vector<string> &$slot,int $n):void {
+    echo "R";
+    $slot=["the replacement is another independently owned string"];
+}
+function forward(vector<string> &$slot,int $n):void {replace($slot,$n);}
+function &aliasWords(vector<string> &$slot):vector<string> {return $slot;}
+function edit(hash<int,string> &$first,hash<int,string> &$second):void {
+    $first=["changed"=>6];
+    $second["changed"]+=1;
+}
+$state=new State();
+$kept=$state;
+forward($state->words,selectAgain($state));
+if ($state->words[0]!=="a long word that is retained across the call") {return 1;}
+if ($kept->words[0]!=="the replacement is another independently owned string") {return 2;}
+$local vector<string>=["a local string retained by the existing snapshot"];
+$alias =& aliasWords($local);
+$alias=[];
+if (count($local)!==0) {return 3;}
+$state->clearAndRestore($kept->scores,$kept->scores);
+if ($kept->scores["first"]!==1) {return 4;}
+$state->clearAndRestore($kept->scores);
+if (count($kept->scores)!==0) {return 5;}
+$table hash<int,string>=["before"=>9];
+edit($table,$table);
+if (count($table)!==1 || $table["changed"]!==7) {return 6;}
+echo "ok";

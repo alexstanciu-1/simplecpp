@@ -150,6 +150,26 @@ inline bool matches(const pending& original, const scpp::string& type, scpp::exc
         }
         binding = value;
         return true;
+#ifdef SCPP_SDK_SOURCE_EXCEPTIONS
+    } catch (const scpp_boot::failure& error) {
+        // Explicit language throws and public buffer checks are catchable.
+        // Other provider failures cross this handler without materialization.
+        if (type.size()) return false;
+        using reason = scpp_boot::reason;
+        switch (error.code) {
+        case reason::literal:
+        case reason::full:
+        case reason::index:
+        case reason::truncate:
+        case reason::capacity:
+            break;
+        default:
+            return false;
+        }
+        binding = scpp::make_exception(scpp::string{error.message, static_cast<scpp::int64>(error.length)},
+                                       error.line, error.file);
+        return true;
+#endif
     } catch (...) { return false; }
 }
 }

@@ -1,0 +1,30 @@
+$p = "/(x)?()(é)(z)?/u";
+$subject = "αé";
+$offsets vector<regex_offset_capture> = [];
+$n int = preg_match($p,$subject,$offsets,PREG_OFFSET_CAPTURE,2);
+if ($n !== 1 || count($offsets) !== 4 || $offsets[1]->text !== "" || $offsets[1]->byte_offset !== -1
+    || $offsets[2]->byte_offset !== 2 || $offsets[3]->text !== "é") { return 1; }
+$missing vector<?string> = ["old"];
+take($n,$ok) = preg_match($p,$subject,$missing,PREG_UNMATCHED_AS_NULL,2);
+if (!$ok || $n !== 1 || count($missing) !== 5 || $missing[1] !== null || $missing[2] !== "" || $missing[4] !== null) { return 2; }
+$both vector<regex_nullable_offset_capture> = [];
+$flags = PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL;
+take($n,$ok) = preg_match($p,$subject,$both,$flags,2);
+if (!$ok || count($both) !== 5 || $both[1]->text !== null || $both[3]->byte_offset !== 2 || $both[4]->text !== null) { return 3; }
+$prior = $both;
+take($n,$ok) = preg_match("/[/",$subject,$both,$flags);
+if ($ok || count($both) !== 0 || $prior[3]->text !== "é") { return 4; }
+$rows vector<vector<regex_offset_capture>> = [];
+take($n,$ok) = preg_match_all($p,$subject,$rows,PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+if (!$ok || $n !== 1 || count($rows) !== 1 || $rows[0][3]->byte_offset !== 2) { return 5; }
+take($n,$ok) = preg_match_all_pattern_order($p,$subject,$rows,2);
+if (!$ok || count($rows) !== 5 || $rows[3][0]->text !== "é" || $rows[4][0]->byte_offset !== -1) { return 6; }
+$columns vector<vector<?string>> = [];
+take($n,$ok) = preg_match_all($p,$subject,$columns,PREG_UNMATCHED_AS_NULL);
+if (!$ok || count($columns) !== 5 || $columns[1][0] !== null || $columns[3][0] !== "é") { return 7; }
+$matrix vector<vector<regex_nullable_offset_capture>> = [];
+take($n,$ok) = preg_match_all_set_order($p,$subject,$matrix,-2);
+if (!$ok || count($matrix) !== 1 || $matrix[0][4]->text !== null) { return 8; }
+$fields vector<regex_offset_capture> = preg_split_offsets("/(,)/","a,é",-1,PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_OFFSET_CAPTURE);
+if (count($fields) !== 3 || $fields[1]->text !== "," || $fields[2]->byte_offset !== 2) { return 9; }
+echo "ok";

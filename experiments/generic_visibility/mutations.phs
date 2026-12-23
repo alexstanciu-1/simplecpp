@@ -1,0 +1,10 @@
+function b0(vector<int> &$a):int {vreserve<int>($a,128);return count($a);}
+function b1(vector<int> &$a):int {vreserve<int>($a,32);return count($a);}
+function b2(vector<int> &$a):int {vclear<int>($a);return count($a);}
+function b3(vector<int> &$a):int {vresize<int>($a,128,$a[0]);return $a[127];}
+function b4(vector<int> &$a):int {vresize<int>($a,128,$a[0]);return $a[127];}
+function b5(vector<string> &$a):int {vclear<string>($a);return count($a);}
+function b6(vector<string> &$a):int {vresize<string>($a,32,$a[0]);return strlen($a[31]);}
+function b7(vector<string> &$a):int {vresize<string>($a,2,$a[0]);return count($a);}
+function b8(vector<string> &$a):int {vreserve<string>($a,64);return count($a);}
+return 0;

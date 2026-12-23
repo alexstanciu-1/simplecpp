@@ -20,23 +20,48 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** METHODS */
-	/** Only split optional scalar fields use direct copy. A whole result never inherits payload operations. */
-	public function storage_facts(): int /** uint16 */
+	public function diagnostic_name(): string
 	{
-		if (!Resolved_Value::allows_absence($this)) return 0;
+		return $this->family . '<' . $this->payload_type->diagnostic_name() . '>';
+	}
+
+	/** Only split optional scalar fields use direct copy. A whole result never inherits payload operations. */
+	public function storage_facts(): int /** uint32 */
+	{
+		// A published protocol owns a return slot even when ordinary destinations are forbidden.
+		if (!Resolved_Value::allows_absence($this)) return Value_Storage::STORABLE;
 		$payload = $this->payload_type;
-		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::MANAGED;
+		if ($payload->scalar_kind() === value_kind::string) return Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::CARRIER;
 		if ($payload instanceof enum_type_definition || in_array($payload->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true)) {
-			return Value_Storage::STAGE;
+			return Value_Storage::STORABLE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT;
 		}
-		return 0;
+		return $payload->storage_facts() & Value_Storage::STORABLE;
+	}
+
+	public function supports_value_move(): bool
+	{
+		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_move();
+	}
+
+	/** Published carriers supply their own complete slot operations. */
+	public function require_write(ast_node $site, bool $clear): void
+	{
+	}
+
+	public function supports_copy_assignment(): bool
+	{
+		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_copy_assignment();
+	}
+
+	public function supports_move_assignment(): bool
+	{
+		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_move_assignment();
 	}
 
 	/** An ordinary nullable value owns either an empty state or its copyable payload. */
 	public function supports_value_copy(): bool
 	{
-		return $this->concrete_storage_support('copy_constructible')
-			?? (Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_copy());
+		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_copy();
 	}
 
 	public function structural_encoding(): ?encoding_shape
@@ -71,6 +96,12 @@ abstract class carrier_type_definition extends type_definition implements presen
 		$reference = "($operand).checked_ref()";
 		$payload = $this->payload_type === type_string::instance() ? "scpp::echo_string($reference);"
 			: $this->payload_type->lower_cpp_output($value, $reference);
+		return $this->output_state($operand, $payload);
+	}
+
+	/** Emit the selected payload writer only while the stored value is active. */
+	public function output_state(string $operand, string $payload): string
+	{
 		$alternate = match ($this->family) {
 			'result' => " else if (($operand).has_error()) scpp::echo_string(($operand).error().get_message());",
 			'result_or_bool' => " else scpp::echo_php_bool(($operand).is_true());",
@@ -86,6 +117,18 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** Generated admission for a plain-payload or throwing fallback. */
 	abstract public function supports_coalescing(): bool;
+
+	/** Select the payload without evaluating the lazy fallback. A throwing arm has no value type. */
+	final public function coalescing_result(?type_definition $right, ast_expression $fallback): ?type_definition
+	{
+		if ($right === $this && $this->supports_homogeneous_coalescing()) return $this->payload_type;
+		if (!$this->supports_coalescing()) return null;
+		if ($right !== null && $right !== $this->payload_type) {
+			throw new diagnostic($fallback->source(), $fallback->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
+		}
+		return $this->payload_type;
+	}
+
 	/** Published exact-family pairs may recover an absent or failed payload. */
 	public function supports_homogeneous_coalescing(): bool
 	{
@@ -155,21 +198,8 @@ abstract class carrier_type_definition extends type_definition implements presen
 			return $bool->lower_cpp_binary($expr->operator, $left, $right, $bool);
 		}
 		if ($peer !== null) {
-			[$lp, $lv, $lb] = self::peer_input($expr->left, $peer->left, $left, isset($split['left']));
-			[$rp, $rv, $rb] = self::peer_input($expr->right, $peer->right, $right, isset($split['right']));
-			$execution = $peer->execution;
-			$equal = 'false';
-			if ($execution !== null) {
-				$test = $execution->lower_cpp_binary($peer->operator, $execution->lower_scalar_conversion($peer->left_conversion, $lv),
-					$execution->lower_scalar_conversion($peer->right_conversion, $rv), $execution);
-				$equal = "($lp && $rp && $test)";
-			}
-			if ($peer->left === value_projection::nullable && $peer->right === value_projection::nullable) {
-				$equal = "($equal || (!$lp && !$rp))";
-			} elseif ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
-				$equal = "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
-			}
-			return $expr->operator !== $peer->operator ? '!' . $equal : $equal;
+			return self::peer_comparison($peer, $expr->operator, value_projection::comparison_type($expr->left),
+				value_projection::comparison_type($expr->right), $left, $right, $split);
 		}
 		$carrier_first = $expr->left->type_def() === $this;
 		$literal = $carrier_first ? $expr->right : $expr->left;
@@ -281,11 +311,33 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 
 	/** STATIC METHODS */
+	/** Share the selected comparison with fixed services without manufacturing source expressions.
+	 * @param array<string,bool> $split
+	 */
+	public static function peer_comparison(prepared_peer_equality $peer, binary_operator $operator,
+		type_definition $first, type_definition $second, string $left, string $right, array $split /** array<string,bool> */): string
+	{
+		[$lp, $lv, $lb] = self::peer_input($first, $peer->left, $left, isset($split['left']));
+		[$rp, $rv, $rb] = self::peer_input($second, $peer->right, $right, isset($split['right']));
+		$execution = $peer->execution;
+		$equal = 'false';
+		if ($execution !== null) {
+			$test = $execution->lower_cpp_binary($peer->operator, $execution->lower_scalar_conversion($peer->left_conversion, $lv),
+				$execution->lower_scalar_conversion($peer->right_conversion, $rv), $execution);
+			$equal = "($lp && $rp && $test)";
+		}
+		if ($peer->left === value_projection::nullable && $peer->right === value_projection::nullable) {
+			$equal = "($equal || (!$lp && !$rp))";
+		} elseif ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
+			$equal = "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
+		}
+		return $operator !== $peer->operator ? '!' . $equal : $equal;
+	}
+
 	/** Read a split input directly, or borrow the native wrapper only on its active edge.
 	 * @return array{string,string,array{string,string}|null} Presence, payload and optional boolean test/value. */
-	private static function peer_input(ast_expression $operand, value_projection $projection, string $name, bool $split): array
+	private static function peer_input(type_definition $type, value_projection $projection, string $name, bool $split): array
 	{
-		$type = value_projection::comparison_type($operand);
 		$present = $split ? $name . '_present' : ($type instanceof self ? "($name).has_value()" : 'true');
 		$value = $split ? $name . '_value' : ($type instanceof self ? $type->lower_cpp_extract($name) : $name);
 		$boolean = match ($projection) {
@@ -321,6 +373,12 @@ trait writable_nullable_payload
 /** The inline optional owns the only ordinary carrier payload. */
 abstract class nullable_type_definition extends carrier_type_definition implements modified_value
 {
+	/** Require a state-preserving comparison. Checked extraction alone cannot prove identity. */
+	final public function supports_identity(flavor $flavor): bool
+	{
+		return peer_equality_binding($this, $this, $flavor, binary_operator::identical)?->admitted($flavor) ?? false;
+	}
+
 	final public function value_modifiers(): int /** uint8 */
 	{
 		return Resolved_Value::ABSENT_ALLOWED;
@@ -437,12 +495,88 @@ abstract class application_optional_type extends nullable_type_definition
 	}
 }
 
+/** A published optional collection shares the ordinary presence and extraction
+ * contract. Only its payload identity, permissions and native binding vary.
+ */
+final class published_collection_optional extends application_optional_type
+{
+	use collection_specializations;
+	use concrete_value_storage;
+
+	/** CONSTRUCTOR */
+	protected function __construct(type_definition $payload, public private(set) string $storage,
+		private bool $field, private bool $homogeneous, private bool $implicit)
+	{
+		parent::__construct($payload);
+	}
+
+	/** METHODS */
+	public function implicit_extraction(): bool
+	{
+		return $this->implicit;
+	}
+
+	public function dispatch_label_type(): type_definition
+	{
+		return $this->payload_type;
+	}
+
+	public function supports_instance_field(): bool
+	{
+		return $this->field;
+	}
+
+	public function supports_homogeneous_coalescing(): bool
+	{
+		return $this->homogeneous;
+	}
+
+	public function lower_cpp_borrow(string $value): string
+	{
+		return '(' . $value . ').checked_ref()';
+	}
+
+	public function lower_cpp_condition(string $value, bool $negated = false): string
+	{
+		return '([&]() { const auto &carrier = ' . $value . '; return carrier.has_value() ? '
+			. $this->payload_type->lower_cpp_condition('carrier.value()') . ' : false; }())';
+	}
+
+	public function cpp_type(): string
+	{
+		return 'scpp::' . $this->storage;
+	}
+
+	/** @return list<string> */
+	public function cpp_headers(): array
+	{
+		return [type_registry::OPTIONAL_COLLECTION_HEADERS[$this->storage]];
+	}
+
+	/** STATIC METHODS */
+	/** Only generated singleton payloads enter this registry. */
+	public static function of(type_definition $payload, string $storage, bool $field, bool $homogeneous, bool $implicit): self
+	{
+		static $published = [];
+		return $published[spl_object_id($payload)] ??= new self($payload, $storage, $field, $homogeneous, $implicit);
+	}
+}
+
 /** Nullable nominal enum preserving its dispatch label type. */
 final class nullable_enum_type_definition extends application_optional_type implements ordinary_presence_type
 {
 	public function __construct(enum_type_definition $payload)
 	{
 		parent::__construct($payload);
+	}
+
+	/** Presence is trivial. Keep the nominal payload and derive its integer storage operations. */
+	public function storage_facts(): int /** uint32 */
+	{
+		$facts = parent::storage_facts();
+		$enum = $this->payload_type;
+		if (!$enum->prepared() || !$enum->backing()->integer_fits_int64()) return $facts;
+		return $facts | ($enum->storage_facts() & Value_Storage::NATIVE);
 	}
 
 	public function dispatch_label_type(): type_definition
@@ -471,15 +605,44 @@ final class nullable_record_type_definition extends application_optional_type im
 		parent::__construct($payload);
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::MANAGED | ($this->payload_type->storage_facts() & ~(Value_Storage::STAGE | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
+		$facts = $this->payload_type->storage_facts();
+		return Value_Storage::MANAGED | ($facts & ~(Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::OPTIONAL_ELEMENT));
+	}
+
+	/** Only installed optionals with an owned, published parameter may cross suspension. */
+	public function supports_async_parameter(): bool
+	{
+		$published = Type_Resolution::published_collection($this->payload_type);
+		return $published !== null && Type_Resolution::nullable_value($published)?->supports_async_parameter()
+			&& $this->async_task() !== null;
+	}
+
+	/** Ordinary assignment must handle both possible states of an existing destination. */
+	public function require_write(ast_node $site, bool $clear): void
+	{
+		$facts = $this->payload_type->storage_facts();
+		if ($clear ? ($facts & Value_Storage::RETIRE) : Value_Storage::can_replace($facts)) return;
+		$operation = $clear ? 'retirement' : 'replacement';
+		throw new diagnostic($site->source(), $site->byte_start(), "Nullable $operation unavailable for " . $this->payload_type->name);
+	}
+
+	public function supports_copy_assignment(): bool
+	{
+		return Value_Storage::can_replace($this->payload_type->storage_facts()) && parent::supports_copy_assignment();
+	}
+
+	public function supports_move_assignment(): bool
+	{
+		return Value_Storage::can_replace($this->payload_type->storage_facts()) && parent::supports_move_assignment();
 	}
 
 	/** The native optional container copies its payload directly and cannot retain raw handles. */
 	public function supports_collection_copy(): bool
 	{
-		return !($this->storage_facts() & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
+		$facts = $this->payload_type->storage_facts();
+		return ($facts & Value_Storage::OPTIONAL_ELEMENT) && !($facts & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
 	}
 
 	public function lower_cpp_condition(string $value, bool $negated = false): string
@@ -561,7 +724,7 @@ final class aggregate_result_type_definition extends result_type_definition
 	public static function eligible(type_definition $type): bool
 	{
 		if ($type instanceof nullable_type_definition) $type = $type->resolved_payload();
-		if ($type instanceof record_type_definition) return (bool)($type->storage_facts() & Value_Storage::STAGE);
+		if ($type instanceof record_type_definition) return $type->supports_carrier_storage();
 		if ($type instanceof record_handle_definition) return !$type->payload->exception_descendant()
 			&& ($type->supports_value_copy() || $type->concrete_storage_support('nothrow_move_constructible') === true);
 		return $type instanceof enum_type_definition || $type->integer_fits_int64()

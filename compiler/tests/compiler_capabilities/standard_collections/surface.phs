@@ -1,0 +1,90 @@
+// Typed delivery, ordinary indexed replacement and lookup states. See guard_modes.phs for duplicates.
+function mark(int $n):int {echo $n;return $n;}
+function items():vector<int> {return [5,6];}
+function first(vector<int> $a):int {return $a[0];}
+function mutate(hash<int,int> &$map):int {$map[8]=55;return 3;}
+function otherwise():int {echo "fallback";return 19;}
+class Model {public int $id;}
+
+$m hash<int,int> = [1=>7];
+$m[1]=3;
+if (count($m)!==1 || $m[1]!==3) {return 1;}
+$v vector<vector<int>> = [[3,4], items()];
+if ($v[1][1]!==6 || first([2,4])!==2) {return 2;}
+$empty vector<int> = vector_filled(mark(0),mark(5));
+$filled = vector_filled(3,"abc");
+if (count($empty)!==0 || $filled[2]!=="abc") {return 3;}
+$filled->reserve(30);
+$filled->compact(7);
+if ($filled->capacity()!==7) {return 4;}
+$filled->compact();
+if ($filled->capacity()!==3 || $filled[0]!=="abc") {return 5;}
+
+$map hash<int,int> = [-3=>1];
+$map[]=2;
+$map[]=mutate($map);
+if ($map[0]!==2 || $map[9]!==3) {return 6;}
+$map->remove(9);
+$map[]=$map[8];
+if ($map[9]!==55) {return 7;}
+
+$h hash<?int,string> = ["zero"=>0,"nothing"=>null];
+if (!$h->has("nothing") || !hash_contains($h,"nothing") || isset($h["nothing"])) {return 8;}
+if (!isset($h["zero"]) || isset($h["missing"])) {return 9;}
+echo $h["zero"] ?? otherwise();
+echo $h["nothing"] ?? otherwise();
+$words hash<string,string> = ["k"=>"abc","empty"=>""];
+echo $words["empty"] ?? "bad";
+echo $words["b"] ?? "miss";
+$found=hash_find($words,"k");
+echo $found ?? "bad";
+$optional hash<?string,string> = ["empty"=>"","null"=>null];
+if (!isset($optional["empty"]) || isset($optional["null"]) || isset($optional["absent"])) {return 10;}
+$bools hash<bool,int> = [1=>false];
+echo $bools[mark(1)] ?? true;
+
+$item=new Model();
+$item->id=73;
+$models hash<Model,string> = ["item"=>$item];
+$read=hash_get_or_null($models,"item");
+$item->id=81;
+if (!isset($read) || $read->id!==81) {return 11;}
+if (isset($models["absent"])) {return 12;}
+// A key expression may drop the only source reference to the containing record.
+class Bag {public hash<string,string> $items;}
+function release(?Bag &$holder):string { $holder=null;return "x"; }
+$bag ?Bag=new Bag();
+$bag->items["x"]="hello";
+$copied=hash_find($bag->items,release($bag));
+if (($copied ?? "missing")!=="hello") {return 13;}
+$two ?Bag=new Bag();
+$two->items["x"]="a";
+if (!hash_contains($two->items,release($two))) {return 14;}
+class Defaults {
+    public vector<int> $data=[1,2];
+    public hash<string,int> $names=[1=>"first"];
+}
+$obj=new Defaults();
+if ($obj->data[0]!==1 || $obj->names[1]!=="first") {return 15;}
+$groups hash<vector<string>,string> = ["k"=>["a"]];
+$fallback vector<string> = [];
+$group=$groups["k"] ?? $fallback;
+$groups->clear();
+if ($group[0]!=="a") {return 16;}
+$maybe hash<?Model,string> = ["live"=>$item,"nil"=>null];
+if (isset($maybe["nil"]) || !isset($maybe["live"])) {return 17;}
+$kept=$maybe["live"] ?? null;
+$maybe->clear();
+if (!isset($kept) || $kept->id!==81) {return 18;}
+echo "ok";
+
+// Fresh managed delivery preserves a named argument and snapshots a slot before growth.
+$original = "a-managed-string-longer-than-inline";
+$texts vector<string> = [];
+$texts[] = $original;
+$texts->compact();
+$texts[] = $texts[0];
+if ($texts[0] !== $original || $texts[1] !== $original || strlen($original) !== 35) {return 31;}
+$original .= "!";
+$texts[] = move($original);
+if (strlen($texts[0]) !== 35 || strlen($texts[2]) !== 36) {return 32;}

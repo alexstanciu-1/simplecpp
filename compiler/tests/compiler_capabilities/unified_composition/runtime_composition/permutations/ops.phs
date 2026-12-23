@@ -1,0 +1,63 @@
+struct Label { public string $text; }
+
+function bar<A,B>(buffer<A> &$a, buffer<B> &$b, A $x, B $y):void {
+    $a->grow_to(3);
+    $b->grow_to(4);
+    $a->construct_next($x);
+    $b->construct_next($y);
+    $a->replace_initialized(0, $a->read_initialized(1));
+    $b->replace_initialized(0, $b->read_initialized(1));
+    $a->truncate(1);
+    $b->truncate(1);
+}
+function foo<A,B>(buffer<A> &$a, buffer<B> &$b, A $x, B $y):void {
+    bar<B,A>($b,$a,$y,$x);
+}
+function rotate<A,B,C>(buffer<A> &$a, buffer<B> &$b, buffer<C> &$c, A $x, B $y, C $z):void {
+    $a->grow_to(5);
+    $b->grow_to(6);
+    $c->grow_to(7);
+    $a->construct_next($x);
+    $b->construct_next($y);
+    $c->construct_next($z);
+    $a->replace_initialized(0, $a->read_initialized(1));
+    $b->replace_initialized(0, $b->read_initialized(1));
+    $c->replace_initialized(0, $c->read_initialized(1));
+    $a->truncate(1);
+    $b->truncate(1);
+    $c->truncate(1);
+}
+function triple<A,B,C>(buffer<A> &$a, buffer<B> &$b, buffer<C> &$c, A $x, B $y, C $z):void {
+    rotate<C,A,B>($c,$a,$b,$z,$x,$y);
+}
+function again<A,B,C>(buffer<A> &$a, buffer<B> &$b, buffer<C> &$c, A $x, B $y, C $z):void {
+    triple<B,A,C>($b,$a,$c,$y,$x,$z);
+}
+data struct Pair<A,B> {
+    public buffer<A> $left;
+    public buffer<B> $right;
+    public function relay<C>(buffer<C> &$other, A $x, B $y, C $z):void {
+        $this->send<C>($other,$x,$y,$z);
+    }
+    public function send<C>(buffer<C> &$other, A $x, B $y, C $z):void {
+        again<B,C,A>($this->right,$other,$this->left,$y,$z,$x);
+    }
+}
+
+function reserve_all<A,B,C>(buffer<A> &$a, buffer<B> &$b, buffer<C> &$c):void {
+    $a->grow_to(11);
+    $b->grow_to(13);
+    $c->grow_to(17);
+}
+function reorder<A,B,C>(buffer<A> &$a, buffer<B> &$b, buffer<C> &$c):void {
+    reserve_all<C,A,B>($c,$a,$b);
+}
+
+function drain<T>(buffer<T> &$items):void {
+    $items->clear();
+}
+function finish<A,B,C>(buffer<A> &$a, buffer<B> &$b, buffer<C> &$c):void {
+    drain<B>($b);
+    drain<C>($c);
+    drain<A>($a);
+}

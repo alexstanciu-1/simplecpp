@@ -1,0 +1,70 @@
+function indexed(hash<int,string> $items):Iterator<int> {
+    try {
+        yield $items["k"];
+        yield count($items);
+    } finally { echo count($items); }
+}
+function counted(vector<int> $items):Iterator<int> {
+    try {
+        yield count($items);
+        yield $items[1];
+    } finally { echo count($items); }
+}
+function localNumbers():Iterator<int> {
+    $items vector<int> = [2,3];
+    yield 1;
+    yield $items[0];
+    foreach ($items as $index=>$number) {yield $index+$number;}
+}
+function words(vector<string> $items):Iterator<string> {
+    foreach ($items as $index=>$word) {
+        if ($index===1) { continue; }
+        yield $word;
+    }
+}
+enum Role:string {case A="a";case B="b";}
+function splitRows(vector<string> $items):Iterator<string> {
+    foreach ($items as $item) {
+        $parts=explode(":",$item,2);
+        if (count($parts)!==2 || $parts[1]==="") { continue; }
+        $role=enum_try_from_value(Role::class,$parts[0]);
+        if (!isset($role)) {continue;}
+        yield $parts[1];
+        $known Role=$role;
+        yield enum_value($known);
+    }
+}
+function bad():Iterator<string> {
+    $items vector<string> = ["text on heap during unwind along checked read"];
+    yield $items[0];
+    throw new Exception("rollback");
+}
+$map hash<int,string> = ["k"=>7];
+$cursor = indexed($map);
+$map["k"]=8;
+foreach ($cursor as $x) { if ($x!==7) {return 1;} break; }
+foreach ($cursor as $x) { if ($x!==1) {return 2;} }
+$values vector<int> = [4,5];
+$sum = 0;
+foreach (counted($values) as $x) { $sum += $x; $values->clear(); }
+if ($sum!==7) {return 3;}
+foreach (counted([4,5]) as $x) {break;}
+foreach (indexed(["k"=>3]) as $x) {break;}
+$sum=0;
+foreach (localNumbers() as $x) {$sum=$sum*10+$x;}
+if ($sum!==1224) {return 4;}
+$inputs vector<string>=["a name that requires heap storage","skip","third"];
+$output="";
+foreach (words($inputs) as $word) {$output.=$word;$inputs[2]="replaced";}
+if ($output!=="a name that requires heap storagethird") {return 5;}
+$output="";
+foreach (splitRows(["bad","x:ignored","a:","a:name","b:name2"]) as $word) {$output.=$word;}
+if ($output!=="nameaname2b") {return 6;}
+foreach (splitRows(["a:long string to release on cursor abandonment"]) as $word) {break;}
+$failure=false;
+$seen=0;
+try {foreach (bad() as $word) {$seen++;}}
+catch (Exception $ex) {$failure=true;}
+if (!$failure || $seen!==1) {return 7;}
+echo "ok";
+return 0;

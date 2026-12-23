@@ -1,0 +1,57 @@
+// Copies of a binding and mutations of the object it names are distinct.
+function pick_once(int &$calls):int { ++$calls; return 0; }
+$m mixed = ["id" => 1];
+$d dynamic = ["id" => 2];
+$values vector<mixed> = [$m];
+$refs vector<dynamic> = [$d];
+$calls int = 0;
+$values[] = $values[pick_once($calls)];
+$refs[] = $refs[pick_once($calls)];
+$values->resize(19, $values[pick_once($calls)]);
+$refs->resize(19, $refs[pick_once($calls)]);
+if ($calls !== 4 || count($values) !== 19 || count($refs) !== 19) { return 1; }
+$last_m = $values[18];
+$last_d = $refs[18];
+$last_m["id"] = 9;
+$last_d["id"] = 10;
+$read_m = $values[0];
+$read_d = $refs[0];
+if ((int)$read_m["id"] !== 1 || (int)$m["id"] !== 1) { return 2; }
+if ((int)$read_d["id"] !== 10 || (int)$d["id"] !== 10) { return 3; }
+$values[1] = $last_m;
+$replacement dynamic = ["id" => 3];
+$refs[1] = $replacement;
+if (!$values->remove(0) || !$refs->remove(0)) { return 4; }
+$lookup hash<mixed,string> = ["name" => $m];
+$aliases hash<dynamic,int> = [17 => $d];
+$lookup["name"] = $values[0];
+$aliases[17] = $refs[0];
+$lookup["name2"] = $lookup["name"];
+$aliases[19] = $aliases[17];
+if (!$lookup->remove("name") || !$aliases->remove(17)) { return 5; }
+$mixed_rows vector<hash<mixed,string>> = [$lookup];
+$dynamic_rows hash<vector<dynamic>,string> = ["items" => $refs];
+$lookup->clear();
+$refs->clear();
+$saved_m = $mixed_rows[0]["name2"];
+$saved_d = $dynamic_rows["items"][0];
+$saved_m["id"] = 90;
+$saved_d["id"] = 30;
+$old_m = $mixed_rows[0]["name2"];
+$old_d = $aliases[19];
+if ((int)$old_m["id"] !== 9 || (int)$old_d["id"] !== 30 || (int)$d["id"] !== 10) { return 6; }
+$total int = 0;
+foreach ($values as $entry) { $total += (int)$entry["id"]; }
+if ($total !== 26) { return 7; }
+foreach ($aliases as $key => $alias) {
+    if ($key !== 19) { return 8; }
+    $alias["id"] = 40;
+}
+if ((int)$replacement["id"] !== 40) { return 9; }
+$values->clear();
+$aliases->clear();
+$mixed_rows->clear();
+$dynamic_rows->clear();
+if ((int)$old_m["id"] !== 9 || (int)$saved_d["id"] !== 40) { return 10; }
+echo "collections";
+return 0;

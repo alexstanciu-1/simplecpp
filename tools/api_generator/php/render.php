@@ -10,6 +10,66 @@ require_once __DIR__ . '/concrete.php';
 
 const BANNER = "// Generated from reviewed runtime metadata. Do not edit.\n";
 const NATIVES = ['int', 'unsigned int', 'long', 'unsigned long', 'long long', 'unsigned long long', 'short', 'unsigned short', 'bool', 'char', 'signed char', 'unsigned char', 'wchar_t', 'char8_t', 'char16_t', 'char32_t', 'float', 'double', 'long double'];
+/** Render the public visitor and the diagnostic writer's installed leaf implementations. */
+function renderStructuralEncoder(array $plan, array &$files, bool $boxedLeaves = true): void {
+    if (isset($plan['structural_encoder'])) {
+        $scalarHeaders = [];
+        $forwards = $declarations = '';
+        foreach ($plan['structural_encoder'] as $type => $parameter) {
+            if ($parameter !== $type) $forwards .= "class $type;\n";
+            else {
+                $export = typeExport($plan['submodules'], $type);
+                $header = providerHeader($plan['submodules'], $export['provider']);
+                $scalarHeaders[$header] = includeHeader($header);
+            }
+            $declarations .= "    virtual void write($parameter input) = 0;\n";
+        }
+        $dumpHeaders = [];
+        $methods = '';
+        $boxed = array_column($plan['boxed']['families'] ?? [], 'native', 'name');
+        $nullable = array_column($plan['carriers'] ?? [], 'family', 'name');
+        foreach ($plan['structural_encoder'] as $type => $parameter) {
+            if (!$boxedLeaves && isset($boxed[$type])) {
+                // Keep the published Encoder interface even in a package without box providers.
+                $methods .= "    void write($parameter) override { throw unsupported_encoding{}; }\n";
+                continue;
+            }
+            $header = isset($boxed[$type]) && !isset($plan['boxed_dispatch']) ? $plan['boxed']['header']
+                : providerHeader($plan['submodules'], typeExport($plan['submodules'], $type)['provider']);
+            $dumpHeaders[$header] = includeHeader($header);
+            $body = match (true) {
+                isset($boxed[$type]) => "detail::encode_boxed(detail::ownership_access::get<{$boxed[$type]}>(v), *this);",
+                ($nullable[$type] ?? null) === 'nullable' => 'if (v.has_value()) write(v.value()); else write_null();',
+                $type === 'string' => 'scalar(bytes{v.data(), static_cast<std::size_t>(v.size())});',
+                default => 'scalar(v);',
+            };
+            $methods .= "    void write($parameter v) override { $body }\n";
+        }
+        $files['private/var_dump_bindings.hpp'] = BANNER . implode('', $dumpHeaders)
+            . ($boxedLeaves && $boxed ? includeHeader('ownership_semantics.hpp') . includeHeader('boxed_conversion.hpp') . includeHeader('boxed_encoding.hpp') : '');
+        $files['private/var_dump_methods.hpp'] = BANNER . $methods;
+        $includes = implode('', $scalarHeaders);
+        $files['public/scpp/encoder.hpp'] = BANNER . template('structure/encoder', compact('includes', 'forwards', 'declarations'));
+    }
+}
+
+/** Render exactly the selected leaf methods and any published native batch readers. */
+function renderStructuralDecoder(array $plan, array &$files): void {
+    if (isset($plan['structural_decoder'])) {
+        $declarations = '';
+        foreach ($plan['structural_decoder'] as $type => $method) $declarations .= "    virtual $type $method() = 0;\n";
+        $includes = includeHeader($plan['string']['header']);
+        foreach (jsonVectorReaders($plan) as $vector => [$method, $element]) {
+            $scalar = $plan['structural_decoder'][$element];
+            $export = typeExport($plan['submodules'], $vector);
+            $includes .= includeHeader(providerHeader($plan['submodules'], $export['provider']));
+            $declarations .= "    virtual void $method($vector& values) {\n"
+                . "        begin_array();\n        while (next_element()) values.append($scalar());\n    }\n";
+        }
+        $files['public/scpp/decoder.hpp'] = BANNER . template('structure/decoder', compact('includes', 'declarations'));
+    }
+}
+
 function template(string $name, array $values = []): string {
     static $templates = [];
     $source = $templates[$name] ??= readFile(__DIR__ . '/../templates/' . $name . '.cpp.tpl');
@@ -71,6 +131,39 @@ function scalarProviderIncludes(array $plan): string {
     return implode('', array_map(__NAMESPACE__ . '\\includeHeader', scalarProviderHeaders($plan)));
 }
 
+/** Standalone cursor algorithms shared by the runtime and installed SDK. */
+function collectionAlgorithms(array $plan): array {
+    $files = [];
+    if (array_intersect(['array_filter', 'collection_filter', 'sequence_filter', 'keyed_filter'], $plan['collection_transforms'] ?? [])) {
+        $files['scpp/collection_filter.hpp'] = BANNER . template('collections/filter_entries');
+    }
+    if (array_intersect(['array_map', 'collection_map', 'sequence_map', 'keyed_map'], $plan['collection_transforms'] ?? [])) {
+        $files['scpp/collection_map.hpp'] = BANNER . template('collections/map_entries');
+    }
+    if (in_array('in_array', $plan['collection_transforms'] ?? [], true)) {
+        $files['scpp/collection_scan.hpp'] = BANNER . template('collections/value_scan');
+    }
+    return $files;
+}
+
+/** @return array{string,string} Common arithmetic declarations and definitions for the selected widths. */
+function renderOptionalIntegerHelpers(array $plan): array {
+    // Concrete optional-width helpers reuse the private integer algorithms; no app templates.
+    $declarations = $definitions = '';
+    foreach ($plan['types'] as $type) {
+        if ($type['bits'] >= 64 || $type['name'] === 'uint8') continue;
+        $name = $type['name'];
+        $cpp = $type['representation'];
+        foreach (['divide', 'remainder', 'shift_left', 'shift_right'] as $operation) {
+            $right = str_starts_with($operation, 'shift_') ? '::int64_t' : $cpp;
+            $signature = "$cpp {$name}_$operation($cpp left, $right right)";
+            $declarations .= $signature . ";\n";
+            $definitions .= $signature . " { return detail::integer_$operation(left, right); }\n";
+        }
+    }
+    return [$declarations, $definitions];
+}
+
 function render(array $plan): array {
     $valueErrors = array_intersect(STRING_VALUE_ERROR_IMPLEMENTATIONS, array_column($plan['string_functions'] ?? [], 'implementation'));
     $groups = [];
@@ -110,6 +203,7 @@ function render(array $plan): array {
         $d .= includeHeader('scpp/value_error.hpp');
         if (!empty($plan['vectors'])) $d .= "namespace scpp::detail { void collection_value_error(const char* message) { throw ValueError(message); } }\n";
     }
+    if (isset($plan['string'])) $d .= includeHeader('authored_string.inc');
     $d .= "namespace scpp {\n";
     renderSequences($plan, $files, $d, $groups);
     renderCheckedConversions($plan, $groups, $d);
@@ -162,19 +256,8 @@ function render(array $plan): array {
         $short .= includeHeader($plan['boxed']['header']);
         foreach ($plan['boxed']['families'] as $family) $short .= "using scpp::{$family['name']};\n";
     }
-    // Concrete optional-width helpers reuse the private integer algorithms; no app templates.
-    $integerHelpers = '';
-    foreach ($plan['types'] as $type) {
-        if ($type['bits'] >= 64 || $type['name'] === 'uint8') continue;
-        $name = $type['name'];
-        $cpp = $type['representation'];
-        foreach (['divide', 'remainder', 'shift_left', 'shift_right'] as $operation) {
-            $right = str_starts_with($operation, 'shift_') ? '::int64_t' : $cpp;
-            $signature = "$cpp {$name}_$operation($cpp left, $right right)";
-            $integerHelpers .= $signature . ";\n";
-            $d .= $signature . " { return detail::integer_$operation(left, right); }\n";
-        }
-    }
+    [$integerHelpers, $definitions] = renderOptionalIntegerHelpers($plan);
+    $d .= $definitions;
     $files += ['public/' . $ops => $operators . "}\n", 'public/' . $headers['short_names'] => $short, 'src/runtime.cpp' => $d . "}\n", 'prepared.json' => encode($plan) . "\n"];
     $files['src/runtime.cpp'] .= template('core/entry_exception_boundary', [
         'exception_header' => isset($plan['exception']) ? includeHeader($plan['exception']['header']) : '',
@@ -188,53 +271,8 @@ function render(array $plan): array {
     renderTextBuilders($plan, $files);
     renderTextHelpers($plan, $files);
     renderDatetime($plan, $files);
-    if (isset($plan['structural_encoder'])) {
-        $scalarHeaders = [];
-        $forwards = $declarations = '';
-        foreach ($plan['structural_encoder'] as $type => $parameter) {
-            if ($parameter !== $type) $forwards .= "class $type;\n";
-            else {
-                $export = typeExport($plan['submodules'], $type);
-                $header = providerHeader($plan['submodules'], $export['provider']);
-                $scalarHeaders[$header] = includeHeader($header);
-            }
-            $declarations .= "    virtual void write($parameter input) = 0;\n";
-        }
-        $dumpHeaders = [];
-        $methods = '';
-        $boxed = array_column($plan['boxed']['families'] ?? [], 'native', 'name');
-        $nullable = array_column($plan['carriers'] ?? [], 'family', 'name');
-        foreach ($plan['structural_encoder'] as $type => $parameter) {
-            $header = isset($boxed[$type]) && !isset($plan['boxed_dispatch']) ? $plan['boxed']['header']
-                : providerHeader($plan['submodules'], typeExport($plan['submodules'], $type)['provider']);
-            $dumpHeaders[$header] = includeHeader($header);
-            $body = match (true) {
-                isset($boxed[$type]) => "detail::encode_boxed(detail::ownership_access::get<{$boxed[$type]}>(v), *this);",
-                ($nullable[$type] ?? null) === 'nullable' => 'if (v.has_value()) write(v.value()); else write_null();',
-                $type === 'string' => 'scalar(bytes{v.data(), static_cast<std::size_t>(v.size())});',
-                default => 'scalar(v);',
-            };
-            $methods .= "    void write($parameter v) override { $body }\n";
-        }
-        $files['private/var_dump_bindings.hpp'] = BANNER . implode('', $dumpHeaders)
-            . ($boxed ? includeHeader('ownership_semantics.hpp') . includeHeader('boxed_conversion.hpp') . includeHeader('boxed_encoding.hpp') : '');
-        $files['private/var_dump_methods.hpp'] = BANNER . $methods;
-        $includes = implode('', $scalarHeaders);
-        $files['public/scpp/encoder.hpp'] = BANNER . template('structure/encoder', compact('includes', 'forwards', 'declarations'));
-    }
-    if (isset($plan['structural_decoder'])) {
-        $declarations = '';
-        foreach ($plan['structural_decoder'] as $type => $method) $declarations .= "    virtual $type $method() = 0;\n";
-        $includes = includeHeader($plan['string']['header']);
-        foreach (jsonVectorReaders($plan) as $vector => [$method, $element]) {
-            $scalar = $plan['structural_decoder'][$element];
-            $export = typeExport($plan['submodules'], $vector);
-            $includes .= includeHeader(providerHeader($plan['submodules'], $export['provider']));
-            $declarations .= "    virtual void $method($vector& values) {\n"
-                . "        begin_array();\n        while (next_element()) values.append($scalar());\n    }\n";
-        }
-        $files['public/scpp/decoder.hpp'] = BANNER . template('structure/decoder', compact('includes', 'declarations'));
-    }
+    renderStructuralEncoder($plan, $files);
+    renderStructuralDecoder($plan, $files);
     renderJson($plan, $files);
     renderResourceModules($plan, $files);
     renderRegexCaptureTypes($plan, $files, $groups);
@@ -256,15 +294,7 @@ function render(array $plan): array {
         $files['public/scpp/mt_segment.hpp'] = BANNER . template('collections/mt_segment');
         $files['public/scpp/mt_segments.hpp'] = BANNER . template('collections/mt_segments');
     }
-    if (array_intersect(['array_filter', 'collection_filter', 'sequence_filter', 'keyed_filter'], $plan['collection_transforms'] ?? [])) {
-        $files['public/scpp/collection_filter.hpp'] = BANNER . template('collections/filter_entries');
-    }
-    if (array_intersect(['array_map', 'collection_map', 'sequence_map', 'keyed_map'], $plan['collection_transforms'] ?? [])) {
-        $files['public/scpp/collection_map.hpp'] = BANNER . template('collections/map_entries');
-    }
-    if (in_array('in_array', $plan['collection_transforms'] ?? [], true)) {
-        $files['public/scpp/collection_scan.hpp'] = BANNER . template('collections/value_scan');
-    }
+    foreach (collectionAlgorithms($plan) as $path => $content) $files["public/$path"] = $content;
     $files['public/scpp/fixed_array.hpp'] = BANNER . template('collections/fixed_array_index');
     $files['public/scpp/owner_access.hpp'] = BANNER . template('ownership/application_control');
     if (isset($plan['exception']) || isset($plan['error'])) {

@@ -1,0 +1,22 @@
+{
+    "identity": "string",
+    "profile": "inline_terminated_bytes_v2",
+    "record": "StringStorage",
+    "field": "bytes",
+    "size": 24,
+    "storage": {"element": "u8", "inline": 23, "counter_bits": 64},
+    "alignment": 8,
+    "optimization": ["size", "read"],
+    "roles": {
+        "size": "size_of",
+        "read": "read_at",
+        "compare": "compare_bytes",
+        "write": "StringStorage::put",
+        "push": "StringStorage::push",
+        "append_all": "StringStorage::append_all",
+        "append": "StringStorage::append",
+        "reserve": "StringStorage::reserve",
+        "truncate": "StringStorage::truncate",
+        "clear": "StringStorage::clear"
+    }
+}

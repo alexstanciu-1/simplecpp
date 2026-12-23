@@ -1,0 +1,119 @@
+struct ByteText {
+    private buffer<byte> $bytes;
+
+    public function length():int {
+        $count=$this->bytes->initialized_count();
+        if ($count===0) {return 0;}
+        return $count-1;
+    }
+    public function capacity():int {
+        $slots=$this->bytes->capacity();
+        if ($slots===0) {return 0;}
+        return $slots-1;
+    }
+    public function valid():bool {
+        $count=$this->bytes->initialized_count();
+        if ($count===0) {return true;}
+        return $count>1 && (int)$this->bytes->read_initialized($count-1)===0;
+    }
+    private function slots_for(int $length):int {
+        if ($length<0 || $length>4294967294) {throw new Exception("text capacity");}
+        if ($length===0) {return 0;}
+        $slots=$this->bytes->capacity();
+        if ($length<$slots) {return $slots;}
+        $next=$slots*2;
+        if ($next<16) {$next=16;}
+        if ($next>4294967295) {$next=4294967295;}
+        if ($next<=$length) {$next=$length+1;}
+        return $next;
+    }
+    public function reserve(int $length):void {
+        if ($length>=0 && $length<$this->bytes->capacity()) {return;}
+        $this->bytes->grow_to($this->slots_for($length));
+    }
+    public function at(int $index):byte {
+        if ($index<0 || $index>=$this->length()) {throw new Exception("text index");}
+        return $this->bytes->read_initialized($index);
+    }
+    public function put(int $index,byte $value):void {
+        if ($index<0 || $index>=$this->length()) {throw new Exception("text index");}
+        $this->bytes->replace_initialized($index,$value);
+    }
+    public function push(byte $value):void {
+        $old=$this->length();
+        $this->reserve($old+1);
+        $this->bytes->truncate($old);
+        $this->bytes->construct_next($value);
+        $this->bytes->construct_next((byte)0);
+    }
+    public function append(const ByteText &$other,int $start,int $count):void {
+        $source=$other->bytes->initialized_count();
+        if ($source>0) {--$source;}
+        if ($start<0 || $start>$source || $count<0 || $count>$source-$start) {throw new Exception("text range");}
+        if ($count===0) {return;}
+        $old=$this->length();
+        if ($count>4294967294-$old) {throw new Exception("text capacity");}
+        $minimum=$this->slots_for($old+$count);
+        // A suffix reaching the source end also copies its live zero.
+        if ($count===$source-$start) {
+            $this->bytes->grow_and_copy_from($minimum,$old,$other->bytes,$start,$count+1);
+        } else {
+            $this->bytes->grow_and_copy_from($minimum,$old,$other->bytes,$start,$count);
+            $this->bytes->construct_next((byte)0);
+        }
+    }
+    public function truncate(int $length):void {
+        if ($length<0 || $length>$this->length()) {throw new Exception("text length");}
+        $this->bytes->truncate($length);
+        if ($length>0) {$this->bytes->construct_next((byte)0);}
+    }
+    public function clear():void {
+        $this->bytes->clear();
+    }
+}
+
+function from_text(const string &$input):ByteText {
+    $out ByteText;
+    $out->reserve(strlen($input));
+    for ($i=0; $i<strlen($input); ++$i) {
+        $out->push($input[$i]);
+    }
+    return $out;
+}
+
+function moved_text(ByteText $value):ByteText {
+    return move($value);
+}
+
+function exercise(int $n,int $mode,int $passes):int {
+    $s ByteText;
+    if ($mode!==0) {$s->reserve($n);}
+    for ($i=0; $i<$n; ++$i) {$s->push((byte)97);}
+    return repeat_work($s,$n,$mode,$passes);
+}
+
+function repeat_work(ByteText &$s,int $n,int $mode,int $passes):int {
+    $out ByteText;
+    $sum=0;
+    for ($pass=0; $pass<$passes; ++$pass) {
+        if ($mode===2) {
+            $out->clear();
+            $out->append($s,0,$n);
+        } else if ($mode===3) {
+            $out=$s;
+        } else if ($mode===4) {
+            $out=$s;
+            $out->append($out,0,$n);
+        } else if ($mode===5) {
+            for ($j=0; $j<$n; ++$j) {$sum+=(int)$s->at($j);}
+        }
+        if ($mode>=2 && $mode<=4) {
+            $sum+=$out->length();
+            if ($n>0) {$sum+=(int)$out->at($out->length()-1);}
+        } else {
+            $sum+=$s->length();
+            if ($n>0) {$sum+=(int)$s->at($n-1);}
+        }
+    }
+    return $sum;
+}

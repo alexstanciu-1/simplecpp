@@ -8,6 +8,12 @@ function textHelperHeader(string $name): string {
 }
 
 function prepareTextHelpers(mixed $metadata, mixed $publication, array &$plan): void {
+    $readers = names($metadata->synchronous_text_readers ?? [], 'Duplicate synchronous text reader');
+    foreach ($readers as $reader) {
+        $inputs = array_slice(listValue(at(at($metadata, 'text_helpers'), $reader)), 1);
+        requireThat(in_array('string', $inputs, true) && !array_diff($inputs, ['string', 'int64']),
+            'Synchronous text reader requires ordinary string and integer inputs');
+    }
     foreach (names($publication->text_helpers ?? [], 'Duplicate text helper') as $name) {
         $header = textHelperHeader($name);
         $signature = listValue(at(at($metadata, 'text_helpers'), $name));
@@ -34,6 +40,7 @@ function prepareTextHelpers(mixed $metadata, mixed $publication, array &$plan): 
             $parameters[] = ($borrow ? 'const string&' : $type) . " arg$i";
         }
         $plan['text_helpers'][$name] = ['parameters' => $signature, 'result' => $result, 'mask' => $mask,
+            'synchronous_reader' => in_array($name, $readers, true),
             'string_header' => $plan['string']['header'], 'native_parameters' => $parameters, 'header' => $header, 'includes' => array_unique($includes)];
     }
 }
@@ -59,6 +66,10 @@ function compilerTextBinding(string $name, array $binding, array $types, ?string
         $symbol = 'size';
         $header = $binding['string_header'];
         $extra = ', receiver_method: true';
+    }
+    // These generated text readers neither retain their inputs nor re-enter user code.
+    if ($binding['synchronous_reader']) {
+        $extra .= ', synchronous_reader: true';
     }
     return "new runtime_function('$name', [" . implode(', ', $args) . "], type_{$types[$binding['result']]}::instance(), '$symbol', '$header', const_reference_mask: {$binding['mask']}$extra)";
 }

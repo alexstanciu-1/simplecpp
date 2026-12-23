@@ -36,4 +36,13 @@ retirement(type_registry::integer());
 if (!$key->hash_key_supported() || !str_contains($key->lower_cpp_hash_key('owner'), '.ptr')
 	|| str_contains($key->lower_cpp_hash_key('owner'), '.view')) throw new RuntimeException('Wrong shared identity');
 if (type_registry::resolve('float')->hash_key_supported()) throw new RuntimeException('Unrequested key family activated');
+foreach (['int8', 'int16', 'int32', 'byte', 'uint16'] as $name) {
+	$type = type_registry::resolve($name);
+	$word = type_registry::integer();
+	if (!$type->has_hash_policy() || $type->hash_key_supported()
+		|| $type->lower_cpp_hash_key('x') !== $word->lower_cpp_hash_key('x')
+		|| $type->lower_cpp_key_equal('x', 'y') !== $word->lower_cpp_key_equal('x', 'y')) {
+		throw new RuntimeException("Integer policy or publication drift for $name");
+	}
+}
 echo "Common key contract and weak canonical cache retirement passed\n";

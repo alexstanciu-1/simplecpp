@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/collection_roles.php';
+
 /** Chooses the entry return conversion from known value facts and the native target range. */
 final class Exit_Preparation
 {
@@ -25,6 +27,7 @@ enum unavailable_storage
 {
 	case uninitialized;
 	case consumed;
+	case moved;
 }
 
 /**
@@ -44,7 +47,7 @@ final class Preparation
 	/** A private status proves the outcome of one exact take. @var ast_take_expression[] */
 	private array $take_status /** array<int,ast_take_expression> */ = [];
 	/** Transfers visible to handlers and finalizers of the current protected region. @var unavailable_storage[] */
-	private array $result_transfers /** array<int,unavailable_storage> */ = [];
+	private array $consumed_on_exit /** array<int,unavailable_storage> */ = [];
 	/** Slots exposed by local aliases or reference captures; shared by take and object guards. @var bool[] */
 	private array $take_borrowed /** array<int,bool> */ = [];
 	/** Storage unavailable on at least one reachable path. @var array<int,unavailable_storage|ast_take_expression> */
@@ -55,6 +58,8 @@ final class Preparation
 	private array $selected_unique_slots /** array<uint32,ast_node> */ = [];
 	/** Allocated only for a body that contains a native retaining call. */
 	private ?Bound_Slots $bound_slots = null;
+	/** @var list<ast_call_expression>|null Allocated only for a host-authorized runtime unit. */
+	private ?array $observation_calls = null;
 	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
 	private array $position_indexes /** list<ast_call_expression> */ = [];
 	private bool $unknown_initializers = false;
@@ -73,6 +78,7 @@ final class Preparation
 	private array $guards /** array<uint32,narrowed_record_view|ast_expression> */ = [];
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
+	private ?Element_Contract $element_contract = null;
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
 	private int $name_lookups /** uint32 */ = 0;
@@ -127,7 +133,7 @@ final class Preparation
 		$this->symbols = $symbols;
 		$this->owner = $syntax;
 		$this->take_ready = $this->take_status = $this->take_borrowed = [];
-		$this->result_transfers = [];
+		$this->consumed_on_exit = [];
 		$this->unavailable = $this->storage_transfers = [];
 		$this->dependencies = $dependencies;
 		$dependencies?->forget($syntax);
@@ -138,15 +144,25 @@ final class Preparation
 		if ($errors !== []) {
 			throw new diagnostic_group($errors);
 		}
+		$generic = $syntax->parent->is_symbolic_generic() && Generic_Policy::current() !== '';
+		if ($generic) {
+			require_once __DIR__ . '/shared_generics.php';
+			$this->element_contract = Element_Contract::begin($syntax->parent);
+		}
 		try {
+			if ($syntax->lexical_root()->type_availability->byte_operations) $this->observation_calls = [];
 			$this->body($syntax->statements, $syntax->source(),
 				($target === null ? $syntax->byte_end() : strlen($syntax->source()->content)), $target,
 				$syntax);
 			if ($this->bound_slots !== null) $this->bound_slots->verify($syntax);
+			if ($this->observation_calls) runtime_byte_operation::verify($syntax, $this->observation_calls);
 			foreach ($this->position_indexes as $index) position_index_type::verify_scope($syntax, $index);
 		} finally {
+			$contract = $this->element_contract;
+			$this->element_contract = null;
 			$this->bound_slots = null;
 			$this->position_indexes = [];
+			$this->observation_calls = null;
 			$this->guards = [];
 			$this->guard_reads = [];
 			$this->constructor_initialization = null;
@@ -155,6 +171,7 @@ final class Preparation
 		Last_Use_Transfer::prepare($syntax);
 		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
 			$target);
+		if ($generic) $syntax->parent->summarize_generic($contract?->summary($syntax->parent));
 	}
 
 	/**
@@ -335,6 +352,8 @@ final class Preparation
 					if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
 					$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 				}
+				$statement->select_replacement($initializing_field?->deferred ? replacement_mode::initialize
+					: replacement_mode::prepare($type, $statement->value, $statement->conversion));
 				if ($statement->target instanceof ast_qualified_data) {
 					$statement->select_write_destination(field_write_selection::before_rhs);
 				} elseif ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null
@@ -359,7 +378,7 @@ final class Preparation
 				$prepared_root = $this->prepare_index_mutation($statement);
 				$collection = $receiver->member_type();
 				if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
-					&& $collection instanceof conditional_index_store_type) {
+					&& ($collection instanceof conditional_index_store_type || $statement->store_call)) {
 					$root = $prepared_root ?? $receiver;
 					if ($root instanceof ast_field_expression && ast_index_expression::collection_storage_root($root) !== null) {
 						if ($root !== $receiver) $this->check_indexed_field_owner($root);
@@ -367,12 +386,12 @@ final class Preparation
 					} elseif (!($root instanceof ast_name_expression && $root->local_binding() instanceof ast_local_declaration)) {
 						throw new diagnostic($source, $root->byte_start(), 'Indexed coalescing assignment requires a local or writable instance field');
 					}
-					$element = $collection->write_type();
-					$this->collection_element($statement->value, $element, null);
+					$element = $statement->target->type_def();
+					if (!$statement->store_call) $this->collection_element($statement->value, $element, null);
 					$statement->prepare_conditional_store($element);
 					if ($root instanceof ast_name_expression) $this->latest_writes[$root->local_binding()->storage_id()] = null;
 				} else {
-					if (!($receiver->member_type() instanceof indexed_mutation_type)) {
+					if (!$statement->store_call && !($receiver->member_type() instanceof indexed_mutation_type)) {
 						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed compounds require a mutable collection');
 					}
 					if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php) {
@@ -428,26 +447,32 @@ final class Preparation
 				}
 				$type = $receiver->prepare_collection_borrow();
 				$this->require_index_write_available($receiver);
-				if ($statement instanceof ast_computed_member_assignment && (!($type instanceof type_dynamic)
+				if ($statement instanceof ast_computed_member_assignment && (!($type instanceof named_key_access_type)
 					|| ($receiver instanceof ast_index_expression && !($prepared_root?->type_def() instanceof boxed_type_definition))
 					|| ($receiver instanceof ast_name_expression && $prepared_root === null && !($binding instanceof ast_local_binding)))) {
 					throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Computed member assignment requires a dynamic local, writable instance field or named static property');
 				}
-				if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
-					throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires a string, vector, hash or boxed container');
+				$roles = Collection_Roles::mask($type);
+				if ($statement::class === ast_index_assignment::class && ($roles & (Generic_Capabilities::INSERT | Generic_Capabilities::REPLACE))) {
+					if ($prepared_root !== null) $this->prepare_projection($receiver);
+					$this->collection_call($statement, $receiver, ($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace', [$statement->index, $statement->value]);
+				} else {
+					if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
+						throw new diagnostic($statement->source(), $statement->byte_start(), 'Keyed write requires a string, vector, hash or boxed container');
+					}
+					if (!($type instanceof vector_type_definition || $type instanceof hash_type_definition || $type instanceof segment_type || $type instanceof boxed_type_definition) && $source->flavor === flavor::python) {
+						throw new diagnostic($source, $statement->byte_start(), 'Python indexed write requires a typed vector or hash, or a boxed collection');
+					}
+					$this->value($statement->index);
+					if ($statement instanceof ast_computed_member_assignment && $statement->index->type_def() !== type_string::instance()) {
+						throw new diagnostic($statement->source(), $statement->index->byte_start(), 'Computed member name requires a string');
+					}
+					$type->prepare_key($statement->index);
+					$this->collection_element($statement->value, $type->write_type(), null);
+					$this->retain_member_place($receiver);
+					$statement->settle_write($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination),
+						$prepared_root, $type->byte_replace_access());
 				}
-				if (!($type instanceof vector_type_definition || $type instanceof hash_type_definition || $type instanceof segment_type || $type instanceof boxed_type_definition) && $source->flavor === flavor::python) {
-					throw new diagnostic($source, $statement->byte_start(), 'Python indexed write requires a typed vector or hash, or a boxed collection');
-				}
-				$this->value($statement->index);
-				if ($statement instanceof ast_computed_member_assignment && $statement->index->type_def() !== type_string::instance()) {
-					throw new diagnostic($statement->source(), $statement->index->byte_start(), 'Computed member name requires a string');
-				}
-				$type->prepare_key($statement->index);
-				$this->collection_element($statement->value, $type->write_type(), null);
-				$this->retain_member_place($receiver);
-				$statement->settle_write($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination),
-					$prepared_root, $type->byte_replace_access());
 				if ($binding instanceof ast_local_binding) $this->latest_writes[$binding->storage_id()] = null;
 			}
 			elseif ($statement instanceof ast_append_statement) {
@@ -471,12 +496,24 @@ final class Preparation
 					Readonly_Access::write($root, true);
 				}
 				$type = $statement->receiver->prepare_collection_borrow();
-				if (!($type instanceof appendable_collection_type)) {
-					throw new diagnostic($statement->source(), $statement->byte_start(), 'Append requires an appendable collection');
+				if ($prepared_root && (Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) $this->prepare_projection($statement->receiver);
+				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
+					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
+					self::prepare_fresh_append($statement, $type);
+				} elseif ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
+					&& $type->application->arguments[1] === type_registry::integer()) {
+					$key = new ast_collection_position($statement->start, $statement->end,
+						$statement->root()->type_availability->collection_projections['hash']);
+					$key->attach($statement);
+					$this->collection_call($statement, $statement->receiver, 'put', [$key, $statement->value]);
+				} else {
+					if (!($type instanceof appendable_collection_type)) {
+						throw new diagnostic($statement->source(), $statement->byte_start(), 'Append requires an appendable collection');
+					}
+					$this->collection_element($statement->value, $type->write_type(), null);
+					$this->retain_member_place($statement->receiver);
+					$statement->settle_append($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination), $prepared_root);
 				}
-				$this->collection_element($statement->value, $type->write_type(), null);
-				$this->retain_member_place($statement->receiver);
-				$statement->settle_append($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination), $prepared_root);
 			}
 			elseif ($statement instanceof ast_storage_write) {
 				$this->write($statement);
@@ -502,6 +539,7 @@ final class Preparation
 				$this->value($statement->value);
 			}
 			elseif ($statement instanceof ast_call_statement) {
+				$statement->prepare_delivery(null);
 				$this->expression_visits++;
 				$this->call($statement->value);
 				if ($statement->value->type_def() instanceof type_never) $next = statement_completion::throws;
@@ -553,6 +591,7 @@ final class Preparation
 				$this->take_ready = $outer_ready;
 				$this->take_status = [];
 			}
+			if ($this->element_contract && !$this->element_contract->observe($statement)) $this->element_contract = null;
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
 		}
 		return $completion;
@@ -572,8 +611,8 @@ final class Preparation
 		$prior = $this->outward;
 		$storage_entry = $this->unavailable;
 		$outer_storage_transfers = $this->storage_transfers;
-		$outer_results = $this->result_transfers;
-		$this->result_transfers = [];
+		$outer_results = $this->consumed_on_exit;
+		$this->consumed_on_exit = [];
 		if ($syntax->finalizer !== null) {
 			$this->outward = [];
 			$this->storage_transfers = [];
@@ -583,7 +622,7 @@ final class Preparation
 			$storage_join = $completion & statement_completion::fallthrough ? $this->unavailable : [];
 			$seen = [];
 			$before_handlers = $this->suspension_count;
-			$handler_entry = $this->result_transfers + $storage_entry;
+			$handler_entry = $this->consumed_on_exit + $storage_entry;
 			foreach ($syntax->handlers as $handler) {
 				$caught = Type_Resolution::local($handler->type, $this->symbols, $this->owner, $this->dependencies);
 				$this->require_exception($caught, $handler->type, true);
@@ -617,7 +656,7 @@ final class Preparation
 				$protected_storage_transfers = $this->storage_transfers;
 				$this->storage_transfers = $outer_storage_transfers;
 				// The finalizer also runs for terminal paths. Only its own changes reach normal successors.
-				$this->unavailable = $final_entry = $this->result_transfers + $storage_entry;
+				$this->unavailable = $final_entry = $this->consumed_on_exit + $storage_entry;
 				$final = $this->lexical_block($syntax->finalizer, $target, $function);
 				$added = array_diff_key($this->unavailable, $final_entry);
 				$cleared = array_diff_key($final_entry, $this->unavailable);
@@ -637,7 +676,7 @@ final class Preparation
 			$syntax->completion = $completion;
 			return $completion & ~statement_completion::numbered;
 		} finally {
-			$this->result_transfers += $outer_results;
+			$this->consumed_on_exit += $outer_results;
 			$this->finalizer_block = $outer_finalizer;
 			$this->in_finalizer = $in_finalizer;
 			$this->in_catch = $outer_catch;
@@ -1129,11 +1168,7 @@ final class Preparation
 		if ($local instanceof ast_parameter_declaration && $local->type_def() instanceof class_union_type_definition) {
 			return ($paired || $condition === $test) && $test->operand->type_def() === $local->type_def() ? $test : null;
 		}
-		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
-		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $test;
-		if ($local instanceof ast_local_declaration) return $test;
-		return $local instanceof ast_produced_binding && !($local instanceof ast_writable_element)
-			&& $local->parent instanceof ast_foreach_statement && $local->parent->value === $local ? $test : null;
+		return $this->stable_guard_slot($local) ? $test : null;
 	}
 
 	/** Recognize a presence test on a slot that cannot change through an alias. */
@@ -1153,11 +1188,17 @@ final class Preparation
 		$type = $operand->type_def();
 		if (Resolved_Value::implicit_nullable_payload($type) === null) return null;
 		$local = $operand->local_binding();
-		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
-		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $local;
-		if ($local instanceof ast_local_declaration) return $local;
-		return $local instanceof ast_produced_binding && !$local instanceof ast_writable_element
-			&& $local->parent instanceof ast_foreach_statement && $local->parent->value === $local ? $local : null;
+		return $this->stable_guard_slot($local) ? $local : null;
+	}
+
+	/** A second parameter can alias a borrowed input, even when its own slot ID differs. */
+	private function stable_guard_slot(?ast_local_binding $local): bool
+	{
+		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return false;
+		if ($local instanceof ast_parameter_declaration) return $local->mode === passing_mode::value;
+		return $local instanceof ast_local_declaration || ($local instanceof ast_produced_binding
+			&& !$local instanceof ast_writable_element && $local->parent instanceof ast_foreach_statement
+			&& $local->parent->value === $local);
 	}
 
 	/** Shared generated condition admission; preparation evaluates no runtime condition. */
@@ -1186,16 +1227,21 @@ final class Preparation
 		$source_type = $statement->source_value->type_def();
 		if ($source->flavor === flavor::php && !$statement->value instanceof ast_writable_element
 			&& (($payload = Resolved_Value::implicit_nullable_payload($source_type)) instanceof native_sequence_type
+				|| ($payload && (Collection_Roles::mask($payload) & Generic_Capabilities::COLLECTION))
 				|| ($source_type instanceof nullable_owner_collection_type && $payload?->iteration() !== null)
 				|| ($payload instanceof hash_type_definition && !$payload instanceof application_collection_type && $payload instanceof iterable_type))) {
 			$statement->source_value->prepare_member_borrow();
 			$source_type = $statement->source_value->member_type();
 		}
+		$roles = Collection_Roles::mask($source_type);
+		$projected = (bool) ($roles & Generic_Capabilities::ELEMENT_ACCESS);
+		$suspended = $function->is_async || generator_type_definition::produces($function);
 		$collection = null;
 		if ($statement->value instanceof ast_writable_element) {
 			$collection = $statement->source_value instanceof ast_name_expression ? $statement->source_value->local_binding() : null;
 			if (!($collection instanceof ast_local_declaration || $collection instanceof ast_parameter_declaration)
-				|| ast_writable_element::origin($collection) !== null || !($source_type instanceof writable_iteration_type) || $function->is_async || generator_type_definition::produces($function)) {
+				|| ast_writable_element::origin($collection) !== null || (!($source_type instanceof writable_iteration_type)
+					&& !($roles & Generic_Capabilities::WRITABLE_ITERATION)) || $suspended) {
 				throw new diagnostic($source, $statement->byte_start(), 'Writable foreach requires a named local or parameter of vector or hash type in a synchronous body');
 			}
 			Readonly_Access::require_writable($statement->source_value, $collection);
@@ -1203,19 +1249,49 @@ final class Preparation
 		}
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
 		$type = $source_type->iteration();
+		$statement->traversal(null, null, null);
+		if ($roles & Generic_Capabilities::COLLECTION) {
+			$input = $statement->source_value;
+			$standard = $projected && $source_type instanceof record_type_definition && $source_type->application?->origin->standard_family !== null;
+			// Match the existing yielding integer-vector field traversal on a captured shared receiver.
+			$pinned = $standard && ($roles & Generic_Capabilities::POSITIONAL) && generator_type_definition::produces($function)
+				&& $source_type->application->arguments === [type_registry::integer()] && $input instanceof ast_field_expression
+				&& $input->receiver instanceof ast_name_expression && $input->receiver->type_def() instanceof shared_record_type_definition
+				&& isset($function->parameters[0]) && $input->receiver->local_binding() === $function->parameters[0];
+			$named = $input instanceof ast_name_expression && $input->local_binding();
+			if ((!$projected && (!$named || $source->flavor !== flavor::php))
+				|| ($suspended && (!$standard || (!$pinned && !$named) || $input->type_def() !== $source_type))) {
+				throw new diagnostic($source, $input->byte_start(), 'Static traversal requires a synchronous named PHS collection');
+			}
+			$position = new ast_collection_position($input->start, $input->end);
+			$position->attach($statement);
+			$second = new ast_collection_position($input->start, $input->end);
+			$second->attach($statement);
+			$limit = $this->collection_call($statement, $input, 'size', []);
+			$item = $this->collection_call($statement, $input, ($roles & Generic_Capabilities::POSITIONAL) ? 'at' : 'value_at', [$position]);
+			$key = ($statement->key || $statement->requires_key || $source->flavor === flavor::python) && ($roles & Generic_Capabilities::MAP) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
+			if (generator_type_definition::produces($function)) {
+				foreach ([$item, $key] as $read) {
+					if ($read && !in_array($read->type_def(), [type_registry::integer(), type_string::instance(), type_bool::instance()], true)) {
+						throw new diagnostic($source, $input->byte_start(), 'Suspended collection traversal requires supported frame values');
+					}
+				}
+			}
+			$statement->traversal($limit, $item, $key);
+		}
 		$python = $source->flavor === flavor::python;
 		$paired = $python && $statement->key !== null;
-		$hash = ($python || $statement->requires_key) && ($type instanceof key_iterable_type || $segment);
+		$hash = ($python || $statement->requires_key) && ($type instanceof key_iterable_type || $segment || ($roles & Generic_Capabilities::MAP));
 		$statement->keys_only = $hash && !$paired;
 		if (!$hash && ($paired || $statement->requires_key)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(),
 				$paired ? 'Python items traversal requires a typed hash' : 'JS for-in requires a typed hash');
 		}
-		if ($python && !$hash && !($source_type instanceof vector_type_definition || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
+		if ($python && !$hash && !($roles & Generic_Capabilities::POSITIONAL) && !($source_type instanceof vector_type_definition || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
-		if ($type === null && !$segment) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
-		if ($function->is_async || generator_type_definition::produces($function)) {
+		if ($type === null && !$segment && !$statement->item_call) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
+		if ($suspended) {
 			$receiver = $statement->source_value;
 			if ($source_type instanceof generator_type_definition) {
 				throw new diagnostic($source, $receiver->byte_start(), 'Nested cursor traversal is deferred');
@@ -1241,17 +1317,20 @@ final class Preparation
 		}
 		if ($segment && $destination !== null) throw new diagnostic($source, $statement->value->byte_start(), 'Hash segment traversal requires a fresh loop binding');
 		Readonly_Access::require_writable($statement->value, $destination);
-		$output = $segment ? ($statement->keys_only ? $source_type->key : $source_type->element)
-			: ($statement->keys_only ? $type->iteration_key_type() : $type->iteration_value_type());
+		if ($statement->item_call && !$projected && $destination) throw new diagnostic($source, $statement->value->byte_start(), 'Static traversal requires a fresh value binding');
+		$output = ($statement->keys_only ? $statement->key_call : $statement->item_call)?->type_def() ?? ($segment ? ($statement->keys_only ? $source_type->key : $source_type->element)
+			: ($statement->keys_only ? $type->iteration_key_type() : $type->iteration_value_type()));
 		if ($output instanceof record_type_definition) {
 			$this->dependencies?->watch($this->symbols->entry($output->declaration->symbol_key()), $this->owner);
 			$this->reserve_array_bytes($output->array_bytes(), $statement->value);
 		}
 		if ($output instanceof fixed_array_type && $destination === null) $this->reserve_array_bytes($output->bytes, $statement->value);
+		if ($collection === null && !$source_type instanceof generator_type_definition) $output->require_value_copy($statement->value);
 		$statement->value->settle_type($output);
 		$statement->destination = $destination ?? $statement->value;
 		$statement->conversion = $statement->destination->type_def()->prepare_conversion($statement->value,
 			$destination === null ? conversion_context::inference : conversion_context::assignment);
+		if ($statement->item_call && $destination) $statement->prepare_delivery($destination);
 		$storage_entry = $this->unavailable;
 		if ($destination !== null) unset($this->unavailable[$destination->storage_id()]);
 		$this->forget_values();
@@ -1259,8 +1338,10 @@ final class Preparation
 		try {
 			if ($destination === null) $this->local_frames[count($this->local_frames) - 1][$statement->value->short_name] = $statement->value;
 			if ($statement->key !== null) {
-				$key_type = $segment ? $source_type->key : $type->iteration_key_type();
+				$key_type = $statement->item_call ? ($statement->key_call?->type_def() ?? (($roles & Generic_Capabilities::POSITIONAL) ? type_registry::integer() : null))
+					: ($segment ? $source_type->key : $type->iteration_key_type());
 				if ($key_type === null) throw new diagnostic($source, $statement->key->byte_start(), 'Foreach key binding is unavailable for this traversal');
+				$key_type->require_value_copy($statement->key);
 				$statement->key->settle_type($key_type);
 				$this->local_frames[count($this->local_frames) - 1][$statement->key->short_name] = $statement->key;
 			}
@@ -1273,6 +1354,7 @@ final class Preparation
 			}
 			try {
 				$completion = $this->sequence($statement->body->statements, $source, $target, $function);
+				if ($projected && !$suspended && $statement->item_call && Iteration_Observation::eligible($statement)) $statement->borrow_read();
 			}
 			finally {
 				if ($collection !== null) $this->iterated_collections = $outer_collections;
@@ -1412,11 +1494,54 @@ final class Preparation
 		}
 	}
 
+	/** A previously converted input to an internal call, with no second visit to its source. */
+	private function saved_operand(ast_index_expression $site, type_definition $type): ast_collection_position
+	{
+		$operand = new ast_collection_position($site->start, $site->end, saved_type: $type);
+		$operand->attach($site);
+		return $operand;
+	}
+
+	/** Bind the key-to-ordinal operation only for projections onto real storage. */
+	private function prepare_projection(ast_expression $entry): void
+	{
+		while ($entry instanceof ast_index_expression) {
+			$owner = $entry->receiver;
+			$roles = Collection_Roles::mask($owner->member_type());
+			if (!($roles & Generic_Capabilities::ELEMENT_ACCESS)) {
+				throw new diagnostic($entry->source(), $entry->byte_start(), 'Nested write requires scoped element access');
+			}
+			if (($lookup = $entry->collection_call?->runtime_binding()) instanceof prepared_map_lookup) {
+				$entry->select_probe($lookup->probe);
+			} elseif ($roles & Generic_Capabilities::MAP) {
+				$key = $this->saved_operand($entry, $entry->index->operand_type());
+				$probe = new ast_collection_call($entry->start, $entry->end, 'position', token_kind::member, [$key], $owner);
+				$probe->attach($entry);
+				$this->call($probe);
+				$entry->select_probe($probe);
+			}
+			$entry = $owner;
+		}
+	}
+
 	/** A mutation through a value-copy row requires a path back to writable storage. */
 	private function prepare_index_mutation(ast_index_compound|ast_index_update $statement): ?ast_storage_root
 	{
 		$receiver = $statement->target->receiver;
 		$this->value($statement->target);
+		$roles = Collection_Roles::mask($receiver->member_type());
+		if (($roles & Generic_Capabilities::ELEMENT_ACCESS) && ($roles & Generic_Capabilities::REPLACE)) {
+			$target = $statement->target;
+			$conditional = $statement->operator === binary_operator::coalesce && $statement->source()->flavor === flavor::php;
+			$method = $conditional && ($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace';
+			$key = $this->saved_operand($target, $target->index->operand_type());
+			$value = $conditional ? $statement->value : $this->saved_operand($target, $target->type_def());
+			$store = new ast_collection_call($target->start, $target->end, $method, token_kind::member, [$key, $value], $receiver);
+			$store->attach($statement);
+			$this->call($store);
+			$statement->select_store($store);
+			$this->prepare_projection($conditional ? $target : $receiver);
+		}
 		if ($receiver instanceof ast_field_expression) $this->check_indexed_field_owner($receiver);
 		$boxed_root = ast_index_expression::boxed_path_root($receiver, $statement->target instanceof ast_computed_member_read);
 		if ($receiver instanceof ast_index_expression && $receiver->type_def() instanceof boxed_type_definition
@@ -1446,7 +1571,8 @@ final class Preparation
 	/** A separate indexed store could insert a key while the loop holds a selection. */
 	private function require_index_write_available(ast_expression $receiver): void
 	{
-		if ($receiver instanceof ast_name_expression && $receiver->member_type() instanceof inserting_index_store_type) {
+		if ($receiver instanceof ast_name_expression && ($receiver->member_type() instanceof inserting_index_store_type
+			|| (Collection_Roles::mask($receiver->member_type()) & Generic_Capabilities::INSERT))) {
 			$this->require_collection_available($receiver, $receiver->local_binding());
 		}
 	}
@@ -1521,6 +1647,41 @@ final class Preparation
 		$this->local_frames[count($this->local_frames) - 1][$name] = $origin;
 	}
 
+	/** Materialize ordinary expressions so conversions, lifetime and emission use the explicit initializer paths. */
+	private function default_local(ast_local_declaration $local, type_definition $type, string $name): bool
+	{
+		$site = $local->initializer;
+		$at = $site->start;
+		$this->expression_visits++;
+		$operation = default_construction::of($type);
+		if ($site->arguments !== [] || $operation === default_construction::record) {
+			if ($type instanceof shared_record_type_definition && $type->required) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Use an explicit constructor expression for required class locals');
+			}
+			if ($operation === default_construction::elements) throw new diagnostic($site->source(), $site->byte_start(), 'Fixed arrays take no constructor arguments');
+			$this->construction($site, $type, $name);
+		} elseif ($operation === default_construction::collection) {
+			$local->supply_default($value = new ast_collection_expression($at, $at));
+			$this->literal($value, $type, $name);
+		} elseif ($operation === default_construction::scalar || $operation === default_construction::absent) {
+			match ($type->scalar_kind()) {
+				value_kind::integer => ($value = new ast_integer_expression($at, $at))->settle_integer(0),
+				value_kind::floating => ($value = new ast_float_expression($at, $at))->settle_floating(0.0),
+				value_kind::boolean => ($value = new ast_keyword_expression('false', $at, $at))->settle_boolean(type_bool::instance(), false),
+				value_kind::string => ($value = new ast_string_expression($at, $at))->settle_bytes(''),
+				default => ($value = new ast_keyword_expression('null', $at, $at))->settle_keyword(type_null::instance()),
+			};
+			$local->supply_default($value);
+		} elseif ($operation === default_construction::unavailable) {
+			if ($type instanceof record_type_definition) $this->construction($site, $type, $name);
+			throw new diagnostic($site->source(), $site->byte_start(), 'Local type requires an initializer or DefaultConstructible: ' . $type->name);
+		} else {
+			$site->settle_storage($type, $operation === default_construction::deferred);
+			return $site->deferred;
+		}
+		return false;
+	}
+
 	/** Prepare one local, account for inline storage and publish it after its initializer succeeds. */
 	private function declaration(ast_local_declaration $declaration): void
 	{
@@ -1532,7 +1693,7 @@ final class Preparation
 				'Duplicate local: ' . $name);
 		}
 		$type = null;
-		$uninitialized_owner = false;
+		$deferred = false;
 		if ($declaration->type_reference !== null) {
 			$type = Type_Resolution::local($declaration->type_reference, $this->symbols, $this->owner, $this->dependencies);
 			if ($type instanceof record_type_definition) $type->require_complete_value($declaration->type_reference);
@@ -1541,23 +1702,8 @@ final class Preparation
 					'Unknown or unsupported type: ' . $declaration->type_reference?->spelling());
 			}
 		}
-		if ($declaration->initializer instanceof ast_struct_default && $type instanceof fixed_array_type) {
-			if ($declaration->initializer->arguments !== []) throw new diagnostic($source, $declaration->byte_start(), 'Fixed arrays take no constructor arguments');
-			$this->expression_visits++;
-			$declaration->initializer->settle_construction($type, []);
-		}
-		elseif ($declaration->initializer instanceof ast_struct_default) {
-			if (Resolved_Value::record_layout($type) === null && !($type instanceof type_exception) && !($type instanceof owned_callable_type)) {
-				throw new diagnostic($source, $declaration->byte_start(), 'A local without an initializer requires a struct type');
-			}
-			if ($type instanceof shared_record_type_definition && $type->required) {
-				if ($declaration->initializer->arguments !== []) {
-					throw new diagnostic($source, $declaration->byte_start(), 'Use an explicit constructor expression for required class locals');
-				}
-				$uninitialized_owner = true;
-			}
-			$this->expression_visits++;
-			$this->construction($declaration->initializer, $type, $name);
+		if ($declaration->initializer instanceof ast_struct_default) {
+			$deferred = $this->default_local($declaration, $type, $name);
 		}
 		else {
 			$this->value($declaration->initializer, $name,
@@ -1573,7 +1719,7 @@ final class Preparation
 			}
 		}
 		if ($declaration instanceof ast_destructure_source) {
-			if (!($type instanceof indexed_collection_type)) {
+			if (!($type instanceof indexed_collection_type) && !(Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) {
 				throw new diagnostic($source, $declaration->initializer->byte_start(), 'Destructuring requires an indexed collection');
 			}
 			$place = $declaration->initializer;
@@ -1587,7 +1733,7 @@ final class Preparation
 		$conversion = $this->prepare_local_initialization($declaration, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
-		if ($uninitialized_owner) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
+		if ($deferred) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
 		if ($declaration->initializer instanceof ast_take_expression) $this->track_take_status($declaration, $declaration->initializer);
 		if ($type instanceof lambda_type_definition) $this->has_lambda_local = true;
 		if ($this->unknown_initializers) {
@@ -1708,8 +1854,8 @@ final class Preparation
 	private function check_indexed_field_owner(ast_field_expression $field): bool
 	{
 		$owner = $field->receiver;
-		if (!($owner instanceof ast_index_expression) || $field->source()->flavor !== flavor::php
-			|| !($owner->receiver->type_def() instanceof readonly_index_lookup_type)) return false;
+		if (!($owner instanceof ast_index_expression) || $field->source()->flavor !== flavor::php) return false;
+		if (!self::checked_indexed_read($owner)) return false;
 		if (!$owner->type_def()->mutates_referenced_value()) {
 			throw new diagnostic($field->source(), $field->byte_start(), 'Field assignment requires writable local storage');
 		}
@@ -1777,8 +1923,9 @@ final class Preparation
 		$target = $site->target;
 		$operand = $type->update_operand($site->source()->flavor) ?? $type;
 		$string_append = $operand->uses_string_append($site->operator);
-		$prepared_field = $target instanceof ast_field_expression && $target->field_access !== null
-			&& $target->key_write_root === null && ($conditional || type_registry::is_numeric_scalar($operand) || $string_append);
+		$direct_field = $target instanceof ast_field_expression && $target->field_access !== null
+			&& $target->key_write_root === null;
+		$prepared_field = $direct_field && ($conditional || type_registry::is_numeric_scalar($operand) || $operand instanceof boxed_type_definition || $string_append);
 		$root = $prepared_field ? $target->record_field_root() : null;
 		$simple = $site->value instanceof ast_integer_expression || $site->value instanceof ast_float_expression
 			|| ($string_append && $site->value instanceof ast_string_expression)
@@ -1788,7 +1935,7 @@ final class Preparation
 			$this->with_unique_borrow($root->receiver, $site, fn() => $this->value($site->value, $initializing, destination: $destination));
 		} else $this->value($site->value, $initializing, destination: $destination);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
-		else $site->prepare_storage_compound($type, $prepared_field || $target instanceof ast_name_expression);
+		else $site->prepare_storage_compound($type, $direct_field || $target instanceof ast_name_expression);
 		if ($prepared_field) {
 			$target->select_write_destination(!$site->simple_compound_rhs() && $root->field_access === record_access::checked_shared
 				? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
@@ -1890,7 +2037,7 @@ final class Preparation
 		if ($statement instanceof ast_index_update) {
 			$root = $this->prepare_index_mutation($statement);
 			$this->retain_member_place($statement->target->receiver);
-			if (!($statement->target->receiver->member_type() instanceof indexed_mutation_type)) {
+			if (!$statement->store_call && !($statement->target->receiver->member_type() instanceof indexed_mutation_type)) {
 				throw new diagnostic($statement->source(), $statement->byte_start(), 'Indexed updates require a mutable collection');
 			}
 			$statement->require_update_type($statement->target->type_def());
@@ -1946,72 +2093,6 @@ final class Preparation
 		$this->record_assignment($local, $statement);
 	}
 
-	/** Prepare ordered elements once using the destination contract; nested literals inherit their element destination. */
-	private static function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, callable $prepare): void
-	{
-		if ($type instanceof fixed_array_type && count($syntax->elements) !== $type->extent) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Fixed-array initializer must match extent ' . $type->extent);
-		}
-		if ($syntax->elements === []) {
-			$syntax->settle_collection($type);
-			return;
-		}
-		if (!($type instanceof sequence_initializer_type || $type instanceof fixed_array_type)) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Populated literal requires a sequence-initializable destination');
-		}
-		$destination = $type->write_type();
-		$conversions = [];
-		foreach ($syntax->elements as $element) {
-			$prepare($element, $destination);
-			$conversions[] = $destination->prepare_conversion($element, conversion_context::typed_destination);
-		}
-		$syntax->settle_collection($type, $conversions);
-	}
-
-	/** Field defaults have no local scope. Resolve scalar leaves and watch constants on the declaring layout. */
-	public static function field_collection(ast_collection_expression|ast_keyed_collection_expression $syntax,
-		type_definition $type, dependency_watcher $watcher, scope $symbols, ?Dependency_Watches $dependencies): void
-	{
-		if (!($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type))
-			|| $type instanceof boxed_type_definition || $syntax instanceof ast_tuple_expression) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Collection field default requires a typed vector or hash');
-		}
-		$prepare = static function (ast_expression $element) use ($watcher, $symbols, $dependencies): void {
-			$element->reset_preparation();
-			if ($element instanceof ast_unary_expression && $element->operator !== unary_operator::bit_not
-				&& ($element->operand instanceof ast_integer_expression || $element->operand instanceof ast_float_expression)) {
-				$element->operand->reset_preparation();
-				type_registry::prepare_literal($element->operand);
-				$element->operand->type_def()->prepare_unary($element);
-				return;
-			}
-			if (($literal = type_registry::literal_type($element)) !== null) {
-				$literal->prepare_literal($element);
-				return;
-			}
-			if ($element::class === ast_name_expression::class && !str_contains($element->name, '::')
-				&& ($element->constant_only || $element->source()->flavor !== flavor::php)) {
-				$file = $element->lexical_root();
-				$entry = $symbols->entry($file->constant_key($element->name));
-				$dependencies?->watch($entry, $watcher);
-				if ($entry->declaration() instanceof ast_constant_declaration) {
-					$element->settle_constant($entry);
-					return;
-				}
-				$builtin = $file->type_availability->runtime_constant($file->runtime_constant_key($element->name), $element->source()->flavor);
-				if ($builtin !== null) {
-					$element->settle_runtime_constant($builtin);
-					return;
-				}
-				throw new diagnostic($element->source(), $element->byte_start(), 'Unknown field initializer constant: ' . $element->name);
-			}
-			throw new diagnostic($element->source(), $element->byte_start(), 'Collection field default requires scalar literals or constants');
-		};
-		if ($syntax instanceof ast_collection_expression) self::collection($syntax, $type, $prepare);
-		elseif ($type instanceof keyed_initializer_type) self::keyed_collection($syntax, $type, $prepare);
-		else throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');
-	}
-
 	/** A nested keyed literal with a family-specific spelling keeps that family. */
 	private function collection_element(ast_expression $element, type_definition $destination, ?string $initializing): void
 	{
@@ -2026,10 +2107,16 @@ final class Preparation
 	{
 		$syntax->suspends = false;
 		$syntax->record_call = null;
-		if ($type instanceof nullable_type_definition && $type->payload_type instanceof indexed_collection_type) {
+		if ($type instanceof nullable_type_definition && ($type->payload_type instanceof indexed_collection_type
+			|| ($type instanceof nullable_record_type_definition && $type->payload_type->application?->origin->standard_family !== null))) {
 			$type = $type->payload_type;
 		}
 		$record = Resolved_Value::declared_record($type);
+		if ($record?->application?->origin->standard_family !== null) {
+			self::standard_literal($syntax, $record, fn($item, $target) => $item === $prepared_key ? null : $this->collection_element($item, $target, $initializing),
+				$this->symbols, $this->owner, $this->dependencies);
+			return;
+		}
 		if ($record !== null && $record->declaration->is_data) {
 			$this->record_literal($syntax, $record, $type, $initializing);
 			return;
@@ -2043,6 +2130,10 @@ final class Preparation
 		if ($syntax instanceof ast_collection_expression) {
 			if ($syntax instanceof ast_tuple_expression && !($type instanceof boxed_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Tuple requires a mixed or dynamic destination');
+			}
+			if ($type instanceof buffer_type_definition && !$syntax->elements) {
+				$syntax->settle_collection($type);
+				return;
 			}
 			if (!($type instanceof indexed_collection_type)) {
 				if ($type instanceof callback_type_definition && $flavor === flavor::php) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'A collection literal cannot supply a typed callback');
@@ -2062,17 +2153,6 @@ final class Preparation
 			if ($destination !== null) $this->collection_element($element, $destination, $initializing);
 			elseif ($element !== $prepared_key) $this->value($element, $initializing);
 		});
-	}
-
-	private static function keyed_collection(ast_keyed_collection_expression $syntax, type_definition&keyed_initializer_type $type, callable $prepare): void
-	{
-		foreach ($syntax->entries as $entry) {
-			$prepare($entry->key, null);
-			$type->prepare_key($entry->key);
-			$prepare($entry->value, $type->write_type());
-			$entry->conversion = $type->write_type()->prepare_conversion($entry->value, conversion_context::typed_destination);
-		}
-		$syntax->settle_collection($type);
 	}
 
 	/** Bind a keyed literal against the same typed inputs used by constructor invocation. */
@@ -2224,6 +2304,7 @@ final class Preparation
 		}
 		if (!$type->supports_inferred_local() || $type instanceof generator_type_definition) throw new diagnostic($branch->source(), $branch->byte_start(), $construct . ' arm requires a supported value result');
 		if ($result !== null && !$result->matches($type)) throw new diagnostic($branch->source(), $branch->byte_start(), $construct . ' result types must be identical');
+		$type->prepare_identity($branch);
 		$result ??= $type;
 	}
 
@@ -2235,11 +2316,35 @@ final class Preparation
 		}
 	}
 
+	/** Consume owned storage only after checking the source and its live borrows. */
+	private function move_value(ast_ownership_expression $move, ast_local_binding $source): void
+	{
+		$id = $source->storage_id();
+		if (($source::class !== ast_local_declaration::class && !($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))
+			|| isset($this->take_borrowed[$id]) || $move->operand->type_def() !== $source->type_def()) {
+			throw new diagnostic($move->source(), $move->byte_start(), 'Move requires an unborrowed owned local or value parameter');
+		}
+		if (!$source->type_def()->supports_value_move())
+			throw new diagnostic($move->source(), $move->byte_start(), 'Move requires Movable: ' . $source->type_def()->diagnostic_name());
+		$this->require_collection_available($move, $source);
+		$this->check_repeated_consumption($move, $source, 'value');
+		$move->prepare(move_postcondition::unavailable);
+		$this->unavailable[$id] = $this->consumed_on_exit[$id] = unavailable_storage::moved;
+	}
+
+	private function check_repeated_consumption(ast_expression $use, ast_local_binding $source, string $kind): void
+	{
+		for ($node = $use->parent; $node !== null && !$node instanceof ast_function_body; $node = $node->parent) {
+			if ($node instanceof ast_repeating_statement && $source->start < $node->start)
+				throw new diagnostic($use->source(), $use->byte_start(), "Cannot repeatedly consume a $kind from outside the loop");
+		}
+	}
+
 	private function require_storage_available(ast_node $site, ast_local_binding $binding): void
 	{
 		$cause = $this->unavailable[$binding->storage_id()] ?? null;
 		if ($cause === null) return;
-		$message = $cause === unavailable_storage::uninitialized ? 'Required owner local may be uninitialized: ' : 'Move-only result may already be consumed: ';
+		$message = $cause === unavailable_storage::moved ? 'Value may already be moved: ' : ($cause === unavailable_storage::uninitialized ? ($binding->type_def() instanceof record_type_definition ? 'Record local may be uninitialized: ' : 'Required owner local may be uninitialized: ') : 'Move-only result may already be consumed: ');
 		throw new diagnostic($site->source(), $site->byte_start(), $message . $binding->declaration_key());
 	}
 
@@ -2270,6 +2375,7 @@ final class Preparation
 		foreach ($take->outputs as $index => $output) {
 			$expected = $index === 0 ? $type->payload_type : ($type->has_error_alternative() && $index === 1 ? type_registry::exception() : type_bool::instance());
 			if ($output instanceof ast_produced_binding) {
+				if ($while_test && $expected instanceof carrier_type_definition) $expected->require_write($output, false);
 				$output->settle_type($expected);
 				$this->local_frames[array_key_last($this->local_frames)][$output->declaration_key()] = $output;
 				$slot = $output;
@@ -2278,6 +2384,7 @@ final class Preparation
 				if (ast_writable_element::origin($slot) !== null) throw new diagnostic($output->source(), $output->byte_start(), 'take requires whole-variable output storage');
 				if ($index !== 0) $this->require_take_ready($output, $slot);
 				if ($slot->type_def() !== $expected) throw new diagnostic($output->source(), $output->byte_start(), 'take output requires exact ' . $expected->name);
+				if ($expected instanceof carrier_type_definition) $expected->require_write($output, false);
 				$output->settle_local($slot, unknown: true);
 				$this->record_assignment($slot, null);
 			}
@@ -2291,14 +2398,10 @@ final class Preparation
 		$take->settle_take();
 		if ($type->consumes_payload() && $take->input instanceof ast_name_expression) {
 			$binding = $take->input->local_binding();
-			for ($node = $take->parent; $node !== null && !$node instanceof ast_function_body; $node = $node->parent) {
-				if ($node instanceof ast_repeating_statement && $binding->start < $node->start) {
-					throw new diagnostic($take->source(), $take->byte_start(), 'Cannot repeatedly consume a move-only result from outside the loop');
-				}
-			}
+			$this->check_repeated_consumption($take, $binding, 'move-only result');
 			$id = $binding->storage_id();
 			$this->unavailable[$id] = $take;
-			$this->result_transfers[$id] = unavailable_storage::consumed;
+			$this->consumed_on_exit[$id] = unavailable_storage::consumed;
 		}
 	}
 
@@ -2317,6 +2420,10 @@ final class Preparation
 	{
 		if ($syntax instanceof ast_take_expression) {
 			$this->prepare_take($syntax, $initializing);
+			return;
+		}
+		if ($syntax instanceof ast_collection_position) {
+			$syntax->prepare_position();
 			return;
 		}
 		if ($syntax instanceof ast_field_selector) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Selector requires a projection consumer');
@@ -2353,8 +2460,9 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_ternary_expression) {
-			$vector_context = $destination instanceof nullable_type_definition
-				&& $destination->payload_type instanceof vector_type_definition && $syntax->when_true !== null;
+			$vector_context = $destination instanceof nullable_type_definition && $syntax->when_true !== null
+				&& ($destination->payload_type instanceof vector_type_definition
+					|| Type_Resolution::published_collection($destination->payload_type) instanceof vector_type_definition);
 			$this->ternary($syntax, $initializing, $vector_context ? $destination : null);
 			return;
 		}
@@ -2422,13 +2530,22 @@ final class Preparation
 			if ($syntax->operation === 'move' && $syntax->operand instanceof ast_name_expression
 				&& ($source = $syntax->operand->local_binding()) !== null) {
 				$this->require_unselected_unique_slot($source->storage_id());
-				$protocol = $source->type_def()->result_protocol();
+				$type = $source->type_def();
+				if ($type instanceof unique_record_type_definition) {
+					$syntax->prepare(move_postcondition::empty_owner);
+					return;
+				}
+				$protocol = $type->result_protocol();
+				if ($protocol === null && !$type instanceof generator_type_definition) {
+					$this->move_value($syntax, $source);
+					return;
+				}
 				if ($protocol?->consumes_payload()) {
 					if (!$syntax->parent instanceof ast_return_statement || $destination !== $protocol) {
 						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Move a result only when forwarding the exact return protocol');
 					}
-					$syntax->prepare(verified_transfer: true);
-					$this->unavailable[$source->storage_id()] = $this->result_transfers[$source->storage_id()] = unavailable_storage::consumed;
+					$syntax->prepare(move_postcondition::consumed_result);
+					$this->unavailable[$source->storage_id()] = $this->consumed_on_exit[$source->storage_id()] = unavailable_storage::consumed;
 					return;
 				}
 			}
@@ -2439,7 +2556,7 @@ final class Preparation
 						|| ($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cursor move requires an owned named cursor and a matching cursor destination');
 				}
-				$syntax->prepare(verified_transfer: true);
+				$syntax->prepare(move_postcondition::closed_cursor);
 				return;
 			}
 			$syntax->prepare();
@@ -2482,6 +2599,8 @@ final class Preparation
 			}
 			$factory = $payload instanceof runtime_handle_type ? runtime_functions::resolve($syntax->source()->flavor->name . ':new:' . $payload->name) : null;
 			if ($factory instanceof runtime_function) {
+				$factory = $this->project_runtime_call($syntax, $factory);
+				$syntax->settle_runtime_factory($factory);
 				if ($syntax->named !== null || count($syntax->arguments) < $factory->required_parameters || count($syntax->arguments) > count($factory->parameters)) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Invalid runtime constructor arguments');
 				}
@@ -2526,7 +2645,7 @@ final class Preparation
 			}
 			$payload = $member->type_def();
 			for ($hop = $member; $hop !== $guarded->receiver; $hop = $hop->receiver) {
-				if ($hop instanceof ast_index_expression && !($hop->receiver->type_def() instanceof readonly_index_lookup_type)) {
+				if ($hop instanceof ast_index_expression && !self::checked_indexed_read($hop)) {
 					throw new diagnostic($hop->source(), $hop->byte_start(), 'Nullsafe indexed read requires a typed vector or hash');
 				}
 				if ($hop instanceof ast_call_expression) $this->check_nullsafe_call($hop);
@@ -2563,7 +2682,11 @@ final class Preparation
 			if ($type instanceof runtime_field_type) {
 				$field = $type->runtime_field($syntax->field);
 				if ($field === null || ($type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php)) throw $syntax->unknown_field($type);
-				$syntax->settle_field($field);
+				$availability = $syntax->root()->type_availability;
+				if ($field instanceof vector_type_definition && $availability->standard_collections) {
+					$output = $availability->collection_fields[$type->name][$syntax->field] ?? throw $syntax->unknown_field($type);
+					$syntax->settle_field($this->runtime_collection($field, $syntax), $output);
+				} else $syntax->settle_field($field);
 				return;
 			}
 			if ($type instanceof type_segment_range) {
@@ -2608,7 +2731,28 @@ final class Preparation
 			$type = $syntax->receiver instanceof ast_nullsafe_member ? $syntax->receiver->type_def()
 				: $syntax->receiver->prepare_collection_borrow();
 			if ($syntax instanceof ast_computed_member_read) {
-				if (!($type instanceof type_dynamic)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
+				if (!($type instanceof named_key_access_type)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
+			}
+			$roles = Collection_Roles::mask($type);
+			if (($syntax::class === ast_index_expression::class || $syntax instanceof ast_destructure_read)
+				&& ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))) {
+				$probe = $syntax->parent;
+				$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
+				$coalesce = $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
+				if ($type->application?->origin->standard_family === 'hash' && $syntax->source()->flavor === flavor::php
+					&& ($coalesce || ($isset && Resolved_Value::allows_absence($type->application->arguments[0])))) {
+					$lookup = $this->map_lookup($syntax, $syntax->receiver, $syntax->index, $initializing);
+					$view = new ast_collection_call($syntax->start, $syntax->end, 'map_lookup', null, [$syntax->receiver, $syntax->index]);
+					$view->attach($syntax);
+					$view->settle_runtime($lookup);
+					$syntax->select_collection_call($view);
+					$syntax->settle_element($lookup->return_type_def());
+				} elseif (($roles & Generic_Capabilities::MAP) && $isset) {
+					$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
+					$syntax->settle_element($type->declaration->generic_arguments[Collection_Roles::of($type)['Map'][0]]);
+				} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
+				if ($syntax instanceof ast_destructure_read) $this->destructure_read($syntax, $type);
+				return;
 			}
 			if (!($type instanceof index_read_type)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Indexed read requires a vector, hash, boxed container or readable string');
@@ -2633,7 +2777,9 @@ final class Preparation
 				if ($part instanceof ast_interpolation_expression) {
 					if ($value instanceof ast_index_expression && $value->index instanceof ast_string_expression) {
 						$receiver = $value->receiver->type_def();
-						if (!$receiver instanceof literal_key_interpolation_type) {
+						$roles = Collection_Roles::mask($receiver);
+						if (!$receiver instanceof literal_key_interpolation_type
+							&& !(($roles & Generic_Capabilities::ELEMENT_ACCESS) && ($roles & Generic_Capabilities::MAP))) {
 							throw new diagnostic($value->source(), $value->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
 						}
 					}
@@ -2650,7 +2796,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_cast_expression) {
-			$type = Type_Resolution::resolve($syntax->type_reference);
+			$type = Type_Resolution::resolve($syntax->type_reference, watcher: $this->owner);
 			$this->value($syntax->operand, $initializing, destination: $type instanceof boxed_type_definition ? $type : null);
 			if ($type === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());
@@ -2662,9 +2808,9 @@ final class Preparation
 			}
 			$schema = $source instanceof native_sequence_type ? $source->write_type() : $source;
 			if ($type instanceof boxed_type_definition && $schema instanceof record_type_definition) {
-				$seen = $path = [];
-				$this->check_boxed_schema($schema, $type, $syntax, $seen, $path);
-				$syntax->settle_cast($type, value_conversion::export_record);
+				$seen = $path = $lists = [];
+				$this->check_boxed_schema($schema, $type, $syntax, $seen, $path, $lists);
+				$syntax->settle_cast($type, value_conversion::export_record, $lists);
 			} else $syntax->settle_cast($type, $type->prepare_conversion($syntax->operand, conversion_context::explicit_cast));
 			return;
 		}
@@ -2685,6 +2831,15 @@ final class Preparation
 			if ($syntax->success_query) {
 				if ($type->result_protocol() === null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'is_success requires a result');
 				$syntax->settle_presence();
+				return;
+			}
+			if ($entry instanceof ast_index_expression && self::projected_probe_path($entry)) {
+				$this->prepare_projection($entry);
+				$syntax->settle_presence($entry);
+				return;
+			}
+			if ($entry instanceof ast_index_expression && $entry->collection_call?->name === 'has') {
+				$syntax->settle_presence($entry);
 				return;
 			}
 			$type = $entry->project_result_payload();
@@ -2715,7 +2870,20 @@ final class Preparation
 			if (!($type instanceof presence_test_type) && !($type instanceof enum_type_definition && !$entry instanceof ast_index_expression)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'This isset slice requires a carrier or owned callable');
 			}
-			$syntax->settle_presence();
+			// A missing entry cannot be read as a value before checking the payload's presence.
+			$probe = $entry instanceof ast_index_expression && $entry->receiver->member_borrow === null
+				&& $entry->receiver->type_def() instanceof nested_index_storage_type
+				&& ($type instanceof nullable_type_definition || $type instanceof owned_callable_type || Resolved_Value::is_strong_owner($type));
+			$syntax->settle_presence($probe ? $entry : null);
+			return;
+		}
+		if ($syntax instanceof ast_key_hash) {
+			$this->value($syntax->operand, $initializing);
+			$key = $syntax->operand->type_def();
+			if (!$key instanceof generic_parameter_type || !$key->has_hash_policy()) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Key hashing requires a HashKey binder');
+			}
+			$syntax->settle_hash();
 			return;
 		}
 		if ($syntax instanceof ast_not_expression) {
@@ -2737,6 +2905,15 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_binary_expression) {
 			if (!($syntax instanceof ast_continued_comparison)) $this->value($syntax->left, $initializing);
+			if ($syntax instanceof ast_key_equivalence) {
+				$this->value($syntax->right, $initializing);
+				$key = $syntax->left->type_def();
+				if (!$key instanceof generic_parameter_type || !$key->has_hash_policy() || $key !== $syntax->right->type_def()) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Key equivalence requires the same HashKey binder');
+				}
+				$syntax->settle_binary(type_bool::instance(), $key);
+				return;
+			}
 			// A lazy RHS is still checked; any reference-call invalidation conservatively survives the join.
 			if ($syntax instanceof ast_key_comparison) {
 				$this->expression_visits++;
@@ -2752,16 +2929,39 @@ final class Preparation
 			} else {
 				$this->value($syntax->right, $initializing);
 			}
-			if (!$syntax->operator->membership() && $syntax->operator !== binary_operator::logical_xor) {
-				$syntax->left->project_result_payload();
-				if (!$syntax->right instanceof ast_throw_expression) $syntax->right->project_result_payload();
+			if ($syntax->operator->membership()) {
+				$target = $syntax->right->type_def();
+				$receiver = Type_Resolution::published_collection($target) ?? $target;
+				if (!$receiver instanceof membership_type) throw new diagnostic($syntax->source(), $syntax->right->byte_start(), 'Receiver does not support Python membership');
+				$error = $receiver->membership_error($syntax->left->type_def());
+				if ($error !== null) throw new diagnostic($syntax->source(), $syntax->left->byte_start(), $error);
+				$probe = null;
+				if ($target !== $receiver && $receiver instanceof hash_type_definition) {
+					$probe = new ast_collection_call($syntax->start, $syntax->end, 'has', token_kind::member, [$syntax->left], $syntax->right);
+					$probe->attach($syntax);
+					$this->call($probe, $initializing);
+				}
+				$syntax->settle_membership($receiver, $probe);
+				return;
 			}
+			if ($syntax->operator->logical()) {
+				if ($syntax->operator === binary_operator::logical_xor
+					&& ($syntax->left->type_def()->result_protocol() !== null || $syntax->right->type_def()->result_protocol() !== null)) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Logical xor requires an extracted result payload');
+				}
+				$this->logical_operand($syntax->left);
+				$this->logical_operand($syntax->right);
+				$syntax->settle_binary(type_bool::instance());
+				return;
+			}
+			// Logical operands already project their result in logical_operand. Membership uses the original slots.
+			$left = $syntax->left->project_result_payload();
+			$right = $syntax->operator === binary_operator::coalesce && $syntax->right instanceof ast_throw_expression
+				? null : $syntax->right->project_result_payload();
 			if ($syntax->operator === binary_operator::coalesce) {
 				$entry = $syntax->left;
 				$provider = $entry instanceof ast_index_expression && $syntax->source()->flavor === flavor::php
 					? $entry->receiver->type_def() : null;
-				$left = $entry->type_def();
-				$right = $syntax->right instanceof ast_throw_expression ? null : $syntax->right->type_def();
 				if ($provider instanceof boxed_type_definition) {
 					$fallback = $right === null ? value_conversion::identity
 						: $provider->prepare_scalar_conversion($syntax->right, conversion_context::typed_destination);
@@ -2777,14 +2977,10 @@ final class Preparation
 				if ($syntax->source()->flavor === flavor::php && ($left->result_protocol() !== null || $right?->result_protocol() !== null)) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a nullable payload. Use take for result recovery');
 				}
-				$matching = $left instanceof carrier_type_definition && $left === $right && $left->supports_homogeneous_coalescing();
-				if ($left instanceof carrier_type_definition && ($matching || $left->supports_coalescing())) {
-					$result = $left->payload_type;
-					if (!$matching && $right !== null && $right !== $result) {
-						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Coalescing fallback requires the exact payload type or a matching supported wrapper');
-					}
+				if ($left instanceof carrier_type_definition && ($result = $left->coalescing_result($right, $syntax->right)) !== null) {
 					$this->retain_member_place($entry);
-				} elseif ($provider instanceof coalescing_index_read_type && $left instanceof shared_record_type_definition
+				} elseif (($provider instanceof coalescing_index_read_type || ($entry instanceof ast_index_expression
+					&& $entry->collection_call?->runtime_binding() instanceof prepared_map_lookup)) && $left instanceof shared_record_type_definition
 					&& $right === type_null::instance()) {
 					$result = $left->payload->shared;
 				} elseif ($provider instanceof coalescing_index_read_type) {
@@ -2800,23 +2996,6 @@ final class Preparation
 				}
 				if ($provider instanceof coalescing_index_read_type) $entry->coalescing_lookup = $provider;
 				$syntax->settle_binary($result);
-				return;
-			}
-			if ($syntax->operator->logical()) {
-				if ($syntax->operator === binary_operator::logical_xor
-					&& ($syntax->left->type_def()->result_protocol() !== null || $syntax->right->type_def()->result_protocol() !== null)) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Logical xor requires an extracted result payload');
-				}
-				$this->logical_operand($syntax->left);
-				$this->logical_operand($syntax->right);
-				$syntax->settle_binary(type_bool::instance());
-				return;
-			}
-			$left = $syntax->left->type_def();
-			$right = $syntax->right->type_def();
-			if ($syntax->operator->membership()) {
-				if (!($right instanceof membership_type)) throw new diagnostic($syntax->source(), $syntax->right->byte_start(), 'Receiver does not support Python membership');
-				$right->prepare_membership($syntax);
 				return;
 			}
 			if (in_array($syntax->operator, [binary_operator::bit_and, binary_operator::bit_xor, binary_operator::bit_or], true)
@@ -2877,9 +3056,7 @@ final class Preparation
 					if ($comparison->observation === result_observation::null_payload) {
 						if ($comparison->operator !== binary_operator::identical) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use strict comparison to test for a null result payload');
 					}
-					$execution = $comparison->execution;
-					if ($execution !== null && ($execution->binary_result($comparison->operator, $execution) !== type_bool::instance()
-						|| !$execution->binary_syntax_allowed($comparison->operator, $syntax))) {
+					if (!$comparison->admitted($syntax->source()->flavor)) {
 						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported binary operands or operator');
 					}
 					$syntax->settle_binary(type_bool::instance(), $carrier, peer_equality: $comparison);
@@ -3111,7 +3288,7 @@ final class Preparation
 	 * @param int[] $writes Local storage IDs invalidated by the call.
 	 */
 	private function bind_reference(ast_expression $argument, type_definition $type, array &$writes /** list<uint32> */, bool $readonly = false,
-		?ast_function_declaration $target = null, string $label = ''): void
+		?ast_function_declaration $target = null, string $label = '', bool $scoped = false): void
 	{
 		$storage = $argument instanceof ast_name_expression ? $argument->declaration() : null;
 		if (!$readonly && ($storage instanceof ast_constant_declaration || $storage instanceof runtime_integer_constant)) {
@@ -3119,14 +3296,15 @@ final class Preparation
 		}
 		if (!($storage instanceof ast_local_binding)) {
 			// A declared whole field has stable storage while its selected receiver lives.
-			if ($argument instanceof ast_field_expression && $target?->supports_scoped_borrow()) {
+			if ($argument instanceof ast_field_expression && ($scoped || $target?->supports_scoped_borrow())) {
 				$receiver = $argument->receiver;
 				if (($receiver instanceof ast_this_expression && $receiver->type_def() instanceof record_type_definition)
 					|| ($receiver instanceof ast_name_expression && $receiver->local_binding() !== null
-						&& $receiver->type_def() instanceof shared_record_type_definition)) {
+						&& ($receiver->type_def() instanceof shared_record_type_definition
+							|| ($readonly && $scoped && $type instanceof buffer_type_definition && $receiver->type_def() instanceof record_type_definition)))) {
 					$field = Readonly_Access::field($argument);
 					if ($field->type_def() !== $type || $field->storage_type() !== $type) {
-						throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference argument requires exact storage type ' . $type->name);
+						throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference argument requires exact storage type ' . $type->diagnostic_name());
 					}
 					if (!$readonly) Readonly_Access::write($argument);
 					$argument->prepare_call_borrow();
@@ -3142,8 +3320,8 @@ final class Preparation
 			throw new diagnostic($argument->source(), $argument->byte_start(), $label . 'Writable foreach element cannot bind a reference parameter');
 		}
 		if (!$storage->type_def()->matches($type)) {
-			throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? 'Reference argument requires exact storage type ' . $type->name : $label . 'requires writable ' . $type->name . ' storage')
-				. ', received ' . $storage->type_def()->name);
+			throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? 'Reference argument requires exact storage type ' . $type->diagnostic_name() : $label . 'requires writable ' . $type->diagnostic_name() . ' storage')
+				. ', received ' . $storage->type_def()->diagnostic_name());
 		}
 		if (!$readonly) {
 			Readonly_Access::require_writable($argument, $storage);
@@ -3151,14 +3329,33 @@ final class Preparation
 		}
 	}
 
+	/** Match canonical publications first, then project the chosen contract to the installed owners. */
+	private function callback_binding(regex_callback_overloads $group, ast_expression $site, ?type_definition $row,
+		?type_definition $subject = null, ?type_definition $pattern = null): regex_callback_function|Collection_IO
+	{
+		$compact = isset($site->root()->type_availability->callback_groups[$group->name]);
+		if ($compact) {
+			if ($row) $row = Type_Resolution::published_collection($row) ?? $row;
+			if ($subject) $subject = Type_Resolution::published_collection($subject) ?? $subject;
+			if ($pattern) $pattern = Type_Resolution::published_collection($pattern) ?? $pattern;
+		}
+		$binding = $group->binding($row, $site, $subject, $pattern);
+		return $compact ? $this->installed_renderer($binding, $site) : $binding;
+	}
+
+	private function installed_renderer(regex_callback_function $binding, ast_node $site): Collection_IO
+	{
+		return Collection_IO::renderer($binding, fn($type, $element = null) => $this->runtime_collection($type, $site, $element));
+	}
+
 	/** Supply mixed context to an unannotated lambda and resolve a declared capture row once. */
-	private function regex_callable(regex_callback_overloads $group, ast_expression $value): regex_callback_function
+	private function regex_callable(regex_callback_overloads $group, ast_expression $value): regex_callback_function|Collection_IO
 	{
 		if ($value instanceof ast_lambda_expression) {
 			$annotation = $value->parameters[0]->type_reference ?? null;
 			$row = $annotation === null ? type_mixed::instance()
 				: Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent, $this->dependencies, watcher: $this->owner);
-			$binding = $group->binding($row, $value);
+			$binding = $this->callback_binding($group, $value, $row);
 			$this->value($value, destination: $binding->callback);
 			return $binding;
 		}
@@ -3166,11 +3363,11 @@ final class Preparation
 		else $this->value($value);
 		$type = $value->type_def();
 		$signature = $type instanceof owned_callable_type || $type instanceof lambda_type_definition ? $type->signature : $type;
-		return $group->binding($signature instanceof callback_type_definition ? ($signature->inputs[0] ?? null) : null, $value);
+		return $this->callback_binding($group, $value, $signature instanceof callback_type_definition ? ($signature->inputs[0] ?? null) : null);
 	}
 
 	/** Select the table from its declared type or the first literal entry, preserving entry preparation order. */
-	private function regex_callback_binding(regex_callback_overloads $group, ast_expression $value): regex_callback_function
+	private function regex_callback_binding(regex_callback_overloads $group, ast_expression $value): regex_callback_function|Collection_IO
 	{
 		if (!$group->table) return $this->regex_callable($group, $value);
 		if ($value instanceof ast_keyed_collection_expression) {
@@ -3180,17 +3377,24 @@ final class Preparation
 				if ($binding === null) $binding = $this->regex_callable($group, $entry->value);
 				else $this->value($entry->value, destination: $binding->callback);
 				$table = $binding->parameters[0];
+				if ($table instanceof record_type_definition) {
+					self::standard_literal($value, $table, function ($operand, $type) use ($entry) {
+						if ($operand !== $entry->key && $operand !== $entry->value) $this->value($operand, destination: $type);
+					}, $this->symbols, $this->owner, $this->dependencies);
+					return $binding;
+				}
 				$table->prepare_key($entry->key);
 				$entry->conversion = $binding->callback->prepare_conversion($entry->value, conversion_context::typed_destination);
 			}
 			$value->settle_collection($binding->parameters[0]);
 			return $binding;
 		}
-		$context = $value instanceof ast_collection_expression ? $group->binding(type_mixed::instance(), $value)->parameters[0] : null;
+		$context = $value instanceof ast_collection_expression ? $this->callback_binding($group, $value, type_mixed::instance())->parameters[0] : null;
 		$this->value($value, destination: $context);
 		$table = $value->type_def();
 		$callback = $table instanceof hash_type_definition ? $table->value_type : null;
-		return $group->binding($callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null, $value);
+		if ($table instanceof record_type_definition && $table->application?->origin->standard_family === 'hash') $callback = $table->application->arguments[0];
+		return $this->callback_binding($group, $value, $callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null);
 	}
 
 	/** A callee can replace the slot only after its arguments are evaluated. @param int[] $writes */
@@ -3209,7 +3413,7 @@ final class Preparation
 	}
 
 	/** Resolve a literal from its key or list shape before choosing an ordered rewrite overload. @param array<class-string,type_definition> $rule_types */
-	private function rewrite_input(array $rule_types /** array<class-string,type_definition> */, ast_expression $argument, bool $typed): type_definition
+	private function rewrite_input(array $rule_types /** array<class-string,type_definition> */, ast_expression $argument, bool $typed, bool $compact = false): type_definition
 	{
 		if ($argument instanceof ast_keyed_collection_expression) {
 			$key = $argument->entries[0]->key;
@@ -3218,20 +3422,59 @@ final class Preparation
 			if ($hash === null || !isset($rule_types[$hash::class])) {
 				throw new diagnostic($key->source(), $key->byte_start(), 'Rewrite rule keys must be int or string');
 			}
-			$this->literal($argument, $hash, null, $key);
+			$this->literal($argument, $compact ? $this->runtime_collection($hash, $argument) : $hash, null, $key);
 		} else {
 			$context = $argument instanceof ast_collection_expression ? ($rule_types[type_vector_string::class] ?? null)
 				: ($typed ? type_string::instance() : null);
+			if ($compact && $context instanceof vector_type_definition) $context = $this->runtime_collection($context, $argument);
 			$this->value($argument, destination: $context);
 		}
 		$type = $typed ? $argument->value_type() : $argument->type_def();
+		if ($compact && ($published = Type_Resolution::published_collection($type)) !== null && isset($rule_types[$published::class])) return $type;
 		return $rule_types[$type::class] ?? type_string::instance();
+	}
+
+	/** Resolve only the selected declaration in this source generation. */
+	private function runtime_collection(vector_type_definition|hash_type_definition $type, ast_node $site, ?type_definition $element = null): record_type_definition
+	{
+		$map = $type instanceof hash_type_definition;
+		$element ??= $map ? $type->value_type : $type->element_type;
+		if ($element instanceof vector_type_definition || $element instanceof hash_type_definition) {
+			$element = $this->runtime_collection($element, $site);
+		}
+		return Type_Resolution::standard_collection($map ? 'hash' : 'vector', $element,
+			$map ? $type->key_type : null, $site, $this->symbols, $this->owner, $this->dependencies);
+	}
+
+	/** Resolve a published runtime signature against the active SDK before binding its storage. */
+	private function project_runtime_call(ast_call_expression|ast_new_expression $site, runtime_function $runtime): runtime_function
+	{
+		$availability = $site->root()->type_availability;
+		if (!$availability->allows_call($runtime)) {
+			$name = $site instanceof ast_call_expression ? $site->name : $runtime->name();
+			throw new diagnostic($site->source(), $site->byte_start(), $availability->unavailable_call($name, $runtime));
+		}
+		if ($runtime instanceof regex_callback_function && isset($availability->callback_groups[$runtime->name()])) {
+			return $this->installed_renderer($runtime, $site);
+		}
+		if (!$availability->collection_io) return $runtime;
+		$symbol = Collection_IO::operation($runtime, $availability);
+		if ($symbol === null) return $runtime;
+		return $this->bind_collection_io($site, $runtime, $symbol);
+	}
+
+	/** Project each parameter and payload independently. A list input may produce a keyed map. */
+	private function bind_collection_io(ast_node $site, runtime_function $runtime, string $symbol): Collection_IO
+	{
+		return new Collection_IO($runtime, fn($type) => $this->runtime_collection($type, $site), $symbol);
 	}
 
 	/** Validate supplied runtime arguments against their generated signature. */
 	private function runtime_call(ast_call_expression $call, published_runtime_call $runtime, ?ast_expression $prepared = null): void
 	{
 		if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
+		$availability = $call->root()->type_availability;
+		if ($runtime instanceof runtime_function) $runtime = $this->project_runtime_call($call, $runtime);
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
 		if ($runtime instanceof runtime_function && $runtime->retained_slot_types !== []) {
 			if ($this->enclosing_lambda !== null || $this->owner->parent->is_async || generator_type_definition::produces($this->owner->parent)) {
@@ -3271,9 +3514,9 @@ final class Preparation
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? $runtime->list_context : null);
 			$type = $arg->type_def();
 			$payload = $type->result_protocol()?->has_error_alternative() ? $type->payload_type : $type;
-			$seen = [];
-			$this->require_encoding($payload, $arg, $seen);
-			$call->settle_runtime(new dump_function($type));
+			$seen = $collections = [];
+			$this->require_encoding($payload, $arg, $seen, $collections);
+			$call->settle_runtime(new dump_function($type, $collections));
 			return;
 		}
 		if ($runtime instanceof php_kind_predicate) {
@@ -3281,14 +3524,20 @@ final class Preparation
 			$arg = $operands[0];
 			$this->value($arg, destination: $arg instanceof ast_collection_expression ? type_mixed::instance() : null);
 			$type = $arg->type_def();
-			$kind = $type instanceof container_type ? value_kind::container : $type->scalar_kind();
-			if ($kind === null && !($type instanceof runtime_kind_type)) {
-				throw new diagnostic($arg->source(), $arg->byte_start(), $call->name . ' requires a type with a PHP kind; received ' . $type->name);
+			$possible = kind_support::expression($arg);
+			if (!$possible) {
+				throw new diagnostic($arg->source(), $arg->byte_start(), $call->name . ' requires a type with a PHP kind; received ' . $type->diagnostic_name());
 			}
-			$call->settle_runtime(new prepared_kind_predicate($call->name, $type, $runtime->kind, $kind === null ? null : $kind === $runtime->kind));
+			$answer = match (kind_support::query($possible, $runtime->kind->value)) {
+				kind_support::guaranteed => true,
+				kind_support::unsupported => false,
+				kind_support::runtime_checked => null,
+			};
+			$call->settle_runtime(new prepared_kind_predicate($call->name, $type, $runtime->kind, $answer));
 			return;
 		}
-		if ($runtime instanceof runtime_overloads) {
+		$overloaded = $runtime instanceof runtime_overloads;
+		if ($overloaded) {
 			$arity = count($operands);
 			$variants = $runtime->by_arity[$arity] ?? null;
 			if ($variants === null) {
@@ -3297,11 +3546,19 @@ final class Preparation
 				$selection_index = $runtime->argument_index;
 				$selected = $operands[$selection_index];
 				if ($selected !== $prepared) {
-					$this->value($selected, destination: $selected instanceof ast_collection_expression ? $runtime->list_context : null);
+					$context = $selected instanceof ast_collection_expression ? $runtime->list_context : null;
+					if ($availability->collection_io && ($context instanceof vector_type_definition || $context instanceof hash_type_definition)
+						&& isset($variants[$context::class]) && Collection_IO::operation($variants[$context::class], $availability) !== null) {
+						$context = $this->runtime_collection($context, $call);
+					}
+					$this->value($selected, destination: $context);
 					$prepared = $selected;
 				}
 				$selector = $runtime->selector_type($selected->type_def(), $variants, $call->source()->flavor);
-				$runtime = $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
+				$binding = $availability->collection_io && $selector instanceof record_type_definition
+					? Collection_IO::select($selector, $runtime, $arity, $availability) : null;
+				$runtime = $binding ? $this->bind_collection_io($call, $binding, $availability->collection_io[$binding->symbol])
+					: $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
 					? $this->record_encoder($runtime, $selector, $selected) : null);
 				if ($runtime === null) {
 					throw new diagnostic($selected->source(), $selected->byte_start(), ($selection_index === 0 ? 'Unsupported first argument type for ' : 'Unsupported argument type for ') . $call->name);
@@ -3319,10 +3576,12 @@ final class Preparation
 		foreach ($operands as $index => $argument) {
 			$slot = $slots[$index] ?? $index;
 			if ($callback_group !== null && $index === $callback_group->argument_index + 1) {
-				$this->value($argument, destination: $argument instanceof ast_collection_expression ? $callback_group->list_context : null);
+				$context = $argument instanceof ast_collection_expression ? $callback_group->list_context : null;
+				if ($context && $runtime instanceof Collection_IO) $context = $this->runtime_collection($context, $argument);
+				$this->value($argument, destination: $context);
 				$subject = $argument->type_def();
 				if ($php) $subject = carrier_operand_payload($subject) ?? $subject;
-				$runtime = $callback_group->binding($runtime->callback->signature->inputs[0], $argument, $subject, $pattern_type);
+				$runtime = $this->callback_binding($callback_group, $argument, $runtime->callback->signature->inputs[0], $subject, $pattern_type);
 				$prepared = $argument;
 			}
 			$tail_input = $slot >= count($runtime->parameters);
@@ -3339,17 +3598,22 @@ final class Preparation
 			$typed = $php && $runtime->php_value_input($slot);
 			$label = $labels === [] ? '' : $call->name . ' argument ' . ($slot + 1) . ' (' . $labels[$slot] . ') ';
 			if ($slot === 0 && $callback_group !== null && $callback_group->pattern_inputs !== []) {
-				$type = $pattern_type = $this->rewrite_input($callback_group->pattern_inputs, $argument, $typed);
+				$type = $pattern_type = $this->rewrite_input($callback_group->pattern_inputs, $argument, $typed, $runtime instanceof Collection_IO);
 			}
 			elseif ($rule_group !== null && $slot < 2) {
-				$type = $this->rewrite_input($rule_group->rule_types, $argument, $typed);
+				$compact = isset($availability->rewrite_rules[$rule_group->rule_header]);
+				$type = $this->rewrite_input($rule_group->rule_types, $argument, $typed, $compact);
 				if ($type !== $runtime->parameters[$slot]) {
 					if ($slot === 1 && $runtime->parameters[0] === type_string::instance()) {
 						throw new diagnostic($argument->source(), $argument->byte_start(), 'A replacement collection requires a pattern collection');
 					}
 					$parameters = $runtime->parameters;
 					$parameters[$slot] = $type;
-					$runtime = $runtime->with_inputs($parameters, $rule_group->rule_header);
+					if ($compact) {
+						$binding = $runtime instanceof Collection_IO ? $runtime->binding : $runtime;
+						$runtime = new Collection_IO($binding, fn($type) => $this->runtime_collection($type, $call),
+							collection_abi::rule_writer($binding), $parameters);
+					} else $runtime = $runtime->with_inputs($parameters, $rule_group->rule_header);
 				}
 			}
 			elseif (!$tail_input && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
@@ -3366,7 +3630,16 @@ final class Preparation
 				}
 			}
 			elseif ($runtime->is_reference($slot)) {
-				$this->bind_reference($argument, $type, $writes, label: $label);
+				$this->bind_reference($argument, $type, $writes, label: $label,
+					scoped: $slot === 0 && $runtime->receiver_method && !$runtime->retains_receiver && $type instanceof text_builder_type);
+			}
+			elseif ($runtime->is_const_reference($slot) && $type instanceof buffer_type_definition) {
+				// A range borrows the owner, never an address into its possibly changing allocation.
+				$this->bind_reference($argument, $type, $writes, readonly: true, scoped: true);
+			}
+			elseif ($runtime->is_const_reference($slot) && $type instanceof runtime_handle_type && $argument->type_def() === $type) {
+				// An exact provider borrow does not create an independent handle.
+				continue;
 			}
 			elseif ($typed) {
 				$conversion = $this->value_argument($argument, $type, $label === '' ? $call->name . ' ' : $label);
@@ -3379,13 +3652,20 @@ final class Preparation
 				$type->prepare_scalar_conversion($argument, conversion_context::typed_destination);
 			}
 			elseif ($argument->type_def() !== $type) {
-				throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? $call->name . ' requires ' . $type->name
-					: $label . 'requires exact ' . $type->name . ', received ' . $argument->type_def()->name));
+				throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? $call->name . ' requires ' . $type->diagnostic_name()
+					: $label . 'requires exact ' . $type->diagnostic_name() . ', received ' . $argument->type_def()->diagnostic_name()));
 			}
 		}
 		if ($writes !== []) $this->invalidate_references($call, $writes);
 		if ($tail_types !== []) $runtime = $runtime->with_inputs([...$runtime->parameters, ...$tail_types], $runtime->header);
-		$call->settle_runtime($runtime, $conversions);
+		if ($overloaded && !$availability->allows_overload($runtime instanceof Collection_IO ? $runtime->binding : $runtime, count($operands))) {
+			throw new diagnostic($call->source(), $call->byte_start(), $availability->unavailable_call($call->name, $runtime));
+		}
+		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions));
+		if ($runtime instanceof runtime_byte_operation) {
+			if ($this->enclosing_lambda !== null) throw new diagnostic($call->source(), $call->byte_start(), 'Byte observation cannot escape through a closure');
+			runtime_byte_operation::check($this->owner, $call);
+		}
 		if ($call->receiver !== null && ($runtime->receiver_method || $runtime->free_receiver)
 			&& ($call->suspending_operands || $call->has_runtime_conversions() || $call->has_nonliteral_arguments())) {
 			$this->retain_member_place($call->receiver);
@@ -3424,9 +3704,9 @@ final class Preparation
 
 	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor): runtime_function
 	{
-		$records = [];
-		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records, json: true);
-		return new record_decode_function($node->definition, $contract, $cursor, $records);
+		$records = $lists = [];
+		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records, json: true, lists: $lists);
+		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists);
 	}
 
 	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
@@ -3486,12 +3766,28 @@ final class Preparation
 		return $target;
 	}
 
-	/** Validate and watch each embedded value schema once per cast. @param bool[] $seen @param string[] $path */
-	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen /** array<string,bool> */, array &$path /** list<string> */): void
+	/** Validate and watch each embedded value schema once per cast. @param bool[] $seen @param string[] $path
+	 * @param array<string,structural_collection> $lists */
+	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen /** array<string,bool> */, array &$path /** list<string> */,
+		array &$lists /** array<string,structural_collection> */): void
 	{
 		if (isset($seen[$record->name])) return;
 		$seen[$record->name] = true;
 		$this->watch_encode_schema($record);
+		if ($record->application?->origin->standard_family !== null) {
+			$list = self::structural_collection($record, $site);
+			if (!$box->supports_record_export() || $list === null || $list->keys !== null) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported boxing into ' . $box->name);
+			}
+			$lists[$record->name] = $list;
+			$element = $list->element;
+			if ($element instanceof record_type_definition && $element->application?->origin->standard_family === null) {
+				$this->check_boxed_schema($element, $box, $site, $seen, $path, $lists);
+			} elseif (!$box->exports_scalar($element)) {
+				throw new diagnostic($site->source(), $site->byte_start(), 'Cannot export element type ' . $element->diagnostic_name() . ' to ' . $box->name);
+			}
+			return;
+		}
 		$data = $record->declaration->data_constructor;
 		if (!$box->supports_record_export() || $record->declaration->kind !== record_kind::structure || $data === null || $record->constructor() !== null) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Boxed record export requires a field-derived data struct and structural Encoder'
@@ -3502,7 +3798,7 @@ final class Preparation
 			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
 			if ($leaf instanceof record_type_definition) {
 				$path[] = $record->name . '::$' . $field->short_name;
-				$this->check_boxed_schema($leaf, $box, $site, $seen, $path);
+				$this->check_boxed_schema($leaf, $box, $site, $seen, $path, $lists);
 				array_pop($path);
 			} elseif (!$box->exports_scalar($leaf)) {
 				$path[] = $record->name . '::$' . $field->short_name;
@@ -3512,27 +3808,33 @@ final class Preparation
 	}
 
 	/** Check the recursive capability once per type, including layout dependencies across record boundaries.
-	 * @param bool[] $seen */
-	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */, ?string $field = null): void
+	 * @param bool[] $seen
+	 * @param array<string,structural_collection> $collections */
+	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */, array &$collections /** array<string,structural_collection> */, ?string $field = null): void
 	{
 		if (isset($seen[spl_object_id($type)])) return;
 		$seen[spl_object_id($type)] = true;
+		if ($projection = self::structural_collection($type, $site)) {
+			$collections[$type->name] = $projection;
+			$this->require_encoding($projection->element, $site, $seen, $collections, $field);
+			return;
+		}
 		switch ($type->structural_encoding()) {
 			case encoding_shape::record:
 				$this->watch_encode_schema($type);
 				foreach ($type->declaration->data_constructor->parameters as $parameter) {
-					$this->require_encoding($parameter->type_def(), $site, $seen, $type->name . '::$' . $parameter->short_name);
+					$this->require_encoding($parameter->type_def(), $site, $seen, $collections, $type->name . '::$' . $parameter->short_name);
 				}
 				return;
 			case encoding_shape::owner:
-				$this->require_encoding($type->payload, $site, $seen, $field);
+				$this->require_encoding($type->payload, $site, $seen, $collections, $field);
 				return;
 			case encoding_shape::optional:
-				$this->require_encoding($type->payload_type, $site, $seen, $field);
+				$this->require_encoding($type->payload_type, $site, $seen, $collections, $field);
 				return;
 			case encoding_shape::sequence:
 			case encoding_shape::mapping:
-				$this->require_encoding($type->write_type(), $site, $seen, $field);
+				$this->require_encoding($type->write_type(), $site, $seen, $collections, $field);
 				return;
 			case null:
 				throw new diagnostic($site->source(), $site->byte_start(), $field === null
@@ -3546,32 +3848,37 @@ final class Preparation
 		$record = Resolved_Value::declared_record($input);
 		if ($record === null) return null;
 		if ($record->declaration->data_constructor === null || $record->constructor() !== null) return null;
-		$seen = [];
-		$this->check_encode_schema($record, $encoders->by_arity[1], $site, $seen, 'JSON');
+		$seen = $lists = [];
+		$this->check_encode_schema($record, $encoders->by_arity[1], $site, $seen, $lists);
 		$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner, dependency_use::record_json_encode->value);
 		$variants = $encoders->by_arity[1];
 		$published = reset($variants);
-		return new record_encode_function($record, $input, $published, $encoders);
+		return new record_encode_function($record, $input, $published, $encoders, $lists);
 	}
 
 	/** Check the declared fields of every reachable schema and subscribe the call to layout changes.
 	 * @param array<class-string<type_definition>,runtime_function> $leaves
-	 * @param bool[] $seen */
-	private function check_encode_schema(record_type_definition $record, array $leaves /** array<class-string<type_definition>,runtime_function> */, ast_expression $site, array &$seen /** array<string,bool> */, string $format): void
+	 * @param bool[] $seen
+	 * @param array<string,structural_collection> $lists */
+	private function check_encode_schema(record_type_definition $record, array $leaves /** array<class-string<type_definition>,runtime_function> */, ast_expression $site, array &$seen /** array<string,bool> */, array &$lists): void
 	{
 		if (isset($seen[$record->name])) return;
 		$seen[$record->name] = true;
 		$this->watch_encode_schema($record);
+		$availability = $site->root()->type_availability;
+		if (!$availability->allows_structural_input('runtime-json', $record)) {
+			throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON encoder for " . $record->diagnostic_name());
+		}
 		foreach ($record->declaration->data_constructor->parameters as $field) {
 			$type = $field->type_def();
-			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
-			if (isset($leaves[$leaf::class])) continue;
+			$leaf = self::structural_leaf($type, $site, "encoder for $record->name::\$$field->short_name", $lists);
+			if (isset($leaves[$leaf::class]) && $availability->allows_overload($leaves[$leaf::class], 1)) continue;
 			$nested = Resolved_Value::declared_record($leaf);
 			if ($nested !== null && $nested->declaration->data_constructor !== null && $nested->constructor() === null) {
-				$this->check_encode_schema($nested, $leaves, $site, $seen, $format);
+				$this->check_encode_schema($nested, $leaves, $site, $seen, $lists);
 				continue;
 			}
-			throw new diagnostic($site->source(), $site->byte_start(), 'No ' . $format . ' encoder for ' . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
+			throw new diagnostic($site->source(), $site->byte_start(), 'No JSON encoder for ' . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
 		}
 	}
 
@@ -3729,7 +4036,7 @@ final class Preparation
 			if ($parameter->mode === passing_mode::readonly_reference && $type === type_void::instance()) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a value input');
 			}
-			if (!Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
+			if ($index !== $variadic && !Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
 			}
 			$parameter->settle_type($type);
@@ -3854,9 +4161,40 @@ final class Preparation
 		});
 	}
 
+	/** One search, followed by an owned read only on the hit edge. */
+	private function map_lookup(ast_node $site, ast_expression $receiver, ast_expression $key, ?string $initializing): prepared_map_lookup
+	{
+		$value = $receiver->member_type()->application->arguments[0];
+		$result = $value instanceof shared_record_type_definition ? $value->payload->shared
+			: ($value instanceof nullable_type_definition ? $value : Type_Resolution::nullable_value($value));
+		if (!$result) throw new diagnostic($site->source(), $site->byte_start(), 'No optional lookup for ' . $value->diagnostic_name());
+		$probe = new ast_collection_call($site->start, $site->end, 'position', token_kind::member, [$key], $receiver);
+		$probe->attach($site);
+		$this->call($probe, $initializing);
+		$index = new ast_collection_position($site->start, $site->end);
+		$index->attach($site);
+		$read = new ast_collection_call($site->start, $site->end, 'value_at', token_kind::member, [$index], $receiver);
+		$read->attach($site);
+		$this->call($read, $initializing);
+		$values = $site->root()->type_availability->collection_projections['hash']['values'];
+		return new prepared_map_lookup($result, $probe, $read, $receiver->member_type()->declaration->fields[$values]);
+	}
+
+	/** Reuse the prepared receiver and bind the original operands in written order.
+	 * @param list<ast_expression> $arguments */
+	private function collection_call(ast_node $site, ast_expression $receiver, string $method, array $arguments, ?string $initializing = null): ast_call_expression
+	{
+		$call = new ast_collection_call($site->start, $site->end, $method, token_kind::member, $arguments, $receiver);
+		$call->attach($site);
+		$this->call($call, $initializing);
+		if (!$site instanceof ast_foreach_statement) $site->select_collection_call($call);
+		return $call;
+	}
+
 	/** Resolve only the published signature, then validate and convert arguments in source order. */
 	private function call(ast_call_expression $call, ?string $initializing = null, ?dependency_use $async_use = null): void
 	{
+		if ($this->observation_calls !== null) $this->observation_calls[] = $call;
 		if ($call instanceof ast_file_call) {
 			$symbol = $this->symbols->entry('file:' . $call->path);
 			$this->dependencies?->watch_call($symbol, $this->owner);
@@ -3959,7 +4297,7 @@ final class Preparation
 				$static = $call->expression_qualified();
 				if ($static) $record = $this->static_qualifier($receiver, $initializing, $call->source()->flavor === flavor::php);
 				else {
-					$this->value($receiver, $initializing);
+					if (!$call instanceof ast_collection_call) $this->value($receiver, $initializing);
 					$type = $receiver->type_def();
 					if ($call->member_separator === token_kind::member
 						&& !($name === 'error' && $type->result_protocol()?->has_error_alternative())) {
@@ -3978,6 +4316,30 @@ final class Preparation
 					$inferred = null;
 					if ($record instanceof record_type_definition) {
 						$family = $record->declaration->generic_origin;
+						if ($family?->standard_family !== null && !$call instanceof ast_collection_call) {
+							$profile = $call->root()->type_availability;
+							if (!$profile->explicit_collections && $family->method($name)
+								&& !isset($profile->collection_methods[$family->standard_family][$name])) {
+								throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->diagnostic_name() . '::' . $name);
+							}
+							if (!$static && $family->standard_family === 'vector' && $name === 'compact'
+								&& !$call->arguments && !$call->generic_arguments) {
+								$zero = new ast_integer_expression($call->start, $call->end);
+								$zero->attach($call);
+								$zero->settle_integer(0);
+								$inner = new ast_collection_call($call->start, $call->end, $name, token_kind::member, [$zero], $receiver);
+								$inner->attach($call);
+								$target = $record->method_symbol($name, $this->symbols, $this->owner, $this->dependencies, $inner);
+								if ($target instanceof generic_call_binding) {
+									Readonly_Access::write($receiver, true);
+									$this->retain_member_place($receiver);
+									$inner->settle_function($target, [value_conversion::identity]);
+									$call->select_collection_call($inner);
+									$call->settle_function($target, []);
+									return;
+								}
+							}
+						}
 						if (!$static && $call->generic_arguments === [] && $family !== null
 							&& ($template = $family->method($name)) !== null && $template->generic_parameters !== []) {
 							$this->dependencies?->watch($this->symbols->entry($family->symbol_key()), $this->owner);
@@ -3990,9 +4352,18 @@ final class Preparation
 					} else {
 						$symbol = $this->symbols->entry('method:' . $record->name . '::' . $name);
 					}
+					$binding = $symbol instanceof generic_call_binding ? $symbol : null;
+					if ($binding) $symbol = $binding->generic_family;
 					if ($symbol !== null) $this->dependencies?->watch($symbol, $this->owner,
 						$call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0);
 					$method = $symbol?->declaration();
+					if ($method === null && !$static && $record instanceof record_type_definition && $call->member_separator === token_kind::dot
+						&& $record->application?->origin->standard_family === 'vector' && $record->application->arguments === [type_string::instance()]
+						&& ($binding = runtime_functions::resolve($call->source()->flavor->name . ':vector<string>:' . $name)) instanceof runtime_function
+						&& Collection_IO::operation($binding, $call->root()->type_availability) !== null) {
+						$this->runtime_call($call, $binding, $receiver);
+						return;
+					}
 					if ($method === null && !$static && $record instanceof record_type_definition && $record->exception_descendant()) {
 						$binding = type_registry::exception()->runtime_method($name);
 						if ($binding !== null) {
@@ -4001,7 +4372,11 @@ final class Preparation
 							return;
 						}
 					}
-					if ($method === null || $method->is_constructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->name . '::' . $name);
+					if ($method === null || $method->is_constructor()) {
+						$owner = $record instanceof record_type_definition && $record->application?->origin->standard_family !== null
+							? $record->diagnostic_name() : $record->name;
+						throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $owner . '::' . $name);
+					}
 					$static_interface = $static && $record instanceof record_type_definition && $record->declaration->kind === record_kind::interface_type;
 					if ($static_interface && $receiver->type_def() instanceof weak_record_type_definition) {
 						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Lock the weak interface qualifier before calling a static contract');
@@ -4013,15 +4388,25 @@ final class Preparation
 					}
 					if (!$static) {
 						$this->retain_member_place($receiver);
-						Readonly_Access::write($receiver, true);
+						$projection = $record instanceof record_type_definition ? ($record->declaration->generic_origin->installed[$name]->record ?? null) : null;
+						if (!$projection || $projection->mutates_receiver) {
+							Readonly_Access::write($receiver, true);
+							if ($projection && !$call instanceof ast_collection_call && $receiver instanceof ast_name_expression) {
+								$this->require_collection_available($call, $receiver->local_binding());
+							}
+						}
 						if ($receiver instanceof ast_this_expression) $this->constructor_initialization?->complete($call);
 					}
 					$this->source_call($call, $symbol, $method, $initializing,
-						called: $static && !$static_interface ? $record->declaration : null, inferred: $inferred);
+						called: $static && !$static_interface ? $record->declaration : null, inferred: $inferred, binding: $binding);
 					$call->interface_dispatch = $interface_dispatch;
 					return;
 				}
 				$key = $call->source()->flavor->name . ':' . $receiver->member_type()->name . ':' . $name;
+				if ($name === 'construct_repeated' && $receiver->member_type() instanceof buffer_type_definition
+					&& !$call->lexical_root()->type_availability->buffer_operations) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'Unknown buffer method construct_repeated');
+				}
 				$runtime = $receiver->member_type()->runtime_method($name) ?? runtime_functions::resolve($key);
 				if ($runtime === null) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Member calls: unknown method ' . $name . ' on ' . $receiver->type_def()->name);
@@ -4046,7 +4431,7 @@ final class Preparation
 			return;
 		}
 		$key = $file->function_key($call->name);
-		$symbol = $this->symbols->entry($key);
+		$symbol = $file->type_availability->imported($key)?->entry ?? $this->symbols->entry($key);
 		$function = $symbol->declaration();
 		$uses = $call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0;
 		if ($function instanceof ast_function_declaration && $function->is_generic_template()) {
@@ -4071,23 +4456,34 @@ final class Preparation
 				if ($this->qualified_call($call, $qualified, $initializing, false)) return;
 			}
 			if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
-			$runtime = $file->type_availability->runtime_function($file->runtime_function_key($call->name, $key), $file->source()->flavor);
-			if ($runtime !== null && $class !== null && $file->type_availability->allows($runtime instanceof inferred_runtime_factory ? null : $runtime->required_module)) {
+			$runtime = $file->type_availability->imported($key)
+				?? $file->type_availability->runtime_function($file->runtime_function_key($call->name, $key), $file->source()->flavor);
+			if ($runtime !== null && $class !== null && $file->type_availability->allows_call($runtime)) {
 				$this->ambiguous_construction($call);
 			}
 			if ($runtime !== null && $class === null) {
 				if ($call->generic_arguments !== [] && !$runtime instanceof json_decoder_contract) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Type arguments require an authored generic function: ' . $call->name);
 				}
-				if (!($runtime instanceof inferred_runtime_factory) && !$file->type_availability->allows($runtime->required_module)) {
+				if (!($runtime instanceof inferred_runtime_factory) && !$file->type_availability->allows_call($runtime)) {
 					throw new diagnostic($call->source(), $call->byte_start(),
-						'Function ' . $call->name . ' requires module ' . $runtime->required_module);
+						$file->type_availability->unavailable_call($call->name, $runtime));
 				}
 				if ($runtime instanceof collection_fill_factory) {
 					if ($call instanceof ast_named_call) throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 					if (count($call->arguments) !== 2) throw new diagnostic($call->source(), $call->byte_start(), $runtime->name . ' requires a count and fill value');
 					$fill = $call->arguments[1];
 					$this->value($fill, $initializing);
+					if ($runtime->name === 'vector_filled' && ($vector = Type_Resolution::standard_collection('vector', $fill->type_def(), null,
+						$call, $this->symbols, $this->owner, $this->dependencies))) {
+						$this->value($call->arguments[0], $initializing);
+						$literal = new ast_collection_expression($call->start, $call->end);
+						$literal->attach($call);
+						$this->literal($literal, $vector, $initializing);
+						self::initializer_call($literal, 'resize', $call->arguments, $this->symbols, $this->owner, $this->dependencies);
+						$call->settle_runtime(new prepared_collection_factory($runtime->name, $literal));
+						return;
+					}
 					$binding = $runtime->bind($fill->type_def());
 					if ($binding === null) throw new diagnostic($fill->source(), $fill->byte_start(), 'Unsupported ' . $runtime->name . ' element type');
 					$this->runtime_call($call, $binding, $fill);
@@ -4126,9 +4522,13 @@ final class Preparation
 				}
 				$this->value($ids, $initializing);
 				$type = $ids->type_def();
-				$key = $type instanceof position_index_source ? $type->write_type() : null;
+				$published = Type_Resolution::published_collection($type) ?? $type;
+				$key = $published instanceof position_index_source ? $published->write_type() : null;
 				if ($key === null || !isset(type_registry::POSITION_INDEX_KEYS[$key->name])) {
 					throw new diagnostic($ids->source(), $ids->byte_start(), 'index_positions requires an int32, uint32 or int64 ID vector');
+				}
+				if (!isset($call->root()->type_availability->position_index_keys[$key->name])) {
+					throw new diagnostic($ids->source(), $ids->byte_start(), 'Position indexes are unavailable in this collection provider');
 				}
 				$local = $call->parent;
 				if ($local::class !== ast_local_declaration::class || $local->initializer !== $call
@@ -4162,6 +4562,19 @@ final class Preparation
 				$receiver = $call->arguments[0];
 				$this->value($receiver, $initializing);
 				$type = $receiver->type_def();
+				if ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash') {
+					$value = $type->application->arguments[0];
+					if ($lookup === 'key_presence') {
+						$has = $this->collection_call($call, $receiver, 'has', [$call->arguments[1]], $initializing);
+						$call->settle_runtime(new runtime_function($builtin, [$type, $has->arguments[0]->type_def()], type_bool::instance(), '', ''));
+						return;
+					}
+					if (($lookup === 'shared_lookup' && $value instanceof shared_record_type_definition)
+						|| ($lookup === 'copied_lookup' && self::copied_lookup_available($value, $type->application->arguments[1]))) {
+						$call->settle_runtime($this->map_lookup($call, $receiver, $call->arguments[1], $initializing));
+						return;
+					}
+				}
 				$binding = match ($lookup) {
 					'key_presence' => $type instanceof key_presence_type ? $type->presence_function() : null,
 					'shared_lookup' => $type instanceof shared_value_lookup_type ? $type->shared_lookup_function() : null,
@@ -4246,9 +4659,30 @@ final class Preparation
 			$receiver = $call->arguments[0];
 			$this->value($receiver, $initializing);
 			$type = $receiver->type_def();
-			if (Resolved_Value::implicit_nullable_payload($type) instanceof counted_collection_type) {
+			$payload = Resolved_Value::implicit_nullable_payload($type);
+			if ($payload instanceof counted_collection_type || ($payload && (Collection_Roles::mask($payload) & Generic_Capabilities::COLLECTION))) {
 				$receiver->prepare_member_borrow();
 				$type = $receiver->member_type();
+			}
+			$roles = Collection_Roles::mask($type);
+			if ($operation === collection_cardinality::empty && $type === type_string::instance()
+				&& $receiver instanceof ast_index_expression && $receiver->receiver instanceof ast_index_expression
+				&& !$receiver->member_borrow && self::native_probe_path($receiver)) {
+				$call->settle_cardinality($operation, type_bool::instance(), project: true);
+				return;
+			}
+			if ($operation === collection_cardinality::empty && $receiver instanceof ast_index_expression
+				&& $receiver->receiver instanceof ast_index_expression && self::projectable_path($receiver)
+				&& ($type === type_string::instance() || ($roles & Generic_Capabilities::COLLECTION))) {
+				$this->prepare_projection($receiver);
+				if ($roles & Generic_Capabilities::COLLECTION) $this->collection_call($call, $receiver, 'size', [], $initializing);
+				$call->settle_cardinality($operation, type_bool::instance(), project: true);
+				return;
+			}
+			if ($roles & Generic_Capabilities::COLLECTION) {
+				$this->collection_call($call, $receiver, 'size', [], $initializing);
+				$call->settle_cardinality($operation, $operation === collection_cardinality::empty ? type_bool::instance() : type_registry::integer());
+				return;
 			}
 			$result = $type instanceof counted_collection_type ? $type->cardinality_result($operation) : null;
 			if ($result === null) {
@@ -4278,11 +4712,8 @@ final class Preparation
 		if ($from_vector) {
 			$prepared = $call->arguments[0];
 			$this->value($prepared, $initializing);
-			$vector = $prepared->type_def();
-			if (!$vector instanceof vector_type_definition) {
-				throw new diagnostic($prepared->source(), $prepared->byte_start(), 'Generic function requires a typed vector');
-			}
-			$element = $vector->element_type;
+			$element = Generic_Functions::vector_element($prepared->type_def());
+			if ($element === null) throw new diagnostic($prepared->source(), $prepared->byte_start(), 'Generic function requires a typed vector');
 			if ($written !== [] && Type_Resolution::named($written[0], $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies) !== $element) {
 				throw new diagnostic($written[0]->source(), $written[0]->byte_start(), 'Explicit type argument must match vector element type ' . $element->name);
 			}
@@ -4300,29 +4731,25 @@ final class Preparation
 			$prepared = $this->infer_first_generic_argument($call, $template, $initializing);
 			$arguments = [$prepared->type_def()];
 		}
-		foreach (array_values($template->generic_parameters) as $position => $equatable) {
-			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $equatable);
+		foreach (array_values($template->generic_parameters) as $position => $flags) {
+			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags, $template instanceof library_generic ? $call->source()->flavor : $template->source()->flavor);
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
-		$this->dependencies->watch($target, $this->owner);
-		$conversions = $this->bind_arguments($call, $target->declaration(), $initializing, $prepared);
+		$binding = $target instanceof generic_call_binding ? $target : null;
+		if ($binding === null) $this->dependencies->watch($target, $this->owner);
+		$conversions = $this->bind_arguments($call, $binding ? $template : $target->declaration(), $initializing, $prepared, $binding);
 		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
 		$call->settle_function($target, $conversions);
 	}
 
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
-	private function require_generic_capabilities(type_definition $element, ast_node $type_site, bool $equatable): void
+	private function require_generic_capabilities(type_definition $element, ast_node $type_site, int $flags /** int64 */, flavor $flavor): void
 	{
 		$record = Resolved_Value::declared_record($element);
 		if ($record !== null) {
 			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
 		}
-		if (!Generic_Capabilities::supports_copy($element)) {
-			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'Generic argument must satisfy Copyable: ' . $element->name);
-		}
-		if ($equatable && !Generic_Capabilities::supports_equality($element)) {
-			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'Generic argument must satisfy Equatable: ' . $element->name);
-		}
+		Generic_Capabilities::require_argument($element, $type_site, $flags, 'Generic argument', $flavor);
 	}
 
 	/** Prepare the first argument independently so binding can reuse the same expression facts. */
@@ -4460,7 +4887,8 @@ final class Preparation
 		$method = $symbol?->declaration();
 		if (!($method instanceof ast_function_declaration)) {
 			if ($name === 'decode' && $record instanceof ast_record_declaration && $record->is_data
-				&& $call->lexical_root()->type_availability->allows('runtime-json') && type_registry::resolve('json_pull_reader') !== null) {
+				&& $call->lexical_root()->type_availability->allows_type('runtime-json', 'json_pull_reader')
+				&& type_registry::resolve('json_pull_reader') !== null) {
 				$contract = runtime_functions::resolve('php:func:json_decode_as');
 				if ($contract instanceof json_decoder_contract) {
 					$this->runtime_call($call, $this->decode_binding($record, $contract, $call, true));
@@ -4533,7 +4961,7 @@ final class Preparation
 	}
 
 	/** Shared positional admission, conversions and reference invalidation for source calls. */
-	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null, ?ast_expression $inferred = null): void
+	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null, ?ast_expression $inferred = null, ?generic_call_binding $binding = null): void
 	{
 		if ($function->is_generic_template() && $function->generic_method_source() === null) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Generic functions require direct calls');
@@ -4541,7 +4969,7 @@ final class Preparation
 		if ($function->is_async && $async_use === null) throw new diagnostic($call->source(), $call->byte_start(), 'Async call requires await');
 		if ($function->is_destructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Explicit destructor invocation is forbidden');
 		$context = $this->owner->parent->parent;
-		$result = $function->return_type_def();
+		$result = $binding?->return_type_def() ?? $function->return_type_def();
 		if ($result instanceof record_type_definition) $this->require_inline_cleanup($result, $call);
 		$receiver = null;
 		if ($function->is_protected && !$function->is_static) {
@@ -4555,8 +4983,8 @@ final class Preparation
 		$unique = $function->has_receiver() && $call->receiver?->type_def() instanceof unique_record_type_definition;
 		if ($unique && !($call->receiver instanceof ast_call_expression && $call->receiver->reference_origin() === null)) {
 			$conversions = $this->with_unique_borrow($call->receiver, $call,
-				fn() => $this->bind_arguments($call, $function, $initializing, $inferred));
-		} else $conversions = $this->bind_arguments($call, $function, $initializing, $inferred);
+				fn() => $this->bind_arguments($call, $function, $initializing, $inferred, $binding));
+		} else $conversions = $this->bind_arguments($call, $function, $initializing, $inferred, $binding);
 		if ($inferred !== null) $this->require_inferred_arguments($call, $function, $inferred->type_def());
 		if ($function->is_direct_final_method()) {
 			if ($this->enclosing_lambda === null) $this->dependencies?->watch_call($symbol, $this->owner);
@@ -4572,7 +5000,7 @@ final class Preparation
 		if ($function->is_async) {
 			$this->dependencies?->watch($symbol, $this->owner, $async_use->value);
 		}
-		$call->settle_function($symbol, $conversions, $ancestor_dispatch, $instance);
+		$call->settle_function($binding ?? $symbol, $conversions, $ancestor_dispatch, $instance);
 		if ($function->has_receiver() && ($ancestor_dispatch || $call->receiver instanceof ast_this_expression)) {
 			if ($this->enclosing_lambda !== null || $this->owner->parent->is_constructor() || $this->owner->parent->is_destructor()) {
 				$this->owner->unavailable_receiver_calls[] = $call;
@@ -4674,11 +5102,14 @@ final class Preparation
 		[$needle, $source] = $call->arguments;
 		$this->value($needle);
 		$type = $needle->type_def();
-		$this->value($source, destination: $source instanceof ast_collection_expression ? Type_Resolution::collection('vector', $type, null) : null);
+		$destination = $source instanceof ast_collection_expression ? Type_Resolution::standard_collection('vector', $type, null,
+			$call, $this->symbols, $this->owner, $this->dependencies) ?? Type_Resolution::collection('vector', $type, null) : null;
+		$this->value($source, destination: $destination);
 		$input = $source->type_def();
-		if (!($input instanceof collection_value_source)
-			|| $type !== $input->iteration_value_type() || $type->scalar_kind() === null
-			|| $type->binary_result(binary_operator::equal, $type) !== type_bool::instance()) {
+		$standard = $input instanceof record_type_definition && $input->application?->origin->standard_family !== null;
+		$element = $standard ? $input->application->arguments[0] : ($input instanceof collection_value_source ? $input->iteration_value_type() : null);
+		if ($type !== $element || $type->scalar_kind() === null
+			|| $type->calculation(binary_operator::equal, $type, $call->source()->flavor) !== type_bool::instance()) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'in_array requires value traversal with a matching comparable scalar needle');
 		}
 		$parameters = [$type, $input];
@@ -4689,6 +5120,10 @@ final class Preparation
 			$parameters[] = type_bool::instance();
 		}
 		$this->retain_member_place($source);
+		if ($standard) {
+			$this->standard_scan($call, $source, null, null, false);
+			return;
+		}
 		$call->settle_runtime(new collection_membership_function('in_array', $parameters, type_bool::instance(), '::scpp::detail::any_value', 'scpp/collection_scan.hpp'));
 	}
 
@@ -4705,7 +5140,13 @@ final class Preparation
 		$input = $source->type_def();
 		$filter = in_array($operation, [runtime_factory::array_filter, runtime_factory::collection_filter, runtime_factory::sequence_filter, runtime_factory::keyed_filter], true);
 		$output = $input;
-		$admitted = match ($operation) {
+		$roles = Collection_Roles::mask($input);
+		$family = $roles & Generic_Capabilities::ELEMENT_ACCESS;
+		$admitted = $family ? match ($operation) {
+			runtime_factory::sequence_map, runtime_factory::sequence_filter => $roles & Generic_Capabilities::POSITIONAL,
+			runtime_factory::keyed_map, runtime_factory::keyed_filter => $roles & Generic_Capabilities::MAP,
+			default => true,
+		} : match ($operation) {
 			runtime_factory::array_map => $input instanceof map_source,
 			runtime_factory::collection_map => $input instanceof collection_map_source,
 			runtime_factory::sequence_map => $input instanceof sequence_map_source,
@@ -4716,16 +5157,23 @@ final class Preparation
 			runtime_factory::keyed_filter => $input instanceof keyed_filter_source,
 		};
 		if (!$admitted) throw new diagnostic($source->source(), $source->byte_start(), 'Unsupported collection for ' . $operation->name);
-		$element = $input->iteration_value_type();
-		if ($operation === runtime_factory::array_filter) {
+		$element = $family ? $input->application->arguments[0] : $input->iteration_value_type();
+		if ($operation === runtime_factory::array_filter && !$family) {
 			$output = $input->subset_result_type();
 			if (!($output instanceof keyed_result_builder)) throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable keyed filter result');
 		}
+		// Fixed bytes retain their provider's result permission. Only the installed result storage changes.
+		$fixed = $input instanceof fixed_array_type
+			&& isset($call->root()->type_availability->standard_collections[$filter ? 'hash' : 'vector']);
 		if ($implicit_filter) {
 			if (!$element->supports_scalar_condition()) {
 				throw new diagnostic($source->source(), $source->byte_start(), 'array_filter requires a callback for this element type');
 			}
 			$this->retain_member_place($source);
+			if ($family || $fixed) {
+				$this->standard_scan($call, $source, $operation, null, true);
+				return;
+			}
 			$call->settle_runtime(new collection_transform_function($operation, $input, null, $output, true));
 			return;
 		}
@@ -4754,7 +5202,7 @@ final class Preparation
 		} else {
 			$this->dependencies?->callable_site($this->owner, $call);
 		}
-		if (!$filter) {
+		if (!$filter && !$family) {
 			$output = $input->mapped_result_type($signature->result);
 			if (!($output instanceof entry_result_builder)) {
 				$message = $callback_first ? 'Unavailable mapped result builder for array_map' : 'Unavailable collection result for ' . $operation->name;
@@ -4762,7 +5210,85 @@ final class Preparation
 			}
 		}
 		$this->retain_member_place($source);
+		if ($family || $fixed) {
+			$this->standard_scan($call, $source, $operation, $signature, $filter);
+			return;
+		}
 		$call->settle_runtime(new collection_transform_function($operation, $input, $type, $output, $filter));
+	}
+
+	/** Keep the source syntax owned by its call. Traversal and insertion use ordinary bound provider methods. */
+	private function standard_scan(ast_call_expression $site, ast_expression $source, ?runtime_factory $operation,
+		?callback_type_definition $signature, bool $filter): void
+	{
+		$input = $source->type_def();
+		$fixed = $input instanceof fixed_array_type;
+		[$element, $key_type] = $fixed ? [$input->element, null] : $input->application->arguments + [1=>null];
+		$read = function (string $method) use ($site, $source): ast_collection_call {
+			$args = [];
+			if ($method !== 'size') {
+				$index = new ast_collection_position($site->start, $site->end);
+				$index->attach($site);
+				$args[] = $index;
+			}
+			$call = new ast_collection_call($site->start, $site->end, $method, token_kind::member, $args, $source);
+			$call->attach($site);
+			$this->call($call);
+			return $call;
+		};
+		$local = static function (string $name, type_definition $type) use ($site): ast_produced_binding {
+			$binding = new ast_produced_binding('@' . $name, $site->start, 0);
+			$binding->attach($site);
+			$binding->settle_type($type);
+			return $binding;
+		};
+		$ref = static function (ast_produced_binding $binding) use ($site): ast_name_expression {
+			$expr = new ast_name_expression($binding->short_name, $site->start, $site->end);
+			$expr->settle_local($binding);
+			return $expr;
+		};
+		$limit = $fixed ? null : $read('size');
+		$value = $fixed ? null : $read($key_type ? 'value_at' : 'at');
+		$item = $local('item', $element);
+		$read_key = $key = $callback = $predicate = $needle = $literal = null;
+		if (!$operation) {
+			$needle = $local('needle', $element);
+			$predicate = new ast_binary_expression($ref($needle), binary_operator::equal, $ref($item));
+			$predicate->attach($site);
+			$predicate->settle_binary(type_bool::instance());
+		} else {
+			$invoke = null;
+			if ($signature) {
+				$operand = $site->arguments[$operation === runtime_factory::array_map ? 0 : 1];
+				$invoke = new ast_call_expression($site->start, $site->end, '@transform', null, [$ref($item)]);
+				$invoke->attach($site);
+				$callback = $local('callback', $operand->type_def() instanceof owned_callable_type ? $operand->type_def() : $signature);
+				$invoke->settle_callable_call($callback, $signature, [value_conversion::identity]);
+			}
+			if ($filter) {
+				$predicate = $invoke ?? $ref($item);
+				if (!$invoke) $predicate->attach($site);
+				$predicate->type_def()->prepare_condition($predicate);
+			}
+			$keyed = $key_type !== null || $operation === runtime_factory::array_filter;
+			$arguments = [];
+			if ($keyed) {
+				if ($key_type) $read_key = $read('key_at');
+				$key = $local('key', $key_type ?? type_registry::integer());
+				$arguments[] = $ref($key);
+				$arguments[0]->attach($site);
+			}
+			$entry = $filter ? $ref($item) : $invoke;
+			if ($filter) $entry->attach($site);
+			$arguments[] = $entry;
+			$output = Type_Resolution::standard_collection($keyed ? 'hash' : 'vector', $entry->type_def(), $key?->type_def(),
+				$site, $this->symbols, $this->owner, $this->dependencies);
+			$literal = new ast_collection_expression($site->start, $site->end);
+			$literal->attach($site);
+			$this->literal($literal, $output, null);
+			self::initializer_call($literal, $keyed ? 'put' : 'append', $arguments, $this->symbols, $this->owner, $this->dependencies);
+		}
+		$site->settle_runtime(new prepared_collection_scan($site, $source, $limit, $value, $item, $read_key, $key, $callback, $predicate, $needle, $literal));
 	}
 
 	/** Watch both missing and existing targets without inspecting their bodies. */
@@ -4817,9 +5343,12 @@ final class Preparation
 
 	/** Share arity, conversions and reference effects between functions and constructors. @return int[] */
 	private function bind_arguments(ast_invocation_expression $call, ast_function_declaration|ast_lambda_expression|callback_type_definition|data_constructor_signature $function,
-		?string $initializing, ?ast_expression $prepared = null): array /** list<uint16> */
+		?string $initializing, ?ast_expression $prepared = null, ?generic_call_binding $binding = null): array /** list<uint16> */
 	{
 		$supplied = count($call->arguments);
+		if ($call instanceof ast_collection_call && $call->parent instanceof ast_binary_expression && $call->parent->operator->membership()) {
+			$prepared = $call->parent->left;
+		}
 		$callback = $function instanceof callback_type_definition;
 		$variadic = $callback ? $function->variadic_slot : ($function instanceof data_constructor_signature ? null : $function->variadic_slot());
 		$unpacked = $call->unpacked ?? false;
@@ -4844,8 +5373,8 @@ final class Preparation
 			$slot = $slots[$index] ?? $index;
 			if ($variadic !== null && $slot >= $variadic) $slot = $variadic;
 			$parameter = $callback ? null : $function->parameters[$slot];
-			$type = $parameter === null ? $function->inputs[$slot] : $parameter->type_def();
-			if ($slot === $variadic && !$unpacked) $type = $type->write_type();
+			$type = $binding?->parameter_type($slot) ?? ($parameter === null ? $function->inputs[$slot] : $parameter->type_def());
+			if ($slot === $variadic && !$unpacked) $type = Type_Resolution::pack_element($type);
 			if ($type instanceof callback_view_type) {
 				// The first binding accounts for the closure’s writes. Forwarding carries that same view.
 				$local = $argument::class === ast_name_expression::class && !$argument->constant_only && $argument->name !== $initializing
@@ -4864,11 +5393,13 @@ final class Preparation
 				continue;
 			}
 			if ($argument !== $prepared) $this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition, destination: $type);
+			if ($slot === 0 && $call instanceof ast_collection_call) self::prepare_collection_key($call, $argument, $type);
 			if ($unpacked && $slot === $variadic && $argument->type_def() !== $type) {
-				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->name);
+				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->diagnostic_name());
 			}
 			$mode = $parameter instanceof ast_instance_field ? passing_mode::value : ($parameter?->mode ?? $function->input_mode($slot));
-			if ($mode !== passing_mode::value) {
+			if (value_delivery::of($argument, $mode) === value_delivery::borrow) {
+				if ($argument instanceof ast_name_expression && $argument->local_binding() !== null) $borrows[] = $argument;
 				$this->bind_reference($argument, $type, $writes, $mode === passing_mode::readonly_reference,
 					$function instanceof ast_function_declaration ? $function : null);
 				$conversions[] = value_conversion::identity;
@@ -4877,6 +5408,19 @@ final class Preparation
 				$conversions[] = $this->value_argument($argument, $type);
 			}
 		}
+		if ($variadic !== null && !$unpacked) {
+			$vector = $callback ? $function->inputs[$variadic] : $function->parameters[$variadic]->type_def();
+			$pack = ast_collection_expression::argument_tail($call, $variadic);
+			if ($vector instanceof record_type_definition) {
+				self::standard_literal($pack, $vector, null, $this->symbols, $this->owner, $this->dependencies,
+					array_slice($conversions, $variadic));
+			} else {
+				$pack->settle_collection($vector, array_slice($conversions, $variadic));
+			}
+			$call->settle_pack($pack);
+		}
+		// A reference selected earlier must still name a live value when invocation begins.
+		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->local_binding());
 		// Invocation follows every argument evaluation. Preserve earlier snapshots, invalidate future reads.
 		if ($writes !== []) $this->invalidate_references($call, $writes);
 		return $conversions;
@@ -4905,10 +5449,10 @@ final class Preparation
 			return $type->prepare_conversion($argument, conversion_context::value_argument);
 		} catch (diagnostic $error) {
 			if ($label === '') throw $error;
-			$message = $label . 'requires ' . $type->name . ', received ' . $argument->type_def()->name;
+			$message = $label . 'requires ' . $type->diagnostic_name() . ', received ' . $argument->type_def()->diagnostic_name();
 			try {
 				$type->prepare_conversion($argument, conversion_context::explicit_cast);
-				$message .= '. Use an explicit (' . $type->name . ') cast for this conversion';
+				$message .= '. Use an explicit (' . $type->diagnostic_name() . ') cast for this conversion';
 			} catch (diagnostic) {
 				// No explicit cast is available either.
 			}
@@ -4925,6 +5469,294 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** Prepare ordered elements once using the destination contract; nested literals inherit their element destination. */
+	private static function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, callable $prepare): void
+	{
+		if ($type instanceof fixed_array_type && count($syntax->elements) !== $type->extent) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Fixed-array initializer must match extent ' . $type->extent);
+		}
+		if ($syntax->elements === []) {
+			$syntax->settle_collection($type);
+			return;
+		}
+		if (!($type instanceof sequence_initializer_type || $type instanceof fixed_array_type)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Populated literal requires a sequence-initializable destination');
+		}
+		$destination = $type->write_type();
+		$conversions = [];
+		foreach ($syntax->elements as $element) {
+			$prepare($element, $destination);
+			$conversions[] = $destination->prepare_conversion($element, conversion_context::typed_destination);
+		}
+		$syntax->settle_collection($type, $conversions);
+	}
+
+	/** Only published typed lists and maps support collection literals in declaration defaults. */
+	public static function collection_default_type(type_definition $type): bool
+	{
+		return ($type instanceof record_type_definition && $type->application?->origin->standard_family !== null)
+			|| ($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type)
+				&& !($type instanceof boxed_type_definition));
+	}
+
+	/** Field defaults have no local scope. Resolve scalar leaves and watch constants on the declaring layout. */
+	public static function field_collection(ast_collection_expression|ast_keyed_collection_expression $syntax,
+		type_definition $type, dependency_watcher $watcher, scope $symbols, ?Dependency_Watches $dependencies): void
+	{
+		if (!self::collection_default_type($type) || $syntax instanceof ast_tuple_expression) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Collection field default requires a typed vector or hash');
+		}
+		$prepare = static function (ast_expression $element) use ($watcher, $symbols, $dependencies): void {
+			$element->reset_preparation();
+			if ($element instanceof ast_unary_expression && $element->operator !== unary_operator::bit_not
+				&& ($element->operand instanceof ast_integer_expression || $element->operand instanceof ast_float_expression)) {
+				$element->operand->reset_preparation();
+				type_registry::prepare_literal($element->operand);
+				$element->operand->type_def()->prepare_unary($element);
+				return;
+			}
+			if (($literal = type_registry::literal_type($element)) !== null) {
+				$literal->prepare_literal($element);
+				return;
+			}
+			if ($element::class === ast_name_expression::class && !str_contains($element->name, '::')
+				&& ($element->constant_only || $element->source()->flavor !== flavor::php)) {
+				$file = $element->lexical_root();
+				$entry = $symbols->entry($file->constant_key($element->name));
+				$dependencies?->watch($entry, $watcher);
+				if ($entry->declaration() instanceof ast_constant_declaration) {
+					$element->settle_constant($entry);
+					return;
+				}
+				$builtin = $file->type_availability->runtime_constant($file->runtime_constant_key($element->name), $element->source()->flavor);
+				if ($builtin !== null) {
+					$element->settle_runtime_constant($builtin);
+					return;
+				}
+				throw new diagnostic($element->source(), $element->byte_start(), 'Unknown field initializer constant: ' . $element->name);
+			}
+			throw new diagnostic($element->source(), $element->byte_start(), 'Collection field default requires scalar literals or constants');
+		};
+		if ($type instanceof record_type_definition) self::standard_literal($syntax, $type, $prepare, $symbols, $watcher, $dependencies);
+		elseif ($syntax instanceof ast_collection_expression) self::collection($syntax, $type, $prepare);
+		elseif ($type instanceof keyed_initializer_type) self::keyed_collection($syntax, $type, $prepare);
+		else throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');
+	}
+
+	/** Prepare keys and values in source order before binding the keyed initializer. */
+	private static function keyed_collection(ast_keyed_collection_expression $syntax, type_definition&keyed_initializer_type $type, callable $prepare): void
+	{
+		foreach ($syntax->entries as $entry) {
+			$prepare($entry->key, null);
+			$type->prepare_key($entry->key);
+			$prepare($entry->value, $type->write_type());
+			$entry->conversion = $type->write_type()->prepare_conversion($entry->value, conversion_context::typed_destination);
+		}
+		$syntax->settle_collection($type);
+	}
+
+	/** Index syntax retains its operand rules when bound to an ordinary provider method. */
+	private static function prepare_collection_key(ast_collection_call $call, ast_expression $argument, type_definition $key): void
+	{
+		$site = $call->parent;
+		if (($site instanceof ast_index_expression || $site instanceof ast_index_assignment) && $site->index === $argument) {
+			$type = $call->receiver->member_type();
+			$family = $type instanceof record_type_definition ? $type->application?->origin->standard_family : null;
+			if ($family !== null && !$argument->prepare_exact_operand($key)) {
+				$label = $family === 'hash' ? 'Hash key' : 'Vector index';
+				throw new diagnostic($argument->source(), $argument->byte_start(), $label . ' requires ' . $key->name);
+			}
+		} elseif ($site instanceof ast_call_expression && ($site->arguments[1] ?? null) === $argument
+			&& $site->source()->flavor === flavor::php && $argument->type_def() !== $key) {
+			throw new diagnostic($site->source(), $argument->byte_start(), $site->name . ' requires ' . $key->diagnostic_name());
+		}
+	}
+
+	/** Read only the published lookup permission. Never use a legacy implementation or storage layout. */
+	private static function copied_lookup_available(type_definition $value, type_definition $key): bool
+	{
+		if ($value instanceof record_type_definition && ($family = $value->application?->origin->standard_family)) {
+			$value = type_registry::specialize($family, ...$value->application->arguments);
+			if (!$value) return false;
+		}
+		return type_registry::specialize('hash', $value, $key) instanceof key_lookup_type;
+	}
+
+	/** Start with the ordinary empty record. Each call consumes original syntax exactly once.
+	 * @param list<int>|null $tail */
+	private static function standard_literal(ast_collection_literal $literal, record_type_definition $type, ?callable $prepare,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
+		?array $tail /** list<uint16>|null */ = null): void
+	{
+		$family = $type->application->origin->standard_family;
+		$keyed = $literal instanceof ast_keyed_collection_expression;
+		if ($literal instanceof ast_tuple_expression || ($keyed && $family !== 'hash')
+			|| (!$keyed && $literal->elements && $family !== 'vector')) {
+			throw new diagnostic($literal->source(), $literal->byte_start(), 'Invalid initializer for ' . $type->diagnostic_name());
+		}
+		$construction = new ast_data_construction($literal->start, $literal->end, [], new Named_Arguments([]));
+		$construction->attach($literal);
+		$type->require_complete_value($literal, false);
+		$construction->settle_construction($type, []);
+		$literal->settle_record($construction);
+		[$element, $key] = $type->application->arguments + [1=>null];
+		foreach ($keyed ? $literal->entries : $literal->elements as $position => $entry) {
+			if ($keyed) {
+				$prepare($entry->key, $key);
+				if (!$entry->key->prepare_exact_operand($key)) throw new diagnostic($entry->source(), $entry->byte_start(), 'Expected hash key of type ' . $key->diagnostic_name());
+			}
+			$value = $keyed ? $entry->value : $entry;
+			if ($prepare !== null) $prepare($value, $element);
+			self::initializer_call($literal, $keyed ? 'insert_initial' : 'append', $keyed ? [$entry->key, $value] : [$value],
+				$symbols, $watcher, $dependencies, $tail === null ? null : [$tail[$position]]);
+		}
+	}
+
+	/** Bind already prepared initializer operands to the installed method. @param list<ast_expression> $arguments
+	 * @param list<int>|null $approved */
+	private static function initializer_call(ast_collection_literal $literal, string $method, array $arguments,
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
+		?array $approved /** list<uint16>|null */ = null): void
+	{
+		$type = $literal->type_def();
+		$call = new ast_collection_call($literal->start, $literal->end, $method, token_kind::member, $arguments);
+		$call->attach($literal);
+		$binding = $type->method_symbol($method, $symbols, $watcher, $dependencies, $call);
+		if (!$binding instanceof generic_call_binding) throw new diagnostic($literal->source(), $literal->byte_start(), 'Unavailable collection initializer: ' . $method);
+		$conversions = $approved ?? [];
+		if ($approved === null) foreach ($arguments as $i => $argument) {
+			$conversions[] = $binding->parameter_type($i)->prepare_conversion($argument, conversion_context::typed_destination);
+		}
+		$call->settle_function($binding, $conversions);
+		$literal->record_call->initialize_with($call);
+	}
+
+	/** A trusted spare-slot append may receive an independent result from a synchronous reader. */
+	private static function prepare_fresh_append(ast_append_statement $site, type_definition $type): void
+	{
+		$source = $site->receiver;
+		$value = $site->value;
+		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)
+			|| !$source instanceof ast_name_expression || !($local = $source->local_binding())
+			|| $local::class !== ast_local_declaration::class || $local->type_def() !== $type
+			|| !$value instanceof ast_call_expression || $value->receiver || !$value->has_direct_signature()
+			|| !($fn = $value->runtime_binding()) || !$fn->synchronous_reader || $value->suspending_operands
+			|| !$value->type_def() instanceof private_value_transfer_type || $value->type_def()->scalar_kind() !== value_kind::string
+			|| $site->collection_call->conversion(0) !== value_conversion::identity) return;
+		$projection = $site->root()->type_availability->collection_projections[$family] ?? null;
+		if (!($projection['fresh_append'] ?? false)) return;
+		$field = $projection['values'];
+		$buffer = $type->declaration->fields[$field]->type_def();
+		if (!$buffer instanceof buffer_type_definition || $buffer->inline || $buffer->element_type !== $value->type_def()) return;
+		foreach ($value->arguments as $i => $arg) {
+			if ($value->conversion($i) !== value_conversion::identity || !self::inert_reader_operand($arg)
+				|| $fn->is_reference($value->named->slots[$i] ?? $i)) return;
+		}
+		$site->allow_fresh_append($field);
+	}
+
+	/** An input may stay borrowed through a suffix of plain reads and prepared integer operations. */
+	private static function inert_reader_operand(ast_expression $value): bool
+	{
+		if ($value instanceof ast_name_expression) {
+			$binding = $value->local_binding();
+			return ($binding instanceof ast_parameter_declaration && !$binding->type_reference instanceof ast_variadic_type_reference)
+				|| ($binding !== null && $binding::class === ast_local_declaration::class);
+		}
+		if (!$value instanceof ast_binary_expression) return $value->is_effect_free_literal();
+		return ($value->numeric_execution === numeric_execution::integer_word || $value->numeric_execution === numeric_execution::native_word)
+			&& $value->left_conversion === value_conversion::identity && $value->right_conversion === value_conversion::identity
+			&& self::inert_reader_operand($value->left) && self::inert_reader_operand($value->right);
+	}
+
+	/** Preserve written order even when names reorder the physical slots.
+	 * @param list<ast_expression> $operands
+	 * @param list<int> $conversions
+	 */
+	private static function stable_reads(ast_call_expression $call, runtime_function $fn, array $operands, array $conversions): int
+	{
+		if (!$fn->synchronous_reader || $call->suspending_operands) return 0;
+		$stable = 0;
+		for ($i = count($operands) - 1; $i >= 0; --$i) {
+			$value = $operands[$i];
+			if (($conversions[$i] ?? value_conversion::identity) !== value_conversion::identity || !self::inert_reader_operand($value)) break;
+			$slot = $call->named->slots[$i] ?? $i;
+			if ($i < 32 && $value instanceof ast_name_expression && $fn->is_const_reference($slot)) $stable |= 1 << $i;
+		}
+		return $stable;
+	}
+
+	/** Only the verified dense prefixes participate. Private lookup state is never a source field. */
+	private static function structural_collection(type_definition $type, ast_node $site): ?structural_collection
+	{
+		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)) return null;
+		$projection = $site->root()->type_availability->collection_projections[$family] ?? [];
+		if (!isset($projection['values'])) return null;
+		$values = $type->declaration->fields[$projection['values']]->type_def();
+		if (!$values instanceof buffer_type_definition || $values->inline || $values->wide) return null;
+		$keys = $projection['keys'] ?? null;
+		if ($keys === null) return new structural_collection($values->element_type, $projection['values']);
+		$index = $type->declaration->fields[$keys]->type_def();
+		if (!$index instanceof buffer_type_definition || $index->inline || $index->wide) return null;
+		return new structural_collection($values->element_type, $projection['values'], $keys, $index->element_type === type_string::instance());
+	}
+
+	/** Structural codecs visit a list's selected element, never its private record schema.
+	 * @param array<string,structural_collection> $lists */
+	private static function structural_leaf(type_definition $type, ast_node $site, string $context, array &$lists): type_definition
+	{
+		if ($site->root()->type_availability->allows_structural_input('runtime-json', $type)) {
+			return $type instanceof native_sequence_type ? $type->write_type() : $type;
+		}
+		if (($projection = self::structural_collection($type, $site)) && $projection->keys === null) {
+			$lists[$type->name] = $projection;
+			return $projection->element;
+		}
+		throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON sequence $context");
+	}
+
+	/** Both native and standard providers supply a checked, by-value indexed read. */
+	private static function checked_indexed_read(ast_index_expression $read): bool
+	{
+		$type = $read->receiver->type_def();
+		return $type instanceof readonly_index_lookup_type
+			|| ($read->collection_call instanceof ast_collection_call && $type instanceof record_type_definition
+				&& $type->application?->origin->standard_family !== null);
+	}
+
+	/** Only a continuous path of scoped storage providers can be reselected after a key effect. */
+	private static function projected_probe_path(ast_index_expression $entry): bool
+	{
+		$probe = $entry->collection_call;
+		if (!$probe) return false;
+		$observe = $entry->type_def() instanceof owned_callable_type
+			|| ($probe->name === 'at' && ($entry->type_def() instanceof nullable_type_definition
+				|| Resolved_Value::is_strong_owner($entry->type_def())));
+		if (!$observe && (!$entry->receiver instanceof ast_index_expression
+			|| ($probe->name !== 'has' && !$probe->runtime_binding() instanceof prepared_map_lookup))) return false;
+		return self::projectable_path($entry);
+	}
+
+	/** Native projection requires stored collections through the entire prefix. */
+	private static function native_probe_path(ast_index_expression $entry): bool
+	{
+		do {
+			$entry = $entry->receiver;
+			if (!$entry->type_def() instanceof nested_index_storage_type) return false;
+		} while ($entry instanceof ast_index_expression);
+		return ast_index_expression::collection_storage_root($entry) !== null;
+	}
+
+	/** Every prefix must provide a scoped element slot for a live observation. */
+	private static function projectable_path(ast_index_expression $entry): bool
+	{
+		do {
+			$entry = $entry->receiver;
+			if (!(Collection_Roles::mask($entry->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) return false;
+		} while ($entry instanceof ast_index_expression);
+		return true;
+	}
+
 	/** Keep only identical witnesses across reachable paths. @param ast_take_expression[] $a @param ast_take_expression[] $b @return ast_take_expression[] */
 	private static function common_status(array $a, array $b): array
 	{
@@ -5008,9 +5840,10 @@ final class Preparation
 		return $local && get_class($local) === ast_local_declaration::class && $local->type_def() === type_registry::integer();
 	}
 
-	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records */
+	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records
+	 * @param array<string,structural_collection> $lists */
 	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
-		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false): void
+		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false, array &$lists /** array<string,structural_collection> */ = []): void
 	{
 		if (isset($records[$record->name])) return;
 		$records[$record->name] = $record;
@@ -5021,13 +5854,17 @@ final class Preparation
 		if ($node->is_abstract || $node->data_constructor === null || $record->constructor() !== null) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Decoding requires a concrete data record with a generated constructor');
 		}
+		if ($json && !$site->root()->type_availability->allows_structural_input('runtime-json', $record)) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'No installed JSON decoder for ' . $record->diagnostic_name());
+		}
 		$record->require_destruction($site, true);
 		for ($base = $record->base(); $base !== null; $base = $base->base()) {
 			$dependencies?->watch($symbols->entry($base->declaration->symbol_key()), $owner);
 		}
 		foreach ($node->data_constructor->parameters as $field) {
 			$type = $field->storage_type();
-			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
+			$leaf = $json ? self::structural_leaf($type, $site, "decoder for $record->name::\$$field->short_name", $lists)
+				: ($type instanceof native_sequence_type ? $type->write_type() : $type);
 			$nested = $leaf instanceof shared_record_type_definition && ($leaf->required || ($json && $type === $leaf))
 				? $leaf->payload : $leaf;
 			if ($nested instanceof record_type_definition) {
@@ -5037,7 +5874,7 @@ final class Preparation
 					}
 					$dependencies?->watch($symbols->entry($nested->declaration->symbol_key()), $owner, dependency_use::record_result->value);
 				}
-				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json);
+				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json, $lists);
 			}
 			elseif ($leaf->structural_reader() === null) {
 				throw new diagnostic($site->source(), $site->byte_start(), ($json ? 'No JSON decoder for ' : 'No structural decoder for ') . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');

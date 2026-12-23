@@ -1,0 +1,59 @@
+function parse_json(string $source, ?json_parse_error &$detail): result<json_document> {
+    return json_document_parse($source, $detail);
+}
+function get_root(json_document $doc): result<json_node> { return json_document_root($doc); }
+function get_node(json_node $node, string $key): result<json_node> { return json_node_member($node, $key); }
+struct SavedNode {
+    public json_node $value;
+}
+$detail ?json_parse_error = null;
+$doc json_document = parse_json('{"items":[1e0,false,"A\u0000B"],"total":42}', $detail);
+$root json_node = get_root($doc);
+$saved SavedNode;
+$saved->value = $root;
+$copy = $saved;
+
+// Release the original document and node. The copies still own the parsed tree.
+take($doc, $error, $ok) = json_document_parse("[]", $detail, 1);
+if (!$ok || isset($detail)) { return 1; }
+$again json_node = get_root($doc);
+$root = $again;
+$saved->value = $root;
+$original = $copy->value;
+$kind string = json_node_kind($original);
+$key string = json_node_key($original, 0);
+if ($kind !== "object" || $key !== "items") { return 2; }
+if (!json_node_has($original,"total") || json_node_has($original,"missing")) { return 3; }
+if (is_success(get_node($original, "missing")) || is_success(json_node_at($original,0))) { return 4; }
+$items json_node = get_node($original, "items");
+$count int = json_node_size($items);
+if ($count !== 3 || is_success(json_node_at($items, -1)) || is_success(json_node_at($items, 3))) { return 5; }
+$first json_node = json_node_at($items,0);
+$raw string = json_node_number($first);
+take($count, $error, $ok) = json_node_int($first);
+if ($raw !== "1e0" || $ok || !$error || $count !== 3) { return 6; }
+$second json_node = json_node_at($items,1);
+$flag bool = json_node_boolean($second);
+if ($flag || !is_success(json_node_boolean($second))) { return 7; }
+$third json_node = json_node_at($items,2);
+$text string = json_node_string($third);
+if ($text !== "A\0B") { return 8; }
+$total json_node = get_node($original, "total");
+$amount int = json_node_int($total);
+if ($amount !== 42) { return 9; }
+
+if (cli_argc() > 1) { echo $amount; return 0; }
+
+// Failed replacement keeps the last document and updates only the diagnostic.
+take($doc, $error, $ok) = parse_json('{"é":0,"é":1}', $detail);
+if ($ok || !$error || $detail === null) { return 10; }
+$failure json_parse_error = $detail;
+if ($detail->category !== "duplicate_key" || $detail->byte_offset !== 8 || $detail->message === "") { return 11; }
+$held json_node = get_root($doc);
+$status string = json_node_kind($held);
+if ($status !== "array") { return 12; }
+if (!is_success(parse_json("{}", $detail)) || isset($detail)) { return 13; }
+if ($failure->category !== "duplicate_key" || $failure->byte_offset !== 8) { return 14; }
+if (is_success(json_document_parse("[[]]", $detail, 1)) || !isset($detail)) { return 15; }
+echo $amount, "|", $failure->category;
+return 0;

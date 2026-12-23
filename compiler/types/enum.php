@@ -19,12 +19,15 @@ final class enum_type_links
 /** Nominal enum identity; storage and backing facts are shared by every occurrence of this declaration. */
 final class enum_type_definition extends type_definition implements nullable_provider
 {
+	use copyable_value_type;
 	use nominal_async_task;
 	use collection_specializations;
 
-	/** PROPERTIES */
+	/** STATIC PROPERTIES */
 	/** @var \WeakMap<enum_type_definition,enum_type_links>|null */
 	private static ?\WeakMap $links = null;
+
+	/** PROPERTIES */
 	private string $cpp_scope;
 	private string $cpp_name;
 
@@ -55,6 +58,7 @@ final class enum_type_definition extends type_definition implements nullable_pro
 	private ?runtime_function $name_function = null;
 
 	/** CONSTRUCTOR */
+	/** Bind the enum identity to its declaration and derive its native qualified name. */
 	public function __construct(ast_enum_declaration $declaration)
 	{
 		parent::__construct($declaration->name());
@@ -67,9 +71,9 @@ final class enum_type_definition extends type_definition implements nullable_pro
 	}
 
 	/** METHODS */
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::NATIVE | Value_Storage::STAGE;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT;
 	}
 
 	public function backing(): type_definition
@@ -128,12 +132,6 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		return true;
 	}
 
-	/** Emit the already-resolved case without backing-value lookup or conversion. */
-	public function cpp_case(ast_enum_case $case): string
-	{
-		return $this->cpp_type() . '::' . Cpp_Identifier::source($case->short_name);
-	}
-
 	public function supports_async_parameter(): bool
 	{
 		return true;
@@ -182,11 +180,6 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		return '(' . $left . ' ' . $sign . ' ' . $right . ')';
 	}
 
-	public function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
-	{
-		return !$operator->ordering() && $this->binary_result($operator, $this) !== null;
-	}
-
 	public function cpp_namespace(): string
 	{
 		return $this->cpp_scope;
@@ -219,6 +212,7 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		return $this->lookup_function(false);
 	}
 
+	/** Reuse or rebuild the runtime signature for the selected enum lookup mode. */
 	private function lookup_function(bool $nullable): runtime_function
 	{
 		$links = self::$links[$this];

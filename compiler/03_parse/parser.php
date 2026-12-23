@@ -78,6 +78,8 @@ final class Parser
 	/** Native owning; flavor-specific syntax adapter shares the parser cursor. */
 	private Namespace_Syntax $names;
 	/** Retain the active lexical collector while parsing its scope. */
+	/** @var array<string,int> Scoped cast names during body parsing. */
+	private array $cast_parameters = [];
 	private ?Body_Collection $lexical = null;
 	/** Temporary parameter names for JS dotted expressions within a lambda. @var bool[]|null */
 	private ?array $lambda_names /** array<string,bool>|null */ = null;
@@ -107,7 +109,6 @@ final class Parser
 	}
 
 	/** METHODS */
-
 	/** The file retains this parser's immutable module selection for later reparses. */
 	private function create_root(?string $namespace = null): ast_file_node
 	{
@@ -221,6 +222,13 @@ final class Parser
 				$this->lexical = $collector = new Body_Collection($root->scope, $parameters);
 				continue;
 			}
+			$export_record = $word === 'export' && isset($this->cursor->tokens->tokens[$this->cursor->position() + 1])
+				&& $this->cursor->tokens->text_at($this->cursor->position() + 1) === 'data';
+			if ($export_record) {
+				if ($root->type_availability->library === null) throw new diagnostic($source, $this->cursor->offset(), 'Expected a library module for export');
+				$this->cursor->take(token_kind::identifier, 'export');
+				$word = 'data';
+			}
 			$record_modifier = ($word === 'data' || ($word === 'readonly' && $this->cursor->tokens->source->flavor === flavor::php))
 				&& isset($this->cursor->tokens->tokens[$this->cursor->position() + 1])
 				&& in_array($this->cursor->tokens->text_at($this->cursor->position() + 1), ['class', 'struct', 'abstract', 'final', 'readonly', 'data', 'interface', 'trait'], true);
@@ -233,6 +241,10 @@ final class Parser
 					'global' => Global_Syntax::read($this),
 				};
 				$node->attach($root);
+				if ($export_record) {
+					if (!$node instanceof ast_generic_record_declaration) throw new diagnostic($source, $node->byte_start(), 'Expected generic data struct export');
+					$node->mark_exported();
+				}
 				if ($attributes) $this->attach_attributes($node, $attributes);
 				if ($node instanceof ast_trait_declaration) {
 					$context = $root->trait_context ??= new trait_file_context();
@@ -258,8 +270,15 @@ final class Parser
 				}
 				continue;
 			}
+			$export = $word === 'export' && !$this->cursor->next_is(token_kind::lparen);
+			if ($export) {
+				if ($root->type_availability->library === null) throw new diagnostic($source, $this->cursor->offset(), 'Expected a library module for export');
+				$this->cursor->take($this->cursor->tokens->tokens[$this->cursor->position()]->kind, 'export');
+				if (!$grammar->function_start($this)) throw new diagnostic($source, $this->cursor->offset(), 'Expected individual function export');
+			}
 			if ($this->cursor->keyword('async') || $grammar->function_start($this)) {
 				$function = $this->function_declaration($grammar);
+				if ($export) $function->mark_exported();
 				$declarations->import($function);
 				$nodes[] = $function;
 				continue;
@@ -609,7 +628,7 @@ final class Parser
 			$receiver = new ast_name_expression($name, $start, $start + 1);
 			return $this->indexed_write($receiver);
 		}
-		return $this->update_start() ? $this->update_statement(token_kind::semicolon, true) : $grammar->statement($this, $collector);
+		return $this->update_start() ? $this->update_statement(token_kind::semicolon) : $grammar->statement($this, $collector);
 	}
 
 	/** Dispatch only the statements admitted by the initial Python surface. */
@@ -957,9 +976,12 @@ final class Parser
 		if ($c->is($initial ? token_kind::semicolon : token_kind::rparen)) return $items;
 		do {
 			$start = $c->position();
-			if ($this->update_start()) $item = $this->update_statement(null, true);
+			if ($this->update_start()) $item = $this->update_statement(null);
 			elseif ($this->file_call_start() || $this->property_statement_start() || $this->expression_statement_start() || $c->next_is(token_kind::lbracket)) {
 				$target = $this->primary();
+				if ($target instanceof ast_index_expression && ($c->is(token_kind::increment) || $c->is(token_kind::decrement))) {
+					throw new diagnostic($c->tokens->source, $c->offset(), 'Indexed updates in for headers are deferred');
+				}
 				$item = $target instanceof ast_call_expression ? new ast_call_statement($start, $c->position(), $target)
 					: $this->property_update($start, $target, $this->take_update_operator(), true, null);
 			} elseif ($initial) $item = $grammar->statement($this, $header, null);
@@ -967,6 +989,7 @@ final class Parser
 				$name = $c->name($c->tokens->source->flavor === flavor::php ? token_kind::variable : token_kind::identifier);
 				$item = $this->assignment($start, $name, assignment_intent::existing_binding, null);
 			}
+			if ($item instanceof ast_index_update) throw new diagnostic($c->tokens->source, $c->offset(), 'Indexed updates in for headers are deferred');
 			if ($item instanceof ast_local_declaration) $header->declare_local($item);
 			$items[] = $item;
 			if (!$c->is(token_kind::comma)) break;
@@ -1033,18 +1056,22 @@ final class Parser
 		};
 	}
 
-	/** Functions and methods share lexical collection, statement grammar and body ownership. */
-	public function callable_body(statement_grammar $grammar, ast_function_declaration $function, ?string $declaring_type = null, bool $derived_constructor = false): ast_function_declaration
+	/** Functions and methods share lexical collection, statement grammar and body ownership. @param array<string,int> $receiver_parameters */
+	public function callable_body(statement_grammar $grammar, ast_function_declaration $function, ?string $declaring_type = null, bool $derived_constructor = false,
+		array $receiver_parameters = [] /** array<string,int> */): ast_function_declaration
 	{
-		$function->complete_body($this->read_body($grammar, $function, $declaring_type, $derived_constructor));
+		$function->complete_body($this->read_body($grammar, $function, $declaring_type, $derived_constructor, receiver_parameters: $receiver_parameters));
 		return $function;
 	}
 
-	/** Build one body and its local scope on the current token cursor. */
-	private function read_body(statement_grammar $grammar, ast_function_declaration $function, ?string $declaring_type, bool $derived_constructor, bool $signature_shared = false): ast_function_body
+	/** Build one body and its local scope on the current token cursor. @param array<string,int> $receiver_parameters */
+	private function read_body(statement_grammar $grammar, ast_function_declaration $function, ?string $declaring_type, bool $derived_constructor, bool $signature_shared = false,
+		array $receiver_parameters = [] /** array<string,int> */): ast_function_body
 	{
 		$source = $this->cursor->tokens->source;
 		$previous_type = $this->enter_declaring_type($declaring_type);
+		$previous_parameters = $this->cast_parameters;
+		$this->cast_parameters = $function->generic_parameters + $receiver_parameters;
 		$base = null;
 		if ($derived_constructor && $source->flavor === flavor::cpp && $this->cursor->is(token_kind::colon)) {
 			$start = $this->cursor->take(token_kind::colon, ':');
@@ -1095,6 +1122,7 @@ final class Parser
 		$end = $this->close_suite($close, $statements);
 		$this->lexical = $previous;
 		$this->declaring_type = $previous_type;
+		$this->cast_parameters = $previous_parameters;
 		return $body_collector->body($body_start, $end, $statements, $signature_shared);
 	}
 
@@ -1113,60 +1141,25 @@ final class Parser
 		if ($c->tokens->source->flavor === flavor::php && $c->is(token_kind::less)) {
 			$c->take(token_kind::less, '<');
 			$generic[] = $c->name(token_kind::identifier);
-			if (!$method && $c->is(token_kind::comma)) {
+			while (!$method && $c->is(token_kind::comma)) {
 				$c->take(token_kind::comma, ',');
 				$at = $c->offset();
-				$second = $c->name(token_kind::identifier);
-				if ($second === $generic[0]) {
-					throw new diagnostic($c->tokens->source, $at, 'Duplicate generic type parameter: ' . $second);
+				$parameter = $c->name(token_kind::identifier);
+				if (in_array($parameter, $generic, true)) {
+					throw new diagnostic($c->tokens->source, $at, 'Duplicate generic type parameter: ' . $parameter);
 				}
-				$generic[] = $second;
+				$generic[] = $parameter;
 			}
 			$c->close_type();
 		}
 		$parameters = $this->parameters($python_receiver);
 		$c->take($python ? token_kind::member : token_kind::colon, $python ? '-> (explicit return type)' : ': (explicit return type)');
 		$type = $this->return_type(allow_union: true);
-		$constraints = $generic === [] ? [] : $this->generic_function_constraints($generic);
+		$constraints = $generic === [] ? [] : Record_Syntax::constraints($this->cursor, $generic);
 		$function = new ast_function_declaration($alias ?? $name, $type,
 			$start, $this->cursor->position(), false, $this->required_root()->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
 		if ($constraints !== []) $function->set_generic_parameters($constraints);
 		return $function;
-	}
-
-	/** Associate each Copyable clause and optional Equatable constraint with its declared binder.
-	 * @param string[] $parameters @return array<string,bool> */
-	private function generic_function_constraints(array $parameters /** list<string> */): array /** array<string,bool> */
-	{
-		$c = $this->cursor;
-		$at = $c->offset();
-		if ($c->name(token_kind::identifier) !== 'where') {
-			throw new diagnostic($c->tokens->source, $at, 'Generic functions require Copyable constraints');
-		}
-		$constraints = array_fill_keys($parameters, false);
-		$seen = [];
-		foreach ($parameters as $position => $_) {
-			if ($position > 0) $c->take(token_kind::comma, ', between type parameter constraints');
-			$at = $c->offset();
-			$name = $c->name(token_kind::identifier);
-			if (!array_key_exists($name, $constraints) || isset($seen[$name])) {
-				throw new diagnostic($c->tokens->source, $at, 'Expected one Copyable constraint for each type parameter: ' . $name);
-			}
-			$seen[$name] = true;
-			$c->take(token_kind::colon, ':');
-			$at = $c->offset();
-			if ($c->name(token_kind::identifier) !== 'Copyable') {
-				throw new diagnostic($c->tokens->source, $at, 'Expected Copyable generic capability');
-			}
-			if ($c->is(token_kind::comma) && ($c->tokens->tokens[$c->position() + 1]->kind ?? null) === token_kind::identifier
-				&& $c->tokens->text_at($c->position() + 1) === 'Equatable'
-				&& ($c->tokens->tokens[$c->position() + 2]->kind ?? null) !== token_kind::colon) {
-				$c->take(token_kind::comma, ',');
-				$c->name(token_kind::identifier);
-				$constraints[$name] = true;
-			}
-		}
-		return $constraints;
 	}
 
 	public function source_namespace(): ?string
@@ -1364,6 +1357,12 @@ final class Parser
 		$args = $this->arguments(allow_labels: true, allow_unpack: true);
 		if ($args->labels !== []) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked);
 		if ($args->unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
+		if (!$receiver && $name === '__scpp_key_hash' && count($args->operands) === 1 && $qualifier === call_qualifier::ordinary) {
+			return new ast_key_hash($start, $this->cursor->position(), $args->operands[0]);
+		}
+		if (!$receiver && $name === '__scpp_key_equal' && count($args->operands) === 2 && $qualifier === call_qualifier::ordinary) {
+			return new ast_key_equivalence($args->operands[0], binary_operator::identical, $args->operands[1]);
+		}
 		return new ast_call_expression($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
 	}
 
@@ -1489,6 +1488,14 @@ final class Parser
 			// Inputs reuse the comma-separated callback component grammar.
 			if (!$this->cursor->is(token_kind::rparen)) $next = $this->type_reference('callback');
 			$this->cursor->take(token_kind::rparen, ') after callable inputs');
+		} elseif ($argument_of === 'buffer' && $this->cursor->is(token_kind::comma)) {
+			$this->cursor->take(token_kind::comma, ',');
+			$at = $this->cursor->take(token_kind::integer, 'inline element count');
+			if ($this->cursor->is(token_kind::comma)) {
+				$this->cursor->take(token_kind::comma, ',');
+				$next = new ast_extent_literal($this->cursor->tokens, $this->cursor->take(token_kind::integer, 'counter width'));
+			}
+			$next = new ast_extent_literal($this->cursor->tokens, $at, $next);
 		} elseif ($argument_of !== '' && in_array($argument_of, type_registry::EXTENT_FAMILIES, true)) {
 			$this->cursor->take(token_kind::comma, ", before $argument_of extent");
 			$at = $this->cursor->position();
@@ -1699,7 +1706,7 @@ final class Parser
 		if (($type === 'mixed' || $type === 'dynamic') && $kind === token_kind::lbracket) return true;
 		if ($tokens->source->flavor === flavor::python) return false;
 		$historical_cast = $tokens->source->flavor === flavor::php && ($type === 'object' || $type === 'array');
-		if (!$historical_cast && (type_registry::resolve($type) === null) && ($type !== 'void')) {
+		if (!$historical_cast && !isset($this->cast_parameters[$type]) && (type_registry::resolve($type) === null) && ($type !== 'void')) {
 			return false;
 		}
 		$has_operand = in_array($kind, [token_kind::identifier, token_kind::variable, token_kind::keyword,
@@ -1731,12 +1738,12 @@ final class Parser
 		$name = $cursor->tokens->source->flavor === flavor::php ? token_kind::variable : token_kind::identifier;
 		if ($cursor->is(token_kind::increment) || $cursor->is(token_kind::decrement)
 			|| ($cursor->is($name) && ($cursor->next_is(token_kind::increment) || $cursor->next_is(token_kind::decrement)))) {
-			$update = $this->update_statement(null, allow_property: true);
+			$update = $this->update_statement(null);
 			if ($update::class === ast_update_statement::class) return new ast_update_expression($update);
 			if ($update instanceof ast_property_update && $update->target instanceof ast_field_expression) {
 				return new ast_property_write_expression($update, $update->start, $update->end);
 			}
-			throw new diagnostic($cursor->tokens->source, $update->byte_start(), 'Expected a local or instance-field update');
+			throw new diagnostic($cursor->tokens->source, $cursor->tokens->tokens[$update->start]->offset, 'Expected a local or instance-field update');
 		}
 		$value = $this->assignment_value();
 		if ($value instanceof ast_field_expression && ($cursor->is(token_kind::increment) || $cursor->is(token_kind::decrement))) {
@@ -2477,6 +2484,7 @@ final class Parser
 		return new ast_take_expression($start, $this->value(), array_values($outputs));
 	}
 
+	/** Validate a literal require path and resolve it relative to the containing file. */
 	private function file_call(): ast_file_call
 	{
 		$c = $this->cursor;
@@ -2858,21 +2866,18 @@ final class Parser
 			|| $this->cursor->next_is(token_kind::increment) || $this->cursor->next_is(token_kind::decrement);
 	}
 
-	/** Parse local updates in statements or loop headers; allow property targets in statements and the final for clause. */
-	private function update_statement(?token_kind $terminator, bool $allow_property = false): ast_update_statement
+	/** The caller distinguishes a value-producing update from a loop action when it owns the delimiter. */
+	private function update_statement(?token_kind $terminator): ast_update_statement
 	{
 		$cursor = $this->cursor;
 		$start = $cursor->position();
 		$postfix = !$cursor->is(token_kind::increment) && !$cursor->is(token_kind::decrement);
 		if (!$postfix) {
 			$operator = $this->take_update_operator();
-			if ($allow_property && ($this->property_statement_start(true) || $this->expression_statement_start() || $cursor->next_is(token_kind::lbracket))) {
+			if ($this->property_statement_start(true) || $this->expression_statement_start() || $cursor->next_is(token_kind::lbracket)) {
 				$target = $this->primary();
 				$this->check_write_receiver($target);
 				if ($target instanceof ast_index_expression) {
-					if ($terminator !== token_kind::semicolon) {
-						throw new diagnostic($cursor->tokens->source, $cursor->offset(), 'Indexed updates in for headers are deferred');
-					}
 					return new ast_index_update($start, $this->statement_end($terminator), $target, $operator, false);
 				}
 				return $this->property_update($start, $target, $operator, false, $terminator);
@@ -3002,6 +3007,22 @@ final class Parser
 		return $terminator === null ? $this->cursor->position() : $this->cursor->take($terminator, $terminator->label()) + 1;
 	}
 
+	/** Classify an ambiguous prefix in this standalone parser. */
+	private function probe_position(int $index): bool
+	{
+		$this->provider_probe = $index;
+		try {
+			$this->parse();
+		}
+		catch (provider_position_found) {
+			return true;
+		}
+		catch (diagnostic|\OutOfRangeException) {
+			// A partial declaration or other non-expression prefix ends at this brace.
+		}
+		return false;
+	}
+
 	/** STATIC METHODS */
 	/** A fragment without an authored file starts with its own default selection. */
 	private static function standalone(token_list $tokens, int $start /** uint32 */ = 0): Parser
@@ -3027,22 +3048,6 @@ final class Parser
 		return $parser->probe_position($index);
 	}
 
-	/** Classify an ambiguous prefix in this standalone parser. */
-	private function probe_position(int $index): bool
-	{
-		$this->provider_probe = $index;
-		try {
-			$this->parse();
-		}
-		catch (provider_position_found) {
-			return true;
-		}
-		catch (diagnostic|\OutOfRangeException) {
-			// A partial declaration or other non-expression prefix ends at this brace.
-		}
-		return false;
-	}
-
 	/** Map a comparison token to its binary operator. */
 	private static function comparison_operator(token_kind $kind): ?binary_operator
 	{
@@ -3056,6 +3061,7 @@ final class Parser
 			default => null,
 		};
 	}
+
 	/** Reuse the consumer tokens and original trait token generations. @param array<string,array<string,ast_trait_declaration>> $bindings */
 	public static function composed(ast_file_node $authored, array $bindings /** array<string,array<string,ast_trait_declaration>> */): ast_file_node
 	{
@@ -3082,18 +3088,6 @@ final class Parser
 		return $function;
 	}
 
-	/** Materialize private field syntax over the generic record's original source tokens. */
-	public static function generic_record_instance(ast_generic_record_declaration $origin, string $name): ast_record_declaration
-	{
-		$file = $origin->lexical_root();
-		$parser = self::for_file($file, $origin->start);
-		$parser->root = $file;
-		$members = [];
-		$record = Record_Syntax::read($parser, $parser->grammar(), $members, $name);
-		$record->attach($file);
-		return $record;
-	}
-
 	/** Read a concrete signature without touching the foreign executable body. @param type_definition[] $arguments */
 	public static function generic_instance(ast_function_declaration $origin, string $name,
 		array $arguments /** list<type_definition> */): ast_function_declaration
@@ -3105,6 +3099,7 @@ final class Parser
 		$function->attach($file);
 		$function->bind_source_key($origin->dependency_source_key());
 		$function->bind_generic_arguments($arguments);
+		$function->bind_generic_origin($origin);
 		return $function;
 	}
 
@@ -3131,7 +3126,8 @@ final class Parser
 		$parser = self::for_file($file, $function->header_end);
 		$parser->root = $file;
 		$owner = $function->parent;
-		$parser->callable_body($parser->grammar(), $function, $owner instanceof ast_record_declaration ? '\\' . $owner->name() : null);
+		$parser->callable_body($parser->grammar(), $function, $owner instanceof ast_record_declaration ? '\\' . $owner->name() : null,
+			receiver_parameters: $owner instanceof ast_record_declaration ? ($owner->generic_origin?->generic_parameters ?? []) : []);
 	}
 
 	/** Parse only the demanded executable fragment, sharing the published signature and token inventory. */

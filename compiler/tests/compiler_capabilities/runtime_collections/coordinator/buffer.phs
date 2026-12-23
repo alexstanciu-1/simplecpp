@@ -1,0 +1,16 @@
+$b buffer<string>;
+$b->grow_to(6);
+$b->construct_next("first");
+$b->construct_next("second exceeds inline length");
+$b->construct_next("third");
+try {$b->erase(-1); return 1;} catch (Exception $negative) {}
+try {$b->erase(3); return 2;} catch (Exception $end) {}
+if ($b->initialized_count()!==3) {return 3;}
+$b->erase(0);
+if ($b->read_initialized(0)!=="second exceeds inline length") {return 4;}
+$b->erase(1);
+if ($b->capacity()<6 || $b->initialized_count()!==1) {return 5;}
+$b->reset(); $b->reset();
+if ($b->capacity()!==0 || $b->initialized_count()!==0) {return 6;}
+$b->grow_to(1); $b->construct_next("reused");
+echo $b->read_initialized(0);

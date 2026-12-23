@@ -11,7 +11,6 @@ from app_namespace_native import artifacts, invoke
 from extends_native import source_edit
 
 root = Path(__file__).resolve().parents[2]
-php, cxx, mold, build = sys.argv[1:]
 
 driver = r'''
 require $argv[1];
@@ -45,9 +44,9 @@ def fixture(flavor):
             key = name + function
             owner = local(key, result, function + args)
             if expected is None:
-                statements.append(f'if (isset({owner})) {{ return 2; }}')
+                statements.append(f'if (is_success({owner})) {{ return 2; }}')
             else:
-                statements.append(f'if (!isset({owner})) {{ return 3; }}')
+                statements.append(f'if (!is_success({owner})) {{ return 3; }}')
                 value = local(key + 'Value', scalar, owner)
                 want = str(expected) if scalar == 'int' else ('true' if expected else 'false')
                 statements.append(f'if ({value} !== {want}) {{ return 4; }}')
@@ -65,15 +64,15 @@ $format function<string(vector<string>)> = fn($row) => $row[0] . $mark;
 $rewritten string = regex_replace_callback("/a/", $format, "aa", 1);
 if ($rewritten !== "a!a") { return 36; }
 $rules hash<function<string(vector<string>)>,string> = ["/a/" => $format, "/!/" => fn($row) => "b"];
-$rewritten = regex_replace_callback_array($rules, "aa", 1);
+if (!(take($rewritten) = regex_replace_callback_array($rules, "aa", 1))) { return 211; }
 if ($rewritten !== "aba") { return 37; }
 $render function<string(mixed)> = fn($row) => (string)$row[1];
-$rewritten = preg_replace_callback("/(a)b/", $render, "ab");
+if (!(take($rewritten) = preg_replace_callback("/(a)b/", $render, "ab"))) { return 211; }
 if ($rewritten !== "a") { return 38; }
 $phpRules hash<function<string(mixed)>,string> = ["/(a)b/" => $render];
-$rewritten = preg_replace_callback_array($phpRules, "abab");
+if (!(take($rewritten) = preg_replace_callback_array($phpRules, "abab"))) { return 211; }
 if ($rewritten !== "aa") { return 39; }
-$rewritten = regex_replace_callback("/(?:|a)/", fn($row) => "$1", "a");
+if (!(take($rewritten) = regex_replace_callback("/(?:|a)/", fn($row) => "$1", "a"))) { return 211; }
 if ($rewritten !== "$1$1$1") { return 40; }
 $throwing function<string(vector<string>)> = function(vector<string> $row):string { throw new Exception("callback"); };
 $caught bool = false;
@@ -87,10 +86,10 @@ $stopOnB function<string(mixed)> = function(mixed $row):string {
     return (string)$row[0];
 };
 $nCalls int = 1;
-$rewritten = preg_replace_callback("/a/", $identity, "aaa", $nCalls, $nCalls);
+if (!(take($rewritten) = preg_replace_callback("/a/", $identity, "aaa", $nCalls, $nCalls))) { return 211; }
 if ($rewritten !== "aaa" || $nCalls !== 1) { return 137; }
 $nCalls = 99;
-$rewritten = preg_replace_callback("/z/", $identity, "aaa", -1, $nCalls);
+if (!(take($rewritten) = preg_replace_callback("/z/", $identity, "aaa", -1, $nCalls))) { return 211; }
 if ($rewritten !== "aaa" || $nCalls !== 0) { return 138; }
 $nCalls = 99;
 $callbackResult = preg_replace_callback("/[/", $identity, "aaa", -1, $nCalls);
@@ -98,8 +97,8 @@ if ($callbackResult !== false || $nCalls !== 0) { return 139; }
 $hardPattern string = "/(*LIMIT_MATCH=20)a|(?:b+)+c/";
 $hardSubject string = "abbbbbbbbbbbbbbbbd";
 $nCalls = 99;
-$callbackResult = preg_replace_callback($hardPattern, $identity, $hardSubject, -1, $nCalls);
-if ($callbackResult !== false || $nCalls !== 1) { return 140; }
+$hardFailure = preg_replace_callback($hardPattern, $identity, $hardSubject, -1, $nCalls);
+if ($hardFailure !== false || $nCalls !== 1) { return 140; }
 $nCalls = 99;
 $caught = false;
 try { preg_replace_callback("/./", $stopOnB, "ab", -1, $nCalls); }
@@ -112,31 +111,31 @@ try { preg_replace_callback_array($steps, "ab", -1, $nCalls); }
 catch (Exception $failure) { $caught = $failure->get_message() === "stop"; }
 if (!$caught || $nCalls !== 99) { return 142; }
 $nCalls = 1;
-$rewritten = preg_replace_callback_array($steps, "aaa", $nCalls, $nCalls);
+if (!(take($rewritten) = preg_replace_callback_array($steps, "aaa", $nCalls, $nCalls))) { return 211; }
 if ($rewritten !== "aaa" || $nCalls !== 2) { return 143; }
 $steps = ["/a/" => $identity, $hardPattern => $identity];
 $nCalls = 99;
-$callbackResult = preg_replace_callback_array($steps, $hardSubject, -1, $nCalls);
-if ($callbackResult !== false || $nCalls !== 99) { return 144; }
+$tableFailure = preg_replace_callback_array($steps, $hardSubject, -1, $nCalls);
+if ($tableFailure !== false || $nCalls !== 99) { return 144; }
 $steps = ["/a/" => $identity, "/[/" => $identity];
-$callbackResult = preg_replace_callback_array($steps, "a", -1, $nCalls);
-if ($callbackResult !== false || $nCalls !== 99) { return 145; }
+$invalidTable = preg_replace_callback_array($steps, "a", -1, $nCalls);
+if ($invalidTable !== false || $nCalls !== 99) { return 145; }
 $steps = [];
-$rewritten = preg_replace_callback_array($steps, "abc", -1, $nCalls);
+if (!(take($rewritten) = preg_replace_callback_array($steps, "abc", -1, $nCalls))) { return 211; }
 if ($rewritten !== "abc" || $nCalls !== 0) { return 146; }
 $named hash<string,string> = regex_match_named("/(?<tag>a)/", "a");
 if ($named["0"] !== "a" || $named["tag"] !== "a") { return 31; }
 $rows vector<vector<string>> = regex_match_all("/(a)?b/", "bab");
 $second vector<string> = $rows[1];
 if (count($rows) !== 2 || $second[1] !== "a") { return 32; }
-$rows = regex_match_all_pattern_order("/(a)?b/", "bab");
+if (!(take($rows) = regex_match_all_pattern_order("/(a)?b/", "bab"))) { return 211; }
 $second = $rows[1];
 if ($second[0] !== "" || $second[1] !== "a") { return 33; }
 $namedRows vector<hash<string,string>> = regex_match_all_named("/(?<tag>a)/", "aa", -1);
 $named = $namedRows[0];
 if (count($namedRows) !== 1 || $named["tag"] !== "a") { return 34; }
 $nestedFail result_or_false<vector<vector<string>>> = regex_match_all("/[/", "");
-if (isset($nestedFail)) { return 35; }
+if (is_success($nestedFail)) { return 35; }
 $boxes mixed = ["p"=>"ax", "q"=>"xz", "r"=>"!"];
 $kept result_or_false<mixed> = preg_grep("/x/", $boxes);
 $values mixed = $kept;
@@ -145,16 +144,16 @@ $values["q"] = "updated";
 $original mixed = $kept;
 if ((string)$original["q"] !== "xz") { return 30; }
 $numeric mixed = ["year"=>2026];
-$values = preg_grep("/26$/", $numeric);
+if (!(take($values) = preg_grep("/26$/", $numeric))) { return 211; }
 if ((string)$values["year"] !== "2026") { return 43; }
-$values = preg_filter("/x/", "x", $boxes, 1);
+if (!(take($values) = preg_filter("/x/", "x", $boxes, 1))) { return 211; }
 if (count($values) !== 2 || (string)$values["p"] !== "ax") { return 22; }
 $parts = preg_split("/,/", "", -1, PREG_SPLIT_NO_EMPTY);
-if (!isset($parts)) { return 23; }
+if (!is_success($parts)) { return 23; }
 $fields vector<string> = $parts;
 if (count($fields) !== 0) { return 24; }
-$parts = preg_split("/[/", "");
-if ($parts !== false) { return 25; }
+$badParts = preg_split("/[/", "");
+if (is_success($badParts)) { return 25; }
 if ((cli_argc() >= 5 && cli_argc() <= 9) || cli_argc() === 12) {
     $n int = 99;
     $never function<string(vector<regex_offset_capture>)> = function(vector<regex_offset_capture> $r):string {
@@ -186,23 +185,25 @@ if (cli_argc() === 10 || cli_argc() === 11) {
 }
 if (cli_argc() === 3) { preg_filter("/[/", "", "", 0); return 55; }
 if (cli_argc() === 4) { preg_filter("/./u", "", string_byte_from_int(255)); return 56; }
-if (cli_argc() > 1) { preg_grep("/./", $parts); return 45; }
-$rowsByIndex = preg_grep("/^keep/", preg_split("/,/", "drop,keepA,drop,keepB"));
+if (cli_argc() > 1) { $missing vector<string> = $badParts; preg_grep("/./", $missing); return 45; }
+$sourceRows vector<string> = preg_split("/,/", "drop,keepA,drop,keepB");
+$rowsByIndex = preg_grep("/^keep/", $sourceRows);
 $selected hash<string,int> = $rowsByIndex;
 if (count($selected) !== 2 || $selected->has(0) || $selected[1] !== "keepA" || $selected[3] !== "keepB") { return 46; }
-$rowsByIndex = preg_grep("/z/", preg_split("/,/", "abc"));
-if (!isset($rowsByIndex)) { return 47; }
-$selected = $rowsByIndex;
+$emptyInput vector<string> = preg_split("/,/", "abc");
+$noHits = preg_grep("/z/", $emptyInput);
+if (!is_success($noHits)) { return 47; }
+if (!(take($selected) = $noHits)) { return 211; }
 if (count($selected) !== 0) { return 48; }
-$rowsByIndex = preg_grep("/a/", $fields);
-if (!isset($rowsByIndex)) { return 49; }
-$selected = $rowsByIndex;
+$emptyHits = preg_grep("/a/", $fields);
+if (!is_success($emptyHits)) { return 49; }
+if (!(take($selected) = $emptyHits)) { return 211; }
 if (count($selected) !== 0) { return 50; }
-$rowsByIndex = preg_grep("/[/", $fields);
-if ($rowsByIndex !== false) { return 51; }
+$badPattern = preg_grep("/[/", $fields);
+if (is_success($badPattern)) { return 51; }
 $badUtfRows vector<string> = ["ok", string_byte_from_int(255)];
-$rowsByIndex = preg_grep("/./u", $badUtfRows);
-if ($rowsByIndex !== false) { return 54; }
+$badUtf = preg_grep("/./u", $badUtfRows);
+if (is_success($badUtf)) { return 54; }
 $filtered ?string = preg_filter("/x/", "", "x");
 if (!isset($filtered) || $filtered !== "") { return 57; }
 $filtered = preg_filter("/x/", "x", "x", 1);
@@ -211,158 +212,161 @@ $filtered = preg_filter("/x/", "", "other");
 if ($filtered !== null) { return 59; }
 $filtered = preg_filter("/x/", "!", "x", 0);
 if ($filtered !== null) { return 60; }
-$rowsByIndex = preg_filter("/x/", "", preg_split("/,/", "drop,x,skip,xx"));
-$selected = $rowsByIndex;
+$filterInput vector<string> = preg_split("/,/", "drop,x,skip,xx");
+$filteredHits = preg_filter("/x/", "", $filterInput);
+if (!(take($selected) = $filteredHits)) { return 211; }
 if (count($selected) !== 2 || $selected[1] !== "" || $selected[3] !== "") { return 61; }
-$rowsByIndex = preg_filter("/x/", "!", $badUtfRows, 1);
-$selected = $rowsByIndex;
+$noChanges = preg_filter("/x/", "!", $badUtfRows, 1);
+if (!(take($selected) = $noChanges)) { return 211; }
 if (count($selected) !== 0) { return 62; }
-$rowsByIndex = preg_filter("/./u", "", $badUtfRows);
-if ($rowsByIndex !== false) { return 63; }
-$selected = preg_filter("/x/", "!", preg_grep("/x/", preg_split("/,/", "skip,xx")), 1);
+$badFilterUtf = preg_filter("/./u", "", $badUtfRows);
+if (is_success($badFilterUtf)) { return 63; }
+$pieces vector<string> = preg_split("/,/", "skip,xx");
+$hits hash<string,int> = preg_grep("/x/", $pieces);
+if (!(take($selected) = preg_filter("/x/", "!", $hits, 1))) { return 211; }
 if (count($selected) !== 1 || $selected[1] !== "!x") { return 64; }
-$rowsByIndex = preg_filter("/[/", "", $selected);
-if ($rowsByIndex !== false) { return 65; }
+$badSelection = preg_filter("/[/", "", $selected);
+if (is_success($badSelection)) { return 65; }
 $words hash<string,string> = ["z" => "xx", "skip" => "a", "b" => "x"];
 $byName hash<string,string> = preg_filter("/x/", "", $words, 1);
 if (count($byName) !== 2 || $byName["z"] !== "x" || $byName["b"] !== "") { return 66; }
 $order string = "";
 foreach ($byName as $key => $word) { $order .= $key; }
 if ($order !== "zb") { return 67; }
-$byName = preg_filter("/missing/", "", $words);
+if (!(take($byName) = preg_filter("/missing/", "", $words))) { return 211; }
 if (count($byName) !== 0) { return 68; }
 $failedNames result_or_false<hash<string,string>> = preg_filter("/[/", "", $byName);
-if ($failedNames !== false) { return 69; }
+if (is_success($failedNames)) { return 69; }
 $boxedFilter mixed = preg_filter("/x/", "", ["skip", "x"]);
 if (count($boxedFilter) !== 1 || (string)$boxedFilter[1] !== "") { return 70; }
 $boxedScalar mixed = "x";
-$boxedFilter = preg_filter("/x/", "", $boxedScalar);
+if (!(take($boxedFilter) = preg_filter("/x/", "", $boxedScalar))) { return 211; }
 if (count($boxedFilter) !== 0) { return 71; }
 $badBox result_or_false<mixed> = preg_filter("/[/", "", $boxes);
-if ($badBox !== false) { return 72; }
-$boxedAgain mixed = preg_grep("/x/", $kept);
+if (is_success($badBox)) { return 72; }
+$boxedAgain mixed = preg_grep("/x/", $original);
 if ((string)$boxedAgain["p"] !== "ax") { return 52; }
 $literalBox mixed = preg_grep("/keep/", ["drop", "keep"]);
 if ((string)$literalBox[1] !== "keep") { return 53; }
 $n int = preg_match_all("/(?<letter>a)/", "aa", $values);
 $column mixed = $values["letter"];
 if ($n !== 2 || (string)$column[1] !== "a") { return 26; }
-$n = preg_match_all("/(?<letter>a)/", "aa", $values, PREG_SET_ORDER, -1);
+if (!(take($n) = preg_match_all("/(?<letter>a)/", "aa", $values, PREG_SET_ORDER, -1))) { return 211; }
 $column = $values[0];
 if ($n !== 1 || (string)$column["letter"] !== "a") { return 27; }
-$n = preg_match_all("/(a)?b/", "babb", $values, PREG_PATTERN_ORDER);
+if (!(take($n) = preg_match_all("/(a)?b/", "babb", $values, PREG_PATTERN_ORDER))) { return 211; }
 $column = $values[1];
 if (count($column) !== 3 || (string)$column[0] !== "" || (string)$column[1] !== "a" || (string)$column[2] !== "") { return 42; }
-$n = preg_match("/(?<letter>a)/", "a", $values);
+if (!(take($n) = preg_match("/(?<letter>a)/", "a", $values))) { return 211; }
 if ($n !== 1 || (string)$values[0] !== "a" || (string)$values["letter"] !== "a") { return 28; }
 $status result_or_false<int> = preg_match("/[/", "", $values);
-if (isset($status) || count($values) !== 0) { return 29; }
+if (is_success($status) || count($values) !== 0) { return 29; }
 $numbered vector<string> = ["stale"];
-$n = preg_match("/^$/", "", $numbered);
+if (!(take($n) = preg_match("/^$/", "", $numbered))) { return 211; }
 if ($n !== 1 || count($numbered) !== 1 || $numbered[0] !== "") { return 73; }
-$n = preg_match("/(?<first>a)?(b)(c)?/", "xb", $numbered, 0, -1);
+if (!(take($n) = preg_match("/(?<first>a)?(b)(c)?/", "xb", $numbered, 0, -1))) { return 211; }
 if ($n !== 1 || count($numbered) !== 3 || $numbered[0] !== "b" || $numbered[1] !== "" || $numbered[2] !== "b") { return 74; }
-$n = preg_match("/x/", "", $numbered, 0);
+if (!(take($n) = preg_match("/x/", "", $numbered, 0))) { return 211; }
 if ($n !== 0 || count($numbered) !== 0) { return 75; }
 $numbered = ["stale"];
-$status = preg_match("/[/", "", $numbered);
-if ($status !== false || count($numbered) !== 0) { return 76; }
+$badNumbered = preg_match("/[/", "", $numbered);
+if ($badNumbered !== false || count($numbered) !== 0) { return 76; }
 $matrix vector<vector<string>> = [];
-$n = preg_match_all("/(a)?(b)(c)?/", "bab", $matrix);
+if (!(take($n) = preg_match_all("/(a)?(b)(c)?/", "bab", $matrix))) { return 211; }
 if ($n !== 2 || count($matrix) !== 4) { return 77; }
 $columnText vector<string> = $matrix[1];
 if (count($columnText) !== 2 || $columnText[0] !== "" || $columnText[1] !== "a") { return 78; }
 $columnText = $matrix[3];
 if (count($columnText) !== 2 || $columnText[0] !== "" || $columnText[1] !== "") { return 79; }
-$n = preg_match_all("/(a)?(b)(c)?/", "", $matrix, PREG_PATTERN_ORDER);
+if (!(take($n) = preg_match_all("/(a)?(b)(c)?/", "", $matrix, PREG_PATTERN_ORDER))) { return 211; }
 if ($n !== 0 || count($matrix) !== 4 || count($matrix[0]) !== 0 || count($matrix[3]) !== 0) { return 80; }
 $orientation int = PREG_SET_ORDER;
-$n = preg_match_all("/(a)?(b)(c)?/", "xb", $matrix, $orientation, -1);
+if (!(take($n) = preg_match_all("/(a)?(b)(c)?/", "xb", $matrix, $orientation, -1))) { return 211; }
 if ($n !== 1 || count($matrix) !== 1) { return 81; }
 $columnText = $matrix[0];
 if (count($columnText) !== 3 || $columnText[1] !== "" || $columnText[2] !== "b") { return 82; }
-$n = preg_match_all("/x/", "", $matrix, $orientation);
+if (!(take($n) = preg_match_all("/x/", "", $matrix, $orientation))) { return 211; }
 if ($n !== 0 || count($matrix) !== 0) { return 83; }
-$n = preg_match_all("/^$/", "", $matrix);
+if (!(take($n) = preg_match_all("/^$/", "", $matrix))) { return 211; }
 if ($n !== 1 || count($matrix) !== 1 || $matrix[0][0] !== "") { return 84; }
-$status = preg_match_all("/./u", string_byte_from_int(255), $matrix);
-if ($status !== false || count($matrix) !== 0) { return 85; }
+$badMatrix = preg_match_all("/./u", string_byte_from_int(255), $matrix);
+if ($badMatrix !== false || count($matrix) !== 0) { return 85; }
 $namedPattern string = "/(?<z>a)?(?<b>b)(?<tail>c)?/";
-$n = preg_match($namedPattern, "b", $named);
+if (!(take($n) = preg_match($namedPattern, "b", $named))) { return 211; }
 $order = "";
 foreach ($named as $key => $value) { $order .= $key; }
 if ($n !== 1 || $order !== "0z1b2" || $named["0"] !== "b" || $named["z"] !== "" || $named["2"] !== "b") { return 86; }
-$n = preg_match("/^$/", "", $named, 0);
+if (!(take($n) = preg_match("/^$/", "", $named, 0))) { return 211; }
 if ($n !== 1 || count($named) !== 1 || $named["0"] !== "") { return 87; }
-$n = preg_match($namedPattern, "", $named);
+if (!(take($n) = preg_match($namedPattern, "", $named))) { return 211; }
 if ($n !== 0 || count($named) !== 0) { return 88; }
 $dupes string = "/(?J)(?<x>a)|(?<x>b)/";
-$n = preg_match_all($dupes, "ab", $namedRows, $orientation);
+if (!(take($n) = preg_match_all($dupes, "ab", $namedRows, $orientation))) { return 211; }
 if ($n !== 2) { return 89; }
 $named = $namedRows[0];
 if ($named["x"] !== "a" || $named->has("2")) { return 90; }
 $named = $namedRows[1];
 if ($named["x"] !== "b" || $named["1"] !== "" || $named["2"] !== "b") { return 91; }
-$n = preg_match("/(?J)(?<x>a)(?<x>b)?(c)/", "ac", $named, 0, 0);
+if (!(take($n) = preg_match("/(?J)(?<x>a)(?<x>b)?(c)/", "ac", $named, 0, 0))) { return 211; }
 if ($n !== 1 || $named["x"] !== "a" || $named["2"] !== "") { return 92; }
 $columns hash<vector<string>,string> = [];
-$n = preg_match_all($dupes, "ab", $columns);
+if (!(take($n) = preg_match_all($dupes, "ab", $columns))) { return 211; }
 $order = "";
 foreach ($columns as $key => $texts) { $order .= $key; }
 if ($n !== 2 || $order !== "0x12" || $columns["x"][0] !== "" || $columns["x"][1] !== "b" || $columns["1"][0] !== "a") { return 93; }
-$n = preg_match_all($namedPattern, "", $columns, PREG_PATTERN_ORDER, 0);
+if (!(take($n) = preg_match_all($namedPattern, "", $columns, PREG_PATTERN_ORDER, 0))) { return 211; }
 $order = "";
 foreach ($columns as $key => $texts) { $order .= $key; }
 if ($n !== 0 || $order !== "0z1b2tail3" || count($columns["tail"]) !== 0) { return 94; }
-$n = preg_match_all($dupes, "", $namedRows, PREG_SET_ORDER, 0);
+if (!(take($n) = preg_match_all($dupes, "", $namedRows, PREG_SET_ORDER, 0))) { return 211; }
 if ($n !== 0 || count($namedRows) !== 0) { return 95; }
-$status = preg_match("/[/", "a", $named);
-if ($status !== false || count($named) !== 0) { return 96; }
-$status = preg_match_all("/./u", string_byte_from_int(255), $columns);
-if ($status !== false || count($columns) !== 0) { return 97; }
-$n = preg_match_all($dupes, "b", $namedRows, PREG_SET_ORDER);
-$status = preg_match_all("/[/", "b", $namedRows, PREG_SET_ORDER);
-if ($status !== false || count($namedRows) !== 0) { return 98; }
-$n = preg_match_all_set_order("/(a)(b)?/", "aba", $matrix);
+$badNamed = preg_match("/[/", "a", $named);
+if ($badNamed !== false || count($named) !== 0) { return 96; }
+$badColumns = preg_match_all("/./u", string_byte_from_int(255), $columns);
+if ($badColumns !== false || count($columns) !== 0) { return 97; }
+if (!(take($n) = preg_match_all($dupes, "b", $namedRows, PREG_SET_ORDER))) { return 211; }
+$badRows = preg_match_all("/[/", "b", $namedRows, PREG_SET_ORDER);
+if ($badRows !== false || count($namedRows) !== 0) { return 98; }
+if (!(take($n) = preg_match_all_set_order("/(a)(b)?/", "aba", $matrix))) { return 211; }
 if ($n !== 2 || count($matrix) !== 2 || $matrix[0][2] !== "b" || count($matrix[1]) !== 2) { return 99; }
-$n = preg_match_all_set_order("/(.)/u", "éax", $matrix, 2);
+if (!(take($n) = preg_match_all_set_order("/(.)/u", "éax", $matrix, 2))) { return 211; }
 if ($n !== 2 || $matrix[0][0] !== "a") { return 100; }
-$n = preg_match_all_pattern_order("/(a)(b)?/", "aba", $matrix);
+if (!(take($n) = preg_match_all_pattern_order("/(a)(b)?/", "aba", $matrix))) { return 211; }
 if ($n !== 2 || count($matrix) !== 3 || $matrix[2][0] !== "b" || $matrix[2][1] !== "") { return 101; }
-$n = preg_match_all_pattern_order("/(.)/u", "éax", $matrix, -1);
+if (!(take($n) = preg_match_all_pattern_order("/(.)/u", "éax", $matrix, -1))) { return 211; }
 if ($n !== 1 || $matrix[1][0] !== "x") { return 102; }
-$n = preg_match_all_set_order($dupes, "ab", $namedRows);
+if (!(take($n) = preg_match_all_set_order($dupes, "ab", $namedRows))) { return 211; }
 if ($n !== 2 || $namedRows[0]["x"] !== "a" || $namedRows[1]["x"] !== "b") { return 103; }
-$n = preg_match_all_set_order($dupes, "ab", $namedRows, -1);
+if (!(take($n) = preg_match_all_set_order($dupes, "ab", $namedRows, -1))) { return 211; }
 if ($n !== 1 || $namedRows[0]["x"] !== "b") { return 104; }
-$n = preg_match_all_pattern_order($dupes, "ab", $columns);
+if (!(take($n) = preg_match_all_pattern_order($dupes, "ab", $columns))) { return 211; }
 if ($n !== 2 || $columns["x"][0] !== "" || $columns["x"][1] !== "b") { return 105; }
-$n = preg_match_all_pattern_order($dupes, "ab", $columns, 2);
+if (!(take($n) = preg_match_all_pattern_order($dupes, "ab", $columns, 2))) { return 211; }
 if ($n !== 0 || count($columns) !== 4 || count($columns["x"]) !== 0) { return 106; }
-$status = preg_match_all_pattern_order("/[/", "a", $columns);
-if ($status !== false || count($columns) !== 0) { return 107; }
+$badOrder = preg_match_all_pattern_order("/[/", "a", $columns);
+if ($badOrder !== false || count($columns) !== 0) { return 107; }
 $row result_or_false<vector<string>> = regex_match("/(a)?(b)(z)?/", "xxb", -1);
 $v vector<string> = $row;
 if (count($v) !== 3 || $v[0] !== "b" || $v[1] !== "" || $v[2] !== "b") { return 11; }
-$v = regex_match("/x/", "x", 2);
+if (!(take($v) = regex_match("/x/", "x", 2))) { return 211; }
 if (count($v) !== 0) { return 12; }
-$row = regex_match("/[/", "x");
-if (isset($row)) { return 13; }
+$invalidMatch = regex_match("/[/", "x");
+if (is_success($invalidMatch)) { return 13; }
 $input vector<string> = ["aa", "!", "ba"];
-$v = regex_grep("/a/", $input);
+if (!(take($v) = regex_grep("/a/", $input))) { return 211; }
 if (count($v) !== 2 || $v[1] !== "ba") { return 14; }
-$v = regex_filter("/a/", "*", $input, 1);
+if (!(take($v) = regex_filter("/a/", "*", $input, 1))) { return 211; }
 if (count($v) !== 2 || $v[0] !== "*a" || $v[1] !== "b*") { return 15; }
-$v = regex_split("/(,)/", ",a,b,", -1, 3);
+if (!(take($v) = regex_split("/(,)/", ",a,b,", -1, 3))) { return 211; }
 if (count($v) !== 5 || $v[0] !== "," || $v[3] !== "b") { return 16; }
 $t string = regex_replace("/(?:|a)/", "-", "a");
 if ($t !== "---") { return 17; }
-$t = regex_replace("/()/u", "-", "é");
+if (!(take($t) = regex_replace("/()/u", "-", "é"))) { return 211; }
 if ($t !== "-é-") { return 18; }
-$t = regex_replace("/(a)(b)/", "\\2\\1", "abab", 1);
+if (!(take($t) = regex_replace("/(a)(b)/", "\\2\\1", "abab", 1))) { return 211; }
 if ($t !== "baab") { return 19; }
 $bad result_or_false<string> = regex_replace("/[/", "", "", 0);
-if (isset($bad)) { return 20; }
+if (is_success($bad)) { return 20; }
 ''')
         for pattern, replacement, subject, limit, expected, count in [
             ('/z/', '!', 'aba', -1, 'null', 0),
@@ -389,9 +393,9 @@ if (isset($bad)) { return 20; }
             statements.append(f'if ($changed !== 3 || count($selectedRows) !== 2 || (string)$selectedRows[{keys[0]}] !== "aba"'
                               f' || (string)$selectedRows[{keys[2]}] !== "a") {{ return 131; }}')
             for pattern, limit in [('/z/', -1), ('/a/', 0)]:
-                statements.append(f'$changed = 99; $selectedRows = preg_filter("{pattern}", "!", $items, {limit}, $changed);')
+                statements.append(f'$changed = 99; if (!(take($selectedRows) = preg_filter("{pattern}", "!", $items, {limit}, $changed))) {{ return 211; }}')
                 statements.append('if (count($selectedRows) !== 0 || $changed !== 0) { return 132; }')
-            statements.append('$changed = 1; $selectedRows = preg_filter("/a/", "!", $items, $changed, $changed);')
+            statements.append('$changed = 1; if (!(take($selectedRows) = preg_filter("/a/", "!", $items, $changed, $changed))) { return 211; }')
             statements.append(f'if ($changed !== 2 || (string)$selectedRows[{keys[0]}] !== "!ba") {{ return 133; }}')
             for pattern, bad, expected in [
                 ('/(*LIMIT_MATCH=20)a|(?:b+)+c/', '"abbbbbbbbbbbbbbbbd"', 3),
@@ -399,12 +403,12 @@ if (isset($bad)) { return 20; }
                 ('/[/', '"anything"', 0),
             ]:
                 statements.append('$items = ' + literal(['"aa"', bad, '"a"']) + ';')
-                statements.append(f'$changed = 99; $failed = preg_filter("{pattern}", "!", $items, -1, $changed);')
-                statements.append(f'if (isset($failed) || $changed !== {expected}) {{ return 134; }}')
-            statements.append('$items = []; $changed = 99; $selectedRows = preg_filter("/a/", "!", $items, -1, $changed);')
+                statements.append(f'$changed = 99; {{ $failed = preg_filter("{pattern}", "!", $items, -1, $changed);')
+                statements.append(f'if (is_success($failed) || $changed !== {expected}) {{ return 134; }} }}')
+            statements.append('$items = []; $changed = 99; if (!(take($selectedRows) = preg_filter("/a/", "!", $items, -1, $changed))) { return 211; }')
             statements.append('if (count($selectedRows) !== 0 || $changed !== 0) { return 135; }')
             statements.append('$changed = 99; $failed = preg_filter("/[/", "!", $items, -1, $changed);')
-            statements.append('if (isset($failed) || $changed !== 0) { return 136; }')
+            statements.append('if (is_success($failed) || $changed !== 0) { return 136; }')
             statements.append('}')
         for shape, keys in [
             ('vector<string>', ['0', '1', '2']),
@@ -424,23 +428,23 @@ if (isset($bad)) { return 20; }
             statements.append('$seen string = ""; foreach ($out as $replaceKey => $replaceValue) { $seen .= (string)$replaceKey; }')
             order = ''.join(key.strip('"') for key in keys)
             statements.append(f'if ($seen !== "{order}") {{ return 171; }}')
-            statements.append('$out = preg_replace("/a/", "!", $items, 0);')
+            statements.append('if (!(take($out) = preg_replace("/a/", "!", $items, 0))) { return 211; }')
             statements.append(f'if ($out[{keys[0]}] !== "aa" || $out[{keys[2]}] !== "a") {{ return 172; }}')
-            statements.append('$n = 1; $out = preg_replace("/a/", "!", $items, $n, $n);')
+            statements.append('$n = 1; if (!(take($out) = preg_replace("/a/", "!", $items, $n, $n))) { return 211; }')
             statements.append(f'if ($n !== 2 || $out[{keys[0]}] !== "!a" || $out[{keys[2]}] !== "!") {{ return 173; }}')
             for pattern, limit, count in [('/a/', -1, 3), ('/z/', -1, 0), ('/a/', 0, 0)]:
-                statements.append(f'$n = 99; $out = preg_replace("{pattern}", "a", $items, {limit}, $n);')
+                statements.append(f'$n = 99; if (!(take($out) = preg_replace("{pattern}", "a", $items, {limit}, $n))) {{ return 211; }}')
                 statements.append(f'if ($n !== {count} || count($out) !== 3 || $out[{keys[0]}] !== "aa"'
                                   f' || $out[{keys[1]}] !== "miss" || $out[{keys[2]}] !== "a") {{ return 174; }}')
             for pattern, bad, count in [('/(*LIMIT_MATCH=20)a|(?:b+)+c/', '"abbbbbbbbbbbbbbbbd"', 3),
                                         ('/./u', 'string_byte_from_int(255)', 2)]:
                 statements.append('$items = ' + subjects(['"aa"', bad, '"a"']) + ';')
-                statements.append(f'$n = 99; $failed = preg_replace("{pattern}", "!", $items, -1, $n);')
-                statements.append(f'if (isset($failed) || $n !== {count}) {{ return 175; }}')
-            statements.append('$items = []; $n = 99; $out = preg_replace("/a/", "!", $items, -1, $n);')
+                statements.append(f'$n = 99; {{ $failed = preg_replace("{pattern}", "!", $items, -1, $n);')
+                statements.append(f'if (is_success($failed) || $n !== {count}) {{ return 175; }} }}')
+            statements.append('$items = []; $n = 99; if (!(take($out) = preg_replace("/a/", "!", $items, -1, $n))) { return 211; }')
             statements.append('if (count($out) !== 0 || $n !== 0) { return 176; }')
             statements.append('$n = 99; $invalid = preg_replace("/[/", "!", $items, 0, $n);')
-            statements.append('if (isset($invalid) || $n !== 0) { return 177; } }')
+            statements.append('if (is_success($invalid) || $n !== 0) { return 177; } }')
         # PHP exposes one single-match row to either callback form. Compare all nine row types.
         for shape in ('vector', 'hash', 'mixed'):
             for cell, flags, offsets, nulls in [
@@ -480,9 +484,9 @@ if (isset($bad)) { return 20; }
                                f'$flags int = {flags}; $outCount int = 99;',
                                '$once string = preg_replace_callback($p, $f, "αé", -1, $outCount, $flags);',
                                'if ($once !== "α!" || $outCount !== 1) { return 147; }',
-                               '$once = preg_replace_callback([$p], $f, "αé", -1, $outCount, $flags);',
+                               'if (!(take($once) = preg_replace_callback([$p], $f, "αé", -1, $outCount, $flags))) { return 211; }',
                                'if ($once !== "α!" || $outCount !== 1) { return 200; }',
-                               '$once = preg_replace_callback_array($t, "αé", -1, $outCount, $flags);',
+                               'if (!(take($once) = preg_replace_callback_array($t, "αé", -1, $outCount, $flags))) { return 211; }',
                                'if ($once !== "α!" || $outCount !== 1) { return 148; }', '}']
         statements.append('''{
 $first function<string(hash<regex_offset_capture,string>)> = fn($r) => "éé";
@@ -504,9 +508,9 @@ function captureText(hash<string,string> $row):string {
 {
 $r string = preg_replace_callback("/(?J)(?<tag>a)(?<tag>b)/", captureText(...), "ab");
 if ($r !== "b") { return 151; }
-$r = preg_replace_callback_array(["/(?J)(?<tag>a)(?<tag>b)/" => captureText(...)], "ab");
+if (!(take($r) = preg_replace_callback_array(["/(?J)(?<tag>a)(?<tag>b)/" => captureText(...)], "ab"))) { return 211; }
 if ($r !== "b") { return 152; }
-$r = preg_replace_callback("/(a)/", fn(vector<string> $row) => $row[1], "ab");
+if (!(take($r) = preg_replace_callback("/(a)/", fn(vector<string> $row) => $row[1], "ab"))) { return 211; }
 if ($r !== "ab") { return 153; }
 }
 ''')
@@ -530,7 +534,7 @@ $n int = 1;
 $text string = preg_replace("/a/", "!", "aba", $n, $n);
 if ($n !== 1 || $text !== "!ba") { return 128; }
 $n = 9;
-$text = preg_replace("/a/", "!", "aba", $n, $n);
+if (!(take($text) = preg_replace("/a/", "!", "aba", $n, $n))) { return 211; }
 if ($n !== 2 || $text !== "!b!") { return 129; }
 }''')
         statements.append('''
@@ -573,45 +577,45 @@ function checkedRule(vector<string> $r):string {
                            f'if ($out[{keys[0]}] !== "a1" || $out[{keys[1]}] !== "miss" || $out[{keys[2]}] !== "") {{ return 181; }}',
                            '$order string = ""; foreach ($out as $cbKey => $cbValue) { $order .= (string)$cbKey; }',
                            'if ($order !== "' + ''.join(key.strip('"') for key in keys) + '") { return 182; }',
-                           '$out = preg_replace_callback("/a(.)/", firstRule(...), $items, 1);',
+                           'if (!(take($out) = preg_replace_callback("/a(.)/", firstRule(...), $items, 1))) { return 211; }',
                            f'if ($out[{keys[0]}] !== "X1a1" || $out[{keys[1]}] !== "miss" || $out[{keys[2]}] !== "X2") {{ return 183; }}']
             for patterns in ('["/(?<first>a)(.)/", "/(?<second>X)(.)/"]',
                              '[8 => "/(?<first>a)(.)/", 2 => "/(?<second>X)(.)/"]',
                              '["z" => "/(?<first>a)(.)/", "b" => "/(?<second>X)(.)/"]'):
                 statements += ['CallbackTrace::$log = ""; $n = 1;',
-                               f'$out = preg_replace_callback({patterns}, orderedCapture(...), $items, $n, $n);',
+                               f'if (!(take($out) = preg_replace_callback({patterns}, orderedCapture(...), $items, $n, $n))) {{ return 211; }}',
                                'if (CallbackTrace::$log !== "a1X1a2X2" || $n !== 4 || count($out) !== 3) { return 201; }',
                                f'if ($out[{keys[0]}] !== "Y1a1" || $out[{keys[1]}] !== "miss" || $out[{keys[2]}] !== "Y2") {{ return 202; }}']
             statements += ['$items = ' + rows(['"aa"', '$hardSubject', '"a"']) + ';',
                            'CallbackTrace::$log = ""; $n = 99;',
                            '$failedPatterns = preg_replace_callback(["/a/", $hardPattern], checkedRule(...), $items, -1, $n);',
-                           'if (isset($failedPatterns) || CallbackTrace::$log !== "aaaaaa" || $n !== 6) { return 203; }',
+                           'if (is_success($failedPatterns) || CallbackTrace::$log !== "aaaaaa" || $n !== 6) { return 203; }',
                            'CallbackTrace::$log = ""; $n = 99;',
-                           '$failedPatterns = preg_replace_callback(["/a/", "/[/"], checkedRule(...), $items, -1, $n);',
-                           'if (isset($failedPatterns) || CallbackTrace::$log !== "aa" || $n !== 2) { return 204; }',
+                           '$badPatternPass = preg_replace_callback(["/a/", "/[/"], checkedRule(...), $items, -1, $n);',
+                           'if (is_success($badPatternPass) || CallbackTrace::$log !== "aa" || $n !== 2) { return 204; }',
                            '$items = ' + rows(['"aa"', '"ab"', '"later"']) + ';',
                            'CallbackTrace::$log = ""; $n = 99; $caught = false;',
-                           'try { $out = preg_replace_callback(["/a/", "/b/"], checkedRule(...), $items, -1, $n); }',
+                           'try { if (!(take($out) = preg_replace_callback(["/a/", "/b/"], checkedRule(...), $items, -1, $n))) { return 211; } }',
                            'catch (Exception $failure) { $caught = $failure->get_message() === "later row"; }',
                            'if (!$caught || CallbackTrace::$log !== "aaab" || $n !== 4) { return 205; }',
-                           '$out = preg_replace_callback([], checkedRule(...), $items, -1, $n);',
+                           'if (!(take($out) = preg_replace_callback([], checkedRule(...), $items, -1, $n))) { return 211; }',
                            f'if ($out[{keys[1]}] !== "ab" || $n !== 0) {{ return 206; }}',
                            '$items = []; $n = 99;',
-                           '$failedPatterns = preg_replace_callback(["/a/", "/[/"], checkedRule(...), $items, 0, $n);',
-                           'if (isset($failedPatterns) || $n !== 0) { return 207; }']
+                           '$emptyPass = preg_replace_callback(["/a/", "/[/"], checkedRule(...), $items, 0, $n);',
+                           'if (is_success($emptyPass) || $n !== 0) { return 207; }']
             for table in (False, True):
                 call = ('preg_replace_callback_array([$p => checkedRule(...)], $items' if table else
                         'preg_replace_callback($p, checkedRule(...), $items') + ', -1, $n)'
                 statements += ['{', '$items = ' + rows(['"aa"', '$hardSubject', '"a"']) + ';',
                                '$p string = $hardPattern; CallbackTrace::$log = ""; $n = 99;',
                                f'$failed result_or_false<{shape}> = {call};',
-                               f'if (isset($failed) || CallbackTrace::$log !== "aaa" || $n !== {99 if table else 3}) {{ return 184; }}',
+                               f'if (is_success($failed) || CallbackTrace::$log !== "aaa" || $n !== {99 if table else 3}) {{ return 184; }}',
                                '$items = ' + rows(['"aa"', '"b"', '"c"']) + ';',
                                '$p = "/./"; CallbackTrace::$log = ""; $n = 99; $caught = false;',
-                               f'try {{ $out = {call}; }} catch (Exception $failure) {{ $caught = $failure->get_message() === "later row"; }}',
+                               f'try {{ if (!(take($out) = {call})) {{ return 211; }} }} catch (Exception $failure) {{ $caught = $failure->get_message() === "later row"; }}',
                                f'if (!$caught || CallbackTrace::$log !== "aab" || CallbackTrace::$n !== 707 || $n !== {99 if table else 3}) {{ return 185; }}', '}']
             statements += ['$items = []; $n = 99;',
-                           '$out = preg_replace_callback_array([], $items, -1, $n);',
+                           'if (!(take($out) = preg_replace_callback_array([], $items, -1, $n))) { return 211; }',
                            'if (count($out) !== 0 || $n !== 0) { return 186; }', '}']
         statements.append('''{
 $cbSubjects vector<string> = ["ab", "cab"];
@@ -625,11 +629,11 @@ $capturePass function<string(hash<regex_offset_capture,string>)> = function(hash
 };
 $passText string = preg_replace_callback(["/^(?<first>x)/", "/(?<second>b)/"], $capturePass, "xab", -1, $cbCount, PREG_OFFSET_CAPTURE);
 if ($passText !== "ééa5" || $cbCount !== 2) { return 208; }
-$cbOut = preg_replace_callback_array(["/b/" => fn($r) => "!"], ["ab", "cab"]);
+if (!(take($cbOut) = preg_replace_callback_array(["/b/" => fn($r) => "!"], ["ab", "cab"]))) { return 211; }
 if ($cbOut[0] !== "a!" || $cbOut[1] !== "ca!") { return 188; }
 CallbackTrace::$log = ""; $cbCount = 99;
 $cbFailure = preg_replace_callback_array(["/a(.)/" => firstRule(...), "/[/" => firstRule(...)], $cbSubjects, -1, $cbCount);
-if (isset($cbFailure) || $cbCount !== 99 || CallbackTrace::$log !== "abab") { return 189; }
+if (is_success($cbFailure) || $cbCount !== 99 || CallbackTrace::$log !== "abab") { return 189; }
 }''')
         for helper in ('preg_replace', 'preg_filter'):
             for patterns in ('["/a/", "/b/"]', '[9 => "/a/", 2 => "/b/"]', '["z" => "/a/", "a" => "/b/"]'):
@@ -651,19 +655,19 @@ if (isset($cbFailure) || $cbCount !== 99 || CallbackTrace::$log !== "abab") { re
                                '$p hash<string,int> = [7 => "/x/", 1 => "/a/"];',
                                f'$out {output} = {helper}($p, ["a", "x"], $items, -1, $n);',
                                f'if ($n !== 4 || count($out) !== {2 if filtering else 3} || (string)$out[{keys[2]}] !== "x") {{ return 192; }}',
-                               f'$out = {helper}([], [], $items, -1, $n);',
+                               f'if (!(take($out) = {helper}([], [], $items, -1, $n))) {{ return 211; }}',
                                f'if ($n !== 0 || count($out) !== {0 if filtering else 3}) {{ return 193; }}',
                                '$items = ' + literal(['"x"', '"xbbbbbbbbbbbbbbbbd"', '"x"']) + ';',
                                f'$failed = {helper}(["/x/", $hardPattern], ["a","!"], $items, -1, $n);',
-                               'if (isset($failed) || $n !== 4) { return 194; }',
-                               f'$failed = {helper}(["/x/", "/[/"], "!", $items, -1, $n);',
-                               'if (isset($failed) || $n !== 1) { return 195; }',
-                               f'$items = []; $failed = {helper}(["/x/", "/[/"], [], $items, 0, $n);',
-                               'if (isset($failed) || $n !== 0) { return 196; } }']
+                               'if (is_success($failed) || $n !== 4) { return 194; }',
+                               f'$invalidPass = {helper}(["/x/", "/[/"], "!", $items, -1, $n);',
+                               'if (is_success($invalidPass) || $n !== 1) { return 195; }',
+                               f'$items = []; $invalidEmpty = {helper}(["/x/", "/[/"], [], $items, 0, $n);',
+                               'if (is_success($invalidEmpty) || $n !== 0) { return 196; } }']
         statements.append('''{
 $n int = 99;
 $failed = preg_replace(["/x/", $hardPattern], ["a","!"], "xbbbbbbbbbbbbbbbbd", -1, $n);
-if (isset($failed) || $n !== 2) { return 197; }
+if (is_success($failed) || $n !== 2) { return 197; }
 }''')
         statements.append('''
 function nextRules(int &$step): vector<string> {
@@ -703,8 +707,8 @@ if ($step !== 2 || $text !== "zz") { return 199; }
                 statements.append(f'if ($offsetFields[{index}]->text !== "{value}" || $offsetFields[{index}]->byte_offset !== {offset}'
                                   f' || $plainFields[{index}] !== $offsetFields[{index}]->text) {{ return 125; }}')
             statements.append('}')
-        statements.append('if (preg_split_offsets("/[/", "", 1) !== false || '
-                          'preg_split_offsets("/./u", string_byte_from_int(255)) !== false) { return 126; }')
+        statements.append('if (is_success(preg_split_offsets("/[/", "", 1)) || '
+                          'is_success(preg_split_offsets("/./u", string_byte_from_int(255)))) { return 126; }')
         # At byte 2, group 1 is unset, group 2 matches empty and group 4 is trailing/unset.
         statements.append('$capturePattern string = "/(?<pre>x)?(?<empty>)(é)(?<tail>z)?/u";')
         for suffix, cell, flag, offsets, nulls in [
@@ -718,7 +722,7 @@ if ($step !== 2 || $text !== "zz") { return 199; }
             columns = local('cols' + suffix, f'hash<vector<{cell}>,string>', '[]')
             matrix = local('matrix' + suffix, f'vector<vector<{cell}>>', '[]')
             for target in (number, named):
-                statements.append(f'$n = preg_match($capturePattern, "αé", {target}, {flag}, 2);')
+                statements.append(f'if (!(take($n) = preg_match($capturePattern, "αé", {target}, {flag}, 2))) {{ return 211; }}')
                 statements.append(f'if ($n !== 1 || count({number}) !== {5 if nulls else 4}) {{ return 108; }}')
             statements.append(f'if (isset({named}["missing"]) || !isset({named}["empty"])) {{ return 118; }}')
             if not offsets:
@@ -727,7 +731,7 @@ if ($step !== 2 || $text !== "zz") { return 199; }
             field = '->text' if offsets else ''
             statements.append(f'if ({number}[3]{field} !== "é") {{ return 121; }}')
             for order, target in [('PREG_SET_ORDER', rows), ('PREG_PATTERN_ORDER', columns)]:
-                statements.append(f'$n = preg_match_all($capturePattern, "αé", {target}, {order} | {flag}, 2);')
+                statements.append(f'if (!(take($n) = preg_match_all($capturePattern, "αé", {target}, {order} | {flag}, 2))) {{ return 211; }}')
                 statements.append('if ($n !== 1) { return 109; }')
             for args, pre, empty in [
                 (number, '[1]', '[2]'), (named, '["pre"]', '["empty"]'),
@@ -738,28 +742,28 @@ if ($step !== 2 || $text !== "zz") { return 199; }
                 statements.append(f'if ({args}{pre}{text} !== {absent} || {args}{empty}{text} !== "") {{ return 110; }}')
                 if offsets:
                     statements.append(f'if ({args}{pre}->byte_offset !== -1 || {args}{empty}->byte_offset !== 2) {{ return 111; }}')
-            statements.append(f'$n = preg_match_all_set_order($capturePattern, "αé", {matrix}, -2);')
+            statements.append(f'if (!(take($n) = preg_match_all_set_order($capturePattern, "αé", {matrix}, -2))) {{ return 211; }}')
             statements.append(f'if ($n !== 1 || count({matrix}[0]) !== {5 if nulls else 4}) {{ return 112; }}')
-            statements.append(f'$n = preg_match_all_pattern_order($capturePattern, "αé", {matrix}, 2);')
+            statements.append(f'if (!(take($n) = preg_match_all_pattern_order($capturePattern, "αé", {matrix}, 2))) {{ return 211; }}')
             statements.append(f'if ($n !== 1 || count({matrix}) !== 5 || count({matrix}[4]) !== 1) {{ return 113; }}')
-            statements.append(f'$n = preg_match_all_pattern_order($capturePattern, "", {columns});')
+            statements.append(f'if (!(take($n) = preg_match_all_pattern_order($capturePattern, "", {columns}))) {{ return 211; }}')
             statements.append(f'if ($n !== 0 || count({columns}["tail"]) !== 0) {{ return 114; }}')
-            statements.append(f'$status = preg_match_all_set_order("/[/", "x", {rows});')
-            statements.append(f'if ($status !== false || count({rows}) !== 0) {{ return 115; }}')
+            statements.append(f'{{ $statusForMode = preg_match_all_set_order("/[/", "x", {rows});')
+            statements.append(f'if ($statusForMode !== false || count({rows}) !== 0) {{ return 115; }} }}')
         statements.append(r'''
-$n = preg_match($capturePattern, "αé", $values, PREG_UNMATCHED_AS_NULL, 2);
+if (!(take($n) = preg_match($capturePattern, "αé", $values, PREG_UNMATCHED_AS_NULL, 2))) { return 211; }
 if ($n !== 1 || $values["pre"] !== null || (string)$values["empty"] !== "") { return 122; }
-$n = preg_match($capturePattern, "αé", $values, PREG_OFFSET_CAPTURE, 2);
+if (!(take($n) = preg_match($capturePattern, "αé", $values, PREG_OFFSET_CAPTURE, 2))) { return 211; }
 $onlyPair mixed = $values["empty"];
 if ($n !== 1 || (string)$onlyPair[0] !== "" || (int)$onlyPair[1] !== 2) { return 123; }
 $flags int = PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL;
-$n = preg_match_all($dupes, "ab", $values, PREG_PATTERN_ORDER | $flags);
+if (!(take($n) = preg_match_all($dupes, "ab", $values, PREG_PATTERN_ORDER | $flags))) { return 211; }
 $duplicate mixed = $values["x"];
 $absentPair mixed = $duplicate[0];
 $presentPair mixed = $duplicate[1];
 if ($n !== 2 || $absentPair[0] !== null || (int)$absentPair[1] !== -1 ||
     (string)$presentPair[0] !== "b" || (int)$presentPair[1] !== 1) { return 116; }
-$n = preg_match_all($dupes, "ab", $values, PREG_SET_ORDER | $flags);
+if (!(take($n) = preg_match_all($dupes, "ab", $values, PREG_SET_ORDER | $flags))) { return 211; }
 $firstRow mixed = $values[0];
 $firstPair mixed = $firstRow["x"];
 if ((string)$firstPair[0] !== "a" || (int)$firstPair[1] !== 0) { return 117; }
@@ -777,12 +781,27 @@ if ((string)$firstPair[0] !== "a" || (int)$firstPair[1] !== 0) { return 117; }
         statements.append(f'{end} = 99;')
         owner = local(f'span{i}', 'result<int>', f'regex_find_span("{pattern}", "{subject}", {offset}, {end})')
         if start is None:
-            statements.append(f'if (isset({owner})) {{ return 5; }}')
+            statements.append(f'if (is_success({owner})) {{ return 5; }}')
         else:
             value = local(f'start{i}', 'int', owner)
             statements.append(f'if ({value} !== {start}) {{ return 6; }}')
         statements.append(f'if ({end} !== {after}) {{ return 7; }}')
     return '\n'.join(statements) + '\nreturn 0;'
+
+
+def verify_php_failures(executable):
+    failed = subprocess.run([executable, 'failed-split'], capture_output=True, text=True)
+    assert failed.returncode == 1 and failed.stderr.strip() == 'carrier_no_value', failed
+    for argc in (5, 6, 7, 8, 9, 12):
+        failed = subprocess.run([executable, *(['flags'] * (argc - 1))], capture_output=True, text=True)
+        assert failed.returncode == 1 and 'flags' in failed.stderr and failed.stdout.strip() == '99', failed
+    for argc, message in [(10, 'invalid pattern'), (11, 'matching failed')]:
+        failed = subprocess.run([executable, *(['pattern'] * (argc - 1))], capture_output=True, text=True)
+        assert failed.returncode == 1 and message in failed.stderr and failed.stdout.strip() == '2', failed
+    for args, message in [(['invalid', 'pattern'], 'preg_filter: invalid pattern'),
+                          (['invalid', 'utf', 'subject'], 'preg_filter: matching failed')]:
+        failed = subprocess.run([executable, *args], capture_output=True, text=True)
+        assert failed.returncode == 1 and message in failed.stderr, failed
 
 
 def prove(work, runtime, flavor):
@@ -822,7 +841,7 @@ def prove(work, runtime, flavor):
             if flavor == 'php':
                 source_edit(source, 'preg_split_offsets("/,/", "a,b"); preg_quote("."); preg_match("/a/", "a"); '
                                    '$n int = 1; preg_replace("/a/", "!", "aba", $n, $n); '
-                                   'preg_grep("/x/", preg_split("/,/", "x,y")); return 0;')
+                                   '$splitRows vector<string> = preg_split("/,/", "x,y"); preg_grep("/x/", $splitRows); return 0;')
                 ok()
                 lowered = b'\n'.join(artifacts(output).values())
                 assert b'::scpp::regex::split(' in lowered and b'::scpp::regex::preg_grep_vector(' in lowered
@@ -847,6 +866,8 @@ def prove(work, runtime, flavor):
                            'preg_match_all_set_order_numbered', 'preg_match_all_pattern_order_numbered'):
                 assert f'::scpp::regex::{target}('.encode() in lowered, target
             for bad_source, diagnostic in [
+                ('preg_grep("/x/", preg_split("/,/", "a,x"));', 'requires vector<string>'),
+                ('$parts = preg_split("/,/", "a,x"); $parts = preg_split("/,/", "b");', 'result'),
                 ('preg_replace_callback("/a/", fn($row) => "!", "a", 1, 99);', 'Reference argument requires stable'),
                 ('$rules hash<function<string(mixed)>,string> = []; $s string = ""; preg_replace_callback_array($rules, "a", 1, $s);',
                  'Reference argument requires exact storage type'),
@@ -875,7 +896,10 @@ def prove(work, runtime, flavor):
             source_edit(source, '$items vector<int> = [1]; preg_grep("/./", $items); return 0;')
             assert 'Unsupported argument type for preg_grep' in invoke(resident).get('error', '')
             source_edit(source, '$boxed mixed = preg_split("/,/", "a"); return 0;')
-            assert 'Unsupported boxing into mixed' in invoke(resident).get('error', '')
+            assert 'Extract the result payload' in invoke(resident).get('error', '')
+            source_edit(source, '$items vector<string> = preg_split("/,/", "a"); $boxed mixed = $items; return 0;')
+            bad = invoke(resident).get('error', '')
+            assert 'Unsupported boxing into mixed' in bad, bad
         source_edit(source, 'regex_find_span("/a/", "a", 0, 1); return 0;')
         bad = invoke(resident)
         assert 'reference' in bad.get('error', '').lower(), bad
@@ -929,18 +953,7 @@ def prove(work, runtime, flavor):
                             '-I', root/'runtime/generated/public', root/'compiler/tests'/f'{name}.cpp',
                             *links(), '-o', executable], check=True)
             subprocess.run([executable], check=True)
-        failed = subprocess.run([first_build['executable'], 'failed-split'], capture_output=True, text=True)
-        assert failed.returncode == 1 and failed.stderr.strip() == 'carrier_no_value', failed
-        for argc in (5, 6, 7, 8, 9, 12):
-            failed = subprocess.run([first_build['executable'], *(['flags'] * (argc - 1))], capture_output=True, text=True)
-            assert failed.returncode == 1 and 'flags' in failed.stderr and failed.stdout.strip() == '99', failed
-        for argc, message in [(10, 'invalid pattern'), (11, 'matching failed')]:
-            failed = subprocess.run([first_build['executable'], *(['pattern'] * (argc - 1))], capture_output=True, text=True)
-            assert failed.returncode == 1 and message in failed.stderr and failed.stdout.strip() == '2', failed
-        for args, message in [(['invalid', 'pattern'], 'preg_filter: invalid pattern'),
-                              (['invalid', 'utf', 'subject'], 'preg_filter: matching failed')]:
-            failed = subprocess.run([first_build['executable'], *args], capture_output=True, text=True)
-            assert failed.returncode == 1 and message in failed.stderr, failed
+        verify_php_failures(first_build['executable'])
     # Recompile the complete fixture with the toolchain already qualified.
     for obj in native.glob('unit-*.o'):
         obj.unlink()
@@ -955,13 +968,15 @@ def prove(work, runtime, flavor):
           total, 'link ms', int(link[1])-int(link[0]), flush=True)
 
 
-with tempfile.TemporaryDirectory(prefix='scpp-regex-') as directory:
-    work = Path(directory)
-    runtime = work/'runtime'
-    runtime.mkdir()
-    for name in ('module.json', 'regex.module.json'):
-        shutil.copy(root/'runtime'/name, runtime/name)
-    (work/'build').mkdir()
-    (work/'build/clang').symlink_to(build, target_is_directory=True)
-    for flavor in ('php', 'cpp', 'js'):
-        prove(work, runtime, flavor)
+if __name__ == '__main__':
+    php, cxx, mold, build = sys.argv[1:]
+    with tempfile.TemporaryDirectory(prefix='scpp-regex-') as directory:
+        work = Path(directory)
+        runtime = work/'runtime'
+        runtime.mkdir()
+        for name in ('module.json', 'regex.module.json'):
+            shutil.copy(root/'runtime'/name, runtime/name)
+        (work/'build').mkdir()
+        (work/'build/clang').symlink_to(build, target_is_directory=True)
+        for flavor in ('php', 'cpp', 'js'):
+            prove(work, runtime, flavor)

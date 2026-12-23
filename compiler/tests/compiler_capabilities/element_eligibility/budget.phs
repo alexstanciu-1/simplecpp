@@ -1,0 +1,41 @@
+struct BoxedRow {public mixed $value;}
+struct Problem {public Exception $error;}
+struct Padded {public byte $tag; public int $n; public byte $end;}
+enum SharedSlots {case Left(string); case Right(string); case Empty;}
+
+function capacityOf<T>(const buffer<T,85> &$items):int {
+    return $items->capacity();
+}
+$m buffer<mixed,85>;
+$d buffer<dynamic,85,64>;
+$r buffer<BoxedRow,85>;
+$e buffer<Problem,127>;
+$p buffer<Padded,85>;
+$u buffer<SharedSlots,63>;
+$text buffer<?string,128>;
+$short buffer<byte,127>;
+$long buffer<byte,128,64>;
+$nested buffer<buffer<byte,23,64>,85>;
+if (capacityOf<mixed>($m)!==85 || capacityOf<BoxedRow>($r)!==85 || capacityOf<Padded>($p)!==85) {return 1;}
+if ($d->capacity()!==85 || $e->capacity()!==127 || $u->capacity()!==63) {return 2;}
+if ($short->capacity()!==127 || $long->capacity()!==128 || $nested->capacity()!==85) {return 3;}
+$value mixed=17;
+$row BoxedRow;
+$row->value=$value;
+for ($i=0; $i<85; ++$i) {
+    $m->construct_next($value);
+    $r->construct_next($row);
+}
+$m->grow_to(90);
+$kept=$r->read_initialized(84);
+if ((int)$kept->value!==17 || (int)$m->read_initialized(84)!==17) {return 4;}
+$word ?string="stored in the last inline position";
+for ($i=0; $i<128; ++$i) { $text->construct_next($word); }
+$text->grow_to(130);
+$last string=$text->read_initialized(127);
+if ($last!=="stored in the last inline position") {return 5;}
+$list vector<BoxedRow> = [];
+$list[]=$kept;
+if (count($list)!==1) {return 6;}
+echo "budget";
+return 0;

@@ -99,7 +99,7 @@ trait Generator_Control
 	/** Lower the comparison selecting the next resume state. */
 	private function test_state(ast_expression $e, ?ast_parameter_declaration $capture, generator_target $yes, generator_target $no): generator_test
 	{
-		if ($this->uses_numeric_capture($e))
+		if ($this->uses_frame_operation($e))
 			return new generator_test($this->computed_operation($e, value_conversion::identity, $capture, condition: true), 'ne', 0, $yes, $no);
 		if (self::owner_condition($e))
 			return new generator_test($this->computed_operation($e, value_conversion::identity, $capture), 'ne', 0, $yes, $no);

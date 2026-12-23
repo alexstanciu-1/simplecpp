@@ -52,7 +52,7 @@ final readonly class RuntimeConcreteType implements ConcreteType, ConcreteHashKe
         foreach (array_merge($plan['types'], $plan['values']) as $type) {
             if ($type['name'] === $identity) { $lifecycle = 'native_value'; break; }
         }
-        if (($plan['string']['name'] ?? null) === $identity) $lifecycle = $plan['string']['lifecycle'];
+        if (($plan['string']['name'] ?? null) === $identity) $lifecycle = $plan['string']['storage']['lifecycle'];
         foreach (array_merge($plan['vectors'] ?? [], $plan['hashes']['specializations'] ?? []) as $type) {
             if ($type['name'] === $identity) $lifecycle = $type['lifecycle'] ?? null;
         }

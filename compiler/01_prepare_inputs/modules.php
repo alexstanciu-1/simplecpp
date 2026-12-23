@@ -27,6 +27,19 @@ final class compilation_session
 	public private(set) bool $group_async_methods;
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
+	public private(set) ?native_abi_package $native_abi;
+	/** Non-owning grant for one entry source. */
+	private ?source_unit $runtime_bytes = null;
+	private ?source_unit $runtime_buffer = null;
+	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
+	public private(set) array $library_providers = [];
+	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
+	public private(set) array $optimization = [];
+	/** @var array<string,array> Private fixed operations of the selected SDK archive. */
+	public private(set) array $fixed_operations = [];
+	public private(set) bool $independent_llvm = false;
+
+	private string $value_abi = type_registry::STRING_PROVIDER['fingerprint'];
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
 	 * Native shared-owning; retains prior syntax generations.
@@ -34,6 +47,8 @@ final class compilation_session
 	public ?compilation_session $previous = null;
 	/** @var array<string,ast_file_node> Compiler-owned virtual companion sources. */
 	public array $companions /** array<string,ast_file_node> */ = [];
+	/** @var array<string,ast_file_node> Provider headers have independent invalidation from expression companions. */
+	public array $library_headers = [];
 	/** Published generator directory and its target at discovery time. */
 	public ?string $generated_directory = null;
 	public ?string $generated_target = null;
@@ -60,12 +75,73 @@ final class compilation_session
 		$this->preparation_work = new preparation_work();
 		$this->modules = $modules;
 		$this->type_availability = new type_availability(array_values(array_map(static fn(module $module): string => $module->name, $modules)), $general_api);
+		$this->native_abi = native_abi_package::load($entry);
 		$this->entry = $entry;
 		$this->cpp_namespace = $cpp_namespace;
 		$this->group_async_methods = $group_async_methods;
 	}
 
 	/** METHODS */
+	/** @param array<string,library_function|library_generic> $imports @param array<string,string> $providers @param array<string,array> $records */
+	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = []): void
+	{
+		$this->library_providers = $providers;
+		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records);
+	}
+
+	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
+	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
+	 */
+	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = []): void
+	{
+		$this->fixed_operations = $fixed;
+		$this->optimization = $optimization;
+		$this->value_abi = $fingerprint;
+	}
+
+	/** @param array<string,array> $operations Verified prebuilt support for IR consumers. */
+	public function select_independent_llvm(array $operations): void
+	{
+		if (!$operations) throw new \RuntimeException('SDK lacks independent LLVM support');
+		$this->fixed_operations += $operations;
+		$this->independent_llvm = true;
+	}
+
+	public function value_abi(): string
+	{
+		return $this->value_abi;
+	}
+
+	public function binding_digest(): string
+	{
+		$api = $this->type_availability->interface_digest;
+		return $this->value_abi . $api . $this->native_abi?->fingerprint
+			. ($this->runtime_buffer ? "\0runtime-buffer:" . $this->runtime_buffer->key : "")
+			. ($this->runtime_bytes ? "\0runtime-bytes:" . $this->runtime_bytes->key : "");
+	}
+
+	/** Host-only authorization, with no source or module manifest switch. */
+	public function authorize_byte_operations(source_unit $unit): void
+	{
+		if ($unit->module !== $this->entry) throw new \LogicException('Expected runtime entry unit');
+		$this->runtime_bytes = $unit;
+	}
+
+	/** Only the host can grant private suffix construction to a runtime unit. */
+	public function authorize_buffer_operations(source_unit $unit): void
+	{
+		if ($unit->module !== $this->entry) throw new \LogicException('Expected runtime entry unit');
+		$this->runtime_buffer = $unit;
+	}
+
+	public function availability_for(source_unit $unit): type_availability
+	{
+		if ($unit === $this->runtime_buffer) return $this->type_availability->with_buffer_operations();
+		if ($unit === $this->runtime_bytes) return $this->type_availability->with_byte_operations();
+		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $this->type_availability->with_native($this->native_abi);
+		return $this->type_availability;
+	}
+
 	/** Source keys retain the existing single-module bundle spelling. */
 	public function source_key(source_unit $source): string
 	{
@@ -74,6 +150,7 @@ final class compilation_session
 
 	public function entry_key(): string
 	{
+		if ($this->type_availability->library !== null) return $this->entry->sources[array_key_first($this->entry->sources)]->key;
 		return $this->source_key($this->entry->entry ?? throw new \LogicException('Session requires an entry source'));
 	}
 
@@ -109,13 +186,14 @@ final class compilation_session
 			}
 			$result[$key] = $source->ast ?? throw new \LogicException('Incomplete source frontend: ' . $key);
 		}
-		return $result + $this->companions;
+		return $result + $this->library_headers + $this->companions;
 	}
 }
 
 /** Common source/runtime module owner; e.g. app depends on core through a non-owning link. */
 final class module
 {
+	/** PROPERTIES */
 	public ?Expression_Providers $expressions = null;
 	public private(set) string $name;
 	public private(set) string $root;
@@ -132,8 +210,11 @@ final class module
 	/** Select the current source at this relative path; absent for libraries. */
 	public ?string $entry_path = null;
 
-	public ?source_unit $entry { get => $this->entry_source(); }
+	public ?source_unit $entry {
+		get => $this->entry_source();
+	}
 
+	/** CONSTRUCTOR */
 	/** @param string[] $artifacts */
 	public function __construct(string $name, string $root, string $type = 'default', ?string $manifest = null,
 		array $artifacts /** list<string> */ = [])
@@ -145,6 +226,7 @@ final class module
 		$this->artifacts = $artifacts;
 	}
 
+	/** METHODS */
 	public function entry_source(): ?source_unit
 	{
 		$path = $this->entry_path;
@@ -157,7 +239,9 @@ final class source_unit
 {
 	/** Non-owning module backlink. @var \WeakReference<module> */
 	private \WeakReference $owner;
-	public ?module $module { get => $this->owner->get(); }
+	public ?module $module {
+		get => $this->owner->get();
+	}
 	/** Published logical key and disk path remain valid after the module expires. */
 	public private(set) string $key;
 	public private(set) string $disk_path;

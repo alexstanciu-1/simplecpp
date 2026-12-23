@@ -8,6 +8,8 @@ trait Lowered_Methods
 {
 	/** @var array<int,scalar_place> Already evaluated receivers inside the present arm of a nullsafe chain. */
 	private array $guarded_receivers = [];
+	/** Present only while lowering a constructor with deferred subobjects and authored cleanup. */
+	private ?scalar_place $completion_count = null;
 
 	/** Select the receiver once and skip the full member suffix when it is absent. */
 	private function with_present_receiver(ast_nullsafe_member $site, \Closure $emit): void
@@ -44,9 +46,23 @@ trait Lowered_Methods
 	}
 
 	/** A shared receiver needs a lifetime covering the call; an inline receiver supplies its existing place. */
+	private function inline_receiver(ast_expression $receiver): scalar_place
+	{
+		if (isset($this->guarded_receivers[spl_object_id($receiver)])) return $this->guarded_receivers[spl_object_id($receiver)];
+		if (self::selects_record_value($receiver) || $receiver instanceof ast_collection_literal || $receiver->constructs_inline_record()
+			|| ($receiver instanceof ast_call_expression && $receiver->reference_origin() === null)
+			|| ($receiver instanceof ast_index_expression && $receiver->collection_call)) return $this->record_source($receiver);
+		// Hold an enclosing shared owner through evaluation of all explicit arguments.
+		if ($receiver instanceof ast_field_expression) return $this->record_field_place($receiver, retain_shared: true);
+		return $this->reference($receiver);
+	}
+
+	/** Select the prepared receiver and keep its storage alive throughout argument evaluation. */
 	private function method_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination): string|scalar_place
 	{
-		if ($site->implementation()->parent instanceof ast_enum_declaration) {
+		$target = $site->implementation();
+		$method = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
+		if ($method->parent instanceof ast_enum_declaration) {
 			$receiver = $site->receiver ?? Scalar_Lowering::unsupported($site);
 			$snapshot = $this->function->place();
 			$selected = $this->guarded_receivers[spl_object_id($receiver)] ?? null;
@@ -55,7 +71,7 @@ trait Lowered_Methods
 		}
 		$owner = $signature->parameter_types[count($signature->inputs) - 1];
 		if ($owner === 'exception') {
-			if ($site->implementation()->has_virtual_dispatch()) Scalar_Lowering::unsupported($site);
+			if ($method->has_virtual_dispatch()) Scalar_Lowering::unsupported($site);
 			$source = $site->receiver ?? Scalar_Lowering::unsupported($site);
 			$selected = $this->native_value_slot('exception');
 			$this->function->define(scalar_opcode::error_assign, [$selected, $this->error_value($source, 'exception')]);
@@ -69,16 +85,15 @@ trait Lowered_Methods
 		// A proven reference result belongs to an argument and can outlive the receiver borrow.
 		$result = $signature->void || $destination !== null ? null : $this->function->place(
 			$signature->return_origin === null ? $signature->output : 'ref_' . $signature->output);
-		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner) {
+		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner, $method) {
 			$access = $site->receiver_access;
 			if ($access === record_access::checked_inline) {
 				$payload = $this->checked_record_payload($receiver);
 			} elseif ($access === record_access::inline) {
-				$payload = $receiver instanceof ast_call_expression && $receiver->reference_origin() === null
-					? $this->record_source($receiver) : $this->reference($receiver);
+				$payload = $this->inline_receiver($receiver);
 			} else {
 				$handle = $this->record_owner($access ?? Scalar_Lowering::unsupported($receiver), $receiver);
-				if ($site->implementation()->parent->kind === record_kind::interface_type) {
+				if ($method->parent->kind === record_kind::interface_type) {
 					$payload = $this->function->require_owner($handle, null);
 					$slot = $this->function->interface_target($handle, $signature);
 					$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $handle);
@@ -90,7 +105,6 @@ trait Lowered_Methods
 				$payload = $this->function->require_owner($handle, $this->declarations->layout($record, $this->function, true));
 			}
 			$payload = $this->function->base_place($payload, $owner);
-			$method = $site->implementation();
 			$slot = $method->has_virtual_dispatch() ? $this->function->field($payload, '@method_' . $method->short_name) : null;
 			$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $selected ?? null);
 			if ($result !== null) $this->function->store($result, $value instanceof scalar_place ? $value->name : $value);
@@ -177,10 +191,83 @@ trait Lowered_Methods
 	{
 		$args = [];
 		foreach ($constructor->parameters as $i => $parameter) {
+			if ($i === $signature->variadic) {
+				$type = $parameter->type_def();
+				$args[] = match (true) {
+					$signature->inputs[$i] === 'pack' => $this->function->define(scalar_opcode::pack, []),
+					$type instanceof record_type_definition => $this->empty_collection_record($type),
+					($signature->parameter_types[$i] ?? null) === 'sequence' => $this->empty_sequence_slot($type),
+					($signature->parameter_types[$i] ?? null) === 'vector_string' => $this->string_vector_slot(),
+					vector_storage_kind::of($type)?->native_slot() => $this->opaque_slot($type),
+					default => Scalar_Lowering::unsupported($parameter),
+				};
+				continue;
+			}
 			if (!array_key_exists($i, $signature->defaults)) Scalar_Lowering::unsupported($parameter);
 			$args[] = $this->default_operand($signature, $i, $parameter);
 		}
 		return $args;
+	}
+
+	/** Keep completion ranks in the existing member flags. Unwind in actual completion
+	 * order even when branches initialize fields in different orders. */
+	private function construct_members(record_type_definition $type, ?ast_base_initialization $base, \Closure $body): void
+	{
+		$count = $this->completion_count = $this->function->place();
+		$this->function->store($count, 0);
+		$members = iterator_to_array($this->completion_slots($this->receiver), false);
+		$pending = $this->native_value_slot('pending');
+		$rollback = $this->label('rollback');
+		$done = $this->label('constructed');
+		$this->protected_body($pending, $rollback, function () use ($type, $base, $body) {
+			$this->constructor_entry($type, $base);
+			$body();
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $rollback;
+		$this->scoped(fn() => $this->rollback_members($members, $count, $rollback, $pending));
+		$this->function->instructions[] = $done;
+	}
+
+	/** A child may complete before its enclosing field fails. Visit parents first so a
+	 * completed subtree can disarm its descendants before any of their ranks run. */
+	private function completion_slots(scalar_place $base): \Generator
+	{
+		foreach ($this->function->layouts[$base->type]->owned_subobjects as $field => $flag) {
+			$live = $this->function->field($base, $flag);
+			$this->function->store($live, 0);
+			$slot = $this->function->field($base, $field);
+			yield [$slot, $live, $this->function->destructors[$slot->type] ?? null];
+			yield from $this->completion_slots($slot);
+		}
+	}
+
+	/** @param list<array{scalar_place,scalar_place,?lowered_destructor}> $members */
+	private function rollback_members(array $members, scalar_place $count, lowered_label $rollback, scalar_place $pending): void
+	{
+		$rank = $this->function->load($count);
+		$propagate = $this->label('propagate');
+		$active = $this->label('active');
+		$this->function->instructions[] = new lowered_branch('eq', $rank, 0, $propagate, $active);
+		$this->function->instructions[] = $active;
+		foreach ($members as [$slot, $live, $drop]) {
+			$release = $this->label('release_member');
+			$next = $this->label('next_member');
+			$this->function->instructions[] = new lowered_branch('eq', $this->function->load($live), $rank, $release, $next);
+			$this->function->instructions[] = $release;
+			// Disarm heap cleanup before unwinding the completed subtree at its actual rank.
+			$this->function->store($live, 0);
+			$this->scoped(function () use ($slot, $drop) {
+				$this->arm_ordered_inline_fields($slot, true);
+				if ($drop !== null) $this->arm_completed_record($drop, $slot);
+			});
+			$this->jump($next);
+			$this->function->instructions[] = $next;
+		}
+		$this->function->store($count, $this->function->define(scalar_opcode::subtract, [$rank, 1]));
+		$this->function->instructions[] = new lowered_branch('sgt', $rank, 1, $rollback, $propagate);
+		$this->function->instructions[] = $propagate;
+		$this->function->define(scalar_opcode::pending_rethrow, [$pending]);
 	}
 
 	/** Bind explicit base arguments in the child's parameter context before initializing its own fields. */

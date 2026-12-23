@@ -84,7 +84,10 @@ def verify_retained(work, app, php):
                 assert actual['preparation']['prepared'] == 0 and not actual['emitted_sources'], actual
             if label == 'body edit':
                 assert actual['preparation']['reused'] > 0, actual
-                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/generic.phs'), actual
+                route = os.getenv('SCPP_SHARED_GENERICS', 'unified')
+                visible = route in ('', '1', 'unified') and (os.getenv('SCPP_GENERIC_VISIBILITY') or 'visible') in ('visible', 'inline')
+                owners = ['generic.phs', 'main.phs', 'nodes.phs'] if visible else ['generic.phs']
+                assert sorted(Path(unit).name for unit in actual['emitted_sources']) == owners, actual
                 assert artifacts(output) != before, label
             if label == 'last handler call removed':
                 emitted = [data for path, data in artifacts(output).items() if path.name == 'generic.cpp']
@@ -95,6 +98,15 @@ def verify_retained(work, app, php):
 
 
 def verify_record_retained(work, app, php, quick):
+    unified = os.getenv('SCPP_SHARED_GENERICS', 'unified') in ('', '1', 'unified')
+
+    def check_route_change(report, owner, *consumers, visible=()):
+        # A visible implementation adds dependencies even when its calling convention stays stable.
+        expected = [owner, *consumers] if unified else [owner]
+        if unified and os.getenv('SCPP_GENERIC_VISIBILITY', 'visible') in ('visible', 'inline'):
+            expected.extend(visible)
+        assert sorted(Path(unit).name for unit in report['emitted_sources']) == sorted(expected), report
+
     layout = app / 'located.phs'
     original = layout.read_text()
     main = app / 'main.phs'
@@ -228,27 +240,33 @@ make_binding<unique<GenericOwner>, int>(1, 2);
             if label == 'no-op':
                 assert actual['preparation']['prepared'] == 0 and not actual['emitted_sources'], actual
             if label == 'method body edit':
-                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/located.phs'), actual
+                # The calculation keeps its shared route. Only main embeds the edited methods.
+                check_route_change(actual, 'located.phs', visible=('main.phs',))
                 assert generated != before, label
             if label == 'switch explicit method call to inference':
                 assert not any(path.endswith('/located.phs') for path in actual['emitted_sources']), actual
             if label == 'switch explicit call to inference':
                 assert not any(path.endswith('/selection.phs') for path in actual['emitted_sources']), actual
             if label == 'explicit function body edit':
-                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/selection.phs'), actual
+                check_route_change(actual, 'selection.phs', visible=('main.phs', 'inferred_caller.phs'))
                 assert generated != before, label
             if label == 'two-parameter method body edit':
-                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/binding.phs'), actual
+                check_route_change(actual, 'binding.phs', visible=('main.phs',))
                 assert generated != before, label
             if label == 'two-binder body edit':
-                assert len(actual['emitted_sources']) == 1 and actual['emitted_sources'][0].endswith('/generic_calls.phs'), actual
+                check_route_change(actual, 'generic_calls.phs', visible=('main.phs',))
                 assert generated != before, label
             if label == 'one type pair loses its last caller':
                 definitions = re.compile(rb'^\w+ (fn_\w*make_binding\w*)\(', re.MULTILINE)
                 previous = next(value for path, value in before.items() if path.name == 'generic_calls.cpp')
                 current = next(value for path, value in generated.items() if path.name == 'generic_calls.cpp')
                 old_instances, new_instances = set(definitions.findall(previous)), set(definitions.findall(current))
-                assert new_instances < old_instances and len(old_instances - new_instances) == 1, (old_instances, new_instances)
+                if unified:
+                    assert not old_instances and not new_instances
+                    shared = re.compile(rb'void scpp_g_make_binding\([^)]*\) {')
+                    assert len(shared.findall(previous)) == len(shared.findall(current)) == 1
+                else:
+                    assert new_instances < old_instances and len(old_instances - new_instances) == 1, (old_instances, new_instances)
             if label == 'generic callback target body edit':
                 assert any(path.endswith('/callback_targets.phs') for path in actual['emitted_sources']), actual
                 assert generated != before, label
@@ -277,7 +295,7 @@ def verify_recursive_rejection(work, php, records):
 data struct Located<T> where T: Copyable {
     public T $value;
 
-    public function grow<U>(U $value): void where U: Copyable {
+    public function grow<U>(U $value): void where U: Element {
         $items vector<U> = [$value];
         $this->grow<vector<U>>($items);
     }
@@ -288,7 +306,7 @@ $item->grow<int>(42);
         error = 'Recursive generic method calls cannot change the specialization'
     else:
         program = '''
-function grow<T>(const vector<T> &$items): T where T: Copyable {
+function grow<T>(const vector<T> &$items): T where T: Element {
     $nested vector<vector<T>> = [$items];
     return grow($nested)[0];
 }

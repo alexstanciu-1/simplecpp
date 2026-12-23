@@ -22,9 +22,33 @@ trait Lowered_Returns
 		return isset($layout->sequence_elements[$field]) ? $field : null;
 	}
 
+	/** Arrow expressions and explicit returns use the same prepared value transfer. */
+	private function return_direct_carrier(string $layout, ast_expression $source, int $conversion /** uint16 */): void
+	{
+		$value = $this->carrier_snapshot($layout, $source, $conversion);
+		$this->function->return_value = $value;
+		$this->function->return_kind = $value instanceof scalar_place ? scalar_return::result : scalar_return::integer;
+	}
+
 	/** Select the return slot and transfer the result through active cleanup scopes. */
 	private function return_value(ast_return_statement $statement): void
 	{
+		if ($this->function->signature->output === 'element') {
+			if ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
+				$this->deliver_fields($statement->value, $this->field_places['out']);
+			} elseif ($statement->value && $this->function->signature->shared?->optional) {
+				$present = !$statement->value->type_def() instanceof type_null;
+				$this->function->instructions[] = new collection_word_result($present ? $this->value($statement->value) : 0, $present);
+			} elseif ($statement->value && $this->function->signature->shared?->fixed_result) {
+				$this->function->instructions[] = new collection_word_result($this->value($statement->value));
+			} elseif ($statement->value && (!$this->result_local || !$statement->value instanceof ast_name_expression
+				|| !$statement->value->refers_to($this->result_local))) {
+				$target = $this->binders[$this->function->signature->shared->result] ?? null;
+				$this->element_construct(new scalar_place('out', 'element'), $statement->value, $target);
+			}
+			$this->function->return_kind = scalar_return::absent;
+			return;
+		}
 		if ($this->function->signature->output === 'cursor_frame') {
 			$move = $statement->value;
 			if (!$move instanceof ast_ownership_expression || $move->operation !== 'move') Scalar_Lowering::unsupported($statement);
@@ -47,7 +71,12 @@ trait Lowered_Returns
 			$frame = $this->function->signature->async ? end($this->finalizers) : false;
 			$result = $frame ? $frame->saved : new scalar_place('result', $this->function->signature->output);
 			$field = $this->returned_sequence_field($statement);
-			if ($field === null) $this->initialize_record_value($result, $statement->value);
+			// A final return of a local collection transfers its headers to the caller.
+			$body = $statement->parent;
+			if (Lowered_Declarations::collection_record($statement->value->type_def()) && $body instanceof ast_function_body
+				&& !$frame && named_record_return($body, true) !== null && $body->statements[array_key_last($body->statements)] === $statement) {
+				$this->copy_record($result, $this->reference($statement->value), transfer_members: true, fresh: true);
+			} elseif ($field === null) $this->initialize_record_value($result, $statement->value);
 			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);
 			if ($statement === $this->transfer_return) {
 				$this->function->return_kind = scalar_return::record_transfer_out;
@@ -84,16 +113,12 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->native_return_storage !== null) {
-			$slot = $this->opaque_slot($this->native_return_storage);
-			$this->write_native_value($slot, $this->native_return_storage, $statement->value, $statement->conversion());
-			$this->function->return_value = $slot;
+			$this->function->return_value = $this->native_snapshot($this->native_return_storage, $statement->value, $statement->conversion());
 			$this->function->return_kind = scalar_return::result;
 			return;
 		}
 		if (lowered_layout::direct_carrier($layout = $this->function->signature->output)) {
-			$value = $this->carrier_snapshot($layout, $statement->value, $statement->conversion());
-			$this->function->return_value = $value;
-			$this->function->return_kind = $value instanceof scalar_place ? scalar_return::result : scalar_return::integer;
+			$this->return_direct_carrier($layout, $statement->value, $statement->conversion());
 			return;
 		}
 		if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {
@@ -150,6 +175,15 @@ trait Lowered_Returns
 		if (($element = $this->function->signature->sequence_element) !== null) {
 			$source = $statement->value;
 			$type = $source->type_def();
+			if ($type instanceof buffer_type_definition && (self::moved_source($source) || self::fresh_sequence($type, $source))) {
+				// Value parameters are represented by references in C++. Give them a real local
+				// before returning so both backends transfer the acquired owner.
+				$moved = self::moved_source($source);
+				$local = $moved instanceof ast_name_expression && $moved->local_binding() instanceof ast_local_declaration;
+				$this->function->return_value = $this->owned_sequence_value($type, $source, immediate: $local);
+				$this->function->return_kind = scalar_return::sequence_transfer;
+				return;
+			}
 			if (($statement->conversion() & value_conversion::EXTRACT) && self::owner_optional($type) === 'optional_sequence') {
 				$slot = $this->sequence_snapshot($type->payload_type, $source);
 			} else $slot = $source instanceof ast_collection_expression
@@ -160,7 +194,7 @@ trait Lowered_Returns
 			$owned = $local instanceof ast_local_declaration && ($this->locals[spl_object_id($local)] ?? null) === $slot
 				&& in_array($slot, $this->function->places, true);
 			$this->function->return_kind = $statement->parent instanceof ast_function_body && $owned
-				&& ($this->function->layouts[$element] ?? null)?->stored_value !== null
+				&& ($slot->buffer !== null || ($this->function->layouts[$element] ?? null)?->stored_value !== null)
 				? scalar_return::sequence_transfer : scalar_return::result;
 			return;
 		}
@@ -180,19 +214,25 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->boxed_result()) {
-			$kind = builtin_drop::from($this->function->signature->output);
-			$this->function->return_value = self::box_kind($statement->value->type_def()) === $kind
-				? $this->box_operand($statement->value) : $this->boxed_input($kind, $statement->value, $statement->conversion());
+			$type = type_registry::resolve($this->function->signature->output);
+			$this->function->return_value = $statement->value->type_def() === $type
+				? $this->box_operand($statement->value) : $this->boxed_input($type, $statement->value, $statement->conversion());
 			$this->function->return_kind = scalar_return::result;
 			return;
 		}
 		if ($this->function->signature->string_result()) {
 			$source = $statement->value;
 			$conversion = $statement->conversion();
+			$direct = !$this->finalizers && !$this->function->signature->async;
+			if ($direct && $conversion === value_conversion::identity && ($moved = self::moved_source($source)) !== null) {
+				$this->function->return_value = $this->reference($moved);
+				$this->function->return_kind = scalar_return::string_transfer;
+				return;
+			}
 			$borrowed = $this->borrowed_string($source, $conversion);
 			$this->function->return_value = $borrowed ? $this->reference($source) : $this->materialize_string($source, $conversion);
 			// A materialized expression has private storage. A saved or suspended return uses its existing protocol.
-			$this->function->return_kind = !$borrowed && !$this->finalizers && !$this->function->signature->async
+			$this->function->return_kind = $direct && (!$borrowed || Last_Use_Transfer::private_return($statement))
 				? scalar_return::string_transfer : scalar_return::string;
 			return;
 		}

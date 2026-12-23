@@ -325,7 +325,7 @@ function analyze(string &$input): void {
 }
 
 $source result<string> = fs_get("input.txt");
-if (!isset($source)) {
+if (!is_success($source)) {
     echo "unable to read input.txt\n";
     return 2;
 }

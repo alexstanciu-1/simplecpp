@@ -12,6 +12,7 @@ take($db,$error,$ok) = db_connect("localhost","root","","",0,"./absent-mariadb.s
 if ($ok || !$error) { return 6; }
 $failed = new mysqli("invalid\0host","root","","");
 if (db_connect_errno($failed) === 0 || db_connect_error($failed) !== "invalid connection arguments") { return 39; }
+if (!command_failed($failed,"SELECT 1") || command_succeeded($failed,"SELECT 1")) { return 83; }
 echo "|closed";
 $layout = db_cursor_layout("ids");
 if (cli_argc() === 9) {
@@ -59,7 +60,7 @@ function live_database(): int {
     $first int = $row[0];
     if ($first !== 9 || db_cursor_next($result,$row) !== 0 || db_cursor_errno($result) !== 0 || db_cursor_error($result) !== "") { return 23; }
     if (!db_cursor_close($result) || !db_statement_execute($stmt)) { return 17; }
-    $result = db_statement_open_typed_cursor($stmt,db_cursor_layout("i"));
+    $result = (mysqli_cursor)db_statement_open_typed_cursor($stmt,db_cursor_layout("i"));
     if (db_cursor_advance($result) !== 1 || db_cursor_get_int($result,0) !== 9 || !db_cursor_close($result)) { return 20; }
     if (!db_statement_execute($stmt)) { return 24; }
     $buffered mysqli_result = db_statement_get_result($stmt);
@@ -86,9 +87,9 @@ function live_database(): int {
     db_statement_close($insert);
     $totals mysqli_cursor = db_open_typed_cursor($db,"SELECT SUM(amount) FROM charge",db_cursor_layout("i"));
     if (db_cursor_advance($totals) !== 1 || db_cursor_get_int($totals,0) !== 110 || !db_cursor_close($totals)) { return 32; }
-    $create = db_prepare($db,"CREATE TEMPORARY TABLE fractions(amount DOUBLE)");
+    $create = (mysqli_stmt)db_prepare($db,"CREATE TEMPORARY TABLE fractions(amount DOUBLE)");
     if (!db_statement_execute($create)) { return 34; }
-    $insert = db_prepare($db,"INSERT INTO fractions VALUES (?)");
+    $insert = (mysqli_stmt)db_prepare($db,"INSERT INTO fractions VALUES (?)");
     $fractions = db_batch();
     $values vector<float64> = [$saved];
     $values[] = -7.5;
@@ -128,7 +129,7 @@ function live_database(): int {
     $held_text = "B\0C";
     $held_box = 41;
     if ($bound->bind_param("sdbi",$held_id,$held_price,$held_text,$held_box) || !$bound->execute()) { return 51; }
-    $bound_rows = $bound->open_typed_cursor($bound_layout);
+    $bound_rows = (mysqli_cursor)$bound->open_typed_cursor($bound_layout);
     if (db_cursor_advance($bound_rows) !== 1 || db_cursor_get_int($bound_rows,0) !== 17 ||
         db_cursor_get_string($bound_rows,2) !== "B\0C" || db_cursor_get_int($bound_rows,3) !== 41) { return 52; }
     echo ",", db_cursor_get_float($bound_rows,1);
@@ -137,18 +138,16 @@ function live_database(): int {
     $held_id = 99;
     $replacement_id = 73;
     if (!$bound->execute()) { return 55; }
-    $bound_rows = $bound->open_typed_cursor($bound_layout);
+    $bound_rows = (mysqli_cursor)$bound->open_typed_cursor($bound_layout);
     if (db_cursor_advance($bound_rows) !== 1 || db_cursor_get_int($bound_rows,0) !== 73 || !db_cursor_close($bound_rows)) { return 56; }
     $bound->close();
-    $outcome = $db->query("CREATE TEMPORARY TABLE flags(active INT)");
-    if ($outcome !== true || $outcome === false) { return 40; }
-    $outcome = db_query($db,"SELECT missing_column FROM flags");
-    if ($outcome !== false || $outcome === true || db_errno_code($db) === 0) { return 41; }
+    if (!command_succeeded($db,"CREATE TEMPORARY TABLE flags(active INT)")) { return 40; }
+    if (!command_failed($db,"SELECT missing_column FROM flags") || db_errno_code($db) === 0) { return 41; }
     $outcome = db_query($db,"SELECT 123");
-    if ($outcome !== true || $outcome === false) { return 42; }
+    if (!is_success($outcome)) { return 42; }
     $selected mysqli_result = $outcome;
     if (cli_argc() > 4) {
-        try { $selected = $db->query("DELETE FROM flags"); }
+        try { $selected = (mysqli_result)$db->query("DELETE FROM flags"); }
         finally { echo "|retained rows:", db_result_num_rows($selected); }
     }
     db_close($db);
@@ -189,7 +188,7 @@ function receiver_forms(): int {
     if (!$db->set_charset("utf8mb4") || !$db->begin_transaction() || !$db->rollback() || !$db->begin_transaction() || !$db->commit()) { return 62; }
     $status = $db->transaction_status();
     if (!$status->available || $status->in_transaction) { return 63; }
-    if ($db->query("CREATE TEMPORARY TABLE refs(id INT AUTO_INCREMENT PRIMARY KEY, score DOUBLE, name TEXT, bytes BLOB)") !== true) { return 76; }
+    if (!command_succeeded($db,"CREATE TEMPORARY TABLE refs(id INT AUTO_INCREMENT PRIMARY KEY, score DOUBLE, name TEXT, bytes BLOB)")) { return 76; }
     $batch = new mysqli_batch();
     if (!$batch->add_ints([11,13]) || !$batch->add_floats([2.5,-1.25]) ||
         !$batch->add_strings(["one","two"]) || !$batch->add_blobs(["A\0B","C"]) || !$batch->set_null(3,1)) { return 64; }
@@ -199,8 +198,8 @@ function receiver_forms(): int {
     if (!$stmt->execute_batch_row($batch,1) || $stmt->errno !== 0 || $stmt->error !== "") { return 67; }
     $batch->clear();
     $stmt->close();
-    if ($db->query("INSERT INTO refs(score) VALUES(3.0)") !== true || $db->affected_rows !== 1 || $db->insert_id !== 14) { return 68; }
-    $stmt = $db->prepare("INSERT INTO refs(score) VALUES(4.0)");
+    if (!command_succeeded($db,"INSERT INTO refs(score) VALUES(3.0)") || $db->affected_rows !== 1 || $db->insert_id !== 14) { return 68; }
+    $stmt = (mysqli_stmt)$db->prepare("INSERT INTO refs(score) VALUES(4.0)");
     if (!$stmt->execute() || $stmt->insert_id !== 15) { return 69; }
     $stmt->close();
     $layout = new mysqli_layout("ids");
@@ -208,7 +207,7 @@ function receiver_forms(): int {
     if ($rows->advance() !== 1 || $rows->get_int(0) !== 11 || $rows->get_string(2) !== "A\0B") { return 70; }
     echo "|score:", $rows->get_float(1);
     if ($rows->advance() !== 1 || !$rows->is_null(2) || $rows->errno !== 0 || $rows->error !== "" || !$rows->close()) { return 71; }
-    $stmt = $db->prepare("SELECT COUNT(*) AS n FROM refs");
+    $stmt = (mysqli_stmt)$db->prepare("SELECT COUNT(*) AS n FROM refs");
     if (!$stmt->execute()) { return 72; }
     $stream mysqli_cursor = $stmt->open_cursor();
     $row dynamic = null;
@@ -216,13 +215,13 @@ function receiver_forms(): int {
     $n int = $row[0];
     $buffered mysqli_result = $stmt->get_result();
     $stmt->close();
-    $saved = $db->query("SELECT 17");
+    $saved mysqli_result = $db->query("SELECT 17");
     if ($saved->num_rows !== 1) { return 74; }
 
     $missing = $db->query("SELECT bad FROM refs");
-    if ($missing !== false || $db->errno === 0 || $db->errno !== $db->errno_code || $db->error === "") { return 75; }
+    if (is_success($missing) || $db->errno === 0 || $db->errno !== $db->errno_code || $db->error === "") { return 75; }
     if (cli_argc() > 6) {
-        try { echo "|missing:", $missing->num_rows; }
+        try { echo "|missing:"; $absent mysqli_result = $missing; echo $absent->num_rows; }
         finally { echo "|final"; }
     }
     $db->close();

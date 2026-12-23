@@ -1,0 +1,141 @@
+<?php
+declare(strict_types=1);
+namespace scpp\compiler;
+
+// On demand. Pass an installed publish-collections generation and a fresh disposable directory.
+require_once dirname(__DIR__, 3) . '/compiler/boot.php';
+require_once dirname(__DIR__, 3) . '/compiler/host/sdk.php';
+require_once dirname(__DIR__, 3) . '/compiler/host/library.php';
+
+function denied(\Closure $check, string $reason): void
+{
+    try {
+        $check();
+    } catch (\RuntimeException $error) {
+        if (str_contains($error->getMessage(), $reason)) return;
+        throw $error;
+    }
+    throw new \RuntimeException("Expected $reason");
+}
+
+$dir = realpath($argv[1]);
+if (!mkdir($argv[2], 0777, true)) throw new \RuntimeException('Expected disposable directory');
+$work = realpath($argv[2]);
+$config = native_toolchain_configuration::from_fields(['cxx'=>'clang++', 'flags'=>[],
+    'sdk'=>['root'=>dirname($dir), 'sha256'=>basename($dir)]]);
+$pin = $config->collections['publication'];
+$base = "$dir/collections/$pin";
+$api = json_decode(file_get_contents("$dir/interface.json"), true, flags: JSON_THROW_ON_ERROR);
+$row = json_decode(file_get_contents("$base/interface.json"), true, flags: JSON_THROW_ON_ERROR);
+$bindings = $api['collections']['bindings'];
+$native = $api['collections']['native'];
+$output = 'general:func:cli_arguments';
+denied(fn() => Collection_IO::operations([$output=>'bad symbol'] + $native), 'Invalid collection ABI operation');
+denied(fn() => Collection_IO::operations([$output=>$native['php:func:implode']] + $native), 'Incompatible collection ABI signature');
+denied(fn() => Collection_IO::operations([$output=>$native[$output]]), 'Incomplete collection ABI');
+$build = new Library_Build($config, "$dir/native-layout/facts.json", $work, false);
+mkdir("$work/app");
+file_put_contents("$work/app/main.phs", "echo 1;\n");
+$open = function (bool $library, ?string $package) use ($build, $work): compilation_session {
+    $app = ['name'=>'sample', 'sources'=>['main.phs']];
+    if ($library) $app['kind'] = 'library';
+    if ($package !== null) $app['dependencies'] = ['collections'=>['path'=>$package]];
+    file_put_contents("$work/app/module.json", json_encode($app, JSON_THROW_ON_ERROR));
+    return $build->session("$work/app", "$work/objects");
+};
+foreach ([false, true] as $library) {
+    $implicit = $open($library, null);
+    $explicit = $open($library, "$dir/collections");
+    foreach ([$implicit, $explicit] as $session) {
+        if ($session->library_providers !== ['collections'=>$pin] || $session->type_availability->standard_collections !== $bindings
+            || $session->type_availability->explicit_collections !== ($session === $explicit)
+            || count($session->entry->dependencies) !== ($library ? 1 : 2)) throw new \RuntimeException('Ambiguous SDK dependency');
+    }
+    if ($implicit->binding_digest() === $explicit->binding_digest()) throw new \RuntimeException('Visibility missing from cache identity');
+}
+
+// Re-pin each modified provider and SDK so failures exercise the semantic checks.
+$trial = "$work/trial";
+mkdir($trial);
+foreach ($api['files'] as $name => $digest) {
+    if (!is_dir(dirname("$trial/$name"))) mkdir(dirname("$trial/$name"), 0777, true);
+    copy("$dir/$name", "$trial/$name");
+}
+$checks = ['closure','abi','layout','constraint','roles','replace-role','replace-effect','replace-field','replace-key','method',
+    'position','position-effect','projection','archive'];
+foreach ($checks as $case) {
+    $changed = $row;
+    $vector = $bindings['vector'];
+    $map = $bindings['hash'];
+    switch ($case) {
+        case 'closure': $changed['requires']['extra'] = $pin; $error = 'collections closure'; break;
+        case 'abi': $changed['value_abis']['string'] = $pin; $error = 'canonical value ABI'; break;
+        case 'layout': $changed['records'][$map]['fields'] = array_reverse($changed['records'][$map]['fields']); $error = 'SDK layout'; break;
+        case 'constraint': $changed['records'][$map]['binders'] = array_reverse($changed['records'][$map]['binders']); $error = 'SDK record'; break;
+        case 'roles': unset($changed['records'][$map]['roles']['Map']); $error = 'SDK role'; break;
+        case 'replace-role': unset($changed['records'][$map]['roles']['IndexReplaceable']); $error = 'SDK role'; break;
+        case 'replace-effect': $changed['records'][$map]['methods']['replace']['projection']['mutates_receiver'] = false;
+            $error = 'SDK replacement'; break;
+        case 'replace-field': unset($changed['records'][$map]['methods']['replace']['projection']['vectors']['values']);
+            $error = 'SDK replacement'; break;
+        case 'replace-key': $changed['records'][$map]['methods']['replace']['parameters']['key'][0] = 'V';
+            $error = 'SDK operation'; break;
+        case 'method': unset($changed['records'][$vector]['methods']['resize']); $error = 'SDK operation'; break;
+        case 'position': unset($changed['records'][$map]['methods']['position']); $error = 'SDK internal'; break;
+        case 'position-effect': $changed['records'][$map]['methods']['position']['projection']['mutates_receiver'] = true;
+            $error = 'SDK internal'; break;
+        case 'projection': $changed['records'][$map]['fields']['keys2'] = $changed['records'][$map]['fields']['keys'];
+            unset($changed['records'][$map]['fields']['keys']); $error = 'storage projection'; break;
+        case 'archive': $error = 'Missing or stale archive'; break;
+    }
+    $bytes = json_encode($changed, JSON_THROW_ON_ERROR);
+    $new = hash('sha256', $bytes);
+    $stage = "$trial/collections/$new";
+    mkdir($stage, 0777, true);
+    file_put_contents("$stage/interface.json", $bytes);
+    foreach ($row['archives'] as $hash) {
+        if ($case !== 'archive') copy("$base/$hash.a", "$stage/$hash.a");
+    }
+    file_put_contents("$trial/collections/module.json", json_encode(['name'=>'collections','kind'=>'archive','publication'=>$new], JSON_THROW_ON_ERROR));
+    $api['collections']['publication'] = $new;
+    $bytes = json_encode($api, JSON_THROW_ON_ERROR);
+    $test = hash('sha256', $bytes);
+    file_put_contents("$trial/interface.json", $bytes);
+    rename($trial, "$work/$test");
+    denied(fn() => Installed_Sdk::resolve(['root'=>$work, 'sha256'=>$test]), $error);
+    if ($case === 'layout') denied(fn() => $open(false, "$work/$test/collections"), 'Conflicting standard collections provider');
+    rename("$work/$test", $trial);
+}
+// Restore the exact published bytes. Decoding and re-encoding can change the archive pin.
+$api = json_decode(file_get_contents("$dir/interface.json"), true, flags: JSON_THROW_ON_ERROR);
+if (!is_dir("$trial/collections/$pin")) mkdir("$trial/collections/$pin");
+copy("$dir/collections/module.json", "$trial/collections/module.json");
+copy("$base/interface.json", "$trial/collections/$pin/interface.json");
+foreach ($row['archives'] as $hash) copy("$base/$hash.a", "$trial/collections/$pin/$hash.a");
+$probes = [
+    ['vector', 'projection', 'fresh_append', 1, 'fresh append'],
+    ['hash', 'projection', 'fresh_append', true, 'fresh append'],
+    ['vector', 'projection', 'values', 'absent', 'storage projection'],
+    ['hash', 'projection', 'values', 'keys', 'storage projection'],
+    ['vector', 'projection', 'position', 'position', 'storage projection'],
+    ['hash', 'projection', 'position', 'size', 'storage projection'],
+    ['hash', 'internal', 'insert_initial', ['void', 0, 1], 'SDK internal'],
+    ['hash', 'operations', 'insert_initial', ['void', 1, 0], 'SDK internal'],
+    ['hash', 'internal', 'position', ['int', 0], 'SDK internal'],
+    ['hash', 'operations', 'position', ['int', 1], 'SDK internal'],
+    ['vector', null, 'writable_iteration', 1, 'SDK access permissions'],
+    ['hash', null, 'element_access', false, 'SDK access permissions'],
+];
+foreach ($probes as [$family, $container, $field, $value, $error]) {
+    $changed = $api;
+    if ($container === null) $changed['collections']['requirements'][$family][$field] = $value;
+    else $changed['collections']['requirements'][$family][$container][$field] = $value;
+    denied(fn() => Installed_Sdk::validate_collections("$trial/collections", $changed['collections']), $error);
+    $bytes = json_encode($changed, JSON_THROW_ON_ERROR);
+    $test = hash('sha256', $bytes);
+    file_put_contents("$trial/interface.json", $bytes);
+    rename($trial, "$work/$test");
+    denied(fn() => Installed_Sdk::resolve(['root'=>$work, 'sha256'=>$test]), $error);
+    rename("$work/$test", $trial);
+}
+echo 'Collections SDK activation, visibility, conflict and ', count($checks) + count($probes), " re-pinned checks passed\n";

@@ -30,9 +30,7 @@ final class Native_Build
 		}
 	}
 
-	/**
-	 * Read an explicit host configuration; relative flag operands are interpreted in the native build directory.
-	 */
+	/** Read an explicit host configuration; relative flag operands are interpreted in the native build directory. */
 	public static function configuration(string $path): native_toolchain_configuration
 	{
 		$text = @file_get_contents($path);
@@ -69,13 +67,14 @@ final class Native_Build
 		return Cpp_Bundle::with_reader($bundle, static function (bool $present) use ($bundle, $directory, $config, $publish_only): native_build_report {
 			if (!$present) throw new \RuntimeException('Missing generated bundle');
 			$toolchain = is_array($config) ? native_toolchain_configuration::from_fields($config) : $config;
+			if ($toolchain->llvm_independent) {
+				throw new \RuntimeException('Independent LLVM requires --ir-llvm');
+			}
 			return self::run_with_bundle($bundle, $directory, $toolchain, $publish_only);
 		});
 	}
 
-	/**
-	 * The reader reservation spans manifest interpretation and all Ninja reads.
-	 */
+	/** The reader reservation spans manifest interpretation and all Ninja reads. */
 	private static function run_with_bundle(string $bundle, string $directory,
 		native_toolchain_configuration $toolchain, bool $publish_only): native_build_report
 	{
@@ -163,7 +162,7 @@ final class Native_Build
 			'  restat = 1', 'build force-qualification: phony', $gate, 'rule compile',
 			'  command = ' . self::shell([$cxx, ...$flags]) . ' -MD -MF $out.d -c $in -o $out',
 			'  depfile = $out.d', '  deps = gcc', 'rule link',
-			'  command = ' . self::shell([$cxx, ...$flags]) . ' $in ' . self::shell($link_flags) . ' -o $out'];
+			'  command = ' . self::shell([$cxx, ...$flags]) . ' ' . implode(' ', $config->link_group(['$in'])) . ' ' . self::shell($link_flags) . ' -o $out'];
 		$pch_files = [];
 		if ($preambles !== [] && preg_match('/^clang(?:\+\+)?(?:-[0-9.]+)?$/D', basename($cxx))) {
 			$command = self::shell([$cxx, ...$flags]);
@@ -210,6 +209,7 @@ final class Native_Build
 		$temporary = null;
 		try
 		{
+			if (is_link('llvm-current') || is_link('program')) throw new \RuntimeException('Use a dedicated C++ build directory');
 			Cpp_Publication::write($directory . '/build.ninja', $graph);
 			if ($publish_only) {
 				return native_build_report::graph($directory . '/build.ninja');
@@ -240,8 +240,8 @@ final class Native_Build
 		}
 	}
 
-	/** Files capture both streams without pipe deadlocks; the only warm invocation is Ninja. @param string[] $command */
-	private static function execute(array $command /** list<string> */, string $directory): native_process_result
+	/** Files capture both streams without pipe deadlocks. @param string[] $command */
+	public static function execute(array $command /** list<string> */, string $directory, ?string $input = null): native_process_result
 	{
 		$out = tmpfile();
 		$err = tmpfile();
@@ -250,9 +250,16 @@ final class Native_Build
 		}
 		try
 		{
-			$process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => $out, 2 => $err], $pipes, $directory);
+			$stdin = ['file', '/dev/null', 'r'];
+			if ($input !== null) {
+				$stdin = tmpfile();
+				if (!$stdin || fwrite($stdin, $input) !== strlen($input) || !rewind($stdin)) {
+					throw new \RuntimeException('Cannot stage native request');
+				}
+			}
+			$process = proc_open($command, [0 => $stdin, 1 => $out, 2 => $err], $pipes, $directory);
 			if (!is_resource($process)) {
-				throw new \RuntimeException('Cannot launch Ninja');
+				throw new \RuntimeException('Cannot launch native build command');
 			}
 			$status = proc_close($process);
 			rewind($out);
@@ -269,7 +276,7 @@ final class Native_Build
 	}
 
 	/** Resolve executable spelling without invoking which/version tools and without collapsing symlink identity. */
-	private static function executable(string $name): string
+	public static function executable(string $name): string
 	{
 		$paths = str_contains($name, '/') ? [$name]
 			: array_map(static fn(string $path): string => ($path === '' ? '.' : $path) . '/' . $name, explode(':', getenv('PATH') ?: ''));
@@ -285,13 +292,13 @@ final class Native_Build
 	}
 
 	/** @param string[] $arguments */
-	private static function shell(array $arguments /** list<string> */): string
+	public static function shell(array $arguments /** list<string> */): string
 	{
 		return str_replace('$', '$$', implode(' ', array_map('escapeshellarg', $arguments)));
 	}
 
 	/** Escape literal dollars first so Ninja interprets the prefixes on spaces and colons exactly once. */
-	private static function ninja_path(string $path): string
+	public static function ninja_path(string $path): string
 	{
 		// Quotes/backslashes in input names are not round-tripped by the current Ninja/Make depfile parser.
 		if (strpbrk($path, "\"'\\|\r\n\0") !== false) {

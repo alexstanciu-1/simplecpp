@@ -1,0 +1,35 @@
+async function delayed(bool $fail): int {
+    await async_sleep_ms(1);
+    if ($fail) { throw new Exception("rollback"); }
+    return 3;
+}
+async function ordinary(bool $fail): int {
+    $list vector<int> = [2, await delayed(false)];
+    $map hash<string,string> = ["name"=>"long heap allocated text for a map"];
+    $list[0] += await delayed(false);
+    await async_sleep_ms(1);
+    if ($map["name"] !== "long heap allocated text for a map") { return 50; }
+    try {
+        $items vector<string> = ["heap allocated text while waiting for the result", $map["name"]];
+        $list[1] += await delayed($fail);
+        if ($items[1] !== $map["name"]) { return 51; }
+    } catch (Exception $error) {
+        await async_sleep_ms(1);
+        if ($error->get_message() !== "rollback") { return 52; }
+    } finally { await async_sleep_ms(1); }
+    return $list[0] + $list[1];
+}
+if (await ordinary(false) !== 11) { return 1; }
+if (async_wait(ordinary(true)) !== 8) { return 2; }
+async function partial(): int {
+    try {
+        $items vector<string> = ["a long value constructed before suspension", (string)await delayed(true)];
+        return count($items);
+    } catch (Exception $failure) {
+        await async_sleep_ms(1);
+        return 0;
+    }
+}
+if (await partial() !== 0) { return 3; }
+echo "ok";
+return 0;

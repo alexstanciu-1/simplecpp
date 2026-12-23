@@ -19,7 +19,7 @@ function renderBoxed(array $plan, array &$files, array &$groups): void {
     $unionIncludes = '';
     $d = includeHeader($box['header']) . includeHeader('boxed_conversion.hpp') . includeHeader('ownership_semantics.hpp') . includeHeader('scalar_semantics.hpp') . includeHeader('packed_key.hpp') . "namespace scpp {\n";
     if ($split) {
-        $d = "#include <stdexcept>\n" . str_replace("namespace scpp {\n", includeHeader('source_key.hpp') . implode('', array_map(__NAMESPACE__ . '\\includeHeader', $plan['boxed_dispatch']['headers'])) . "namespace scpp {\n", $d);
+        $d = "#include <cstdint>\n#include <new>\n#include <stdexcept>\n" . str_replace("namespace scpp {\n", includeHeader('source_key.hpp') . implode('', array_map(__NAMESPACE__ . '\\includeHeader', $plan['boxed_dispatch']['headers'])) . "namespace scpp {\n", $d);
         $d .= "int64 boxed_key(int64 key) { return detail::packed_key::integer(key); }\n"
             . "boxed_text_key boxed_key(string key) {\n"
             . "    const auto index = detail::source_key_index({key.data(), static_cast<std::size_t>(key.size())});\n"

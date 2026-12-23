@@ -30,7 +30,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	verify($entry->body()->expression_visits === 3, 'Single-pass preparation');
 	$before = serialize($entry);
 	$cpp = Lowered_Cpp_Program::standalone($entry);
-	verify(preg_match('/\.f_present;\s+if \(v\d+ != INT64_C\(0\)\) goto assigned\d+; else goto absent\d+;/', $cpp) === 1,
+	// Follow the branch targets so a label rename cannot hide an eager or inverted write.
+	verify(preg_match('/(v\d+) = (s\d+)\.f_present;\s+if \(\1 != INT64_C\(0\)\) goto (\w+); else goto (\w+);'
+		. '.*?\b\4: .*?INT64_C\(3\);.*?\b\2 = v\d+;.*?\b\3: /s', $cpp) === 1,
 		'The presence check must skip the RHS and write when a value exists');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());

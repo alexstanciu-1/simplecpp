@@ -156,3 +156,16 @@ Check the byte count from `fwrite` for short writes and the boolean from
 A partial final line is delivered before EOF. A byte read returns an empty
 string at EOF, or false on an error before any bytes are read. OS stream and
 signal policies, including the host's broken-pipe policy, apply.
+
+### CSV reader compatibility for authored providers
+
+Validate separator, enclosure and escape widths in that order before scanning.
+Remove one final LF and then one final CR if present. Skip ASCII whitespace
+other than the separator only to recognize a leading enclosure. In ordinary
+unquoted fields preserve whitespace and interior enclosure bytes, and strip
+the same line ending from the field. Within quoted data a doubled enclosure
+contributes one byte. An enabled escape and its following byte are both
+retained, with enclosure handling taking precedence. Preserve text between
+the closing enclosure and the next separator. Restore the removed record
+ending inside an unterminated quoted field. Preserve embedded NUL, high
+bytes, empty columns and the existing one-empty-string blank record.

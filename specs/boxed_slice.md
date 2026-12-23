@@ -251,3 +251,31 @@ dynamic providers declare `runtime_kind` and compare the current stored tag with
 Every argument evaluates once even if its type settles the answer. The
 predicate returns a bool snapshot. Carrier inputs require explicit extraction.
 The general API predicates retain their exact mixed input.
+
+## Managed Element composition
+
+Each published `mixed` and `dynamic` is a managed Element. Its canonical
+family selects the physical operations for the entire box. Changing the
+payload kind preserves that choice. Neither family satisfies Integer or
+HashKey, even when the current payload would qualify on its own.
+
+Copies preserve scalar and null values, byte lengths and immutable tuples.
+Mixed table writes detach copied bindings. Dynamic container aliases observe
+each other's mutations, while replacing one binding leaves the others
+intact. These guarantees apply to value arguments, returned snapshots,
+record fields, buffer elements, vector elements and hash values. A record
+containing these fields composes their lifetime obligations with its other
+fields. Cleanup releases each acquired reference exactly once, including
+during rollback. Existing cycle, thread and source mutation rules apply.
+
+## Runtime kind and collection policy
+
+The shared kind definition supplies the observable tags. Preparation uses
+the canonical provider's possible kinds and ordinary scalar rules to decide
+whether an operation is unsupported, guaranteed for those kinds or checked
+at runtime. See [operation admission](dynamic_types.md#runtime-observation-and-operation-admission).
+A kind test yields a bool and leaves the binding's declared type unchanged.
+Both families retain their existing key normalization, immutable tuples and
+missing-key behavior. Provider policies govern named access, mutation through
+aliases, null bootstrap and output labels. Resetting a binding and clearing a
+container remain distinct operations.

@@ -5,7 +5,6 @@ namespace Scpp\Api;
 /** Project the shared text capability onto the exact scalar and builder providers in this publication. */
 function prepareStringable(mixed $metadata, array &$plan): void {
     if (!isset($metadata->capabilities)) return;
-    fields($metadata->capabilities, ['to_string']);
     if (isset($metadata->capabilities->to_string, $plan['string'])) {
         $contract = $metadata->capabilities->to_string;
         fields($contract, ['interface', 'method', 'result', 'scalars', 'integers', 'identity', 'builders']);

@@ -1,0 +1,50 @@
+function verify():int {
+    if (scan(0)!==0 || scan(1)!==0 || scan(15)!==105 || scan(17)!==136 || scan(4097)!==522240) {return 1;}
+    if (!endpoints(-2147483648,4294967295)) {return 2;}
+    if (bitwise(-1,255)!==469 || bitwise(12345,0)!==298) {return 4;}
+    $b buffer<byte>;
+    $b->grow_to(1);
+    $b->construct_next((byte)21);
+    try { mutate_then_throw($b); return 5; }
+    catch (Exception $ex) {
+        if ($b->capacity()<90 || $b->initialized_count()!==2 || (int)$b->read_initialized(1)!==42) {return 6;}
+    }
+    aliased($b,$b);
+    if ((int)$b->read_initialized(2)!==42 || $b->capacity()<100) {return 7;}
+    $calls=0;
+    try { $b->replace_initialized(2,replace_owner($b,$calls)); return 8; }
+    catch(Exception $ex) {
+        if ($calls!==1 || $b->initialized_count()!==1 || (int)$b->read_initialized(0)!==77) {return 9;}
+    }
+    $b->grow_to(123);
+    checked_write($b,255);
+    if ($b->capacity()<123 || $b->initialized_count()!==2 || (int)$b->read_initialized(1)!==255) {return 11;}
+    $next=make_data(257);
+    $copy=$next;
+    $next->clear();
+    if ($copy->initialized_count()!==257 || (int)$copy->read_initialized(255)!==255) {return 12;}
+    for ($i=0; $i<32; ++$i) {
+        $local buffer<byte>;
+        $local->grow_to(2);
+        $local->construct_next((byte)$i);
+        $local->grow_to(11);
+        $local->grow_to(1);
+        try { $local->grow_to(-1); return 13; }
+        catch (Exception $ex) {
+            if ($local->capacity()<11 || (int)$local->read_initialized(0)!==$i) {return 14;}
+        }
+        try { $local->truncate(-1); return 15; } catch (Exception $ex) {}
+        try { $local->truncate(2); return 16; } catch (Exception $ex) {}
+        if ($local->initialized_count()!==1) {return 17;}
+        $local->construct_next((byte)77);
+        $local->truncate($i & 1);
+        if ($local->initialized_count()!==($i & 1)) {return 19;}
+        $local->construct_next((byte)88);
+        if ((int)$local->read_initialized($i & 1)!==88) {return 20;}
+        if (($i & 1)===1 && (int)$local->read_initialized(0)!==$i) {return 21;}
+        $local->truncate(0);
+        if ($local->initialized_count()!==0 || $local->capacity()<11) {return 18;}
+    }
+    return 0;
+}
+return verify();

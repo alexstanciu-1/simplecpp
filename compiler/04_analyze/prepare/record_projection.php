@@ -1,0 +1,330 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Physical positions for transparent data records and independent collection arguments. No AST objects survive in the convention. */
+final class record_projection
+{
+	/** PROPERTIES */
+	/** @var list<array{int|string,?string}> Parameter, receiver or result and optional member. */
+	public private(set) array $places = [];
+	/** @var array<string,array{int|string,generic_projection}> */
+	public private(set) array $providers = [];
+	/** @var array<string,true> */
+	private array $reads = [];
+	/** @var array<int,true> Struct fields forwarded as exact references, including through sibling methods. */
+	private array $exact = [];
+	/** @var array<int|string,string> Source parameter or receiver field to its physical table policy. */
+	public private(set) array $tables = [];
+	/** @var array<int|string,int|string> Map declared vector parameters and receiver fields to their element binders. */
+	private array $vectors = [];
+	public private(set) bool $mutates_receiver = false;
+
+	/** METHODS */
+	public function write_receiver(): void
+	{
+		$this->mutates_receiver = true;
+	}
+
+	/** @return array<string,mixed> Only physical evidence, never expressions or source objects. */
+	public function interface_data(): array
+	{
+		$providers = [];
+		foreach ($this->providers as $name => [$slot, $kind]) $providers[$name] = [$slot, $kind->name];
+		return ['mutates_receiver'=>$this->mutates_receiver, 'places'=>$this->places, 'providers'=>$providers, 'vectors'=>$this->vectors, 'exact'=>$this->exact];
+	}
+
+	/** Select only the receiver and input fields actually read by the prepared operations. */
+	public function read(ast_expression $base, ?string $field = null): void
+	{
+		$id = $base instanceof ast_this_expression ? 'this' : spl_object_id($base->local_binding());
+		$this->reads["$id/$field"] = true;
+	}
+
+	/** A struct field can admit absence even when the substituted value requires presence.
+	 * @param list<type_definition> $binders */
+	public function field_use(ast_expression $value, array $binders): void
+	{
+		if (!$value instanceof ast_field_expression || !$value->type_def() instanceof generic_parameter_type) return;
+		$slot = self::position($value->type_def(), $binders);
+		if (!is_int($slot)) return;
+		if ($value->call_borrow) $this->exact[$slot] = true;
+		elseif (!$value->type_def()->promises(Generic_Capabilities::INTEGER)) $this->providers["read$slot"] = [$slot, generic_projection::delivery];
+	}
+
+	public function demand_count(): int
+	{
+		return count($this->providers) + count($this->exact) + (int)$this->mutates_receiver;
+	}
+
+	/** Loop bodies may be prepared before their enclosing traversal is observed. */
+	public function reads_binding(int $id): bool
+	{
+		return isset($this->reads["$id/"]);
+	}
+
+	/** A receiver forwarded as a whole can expose collection slots only to a downstream method.
+	 * @param list<type_definition> $binders */
+	public function collection(int|string $source, type_definition $type, array $binders): bool
+	{
+		if ($type instanceof hash_type_definition) {
+			$this->tables[$source] = '';
+			return true;
+		}
+		if (!$type instanceof dense_storage_type) return false;
+		$slot = self::position($type->element_type, $binders);
+		if ($slot === null) return false;
+		$this->vectors[$source] = $slot;
+		return true;
+	}
+
+	/** @param list<type_definition> $binders */
+	public function require_type(type_definition $type, array $binders, bool $equal = false): bool
+	{
+		$index = self::position($type, $binders);
+		if ($index === null) return false;
+		$this->providers["d$index"] = [$index, generic_projection::element];
+		if ($equal) $this->providers["eq$index"] = [$index, generic_projection::equality];
+		return true;
+	}
+
+	/** Hashing and key equivalence bind the same physical key independently. @param list<type_definition> $binders */
+	public function require_hash(type_definition $type, array $binders): bool
+	{
+		$slot = self::position($type, $binders);
+		if (!is_int($slot) || !$this->require_type($type, $binders)) return false;
+		$this->providers["hash$slot"] = [$slot, generic_projection::hashing];
+		return true;
+	}
+
+	/**
+	 * Request optional private delivery separately from ordinary range movement.
+	 *
+	 * @param type_definition[] $binders
+	 */
+	public function request_transfer(type_definition $element, array $binders): ?string
+	{
+		$slot = self::position($element, $binders);
+		if (!is_int($slot) || !isset($this->providers["layout$slot"])) return null;
+		$this->providers["transfer$slot"] = [$slot, generic_projection::transfer];
+		return "transfer$slot";
+	}
+
+	/** Growth and destruction need the layout even without a T operand. @param list<type_definition> $binders */
+	public function require_buffer(type_definition $element, array $binders): bool
+	{
+		$index = self::position($element, $binders);
+		if ($index === null) return false;
+		$this->providers["layout$index"] = [$index, generic_projection::buffer];
+		return true;
+	}
+
+	/** Demand stride independently from copying, only when an operation addresses a slot. @param list<type_definition> $binders */
+	public function require_slot(type_definition $element, array $binders): bool
+	{
+		$index = self::position($element, $binders);
+		if ($index === null) return false;
+		$this->providers["stride$index"] = [$index, generic_projection::stride];
+		return $this->require_type($element, $binders);
+	}
+
+	/** @param list<type_definition> $binders @param array<int,true> $entries */
+	public function finish(ast_function_declaration $fn, array $binders, array $entries): bool
+	{
+		foreach ($fn->parameters as $i => $p) {
+			$type = $p->type_def();
+			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$type instanceof generic_parameter_type
+				&& !$type instanceof hash_type_definition && !$type instanceof dense_storage_type)) return false;
+			if ($type instanceof record_type_definition) {
+				if (!$this->fields($type, $i, spl_object_id($p), $binders)) return false;
+			} else {
+				if ($type instanceof hash_type_definition || $type instanceof dense_storage_type) {
+					if ($p->mode === passing_mode::value || !$this->collection($i, $type, $binders)) return false;
+				} elseif (!$this->require_type($type, $binders)) return false;
+				$this->places[] = [$i, null];
+			}
+		}
+		if ($fn->has_receiver() && !$this->fields($fn->parent->definition, 'this', 'this', $binders)) return false;
+		$result = $fn->return_type_def();
+		if ($result instanceof record_type_definition) {
+			if (!$this->fields($result, 'out', 'out', $binders)) return false;
+		} elseif (!in_array($result, [type_void::instance(), type_bool::instance(), type_registry::integer()], true) && !$this->require_type($result, $binders)) return false;
+		// Share a policy only for identical symbolic types, independent of concrete substitutions.
+		$policies = [];
+		foreach ($this->tables as $source => $_) {
+			$id = spl_object_id(self::provider_type($fn, $source, generic_projection::table));
+			$name = $policies[$id] ??= 'table' . count($policies);
+			$this->tables[$source] = $name;
+			$this->providers[$name] ??= [$source, generic_projection::table];
+		}
+		$this->reads = [];
+		ksort($this->providers);
+		foreach ($policies as $id => $name) {
+			if (isset($entries[$id])) $this->providers["entry_$name"] = [$this->providers[$name][0], generic_projection::entry];
+		}
+		return true;
+	}
+
+	/** Bind required data members in declaration order. @param list<type_definition> $binders */
+	private function fields(record_type_definition $type, int|string $source, int|string $id, array $binders): bool
+	{
+		$record = $type->declaration;
+		if (!$record->is_data || !$record->generic_origin || $record->method('__destruct') || $record->base_reference || $record->is_restricted_union) return false;
+		foreach ($record->fields as $name => $field) {
+			if ($source !== 'out' && !isset($this->reads["$id/"]) && !isset($this->reads["$id/$name"])) continue;
+			$member = $field->type_def();
+			// A borrowed receiver passes its collection header directly, including to a sibling method.
+			$collection = $source === 'this' && (isset($this->tables[$name]) || isset($this->vectors[$name])
+				|| (isset($this->reads["$id/"]) && $this->collection($name, $member, $binders)));
+			if (is_int($source) && $member instanceof buffer_type_definition) {
+				$collection = $this->collection("$source/$name", $member, $binders);
+			}
+			if (!$collection && !($source !== 'out' && $member instanceof enum_type_definition)
+				&& !$this->require_type($member, $binders)) return false;
+			$this->places[] = [$source, $name];
+		}
+		return true;
+	}
+
+	/** A shared caller can forward only the providers available in its own convention. */
+	public function forwards(shared_generic_plan $child, generic_call_edge $edge): bool
+	{
+		if ($edge->same_receiver && $child->record?->mutates_receiver) $this->write_receiver();
+		foreach ($child->record?->exact ?? [] as $slot => $_) {
+			$parent = $edge->arguments[$slot] ?? null;
+			if (is_int($parent)) $this->exact[$parent] = true;
+		}
+		foreach ($child->projections() as [$slot, $kind]) {
+			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
+				// Only the single-receiver convention fixes the table at position zero.
+				$source = $child->record && is_string($slot) ? ($edge->same_receiver ? $slot : null)
+					: ($edge->tables[$child->record ? $slot : 0] ?? null);
+				if ($source === null || !isset($this->tables[$source])) return false;
+				$name = $this->tables[$source];
+				if ($kind === generic_projection::entry) $this->providers["entry_$name"] ??= [$source, $kind];
+				continue;
+			}
+			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
+			if ($child->collection === 'hash' && !$child->record) $slot = $edge->inputs[$slot] ?? null;
+			elseif (is_int($slot)) $slot = $edge->arguments[$slot] ?? null;
+			if ($slot === null) return false;
+			if ($kind === generic_projection::delivery && is_int($slot)) $this->providers["read$slot"] = [$slot, $kind];
+			if ($kind === generic_projection::transfer) {
+				$this->providers["transfer$slot"] = [$slot, $kind];
+				continue;
+			}
+			if ($kind === generic_projection::buffer) {
+				$this->providers["layout$slot"] = [$slot, $kind];
+				continue;
+			}
+			if ($kind === generic_projection::stride) {
+				if (!in_array($slot, $this->vectors, true)) return false;
+				$this->providers["stride$slot"] = [$slot, $kind];
+			}
+			// A helper may be the only operation materializing the value of a borrowed collection.
+			if ($kind === generic_projection::element) $this->providers["d$slot"] = [$slot, $kind];
+			if (!isset($this->providers["d$slot"])) return false;
+			if ($kind === generic_projection::hashing) $this->providers["hash$slot"] = [$slot, $kind];
+			if ($kind === generic_projection::equality) $this->providers["eq$slot"] = [$slot, $kind];
+		}
+		return true;
+	}
+
+	/** Check concrete provider availability before publishing any part of the call graph. @param array<string,true> $uses */
+	public function supplies(ast_function_declaration|generic_call_binding $header, array $uses): bool
+	{
+		foreach ($this->exact as $slot => $_) {
+			$type = self::binders($header)[$slot];
+			if (record_type_definition::struct_field_type($type) !== $type) return false;
+		}
+		foreach ($this->providers as [$slot, $kind]) {
+			$type = self::provider_type($header, $slot, $kind);
+			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
+				if (!generic_call_binding::table_policy($type)) return false;
+			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::equality) {
+				if (!generic_call_binding::equality_provider($type)) return false;
+			} elseif (!Element_Provider::projected($type, isset($this->providers["layout$slot"]))) return false;
+		}
+		foreach ($this->vectors as $i => $slot) {
+			if (is_string($i) && str_contains($i, '/')) {
+				[$parameter, $field] = explode('/', $i, 2);
+				$type = self::input($header, (int)$parameter)->declaration->fields[$field]->type_def();
+			} else $type = self::input($header, $i);
+			if (!generic_call_binding::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;
+		}
+		return true;
+	}
+
+	/** STATIC METHODS */
+	/** @param array<string,mixed> $data */
+	public static function installed(array $data): self
+	{
+		$p = new self();
+		$p->mutates_receiver = $data['mutates_receiver'];
+		$p->places = $data['places'];
+		$p->vectors = $data['vectors'];
+		$p->exact = $data['exact'];
+		$kinds = array_column(generic_projection::cases(), null, 'name');
+		foreach ($data['providers'] as $name => [$slot, $kind]) {
+			if (!isset($kinds[$kind]) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $name))
+				throw new \RuntimeException('Invalid member projection');
+			$p->providers[$name] = [$slot, $kinds[$kind]];
+		}
+		return $p;
+	}
+
+	/** Select independently projected places when a single collection receiver cannot describe the inputs. */
+	public static function applies(ast_function_declaration $fn): bool
+	{
+		if ($fn->generic_method_origin || $fn->return_type_def() instanceof record_type_definition) return true;
+		// The single-receiver convention binds the first argument. Other collection places
+		// use the same declaration-ordered projections as parameters of a record method.
+		$first = ($fn->parameters[0] ?? null)?->type_def();
+		foreach ($fn->parameters as $parameter) {
+			$type = $parameter->type_def();
+			if ($type instanceof record_type_definition) return true;
+			if ($type !== $first && $parameter->mode !== passing_mode::value
+				&& ($type instanceof hash_type_definition || $type instanceof dense_storage_type)) return true;
+		}
+		return false;
+	}
+
+	/** Receiver and method parameters have independent identities, even for coincident substitutions. @return list<type_definition> */
+	public static function binders(ast_function_declaration|generic_call_binding $fn): array
+	{
+		if ($fn instanceof generic_call_binding) return $fn->generic_arguments;
+		return [...($fn->generic_method_origin ? array_values($fn->parent->generic_arguments) : []), ...array_values($fn->generic_arguments)];
+	}
+
+	/** Translate a symbolic type to a stable provider position. @param list<type_definition> $binders */
+	public static function position(type_definition $type, array $binders): int|string|null
+	{
+		$i = array_search($type, $binders, true);
+		return $i !== false ? $i : match ($type) {
+			type_registry::integer() => 'word',
+			type_string::instance() => 'text',
+			type_bool::instance() => 'bool',
+			default => null,
+		};
+	}
+
+	private static function input(ast_function_declaration|generic_call_binding $header, int|string $slot): type_definition
+	{
+		if (is_int($slot)) return $header instanceof generic_call_binding ? $header->parameter_type($slot) : $header->parameters[$slot]->type_def();
+		$receiver = $header instanceof generic_call_binding ? $header->receiver->declaration : $header->parent;
+		return $receiver->fields[$slot]->type_def();
+	}
+
+	/** Recover the concrete provider type at the application boundary. */
+	public static function provider_type(ast_function_declaration|generic_call_binding $header, int|string $slot, generic_projection $kind): type_definition
+	{
+		if ($kind === generic_projection::table || $kind === generic_projection::entry) return self::input($header, $slot);
+		return match ($slot) {
+			'word' => type_registry::integer(),
+			'text' => type_string::instance(),
+			'bool' => type_bool::instance(),
+			default => self::binders($header)[$slot],
+		};
+	}
+}

@@ -1,0 +1,8 @@
+struct Customer {public string $name;}
+$c Customer;
+$c->name="Alex";
+$c->name.=" Stanciu";
+echo $c->name;
+echo strlen($c->name);
+echo $c->name[0];
+echo (string)42;

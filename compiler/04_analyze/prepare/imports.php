@@ -19,6 +19,9 @@ final class Import_Preparation
 		foreach ($files as $file) $traits += $file->trait_context->origins ?? [];
 		foreach ($files as $file)
 		{
+			if (str_starts_with(($file->scope->namespace ?? '') . '\\', 'scpp\\native\\')) {
+				$errors[] = new diagnostic($file->source(), 0, 'Reserved native namespace');
+			}
 			foreach ($file->imports as $import)
 			{
 				$message = self::error($file, $import, $symbols, $traits);
@@ -44,9 +47,9 @@ final class Import_Preparation
 		foreach ($kinds as $kind) {
 			$key = $kind . ':' . $import->target;
 			if (!isset($traits[$key]) && $symbols->resolve($key) === null) {
-				$function = $kind === 'func' ? $file->type_availability->runtime_function($key, $file->source()->flavor) : null;
-				if ($function instanceof runtime_function && !$file->type_availability->allows($function->required_module)) {
-					return 'Function ' . $function->name() . ' requires module ' . $function->required_module;
+				$function = $kind === 'func' ? ($file->type_availability->imported($key) ?? $file->type_availability->runtime_function($key, $file->source()->flavor)) : null;
+				if ($function instanceof runtime_function && !$file->type_availability->allows_call($function)) {
+					return $file->type_availability->unavailable_call($function->name(), $function);
 				}
 				$runtime = match ($kind) {
 					'func' => $function !== null,
@@ -56,7 +59,7 @@ final class Import_Preparation
 				};
 				if (!$runtime) continue;
 				if ($kind === 'class' && ($module = type_registry::required_module($import->target)) !== null
-					&& !$file->type_availability->allows($module)) {
+					&& !$file->type_availability->allows_type($module, $import->target)) {
 					return 'Type ' . $import->target . ' requires module ' . $module;
 				}
 			}

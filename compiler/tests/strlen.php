@@ -39,7 +39,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$s = $flavor === flavor::php ? '$s' : 's';
 	$main = $local . 'echo strlen(""), strlen("a\0b"), strlen(' . $s . '); return 8;';
 	$cpp = Lowered_Cpp_Program::standalone($prepare($main));
-	verify(substr_count($cpp, '.size()') === 3, 'Expected one byte-length operation per operand');
+	verify(substr_count($cpp, '.size()') === 1 && substr_count($cpp, 'scpp::string{') === 1,
+		'Only the owned local needs construction and a byte-length read');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('039')];
 	$method = static fn(string $op, string $value, string $needle): string => match ($flavor) {
 		flavor::php => "str_$op($value, $needle)",

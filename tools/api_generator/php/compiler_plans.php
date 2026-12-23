@@ -160,7 +160,7 @@ function compilerTypePlan(mixed $metadata, array $facts, array $types, ?array $p
             $literals = [];
         } elseif ($kind === 'string') {
             literals(at($metadata, 'string'), ['type' => 'string', 'source_type' => 'string',
-                'storage' => 'inline_22_private_std_string', 'count_type' => 'int64', 'construction' => 'explicit']);
+                'count_type' => 'int64', 'construction' => 'explicit']);
             $storage = compilerTypeBinding($compiler, textValue(at($row, 'storage_binding')), $identity, false);
             $cpp = $storage['symbol'];
             $literals = [];
@@ -382,23 +382,23 @@ function compilerArithmeticBinding(mixed $compiler, string $name, string $operan
     return ['symbol' => $symbol, 'header' => $header];
 }
 
-/** Validate reviewed operation-local safety; operand effects remain the emitter's responsibility. */
-function compilerLoweringSafety(mixed $compiler): array {
-    $safety = [];
-    foreach (object(at($compiler, 'lowering_strategies')) as $strategy => $row) {
+/** Check the safety declarations for every admitted binary and prefix strategy. */
+function validateCompilerLoweringSafety(mixed $compiler, array $binary, array $unary): void {
+    $declared = object(at($compiler, 'lowering_strategies'));
+    foreach ($declared as $strategy => $row) {
         requireThat(in_array($strategy, ['native', 'runtime_compare', 'zero_checked_divide', 'zero_checked_remainder', 'checked_shift', 'runtime_concat', 'canonical_identity', 'native_three_way', 'checked_three_way', 'string_three_way', 'checked_power', 'checked_floor_divide', 'checked_floor_remainder'], true), 'Unsupported lowering safety strategy');
         fields($row, ['reorderable']);
         $safe = boolean(at($row, 'reorderable'));
         requireThat(!$safe || $strategy === 'native', 'Checked lowering cannot be reorderable');
-        $safety[$strategy] = $safe;
     }
-    return $safety;
-}
-
-/** Every admitted strategy needs an explicit safety declaration, including conservative ones. */
-function compilerStrategyReorderable(array $safety, string $strategy): bool {
-    requireThat(array_key_exists($strategy, $safety), 'Missing lowering safety strategy: ' . $strategy);
-    return $safety[$strategy];
+    foreach ($binary as $operations) {
+        foreach ($operations as $operation) {
+            $strategy = isset($operation['identity_peers']) ? 'canonical_identity' : $operation['lowering'];
+            requireThat(isset($declared[$strategy]), 'Missing lowering safety strategy: ' . $strategy);
+        }
+    }
+    // All admitted prefix operations use the native strategy, even without binary operators.
+    if (array_filter($unary)) requireThat(isset($declared['native']), 'Missing lowering safety strategy: native');
 }
 
 /** Resolve value-comparison mechanics for independently admitted ordinary or identity operators. */

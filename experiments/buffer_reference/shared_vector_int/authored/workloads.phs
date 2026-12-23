@@ -1,0 +1,71 @@
+function authored_reserved(int $count, int $rounds): int {
+    $values = authored_vector_create<int>();
+    $values->reserve($count);
+    $sum = 0;
+    for ($round = 0; $round < $rounds; $round++) {
+        $values->clear();
+        for ($i = 0; $i < $count; $i++) { $values->append($i); }
+        $sum += $values->at($count - 1);
+    }
+    return $sum;
+}
+
+function authored_growing(int $count, int $rounds): int {
+    $sum = 0;
+    for ($round = 0; $round < $rounds; $round++) {
+        $values = authored_vector_create<int>();
+        for ($i = 0; $i < $count; $i++) { $values->append($i); }
+        $sum += $values->at($count - 1);
+    }
+    return $sum;
+}
+
+function authored_indexed(int $count, int $rounds): int {
+    $values = authored_vector_create<int>();
+    $values->reserve($count);
+    for ($i = 0; $i < $count; $i++) { $values->append($i); }
+    $size = $values->size();
+    $sum = 0;
+    for ($round = 0; $round < $rounds; $round++) {
+        for ($i = 0; $i < $size; $i++) {
+            $sum += $values->at($i);
+        }
+    }
+    return $sum;
+}
+
+function authored_check(): int {
+    $values = authored_vector_create<int>();
+    if ($values->size() !== 0 || $values->capacity() !== 0) { return 1; }
+    $values->reserve(2);
+    if ($values->size() !== 0 || $values->capacity() !== 2) { return 2; }
+    try { $ignored = $values->at(0); return 3; } catch (Exception $error) {}
+    for ($i = 0; $i < 33; $i++) { $values->append($i); }
+    if ($values->size() !== 33 || $values->capacity() !== 64) { return 4; }
+    for ($i = 0; $i < 33; $i++) {
+        if ($values->at($i) !== $i) { return 5; }
+    }
+    try { $ignored = $values->at(-1); return 6; } catch (Exception $error) {}
+    try { $ignored = $values->at(33); return 7; } catch (Exception $error) {}
+    $copy = $values;
+    $values->clear();
+    $values->append(42);
+    if ($values->size() !== 1 || $values->capacity() !== 64 || $values->at(0) !== 42) { return 8; }
+    if ($copy->size() !== 33 || $copy->at(0) !== 0 || $copy->at(32) !== 32) { return 9; }
+
+    $buffer buffer<int> = [];
+    try { $buffer->construct_next(10); return 10; } catch (Exception $error) {}
+    $buffer->grow_to(1);
+    $buffer->construct_next(123);
+    try { $buffer->construct_next(11); return 11; } catch (Exception $error) {}
+    if ($buffer->capacity() !== 1 || $buffer->initialized_count() !== 1
+        || $buffer->read_initialized(0) !== 123) { return 12; }
+    try { $ignored = $buffer->read_initialized(-1); return 13; } catch (Exception $error) {}
+    try { $ignored = $buffer->read_initialized(1); return 14; } catch (Exception $error) {}
+    try { $buffer->grow_to(-1); return 15; } catch (Exception $error) {}
+    $other = $buffer;
+    $buffer->clear();
+    if ($buffer->initialized_count() !== 0 || $buffer->capacity() !== 1
+        || $other->read_initialized(0) !== 123) { return 16; }
+    return 0;
+}

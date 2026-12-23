@@ -1,0 +1,41 @@
+function temporary():vector<string> {echo "T";return ["x","y"];}
+foreach (temporary() as $i=>$text) { echo $i,$text; }
+
+// Observe changes to later entries without visiting newly appended ones.
+$xs vector<int> = [2,3];
+foreach ($xs as $i=>$x) {
+    echo $i,$x;
+    if ($i===0) { $xs[]=8; $xs[1]=7; }
+}
+$ys vector<int> = [7,8,9];
+foreach ($ys as $y) {echo $y; $ys->clear();}
+$m hash<int,string> = ["a"=>1,"b"=>2,"c"=>3];
+$m->remove("b");
+$m["b"]=4;
+foreach ($m as $key=>$v) {
+    echo $key,$v;
+    if ($key==="a") { $m["c"]=5; $m["extra"]=6; }
+}
+$empty hash<string,int> = [];
+foreach ($empty as $word) {return 1;}
+
+class Rows { public vector<int> $data; }
+function once(Rows $rows):Rows {echo "F";return $rows;}
+$rows=new Rows();
+$rows->data=[1,4];
+$last=99;
+foreach(once($rows)->data as $last) {}
+if ($last!==4) {return 2;}
+$s="old";
+foreach(temporary() as $s) {}
+if ($s!=="y") {return 3;}
+$maybe vector<?int> = [null,9];
+foreach($maybe as $n) {echo $n ?? 4;}
+$dest ?int = 3;
+foreach($maybe as $dest) {}
+if (($dest ?? 0)!==9) {return 4;}
+$previous vector<int> = [0];
+$groups vector<vector<int>> = [[7],[9]];
+foreach($groups as $previous) {}
+$groups->clear();
+if ($previous[0]!==9) {return 5;}

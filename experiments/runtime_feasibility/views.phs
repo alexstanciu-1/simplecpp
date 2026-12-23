@@ -1,0 +1,104 @@
+// Runtime-only variants of the corresponding unchanged corpus functions.
+function view_count_commas(const string &$input):int {
+    $count = 0;
+    $bytes = __scpp_bytes($input);
+    for ($i = 0; $i < __scpp_length($bytes); ++$i) {
+        if ((int)$bytes[$i] === 44) { ++$count; }
+    }
+    return $count;
+}
+
+function view_split_fields(const string &$input):int {
+    $fields vector<string> = [];
+    $field string = "";
+    {
+        $bytes = __scpp_bytes($input);
+        $n = __scpp_length($bytes);
+        for ($i = 0; $i < $n; ++$i) {
+            $ch = $bytes[$i];
+            if ((int)$ch === 44) {
+                $fields[] = $field;
+                $field = "";
+            } else {
+                __scpp_push($field, $ch);
+            }
+        }
+        $fields[] = $field;
+    }
+    return field_checksum($fields);
+}
+
+function view_csv_fields(const string &$input):int {
+    $fields vector<string> = [];
+    $field string = "";
+    $quoted = false;
+    {
+        $bytes = __scpp_bytes($input);
+        $n = __scpp_length($bytes);
+        for ($i = 0; $i < $n; ++$i) {
+            $ch = $bytes[$i];
+            if ((int)$ch === 34) {
+                if ($quoted && $i + 1 < $n && (int)$bytes[$i + 1] === 34) {
+                    ++$i;
+                } else {
+                    $quoted = !$quoted;
+                    continue;
+                }
+            } else if (!$quoted && (int)$ch === 44) {
+                $fields[] = $field;
+                $field = "";
+                continue;
+            }
+            __scpp_push($field, $ch);
+        }
+        $fields[] = $field;
+    }
+    return field_checksum($fields);
+}
+
+function view_parse_decimal(const string &$input):int {
+    $bytes = __scpp_bytes($input);
+    $n = __scpp_length($bytes);
+    if ($n === 0) { return -1; }
+    $value = 0;
+    for ($i = 0; $i < $n; ++$i) {
+        $digit = (int)$bytes[$i] - 48;
+        if ($digit < 0 || $digit > 9) { return -1; }
+        if ($value > 922337203685477580 || ($value === 922337203685477580 && $digit > 7)) {
+            return -1;
+        }
+        $value = $value * 10 + $digit;
+    }
+    return $value;
+}
+
+function view_split_ranges(const string &$input):int {
+    $fields vector<string> = [];
+    $field string = "";
+    $start = 0;
+    {
+        $bytes = __scpp_bytes($input);
+        $n = __scpp_length($bytes);
+        for ($i = 0; $i < $n; ++$i) {
+            if ((int)$bytes[$i] === 44) {
+                __scpp_append($field, $input, $start, $i - $start);
+                $fields[] = $field;
+                $field = "";
+                $start = $i + 1;
+            }
+        }
+        __scpp_append($field, $input, $start, $n - $start);
+        $fields[] = $field;
+    }
+    return field_checksum($fields);
+}
+
+function view_cached_count(const string &$input):int {
+    $count = 0;
+    $bytes = __scpp_bytes($input);
+    $n = __scpp_length($bytes);
+    for ($i = 0; $i < $n; ++$i) {
+        if ((int)$bytes[$i] === 44) { ++$count; }
+    }
+    return $count;
+}

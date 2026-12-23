@@ -42,7 +42,7 @@ def proof(work, quick=False, cache_only=False):
         'version', 'namespace', 'types', 'values', 'headers', 'operators', 'short_aliases',
         'string', 'vectors', 'hashes', 'carriers')}
     published['carriers']['specializations'] = [item for item in published['carriers']['specializations']
-        if item['payload'] not in original['types'] or item['payload'] in ('uint8', 'int64')]
+        if item['payload'] != 'mixed' and (item['payload'] not in original['types'] or item['payload'] in ('uint8', 'int64'))]
     nullable_payloads = {item['payload'] for item in published['carriers']['specializations']
                          if item['family'] == 'nullable'}
     published['hashes']['specializations'] = [item for item in published['hashes']['specializations']

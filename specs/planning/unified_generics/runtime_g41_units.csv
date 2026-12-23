@@ -1,0 +1,5 @@
+arm,input_bytes,optimized_ir_bytes,object_bytes,exe_bytes,compile_ms,scan_vector_ir,scan_vector_asm,scan_calls
+cpp,51095,93531,25280,68296,368.53,False,False,sdk_text_read sdk_text_size
+ll,49406,101943,16368,98160,71.87,False,False,llvm.usub.sat.i64 scpp_buffer_failure
+view-cpp,50699,102398,26832,68272,376.75,True,True,llvm.vector.reduce.add.v2i64 sdk_text_data sdk_text_size
+view-ll,52443,88200,16384,98160,72.81,True,True,llvm.usub.sat.i64 llvm.vector.reduce.add.v2i64 scpp_string_data

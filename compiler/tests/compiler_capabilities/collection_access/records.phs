@@ -1,0 +1,29 @@
+struct Row {public int $n=4;public string $text="before";}
+$r Row;
+$rows vector<Row> = [$r];
+foreach ($rows as &$row) {
+    $old=$row;
+    $row->n=9;
+    $row->text="after";
+    echo $old->n,$old->text;
+}
+echo $rows[0]->n,$rows[0]->text,$r->text;
+$words hash<string,int> = [8=>"before"];
+foreach ($words as &$word) {$word="new";}
+echo $words[8];
+$opt vector<?Row> = [null,$r];
+foreach ($opt as $x) {echo isset($x);}
+$bytes vector<byte> = [(byte)2];
+foreach ($bytes as &$b) {$b++;}
+if ((int)$bytes[0]!==3) {return 2;}
+$a buffer<int>;
+$a->grow_to(1);
+$a->construct_next(4);
+$b buffer<int>;
+$b->grow_to(1);
+$b->construct_next(8);
+$v vector<buffer<int>> = [$a];
+foreach($v as $copy){$copy->replace_initialized(0,7);}
+foreach($v as &$slot){echo $slot->read_initialized(0);$slot=$b;}
+$b->reset();
+foreach($v as $read){echo $read->read_initialized(0);}

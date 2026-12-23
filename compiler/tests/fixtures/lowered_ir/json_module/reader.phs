@@ -1,9 +1,11 @@
+function reader_transfer(json_pull_reader $input):json_pull_reader { return move($input); }
 function check_pull_reader(): int {
     $text string = "";
     $flagValue bool = false;
     $number int = 0;
     $reader = json_pull_reader_create();
-    $alias = $reader;
+    $snapshot = $reader;
+    $alias = reader_transfer(move($snapshot));
     $input string = "{\"lines\":[1e9999,false,null,\"row\"],\"n\":42}";
     take($flagValue, $error, $ok) = $reader->start($input, "invoice.json", 32);
     if (!$ok || !$flagValue) { return 20; }

@@ -55,8 +55,13 @@ $edit('7');
 $run();
 $fresh = new Incremental_Project($app, "$out-fresh", new entry_target(31));
 $fresh->run();
-// Compare the complete inventory of lowered source and headers after recovery.
-function units(string $directory): array {
+
+/**
+ * Index all recovered sources and headers by relative path for comparison with a fresh build.
+ * @return string[]
+ */
+function units(string $directory): array
+{
 	$units = [];
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory)) as $file) {
 		if (in_array($file->getExtension(), ['cpp', 'hpp'], true)) {
@@ -66,6 +71,7 @@ function units(string $directory): array {
 	ksort($units);
 	return $units;
 }
+
 $units = units("$out-resident");
 if (!$units || $units !== units("$out-fresh")) throw new LogicException('Recovered output differs from fresh');
 echo serialize($views);

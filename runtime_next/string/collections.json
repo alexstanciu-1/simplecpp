@@ -1,0 +1,45 @@
+{
+    "storage": "compact32",
+    "bindings": {"vector": "RuntimeVector", "hash": "RuntimeHash"},
+    "native": {
+        "general:func:cli_arguments": "scpp_cli_arguments",
+        "php:func:explode": "scpp_split_php",
+        "cpp:string:split": "scpp_split_cpp",
+        "js:string:split": "scpp_split_js",
+        "php:func:str_getcsv": "scpp_csv",
+        "php:func:http_build_query": "scpp_query",
+        "php:func:implode": "scpp_join_strings",
+        "cpp:func:join": "scpp_join_strings",
+        "js:vector<string>:join": "scpp_join_strings"
+    },
+    "requirements": {
+        "vector": {
+            "fields": [0],
+            "element_access": true,
+            "writable_iteration": true,
+            "projection": {"values": "items", "position": "index", "fresh_append": true},
+            "operations": {
+                "compact": ["void", "int"],
+                "capacity": ["int"],
+                "has": ["bool", "int"],
+                "reserve": ["void", "int"],
+                "clear": ["void"],
+                "resize": ["void", "int", 0],
+                "remove": ["bool", "int"]
+            }
+        },
+        "hash": {
+            "fields": [1, 0, "int", "int"],
+            "element_access": true,
+            "writable_iteration": true,
+            "projection": {"position": "position", "keys": "keys", "values": "values", "next_index": "scpp_next_index"},
+            "internal": {"position": ["int", 1], "insert_initial": ["void", 1, 0]},
+            "operations": {
+                "reserve": ["void", "int"],
+                "has": ["bool", 1],
+                "remove": ["bool", 1],
+                "clear": ["void"]
+            }
+        }
+    }
+}

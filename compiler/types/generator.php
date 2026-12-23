@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** Function-owned concrete cursor identity; Iterator<T,K> describes its outputs, not erased storage. */
 final class generator_type_definition extends type_definition implements iterable_type
 {
+	use stored_value_type;
+
 	/** STATIC PROPERTIES */
 	/** Observers live outside serialized preparation facts. @var \WeakMap<self,\WeakReference<ast_function_declaration>>|null */
 	private static ?\WeakMap $functions = null;
@@ -31,12 +33,6 @@ final class generator_type_definition extends type_definition implements iterabl
 	}
 
 	/** METHODS */
-	/** Only an Iterator annotation defines a producer. A cursor return uses an ordinary function body. */
-	public static function produces(statement_return_target $function): bool
-	{
-		return $function instanceof ast_function_declaration && $function->return_type_reference?->name === Iterator_Contract::NAME;
-	}
-
 	/** Return this generation's producer while its syntax is still available for lowering. */
 	public function producer(): ast_function_declaration
 	{
@@ -104,5 +100,12 @@ final class generator_type_definition extends type_definition implements iterabl
 	public function cpp_headers(): array /** list<string> */
 	{
 		return array_merge($this->element->cpp_headers(), $this->key?->cpp_headers() ?? []);
+	}
+
+	/** STATIC METHODS */
+	/** Only an Iterator annotation defines a producer. A cursor return uses an ordinary function body. */
+	public static function produces(statement_return_target $function): bool
+	{
+		return $function instanceof ast_function_declaration && $function->return_type_reference?->name === Iterator_Contract::NAME;
 	}
 }

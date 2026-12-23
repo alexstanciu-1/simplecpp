@@ -1,5 +1,7 @@
 // Private build-time client for compiler/host/fragment_worker.php.
 #pragma once
+#include "../sequence/resource_list.hpp"
+#include <array>
 #include <charconv>
 #include <string_view>
 
@@ -74,8 +76,7 @@ static detail::fragment_session_state &open_session(const fragment_session &sess
 }
 
 fragment_session fragment_open(const string &php, const string &script) {
-    vector_string args;
-    args.append(script);
+    std::array<string, 1> args{script};
     auto launched = launch(php, args, {}, 0, {}, launch_mode::fragment);
     if (!launched.has_value()) throw_exception(launched.error());
     auto session = detail::fragment_session_access::adopt(new detail::fragment_session_state);
@@ -125,7 +126,7 @@ function_fragment fragment_parse(const fragment_session &session, int64 source, 
     for (int64 i = 0; i < count; ++i) {
         line = s.line();
         fields = line;
-        out.parameters.append(s.bytes(s.number(fields, true)));
+        scpp::detail::append_resource_row(out.parameters, s.bytes(s.number(fields, true)));
     }
     out.ok = true;
     return out;

@@ -44,8 +44,9 @@ final class Program_Frontend
 		try
 		{
 			foreach ($units as $unit) {
-				$unit->ast = $frontend->collect($load($unit, $snapshots), $publication, $session->type_availability);
+				$unit->ast = $frontend->collect($load($unit, $snapshots), $publication, $session->availability_for($unit));
 			}
+			if ($session->type_availability->records) $session->library_headers = Library_Record::collect($session, $publication);
 			$files = $session->files();
 			$replaced = Source_Frontend::file_body_replacements($files, $session);
 			foreach ($replaced as $key => $file) $units[$key]->ast = $files[$key] = $file;

@@ -1,0 +1,35 @@
+function &list_ref(vector<string> &$slot): vector<string> { echo "L"; return $slot; }
+function &map_ref(hash<string,string> &$slot): hash<string,string> { echo "M"; return $slot; }
+function first_copy(vector<string> $slot): string { return $slot[0]; }
+function deliver(vector<string> &$slot): vector<string> { return list_ref($slot); }
+
+$list vector<string> = ["a long string for a stable returned vector"];
+$copy = list_ref($list);
+$copy[0] = "changed";
+if ($list[0] !== "a long string for a stable returned vector") { return 1; }
+$alias =& list_ref($list);
+$alias[0] = "other";
+$copy = list_ref($list);
+$copy[0] = "new";
+if ($list[0] !== "other" || first_copy(list_ref($list)) !== "other") { return 2; }
+$ret = deliver($list);
+$list = list_ref($list);
+$list[0] = "again";
+if ($ret[0] !== "other" || $alias[0] !== "again") { return 3; }
+
+$map hash<string,string> = ["a"=>"a second managed value larger than inline"];
+$table = map_ref($map);
+$table["a"] = "changed";
+$writer =& map_ref($map);
+if ($writer["a"] !== "a second managed value larger than inline") { return 4; }
+$writer["a"] = "through";
+if ($map["a"] !== "through" || $table["a"] !== "changed") { return 5; }
+
+struct Row { public string $data; }
+function &row_ref(Row &$slot): Row { echo "R"; return $slot; }
+$row Row;
+$row->data = "initial";
+$record = row_ref($row);
+$record->data = "copy";
+if ($row->data !== "initial" || $record->data !== "copy") { return 6; }
+return 0;

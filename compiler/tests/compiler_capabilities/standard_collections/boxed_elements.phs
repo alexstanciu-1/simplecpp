@@ -1,0 +1,47 @@
+// The same declarations must serve both kinds of box and ordinary peers.
+function duplicate<T>(T $x): T where T: Copyable { return $x; }
+function implicit_element<T>(T $x): T { return $x; }
+function explicit_element<T>(T $x): T where T: Element { return $x; }
+function choose_second<A,B>(A $first, B $second): B {
+    $saved B = $second;
+    return duplicate<B>($saved);
+}
+function reorder<A,B>(A $a, B $b): A { return choose_second<B,A>($b, $a); }
+function rotate<A,B,C>(A $a, B $b, C $c): B { return reorder<B,C>($b, $c); }
+function forward<A,B,C>(A $a, B $b, C $c): A { return rotate<C,A,B>($c, $a, $b); }
+
+$m mixed = 1;
+$d dynamic = 2;
+$a = duplicate($m);
+$b = duplicate($d);
+echo (int)$a, (int)$b;
+$c = implicit_element($m);
+$e = implicit_element($d);
+echo (int)$c, (int)$e;
+$f = explicit_element($m);
+$g = explicit_element($d);
+echo (int)$f, (int)$g;
+$x mixed = ["id" => 3];
+$y dynamic = ["id" => 4];
+$text string = "owned\0payload beyond inline storage";
+duplicate($x);
+duplicate($y);
+$p = forward<mixed,dynamic,string>($x, $y, $text);
+$q = forward<dynamic,string,mixed>($y, $text, $x);
+$s = forward<string,mixed,dynamic>($text, $x, $y);
+$p["id"] = 13;
+$q["id"] = 14;
+if ((int)$x["id"] !== 3 || (int)$p["id"] !== 13 || (int)$y["id"] !== 14 || $s !== $text) { return 1; }
+$none mixed = null;
+$empty dynamic = null;
+$u = implicit_element($none);
+$v = explicit_element($empty);
+if ($u !== null || $v !== null) { return 2; }
+$x = $text;
+$y = $text;
+$t = duplicate($x);
+$r = duplicate($y);
+$x = null;
+$y = null;
+if ((string)$t !== $text || (string)$r !== $text) { return 3; }
+return 0;

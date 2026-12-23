@@ -1,0 +1,62 @@
+$ids vector<int>=[1,2];
+$words hash<string,int>=[1=>"first long string with owned storage",2=>"second long string with owned storage"];
+$before=fn(int $id):string=>$words[$id];
+$words[1]="changed";
+$after=function(int $id) use (&$words):string {
+    $words[$id].="!";
+    return $words[$id];
+};
+$old=array_map($before,$ids);
+$new=array_map($after,$ids);
+if ($old[0]!=="first long string with owned storage" || $new[0]!=="changed!" || $words[1]!==$new[0]) {return 1;}
+$words->clear();
+if (array_map($before,$ids)[1]!=="second long string with owned storage") {return 2;}
+
+$raw vector<string>=["a first value with allocated storage","b second value with allocated storage"];
+$offsets vector<int>=[0,1];
+$rows vector<vector<string>>=[];
+$rows[]=array_map(fn(int $i):vector<string> =>sequence_map($raw,fn($s):string=>$s . $raw[$i]),$offsets)[1];
+$raw->clear();
+if ($rows[0][0]!=="a first value with allocated storageb second value with allocated storage") {return 3;}
+
+struct State { public vector<hash<string,string>> $items; }
+$state State;
+$state->items=[["label"=>"a managed outer record's nested field"]];
+$pick=fn():string=>$state->items[0]["label"];
+$update=function() use (&$state):void {
+    $again=function() use (&$state):void { $state->items[0]["label"].="!"; };
+    $again();
+};
+$update();
+if ($pick()!=="a managed outer record's nested field" || $state->items[0]["label"]!==$pick()."!") {return 4;}
+$seen vector<int>=[];
+try {
+    $ignored=collection_map($ids,function(int $i) use ($state,&$seen):string {
+        $seen[]=$i;
+        if ($i===2) {throw new Exception("rollback");}
+        return $state->items[0]["label"];
+    });
+    return 5;
+} catch(Exception $e) {
+    if (count($seen)!==2 || $seen[1]!==2) {return 6;}
+}
+$ids=array_map(fn($i):int=>$i+$ids[0],$ids);
+if ($ids[0]!==2 || $ids[1]!==3) {return 7;}
+$kept=array_map(function(int $i) use (&$ids):int {
+    $ids->clear();
+    return $i;
+},$ids);
+if (count($ids)!==0 || count($kept)!==1 || $kept[0]!==2) {return 8;}
+class Note {
+    public string $text="a retained value that outlives the source";
+    public function __destruct(){echo "D";}
+}
+function readCaptured():string {
+    $notes vector<Note>=[new Note()];
+    $f=fn():string=>$notes[0]->text;
+    $notes->clear();
+    echo "A";
+    return $f();
+}
+if (readCaptured()!=="a retained value that outlives the source") {return 9;}
+echo "ok";

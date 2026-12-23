@@ -1,0 +1,90 @@
+// The last reference to the marker is owned by the exception payload.
+class Marker {
+    public function __destruct() { echo "D"; }
+}
+final class Detail extends Exception {
+    public readonly Marker $marker;
+    public readonly int $code;
+    public function __construct(int $code) {
+        $this->marker = new Marker();
+        $this->code = $code;
+    }
+}
+
+function duplicate<T>(T $x): T { return $x; }
+function replace<T>(T $before, T $after): T {
+    $value T = $before;
+    $value = $after;
+    return $value;
+}
+
+function first<T>(const buffer<T,1> &$items): T { return $items->read_initialized(0); }
+
+function exercise(bool $fail): int {
+    $required buffer<Exception,1>;
+    $optional buffer<?Exception,2>;
+    $typed buffer<Detail,1>;
+    $maybe buffer<?Detail,1>;
+    {
+        $source = new Detail(17);
+        $root Exception = $source;
+        $present ?Exception = $root;
+        $empty ?Exception = null;
+        $absent ?Detail = null;
+        $list vector<Exception> = [];
+        $list[] = $root;
+        $list[] = $list[0];
+        $list[0] = $list[1];
+        $list->remove(0);
+        $map hash<?Exception,int> = [];
+        $map[7] = $empty;
+        if ($map[7] !== null) { return 8; }
+        $map[7] = $present;
+        $map[11] = $empty;
+        $keys = 0;
+        foreach ($map as $key => $value) {
+            $keys = $keys * 100 + $key;
+            if (($key === 7) !== ($value !== null)) { return 9; }
+        }
+        if ($keys !== 711 || !$map->remove(11)) { return 10; }
+        $required->construct_next(duplicate($list[0]));
+        $optional->construct_next(duplicate($empty));
+        $optional->construct_next(replace($empty, $map[7]));
+        $typed->construct_next(duplicate($source));
+        $maybe->construct_next(duplicate($absent));
+        $list->clear();
+        $map->clear();
+        $required->grow_to(8);
+        $required->construct_next($required->read_initialized(0));
+        $required->erase(0);
+        $optional->grow_to(8);
+        $typed->grow_to(8);
+        $maybe->grow_to(8);
+        if ($optional->read_initialized(0) !== null || $maybe->read_initialized(0) !== null) { return 1; }
+        $optional->replace_initialized(0, $optional->read_initialized(1));
+        $optional->replace_initialized(1, $empty);
+        if ($optional->read_initialized(1) !== null) { return 2; }
+        $again = first<Detail>($typed);
+        if ($again !== $source || $again->code !== 17) { return 3; }
+        $typed->reset();
+        $maybe->replace_initialized(0, $again);
+        $recovered Detail = first<?Detail>($maybe);
+        if ($recovered !== $source) { return 7; }
+        $maybe->reset();
+        $retained Exception = $optional->read_initialized(0);
+        $optional->reset();
+        if ($retained->get_line() !== $root->get_line()) { return 4; }
+        try { throw first<Exception>($required); }
+        catch (Detail $caught) {
+            if ($caught !== $source || $caught->code !== 17) { return 5; }
+        } catch (Exception $wrong) { return 6; }
+    }
+    echo "[";
+    if ($fail) { throw new Exception("!"); }
+    $required->reset();
+    echo "]";
+    return 0;
+}
+$status = exercise(false);
+if ($status !== 0) { return $status; }
+try { exercise(true); } catch (Exception $error) { echo $error->get_message(); }

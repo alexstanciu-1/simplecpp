@@ -1,0 +1,35 @@
+data class ManagedRow {
+    public int $n;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; }
+}
+data struct Owners { public vector<ManagedRow> $rows; }
+data struct Flags { public vector<bool> $bits; }
+function verify_owners():int {
+    $owners Owners = json_decode_as<Owners>('{"rows":[{"n":1},{"n":2},{"n":3},{"n":4}]}');
+    $snapshot = $owners;
+    $original = $owners->rows;
+    $original->clear();
+    $wire string = json_encode($snapshot);
+    if ($wire !== '{"rows":[{"n":1},{"n":2},{"n":3},{"n":4}]}') { return 71; }
+    if (ManagedRow::$drops !== 0) { return 72; }
+    if (cli_argc() === 1) {
+        take($owners, $err, $ok) = json_decode_as<Owners>('{"rows":[{"n":5},{"n":6},{"n":"wrong"}]}');
+        if ($ok || !$err || ManagedRow::$drops !== 2) { return 73; }
+        $after string = json_encode($owners);
+        if ($after !== $wire) { return 74; }
+    }
+    return 0;
+}
+$code = verify_owners();
+if ($code !== 0) { return $code; }
+if (ManagedRow::$drops !== (cli_argc() === 1 ? 6 : 4)) { return 75; }
+$flags Flags = json_decode_as<Flags>('{"bits":[true,false,true,false]}');
+$bools string = json_encode($flags);
+if ($bools !== '{"bits":[true,false,true,false]}') { return 76; }
+data class Entry { public vector<int> $numbers; }
+data class Entries { public vector<Entry> $items; }
+$entry_text = '{"items":[{"numbers":[3,4,5]},{"numbers":[]}]}';
+$entries Entries = json_decode_as<Entries>($entry_text);
+$entry_result string = json_encode($entries);
+if ($entry_result !== $entry_text) { return 77; }

@@ -131,8 +131,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		rejects(fn()=>$prepare($decl($string_type,'items','[]').'++'.$v('items').'['.$key.'];return 8;'),'Unsupported update type');
 		rejects(fn()=>$prepare($decl('string','text','"a"').$v('text').'[0]++;return 8;'),'Indexed updates require');
 		rejects(fn()=>$prepare($decl($type,'items','[]').$v('items').'[]++;return 8;'),'Indexed update requires a key');
-		rejects(fn()=>$prepare($decl($type,'items','[]').$decl('int','result','++'.$v('items').'['.$key.']').'return 8;'),'Expected');
-		rejects(fn()=>$prepare($decl($type,'items','[]').'for ('.$decl('int','i','0').$v('i').'<1;++'.$v('items').'['.$key.']) {}return 8;'),'for headers');
+		$target = $v('items').'['.$key.']';
+		foreach (['++','--'] as $op) {
+			rejects(fn()=>$prepare($decl($type,'items','[]').$decl('int','result',$op.$target).'return 8;'),'Expected a local or instance-field update');
+			foreach ([$op.$target,$target.$op] as $action)
+				rejects(fn()=>$prepare($decl($type,'items','[]').'for ('.$decl('int','i','0').$v('i').'<1;'.$action.') {}return 8;'),'for headers');
+		}
 		$directory=sys_get_temp_dir().'/scpp-index-update-'.bin2hex(random_bytes(8));mkdir($directory);
 		try {
 			$provider=$directory.'/library.'.$flavor->source_extension();file_put_contents($directory.'/main.'.$flavor->source_extension(),$main);

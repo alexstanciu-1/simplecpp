@@ -1,0 +1,7 @@
+use function scpp\native\libc\write_stdout;
+use function scpp\native\libc\first_bit;
+
+function native_leaf(int $value): int {
+    if (first_bit($value) !== 4) { return 8; }
+    return write_stdout("R1\n");
+}

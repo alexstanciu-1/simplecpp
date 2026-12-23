@@ -1,0 +1,19 @@
+function strictFlag():bool {echo "S";return true;}
+$xs vector<int> = [10,20,30];
+$mapped=array_map(fn($x):int=>$x+1,$xs);
+$dense=sequence_filter($xs,fn($x)=>$x!==20);
+$keys=array_filter($xs,fn($x)=>$x!==20);
+if (count($keys)!==2 || $keys[2]!==30 || $dense[1]!==30 || $mapped[0]!==11) {return 1;}
+$words vector<string> = ["","0","ok"];
+$truth=array_filter($words);
+if (count($truth)!==1 || $truth[2]!=="ok") {return 2;}
+$h hash<int,int> = [9=>3,2=>8];
+$values=array_map(fn($x):int=>$x*2,$h);
+$even=array_filter($values,fn($x)=>$x>8);
+if (count($even)!==1 || $even[2]!==16) {return 3;}
+if (!in_array(30,$xs,strictFlag()) || in_array(11,$xs) || !in_array(16,$values) || in_array(2,$values,true)) {return 4;}
+echo "arrays";
+if (!in_array(1,[1,2]) || !in_array("ok",$words)) {return 5;}
+function sourceValues():vector<int> {echo "R";return [2,3];}
+$again=collection_map(sourceValues(),fn($x):int=>$x+5);
+if ($again[1]!==8) {return 6;}

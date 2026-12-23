@@ -13,8 +13,10 @@ trait Scalar_Cpp_Record_Decoder
 	/** @var array<string,bool> Source JSON entry points emitted in this translation unit. */
 	private array $json_record_bridges = [];
 
-	/** Emit staging, validation and cleanup for the requested native decoder. */
-	public function record_decoder(lowered_record_decoder $schema, ?string $authored_cleanup = null): void
+	/** Emit staging, validation and cleanup for the requested native decoder.
+	 * @param array<string,string> $external_elements
+	 */
+	public function record_decoder(lowered_record_decoder $schema, ?string $authored_cleanup = null, array $external_elements = []): void
 	{
 		$this->layouts += $schema->layouts;
 		$this->module_headers['decoded_record'] ??= file_get_contents(__DIR__ . '/../native/decoded_record.hpp');
@@ -37,7 +39,20 @@ trait Scalar_Cpp_Record_Decoder
 			$observe = $field->required || $field->default !== null;
 			if ($observe) $locals[] = "bool $present = false;";
 			$mark = $observe ? "$present = true; " : '';
-			if ($field->owner_record !== null) {
+			if ($field->projection !== null) {
+				$items = $slot . '.' . self::field_name($field->projection);
+				if ($child = $field->owner_record) {
+					$read = "auto child = decode_$child(d, factories); scpp_ir::json_owner_input owner; "
+						. "owner.owner = scpp_ir::construct_json_owner(factories, \"$child\", &child.value); $items.append(owner.owner);";
+				} else {
+					$element = $field->record_element === null ? "d.{$field->reader}()" : "decode_{$field->record_element}(d, factories).take()";
+					$read = "$items.append($element);";
+				}
+				$locals[] = $default_locals[] = "$type $slot{};";
+				$cases[] = "    case $index: {$mark}d.begin_array(); while (d.next_element()) { $read } break;";
+				$members[] = $defaults[] = "std::move($slot)";
+				$cleanup[] = 'value.' . self::field_name($field->name) . ' = {};';
+			} elseif ($field->owner_record !== null) {
 				$child = $field->owner_record;
 				$locals[] = "scpp_ir::json_owner_input $slot;";
 				$null = $field->nullable_owner ? 'if (d.take_null()) break; ' : '';
@@ -48,7 +63,8 @@ trait Scalar_Cpp_Record_Decoder
 				$cleanup[] = 'scpp_ir::release_json_owner(value.' . self::field_name($field->name) . ');';
 			} elseif ($field->record_element !== null) {
 				$child = $field->record_element;
-				$init = "scpp_ir::sequence $slot{scpp::detail::vector_element_layout<$child>};";
+				$descriptor = $external_elements[$child] ?? "scpp::detail::vector_element_layout<$child>";
+				$init = "scpp_ir::sequence {$slot}{{$descriptor}};";
 				$locals[] = $default_locals[] = $init;
 				$cases[] = "    case $index: { {$mark}d.begin_array(); while (d.next_element()) { auto element = decode_$child(d, factories); $slot.append_copy(&element.value); } break; }";
 				$members[] = $defaults[] = "std::move($slot)";
@@ -64,9 +80,11 @@ trait Scalar_Cpp_Record_Decoder
 			} else {
 				$locals[] = "$type $slot{};";
 				$read = "d.{$field->reader}()";
-				$cases[] = $field->sequence
-					? "    case $index: {$mark}d.begin_array(); while (d.next_element()) $slot.append($read); break;"
-					: "    case $index: $mark$slot = $read; break;";
+				$cases[] = match (true) {
+					$field->bulk_reader !== null => "    case $index: {$mark}d.{$field->bulk_reader}($slot); break;",
+					$field->sequence => "    case $index: {$mark}d.begin_array(); while (d.next_element()) $slot.append($read); break;",
+					default => "    case $index: $mark$slot = $read; break;",
+				};
 				$members[] = "std::move($slot)";
 				if ($field->sequence || $field->storage === 'string') {
 					$cleanup[] = 'value.' . self::field_name($field->name) . ' = {};';
@@ -127,14 +145,7 @@ trait Scalar_Cpp_Record_Decoder
 	{
 		$this->module_headers['nominal_json_read'] ??= "#include <expected>\n#include <scpp/json/decode_record.hpp>\n";
 		$name = $schema->layout->name;
-		$reader = $schema->authored_drop ? 'read_record' : 'read_leaf_record';
-		if (!$schema->authored_drop) {
-			foreach ($schema->fields as $field) {
-				if ($field->reader !== null) continue;
-				$reader = 'read_record';
-				break;
-			}
-		}
+		$reader = $schema->borrows_input() ? 'read_leaf_record' : 'read_record';
 		$this->definitions .= "inline std::expected<decoded_$name, scpp::exception> decode_json_$name(const scpp::string& text, scpp_ir::json_owner_factories factories = {}) {\n"
 			. "    struct decode_state { std::optional<decoded_$name> record; scpp_ir::json_owner_factories factories; };\n"
 			. "    decode_state state{{}, factories};\n"
@@ -149,8 +160,8 @@ trait Scalar_Cpp_Record_Decoder
 	public function json_record_bridge(lowered_json_record_decode $decode, bool $llvm = false): void
 	{
 		$name = $decode->record;
-		if (isset($this->json_record_bridges[$name])) return;
-		$this->json_record_bridges[$name] = true;
+		if (isset($this->json_record_bridges[$decode->symbol()])) return;
+		$this->json_record_bridges[$decode->symbol()] = true;
 		$parameters = $bindings = [];
 		foreach ($decode->factories as $child => $factory) {
 			$parameter = 'factory_' . count($parameters);
@@ -161,6 +172,8 @@ trait Scalar_Cpp_Record_Decoder
 				. "using decoded_$child = scpp_ir::decoded_record<$child, drop_decoded_$child>;\n"
 				. "inline decoded_$child decode_$child(scpp::Decoder&, scpp_ir::json_owner_factories);\n";
 		}
+		$external = $llvm ? Llvm_Native_Record_Layout::decoder_elements($decode) : [];
+		foreach ($external as $symbol) $this->definitions .= "extern \"C\" const scpp_ir::sequence_layout $symbol;\n";
 		$pending = $decode->schemas;
 		while ($pending) {
 			$previous_count = count($pending);
@@ -173,15 +186,26 @@ trait Scalar_Cpp_Record_Decoder
 				if ($drop !== null && !$llvm) $this->destructor($drop);
 				$cleanup = $drop === null ? null : ($llvm ? $this->llvm_json_drop($drop)
 					: "cleanup_$schema_name::drop(" . ($drop->needs_receiver() ? '&value' : '') . ");");
-				$this->record_decoder($schema, $cleanup);
+				$this->record_decoder($schema, $cleanup, $external);
 				unset($pending[$schema_name]);
 			}
 			if (count($pending) === $previous_count) throw new \LogicException('Unresolved embedded structural decoder');
 		}
-		$this->nominal_json_reader($decode->schemas[$name]);
+		if (!$decode->cursor) $this->nominal_json_reader($decode->schemas[$name]);
 		$linkage = $llvm ? 'extern "C"' : 'inline';
 		$signature = $parameters ? ', ' . implode(', ', $parameters) : '';
 		$context = $bindings ? '    const scpp_ir::json_owner_binding factories[] = {' . implode(', ', $bindings) . "};\n" : '';
+		if ($decode->cursor) {
+			$reader = type_json_pull_reader::instance();
+			$this->module_headers['json_cursor'] = "#include <{$reader->cpp_headers()[0]}>\n";
+			$owners = $bindings ? 'factories' : '{}';
+			$this->definitions .= "$linkage void {$decode->symbol()}(const {$reader->cpp_type()}* reader, $name* out, int64_t* present, scpp::exception*$signature) {\n"
+				. $context . "    struct request { $name* out; scpp_ir::json_owner_factories owners; } state{out, $owners};\n"
+				. "    reader->with_decoder(&state, [](void* p, scpp::Decoder& d) {\n"
+				. "        auto& work = *static_cast<request*>(p);\n"
+				. "        *work.out = decode_$name(d, work.owners).take();\n    });\n    *present = 1;\n}\n";
+			return;
+		}
 		$this->definitions .= "$linkage void {$decode->symbol()}(const scpp::string* text, $name* out, int64_t* present, scpp::exception* error$signature) {\n"
 			. $context . "    auto decoded = decode_json_$name(*text" . ($bindings ? ', factories' : '') . ");\n"
 			. "    if (!decoded) { *error = std::move(decoded.error()); return; }\n"
@@ -205,13 +229,15 @@ trait Scalar_Cpp_Record_Decoder
 		return $body;
 	}
 
-	/** Assemble the LLVM adapter using LLVM's companion C++ record layouts. */
-	public function finish_json_adapter(lowered_json_record_decode $decode): string
+	/** Assemble the LLVM adapter using LLVM's companion C++ record layouts.
+	 * @param array<string,string> $headers
+	 */
+	public function finish_json_adapter(lowered_json_record_decode $decode, array &$headers): string
 	{
 		$this->json_record_bridge($decode, llvm: true);
 		$symbol = $decode->symbol();
-		return implode('', $this->module_headers) . "\nnamespace {$symbol}_abi {\n"
-			. Llvm_Native_Record_Layout::declarations(array_keys($decode->schemas), $this->layouts)
-			. $this->definitions . "}\n";
+		$headers += $this->module_headers;
+		Llvm_Native_Record_Layout::publish($headers, array_keys($decode->schemas), $this->layouts);
+		return "namespace {$symbol}_abi {\nusing namespace scpp_stored_types;\n" . $this->definitions . "}\n";
 	}
 }

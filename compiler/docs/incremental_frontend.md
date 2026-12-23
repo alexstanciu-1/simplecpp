@@ -28,11 +28,16 @@ every source is added and receives a complete frontend pass. Otherwise:
 | --- | --- |
 | added | Read full content, tokenize fully, parse and collect declarations. |
 | changed | Same full frontend pass; the previous session retains the old root. |
-| none | Assign the exact previous AST root reference; its tokens/content are already retained. No content read or parsing. |
+| none | Assign the exact previous AST root reference; its tokens/content are already retained. No content read or parsing in frontend-only mode. |
 | removed | Exclude from active membership and retain a removed source record referencing the old AST. |
 
 Unchanged means the same physical source path, module name/type, flavor, mtime and
-size. The existing second-resolution mtime/size limitation remains. Passing null
+size. Frontend-only clients use these stamps without reading content. Retained
+executable projects also pass the start time of their last adopted frontend.
+When the prior observation fell within the current or previous timestamp
+second, or was future-dated, compare bytes against the retained source before reuse.
+Carry that requirement through the first observation outside the ambiguous window.
+Backdating an equal-size edit to an already settled timestamp can still evade detection. Passing null
 requests a clean/full frontend generation through the same method.
 
 `compilation_session.previous` retains the prior generation. `removed_sources`

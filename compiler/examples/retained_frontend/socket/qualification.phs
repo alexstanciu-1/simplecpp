@@ -64,7 +64,7 @@ function probe_request(string $cxx, string $source, vector<string> $flags, vecto
         "LIBRARY_PATH","LD_LIBRARY_PATH","LD_PRELOAD","SDKROOT","CCC_OVERRIDE_OPTIONS"];
     foreach ($keys as $key) {
         $setting = getenv($key);
-        if (!isset($setting)) continue;
+        if (!is_success($setting)) continue;
         $value string = $setting;
         $identity[] = $key;
         $identity[] = $value;
@@ -178,7 +178,7 @@ function probe_cached(string $file, string $slot, string $fingerprint, bool $fas
         if (member_text($node,"slot") !== $slot) return "";
         $date json_node = json_node_member($node,"time");
         $seconds = json_node_int($date);
-        if (!isset($seconds)) return "";
+        if (!is_success($seconds)) return "";
         $tested int = $seconds;
         $now = dt_now();
         if ($tested > $now || $tested <= $now - 604800) return "";

@@ -54,4 +54,29 @@ $info = async_wait(optional());
 echo $ratio, $info !== null;
 $ticket = async_wait(issue(7, false));
 echo $ticket->n;
+
+async function transport(): int {
+    $in vector<int> = [2];
+    $v vector<int> = await list_int($in);
+    if ($v[0] !== 4 || $in[0] !== 2) { return 1; }
+    $w vector<string> = await list_text(false);
+    if ($w[0] !== "return a long managed string from a suspended function") { return 2; }
+    try { $w = await list_text(true); return 3; } catch (Exception $e) { await async_sleep_ms(1); }
+    if ($w[0] !== "return a long managed string from a suspended function") { return 4; }
+    $a hash<int,int> = await int_table([5=>30]);
+    $b hash<int,string> = await table();
+    $c hash<string,string> = await text_table();
+    if ($a[5] !== 30 || $b["hello"] !== 42 || $c["k"] !== "a long managed string for the table") { return 5; }
+    $names hash<string,int> = await names();
+    if ($names[5] !== "a value on an integer key") { return 7; }
+    $small hash<byte,int> = await small_table();
+    if ((int)$small[3] !== 8) { return 8; }
+    await list_text(false);
+    return 0;
+}
+$ok = await transport();
+if ($ok !== 0) {return $ok;}
+$words vector<string> = async_wait(list_text(false));
+if (count($words) !== 1) {return 6;}
+async_wait(list_text(false));
 return 0;

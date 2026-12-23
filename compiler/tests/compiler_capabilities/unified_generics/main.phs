@@ -1,0 +1,103 @@
+$x int32 = -12;
+if (identity<int32>($x) !== $x || twice<int32>($x) !== (int32)8) {return 1;}
+$a string = "hello";
+$b string = "bye";
+if (select_value<string>(false,$a,$b) !== $b) {return 2;}
+if (rotate<string>(1,$a,$b) !== $b) {return 3;}
+if (rotate<string>(0,$a,$b) !== $a || rotate<string>(2,$a,$b) !== $a || rotate<string>(4,$a,$b) !== $b) {return 4;}
+if (select_value<string>(true,$a,$b) !== $a || copy_only<string>($b) !== $b) {return 5;}
+if (identity<string>($a) !== $a || $a !== "hello" || $b !== "bye") {return 6;}
+$flag bool = true;
+if (!identity<bool>($flag)) {return 7;}
+$number float = 12.5;
+if (identity<float>($number) !== $number) {return 8;}
+$negative int8 = -117;
+$signed int16 = -31234;
+$small byte = 211;
+$wide uint16 = 60000;
+$large uint32 = 4000000000;
+if ((int)twice<int8>($negative) !== -97 || (int)twice<int16>($signed) !== -31214) {return 9;}
+if ((int)twice<byte>($small) !== 231 || (int)twice<uint16>($wide) !== 60020) {return 10;}
+if ((int)twice<uint32>($large) !== 4000000020 || (int)pass_integer<uint32>($large) !== 4000000000) {return 11;}
+if (twice<int>(4) !== 24 || (int)copy_only<int16>($signed) !== -31234) {return 12;}
+function fail_after_change(int &$x):int { $x = 44; throw new Exception("changed"); }
+function change(int &$x):int { $x = 2; return 3; }
+function change_signed(int16 &$x):int16 { $x = (int16)(-2); return (int16)3; }
+function change_unsigned(uint16 &$x):uint16 { $x = (uint16)60001; return (uint16)3; }
+$n int = 1;
+if (borrowed<int>($n, change($n)) !== 2) {return 13;}
+$n = 1;
+if (snapshot<int>($n, change($n)) !== 1) {return 14;}
+$n = 1;
+if (reversed<int>(change($n), $n) !== 2) {return 15;}
+$n = 1;
+if (relay<int>($n, change($n)) !== 2) {return 16;}
+if ((int)borrowed<int16>($signed, change_signed($signed)) !== -2) {return 17;}
+if ((int)borrowed<uint16>($wide, change_unsigned($wide)) !== 60001) {return 18;}
+try {
+    $discarded = borrowed<int>($n, fail_after_change($n));
+    return 33;
+} catch (Exception $e) {
+    if ($n !== 44) {return 34;}
+}
+enum Shade:int { case Blue = 7; case Yellow = 9; }
+struct Item {public int $n = 9;}
+class Box {public int $n = 17;}
+data struct Slot<T> {
+    public T $value;
+    public function duplicate<U>(U $arg):U { return identity<U>($arg); }
+}
+function compose():int {
+    $x Item = new Item();
+    $y = identity<Item>($x);
+    $x->n = 4;
+    if ($y->n !== 9) {return 19;}
+    $o shared<Item> = new Item();
+    $watch weak<Item> = weak($o);
+    $held = diamond<shared<Item>>($o);
+    $again = identity<weak<Item>>($watch);
+    $held->n = 33;
+    if (lock($again)->n !== 33) {return 20;}
+    $box Box = new Box();
+    $shared = identity<Box>($box);
+    $shared->n = 46;
+    if ($box->n !== 46) {return 21;}
+    $v value<Box> = new Box();
+    $other = identity<value<Box>>($v);
+    $other->n = 13;
+    if ($v->n !== 17) {return 22;}
+    $empty ?int = null;
+    $zero ?int = 0;
+    $full = change_to<?int>($empty,$zero);
+    if ($full === null || identity<?int>($empty) !== null) {return 23;}
+    $shade Shade = Shade::Blue;
+    if (identity<Shade>($shade) !== Shade::Blue) {return 24;}
+    $slot Slot<int> = {value: 23};
+    $saved = identity<Slot<int>>($slot);
+    if ($saved->duplicate<int>($saved->value) !== 23) {return 25;}
+    $text Slot<string> = {value: "the original text in a managed record"};
+    $saved_text = change_to<Slot<string>>($text, $text);
+    $text->value = "changed";
+    if ($saved_text->value !== "the original text in a managed record") {return 30;}
+    $s = "word";
+    if (choose_second<string,int>($s,15) !== 15 || choose_second<string,string>($s,"next") !== "next") {return 26;}
+    $a vector<int> = [2,3];
+    $b vector<int> = [4,5];
+    $c = change_to<vector<int>>($a,$b);
+    $c[1] = 9;
+    if ($b[1] !== 5 || $c[0] !== 4) {return 27;}
+    $rows vector<vector<int>> = [$a,$b];
+    $copy = identity<vector<vector<int>>>($rows);
+    if ($copy[0][1] !== 3) {return 28;}
+    $h hash<int,int> = [];
+    $h[2] = 31;
+    $table = identity<hash<int,int>>($h);
+    if ($table[2] !== 31) {return 29;}
+    $diagnostic ?json_parse_error = null;
+    take($doc, $error, $ok) = json_document_parse('{"k":42}', $diagnostic);
+    if (!$ok) {return 31;}
+    $other_doc = change_to<json_document>($doc,$doc);
+    if (!is_success(json_document_root($other_doc))) {return 32;}
+    return 0;
+}
+return compose();

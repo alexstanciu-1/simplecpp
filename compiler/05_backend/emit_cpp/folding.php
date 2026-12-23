@@ -42,14 +42,21 @@ final class Cpp_Scalar_Uses
 			elseif ($step instanceof lowered_hash_slot) $this->count($step->key);
 			elseif ($step instanceof lowered_destination_append) {
 				foreach ($step->fields as $field) $this->count($field);
-			} elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);
+			} elseif ($step instanceof lowered_buffer_range) {
+				if ($step->minimum !== null) $this->count($step->minimum);
+				$this->count($step->at);
+				$this->count($step->start);
+				$this->count($step->count);
+			} elseif ($step instanceof collection_leaf) $this->count($step->index);
+			elseif ($step instanceof collection_word_result) $this->count($step->word);
+			elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);
 			elseif ($step instanceof lowered_exit || $step instanceof scalar_store) $this->count($step->value);
 			elseif ($step instanceof lowered_branch) {
 				$this->count($step->left);
 				$this->count($step->right);
 			} elseif ($step instanceof lowered_runtime_call) {
 				foreach ($step->arguments as $arg) {
-					$this->count($arg->value);
+					if ($arg->kind !== 'static_bytes') $this->count($arg->value);
 					foreach ($arg->captures as $capture) $this->count($capture);
 				}
 			} elseif ($step instanceof scalar_instruction) {

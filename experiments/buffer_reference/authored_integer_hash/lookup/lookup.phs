@@ -1,0 +1,45 @@
+data struct LookupBucket {
+    public int $key;
+    public int $slot;
+}
+
+data struct LookupEntry {
+    public int $key;
+    public int $value;
+}
+
+function ordered_lookup(const buffer<int> &$controls, const vector<LookupBucket> &$buckets,
+    const vector<LookupEntry> &$entries, read_segment<int> $queries): int {
+    $count = count($buckets);
+    $mask = $count - 1;
+    if ($count < 16 || ($count & $mask) !== 0 || $controls->initialized_count() * 8 < $count + 15) { return -2; }
+    $limit = count($queries);
+    $checksum = 0;
+    for ($i = 0; $i < $limit; $i++) {
+        $key = $queries[$i];
+        $hash = integer_key_hash($key);
+        $start = word_logical_shift_right($hash, 7) & $mask;
+        $patterns = ($hash & 127) | (128 << 8) | (254 << 16);
+        $value = -1;
+        $found = false;
+        for ($step = 0; $step < $count; $step += 16) {
+            $masks = $controls->match_initialized_byte_patterns16($start, $patterns);
+            $matches = $masks & 65535;
+            while ($matches !== 0) {
+                $position = ($start + count_trailing_zeros($matches)) & $mask;
+                $candidate = $buckets[$position];
+                if ($candidate->key === $key) {
+                    $entry = $entries[$candidate->slot];
+                    $value = $entry->value;
+                    $found = true;
+                    break;
+                }
+                $matches &= $matches - 1;
+            }
+            if ($found || (($masks >> 16) & 65535) !== 0) { break; }
+            $start = ($start + $step + 16) & $mask;
+        }
+        $checksum += $value;
+    }
+    return $checksum;
+}

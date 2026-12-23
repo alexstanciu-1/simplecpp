@@ -1,0 +1,37 @@
+class Node { public int $n = 1; }
+function verify():int {
+    $h hash<int,string> = [];
+    store<int,string>($h,"a\0b",1);
+    store<int,string>($h,"a",2);
+    store<int,string>($h,"a\0b",3);
+    if (count($h) !== 2 || via<int,string>($h,"a\0b") !== 3 || via<int,string>($h,"a") !== 2) { return 1; }
+    if (!present<int,string>($h,"a") || present<int,string>($h,"a\0c")) { return 2; }
+    $table hash<string,int> = [];
+    store<string,int>($table,-1,"old");
+    $s = fetch<int>($table,-1);
+    store<string,int>($table,-1,"new");
+    if ($s !== "old" || fetch<int>($table,-1) !== "new") { return 3; }
+    $a = new Node();
+    $b = new Node();
+    $map hash<int,Node> = [];
+    store<int,Node>($map,$a,42);
+    store<int,Node>($map,$b,7);
+    $a->n = 2;
+    if (count($map) !== 2 || via<int,Node>($map,$b) !== 7 || via<int,Node>($map,$a) !== 42) { return 4; }
+    $row vector<int> = [];
+    push<int>($row,17);
+    $rows vector<vector<int>> = [$row];
+    if (nested<int>($rows) !== 17) { return 5; }
+    if (size_of_rows<int>($rows) !== 1 || first<int>($row) !== 17) { return 6; }
+    $index Index<int,string>;
+    $index->rows["a"] = 2;
+    fill<int,string>($h,11);
+    if ($index->find("a") !== 2 || lookup<int,string>($h,"a") !== 11) { return 7; }
+    if (!erase<int,string>($h,"a") || erase<int,string>($h,"a") || count($h) !== 1) { return 8; }
+    $optional hash<int,?Node> = [];
+    $absent ?Node = null;
+    store<int,?Node>($optional,$absent,21);
+    if (lookup<int,?Node>($optional,$absent) !== 21) { return 9; }
+    return 0;
+}
+return verify();

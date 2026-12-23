@@ -3,6 +3,48 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Normalize the implementation route separately from caller visibility. */
+final class Generic_Policy
+{
+	/** One build invocation may select the required SDK storage convention. */
+	private static ?bool $compact = null;
+
+	public static function select_compact(?bool $required): ?bool
+	{
+		$previous = self::$compact;
+		self::$compact = $required;
+		return $previous;
+	}
+
+	/** One physical convention per build, including forced concrete calls. */
+	public static function compact_buffers(): bool
+	{
+		return self::$compact ?? (getenv('SCPP_COMPACT_BUFFER') === '1');
+	}
+
+	public static function cache_key(string $policy): string
+	{
+		return self::compact_buffers() ? "compact-v1-$policy" : $policy;
+	}
+
+	public static function route(): string
+	{
+		return match (getenv('SCPP_SHARED_GENERICS')) {
+			false, '', '1', 'unified' => 'unified',
+			default => '',
+		};
+	}
+
+	/** Both project caches include the resolved visibility policy. */
+	public static function current(): string
+	{
+		$route = self::route();
+		if ($route === '') return '';
+		$mode = getenv('SCPP_GENERIC_VISIBILITY') ?: 'visible';
+		return 'unified-' . ($mode === 'visible' || $mode === 'inline' ? $mode : 'shared');
+	}
+}
+
 /** Filesystem metadata of a complete project invocation; no per-file reuse or dependency watches. */
 final class Project_Changes
 {
@@ -15,6 +57,7 @@ final class Project_Changes
 	 */
 	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions /** list<string> */ = []): project_input_snapshot
 	{
+		if ($session->type_availability->interface_digest !== null) library_package::check_target($facts);
 		clearstatcache();
 		$files = [];
 		$modules = [];
@@ -54,7 +97,8 @@ final class Project_Changes
 			ksort($sources, \SORT_STRING);
 			$modules[$name] = new project_module_inputs($module->root, $module->type, $module->manifest, $module->artifacts,
 				$dependencies, $sources, $module === $session->entry ? $session->generated_target : null,
-				$module === $session->entry ? $module->expressions?->fingerprint : null);
+				$module === $session->entry ? $module->expressions?->fingerprint : null,
+				$module === $session->entry ? $session->binding_digest() : null);
 			if (($module === $session->entry) && ($module->manifest !== null)) {
 				self::file($module->manifest, $files);
 			}
@@ -64,6 +108,7 @@ final class Project_Changes
 				if (self::digest($path) !== $digest) throw new \RuntimeException('Expression provider changed during compilation; retry');
 			}
 		}
+		foreach ($session->native_abi?->inputs ?? [] as $input) self::file($input, $files);
 		self::file($facts, $files);
 		self::scan(dirname(__DIR__), $files, null, $visited, true, $dependency_roots);
 		$other_inputs = array_diff_key($files, $source_paths);
@@ -71,7 +116,7 @@ final class Project_Changes
 		ksort($modules, \SORT_STRING);
 		sort($optimize_functions, \SORT_STRING);
 		return new project_input_snapshot(\PHP_VERSION, $session->entry_key(), $session->reflection, $session->type_availability->general_api,
-			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)));
+			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)), Generic_Policy::cache_key(Generic_Policy::current()));
 	}
 
 	/** The read second and the preceding second are ambiguous, as are future file timestamps. */

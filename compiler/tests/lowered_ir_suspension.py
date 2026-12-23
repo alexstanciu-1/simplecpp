@@ -121,6 +121,8 @@ def check_rejected_cursor_calls(mode, work, source):
     definitions = '\n'.join((source / name).read_text() for name in ('producer.phs', 'helpers.phs'))
     for name, body, diagnostic in [
         ('copy', '$cursor = items(new Capture()); consume($cursor);', 'Generator cursors are move-only'),
+        ('move_borrow_alias', 'function steal(cursor<items> &$cursor): void { $a =& $cursor; consume(move($a)); }',
+         'Cursor move requires an owned named cursor'),
         ('move_borrow', 'function steal(cursor<items> &$cursor): void { consume(move($cursor)); }',
          'Cursor move requires an owned named cursor'),
         ('wrong_producer', 'function other(): Iterator<int> { yield 11; } $cursor = other(); advance_one($cursor);',

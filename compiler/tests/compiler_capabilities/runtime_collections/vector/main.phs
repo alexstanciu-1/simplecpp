@@ -1,0 +1,77 @@
+// Grow at a full boundary, then exercise the same aliases with spare storage.
+$words RuntimeVector<string>;
+if (!empty($words) || $words->capacity() !== 0 || $words->has(0) || $words->remove(0)) {return 1;}
+$words[] = "the first string survives a reallocation";
+$words[] = $words[0];
+$words->reserve(12);
+$space = $words->capacity();
+$words->reserve(2);
+if ($space < 12 || $words->capacity() !== $space || count($words) !== 2) {return 2;}
+$words->append($words->at(0));
+$words[0] = "changed";
+if ($words[1] !== "the first string survives a reallocation" || $words[2] !== $words[1]) {return 3;}
+if (!$words->has(2) || $words->has(-1) || $words->has(3) || $words->remove(-1) || $words->remove(3)) {return 4;}
+$words->replace(2, "last");
+$copy = $words;
+if (!$words->remove(1) || $words[0] !== "changed" || $words[1] !== "last" || $words->capacity() !== $space) {return 5;}
+if (!$words->remove(0) || $words[0] !== "last" || !$words->remove(0) || $words->remove(0)) {return 6;}
+$words->clear();
+if (count($copy) !== 3 || $copy[2] !== "last" || $words->capacity() !== $space) {return 7;}
+
+function fill_value(int &$calls):int {
+    $calls += 1;
+    return $calls;
+}
+$numbers RuntimeVector<int>;
+$calls = 0;
+$numbers->resize(0,fill_value($calls));
+$numbers->resize(5,fill_value($calls));
+$numbers->resize(1,fill_value($calls));
+if ($calls !== 3 || count($numbers) !== 1 || $numbers[0] !== 2) {return 8;}
+$numbers->resize(19,$numbers[0]);
+$space = $numbers->capacity();
+if ($space < 19 || $numbers[18] !== 2) {return 9;}
+$numbers->resize(2,88);
+if ($numbers->size() !== 2 || $numbers->capacity() !== $space || $numbers[1] !== 2) {return 10;}
+
+// Every failure must precede mutation, including signed and oversized counts.
+try {$numbers->reserve(-1); return 11;} catch (Exception $e) {}
+try {$numbers->reserve(4294967296); return 12;} catch (Exception $e) {}
+try {$numbers->resize(-1,fill_value($calls)); return 13;} catch (Exception $e) {}
+try {$numbers->resize(4294967296,fill_value($calls)); return 14;} catch (Exception $e) {}
+try {$bad=$numbers->at(-1); return 15;} catch (Exception $e) {}
+try {$bad=$numbers[2]; return 16;} catch (Exception $e) {}
+try {$numbers->replace(-1,99); return 17;} catch (Exception $e) {}
+try {$numbers[2]=99; return 18;} catch (Exception $e) {}
+if ($calls !== 5 || count($numbers) !== 2 || $numbers->capacity() !== $space || $numbers[0] !== 2 || $numbers[1] !== 2) {return 19;}
+
+struct VectorEntry { public int $id; public string $text; }
+$entry VectorEntry;
+$entry->text = "a record with an independently owned field";
+$records RuntimeVector<VectorEntry>;
+$i = 0;
+while ($i < 9) {
+    $entry->id = $i;
+    $records[] = $entry;
+    $i += 1;
+}
+$entry->text = "changed";
+$old = $records;
+if (!$records->remove(4)) {return 20;}
+$shifted = $records[4];
+$original = $old[4];
+if ($shifted->id !== 5 || $original->id !== 4 || $shifted->text !== "a record with an independently owned field") {return 21;}
+$records->resize(24,$records[0]);
+$received = move($records);
+$tail = $received[23];
+if ($tail->id !== 0 || $tail->text !== $original->text) {return 22;}
+$received->clear();
+if (!empty($received) || count($old) !== 9) {return 23;}
+$old->compact(0);
+$before = $old[8];
+if ($old->capacity() < 9 || $before->id !== 8 || $before->text !== $original->text) {return 24;}
+$old->compact(36);
+if ($old->capacity() < 36 || count($old) !== 9) {return 25;}
+try {$old->compact(-1); return 26;} catch (Exception $e) {}
+if ($old->capacity() < 36 || count($old) !== 9) {return 27;}
+echo "vector passed";

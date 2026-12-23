@@ -12,7 +12,10 @@ trait Lowered_Storage
 		$type = $statement->type_def();
 		$value = $statement->initializer;
 		if ($statement->borrow) return $this->reference($value);
-		if ($type instanceof fixed_array_type) {
+		if ($type instanceof record_type_definition) {
+			$slot = $this->record_slot($type);
+			$this->initialize_record_value($slot, $value, fresh: true);
+		} elseif ($type instanceof fixed_array_type) {
 			$slot = $this->function->place('bytes_' . $type->bytes);
 			$this->fixed_initialize($slot, $type, $value);
 		} elseif ($type === type_vector_int64::instance()) {
@@ -26,8 +29,8 @@ trait Lowered_Storage
 		} elseif (($hash = self::word_hash_storage($type)) !== null) {
 			$slot = $this->function->place($hash->value);
 			$this->initialize_hash($slot, $hash, $value);
-		} elseif (($box = self::box_kind($type)) !== null) {
-			$slot = $this->boxed_input($box, $value, $statement->initialization());
+		} elseif ($type instanceof boxed_type_definition) {
+			$slot = $this->boxed_input($type, $value, $statement->initialization());
 		} else Scalar_Lowering::unsupported($statement);
 		return $slot;
 	}
@@ -37,20 +40,28 @@ trait Lowered_Storage
 	{
 		$binding = $statement->local_def();
 		$type = $binding->type_def();
+		if ($statement->intent === reset_intent::absence && self::record_carrier($type)) {
+			$this->scoped(fn() => $this->reset_optional_record($this->optional_record_binding($binding)));
+			return;
+		}
 		$place = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($statement);
 		if (!$place instanceof scalar_place) Scalar_Lowering::unsupported($statement);
-		if ($statement instanceof ast_unset_statement) {
-			if (Lowered_Declarations::handle($type)) {
-				$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, false);
-			} elseif (lowered_layout::direct_carrier($place->type)) {
-				$this->clear_direct_carrier($place);
-			} elseif ($type instanceof type_nullable_vector_string) {
-				$empty = $this->native_value_slot($place->type);
-				$this->function->define(scalar_opcode::collection_assign, [$place, $empty]);
-			} else Scalar_Lowering::unsupported($statement);
+		if ($statement->intent === reset_intent::release) {
+			$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, false);
+			return;
+		}
+		if ($statement->intent === reset_intent::absence) {
+			if (lowered_layout::direct_carrier($place->type)) $this->clear_direct_carrier($place);
+			elseif (self::owner_optional($type) !== null) {
+				$this->scoped(fn() => $this->function->define(scalar_opcode::error_assign, [$place, $this->native_value_slot($place->type)]));
+			} else $this->scoped(fn() => $this->clear_native_value($place, $type));
 			return;
 		}
 		$this->scoped(function () use ($statement, $type, $place) {
+			if ($type instanceof record_type_definition) {
+				$this->copy_record($place, $this->empty_collection_record($type), move_strings: true, transfer_members: true);
+				return;
+			}
 			if (lowered_hash_storage::tryFrom($place->type) !== null || lowered_weak_hash::tryFrom($place->type) !== null) {
 				$empty = $this->function->place($place->type);
 				$this->function->define(scalar_opcode::hash_init, [$empty]);
@@ -104,7 +115,7 @@ trait Lowered_Storage
 					break;
 				default:
 					if (in_array($place->type, lowered_layout::NARROW_WORDS, true)) $this->function->store($place, 0);
-					elseif ($type instanceof owned_callable_type) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::empty, null, null, false);
+					elseif (self::native_handle($type)) $this->clear_native_value($place, $type);
 					else Scalar_Lowering::unsupported($statement);
 			}
 		});

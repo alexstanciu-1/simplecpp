@@ -13,10 +13,54 @@ parsing, JSON formatting and exit codes. The explicit-file `program` command use
 the same compilation/publication worker; it always compiles its input inventory.
 The panel's stage-specific frontend path remains unchanged.
 
-The command emits C++ and a link manifest, not an executable. **Only the selected
-application's sources are compiled.** Dependency modules of either type contribute
-metadata and manually built artifacts. Runtime/module version checks, artifact
-validation, and Simple C++ declaration export/import are [deferred debt](../../specs/planning/dependency_artifacts_debt.md).
+The project command emits a bundle and a link manifest. Use `build` for executable
+or static library production and for recursively building authored source dependencies.
+
+## Authored libraries
+
+A library has its own manifest and no entry. For example, put the following in
+`math/module.json` and the declaration in `math/ops.phs`.
+
+```json
+{"name":"math","kind":"library","sources":["ops.phs"]}
+```
+
+```php
+namespace Math;
+function increment(int $value): int { return $value + 1; }
+export function plusone(int $value): int { return increment($value); }
+```
+
+From an application, request `"dependencies":{"math":{"path":"../math"}}`.
+Then `use function Math\plusone;` and `return plusone(41);` resolve in the ordinary
+frontend. The helper is private. Direct source dependencies build into the
+generated directory's dependencies cache. The application sees only the
+generated interface. To distribute the package separately, run
+
+```sh
+php compiler/main.php build math build/clang/native-layout/facts.json \
+  out/math-work out/math-package toolchain.json --ir-llvm
+```
+
+Use the ordinary build toolchain configuration and absolute include paths.
+Select `--ir-cpp` for C++ output. Use a separate work and package directory
+per product. The package contains module.json selecting an immutable generation
+with interface.json and content-addressed static archives. Copy the manifest
+and its selected directory together. Point the consumer dependency path at the
+installed package. Earlier generations can be omitted from distribution.
+
+The [authored library contract](../../specs/authored_libraries.md) specifies
+the initial host ABI. The compiler checks digests for consistency. Only link
+packages from trusted sources. The archive is native code. The required build
+tools include Ninja and ar. The [grouped library test](../tests/compiler_capabilities/libraries/run.sh)
+also requires the scpp_abi_core, scpp_runtime and scpp_llvm_support targets.
+
+Generic free functions use the same package and build commands. For example,
+`export function identity<T>(T $x): T { return $x; }` publishes one shared
+implementation. An installed consumer can call `identity<int>(42)`. The compiler
+generates the public declaration and descriptor requirements in interface.json.
+Ship the whole selected generation. The [generic archive tests](../tests/compiler_capabilities/libraries/generics.sh)
+exercise independent consumers and require the JSON module and sanitizer support.
 
 ## Manifest
 
@@ -36,6 +80,7 @@ root-level `main.cpp`, `main.phs`, `main.js` or `main.py`, and include the runti
 | Optional field | Meaning/default |
 | --- | --- |
 | `name` | Folder name when omitted; unique within the selected graph. |
+| `kind` | Omit for existing application and artifact manifests. Use `library` for authored sources. The compiler writes `archive` and `publication` for installed packages. |
 | `type` | `default` or native `c++`; defaults to `default`. The executable app must be `default`. |
 | `cpp_namespace` | Selected app’s native namespace. Omit for `App`, use a qualified path such as `acme::ledger`, or JSON `null` for global emission. |
 | `async_task_methods` | Selected app’s C++ task method placement. Omit or use `"inline"` for header definitions. Use `"grouped"` to compile the demanded out-of-class methods in one application unit. An app with no task demand emits no methods unit. |
@@ -51,7 +96,7 @@ module names. Paths are relative to the declaring manifest, or absolute. Only th
 compiler-known `runtime` can omit its path. `config` and other unknown fields reject.
 Names use letters, digits, `_`, `-`, `.` and start with a letter or underscore.
 
-Dependency manifests' `sources` and `entry` are not consumed in an application
+For legacy dependencies without `kind`, `sources` and `entry` are not consumed in an application
 build. These modules have no loaded source units/ASTs. Their source or header files
 need not be present. Missing or invalid manually declared artifacts do not prevent
 bundle generation; the caller's linker may subsequently reject them.
@@ -74,6 +119,33 @@ The bundled runtime manifests point at the existing `build/clang` static archive
 Build the desired runtime modules manually with the existing CMake options. The
 application compiler does not run CMake or the API generator. Do not additionally
 link the same runtime implementation from source when using the declared archive.
+
+## Optional modules in the installed collections SDK
+
+An SDK can qualify a subset of a native module. The publisher builds the
+reviewed operations against its own string headers and pins the module manifest,
+archive, generated leaf headers and physical signatures in the same generation.
+The ordinary manifest selection below activates the module and its archive.
+Aliases must resolve to the same native symbol, header, argument passing modes
+and result. A subset grants no other functions, constants or resource types.
+
+With filesystem enabled, the collections SDK currently includes path predicates,
+lexical basename and dirname, mkdir, rmdir, touch, copy, rename, remove and PHP
+unlink. Enabling process also publishes both RSS queries, including their
+omitted and explicit boolean argument forms. The optional numeric module pins
+the generated integer declarations by name, value bits and signedness. The
+stable unsigned hash is an independently qualified function. Activating numeric
+leaves existing uint64 transport and operator restrictions intact. When enabled,
+datetime activates numeric transitively through its own pinned manifest. The
+SDK qualifies clocks, sleep, UTC and local formatting, PHP date and microtime.
+UTC and local parsing use the same checked integer result carrier. PHP
+strtotime returns the configured false-sentinel carrier. Its C timelib sources
+use the same archive graph, with C language and preprocessor flags limited
+to C compilation edges.
+
+Run the cross-backend package test with
+`python3 compiler/tests/compiler_capabilities/standard_collections/modules.py OUT --sanitize`.
+The bundled runtime and existing SDK generations keep their own declarations.
 
 ## Filesystem module
 

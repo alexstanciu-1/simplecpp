@@ -14,6 +14,12 @@ sys.path.insert(0, str(ROOT / 'tools/compiler_panel'))
 from native_build import write_build
 
 
+def string_numeric_headers():
+    # Optional string casts publish scalar aliases, never numeric operations.
+    header = ROOT / 'runtime/generated/public/scpp/string/type.hpp'
+    return {'scpp/numeric/scalars.hpp'} if '"scpp/numeric/scalars.hpp"' in header.read_text() else set()
+
+
 def invoke(process):
     process.stdin.write('"run"\n')
     process.stdin.flush()
@@ -245,7 +251,7 @@ def prove(work, quick=False):
                 assert f'using namespace ::scpp::{flavor};' not in text, (label, text)
                 if label in ('default', f'recovery-first-{flavor}', f'recovery-offset-first-{flavor}'):
                     assert not adapter
-                    expected = {'scpp/core/scalars.hpp', 'scpp/string/type.hpp'}
+                    expected = {'scpp/core/scalars.hpp', 'scpp/string/type.hpp'} | string_numeric_headers()
                     if label == 'default':
                         assert direct
                         expected.add('scpp/str/starts_with.hpp')

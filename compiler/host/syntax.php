@@ -105,6 +105,7 @@ final class Syntax_Inspection
 		return self::expression_row($expression)->fields;
 	}
 
+	/** Describe the syntax and operands of an expression for inspection. */
 	private static function expression_row(ast_expression $expression): inspection_writer
 	{
 		if ($expression instanceof ast_await_expression) return new inspection_writer(['kind' => 'await', 'operand' => self::expression($expression->operand), 'span' => self::span($expression)->fields]);
@@ -300,6 +301,7 @@ final class Syntax_Inspection
 		return self::statement_row($statement)->fields;
 	}
 
+	/** Describe one statement and its nested syntax for inspection. */
 	private static function statement_row(ast_statement $statement): inspection_writer
 	{
 		if ($statement instanceof ast_loop_transfer) {

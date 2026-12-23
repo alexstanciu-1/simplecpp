@@ -36,7 +36,8 @@ final class file_stat
 final class Incremental_Frontend
 {
 	/** A null previous generation is the normal first/full frontend build: every source is added. */
-	public function collect(compilation_session $candidate, ?compilation_session $previous = null): compilation_session
+	public function collect(compilation_session $candidate, ?compilation_session $previous = null,
+		?int $previous_read /** int64 */ = null): compilation_session
 	{
 		if (($candidate === $previous) || ($candidate->scope !== null) || ($candidate->previous !== null)) {
 			throw new \LogicException('Incremental frontend requires a fresh candidate session');
@@ -79,14 +80,16 @@ final class Incremental_Frontend
 				$prior = $old[$path] ?? null;
 				unset($old[$path]);
 				$unit->status = $prior === null ? change_status::added : change_status::changed;
-				if (($prior !== null) && ($prior->ast !== null) && ($prior->mtime === $unit->mtime)
+				if (($prior !== null) && ($prior->ast !== null) && $prior->ast->type_availability->same_as($candidate->availability_for($unit)) && ($prior->mtime === $unit->mtime)
 					&& ($prior->size === $unit->size) && ($prior->flavor === $unit->flavor)
-					&& ($prior->module->name === $unit->module->name) && ($prior->module->type === $unit->module->type)) {
+					&& ($prior->module->name === $unit->module->name) && ($prior->module->type === $unit->module->type)
+					&& ($previous_read === null || !Project_Changes::needs_confirmation($unit->mtime, $previous_read)
+						|| @file_get_contents($path) === $prior->ast->source()->content)) {
 					$unit->status = change_status::none;
 					$unit->ast = $prior->ast;
 				}
 				else {
-					$unit->ast = $frontend->collect(Program_Loader::load($unit), availability: $candidate->type_availability);
+					$unit->ast = $frontend->collect(Program_Loader::load($unit), availability: $candidate->availability_for($unit));
 					$changed[$candidate->source_key($unit)] = $unit->ast;
 					if ($prior?->ast !== null) {
 						$retired[] = $prior->ast;
@@ -134,6 +137,10 @@ final class Incremental_Frontend
 			}
 			if ($previous !== null) {
 				$candidate->dependency_watches = $previous->dependency_watches;
+			}
+			if ($candidate->type_availability->records) {
+				$candidate->library_headers = $previous?->library_headers ?? Library_Record::collect($candidate);
+				if (!$previous) $changed += $candidate->library_headers;
 			}
 			$candidate->scope = Symbol_Publication::changes($changed, $retired, $previous?->scope ?? new scope(), $candidate->dependency_watches);
 			Source_Frontend::prepare_core_interfaces($candidate->scope, $changed);

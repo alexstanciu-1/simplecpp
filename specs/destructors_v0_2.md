@@ -43,6 +43,12 @@ declaration order after the body. Constructor failure does not invoke the destru
 body for the incompletely constructed object; already constructed members clean up
 under normal C++ ownership rules.
 
+Retiring a present carrier payload follows the same order as scope exit,
+including nested members. Run the payload destructor once, then release
+members in reverse declaration order before publishing a replacement.
+A transferred source must not retain an extra strong or weak hold. Reusing
+its backing storage must not repeat cleanup of the transferred value.
+
 Assignment to an existing inline object remains memberwise assignment, not an
 implicit destructor/reconstruction of that whole object. Replacing an owning handle
 can release its old object. Static-storage shutdown ordering across unrelated units
@@ -95,3 +101,14 @@ copying, and source preparation continues to reject noncopyable copies. Moved-fr
 inline objects remain live until their own storage ends; their destructors must
 tolerate the normal moved-from state. No user-authored copy/move special members or
 new source transfer forms are introduced.
+
+## Managed fields in composed storage
+
+Construct managed subobjects before reading or assigning them, including in
+inline class values. A throwing initializer unwinds only completed members,
+once each in reverse construction order. Preserve this guarantee for nested
+storage and failed record copies. A live assignment preserves the record's
+lifetime. Stage potentially throwing acquisition before committing a field
+replacement through its nonthrowing transfer when available. Run cleanup
+on the thread permitted by the contained values, including indirect final
+release. These rules also apply to [published value fields](metaprogramming_contract.md#composed-field-storage).

@@ -1,3 +1,10 @@
+if (cli_argc() === 10) {
+    $observed = 0;
+    $retained file_stamp = fs_file_stamp("receipt.csv");
+    try { $retained = (file_stamp)fs_file_stamp(observe_path($observed, "missing.csv")); }
+    finally { echo $observed, ":", $retained->size; }
+    return 88;
+}
 if (cli_argc() === 9) { return reject_absent_predicate(); }
 if (cli_argc() >= 7) { return reject_builder_reserve(cli_argc() === 7); }
 if (cli_argc() === 6) {
@@ -67,15 +74,21 @@ if ($ok) {
     if ($ok) { return 23; }
     echo "|", $data;
 } else { return 24; }
-if (isset(fs_file_stamp("missing.csv")) || isset(fs_file_stamp("receipt.csv\0suffix"))) { return 62; }
+if (is_success(fs_file_stamp("missing.csv")) || is_success(fs_file_stamp("receipt.csv\0suffix"))) { return 62; }
 $stamp_written int = fs_put("stamp-target", "");
 if ($stamp_written !== 0) { return 63; }
 $old_stamp file_stamp = fs_file_stamp("stamp-target");
-if ($old_stamp->size !== 0 || !isset(fs_read_snapshot("stamp-target", $old_stamp->mtime, $old_stamp->size))) { return 64; }
-$stamp_written = fs_put("stamp-replacement", "new");
+if ($old_stamp->size !== 0 || !is_success(fs_read_snapshot("stamp-target", $old_stamp->mtime, $old_stamp->size))) { return 64; }
+$stamp_written = (int)fs_put("stamp-replacement", "new");
 if ($stamp_written !== 3 || !fs_rename("stamp-replacement", "stamp-target")) { return 65; }
-if (isset(fs_read_snapshot("stamp-target", $old_stamp->mtime, $old_stamp->size))) { return 66; }
+if (is_success(fs_read_snapshot("stamp-target", $old_stamp->mtime, $old_stamp->size))) { return 66; }
 $new_stamp file_stamp = fs_file_stamp("stamp-target");
+$observations = 0;
+$held = fs_file_stamp("stamp-target");
+$old_stamp = (file_stamp)$held;
+if ($old_stamp->size !== 3) { return 87; }
+$old_stamp = (file_stamp)($observations === 0 ? fs_file_stamp(observe_path($observations, "stamp-target")) : fs_file_stamp("missing.csv"));
+if ($observations !== 1 || $old_stamp->size !== 3) { return 90; }
 if (fs_read_snapshot("stamp-target", $new_stamp->mtime, $new_stamp->size) !== "new" || !fs_remove("stamp-target")) { return 67; }
 take($data, $error, $ok) = fs_get("large.bin");
 if (!$ok) { return 25; }
@@ -160,6 +173,11 @@ if (cli_argc() > 1) {
     }
 }
 return 0;
+
+function observe_path(int &$count, string $path): string {
+    $count++;
+    return $path;
+}
 
 function check_cli_bindings(): int {
     $args vector<string> = cli_arguments();

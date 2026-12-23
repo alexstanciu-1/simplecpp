@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** An exclusive LLVM publication reservation. Readers share the existing project bundle lock. */
+final class Llvm_Bundle
+{
+	/** CONSTANTS */
+	private const FORMAT = 'scpp-llvm-text-v1';
+
+
+	/** PROPERTIES */
+	private cpp_bundle_reservation $reservation;
+	private string $directory;
+	private bool $independent;
+	public private(set) string $manifest;
+	public private(set) string $identity;
+	/** @var array<string,mixed> */
+	private array $old = [];
+
+	/** CONSTRUCTOR */
+	/** Pin the output inventory and validate ownership before replacing any artifact. */
+	public function __construct(string $directory, bool $writing = true, bool $independent = false)
+	{
+		$this->independent = $independent;
+		if ($writing && !is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) {
+			throw new \RuntimeException('Cannot create LLVM bundle directory');
+		}
+		$this->reservation = cpp_bundle_reservation::acquire($directory, $writing);
+		$this->directory = $directory;
+		$this->manifest = $directory . '/llvm-manifest.json';
+		if (is_link($this->manifest) || (file_exists($this->manifest) && !is_file($this->manifest))) throw new \RuntimeException('Invalid LLVM manifest path');
+		if (!file_exists($this->manifest)) {
+			if (!$writing) throw new \RuntimeException('Missing LLVM manifest');
+			return;
+		}
+		$old = json_decode(file_get_contents($this->manifest), true, 512, \JSON_THROW_ON_ERROR);
+		if (($old['format'] ?? null) !== self::FORMAT || !is_array($old['sources'] ?? null) || !is_array($old['artifacts'] ?? null)) {
+			throw new \RuntimeException('Invalid LLVM manifest');
+		}
+		if (isset($old['source_root']) && (!is_string($old['source_root']) || !str_starts_with($old['source_root'], '/')
+			|| str_contains($old['source_root'], "\0"))) throw new \RuntimeException('Invalid LLVM source root');
+		$seal = $old['inventory_digest'] ?? null;
+		unset($old['inventory_digest']);
+		if ($seal !== self::digest($old)) throw new \RuntimeException('Damaged LLVM manifest');
+		$expected = [];
+		foreach ($old['sources'] as $source => $name) {
+			if ($name !== self::unit($source)) throw new \RuntimeException('Invalid LLVM source mapping');
+			$expected[] = $name;
+		}
+		if (isset($old['bindings'])) $expected[] = 'runtime_bindings.cpp';
+		if (array_keys($old['artifacts']) !== $expected) throw new \RuntimeException('Invalid LLVM artifact inventory');
+		$this->old = $old;
+		$this->identity = $seal;
+	}
+
+	/** METHODS */
+	/** A native build holds this reader until the last object and link inputs have been consumed.
+	 * @return array<string,mixed>
+	 */
+	public function inputs(): array
+	{
+		if (($this->old['entry_digits'] ?? null) !== 31 || !$this->valid_artifacts()) throw new \RuntimeException('LLVM artifacts changed, republish the project');
+		return $this->old;
+	}
+
+	/** Revalidate the actual files as well as the project snapshot before skipping preparation. */
+	public function reuse(string $key): ?project_build_report
+	{
+		if (($this->old['inputs'] ?? null) !== $key || !$this->valid_artifacts()) return null;
+		return new project_build_report($this->manifest, count($this->old['sources']), count($this->old['artifacts']), false, llvm_identity: $this->identity);
+	}
+
+	/** Validate active text and the SDK inventory under either reservation. */
+	private function valid_artifacts(): bool
+	{
+		if (!is_array($this->old['helper_calls'] ?? null)) return false;
+		if ($this->independent) {
+			self::require_ir($this->old);
+		}
+		elseif (($this->old['support_sources'] ?? []) !== self::support()) {
+			return false;
+		}
+		foreach ($this->old['artifacts'] as $name => $digest) {
+			$file = $this->directory . '/' . $name;
+			if (is_link($file) || !is_file($file) || hash_file('sha256', $file) !== $digest) return false;
+		}
+		return true;
+	}
+
+	/** Publish one complete generation. The support list is an archive inventory, separate from application inputs. */
+	public function publish(prepared_program $program, llvm_program_output $output, ?string $key = null): void
+	{
+		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program, preserve_ordered_duplicates: true);
+		$files = $sources = $adapters = $calls = [];
+		foreach ($output->sources as $path => $unit) {
+			$name = self::unit($path);
+			$sources[$path] = $name;
+			$files[$name] = $unit->text;
+			if ($unit->helper_calls) $calls[$name] = $unit->helper_calls;
+			$adapters[$path] = array_keys($unit->parts);
+		}
+		$bindings = null;
+		if ($output->bindings !== null) {
+			$bindings = 'runtime_bindings.cpp';
+			$files[$bindings] = $output->bindings;
+		}
+		$support = $this->independent ? [] : self::support();
+		$owned = $this->old['artifacts'] ?? [];
+		$staged = $artifacts = $withdrawn = [];
+		try {
+			foreach ($files + $owned as $name => $_) {
+				$path = $this->directory . '/' . $name;
+				if (is_link($path) || (file_exists($path) && (!is_file($path) || !isset($owned[$name])))) {
+					throw new \RuntimeException('LLVM output collision: ' . $path);
+				}
+				if (!isset($files[$name])) {
+					$withdrawn[] = $path;
+					continue;
+				}
+				$artifacts[$name] = hash('sha256', $files[$name]);
+				$temp = Cpp_Publication::stage($path, $files[$name]);
+				if ($temp !== null) $staged[$path] = $temp;
+			}
+			$data = ['format' => self::FORMAT, 'entry' => $output->entry_path, 'entry_digits' => 31, 'inputs' => $key,
+				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters, 'helper_calls' => $calls,
+				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
+			if ($this->independent) {
+				self::require_ir($data);
+			}
+			$relocate = $output->source_path || array_any($adapters,
+				static fn(array $symbols): bool => in_array('scpp_source_path', $symbols, true));
+			if ($program->session && $relocate) {
+				$data['source_root'] = $program->session->entry->root;
+			}
+			if (!$staged && $data === $this->old) return;
+			$data['inventory_digest'] = $this->identity = self::digest($data);
+			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";
+			Cpp_Publication::commit($this->manifest, $text, $staged, $withdrawn);
+		}
+		finally {
+			foreach ($staged as $temporary) if (is_file($temporary)) @unlink($temporary);
+		}
+	}
+
+	/** STATIC METHODS */
+	/**
+	 * Check the active inventory on both publication and reuse, before planning any native command.
+	 * @param array<string,mixed> $data
+	 */
+	private static function require_ir(array $data /** array<string,mixed> */): void
+	{
+		if (!array_key_exists('bindings', $data) || ($data['bindings'] !== null)
+			|| (($data['support_sources'] ?? null) !== []) || (($data['native_sources'] ?? null) !== [])
+			|| !is_array($data['adapters'] ?? null) || !is_array($data['link_inputs'] ?? null)
+			|| !array_is_list($data['link_inputs']) || (array_keys($data['adapters']) !== array_keys($data['sources']))
+			|| array_any($data['adapters'], static fn(mixed $parts): bool => $parts !== [])) {
+			throw new \RuntimeException('Independent LLVM cannot use native sources or C++ adapters');
+		}
+		foreach ($data['link_inputs'] as $path) {
+			if (!str_starts_with($path, '/') || !preg_match('/\.(a|so)$/D', $path)) {
+				throw new \RuntimeException('Expected prebuilt LLVM link input');
+			}
+		}
+	}
+
+	/** Read the SDK target's source list. @return string[] */
+	private static function support(): array /** list<string> */
+	{
+		$support = [];
+		foreach (file(__DIR__ . '/native/sources.txt', \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES) as $name) {
+			$path = __DIR__ . '/native/' . $name;
+			if (!is_file($path)) throw new \RuntimeException('Missing LLVM support source: ' . $path);
+			$support[] = $path;
+		}
+		return $support;
+	}
+
+	/** @param array<string,mixed> $data */
+	private static function digest(array $data): string
+	{
+		return hash('sha256', json_encode($data, \JSON_THROW_ON_ERROR));
+	}
+
+	private static function unit(string $source): string
+	{
+		return 'llvm-' . hash('sha256', $source) . '.ll';
+	}
+}

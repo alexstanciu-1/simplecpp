@@ -22,16 +22,6 @@ final class called_method_instance implements named_callable_target
 	}
 
 	/** METHODS */
-	/** Retired syntax may still be held by a reader. Detach it before publishing the replacement. */
-	public static function replace_implementation(called_method_instance $pair, ?ast_function_declaration $method): void
-	{
-		$old = $pair->implementation;
-		if ($old === $method) return;
-		if ($old !== null) { $old->bind_instance(null); }
-		$pair->implementation = $method;
-		if ($method !== null) { $method->bind_instance($pair); }
-	}
-
 	public function direct_signature(): ?callable_signature
 	{
 		return $this->method->declaration();
@@ -45,6 +35,21 @@ final class called_method_instance implements named_callable_target
 	public function cycle_callee(): ?reference_call_node
 	{
 		return $this->implementation?->optional_body();
+	}
+
+	/** STATIC METHODS */
+	/** Retired syntax may still be held by a reader. Detach it before publishing the replacement. */
+	public static function replace_implementation(called_method_instance $pair, ?ast_function_declaration $method): void
+	{
+		$old = $pair->implementation;
+		if ($old === $method) return;
+		if ($old !== null) {
+			$old->bind_instance(null);
+		}
+		$pair->implementation = $method;
+		if ($method !== null) {
+			$method->bind_instance($pair);
+		}
 	}
 }
 

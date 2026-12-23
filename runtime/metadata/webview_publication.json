@@ -1,5 +1,5 @@
 {
-  "types": {"webview": {"carriers": ["result", "nullable"]}},
+  "types": {"webview": {"copy": "retain", "affinity": "ui", "carriers": ["result", "nullable"]}},
   "operations": [
     {"native": "webview_create", "general": ["webview_create"], "parameters": ["ui_window"], "result": "result_webview"},
     {"native": "webview_load_url", "general": ["webview_load_url"], "parameters": ["webview", "string"], "result": "result_bool_t"},

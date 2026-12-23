@@ -91,17 +91,10 @@ final readonly class lowered_destructor
 enum builtin_drop: string
 {
 	case result_or_bool_string = 'result_or_bool_string';
-	case nullable_hash_bool_t_string = 'nullable_hash_bool_t_string';
-	case nullable_hash_uint16_string = 'nullable_hash_uint16_string';
-	case nullable_hash_int64_string = 'nullable_hash_int64_string';
-	case nullable_hash_string_string = 'nullable_hash_string_string';
-	case nullable_vector_string = 'nullable_vector_string';
-	case nullable_vector_int64 = 'nullable_vector_int64';
 	case result_or_false_string = 'result_or_false_string';
 	case job_batch = 'job_batch';
 	case vector_string = 'vector_string';
 	case result_dynamic = 'result_dynamic';
-	case regex_nullable_offset_capture = 'regex_nullable_offset_capture';
 	case vector_vector_nullable_string = 'vector_vector_nullable_string';
 	case vector_hash_nullable_string_string = 'vector_hash_nullable_string_string';
 	case vector_vector_regex_offset_capture = 'vector_vector_regex_offset_capture';
@@ -117,7 +110,6 @@ enum builtin_drop: string
 	case hash_regex_nullable_offset_capture_string = 'hash_regex_nullable_offset_capture_string';
 	case hash_regex_offset_capture_string = 'hash_regex_offset_capture_string';
 	case hash_mysqli_stmt_string = 'hash_mysqli_stmt_string';
-	case regex_offset_capture = 'regex_offset_capture';
 	case vector_regex_offset_capture = 'vector_regex_offset_capture';
 	case result_or_false_vector_regex_offset_capture = 'result_or_false_vector_regex_offset_capture';
 	case result_or_false_mixed = 'result_or_false_mixed';
@@ -133,66 +125,35 @@ enum builtin_drop: string
 	case result_or_false_hash_string_int64 = 'result_or_false_hash_string_int64';
 	case result_or_false_hash_string_string = 'result_or_false_hash_string_string';
 	case result_vector_string = 'result_vector_string';
-	case json_parse_error = 'json_parse_error';
-	case function_fragment = 'function_fragment';
-	case fragment_session = 'fragment_session';
-	case process_channel = 'process_channel';
 	case nullable_process_channel = 'nullable_process_channel';
-	case process_handle = 'process_handle';
-	case process_output = 'process_output';
 	case result_process_handle = 'result_process_handle';
 	case result_process_output = 'result_process_output';
-	case fcgi_listener = 'fcgi_listener';
-	case fcgi_request = 'fcgi_request';
-	case mysqli_transaction_state = 'mysqli_transaction_state';
-	case mysqli_result = 'mysqli_result';
 	case result_or_bool_mysqli_result = 'result_or_bool_mysqli_result';
 	case result_or_false_mysqli_result = 'result_or_false_mysqli_result';
-	case mysqli_stmt = 'mysqli_stmt';
 	case result_or_false_mysqli_stmt = 'result_or_false_mysqli_stmt';
-	case mysqli_cursor = 'mysqli_cursor';
 	case result_or_false_mysqli_cursor = 'result_or_false_mysqli_cursor';
 	case vector_bool_t = 'vector_bool_t';
 	case vector_float64 = 'vector_float64';
-	case mysqli_batch = 'mysqli_batch';
-	case mysqli_layout = 'mysqli_layout';
-	case mysqli = 'mysqli';
 	case result_mysqli = 'result_mysqli';
-	case ui_app = 'ui_app';
-	case ui_window = 'ui_window';
-	case ui_event = 'ui_event';
-	case webview = 'webview';
 	case result_ui_app = 'result_ui_app';
 	case result_ui_window = 'result_ui_window';
 	case result_webview = 'result_webview';
 	case nullable_ui_window = 'nullable_ui_window';
 	case nullable_ui_event = 'nullable_ui_event';
 	case nullable_webview = 'nullable_webview';
-	case fcgi_exchange = 'fcgi_exchange';
 	case nullable_fcgi_exchange = 'nullable_fcgi_exchange';
-	case curl_handle = 'curl_handle';
-	case curl_response = 'curl_response';
 	case result_curl_handle = 'result_curl_handle';
 	case result_or_false_curl_handle = 'result_or_false_curl_handle';
 	case result_curl_response = 'result_curl_response';
-	case file_stream = 'file_stream';
 	case result_or_false_file_stream = 'result_or_false_file_stream';
 	case text_builder = 'text_builder';
 	case string_parts_builder = 'string_parts_builder';
-	case unix_listener = 'unix_listener';
-	case unix_connection = 'unix_connection';
-	case file_pin_handle = 'file_pin_handle';
-	case file_stamp = 'file_stamp';
 	case result_file_stamp = 'result_file_stamp';
 	case result_file_pin_handle = 'result_file_pin_handle';
-	case file_lock_handle = 'file_lock_handle';
 	case result_file_lock_handle = 'result_file_lock_handle';
-	case json_document = 'json_document';
-	case json_node = 'json_node';
 	case result_json_document = 'result_json_document';
 	case result_json_node = 'result_json_node';
 	case nullable_json_parse_error = 'nullable_json_parse_error';
-	case json_pull_reader = 'json_pull_reader';
 	case result_bool_t = 'result_bool_t';
 	case result_float64 = 'result_float64';
 	case result_or_false_float64 = 'result_or_false_float64';
@@ -257,6 +218,11 @@ enum builtin_drop: string
 	case file_attempt = 'file_retry';
 	case construction = 'construction';
 	case unique = 'unique';
+
+	public function is_owner(): bool
+	{
+		return $this === self::shared || $this === self::weak || $this === self::unique;
+	}
 }
 
 /** Clear a live member while leaving empty backing storage for its storage guard. */
@@ -266,6 +232,22 @@ enum inline_member_reset: string
 	case vector = 'vector';
 	case shared = 'shared';
 	case weak = 'weak';
+	case slot = 'slot';
+	case buffer = 'buffer';
+
+	public static function for_storage(string $kind, string|compact_buffer|null $element): ?self
+	{
+		if ($element instanceof compact_buffer) return self::buffer;
+		return field_lifetime::guarded($kind) ? self::slot : self::tryFrom($kind);
+	}
+}
+
+/** Private descriptor argument providing the nonthrowing drop for an acquired place. */
+final class lowered_descriptor_drop
+{
+	public function __construct(public private(set) string $descriptor, public private(set) ?string $private_range = null)
+	{
+	}
 }
 
 /** Activate a destructor after default construction at this position in the lexical body. */
@@ -273,15 +255,19 @@ final class lowered_cleanup_local
 {
 	/** PROPERTIES */
 	public private(set) string $name;
-	public private(set) lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset $destructor;
+	public private(set) lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset|lowered_descriptor_drop $destructor;
 	public private(set) scalar_place $receiver;
 	public private(set) bool $finish_members;
 	public private(set) ?scalar_place $present;
+	public private(set) bool $clear_presence;
 
 	/** CONSTRUCTOR */
-	public function __construct(lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset $destructor,
-		scalar_place $receiver, bool $finish_members = false, ?scalar_place $present = null)
+	/** Only the final guarded action retires the shared presence flag. */
+	public function __construct(lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset|lowered_descriptor_drop $destructor,
+		scalar_place $receiver, bool $finish_members = false, ?scalar_place $present = null, bool $clear_presence = true,
+		public private(set) bool $activate_result = false)
 	{
+		$this->clear_presence = $clear_presence;
 		$this->name = $receiver->name;
 		$this->destructor = $destructor;
 		$this->receiver = $receiver;
@@ -306,8 +292,8 @@ final class lowered_cleanup_local
 	}
 }
 
-/** End an optional payload's authored lifetime and clear its presence flag. */
-final class lowered_optional_record_reset implements lowered_operation
+/** Run a prepared cleanup now when a live record changes state. */
+final class lowered_record_reset implements lowered_operation
 {
 	public private(set) lowered_cleanup_local $cleanup;
 
@@ -415,7 +401,7 @@ final class lowered_cleanup_edge
 	/** STATIC METHODS */
 	private static function transfers(lowered_cleanup_local $local, scalar_place $target): bool
 	{
-		return ($local->destructor instanceof lowered_destructor || $local->destructor instanceof inline_member_reset)
+		return ($local->destructor instanceof lowered_destructor || $local->destructor instanceof inline_member_reset || $local->destructor instanceof lowered_descriptor_drop)
 			&& ($local->receiver === $target || $local->receiver->aggregate === $target);
 	}
 
@@ -439,6 +425,18 @@ final class Cleanup_Planner
 	private function destination(int $depth): ?lowered_live_guard
 	{
 		return $depth >= count($this->regions) ? $this->live : $this->regions[$depth];
+	}
+
+	/** A scalar body can acquire a temporary during its final expression even without an owning block.
+	 * Publish an explicit return only when an outermost guard still needs that exit. */
+	public function finish(scalar_function $function): void
+	{
+		$function->instructions = $this->body($function->instructions);
+		if ($this->live === null || $function->return_kind === scalar_return::unreachable) return;
+		$exit = new lowered_exit($function->return_kind, $function->return_value ?? 0);
+		$function->instructions[] = $this->body([$exit])[0];
+		$function->return_kind = scalar_return::unreachable;
+		unset($function->return_value);
 	}
 
 	/** @param object[] $steps @return object[] Attach obligations at the execution point where the edge originates. */
@@ -476,7 +474,8 @@ final class Cleanup_Planner
 				$other_stop = $this->destination($step->no->depth);
 			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
 				$unwind = $step->may_throw() ? (end($this->handlers) ?: null) : null;
-				$stop = $this->destination($step instanceof lowered_exit ? 0 : ($unwind?->depth ?? 0));
+				// Depth zero is still inside the function. Only a local handler retains its prefix.
+				$stop = $step instanceof lowered_exit || $unwind === null ? null : $this->destination($unwind->depth);
 				if ($step instanceof lowered_exit && $unwind !== null) $other_stop = $this->destination($unwind->depth);
 				// A nonthrowing transfer needs no edge if every remaining guard belongs to its receiver.
 				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {

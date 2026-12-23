@@ -1,0 +1,97 @@
+// The value passed to a predicate is a private copy. Kept entries retain their original keys and values.
+function filter_rows(): void {
+    $rows hash<vector<string>,string> = ["left"=>explode(",", "z,b"), "right"=>explode(",", "a,b")];
+    $selected = keyed_filter($rows, function(vector<string> $v) use (&$rows): bool {
+        $rows["right"] = explode(",", "changed,b,c");
+        $v[0] = "private";
+        return count($v) > 1;
+    });
+    foreach ($selected as $key => $row) { echo $key, $row[0]; }
+    $grown = collection_filter($rows, function(vector<string> $v) use (&$rows): bool {
+        $rows["extra"] = $v;
+        return true;
+    });
+    echo count($grown), count($rows);
+}
+
+function map_rows(): void {
+    $rows hash<vector<string>,string> = ["long key over 22 char here"=>explode(",", "z,b"), "right"=>explode(",", "a,b")];
+    $lengths = keyed_map($rows, function(vector<string> $v) use (&$rows): int {
+        $rows->clear();
+        return count($v);
+    });
+    echo count($lengths), $lengths["long key over 22 char here"], count($rows);
+    $rows = ["left"=>explode(",", "z,b"), "right"=>explode(",", "a,b")];
+    $texts = array_map(function(vector<string> $v) use (&$rows): string {
+        $rows["right"] = explode(",", "changed,b,c");
+        return $v[0];
+    }, $rows);
+    echo $texts["left"], $texts["right"];
+}
+
+function fail_mapping(): void {
+    $rows hash<vector<string>,string> = ["first"=>explode(",", "very long heap backed string here,b"), "next"=>explode(",", "a,b")];
+    $out hash<string,string> = ["old"=>"retained value"];
+    $visits = 0;
+    try {
+        $out = array_map(function(vector<string> $v) use (&$rows, &$visits): string {
+            ++$visits;
+            if ($visits === 2) { $rows->clear(); throw new Exception("stop"); }
+            return $v[0];
+        }, $rows);
+    } catch (Exception $e) { echo $e->get_message(), $visits, count($rows), $out["old"]; }
+}
+
+function sequences(): void {
+    $entry hash<string,string> = ["name"=>"first"];
+    $rows vector<hash<string,string>> = [$entry, $entry];
+    $names = array_map(function(hash<string,string> $v) use (&$rows): string {
+        $rows->clear();
+        return $v["name"];
+    }, $rows);
+    echo count($names), $names[0], count($rows);
+    $rows = [$entry, $entry];
+    $kept = sequence_filter($rows, function(hash<string,string> $v) use (&$rows): bool {
+        $rows->clear();
+        $v["name"] = "private";
+        return true;
+    });
+    echo count($kept), $kept[0]["name"], count($rows);
+    $groups = vector_filled(3, explode(",", "z,b"));
+    $selected = sequence_filter($groups, function(vector<string> $v) use (&$groups): bool {
+        $groups->clear();
+        $v[0] = "other";
+        return true;
+    });
+    echo count($selected), $selected[0][0], count($groups);
+}
+
+function integer_rows(): void {
+    $values vector<int> = [2];
+    $rows vector<vector<int>> = [$values, $values];
+    $filtered = sequence_filter($rows, function(vector<int> $v) use (&$rows): bool {
+        $rows->clear();
+        $v[0] = 7;
+        return true;
+    });
+    echo count($filtered), $filtered[0][0], count($rows);
+    $entry hash<int,string> = ["a"=>2];
+    $tables vector<hash<int,string>> = [$entry, $entry];
+    $keys = sequence_map($tables, function(hash<int,string> $v) use (&$tables): int {
+        $tables->clear();
+        $v["a"] = 7;
+        return $v["a"];
+    });
+    echo count($keys), $keys[0], count($tables);
+}
+
+filter_rows();
+echo ";";
+map_rows();
+echo ";";
+fail_mapping();
+echo ";";
+sequences();
+echo ";";
+integer_rows();
+return 0;

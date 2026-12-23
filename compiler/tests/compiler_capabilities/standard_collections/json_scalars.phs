@@ -1,0 +1,30 @@
+$n ?int = null;
+$b ?bool = false;
+$d ?float = 1.25;
+$t ?string = "long enough to allocate: A\0B";
+$saved ?string = $t;
+$t = "";
+$none string = json_encode($n);
+$n = 0;
+$zero string = json_encode($n);
+$flag string = json_encode($b);
+$fraction string = json_encode($d);
+$empty string = json_encode($t);
+$long string = json_encode($saved);
+if ($none !== "null" || $zero !== "0" || $flag !== "false" || $fraction !== "1.25") { return 1; }
+if ($empty !== "\"\"" || $long !== "\"long enough to allocate: A\\u0000B\"") { return 2; }
+$b = null;
+$d = null;
+$t = null;
+$noneB string = json_encode($b);
+$noneD string = json_encode($d);
+$noneT string = json_encode($t);
+if ($noneB !== "null" || $noneD !== "null" || $noneT !== "null") { return 3; }
+$integer string = json_encode(-42);
+$boolean string = json_encode(true);
+$quoted string = json_encode("é\n\t\"\\");
+$float string = json_encode(-0.5);
+if ($quoted !== "\"é\\n\\t\\\"\\\\\"") { return 4; }
+take($float,$error,$ok) = json_encode(1.0e308 * 2.0);
+if ($ok || !$error || $float !== "-0.5") { return 5; }
+echo $integer, "|", $boolean, "|", $float;

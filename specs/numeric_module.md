@@ -42,37 +42,14 @@ fingerprint. Its source callers select numeric. Datetime also selects numeric an
 uses that same uint64 type for its unsigned clocks. JSON alone needs no
 additional integer widths. All three options compose with tests disabled.
 
-## Distinct byte
+## Byte in the active PHP compiler
 
-Byte is an unsigned eight-bit value in 0..255, zero-initialized and distinct from
-uint8. This supersedes the older byte-as-uint8-alias rule for the v0.2 rebuild.
-It represents a raw byte, not a Unicode character, code point or encoding promise.
-There is no char8 public type in this slice.
-
-Conversions to/from published integer types and the configured native integer
-inputs are explicit and range-checked where needed. In the PHP compiler, a written
-destination type supplies explicit intent: `byte value = 8;` requests a checked
-conversion without separate cast syntax. See [the scalar contract](compiler_scalars_v0_2.md). Failure leaves an existing
-destination unchanged. There is no implicit arithmetic promotion, and no direct
-float, boolean, string, mixed or dynamic conversion for byte in this slice.
-A consumer must explicitly obtain an integer before converting such values to byte.
-
-Admitted operations, when requested:
-
-- `&`, `|`, `^`, `~` and their binary compound-assignment forms, on byte operands.
-- `<<`, `>>`, `<<=`, `>>=` with byte on the left and int64 as the count.
-- Equality/inequality between two bytes, returning bool_t.
-
-Bitwise results retain byte. Shift counts must be 0..7; invalid counts throw
-`std::domain_error`. Left shift discards bits beyond the eight-bit result; right
-shift inserts zero bits. Arithmetic, increment/decrement, ordering and mixed-type
-operators are rejected. Explicit integer conversion is required for arithmetic.
-
-The API generator owns admission in scalar preparation and reuses the checked
-integer conversion/bit-operation helpers for storage mechanics. Reusing unsigned
-storage does not make byte semantically interchangeable with uint8. Source compiler integration supports typed-destination byte/integer conversion
-and same-type byte equality/inequality. Bitwise/shift operators, source cast syntax, string helpers and direct boxed-byte conversions
-remain future compiler work.
+`byte` and `uint8` denote the same unsigned eight-bit integer in 0..255,
+as specified by the [scalar contract](compiler_scalars_v0_2.md). Byte participates
+in the active arithmetic family. Conversion from int64 checks the range and
+leaves an existing destination unchanged on failure. Two byte operands retain
+byte for arithmetic. Combining a byte with an int64 literal calculates in int64.
+A byte represents a raw value without a character encoding guarantee.
 
 ## Publication cleanup
 

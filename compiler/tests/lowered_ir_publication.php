@@ -71,3 +71,15 @@ foreach ([new Scalar_Cpp(true), new Scalar_Llvm(true)] as $emitter) {
 		throw new \RuntimeException('Missing imported collection result call after detachment');
 	}
 }
+
+// Inspect native projections even when an installed SDK would substitute standard collections.
+$source = 'function inspect(vector<bool> $bits, hash<uint8,int> $bytes):void {var_dump($bits);var_dump($bytes);}';
+$files = ['main.phs' => new source_file('main.phs', $source, flavor::php)];
+$prepared = (new Program_Frontend())->prepare_sources('main.phs', $files, new entry_target(31));
+$unit = (new Lowering_Publication($prepared))->finish()['main.phs'];
+$emitter = new Scalar_Llvm(true, independent: true);
+$emitter->unit($unit);
+$output = $emitter->finish();
+if (!str_contains($output, '@scpp_hash_byte_iteration_next') || substr_count($output, '.raw = load i8, ptr') !== 2) {
+	throw new \RuntimeException('Expected byte loads for native boolean and unsigned byte visits');
+}

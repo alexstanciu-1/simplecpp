@@ -1,6 +1,9 @@
 # Concrete typed hashes
 
 Doc Status: normative
+
+[Generic collection requirements](metaprogramming_contract.md#generic-collections) govern symbolic formation and substitution. Concrete publication remains separate.
+
 Scope: bounded v0.2 native runtime/API generation. Compiler type resolution is now
 connected through [published hash identities](../compiler/docs/hash_types.md); source
 [empty construction and keyed operations](../compiler/docs/hash_operations.md) are supported; native traversal uses the [common protocol](collection_traversal.md); the [compiler foreach slice](../compiler/docs/foreach.md) consumes it.

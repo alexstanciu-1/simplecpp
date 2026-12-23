@@ -1,0 +1,26 @@
+function fill(buffer<byte,23,64> &$out,int $n):void {
+    $b buffer<byte,23,64>;
+    $b->grow_to($n);
+    for ($i=0;$i<$n;++$i) { $b->construct_next((byte)($i & 255)); }
+    $out=move($b);
+}
+function scan(const buffer<byte,23,64> &$src):int {
+    $sum=0;
+    for ($i=0;$i<$src->initialized_count();++$i) { $sum+=(int)$src->read_initialized($i); }
+    return $sum;
+}
+function transfer(buffer<byte,23,64> &$dst,const buffer<byte,23,64> &$src,int $n):void {
+    $dst->copy_from(0,$src,0,$n);
+}
+function combined(buffer<byte,23,64> &$dst,const buffer<byte,23,64> &$src,int $n):void {
+    $dst->grow_and_copy_from($n,0,$src,0,$n);
+}
+function shift(buffer<byte,23,64> &$dst,int $n):void {
+    $dst->copy_from(1,$dst,0,$n);
+}
+function reserve_only(buffer<byte,23,64> &$dst,int $n):void {
+    $dst->grow_to($n);
+}
+function deliver_owner(buffer<byte,23,64> &$dst,buffer<byte,23,64> $src):void {
+    $dst=move($src);
+}

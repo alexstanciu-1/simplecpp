@@ -1,0 +1,104 @@
+function check_rows(): void {
+    $visits = 0;
+    foreach (vector_filled(3,explode(",","a,b")) as $i=>$row) {
+        $row[0].="!";
+        echo $i,$row[0],$row[1];
+        ++$visits;
+    }
+    echo $visits;
+    $groups = vector_filled(2,explode(",","hello,world"));
+    foreach ($groups as $values) { $values[1]="changed"; echo $values[1]; }
+    echo $groups[0][1],$groups[1][1];
+}
+
+function check_maps(): void {
+    $rows=vector_filled(3,explode(",","a,b"));
+    $counts=array_map(fn($items):int => count($items), $rows);
+    echo $counts[0],$counts[1],$counts[2];
+    $prefix="|";
+    $joined=array_map(fn($items):string => implode($prefix,$items),vector_filled(2,explode(",","c,d")));
+    echo $joined[0],$joined[1];
+}
+
+function check_effects(): void {
+    $rows=vector_filled(3,explode(",","long input row with heap storage,b"));
+    $n=0;
+    try {
+        $values=array_map(function(vector<string> $items) use (&$n): int {
+            ++$n;
+            $items[1]="changed";
+            if ($n===2) {throw new Exception("stop");}
+            return count($items);
+        },$rows);
+        echo count($values);
+    } catch(Exception $e) {echo $e->get_message(),$n,$rows[0][1];}
+}
+
+function change(vector<string> $row): string { $row[0].="!";return $row[0];}
+
+function check_named(): void {
+    $rows = vector_filled(2,explode(",","a,b"));
+    $result=array_map(change(...),$rows);
+    echo $result[0],$result[1],$rows[0][0];
+}
+
+function check_zero(): void {
+    $rows = vector_filled(0,explode(",","a,b"));
+    foreach ($rows as $cols) {echo "wrong";}
+    $nums = array_map(fn($items):int=>count($items),$rows);
+    echo count($nums);
+}
+
+function check_sequence_map(): void {
+    $rows=vector_filled(2,explode(",","a,b"));
+    $n = sequence_map($rows, fn($items):int=>count($items));
+    echo $n[0];
+}
+
+function source(int &$n): vector<vector<string>> { ++$n; return vector_filled(2,explode(",","a,b")); }
+
+function check_single_evaluation(): void {
+    $total=0;
+    foreach (source($total) as $row) { echo $row[1]; }
+    echo $total;
+    $nums=array_map(fn($v):int => count($v),source($total));
+    echo $nums[0],$total;
+}
+
+struct Row { public int $value; }
+
+function check_record_cursor(): void {
+    $record Row;
+    $record->value = 8;
+    $items vector<Row> = [$record];
+    $out = array_map(fn(Row $r): string => "i".(string)$r->value, $items);
+    echo $out[0];
+}
+
+function check_replacement(): void {
+    $rows = vector_filled(2, explode(",", "z,b"));
+    $row = explode(",", "old,old");
+    foreach ($rows as $row) { $row[1] = "changed"; }
+    echo $rows[0][1], $rows[1][1], $row[1];
+    foreach ($rows as &$target) { $target = explode(",", "left,right"); }
+    echo $rows[0][1], $rows[1][1];
+}
+
+check_record_cursor();
+echo ";";
+check_replacement();
+echo ";";
+check_rows();
+echo ";";
+check_maps();
+echo ";";
+check_effects();
+echo ";";
+check_named();
+echo ";";
+check_zero();
+echo ";";
+check_sequence_map();
+echo ";";
+check_single_evaluation();
+return 0;

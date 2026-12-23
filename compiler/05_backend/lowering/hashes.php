@@ -78,6 +78,7 @@ enum lowered_nullable_hash_key: string
 	case integer = 'i64';
 	case text = 'string';
 
+	/** Select a supported key transport for a native hash with optional values. */
 	public static function for_type(type_definition $key): ?self
 	{
 		if (!$key->hash_key_supported()) return null;
@@ -133,6 +134,7 @@ enum lowered_hash_storage: string
 	{
 		return match ($this) {
 			self::word_sequences, self::grouped_owner_tables, self::word_observer_tables, self::word_owner_tables, self::word_flag_tables => 'i64',
+			self::string_vectors, self::string_text_vectors, self::string_vector_tables,
 			self::string_sequences, self::string_integer_tables, self::string_string_tables, self::string_owner_tables, self::integer_owner_tables,
 			self::string_observer_tables, self::string_integer_table_maps, self::string_text_tables, self::optional_text_tables => 'string',
 			default => null,
@@ -145,7 +147,7 @@ enum lowered_hash_storage: string
 	}
 
 	/** Copying a table copies these values. A shared slot retains its original pointee. */
-	public function entry_lifetime(): builtin_drop
+	public function entry_lifetime(): ?builtin_drop
 	{
 		return match ($this) {
 			self::integer_vectors, self::string_vectors => builtin_drop::vector,
@@ -157,7 +159,7 @@ enum lowered_hash_storage: string
 			self::string_integer_table_maps => builtin_drop::hash_nested_integer,
 			self::string_text_tables => builtin_drop::hash_string_string,
 			self::optional_text, self::integer_optional_text => builtin_drop::nullable_string,
-			self::integer_optional_vector, self::string_optional_vector => builtin_drop::nullable_vector_int64,
+			self::integer_optional_vector, self::string_optional_vector => null,
 			self::optional_text_tables => builtin_drop::hash_optional_text,
 			self::string_observer_tables => builtin_drop::hash_weak_string,
 			self::integer_owner_tables => builtin_drop::hash_integer_owner,
@@ -173,8 +175,7 @@ enum lowered_hash_storage: string
 	/** A native optional value can use the table's ordinary typed copy, move and destruction. */
 	public function native_optional_value(): ?string
 	{
-		$type = $this->entry_lifetime()->value;
-		return str_starts_with($type, 'nullable_') && isset(lowered_layout::NATIVE_POINTER_FIELDS[$type]) ? $type : null;
+		return $this->native_optional_key() === null ? null : type_registry::OPTIONAL_TABLE_VALUE;
 	}
 
 	public function native_optional_key(): ?lowered_nullable_hash_key
@@ -235,9 +236,14 @@ final readonly class lowered_hash_slot implements lowered_operation
 }
 
 /** A synchronous writable traversal holds a checked borrow of the selected physical slot. */
-final readonly class lowered_hash_binding implements lowered_operation
+final class lowered_hash_binding implements lowered_operation
 {
-	public function __construct(public scalar_place $table, public scalar_place $position, public scalar_place $slot)
+	public function __construct(
+		public private(set) scalar_place $table,
+		public private(set) scalar_place $position,
+		public private(set) scalar_place $slot,
+		public private(set) bool $native_cursor,
+	)
 	{
 	}
 
@@ -270,6 +276,75 @@ trait Lowered_Hashes
 	}
 
 	/** Use the prepared copied lookup once. An absent key leaves the returned carrier empty. */
+	private function map_read(prepared_map_lookup $lookup, scalar_place $out, bool $presence = false): void
+	{
+		$this->begin_flow();
+		$this->scoped(function () use ($lookup, $out, $presence) {
+			$receiver = $lookup->probe->receiver;
+			$checked = $lookup->probe->receiver_access === record_access::checked_inline;
+			$this->declarations->require_generic_layout($receiver->member_type());
+			if ($presence && $checked) {
+				$slot = $this->optional_collection_receiver($receiver);
+				$owner = $slot->payload;
+				$position = $this->optional_provider_probe($lookup->probe, $slot);
+			} else {
+				$owner = $checked ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
+				$position = $this->bound_call($lookup->probe, $this->published_direct_signature($lookup->probe), null, $owner);
+			}
+			$hit = $this->label('found');
+			$miss = $this->label('missing');
+			$done = $this->label('lookup_done');
+			$this->function->instructions[] = new lowered_branch('eq', $position, 0, $miss, $hit);
+			$this->function->instructions[] = $miss;
+			if ($presence) $this->function->store($out, 0);
+			elseif (self::record_carrier($lookup->return_type_def())) {
+				$this->scoped(fn() => $this->function->store($this->function->field($out, 'present'), 0));
+			}
+			elseif ($out->type === 'shared') $this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, false);
+			else $this->scoped(fn() => $this->clear_direct_carrier($out));
+			$this->jump($done);
+			$this->function->instructions[] = $hit;
+			$this->scoped(function () use ($lookup, $position, $owner, $out, $presence) {
+				$read = $lookup->read;
+				$index = $this->function->define(scalar_opcode::add, [$position, -1]);
+				if ($presence) {
+					// The provider returned a live ordinal. No user operation intervenes before this observation.
+					$type = $lookup->values->type_def();
+					$values = $this->function->field($owner, $lookup->values->short_name);
+					$slot = $this->function->temporary_place($this->sequence_type($type));
+					$this->sequence_op(sequence_action::select, $type, $values, $slot, $index);
+					$this->function->store($out, $this->slot_presence(
+						self::record_carrier($read->type_def()) ? $this->optional_record_parts($slot) : $slot,
+						carrier_storage::of($read->type_def())));
+					return;
+				}
+				$id = spl_object_id($read->arguments[0]);
+				$this->locals[$id] = $index;
+				$signature = $this->published_direct_signature($read);
+				if ($read->type_def() instanceof nullable_type_definition || $out->type === 'shared') {
+					$this->bound_call($read, $signature, $out, $owner);
+				} elseif ($read->type_def() instanceof record_type_definition) {
+					$this->bound_call($read, $signature, $this->function->field($out, 'payload'), $owner);
+					$this->function->store($this->function->field($out, 'present'), 1);
+				} elseif ($out->type === 'nullable_string') {
+					$text = $this->function->place('string');
+					$this->function->instructions[] = new lowered_string_init($text, '', null);
+					$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
+					++$this->next_guard;
+					$this->bound_call($read, $signature, $text, $owner);
+					$this->function->instructions[] = new lowered_nullable_string_write($out, $text);
+				} else {
+					$word = $this->bound_call($read, $signature, null, $owner);
+					$this->function->store($this->function->field($out, 'payload'), $word);
+					$this->function->store($this->function->field($out, 'present'), 1);
+				}
+				unset($this->locals[$id]);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+		});
+	}
+
 	private function copied_hash_binding(ast_call_expression $call): ?runtime_function
 	{
 		$fn = $call->runtime_binding();
@@ -299,6 +374,18 @@ trait Lowered_Hashes
 		}
 		$this->function->instructions[] = new lowered_runtime_call($fn->symbol, $fn->header, [$args[0], $args[1]], $out, native_access::method);
 		return true;
+	}
+
+	/** A missing key and a present empty carrier both take the absent branch. Ordinary reads stay checked. */
+	private function published_optional_lookup(ast_index_expression $entry, scalar_place $table, scalar_place $key, scalar_place $out): void
+	{
+		$type = $entry->receiver->type_def();
+		$probe = $type->lower_cpp_coalescing_lookup($entry->index, 'table', 'key');
+		$recipe = new cpp_inline_adapter('optional_lookup', [
+			new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::const_reference),
+			new cpp_adapter_parameter($type->key_type, 'key', cpp_adapter_mode::const_reference),
+		], $type->value_type, "const auto snapshot = $probe; if (snapshot.found) return snapshot.value; return {};", false, headers: $type->cpp_headers());
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument($table->type, $table), new lowered_runtime_argument('string', $key)], $out);
 	}
 
 	/** Snapshot a coalescing lookup before lowering either branch of its consumer. */
@@ -352,10 +439,9 @@ trait Lowered_Hashes
 	/** Probe an application table once and snapshot the selected value before control branches. */
 	private function probe_application_hash(ast_index_expression $index, scalar_place $out): string
 	{
-		$source = $index->receiver;
-		$table = $source instanceof ast_call_expression && $source->reference_origin() === null
-			? $this->call($source) : $this->collection_place($source);
-		if (!$table instanceof scalar_place || !in_array($table->type, ['hash_record', 'hash_record_string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)) Scalar_Lowering::unsupported($index);
+		$table = $this->hash_lookup_receiver($index->receiver);
+		if (lowered_hash_storage::tryFrom($table->type)?->entry_lifetime() !== builtin_drop::nullable_string
+			&& !in_array($table->type, ['hash_record', 'hash_record_string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)) Scalar_Lowering::unsupported($index);
 		return $this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($index->index), $out]);
 	}
 
@@ -389,7 +475,7 @@ trait Lowered_Hashes
 		if ($receiver instanceof ast_index_expression && self::native_collection($receiver->receiver->type_def())) {
 			$place = $this->opaque_slot($receiver->type_def());
 			$this->function->instructions[] = $this->native_collection_call($receiver->receiver, 'at', $receiver->index, $place);
-		} elseif ($receiver instanceof ast_call_expression && $receiver->implementation() instanceof ast_function_declaration && $receiver->reference_origin() === null) {
+		} elseif ($receiver instanceof ast_call_expression && ($receiver->implementation() instanceof ast_function_declaration || $receiver->implementation() instanceof generic_call_binding) && $receiver->reference_origin() === null) {
 			$place = $this->call($receiver);
 			if (!$place instanceof scalar_place) Scalar_Lowering::unsupported($receiver);
 		} elseif ($receiver instanceof ast_name_expression && $receiver->type_def() === type_vector_int64::instance()) {
@@ -407,6 +493,10 @@ trait Lowered_Hashes
 			else Scalar_Lowering::unsupported($key);
 			$args[] = new lowered_runtime_argument($operand instanceof scalar_place ? 'string' : 'exact_int', $operand);
 		}
+		if ($method === 'isset' && ($map = $receiver->type_def()) instanceof hash_type_definition) {
+			$header = $map->indexed_presence_header() ?? Scalar_Lowering::unsupported($receiver);
+			return new lowered_runtime_call('scpp::php::isset', $header, $args, $out);
+		}
 		return new lowered_runtime_call($method, self::native_storage_type($receiver->type_def())->cpp_headers()[0], $args, $out, native_access::method, float_result_bits: $float_result_bits);
 	}
 
@@ -419,6 +509,20 @@ trait Lowered_Hashes
 			if ($type->value_type === type_int64::instance()) return builtin_drop::hash_int64;
 		}
 		if ($type->key_type === type_string::instance() && $type->value_type === type_int64::instance()) return builtin_drop::hash_string;
+		return null;
+	}
+
+	/** Reuse the ordinary table slot for a by-value descriptor. */
+	public static function table_drop(type_definition $type): ?builtin_drop
+	{
+		return self::word_hash_storage($type) ?? self::record_hash($type) ?? self::application_hash_result($type) ?? self::owner_hash_kind($type);
+	}
+
+	public static function collection_slot(type_definition $type): ?string
+	{
+		if (self::published_text_collection($type) && $type instanceof hash_type_definition) return self::native_value_name($type);
+		if ($type instanceof hash_type_definition) return lowered_record_table::from($type)?->name ?? self::table_drop($type)?->value;
+		if (self::nullable_native_vector($type) || self::nullable_hash($type) || $type instanceof type_vector_float64) return self::native_value_name($type);
 		return null;
 	}
 
@@ -534,7 +638,7 @@ trait Lowered_Hashes
 	/** Project nullable presence separately from membership on any admitted optional table. */
 	private static function optional_hash_entry(type_definition $type): bool
 	{
-		if (self::optional_word_hash($type) !== null) return true;
+		if (self::optional_word_hash($type) !== null || ($type instanceof hash_type_definition && self::published_optional_collection($type))) return true;
 		$kind = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '');
 		return $kind?->entry_lifetime() === builtin_drop::nullable_string || $kind?->native_optional_value() !== null;
 	}
@@ -557,7 +661,8 @@ trait Lowered_Hashes
 	{
 		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;
 		if ($type instanceof hash_type_definition && $type instanceof application_collection_type
-			&& self::optional_collection_element($type->value_type) === builtin_drop::nullable_vector_int64->value) {
+			&& self::nullable_native_vector($type->value_type) && $type->value_type->supports_collection_copy()
+			&& $type->value_type->storage === type_registry::OPTIONAL_TABLE_VALUE) {
 			$key = lowered_nullable_hash_key::for_type($type->key_type);
 			if ($key === lowered_nullable_hash_key::text) return lowered_hash_storage::string_optional_vector->value;
 			if (Lowered_Declarations::word_hash_key($type->key_type)) return lowered_hash_storage::integer_optional_vector->value;
@@ -636,6 +741,9 @@ trait Lowered_Hashes
 	/** Populate the destination using the resolved key and value operations. */
 	private function initialize_hash(scalar_place $slot, builtin_drop $kind, ast_expression $src): void
 	{
+		if ($this->construct_shared_result($src, $slot, $kind)) return;
+		if (($moved = self::moved_source($src)) !== null)
+			$src = $moved;
 		$src = $this->awaited_operand($src);
 		if ($kind === builtin_drop::hash_callable && self::owner_optional($src->type_def()) === 'optional_owner_hash') {
 			$this->function->define(scalar_opcode::hash_init, [$slot]);
@@ -667,11 +775,11 @@ trait Lowered_Hashes
 			&& self::uses_lowered_hash_cursor($recipe) ? $recipe : null;
 		$transform = $src instanceof ast_call_expression && $src->runtime_binding() instanceof collection_transform_function
 			? $this->runtime_binding($src, $src->type_def()) : null;
-		$direct = $src instanceof ast_call_expression && $src->implementation() instanceof ast_function_declaration;
+		$direct = $src instanceof ast_call_expression && ($src->implementation() instanceof ast_function_declaration || $src->implementation() instanceof generic_call_binding);
 		if ($direct || $transform !== null || $cursor_transform !== null || $read || $src instanceof ast_keyed_collection_expression || ($src instanceof ast_collection_expression && !$src->elements)) $this->function->define(scalar_opcode::hash_init, [$slot]);
 		elseif ($src instanceof ast_name_expression || $src instanceof ast_field_expression
 			|| ($src instanceof ast_index_expression && $src->receiver->type_def() instanceof vector_type_definition
-				&& in_array($kind, [builtin_drop::hash_callable, builtin_drop::hash_nested_string, builtin_drop::hash_nested_integer], true)))
+				&& self::sequence_collection_element($src->type_def()) === $kind->value))
 			$this->function->define(scalar_opcode::hash_copy, [$slot, $this->collection_place($src)]);
 		else Scalar_Lowering::unsupported($src);
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
@@ -750,6 +858,13 @@ trait Lowered_Hashes
 		});
 	}
 
+	private function set_text_entry(hash_type_definition $type, scalar_place $table, scalar_place|int|string $key, scalar_place $text): void
+	{
+		$this->function->instructions[] = new lowered_runtime_call('set', self::native_storage_type($type)->cpp_headers()[0],
+			[new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
+				new lowered_runtime_argument('string', $text)], null, native_access::method);
+	}
+
 	/** Evaluate the key once in the representation required by lookup. */
 	private function hash_key(ast_expression $e): scalar_place|int|string
 	{
@@ -810,8 +925,17 @@ trait Lowered_Hashes
 				$table = $this->function->temporary_place(builtin_drop::hash_callable->value);
 				$this->sequence_op(sequence_action::select, $sequence, $base, $table, $index);
 			} else {
-				$table = $this->collection_place($row);
+				$table = $row instanceof ast_call_expression && $row->reference_origin() === null
+					&& ($kind = self::application_hash_result($row->type_def()))
+					? $this->hash_snapshot($row->type_def(), $kind, $row) : $this->collection_place($row);
 				$key = $this->hash_key($e->index);
+			}
+			if ($e->coalescing_lookup !== null && $e->type_def() instanceof nullable_record_type_definition) {
+				$done = $this->label('lookup_done');
+				$this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $done);
+				$this->function->define(scalar_opcode::hash_read, [$table, $key, $out]);
+				$this->function->instructions[] = $done;
+				return;
 			}
 			$transport = $this->optional_hash_transport($out);
 			$this->function->define(scalar_opcode::hash_read, [$table, $key, $transport]);
@@ -823,36 +947,24 @@ trait Lowered_Hashes
 	private function hash_entry_presence(ast_index_expression $entry): string
 	{
 		$type = $entry->receiver->type_def();
+		if ($type instanceof hash_type_definition && self::native_collection($type)) {
+			$out = $this->function->place();
+			$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($entry->receiver, 'isset', $entry->index, $out));
+			return $this->function->load($out);
+		}
 		$owner = self::owner_hash_kind($type);
-		if (self::native_integer_hash($type) === null && $owner === null) Scalar_Lowering::unsupported($entry);
+		$optional = $entry->type_def() instanceof nullable_type_definition;
+		if (!$optional && self::native_integer_hash($type) === null && $owner === null) Scalar_Lowering::unsupported($entry);
+		if ($owner !== null && $entry->receiver instanceof ast_index_expression
+			&& $entry->receiver->receiver->type_def() instanceof nested_index_storage_type) {
+			return $this->projected_entry_observation($entry);
+		}
 		$out = $this->function->place();
-		$this->function->store($out, 0);
-		$this->scoped(function () use ($entry, $owner, $out) {
-			$row = $entry->receiver;
-			if ($owner === builtin_drop::hash_callable && $row instanceof ast_index_expression
-				&& ($sequence = $row->receiver->type_def()) instanceof vector_type_definition) {
-				$done = $this->label('row_tested');
-				$base = $this->sequence_source($row->receiver);
-				$index = $this->value($row->index);
-				$this->sequence_present($base, $index, $done);
-				$this->scoped(function () use ($entry, $sequence, $base, $index, $out) {
-					$key = $this->hash_key($entry->index);
-					// Acquire the row after evaluating the key, which can mutate or grow the vector.
-					$probe_done = $this->label('row_probed');
-					$this->sequence_present($base, $index, $probe_done);
-					$this->scoped(function () use ($sequence, $base, $index, $key, $out) {
-						$table = $this->function->temporary_place(builtin_drop::hash_callable->value);
-						$this->sequence_op(sequence_action::select, $sequence, $base, $table, $index);
-						$this->probe_hash_entry($table, $key, $out, true);
-					});
-					$this->function->instructions[] = $probe_done;
-				});
-				$this->function->instructions[] = $done;
-				return;
-			}
-			$table = $this->collection_place($row);
+		$this->scoped(function () use ($entry, $owner, $out, $optional) {
+			$table = $this->hash_lookup_receiver($entry->receiver);
 			$key = $this->hash_key($entry->index);
-			$this->probe_hash_entry($table, $key, $out, $owner !== null);
+			if ($optional) $this->function->store($out, $this->function->define(scalar_opcode::hash_has_value, [$table, $key]));
+			else $this->probe_hash_entry($table, $key, $out, $owner !== null);
 		});
 		return $this->function->load($out);
 	}
@@ -864,12 +976,19 @@ trait Lowered_Hashes
 			$this->function->store($out, $this->function->define(scalar_opcode::hash_has, [$table, $key]));
 			return;
 		}
+		$slot = $this->probed_hash_owner($table, $key);
+		$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$slot]));
+	}
+
+	/** Keep an observed owner alive until the enclosing presence check finishes. */
+	private function probed_hash_owner(scalar_place $table, scalar_place|int|string $key): scalar_place
+	{
 		$slot = $this->function->place('shared');
 		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
 		++$this->next_guard;
 		$this->function->define(scalar_opcode::hash_probe, [$table, $key, $slot]);
-		$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$slot]));
+		return $slot;
 	}
 
 	/** Snapshot a source place, keeping authored cleanup for actual expression results. */
@@ -891,7 +1010,7 @@ trait Lowered_Hashes
 	{
 		$layout = $this->optional_record_layout($type, $source);
 		$slot = $this->optional_record_parts($this->record_layout_slot($layout));
-		$stage = new lowered_optional_record($slot->storage, $slot->payload, $slot->present, null);
+		$stage = new lowered_optional_record($slot->storage, $slot->payload, $slot->present, []);
 		$this->arm_optional_record($stage);
 		if ($conversion === (value_conversion::WRAP | value_conversion::identity)) {
 			$this->copy_record($stage->payload, $this->stage_hash_record($source));
@@ -902,9 +1021,22 @@ trait Lowered_Hashes
 		return $stage->storage;
 	}
 
+	private function set_published_hash(hash_type_definition $type, scalar_place $table, scalar_place $key, ast_expression $source, int $conversion): void
+	{
+		$value = $this->published_hash_value($type, $source, $conversion);
+		$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
+			new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),
+			new lowered_runtime_argument($value->type, $value),
+		], null, native_access::method);
+	}
+
 	/** Evaluate the indexed assignment and publish the replacement value. */
 	private function hash_store(ast_index_assignment $s): void
 	{
+		if ($this->function->signature->shared?->collection) {
+			$this->scoped(fn() => $this->element_store($s));
+			return;
+		}
 		$type = $s->receiver->type_def();
 		$conversion = $s->conversion();
 		$owner_kind = match (true) {
@@ -920,27 +1052,12 @@ trait Lowered_Hashes
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
 			$type = $s->receiver->type_def();
-			if ($type instanceof type_hash_mysqli_stmt_string) {
-				$value = $this->opaque_slot($type->value_type);
-				$this->write_native_value($value, $type->value_type, $s->value, $s->conversion());
-				$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
-					new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),
-					new lowered_runtime_argument($value->type, $value),
-				], null, native_access::method);
-				return;
-			}
-			if (self::published_text_collection($type)) {
-				$value = $this->string_vector_operand($s->value, true);
-				$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
-					new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),
-					new lowered_runtime_argument('vector_string', $value),
-				], null, native_access::method);
+			if ($type instanceof type_hash_mysqli_stmt_string || self::published_text_collection($type)) {
+				$this->set_published_hash($type, $table, $key, $s->value, $s->conversion());
 				return;
 			}
 			if (self::string_hash($s->receiver->type_def())) {
-				$this->function->instructions[] = new lowered_runtime_call('set', self::native_storage_type($s->receiver->type_def())->cpp_headers()[0],
-					[new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
-						new lowered_runtime_argument('string', $this->string_operand($s->value, $s->conversion()))], null, native_access::method);
+				$this->set_text_entry($type, $table, $key, $this->string_operand($s->value, $s->conversion()));
 				return;
 			}
 			$entry_lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();
@@ -970,7 +1087,7 @@ trait Lowered_Hashes
 	}
 
 	/** Reacquire the stored hash for each cursor step and copy the selected entry out. */
-	private function nullable_hash_loop(ast_foreach_statement $s): void
+	private function native_hash_loop(ast_foreach_statement $s): void
 	{
 		$source = $s->source_value;
 		$carrier = $source->member_borrow;
@@ -979,18 +1096,33 @@ trait Lowered_Hashes
 		$text = type_string::instance();
 		$value_type = $type->iteration_value_type();
 		if ($s->keys_only || $s->conversion !== value_conversion::identity || $type->iteration_key_type() !== $text) Scalar_Lowering::unsupported($s);
-		[$parameters, $args] = $this->nullable_collection_operands($source, null, false);
-		$headers = [...$carrier->cpp_headers(), ...$type->cpp_headers()];
-		$receiver = $carrier->lower_cpp_borrow('receiver');
+		$headers = $type->cpp_headers();
+		if ($carrier !== null) {
+			[$parameters, $args] = $this->nullable_collection_operands($source, null, false);
+			$headers = [...$carrier->cpp_headers(), ...$headers];
+			$receiver = $carrier->lower_cpp_borrow('receiver');
+		} else {
+			$table = $this->scalar_collection_operand($source);
+			$parameters = [new cpp_adapter_parameter($type, 'receiver', cpp_adapter_mode::const_reference)];
+			$args = [new lowered_runtime_argument($table->type, $table)];
+			$receiver = 'receiver';
+		}
 		$initialize = $type->lower_cpp_iteration_initialize($receiver);
-		$recipe = new cpp_inline_adapter('nullable_hash_limit', $parameters, $integer,
+		$recipe = new cpp_inline_adapter('native_hash_limit', $parameters, $integer,
 			"scpp::int64 iteration_position, iteration_limit; $initialize (void)iteration_position; return iteration_limit;", false, headers: $headers);
 		$limit = $this->function->place();
 		$this->numeric_recipe($recipe, $args, $limit);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
 		$key = $s->key === null ? null : $this->string_literal_slot('');
-		$value = $value_type === $text ? $this->string_literal_slot('') : $this->function->place();
+		$word = Lowered_Declarations::word_value($value_type);
+		$value = match (true) {
+			$value_type === $text => $this->string_literal_slot(''),
+			$value_type === type_vector_string::instance() => $this->string_vector_slot(),
+			$value_type instanceof type_nullable_string => $this->native_value_slot('nullable_string'),
+			$word => $this->function->place(),
+			default => $this->opaque_slot($value_type),
+		};
 		$parameters[] = new cpp_adapter_parameter($integer, 'iteration_position', cpp_adapter_mode::reference);
 		$parameters[] = new cpp_adapter_parameter($integer, 'iteration_limit', cpp_adapter_mode::value);
 		$args[] = new lowered_runtime_argument('int_ref', $position);
@@ -999,15 +1131,15 @@ trait Lowered_Hashes
 			$parameters[] = new cpp_adapter_parameter($text, 'key', cpp_adapter_mode::reference);
 			$args[] = new lowered_runtime_argument('string_ref', $key);
 		}
-		$parameters[] = new cpp_adapter_parameter($value_type === $text ? $text : $integer, 'output', cpp_adapter_mode::reference);
-		$args[] = new lowered_runtime_argument($value_type === $text ? 'string_ref' : 'int_ref', $value);
+		$parameters[] = new cpp_adapter_parameter($word ? $integer : $value_type, 'output', cpp_adapter_mode::reference);
+		$args[] = new lowered_runtime_argument($word ? 'int_ref' : ($value_type === $text ? 'string_ref' : 'native_transfer'), $value);
 		$key_name = $key === null ? null : 'key';
-		if ($value_type === $text) $step = 'return ' . $type->lower_cpp_iteration_next($receiver, 'output', $key_name) . ';';
+		if (!$word) $step = 'return ' . $type->lower_cpp_iteration_next($receiver, 'output', $key_name) . ';';
 		else {
 			$next = $type->lower_cpp_iteration_next($receiver, 'item', $key_name);
 			$step = $value_type->cpp_type() . " item{}; const auto found = $next; if (found) output = item; return found;";
 		}
-		$recipe = new cpp_inline_adapter('nullable_hash_next', $parameters, type_bool::instance(), $step, false, headers: $headers);
+		$recipe = new cpp_inline_adapter('native_hash_next', $parameters, type_bool::instance(), $step, false, headers: $headers);
 		$id = spl_object_id($s);
 		$test = $this->continues[$id] = $this->label('next');
 		$check = $this->label('live_source');
@@ -1054,8 +1186,9 @@ trait Lowered_Hashes
 		$limit = $this->function->define(scalar_opcode::hash_limit, [$table]);
 		$contract = $this->function->record_tables[$table->type] ?? null;
 		$nested = lowered_hash_storage::tryFrom($table->type);
-		$nested_element = $nested?->nested_table() ? $nested->entry_lifetime()->value : null;
-		$key = $this->function->place($nested_element !== null ? $nested->nested_key() : ($optional_word?->key_slot() ?? $nested?->native_optional_key()?->value ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
+		$native_vector = self::published_text_collection($type) ? Lowered_Declarations::native_vector_storage($type->value_type) : null;
+		$nested_element = $nested?->nested_table() ? $nested->entry_lifetime()->value : $native_vector;
+		$key = $this->function->place($nested_element !== null ? ($nested?->nested_key() ?? 'string') : ($optional_word?->key_slot() ?? $nested?->native_optional_key()?->value ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_string', 'hash_optional_text', 'hash_string_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner', 'hash_identity_owner' => 'shared', default => 'i64'
 		}));
 		if ($key->type === 'shared' && ($s->key !== null || $s->keys_only)) {
@@ -1102,13 +1235,17 @@ trait Lowered_Hashes
 		}
 		if (!$borrow && ($nested_element !== null || $out->type === 'vector' || $out->type === 'hash_int64')) {
 			if ($out->type === 'sequence') $this->sequence_op(sequence_action::initialize, $type->value_type, $out);
-			else $this->function->define($out->type === 'vector' ? scalar_opcode::vector_init : scalar_opcode::hash_init, [$out]);
+			else $this->function->define(in_array($out->type, ['vector', 'vector_string'], true)
+				? scalar_opcode::vector_init : scalar_opcode::hash_init, [$out]);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($out->type), $out);
 			++$this->next_guard;
 		}
 		$id = spl_object_id($s);
 		$transport = $this->optional_hash_transport($out);
-		$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $transport, $key, $source) {
+		// Native tables select by writing a key even when the loop binds only the value.
+		$native_cursor = !$application || self::string_hash($type) || $native_vector !== null;
+		$select_key = $s->key !== null || $native_cursor;
+		$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $transport, $key, $source, $select_key) {
 			if ($source !== null) {
 				$check = $this->label('live_source');
 				$this->function->instructions[] = new lowered_branch('slt', $this->function->load($position), $limit, $check, $miss);
@@ -1117,7 +1254,7 @@ trait Lowered_Hashes
 			}
 			if ($borrow) {
 				$args = [$table, $position, $limit];
-				if ($s->key !== null) $args[] = $key;
+				if ($select_key) $args[] = $key;
 				$ready = $this->function->define(scalar_opcode::hash_select, $args);
 			} elseif ($application && $s->key === null) {
 				$ready = $this->function->define(scalar_opcode::hash_next_value, [$table, $position, $limit, $transport]);
@@ -1131,7 +1268,7 @@ trait Lowered_Hashes
 			$this->scoped(fn() => $advance($first, $empty));
 			$this->function->instructions[] = $first;
 		}
-		$this->scoped(function () use ($drop, $out, $transport, $advance, $id, $s, $table, $key, $borrow, $position, $optional_record) {
+		$this->scoped(function () use ($drop, $out, $transport, $advance, $id, $s, $table, $key, $borrow, $position, $optional_record, $native_cursor) {
 			$test = $this->continues[$id] = $this->label('next');
 			$body = $this->label('item');
 			$end = $this->breaks[$id] = $this->label('exhausted');
@@ -1143,7 +1280,7 @@ trait Lowered_Hashes
 			$this->function->instructions[] = $test;
 			$this->scoped(fn() => $advance($body, $end));
 			$this->function->instructions[] = $body;
-			$this->scoped(function () use ($s, $table, $key, $out, $transport, $borrow, $position, $optional_record) {
+			$this->scoped(function () use ($s, $table, $key, $out, $transport, $borrow, $position, $optional_record, $native_cursor) {
 				if ($s->key !== null) {
 					if ($key->type === 'string') {
 						$copy = $this->function->place('string');
@@ -1157,11 +1294,11 @@ trait Lowered_Hashes
 				$this->copy_optional_hash_fields($out, $transport);
 				if (!$optional_record) $this->publish_iteration_value($s, $out);
 				$id = spl_object_id($s->value);
-				$this->locals[$id] = $out;
-				if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out);
+				$this->locals[$id] = $this->iteration_binding($s, $out);
+				if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out, $native_cursor);
 				elseif ($s->value instanceof ast_writable_element) {
 					$slot = $this->function->temporary_place($out->type);
-					$this->function->instructions[] = new lowered_hash_binding($table, $position, $slot);
+					$this->function->instructions[] = new lowered_hash_binding($table, $position, $slot, $native_cursor);
 					$this->locals[$id] = $slot;
 				}
 				$this->block_statements($s->body);

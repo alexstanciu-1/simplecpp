@@ -1,0 +1,227 @@
+# Intrinsic buffer storage
+
+Doc Status: normative
+
+The lowercase type constructor `buffer<T, N, W>` takes one [Element](metaprogramming_contract.md#L150), an optional nonnegative inline element count N (default 0) and an optional counter width W in bits (default 32, supported 32 and 64). Policy arguments are integer literals. Omitted and explicit defaults denote the same type. Different policies are distinct even for the same T. Exact reference binding, substitution and range operands preserve the policy.
+
+Preserve the resolved element identity, including explicit inline class
+storage. Nested owners retain their own counter width and inline extent.
+Derive size, alignment and lifetime operations recursively. A live nullable
+slot owns its payload only when present. A nested owner copies its live
+prefix independently and transfers heap ownership or relocates inline values
+without retaining pointers into the old owner. Use the same qualification
+for direct buffers and fields of applied records. Module visibility, provider
+copy and release contracts, and thread confinement continue to apply.
+
+N is an exact count of inline element slots. Positive N requires descriptor-free storage. A fresh positive-N owner has capacity N and no live values. Inline storage is part of the owner, aligned for T. It has no separate allocation and holds no pointer to itself. W limits both modes equally. Check extent, stride, alignment, rounding and temporary storage budgets before using a layout. A provider must have complete lifetime and physical evidence. Reject unsupported layouts before emission. On LP64 a descriptor-free heap owner contains a data pointer followed by two unsigned W-bit counters for live slots and capacity, occupying 16 or 24 bytes respectively with alignment eight. Width is static. The intrinsic selects physical counter access at compilation and shares element operations without requiring per-element algorithm instantiation. No per-owner layout pointer or runtime width switch is required. Existing retained sequence providers remain separate and cannot substitute for a wide owner.
+
+For a concrete inline owner, preparation and lowering use the same physical
+size and alignment evidence. Charge the actual child stride, field padding,
+live flags, counter storage and tag, including nested inline owners. Charge a
+shared variant slot once. At the current 2,048-byte local owner limit, accept
+an exact fit and diagnose an excess during preparation. Check arithmetic
+before multiplication. A generic extent whose child is still abstract is
+charged when bound. A deferred size is never an empty physical slot.
+Keep generic scratch and source admission requirements independent.
+
+
+A buffer owns a dense live prefix of contiguous, correctly aligned slots. Empty construction makes no heap allocation and does not construct T. The compiler provides the storage operations independently of imported generic publications. The name `Buffer` remains available to authored declarations. No default constructor, comparison or key operation on T is implied. Confinement propagates through the owner.
+
+Copies own independent storage for the live prefix and use each element's ordinary copy semantics. Capacity after copy is unspecified. An explicit buffer move preserves the exact capacity and initialized prefix, including an empty or short prefix in a previously grown allocation. This applies to initialization, replacement, by-value arguments and returns. Transfer heap ownership directly and relocate live inline elements into the receiving owner. Self-replacement preserves the owner. A moved-from slot is empty and safe to destroy. The ordinary [move rules](metaprogramming_contract.md#L282) govern when the source binding becomes available again.
+
+Evaluate and secure each argument in source order. If a later argument fails, clean up all acquired owners exactly once. Acquire a replacement before releasing the old destination. Dropping the owner destroys exactly its live elements and releases the allocation. A buffer with a complete physical provider is itself eligible as an Element. Child lifetime evidence must remain valid after return, transfer and suspension.
+
+| Method | Result and effects |
+|---|---|
+| `capacity()` | Integer number of allocated slots |
+| `initialized_count()` | Integer number of live slots |
+| `grow_to(int n)` | Reserve at least n slots, preserving live values. Do nothing for an already sufficient capacity. |
+| `construct_next(T value)` | Require spare capacity and construct one slot before advancing the count. Never grow implicitly. |
+| `read_initialized(int i)` | Produce a T by value from a live slot. |
+| `replace_initialized(int i, T value)` | Replace one live element. Acquire a potentially throwing copy before committing replacement. |
+| `compare_range(int at, const buffer<T>& other, int start, int count)` | Compare equal-length live intervals, returning an integer sign. |
+| `copy_from(int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Copy an initialized range, overwriting live slots or extending into spare capacity. |
+| `grow_and_copy_from(int minimumCapacity, int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` | Ensure capacity and transfer a range with one commit. |
+| `erase(int i)` | Require one live index. Shift its successors left in order with nonthrowing relocation, destroy the final live slot and decrement the count. Retain capacity. |
+| `construct_repeated(int count, T value)` | Trusted runtime units only, initially for compact non-inline storage. Append count copies into fresh slots without growing. |
+| `truncate(int n)` | Require n between zero and the live count inclusive. Destroy the removed suffix and retain capacity. |
+| `clear()` | Equivalent to truncating to zero. |
+| `reset()` | Destroy the live prefix and release any allocation. Restore fresh storage, including the original inline capacity. |
+
+Evaluate the receiver, count and fill once in source order. The fill may alias
+a live element. Reject a negative count, insufficient spare capacity or an
+unrepresentable final count or byte extent before acquiring any copy. Zero
+copies leave the buffer unchanged. Keep the initialized prefix visible and
+the completed suffix private until every copy succeeds. Publish the new
+count once. On failure release completed acquisitions in reverse order
+through the element layout. Suppress authored retirement of unpublished
+inline values while releasing real ownership holds, including final strong
+release. Trivial elements may use bulk copies. The caller owns capacity and
+resize policy. Only the runtime build host grants access. Ordinary manifests
+and source names cannot grant it.
+
+Mutators require writable storage and return void. Only indices from zero through live count minus one are readable or replaceable. Invalid bounds, full construction or unsupported capacity raise a catchable `Exception` before invalid access. The initial storage limit is the smaller of the unsigned W-bit maximum and PTRDIFF_MAX divided by the slot stride. Check signed inputs before narrowing or multiplying. Allocation failure follows the native runtime contract. Failed acquisition preserves the live prefix and cleans up partially constructed copies. Successful reserve is observable even if a subsequent operation fails.
+
+Follow [ordinary evaluation](expression_evaluation.md). Evaluate the receiver and arguments once. A by-value copy may land directly in its final slot when the source stays valid and observable effects and failure order are preserved. Consuming relocation constructs into inactive storage and ends the source lifetime exactly once. Replacement targets live storage. No raw address, unchecked construction, live-count setter, escaping slot reference, subscript syntax or traversal is supplied by this contract. Growth policy, sparse placement and text termination belong to callers.
+
+## Inline ownership
+
+All operations have the same bounds, evaluation, copy and failure semantics in both modes. Construction into a full inline owner fails until growth is requested. Reserve above N promotes to heap storage. Clear and truncate retain the active storage. A copy may choose inline storage for a short live prefix. A consuming move transfers heap ownership or relocates only live inline elements, leaving a fresh empty source. Self-move preserves the value. Final release destroys exactly the live prefix and frees only heap storage. A failed promotion preserves the previous mode, count, capacity and values. No mutable observation or interior pointer survives a possible invalidation.
+
+Symbolic operations must request the physical geometry they use, even for count and capacity when their offsets depend on T. Owners sharing T may have different N and W. A whole-owner descriptor describes the owner including its inline bytes. It is distinct from the descriptor for each element. Inline owners cannot use the heap-only private header scratch optimization.
+
+## Private headers and operation boundaries
+
+A buffer has one owner and one authoritative header. A compiler may materialize
+the header temporarily for an operation that neither retains its address nor
+exposes intermediate state. This transfers no element ownership and registers
+no additional cleanup. On successful growth publish the resulting allocation,
+count and capacity before the next observation. On failure retain the original
+header only when the operation guarantees it is unchanged. Final release uses
+the latest live prefix exactly once.
+
+An ordinary writable call can mutate storage and then throw. All aliases,
+handlers, pending finalizers and subsequent cleanup must observe the changes
+made before the throw. Preserve the identity of storage passed by reference,
+including multiple arguments naming the same buffer. Reobserve storage after
+argument evaluation that can replace or grow it. Do not retain a slot address
+across a possible invalidation. Suspended or escaping owners must still carry
+valid storage and lifetime evidence.
+
+## Checked range comparison
+
+`compare_range` requires an unsigned eight-bit integer element with ordinary unsigned order and dense, one-byte unsigned storage. Element, Integer, nominal backing and trivial relocation alone do not establish this contract. The compiler rejects unsupported element contracts during preparation. Both buffers have the same exact type and are borrowed synchronously for reading. Named owners and stable inline field projections may alias, including overlapping ranges in a single buffer.
+
+Select the receiver and evaluate arguments once in source order. Observe both headers after argument effects. Require at and start in the inclusive interval from zero to the corresponding live count. Then require a nonnegative common count no greater than either remaining live length. Invalid inputs raise `buffer_index_out_of_range` even for identical ranges and zero count. Validate before narrowing, forming addresses or accessing elements. A valid zero count returns zero without accessing data.
+
+Return -1, 0 or 1 according to the first unequal unsigned elements or equality of the entire requested range. All byte values including zero participate. No owner mutation, allocation, element copy or address escape occurs on a successful comparison. Logical lengths, terminators and length tie-breaking belong to callers.
+
+## Checked range transfer
+
+`copy_from` requires a writable destination and a synchronous readonly borrow of the exact same buffer type. Named owners and stable inline field projections are supported, including fields of a peer record parameter. No element address escapes. Select the destination and evaluate arguments once in source order. Observe both headers after argument effects. Offsets and count are in elements. No implicit reserve, hole creation, shifting or shrinking occurs.
+
+Validate destination index in [0, destination live count], source index in [0, source live count], then nonnegative count at most the remaining source length. Report invalid positions or length as `buffer_index_out_of_range`. Insufficient remaining destination capacity reports `buffer_full`. Validate even empty ranges, before narrowing or forming addresses. Zero count then does nothing.
+
+The copied values are those at operation entry, including for overlapping self-copy. On success the new live count is the greater of the old count and destination index plus count. Preserve all unaffected elements. Acquisition failure destroys any newly acquired prefix and leaves the destination unchanged. Earlier argument effects and successful explicit growth remain observable. An optimization combining growth and transfer must preserve those observations, including failure order, capacity and source lifetime.
+
+## Atomic growth and range transfer
+
+`grow_and_copy_from(int minimumCapacity, int destinationIndex, const buffer<T>& source, int sourceIndex, int count)` is a writable void operation. It uses the same exact borrow, evaluation order, overlap semantics and live-count rule as `copy_from`. Observe both owners after evaluating all arguments. Validate destination position, source position and length as for range transfer. Then require a nonnegative minimum and a representable required capacity, reporting `buffer_capacity_out_of_range` otherwise. Required capacity is the greater of the minimum and destination index plus count. Even an empty transfer validates both positions and honors the minimum.
+
+Retain sufficient capacity. Otherwise acquire the incoming values while the original source is live, preserve unaffected values and commit the new allocation only after acquisition succeeds. Validation, allocation or acquisition failure leaves destination capacity, live count and values unchanged from operation entry after argument effects. Atomicity describes failure within this operation and supplies no cross-thread synchronization. Separate growth and transfer retain their distinct failure behavior.
+
+## Composed range lifetime
+
+The physical element layout supplies width, alignment and five optional range
+operations. Copy, move, destroy and shift-left receive their own immutable
+layout first. A missing operation selects the corresponding trivial operation.
+Release takes an additional assignment flag. It cleans internal storage
+or prepares an occupied destination for member assignment. If absent,
+ordinary destruction supplies both operations. On LP64 the common prefix
+occupies seven words. Extended layouts may carry
+child layouts and field offsets. The compiler pairs each operation with its
+matching description and guarantees that the complete description outlives
+every use. No extra pointer is stored in a buffer.
+
+Copy constructs independent values in fresh storage and unwinds the completed
+prefix in reverse order on failure, including completed fields of a partial
+element. Move constructs into fresh storage without throwing and leaves live,
+destructible sources. Shift-left assigns into live storage and leaves the
+last slot live for destruction by the caller. Destruction cannot throw.
+These range operations are distinct from consuming single-value relocation.
+
+Records composed entirely of independently owned compact buffer fields may
+share lifetime implementations using their physical field descriptions.
+Preserve field order, alignment, cleanup, aliasing and ordinary replacement
+guarantees. Eligibility depends on the physical contract and the absence of
+custom lifetime behavior. No collection name or role grants eligibility.
+
+## Enum elements
+
+A nullable integer-backed enum uses the split presence and value layout.
+Its payload retains nominal type identity. A present zero is distinct from
+absence. For a payload enum, qualify the child operations of every case
+before allowing a range. Copy, relocation and release select the active
+case by tag. Only acquired positions of that case participate in rollback.
+Replacement acquires the incoming case before releasing the old one.
+
+## Composed record elements
+
+Retire a published value once on removal or final destruction. Run its
+authored body while the members are live, then retire members in reverse
+order. Preserve ordinary member assignment for an occupied inline record.
+Relocation, discarded internal staging and cleanup of a moved-from slot
+release physical resources without invoking authored bodies for internal
+copies. Apply that distinction recursively to owned ranges. Release actual
+strong and weak holds normally, including final strong release. Source
+copies and ordinary source temporaries retain their own lifetimes.
+
+On erase retire only the selected logical element. Preserve each surviving
+value through compaction and release the moved-from tail once. On failed
+private acquisition unwind completed acquisitions only, without retiring
+unpublished entries. A failed source constructor retains the ordinary
+completed-member cleanup rules. Carrier retirement is presence guarded.
+
+A record meeting the existing Element requirements may supply both scalar
+value and range operations through a common description of its physical
+fields. Use a qualified provider directly when one exists, including the
+canonical string provider. Otherwise derive the description from the stored
+fields in declaration order. The selected storage representation determines
+each offset, stride, alignment and lifetime operation. Reuse the same evidence
+when binding shared methods and when admitting buffer elements.
+
+Describe each physical position once. Its case memberships govern which
+positions are active. A local shell and a fresh range can use the same
+membership facts with different initialization and replacement obligations.
+Guarded children, tagged alternatives and nested buffer policies retain
+distinct meanings when encoded in the existing range descriptor. Never
+infer activity from payload bytes or from a child type name.
+
+Copy a live field according to its own contract. Retain shared and weak
+handles independently, preserve nullable presence, and recurse into supported
+record fields. A buffer field supplies its child layout, inline extent and
+counter width. Inline elements belong to their destination after movement.
+A published native field uses the same range evidence as a standalone
+element. A reserved field carries its existing live flag through composition.
+Only acquire an active child and publish its destination flag after success.
+Relocation transfers that state. Keep a live moved-from shell until the
+range owner discards it, then vacate the old slot. An inactive field
+requires no default construction or destruction. Preserve the provider's
+aliasing and confinement requirements through every enclosing record.
+Never copy padding as a managed value. Roll back only completed acquisitions
+and preserve the destination on failed staged replacement.
+
+This profile requires bounded, addressable storage and proven safe lifetime
+operations. It gives no new copy permission to unique owners or records with
+unqualified custom destruction. It does not expose private fields or change
+the installed collection provider declaration format.
+
+## Checked compaction
+
+The mutating operation compact(minimumCapacity) takes one signed source int.
+Validate the floor and allocation size before changing storage. Preserve the
+entire live prefix in order and capacity at least max(live count, floor).
+A smaller floor requests reclamation. Exact capacity is unspecified. Restore
+inline storage when the target fits. A heap transition uses nonthrowing
+relocation with the same element lifetime evidence as growth. Never introduce
+observable element copies. An allocation failure leaves the owner unchanged.
+Apply ordinary writable receiver and outstanding borrow restrictions.
+
+### Compiler-scoped selection
+
+A validated collection projection may bind an existing initialized slot as
+a scoped place. Check the current live prefix and use the exact physical
+element descriptor. Keep the owner alive. No address may survive storage
+relocation, erasure, reset, owner replacement or suspension. Protect aliases
+and unwind the borrow on every exit. A saved path must perform fresh checked
+selection after any potentially invalidating user operation. Ordinary
+read_initialized still delivers an independent value and exposes no address.
+
+### Boxed elements
+
+A qualified [boxed Element](boxed_slice.md#managed-element-composition)
+uses managed range operations for its whole lifetime. A copy acquires an
+independent binding. Relocation transfers the binding without observing its
+payload kind. Preserve the family’s alias semantics on replacement, aliased
+growth and repeated construction. Release completed private acquisitions
+on rollback and retire only published values on erase or clear.

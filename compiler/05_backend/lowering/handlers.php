@@ -71,6 +71,7 @@ trait Lowered_Handlers
 	private function saved_result(): scalar_place
 	{
 		if ($this->optional_record_result !== null) return $this->new_optional_record($this->optional_record_result)->storage;
+		if ($this->function->signature->constructs_native_result()) return $this->guarded_native_slot($this->function->signature->output);
 		if ($this->native_return_storage !== null) return $this->opaque_slot($this->native_return_storage);
 		$type = $this->function->signature->output;
 		if (($table = $this->function->signature->record_table) !== null) {
@@ -81,20 +82,16 @@ trait Lowered_Handlers
 			++$this->next_guard;
 			return $slot;
 		}
-		if (lowered_hash_storage::tryFrom($type) !== null || lowered_weak_hash::tryFrom($type) !== null) {
+		// A suspending finalizer can replace the pending return. Keep the saved collection live until that decision.
+		$vector = in_array($type, lowered_layout::VECTOR_MEMBERS, true);
+		if ($vector || in_array($type, lowered_layout::HASH_MEMBERS, true)
+			|| lowered_hash_storage::tryFrom($type) !== null || lowered_weak_hash::tryFrom($type) !== null) {
 			$slot = $this->function->place($type);
-			$this->function->define(scalar_opcode::hash_init, [$slot]);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
-			++$this->next_guard;
-			return $slot;
+			$this->function->define($vector ? scalar_opcode::vector_init : scalar_opcode::hash_init, [$slot]);
+			return $this->guard_native_slot($slot);
 		}
-		if (($element = $this->function->signature->sequence_element) !== null) {
-			$slot = $this->function->place('sequence');
-			$this->function->instructions[] = new lowered_sequence_op(sequence_action::initialize, $element, null, $slot, managed_element: $element !== 'shared');
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
-			++$this->next_guard;
-			return $slot;
-		}
+		if ($this->function->signature->sequence_element !== null)
+			return $this->empty_sequence_slot($this->sequence_return_storage);
 		if ($this->function->signature->async && $this->function->signature->record_result)
 			return $this->record_layout_slot($this->function->layouts[$type]);
 		if ($this->function->signature->boxed_result()) {
@@ -121,10 +118,8 @@ trait Lowered_Handlers
 		$slot = $frame->saved;
 		$layout = $this->function->layouts[$slot->type] ?? null;
 		if ($layout === null || $this->optional_record_result !== null) return;
-		foreach ($layout->subobject_drops as $step) {
-			$member = $slot;
-			foreach ($step->path as $field) $member = $this->function->field($member, $field);
-			$this->guard_pending_drop($frame, $member, $this->declarations->destructors[$step->record]);
+		foreach ($this->completed_subobjects($slot) as [$member, $drop]) {
+			$this->guard_pending_drop($frame, $member, $drop);
 		}
 		if (isset($this->function->destructors[$slot->type])) {
 			$this->guard_pending_drop($frame, $slot, $this->function->destructors[$slot->type]);
@@ -134,12 +129,18 @@ trait Lowered_Handlers
 	/** Arm each authored drop only after the return expression finishes. */
 	private function guard_pending_drop(finalizer_exits $frame, scalar_place $slot, lowered_destructor $drop): void
 	{
+		$frame->guard($this->pending_drop($slot, $drop));
+	}
+
+	/** A separate live word for each guard lets cleanup consume it independently. */
+	private function pending_drop(scalar_place $slot, lowered_destructor $drop): scalar_place
+	{
 		$live = $this->function->place();
-		$frame->guard($live);
 		$this->function->store($live, 0);
 		$this->function->destructors[$drop->record] = $drop;
 		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, present: $live);
 		++$this->next_guard;
+		return $live;
 	}
 
 	/** Preserve the selected return value while crossing active handlers. */
@@ -152,11 +153,18 @@ trait Lowered_Handlers
 		}
 		if ($kind === scalar_return::string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $frame->saved, $value);
 		elseif ($kind === scalar_return::owner) $this->function->instructions[] = new lowered_owner_write($frame->saved, $value->type === 'unique' ? owner_opcode::take : owner_opcode::retain, $value, null, false);
-		elseif ($kind === scalar_return::result && ($element = $this->function->signature->sequence_element) !== null) {
-			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $element, $frame->saved, $value);
+		elseif (($kind === scalar_return::result || $kind === scalar_return::sequence_transfer)
+			&& ($element = $this->function->signature->sequence_element) !== null) {
+			$mode = $kind === scalar_return::sequence_transfer ? sequence_assignment::move : sequence_assignment::copy;
+			$this->function->instructions[] = new lowered_sequence_assignment($mode, $element, $frame->saved, $value);
+			// All incoming branches now own the saved slot, regardless of how it was acquired.
+			$kind = scalar_return::sequence_transfer;
 		}
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
+		elseif ($kind === scalar_return::result && $this->function->signature->constructs_native_result()) {
+			$this->function->instructions[] = new lowered_field_lifetime($frame->saved, field_lifetime::move, $value);
+		}
 		elseif ($kind === scalar_return::result) $this->function->define($this->function->signature->boxed_result() ? scalar_opcode::box_assign : scalar_opcode::error_assign, [$frame->saved, $value]);
 		elseif ($kind !== scalar_return::absent) {
 			if ($kind === scalar_return::checked) $value = $this->function->define(scalar_opcode::exit_check, [$value]);
@@ -175,12 +183,12 @@ trait Lowered_Handlers
 		elseif ($this->function->signature->async && $this->function->signature->record_result) {
 			$outer = end($this->finalizers);
 			$slot = $outer ? $outer->saved : new scalar_place('result', $frame->saved->type);
-			$this->copy_record($slot, $frame->saved, move_strings: true, move_collections: true);
+			$this->copy_record($slot, $frame->saved, move_strings: true, transfer_members: true);
 		}
 		foreach ($frame->pending_drops as $live) $this->function->store($live, 0);
 		$this->route_return($frame->return_kind, match ($frame->return_kind) {
 			scalar_return::absent => 0,
-			scalar_return::owner, scalar_return::string, scalar_return::result => $frame->saved,
+			scalar_return::owner, scalar_return::string, scalar_return::result, scalar_return::sequence_transfer => $frame->saved,
 			default => $this->function->load($frame->saved),
 		});
 	}

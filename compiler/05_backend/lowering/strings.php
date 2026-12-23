@@ -3,6 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/**
+ * A static span and a scoped owner. Project the owner only at the read.
+ * Equality consumers need only zero/nonzero. Ordered consumers use the sign.
+ */
+final class lowered_literal_comparison implements lowered_operation
+{
+	public function __construct(public private(set) string $result, public private(set) scalar_place $owner,
+		public private(set) string $bytes, public private(set) bool $literal_left, public private(set) bool $ordered)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Output one prepared byte string with its explicit length. */
 final readonly class lowered_output implements lowered_operation
 {
@@ -52,6 +69,21 @@ final readonly class lowered_source_path implements lowered_operation
 {
 	public function __construct(public scalar_place $place, public string $path)
 	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** A static suffix mutates an owner. Two counted inputs construct fresh storage. */
+final class lowered_string_bytes implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $destination,
+		public private(set) string|scalar_place $right, public private(set) string|scalar_place|null $left = null)
+	{
+		if ($left === null && !is_string($right)) throw new \LogicException('Owner append uses string transfer');
 	}
 
 	public function may_throw(): bool
@@ -142,7 +174,7 @@ trait Lowered_String_Output
 				default => Scalar_Lowering::unsupported($input),
 			};
 			$this->function->instructions[] = new lowered_runtime_call(ltrim($formatter->symbol, ':'), $formatter->header, [$argument], $place,
-				$formatter->receiver_method ? native_access::method : native_access::function_call);
+				$formatter->receiver_method ? native_access::method : native_access::function_call, binding: $formatter);
 		} else {
 			$owner = Resolved_Value::record_owner($type);
 			if (!$owner instanceof shared_record_type_definition) Scalar_Lowering::unsupported($input);
@@ -200,7 +232,7 @@ trait Lowered_String_Output
 			$arguments = $parameters = [];
 			$operand = 'nullptr';
 		} elseif ($boxed) {
-			$box = $interpolation && $type instanceof type_mixed && $input instanceof ast_index_expression && $input->index instanceof ast_string_expression
+			$box = $interpolation && $type instanceof literal_key_interpolation_type && $input instanceof ast_index_expression && $input->index instanceof ast_string_expression
 				? $this->boxed_interpolation_entry($input, $type) : $this->box_operand($input);
 			$arguments = [new lowered_runtime_argument($type->name, $box)];
 			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
@@ -213,7 +245,7 @@ trait Lowered_String_Output
 		$text = type_string::instance();
 		$recipe = new cpp_inline_adapter('convert_text', $parameters,
 			$text, 'return ' . $text->lower_cpp_conversion($conversion, $operand, source_type: $type) . ';', false,
-			headers: array_merge($text->cpp_headers(), $type->cpp_headers(), $text->conversion_headers($conversion)));
+			headers: array_merge($text->cpp_headers(), $type->cpp_headers(), $text->conversion_headers($conversion)), variant: (string)$conversion);
 		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $arguments, $place, adapter: new lowered_native_adapter($recipe));
 	}
 
@@ -222,20 +254,24 @@ trait Lowered_String_Output
 	{
 		if ($name && ($lookup = $this->declarations->integer_enum_lookup($type)) !== null) {
 			$this->function->constants += $lookup->embeds;
-			return new lowered_runtime_call('integer_enum_name', 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: $lookup->names());
+			return new lowered_runtime_call('integer_enum_name', 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: $lookup->names(),
+				enum_cases: new lowered_enum_cases($type->name, enum_case_use::name, $lookup->cases));
 		}
-		$cases = [];
+		$cases = $constants = [];
 		foreach ($type->declaration->cases as $case) {
 			$key = 'case:' . $type->name . '::' . $case->short_name;
 			$contract = $this->declarations->constants[$key];
 			$this->function->constants[$key] = $contract->value;
+			$constants[$case->short_name] = $contract;
 			$text = $name ? $case->short_name : $contract->backing_bytes;
 			$tag = $contract->cpp_word();
 			$cases[] = 'case ' . $tag . ': return scpp::string{' . Cpp_String_Literals::bytes($text) . ', ' . strlen($text) . '};';
 		}
 		$recipe = new cpp_inline_adapter('integer_enum_name', [new cpp_adapter_parameter(type_int64::instance(), 'value', cpp_adapter_mode::value)],
 			type_string::instance(), 'switch (value) { ' . implode(' ', $cases) . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['scpp/string.hpp', 'stdexcept']);
-		return new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: new lowered_native_adapter($recipe));
+		return new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place,
+			adapter: new lowered_native_adapter($recipe),
+			enum_cases: new lowered_enum_cases($type->name, $name ? enum_case_use::name : enum_case_use::value, $constants));
 	}
 
 	/** Construct owned text using the same prepared formatter for casts and insertions. */
@@ -271,6 +307,21 @@ trait Lowered_String_Output
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
+		if ($expr instanceof ast_index_expression && $expr->collection_call) $expr = $expr->collection_call;
+		if ($conversion === value_conversion::identity && self::buffer_read($expr)) {
+			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
+			++$this->next_guard;
+			$this->scoped(fn() => $this->call($expr, $place));
+			return;
+		}
+		if (($moved = self::moved_source($expr)) !== null && $conversion === value_conversion::identity) {
+			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
+			++$this->next_guard;
+			$this->store_string($place, $this->reference($moved), true);
+			return;
+		}
 		$expr = $this->awaited_operand($expr);
 		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
 			if ($expr->operand->has_projected_sentinel() && $expr->alternative_conversion !== null) {
@@ -382,24 +433,28 @@ trait Lowered_String_Output
 		elseif ($expr instanceof ast_interpolated_string) {
 			foreach ($expr->parts as $i => $part) {
 				if ($i === 0) $this->initialize_string($place, $part);
-				else $this->scoped(fn() => $this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $place, $this->string_operand($part)));
+				else $this->scoped(fn() => $this->append_operand($place, $part));
 			}
 			return;
 		} elseif ($this->borrowed_string($expr)) $init = new lowered_string_transfer(string_transfer::copy, $place, $this->reference($expr));
-		elseif ($expr instanceof ast_binary_expression && $expr->string_append
+		elseif ($expr instanceof ast_binary_expression && $expr->execution_type() instanceof boxed_type_definition) {
+			$this->function->instructions[] = new lowered_string_result($place);
+			$this->boxed_operation($expr, $place);
+			$init = null;
+		} elseif ($expr instanceof ast_binary_expression && $expr->string_append
 			&& in_array($expr->left_conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)
 			&& in_array($expr->right_conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)) {
-			$this->initialize_string($place, $expr->left, $expr->left_conversion);
-			$this->scoped(function () use ($expr, $place) {
-				if ($expr->right_conversion === value_conversion::identity) $right = $this->string_operand($expr->right);
-				else {
-					$right = $this->function->place('string');
-					$this->initialize_string($right, $expr->right, $expr->right_conversion);
-				}
-				$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $place, $right);
-			});
-			return;
-		} elseif ($expr instanceof ast_call_expression && ($expr->callable_binding() !== null || $expr->blocking_producer() !== null || $expr->implementation() instanceof ast_function_declaration) && $expr->reference_origin() === null) {
+			if ($expr->string_append === string_construction::join) {
+				$left = $this->join_input($expr->left);
+				$init = new lowered_string_bytes($place, $this->join_input($expr->right), $left);
+			} else {
+				$this->initialize_string($place, $expr->left, $expr->left_conversion);
+				$this->scoped(fn() => $this->append_operand($place, $expr->right, $expr->right_conversion));
+				return;
+			}
+		} elseif ($expr instanceof ast_call_expression && ($expr->qualifier === call_qualifier::stored_value
+			|| $expr->callable_binding() !== null || $expr->blocking_producer() !== null
+			|| $expr->implementation() instanceof ast_function_declaration || $expr->implementation() instanceof generic_call_binding) && $expr->reference_origin() === null) {
 			$this->function->instructions[] = new lowered_string_result($place);
 			$this->scoped(fn() => $this->call($expr, $place));
 			$init = null;
@@ -410,15 +465,22 @@ trait Lowered_String_Output
 	}
 
 	/** Stabilize both string payloads in evaluation order before comparing their bytes. */
-	private function compare_strings(ast_binary_expression $expr): string
+	private function compare_strings(ast_binary_expression $expr): int|string
 	{
-		$left = $this->function->place('string');
-		$this->initialize_string($left, $expr->left, $expr->left_conversion);
-		if ($expr->right_conversion === value_conversion::identity) $right = $this->string_operand($expr->right);
-		else {
-			$right = $this->function->place('string');
-			$this->initialize_string($right, $expr->right, $expr->right_conversion);
+		$plan = $expr->byte_comparison;
+		if ($plan === byte_comparison::literal_pair) return strcmp($expr->left->bytes(), $expr->right->bytes()) <=> 0;
+		if ($plan === byte_comparison::literal_left || $plan === byte_comparison::literal_right) {
+			$first = $plan === byte_comparison::literal_left;
+			$owner = $first ? $this->string_operand($expr->right, $expr->right_conversion)
+				: $this->string_operand($expr->left, $expr->left_conversion);
+			$bytes = ($first ? $expr->left : $expr->right)->bytes();
+			$result = $this->function->fresh_word();
+			$this->function->instructions[] = new lowered_literal_comparison($result, $owner, $bytes, $first, $expr->operator->ordering());
+			return $result;
 		}
+		$left = $expr->byte_comparison === byte_comparison::borrow_left
+			? $this->reference($expr->left) : $this->materialize_string($expr->left, $expr->left_conversion);
+		$right = $this->string_operand($expr->right, $expr->right_conversion);
 		return $this->function->define(scalar_opcode::string_compare, [$left, $right]);
 	}
 
@@ -481,12 +543,12 @@ trait Lowered_String_Output
 	{
 		$place = $this->reference($site->receiver);
 		$index = $this->value($site->index);
-		$value = $this->byte_operand($site->value, $site->conversion());
+		$type = $site->receiver->type_def();
+		$value = $this->word_operand($type->write_type(), $site->value, $site->conversion());
 		if ($site->byte_access === byte_index_access::direct) {
 			$this->function->define(scalar_opcode::string_set, [$place, $index, $value]);
 			return;
 		}
-		$type = $site->receiver->type_def();
 		$parameters = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
 			new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($type->write_type(), 'value', cpp_adapter_mode::value)];
@@ -496,17 +558,6 @@ trait Lowered_String_Output
 		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
 			[new lowered_runtime_argument('string_ref', $place), new lowered_runtime_argument('int', $index),
 				new lowered_runtime_argument('int', $value)], null, adapter: new lowered_native_adapter($recipe));
-	}
-
-	/** Convert the assigned scalar before checking the destination byte index. */
-	private function byte_operand(ast_expression $expr, int $conversion): int|string
-	{
-		$value = $this->value($expr);
-		return match ($conversion) {
-			value_conversion::integer_checked => $this->function->define(scalar_opcode::checked_byte, [$value]),
-			value_conversion::boolean_integer, value_conversion::identity, value_conversion::integer_proven, value_conversion::integer_widen => $value,
-			default => Scalar_Lowering::unsupported($expr),
-		};
 	}
 
 	/** Select the ordinary string compound worker from the prepared operation. */
@@ -522,23 +573,40 @@ trait Lowered_String_Output
 	{
 		$slot = $this->field_write_destination($site->target);
 		if ($site->left_conversion() & value_conversion::EXTRACT) $this->append_carried_string($site, $slot);
-		else $this->append_string_compound($slot, $site, $site->simple_compound_rhs());
+		else $this->append_string_compound($slot, $site);
+	}
+
+	/** Preparation admits only identity literals and stable locals for a fresh join. */
+	private function join_input(ast_expression $input): string|scalar_place
+	{
+		return $input instanceof ast_string_expression ? $input->bytes() : $this->reference($input);
+	}
+
+	/** Destination selection and write-back stay with the caller. */
+	private function append_operand(scalar_place $target, ast_expression $input, int $conversion = value_conversion::identity): void
+	{
+		if ($input instanceof ast_string_expression && ($bytes = $input->static_bytes($conversion)) !== null) {
+			if ($bytes !== '') $this->function->instructions[] = new lowered_string_bytes($target, $bytes);
+			return;
+		}
+		$source = $this->string_operand($input, $conversion);
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $source);
 	}
 
 	/** Preserve the old value across RHS effects and publish the completed concatenation. */
-	private function append_string_compound(scalar_place $target, ast_assignment_statement $site, bool $direct): void
+	private function append_string_compound(scalar_place $target, ast_assignment_statement $site): void
 	{
 		if (($site->conversion() & ~value_conversion::EXTRACT) !== value_conversion::identity || $site->left_conversion() !== value_conversion::identity
 			|| $site->write_back() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
-		if ($direct) {
-			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $this->string_operand($site->value, $site->conversion()));
+		if ($site->simple_compound_rhs() || $site->value instanceof ast_string_expression) {
+			$this->append_operand($target, $site->value, $site->conversion());
 			return;
 		}
 		$snapshot = $this->function->place('string');
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $snapshot, $target);
 		$this->function->instructions[] = lowered_cleanup_local::owned_storage($snapshot);
 		++$this->next_guard;
-		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $snapshot, $this->string_operand($site->value, $site->conversion()));
+		$this->append_operand($snapshot, $site->value, $site->conversion());
 		$this->store_string($target, $snapshot, owned: true);
 	}
 
@@ -553,16 +621,21 @@ trait Lowered_String_Output
 	private function string_assignment(scalar_place $place, ast_assignment_statement $s): void
 	{
 		if ($s->string_append) {
-			$direct = $s->value instanceof ast_string_expression || $s->simple_compound_rhs();
-			$this->scoped(fn() => $this->append_string_compound($place, $s, $direct));
+			$this->scoped(fn() => $this->append_string_compound($place, $s));
 			return;
 		}
-		$this->scoped(function () use ($place, $s) {
-			$conversion = $s->conversion();
-			$borrowed = $this->borrowed_string($s->value, $conversion);
-			$value = $borrowed ? $this->reference($s->value) : $this->materialize_string($s->value, $conversion);
-			$this->store_string($place, $value, owned: !$borrowed);
-		});
+		$this->scoped(fn() => $this->replace_string($place, $s->value, $s->conversion(), $s->replacement));
+	}
+
+	/** Materialize the RHS before any delayed selection. Transfer private temporaries directly. */
+	private function replace_string(scalar_place|\Closure $destination, ast_expression $rhs, int $conversion /** uint16 */,
+		?replacement_mode $mode): void
+	{
+		$consume = $mode === replacement_mode::consume && $destination instanceof scalar_place;
+		$borrowed = !$consume && $this->borrowed_string($rhs, $conversion);
+		$value = $consume ? $this->reference($rhs->operand)
+			: ($borrowed ? $this->reference($rhs) : $this->materialize_string($rhs, $conversion));
+		$this->store_string($destination instanceof scalar_place ? $destination : $destination(), $value, owned: !$borrowed);
 	}
 
 	/** Evaluate and write each operand within its own lifetime boundary. */

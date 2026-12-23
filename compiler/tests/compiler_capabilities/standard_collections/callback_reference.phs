@@ -1,0 +1,36 @@
+function &selectSlot(const vector<int> &$view, vector<int> &$slot):vector<int> {
+    return $slot;
+}
+function &relay(callback<vector<int>&,const vector<int>&,vector<int>&> $op,
+    const vector<int> &$view, vector<int> &$slot):vector<int> {
+    return $op($view,$slot);
+}
+$v vector<int> = [1];
+$w vector<int> = [2,3];
+$slot =& relay(selectSlot(...),$v,$w);
+clean($slot);
+echo count($v),count($w);
+
+$f function<vector<int>&(const vector<int>&,vector<int>&)> = selectSlot(...);
+$saved = $f($w,$v);
+$again =& $f($w,$v);
+clean($again);
+echo count($v),$saved[0];
+$reads vector<function<int(const vector<int>&)>> = [fn(const &$view)=>count($view)];
+echo $reads[0]($w);
+$f = function &(const vector<int> &$view,vector<int> &$slot):vector<int> {
+    return $slot;
+};
+$alias =& $f($w,$w);
+$alias[] = 9;
+echo $w[0];
+
+function &choose(hash<int,string> &$slot,const hash<int,string> &$view):hash<int,string> {
+    return $slot;
+}
+$select function<hash<int,string>&(hash<int,string>&,const hash<int,string>&)> = choose(...);
+$map hash<int,string> = ["k"=>1];
+$other hash<int,string> = ["k"=>2];
+$current =& $select($map,$other);
+$current["k"]=3;
+echo $map["k"],$other["k"];

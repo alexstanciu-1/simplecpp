@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import shutil
@@ -22,6 +23,9 @@ SUCCESS_OUTPUT = {
     'global_writes': b'local!abababp\0qFok!falsetrue14933.5truenull62014p\0qC5p\0qCJ1655',
     'record_references': b'8xy7x7x1010xz147x7x23232121476ab5aD5D62O28abxP48abxabxxP8B9H7H',
     'async_delivery': b'1D21D3A4D51D4BD1D4D6C7426x139truetruefalseoktruetrue3RPRRF123R2.5true7D7',
+    'value_move': b'aG2G1bcG2G1deG2G1G2G1BA1BA2BA3BA45BA6BA78BA9FAD2D2',
+    'value_copy': b'77D7F8D81233null25abfalsetrue44aabxxy',
+    'value_construction': b'340D7D8D69D9CD2D1XD1D2XD5Y4D4',
     'value_storage': b'LLLRNNRRRRIIISSSFrollbackDE',
     'numeric_payloads': b'LRLRnan|inf|-inf|-0|-0|0|-0|0',
     'generalized_results': b'1.25PPPtruefalse17PPFDFDFDDU9XD',
@@ -359,34 +363,6 @@ REJECTED_CONSTANTS = [
     ('(-9223372036854775807 - 1) % -1', 'Integer constant out of range'),
     ('1 << 2', 'Unsupported integer constant expression'),
 ]
-LLVM_SUPPORT = {
-    'generator_finally': ('errors.cpp', 'owners.cpp'),
-    'global_writes': ('errors.cpp', 'boxed.cpp'),
-    'required_owner_initialization': ('owners.cpp', 'errors.cpp'),
-    'carrier_value_arguments': ('owners.cpp', 'errors.cpp', 'boxed.cpp'),
-    'record_references': ('owners.cpp', 'errors.cpp'),
-    'async_delivery': ('owners.cpp', 'errors.cpp', 'tasks.cpp', 'boxed.cpp'),
-    'managed_field_writes': ('owners.cpp', 'errors.cpp', 'tasks.cpp'),
-    'owner_capture_lifetime': ('owners.cpp', 'errors.cpp'),
-    'owner_construction': ('owners.cpp', 'errors.cpp'),
-    'owner_formation': ('owners.cpp', 'errors.cpp'),
-    'owner_collection_storage': ('owners.cpp', 'errors.cpp', 'hashes.cpp', 'packs.cpp'),
-    'scalar_field_writes': ('owners.cpp', 'errors.cpp', 'packs.cpp', 'boxed.cpp'),
-    'record_field_reads': ('owners.cpp', 'boxed.cpp'),
-    'numeric_payloads': ('errors.cpp', 'boxed.cpp'),
-    'generalized_results': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp'),
-    'nullable_results': ('errors.cpp', 'owners.cpp', 'boxed.cpp'),
-    'value_storage': ('errors.cpp', 'owners.cpp', 'boxed.cpp', 'packs.cpp'),
-    'floating_boolean': ('owners.cpp',),
-    'integer_enums': ('errors.cpp',),
-    'scalar_payload_enums': ('errors.cpp',),
-    'inline_structs': ('errors.cpp', 'owners.cpp', 'boxed.cpp'),
-    'scalar_local_writes': ('errors.cpp',),
-    'void_never': ('errors.cpp', 'owners.cpp'),
-    'owned_strings': ('errors.cpp', 'boxed.cpp'),
-}
-
-
 def run(command, **options):
     return subprocess.run(command, cwd=ROOT, env=ENV, timeout=30, **options)
 
@@ -417,14 +393,16 @@ def execute_backend(args, mode, output, clang):
         for unit in units:
             run([args.opt, '-passes=verify', '-disable-output', unit], check=True)
         units += sorted(output.rglob('*.cpp'))
-        helpers = ('entry.cpp', 'cleanup.cpp', *LLVM_SUPPORT.get(args.fixture, ()))
-        if args.fixture in ('generator_finally', 'global_writes', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'scalar_field_writes', 'owner_collection_storage', 'carrier_value_arguments', 'owner_capture_lifetime', 'owner_construction'):
-            # Compile shared runtime headers once. Separate helper units exceeded 3 s in isolation on dev002.
-            support = output / 'owner_support.cpp'
-            support.write_text(''.join(f'#include "{NATIVE / helper}"\n' for helper in helpers))
-            units.append(support)
+    if args.fixture == 'nullable_results':
+        # The internal function passes a split value. Only the native call wraps it.
+        main = next(unit for unit in units if unit.name == ('main.cpp' if mode == 'cpp' else 'main.ll')).read_text()
+        if mode == 'cpp':
+            assert 'ir_nullable_int64 fn_span_limit(ir_nullable_int64 ' in main
+            boundary = main
         else:
-            units += [NATIVE / helper for helper in helpers]
+            assert 'declare %ir_nullable_int64 @fn_span_limit(%ir_nullable_int64 ' in main
+            boundary = next(unit for unit in units if unit.name == 'runtime_bindings.cpp').read_text()
+        assert any('::strspn(' in line and 'scpp::nullable_int64(' in line for line in boundary.splitlines())
     if args.fixture == 'record_references':
         # The two borrows alias, while the value argument has its own caller snapshot.
         main = next(unit for unit in units if unit.name == ('main.cpp' if mode == 'cpp' else 'main.ll')).read_text()
@@ -510,6 +488,12 @@ def execute_backend(args, mode, output, clang):
         else:
             assert sum(switches.values()) == 2, switches
     executable = output / 'app'
+    if args.fixture == 'value_storage' and platform.system() == 'Linux' and platform.machine() == 'x86_64':
+        # The Linux x86-64 ABI exports operator new(size_t) as _Znwm.
+        units.append(FIXTURES / 'nullable_string_borrow.cpp')
+        clang = [*clang, '-Wl,--wrap=main,--wrap=_Znwm']
+        if mode == 'cpp':
+            clang.append('-DSCPP_TEST_CPP')
     if args.fixture == 'generator_finally':
         # Observe std::terminate directly. Waiting for two OS core dumps took up to
         # 1.56 s per process and pushed the isolated test above three seconds.
@@ -517,6 +501,8 @@ def execute_backend(args, mode, output, clang):
         monitor.write_text('#include <cstdlib>\n#include <exception>\n'
                            'static auto previous = std::set_terminate([] { std::_Exit(86); });\n')
         units.append(monitor)
+    if mode == 'llvm':
+        units.append(args.archive.with_name('libscpp_llvm_support.a'))
     run([*clang, *units, args.archive, '-o', executable], check=True)
     result = run([executable], capture_output=True)
     assert (result.returncode, result.stdout, result.stderr) == (0, SUCCESS_OUTPUT.get(args.fixture, b''), b''), (mode, result)
@@ -529,38 +515,72 @@ def execute_backend(args, mode, output, clang):
         assert (failure.returncode, failure.stdout, failure.stderr) == (1, stdout, message), (mode, failure)
 
 
-def verify(args, work):
+def verify_owner_fast_paths(args, work, clang):
+    # Share both native objects across the optimized and archive-only probes.
+    for source in (FIXTURES / 'owner_fast_paths.cpp', NATIVE / 'owners.cpp'):
+        run([*clang, '-c', source, '-o', work / (source.stem + '.o')], check=True)
+    emitted = run([args.php, FIXTURES / 'owner_visibility.php'], check=True, capture_output=True)
+    for abi, source in enumerate(json.loads(emitted.stdout)):
+        verify_owner_bridge(args, work, clang, source, bool(abi))
+
+
+def verify_owner_bridge(args, work, clang, source, abi):
+    operations = ('lock', 'retain_weak', 'take', 'drop_weak', 'replace_weak', 'replace_shared')
+    for name in operations:
+        arguments = 'ptr %slot' + (', ptr %next' if name.startswith('replace_') else '')
+        returns = name in ('lock', 'retain_weak', 'take')
+        result = 'ptr' if returns else 'void'
+        source += f'\ndefine {result} @probe_{name}({arguments}) {{\n'
+        source += ('  %value = ' if returns else '  ') + f'call {result} @scpp_owner_{name}({arguments})\n'
+        source += ('  ret ptr %value' if returns else '  ret void') + '\n}\n'
+    bridge = work / 'probe.ll'
+    bridge.write_text(source)
+    optimized = work / 'probe.opt.ll'
+    run([args.opt, '-O2', '-S', bridge, '-o', optimized], check=True)
+    bodies = optimized.read_text()
+    for name in operations:
+        assert (f'@scpp_owner_{name}(' in bodies) == abi, name
+    exe = work / 'owner_probe'
+    run([*clang, optimized, work / 'owner_fast_paths.o', work / 'owners.o',
+         args.archive, '-o', exe], check=True)
+    run([exe], check=True)
+    if platform.system() == 'Linux' and platform.machine() == 'x86_64':
+        for count in (1, 2):
+            assert run([exe, *(['overflow'] * count)]).returncode == 86
+
+
+def stage_fixture(fixture, work):
     source = work / 'main.phs'
-    shutil.copyfile(FIXTURES / f'{args.fixture}.phs', source)
+    shutil.copyfile(FIXTURES / f'{fixture}.phs', source)
     sources = [source.name]
-    provider = FIXTURES / f'{args.fixture}_provider.phs'
+    provider = FIXTURES / f'{fixture}_provider.phs'
     if provider.exists():
         shutil.copyfile(provider, work / 'provider.phs')
         sources.append('provider.phs')
-    if args.fixture in ('global_writes', 'generator_finally'):
-        for bridge in (f'{args.fixture}_cpp.cpp', f'{args.fixture}_js.js'):
+    if fixture in ('global_writes', 'generator_finally'):
+        for bridge in (f'{fixture}_cpp.cpp', f'{fixture}_js.js'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
             sources.append(bridge)
-    if args.fixture == 'record_references':
+    if fixture == 'record_references':
         for bridge in ('record_references_cpp.cpp', 'record_references_js.js', 'record_references_cleanup.phs'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
             sources.append(bridge)
-    if args.fixture == 'async_delivery':
+    if fixture == 'async_delivery':
         for bridge in ('async_delivery_cpp.cpp', 'async_delivery_js.js', 'async_delivery_python.py'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
             sources.append(bridge)
-    if args.fixture == 'numeric_payloads':
+    if fixture == 'numeric_payloads':
         shutil.copyfile(FIXTURES / 'numeric_payloads_python.py', work / 'remainder.py')
         sources.append('remainder.py')
-    if args.fixture == 'owner_formation':
+    if fixture == 'owner_formation':
         for bridge in ('owner_formation_cpp.cpp', 'owner_formation_js.js', 'owner_formation_python.py'):
             shutil.copyfile(FIXTURES / bridge, work / bridge)
             sources.append(bridge)
-    if args.fixture == 'inline_structs':
+    if fixture == 'inline_structs':
         for defaults in ('inline_structs_cpp_defaults.cpp', 'inline_structs_js_defaults.js'):
             shutil.copyfile(FIXTURES / defaults, work / defaults)
             sources.append(defaults)
-    if args.fixture == 'owned_strings':
+    if fixture == 'owned_strings':
         for append in ('owned_strings_append.cpp', 'owned_strings_js_append.js'):
             shutil.copyfile(FIXTURES / append, work / append)
             sources.append(append)
@@ -569,11 +589,17 @@ def verify(args, work):
         'entry': source.name,
         'sources': sources,
     }
-    if args.fixture != 'owner_formation':
+    if fixture != 'owner_formation':
         module['dependencies'] = {'runtime': {'modules': ['numeric']}}
-    if args.fixture == 'owned_strings':
+    if fixture in ('owned_strings', 'value_copy', 'value_move'):
         module['general_api'] = True
     manifest.write_text(json.dumps(module))
+    return manifest
+
+
+def verify(args, work):
+    manifest = stage_fixture(args.fixture, work)
+    source = work / 'main.phs'
     clang = [args.clang, '-O0', '-std=c++23', '-stdlib=libc++',
              '-I', ROOT / 'runtime/generated/public']
     modes = ('cpp', 'llvm')
@@ -581,8 +607,11 @@ def verify(args, work):
         lower(args.php, mode, manifest, work / mode, check=True, stdout=subprocess.PIPE)
     # Lowering shares the manifest cache. Native builds have independent outputs.
     admission = args.fixture == 'carrier_value_arguments'
-    with ThreadPoolExecutor(max_workers=len(modes) + int(admission)) as pool:
+    owner_probe = args.fixture == 'owner_capture_lifetime'
+    with ThreadPoolExecutor(max_workers=len(modes) + int(admission or owner_probe)) as pool:
         checks = [pool.submit(execute_backend, args, mode, work / mode, clang) for mode in modes]
+        if owner_probe:
+            checks.append(pool.submit(verify_owner_fast_paths, args, work, clang))
         if admission:
             checks.append(pool.submit(run, [args.php, FIXTURES / 'carrier_admission.php'], check=True))
         for check in checks:
@@ -623,13 +652,19 @@ def verify(args, work):
             rejected = lower(args.php, 'cpp', manifest, work / 'invalid', capture_output=True, text=True)
             assert rejected.returncode == 1 and message in rejected.stderr, (expression, rejected)
 
+FIXTURE_NAMES = (
+    'generator_finally', 'global_writes', 'integer_control', 'integer_enums', 'floating_boolean',
+    'null_presence', 'void_never', 'scalar_local_writes', 'scalar_payload_enums', 'inline_structs',
+    'owned_strings', 'numeric_payloads', 'nullable_results', 'generalized_results', 'record_references',
+    'async_delivery', 'value_storage', 'value_construction', 'value_copy', 'value_move', 'record_field_reads',
+    'scalar_field_writes', 'managed_field_writes', 'carrier_value_arguments', 'owner_construction',
+    'owner_formation', 'owner_collection_storage', 'owner_capture_lifetime', 'required_owner_initialization',
+)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('fixture', choices=['generator_finally', 'global_writes', 'integer_control', 'integer_enums', 'floating_boolean', 'null_presence', 'void_never',
-                                            'scalar_local_writes', 'scalar_payload_enums', 'inline_structs', 'owned_strings',
-                                            'numeric_payloads', 'nullable_results', 'generalized_results', 'record_references', 'async_delivery', 'value_storage', 'record_field_reads', 'scalar_field_writes', 'managed_field_writes',
-                                            'carrier_value_arguments', 'owner_construction', 'owner_formation', 'owner_collection_storage',
-                                            'owner_capture_lifetime', 'required_owner_initialization'])
+    parser.add_argument('fixture', choices=FIXTURE_NAMES)
     parser.add_argument('--php', default='php')
     parser.add_argument('--clang', default='clang++-18')
     parser.add_argument('--opt', default='opt-18')

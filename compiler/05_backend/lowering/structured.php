@@ -3,11 +3,128 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Physical slot dimensions are independent of normalized call words and live assignment. */
+class lowered_slot_layout
+{
+	/** CONSTANTS */
+	public const int TEXT_STRIDE = type_registry::STRING_PROVIDER['size'];
+	public const int TEXT_ALIGNMENT = type_registry::STRING_PROVIDER['alignment'];
+	public const int TEXT_WORDS = type_registry::STRING_PROVIDER['words'];
+	public const string TEXT_TYPE = type_registry::STRING_PROVIDER['symbol'];
+
+	/** CONSTRUCTOR */
+	public function __construct(public private(set) int $stride, public private(set) int $alignment)
+	{
+	}
+
+	/** STATIC METHODS */
+	protected static function width(string $word): int
+	{
+		return intdiv((int)substr($word, 1), 8);
+	}
+
+	protected static function physical_copy(int $bytes): string
+	{
+		return $bytes === 8 ? 'word' : "copy_$bytes";
+	}
+}
+
+/** Compare the active scalar in its physical layout, ignoring padding and inactive bytes. */
+final class lowered_equality
+{
+	public private(set) ?string $carrier;
+	public private(set) bool $floating;
+	public private(set) int $presence_bits;
+	public private(set) int $bits;
+
+	/** The carrier layout owns both field widths, including normalized boolean payloads. */
+	public function __construct(string $name)
+	{
+		$kind = substr($name, strlen('equal_'));
+		$this->carrier = lowered_layout::carrier_layout_name($kind) ? $kind : null;
+		$fields = $this->carrier ? lowered_layout::scalar_carrier($kind)->fields : [];
+		$this->presence_bits = $fields ? (int)substr($fields['present'], 1) : 0;
+		$this->floating = $kind === 'f64' || $kind === 'ir_nullable_float64';
+		$this->bits = $fields ? (int)substr($fields['payload'], 1) : match ($kind) {
+			'word', 'f64' => 64,
+			'8', '16', '32' => (int)$kind,
+		};
+	}
+}
+
 /** Unit-owned contracts are indexed by identity before any function body is lowered. */
 final class structured_unit
 {
+	/** PROPERTIES */
 	/** @var array<string,structured_function_symbol|structured_record_symbol|lowered_global> */
 	public array $symbols = [];
+	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
+	public array $algorithms = [];
+	/** @var array<string,scalar_function> Source-owned or optimizer-visible bodies. */
+	public array $operations = [];
+	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> Interned physical projections used by this source. */
+	public array $descriptors = [];
+	/** @var array<string,array{scalar_function,scalar_function}> Consumer-owned copy and release operations. */
+	public array $record_providers = [];
+	/** @var array<string,lowered_layout> */
+	public array $provider_layouts = [];
+	/** @var array<string,array{array,int}> Ordered projections and input arity of direct calls. */
+	public private(set) array $shared_imports = [];
+
+	/** CONSTRUCTOR */
+	public function __construct(public private(set) ?generic_visibility $visibility = null)
+	{
+	}
+
+	/** METHODS */
+	/** Intern physical arguments before their parents in every consuming unit. */
+	private function descriptor(string $kind): void
+	{
+		if (isset($this->descriptors[$kind])) return;
+		if (str_starts_with($kind, 'key_hash_')) {
+			$this->descriptors[$kind] = true;
+			return;
+		}
+		if (str_starts_with($kind, 'equal_')) {
+			$this->descriptors[$kind] = $kind === 'equal_text' ? true : new lowered_equality($kind);
+			return;
+		}
+		if (str_starts_with($kind, 'policy_')) {
+			$this->descriptors[$kind] = new table_provider(substr($kind, 7));
+			return;
+		}
+		if ($kind === 'element_required') {
+			$this->descriptor('element_shared');
+			$this->descriptors[$kind] = true;
+			return;
+		}
+		if (str_starts_with($kind, 'element_')) {
+			$layout = new lowered_element_layout(substr($kind, 8));
+			if (!$layout->aggregate && !$layout->owner && !lowered_element_layout::native_profile($layout->copy)) $this->descriptor($layout->copy);
+			$this->descriptors[$kind] = $layout;
+			return;
+		}
+		if (str_starts_with($kind, 'copy_')) {
+			$bytes = (int)substr($kind, 5);
+			$this->descriptors[$kind] = new lowered_slot_layout($bytes, $bytes);
+			return;
+		}
+		$layout = str_starts_with($kind, 'compact_') ? generic_collection_layout::compact : generic_collection_layout::tryFrom($kind);
+		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->descriptor('word');
+		foreach ($layout?->children() ?? [] as $child) $this->descriptor($child);
+		$this->descriptors[$kind] = $layout ?? true;
+	}
+
+	/** Include nested worker and closure calls in the consuming source. */
+	public function collect_shared(scalar_function $body): void
+	{
+		foreach ($body->shared_calls as $call) {
+			if (!$call->forwarded) $this->provider_layouts += $body->layouts;
+			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null && !str_starts_with($kind, 'init_') && !str_starts_with($kind, 'buffer_')) $this->descriptor($kind);
+			$this->shared_imports[$call->shared->link_name] = [$call->shared->projections(), count($call->inputs)];
+		}
+		foreach ($body->closures as $closure) $this->collect_shared($closure);
+	}
 }
 
 /** Layouts required to publish this concrete record, nested definitions first. */
@@ -31,6 +148,90 @@ final class structured_function_symbol
 
 	public function __construct(public readonly scalar_signature $contract, public readonly bool $abstract = false)
 	{
+	}
+}
+
+/** A fresh local with a proven reservation. No selected address escapes the loop. */
+final class append_window implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $owner, public private(set) scalar_place $index,
+		public private(set) bool $publish = false)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+
+	/** @param object[] $prefix */
+	public static function prove(structured_for $loop, array $prefix, ?scalar_place $scratch): ?self
+	{
+		if ($loop->initial !== 0 || !$scratch || $loop->limit === $loop->index) return null;
+		$leaf = null;
+		$stored = false;
+		$bounds = [];
+		foreach ($loop->body as $s) {
+			if ($s instanceof lowered_region || $s instanceof lowered_scope) continue;
+			if ($leaf) return null;
+			if ($s instanceof scalar_load && $s->place === $loop->index) continue;
+			if ($s instanceof scalar_instruction && $s->op === scalar_opcode::bit_and) {
+				$mask = $s->arguments[1];
+				if (is_int($mask) && $mask >= 0) $bounds[$s->result] = $mask;
+				continue;
+			}
+			if ($s instanceof scalar_instruction && $s->op === scalar_opcode::checked_integer) {
+				[$value, $bits, $signed] = $s->arguments;
+				[, $max] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
+				if (!isset($bounds[$value]) || $bounds[$value] > $max) return null;
+				continue;
+			}
+			if ($s instanceof scalar_store && $s->place === $scratch && !$stored) {
+				$stored = true;
+				continue;
+			}
+			if (!$s instanceof collection_leaf || $s->op !== 'append' || !$stored || $s->input !== $scratch) return null;
+			$leaf = $s;
+		}
+		if (!$leaf) return null;
+		$b = $leaf->receiver;
+		if (!$b->inline_slots || !$b->buffer || $b->global || $b->aggregate
+			|| $scratch->type !== compact_buffer::child($b->buffer) || !compact_buffer::trivial($scratch->type)) return null;
+
+		// Walk only the straight-line suffix back to construction. A successful grow_to(limit+k)
+		// covers every positive trip. An overflowing positive sum cannot pass the capacity check.
+		$need = $loop->limit;
+		$covered = is_int($need) && $need <= $b->inline_slots;
+		$reserved = null;
+		$offset = false;
+		for ($i = count($prefix) - 1; $i >= 0; --$i) {
+			$s = $prefix[$i];
+			if ($s instanceof lowered_sequence_op && $s->action === sequence_action::initialize && $s->container === $b) {
+				if (!$covered) return null;
+				$leaf->bind_window($loop->index);
+				return new self($b, $loop->index);
+			}
+			if ($s instanceof lowered_cleanup_local || $s instanceof lowered_region) continue;
+			if ($s instanceof collection_leaf && $s->receiver === $b) {
+				if ($s->op === 'buffer_capacity') continue;
+				if ($s->op !== 'reserve' || $reserved !== null) return null;
+				$reserved = $s->index;
+				if (is_int($need) && is_int($reserved) && $reserved >= $need) $covered = true;
+				continue;
+			}
+			if ($s instanceof scalar_load) {
+				if ($s->result === $reserved && $s->place === $need) $covered = true;
+				continue;
+			}
+			if ($s instanceof scalar_instruction && $s->op === scalar_opcode::add && !$offset && $s->result === $reserved
+				&& is_int($s->arguments[1]) && $s->arguments[1] >= 0) {
+				$offset = true;
+				$reserved = $s->arguments[0];
+				continue;
+			}
+			return null;
+		}
+		return null;
 	}
 }
 
@@ -122,8 +323,12 @@ trait Structured_Lowering
 		$id = spl_object_id($s);
 		$this->active_loops[$id] = $loop;
 		$this->continues[$id] = $loop->update;
+		$first = count($this->function->places);
 		$loop->body = $this->structured_body($s->body);
+		$window = append_window::prove($loop, $this->function->instructions, $this->function->places[$first] ?? null);
+		if ($window) $this->function->instructions[] = $window;
 		$this->function->instructions[] = $loop;
+		if ($window) $this->function->instructions[] = new append_window($window->owner, $index, true);
 		if (isset($this->breaks[$id])) $this->function->instructions[] = $this->breaks[$id];
 		unset($this->breaks[$id], $this->active_loops[$id], $this->continues[$id]);
 		$this->aliases = $aliases;

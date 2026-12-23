@@ -1,0 +1,10 @@
+function b0(vector<int> &$a):int {vset<int>($a,15,$a[0]+1);return $a[15];}
+function b1(vector<int> &$a):int {vhead<int>($a,$a[0]);return $a[0];}
+function b2(vector<int> &$a):int {vshift<int>($a);return count($a);}
+function b3(vector<int> &$a):int {verase<int>($a,16);return count($a);}
+function b4(vector<int> &$a):int {verase<int>($a,31);return count($a);}
+function b5(vector<string> &$a):int {vset<string>($a,15,$a[0]);return strlen($a[15]);}
+function b6(vector<string> &$a):int {vshift<string>($a);return count($a);}
+function b7(vector<string> &$a):int {verase<string>($a,16);return count($a);}
+function b8(vector<string> &$a):int {verase<string>($a,31);return count($a);}
+return 0;

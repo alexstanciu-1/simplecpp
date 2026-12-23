@@ -1,0 +1,34 @@
+function change(string &$x):int { $x = "changed"; return 10; }
+struct Item {public string $label = "field";}
+function test():int {
+    $s = "retained";
+    $a int8 = -7;
+    $b int16 = -8;
+    $c int32 = -9;
+    $d byte = 250;
+    $e uint16 = 60000;
+    $f uint32 = 200000;
+    if (outer($a) !== $a || outer($b) !== $b || outer($c) !== $c) {return 1;}
+    if (outer($d) !== $d || outer($e) !== $e || outer($f) !== $f) {return 2;}
+    if (outer(12) !== 12 || outer(3.125) !== 3.125 || outer($s) !== $s) {return 3;}
+    if (reverse_pair<string,int>($s,123) !== $s || reverse_pair<int,string>(123,$s) !== 123) {return 4;}
+    if (twice<string>($s) !== $s || duplicate<string>($s) !== $s || forward_borrow<string>($s) !== 12) {return 5;}
+    $n vector<int> = [3];
+    $jobs vector<int> = parallel {
+        job (read: $seg = segment($n,0,1)) { return outer<int>($seg[0]); }
+    };
+    if ($jobs[0] !== 3) {return 6;}
+    $s = outer<string>(relay<string>($s));
+    outer<string>($s);
+    $before = reverse_pair<string,int>($s,change($s));
+    if ($before !== "retained" || $s !== "changed") {return 7;}
+    $item = new Item();
+    if (duplicate<string>($item->label) !== "field") {return 8;}
+    $real = 3.125;
+    if (outer<float>(10) !== 10.0 || duplicate<float>($real) !== 3.125) {return 9;}
+    $sum = 0;
+    foreach (numbers() as $v) { $sum += $v; }
+    if ($sum !== 7) {return 10;}
+    return 0;
+}
+return test();

@@ -1,0 +1,41 @@
+// An explicitly inline class and its ordinary handle have the same declaration.
+class Ticket { public int $id; public string $text; }
+
+$source value<Ticket> = new Ticket();
+$source->id=42;
+$source->text="an independently owned string longer than inline storage";
+$raw buffer<value<Ticket>>;
+$raw->grow_to(1);
+$raw->construct_next($source);
+$list vector<value<Ticket>> = [];
+$list[]=$source;
+$map hash<value<Ticket>,int> = [];
+$map[7]=$source;
+$source->id=11;
+$source->text="new";
+$raw->grow_to(8);
+$raw->construct_next($source);
+$raw->replace_initialized(1,$raw->read_initialized(0));
+$raw->erase(0);
+$read value<Ticket> = $raw->read_initialized(0);
+$raw->reset();
+$from_list value<Ticket> = $list[0];
+$from_map value<Ticket> = $map[7];
+$list[0]=$source;
+$map[7]=$source;
+$list->clear();
+$map->clear();
+if ($read->id!==42 || $from_list->id!==42 || $from_map->id!==42) {return 1;}
+if ($read->text!=="an independently owned string longer than inline storage") {return 2;}
+if ($from_map->text!==$read->text || $from_list->text!==$read->text) {return 3;}
+
+$shared=new Ticket();
+$shared->id=9;
+$handles buffer<Ticket>;
+$handles->grow_to(1);
+$handles->construct_next($shared);
+$shared->id=17;
+$same=$handles->read_initialized(0);
+$handles->reset();
+if ($same->id!==17) {return 4;}
+echo "identity";

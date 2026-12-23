@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-from app_namespace_native import invoke, service
+from app_namespace_native import invoke, service, string_numeric_headers
 
 root = Path(__file__).resolve().parents[2]
 cxx, linker, archive = sys.argv[1:]
@@ -34,7 +34,9 @@ static_assert(std::is_same_v<decltype(&scpp::str::{operation}), scpp::{result_ty
         unit, = (out/'units').rglob('*.cpp')
         deps = subprocess.check_output([*flags, '-MM', unit], text=True)
         assert 'str/hash_string.hpp' in deps
-        for header in ('/numeric/', 'stable_hash_string_u64.hpp', 'stable_string_hash.hpp', '/php/'):
+        numeric = {dep.split('/public/')[-1] for dep in deps.split() if '/numeric/' in dep}
+        assert numeric == string_numeric_headers(), numeric
+        for header in ('stable_hash_string_u64.hpp', 'stable_string_hash.hpp', '/php/'):
             assert header not in deps, deps
 
         manifest.write_text('{}')

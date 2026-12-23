@@ -2,6 +2,47 @@
 declare(strict_types=1);
 namespace Scpp\Api;
 
+/** Only the constraint section grants names in a source where clause. */
+function compilerCapabilityFlags(object $compiler): array {
+    $metadata = at($compiler, 'capability_flags');
+    fields($metadata, ['constraints', 'observations', 'implications']);
+    $public = listValue(at($metadata, 'constraints'));
+    $requirements = [];
+    foreach ([...$public, ...listValue(at($metadata, 'observations'))] as $name) {
+        requireThat(is_string($name) && preg_match('/^[A-Z][a-zA-Z]*$/D', $name) && !isset($requirements[$name]),
+            'Invalid or duplicate generic capability');
+        $requirements[$name] = [];
+    }
+    foreach (fields(at($metadata, 'implications'), array_keys($requirements)) as $name => $dependencies) {
+        $requirements[$name] = names($dependencies, 'Duplicate generic implication');
+    }
+    [$flags, $implications] = compilerGenericPromises($requirements);
+    return [array_slice($flags, 0, count($public), true), $flags, $implications];
+}
+
+/** Generate the transitive closure once, including compiler-only observations. */
+function compilerGenericPromises(array $requirements): array {
+    requireThat(count($requirements) <= 32, 'Generic capability mask overflow');
+    $bits = $pending = $resolved = [];
+    foreach ($requirements as $name => $_) $bits[$name] = 1 << count($bits);
+    $visit = function (string $name) use (&$visit, &$pending, &$resolved, $requirements, $bits): int {
+        requireThat(isset($bits[$name]), "Unknown generic implication: $name");
+        requireThat(!isset($pending[$name]), "Cyclic generic implication: $name");
+        if (isset($resolved[$name])) return $resolved[$name];
+        $pending[$name] = true;
+        $mask = $bits[$name];
+        foreach ($requirements[$name] as $dependency) $mask |= $visit($dependency);
+        unset($pending[$name]);
+        return $resolved[$name] = $mask;
+    };
+    $implied = [];
+    foreach ($bits as $name => $bit) {
+        $extra = $visit($name) ^ $bit;
+        if ($extra) $implied[$bit] = $extra;
+    }
+    return [$bits, $implied];
+}
+
 /** Expand mixed numeric families before conversions derive their operator permissions. */
 function compilerMixedNumericOperations(object $compiler, array $definitions): object {
     if (!isset($compiler->mixed_numeric_operators)) return $compiler;
@@ -136,6 +177,10 @@ function compilerIntegerOperations(mixed $metadata, object $compiler, array $def
         // Different unsigned widths require uint64, deliberately unavailable in this bootstrap slice.
         if (!$l['signed'] && !$r['signed'] && !isset($integers[$policy->different_unsigned])) continue;
         $execution = integerExecution($l, $r, $policy);
+        if (isset($compiler->strict_identity) && ($left === 'int64' || $right === 'int64')) {
+            requireThat($execution === 'int64',
+                "Integer requires int64 promotion: $left, $right");
+        }
         // All currently active pairs have a lossless common domain. Wider exact comparisons need their own lowering.
         requireThat($execution !== null || $comparisons === [], 'Active integer comparison pair needs exact mixed-domain lowering');
         if ($execution === null) continue;
@@ -228,7 +273,7 @@ function compilerPromotionPermissions(object $compiler, array $requirements): vo
 }
 
 /** Replace complete validated family groups, preserving the writable side of compound promotion. */
-function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary, array $conversions): array {
+function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary, array $conversions): string {
     $families = [];
     $members = [];
     foreach ($definitions as $name => $definition) {
@@ -295,7 +340,26 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
 
 PHP, ['@float@' => 'type_' . $definitions['float64']['class'], '@integer@' => 'type_' . $definitions['int64']['class']]);
     }
-    if ($binaryRows === [] && $compoundRows === []) return ['', [], []];
+    // A partial group retains its exact direction, conversions and independent write-back.
+    $specific = '';
+    foreach ($promotions as $left => $rows) foreach ($rows as $index => $row) {
+        foreach ([false, true] as $compound) {
+            $covered = $compound ? $compoundRows : $binaryRows;
+            $ops = array_diff($row[$compound ? 'compound_operators' : 'operators'], $covered[$left][$index] ?? []);
+            if (!$ops) continue;
+            $test = implode(', ', array_map(static fn(string $op): string => "binary_operator::$op", $ops));
+            $direction = $compound ? '$compound' : '!$compound';
+            $l = $definitions[$left]['class'];
+            $r = $definitions[$row['right']]['class'];
+            $execution = $definitions[$row['execution']]['class'];
+            $specific .= "\t\tif ($direction && match (\$operator) { $test => true, default => false }\n"
+                . "\t\t\t&& \$left === type_$l::instance() && \$right === type_$r::instance()) {\n"
+                . "\t\t\t\$left_conversion = value_conversion::{$row['left_conversion']};\n"
+                . "\t\t\t\$right_conversion = value_conversion::{$row['right_conversion']};\n"
+                . ($compound ? "\t\t\t\$write_back = value_conversion::{$row['write_back']};\n" : '')
+                . "\t\t\treturn type_$execution::instance();\n\t\t}\n";
+        }
+    }
     $familyCases = '';
     foreach ($members as $family => $types) $familyCases .= "\t\t\t" . implode(', ', $types) . " => $family,\n";
     $method = <<<'PHP'
@@ -328,46 +392,23 @@ PHP, ['@float@' => 'type_' . $definitions['float64']['class'], '@integer@' => 't
 
 	/** Resolve a validated family without requiring an AST or a particular operand wrapper. */
 	public static function numeric_promotion(type_definition $left, type_definition $right, binary_operator $operator,
-		bool $compound, ?int &$left_conversion, ?int &$right_conversion): ?type_definition
+		bool $compound, ?int &$left_conversion, ?int &$right_conversion, ?int &$write_back = null): ?type_definition
 	{
-		$execution = self::numeric_promotion_execution($left, $right, $operator, $compound);
+@specific@		$execution = self::numeric_promotion_execution($left, $right, $operator, $compound);
 		if ($execution === null) return null;
 		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
 		$left_conversion = $left === $execution ? value_conversion::identity : $conversion;
 		$right_conversion = $right === $execution@integral_exponent@ ? value_conversion::identity : $conversion;
+		if ($compound) $write_back = $left === $execution ? value_conversion::identity : value_conversion::integer_checked;
 		return $execution;
 	}
 
-	/** Settle the binary execution, conversion and result selected by the numeric family. */
-	public static function promote_numeric_binary(type_definition $left, ast_binary_expression $value): bool
-	{
-		if ($value->left->value_type() !== $left) return false;
-		$right = $value->right->value_type();
-		$execution = self::numeric_promotion($left, $right, $value->operator, false, $lc, $rc);
-		if ($execution === null) return false;
-		$result = $execution->binary_result($value->operator, $execution)
-			?? throw new \LogicException('Missing result for a generated numeric promotion');
-		$value->settle_binary($result, $execution, $lc, $rc);
-		return true;
-	}
-
-	/** Settle the numeric calculation and the independently checked compound write-back. */
-	public static function promote_numeric_compound(type_definition $left, type_definition $right, ast_assignment_statement $value): bool
-	{
-		if (!$left->supports_compound($value->operator)) return false;
-		$execution = self::numeric_promotion($left, $right, $value->operator, true, $lc, $rc);
-		if ($execution === null) return false;
-		$value->settle_compound($execution, $lc, $rc, $left === $execution ? value_conversion::identity : value_conversion::integer_checked);
-		return true;
-	}
-
 PHP;
-    return [strtr($method, [
-        '@power@' => $power,
+    return strtr($method, [
+        '@specific@' => $specific, '@power@' => $power,
         '@integral_exponent@' => $power === '' ? '' : ' || ($operator === binary_operator::power && $conversion === value_conversion::numeric_floating)',
         '@families@' => $familyCases, '@binary@' => $binaryDispatch, '@compounds@' => $compoundDispatch,
-    ]),
-        $binaryRows, $compoundRows];
+    ]);
 }
 
 /** Emit one group only when every admitted family combination has the same execution. */

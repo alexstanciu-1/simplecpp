@@ -1,0 +1,154 @@
+class Hold {
+    public int $n = 7;
+    public buffer<string> $items;
+}
+struct Required {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+}
+function walk(Hold $h):Iterator<int> {
+    yield $h->n;
+    yield $h->n;
+}
+function empty_before_commit(buffer<int> &$b, int &$calls):int {
+    ++$calls;
+    $b->clear();
+    return 17;
+}
+function failures():int {
+    $b buffer<int>;
+    $calls = 0;
+    $caught = 0;
+    try { $b->construct_next(1); } catch (Exception $e) { ++$caught; }
+    try { $b->grow_to(-1); } catch (Exception $e) { ++$caught; }
+    try { $b->grow_to(4294967296); } catch (Exception $e) { ++$caught; }
+    $b->grow_to(2);
+    $b->construct_next(99);
+    try { $x = $b->read_initialized(-1); } catch (Exception $e) { ++$caught; }
+    try { $x = $b->read_initialized(1); } catch (Exception $e) { ++$caught; }
+    try { $b->truncate(2); } catch (Exception $e) { ++$caught; }
+    try { $b->replace_initialized(1, 5); } catch (Exception $e) { ++$caught; }
+    if ($b->read_initialized(0) !== 99) { return 1; }
+    try { $b->replace_initialized(0, empty_before_commit($b, $calls)); } catch (Exception $e) { ++$caught; }
+    if ($caught !== 8 || $calls !== 1 || $b->initialized_count() !== 0) { return 2; }
+    return 0;
+}
+function nested():int {
+    $a buffer<int>;
+    grow<int>($a, 1);
+    push<int>($a, 12);
+    change<int>($a, 0, 55);
+    $b buffer<buffer<int>>;
+    $b->grow_to(1);
+    push<buffer<int>>($b, $a);
+    $c buffer<buffer<buffer<int>>>;
+    $c->grow_to(1);
+    push<buffer<buffer<int>>>($c, $b);
+    $a->grow_to(2);
+    copy_first<int>($a, $a);
+    if ($a->read_initialized(1) !== 55) { return 17; }
+    reset_prefix<int>($a);
+    $a->clear();
+    $b->clear();
+    $d = get_at<buffer<buffer<int>>>($c, 0);
+    $e = get_at<buffer<int>>($d, 0);
+    if (get_at<int>($e, 0) !== 55 || len<int>($e) !== 1) { return 3; }
+    $rows = make_rows();
+    $copy = $rows;
+    $rows->clear();
+    $copy->grow_to(20);
+    $copy->grow_and_copy_from(32,1,$copy,0,1);
+    $copy->copy_from(0,$copy,1,1);
+    $copy->truncate(1);
+    $row = $copy->read_initialized(0);
+    $copy->clear();
+    $r = $row->read_initialized(0);
+    if ($r->text !== "This is an allocation-backed string." || $r->id !== 51) { return 4; }
+    return 0;
+}
+function managed():int {
+    $s buffer<string>;
+    grow<string>($s, 2);
+    push<string>($s, "This is an allocation-backed string.");
+    $s->construct_next($s->read_initialized(0));
+    $s->replace_initialized(1, $s->read_initialized(1));
+    change<string>($s, 0, "yes");
+    if (get_at<string>($s, 1) !== "This is an allocation-backed string." || len<string>($s) !== 2) { return 5; }
+    $cap = $s->capacity();
+    $s->truncate(1);
+    if ($s->capacity() !== $cap || $s->read_initialized(0) !== "yes") { return 6; }
+    $h = new Hold();
+    $h->items = $s;
+    $s->clear();
+    $h->items->grow_to(2);
+    copy_first<string>($h->items, $h->items);
+    if ($h->items->read_initialized(1) !== "yes") { return 16; }
+    reset_prefix<string>($h->items);
+    $h->items->grow_to(1);
+    $h->items->construct_next("This is an allocation-backed string.");
+    $handles buffer<Hold>;
+    $handles->grow_to(1);
+    $handles->construct_next($h);
+    $handles->grow_to(2);
+    $handles->grow_and_copy_from(8,1,$handles,0,1);
+    $handles->copy_from(0,$handles,1,1);
+    $handles->truncate(1);
+    $other = $handles->read_initialized(0);
+    $other->n = 8;
+    if ($h->n !== 8) { return 7; }
+    $handles->clear();
+    $other = new Hold();
+    $total = 0;
+    foreach (walk($h) as $n) { $h = new Hold(); $total += $n; }
+    if ($total !== 16) { return 8; }
+    $h->items->grow_to(1);
+    $h->items->construct_next("This is an allocation-backed string.");
+    foreach (walk($h) as $n) { $h = new Hold(); break; }
+    return 0;
+}
+function words():int {
+    $small buffer<int8>;
+    $small->grow_to(1);
+    $v int8 = -42;
+    push<int8>($small, $v);
+    if ((int)get_at<int8>($small, 0) !== -42) { return 9; }
+    $bytes buffer<byte>;
+    $bytes->grow_to(1);
+    $bytes->construct_next((byte)255);
+    if ((int)$bytes->read_initialized(0) !== 255) { return 10; }
+    $f buffer<float>;
+    $f->grow_to(1);
+    $f->construct_next(1.5);
+    if ($f->read_initialized(0) !== 1.5) { return 11; }
+    $b buffer<bool>;
+    $b->grow_to(1);
+    $b->construct_next(true);
+    if (!$b->read_initialized(0)) { return 12; }
+    $a Box<int>;
+    $a->put(12);
+    $t Box<string>;
+    $t->put("hi");
+    if ($a->get() !== 12 || $t->get() !== "hi") { return 13; }
+    $labels buffer<string>;
+    reclaim<string>($labels, 12);
+    $labels->construct_next("the long first string survives compaction");
+    $labels->construct_next("the second string survives too");
+    $labels->compact(1);
+    $room = $labels->capacity();
+    if ($room < 2 || $labels->initialized_count() !== 2) { return 16; }
+    try { $labels->compact(-1); return 17; } catch (Exception $e) {}
+    try { reclaim<string>($labels, 4294967296); return 18; } catch (Exception $e) {}
+    if ($labels->capacity() !== $room || $labels->read_initialized(0) !== "the long first string survives compaction"
+        || $labels->read_initialized(1) !== "the second string survives too") { return 19; }
+    $labels->clear();
+    reclaim<string>($labels, 0);
+    $items buffer<Required>;
+    $items->grow_to(3);
+    if ($items->initialized_count() !== 0) { return 14; }
+    $req Required(27);
+    $items->construct_next($req);
+    $read = $items->read_initialized(0);
+    if ($read->id !== 27) { return 15; }
+    return 0;
+}
+return failures() + nested() + managed() + words();

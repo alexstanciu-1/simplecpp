@@ -1,0 +1,15 @@
+function vcount<T>(const vector<T> &$a):int {return count($a);}
+function vempty<T>(const vector<T> &$a):bool {return empty($a);}
+function vcap<T>(const vector<T> &$a):int {return $a->capacity();}
+function vhas<T>(const vector<T> &$a,int $i):bool {return $a->has($i);}
+function vat<T>(const vector<T> &$a,int $i):T {return $a[$i];}
+function vfirst<T>(const vector<T> &$a):T {return $a[0];}
+function vpush<T>(vector<T> &$a,T $v):void {$a[]=$v;}
+function vreserve<T>(vector<T> &$a,int $n):void {$a->reserve($n);}
+function vclear<T>(vector<T> &$a):void {$a->clear();}
+function vresize<T>(vector<T> &$a,int $n,T $v):void {$a->resize($n,$v);}
+function vfixed<T>(vector<T> &$a,T $v):void {$a->resize(7,$v);}
+function vset<T>(vector<T> &$a,int $i,T $v):void {$a[$i]=$v;}
+function vhead<T>(vector<T> &$a,T $v):void {$a[0]=$v;}
+function verase<T>(vector<T> &$a,int $i):bool {return $a->remove($i);}
+function vshift<T>(vector<T> &$a):bool {return $a->remove(0);}

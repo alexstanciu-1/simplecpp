@@ -1,0 +1,152 @@
+function verify():int {
+    $a vector<int> = [31,7];
+    $b vector<int> = [];
+    transfer<int>($a,$b);
+    grow<int>($a,100);
+    if (tally<int>($a)!==102 || read_item<int>($a,101)!==31 || $b[0]!==31) {return 1;}
+    exchange<int>($a,0,1);
+    repeat_first<int>($a);
+    if ($a[100]!==7 || !erase<int>($a,0) || erase<int>($a,500)) {return 2;}
+    $s="long string to exercise independent storage before growth";
+    $v vector<string> = [$s,"b"];
+    grow<string>($v,80);
+    exchange<string>($v,0,1);
+    if (read_item<string>($v,1)!==$s || $v[0]!=="b") {return 3;}
+    rebuild<string>($v,$s,5);
+    fill<string>($v,"new");
+    if (tally<string>($v)!==5 || $v[4]!=="new") {return 4;}
+    $rows vector<vector<int>> = [$a,$a];
+    fill<vector<int>>($rows,$b);
+    grow<vector<int>>($rows,5);
+    if ($rows[5][0]!==31 || $rows[1][0]!==31) {return 5;}
+    $h hash<int,string> = [];
+    put<int,string>($h,"a\0b",1);
+    put<int,string>($h,"a",2);
+    put<int,string>($h,"a",3);
+    if (!present<int,string>($h,"a\0b") || lookup<int,string>($h,"a")!==3) {return 6;}
+    if (!remove_key<int,string>($h,"a") || entries<int,string>($h)!==1) {return 7;}
+    put<int,string>($h,"a",4);
+    overwrite<int,string>($h,7);
+    if ($h["a"]!==7 || $h["a\0b"]!==7 || entries<int,string>($h)!==2) {return 8;}
+    $texts hash<string,int> = [];
+    put<string,int>($texts,3,$s);
+    $prev = lookup<string,int>($texts,3);
+    overwrite<string,int>($texts,"next");
+    if ($prev!==$s || $texts[3]!=="next" || entries<string,int>($texts)!==1) {return 9;}
+    $map hash<vector<int>,int> = [];
+    put<vector<int>,int>($map,1,$b);
+    if (!present<vector<int>,int>($map,1) || present<vector<int>,int>($map,2)) {return 10;}
+    $copy = lookup<vector<int>,int>($map,1);
+    $copy[0]=0;
+    if ($map[1][0]!==31) {return 11;}
+    if (nested<int>($rows)!==31) {return 12;}
+    $ids hash<int,int> = [];
+    if (oldest<int,int>($ids,99)!==99) {return 13;}
+    put<int,int>($ids,1,77);
+    put<int,int>($ids,2,88);
+    remove_key<int,int>($ids,1);
+    put<int,int>($ids,1,66);
+    if (oldest<int,int>($ids,99)!==88 || lookup<int,int>($ids,1)!==66) {return 14;}
+    $names hash<string,string> = [];
+    put<string,string>($names,$s,"a");
+    put<string,string>($names,"b",$s);
+    remove_key<string,string>($names,$s);
+    if (oldest<string,string>($names,"")!==$s || lookup<string,string>($names,"b")!==$s) {return 15;}
+    transfer<int>($b,$b);
+    if (count($b)!==2 || $b[1]!==31) {return 16;}
+    $narrow vector<uint16> = [65535];
+    if (plus_ten<uint16>($narrow)!==65545 || plus_ten<int>($b)!==41) {return 17;}
+    return 0;
+}
+function more():int {
+    $s hash<string,int> = [];
+    $s[1]="old";
+    $a=duplicate_table<string,int>($s);
+    $a[1]="new";
+    if ($s[1]!=="old" || $a[1]!=="new") {return 41;}
+    $b hash<string,string> = [];
+    $b["a"]="old";
+    $c=duplicate_table<string,string>($b);
+    $c["a"]="new";
+    if ($b["a"]!=="old" || $c["a"]!=="new") {return 42;}
+    $d vector<int> = [31];
+    $h hash<vector<int>,int> = [];
+    $h[0]=$d;
+    $e=duplicate_table<vector<int>,int>($h);
+    $e[0][0]=42;
+    if ($h[0][0]!==31 || $e[0][0]!==42) {return 43;}
+    $rows vector<vector<int>> = [$d];
+    $cube vector<vector<vector<int>>> = [$rows];
+    $first=nested<vector<int>>($cube);
+    $first[0]=42;
+    if ($cube[0][0][0]!==31) {return 44;}
+    $v vector<?int> = [1,null];
+    $empty ?int = null;
+    fill<?int>($v,$empty);
+    if ($v[0]!==null) {return 45;}
+    $full ?int = 91;
+    fill<?int>($v,$full);
+    if ($v[0]!==91 || $v[1]!==91) {return 46;}
+    $b["a\0b"]="extra";
+    merge_table<string,string>($b,$c);
+    if ($c["a"]!=="old" || $c["a\0b"]!=="extra") {return 47;}
+    merge_table<string,int>($s,$a);
+    if ($a[1]!=="old") {return 48;}
+    trim<int>($d);
+    if ($d[0]!==31 || $d->capacity()!==1) {return 49;}
+    return 0;
+}
+struct Small {public int $n;}
+struct Managed {public string $text;}
+class Identity {public int $n;}
+function track_identity(hash<int,Identity> &$map):weak<Identity> {
+    $key = new Identity();
+    put<int,Identity>($map,$key,92);
+    return weak($key);
+}
+function composed():int {
+    $x1 int=19; $x2="a long string retained through two distinct bindings";
+    if (twice_bound<int,string>($x1,$x2)!==$x2 || twice_bound<string,int>($x2,$x1)!==$x1) {return 56;}
+    $flags vector<bool> = [true,false];
+    $copy=forwarded_copy<bool>($flags);
+    $copy[0]=false;
+    if (!$flags[0] || $copy[0]) {return 55;}
+    $s Small; $s->n=71;
+    $a vector<Small> = [$s];
+    $x=forwarded_head<Small>($a);
+    $b=forwarded_copy<Small>($a);
+    $s->n=19;
+    fill<Small>($a,$s);
+    $old=$b[0];
+    if ($x->n!==71 || $old->n!==71 || forwarded_length<Small>($b)!==1) {return 50;}
+    $m Managed; $m->text="an independently retained long string in a record";
+    $v vector<Managed> = [$m,$m];
+    $saved=forwarded_head<Managed>($v);
+    $m->text="second";
+    fill<Managed>($v,$m);
+    $now=$v[1];
+    if ($saved->text==="second" || $now->text!=="second") {return 51;}
+    $node = new Identity();
+    $h hash<int,Identity> = [];
+    put<int,Identity>($h,$node,81);
+    $node->n=12;
+    if (keyed<Identity,int>($h,$node)!==81) {return 52;}
+    $z hash<int,?Identity> = [];
+    $nullKey ?Identity = null;
+    put<int,?Identity>($z,$nullKey,13);
+    if (keyed<?Identity,int>($z,$nullKey)!==13) {return 53;}
+    $dst hash<int,Identity> = [];
+    merge_table<int,Identity>($h,$dst);
+    if (!remove_key<int,Identity>($h,$node) || lookup<int,Identity>($dst,$node)!==81) {return 54;}
+    $tracked=track_identity($dst);
+    if (lock($tracked)===null || oldest<int,Identity>($dst,0)!==81) {return 57;}
+    remove_key<int,Identity>($dst,$node);
+    put<int,Identity>($dst,$node,93);
+    if (oldest<int,Identity>($dst,0)!==92) {return 58;}
+    $held=lock($tracked);
+    if ($held!==null) {remove_key<int,Identity>($dst,$held);}
+    $held=$node;
+    if (lock($tracked)!==null) {return 59;}
+    return 0;
+}
+return verify()+more()+composed();

@@ -1,0 +1,20 @@
+function chosen(int &$calls): string { ++$calls; return "inner"; }
+function changed(int &$calls): int { ++$calls; return 7; }
+$calls int = 0;
+$leaf mixed = ["id" => 1, "null" => null, "flag" => false, "float" => 1.25, "text" => "a\0b"];
+$table mixed = ["inner" => $leaf, 3 => []];
+$saved mixed = $table;
+$table[chosen($calls)]["id"] += changed($calls);
+$table["inner"]["id"]++;
+$table[3][] = "yes";
+$table["inner"]["flag"] ??= changed($calls);
+$table["inner"]["null"] ??= changed($calls);
+if ($calls !== 3 || (int)$saved["inner"]["id"] !== 1 || (int)$table["inner"]["id"] !== 9) { return 11; }
+if ((int)$table["inner"]["null"] !== 7 || (string)$table[3][0] !== "yes") { return 12; }
+if ((string)$table["inner"]["text"] !== "a\0b") { return 13; }
+$child dynamic = ["id" => 1];
+$outer dynamic = ["inner" => $child];
+$alias dynamic = $outer;
+$outer->{chosen($calls)}->id++;
+if ((int)$alias->inner->id !== 2 || $calls !== 4) { return 14; }
+echo $table, "|", $alias, "|", $calls;

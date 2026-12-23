@@ -1,0 +1,26 @@
+function rows(string $s):result_or_false<vector<vector<string>>> {
+    return regex_match_all("/(a)?(b)/", $s);
+}
+$text = "b--ab";
+$result vector<vector<string>> = rows($text);
+if (count($result) !== 2 || implode("|",$result[0]) !== "b||b" || implode("|",$result[1]) !== "ab|a|b") { return 1; }
+$columns vector<vector<string>> = regex_match_all_pattern_order("/(a)?(b)/",$text,1);
+if (count($columns) !== 3 || implode("|",$columns[1]) !== "a") { return 2; }
+$stored vector<vector<string>> = [["keep"]];
+$count int = preg_match_all("/(a)?(b)/",$text,$stored);
+if ($count !== 2 || count($stored) !== 3 || implode("|",$stored[1]) !== "|a") { return 3; }
+$prior = $stored;
+take($count, $ok) = preg_match_all("/(a)?(b)/",$text,$stored,PREG_SET_ORDER,0);
+if (!$ok || $count !== 2 || count($stored) !== 2 || count($prior) !== 3) { return 4; }
+take($count, $ok) = preg_match_all_set_order("/(a)?(b)/",$text,$stored,1);
+if (!$ok || $count !== 1 || implode("|",$stored[0]) !== "ab|a|b") { return 5; }
+take($count, $ok) = preg_match_all_pattern_order("/(a)?(b)/","",$stored);
+if (!$ok || $count !== 0 || count($stored) !== 3 || count($stored[0]) !== 0) { return 6; }
+take($count, $ok) = preg_match_all("/[/",$text,$stored);
+if ($ok || count($stored) !== 0 || implode("|",$prior[0]) !== "b|ab") { return 7; }
+$heap = str_repeat("a", 97);
+take($count, $ok) = preg_match_all("/(a+)(b)?/",$heap,$stored,PREG_PATTERN_ORDER);
+if (!$ok || count($stored) !== 3 || $stored[1][0] !== $heap || $stored[2][0] !== "") { return 8; }
+$observed vector<vector<string>> = regex_match_all_pattern_order("/(a+)(b)?/", $heap);
+if (count($observed) !== 2 || $observed[1][0] !== $heap) { return 9; }
+echo "ok";

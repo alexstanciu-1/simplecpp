@@ -25,9 +25,28 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	}
 
 	/** METHODS */
-	public function storage_facts(): int /** uint16 */
+	/** The existing integer tables normalize small values, except for the separately published byte table. */
+	public function normalized_word_table(): ?generic_collection_layout
 	{
-		return Value_Storage::NATIVE | Value_Storage::MANAGED;
+		$value = $this->value_type;
+		if ($value === type_uint8::instance() && $this->key_type === type_int64::instance()) return null;
+		if ($value !== type_bool::instance() && !$value->integer_fits_int64()
+			&& !($value instanceof enum_type_definition && $value->storage()->integer_fits_int64())) return null;
+		return match ($this->key_type) {
+			type_int64::instance() => generic_collection_layout::hash_int64,
+			type_string::instance() => generic_collection_layout::hash_string,
+			default => null,
+		};
+	}
+
+	public function supports_value_copy(): bool
+	{
+		return $this->key_type->supports_value_copy() && $this->value_type->supports_value_copy();
+	}
+
+	public function storage_facts(): int /** uint32 */
+	{
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED;
 	}
 
 	public function structural_encoding(): ?encoding_shape
@@ -37,12 +56,18 @@ abstract class hash_type_definition extends type_definition implements readonly_
 
 	abstract public function presence_function(): runtime_function;
 
-	public function prepare_membership(ast_binary_expression $site): void
+	/** Published native probes distinguish key membership from a present stored value. */
+	public function indexed_presence_header(): ?string
 	{
-		if ($site->left->type_def() !== $this->key_type) {
-			throw new diagnostic($site->source(), $site->left->byte_start(), 'Membership requires key type ' . $this->key_type->name);
+		return null;
+	}
+
+	public function membership_error(type_definition $needle): ?string
+	{
+		if ($needle !== $this->key_type) {
+			return 'Membership requires key type ' . $this->key_type->name;
 		}
-		$site->settle_binary(type_bool::instance(), $this);
+		return null;
 	}
 
 	/** @param array<string,bool> $headers */
@@ -94,7 +119,7 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	/** @return list<string> */
 	public function cpp_headers(): array /** list<string> */
 	{
-		return $this->storage->cpp_headers();
+		return [...$this->storage->cpp_headers(), 'scpp/detail/weak_identity_table.hpp'];
 	}
 
 	public function supports_inferred_local(): bool
@@ -240,41 +265,83 @@ final class weak_hash_type extends hash_type_definition implements application_c
 /** Typed compiler index. Stored observers share allocation identity across adjusted interface views. */
 final class weak_key_map_type extends type_definition implements application_collection_type, iterable_type
 {
+	use stored_value_type;
+
+	/** PROPERTIES */
 	/** @var array<string,runtime_function|null> */
 	private array $methods /** array<string,runtime_function|null> */ = [];
 
+	/** CONSTRUCTOR */
 	public function __construct(private shared_record_type_definition $key, private type_definition $value)
 	{
 		parent::__construct('weak_key_map<' . $value->name . ',' . $key->name . '>');
 	}
 
+	/** METHODS */
 	public function cpp_type(): string
 	{
 		return Cpp_Identifier::collection_name('weak_key_map', $this->value) . '_by_' . Cpp_Identifier::qualified_path($this->key->name);
 	}
 
-	public function supports_instance_field(): bool { return true; }
-	public function supports_inferred_local(): bool { return true; }
-	public function cpp_headers(): array /** list<string> */ { return ['scpp/core/scalars.hpp', 'memory', 'vector']; }
-	public static function concrete_recipe(): string { return 'collections/weak_key_map'; }
+	public function supports_instance_field(): bool
+	{
+		return true;
+	}
+
+	public function supports_inferred_local(): bool
+	{
+		return true;
+	}
+
+	/** @return string[] */
+	public function cpp_headers(): array /** list<string> */
+	{
+		return ['scpp/core/scalars.hpp', 'memory', 'vector', 'scpp/detail/weak_identity_table.hpp'];
+	}
+
+	/** @return type_definition[] */
 	public function concrete_types(): array /** array<string,type_definition> */
 	{
 		return ['key' => $this->key, 'observer' => $this->key->payload->weak, 'value' => $this->value];
 	}
-	public function recipe_arguments(): array /** array<string,string> */ { return []; }
-	public function iteration_value_type(): type_definition { return $this->value; }
-	public function iteration_key_type(): ?type_definition { return $this->key; }
-	public function iteration_method(): ?ast_function_declaration { return null; }
-	public function lower_cpp_iteration_storage(bool $keyed): string { return $this->cpp_type() . '::cursor iteration_cursor{};'; }
+
+	/** @return string[] */
+	public function recipe_arguments(): array /** array<string,string> */
+	{
+		return [];
+	}
+
+	public function iteration_value_type(): type_definition
+	{
+		return $this->value;
+	}
+
+	public function iteration_key_type(): ?type_definition
+	{
+		return $this->key;
+	}
+
+	public function iteration_method(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	public function lower_cpp_iteration_storage(bool $keyed): string
+	{
+		return $this->cpp_type() . '::cursor iteration_cursor{};';
+	}
+
 	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
 	{
 		return $prefix . 'iteration_cursor = (' . $receiver . ').begin_live();';
 	}
+
 	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
 	{
 		return "($receiver).next({$prefix}iteration_cursor, $value, " . ($key === null ? 'nullptr' : '&' . $key) . ')';
 	}
 
+	/** Cache weak map method signatures with the key, value and receiver contracts of this instance. */
 	public function runtime_method(string $name): ?runtime_function
 	{
 		$header = 'scpp/core/scalars.hpp';
@@ -286,5 +353,11 @@ final class weak_key_map_type extends type_definition implements application_col
 			'prune_expired' => new runtime_function($name, [$this], type_int64::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			default => null,
 		};
+	}
+
+	/** STATIC METHODS */
+	public static function concrete_recipe(): string
+	{
+		return 'collections/weak_key_map';
 	}
 }

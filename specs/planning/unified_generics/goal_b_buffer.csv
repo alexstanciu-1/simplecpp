@@ -1,0 +1,6 @@
+case,php_wall_ms,lower_emit_ms,native_link_ms,php_peak,ns_per_element
+baseline-cpp,111.946,0.589,94.696,22993528,2.898
+baseline-llvm,117.342,0.6,116.079,23195120,3.333
+buffer-cpp,118.896,0.979,236.797,23246848,0.698
+buffer-llvm,118.142,0.656,79.313,23282400,0.925
+native,0.0,0.0,230.976,0,0.694

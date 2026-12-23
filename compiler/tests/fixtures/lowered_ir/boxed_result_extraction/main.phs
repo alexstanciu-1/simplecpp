@@ -1,3 +1,5 @@
+function boxed_failure(Exception $failure): result<mixed> { return $failure; }
+
 function load_mixed(bool $fail): result<mixed> {
     if ($fail) { echo "F"; return new Exception("boxed extraction failed"); }
     echo "M";
@@ -117,7 +119,7 @@ $failure Exception;
 take($selected, $failure, $ok) = $miss;
 if (!$ok) {
     if ($miss->error()->get_line() !== $failure->get_line()) { return 10; }
-    if (($ok ? $successful_mixed : $miss)->error()->get_line() !== $failure->get_line()) { return 12; }
+    if (($ok ? load_mixed(false) : boxed_failure($failure))->error()->get_line() !== $failure->get_line()) { return 12; }
     echo "{$selected}:", $failure->get_message(), ":";
 }
 

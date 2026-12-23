@@ -112,11 +112,35 @@ final class Dependency_Watches
 	/** @var array<int,list<ast_expression>> Sites owned by each live prepared body. */
 	private array $callable_sites /** array<int,list<ast_expression>> */ = [];
 	private bool $reference_cycles_checked = false;
-	/** Identities of live bodies that directly publish an owning receiver. */
+	/**
+	 * Identities of live bodies that directly publish an owning receiver.
+	 *
+	 * @var bool[]
+	 */
 	private array $owning_receivers /** array<int,bool> */ = [];
 	/** Explicit uses checked after constructor bodies establish receiver requirements. @var array<int,array<int,array{record_type_definition,ast_type_reference}>> */
 	private array $inline_classes /** array<int,array<int,array{record_type_definition,ast_type_reference}>> */ = [];
+	/** Edges involving a concrete closure, keyed by the actual calling body. */
+	private ?reference_call_edges $closure_edges = null;
 
+	/** Launch expressions by declaring body. Resolve named workers through their live call symbols at validation. @var array<int,list<ast_call_expression>> */
+	private array $worker_batches /** array<int,list<ast_call_expression>> */ = [];
+	private bool $workers_checked = false;
+
+	/** Session-owned demand graph, allocated only by programs that call static methods. */
+	private ?Called_Methods $called_method_cache = null;
+	private ?Generic_Functions $generic_functions = null;
+	private ?Generic_Record_Methods $generic_record_methods = null;
+
+	/** CONSTRUCTOR */
+	public function __construct()
+	{
+		$this->observers = new \SplObjectStorage();
+		$this->targets = new \SplObjectStorage();
+		$this->pending = new \SplObjectStorage();
+	}
+
+	/** METHODS */
 	public function inline_class(dependency_watcher $watcher, record_type_definition $type, ast_type_reference $site): void
 	{
 		$this->inline_classes[spl_object_id($watcher)][spl_object_id($type)] = [$type, $site];
@@ -139,27 +163,7 @@ final class Dependency_Watches
 	{
 		return $this->owning_receivers !== [];
 	}
-	/** Edges involving a concrete closure, keyed by the actual calling body. */
-	private ?reference_call_edges $closure_edges = null;
 
-	/** Launch expressions by declaring body. Resolve named workers through their live call symbols at validation. @var array<int,list<ast_call_expression>> */
-	private array $worker_batches /** array<int,list<ast_call_expression>> */ = [];
-	private bool $workers_checked = false;
-
-	/** Session-owned demand graph, allocated only by programs that call static methods. */
-	private ?Called_Methods $called_method_cache = null;
-	private ?Generic_Functions $generic_functions = null;
-	private ?Generic_Record_Methods $generic_record_methods = null;
-
-	/** CONSTRUCTOR */
-	public function __construct()
-	{
-		$this->observers = new \SplObjectStorage();
-		$this->targets = new \SplObjectStorage();
-		$this->pending = new \SplObjectStorage();
-	}
-
-	/** METHODS */
 	/** Register the caller's demand without inspecting or preparing foreign syntax. */
 	public function static_call(dependency_watcher $caller, symbol_entry $method, symbol_entry $called): called_method_instance
 	{

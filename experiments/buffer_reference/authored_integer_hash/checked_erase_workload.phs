@@ -1,0 +1,17 @@
+function hash_bench_erase_reinsert(int $count, int $rounds, int $pattern): int {
+    $map = populate_hash($count, $pattern);
+    $mask = $count - 1;
+    $removed = 0;
+    for ($round = 0; $round < $rounds; $round++) {
+        for ($i = 0; $i < $count; $i++) {
+            $index = ($i + $round) & $mask;
+            $key = workload_key($index, $pattern);
+            if ($map->erase($key)) { $removed++; }
+            $map->put($key, $index + $round + 1);
+        }
+    }
+    if ($map->size() !== $count || $map->find_or(workload_key(0, $pattern), -1) !== $rounds) {
+        throw new Exception("erase/reinsert membership mismatch");
+    }
+    return $removed;
+}

@@ -21,19 +21,43 @@ trait Lowered_Native_Fields
 		return self::property_binding($field) !== null || $type instanceof type_mysqli_transaction_state || $type instanceof type_regex_nullable_offset_capture || $type instanceof type_regex_offset_capture || $type instanceof type_json_parse_error || $type instanceof type_fcgi_request || $type instanceof type_curl_response || $type instanceof type_file_stamp || $type instanceof type_process_output || $type instanceof type_function_fragment;
 	}
 
+	/** Both native members and projected lists must keep their selected receiver alive through the read. */
+	private function native_field_receiver(type_definition $type, ast_expression $source, bool $extract): scalar_place
+	{
+		if ($extract || ($source instanceof ast_call_expression && $type instanceof native_snapshot_value
+			&& $source->type_def() === $type && $source->reference_origin() === null)) {
+			return $this->native_snapshot($type, $source, value_conversion::identity);
+		}
+		if ($type instanceof native_snapshot_value && $source instanceof ast_index_expression && $source->collection_call) {
+			return $this->native_snapshot($type, $source->collection_call, value_conversion::identity);
+		}
+		if ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
+			$from = $this->opaque_slot($type);
+			$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $from);
+			return $from;
+		}
+		return $this->reference($source);
+	}
+
 	/** Build the runtime adapter for reading a prepared native field. */
 	private function native_field(ast_field_expression $field, scalar_place $out): lowered_runtime_call
 	{
 		$source = $field->receiver;
 		$type = $source->member_type();
+		$extract = $source instanceof ast_cast_expression && ($source->conversion() & value_conversion::EXTRACT);
+		if ($field->collection_output !== null) {
+			$from = $this->native_field_receiver($type, $source, $extract);
+			return new lowered_runtime_call($field->collection_output, '', [new lowered_runtime_argument($from->type, $from)],
+				$this->collection_prefix($out), native_access::output_slot);
+		}
 		if (($property = self::property_binding($field)) !== null) {
-			if ($source->member_borrow !== null || $source instanceof ast_call_expression || $source instanceof ast_new_expression) {
+			if ($extract || $source->member_borrow !== null || $source instanceof ast_call_expression || $source instanceof ast_new_expression) {
 				$from = $this->opaque_slot($type);
 				$conversion = $source->member_borrow === null ? value_conversion::identity : value_conversion::EXTRACT | value_conversion::identity;
 				$this->write_native_value($from, $type, $source, $conversion);
 			} else $from = $this->reference($source);
 			return new lowered_runtime_call(ltrim($property->symbol, ':'), $property->header,
-				[new lowered_runtime_argument($from->type, $from)], $out);
+				[new lowered_runtime_argument($from->type, $from)], $out, binding: $property);
 		}
 		if ($type->runtime_field($field->field) !== $field->type_def()) Scalar_Lowering::unsupported($field);
 		$carrier = $source->member_borrow;
@@ -47,10 +71,7 @@ trait Lowered_Native_Fields
 			return new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
 				[new lowered_runtime_argument($from->type, $from)], $out, adapter: new lowered_native_adapter($recipe));
 		}
-		if ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
-			$from = $this->opaque_slot($type);
-			$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $from);
-		} else $from = $this->reference($source);
+		$from = $this->native_field_receiver($type, $source, $extract);
 		if ($source->type_def() instanceof type_nullable_json_parse_error) {
 			$payload = $this->opaque_slot($type);
 			$this->function->define(scalar_opcode::result_copy_payload, [$payload, $from]);

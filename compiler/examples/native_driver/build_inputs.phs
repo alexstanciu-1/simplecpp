@@ -4,7 +4,7 @@ function acquire(string $path, bool $shared): file_lock_handle {
     $held bool = fs_lock_try($lock, $path, $shared);
     while (!$held) {
         dt_sleep_ms(1);
-        $held = fs_lock_try($lock, $path, $shared);
+        $held = (bool)fs_lock_try($lock, $path, $shared);
     }
     return $lock;
 }

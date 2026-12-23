@@ -1,0 +1,1 @@
+{"entry":"main.phs","sources":["main.phs","bindings.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}

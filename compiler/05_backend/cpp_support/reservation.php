@@ -15,6 +15,7 @@ final class cpp_bundle_reservation
 		$this->handle = $handle;
 	}
 
+	/** Reserve the bundle directory for reading or writing without creating absent inputs on a read. */
 	public static function acquire(string $directory, bool $writing): self
 	{
 		clearstatcache(true);

@@ -1,0 +1,62 @@
+function fillInts(hash<vector<int>,string> &$out,hash<vector<int>,string> $input=[]):void {
+    $out=$input;
+    $out["k"]=[11,12];
+}
+$i hash<vector<int>,string>=["old"=>[1]];
+fillInts($i);
+$old=$i;
+$i["k"]=[];
+if (count($old)!==1 || count($old["k"])!==2 || count($i["k"])!==0) {return 1;}
+$i->remove("k");
+if (count($i)!==0) {return 2;}
+
+function copyWords(hash<vector<string>,string> $table=[]):hash<vector<string>,string> {
+    $table["message"]=["text requiring persistent allocated storage"];
+    return $table;
+}
+$words=copyWords();
+$before=$words;
+foreach ($words as $key=>$values) {echo $key,count($values);}
+$words["message"]=[];
+if (count($before["message"])!==1 || count($words["message"])!==0) {return 3;}
+$words->remove("message");
+if (count($words)!==0) {return 4;}
+
+function copyGroups(hash<hash<vector<int>,string>,string> $table=[]):hash<hash<vector<int>,string>,string> {
+    $table["new"]=["entry"=>[7]];
+    return $table;
+}
+$groups=copyGroups();
+$prior=$groups;
+$groups["new"]=[];
+if (count($groups)!==1 || count($prior["new"])!==1 || count($groups["new"])!==0) {return 5;}
+$groups->remove("new");
+if (count($groups)!==0) {return 6;}
+foreach ($old as $id=>$list) {
+    if ($id!=="k" || $list[1]!==12) {return 7;}
+}
+foreach ($old as &$item) {$item=[];}
+if (count($old["k"])!==0) {return 8;}
+foreach ($before as $snapshot) {
+    if ($snapshot[0]!=="text requiring persistent allocated storage") {return 9;}
+}
+foreach ($before as &$texts) {$texts=[];}
+if (count($before["message"])!==0) {return 10;}
+foreach ($prior as $name=>$entries) {
+    if ($name!=="new" || count($entries)!==1) {return 11;}
+}
+foreach ($prior as &$group) {$group=[];}
+if (count($prior["new"])!==0) {return 12;}
+
+function rows(vector<vector<string>> $items=[]):vector<vector<string>> {
+    $items[]=["row"];
+    return $items;
+}
+function entries(vector<hash<string,string>> $items=[]):vector<hash<string,string>> {
+    $items[]=["entry"=>"value"];
+    return $items;
+}
+$rowValues=rows();
+$entryValues=entries();
+if (count($rowValues)!==1 || count($entryValues)!==1) {return 13;}
+echo "ok";

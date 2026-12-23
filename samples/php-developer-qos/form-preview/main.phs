@@ -19,7 +19,7 @@ foreach (explode("&", $raw) as $pair) {
 $label = hash_find($fields, "label") ?? "";
 if ($label === "") { echo "label required\n"; return 1; }
 $utf8 = preg_match("//u", $label);
-if (!isset($utf8)) { echo "invalid UTF-8\n"; return 1; }
+if (!is_success($utf8)) { echo "invalid UTF-8\n"; return 1; }
 if (string_utf8_codepoint_count($label) > 80) { echo "label too long\n"; return 1; }
 $notify = hash_find($fields, "notify") ?? "off";
 if ($notify !== "on" && $notify !== "off") { echo "invalid notify\n"; return 1; }

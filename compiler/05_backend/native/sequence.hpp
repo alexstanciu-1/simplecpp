@@ -1,10 +1,18 @@
 #ifndef SCPP_IR_SEQUENCE_HPP
 #define SCPP_IR_SEQUENCE_HPP
+#if __has_include(<scpp/detail/buffer_boot.hpp>)
+#include <scpp/detail/buffer_boot.hpp>
+#if __has_include(<scpp/owner_access.hpp>)
+#include <scpp/owner_access.hpp>
+#endif
+namespace scpp_ir {
+#else
 #include <scpp/detail/vector_application_storage.hpp>
 #include <scpp/vectors.hpp>
 #include <scpp/owner_access.hpp>
 
 #include <optional>
+#include <scpp/exception.hpp>
 
 namespace scpp_ir {
 // Only equal prepared vector specializations can reach this move assignment.
@@ -18,15 +26,25 @@ struct sequence final : scpp::detail::vector_storage {
         return *this;
     }
 };
+// Only the failure edge crosses the source exception boundary.
+[[noreturn]] inline void buffer_failure(int code) {
+    const char* message = code == 0 ? "buffer_full" : code == 1 ? "buffer_index_out_of_range"
+        : code == 4 ? "sequence_index_out_of_range" : code == 5 ? "hash_missing_key"
+        : code == 2 ? "buffer_truncate_out_of_range" : "buffer_capacity_out_of_range";
+    scpp::throw_exception(scpp::make_exception(scpp::string{message}));
+}
+
 using optional_sequence = std::optional<sequence>;
 using sequence_layout = scpp::detail::element_layout;
 using sequence_drop = void (*)(const void*) noexcept;
 
+#endif
+#if __has_include(<scpp/owner_access.hpp>)
 // Each occupied slot holds one reference. Relocation transfers it without changing its count.
 using sequence_owner = scpp::application_control*;
 template<auto Retain, auto Release> inline constexpr sequence_layout handle_elements{
     sizeof(sequence_owner), alignof(sequence_owner),
-    [](unsigned char* dest, const unsigned char* src, size_t count) {
+    [](const scpp::detail::element_layout*, unsigned char* dest, const unsigned char* src, size_t count) {
         while (count--) {
             auto owner = *reinterpret_cast<const sequence_owner*>(src);
             if (owner) (owner->*Retain)();
@@ -35,16 +53,16 @@ template<auto Retain, auto Release> inline constexpr sequence_layout handle_elem
             dest += sizeof(owner);
         }
     },
-    [](unsigned char* dest, unsigned char* src, size_t count) noexcept {
+    [](const scpp::detail::element_layout*, unsigned char* dest, unsigned char* src, size_t count) noexcept {
         __builtin_memcpy(dest, src, count * sizeof(sequence_owner));
         auto owners = reinterpret_cast<sequence_owner*>(src);
         while (count) owners[--count] = nullptr;
     },
-    [](unsigned char* data, size_t count) noexcept {
+    [](const scpp::detail::element_layout*, unsigned char* data, size_t count) noexcept {
         auto owners = reinterpret_cast<sequence_owner*>(data);
         while (count) if (auto owner = owners[--count]) (owner->*Release)();
     },
-    [](unsigned char* data, size_t suffix) noexcept {
+    [](const scpp::detail::element_layout*, unsigned char* data, size_t suffix) noexcept {
         auto owners = reinterpret_cast<sequence_owner*>(data);
         if (auto old = *owners) (old->*Release)();
         __builtin_memmove(owners, owners + 1, suffix * sizeof(sequence_owner));
@@ -54,6 +72,8 @@ template<auto Retain, auto Release> inline constexpr sequence_layout handle_elem
 inline constexpr auto& shared_elements = handle_elements<&scpp::application_control::retain_strong, &scpp::application_control::release_strong>;
 inline constexpr auto& weak_elements = handle_elements<&scpp::application_control::retain_weak, &scpp::application_control::release_weak>;
 
+#endif
+#if !__has_include(<scpp/detail/buffer_boot.hpp>)
 // A managed element owns one count for every raw handle member in its record.
 template<auto Member, bool Weak>
 struct record_owner_member {
@@ -114,8 +134,9 @@ template<class T> inline T& sequence_slot(sequence& values, scpp::int64 index) {
 inline sequence_owner& owner_slot(sequence& values, scpp::int64 index) {
     return *reinterpret_cast<sequence_owner*>(values.slot(index, sizeof(sequence_owner)));
 }
-template<bool Weak = false> inline void set_owner(sequence& values, scpp::int64 index, sequence_owner value) {
-    auto& slot = owner_slot(values, index);
+template<bool Weak = false> inline void replace_owner(void* destination, const void* source) {
+    auto& slot = *static_cast<sequence_owner*>(destination);
+    auto value = *static_cast<const sequence_owner*>(source);
     if (value) {
         if constexpr (Weak) value->retain_weak();
         else value->retain_strong();
@@ -126,6 +147,10 @@ template<bool Weak = false> inline void set_owner(sequence& values, scpp::int64 
         if constexpr (Weak) old->release_weak();
         else old->release_strong();
     }
+}
+
+template<bool Weak = false> inline void set_owner(sequence& values, scpp::int64 index, sequence_owner value) {
+    replace_owner<Weak>(&owner_slot(values, index), &value);
 }
 
 // Only lowered records with byte-copyable fields use these operations. The
@@ -144,25 +169,12 @@ inline void set_record(sequence& dst, scpp::int64 index, const void* src, size_t
     __builtin_memmove(dst.slot(index, width), src, width);
 }
 
-inline void reserve_records(sequence& dst, scpp::int64 count, size_t width) {
-    if (count < 0) scpp::detail::collection_value_error("negative_vector_capacity");
-    if (static_cast<uint64_t>(count) > scpp::detail::vector_capacity_limit(width))
-        scpp::detail::collection_length("vector_capacity_out_of_range");
-    dst.reserve(static_cast<uint64_t>(count));
-}
 inline void compact_sequence(sequence& dst, scpp::int64 count, size_t width) {
     if (count < 0) scpp::detail::collection_value_error("negative_vector_capacity");
     if (static_cast<uint64_t>(count) > scpp::detail::vector_capacity_limit(width))
         scpp::detail::collection_length("vector_capacity_out_of_range");
     dst.compact(static_cast<uint64_t>(count));
 }
-inline void resize_sequence(sequence& dst, scpp::int64 count, const void* fill, size_t width) {
-    if (count < 0) scpp::detail::collection_value_error("negative_vector_size");
-    if (static_cast<uint64_t>(count) > scpp::detail::vector_capacity_limit(width))
-        scpp::detail::collection_length("vector_capacity_out_of_range");
-    dst.resize(static_cast<uint64_t>(count), fill);
-}
-
 template<class T> inline void append_sequence(sequence& dst, T value) {
     ::new (scpp::detail::collection_slot{dst.fresh_slot(sizeof(T))}) T(static_cast<T&&>(value));
     dst.finish_append();
@@ -170,5 +182,6 @@ template<class T> inline void append_sequence(sequence& dst, T value) {
 template<class T> inline void set_sequence(sequence& dst, scpp::int64 index, T value) {
     *reinterpret_cast<T*>(dst.slot(index, sizeof(T))) = static_cast<T&&>(value);
 }
+#endif
 }
 #endif

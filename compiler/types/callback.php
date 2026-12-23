@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** A callable signature owned by its declaring parameter, with canonical component types. */
 final class callback_type_definition extends type_definition implements reference_call_node
 {
+	use stored_value_type;
+
 	/**
 	 * @param type_definition[] $inputs
 	 * @param passing_mode[] $modes Reference positions in ascending input order.
@@ -27,7 +29,7 @@ final class callback_type_definition extends type_definition implements referenc
 	public function input_spelling(int $index): string
 	{
 		$type = $this->inputs[$index];
-		return $index === $this->variadic_slot ? $type->write_type()->name . '...' : $this->input_mode($index)->qualify($type->name);
+		return $index === $this->variadic_slot ? Type_Resolution::pack_element($type)->name . '...' : $this->input_mode($index)->qualify($type->name);
 	}
 
 	public function result_suffix(): string
@@ -112,25 +114,19 @@ final class callback_type_definition extends type_definition implements referenc
 /** Non-owning context and invocation function for a synchronous nullary consumer. */
 final class callback_view_type extends type_definition
 {
-	/** PROPERTIES */
+	use stored_value_type;
+
 	public private(set) callback_type_definition $signature;
 
-	/** CONSTRUCTOR */
 	public function __construct()
 	{
 		parent::__construct('callback_view<void>');
 		$this->signature = new callback_type_definition(type_void::instance(), []);
 	}
 
-	/** METHODS */
 	public function cpp_type(): string
 	{
 		return 'std::pair<const void*, void (*)(const void*)>';
-	}
-
-	public function lower_cpp_invoke(string $view): string
-	{
-		return $view . '.second(' . $view . '.first)';
 	}
 
 	/** @return string[] */
@@ -186,6 +182,7 @@ final class callable_signature_index
 /** Explicit callable storage owns a copy of its target and has an absent default state. */
 final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, reference_call_node
 {
+	use copyable_value_type;
 	use collection_specializations;
 
 	public function __construct(public private(set) callback_type_definition $signature)
@@ -195,9 +192,9 @@ final class owned_callable_type extends type_definition implements presence_test
 		parent::__construct('function<' . $signature->result->name . $signature->result_suffix() . '(' . implode(',', $inputs) . ')>');
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::NATIVE | Value_Storage::MANAGED | Value_Storage::OWNER;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	public function cycle_return_target(): ?statement_return_target
@@ -265,6 +262,8 @@ final class owned_callable_type extends type_definition implements presence_test
 /** Each prepared lambda expression owns its distinct concrete type. Its signature is structural. */
 final class lambda_type_definition extends type_definition
 {
+	use stored_value_type;
+
 	/** PROPERTIES */
 	public private(set) bool $has_capture;
 

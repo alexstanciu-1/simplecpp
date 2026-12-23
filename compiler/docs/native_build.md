@@ -5,7 +5,7 @@ Doc Status: supporting
 The PHP host owns the `build` command: source compilation and C++ bundle publication,
 qualification cache lookup, Ninja graph publication and native invocation happen in
 one PHP process. Preparation and lowering remain independent of native compilation.
-The existing `project` command still emits C++ only.
+Use [LLVM native builds](#llvm-native-builds) for the opt-in LLVM path.
 
 ```sh
 XDEBUG_MODE=off php compiler/main.php build \
@@ -196,3 +196,216 @@ of `/proc/self/exe`. This produces absolute strings that remain usable from
 another working directory and follow the package when it is moved as a unit.
 A custom C++ build can define `SCPP_SOURCE_ROOT_FROM_EXE` as a string literal
 for its installation layout. The default places the executable at the source root.
+
+## LLVM native builds
+
+Use dedicated generated and native directories. Build the default SDK first.
+The toolchain JSON example above works with the actual public include path.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_llvm_support
+php compiler/main.php build app build/clang/native-layout/facts.json generated-llvm native-llvm toolchain.json --ir-llvm
+native-llvm/program
+```
+
+This opt-in path uses [LLVM text publication](incremental_executable.md#llvm-text-bundles).
+C++ remains the default. The native build requires full matching SDK layout facts,
+Linux x86-64 Clang, C++23 and libc++. Native model exports require C++.
+Use explicit CPU names. The bounded [driver options](../host/llvm_toolchain.php)
+accept ordinary optimization and warning flags, include paths and explicit
+linker selection such as `-fuse-ld=lld` or `-fuse-ld=mold`. Put link options
+and explicit archives in `link_flags`. Unsupported flags fail before compilation.
+Install the SDK, compiler and system libraries as a consistent unit. Rebuild
+the SDK after native support changes. Keep toolchains, headers and libraries
+stable during a build. Implicit system libraries remain installation inputs.
+
+The host checks the publication identity under the shared bundle lock, then
+locks the native directory. The one-shot command and retained clients use
+the same [native coordinator](../host/llvm_build.php). A retained caller passes
+`Incremental_Project::llvm_identity` after a successful LLVM run. The report
+separates emitted work from `native.compiled` (dirty IR paths), `reused`,
+`cpp_objects` (active companions), `linked`, qualification and phase times.
+
+* Clang compiles dirty text in groups bounded by `jobs`. Each object has a
+  compilation identity and a separate SHA-256 receipt. An identical repair
+  can reuse the executable. Helper imports default to off.
+* Ninja checks active C++ inputs and depfiles. Its mutable outputs are
+  snapshotted for linking. The manifest loader still uses prebuilt dependency
+  artifacts. Pure IR builds skip Ninja. The SDK archive and bundle publisher
+  share [one inventory](../05_backend/emit_llvm/native/sources.txt).
+* The link plan includes ordered object identities, support and dependency
+  bytes, repeated archives, driver qualification, linker and options. A changed
+  plan or invalid executable requires a link into a private generation.
+* `program` follows `llvm-current/program`. An atomic pointer rename commits
+  the executable and its build record together. Hold a shared lock on
+  `.scpp-native.lock` when inspecting multiple artifacts or retaining a path
+  across calls. A running Linux process can continue using its opened image.
+  Reclamation keeps current and previous generations plus verified objects of
+  the latest failed native attempt until retry or supersession. This is process
+  interruption recovery. No power-loss durability guarantee is provided.
+  Use a fresh native directory if ownership records are damaged.
+
+Run `python3 -B compiler/tests/retention/llvm_native.py` for focused recovery.
+Use `--full` on dev002 for clean equivalence, fault injection and timing.
+
+### Installed IR qualification
+
+With `llvm_independent`, every build inspects the Clang IR and link jobs,
+resolves compiler libraries and checks tool bytes. The IR receipt has its
+own lock and includes the normalized jobs, target and ABI. Only a matching
+receipt skips the IR probe. A changed compiler job invalidates object reuse.
+Large compiler components use the system `/usr/bin/sha256sum` when available,
+with at most two concurrent reads within the job budget. PHP computes the
+same SHA-256 otherwise. Path aliases share a read within one qualification.
+Keep tool installations stable throughout a build. No digest is carried
+from an earlier request based on file size or timestamps.
+
+### Build-scoped LLVM executor
+
+`llvm_executor` in the toolchain JSON defaults to `"clang"`. To use the optional
+executor, install LLVM 18 development headers, the shared LLVM library and
+`llvm-config-18` from the same installation as Clang. Reconfigure and build
+the tool explicitly. Keep the executable and its generated `.sdk` file together.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_llvm_support scpp_llvm_executor
+python3 -B compiler/tests/retention/llvm_executor.py --quick
+```
+
+Set `"llvm_executor": "threaded"` in the example toolchain and use the same
+`build ... --ir-llvm` command. The first implementation targets
+`x86_64-pc-linux-gnu`, generic x86-64, PIC or PIE (default), O0 through O3,
+optional function and data sections, and no debug information. It rejects
+CPU overrides, size optimization and debug generation. The host tool links
+the distribution LLVM SDK using libstdc++. Emitted applications continue to
+use libc++. Keep tool installations stable throughout the build.
+
+For an installed IR build, install the host tool separately from the pinned
+runtime SDK. After building the target, run the following command on the
+matching LLVM installation.
+
+```sh
+cmake --install build/clang --prefix "$HOME/.local" --component llvm-executor
+```
+
+Set `llvm_independent` to `true`, select `"llvm_executor": "threaded"` and
+supply `llvm_executor_path` as the absolute path to the installed
+`bin/scpp_llvm_executor`. Omit `llvm_imports` and custom `link_flags`.
+Every request checks the executable, adjacent `.sdk` version and library
+path, and the library actually resolved by the loader against qualified
+Clang. Application and source dependency IR use the selected executor.
+Ninja still assembles dependency archives. Clang still probes IR and links
+the application. To check both executors and recovery on dev002, run
+`python3 -B compiler/tests/retention/llvm_independent_host.py TOOLCHAIN_JSON EXECUTOR_PATH`
+with an ordinary pinned Clang configuration and the installed executable.
+
+Only dirty IR launches a batch. One process uses at most the smallest of
+`jobs`, 256 and the dirty count, including the calling thread. Set `jobs` to
+the available CPU and memory budget. Ninja and the link run after the batch.
+No state survives in a daemon. The object key binds the worker binary, shared
+LLVM component and pipeline options. Changing concurrency preserves reuse.
+The report includes `native.executor` and cumulative per-unit `worker_ms`
+for parsing and verification, optimization and code generation. Use
+`objects_ms` for elapsed time including planning, startup and staging.
+
+The host sends a versioned JSON request on standard input containing options
+and ordered input and staging path pairs. The worker checks all paths before
+starting a lane. Results follow request order. An ordinary unit failure stops
+new work, joins active lanes and reports cancelled units. The host can keep
+verified successful siblings after a complete response. A lost worker or
+malformed response discards unacknowledged staging files. Failures never
+trigger an automatic Clang retry. The previous executable remains available.
+
+On dev002 run `python3 -B compiler/tests/retention/llvm_executor.py` for
+switching, qualification and interruption. Run `llvm_native.py --full` in
+the same directory with and without `SCPP_TEST_THREADED=1` for retained
+equivalence. See [measurements](../../specs/planning/compiler_capabilities/threaded_llvm_executor.md).
+
+### Ownership visibility and the archive fallback
+
+The LLVM emitter records references as it emits calls, invokes, address
+operands and cleanup. The [generated index](../05_backend/emit_llvm/owner_fast_paths.json)
+provides the ABI declarations, optimization bodies and their dependencies.
+An unused operation contributes nothing. Taking an address requires a declaration.
+A direct call selects the body when the index supplies one, including when
+the unit also takes the address. Both executors receive identical LLVM text.
+Any call left by optimization resolves through `libscpp_llvm_support.a`.
+Ordinary Clang needs neither the worker nor the helper bundle. A threaded
+build without imports needs the worker but can omit the bundle. Explicitly
+requested missing or invalid imports fail before publication.
+
+The [native entry points](../05_backend/emit_llvm/native/owners.cpp) and
+their included C++ implementations own semantics. After changing them,
+the application control header or the replacement inventory, maintainers
+use the qualified Linux x86-64 Clang and LLVM 18 Release SDK to check the
+distributed index.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_check_owner_visibility
+```
+
+The maintainer tool verifies the native module and its ABI-only control.
+The publication step indexes the LLVM 18 printer output, expands attribute
+references and records dependencies. The target compares the resulting
+`build/clang/owner_fast_paths.json` byte for byte with the distributed file.
+Review differences before copying the index to `compiler/05_backend/emit_llvm/`
+and repeating the check. Application builds load this file lazily and do
+not run the generator. Project reuse hashes the index. Object reuse depends
+on the selected text and import plan for that unit.
+
+### Optional native helper imports
+
+The threaded executor can import selected native C++ implementations before
+optimization. Clang remains the default. Omitting `llvm_imports` disables the
+feature for both executors. Build the additional SDK target once for the
+default Linux x86-64 Release preset with Clang and LLVM 18.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_llvm_executor scpp_llvm_helpers
+python3 -B compiler/tests/retention/llvm_imports.py --quick
+```
+
+For example, use the following toolchain file with the public include path
+adjusted to the checkout and the existing `build ... --ir-llvm` command.
+
+```json
+{
+  "cxx": "clang++-18",
+  "flags": ["-std=c++23", "-stdlib=libc++", "-O2", "-g0", "-I", "/path/to/runtime/generated/public"],
+  "link_flags": ["-fuse-ld=lld", "-Wl,--gc-sections"],
+  "jobs": 8,
+  "llvm_executor": "threaded",
+  "llvm_imports": "owners"
+}
+```
+
+Use `owners` for ownership imports. It selects allocation from a value,
+identification and unique destruction when called. Rebuild the [SDK policy](../05_backend/emit_llvm/native/owners.imports.json)
+after changing the support archive, layout facts or compiler. Use O2 or O3
+and the qualified, uninstrumented SDK. Older profiles remain compatible.
+`owners4` selects the same helpers, `owners3` omits unique destruction and
+`owners-native` also permits replacement of generated bodies. Last shared
+release already includes destruction. The legacy native entry point remains
+available for older callers.
+
+The sealed manifest carries direct calls in `helper_calls` keyed by LLVM
+artifact. Units without calls have no entry. Older manifests lacking the
+inventory require republication. The host intersects each list with the SDK
+policy without parsing IR. Each affected object key includes selected symbols,
+replacement permissions and bitcode digest. Changes inside the single bundle
+invalidate its consumers together. A policy change can affect fewer units.
+The worker checks the exact bundle bytes, parses in each consuming context,
+checks target, layout, function type, calling convention and ABI attributes,
+then links needed bodies. Invalid inputs fail the build. No helper file is
+opened by a worker batch without consumers. The host still checks the SDK
+on an opted-in no-op. `native.imported` counts bodies selected by the worker
+in this invocation, and `native.worker_ms.import` is cumulative across lanes.
+An imported body can remain a call after optimization.
+
+See [Goal VI](../../specs/planning/compiler_capabilities/selective_ownership_visibility.md)
+for the per-unit comparison and [Goal IV](../../specs/planning/compiler_capabilities/selective_llvm_imports.md)
+for the original replacement experiment.

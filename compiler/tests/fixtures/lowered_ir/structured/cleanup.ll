@@ -105,13 +105,7 @@ join5:
   %cond.6 = icmp eq i64 %v2, 5
   br i1 %cond.6, label %then6, label %join7
 then6:
-  invoke void @scpp_output_bytes(ptr @literal.8, i64 3) to label %unwind.7.ok unwind label %unwind.7
-unwind.7:
-  %unwind.7.ex = landingpad { ptr, i32 } cleanup
-  call void @drop_r_Last()
-  call void @drop_r_Inner()
-  call void @drop_r_Outer()
-  resume { ptr, i32 } %unwind.7.ex
+  invoke void @scpp_output_bytes(ptr @literal.8, i64 3) to label %unwind.7.ok unwind label %unwind.5
 unwind.7.ok:
   call void @drop_r_Last()
   call void @drop_r_Inner()
@@ -122,13 +116,7 @@ join7:
   %cond.9 = icmp eq i64 %v3, 6
   br i1 %cond.9, label %then8, label %join9
 then8:
-  invoke void @scpp_output_repeat(ptr @literal.9, i64 3, i64 64) to label %unwind.10.ok unwind label %unwind.10
-unwind.10:
-  %unwind.10.ex = landingpad { ptr, i32 } cleanup
-  call void @drop_r_Last()
-  call void @drop_r_Inner()
-  call void @drop_r_Outer()
-  resume { ptr, i32 } %unwind.10.ex
+  invoke void @scpp_output_repeat(ptr @literal.9, i64 3, i64 64) to label %unwind.10.ok unwind label %unwind.5
 unwind.10.ok:
   call void @drop_r_Last()
   call void @drop_r_Inner()
@@ -143,13 +131,7 @@ then10:
   %v6 = sub nsw i64 6, %v5
   store i64 %v6, ptr %s3
   %v7 = load i64, ptr %s3
-  invoke void @scpp_output_repeat(ptr @literal.10, i64 3, i64 %v7) to label %unwind.13.ok unwind label %unwind.13
-unwind.13:
-  %unwind.13.ex = landingpad { ptr, i32 } cleanup
-  call void @drop_r_Last()
-  call void @drop_r_Inner()
-  call void @drop_r_Outer()
-  resume { ptr, i32 } %unwind.13.ex
+  invoke void @scpp_output_repeat(ptr @literal.10, i64 3, i64 %v7) to label %unwind.13.ok unwind label %unwind.5
 unwind.13.ok:
   call void @drop_r_Last()
   call void @drop_r_Inner()
@@ -160,13 +142,7 @@ join11:
   %cond.15 = icmp eq i64 %v8, 8
   br i1 %cond.15, label %rhs14, label %join13
 rhs14:
-  %v9 = invoke i64 @fn_fail_predicate() to label %unwind.16.ok unwind label %unwind.16
-unwind.16:
-  %unwind.16.ex = landingpad { ptr, i32 } cleanup
-  call void @drop_r_Last()
-  call void @drop_r_Inner()
-  call void @drop_r_Outer()
-  resume { ptr, i32 } %unwind.16.ex
+  %v9 = invoke i64 @fn_fail_predicate() to label %unwind.16.ok unwind label %unwind.5
 unwind.16.ok:
   %cond.17 = icmp sgt i64 %v9, 0
   br i1 %cond.17, label %then12, label %join13
@@ -194,13 +170,7 @@ then17:
   %cond.22 = icmp eq i64 %v12, %v13
   br i1 %cond.22, label %then19, label %join20
 then19:
-  invoke void @scpp_cleanup_throw(ptr @literal.11, i64 13, i64 27, ptr @literal.12) to label %unwind.23.ok unwind label %unwind.23
-unwind.23:
-  %unwind.23.ex = landingpad { ptr, i32 } cleanup
-  call void @drop_r_Last()
-  call void @drop_r_Inner()
-  call void @drop_r_Outer()
-  resume { ptr, i32 } %unwind.23.ex
+  invoke void @scpp_cleanup_throw(ptr @literal.11, i64 13, i64 27, ptr @literal.12) to label %unwind.23.ok unwind label %unwind.5
 unwind.23.ok:
   unreachable
 join20:

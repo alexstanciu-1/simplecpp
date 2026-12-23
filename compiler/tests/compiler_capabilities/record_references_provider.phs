@@ -104,3 +104,16 @@ function replace_members():void {
     replace_bag($c, $b);
     echo $b->s;
 }
+
+function &row_slot(int $tag, Row &$row):Row {
+    $alias =& $row;
+    return $alias;
+}
+function &forward_row(Row &$row):Row {
+    return row_slot(row: $row, tag: 1);
+}
+function &label_slot(value<Label> &$label):value<Label> { return $label; }
+function snapshot(string $old, string &$writer):int {
+    $writer = "changed";
+    return strlen($old);
+}

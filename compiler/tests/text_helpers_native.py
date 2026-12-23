@@ -79,7 +79,9 @@ with tempfile.TemporaryDirectory(prefix='text-helpers-') as tmp:
     app, out = work/'app', work/'out'
     app.mkdir()
     main = app/'main.phs'
-    main.write_text(source)
+    capture = root/'compiler/tests/compiler_capabilities/runtime_reader_capture'
+    subprocess.run(['php', capture.with_suffix('.php'), work/'capture'], check=True)
+    main.write_text(capture.with_suffix('.phs').read_text() + source)
     (app/'scan.cpp').write_text('int cpp_find(string s) { return (int)string_byte_find_if(s,is_zero(...)); }')
     (app/'scan.js').write_text('function js_find(s:string): int { return (int)string_byte_find_if(s,is_zero(...)); }')
     (app/'scan.py').write_text('def py_find(s: string, predicate: callback<bool,int>) -> int:\n    return string_byte_find_if(s,predicate) + 0\n')

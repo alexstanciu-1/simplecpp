@@ -25,7 +25,7 @@ existing int64 → float64 `numeric_floating` definition and each selected float
 Rows may not authorize unsupported types/operators, missing operations or duplicates.
 The conversion context list does not contain a general operator permission.
 
-Generated `prepare_binary()` dispatches directly on operand types and the operator.
+Shared `calculation()` consults generated `numeric_promotion()` and direct result rules for the two operand types and operator.
 The selected promotion row authorizes the rounding conversion and supplies its
 existing `value_conversion` identity. This bounded conversion needs no value/range
 check. The generator does not duplicate its C++ implementation: the emitter calls
@@ -33,7 +33,7 @@ the existing execution-type `lower_cpp_conversion()` before `lower_cpp_binary()`
 Future checked promotions require their own reviewed admission; they are not enabled
 by this slice. Generated inventory version is 16.
 
-Same-type `binary_result()` is unchanged. Compound preparation uses `prepare_compound()` and `supports_compound($operator)`.
+Compound preparation requests the writable form of the same calculation. It checks `supports_compound($operator)` independently of ordinary expression admission.
 Only explicit `compound_operators` permissions enable mixed writes.
 Changing contexts to admit assignment would be a separate metadata/policy decision.
 

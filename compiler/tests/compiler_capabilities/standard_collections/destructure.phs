@@ -1,0 +1,48 @@
+function pair(int &$calls):vector<string> {
+    $calls++;
+    return ["temporary first string longer than inline storage", "temporary last string longer than inline storage"];
+}
+class Row { public vector<int> $data; }
+$source vector<int> = [2,3,7];
+[$left,$right] = $source;
+if ($left !== 2 || $right !== 3) { return 1; }
+[$left,$left,] = $source;
+if ($left !== 3) { return 2; }
+$r = new Row();
+$r->data = [4,5];
+[$right,$left] = $r->data;
+if ($right !== 4 || $left !== 5) { return 3; }
+$calls = 0;
+[$first,$last] = pair($calls);
+if ($calls !== 1 || $first !== "temporary first string longer than inline storage" || $last !== "temporary last string longer than inline storage") { return 4; }
+$labels hash<string,int> = [-1=>"neg", 1=>"one", 0=>"zero"];
+[$zero,$one] = $labels;
+[-1=>$negative] = $labels;
+if ($zero !== "zero" || $one !== "one" || $negative !== "neg") { return 5; }
+$m hash<int,string> = ["two"=>2, "one"=>1];
+["one"=>$oneValue,"two"=>$twoValue,"two"=>$again,] = $m;
+if ($oneValue !== 1 || $twoValue !== 2 || $again !== 2 || "n={$m['two']}" !== "n=2") { return 6; }
+$words hash<string,string> = ["k"=>$last];
+$keyed = "({$words['k']})";
+$words->clear();
+if ($keyed !== "(temporary last string longer than inline storage)") { return 7; }
+$rows vector<vector<int>> = [[7],[9]];
+[$row1,$row2] = $rows;
+$rows->clear();
+if ($row1[0] !== 7 || $row2[0] !== 9) { return 8; }
+$nullable hash<?int,string> = ["empty"=>null,"full"=>3];
+["empty"=>$missing,"full"=>$some] = $nullable;
+if (isset($missing) || ($some ?? 0) !== 3) { return 9; }
+$partial hash<int,string> = ["first"=>12];
+$x = 1;
+$y = 2;
+$z = 3;
+if (cli_argc() > 1) {
+    try {
+        ["first"=>$x,"absent"=>$y,"first"=>$z] = $partial;
+    } catch (Exception $error) { echo "wrong"; }
+    finally { echo $x, ":", $y, ":", $z; }
+    return 10;
+}
+echo "ok";
+return 0;

@@ -52,3 +52,44 @@ Both destinations consume the same generated `encode(Encoder&) const` field
 walk as JSON. Boxed export requires only the application runtime. Implicit record
 export, authored constructor mappings, and shared owners remain
 outside this cast contract.
+
+## Construction of a typed destination
+
+Where a declaration permits omission, construct a live default before the
+next statement. Ordinary numbers start at zero, booleans at false, strings
+empty and the singleton null at null. A nullable starts absent, an explicit
+shared, weak or unique handle starts empty, and a vector or hash starts
+empty without constructing an element. Fixed arrays initialize their live
+elements. Inline records use the accessible zero-input constructor or
+member defaults. Existing enum case, result protocol, mixed, dynamic,
+borrow, resource, module and program-lifetime initializer restrictions
+remain in force. A foreign default requires a published operation.
+
+A required shared class local or an inline record local requiring arguments
+can instead await assignment. No read, reference, capture or escape is valid
+until initialization succeeds on every incoming normal path. An ordinary
+constructor may initialize an inline member requiring arguments by direct
+assignment to the current receiver. Every normal completion must establish
+all required fields. Only the successful write establishes liveness. A
+default-constructible field is already live before the constructor body,
+so a subsequent assignment is replacement and preserves observable effects.
+
+Evaluate supplied arguments once in source order. On failure, destroy
+completed subobjects in reverse completion order, release temporary storage
+and propagate the failure. Never run the incomplete object's destructor.
+Empty and absent values are live. Deferred storage has no live payload.
+These rules apply across syntax flavors wherever the declaration form exists.
+
+### Destination lifetime
+
+Reserving storage for a deferred local, required field, snapshot, return
+destination or fresh binding must have no observable construction, failure,
+ownership or destruction effects. Construct directly from the selected input.
+A copy or move into fresh storage must not require a default or an assignment.
+This applies equally to fields supplied by native modules. A failed producer
+leaves fresh storage inactive. An existing destination retains its replacement
+contract. Crossing a call boundary must preserve the order of effects.
+
+Track completion independently of reservation. Destroy only completed values.
+A move can leave a live source requiring destruction. Relocation also ends
+the source lifetime. Neither implies permission to assign to a live value.

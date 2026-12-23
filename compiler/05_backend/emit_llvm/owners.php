@@ -6,12 +6,20 @@ namespace scpp\compiler;
 /** Select control-block operations for ownership writes and release on lexical or unwind edges. */
 trait Llvm_Owners
 {
-	private bool $uses_owners = false;
+	/** @var array<string,bool> Direct calls need visibility. Address-only references need the ABI. */
+	public private(set) array $owner_uses = [];
+
+	/** Register the symbol at its use site, including cleanup and generator edges. */
+	public function owner(string $operation, bool $direct = true): string
+	{
+		$name = 'scpp_owner_' . $operation;
+		$this->owner_uses[$name] = $direct || ($this->owner_uses[$name] ?? false);
+		return $name;
+	}
 
 	/** @param lowered_cleanup_local[] $actions Previously live slots survive failed allocation. */
 	private function owner_write(lowered_owner_write $op, Llvm_Control $flow, array $actions): string
 	{
-		$this->uses_owners = true;
 		$text = '';
 		$value = 'null';
 		if ($op->op !== owner_opcode::empty) {
@@ -28,6 +36,7 @@ trait Llvm_Owners
 			};
 			if (($layout = $op->default_layout) !== null) {
 				$fn = 'construct_record';
+				$this->owner_initializers[$layout->name] = true;
 				$arg = "null, i64 ptrtoint (ptr getelementptr (%$layout->name, ptr null, i32 1) to i64), ptr @init_$layout->name, ptr @destroy_fields_$layout->name";
 			} elseif (($initial = $op->initial_value) !== null) {
 				$fn = 'value';
@@ -38,25 +47,30 @@ trait Llvm_Owners
 				}
 			}
 			$result = $flow->name('acquired');
-			$text .= $flow->call("ptr @scpp_owner_$fn(ptr $arg)", $result, $actions);
+			$text .= $flow->call("ptr @{$this->owner($fn)}(ptr $arg)", $result, $actions);
 			$value = '%' . $result;
-			if ($op->allocated_type !== null) $text .= "  call void @scpp_owner_identify(ptr $value, ptr @members_$op->allocated_type, ptr " . (isset($this->implementations[$op->allocated_type]) ? "@methods_$op->allocated_type" : 'null') . ")\n";
+			if ($op->allocated_type !== null) $text .= "  call void @{$this->owner('identify')}(ptr $value, ptr @members_$op->allocated_type, ptr " . (isset($this->implementations[$op->allocated_type]) ? "@methods_$op->allocated_type" : 'null') . ")\n";
 		}
 		$name = self::operand($op->slot);
 		return $text . ($op->initialize ? "  store ptr $value, ptr $name\n"
-			: "  call void @scpp_owner_replace_{$op->slot->type}(ptr $name, ptr $value)\n");
+			: "  call void @{$this->owner('replace_' . $op->slot->type)}(ptr $name, ptr $value)\n");
 	}
 
-	/** Native control-block entry points shared by units with handle operations. */
+	/** Assemble in publication order, independently of call order. */
 	private function owner_declarations(): string
 	{
-		if (!$this->uses_owners) return '';
-		$text = "declare void @scpp_owner_identify(ptr, ptr, ptr) nounwind\ndeclare i64 @scpp_owner_is_type(ptr, ptr) nounwind\ndeclare void @scpp_owner_check_type(ptr, ptr)\ndeclare ptr @scpp_owner_value(ptr, i64)\ndeclare ptr @scpp_owner_construct_record(ptr, i64, ptr, ptr)\ndeclare ptr @scpp_owner_record(ptr, i64, ptr)\ndeclare ptr @scpp_owner_allocate(ptr)\ndeclare ptr @scpp_owner_lock(ptr) nounwind\n";
-		static $fast_paths = null;
-		$fast_paths ??= file_get_contents(__DIR__ . '/owner_fast_paths.ll');
-		if ($fast_paths === false) throw new \RuntimeException('Cannot read LLVM ownership helpers');
-		$text .= $fast_paths . "declare ptr @scpp_owner_retain_weak(ptr) nounwind\ndeclare void @scpp_owner_drop_weak(ptr) nounwind\n"
-			. "declare void @scpp_owner_replace_shared(ptr, ptr) nounwind\ndeclare void @scpp_owner_replace_weak(ptr, ptr) nounwind\n";
-		return $text . "declare ptr @scpp_owner_take(ptr) nounwind\ndeclare void @scpp_owner_drop_unique(ptr) nounwind\ndeclare void @scpp_owner_replace_unique(ptr, ptr) nounwind\n";
+		if (!$this->owner_uses) return '';
+		static $index = null;
+		$index ??= json_decode(file_get_contents(__DIR__ . '/owner_fast_paths.json'), true, flags: \JSON_THROW_ON_ERROR);
+		$needed = $this->owner_uses;
+		foreach ($this->owner_uses as $name => $direct) {
+			if (!isset($index[$name])) throw new \RuntimeException('Unknown ownership helper: ' . $name);
+			if ($direct) foreach ($index[$name]['needs'] ?? [] as $dependency) $needed[$dependency] ??= false;
+		}
+		$text = '';
+		foreach (array_intersect_key($index, $needed) as $name => $entry) {
+			$text .= $needed[$name] ? ($entry['body'] ?? $entry['abi']) : $entry['abi'];
+		}
+		return $text;
 	}
 }

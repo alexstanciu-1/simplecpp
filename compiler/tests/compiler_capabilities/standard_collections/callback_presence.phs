@@ -1,0 +1,52 @@
+async function key():int {
+    await async_sleep_ms(1);
+    echo "K";
+    return 0;
+}
+async function inspect():int {
+    $rows vector<vector<function<int(int)>>> = [[fn($x)=>$x+4]];
+    if (isset($rows[2][await key()])) {return 1;}
+    if (!isset($rows[0][await key()])) {return 2;}
+    $row = $rows[0];
+    foreach ($row as $op) {echo $op(2);}
+    return 0;
+}
+function clear_rows(vector<vector<function<int(int)>>> &$values):int {
+    echo "R";
+    $values->clear();
+    return 0;
+}
+function reached():int {echo "K"; return 0;}
+function fresh():vector<function<int(int)>> {return [fn($x)=>$x];}
+function drop_map(hash<hash<function<int(int)>,string>,string> &$rows):string {
+    echo "M";
+    $rows->clear();
+    return "f";
+}
+function drop_list(hash<vector<function<int(int)>>,string> &$rows):int {
+    echo "L";
+    $rows->clear();
+    return 0;
+}
+function name_key():string {echo "N";return "f";}
+class Node {}
+
+if (await inspect()!==0) {return 1;}
+$values vector<vector<function<int(int)>>> = [[fn($x)=>$x+1]];
+echo ";", isset($values[0][clear_rows($values)]), count($values);
+$absent function<int(int)>;
+$deep vector<vector<vector<function<int(int)>>>> = [[[$absent,fn($x)=>$x+4]]];
+echo ";", isset($deep[0][1][reached()]), isset($deep[0][0][reached()]), isset($deep[0][0][1]);
+$nodes vector<vector<Node>> = [[new Node()]];
+echo ";", isset($nodes[-1][0]), isset($nodes[0][0]), isset($nodes[0][-1]);
+echo ";", isset(fresh()[0]), isset(fresh()[1]);
+$table hash<hash<function<int(int)>,string>,string>=["r"=>["f"=>fn($x)=>$x,"n"=>$absent]];
+echo ";", isset($table["r"]["f"]), isset($table["r"]["n"]), isset($table["r"]["z"]);
+echo isset($table["x"][drop_map($table)]), isset($table["r"][drop_map($table)]), count($table);
+$lists hash<vector<function<int(int)>>,string>=["r"=>[fn($x)=>$x]];
+echo ";", isset($lists["r"][0]), isset($lists["r"][2]), isset($lists["x"][drop_list($lists)]);
+echo isset($lists["r"][drop_list($lists)]), count($lists);
+$maps vector<vector<hash<function<int(int)>,string>>>=[[["f"=>fn($x)=>$x]]];
+echo ";", isset($maps[0][0][name_key()]), isset($maps[0][1][name_key()]), isset($maps[2][0][name_key()]);
+$objects hash<hash<Node,string>,string>=["r"=>["f"=>new Node()]];
+echo ";", isset($objects["r"][name_key()]), isset($objects["x"][name_key()]);

@@ -24,6 +24,10 @@ public:
         return false;
     }
     int next_record_field(field_lookup lookup, std::span<std::uint64_t> seen) override {
+        return advance_field(lookup, seen);
+    }
+    template<class Lookup>
+    int advance_field(Lookup lookup, std::span<std::uint64_t> seen) {
         int field = unknown_field;
         const bool more = cursor.next_record_property([&](std::string_view key) {
             field = lookup(key);
@@ -44,6 +48,12 @@ public:
     bool next_element() override { return cursor.next_element(); }
     void reject(const char* message) override { cursor.reject(message); }
 @definitions@};
+int next_indexed_field(Decoder& d, const void* context, int (*lookup)(const void*, std::string_view),
+                       std::span<std::uint64_t> seen) {
+    // Both synchronous document entries below construct this concrete reader.
+    return static_cast<record_reader&>(d).advance_field(
+        [&](std::string_view name) { return lookup(context, name); }, seen);
+}
 template<class Consume, class MakeCursor>
 static exception consume_record(void* out, Consume consume, MakeCursor make_cursor) {
     try {

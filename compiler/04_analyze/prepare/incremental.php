@@ -83,16 +83,11 @@ final class Incremental_Preparation
 		if ($errors !== []) {
 			throw new diagnostic_group(Declaration_Diagnostics::ordered(array_values($errors)));
 		}
-		$prepared_generics = Program_Preparation::generic_implementations($method_families, $symbols, $session->dependency_watches, $work);
-		$prepared += $prepared_generics;
+		$prepared_requests = Program_Preparation::requested_implementations($method_families, $symbols, $session->dependency_watches, $work);
+		$prepared += $prepared_requests;
 		$reused += ($session->dependency_watches->generic_functions()?->count() ?? 0)
-			+ ($session->dependency_watches->generic_record_methods()?->count() ?? 0) - $prepared_generics;
-		$instances = $session->dependency_watches->called_methods();
-		if ($instances !== null) {
-			$prepared_instances = $instances->prepare($symbols, $session->dependency_watches, $work);
-			$prepared += $prepared_instances;
-			$reused += $instances->count() - $prepared_instances;
-		}
+			+ ($session->dependency_watches->generic_record_methods()?->count() ?? 0)
+			+ ($session->dependency_watches->called_methods()?->count() ?? 0) - $prepared_requests;
 		$session->dependency_watches->validate_reference_calls();
 		$session->dependency_watches->validate_workers();
 		if ($work->emission_sources() !== []) Receiver_Ownership::settle($files, $session->dependency_watches, $work);

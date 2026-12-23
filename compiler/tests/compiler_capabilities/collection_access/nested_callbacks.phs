@@ -1,0 +1,46 @@
+function wrap(int $x): vector<int> {return [$x];}
+$values vector<int> = [2,3];
+$mapped = array_map(fn(int $i): vector<int> => [$i,$i+1], $values);
+if ($mapped[1][1] !== 4) {return 1;}
+$named = array_map(wrap(...),$values);
+$kept = array_filter($named, fn($v)=>$v[0]>2);
+if (count($kept)!==1 || $kept[1][0]!==3) {return 2;}
+$rows vector<vector<string>> = [["one string that needs allocated storage"], ["a second string that also needs it"]];
+$changed = array_map(function(vector<string> $v): vector<string> {
+    $v[0] .= "!";
+    return $v;
+}, $rows);
+if ($changed[0][0] !== "one string that needs allocated storage!" || $rows[0][0] !== "one string that needs allocated storage") { return 3; }
+$again = sequence_map($changed,fn($v): vector<string> => $v);
+$changed->clear();
+if ($again[1][0] !== "a second string that also needs it!") { return 4; }
+$maps vector<hash<int,string>> = [["a"=>3],["a"=>5]];
+$projected = collection_map($maps,fn($entry):int=>$entry["a"]);
+if ($projected[0] !== 3 || $projected[1] !== 5) {return 5;}
+$selected = collection_filter($maps,fn($entry)=>$entry["a"]>3);
+$maps->clear();
+if ($selected[0]["a"] !== 5) {return 6;}
+$seen = 0;
+$caught = false;
+try {
+    $discarded = array_map(function(vector<string> $v) use (&$seen):vector<string> {
+        $seen++;
+        if ($seen === 2) {throw new Exception("rollback");}
+        return $v;
+    }, $rows);
+} catch (Exception $error) { $caught = true; }
+if (!$caught || $seen !== 2 || count($rows) !== 2) {return 7;}
+struct Note { public string $text; }
+$seed Note;
+$seed->text = "a long test string that needs heap storage";
+$notes vector<Note> = [$seed];
+$copies = sequence_map($notes, fn(Note $n): Note => $n);
+$notes->clear();
+$seed->text = "";
+if ($copies[0]->text !== "a long test string that needs heap storage") { return 8; }
+$words hash<string,string> = ["name"=>"a long string that needs heap storage"];
+$groups = keyed_map($words, fn(string $text): hash<string,string> => ["value"=>$text]);
+$words->clear();
+if ($groups["name"]["value"] !== "a long string that needs heap storage") { return 9; }
+echo "ok";
+return 0;

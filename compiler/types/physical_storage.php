@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Physical evidence for an admitted compact owner. No lowering or emitter state is required.
+ * Unbound parameters are deferred until substitution. Never cache across declaration edits.
+ */
+final class Physical_Storage
+{
+	/** PROPERTIES */
+	/** @var array<int,array{int,int}> Settled children within this query only. */
+	private array $records = [];
+
+	/** METHODS */
+	/** Saturate rejected extents before multiplying, including nested owners. */
+	private function owner_bytes(buffer_type_definition $type): int
+	{
+		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
+		if (!$type->inline) return $header->size();
+		$layout = $this->element($type->element_type);
+		if (!$layout) return 0;
+		[$stride, $alignment] = $layout;
+		if ($stride > intdiv(Generic_Capabilities::FRAME_BYTES, $type->inline)) return Generic_Capabilities::FRAME_BYTES + 1;
+		return $header->layout($stride, $alignment, $type->inline)['size'];
+	}
+
+	/** A dense scalar retains its width. Record members use addressable words except for byte and enum storage.
+	 * @return array{int,int}|null Stride and alignment after binding.
+	 */
+	private function element(type_definition $type, bool $field = false): ?array
+	{
+		if ($type instanceof generic_parameter_type) return null;
+		if ($type instanceof buffer_type_definition) {
+			$size = $this->owner_bytes($type);
+			return $size ? [$size, 8] : null;
+		}
+		if ($type instanceof record_type_definition) return $this->record($type);
+		if ($type instanceof nullable_record_type_definition) {
+			$layout = $this->record($type->payload_type);
+			return $layout ? [8 + (($layout[0] + 7) & -8), 8] : null;
+		}
+		$kind = $type instanceof native_snapshot_value ? $type->name : self::managed_kind($type);
+		if ($kind !== null) {
+			$profile = type_registry::NATIVE_STORAGE[$kind] ?? type_registry::BOXED_STORAGE[$kind];
+			$alignment = $profile['alignment'];
+			$guard = $field && self::guard_offset($kind) ? $alignment : 0;
+			return [$profile['size'] + $guard, $alignment];
+		}
+		if ($type instanceof nullable_type_definition) {
+			$payload = $type->operand_payload();
+			if ($type instanceof published_collection_optional || $payload->scalar_kind() === value_kind::string) return [8, 8];
+			$width = $payload->integer_value_bits() === null ? 8 : self::width($payload);
+			return [2 * $width, $width];
+		}
+		if ($type->scalar_kind() === value_kind::string) {
+			return [type_registry::STRING_PROVIDER['size'], type_registry::STRING_PROVIDER['alignment']];
+		}
+		$width = match (true) {
+			$type instanceof enum_type_definition => self::width($field ? $type->storage() : $type->backing()),
+			$field => self::byte_member($type) ? 1 : 8,
+			$type->scalar_kind() === value_kind::boolean => 1,
+			$type->integer_value_bits() !== null => self::width($type),
+			default => 8,
+		};
+		return [$width, $width];
+	}
+
+	/** Count the discriminant and unique payload positions, or align ordinary fields in declaration order.
+	 * @return array{int,int}|null
+	 */
+	private function record(record_type_definition $type): ?array
+	{
+		$key = spl_object_id($type);
+		if (isset($this->records[$key])) return $this->records[$key];
+		$record = $type->declaration;
+		if ($record instanceof ast_payload_enum_declaration) {
+			$widths = ['case_tag' => 8];
+			foreach ($record->variants as $variant) {
+				foreach ($variant->payloads as $position => $payload) {
+					[$field, $kind] = self::variant($payload->type, $position);
+					$widths[$field] ??= $kind === 'string' ? type_registry::STRING_PROVIDER['size'] : 8;
+				}
+			}
+			return $this->records[$key] = [array_sum($widths), 8];
+		}
+		$alignment = 1;
+		$bytes = 0;
+		foreach ($record->fields as $field) {
+			$child = $this->element($field->type_def(), true);
+			if (!$child) return null;
+			[$stride, $align] = $child;
+			$alignment = max($alignment, $align);
+			$bytes = (($bytes + $align - 1) & -$align) + $stride;
+			if ($bytes > Generic_Capabilities::FRAME_BYTES) break;
+		}
+		return $this->records[$key] = [($bytes + $alignment - 1) & -$alignment, $alignment];
+	}
+
+	/** STATIC METHODS */
+	public static function owner(buffer_type_definition $type): int
+	{
+		return (new self())->owner_bytes($type);
+	}
+
+	public static function byte_member(type_definition $type): bool
+	{
+		return $type === type_uint8::instance();
+	}
+
+	/** Native and boxed storage has a fixed layout independent of semantic eligibility. */
+	public static function managed_kind(type_definition $type): ?string
+	{
+		if (type_exception::uses_handle($type)) return 'exception';
+		return $type instanceof boxed_type_definition ? $type->name : null;
+	}
+
+	/** Native fields with no inert default reserve a separate live byte. */
+	public static function guard_offset(string $kind): int
+	{
+		$profile = type_registry::NATIVE_STORAGE[$kind] ?? null;
+		return $profile && !$profile['inert_default'] ? $profile['size'] : 0;
+	}
+
+	/** Variant payloads at the same position share storage within their physical family.
+	 * @return array{string,string} Field name and storage.
+	 */
+	public static function variant(type_definition $type, int $position): array
+	{
+		[$prefix, $kind] = match (true) {
+			$type instanceof shared_record_type_definition => ['case_owner', 'shared'],
+			$type->scalar_kind() === value_kind::string => ['case_text', 'string'],
+			$type->scalar_kind() === value_kind::floating => ['case_float', 'f64'],
+			default => ['case_word', 'i64'],
+		};
+		return [$prefix . '_' . $position, $kind];
+	}
+
+	/** Integer value bits exclude the sign. */
+	private static function width(type_definition $type): int
+	{
+		return intdiv($type->integer_value_bits() + (int)$type->integer_is_signed(), 8);
+	}
+}

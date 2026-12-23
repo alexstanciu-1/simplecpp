@@ -15,8 +15,8 @@ trait Cpp_Parallel
 		$snapshots = '';
 		foreach ($step->jobs as $id => [$worker, $grants, $values]) {
 			$args = [];
-			foreach ($grants as [$vector, $offset, $length, $readonly, $record]) {
-				$ranges[] = "{&$vector->name, " . $this->value($offset) . ', ' . $this->value($length) . ', ' . (int)$readonly . ', ' . ($record === null ? '0' : "sizeof($record)") . ', ' . lowered_parallel_join::container_kind($vector) . '}';
+			foreach ($grants as [$vector, $offset, $length, $readonly, $record, $kind]) {
+				$ranges[] = "{&$vector->name, " . $this->value($offset) . ', ' . $this->value($length) . ', ' . (int)$readonly . ', ' . (is_string($record) ? "sizeof($record)" : ($record ?? 0)) . ', ' . $kind . '}';
 			}
 			$view = $value = 0;
 			foreach ($worker->inputs as $i => $_) {

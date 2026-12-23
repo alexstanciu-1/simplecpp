@@ -1,0 +1,49 @@
+data struct Point {public int $x;}
+data struct Label {public string $name;}
+function key(string $k):string {echo "K";return $k;}
+function fallback():Point {echo "F";$p Point={x:11};return $p;}
+function outer():int {echo "O";return 0;}
+function invalidate(vector<vector<?int>> &$rows):int {
+    echo "I";
+    $rows->clear();
+    return 0;
+}
+
+$p Point={x:7};
+$rows vector<?Point>=[null,$p];
+$tab hash<?Point,string>=["nil"=>null,"one"=>$p];
+$snapshot=$rows;
+$p->x=9;
+$rows[0]=$p;
+$rows->reserve(32);
+$rows[]=$rows[0];
+$tab["two"]=$p;
+$a=$rows[0]??fallback();
+$b=$rows[1]??fallback();
+$c=$snapshot[0]??fallback();
+$d=$tab[key("two")]??fallback();
+$e=$tab[key("miss")]??fallback();
+$f=$tab[key("nil")]??fallback();
+echo ":",$a->x,$b->x,$c->x,$d->x,$e->x,$f->x,":";
+echo isset($snapshot[0]),isset($rows[1]),isset($rows[3]),isset($tab["nil"]),isset($tab["one"]),isset($tab["no"]),count($rows),count($tab);
+
+$l Label={name:"old"};
+$names hash<?Label,int>=[1=>$l,2=>null];
+$l->name="new";
+$old=$names[1]??$l;
+$other=$names[3]??$l;
+echo ";",$old->name,$other->name,isset($names[3]),isset($names[2]),isset($names[1]);
+
+$ints vector<vector<?int>>=[[null,0]];
+echo ";",isset($ints[-1][outer()]),isset($ints[0][0]),isset($ints[0][1]),isset($ints[0][2]);
+echo isset($ints[outer()][invalidate($ints)]),count($ints);
+$words vector<vector<?string>>=[[null,""]];
+echo ";",isset($words[0][0]),isset($words[0][1]),isset($words[2][outer()]),isset($words[0][2]);
+$flags hash<?bool,int>=[0=>null,1=>false];
+echo ";",isset($flags[0]),isset($flags[1]),isset($flags[2]),count($flags);
+$real vector<?float>=[null,0.0];
+echo ";",isset($real[0]),isset($real[1]),isset($real[2]);
+$empty vector<int>=[];
+$nested vector<?vector<int>>=[null,$empty];
+echo ";",isset($nested[0]),isset($nested[1]),isset($nested[2]);
+return 0;

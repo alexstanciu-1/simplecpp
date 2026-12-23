@@ -13,7 +13,7 @@ function sorted_string_keys(const vector<string> &$keys): vector<string>
 }
 
 /** Merge adjacent ordered runs into a new key vector without modifying the input. */
-function sort_key_vector<T>(const vector<T> &$keys, function<int(T,T)> $compare): vector<T> where T: Copyable
+function sort_key_vector<T>(const vector<T> &$keys, function<int(T,T)> $compare): vector<T> where T: Element
 {
 	$rows = $keys;
 	$count = count($rows);

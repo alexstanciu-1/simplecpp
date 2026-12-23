@@ -1,4 +1,5 @@
 // Adapted from the v0.1 Unix FastCGI host at d2f63e37e (build_request and write_response).
+#include "../sequence/resource_list.hpp"
 #include "fcgi_provider.hpp"
 #include "scpp/value_error.hpp"
 #include <fcgiapp.h>
@@ -121,8 +122,8 @@ static void read_metadata(detail::fcgi_exchange_state& x) {
         else if (name != "CONTENT_TYPE" && name != "CONTENT_LENGTH") continue;
         std::string key{name};
         for (char& c : key) c = c == '_' ? '-' : lower(c);
-        req.header_names.append(owned(key));
-        req.header_values.append(owned(pair.substr(eq + 1)));
+        scpp::detail::append_resource_row(req.header_names, owned(key));
+        scpp::detail::append_resource_row(req.header_values, owned(pair.substr(eq + 1)));
     }
 }
 

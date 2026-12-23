@@ -157,7 +157,8 @@ through 16. Signed zero is preserved as `-0`, and nonfinite numbers
 produce a checked error. The caller supplies any final newline.
 
 For a field-derived data record, `json_encode($packet)` borrows the value and
-calls its concrete `encode(Encoder&) const` method. Preparation checks the
+invokes its synchronous encoding visitor. This may be a concrete
+`encode(Encoder&) const` method or an equivalent LLVM visitor. Preparation checks the
 reachable field schemas against the published scalar and vector-element
 encoders. Each generated method sends object, field, array and typed value
 operations to the same synchronous encoder. Native providers receive plain numeric
@@ -211,7 +212,8 @@ field names by schema index. The JSON provider tracks those indices in a record-
 path and opening-quote offset, and precede validation of the following colon.
 Providers using ordinary field advancement can use the default schema lookup.
 For synchronous decoding from text, a generated root whose fields are all
-scalar or vectors of scalars borrows the input until it finishes reading the
+scalar or vectors of scalars and whose cleanup cannot invoke authored code
+borrows the input until it finishes reading the
 document. Values and diagnostics own any bytes they retain. A root containing
 a nested record (including a vector of records) takes an input snapshot because
 nested construction can run before parsing finishes. The general native callback

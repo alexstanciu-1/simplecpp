@@ -28,9 +28,18 @@ final class Native_Carrier_Recipes
 		}
 		$carrier = $site->left->type_def() instanceof carrier_type_definition ? $site->left->type_def() : $site->right->type_def();
 		$body = $carrier->lower_prepared_binary($site, $expressions[0], $expressions[1], split: $split);
+		return self::peer($parameters, $headers, $body, $site->operator);
+	}
+
+	/** @param cpp_adapter_parameter[] $parameters
+	 * @param string[] $headers
+	 */
+	public static function peer(array $parameters /** list<cpp_adapter_parameter> */, array $headers /** list<string> */,
+		string $body, binary_operator $operator): cpp_inline_adapter
+	{
 		// Fixed outcomes may leave parameters unused. All operands have already been evaluated.
 		$setup = '';
 		foreach ($parameters as $parameter) $setup .= "(void)$parameter->name; ";
-		return new cpp_inline_adapter('compare_carriers', $parameters, type_bool::instance(), $setup . "return $body;", false, headers: array_values(array_unique($headers)));
+		return new cpp_inline_adapter('compare_carriers', $parameters, type_bool::instance(), $setup . "return $body;", false, headers: array_values(array_unique($headers)), variant: $operator->name);
 	}
 }

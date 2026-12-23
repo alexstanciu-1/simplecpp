@@ -66,7 +66,8 @@ final class cpp_inline_adapter
 	 */
 	public function __construct(string $pattern, array $parameters /** list<cpp_adapter_parameter> */, type_definition $result,
 		string $body, bool $noexcept, int $continuation /** uint16 */ = value_conversion::identity, array $headers /** list<string> */ = [],
-		array $body_types /** list<type_definition> */ = [], bool $requires_rtti = false, bool $pointer_result = false)
+		array $body_types /** list<type_definition> */ = [], bool $requires_rtti = false, bool $pointer_result = false,
+		public private(set) ?string $variant = null)
 	{
 		$this->pattern = $pattern;
 		$this->body_types = $body_types;

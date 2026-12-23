@@ -418,8 +418,8 @@ Implemented namespace/path syntax and exact function lookup for all flavors foll
 [the compiler slice](../compiler/docs/namespaces.md) for structure, limitations,
 incremental dependency handling and proofs. AST namespace separators are always
 backslashes. JS uses TypeScript-style namespace braces/dotted paths and a Simple
-C++ leading-backslash root qualifier. Export/API visibility remains deferred;
-namespace declarations are currently visible without an export keyword.
+C++ leading-backslash root qualifier. Individual library exports follow the
+[authored library contract](authored_libraries.md).
 
 Body-local `use`/`use function` imports now resolve existing functions, including
 symbol renaming and homogeneous groups. Imports have absolute targets, apply

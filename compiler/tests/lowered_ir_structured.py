@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-structured-') as tmp:
                             target, *([entry] if ext == 'll' else []), args.archive, '-o', exe], check=True)
             result = subprocess.run([exe], capture_output=True)
             assert (result.returncode, result.stdout, result.stderr) == (7, b'', b''), mode
-        unsupported.write_text('function temperatures(): Iterator<float> { yield 1.5; } return 0;')
+        unsupported.write_text('function optional(?int $v): Iterator<?int> { yield $v; } return 0;')
         for mode in ('structured-dump', 'structured-cpp', 'structured-llvm'):
             target = work / 'rejected'
             r = emit(mode, unsupported, target, check=False)

@@ -12,6 +12,7 @@ root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'float_vector_traversal', 'vector_conditionals', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_callback_capture', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
+parser.add_argument('--check-program', type=Path, help='Run the same behavioral assertions on an externally built program')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
@@ -40,68 +41,16 @@ def verify(work, mode):
     if mode == 'llvm':
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
-        helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
-        if args.case in ('lowering_audit', 'vector_shared_slots', 'record_filter', 'record_map', 'record_transforms', 'sequence_snapshot', 'named_vector_callback', 'float_vector_traversal'):
-            helpers.append(native / 'errors.cpp')
-        if args.case == 'vector_conditionals':
-            helpers.extend([native / 'owners.cpp', native / 'errors.cpp'])
-        if args.case == 'float_vector_traversal':
-            helpers.append(out / 'runtime_bindings.cpp')
-        if args.case in ('hash_staging', 'narrow_vector_fields', 'hash_nested_fields', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
-            helpers.append(out / 'runtime_bindings.cpp')
-        if args.case in ('hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
-            helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
-        if args.case == 'optional_record_collections':
-            helpers.extend([native / 'errors.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'nullable_vector':
-            helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'sequence_stored_record':
-            helpers.extend([native / 'errors.cpp', out / 'runtime_bindings.cpp'])
-        if args.case in ('boxed_record_vectors', 'boxed_record_casts'):
-            helpers.extend([native / 'errors.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'borrowed_collection_callbacks':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'owners.cpp'])
-        if args.case == 'hash_nullable_coalesce_store':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
-        if args.case == 'hash_callback_capture':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'private_readers':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp'])
-        if args.case == 'weak_hash':
-            helpers.extend([native / 'owners.cpp', native / 'hashes.cpp'])
-        if args.case == 'narrow_vector_fields':
-            helpers.extend(native / name for name in ('boxed.cpp', 'errors.cpp', 'hashes.cpp'))
-        if args.case == 'foreach_object_guard':
-            helpers.append(native / 'owners.cpp')
-        if args.case == 'nullable_power':
-            helpers.extend([native / 'boxed.cpp', native / 'errors.cpp', out / 'runtime_bindings.cpp'])
-        if args.case in ('nullable_collection_places', 'nullable_keys'):
-            helpers.append(native / 'owners.cpp')
-        if args.case in ('nullable_keys', 'nullable_boxing', 'nullable_collection_places', 'nullable_collection_quick'):
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', native / 'boxed.cpp', out / 'runtime_bindings.cpp'])
-        if args.case == 'await_vector':
-            helpers.append(native / 'tasks.cpp')
-        if args.case in ('boxed_record_casts', 'hash_prices', 'narrow_vector_fields', 'vector_returns', 'owner_hash', 'vector_shared_slots', 'record_map', 'yield_vector', 'yield_key_vector'):
-            helpers.append(native / 'owners.cpp')
-        if args.case in ('hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'writable_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup'):
-            helpers.append(native / 'hashes.cpp')
-    if args.case in ('parallel_segments', 'parallel_numeric'):
+        helpers.extend(out.glob('runtime_bindings.cpp'))
+        helpers.append(archive.with_name('libscpp_llvm_support.a'))
+    elif args.case in ('parallel_segments', 'parallel_numeric'):
         helpers.append(native / 'parallel.cpp')
-        if mode == 'llvm':
-            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
     exe = out / 'app'
-    if args.case in ('narrow_vector_fields', 'hash_nullable_coalesce_store', 'hash_staging', 'vector_conditionals') and mode == 'llvm':
-        # Compile independent native adapters concurrently to keep the default test short.
-        # Narrow fields took 7.07 s at -O0 with serial helpers and 4.00 s with three
-        # workers in isolated runs. Keep both backends here to check width and write-back.
-        sources = units + helpers
-        objects = [out / f'unit{i}.o' for i in range(len(sources))]
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            commands = ([*clang, '-c', source, '-o', obj] for source, obj in zip(sources, objects))
-            list(pool.map(run, commands))
-        run([*clang, *objects, archive, '-o', exe])
-    else:
-        run([*clang, *units, *helpers, archive, '-o', exe])
+    run([*clang, *units, *helpers, archive, '-o', exe])
+    check_program(exe, mode, work, out, units)
+
+
+def check_program(exe, mode, work=None, out=None, units=None):
     if args.case == 'vector_conditionals':
         result = subprocess.run([exe], capture_output=True, timeout=5)
         expected = (b'C;L:7:10\nC;L:7:10\nC;R:9:01\nC;R:9:01\nD9;D7;\n'
@@ -162,6 +111,8 @@ def verify(work, mode):
         return
     if args.case == 'foreach_object_guard':
         assert run([exe]) == b'2:rebound:2:rebound:2:1:1\n', mode
+        if work is None:
+            return
         invalid = work / f'{mode}-rebound.phs'
         text = (fixture / 'main.phs').read_text()
         after_rebind = "$node = $replacement;"
@@ -177,11 +128,12 @@ def verify(work, mode):
         # The default test builds this fixture once per backend and reuses the
         # binaries for every case. Two isolated dev002 runs took 3.15 and
         # 3.19 seconds for both builds and all present and absent checks.
-        emitted = next(unit.read_text() for unit in units if unit.stem == 'main')
-        check = 'scpp::nullable_int64{}.value()' if mode == 'cpp' else '@scpp_carrier_checked('
-        for symbol in ('fn_guarded_read', 'fn_guarded_ref', 'fn_guarded_foreach'):
-            definition = emitted.rsplit(symbol + '(', 1)[1].split('\n}', 1)[0]
-            assert definition.count(check) == 1, (mode, symbol, definition)
+        if units is not None:
+            emitted = next(unit.read_text() for unit in units if unit.stem == 'main')
+            check = 'scpp::nullable_int64{}.value()' if mode == 'cpp' else '@scpp_carrier_checked('
+            for symbol in ('fn_guarded_read', 'fn_guarded_ref', 'fn_guarded_foreach'):
+                definition = emitted.rsplit(symbol + '(', 1)[1].split('\n}', 1)[0]
+                assert definition.count(check) == 1, (mode, symbol, definition)
         for argv, expected in [
             ([], (0, b'Sempty:I10:I4\n', b'')),
             (['absent'], (1, b'S', b'carrier_no_value\n')),
@@ -217,47 +169,12 @@ def verify(work, mode):
         assert (result.returncode, result.stdout, result.stderr) == (1, b'KV', b'carrier_no_value\n'), (mode, result)
         return
     if args.case == 'nullable_collection_places':
-        for count, expected in enumerate([
-            (0, b'KV20:30:5:new', b''),
-            (1, b'KV', b'carrier_no_value\n'),
-            (1, b'', b'carrier_no_value\n'),
-            (1, b'V10', b'sequence_index_out_of_range\n'),
-            (0, b'KVV31:5:old-new:20', b''),
-            (1, b'K', b'carrier_no_value\n'),
-            (0, b'17', b''),
-            (1, b'CN', b'carrier_no_value\n'),
-            (0, b'22:30:13:10', b''),
-            (1, b'22:30:13:10KV', b'carrier_no_value\n'),
-            (1, b'KM10', b'carrier_no_value\n'),
-            (0, b'changed:original:42:original', b''),
-            (1, b'old', b'carrier_no_value\n'),
-            (1, b'changed:original:original', b'carrier_no_value\n'),
-            (0, b'12:1:1:E', b''),
-            (1, b'NH:', b'carrier_no_value\n'),
-            (0, b'IVI90:T97IV:I90', b''),
-            (1, b'IV', b'carrier_no_value\n'),
-            (0, b'KTKFCF', b''),
-            (0, b'FFCF', b''),
-            (0, b'00140w1x', b''),
-            (1, b'', b'carrier_no_value\n'),
-            (1, b'00', b'carrier_no_value\n'),
-            (0, b'a0b4cxFT65535', b''),
-            (1, b'', b'carrier_no_value\n'),
-            (1, b'a0', b'carrier_no_value\n'),
-            (0, b'OK21KPN4:42:4', b''),
-            (1, b'', b'bad optional access\n'),
-            (1, b'OK', b'bad optional access\n'),
-            (0, b'0516k6l66', b''),
-            (1, b'05', b'bad optional access\n'),
-            (1, b'0516k6', b'bad optional access\n'),
-            (0, b'4444', b''),
-            (0, b'M42:42:N7', b''),
-            (1, b'M', b'carrier_no_value\n'),
-            (0, b'M4', b''),
-            (1, b'CN', b'bad optional access\n'),
-        ]):
+        from collection_place_cases import outcomes
+        for count, expected in enumerate(outcomes()):
             result = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
-            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
+            # libc++ and libstdc++ differ in the spelling of std::bad_optional_access::what().
+            error = b'bad optional access\n' if result.stderr == b'bad_optional_access\n' else result.stderr
+            assert (result.returncode, result.stdout, error) == expected, (mode, count, result)
         return
     if args.case == 'nullable_power':
         for count, expected in enumerate([
@@ -307,7 +224,7 @@ def verify(work, mode):
             assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
         return
     if args.case == 'sequence_stored_record':
-        growth = b'D10;D20;|grow|D20;D10;|'
+        growth = b'D10;D20;|grow||'
         cases = [
             (0, growth + b'D10;aax:10:30|D2b2;D1a1;D2b2;D1a1;|D1a1;D2b2;D1a1;D1x3;'
              b'D1a1;D1x3;D2b2;D1x3;D2b2;D1x3;|end|D30;D3c3;D3c3;|return:1|D3c3;D2b2;D1x3;D2b2;D1a1;', b''),
@@ -341,9 +258,12 @@ def verify(work, mode):
         if mode == 'llvm':
             bridge = (out / 'bridge.ll').read_text()
             width = bridge.split('define i64 @fn_call_width(', 1)[1].split('\n}', 1)[0]
-            # The snapshot has one release on return and one on each throwing edge.
+            # Both throwing edges share one snapshot release. Normal return has its own.
             assert 'invoke i64 @fn_change_items(' in width and 'invoke i64 %p0(' in width, width
-            assert width.count('call void @scpp_vec_drop(') == 3, width
+            pads = [line.split(' unwind label %')[1] for line in width.splitlines() if ' unwind label %' in line]
+            assert len(pads) == 2 and pads[0] == pads[1], width
+            cleanup, normal = width.split('  resume ', 1)
+            assert cleanup.count('call void @scpp_vec_drop(') == normal.count('call void @scpp_vec_drop(') == 1, width
         for count, suffix in enumerate((b'AC17|9', b'Aargument|9', b'AC1callee|9')):
             result = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
             assert (result.returncode, result.stdout, result.stderr) == (8, b'1:A\0B|' + suffix, b''), (mode, count, result)
@@ -647,7 +567,7 @@ def verify(work, mode):
             assert (p.returncode, p.stdout, p.stderr) == (status, b'9:A\0B=9;A=7;22:13:7/31:', error), (mode, p)
         return
     if args.case in ('record_vectors', 'record_vector_drop_order'):
-        prefix, drops = (b'P|4:P4:P9|', b'P' * 10) if args.case == 'record_vectors' else (b'4|4:94:9449|', b'9494449494944')
+        prefix, drops = (b'P|4:P4:P9|', b'P' * 10) if args.case == 'record_vectors' else (b'4|4:94:449|', b'9494449494944')
         for argv, code, tail, error in [([], 0, b'okS|', b''), (['throw'], 1, b'S', b'stop\n')]:
             p = subprocess.run([exe, *argv], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == (code, prefix + tail + drops, error), (mode, p)
@@ -668,6 +588,13 @@ def verify(work, mode):
     obj, symbol = provider
     run([*clang, '-DSUM_SYMBOL="' + symbol + '"', fixture.parent / 'vector_prices_bench.cpp', obj,
          *([native / 'packs.cpp'] if mode == 'llvm' else []), archive, '-o', out / 'traverse'])
+
+
+if args.check_program:
+    if args.benchmark or not __debug__:
+        parser.error('External program checks require assertions and cannot run benchmarks')
+    check_program(args.check_program.resolve(strict=True), 'external')
+    raise SystemExit(0)
 
 
 with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor(max_workers=3) as pool:

@@ -6,19 +6,19 @@ function require_publication(bool $valid, string $message): void {
 
 function read_publication(string $path): string {
 	$result = fs_get($path);
-	require_publication(isset($result), "Cannot read " . $path);
-	return $result;
+	require_publication(is_success($result), "Cannot read " . $path);
+	return (string)$result;
 }
 
 function stage_publication(string $directory, string $message): string {
 	$result = fs_stage($directory);
-	if (!isset($result)) { throw Exception::make($message); }
-	return $result;
+	if (!is_success($result)) { throw Exception::make($message); }
+	return (string)$result;
 }
 
 function write_publication(string $path, string $bytes): void {
 	$result = fs_put($path, $bytes);
-	if (!isset($result)) { throw Exception::make("Cannot write " . $path); }
+	if (!is_success($result)) { throw Exception::make("Cannot write " . $path); }
 }
 
 final class Published_Bundle {
@@ -67,7 +67,7 @@ final class Bundle_Publisher {
 	}
 }
 
-require_publication(!isset(fs_stage("")) && !isset(fs_stage("bundle\0ignored")), "Accepted an invalid stage directory");
+require_publication(!is_success(fs_stage("")) && !is_success(fs_stage("bundle\0ignored")), "Accepted an invalid stage directory");
 $publisher = new Bundle_Publisher("bundle");
 $old = $publisher->publish("previous", "good\0entry", "good\0unit");
 $last_manifest = read_publication("bundle/manifest");

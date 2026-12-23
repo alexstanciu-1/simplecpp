@@ -43,16 +43,15 @@ if ($original->version !== 7 || $original->label !== "heap-backed label with a \
 $temporary Row = forward_row(true, $reason);
 if ($temporary->version !== $copy->version) { return 2; }
 
-$packed_copy = $packed;
 $failed_copy = forward_row(false, $reason);
-if (is_success($failed_copy) || !$packed_copy || !is_success($packed_copy)) { return 3; }
+if (is_success($failed_copy) || !is_success($packed)) { return 3; }
 if ($failed_copy->error()->get_line() !== $reason->get_line() || $copy->error() !== -1) { return 43; }
 take($copy, $error, $ok) = $failed_copy;
 if ($ok || !$error || $error->get_message() !== $reason->get_message()
     || $error->get_line() !== $reason->get_line() || $copy->label !== "changed") { return 4; }
-take($copy, $error, $ok) = $packed_copy;
+take($copy, $error, $ok) = $packed;
 if (!$ok || $error || $copy->label !== "heap-backed label with a \0 byte") { return 5; }
-take($copy, $error, $ok) = $packed_copy;
+take($copy, $error, $ok) = $packed;
 if (row_version($copy) !== $copy->version || row_value($reason)->label !== $copy->label) { return 6; }
 if ($copy->version_plus(row_increment()) !== 9) { return 9; }
 {
@@ -61,16 +60,16 @@ if ($copy->version_plus(row_increment()) !== 9) { return 9; }
     $failed_tracked = tracked_row(false, $reason);
     if (is_success($failed_tracked)) { return 8; }
 }
-$chosen = true ? $packed_copy : forward_row(false, $reason);
+$chosen = true ? forward_row(true, $reason) : forward_row(false, $reason);
 $chosen_row Row = $chosen;
 if ($chosen_row->version !== 7) { return 10; }
-$failed_selection = match (0) { 1 => forward_row(true, $reason), default => $failed_copy };
+$failed_selection = match (0) { 1 => forward_row(true, $reason), default => forward_row(false, $reason) };
 if (is_success($failed_selection)) { return 11; }
 $candidate = forward_row(false, $reason);
-$fallback = is_success($candidate) ? $candidate : $packed_copy;
+$fallback = is_success($candidate) ? forward_row(false, $reason) : forward_row(true, $reason);
 $fallback_row Row = $fallback;
 if ($fallback_row->version !== 7) { return 12; }
-$kept = forward_row(true, $reason) ?: forward_row(false, $reason);
+$kept = is_success($packed) ? forward_row(true, $reason) : forward_row(false, $reason);
 $kept_row Row = $kept;
 if ($kept_row->version !== 7) { return 13; }
 $owned_status = check_owned_rows($reason);

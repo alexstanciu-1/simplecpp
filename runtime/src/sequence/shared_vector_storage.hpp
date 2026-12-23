@@ -1,6 +1,7 @@
 #ifndef SCPP_DETAIL_SHARED_VECTOR_STORAGE_HPP
 #define SCPP_DETAIL_SHARED_VECTOR_STORAGE_HPP
 
+#include "collection_operations.hpp"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -15,11 +16,20 @@ struct vector_cursor_access;
 // fresh storage and leaves live moved-from objects. erase shifts by assignment.
 struct element_layout {
     size_t width, alignment;
-    void (*copy)(unsigned char*, const unsigned char*, size_t);
-    void (*move)(unsigned char*, unsigned char*, size_t) noexcept;
-    void (*destroy)(unsigned char*, size_t) noexcept;
-    void (*shift_left)(unsigned char*, size_t) noexcept;
+    void (*copy)(const element_layout*, unsigned char*, const unsigned char*, size_t);
+    void (*move)(const element_layout*, unsigned char*, unsigned char*, size_t) noexcept;
+    void (*destroy)(const element_layout*, unsigned char*, size_t) noexcept;
+    void (*shift_left)(const element_layout*, unsigned char*, size_t) noexcept;
+    // Discard physical storage without retiring a transferred logical value.
+    void (*release)(const element_layout*, unsigned char*, size_t, bool) noexcept = nullptr;
+
+    void discard(unsigned char* data, size_t count, bool assigning = false) const noexcept {
+        if (release) release(this, data, count, assigning);
+        else if (destroy) destroy(this, data, count);
+    }
 };
+
+static_assert(sizeof(element_layout) == 7 * sizeof(void*));
 
 class vector_storage {
 public:
@@ -31,6 +41,7 @@ public:
     vector_storage& operator=(vector_storage&&);
     ~vector_storage();
 
+    size_t element_width() const noexcept { return layout_->width; }
     size_t size() const noexcept { return size_; }
     size_t capacity() const noexcept { return capacity_; }
     const unsigned char* data() const noexcept { return data_; }
@@ -46,6 +57,9 @@ public:
         check_index(index);
         return data_ + static_cast<size_t>(index) * width;
     }
+    // Source counts are signed. Check byte limits before the provider's 32-bit count limit.
+    void checked_reserve(int64_t count) { reserve(checked_count(count, "negative_vector_capacity")); }
+    void checked_resize(int64_t count, const void* fill) { resize(checked_count(count, "negative_vector_size"), fill); }
     void reserve(uint64_t capacity);
     void compact(uint64_t requested);
     void resize(uint64_t requested, const void* fill);
@@ -82,6 +96,14 @@ public:
 
 private:
     friend struct llvm_sequence_layout_check;
+    friend struct buffer_range_access;
+    uint64_t checked_count(int64_t count, const char* error) const {
+        if (count < 0) collection_value_error(error);
+        const auto n = static_cast<uint64_t>(count);
+        if (n > vector_capacity_limit(layout_->width)) collection_length("vector_capacity_out_of_range");
+        return n;
+    }
+
     const element_layout* layout_;
     unsigned char* data_ = nullptr;
     uint32_t size_ = 0, capacity_ = 0;

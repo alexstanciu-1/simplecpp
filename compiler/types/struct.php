@@ -24,6 +24,40 @@ enum record_layout_state: int
 	case ready = 2;
 }
 
+/** Canonical application facts are independent of syntax ownership and physical layout. */
+final class applied_type
+{
+	/** @param list<type_definition> $arguments */
+	public function __construct(public private(set) ast_generic_record_declaration $origin,
+		public private(set) array $arguments /** list<type_definition> */)
+	{
+	}
+
+	/** Preserve the existing length-delimited native identity for unary and binary applications. */
+	public function short_name(): string
+	{
+		$identity = '';
+		foreach ($this->arguments as $argument) {
+			if ($identity !== '') $identity = strlen($identity) . ':' . $identity;
+			$identity .= $argument->concrete_identity();
+		}
+		$name = $this->origin->standard_family === null ? $this->origin->short_name : ':sdk:' . $this->origin->standard_family;
+		return ':generic_record:' . $name . ':' . hash('sha256', $identity);
+	}
+
+	/** Reuse the ordinary record layout API without publishing another source declaration. */
+	public function layout(record_type_definition $type): ast_record_declaration
+	{
+		$family = $this->origin;
+		$fields = array_map(ast_instance_field::bind_field(...), $family->fields);
+		$record = new ast_record_declaration($this->short_name(), $family->namespace, $fields, $family->start, $family->end,
+			data: true, name_at: $family->name_position(), layout: $type);
+		$record->attach($family->lexical_root());
+		$record->bind_generic_record($family, array_combine(array_keys($family->generic_parameters), $this->arguments));
+		return $record;
+	}
+}
+
 /** Nominal record payload/layout identity, distinct from its source value storage contract. */
 final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type, nullable_provider
 {
@@ -32,7 +66,10 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
-	public private(set) ast_record_declaration $declaration;
+	public private(set) ast_record_declaration $declaration {
+		get => $this->declaration ??= $this->application->layout($this);
+	}
+	public private(set) ?applied_type $application = null;
 	/** Canonical shared identity published alongside the value identity before body preparation. */
 	public private(set) shared_record_type_definition $shared;
 	/** Required class/interface value; structs reuse their explicit shared identity without another allocation. */
@@ -50,9 +87,14 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** @var \WeakMap<record_type_definition,\WeakReference<class_union_type_definition>>|null */
 	private ?\WeakMap $class_unions = null;
 
+	/** Checked before publication and discarded on either exit. @var pending_generic_argument[] */
+	private array $pending_arguments /** list<pending_generic_argument> */ = [];
+
 	/** PREP FACTS */
 	/** Prepared fact: aggregate operations folded as inline members settle. */
-	private int $storage /** uint16 */ = 0;
+	private int $storage /** uint32 */ = 0;
+	/** Prepared fact: semantic guarantees published with this layout, independent of the calling flavor. */
+	private int $capabilities /** uint32 */ = 0;
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
 	private int $array_bytes /** uint32 */ = 0;
 	/** Prepared fact: the base relation and local field names/types have been validated. */
@@ -76,22 +118,37 @@ final class record_type_definition extends inheritable_type_definition implement
 	public array $interface_adaptations /** list<method_adaptation> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(ast_record_declaration $declaration)
+	/** Publish nominal identity before resolving any field or recursive layout. */
+	public function __construct(ast_record_declaration|applied_type $declaration)
 	{
-		parent::__construct($declaration->name());
-		$this->declaration = $declaration;
+		if ($declaration instanceof applied_type) {
+			$this->application = $declaration;
+			$namespace = $declaration->origin->namespace;
+			parent::__construct(($namespace === null ? '' : $namespace . '\\') . $declaration->short_name());
+			$declaration = $declaration->origin;
+		} else {
+			parent::__construct($declaration->name());
+			$this->declaration = $declaration;
+		}
 		$this->shared = new shared_record_type_definition($this);
 		$this->required = $declaration->kind !== record_kind::structure ? new shared_record_type_definition($this, true) : $this->shared;
 		$this->weak = new weak_record_type_definition($this);
 	}
 
 	/** METHODS */
+	/** Only a contract-equivalent generation may inherit a live application. */
+	public function rebind_application(ast_generic_record_declaration $origin): void
+	{
+		$this->application = new applied_type($origin, $this->application->arguments);
+		if (isset($this->declaration)) $this->declaration->bind_generic_record($origin, $this->declaration->generic_arguments);
+	}
+
 	public function diagnostic_name(): string
 	{
 		if ($this->declaration->kind === record_kind::class_type) return 'value<' . $this->name . '>';
 		$origin = $this->declaration->generic_origin;
 		return $origin === null ? $this->name
-			: $origin->name() . '<' . implode(', ', array_map(static fn(type_definition $type): string => $type->diagnostic_name(),
+			: ($origin->standard_family ?? $origin->name()) . '<' . implode(', ', array_map(static fn(type_definition $type): string => $type->diagnostic_name(),
 				$this->declaration->generic_arguments)) . '>';
 	}
 
@@ -177,12 +234,6 @@ final class record_type_definition extends inheritable_type_definition implement
 		if (!$this->supports_inline_layout()) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Inline class storage requires a non-polymorphic record without a base');
 		}
-		foreach ($this->declaration->fields as $field) {
-			$member = $field->storage_type();
-			if ($member instanceof runtime_handle_type || $member instanceof type_exception) {
-				throw new diagnostic($site->source(), $site->byte_start(), 'Inline class field requires an inline copy and cleanup contract: ' . $field->short_name);
-			}
-		}
 	}
 
 	/** Inferred new owns a shared allocation. An exact destination may select inline or unique storage. */
@@ -200,6 +251,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		if ($this->dependencies === $dependencies && $this->symbol === $symbol && $this->source_key === $source_key) return;
 		$this->dependencies?->forget($this);
 		$this->layout_state = record_layout_state::pending;
+		$this->capabilities = 0;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
 		$this->storage = 0;
@@ -232,6 +284,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		if ($this->layout_state !== record_layout_state::pending) $this->dependencies?->changed($this->symbol);
 		$this->layout_state = record_layout_state::pending;
+		$this->capabilities = 0;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
 		$this->storage = 0;
@@ -248,6 +301,11 @@ final class record_type_definition extends inheritable_type_definition implement
 	public function layout_ready(): bool
 	{
 		return $this->layout_state === record_layout_state::ready;
+	}
+
+	public function defer_argument(pending_generic_argument $argument): void
+	{
+		$this->pending_arguments[] = $argument;
 	}
 
 	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary.
@@ -285,6 +343,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			$failed[$this->name] = $error;
 			throw $error;
 		} finally {
+			$this->pending_arguments = [];
 			unset($active[$this->name]);
 		}
 	}
@@ -294,7 +353,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
-		$storage = Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::SOURCE_COPY;
+		$storage = Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT | Value_Storage::SOURCE_COPY;
 		if ($this->declaration instanceof ast_payload_enum_declaration) {
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
@@ -366,7 +425,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				$property->reset_preparation();
 				$type = Type_Resolution::storage($property->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
 				if ($initializer !== null && !$collection) {
-					if ($type === null || (!$type->supports_static_property() && !$type->supports_global_storage())) {
+					if (!$type?->permits_program_storage(static: true)) {
 						throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type: ' . $property->type_reference->spelling());
 					}
 					Literal_Declaration_Preparation::check_integer_storage_initializer($property, $type, $initializer);
@@ -375,6 +434,7 @@ final class record_type_definition extends inheritable_type_definition implement
 					continue;
 				}
 				if (!$type?->supports_default_static_property()) throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type');
+				if ($type instanceof self) $type->prepare_layout($symbols, $active, $work, $failed);
 				if ($collection) Preparation::field_collection($initializer, $type, $this, $symbols, $this->dependencies);
 				$property->settle_type($type);
 			} catch (diagnostic|diagnostic_group $error) {
@@ -393,7 +453,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 		$bytes = $this->base()?->array_bytes() ?? 0;
 		if (($parent = $this->base()) !== null) $storage = Value_Storage::member($storage, $parent);
-		if ($this->declaration->is_restricted_union || $this->polymorphic()) $storage &= ~Value_Storage::STAGE;
+		if ($this->declaration->is_restricted_union || $this->polymorphic()) $storage &= ~Value_Storage::CARRIER;
 		if ($this->declaration->method('__destruct') !== null) $storage |= Value_Storage::AUTHORED_DROP;
 		$field_inputs = [];
 		foreach ($this->declaration->methods['__construct']->parameters ?? [] as $parameter) {
@@ -422,20 +482,18 @@ final class record_type_definition extends inheritable_type_definition implement
 				if ($field->type_reference instanceof ast_compound_type_reference) {
 					if ($field->initializer !== null) throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Readonly union field requires constructor initialization');
 					$state = record_layout_state::awaiting_union_fields;
-					$storage = Value_Storage::compose($storage, Value_Storage::MANAGED | Value_Storage::OWNER);
+					$storage = Value_Storage::compose($storage, Value_Storage::STORABLE | Value_Storage::MANAGED | Value_Storage::OWNER);
 					continue;
 				}
 				$type = Type_Resolution::storage($field->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
 				if ($type instanceof unique_record_type_definition) {
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(), 'Instance fields with unique owners require move-only aggregate support');
 				}
-				if ($type instanceof shared_record_type_definition && $type->required) {
-					if ($this->declaration->kind === record_kind::structure) {
-						// Struct storage retains the bootstrap exception.
-						$type = $type->payload->shared;
-					} elseif (!$data_input && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
-						throw new diagnostic($field->source(), $field->byte_start(), 'Required property needs a constructor: ' . $field->short_name);
-					}
+				if ($type !== null && $this->declaration->kind === record_kind::structure) {
+					$type = self::struct_field_type($type);
+				} elseif ($type instanceof shared_record_type_definition && $type->required
+					&& !$data_input && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'Required property needs a constructor: ' . $field->short_name);
 				}
 				if ($type instanceof self) {
 					$type->require_complete_value($field->type_reference);
@@ -444,14 +502,15 @@ final class record_type_definition extends inheritable_type_definition implement
 						&& $type === ($this->declaration->generic_arguments[$field->type_reference->name] ?? null);
 					$type->prepare_layout($symbols, $active, $work, $failed, generic_argument: $generic_argument);
 					$constructor = $type->constructor();
-					if (!isset($field_inputs[$field->short_name])) $constructor?->require_access($this->declaration, $field->type_reference);
-					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()) {
+					if (!isset($field_inputs[$field->short_name]) && !$type->requires_constructor_inputs()) $constructor?->require_access($this->declaration, $field->type_reference);
+					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()
+						&& (!isset($this->declaration->methods['__construct']) || $type->declaration instanceof ast_payload_enum_declaration)) {
 						throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 							'Inline field requires a zero-argument constructor: ' . $type->name);
 					}
 				} elseif ($type instanceof nullable_record_type_definition) {
 					$type->payload_type->prepare_layout($symbols, $active, $work, $failed);
-					$type->payload_type->require_staged_storage($field);
+					$type->payload_type->require_carrier_storage($field);
 				} elseif (!($type instanceof record_handle_definition) && !$type?->supports_instance_field()) {
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 						'Unsupported instance field type: ' . $field->type_reference->spelling());
@@ -499,17 +558,51 @@ final class record_type_definition extends inheritable_type_definition implement
 			}
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
+		// Reuse this traversal's cycle checks even for unused binders with no physical field.
+		foreach ($this->pending_arguments as $pending) {
+			$pending->layout->prepare_layout($symbols, $active, $work, $failed, generic_argument: true);
+			Generic_Capabilities::require_argument($pending->argument, $pending->site, $pending->flags, 'Generic record argument', $pending->flavor);
+			if ($pending->buffer) Element_Provider::require_range($pending->argument, $pending->site);
+		}
+		// Nested authored bodies share one presence guard only when no managed
+		// siblings require interleaved release or throwing acquisition.
+		if ($storage & Value_Storage::NESTED_DROP) {
+			if ($this->declaration->kind !== record_kind::structure || $this->constructor() !== null) $storage &= ~Value_Storage::INACTIVE;
+			foreach ($this->declaration->fields as $field) {
+				if ($field->type_def()->storage_facts() & Value_Storage::MANAGED) $storage &= ~Value_Storage::INACTIVE;
+			}
+		}
 		$this->array_bytes = $bytes;
 		$this->storage = $storage;
 		$this->layout_state = $state;
+		$this->publish_capabilities();
 		// A declaration-only unit may emit dependent constructor or owner declarations.
 		$work?->change_source($this->source_key);
 		return $state;
 	}
 
-	public function storage_facts(): int /** uint16 */
+	/** Layout work owns publication. Readers never mutate a foreign record or cache a pending result. */
+	private function publish_capabilities(): void
+	{
+		$this->capabilities = $this->supports_value_copy() ? Generic_Capabilities::COPY : 0;
+		if ($this->layout_ready() && Generic_Capabilities::element_evidence($this)) $this->capabilities |= Generic_Capabilities::ELEMENT;
+	}
+
+	public function layout_capabilities(): int /** uint32 */
+	{
+		return $this->capabilities;
+	}
+
+	public function storage_facts(): int /** uint32 */
 	{
 		return $this->storage;
+	}
+
+	/** Abstract bases contribute subobject storage but cannot be standalone values. */
+	public function supports_storage(): bool
+	{
+		return $this->layout_ready() && !$this->declaration->is_abstract
+			&& $this->declaration->kind !== record_kind::interface_type && parent::supports_storage();
 	}
 
 	/** Intern the collection before visiting its record argument. Layout preparation
@@ -519,33 +612,56 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->concrete_storage_support('copy_constructible') !== false;
 	}
 
+	/** A handle owns its slot independently of the referent. Only inline subobjects participate. */
+	public function supports_value_move(): bool
+	{
+		return $this->movable_layout() && $this->members_support(member_operation::move_construct);
+	}
+
+	public function supports_copy_assignment(): bool
+	{
+		return $this->supports_value_copy() && $this->members_support(member_operation::copy_assign);
+	}
+
+	public function supports_move_assignment(): bool
+	{
+		return $this->movable_layout() && $this->members_support(member_operation::move_assign);
+	}
+
+	private function movable_layout(): bool
+	{
+		return $this->supports_storage() && !($this->storage & (Value_Storage::IN_PLACE_ONLY | Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP));
+	}
+
+	/** Prove every possible alternative without inspecting inactive payloads at runtime. */
+	private function members_support(member_operation $operation): bool
+	{
+		if ($this->base_type !== null && !$operation->available($this->base_type)) return false;
+		foreach ($this->declaration->fields as $field) if (!$operation->available($field->type_def())) return false;
+		if ($this->declaration instanceof ast_payload_enum_declaration) {
+			foreach ($this->declaration->variants as $variant) {
+				foreach ($variant->payloads as $payload) if (!$operation->available($payload->type)) return false;
+			}
+		}
+		return true;
+	}
+
 	/** Source copying may use field operations even where a native recipe has no evidence. */
 	public function supports_value_copy(): bool
 	{
 		return (bool)($this->storage & Value_Storage::SOURCE_COPY);
 	}
 
-	public function require_staged_storage(ast_node $site): void
+	public function supports_carrier_storage(): bool
 	{
-		if ($this->layout_ready() && !($this->storage & Value_Storage::STAGE)) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires staged copy, replacement and cleanup: ' . $this->name);
-		}
+		return $this->supports_storage() && (bool)($this->storage & Value_Storage::INACTIVE);
 	}
 
-	/** Walk prepared inline storage, including fields inherited by a nested payload. */
-	private static function trivial_union_payload(?type_definition $type): bool
+	public function require_carrier_storage(ast_node $site): void
 	{
-		if ($type instanceof self) {
-			if ($type->declaration->kind !== record_kind::structure || $type->polymorphic()
-				|| $type->declaration->method('__destruct') !== null) return false;
-			if ($type->base() !== null && !self::trivial_union_payload($type->base())) return false;
-			foreach ($type->declaration->fields as $member) {
-				if (!self::trivial_union_payload($member->type_def())) return false;
-			}
-			return true;
+		if ($this->layout_ready() && !$this->supports_carrier_storage()) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires inert backing and active cleanup: ' . $this->name);
 		}
-		return $type instanceof fixed_array_type || $type instanceof enum_type_definition
-			|| $type === type_bool::instance() || ($type !== null && type_registry::is_numeric_scalar($type));
 	}
 
 	/** Finish only dirty holders. A failed resolution remains pending for the next generation. */
@@ -562,6 +678,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
 		$this->layout_state = record_layout_state::ready;
+		$this->publish_capabilities();
 	}
 
 	public function select_iterator(?ast_function_declaration $method): void
@@ -724,6 +841,12 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->declaration->methods['__construct'] ?? $this->base()?->constructor();
 	}
 
+	public function has_deferred_fields(): bool
+	{
+		foreach ($this->declaration->fields as $field) if ($field->deferred) return true;
+		return false;
+	}
+
 	/** Nearest instance-field declaration; access checks never retry a hidden base field. */
 	public function field(string $name): ?ast_instance_field
 	{
@@ -763,7 +886,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** Follow settled ancestry while observing absent nearer methods as well as the selected contract. */
 	public function method_symbol(string $name, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, ?ast_node $call = null,
-		?ast_expression $inferred = null): ?symbol_entry
+		?ast_expression $inferred = null): symbol_entry|generic_call_binding|null
 	{
 		if (($origin = $this->declaration->generic_origin) !== null) {
 			$dependencies?->watch($symbols->entry($origin->symbol_key()), $watcher);
@@ -786,12 +909,8 @@ final class record_type_definition extends inheritable_type_definition implement
 					: $inferred->type_def();
 				$site = $argument ?? $inferred;
 				$spelling = $argument?->spelling() ?? $element->name;
-				if ($element === null || !Generic_Capabilities::supports_copy($element)) {
-					throw new diagnostic($site->source(), $site->byte_start(), 'Generic method argument must satisfy Copyable: ' . $spelling);
-				}
-				if ($method->generic_parameters[$binder] && !Generic_Capabilities::supports_equality($element)) {
-					throw new diagnostic($site->source(), $site->byte_start(), 'Generic method argument must satisfy Equatable: ' . $spelling);
-				}
+				if ($element === null) throw new diagnostic($site->source(), $site->byte_start(), 'Unknown generic method argument: ' . $spelling);
+				Generic_Capabilities::require_argument($element, $site, $method->generic_parameters[$binder], 'Generic method argument', $method->source()->flavor);
 			} elseif ($argument !== null) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Type arguments require an authored generic method: ' . $name);
 			}
@@ -894,9 +1013,16 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->async_task() !== null;
 	}
 
-	/** An inline record is always present, independently of its fields. */
+	/** Ordinary inline records are present. Standard collections retain their source condition contract. */
 	public function prepare_condition(ast_expression $value): void
 	{
+		if ($this->application?->origin->standard_family !== null)
+			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported condition type: ' . $this->diagnostic_name());
+	}
+
+	public function supports_default_static_property(): bool
+	{
+		return Type_Resolution::published_collection($this)?->supports_default_static_property() ?? false;
 	}
 
 	/** Check ownership of every base and embedded field before publishing its task binding. */
@@ -906,10 +1032,19 @@ final class record_type_definition extends inheritable_type_definition implement
 		if (!$this->supports_inline_layout() || $node->is_abstract) return false;
 		$destructor = $node->methods['__destruct'] ?? null;
 		if ($destructor !== null && ($destructor->is_private || $destructor->is_protected)) return false;
+		// An installed collection owns a complete snapshot of its private buffers.
+		// Check the public task contract and every stored element separately.
+		$collection = $this->application?->origin->standard_family !== null;
+		if ($collection && (!Generic_Policy::compact_buffers() || !$this->supports_value_copy()
+			|| Type_Resolution::published_collection($this)?->async_task() === null)) return false;
 		// Layout preparation already checks base destruction and rejects inline cycles.
 		for ($part = $this; $part !== null; $part = $part->base()) {
 			foreach ($part->declaration->fields as $field) {
 				$type = $field->storage_type();
+				if ($collection && $type instanceof buffer_type_definition && !$type->wide && !$type->inline) {
+					if (!$type->element_type->supports_async_parameter()) return false;
+					continue;
+				}
 				// An inline byte array moves with its enclosing record.
 				if (!($type instanceof fixed_array_type) && !$type->supports_async_parameter()) return false;
 			}
@@ -962,12 +1097,6 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $value;
 	}
 
-	/** Emission demand belongs to live source watches, including standalone preparation. */
-	public function uses_helper(dependency_use $use): bool
-	{
-		return $this->dependencies?->has_use($this->symbol, $use) ?? false;
-	}
-
 	/** Intern the result while observable without making the payload retain its own carrier. */
 	public function record_result(): aggregate_result_type_definition
 	{
@@ -1010,6 +1139,28 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** STATIC METHODS */
+	/** Walk prepared inline storage, including fields inherited by a nested payload. */
+	private static function trivial_union_payload(?type_definition $type): bool
+	{
+		if ($type instanceof self) {
+			if ($type->declaration->kind !== record_kind::structure || $type->polymorphic()
+				|| $type->declaration->method('__destruct') !== null) return false;
+			if ($type->base() !== null && !self::trivial_union_payload($type->base())) return false;
+			foreach ($type->declaration->fields as $member) {
+				if (!self::trivial_union_payload($member->type_def())) return false;
+			}
+			return true;
+		}
+		return $type instanceof fixed_array_type || $type instanceof enum_type_definition
+			|| $type === type_bool::instance() || ($type !== null && type_registry::is_numeric_scalar($type));
+	}
+
+	/** Struct fields permit an empty class handle even when a value of the declared type requires presence. */
+	public static function struct_field_type(type_definition $declared): type_definition
+	{
+		return $declared instanceof shared_record_type_definition && $declared->required ? $declared->payload->shared : $declared;
+	}
+
 	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path.
 	 * @param bool[] $active @param array<string,compiler_diagnostic> $failed */
 	private static function prepare_collection_records(application_collection_type $type, scope $symbols,
@@ -1028,6 +1179,7 @@ final class record_type_definition extends inheritable_type_definition implement
 /** Canonical identity of a strong owner or weak observer of an application record. */
 abstract class record_handle_definition extends type_definition implements modified_value, record_owner_type
 {
+	use copyable_value_type;
 	use concrete_async_task;
 
 	/** PROPERTIES */
@@ -1069,15 +1221,15 @@ abstract class record_handle_definition extends type_definition implements modif
 		return true;
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function storage_facts(): int /** uint32 */
 	{
-		return Value_Storage::NATIVE | Value_Storage::STAGE | Value_Storage::MANAGED | Value_Storage::OWNER;
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	/** An omitted by-value argument can have an empty default for a copyable handle. */
 	public function accepts_null_default(): bool
 	{
-		return $this->concrete_storage_support('copy_constructible') === true;
+		return $this->supports_value_copy();
 	}
 }
 
@@ -1090,6 +1242,11 @@ abstract class strong_record_type_definition extends record_handle_definition im
 	}
 
 	abstract protected function admits_identity(type_definition $peer): bool;
+
+	public function supports_identity(flavor $flavor): bool
+	{
+		return $this->admits_identity($this);
+	}
 
 	/** Ordinary and strict equality use allocation identity for owners and presence for null. */
 	public function prepare_binary(ast_binary_expression $value): void
@@ -1121,12 +1278,6 @@ abstract class strong_record_type_definition extends record_handle_definition im
 		$owner_first = $expr->owner_comparison === owner_comparison::left_presence;
 		return $this->lower_null_presence_comparison($expr, $this->lower_cpp_condition($owner_first ? $left : $right),
 			$owner_first ? $right : $left);
-	}
-
-	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
-	{
-		return $expr->owner_comparison !== owner_comparison::identity
-			|| ($expr->left instanceof ast_name_expression && $expr->right instanceof ast_name_expression);
 	}
 
 	public function prepare_condition(ast_expression $value): void
@@ -1172,9 +1323,14 @@ final class unique_record_type_definition extends strong_record_type_definition
 		return $this->payload->handle_name('unique');
 	}
 
-	public function storage_facts(): int /** uint16 */
+	public function supports_value_copy(): bool
 	{
-		return Value_Storage::MOVE_ONLY | Value_Storage::MANAGED | Value_Storage::OWNER;
+		return false;
+	}
+
+	public function storage_facts(): int /** uint32 */
+	{
+		return Value_Storage::STORABLE | Value_Storage::MOVE_ONLY | Value_Storage::MANAGED | Value_Storage::OWNER;
 	}
 
 	/** Selection operands are checked individually before the resulting owned value can transfer. */
@@ -1190,6 +1346,9 @@ final class unique_record_type_definition extends strong_record_type_definition
 			|| $value instanceof ast_ternary_expression || $value instanceof ast_await_expression
 			|| ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && $value->left->type_def() instanceof self)
 			|| ($value instanceof ast_call_expression && $value->reference_origin() === null))) {
+			if ($source === $this && $value instanceof ast_name_expression && $value->parent instanceof ast_local_declaration) {
+				throw new diagnostic($value->source(), $value->byte_start(), 'Cannot copy a local of type ' . $this->name);
+			}
 			throw new diagnostic($value->source(), $value->byte_start(), 'Transferring a named unique owner requires move');
 		}
 		if ($view) return value_conversion::owner_view;
@@ -1261,7 +1420,7 @@ final class shared_record_type_definition extends strong_record_type_definition 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload, bool $required = false)
 	{
-		$name = $payload->declaration->kind !== record_kind::structure ? ($required ? '' : '?') . $payload->name : null;
+		$name = !$payload->application && $payload->declaration->kind !== record_kind::structure ? ($required ? '' : '?') . $payload->name : null;
 		$this->modifiers = value_storage_mode::shared->value | ($required ? 0 : Resolved_Value::ABSENT_ALLOWED);
 		parent::__construct($payload, $name);
 	}
@@ -1389,6 +1548,9 @@ final class shared_record_type_definition extends strong_record_type_definition 
 /** Closed class contract, e.g. NameExpr|FieldExpr, stored as its nearest common class owner. */
 final class class_union_type_definition extends type_definition implements record_owner_type
 {
+	use copyable_value_type;
+	use stored_value_type;
+
 	/** PROPERTIES */
 	private record_type_definition $first;
 	private record_type_definition $second;
@@ -1426,6 +1588,12 @@ final class class_union_type_definition extends type_definition implements recor
 		return true;
 	}
 
+	/** @return list<record_type_definition> */
+	public function arms(): array /** list<record_type_definition> */
+	{
+		return [$this->first, $this->second];
+	}
+
 	public function has_arm(record_type_definition $record): bool
 	{
 		return $record === $this->first || $record === $this->second;
@@ -1458,6 +1626,9 @@ final class class_union_type_definition extends type_definition implements recor
 /** A required class and capability on one allocation, e.g. Base&Readable. */
 final class intersection_type_definition extends type_definition implements record_owner_type
 {
+	use copyable_value_type;
+	use stored_value_type;
+
 	/** PROPERTIES */
 	public private(set) shared_record_type_definition $base;
 	public private(set) shared_record_type_definition $capability;

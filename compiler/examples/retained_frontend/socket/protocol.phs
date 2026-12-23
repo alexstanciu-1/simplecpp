@@ -1,18 +1,19 @@
 // PHP frontend wire protocol for the retained two-source bootstrap grammar.
 function quoted(string $text): string {
-    return json_encode($text);
+    return (string)json_encode($text);
 }
 
 function member_text(json_node $root, string $name): string {
     $item json_node = json_node_member($root, $name);
-    return json_node_string($item);
+    return (string)json_node_string($item);
 }
 
 function document(string $line): json_document {
     $error ?json_parse_error = null;
     $parsed = json_document_parse($line, $error);
-    if (!isset($parsed)) throw Exception::make("Syntax error");
-    return $parsed;
+    if (!is_success($parsed)) throw Exception::make("Syntax error");
+    $document json_document = $parsed;
+    return $document;
 }
 
 function report(Frontend_Session $session, string $root, string $line, bool &$stop): string {

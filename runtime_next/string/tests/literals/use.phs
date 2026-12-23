@@ -1,0 +1,22 @@
+export function exercise(int $op):int {
+    if ($op===4) {
+        $pair="ab\0c" . "de\0f";
+        return strlen($pair)+(int)$pair[7];
+    }
+    $s string="ab\0c";
+    if ($op===0) {
+        $s .= $s;
+        $s .= "de\0f";
+        return strlen($s)+(int)$s[11];
+    }
+    if ($op===1) {
+        $s .= "de\0f";
+        return strlen($s)+(int)$s[7];
+    }
+    if ($op===2) {
+        $right=$s . "de\0f";
+        return strlen($right)+(int)$right[7];
+    }
+    $left="de\0f" . $s;
+    return strlen($left)+(int)$left[7];
+}

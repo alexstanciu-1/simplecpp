@@ -18,7 +18,7 @@ struct stored_value {
         ~argument() { Drop(&value); }
     };
 
-    static void destroy(unsigned char* data, size_t count) noexcept {
+    static void destroy(const scpp::detail::element_layout*, unsigned char* data, size_t count) noexcept {
         auto* records = reinterpret_cast<Record*>(data);
         while (count) {
             auto* record = records + --count;
@@ -27,14 +27,14 @@ struct stored_value {
         }
     }
 
-    static void copy(unsigned char* dest, const unsigned char* src, size_t count) {
+    static void copy(const scpp::detail::element_layout* self, unsigned char* dest, const unsigned char* src, size_t count) {
         size_t live = 0;
         auto* source = reinterpret_cast<const Record*>(src);
         try {
             for (; live < count; ++live)
                 ::new (scpp::detail::collection_slot{dest + live * sizeof(Record)}) Record(source[live]);
         } catch (...) {
-            destroy(dest, live);
+            self->discard(dest, live);
             throw;
         }
     }
@@ -43,6 +43,9 @@ struct stored_value {
         auto result = scpp::detail::vector_element_layout<Record>;
         result.copy = copy;
         result.destroy = destroy;
+        result.release = [](const scpp::detail::element_layout*, unsigned char* data, size_t count, bool) noexcept {
+            while (count) reinterpret_cast<Record*>(data)[--count].~Record();
+        };
         return result;
     }();
 

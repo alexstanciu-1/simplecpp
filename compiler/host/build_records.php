@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Validated toolchain options. Relative cache and flag paths are interpreted in the native build directory. */
 final class native_toolchain_configuration
 {
+	/** PROPERTIES */
 	public private(set) string $cxx;
 	/** @var string[] */
 	public private(set) array $flags /** list<string> */;
@@ -15,7 +16,17 @@ final class native_toolchain_configuration
 	public private(set) string $ninja;
 	public private(set) string $python;
 	public private(set) int $jobs /** uint32 */;
+	public private(set) string $llvm_executor;
+	public private(set) ?string $llvm_executor_path = null;
+	public private(set) bool $llvm_independent = false;
+	public private(set) ?string $llvm_imports;
+	public private(set) ?string $sdk = null;
+	/** @var array<string,mixed> Pinned family contracts selected once for this build. */
+	public private(set) array $collections = [];
+	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
+	public private(set) array $optimization = [];
 
+	/** CONSTRUCTOR */
 	/**
 	 * @param string[] $flags
 	 * @param string[] $link_flags
@@ -26,7 +37,7 @@ final class native_toolchain_configuration
 		?string $cache,
 		string $ninja,
 		string $python,
-		int $jobs /** uint32 */)
+		int $jobs /** uint32 */, string $executor, ?string $imports)
 	{
 		$this->cxx = $cxx;
 		$this->flags = $flags;
@@ -35,13 +46,38 @@ final class native_toolchain_configuration
 		$this->ninja = $ninja;
 		$this->python = $python;
 		$this->jobs = $jobs;
+		$this->llvm_executor = $executor;
+		$this->llvm_imports = $imports;
 	}
 
+	/** METHODS */
+	/** Verify the target before staging headers for consumers that can run the native frontend. */
+	public function bind_sdk(string $facts, string $directory): void
+	{
+		if ($this->sdk === null) return;
+		Installed_Sdk::check_layout($this->sdk, $facts);
+		if ($this->llvm_independent) {
+			return;
+		}
+		$this->flags = ['-I', Installed_Sdk::headers($this->sdk, $directory), ...$this->flags];
+	}
+
+	/** Installed runtime and collection archives can reference one another. Keep the
+	 * ordered inputs and their build dependencies unique while allowing ELF rescans.
+	 * @param list<string> $inputs @return list<string>
+	 */
+	public function link_group(array $inputs): array
+	{
+		return $this->sdk === null ? $inputs : ['-Wl,--start-group', ...$inputs, '-Wl,--end-group'];
+	}
+
+	/** STATIC METHODS */
 	/** Validate the decoded host input before publishing a reusable configuration. */
 	public static function from_fields(mixed $config): native_toolchain_configuration
 	{
 		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
-		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs']) !== []) {
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs', 'llvm_executor',
+			'llvm_executor_path', 'llvm_imports', 'llvm_independent', 'sdk']) !== []) {
 			throw new \RuntimeException('Unknown native toolchain configuration field');
 		}
 		$flags = self::string_list($config['flags'] ?? null, 'flags');
@@ -55,9 +91,46 @@ final class native_toolchain_configuration
 		if (!is_int($jobs) || ($jobs < 1) || ($jobs > 1024)) {
 			throw new \RuntimeException('Native jobs must be in 1..1024');
 		}
-		return new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
+		$executor = array_key_exists('llvm_executor', $config) ? $config['llvm_executor'] : 'clang';
+		if (!in_array($executor, ['clang', 'threaded'], true)) throw new \RuntimeException('Expected clang or threaded LLVM executor');
+		$imports = array_key_exists('llvm_imports', $config) ? self::string($config['llvm_imports'], 'llvm_imports') : null;
+		if ($imports !== null && $executor !== 'threaded') throw new \RuntimeException('LLVM imports require the threaded executor');
+		$toolchain = new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
 			isset($config['cache']) ? self::string($config['cache'], 'cache') : null, self::string($config['ninja'] ?? 'ninja', 'ninja'),
-			self::string($config['python'] ?? 'python3', 'python'), $jobs);
+			self::string($config['python'] ?? 'python3', 'python'), $jobs, $executor, $imports);
+		if (array_key_exists('llvm_independent', $config))
+		{
+			if (!is_bool($config['llvm_independent'])) {
+				throw new \RuntimeException('Expected boolean llvm_independent');
+			}
+			$toolchain->llvm_independent = $config['llvm_independent'];
+			if ($toolchain->llvm_independent && !isset($config['sdk'])) {
+				throw new \RuntimeException('Independent LLVM requires a pinned SDK');
+			}
+		}
+		if ($toolchain->llvm_independent && ($executor === 'threaded')) {
+			$path = self::string($config['llvm_executor_path'] ?? null, 'llvm_executor_path');
+			if (!str_starts_with($path, '/') || ($imports !== null)) {
+				throw new \RuntimeException('Expected absolute installed LLVM executor path without imports');
+			}
+			$toolchain->llvm_executor_path = $path;
+		}
+		elseif (array_key_exists('llvm_executor_path', $config)) {
+			throw new \RuntimeException('Only independent threaded LLVM accepts llvm_executor_path');
+		}
+		if (array_key_exists('sdk', $config)) {
+			require_once __DIR__ . '/sdk.php';
+			if ($link_flags || (!$toolchain->llvm_independent && ($executor !== 'clang'))) {
+				throw new \RuntimeException('Expected an isolated SDK link without custom flags and a supported executor');
+			}
+			$toolchain->sdk = Installed_Sdk::resolve($config['sdk']);
+			$toolchain->collections = Installed_Sdk::collections($toolchain->sdk);
+			if ($toolchain->llvm_independent && !isset($toolchain->collections['independent'])) {
+				throw new \RuntimeException('Missing independent LLVM SDK operations');
+			}
+			$toolchain->optimization = Installed_Sdk::optimization($toolchain->sdk, $toolchain->cxx);
+		}
+		return $toolchain;
 	}
 
 	private static function string(mixed $value, string $name): string
@@ -169,6 +242,7 @@ final class project_build_report
 	/** @var string[]|null */
 	public private(set) ?array $changes /** array<string,string>|null */;
 	public private(set) ?native_build_report $native;
+	public private(set) ?string $llvm_identity;
 
 	/** CONSTRUCTOR */
 	/**
@@ -179,7 +253,7 @@ final class project_build_report
 		int $translation_units /** uint32 */,
 		bool $rebuilt,
 		?array $changes /** array<string,string>|null */ = null,
-		?native_build_report $native = null)
+		?native_build_report $native = null, ?string $llvm_identity = null)
 	{
 		$this->manifest = $manifest;
 		$this->sources = $sources;
@@ -187,6 +261,7 @@ final class project_build_report
 		$this->rebuilt = $rebuilt;
 		$this->changes = $changes;
 		$this->native = $native;
+		$this->llvm_identity = $llvm_identity;
 	}
 
 	/** METHODS */
@@ -203,20 +278,18 @@ final class project_build_report
 
 	public function with_native(native_build_report $native): self
 	{
-		return new self($this->manifest, $this->sources, $this->translation_units, $this->rebuilt, $this->changes, $native);
+		return new self($this->manifest, $this->sources, $this->translation_units, $this->rebuilt, $this->changes, $native, $this->llvm_identity);
 	}
 }
 
 /** Result of one successfully published resident compilation. */
 final class incremental_build_report
 {
-	/** PROPERTIES */
 	public private(set) preparation_counts $preparation;
 	/** @var string[] */
 	public private(set) array $emitted_sources /** list<string> */;
 	public private(set) string $manifest;
 
-	/** CONSTRUCTOR */
 	/** @param string[] $emitted_sources */
 	public function __construct(preparation_counts $preparation, array $emitted_sources /** list<string> */, string $manifest)
 	{
@@ -225,7 +298,10 @@ final class incremental_build_report
 		$this->manifest = $manifest;
 	}
 
-	/** METHODS */
+	/**
+	 * Collect the incremental build results for the report consumer.
+	 * @return mixed[]
+	 */
 	public function fields(): array /** array<string,mixed> */
 	{
 		require_once __DIR__ . '/inspection_writer.php';
@@ -303,6 +379,7 @@ final class frontend_service_status
 		return $this->ordered_fields()->fields;
 	}
 
+	/** Preserve the service status field order for inspection and serialization. */
 	public function ordered_fields(): inspection_writer
 	{
 		require_once __DIR__ . '/inspection_writer.php';

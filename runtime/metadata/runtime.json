@@ -583,6 +583,7 @@
   "string": {
     "lifetime": {"destruction": "native_destructor", "llvm_drop_binding": "scpp_string_drop"},
     "transfer_assignment": "private_value_nothrow",
+    "private_observation": "elide_copy",
     "search_policy_provider": "str.search_policy",
     "search_offsets": {"php": "signed_offset", "js": "clamp", "cpp": "nonnegative"},
     "trim_defaults": {"php": "php_space", "js": "ascii_space", "cpp": "ascii_space"},
@@ -666,7 +667,6 @@
     "provider": "core.string", "library_provider": "str.library",
     "type": "string",
     "source_type": "string",
-    "storage": "inline_22_private_std_string",
     "count_type": "int64",
     "construction": "explicit",
     "null_pointer": "reject",
@@ -689,6 +689,10 @@
   "checked_conversions": {
     "provider": "core.conversions",
     "symbol_prefix": "checked_"
+  },
+  "buffer": {
+    "source_type": "buffer",
+    "source_families": {"buffer": ["owned_callable_element"]}
   },
   "vector": {
     "default_reset": true,
@@ -1372,6 +1376,24 @@
     }
   },
   "capabilities": {
+    "native_storage": [
+      {"size": 8, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["text_builder", "string_parts_builder"]},
+      {"size": 8, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": false, "types": ["json_document", "curl_handle", "fcgi_exchange", "fcgi_listener", "file_stream", "unix_connection", "unix_listener", "mysqli", "mysqli_batch", "mysqli_cursor", "mysqli_layout", "mysqli_result", "mysqli_stmt", "fragment_session", "process_channel", "process_handle", "ui_app", "ui_event", "ui_window", "webview", "file_lock_handle", "file_pin_handle"]},
+      {"size": 16, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": false, "types": ["json_node", "file_stamp", "exception"]},
+      {"size": 3, "alignment": 1, "inert_default": true, "fallible_default": false, "fallible_copy": false, "types": ["mysqli_transaction_state"]},
+      {"size": 8, "alignment": 8, "inert_default": false, "fallible_default": true, "fallible_copy": false, "types": ["json_pull_reader"]},
+      {"size": 32, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["regex_nullable_offset_capture", "regex_offset_capture"]},
+      {"size": 56, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["json_parse_error"]},
+      {"size": 136, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["curl_response"]},
+      {"size": 144, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["fcgi_request"]},
+      {"size": 112, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["function_fragment"]},
+      {"size": 72, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true, "types": ["process_output"]}
+    ],
+    "copyable": {
+      "builders": ["string_parts_builder", "text_builder"],
+      "record_fields": ["int64", "bool_t", "string", "nullable_string", "vector_string"],
+      "retained_json_handles": ["json_document", "json_node", "json_pull_reader"]
+    },
     "to_string": {
       "interface": "Stringable",
       "method": "to_string",
@@ -1408,6 +1430,10 @@
       "clear": ["write", "void"]
     }
   },
+  "synchronous_text_readers": [
+    "string_byte_at", "string_byte_slice", "string_byte_slice_equals", "string_byte_find",
+    "string_utf8_codepoint_at", "string_utf8_slice_codepoints"
+  ],
   "text_helpers": {
     "hash_string": ["string", "string"],
     "content_sha256": ["string", "string"],
@@ -1464,7 +1490,7 @@
     "default_reset": true,
     "transform_domain": {"operations": ["map", "filter"], "kind": "collection", "publication": "boxed.scalar_dispatch"},
     "access_contracts": ["runtime_kind", "python_index_read_snapshot"],
-    "family_access_contracts": {"mixed": ["literal_key_interpolation"]},
+    "family_access_contracts": {"mixed": ["literal_key_interpolation"], "dynamic": ["named_key_access"]},
     "initialization": "ordered_family_literals",
     "transfer_assignment": "private_value_nothrow",
     "scalar_kinds": ["null_t", "bool_t", "int64", "float64", "string"],
@@ -1485,6 +1511,7 @@
       "append_method": "append",
       "instance_field_default": "null",
       "null_static_properties": ["dynamic"],
+      "output_labels": {"mixed": "Array", "dynamic": "Object"},
       "key_types": ["int64", "string"],
       "methods": {"has": "source_has", "remove": "source_remove", "clear": "clear"}
     }
@@ -1509,6 +1536,19 @@
     ]
   },
   "compiler": {
+    "capability_flags": {
+      "constraints": ["Copyable", "Equatable", "DefaultConstructible", "Movable", "Element", "Integer", "HashKey"],
+      "observations": ["Countable", "Iterable", "KeyIterable", "Collection", "List", "Map",
+        "Appendable", "IndexReplaceable", "IndexInsertable", "WritableIteration", "ElementAccess"],
+      "implications": {
+        "Element": ["Copyable"],
+        "Integer": ["HashKey", "Movable", "DefaultConstructible", "Equatable"],
+        "HashKey": ["Element"],
+        "KeyIterable": ["Iterable"], "Collection": ["Countable", "Iterable"],
+        "List": ["Collection", "KeyIterable"], "Map": ["Collection", "KeyIterable"],
+        "WritableIteration": ["Iterable"]
+      }
+    },
     "positional_subset_family": "hash",
     "php_kind_predicates": {"is_bool": "boolean", "is_int": "integer", "is_float": "floating", "is_string": "string", "is_array": "container", "is_null": "null"},
     "php_builtin_admission": {
@@ -1516,6 +1556,10 @@
       "strlen": [["string", "typed"]],
       "str_ireplace": [["search", "typed"], ["replace", "typed"], ["subject", "typed"], ["count", "writable"]],
       "str_replace": [["search", "typed"], ["replace", "typed"], ["subject", "typed"], ["count", "writable"]]
+    },
+    "optional_collection_abi": {
+      "table_value": "vector_int64",
+      "precompiled": ["vector_string"]
     },
     "published_transport_types": {"uint64": "runtime-numeric"},
     "generic_syntax": { "fixed_array": ["type", "integer_extent"] },
@@ -2461,6 +2505,12 @@
     "str.prefix": {"module": "core", "header": "scpp/str/starts_with.hpp", "requires": [], "requires_exports": ["bool_t"]},
     "str.library": {"module": "core", "header": "scpp/string.hpp", "requires": [], "requires_exports": ["string"]},
     "core.string": {
+      "value_abi": {
+        "identity": "string",
+        "profile": "inline_terminated_bytes_v2",
+        "size": 24, "alignment": 8, "inline_capacity": 22,
+        "empty_state": "inline", "lifecycle": "owned_copy_noexcept_move"
+      },
       "module": "core",
       "header": "scpp/string/type.hpp",
       "requires": [],

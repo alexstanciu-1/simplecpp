@@ -1,0 +1,32 @@
+// The caller evaluates count and fill once, before resize can relocate the prefix.
+function limit():int { echo "N"; return 9; }
+function index_once():int { echo "I"; return 0; }
+
+struct Row {
+    public int $id;
+    public string $name = "a managed allocation longer than inline storage";
+    public function __destruct() { echo "D", $this->id; }
+}
+function repeated():void {
+    $words vector<int> = [17];
+    $words->resize(limit(), $words[index_once()]);
+    if (count($words) !== 9 || $words[8] !== 17) { throw new Exception("word fill"); }
+    $bytes vector<byte> = [];
+    $bytes->resize(7, (byte)231);
+    if ($bytes[6] !== (byte)231) { throw new Exception("byte fill"); }
+
+    $item Row;
+    $item->id = 5;
+    $rows vector<Row> = [];
+    $rows[] = $item;
+    echo "[";
+    $rows->resize(4, $rows[index_once()]);
+    echo "]";
+    $item->id = 7;
+    $rows[0] = $item;
+    echo "|";
+    $rows->clear();
+    echo "|";
+}
+repeated();
+return 0;

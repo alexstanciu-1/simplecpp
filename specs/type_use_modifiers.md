@@ -57,6 +57,33 @@ nested storage overrides and `unique<Class>` remain unavailable.
 
 An optional inline record stores a genuine optional payload. Absence constructs no payload. Storage requires the payload's storage capability, including for nested applications. Copying requires payload copyability even when the source happens to be absent. Reset destroys a present payload. Presence tests inspect the state without copying. Checked value extraction copies a present payload and fails on absence. A condition additionally requires the appropriate condition capability.
 
+Absence owns no live payload and requires no default construction of the
+source value. An implementation may retain inert backing storage only when
+it has no observable construction, ownership, failure or destruction effects.
+An allocating or fallible field default does not preclude absence when the
+field can remain inactive. Refill after reset follows the rules for
+[fresh storage](data_initialization.md#destination-lifetime).
+Reset of an absent value is idempotent. Clearing or replacing a present
+optional retires the old payload under the [destruction rules](destructors_v0_2.md#ownership-and-ordering).
+Complete any required throwing acquisition before retirement. Consuming
+transfer must relinquish the source's holdings without delaying final release.
+
+Default reset, clearing to absence and assigning null have independent
+admission and writable-place requirements. Sharing a physical operation
+grants no additional source permissions. In particular, resetting an
+optional payload does not reset a result protocol. A successful null
+payload remains distinct from failure.
+
+Formation of an optional requires storage for absence and safe destruction
+of a live value. It does not require default construction, copying, moving
+or replacement. Constructing a present value requires the selected
+initialization operation. Clearing requires retirement to reusable absence.
+Preparation checks assignment against both possible destination states,
+even immediately after initialization to null. A potentially throwing
+acquisition must complete before a live destination is retired. A staged
+replacement requires a safe commit. An operation unavailable for the
+payload is diagnosed at the use that requests it.
+
 ## Owning and observing handles
 
 Explicit shared, unique and weak handles already admit emptiness. Carrier formation follows the [composition rules](#carrier-composition). Redundant storage overrides are rejected. Shared and unique owning targets must have a value type. A copyable handle parameter can default to null. A required ordinary object parameter and a unique parameter cannot use that default.
@@ -137,25 +164,50 @@ expressions may observe or extract these states.
 
 ## Authored generic free functions
 
-A PHS free function can declare one or two type parameters. A call can write the
+The [constraint rules](metaprogramming_contract.md#generic-capability-composition)
+apply independently to each type parameter. For example, `identity<T>`
+without a where clause requires Element. In `Pair<V,K> where K: Equatable`,
+only V defaults to Element. K needs separate evidence for any copy.
+
+The [collection constraints](metaprogramming_contract.md#generic-collections)
+apply to borrowed collections as well. A two-parameter example is
+`function lookup<V,K>(const hash<V,K> &$h,K $k):V where K: HashKey {return $h[$k];}`.
+Call it with both arguments, for example `lookup<int,string>($table,"name")`.
+
+A PHS free function can declare one or more distinct type parameters. A call can write the
 arguments directly after the function name, as in
 `locate<string>($text, $start, $end)` or `make_binding<string, int>($name, $id)`.
-A two-parameter function requires both arguments explicitly. Each type
+A function with multiple type parameters requires all type arguments explicitly. Each type
 argument satisfies the capability constraints of its corresponding parameter.
 Preparation substitutes the types before checking call values against the
 specialized signature.
 
-`Copyable` uses source-level copy evidence. It includes ordinary copyable
+`Copyable` uses [source-level copy evidence](metaprogramming_contract.md#copy-construction). It includes ordinary copyable
 values such as `float`, retains shared owners when copied, and admits
 nullable storage when its payload can be copied. Move-only values are
 ineligible. Collection recipes additionally apply their own storage
 requirements.
 
+`DefaultConstructible` permits an omitted initializer in a generic body.
+A declaration can combine it with `Copyable` and, where needed, `Equatable`.
+The same binder rules apply to generic data structs and their generic methods.
+
+```php
+function make_default<T>(): T where T: DefaultConstructible {
+    $out T;
+    return $out;
+}
+```
+
+This function can produce an absent `?Record` even when `Record` requires
+constructor arguments. It cannot deliver a named unique handle without
+an explicit transfer. The ordinary return rules still apply.
+
 For a function with one type parameter, a first parameter declared as a
 read-only borrowed `vector<T>` lets the caller omit the type argument:
 
 ```php
-function last_element<T>(const vector<T> &$items): T where T: Copyable {
+function last_element<T>(const vector<T> &$items): T where T: Element {
     return $items[count($items) - 1];
 }
 ```
@@ -164,7 +216,7 @@ The vector argument determines the exact element type. A call may supply one
 explicit type argument directly after the function name, as in
 `last_element<string>($items)`. It must match the vector's element type. Preparation
 resolves the vector through the same specialization lookup used in ordinary
-signatures. The element must support copy construction or shared-owner copying.
+signatures. The element must satisfy `Element`, including copy construction or shared-owner copying.
 A returned shared owner retains the same object independently of the borrow.
 An indexed read retains the ordinary bounds check.
 
@@ -187,10 +239,15 @@ rules.
 For example, `element_at<T>(const vector<T> &$items, int $index): T` takes
 an independent integer index. A generic search can take a needle of type `T`
 and return `?int`. A declaration with
-`where T: Copyable, Equatable` can compare two values of `T` with `===`.
+`where T: Element, Equatable` can compare two values of `T` with `===` or `!==`.
 The concrete type supplies its existing same-type identity rule, including
-object identity for shared handles. A search can return zero for the first
-position and null for a miss.
+object identity for shared handles. A nullable value satisfies `Equatable`
+when its whole-value strict comparison is available in the generic body's
+source flavor. Two absent values compare equal, exactly one absence compares
+unequal and two present values use the payload comparator. Comparing with a
+null literal alone or extracting a checked payload does not supply this
+promise. Copying, ordering and hashing require their own permissions.
+A search can return zero for the first position and null for a miss.
 
 A typed callback can reference the function's type parameters in its inputs
 and result. Once the type arguments are bound, the callback uses the ordinary
@@ -215,7 +272,7 @@ callers.
 ## Authored generic data structs
 
 PHP flavor supports a data struct family with one or two type parameters,
-each constrained by `Copyable`.
+each constrained by the declared capabilities. See [default construction](metaprogramming_contract.md#default-construction).
 
 ```php
 data struct Located<T> where T: Copyable {
@@ -285,7 +342,7 @@ uses the same nominal record as a direct use with the resolved argument.
 ```php
 function locate_element<T>(
     const vector<T> &$items, int $index, int $start, int $end
-): Located<T> where T: Copyable {
+): Located<T> where T: Element {
     return locate<T>($items[$index], $start, $end);
 }
 
@@ -298,3 +355,14 @@ function locate<T>(T $value, int $start, int $end): Located<T> where T: Copyable
 The vector argument determines `T` for `locate_element`. Within its body,
 `locate<T>` receives the same type explicitly. A changed generic record contract
 invalidates dependent callable signatures and their observing callers.
+
+## Explicit ownership transfer
+
+Apply the [move and delivery contract](metaprogramming_contract.md#move-construction-and-delivery)
+to ordinary owned bindings. Transferring an inline record or an optional
+preserves the live members or active alternative. Moving a shared or weak
+handle preserves the referent or observation and does not move the referent.
+Only the [unique owner](ownership_slice.md), [cursor](generators_v0_2.md)
+and [result protocol](carrier_slice.md#source-result-use) contracts specify
+their special postconditions. A private implementation transfer never widens
+source permissions.

@@ -33,6 +33,10 @@ def proof(work, quick=False):
     if quick:
         for family in ('hashes', 'boxed', 'async_frames'):
             publication.pop(family, None)
+        # Removing the boxed provider also removes its result payload.
+        publication['carriers']['specializations'] = [
+            row for row in publication['carriers']['specializations'] if row['payload'] != 'mixed'
+        ]
         publication['string']['functions'] = ['explode', 'implode']
     generator = ROOT / 'tools/api_generator/generate.php'
     mp, pp, output = work / 'metadata.json', work / 'publication.json', work / 'runtime'

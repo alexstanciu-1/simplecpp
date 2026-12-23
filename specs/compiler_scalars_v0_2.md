@@ -746,6 +746,14 @@ Core int/int64 and byte/uint8 remain available by default. Integer literal ident
 and range remain int64; typed destinations use the existing checked conversion rules.
 Ordinary assignment remains same-canonical-type-only.
 
+The standard publication includes nullable forms of all five optional widths,
+including `?int8` and `?int16`. The payload still requires the numeric module,
+including inside a result. The ordinary [carrier write rules](#php-carrier-operands-and-writes)
+apply to these widths in locals, writable parameters, instance fields, static
+properties and qualified namespace globals. A checked write-back uses the
+payload’s declared range. Failure preserves earlier effects and skips the store.
+This publication does not activate uint64 arithmetic.
+
 Explicitly typed namespace globals of these optional widths use the same checked
 literal conversion. The [namespace globals contract](namespaces_v0_2.md#explicit-globals)
 owns global initialization and lifetime.

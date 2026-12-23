@@ -4,6 +4,7 @@ import json
 import os
 from contextlib import nullcontext
 from database_desktop_native import private_database
+from module_services import check_curl, check_fcgi, check_mysqli
 from lowered_ir_regex_rewrites import TYPES, write_rewrite_module
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -11,7 +12,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -80,41 +80,6 @@ int main() {{
     subprocess.run([exe], check=True, timeout=5)
 
 
-def check_fcgi(exe, out):
-    sock = out / 'service.sock'
-    idle = subprocess.run([exe, 'idle'], cwd=out, capture_output=True, timeout=5)
-    assert (idle.returncode, idle.stdout, idle.stderr) == (0, b'', b''), idle
-    assert not sock.exists()
-    missing = subprocess.run([exe, 'idle', 'extract'], cwd=out, capture_output=True, timeout=5)
-    assert (missing.returncode, missing.stdout, missing.stderr) == (1, b'', b'carrier_no_value\n'), missing
-    missing_argument = subprocess.run([exe, 'idle', 'extract', 'argument'], cwd=out, capture_output=True, timeout=5)
-    assert (missing_argument.returncode, missing_argument.stdout, missing_argument.stderr) == (1, b'', b'carrier_no_value\n'), missing_argument
-    assert not sock.exists()
-    server = subprocess.Popen([exe], cwd=out, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    try:
-        until = time.monotonic() + 5
-        while not sock.is_socket():
-            if server.poll() is not None or time.monotonic() > until:
-                raise AssertionError('FastCGI listener failed to start')
-            time.sleep(.01)
-        for body, expected in (
-                (b'012345678', b'Status: 413 Payload Too Large\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n'),
-                (b'A\0B', b'Status: 201\r\nSet-Cookie: first=1\r\nSet-Cookie: second=2\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 3\r\n\r\nA\0B'),
-                (b'', b'Status: 500 Internal Server Error\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n')):
-            response = subprocess.run(['cgi-fcgi', '-bind', '-connect', sock], input=body,
-                                      env={'PATH': os.defpath, 'REQUEST_METHOD': 'POST', 'REQUEST_URI': '/receipt?k=7',
-                                           'QUERY_STRING': 'k=7', 'HTTP_X_PROBE': 'seen', 'CONTENT_LENGTH': str(len(body))},
-                                      capture_output=True, timeout=5, check=True)
-            assert response.stdout == expected and response.stderr == b'', response
-        stdout, stderr = server.communicate(timeout=5)
-        assert (server.returncode, stdout, stderr) == (1, b'seen|POST|/receipt|k=7|A\0B', b'FastCGI exchange has finished\n'), (server.returncode, stdout, stderr)
-        assert not sock.exists()
-    finally:
-        if server.poll() is None:
-            server.kill()
-        server.communicate()
-
-
 def check_json_publication(exe, out, mode):
     examples = [
         r'{"path":"a/b","é/😀":"quote\"\\\u0000\u000b\b\f\n\r\t","empty":{},"list":[],"0":{"0":[true,null]}}',
@@ -139,15 +104,24 @@ def check(mode, work):
         units = sorted(out.rglob('*.ll'))
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
-        native = root / 'compiler/05_backend/emit_llvm/native'
-        units += [native / name for name in ('entry.cpp', 'cleanup.cpp', 'errors.cpp', 'boxed.cpp', 'packs.cpp')]
         bridge = out / 'runtime_bindings.cpp'
+        if args.json:
+            fields = next(unit for unit in units if unit.name == 'document.ll').read_text()
+            for record in ('r_ReaderFields', 'r_DocumentFields'):
+                assert f'load %{record},' not in fields and f'store %{record} %' not in fields
+            reserve = fields.split('define internal void @init_r_ReaderFields(', 1)[1].split('ret void', 1)[0]
+            defaults = fields.split('define internal void @init_r_DocumentFields(', 1)[1].split('ret void', 1)[0]
+            assert '@scpp_json_document_default_field(ptr %f0)' in defaults
+            assert '@scpp_json_node_default_field(ptr %f1)' in defaults
+            assert 'store %r_ReaderFields zeroinitializer' in reserve
+            assert '@scpp_json_pull_reader_' not in reserve
+            _, first, second = fields.split('invoke void @scpp_json_pull_reader_default_field', 2)
+            assert '@scpp_json_pull_reader_' not in first.split('resume ', 1)[0]
+            rollback = second.split('resume ', 1)[0]
+            assert rollback.count('@scpp_json_pull_reader_') == 1
+            assert rollback.index('@scpp_json_pull_reader_drop') < rollback.index('@scpp_json_document_drop')
         if module == 'runtime_module':
             assert bridge.read_text().count('::scpp::fs::basename(*value0)') == 1
-        if args.regex or module == 'runtime_module':
-            units.extend([native / 'owners.cpp', native / 'hashes.cpp'])
-        elif args.process or args.mysqli or args.json:
-            units.append(native / 'owners.cpp')
         if module == 'regex_module':
             publication = json.loads((root / 'runtime/metadata/regex_publication.json').read_text())
             adapters = bridge.read_text()
@@ -172,7 +146,7 @@ def check(mode, work):
             adapters = bridge.read_text()
             for operation in publication['operations']:
                 assert f"::scpp::{family}::{operation['native']}(" in adapters, operation['native']
-        units.append(bridge)
+        units.extend([bridge, args.archive.with_name('libscpp_llvm_support.a')])
     else:
         units = sorted(out.rglob('*.cpp'))
     exe = out / 'app'
@@ -187,54 +161,11 @@ def check(mode, work):
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
                     *units, *([] if args.numeric else [args.mysqli or args.regex or args.fcgi or args.curl or args.process or args.io or args.json or args.datetime or args.filesystem]), args.archive, *external, *(['-fsanitize=leak'] if args.check_leaks else []), '-o', exe], check=True)
     if args.mysqli:
-        cases = [([], (0, b'batch|closed', b'')),
-                                    (['invalid'], (1, b'batch|closed|final', b'invalid typed cursor layout code\n'))]
-        if args.mysqli_socket:
-            (out / 'live.sock').symlink_to(args.mysqli_socket.resolve())
-            cases.append((['live', 'database'], (0, b'batch|closed|floats:1.25,-7.5|sum:-6.25|slice:1.25|bound:-2.5,6.25|query:123|rows:17,41|commit|buffered:9:41', b'')))
-            cases.append((['live', 'database', 'invalid'], (1, b'batch|closed|retained:1.25', b'typed cursor slot has wrong type or is null\n')))
-            cases.append((['live', 'database', 'php', 'receiver', 'forms'], (0, b'batch|closed|score:2.5|rows:4,4,17', b'')))
-            cases.append((['live', 'database', 'php', 'receiver', 'forms', 'missing'], (1, b'batch|closed|score:2.5|missing:|final', b'carrier_no_value\n')))
-            cases.append((['live', 'database', 'query', 'extract'], (1, b'batch|closed|floats:1.25,-7.5|sum:-6.25|slice:1.25|bound:-2.5,6.25|retained rows:1', b'carrier_no_value\n')))
-        if args.private_default_endpoint:
-            cases.append((['default'] * 8, (0, b'batch|closed|default:3306,3306', b'')))
-        for arguments, expected in cases:
-            result = subprocess.run([exe, *arguments], cwd=out, capture_output=True, timeout=5, env=db_env)
-            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
+        check_mysqli(exe, out, mode, args.mysqli_socket, args.private_default_endpoint, db_env)
         return
     if args.numeric:
-        expected = b'-128:-32768:-2147483648:65535:4294967295|-128:65535:65535|-7:-2|48:3|2147483647:1073741823|compound:8|wrap:0:4294967295|promoted:4294967293:4294967293|width:0:14|cmp|unary:-2:4294967295:4294967294|trunc:-12:127|mixed:-37.75:-37.75:-37'
-        expected += b'|hash:18087187388830272498:14695981039346656037'
-        expected += (b'|arith:14:10:24:6:0|bits:0:14:14:48:3|compare:010011|same:100101'
-                     b'|sign:12:-12:-13|wide:17:17|assign:14:12:24:12:0:12:0:12:48:12:17|update:18:19:18:17')
-        normal = subprocess.run([exe], cwd=out, capture_output=True, timeout=5)
-        assert (normal.returncode, normal.stdout, normal.stderr) == (0, expected, b''), (mode, normal)
-        failed = subprocess.run([exe, 'overflow'], cwd=out, capture_output=True, timeout=5)
-        assert (failed.returncode, failed.stdout, failed.stderr) == (
-            1, expected + b'|retained:-128', b'integer_cast_out_of_range\n'), (mode, failed)
-        zero = subprocess.run([exe, 'divide', 'zero'], cwd=out, capture_output=True, timeout=5)
-        assert (zero.returncode, zero.stdout, zero.stderr) == (
-            1, expected + b'|retained:12', b'division_by_zero\n'), (mode, zero)
-        negative = subprocess.run([exe, 'negative', 'to', 'unsigned'], cwd=out, capture_output=True, timeout=5)
-        assert (negative.returncode, negative.stdout, negative.stderr) == (
-            1, expected + b'|retained:4294967295', b'integer_cast_out_of_range\n'), (mode, negative)
-        compound = subprocess.run([exe, 'compound', 'write', 'back', 'overflow'], cwd=out, capture_output=True, timeout=5)
-        assert (compound.returncode, compound.stdout, compound.stderr) == (
-            1, expected + b'|rhs|retained:8', b'integer_cast_out_of_range\n'), (mode, compound)
-        shift = subprocess.run([exe, 'shift', 'count', 'outside', 'operand', 'width'], cwd=out, capture_output=True, timeout=5)
-        assert (shift.returncode, shift.stdout, shift.stderr) == (
-            1, expected + b'|retained:8', b'shift_count_out_of_range\n'), (mode, shift)
-        floating = subprocess.run([exe, 'float', 'past', 'signed', 'byte', 'upper', 'bound'], cwd=out, capture_output=True, timeout=5)
-        assert (floating.returncode, floating.stdout, floating.stderr) == (
-            1, expected + b'|retained:127', b'integer_cast_out_of_range\n'), (mode, floating)
-        for count, result in enumerate([
-            (0, b'-9:65535:4294967295', b''),
-            (1, b'', b'carrier_no_value\n'),
-            (1, b'-9:', b'carrier_no_value\n'),
-            (1, b'-9:65535:', b'carrier_no_value\n'),
-        ]):
-            observed = subprocess.run([exe, *['arg'] * (7 + count)], cwd=out, capture_output=True, timeout=5)
-            assert (observed.returncode, observed.stdout, observed.stderr) == result, (mode, count, observed)
+        from lowered_ir_numeric import verify_numeric
+        verify_numeric(exe, out, mode)
         return
     if args.rewrite_subject:
         run = subprocess.run([exe], cwd=out, capture_output=True, timeout=10)
@@ -267,12 +198,7 @@ def check(mode, work):
         check_fcgi(exe, out)
         return
     if args.curl:
-        (out / 'empty.bin').touch()
-        (out / 'receipt.bin').write_bytes(b'A\0B')
-        run = subprocess.run([exe], cwd=out, capture_output=True, timeout=5)
-        assert (run.returncode, run.stdout, run.stderr) == (0, b'A\0B|0|A\0B', b''), (mode, run)
-        failed = subprocess.run([exe, 'closed-handle'], cwd=out, capture_output=True, timeout=5)
-        assert (failed.returncode, failed.stdout, failed.stderr) == (1, b'A\0B|0', b'carrier_no_value\n'), (mode, failed)
+        check_curl(exe, out, mode)
         return
     if args.process:
         (out / 'fixture-php').symlink_to(shutil.which(args.php))
@@ -333,7 +259,7 @@ def check(mode, work):
         + b'A\0B' * 64
         + b'|A<br>\nB|A\nB|keep||A\0B|A\0B|abin|ac|A.txt:z.txt|z.txt|b\0c:d|second,field|a/b\0c:d|a+b+c|X:Y'
         b'|415c3042:410042|aBCAbcTwo WordsyX|abcd|a%20b%2B:a b+:a+b%2B:a b+|AA:Z:cba:nop'
-        b'|A=B:A=3DB|a..:abZf:cd|XbYd:one/two|1,234.00:a&lt;b:ZBZ|111|000000|11223|2220|00:xyxy:!b:ff'
+        b'|A=B:A=3DB|a..:abZf:cd|XbYd:one/two|1,234.00:a&lt;b:ZBZ|truetruetrue|000000|11223|2220|00:xyxy:!b:ff'
         b'|trimset:abcd|chunk:41420d0a:a<br />\nb|html:&lt;:&amp;:&amp;amp;|csv:y:y;z:y;z|replace:XBX:2:xBx'
         b'|pad:a  :.a..|span:2121|offset:3311:a:abcA|sub:bc:aXbc:00|count:10|words:One-Two:one two:one\ntwo:abc/def|xyxa:axyx'
     )
@@ -349,6 +275,9 @@ def check(mode, work):
     assert (out / 'new.csv').read_bytes() == b'', mode
     for name in ('original.bin', 'duplicate.bin', 'other.bin'):
         assert not (out / name).exists(), (mode, name)
+
+    extraction = subprocess.run([exe, *(['missing'] * 9)], cwd=out, capture_output=True, timeout=5)
+    assert (extraction.returncode, extraction.stdout, extraction.stderr) == (1, b'1:3', b'carrier_no_value\n'), (mode, extraction)
 
     failed = subprocess.run([exe, 'bad-index'], cwd=out, capture_output=True, timeout=5)
     assert failed.returncode != 0 and failed.stdout == run.stdout + b'|a', (mode, failed)

@@ -2,9 +2,50 @@
 
 Doc Status: planning
 
-Last reviewed: 2026-12-16
+Last reviewed: 2026-12-19
 
-**Semantic coverage** — [Goal 1 architecture review](coverage_architecture.md). [Goal 2 scalar writes](scalar_writes_pilot.md) records the first independent table and remaining gaps.
+**Composition 2.2** — [Operator composition and generic constraints](operator_composition.md). Audit complete. The [G1–G2 audit](generic_capabilities_and_descriptors.md) records the agreed Element default and Integer implications, implementation slices and review decisions. G1 complete with [eligibility and measurements](generic_capabilities_and_descriptors.md#g1-results). [G2](generic_capabilities_and_descriptors.md#g2-results) is implemented behind an experimental switch. [G2B.1 B1–B5](generic_direct_calls.md#b1b5-results) removes typed adapters and synthetic declarations for eligible direct calls. [G2B.2](generic_optimizer_visibility.md) measured temporary storage and visibility. [G2B.3](generic_body_visibility.md#x1x6-results) adds opt-in cross-unit bodies. [G3](generic_integer_arithmetic.md#g31g37-results) covers Integer arithmetic, casts and checked compound statements. [G4A](generic_collection_composition.md#g4a-results) adds recursive collection requirements and HashKey. [G4B](generic_composed_descriptors.md#g4b-results) shares borrowed collection forwarding and qualified whole-value copies. [G4C.1](generic_vector_operations.md#g4c1-results) shares qualified vector observations, checked reads and append with the current ABI. [G4C.2](generic_vector_parameters.md#g4c2-results) unifies synchronous vector parameter storage and header observations. [G4C.3](generic_vector_mutation.md#g4c3-results) shares checked reserve, clear and qualified resize. [G4C.4](generic_vector_transfer.md#g4c4-results) shares physical inputs, scalar reads, trivial replacement and policy-backed removal. [G4C.5.1–3](generic_vector_projections.md#g4c513-results) consolidates physical inputs and read projections. [G4C.5.4](generic_vector_projections.md#g4c54-results--managed-replacement) shares 20 of 21 emitted parameter replacements. Owner-bearing records, sibling writes and weak reads remain separate. Finish G4C–G4E before the separate [authored collections goal](generic_collection_composition.md#authored-collections-after-g4). The imported-generics goal is retired. Specialization remains the default pending review of incremental costs.
+
+**G4X** — [Composable descriptor-based generic lowering](generic_composable_lowering.md). [X1–X3](generic_composable_lowering.md#x1x3-results), [W1–W6](generic_composable_lowering.md#g4xw-results), [X4](generic_composable_lowering.md#x4-results), [X5](generic_composable_lowering.md#x5-results) and [G4X.C](generic_composable_lowering.md#g4xc-results) implemented. Review remaining physical providers and call requirements before X6.
+
+**Composition 2.1** — [Operator capability discovery](operator_discovery.md). OD1–OD8 complete. Generic Equatable accepts nullable values with whole-value strict identity. The 6,468 expression comparisons matched baseline. Typed Python vector membership still has a lowering gap.
+
+**Storage and lifetime follow-ups** — 1.1–1.8 closed for the agreed scope. Revisit these separately after moving to operators and conversions. Automatic borrowing remains deferred.
+
+- **1.9 — Move-only aggregates and derived transfer capabilities.** Derive copy, move construction and replacement independently from members, starting with a unique owner field. Review rollback, partial moves and final release before changing [field admission](../../ownership_slice.md).
+- **1.10 — Replacement of values with authored destruction.** Prove safe staged replacement for nested authored cleanup, including nullable refill, failed acquisition and exactly-once destruction. Preserve [formation independently of replacement](../../type_use_modifiers.md) until the operation is proved.
+
+**Composition 1.8** — [Core managed fields](core_field_storage.md#cf1cf7-verification). Both builders and both exception spellings compose in structs, shared classes and value classes. The 150-case matrix has 136 dual emissions, 14 expected reference restrictions and no lowering failures.
+
+**Composition 1.7** — [Borrowing, aliasing and reference lifetime](borrowing_aliasing.md#b1b7-results) B1–B7. Same-origin slot returns, cursor aliases and stable guard proofs. The standard and expanded matrices have no remaining lowering failures.
+
+**Composition 1.6** — [Destruction and final release](destruction_final_release.md#d1d7-implementation-and-verification) D1–D7. Shared record release order, nested rollback and successful carrier publication. The 37-case matrix emits on both backends and all 3,427 prior observations match.
+
+**Composition 1.5F** — [Cleanup across calls and exceptional control flow](conditional_cleanup.md) CL1–CL8. Native lifetime operations share failure evidence. LLVM preserves compatible field facts and reuses identical cleanup-only landing pads.
+
+**Composition 1.5E** — [Lifetime guards and LLVM visibility](lifetime_guards.md) LG1–LG8. Retained the canonical layouts and eliminated redundant field operations on proven paths. All 3,427 observations match IS1–IS6.
+
+**Composition 1.5D** — [Inactive physical storage](inactive_storage.md#is1is6-implementation-and-verification) IS1–IS6. Guarded fields start only on initialization. Of 75 candidate profiles, 57 now support nullable holder formation and each result family, 56 support refill.
+
+**Composition 1.5C** — [Carrier reset and retirement](carrier_reset.md#cr61cr68-formation-and-operation-checks) CR1–CR6.8 implemented. Of 75 candidate field profiles, 56 support nullable formation and each result protocol, 55 support ordinary nullable replacement. Review provider backing and nested cleanup before further publication.
+
+**Composition 1.5B** — [Common field storage and lifetime](imported_field_storage.md#implementation-and-verification) F1–F11 implemented. All 693 provider cases emit on both backends. The replacement replay now has 487 emissions, 94 frontend rejections and three deferred field layouts (two builders and Exception).
+
+**Composition 1.5** — [Replacement and assignment](replacement_assignment.md) R1–R10 implemented. Of 584 cases, 454 emit on both backends, 94 reject in the frontend and 36 stop on deferred field layouts. See [measurements](replacement_assignment.md#r1r10-verification).
+
+**Composition 1.4** — [Move construction and ownership transfer](move_construction.md) M1–M10 implemented. Named ordinary returns require Copyable or explicit transfer with Movable. Both delivery sweeps reached zero shared lowering failures. The 26 default failures match CP11. See the [measurements and remaining gaps](move_construction.md#m1m10-verification).
+
+**Composition 1.3** — [Copy construction and Copyable](copy_construction.md) CP1–CP11 implemented. Existing-value copies require source evidence, including symbolic composites. Imported copies retain shared state. CP11 keeps worker admission closed and guards owner-thread final release for desktop handles.
+
+**Composition 1.2** — [Construction C1–C9](value_construction.md) separates a live default, deferred initialization and explicit inputs. Generic binders can require `DefaultConstructible` independently of copying.
+
+**Composition 1.1** — [Storage S1–S7](storage_eligibility.md) separates implicit storage from copy, transfer, staged replacement and publication. Source permissions remain unchanged.
+
+**Physical representation** — [A1–A3](physical_descriptor_a1_a3.md) introduced lazy carrier plans. [A4–A6](physical_descriptor_a4_a6.md) share managed writes and active alternative transfers. [B0](physical_descriptor_b0.md) removed obsolete emitter support. [B0.1](physical_descriptor_b01.md) retired five generated query families and preserved metadata validation. [B1](physical_descriptor_b1.md) exposed weak operations, replacement and take to LLVM. [B1.1](physical_descriptor_b11.md) measured selected native imports and batch compilation on dev002. [Build-scoped workers](llvm_build_workers.md) compared Clang, processes and threads without imports. The [native build graph audit](native_build_graph_plan.md) defines seven integration slices. [Goal I](incremental_llvm_emission.md) verified selective LLVM text emission and publication on dev002. [Goal II](native_llvm_build.md) added object reuse, ordered linking and executable recovery. [Goal III](threaded_llvm_executor.md) integrated the optional threaded LLVM executor. [Goal IV](selective_llvm_imports.md) verified opt-in ownership imports and declarations-only controls. Nullable storage elimination remains open.
+
+**Semantic coverage** — [Goal 1 architecture review](coverage_architecture.md). [Goal 2 scalar writes](scalar_writes_pilot.md) records the first independent table and remaining gaps. [Goal 3 plain writes](plain_scalar_writes.md) covers 9,801 decisions across nine destinations.
+
+**Carrier writes** — [Goal 4 investigation](carrier_writes.md) identifies unavailable nullable widths, a checked byte store lowering gap and boolean field diagnostic differences. [Goal 5](carrier_closeout.md) covers checked byte extraction, field permissions and the two newly published nullable widths.
 
 **Generator finalization** — [Protected suspension](horizontal/generator_finally.md). All 147 cross-family witnesses now have settled outcomes. Both backends passed 113 native cases and preparation rejected 34 intended negatives.
 

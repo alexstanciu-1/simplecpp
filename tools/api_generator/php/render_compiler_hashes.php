@@ -61,8 +61,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         if ($find !== null) {
             requireThat(!$find['mutates'] && $find['missing'] === 'empty_nullable' && $carrier !== null,
                 'Compiler hash requires copied lookup with a published nullable payload');
-            $lookup = "\t\t\$this->lookup_binding = new runtime_function('{$provider->copied_lookup->source}', [\$this, $key::instance()], type_"
-                . $carrier['name'] . "::instance(), " . var_export($find['name'], true)
+            $lookup = "\t\t\$this->lookup_binding = new runtime_function('{$provider->copied_lookup->source}', [\$this, $key::instance()], "
+                . "type_registry::specialize('nullable', $value::instance()), " . var_export($find['name'], true)
                 . ", \$this->cpp_headers()[0], const_reference_mask: 3, receiver_method: true, php_exact_inputs: 2);\n";
         }
         $export = isset($hash['module']) ? ['symbol' => 'scpp::' . $hash['name']] : typeExport($runtime['submodules'], $hash['name']);
@@ -93,7 +93,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         $bindings = compilerSegmentBindings($provider, !empty($runtime['mt_segments'])) + compilerCollectionBuilders($provider) + [
             '@copy_effect@' => compilerPrivateCopyEffect($provider, ['k' => '$this->key_type', 'v' => '$this->value_type']),
             '@declarations@' => compilerCollectionDeclarations($provider),
-            '@indexed_probe@' => $publishedProbe ? "\tpublic function supports_indexed_presence(): bool { return true; }\n" : '',
+            '@indexed_probe@' => $publishedProbe ? "\tpublic function supports_indexed_presence(): bool { return true; }\n"
+                . "\tpublic function indexed_presence_header(): ?string { return " . var_export($probe->header, true) . "; }\n" : '',
             '@writable_iteration@' => $writable === '' ? '' : "\tuse $writable;\n",
             '@coalescing_interface@' => $coalescing->source_index ? ', coalescing_index_read_type' : '',
             '@coalescing_lookup@' => $coalescing->source_index ? str_replace('@coalescing_lookup@', $coalescing->member,
@@ -158,7 +159,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
     }
     $dispatch = ($applicationCases['append'] ?? '') . ($applicationCases['generic'] ?? '');
     if ($dispatch !== '') {
-        $dispatch = "\t\tif (\$family === " . var_export($family, true) . " && \$second?->hash_key_supported() && \$element->supports_collection_copy()) {\n"
+        $dispatch = "\t\tif (\$family === " . var_export($family, true) . " && \$second !== null && Generic_Capabilities::hash_application(\$element, \$second)) {\n"
             . "\t\t\treturn $dispatch;\n\t\t}\n";
     }
     return [$code, implode("\n", $cases), $family, $dispatch];

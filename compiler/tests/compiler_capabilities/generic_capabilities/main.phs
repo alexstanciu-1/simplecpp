@@ -1,0 +1,31 @@
+struct Row { public int $n = 9; }
+function verify():int {
+    $n = 10;
+    if (!integer_check($n)) { return 1; }
+    $i8 int8 = 10;
+    $i16 int16 = 10;
+    $i32 int32 = 10;
+    $b byte = 10;
+    $u16 uint16 = 10;
+    $u32 uint32 = 10;
+    if (!integer_check($i8) || !integer_check($i16) || !integer_check($i32)) { return 2; }
+    if (!integer_check($b) || !integer_check($u16) || !integer_check($u32)) { return 3; }
+    $s = "word";
+    $other = "other";
+    $slot Slot<string> = {value: forward($s)};
+    if ($slot->value !== $s || $slot->duplicate($s) !== $s || !$slot->distinct<string>($s, $other)) { return 4; }
+    $pair Pair<int,string> = {first: pick<int,string>(42, $s), second: $s};
+    if ($pair->first !== 42) { return 5; }
+    $a ?int = null;
+    $zero ?int = 0;
+    if (differs<?int>($a, $a) || !differs<?int>($a, $zero)) { return 6; }
+    $owner unique<Row> = new Row();
+    $taken = transfer<unique<Row>>(move($owner));
+    if ($taken->n !== 9) { return 7; }
+    $row Row = new Row();
+    $copy = element($row);
+    $row->n = 8;
+    if ($copy->n !== 9) { return 8; }
+    return 0;
+}
+return verify();

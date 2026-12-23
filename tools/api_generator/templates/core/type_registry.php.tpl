@@ -9,15 +9,34 @@ require_once __DIR__ . '/hashes.php';
 @optional_requires@
 // Generated from runtime compiler module metadata. Do not edit.
 /** Value kinds shared by static providers and runtime tag observations. */
-enum value_kind
+enum value_kind: int
 {
+	public const int ALL = @all_kinds@;
 	@value_kinds@
 }
 
 /** Direct source-name registration; no runtime metadata parsing, descriptor lookup or per-use allocation. */
 final class type_registry
 {
+	public const int INTEGER_COMMON_MAX = @integer_common_max@;
+	public const bool INTEGER_COMPOUNDS = @integer_compounds@;
+	public const array INTEGER_ARITHMETIC = [@integer_arithmetic@];
+	public const array GENERIC_FLAGS = @generic_flags@;
+	public const array CAPABILITY_FLAGS = @capability_flags@;
+	public const int CONSTRAINT_MASK = @constraint_mask@;
+	public const array GENERIC_IMPLICATIONS = @generic_implications@;
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
+	public const array STRING_PROVIDER = @string_provider@;
+	public const array BOXED_STORAGE = @boxed_storage@;
+	public const array PRECOMPILED_OPTIONALS = @precompiled_optionals@;
+	public const ?string OPTIONAL_TABLE_VALUE = @optional_table_value@;
+	public const array OPTIONAL_COLLECTION_HEADERS = @collection_headers@;
+	public const array NATIVE_STORAGE = @native_storage@;
+	public const array BUILDER_OPERATIONS = @builder_operations@;
+	public const array BUILDER_HEADERS = @builder_headers@;
+	public const array MODULE_VALUE_HEADERS = @module_value_headers@;
+	public const array MODULE_CARRIER_HEADERS = @module_carrier_headers@;
+	public const array RESOURCE_HANDLE_HEADERS = @resource_handle_headers@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
 
@@ -27,6 +46,7 @@ final class type_registry
 		static $destructors = [
 @native_destructors@
 		];
+		if (isset(self::NATIVE_STORAGE[$storage]) || isset(self::OPTIONAL_COLLECTION_HEADERS[$storage])) return $destructors[$storage] ??= new native_destructor("scpp_{$storage}_drop");
 		return $destructors[$storage] ?? null;
 	}
 
@@ -123,6 +143,7 @@ final class type_registry
 	public static function generic_arity(string $name): ?int /** uint8|null */
 	{
 		return match (self::STORAGE_FAMILIES[$name] ?? $name) {
+			'buffer' => 1,
 			'weak_hash', 'weak_key_map' => 2,
 @generic_arity@
 			default => null,

@@ -1,0 +1,19 @@
+{
+  "units": ["calls.phs"],
+  "namespace":"scpp\\native\\mysql",
+  "headers":["mariadb/mysql.h", "scpp_bind.hpp"],
+  "package":"libmariadb",
+  "opaque":["MYSQL"],
+  "records":{
+    "MYSQL_BIND":{"fields":{"buffer_length":"unsigned long", "buffer_type":"enum enum_field_types", "is_unsigned":"my_bool"}, "initialization":"zero"}
+  },
+  "functions":{
+    "available":{
+      "symbol":"mysql_init", "inputs":[], "arguments":[["MYSQL*","null"]], "result":"MYSQL*", "release":"mysql_close"
+    },
+    "bind_matches":{
+      "symbol":"scpp_bind_matches", "custom":true, "inputs":["string","string"], "record":"MYSQL_BIND",
+      "write":{"buffer_length":"length:0"}, "arguments":[["const MYSQL_BIND*","record"],["const char*","data:1"],["size_t","length:1"]], "result":"int"
+    }
+  }
+}

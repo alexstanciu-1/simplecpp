@@ -1,0 +1,38 @@
+$p = "/(?<z>a)?(?<b>b)(?<tail>c)?/";
+$named hash<string,string> = regex_match_named($p, "b");
+$order = "";
+foreach ($named as $key => $value) { $order .= $key; }
+if ($order !== "012btailz" || $named["tail"] !== "" || $named["b"] !== "b") { return 1; }
+$rows vector<hash<string,string>> = regex_match_all_named($p, "ab b");
+if (count($rows) !== 2 || $rows[0]["z"] !== "a" || $rows[1]["z"] !== "") { return 2; }
+$n int = preg_match($p,"b",$named);
+$order = "";
+foreach ($named as $key => $value) { $order .= $key; }
+if ($n !== 1 || $order !== "0z1b2" || $named["z"] !== "" || $named->has("tail")) { return 3; }
+$dupes = "/(?J)(?<x>a)|(?<x>b)/";
+take($n,$ok) = preg_match_all($dupes,"ab",$rows,PREG_SET_ORDER);
+if (!$ok || $n !== 2 || $rows[0]["x"] !== "a" || $rows[1]["x"] !== "b") { return 4; }
+$kept = $rows;
+take($n,$ok) = preg_match_all_set_order("/[/","a",$rows);
+if ($ok || count($rows) !== 0 || count($kept) !== 2 || $kept[0]["0"] !== "a") { return 5; }
+$cols hash<vector<string>,string> = [];
+take($n,$ok) = preg_match_all($dupes,"ab",$cols);
+$order = "";
+foreach ($cols as $key => $column) { $order .= $key; }
+if (!$ok || $n !== 2 || $order !== "0x12" || $cols["x"][0] !== "" || $cols["x"][1] !== "b" || $cols["1"][0] !== "a") { return 6; }
+take($n,$ok) = preg_match_all_pattern_order($p,"",$cols);
+if (!$ok || $n !== 0 || count($cols["tail"]) !== 0 || count($cols) !== 7) { return 7; }
+$nullable hash<?string,string> = [];
+take($n,$ok) = preg_match($p,"b",$nullable,PREG_UNMATCHED_AS_NULL);
+if (!$ok || $nullable["tail"] !== null || !$nullable->has("z") || isset($nullable["z"]) || $nullable["b"] !== "b") { return 8; }
+$offsets vector<hash<regex_offset_capture,string>> = [];
+take($n,$ok) = preg_match_all_set_order($p,"b ab",$offsets);
+if (!$ok || $n !== 2 || $offsets[1]["z"]->byte_offset !== 2 || $offsets[0]["z"]->byte_offset !== -1) { return 9; }
+$table hash<vector<regex_nullable_offset_capture>,string> = [];
+$flags = PREG_PATTERN_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL;
+take($n,$ok) = preg_match_all($p,"b ab",$table,$flags);
+if (!$ok || $table["z"][0]->text !== null || $table["z"][1]->byte_offset !== 2 || $table["b"][1]->text !== "b") { return 10; }
+$copy = $table;
+take($n,$ok) = preg_match_all_pattern_order("/[/","ab",$table);
+if ($ok || count($table) !== 0 || $copy["b"][0]->text !== "b") { return 11; }
+echo "ok";

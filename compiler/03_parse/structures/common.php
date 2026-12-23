@@ -103,6 +103,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	 * Native non-owning; locals belong to body syntax, parameters to signatures, stable entries to the compilation scope.
 	 */
 	protected ?prepared_name_target $binding = null;
+	/** Prepared fact: selected enum case, borrowed from its declaration. */
 	public private(set) ?ast_payload_enum_case $payload_case = null;
 
 	/** CONSTRUCTOR */
@@ -315,6 +316,13 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 		return $this->id;
 	}
 
+	/** Keep the omitted initializer as the syntax owner for incremental re-preparation. */
+	public function supply_default(ast_expression $value): void
+	{
+		$value->attach($this->initializer);
+		$this->initializer = $value;
+	}
+
 	public function identify(int $id /** uint32 */): void
 	{
 		$this->id = $id;
@@ -322,6 +330,7 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 
 	public function reset_preparation(): void
 	{
+		if (($this->initializer->parent ?? null) instanceof ast_struct_default) $this->initializer = $this->initializer->parent;
 		$this->type_def = null;
 		$this->constant = null;
 		$this->constant_known = false;
@@ -417,9 +426,31 @@ final class ast_local_alias extends ast_local_declaration
 {
 }
 
-/** A single whole-slot write. Both operations assign a prepared type's native default. */
+/** The source operation determines which reset permissions apply. */
+enum reset_intent
+{
+	case restore_default;
+	case absence;
+	case release;
+}
+
+/** Preparation selects the operation after validating source permissions. */
 abstract class ast_reset_statement extends ast_storage_write
 {
+	public private(set) ?reset_intent $intent = null;
+
+	protected function settle_reset(ast_local_binding $local, reset_intent $intent): void
+	{
+		$this->settle_binding($local);
+		$this->intent = $intent;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->intent = null;
+	}
+
 	abstract public function prepare_reset(ast_local_binding $local): void;
 }
 
@@ -432,10 +463,10 @@ final class ast_clean_statement extends ast_reset_statement
 	public function prepare_reset(ast_local_binding $local): void
 	{
 		$type = $local->type_def();
-		if (!($type instanceof default_reset_type)) {
-			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->name);
+		if (!$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
+			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->diagnostic_name());
 		}
-		$this->settle_binding($local);
+		$this->settle_reset($local, $type instanceof owned_callable_type ? reset_intent::release : reset_intent::restore_default);
 	}
 }
 
@@ -471,7 +502,8 @@ final class ast_unset_statement extends ast_reset_statement
 			|| $type instanceof weak_record_type_definition || $type instanceof owned_callable_type)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset storage of type ' . $type->name);
 		}
-		$this->settle_binding($local);
+		if ($type instanceof carrier_type_definition) $type->require_write($this, true);
+		$this->settle_reset($local, $type instanceof carrier_type_definition ? reset_intent::absence : reset_intent::release);
 	}
 }
 
@@ -495,6 +527,8 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	public private(set) ?binary_operator $operator;
 
 	/** PREP FACTS */
+	/** Prepared fact: publication into a plain destination after RHS conversion. */
+	public private(set) ?replacement_mode $replacement = null;
 	/** Prepared fact: approved RHS conversion for assignment or compound; null before settlement or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
 	/** Prepared fact: compound settlement retains the calculation descriptor until reset. */
@@ -522,12 +556,12 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		$this->attach_assignment_value($value);
 	}
 
+	/** METHODS */
 	protected function attach_assignment_value(ast_expression $value): void
 	{
 		$value->attach($this, observe: true);
 	}
 
-	/** METHODS */
 	/** A literal integer or a direct local read permits the simple compound lowering. */
 	public function simple_compound_rhs(): bool
 	{
@@ -539,6 +573,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	{
 		$this->settle_binding($local);
 		$this->conversion = $conversion;
+		$this->replacement = replacement_mode::prepare($local->type_def(), $this->value, $conversion, $local);
 	}
 
 	/** A guarded store uses ordinary assignment conversion even if presence skips its RHS at runtime. */
@@ -548,6 +583,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 			throw new diagnostic($this->source(), $this->byte_start(), 'Coalescing assignment requires a published nullable carrier');
 		}
 		$this->conversion = $storage->prepare_conversion($this->value, conversion_context::assignment);
+		if ($storage instanceof carrier_type_definition) $storage->require_write($this, $this->conversion === value_conversion::empty_carrier);
 		if ($local !== null) $this->settle_binding($local);
 	}
 
@@ -648,6 +684,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->replacement = null;
 		$this->conversion = null;
 		$this->execution_type = null;
 		$this->string_append = false;

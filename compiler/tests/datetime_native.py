@@ -33,7 +33,7 @@ $us uint64 = forward_ticks(dt_monotonic_us());
 $ns = forward_ticks(dt_monotonic_ns());
 $epoch int = dt_parse_iso_utc(dt_format_iso_utc(0));
 $bad = dt_parse_iso_utc("not a date");
-if ($epoch !== 0 || isset($bad) || dt_monotonic_ms() < $start) {return 1;}
+if ($epoch !== 0 || is_success($bad) || dt_monotonic_ms() < $start) {return 1;}
 $local int = dt_parse("1970-01-01");
 if ($local !== 0 || dt_format("U", $local) !== "0" || dt_format_now("x") !== "x") {return 2;}
 return 0;
@@ -56,14 +56,14 @@ return 0;
         subprocess.run([*link, *paths, *(build / p.name for p in archives), '-o', work/'run'], check=True)
         subprocess.run([work/'run'], env={**os.environ, 'TZ':'UTC0'}, check=True)
         # Check the generated source ABI at a value above PHP's signed integer domain.
-        header = next(out / h for h in bundle['headers'] if 'forward_ticks_' in (out/h).read_text())
+        definition, = (unit for unit in paths if unit.name == "forward.cpp")
         observer = work / 'unsigned.cpp'
-        observer.write_text(f'#include "{header}"\n#include <limits>\n#include <type_traits>\n'
-                            'static_assert(std::is_same_v<decltype(&App::forward_ticks_), '
-                            'scpp::uint64(*)(scpp::uint64)>);\n'
-                            'int main() { auto max = std::numeric_limits<scpp::uint64>::max(); '
-                            'return App::forward_ticks_(max) == max ? 0 : 1; }')
-        subprocess.run([*link, observer, header.with_suffix('.cpp'), '-o', work/'unsigned'], check=True)
+        observer.write_text(f'#include "{definition}"\n#include <limits>\n#include <type_traits>\n'
+                            'static_assert(std::is_same_v<decltype(&scpp_scalar::fn_forward_ticks), '
+                            'uint64_t(*)(uint64_t)>);\n'
+                            'int main() { auto max = std::numeric_limits<uint64_t>::max(); '
+                            'return scpp_scalar::fn_forward_ticks(max) == max ? 0 : 1; }')
+        subprocess.run([*link, observer, '-o', work/'unsigned'], check=True)
         subprocess.run([work/'unsigned'], check=True)
         manifest.write_text(json.dumps({'dependencies': enabled['dependencies']}))
         assert 'Unknown function: dt_' in invoke(resident).get('error', '')

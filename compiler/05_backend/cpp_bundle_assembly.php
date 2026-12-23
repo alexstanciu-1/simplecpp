@@ -9,7 +9,7 @@ abstract class Cpp_Bundle_Assembly
 	/** Collect external sources and dependency archives in native link order.
 	 * @return array{list<string>,list<string>}
 	 */
-	public static function native_inputs(prepared_program $program): array
+	public static function native_inputs(prepared_program $program, bool $preserve_ordered_duplicates = false): array
 	{
 		$native = [];
 		foreach ($program->session?->units() ?? [] as $unit) {
@@ -17,14 +17,21 @@ abstract class Cpp_Bundle_Assembly
 				$native[] = $unit->module->root . '/' . $unit->path;
 			}
 		}
-		$links = [];
-		foreach (array_reverse($program->session?->modules ?? [], true) as $module) {
+		$links = $program->session?->native_abi?->libraries ?? [];
+		$modules = array_reverse($program->session?->modules ?? [], true);
+		// Static provider members can reference runtime symbols even when application code does not.
+		if ($program->session?->library_providers && isset($modules['runtime'])) {
+			$runtime = $modules['runtime'];
+			unset($modules['runtime']);
+			$modules['runtime'] = $runtime;
+		}
+		foreach ($modules as $module) {
 			if ($module !== $program->session->entry) {
 				$links = array_merge($links, $module->artifacts);
 			}
 		}
 		sort($native, \SORT_STRING);
-		return [$native, array_values(array_unique($links))];
+		return [$native, $preserve_ordered_duplicates ? $links : array_values(array_unique($links))];
 	}
 
 	/**

@@ -28,7 +28,7 @@ final class Literal_Declaration_Preparation
 		$global->reset_preparation();
 		$global->begin_evaluation($symbols, $dependencies);
 		$initializer = $global->initializer;
-		if (!Enum_Preparation::reference($initializer, $symbols, $global, $dependencies) || !$initializer->type_def()->supports_global_storage()) {
+		if (!Enum_Preparation::reference($initializer, $symbols, $global, $dependencies) || !$initializer->type_def()->permits_program_storage(static: false)) {
 			throw new diagnostic($initializer->source(), $initializer->byte_start(), 'Global initializer requires an integer-backed enum case: ' . $initializer->name);
 		}
 		$type = $initializer->type_def();
@@ -74,7 +74,7 @@ final class Literal_Declaration_Preparation
 				. ' type: ' . $declaration->type_reference?->spelling());
 		}
 		if ($declaration instanceof ast_global_declaration) {
-			if (!$type->supports_global_storage()) {
+			if (!$type->permits_program_storage(static: false)) {
 				throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unsupported namespace-global storage type: ' . $type->name);
 			}
 			if ($declaration->initializer instanceof ast_string_expression && Resolved_Value::payload($type) !== $declaration->initializer->type_def()) {
@@ -248,7 +248,11 @@ final class Literal_Declaration_Preparation
 		return $entry;
 	}
 
-	/** Resolve a written base before layout publication, observing each cross-file edge. */
+	/**
+	 * Resolve a written base before layout publication, observing each cross-file edge.
+	 *
+	 * @param bool[] $visited
+	 */
 	private static function constant_base(ast_record_declaration $record, scope $symbols, ?Dependency_Watches $dependencies,
 		dependency_watcher $owner, array &$visited /** array<string,bool> */): ?ast_record_declaration
 	{

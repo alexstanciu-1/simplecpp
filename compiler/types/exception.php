@@ -4,8 +4,11 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Canonical core Exception handle; source descendants reach it through settled nominal ancestry. */
-final class type_exception extends inheritable_type_definition implements ordinary_presence_type, nullable_provider
+final class type_exception extends inheritable_type_definition implements ordinary_presence_type, nullable_provider, native_field_value
 {
+	use copyable_value_type;
+	use managed_value_storage;
+
 	/** PROPERTIES */
 	public private(set) runtime_function $factory;
 	private runtime_function $message;
@@ -15,6 +18,7 @@ final class type_exception extends inheritable_type_definition implements ordina
 	public private(set) bool $nullable;
 
 	/** CONSTRUCTOR */
+	/** Bind the native exception representation to its factory and message access. */
 	private function __construct(string $name, string $header, string $handle, string $factory, string $message, bool $nullable = false)
 	{
 		parent::__construct($name);
@@ -53,6 +57,12 @@ final class type_exception extends inheritable_type_definition implements ordina
 	public function cpp_headers(): array /** list<string> */
 	{
 		return [$this->header];
+	}
+
+	/** Transferring a retained member internally grants no explicit source move. */
+	public function supports_value_move(): bool
+	{
+		return false;
 	}
 
 	public function supports_instance_field(): bool
@@ -122,12 +132,19 @@ final class type_exception extends inheritable_type_definition implements ordina
 		return 'if (!' . $this->lower_cpp_presence($value) . ') throw std::runtime_error("ownership_empty_access");';
 	}
 
+	/** @return string[] */
 	public function scalar_conversion_headers(int $conversion): array
 	{
 		return $conversion === value_conversion::require_owner ? [...$this->cpp_headers(), 'stdexcept'] : parent::scalar_conversion_headers($conversion);
 	}
 
 	/** STATIC METHODS */
+	/** The required and optional root and shared descendants retain both control and view. */
+	public static function uses_handle(type_definition $type): bool
+	{
+		return $type instanceof self || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant());
+	}
+
 	public static function instance(string $name, string $header, string $handle, string $factory, string $message): self
 	{
 		static $type = null;

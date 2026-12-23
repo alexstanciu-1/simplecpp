@@ -1,0 +1,41 @@
+function same(?string $value):?string {return $value;}
+$words hash<?string,string>=["01"=>"a long allocated text with embedded\0byte","1"=>null,"last"=>"0"];
+$names=array_map(fn(?string $entry):?string=>$entry,$words);
+$copy=keyed_map($names,same(...));
+$present=array_filter($copy,fn(?string $s)=>isset($s));
+if (count($copy)!==3 || count($present)!==2 || ($present["last"]??"absent")!=="0") {return 1;}
+$words->clear();$names->clear();
+if (($present["01"]??"absent")!=="a long allocated text with embedded\0byte") {return 2;}
+foreach($present as $key=>$name) { echo $key; }
+$again=array_map(function(?string $v):?string {
+    if (!isset($v)) {return null;}
+    $v="another independently allocated text";
+    return $v;
+},$copy);
+if (($again["01"]??"absent")!=="another independently allocated text" || ($again["1"]??"none")!=="none") {return 3;}
+if (($copy["01"]??"absent")!=="a long allocated text with embedded\0byte") {return 4;}
+$visits=0;
+try {
+    $again=array_map(function(?string $v) use (&$visits):?string {
+        $visits++;
+        if (!isset($v)) {throw new Exception("null");}
+        return $v;
+    },$copy);
+    return 5;
+} catch(Exception $expected) {
+    if ($visits!==2 || count($again)!==3 || ($again["01"]??"missing")!=="another independently allocated text") {return 6;}
+}
+$ids vector<?int>=[null,0,42];
+$safe=array_map(fn(?int $i):?int=>$i,$ids);
+$located=array_filter($safe,fn(?int $i)=>isset($i));
+if (count($located)!==2 || ($located[1]??-1)!==0 || ($located[2]??-1)!==42) {return 7;}
+$bits vector<?bool>=[false,null,true];
+$truth=sequence_map($bits,function(?bool $e):?bool{return $e;});
+if (($truth[0]??true) || !($truth[1]??true) || !($truth[2]??false)) {return 8;}
+$rates vector<?float64>=[-0.25,null,0.0];
+$dense=collection_filter($rates,fn(?float64 $r)=>isset($r));
+if (count($dense)!==2 || ($dense[0]??10.0)!==-0.25 || ($dense[1]??10.0)!==0.0) {return 9;}
+$bytes vector<?byte>=[null,(byte)255];
+$width=sequence_map($bytes,fn(?byte $b):?byte=>$b);
+if ((int)($width[1]??(byte)0)!==255) {return 10;}
+echo "ok";

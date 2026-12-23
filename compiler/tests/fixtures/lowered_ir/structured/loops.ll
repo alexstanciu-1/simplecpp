@@ -74,11 +74,7 @@ unwind.1:
   call void @scpp_vec_drop(ptr %s3)
   resume { ptr, i32 } %unwind.1.ex
 unwind.1.ok:
-  invoke void @scpp_vec_append(ptr %s3, i64 1) to label %unwind.2.ok unwind label %unwind.2
-unwind.2:
-  %unwind.2.ex = landingpad { ptr, i32 } cleanup
-  call void @scpp_vec_drop(ptr %s3)
-  resume { ptr, i32 } %unwind.2.ex
+  invoke void @scpp_vec_append(ptr %s3, i64 1) to label %unwind.2.ok unwind label %unwind.1
 unwind.2.ok:
   store i64 0, ptr %s4
   br label %advance1.test
@@ -96,30 +92,15 @@ unwind.4:
   call void @scpp_vec_drop(ptr %s3)
   resume { ptr, i32 } %unwind.4.ex
 unwind.4.ok:
-  invoke void @scpp_vec_append(ptr %s5, i64 2) to label %unwind.5.ok unwind label %unwind.5
-unwind.5:
-  %unwind.5.ex = landingpad { ptr, i32 } cleanup
-  call void @scpp_vec_drop(ptr %s5)
-  call void @scpp_vec_drop(ptr %s3)
-  resume { ptr, i32 } %unwind.5.ex
+  invoke void @scpp_vec_append(ptr %s5, i64 2) to label %unwind.5.ok unwind label %unwind.4
 unwind.5.ok:
   %v3 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
   %v4 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
   %v5 = load i64, ptr %v4
-  %v6 = invoke i64 @scpp_vec_at(ptr %s3, i64 1) to label %unwind.6.ok unwind label %unwind.6
-unwind.6:
-  %unwind.6.ex = landingpad { ptr, i32 } cleanup
-  call void @scpp_vec_drop(ptr %s5)
-  call void @scpp_vec_drop(ptr %s3)
-  resume { ptr, i32 } %unwind.6.ex
+  %v6 = invoke i64 @scpp_vec_at(ptr %s3, i64 1) to label %unwind.6.ok unwind label %unwind.4
 unwind.6.ok:
   %v7 = add nsw i64 %v5, %v6
-  %v8 = invoke i64 @scpp_vec_at(ptr %s5, i64 1) to label %unwind.7.ok unwind label %unwind.7
-unwind.7:
-  %unwind.7.ex = landingpad { ptr, i32 } cleanup
-  call void @scpp_vec_drop(ptr %s5)
-  call void @scpp_vec_drop(ptr %s3)
-  resume { ptr, i32 } %unwind.7.ex
+  %v8 = invoke i64 @scpp_vec_at(ptr %s5, i64 1) to label %unwind.7.ok unwind label %unwind.4
 unwind.7.ok:
   %v9 = add nsw i64 %v7, %v8
   store i64 %v9, ptr %v3

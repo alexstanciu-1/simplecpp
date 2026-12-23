@@ -1,0 +1,42 @@
+struct Rows {
+    public regex_offset_capture $offset;
+    public regex_nullable_offset_capture $optional;
+}
+function index_once(int &$calls):int {
+    $calls++;
+    return 1;
+}
+$cells Rows;
+$a = $cells->offset;
+$b = $cells->optional;
+if ($a->byte_offset !== -1 || $a->text !== "" || $b->byte_offset !== -1 || $b->text !== null) { return 1; }
+$left vector<regex_offset_capture> = [$a];
+$right vector<regex_nullable_offset_capture> = [$b];
+$first hash<regex_offset_capture,string> = ["name" => $a];
+$second hash<regex_nullable_offset_capture,string> = ["name" => $b];
+$left[] = $first["name"];
+$right[] = $second["name"];
+$copy = $left;
+$more = $right;
+$left->clear();
+$right->clear();
+if ($copy[1]->text !== "" || $more[1]->text !== null) { return 2; }
+$x = $first;
+$y = $second;
+$first->clear();
+$second->clear();
+if ($x["name"]->byte_offset !== -1 || $y["name"]->byte_offset !== -1) { return 3; }
+$calls = 0;
+if ($copy[index_once($calls)]->byte_offset !== -1 || $calls !== 1) { return 4; }
+$saved Rows;
+$saved->offset = $copy[0];
+$saved->optional = $y["name"];
+$again = $saved;
+$copy->clear();
+$more->clear();
+$x->clear();
+$y->clear();
+$a = $again->offset;
+$b = $again->optional;
+if ($a->byte_offset !== -1 || $b->text !== null) { return 5; }
+echo "cells";

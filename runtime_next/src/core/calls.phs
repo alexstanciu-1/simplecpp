@@ -1,0 +1,21 @@
+use function scpp\native\libc\first_bit;
+use function scpp\native\libc\prefix_length;
+use function scpp\native\libc\write_stdout;
+use function scpp\native\libc\monotonic_part;
+use function scpp\native\libc\allocation_probe;
+
+function message(int &$count): string {
+    $count += 1;
+    return "a\0bc";
+}
+
+function check_core(): int {
+    if (first_bit(8) !== 4 || first_bit(0) !== 0) { return 1; }
+    $count = 0;
+    if (prefix_length(message($count)) !== 1 || $count !== 1) { return 2; }
+    if (write_stdout(message($count)) !== 4 || $count !== 2) { return 3; }
+    $n = monotonic_part();
+    if ($n < 0 || $n >= 1000000000) { return 4; }
+    if (allocation_probe() !== 1) { return 5; }
+    return 0;
+}

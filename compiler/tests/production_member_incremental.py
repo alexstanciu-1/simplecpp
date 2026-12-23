@@ -106,8 +106,8 @@ def prove(work, category, compiler, library):
                 assert 'control' not in emitted | cpp | rebuilt, (category, i, emitted, cpp, rebuilt)
             if i and name:
                 if category == 'properties':
-                    # IR stores both int and byte fields in the same word layout.
-                    assert not (cpp or headers or rebuilt), (cpp, headers, rebuilt)
+                    # The byte slot is compact. Changing its width invalidates just the users of Node.
+                    assert cpp == rebuilt == {'node', 'maker', 'reader', 'writer', 'main'} and not headers, (cpp, headers, rebuilt)
                 elif category == 'methods':
                     # Changing the override also changes the caller's direct payload include.
                     assert cpp == ({'child'} if i == 1 else {'child', 'main'})

@@ -1,0 +1,33 @@
+function compare(const buffer<byte> &$a,const buffer<byte> &$b,int $n):int {
+    return $a->compare_range(0,$b,0,$n);
+}
+function transfer<T>(buffer<T> &$dst, const buffer<T> &$src, int $at, int $start, int $count):void {
+    $dst->grow_and_copy_from(10,$at,$src,$start,$count);
+    $dst->copy_from($at,$src,$start,$count);
+}
+function reorder<A,B>(buffer<A> &$a, buffer<B> &$b):void {
+    transfer<B>($b,$b,1,0,1);
+    transfer<A>($a,$a,1,0,1);
+}
+function rotate<A,B,C>(buffer<A> &$a, buffer<B> &$b, buffer<C> &$c):void {
+    reorder<C,A>($c,$a);
+    transfer<B>($b,$b,1,0,1);
+}
+data struct Pack<T> {
+    public buffer<T> $items;
+    public function acquire(const Pack<T> &$other):void {
+        $this->items->grow_and_copy_from(4,0,$other->items,0,1);
+        $this->items->copy_from(0,$other->items,0,1);
+    }
+}
+function mark(int &$order,int $digit,int $value):int {
+    $order=$order*10+$digit;
+    return $value;
+}
+function replace_source(buffer<byte> &$src,int &$order):int {
+    $fresh buffer<byte>;
+    $fresh->grow_to(10);
+    $fresh->construct_next((byte)99);
+    $src=$fresh;
+    return mark($order,3,1);
+}

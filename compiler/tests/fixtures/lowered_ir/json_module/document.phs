@@ -230,7 +230,72 @@ function check_boxed_default(dynamic $value = "merge"): bool {
     return is_string($value);
 }
 
+struct DocumentFields {
+    public json_document $doc;
+    public json_node $node;
+    public json_parse_error $detail;
+}
+
+class ReaderFields {
+    public DocumentFields $data;
+    public json_pull_reader $first;
+    public json_pull_reader $second;
+}
+
+function reset_diagnostic(?json_parse_error $data):bool {
+    unset($data);
+    return !isset($data);
+}
+
+function saved_fields():value<ReaderFields> {
+    $source value<ReaderFields> = new ReaderFields();
+    $empty = $source->data;
+    $uninitialized_doc = $empty->doc;
+    $uninitialized_node = $empty->node;
+    $diagnostic ?json_parse_error = null;
+    take($doc, $error, $ok) = json_document_parse('{"k":42}', $diagnostic);
+    if (!$ok) { throw new Exception("parse"); }
+    $diagnostic = null;
+    unset($diagnostic);
+    take($node, $error, $ok) = json_document_root($doc);
+    if (!$ok) { throw new Exception("root"); }
+    $empty->doc = $doc;
+    $empty->node = $node;
+    $source->data = $empty;
+    $copy = $source;
+    return move($copy);
+}
+
+function retained_document(DocumentFields $input):result<DocumentFields> {return $input;}
+function check_field_storage():int {
+    $a = saved_fields();
+    $b value<ReaderFields> = new ReaderFields();
+    $b = $a;
+    $heap = new ReaderFields();
+    $heap->data = $b->data;
+    $read = $b->first;
+    if (!is_success($read->start("42", "field.json", 32))) { return 1; }
+    $alias = $a->first;
+    if (!is_success($alias->kind())) { return 2; }
+    try {
+        $temporary = $b;
+        throw new Exception("rollback");
+    } catch (Exception $expected) {
+        $saved = $heap->data;
+        $optional ?DocumentFields = $saved;
+        $result = retained_document($saved);
+        if (!(take($held) = $result)) {return 5;}
+        $optional = $held;
+        unset($optional);
+        if (isset($optional) || !is_success(json_node_member($held->node, "k"))) {return 6;}
+        if (!is_success(json_document_root($saved->doc))) { return 3; }
+        if (!is_success(json_node_member($saved->node, "k"))) { return 4; }
+        return 0;
+    }
+}
+
 function check_document(): int {
+    if (check_field_storage() !== 0) { return 80; }
     $probe = new JsonBoxedProbe();
     $probe->values = [];
     $probe->values[] = 1.25;
@@ -288,6 +353,9 @@ function check_document(): int {
             $savedError json_parse_error = $diagnostic;
             if ($diagnostic->byte_offset !== 8 || $diagnostic->category !== "duplicate_key") { return 77; }
             $message string = $diagnostic->message;
+            if (!reset_diagnostic($diagnostic) || !isset($diagnostic)) { return 79; }
+            $diagnostic = null;
+            if (isset($diagnostic)) { return 80; }
             take($root, $error, $ok) = json_document_root($doc);
             if (!$ok) { return 72; }
             take($text, $error, $ok) = json_node_kind($root);

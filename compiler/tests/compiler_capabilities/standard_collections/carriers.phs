@@ -1,0 +1,122 @@
+function relay(?vector<string> $v): ?vector<string> {
+    return $v;
+}
+function relay_map(?hash<string, string> $h): ?hash<string, string> {
+    return $h;
+}
+function fail_after_copy(?vector<string> $v, ?hash<string, string> $h): int {
+    $v[] = "another allocated vector payload";
+    $h["z"] = "another allocated hash payload";
+    throw new Exception("rollback");
+}
+$v ?vector<string> = ["a long string owning heap allocation"];
+$h ?hash<string, string> = ["key"=>"another long string owning heap allocation"];
+$old ?vector<string> = relay($v);
+$map ?hash<string, string> = relay_map($h);
+$v[0] = "changed";
+$h["key"] = "changed";
+if ($old[0] !== "a long string owning heap allocation" || $map["key"] !== "another long string owning heap allocation") {
+    return 1;
+}
+$v = null;
+$h = null;
+if (isset($v) || isset($h)) { return 2; }
+$v ??= ["restored"];
+$h ??= ["key"=>"restored"];
+if ($v[0] !== "restored" || $h["key"] !== "restored") { return 3; }
+$v = $old;
+$h = $map;
+$old = null;
+$map = null;
+try {
+    fail_after_copy($v, $h);
+    return 4;
+} catch (Exception $e) {
+    if ($v[0] !== "a long string owning heap allocation" || $h["key"] !== "another long string owning heap allocation") {
+        return 5;
+    }
+}
+$ints ?vector<int> = [2];
+$ints[0] += 3;
+if ($ints[0] !== 5) { return 6; }
+function read_once(int &$calls): ?vector<string> {
+    $calls++;
+    return ["aa", "bb"];
+}
+$calls int = 0;
+$seen int = 0;
+foreach (read_once($calls) as $i => $text) {
+    $seen += $i + 1;
+}
+if ($calls !== 1 || $seen !== 3 || count($v) !== 1 || empty($h)) { return 7; }
+foreach ($h as $k => $word) {
+    if ($k !== "key" || $word !== "another long string owning heap allocation") { return 8; }
+}
+$visits int = 0;
+foreach ($v as $text2) {
+    if ($text2 === "a long string owning heap allocation") { $visits++; }
+}
+if ($visits !== 1) { return 9; }
+function fetch(bool $ok): result<vector<string>> {
+    if (!$ok) { return new Exception("unavailable"); }
+    $v vector<string> = ["copied long text in a successful result"];
+    return $v;
+}
+function forward_fetch(bool $ok): result<vector<string>> {
+    return fetch($ok);
+}
+function maybe_fetch(bool $ok): result_or_false<vector<string>> {
+    if (!$ok) { return false_sentinel; }
+    $v vector<string> = [];
+    return $v;
+}
+function alternate(): result_or_bool<vector<string>> {
+    return true_sentinel;
+}
+$r = forward_fetch(true);
+if (take($first, $failure) = $r) {
+    $first[0] = "changed";
+} else { return 10; }
+if (take($second, $other) = $r) {
+    if ($second[0] !== "copied long text in a successful result") { return 11; }
+} else { return 12; }
+$existing vector<string> = ["preserved"];
+if (take($existing, $error) = forward_fetch(false)) { return 13; }
+if ($existing[0] !== "preserved") { return 14; }
+$automatic vector<string> = fetch(true);
+if ($automatic[0] !== "copied long text in a successful result") { return 15; }
+if (take($clean) = maybe_fetch(true)) {
+    if (!empty($clean)) { return 16; }
+} else { return 17; }
+if (is_success(maybe_fetch(false)) || is_success(alternate())) { return 18; }
+function counted_key(int &$calls): string {
+    $calls++;
+    return "key";
+}
+$reads int = 0;
+if (isset($map[counted_key($reads)]) || $reads !== 0) { return 19; }
+if (!isset($h[counted_key($reads)]) || $reads !== 1) { return 20; }
+class Holder { public ?hash<int,string> $entries; }
+function reset_key(Holder $o): string {
+    $o->entries = null;
+    return "key";
+}
+$o = new Holder();
+$o->entries = ["key"=>5];
+if (isset($o->entries[reset_key($o)]) || isset($o->entries)) { return 21; }
+$handles ?hash<Holder,string> = ["key"=>$o];
+if (!isset($handles["key"]) || isset($handles["missing"])) { return 22; }
+$handles = null;
+if (isset($handles[counted_key($reads)]) || $reads !== 1) { return 23; }
+class Item { public int $id; public string $name; }
+$item = new Item();
+$item->id = 32;
+$item->name = "a retained indexed class member";
+$list vector<Item> = [$item];
+$table hash<Item, string> = ["k"=>$item];
+$optional_list ?vector<Item> = $list;
+$optional_table ?hash<Item, string> = $table;
+if ($list[0]->id !== 32 || $table["k"]->name !== "a retained indexed class member") { return 24; }
+if ($optional_table["k"]->id !== 32 || $optional_list[0]->name !== "a retained indexed class member") { return 25; }
+echo "ok";
+return 0;

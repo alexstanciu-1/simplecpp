@@ -6,8 +6,10 @@ namespace scpp\compiler;
 /** Successful socket reply. Keep the decoded field order, numeric types and extension fields for PHP callers. */
 final class frontend_service_reply
 {
+	/** @var mixed[] */
 	public private(set) array $fields /** array<string,mixed> */;
 
+	/** @param mixed[] $fields */
 	public function __construct(array $fields /** array<string,mixed> */)
 	{
 		$this->fields = $fields;
@@ -26,14 +28,12 @@ final class frontend_service_reply
 final class frontend_unix_listener
 {
 	/** @param resource $handle */
-	private function __construct(private mixed $handle) {}
-	private function __clone(): void {}
-
-	public static function bind(string $path): self
+	private function __construct(private mixed $handle)
 	{
-		$server = stream_socket_server('unix://' . $path, $errno, $error);
-		if ($server === false) throw new \RuntimeException('Cannot bind frontend socket: ' . $error);
-		return new self($server);
+	}
+
+	private function __clone(): void
+	{
 	}
 
 	/** @return resource|false unix_connection */
@@ -48,27 +48,27 @@ final class frontend_unix_listener
 		fclose($this->handle);
 		$this->handle = null;
 	}
+
+	public static function bind(string $path): self
+	{
+		$server = stream_socket_server('unix://' . $path, $errno, $error);
+		if ($server === false) throw new \RuntimeException('Cannot bind frontend socket: ' . $error);
+		return new self($server);
+	}
 }
 
 /** One connected Unix stream. Both client and accepted connections use the same framing. */
 final class frontend_unix_stream
 {
+	/** CONSTRUCTOR */
 	/** @param resource $handle Connected PHP stream, owned until close or final release. */
-	private function __construct(private mixed $handle) {}
-
-	private function __clone(): void {}
-
-	public static function connect(string $path): ?self
+	private function __construct(private mixed $handle)
 	{
-		$handle = @stream_socket_client('unix://' . $path, $errno, $error, 0.2);
-		return $handle === false ? null : new self($handle);
 	}
 
-	/** The listener stays with the service loop. */
-	public static function accept(frontend_unix_listener $listener, float $timeout): ?self
+	/** METHODS */
+	private function __clone(): void
 	{
-		$handle = $listener->accept_handle($timeout);
-		return $handle === false ? null : new self($handle);
 	}
 
 	public function read_line(int $width): ?string
@@ -98,6 +98,20 @@ final class frontend_unix_stream
 			$this->handle = null;
 		}
 	}
+
+	/** STATIC METHODS */
+	public static function connect(string $path): ?self
+	{
+		$handle = @stream_socket_client('unix://' . $path, $errno, $error, 0.2);
+		return $handle === false ? null : new self($handle);
+	}
+
+	/** The listener stays with the service loop. */
+	public static function accept(frontend_unix_listener $listener, float $timeout): ?self
+	{
+		$handle = $listener->accept_handle($timeout);
+		return $handle === false ? null : new self($handle);
+	}
 }
 
 /** App-local, sequential host service; owns one frontend publication, never prepares or emits code. */
@@ -120,6 +134,7 @@ final class Frontend_Service
 		return self::request_reply($application, $command)->fields;
 	}
 
+	/** Send a command to the application frontend and decode its reply. */
 	public static function request_reply(string $application, string $command): frontend_service_reply
 	{
 		require_once __DIR__ . '/inspection_writer.php';

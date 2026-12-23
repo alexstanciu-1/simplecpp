@@ -13,12 +13,14 @@ abstract class compiler_diagnostic extends \RuntimeException
 /** A source-language failure carrying the original source snapshot and byte offset, formatted as path:line:column. */
 final class diagnostic extends compiler_diagnostic
 {
+	/** PROPERTIES */
 	/** Native shared-owning; diagnostic retains source bytes. */
 	public private(set) source_file $source;
 	public private(set) string $message_text;
 	/** Byte position including EOF. */
 	public private(set) int $offset /** uint32 */;
 
+	/** CONSTRUCTOR */
 	/** $offset: byte position including EOF. */
 	public function __construct(source_file $source, int $offset /** uint32 */,
 		string $message, public private(set) ?int $span_start = null, public private(set) ?int $span_end = null)
@@ -31,6 +33,7 @@ final class diagnostic extends compiler_diagnostic
 		parent::__construct($source->path . ':' . $location->line . ':' . $location->column . ': ' . $message);
 	}
 
+	/** METHODS */
 	public function diagnostic_text(): string
 	{
 		return $this->getMessage();

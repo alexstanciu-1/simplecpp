@@ -116,10 +116,11 @@ final class Lowered_Cpp_Program
 			}
 		}
 		foreach ($emitted_text as $body) {
+			if ($program->session?->type_availability->segment_storage) break;
 			if (!str_contains($body, '#define SCPP_IR_NATIVE_PARALLEL_HPP')) continue;
 			$native_directory = __DIR__ . '/../native/';
 			$files['units/support/parallel.cpp'] = file_get_contents($native_directory . 'parallel_impl.hpp');
-			foreach (['parallel', 'sequence', 'application_hash'] as $header) {
+			foreach (['parallel', 'parallel_jobs', 'sequence', 'application_hash_core', 'application_hash'] as $header) {
 				$files["units/support/$header.hpp"] = file_get_contents($native_directory . "$header.hpp");
 			}
 			break;
@@ -135,6 +136,7 @@ final class Lowered_Cpp_Program
 	/** Partition synchronous definitions with no source-owned storage or cursor machinery. */
 	private static function partitionable(structured_unit $unit): bool
 	{
+		if ($unit->algorithms || $unit->shared_imports) return false;
 		$count = 0;
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof lowered_global || $symbol instanceof lowered_generator) return false;
