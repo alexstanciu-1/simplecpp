@@ -19,6 +19,7 @@ CASES = (
     (BOUNDS, b'F'), (MISSING, b'F'), (BOUNDS, b'F'), (b'duplicate_initializer_key', b'121345:1:3F'),
     (None, b'caught:buffer_index_out_of_rangeF'), (None, b'caught:buffer_fullF'),
     (None, b'caught:buffer_truncate_out_of_rangeF'), (None, b'caught:buffer_capacity_out_of_rangeF'),
+    (BOUNDS, b'F'), (MISSING, b'F'),
 )
 
 

@@ -32,6 +32,8 @@ try {
     elseif ($n===22) {$b->construct_next(9);}
     elseif ($n===23) {$b->truncate(1);}
     elseif ($n===24) {$b->grow_to(-$i);}
+    elseif ($n===25) {$maps vector<hash<int,string>> = [[]]; $maps[1]["absent"]++;}
+    elseif ($n===26) {$rows hash<vector<int>,string> = []; $rows["absent"][0]++;}
 } catch (Exception $e) {echo "caught:",$e->get_message();}
 finally {
     if ($n===20) {echo ":",count($m),":",$m[0];}

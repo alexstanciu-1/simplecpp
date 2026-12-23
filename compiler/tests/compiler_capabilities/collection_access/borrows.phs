@@ -11,13 +11,4 @@ if ($fs[0]!==3.5) {return 1;}
 $h hash<float,string> = ["k"=>9.0];
 $h["k"]/=3.0;
 if ($h["k"]!==3.0) {return 2;}
-$maps vector<hash<int,string>> = [[]];
-try {
-    $maps[1]["absent"]++;
-    return 3;
-} catch (Exception $caught) {}
-$rows hash<vector<int>,string> = [];
-try {
-    $rows["absent"][0]++;
-    return 4;
-} catch (Exception $caughtAgain) {}
+// Missing outer entries during nested updates are covered by standard_collections/guard_modes.phs.

@@ -2999,7 +2999,8 @@ final class Preparation
 				$syntax->settle_presence();
 				return;
 			}
-			if ($entry instanceof ast_index_expression && $type instanceof owned_callable_type && $entry->collection_call
+			if ($entry instanceof ast_index_expression && $entry->collection_call
+				&& ($type instanceof owned_callable_type || ($entry->collection_call->name === 'at' && Resolved_Value::is_strong_owner($type)))
 				&& (Collection_Roles::mask($entry->receiver->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) {
 				$this->prepare_projection($entry);
 				$syntax->settle_presence($entry);
