@@ -74,6 +74,13 @@ trait Lowered_Native_Values
 			&& isset(lowered_layout::NATIVE_POINTER_FIELDS[self::native_value_name($type)]);
 	}
 
+	/** Callback snapshots use the same published by-value storage as ordinary calls. */
+	public static function callback_snapshot(type_definition $type): bool
+	{
+		return self::stored_native_handle($type) || ($type instanceof native_module_value && $type->supports_value_copy()
+			&& (type_registry::NATIVE_STORAGE[self::native_value_name($type)]['inert_default'] ?? false));
+	}
+
 	public static function native_handle(type_definition $type): bool
 	{
 		return $type instanceof native_snapshot_value || vector_storage_kind::of($type)?->scalar_wrapper() || self::native_collection($type);
@@ -459,9 +466,11 @@ trait Lowered_Native_Values
 			$target_call = $source->has_direct_signature() ? $source->implementation() : null;
 			$direct = $target_call instanceof ast_function_declaration
 				|| ($target_call instanceof generic_call_binding && $target_call->shared_plan !== null);
-			$owned = $source->callable_binding()?->type_def() instanceof owned_callable_type
+			$binding = $source->callable_binding();
+			$callback = $binding?->type_def() instanceof owned_callable_type
+				|| ($binding !== null && ($this->locals[spl_object_id($binding)] ?? null) instanceof lowered_closure)
 				|| ($source->qualifier === call_qualifier::stored_value && $source->receiver->type_def() instanceof owned_callable_type);
-			if (($target instanceof native_module_value && ($direct || $owned))
+			if (($target instanceof native_module_value && ($direct || $callback))
 				|| ($direct && (vector_storage_kind::of($target)?->scalar_wrapper() || self::string_hash($target) || self::published_text_collection($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type))) {
 				$this->call($source, $slot);
 				return;

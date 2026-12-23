@@ -3,9 +3,7 @@
     python3 -B compiler/tests/compiler_capabilities/standard_collections/module_census.py WORK
 
 WORK/sdk-cpp/current must identify a full ten-module publication. The production
-providers must also be built. Outputs stay under WORK. Unexpected diagnostics or
-parity differences fail this survey. The known lowering gap is counted separately
-so future fixes can turn whole rows green without preserving an error as a contract.
+providers must also be built. Outputs stay under WORK. All callback bodies must compile. The processes suite exercises live values.
 """
 from collections import Counter
 import json
@@ -15,6 +13,7 @@ import sys
 import tempfile
 
 from census import compile_one
+from processes import CALLBACKS, CALLBACK_OUTPUT
 from run import FLAGS, ROOT, TARGETS, run
 
 MODULES = {'regex', 'json', 'curl', 'io', 'mysqli', 'process', 'ui', 'filesystem', 'datetime', 'numeric'}
@@ -75,6 +74,8 @@ def probe(trial, sdk, records):
         config = trial/(profile + '.json')
         config.write_text(json.dumps(fields))
         for target in TARGETS:
+            live = compile_one(cwd, layout, config, trial/profile/target/'live', CALLBACKS, target, modules=['process'])
+            assert live == ['run', 0, CALLBACK_OUTPUT.encode().hex(), ''], (profile, target, live)
             for name, record in records.items():
                 for role, body in cases(name, record):
                     label = name + '-' + role
@@ -85,9 +86,7 @@ def probe(trial, sdk, records):
     (trial/'callbacks.json').write_text(json.dumps(outcomes, indent=2))
     print(len(records), 'records,', sum(counts.values()), 'builds', counts)
     for label, rows in outcomes.items():
-        node = 'ast_closure_capture' if label.endswith('-capture') else 'ast_lambda_expression'
-        gap = ['source', 'Unsupported scalar lowering: scpp\\compiler\\' + node]
-        assert all(row == gap for row in rows.values()) or all(
+        assert all(
             row == ['run', 0, '', ''] for row in rows.values()), (label, rows)
 
 

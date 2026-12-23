@@ -36,6 +36,28 @@ $lookup->clear();
 if (count($saved) !== 1 || $saved[0] !== "long_parameter_name_requiring_storage") { return 65; }
 fragment_close($second);
 ''')
+CALLBACK_OUTPUT = 'abcdefghijklmnopqrstuvwxyz24abcdefghijklmnopqrstuvwxyz'
+CALLBACKS = r'''
+$child process_handle = process_start("/bin/sh", ["-c", "printf abcdefghijklmnopqrstuvwxyz; exit 24"], "", 0, "/proc/self/cwd");
+$done bool = false;
+take($done, $error, $ok) = process_wait($child);
+$out process_output = process_result($child);
+take($done, $error, $ok) = process_close($child);
+
+function saved(process_output $value): function<process_output()> {return fn() => $value;}
+function identity_output(process_output $v): process_output {return $v;}
+$local = fn(process_output $x): process_output => $x;
+$z = $local($out);
+$named function<process_output(process_output)> = identity_output(...);
+$read function<int(process_output)> = fn($x) => $x->exit_code;
+$escaped = saved($named($z));
+if ($read($out) !== 24) {return 41;}
+$cb function<process_output(bool)> = function($fail) use ($out): process_output { if ($fail) {throw new Exception("stop");} return $out; };
+try {$out=$cb(true);return 1;} catch(Exception $e) {}
+echo $out->stdout_text; $out = $cb(false); echo $out->exit_code;
+$copy = $escaped();
+echo $copy->stdout_text;
+'''
 CHANNEL = r'''
 function change(vector<string> &$args): string {
     $args[0] = "changed";
@@ -65,7 +87,8 @@ def main():
     trial = Path(tempfile.mkdtemp(prefix='processes-', dir=work))
     print('Processes trial', trial, flush=True)
     for client, sanitized in clients(work, trial):
-        for label, src, expected in [('process', BASE, 'A\0B|a b;*|problem|127'), ('channel', CHANNEL, 'ok'), ('fragments', FRAGMENTS, '')]:
+        for label, src, expected in [('process', BASE, 'A\0B|a b;*|problem|127'), ('channel', CHANNEL, 'ok'),
+                                     ('callbacks', CALLBACKS, CALLBACK_OUTPUT), ('fragments', FRAGMENTS, '')]:
             out, _, paths = client.build(label, src, modules=PROCESS)
             assert paths.count(client.pkg / 'modules/process/provider.a') == 1
             execute(out / 'bin/program', expected)
@@ -73,6 +96,12 @@ def main():
                 client.sanitize(out, paths, sanitized, expected)
             _, report, _ = client.build(label, src, modules=PROCESS)
             assert not report['rebuilt'] and not report['native'].get('linked'), report
+        client.build('callbacks', CALLBACKS.replace('identity_output(...)', 'absent_output(...)'),
+                     modules=PROCESS, error='absent_output')
+        restored, _, _ = client.build('callbacks', CALLBACKS, modules=PROCESS)
+        fresh, _, _ = client.build('callbacks-clean', CALLBACKS, modules=PROCESS)
+        assert generated(restored) == generated(fresh)
+        execute(restored / 'bin/program', CALLBACK_OUTPUT)
         changed = FRAGMENTS.replace('long_parameter_name_requiring_storage', 'another_long_parameter_requiring_storage')
         edited, _, _ = client.build('fragments', changed, modules=PROCESS)
         clean, _, _ = client.build('fragments-clean', changed, modules=PROCESS)

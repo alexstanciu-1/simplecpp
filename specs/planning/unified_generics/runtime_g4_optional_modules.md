@@ -303,7 +303,20 @@ python3 -B compiler/tests/compiler_capabilities/standard_collections/module_cens
 ```
 
 The trial directory holds `grants.json`, `callbacks.json`, generated
-sources and diagnostics. The survey accepts a row when all four builds
-share its known diagnostic or all four compile and run the empty entry
-point. This checks lowering only. Executing a callback with a live record
-and verifying ownership require a separate behavior test.
+sources and diagnostics. The survey now requires all 96 builds to pass.
+It also runs a live process output test for production and installed clients.
+
+### Integrated callback replay
+
+The lowerer now uses the published snapshot, copy and inert default facts
+for native module records. Capture fields retain their native physical
+storage. Local closures, named adapters and owned callbacks propagate the
+ordinary indirect result contract. Guarded, non-default storage such as
+`json_pull_reader` remains outside this extension.
+
+All 96 callback builds passed on dev002. The live test exercises input,
+capture, local identity, named forwarding, escaping return, an exception
+before replacement and a second successful invocation with owned text.
+Both production consumers and all four SDK pairings passed. Each SDK
+pairing also passed ASan and UBSan, no-op rebuild and removal of the named
+target followed by recovery and comparison with a clean build.

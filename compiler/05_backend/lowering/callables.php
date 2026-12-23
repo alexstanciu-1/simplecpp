@@ -26,7 +26,7 @@ final class Lowered_Callables
 		$owner_output = Lowered_Declarations::signature_owner($type->result);
 		$carrier_output = $local_closure && $type->reference_origin === null && $type->result instanceof nullable_type_definition
 			? carrier_storage::direct_name($type->result) : null;
-		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::stored_native_handle($type->result);
+		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::callback_snapshot($type->result);
 		if ($carrier_output === null && !$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output
 			&& !Lowered_Declarations::word_value($type->result)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
@@ -53,7 +53,7 @@ final class Lowered_Callables
 				$inputs[] = 'snapshot';
 				continue;
 			}
-			if ($closure && $type->input_mode($i) === passing_mode::value && Scalar_Function_Lowering::stored_native_handle($input)) {
+			if ($closure && $type->input_mode($i) === passing_mode::value && Scalar_Function_Lowering::callback_snapshot($input)) {
 				$types[$i] = Scalar_Function_Lowering::native_value_name($input);
 				$inputs[] = 'snapshot';
 				array_push($native_headers, ...$input->cpp_headers());
@@ -117,6 +117,7 @@ final class Lowered_Callables
 		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot,
 			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? $type->result->payload->name : null,
 			native_headers: array_unique($native_headers), default_symbols: $symbols,
+			native_result_storage: $native_output ? $type->result : null,
 			record_result: $record_output && Lowered_Declarations::managed_record($type->result));
 	}
 }
@@ -183,7 +184,7 @@ trait Lowered_Closures
 				$captures[] = $slot;
 				continue;
 			}
-			if (!$capture->by_reference && self::stored_native_handle($type)) {
+			if (!$capture->by_reference && self::callback_snapshot($type)) {
 				$types[count($inputs)] = self::native_value_name($type);
 				$inputs[] = 'place';
 				$place = $this->opaque_slot($type);
@@ -239,7 +240,7 @@ trait Lowered_Closures
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output,
 			variadic: $contract->variadic, owner_payloads: $contract->owner_payloads,
-			owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result);
+			owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage);
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
 		return new lowered_closure($entry, $contract, $captures);
@@ -250,7 +251,7 @@ trait Lowered_Closures
 	{
 		$id = 'Q_callable_' . ($contract->void ? 'void' : $contract->output) . '_' . implode('_', $contract->inputs) . ($contract->parameter_types ? '_' . implode('_', $contract->parameter_types) : '');
 		if ($contract->return_origin !== null) $id .= '_ref_' . $contract->return_origin;
-		$call = new scalar_signature('invoke', [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $id], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result);
+		$call = new scalar_signature('invoke', [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $id], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage);
 		return $this->function->layouts[$id] ??= new lowered_layout($id, ['@method_invoke' => 'method'], ['@method_invoke' => $call]);
 	}
 
@@ -271,7 +272,8 @@ trait Lowered_Closures
 				|| Lowered_Declarations::collection_record($first));
 		$result = $reference->type_def()->result;
 		$collection_result = $target->record_result && Lowered_Declarations::collection_record($result);
-		if ($target->async || ($target->variadic !== null && $target->inputs[$target->variadic] !== 'snapshot') || (!$renderer && !$collection_result && $target->output !== 'i64' && $target->owner_result_payload === null)
+		$native_result = $target->native_result_storage !== null && self::callback_snapshot($result);
+		if ($target->async || ($target->variadic !== null && $target->inputs[$target->variadic] !== 'snapshot') || (!$renderer && !$collection_result && !$native_result && $target->output !== 'i64' && $target->owner_result_payload === null)
 			|| $target->callbacks) Scalar_Lowering::unsupported($reference);
 		// A callback owns the incoming row. The named target borrows that private snapshot.
 		$contract = $renderer ? Lowered_Callables::signature($reference->type_def(), $reference, closure: true) : $target;
@@ -279,7 +281,8 @@ trait Lowered_Closures
 		$name = 'Q_named_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $target->return_origin, $target->void,
 			$target->parameter_types + [count($target->inputs) => $header->name], $target->output,
-			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload, record_result: $collection_result);
+			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload, record_result: $collection_result,
+			native_headers: $target->native_headers, native_result_storage: $target->native_result_storage);
 		$adapter = new scalar_function($entry);
 		$adapter->layouts[$header->name] = $header;
 		$args = [];
@@ -292,7 +295,7 @@ trait Lowered_Closures
 				$args[] = new scalar_place("p$i", $type);
 				continue;
 			}
-			if ($renderer || isset($target->owner_payloads[$i])) {
+			if ($renderer || isset($target->owner_payloads[$i]) || ($mode === 'snapshot' && self::callback_snapshot($input))) {
 				$args[] = new scalar_place("p$i", $type);
 				continue;
 			}
@@ -308,13 +311,19 @@ trait Lowered_Closures
 			$this->declarations->layout($result, $adapter, true);
 			$adapter->define(scalar_opcode::call, $args, $target, new scalar_place('result', $target->output));
 			$adapter->return_kind = scalar_return::absent;
-		} elseif ($target->owner_result() || $renderer) {
+		} elseif ($target->owner_result() || $renderer || $native_result) {
 			$adapter->instructions[] = new lowered_region();
 			$result = $adapter->place($target->output);
-			$adapter->instructions[] = $renderer ? new lowered_string_result($result) : new lowered_owner_write($result, owner_opcode::empty, null, null, true);
+			$adapter->instructions[] = match (true) {
+				$native_result => new lowered_field_lifetime($result, field_lifetime::start, standalone: true),
+				$renderer => new lowered_string_result($result),
+				default => new lowered_owner_write($result, owner_opcode::empty, null, null, true),
+			};
+			if ($native_result) $adapter->instructions[] = lowered_cleanup_local::owned_storage($result);
 			$adapter->define(scalar_opcode::call, $args, $target, $result);
-			$adapter->instructions[] = $renderer ? lowered_cleanup_local::owned_storage($result) : new lowered_cleanup_local(builtin_drop::from($target->output), $result);
-			$adapter->instructions[] = new lowered_exit($renderer ? scalar_return::string : scalar_return::owner, $result);
+			if (!$native_result) $adapter->instructions[] = $renderer ? lowered_cleanup_local::owned_storage($result) : new lowered_cleanup_local(builtin_drop::from($target->output), $result);
+			$kind = $native_result ? scalar_return::result : ($renderer ? scalar_return::string : scalar_return::owner);
+			$adapter->instructions[] = new lowered_exit($kind, $result);
 			$adapter->instructions[] = lowered_scope::leave;
 			$adapter->return_kind = scalar_return::unreachable;
 			$adapter->instructions = (new Cleanup_Planner())->body($adapter->instructions);
@@ -361,12 +370,12 @@ trait Lowered_Closures
 				$capture->type_def() === type_vector_int64::instance() => 'vector',
 				($box = self::box_kind($type)) !== null => $box->value,
 				($owner = Lowered_Declarations::retained_owner($type)) !== null => $owner->value,
-				self::stored_native_handle($capture->type_def()) => self::native_value_name($capture->type_def()),
+				self::callback_snapshot($capture->type_def()) => self::native_value_name($capture->type_def()),
 				default => Scalar_Lowering::unsupported($capture),
 			};
 		}
 		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields, sequence_elements: $sequence_elements, owned_member: (bool)$records);
-		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result);
+		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage);
 		$worker = new self($this->signatures, $this->declarations);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
@@ -388,7 +397,7 @@ trait Lowered_Closures
 			elseif ($field->type === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy,
 				$sequence_elements['capture_' . $i], $field, $this->sequence_source($capture->initializer));
 			elseif (self::box_kind($capture->type_def()) !== null) $this->function->define(scalar_opcode::box_assign, [$field, $this->box_operand($capture->initializer)]);
-			elseif (self::stored_native_handle($capture->type_def())) $this->write_native_value($field, $capture->type_def(), $capture->initializer, value_conversion::identity);
+			elseif (self::callback_snapshot($capture->type_def())) $this->write_native_value($field, $capture->type_def(), $capture->initializer, value_conversion::identity);
 			else $this->function->store($field, $this->value($capture->initializer));
 		}
 		$this->function->instructions[] = new lowered_method_binding($this->function->field($payload, '@method_invoke'), $entry);
@@ -406,7 +415,7 @@ trait Lowered_Closures
 		if ($contract->record_result && $destination === null) return $this->record_source($site);
 		if ($contract->string_result() && $destination === null) return $this->string_operand($site);
 		if ($contract->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($contract->output), $site);
-		if ($destination === null && self::stored_native_handle($site->type_def())) {
+		if ($destination === null && self::callback_snapshot($site->type_def())) {
 			$slot = $this->opaque_slot($site->type_def());
 			$this->invoke_owned($site, $binding, $slot);
 			return $slot;
@@ -425,7 +434,8 @@ trait Lowered_Closures
 			$header = $this->callable_header($contract);
 			$payload = $this->function->require_owner($selected, $header, true);
 			$method = $this->function->field($payload, '@method_invoke');
-			$value = $this->function->define(scalar_opcode::call, [...$args, $payload], $header->slots['@method_invoke'], $destination, $method);
+			$invoke = $header->slots['@method_invoke'];
+			$value = $this->function->define(scalar_opcode::call, [...$args, $payload], $invoke, $destination, $method);
 			if ($result !== null && $destination === null) $this->function->store($result, $value);
 		});
 		if ($contract->return_origin !== null) return new scalar_place($this->function->load($result), $contract->output);
@@ -490,7 +500,7 @@ trait Lowered_Closures
 		$result_type = $e->type_def()->signature->result;
 		if (lowered_layout::carrier_layout_name($entry->output)) $this->carrier_layout($entry->output);
 		if ($entry->return_origin === null && Lowered_Declarations::word_value($result_type)) $this->word_result = $result_type;
-		if ($entry->indirect_result() && self::stored_native_handle($result_type)) $this->native_return_storage = $result_type;
+		if ($entry->indirect_result() && self::callback_snapshot($result_type)) $this->native_return_storage = $result_type;
 		if ($result_type instanceof record_type_definition) {
 			$layout = $this->declarations->layout($result_type, $this->function, $entry->record_result);
 			if (!$entry->record_result && !$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($e);
@@ -525,7 +535,7 @@ trait Lowered_Closures
 				$place = $this->locals[spl_object_id($binding)] = $this->function->place($layout->name);
 				$this->function->store($place, "p$i");
 			} elseif ((in_array($entry->parameter_types[$i] ?? null, ['shared', 'weak', 'unique', 'string', 'vector'], true) || Lowered_Callables::capture_row($entry->parameter_types[$i] ?? null)
-				|| self::stored_native_handle($binding->type_def()))) $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $entry->parameter_types[$i]);
+				|| self::callback_snapshot($binding->type_def()))) $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $entry->parameter_types[$i]);
 			elseif (($entry->parameter_types[$i] ?? null) === 'segment') $this->locals[spl_object_id($binding)] = new scalar_place("p$i", 'segment');
 			elseif ($entry->inputs[$i] === 'value') $this->initialize($binding, "p$i");
 			else $this->locals[spl_object_id($binding)] = new scalar_place("p$i", $entry->parameter_types[$i] ?? 'i64');
