@@ -129,8 +129,8 @@ altered artifacts and removal of the UI link inputs after an ordinary edit.
 The installed profile includes three named types and twelve operations.
 With UI disabled, all four import rejection checks passed and both SDK
 providers reproduced their earlier package pins.
-No window was opened. Window creation, event delivery and final release
-with a working display still need a graphical run.
+This headless checkpoint did not open a window. The
+[later application replay](#live-application-replay) used a private display.
 
 Run `compiler/tests/compiler_capabilities/standard_collections/ui.py`
 with the same isolated publications as `fields.py`. Use `--sanitize` for the
@@ -439,8 +439,8 @@ documented host workaround for the closed-handle throw.
 The Webview test calls all twelve functions on inert handles and checks
 failure or absence. The FastCGI test compiles all seven native calls
 and executes close, copies and field access without opening a socket.
-A visible WebKit session, FastCGI traffic, accepted request lifetimes
-and peer failure still need live integration tests.
+The [live replay](#live-application-replay) separately exercises WebKit,
+FastCGI traffic, accepted request lifetimes and peer failure.
 
 ### Reproduction
 

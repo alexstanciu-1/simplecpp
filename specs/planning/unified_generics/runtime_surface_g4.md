@@ -45,6 +45,8 @@ The main switch decisions, in order, are
    agree on a different contract for their storage. A requirement to accept
    existing programs rules out silently narrowing Element. In disposable
    copies, removing authored destructors let all 21 cases run in six modes.
+   The [diagnostic inventory](runtime_g4_fixture_emission.md#integrated-inventory)
+   identifies 20 direct record cases and one nullable payload.
    Those controls helped isolate the cause. They also exposed a native
    lifetime gap for records with vector members, fixed in `01629a4ba`.
    Removing the destructors changes program behavior. None of these 21
@@ -246,7 +248,7 @@ and the ordinary frontend build until reviewed.
 
 On dev002 all 15 generic client projects in `generic_clients.py` built and ran
 in six configurations. Seven integer failure paths per configuration also
-checked exit status, output before failure and exact diagnostics. The eight
+checked exit status, output before failure and exact diagnostics. The nine
 cross-source cases passed in the same configurations, including argument
 inference through a vector import alias. Sanitized projected-record and
 lifetime checks passed in all four installed pairs.

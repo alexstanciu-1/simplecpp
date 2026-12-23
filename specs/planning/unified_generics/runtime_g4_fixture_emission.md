@@ -87,3 +87,33 @@ fixtures on dev002, including seven generator paths and three nullable vector
 paths. Installed consumers repeated with ASan and UBSan and verified incremental
 no-op builds. The installed application boundary now emits the same terminal newline as
 production. Both drivers compare the complete failure output.
+
+## Integrated inventory
+
+The [execution join](runtime_g4_fixture_runtime.md#full-inventory) on the
+twelve-module SDK covered the broader 148-project inventory. The initial
+module, interface, lifetime, callback and static property gaps above no
+longer account for any failure. All four SDK combinations report the same
+21 Element rejections before lowering.
+
+In a disposable copy of the compiler, the diagnostic site in
+[`Generic_Capabilities::require_argument`](../../../compiler/04_analyze/prepare/generics.php)
+recorded the failing canonical argument and its storage flags before
+raising the existing error. Twenty projects supplied a record with
+`Value_Storage::AUTHORED_DROP`. In `optional_record_collections` the
+immediate type was `nullable<Point>`. Its payload carried the same flag.
+The nullable wrapper clears it in its own storage facts, so the existing
+live-payload check is essential.
+
+The counts below refer to projects. A project can contain multiple failing
+arguments, as in `hash_staging` with both `Held` and `Row`.
+
+| Failing shape | Original projects |
+| --- | --- |
+| Direct record, hash | hash_authored_cleanup, hash_named_record_values, hash_record_cleanup, hash_record_embedded, hash_record_mixed, hash_record_shared_drop, hash_record_siblings, hash_record_string, hash_record_two_shared, hash_record_values, hash_record_vector, hash_staging |
+| Direct record, other | boxed_record_vectors, record_filter, record_transforms, record_vector_drop_order, record_vectors, sequence_snapshot, sequence_stored_record, traverse_records |
+| Nullable record | optional_record_collections |
+
+Use the unmodified projects and their destruction traces for any future
+relocation change. A copy followed by destruction of the source can change
+observable behavior even if the remaining fields compare equal.
