@@ -18,7 +18,7 @@ Use this file as the release index. Link detailed investigations and measurement
 - [ ] [K-A](../boxed_values/goal_ka.md) — Qualify boxed physical descriptors and generic composition.
 - [ ] [K-B](../boxed_values/goal_kb.md) — Align runtime kinds, conversions and semantic rules.
 - [ ] [K-C](../boxed_values/goal_kc.md) — Consolidate boxed lowering and generated implementations. Pin the reviewed revision.
-- [ ] [T](../type_family_completeness/goal_t.md) — Refresh the [type-family audit](../type_family_completeness/README.md) against that revision. Complete T1–T8 and review installed SDK composition and any physical gaps.
+- [x] [T](../type_family_completeness/goal_t.md) — T1–T8 verified against post-K-C. Review [measurements, native provider limits and outstanding costs](../type_family_completeness/results.md) before refreshing LLVM independence.
 - [ ] [LLVM independence](llvm_application_build.md) — Refresh the inventory and enforcement after T. Remove application-generated C++ and C++ frontend work from supported LLVM builds. Retain prebuilt native runtime support.
 - [ ] Release roadmap — Refresh R01–R09, the checklist, support scope and qualification evidence. Keep provider and backend switches independently reversible.
 
