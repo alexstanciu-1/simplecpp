@@ -1,6 +1,10 @@
-import csv, subprocess, statistics, random
+import sys, csv, subprocess, statistics, random
 rng=random.Random(80155)
 arms=[a+'-'+b for a in ('llvm','cpp') for b in ('opaque','word','visible','both','growth')]+['hand','typed','swiss']
+if '--read' in sys.argv:
+    arms=[f'{backend}-{variant}-{vis}' for backend in ('cpp','llvm')
+          for variant in ('shared','local','read') for vis in ('opaque','visible')]
+    arms += [a+'-'+b for a in ('hand','typed') for b in ('shared','read')]+['swiss']
 samples={}
 seen={}
 ops=['hit','miss','insert','grow','replace','walk','churn']

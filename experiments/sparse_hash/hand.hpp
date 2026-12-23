@@ -67,7 +67,25 @@ template<class K=void,class V=void> struct Algorithm {
         }
         relocate(b,*policy.row,plan);buffer_drop(l,plan);
     }
-    I position(const void* k){return std::max<I>(0,probe(k,hash(k)));}
+    I position(const void* k){
+#ifdef SPARSE_SHARED_POSITION
+        return std::max<I>(0,probe(k,hash(k)));
+#else
+        uint64_t h=hash(k), n=b.limit;
+        if(!n)return 0;
+        uint64_t start=(h>>7)&n;
+        for(uint64_t step=0;step<=n;){
+            auto m=masks(b.ctrl,n,start,h&127);
+            for(unsigned hits=m&65535;hits;hits&=hits-1){
+                auto i=(start+std::countr_zero(hits))&n;
+                if(same(checked(b,*policy.row,i),k))return I(i+1);
+            }
+            if((m>>16)&65535)return 0;
+            step+=16;start=(start+step)&n;
+        }
+        return 0;
+#endif
+    }
     I remove(const void* k){auto p=position(k);if(p)erase(b,*policy.row,p-1);return p!=0;}
     void write(I p,const void* v){
         auto& f=buffer_record_layout::of(policy.row).fields[1];

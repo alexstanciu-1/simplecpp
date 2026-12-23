@@ -1,6 +1,6 @@
 import csv, subprocess, statistics, random
 rng=random.Random(530)
-arms=[a+'-'+b for a in ('llvm','cpp') for b in ('base','dense','trivial','combined')]
+arms=[a+'-'+b for a in ('llvm','cpp') for b in ('base','dense','trivial','combined','bitmap')]
 samples={}
 with open('growth-raw.csv','w') as f:
     w=csv.writer(f)

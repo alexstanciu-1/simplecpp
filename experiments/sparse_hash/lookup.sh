@@ -7,7 +7,7 @@ libs=(-nostdlib++ -Wl,--start-group "$pkg"/libscpp_llvm_support.a "$pkg"/provide
 # Host and its concrete descriptor bindings always stay outside LTO.
 for mode in normal growth; do
     defs=()
-    if [[ $mode == growth ]];then defs+=(-DSPARSE_COMPOSE_TRIVIAL);fi
+    if [[ $mode == normal ]];then defs+=(-DSPARSE_LEGACY_PRODUCT);fi
     clang++ "${flags[@]}" "${defs[@]}" -c "$s/bench.cpp" -o "$out/$mode-host.o"
 done
 for lang in cpp llvm;do
@@ -22,8 +22,9 @@ for mode in opaque word visible both growth;do
     suffix=
     case $mode in
         word|both) defs+=(-DSPARSE_WORD_EQUAL);;
-        growth) defs+=(-DSPARSE_COMPOSE_TRIVIAL -DSPARSE_DENSE_PLAN); host=growth;;
+        growth) defs+=(-DSPARSE_DENSE_PLAN); host=growth;;
     esac
+    if [[ $mode != growth ]];then defs+=(-DSPARSE_LEGACY_PRODUCT);fi
     if [[ $mode == visible || $mode == both ]];then opts+=(-flto);suffix=-bc;fi
     clang++ "${flags[@]}" "${opts[@]}" "${defs[@]}" -c "$s/abi.cpp" -o "$out/$mode-abi.o"
     for lang in cpp llvm;do

@@ -27,6 +27,25 @@ if (getenv('SPARSE_BY_VALUE') === '1') {
     if ($edits !== 1) throw new \RuntimeException('Expected one probe declaration');
     Library_Build::write("$source/table.phs", $body);
 }
+$position = getenv('SPARSE_SHARED_POSITION');
+if ($position === '1' || $position === 'local') {
+    $source = "$output/shared-position";
+    if (!is_dir($source)) mkdir($source, 0777, true);
+    Library_Build::write("$source/module.json", file_get_contents(__DIR__ . '/module.json'));
+    $body = file_get_contents(__DIR__ . '/table.phs');
+    $start = strpos($body, "\n", strpos($body, 'public function position(')) + 1;
+    $end = strpos($body, "    }\n    public function put", $start);
+    check($end !== false, 'Missing position boundary');
+    $control = file_get_contents(__DIR__ . '/shared_position.inc');
+    if ($position === 'local') {
+        $first = strpos($body, "\n", strpos($body, 'public function probe(')) + 1;
+        $last = strpos($body, "    }\n\n    public function reserve", $first);
+        check($last !== false, 'Missing probe boundary');
+        $control = '        $h = __scpp_key_hash($key);' . "\n"
+            . str_replace('return $first;', 'if ($first < 0) {return 0;} return $first;', substr($body, $first, $last-$first));
+    }
+    Library_Build::write("$source/table.phs", substr_replace($body, $control, $start, $end-$start));
+}
 $profile = hash_file('sha256', "$root/build/clang/runtime-publication.json");
 $dir = realpath("$root/build/clang/standard-sdk/work/$profile/library-llvm");
 check($dir !== false, 'build scpp_standard_sdk first');

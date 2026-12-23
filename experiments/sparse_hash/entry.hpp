@@ -30,7 +30,7 @@ template<size_t N> struct Record {
         if (!bytes || bytes>PTRDIFF_MAX) buffer_failure(3);
         using R=buffer_record_layout;
         layout={{bytes,align,R::copy,R::move,R::destroy,R::shift,R::release},fields.data(),nullptr,N};
-#ifdef SPARSE_COMPOSE_TRIVIAL
+#ifndef SPARSE_LEGACY_PRODUCT
         // This plain product has no record-level guards or authored body.
         for(auto* c:children) if(c->move || c->destroy || c->release) return;
         layout.range.move=nullptr;
@@ -58,7 +58,15 @@ static inline void relocate(Header& b,const Layout& l,const buffer_header& plan)
     SPARSE_PHASE(1);
     if (plan.live<b.live) buffer_failure(3);
     auto* words=reinterpret_cast<const int64_t*>(plan.data);
+#ifdef SPARSE_BITMAP_PLAN
+    // One zeroed block for unique-source validation and occupied destinations.
+    size_t sourceWords=(size_t(b.limit)+63)/64;
+    size_t targetWords=(size_t(plan.live)+63)/64;
+    auto seen=std::make_unique<uint64_t[]>(sourceWords+targetWords);
+    auto* targets=seen.get()+sourceWords;
+#else
     auto seen=std::make_unique<byte[]>(b.limit);
+#endif
 #ifdef SPARSE_DENSE_PLAN
     auto dest=std::make_unique_for_overwrite<unsigned[]>(b.live);
 #endif
@@ -67,12 +75,20 @@ static inline void relocate(Header& b,const Layout& l,const buffer_header& plan)
         uint64_t word=words[i];
         if (!word) continue;
         auto src=(word>>7)-1;
+#ifdef SPARSE_BITMAP_PLAN
+        uint64_t bit=uint64_t{1}<<(src%64);
+        if (control(b,src)>=empty || (seen[src/64]&bit)) buffer_failure(1);
+        seen[src/64]|=bit;
+        targets[i/64]|=uint64_t{1}<<(i%64);
+#else
         if (control(b,src)>=empty || seen[src]) buffer_failure(1);
+        seen[src]=1;
+#endif
 #ifdef SPARSE_DENSE_PLAN
         if(count>=b.live) buffer_failure(1);
         dest[count]=i;
 #endif
-        seen[src]=1; ++count;
+        ++count;
     }
     if (count!=b.live) buffer_failure(1);
     SPARSE_PHASE(2);
@@ -80,7 +96,12 @@ static inline void relocate(Header& b,const Layout& l,const buffer_header& plan)
     allocate(next,l,plan.live);
     SPARSE_PHASE(3);
     // From here to publication every operation is nonthrowing.
-#ifdef SPARSE_DENSE_PLAN
+#ifdef SPARSE_BITMAP_PLAN
+    for(size_t block=0;block<targetWords;++block)
+    for(auto bits=targets[block];bits;bits&=bits-1) {
+        auto i=unsigned(64*block+std::countr_zero(bits));
+        uint64_t word=words[i];
+#elif defined(SPARSE_DENSE_PLAN)
     for(unsigned j=0;j<count;++j) {
         auto i=dest[j];
         uint64_t word=words[i];

@@ -72,9 +72,26 @@ export data struct SparseProbe<V,K> where K:HashKey {
     }
 
     public function position(K $key):int {
-        $p = $this->probe($key,__scpp_key_hash($key));
-        if ($p < 0) {return 0;}
-        return $p;
+        $h = __scpp_key_hash($key);
+        $n = __runtime_sparse_capacity($this->slots);
+        if ($n === 0) {return 0;}
+        $start = __runtime_bits($h,7,$n);
+        $tag = __runtime_bits($h,0,127);
+        $step = 0;
+        while ($step <= $n) {
+            $m = __runtime_sparse_masks($this->slots,$start,$tag);
+            $hits = __runtime_bits($m,0,65535);
+            while ($hits !== 0) {
+                $idx = __runtime_bits($start + __runtime_first32($hits),0,$n);
+                if (__runtime_sparse_equal($this->slots,$idx,$key) !== 0) {return $idx + 1;}
+                $hits = __runtime_rest32($hits);
+            }
+            $empty = __runtime_bits($m,16,65535);
+            if ($empty !== 0) {return 0;}
+            $step = $step + 16;
+            $start = __runtime_bits($start+$step,0,$n);
+        }
+        return 0;
     }
     public function put(K $key,V $value):int {
         $h = __scpp_key_hash($key);

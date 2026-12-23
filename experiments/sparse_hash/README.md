@@ -62,3 +62,28 @@ Prefer preserving trivial physical evidence first. The destination list trades p
 At 4,096 integer pairs LLVM hit/miss times in ns were 9.27/8.26 opaque, 9.21/8.11 word, 8.21/7.31 visible and 8.08/7.27 both. Typed handwritten C++ took 5.46/5.09 and unordered Abseil 4.84/4.81. The small differences between visible and both do not establish a reliable benefit from adding the word check. Separate growth changes reduced total LLVM build time per inserted element from 125.49 to 89.85 ns, including insertion and every growth step.
 
 In objdump -d of both generated providers, visibility removes calls to scpp_sparse_capacity and scpp_sparse_equal from probe. The combined variant has a direct word comparison with indirect fallback. LLVM retains pcmpeqb and pmovmskb, the position-to-probe call, and empty/deleted handling for a shared search and insertion result. Next isolate that call and the cost of computing insertion positions on read-only searches. This run does not attribute the remaining gap to either one.
+
+## Read-only position and smaller relocation scratch
+
+The sparse experiment now preserves trivial move and cleanup evidence by default. The separate SDK and production provider are unchanged. The earlier tables above are historical measurements from commit 53bf8d804. Use that revision for the original controls.
+
+[Bitmap growth medians](bitmap.csv) cover 2,790 verified doublings on dev002. The bitmap variant puts source validation and occupied destinations into one zeroed allocation. It enumerates destination bits in order after full validation. Only the original control bytes determine liveness. For 4,095 old slots, 8,191 new slots and 3,584 live entries, the dense list and validation array requested 18,431 bytes in two allocations. The bitmaps use 1,536 bytes in one. Both retain the 65,528-byte destination plan, excluding allocator rounding and spare capacity. Total requested plan and validation bytes fall from 83,959 to 67,064. LLVM integer growth took 37.38 ns per live entry versus 36.31 dense and 41.39 with a repeated scan. String keys took 84.59 versus 84.60 dense. The bitmap remains a selectable storage experiment.
+
+[Read-only medians](read.csv) cover 36,890 checked samples. Both runs used CPU 14, one warmup, 31 shuffled repetitions and the previous shared-host caveats. Use a fresh directory and the SDK and Abseil builds described above.
+
+```sh
+s=experiments/sparse_hash
+export OUT=build/read1
+bash "$s/build.sh"
+SPARSE_SHARED_POSITION=1 OUT="$OUT/shared" bash "$s/build.sh"
+SPARSE_SHARED_POSITION=local OUT="$OUT/local" bash "$s/build.sh"
+bash "$s/growth.sh"
+bash "$s/read.sh"
+```
+
+On dev002 run growth.py as above and lookup.py with --read, each separately with the matching executables. Save growth.csv as bitmap.csv and lookup.csv as read.csv. The publisher varies authored source before preparation. Each variant builds its host with its own exported interface. All lookup arms except Abseil use the same bitmap relocation. Ordinary opaque objects and provider-only LTO (visible) both keep the concrete caller outside LTO. No emitted IR edits or Simple C++ monomorphization.
+
+- Shared calls the insertion-capable probe from position. Local puts the same algorithm directly inside position and clamps negative results. Read uses the dedicated source loop in table.phs. It checks matching live keys before terminating at an empty slot and continues past tombstones. Insertion still uses probe.
+- The direct variants both omit the plan argument and forwarded word descriptor. This comparison includes binding and optimizer changes alongside call overhead. In the linked LLVM visible binaries, shared position calls probe. Local and read have no such call. Local emits three pmovmskb instructions and read emits two. Their position bodies occupy 557 and 461 bytes respectively, versus 187 for the wrapper with a separately retained probe.
+- At 4,096 integer pairs LLVM visible hit/miss medians were 8.23/7.15 ns shared, 6.93/5.84 local and 6.97/5.31 read. The direct body explains most of the hit improvement. Removing insertion work helps misses further. Typed handwritten C++ read took 5.37/4.52 and erased handwritten C++ read took 16.54/13.53. The erased control calls hash and equality indirectly. These controls do not isolate pure lowering cost. Unordered Abseil took 4.84/5.43. Small differences should be treated as ties.
+- Both emitted read variants passed collision, deletion, wraparound and 40,000 randomized operations per backend with the bitmap path under ASan, plus UBSan on C++ sources. Prebuilt support archives are uninstrumented. Native tests cover invalid plans across bitmap words and managed shell retirement.
