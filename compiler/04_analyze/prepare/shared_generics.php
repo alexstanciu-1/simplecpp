@@ -25,7 +25,7 @@ final class shared_generic_plan
 {
 	/** CONSTANTS */
 	/** One fixed slot covers the current normalized word, string and qualified collection transports. */
-	public const int SLOT_BYTES = 24;
+	public const int SLOT_BYTES = Generic_Capabilities::SLOT_BYTES;
 	public const int FRAME_BYTES = Generic_Capabilities::FRAME_BYTES;
 
 	/** PROPERTIES */

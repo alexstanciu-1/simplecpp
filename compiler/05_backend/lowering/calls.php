@@ -167,7 +167,7 @@ trait Scalar_Calls
 				$signature->forward_providers($plan, $providers);
 				return $signature;
 			}
-			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? self::collection_slot($result) ?? 'i64';
+			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? self::collection_slot($result) ?? Element_Provider::managed_slot($result) ?? 'i64';
 			if ($result instanceof native_field_value) $output = self::native_value_name($result);
 			if ($result instanceof nullable_record_type_definition) $output = $this->optional_record_layout($result, $site)->name;
 			if (carrier_storage::of($result) === carrier_storage::nullable_text) $output = 'nullable_string';
@@ -558,6 +558,7 @@ trait Scalar_Calls
 		?ast_function_declaration $callee): string|scalar_place
 	{
 		if (($signature->managed_output || $signature->element_member !== null) && !$signature->shared->fixed_result && $destination === null) return $this->record_source($site);
+		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($destination === null && $signature->shared && isset(type_registry::NATIVE_STORAGE[$signature->output]))
 			return $this->native_snapshot($site->type_def(), $site, value_conversion::identity);

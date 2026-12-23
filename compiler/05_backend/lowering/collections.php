@@ -1363,7 +1363,7 @@ trait Lowered_Collections
 		$id = spl_object_id($binding);
 		if ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
 		elseif (($owner = Lowered_Declarations::sequence_handle($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
-		elseif ($type instanceof native_snapshot_value || $type instanceof buffer_type_definition) {
+		elseif ($type instanceof native_snapshot_value || $type instanceof buffer_type_definition || Element_Provider::managed_slot($type)) {
 			$this->locals[$id] = $this->physical_input($type, $call, value_conversion::identity);
 		} elseif ($type instanceof nullable_record_type_definition) $this->optional_records[$id] = $this->optional_record_operand($call);
 		elseif (($layout = $this->declarations->carrier($type)?->direct) !== null) {

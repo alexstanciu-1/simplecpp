@@ -24,6 +24,8 @@ echo (int)$f, (int)$g;
 $x mixed = ["id" => 3];
 $y dynamic = ["id" => 4];
 $text string = "owned\0payload beyond inline storage";
+duplicate($x);
+duplicate($y);
 $p = forward<mixed,dynamic,string>($x, $y, $text);
 $q = forward<dynamic,string,mixed>($y, $text, $x);
 $s = forward<string,mixed,dynamic>($text, $x, $y);

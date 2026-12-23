@@ -232,7 +232,8 @@ final class Scalar_Llvm
 				if ($projection->native) {
 					$assign = "g.replace.$copy";
 					$move = "g.commit.$copy";
-					if (lowered_element_layout::native_profile($copy) && (!isset(type_registry::NATIVE_STORAGE[$copy]) || $copy === 'exception')) {
+					$boxed = isset(type_registry::BOXED_STORAGE[$copy]);
+					if (!$boxed && lowered_element_layout::native_profile($copy) && (!isset(type_registry::NATIVE_STORAGE[$copy]) || $copy === 'exception')) {
 						if ($copy !== 'hash_vector_string_string' && str_starts_with($copy, 'hash_')) {
 							$this->bind_native_optional_hash($copy);
 							$acquire = "scpp_{$copy}_copy";
@@ -247,10 +248,16 @@ final class Scalar_Llvm
 							. "@g_$kind = private constant %g.desc { i64 $size, i64 $alignment, ptr @g.copy.$copy, ptr @g.drop.$copy, ptr null }\n";
 						continue;
 					}
-					if (isset(type_registry::NATIVE_STORAGE[$copy])) {
-						$acquire = $this->field_binding($copy, 'acquire');
-						$replace = $this->field_binding($copy, 'stage');
-						$this->field_replace($copy);
+					if ($boxed || isset(type_registry::NATIVE_STORAGE[$copy])) {
+						if ($boxed) {
+							$acquire = "scpp_{$copy}_box_copy";
+							$replace = "scpp_{$copy}_box_assign";
+							foreach ([$acquire, $replace] as $symbol) $this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
+						} else {
+							$acquire = $this->field_binding($copy, 'acquire');
+							$replace = $this->field_binding($copy, 'stage');
+							$this->field_replace($copy);
+						}
 						$this->scalar_helpers[$copy] = "declare void @scpp_{$copy}_drop(ptr) nounwind\n";
 						$this->definitions .= "define internal void @g.copy.$copy(ptr %d, ptr %dst, ptr %src) {\n"
 							. "  call void @$acquire(ptr %dst, ptr %src)\n  ret void\n}\n"

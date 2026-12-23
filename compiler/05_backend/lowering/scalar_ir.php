@@ -503,6 +503,7 @@ final class scalar_signature
 	/** Aggregate slots retain their physical type through the result reload. */
 	private function element_storage(type_definition $type, bool $result): string
 	{
+		if ($slot = Element_Provider::managed_slot($type)) return $slot;
 		if ($type instanceof native_field_value) return Scalar_Function_Lowering::native_value_name($type);
 		if ($type instanceof nullable_record_type_definition) {
 			if ($result) $this->managed_output = true;

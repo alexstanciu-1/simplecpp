@@ -7,12 +7,13 @@ The collection SDK exercises both range and value providers, including typed
 list/map instances that have no legacy specialization.
 """
 from pathlib import Path
+import re
 import sys
 import tempfile
 
 from census import census
 from fields import clients
-from run import execute, TARGETS, TESTS
+from run import archive_symbols, run, FLAGS, CHECK, execute, TARGETS, TESTS
 
 
 GROUPS = {
@@ -48,19 +49,78 @@ function pass_dynamic(dynamic $v): dynamic { return roundtrip<dynamic>($v); }
 '''
 
 
+DIRECT = """
+$x mixed = ["key" => 1];
+$b buffer<mixed>;
+$b->grow_to(1);
+$b->construct_next($x);
+$b->grow_to(8);
+$b->replace_initialized(0, $b->read_initialized(0));
+$a = $b->read_initialized(0);
+$b->clear();
+$a["key"] = 7;
+echo (int)$x["key"], (int)$a["key"];
+return 0;
+"""
+
+
+EDIT = """function id<T>(T $x): T { return $x; }
+data struct Entry {public mixed $data; public string $label;}
+$v mixed = ["key" => 1];
+$entry Entry = {data:$v, label:"mark"};
+$values vector<Entry> = [$entry];
+$copy = id($values[0]);
+$part = $copy->data;
+$part["key"] = 7;
+echo (int)$v["key"], (int)$part["key"];
+return 0;
+"""
+
+
+def check_edit(client):
+    client.check('edit', EDIT, '17')
+    changed = EDIT.replace('mixed', 'dynamic')
+    client.check('edit', changed, '77')
+    client.check('fresh', changed, '77')
+    invalid = changed.replace('return 0;', 'denied($v); return 0;')
+    client.build('edit', 'function denied<T>(T $x):void where T: HashKey {}\n' + invalid,
+                 error='must satisfy HashKey')
+    client.check('edit', EDIT, '17')
+    client.check('recovered', EDIT, '17')
+
+
+def implementations(out, case):
+    text = '\n'.join(f.read_text() for f in (out / 'gen').rglob('*') if f.suffix in ('.ll', '.cpp'))
+    names = re.findall(r'^(?:define void @|extern "C" .*?void )(scpp_g_\w+)\([^;\n]*\{', text, re.M)
+    expected = dict(boxed_elements=7, boxed_elements_buffer=2, boxed_elements_records=1)
+    assert len(set(names)) == len(names) == expected.get(case, 0), (case, names)
+    assert 'fn_Q_0__internal_7_generic_internal_' not in text, case
+
+
 def main():
     root = Path(sys.argv[1]).resolve()
     work = Path(tempfile.mkdtemp(prefix='boxed-elements-', dir=root))
     print('Trial', work, flush=True)
+    if '--sanitize' in sys.argv:
+        libraries = [Path('build/clang/libscpp_' + lib + '.a') for lib in ('llvm_support', 'json', 'runtime')]
+        run('clang++', *FLAGS, *CHECK, '-Iruntime/generated/public', TESTS / 'boxed_ranges.cpp',
+            *libraries, '-o', work / 'ranges')
+        run(work / 'ranges')
     cases = {name: (TESTS / (name + '.phs')).read_text() for name in GROUPS}
     for target in TARGETS:
         case = 'boxed_elements'
-        label, rows = census(work, {case: cases[case]}, 'production', target, None)
+        programs = {case: cases[case], 'mixed': DIRECT, 'dynamic': DIRECT.replace('mixed', 'dynamic')}
+        label, rows = census(work, programs, 'production', target, None)
+        assert rows['mixed'] == ['run', 0, '3137', ''], rows
+        assert rows['dynamic'] == ['run', 0, '3737', ''], rows
         assert rows[case] == ['run', 0, GROUPS[case].encode().hex(), ''], (label, rows)
         print(label, 'boxed generic values passed', flush=True)
     for client, sanitized in clients(root, work):
+        archive_symbols(client.pkg)
+        check_edit(client)
         for case, source in cases.items():
             out, _, paths = client.check(case, source, GROUPS[case])
+            implementations(out, case)
             if sanitized:
                 client.sanitize(out, paths, sanitized, GROUPS[case])
             _, report, _ = client.check(case, source, GROUPS[case])

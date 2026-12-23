@@ -91,7 +91,7 @@ final class compact_buffer
 				$t = $field->type_def();
 				$slot = $t instanceof enum_type_definition ? Lowered_Declarations::integer_layout_kind($t->storage())
 					: (Lowered_Declarations::addressable_word($t) ?? Lowered_Declarations::owned_text_storage($t)
-						?? Lowered_Declarations::scalar_storage($t) ?? Lowered_Declarations::sequence_handle($t)?->value
+						?? Element_Provider::managed_slot($t) ?? Lowered_Declarations::scalar_storage($t) ?? Lowered_Declarations::sequence_handle($t)?->value
 						?? carrier_storage::direct_name($t) ?? '');
 				[$width, $a] = self::physical_size($t, $slot);
 			}
@@ -255,6 +255,7 @@ trait Lowered_Sequences
 	{
 		$element = $type->element_type;
 		if ($type instanceof buffer_type_definition) {
+			if ($slot = Element_Provider::managed_slot($element)) return $slot;
 			if (Generic_Policy::compact_buffers()) {
 				if ($element instanceof native_snapshot_value) return self::native_value_name($element);
 				if ($element instanceof buffer_type_definition) return 'compact_' . compact_buffer::owner($element);
@@ -343,6 +344,7 @@ trait Lowered_Sequences
 	/** Snapshot an address argument in its physical layout at its written position. */
 	private function physical_input(type_definition $type, ast_expression $value, int $conversion): scalar_place
 	{
+		if ($box = self::box_kind($type)) return $this->boxed_input($box, $value, $conversion);
 		if ($type instanceof native_snapshot_value) return $this->native_snapshot($type, $value, $conversion);
 		if ($type === type_string::instance()) return $this->string_operand($value, $conversion);
 		if ($type instanceof nullable_record_type_definition) return $this->optional_record_argument($type, $value, $conversion);
@@ -664,6 +666,10 @@ trait Lowered_Sequences
 		}
 		$slot = $this->function->temporary_place($output->type);
 		$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+		if (self::box_kind($type->element_type)) {
+			$this->function->define(scalar_opcode::box_assign, [$output, $slot]);
+			return;
+		}
 		if ($type->element_type === type_string::instance()) {
 			$this->store_string($output, $slot, false);
 			return;

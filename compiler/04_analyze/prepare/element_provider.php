@@ -8,6 +8,15 @@ namespace scpp\compiler;
  */
 final class Element_Provider
 {
+	/** A complete external managed slot. Payload kind never participates in layout selection. */
+	public static function managed_slot(type_definition $type): ?string
+	{
+		if (!$type instanceof boxed_type_definition) return null;
+		$layout = type_registry::BOXED_STORAGE[$type->name] ?? null;
+		return $layout && $layout['size'] <= Generic_Capabilities::SLOT_BYTES && $layout['alignment'] <= 8
+			&& Generic_Capabilities::supports_element($type) ? $type->name : null;
+	}
+
 	public static function value(type_definition $type, bool $addressable): bool
 	{
 		return self::fixed_slot($type) || ($addressable && self::extended($type));
@@ -37,7 +46,7 @@ final class Element_Provider
 		if ($type instanceof native_module_value) {
 			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
 			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
-				&& $profile['size'] <= shared_generic_plan::SLOT_BYTES && $profile['alignment'] <= 8;
+				&& $profile['size'] <= Generic_Capabilities::SLOT_BYTES && $profile['alignment'] <= 8;
 		}
 		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
 		if ($type instanceof nullable_type_definition) {

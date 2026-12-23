@@ -1,5 +1,6 @@
 #include <scpp/boxed.hpp>
 #include <new>
+#include <scpp/detail/vector_application_storage.hpp>
 #include <scpp/carriers.hpp>
 #include <cstdint>
 #include <stdexcept>
@@ -9,6 +10,7 @@
 
 // These stack slots are part of the private x86-64 LLVM entry ABI.
 #define SCPP_BOX_BINDINGS(T) \
+    extern "C" const scpp::detail::element_layout g_buffer_##T = scpp::detail::vector_element_layout<scpp::T>; \
     static_assert(sizeof(scpp::T) == 24 && alignof(scpp::T) == 8); \
     static_assert(noexcept(std::declval<scpp::T&>() = std::declval<scpp::T&&>())); \
     extern "C" void scpp_##T##_box_append(scpp::T* dst, int64_t value) { dst->append(scpp::T::from_integer(value)); } \

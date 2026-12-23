@@ -352,6 +352,7 @@ trait Llvm_Sequences
 	/** Select the same element lifetime for a local vector and an embedded vector. */
 	private static function sequence_runtime_kind(string $type): string
 	{
+		if (isset(type_registry::BOXED_STORAGE[$type])) return $type;
 		return match ($type) {
 			'string', 'nullable_string' => $type,
 			'vector_string', 'hash_string_string', 'hash_string_int64', 'hash_string', 'hash_vector', 'hash_callable', 'hash_nested_string', 'hash_nested_integer' => $type, 'shared' => 'owner', 'weak' => 'weak', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
@@ -690,6 +691,23 @@ IR;
 				return $flow->call("void @$symbol($args)", '', $actions);
 			}
 		} elseif ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $type");
+		// Retained owners use the same range descriptor and checked slot helpers as snapshots.
+		if (isset(type_registry::BOXED_STORAGE[$type])) {
+			if ($s->action === sequence_action::append) {
+				$this->scalar_helpers['seq_append_snapshot'] = "declare void @scpp_seq_append_snapshot(ptr, ptr)\n";
+				return $flow->call("void @scpp_seq_append_snapshot(ptr $slot, ptr $item)", '', $actions);
+			}
+			if ($s->action === sequence_action::select || $s->action === sequence_action::set) {
+				$width = type_registry::BOXED_STORAGE[$type]['size'];
+				$this->scalar_helpers['ptr @scpp_seq_at'] = "declare ptr @scpp_seq_at(ptr, i64, i64)\n";
+				$at = "ptr @scpp_seq_at(ptr $slot, i64 $index, i64 $width)";
+				if ($s->action === sequence_action::select) return $flow->call($at, $s->item->name, $actions);
+				$target = $flow->name('live.slot');
+				$assign = "scpp_{$type}_box_assign";
+				$this->scalar_helpers[$assign] = "declare void @$assign(ptr, ptr)\n";
+				return $flow->call($at, $target, $actions) . $flow->call("void @$assign(ptr %$target, ptr $item)", '', $actions);
+			}
+		}
 		$vector = vector_storage_kind::tryFrom($type);
 		$native = $vector?->slot_header() ?? lowered_layout::NATIVE_POINTER_FIELDS[$type] ?? null;
 		if ($native !== null) $this->runtime_calls['sequence_' . $type] ??= new Llvm_Native_Sequence_Element($type, $native);
@@ -701,7 +719,10 @@ IR;
 		switch ($s->action) {
 			case sequence_action::initialize:
 				$layout = "@elements_$type";
-				if ($kind !== 'record') {
+				if (isset(type_registry::BOXED_STORAGE[$type])) {
+					$this->buffer_provider($type);
+					$layout = "@g_buffer_$type";
+				} elseif ($kind !== 'record') {
 					$layout = '%' . $flow->name('layout');
 					$this->scalar_helpers["layout_$kind"] = "declare ptr @scpp_seq_{$kind}_layout() nounwind\n";
 					$prefix = "  $layout = call ptr @scpp_seq_{$kind}_layout()\n";

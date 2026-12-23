@@ -990,6 +990,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@mt_result_binding@' => $mtResultBinding,
         '@position_keys@' => var_export(array_fill_keys(positionIndexKeys($runtime), true), true),
         '@string_provider@' => var_export($providers['value_abi']['string'], true),
+        '@boxed_storage@' => var_export(array_map(static fn(array $family): array =>
+            ['size'=>$family['size'], 'alignment'=>$family['alignment']],
+            array_column($runtime['boxed']['families'] ?? [], null, 'name')), true),
         '@native_storage@' => var_export($runtime['native_storage'] ?? [], true),
         '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $runtime['text_builders'] ?? []), true),
         '@module_value_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $moduleTypes), true),

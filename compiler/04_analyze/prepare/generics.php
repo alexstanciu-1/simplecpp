@@ -427,6 +427,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		// Exact storage and identity preserve all bits even outside the arithmetic domain.
 		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return 'word';
+		if ($slot = Element_Provider::managed_slot($type)) return 'element_' . $slot;
 		return $type === type_string::instance() ? 'string' : generic_collection_layout::of($type)?->value;
 	}
 
@@ -724,6 +725,7 @@ final class Generic_Capabilities
 {
 	public const array FLAGS = type_registry::GENERIC_FLAGS;
 	public const int FRAME_BYTES = 2048;
+	public const int SLOT_BYTES = 24;
 	public const int COPY = self::FLAGS['Copyable'];
 	public const int EQUALITY = self::FLAGS['Equatable'];
 	public const int DEFAULT_INIT = self::FLAGS['DefaultConstructible'];

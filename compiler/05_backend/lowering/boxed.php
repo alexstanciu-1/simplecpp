@@ -174,7 +174,8 @@ trait Lowered_Boxes
 			return;
 		}
 		if (($source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
-			|| $source instanceof ast_call_expression && $source->has_direct_signature() || $source instanceof ast_binary_expression
+			|| $source instanceof ast_call_expression && ($source->has_direct_signature() || self::buffer_read($source))
+			|| $source instanceof ast_index_expression && $source->collection_call || $source instanceof ast_binary_expression
 			|| $source instanceof ast_keyed_collection_expression && $source->entries) && $source->type_def() === $local->type_def()) {
 			$this->locals[spl_object_id($local)] = $this->box_operand($source);
 			return;
@@ -682,7 +683,8 @@ trait Lowered_Boxes
 			&& !$operand->operator->lazy() && $operand->left_conversion === value_conversion::identity && $operand->right_conversion === value_conversion::identity) {
 			return $this->boxed_binary($operand, $kind);
 		}
-		if ($operand instanceof ast_call_expression && $operand->has_direct_signature() && $operand->implementation() instanceof ast_function_declaration) {
+		if (self::buffer_read($operand) || ($operand instanceof ast_call_expression && $operand->has_direct_signature()
+			&& ($operand->implementation() instanceof ast_function_declaration || $operand->implementation() instanceof generic_call_binding))) {
 			$slot = $this->function->place($kind->value);
 			$this->function->define(scalar_opcode::box_null, [$slot]);
 			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
