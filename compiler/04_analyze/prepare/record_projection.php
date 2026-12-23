@@ -135,6 +135,16 @@ final class record_projection
 		return true;
 	}
 
+	/** The concrete caller supplies the same physical constructor for empty and transferred storage.
+	 * @param array<int|string,type_definition> $binders */
+	public function construct_owner(type_definition $type, array $binders): bool
+	{
+		if (($binders['result'] ?? null) !== $type || self::position($type, $binders) !== 'result'
+			|| !$this->owner($type, $binders)) return false;
+		$this->providers['init'] = ['result', generic_projection::initialize];
+		return true;
+	}
+
 	/** Demand stride independently from copying, only when an operation addresses a slot. @param list<type_definition> $binders */
 	public function require_slot(type_definition $element, array $binders): bool
 	{
@@ -163,7 +173,9 @@ final class record_projection
 		if ($fn->has_receiver() && !$this->fields($fn->parent->definition, 'this', 'this', $binders)) return false;
 		$result = $fn->return_type_def();
 		if ($result instanceof record_type_definition) {
-			if (!$this->fields($result, 'out', 'out', $binders)) return false;
+			if (isset($this->providers['init'])) {
+				if ($result !== $binders['result']) return false;
+			} elseif (!$this->fields($result, 'out', 'out', $binders)) return false;
 		} elseif (!in_array($result, [type_void::instance(), type_bool::instance(), type_registry::integer()], true) && !$this->require_type($result, $binders)) return false;
 		// Share a policy only for identical symbolic types, independent of concrete substitutions.
 		$policies = [];
@@ -234,8 +246,8 @@ final class record_projection
 			}
 			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
 			if ($child->collection === 'hash' && !$child->record) $slot = $edge->inputs[$slot] ?? null;
+			elseif (isset($edge->unbound[$slot])) return false;
 			elseif (is_int($slot) || isset($edge->arguments[$slot])) $slot = $edge->arguments[$slot] ?? null;
-			if (is_string($slot) && !preg_match('/^(word|bool|text|(?:arg|member)[0-9]+(?:_[0-9]+)+)$/D', $slot)) return false;
 			if ($slot === null) return false;
 			if ($kind === generic_projection::delivery && is_int($slot)) $this->providers["read$slot"] = [$slot, $kind];
 			if ($kind === generic_projection::transfer) {
@@ -268,7 +280,9 @@ final class record_projection
 		}
 		foreach ($this->providers as [$slot, $kind]) {
 			$type = self::provider_type($header, $slot, $kind);
-			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
+			if ($kind === generic_projection::initialize) {
+				if (!Physical_Storage::owner_offsets($type) || !Element_Provider::composed_record($type)) return false;
+			} elseif ($kind === generic_projection::table || $kind === generic_projection::entry) {
 				if (!generic_call_binding::table_policy($type)) return false;
 			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::equality) {
 				if (!generic_call_binding::equality_provider($type)) return false;
@@ -343,6 +357,7 @@ final class record_projection
 			$record = $fn instanceof generic_call_binding ? $fn->receiver->declaration : $fn->parent;
 			foreach (array_values($record->fields) as $i => $field) self::children($field->type_def(), "member$i", $types);
 		}
+		if (Collection_Roles::mask($fn->return_type_def())) $types['result'] = $fn->return_type_def();
 		return $types;
 	}
 

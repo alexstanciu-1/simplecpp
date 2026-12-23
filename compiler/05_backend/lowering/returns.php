@@ -34,7 +34,10 @@ trait Lowered_Returns
 	private function return_value(ast_return_statement $statement): void
 	{
 		if ($this->function->signature->output === 'element') {
-			if ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
+			if (isset($this->function->signature->shared?->record->providers['init'])) {
+				$source = $this->locals[spl_object_id($statement->value->local_binding())];
+				$this->function->instructions[] = new lowered_owner_construct(new scalar_place('out', 'element'), $source);
+			} elseif ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
 				$this->deliver_fields($statement->value, $this->field_places['out']);
 			} elseif ($statement->value && $this->function->signature->shared?->optional) {
 				$present = !$statement->value->type_def() instanceof type_null;

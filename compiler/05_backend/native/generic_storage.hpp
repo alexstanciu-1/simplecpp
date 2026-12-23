@@ -36,6 +36,15 @@ template<class T> inline void construct(void* out, void* source) noexcept {
     if (source) ::new (out) T(static_cast<T&&>(*static_cast<T*>(source)));
     else ::new (out) T();
 }
+// The compact record's range move leaves an initialized empty source for ordinary cleanup.
+template<class T> inline void construct_owner(void* dst, void* src) noexcept {
+    if (!src) {
+        ::new (dst) T{};
+        return;
+    }
+    const auto& layout = T::scpp_range.range;
+    layout.move(&layout, static_cast<unsigned char*>(dst), static_cast<unsigned char*>(src), 1);
+}
 using hash_fn = std::int64_t (*)(const void*);
 using equal_fn = std::int64_t (*)(const void*, const void*);
 using table_fn = void* (*)(std::int64_t, const void*, std::int64_t, const void*, const void*, void*);

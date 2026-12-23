@@ -390,7 +390,7 @@ trait Scalar_Llvm_Function
 					. $flow->call("void %$id.invoke(ptr %$id.target, ptr %{$step->input->name}, ptr %{$step->output->name})", '', $actions);
 				continue;
 			}
-			if ($step instanceof lowered_vector_construct) {
+			if ($step instanceof lowered_owner_construct) {
 				$source = $step->source ? '%' . $step->source->name : 'null';
 				$text .= "  call void %init(ptr %{$step->to->name}, ptr $source) nounwind\n";
 				continue;
@@ -1398,6 +1398,13 @@ trait Scalar_Llvm_Function
 			if ($step->callee?->shared !== null) {
 				$args = $step->callee->forwarded ? array_map(static fn(string $id): string => "ptr %$id", $step->callee->descriptors)
 					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
+				if (!$step->callee->forwarded && isset($step->callee->shared->record->providers['init'])) {
+					$type = $step->callee->output;
+					$this->scalar_helpers["init_$type"] = "define internal void @g_init_$type(ptr %dst, ptr %src) nounwind {\n"
+						. "  %empty = icmp eq ptr %src, null\n  br i1 %empty, label %init, label %move\n"
+						. "init:\n  store %$type zeroinitializer, ptr %dst\n  ret void\nmove:\n"
+						. "  call void @scpp_record_move(ptr @g_buffer_$type, ptr %dst, ptr %src, i64 1)\n  ret void\n}\n";
+				}
 				if ($step->callee->shared->vector_output) {
 					$layout = generic_collection_layout::from($step->callee->output);
 					$init = $layout->symbol() . '_init';

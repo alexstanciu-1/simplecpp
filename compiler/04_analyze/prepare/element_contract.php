@@ -8,7 +8,9 @@ require_once __DIR__ . '/record_projection.php';
 /** Store ordered substitutions independently of the declarations owned by this generation. */
 final class generic_call_edge
 {
-	/** @var list<int|string> Binder positions or canonical closed and composed arguments. */
+	/** @var array<int|string,true> Closed types without a physical position in the caller. */
+	public private(set) array $unbound = [];
+	/** @var array<int|string,int|string> Binder positions or canonical closed and composed arguments. */
 	public private(set) array $arguments;
 	public private(set) string $target;
 
@@ -21,7 +23,9 @@ final class generic_call_edge
 			: ($call->generic_method_origin ?? $call->generic_origin)->name();
 		$arguments = [];
 		foreach (record_projection::body_binders($call) as $key => $type) {
-			$arguments[$key] = record_projection::position($type, $binders) ?? $type->name;
+			$slot = record_projection::position($type, $binders);
+			if ($slot === null) $this->unbound[$key] = true;
+			$arguments[$key] = $slot ?? $type->name;
 		}
 		$this->arguments = $arguments;
 	}
@@ -355,7 +359,7 @@ final class Element_Contract
 		// Prepared loop transfers and fixed scalar locals use the ordinary control-flow and storage paths.
 		if ($s instanceof ast_loop_transfer) return true;
 		// Nested statements were checked individually by ordinary preparation.
-		if ($this->record && $s instanceof ast_try_statement && !$s->handlers) return true;
+		if ($this->record && $s instanceof ast_try_statement && !$s->handlers) return !isset($this->binders['result']);
 		if ($this->record && ($s::class === ast_local_declaration::class || $s::class === ast_assignment_statement::class)) {
 			$local = $s instanceof ast_local_declaration ? $s : $s->local_def();
 			if ($local instanceof ast_local_declaration && in_array($local->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
@@ -373,6 +377,13 @@ final class Element_Contract
 			if (!$this->expression($s->condition)) return false;
 		} elseif ($s::class === ast_local_declaration::class) {
 			if ($this->record && $s->type_def() instanceof record_type_definition) {
+				if (Collection_Roles::mask($s->type_def())) {
+					$init = $s->initializer;
+					if (!(($init instanceof ast_collection_expression && !$init->elements)
+						|| ($init instanceof ast_keyed_collection_expression && !$init->entries))) return false;
+					$this->slots += count($s->type_def()->declaration->fields);
+					return $this->record->construct_owner($s->type_def(), $this->binders);
+				}
 				if (!$s->type_def()->declaration->is_data || $s->type_def()->declaration->method('__destruct')) return false;
 				foreach ($s->type_def()->declaration->fields as $field) {
 					if (!$this->record->require_type($field->type_def(), $this->binders)) return false;
@@ -389,6 +400,7 @@ final class Element_Contract
 		} elseif ($s::class === ast_assignment_statement::class) {
 			$type = $s->local_def()->type_def();
 			if ($this->record && !$s->operator) {
+				if (Collection_Roles::mask($type)) return false;
 				if ($s->conversion() !== value_conversion::identity || ($s->local_def() instanceof ast_parameter_declaration && !$type instanceof generic_parameter_type)) return false;
 				if (!$type instanceof record_type_definition && !$type instanceof generic_parameter_type) return false;
 				$this->slots += $type instanceof record_type_definition ? count($type->declaration->fields) : 1;
@@ -404,6 +416,10 @@ final class Element_Contract
 		} elseif ($s instanceof ast_return_statement) {
 			if (!$s->value) return true;
 			if ($s->value->type_def() instanceof type_null) return $this->collection !== null;
+			if ($this->record && Collection_Roles::mask($s->value->type_def())) {
+				return $s->value instanceof ast_name_expression && $s->value->local_binding() instanceof ast_local_declaration
+					&& isset($this->record->providers['init']);
+			}
 			if (!$this->delivery($s->value)) return false;
 		} else return false;
 		return true;
@@ -510,7 +526,8 @@ final class Element_Contract
 				$target = $call->implementation();
 				if (!$target instanceof generic_call_binding && !($target instanceof ast_function_declaration && ($target->generic_method_origin || $target->generic_origin))) return false;
 				if ($call->receiver && !$this->expression($call->receiver)) return false;
-				if ($call->receiver instanceof ast_index_expression && $call->receiver->collection_call) {
+				if (($call->receiver instanceof ast_index_expression && $call->receiver->collection_call)
+					|| ($call->receiver instanceof ast_call_expression && Collection_Roles::mask($call->receiver->type_def()))) {
 					$type = $call->receiver->type_def();
 					if (!$this->record->owner($type, $this->binders)) return false;
 					$this->slots += count($type->declaration->fields);
@@ -649,7 +666,7 @@ final class Element_Contract
 				|| !$this->record->finish($fn, $this->binders, $this->entries)) return null;
 			$index = array_search($fn->return_type_def(), $this->binders, true);
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
-				$index === false ? null : $index, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
+				is_int($index) ? $index : null, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
 				collection: match (true) {
 					$this->collection instanceof hash_type_definition => 'hash',
 					$this->collection instanceof dense_storage_type => 'vector',

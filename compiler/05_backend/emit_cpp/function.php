@@ -182,7 +182,7 @@ trait Scalar_Cpp_Function
 					. " cb.invoke(cb.target, {$step->input->name}, {$step->output->name}); }\n";
 				continue;
 			}
-			if ($step instanceof lowered_vector_construct) {
+			if ($step instanceof lowered_owner_construct) {
 				$source = $step->source?->name ?? 'nullptr';
 				$text .= "    init({$step->to->name}, $source);\n";
 				continue;

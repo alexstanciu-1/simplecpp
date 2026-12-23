@@ -26,6 +26,7 @@ data struct Entry<T> {
     public vector<vector<T>> $rows;
     public function read():T { return $this->rows[0][0]; }
 }
+data struct Note { public string $text; }
 function check():void {
     $text="a long managed string surviving the intermediate owner";
     $key="a managed key long enough for external storage";
@@ -41,6 +42,14 @@ function check():void {
     if (row<string>($rows,0)!==$text || deep<string>($tree)!==$text || $rec->read()!==$text) { throw new Exception("rows"); }
     if (by_key<string,string>($maps,$key)!==$text || by_index<string,string>($indexed,$key)!==$text
         || both<string,string>($nested,$key)!==$text) { throw new Exception("maps"); }
+    if (cli_argc()>1) { echo row<string>($rows,1); }
+    $note Note = {text:$text};
+    $notes=build<Note>($note,false);
+    $many vector<vector<Note>> = [$notes];
+    $notes->clear();
+    $saved=row<Note>($many,0);
+    $many->clear();
+    if ($saved->text!==$text) { throw new Exception("record"); }
     $ints vector<int> = [2,3];
     $copy=project<int,bool,string>($ints,true,$text);
     $flags=project<string,int,bool>($copy,1,true);

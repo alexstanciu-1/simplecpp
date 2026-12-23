@@ -411,14 +411,23 @@ final class Scalar_Function_Lowering
 			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->vector_output
 				&& $statement->type_def() instanceof vector_type_definition) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->function->place('element');
-				$this->function->instructions[] = new lowered_vector_construct($slot);
+				$this->function->instructions[] = new lowered_owner_construct($slot);
 				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('dv'), $slot);
 				++$this->next_guard;
 				continue;
 			}
 			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->record
 				&& $statement->type_def() instanceof record_type_definition) {
-				$this->field_places[spl_object_id($statement)] = $this->acquire_fields($statement->initializer);
+				$id = spl_object_id($statement);
+				if (Collection_Roles::mask($statement->type_def())) {
+					$slot = $this->locals[$id] = $this->function->place('element');
+					$d = $this->descriptor_for($statement->type_def());
+					$this->function->forwarded_storage[$slot->name] = $d;
+					$this->function->instructions[] = new lowered_owner_construct($slot);
+					$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
+					++$this->next_guard;
+					$this->field_places[$id] = $this->owner_fields($statement->type_def(), $slot);
+				} else $this->field_places[$id] = $this->acquire_fields($statement->initializer);
 				continue;
 			}
 			if ($statement::class === ast_local_declaration::class && ($statement->type_def() instanceof generic_parameter_type || ($this->function->signature->shared?->whole && generic_call_binding::collection($statement->type_def())))) {

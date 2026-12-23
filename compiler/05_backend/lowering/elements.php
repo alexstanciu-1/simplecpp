@@ -83,8 +83,8 @@ final class lowered_callback_invoke implements lowered_operation
 	}
 }
 
-/** Construct empty storage or transfer an independent vector into an inactive destination. */
-final class lowered_vector_construct implements lowered_operation
+/** Construct empty storage or transfer an independent owner into an inactive destination. */
+final class lowered_owner_construct implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $to, public private(set) ?scalar_place $source = null)
 	{
@@ -354,7 +354,7 @@ trait Lowered_Elements
 			$slot = $this->checked_buffer_slot($base, $this->value($value->arguments[0]), $value->type_def());
 			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($value->type_def()));
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
-			$this->function->instructions[] = new lowered_vector_construct($to, $this->reference($value));
+			$this->function->instructions[] = new lowered_owner_construct($to, $this->reference($value));
 		} elseif ($this->function->signature->shared?->record) {
 			$this->construct_leaf($to, $value, $target);
 		} elseif ($value instanceof ast_index_expression && $this->function->signature->shared?->collection) {

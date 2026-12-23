@@ -64,7 +64,8 @@ trait Lowered_Field_Places
 	/** @return array<string,scalar_place> */
 	private function field_source(ast_expression $base): array
 	{
-		if ($base instanceof ast_index_expression && $base->collection_call)
+		if (($base instanceof ast_index_expression && $base->collection_call)
+			|| ($base instanceof ast_call_expression && Collection_Roles::mask($base->type_def())))
 			return $this->owner_fields($base->type_def(), $this->element_acquire($base));
 		if ($base instanceof ast_call_expression || isset($base->record_call)) return $this->acquire_fields($base);
 		if ($base instanceof ast_field_expression) {

@@ -283,6 +283,7 @@ final class Cpp_Generics
 		$args = $forward ? $step->callee->descriptors : array_map(static function (?string $provider): string {
 			if ($provider === null) return 'nullptr';
 			if (str_starts_with($provider, 'buffer_')) return '&' . Scalar_Cpp::buffer_layout(substr($provider, 7));
+			if (str_starts_with($provider, 'init_r_')) return '&scpp_generic::construct_owner<' . substr($provider, 5) . '>';
 			if (str_starts_with($provider, 'init_')) return '&scpp_generic::construct<' . generic_collection_layout::from(substr($provider, 5))->cpp() . '>';
 			return "&g_$provider";
 		}, $step->callee->descriptors);

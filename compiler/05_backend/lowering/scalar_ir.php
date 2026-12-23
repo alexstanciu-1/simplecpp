@@ -409,7 +409,7 @@ final class scalar_signature
 	{
 		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
 		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
-			$this->void || $template->return_type_def() instanceof record_type_definition, output: $this->output, buffers: $this->buffers);
+			$this->void || ($template->return_type_def() instanceof record_type_definition && !isset($plan->record->providers['init'])), output: $this->output, buffers: $this->buffers);
 		$physical->shared = $plan;
 		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
 		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
@@ -417,7 +417,7 @@ final class scalar_signature
 			$type = record_projection::provider_type($fn, $i, $kind);
 			if ($values && $kind === generic_projection::buffer && $type === $values->type_def()->element_type) {
 				$physical->descriptors[] = 'buffer_forward_' . compact_buffer::slot($type);
-			} else $physical->bind_projection($kind, $type, $i === $plan->result);
+			} else $physical->bind_projection($kind, $type, $i === $plan->result || $i === 'result');
 		}
 		foreach ($template->parameters as $i => $parameter) {
 			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
@@ -495,7 +495,8 @@ final class scalar_signature
 			generic_projection::hashing => 'key_hash_' . generic_call_binding::equality_provider($type),
 			generic_projection::equality => 'equal_' . ($type instanceof nullable_type_definition
 				? carrier_storage::direct_name($type) : generic_call_binding::equality_provider($type)),
-			generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
+			generic_projection::initialize => 'init_' . ($type instanceof record_type_definition
+				? $this->element_storage($type, false) : generic_collection_layout::of($type)->value),
 			generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
 			generic_projection::entry => 'element_' . ($type->normalized_word_table() ? 'i64' : $this->element_storage($type->value_type, false)),
 			generic_projection::transfer => ($type instanceof private_value_transfer_type && Lowered_Declarations::owned_text_storage($type))

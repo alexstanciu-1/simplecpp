@@ -47,14 +47,13 @@ def matrix(work, jobs):
     inventory = ''.join('|'.join(row) + '\n' for row in sorted(routes))
     (work / 'local-routes.txt').write_text(inventory)
     print(outcomes, shared, reasons, flush=True)
-    assert outcomes == {'shared': 4484, 'local-collection': 2, 'rejected': 32}
-    assert len(providers) == 4486 and shared == 5738
-    assert sorted(routes) == [['basic', case, '1', 'authored collection parameter/no summary']
-                              for case in ('nested/read', 'vector/project')]
+    assert outcomes == {'shared': 4486, 'rejected': 32}
+    assert len(providers) == 4486 and shared == 5740
+    assert not routes, routes
     # Guard the complete installed ABI inventory independently of the native provider's projection oracle.
     abi = ''.join('|'.join(row) + '\n' for row in sorted(providers))
     (work / 'installed-projections.txt').write_text(abi)
-    assert hashlib.sha256(abi.encode()).hexdigest() == 'ab4d454b38da71d9fd749b5421087a3027a507679a8ecca945f77d53a935f4ce'
+    assert hashlib.sha256(abi.encode()).hexdigest() == '5712c6dfca8adbef149989299f509d897049b11a3e73011d3648e1e2cf64a5b7'
     native = work / 'native'
     subprocess.run([sys.executable, '-B', HERE / 'groups.py', probes, native, '--jobs', str(jobs)], check=True)
     assert len(json.loads((native / 'outcomes.json').read_text())) == 1144

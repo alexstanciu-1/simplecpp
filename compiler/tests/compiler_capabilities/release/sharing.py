@@ -17,7 +17,7 @@ DEFINITIONS = {
 }
 
 
-def inventory(gen, backend):
+def inventory(gen, backend, fixture):
     names = []
     suffix = '*.ll' if backend == 'llvm' else '*.cpp'
     for path in gen.rglob(suffix):
@@ -25,22 +25,22 @@ def inventory(gen, backend):
     assert len(set(names)) == len(names), names
     shared = sorted(name for name in names if name.startswith('scpp_g_'))
     concrete = sorted(set(names) - set(shared))
-    assert len(shared) == 10 and len(concrete) == 1, names
-    assert concrete[0].startswith('fn_Q_0__internal_7_generic_internal_6_nested_internal_'), names
-    for family in ('write_slot', 'replace_first', 'put_value', 'forward_put', 'diagonal', 'visit',
-                   'last_value', 'update_one'):
-        assert 'scpp_g_' + family in shared, (family, names)
-    for member in ('first', 'change'):
-        assert f'scpp_g_Q_6_Bucket_member_{len(member)}_{member}' in shared, (member, names)
+    if fixture == 'sharing':
+        families = ('write_slot', 'replace_first', 'put_value', 'forward_put', 'diagonal', 'visit',
+                    'last_value', 'update_one', 'nested', 'Q_6_Bucket_member_5_first', 'Q_6_Bucket_member_6_change')
+    else:
+        families = ('row', 'deep', 'by_key', 'by_index', 'both', 'build', 'make_map', 'project', 'grow', 'relay',
+                    'Q_5_Entry_member_4_read')
+    assert shared == sorted('scpp_g_' + name for name in families) and not concrete, names
     print(backend, len(shared), 'shared,', len(concrete), 'concrete')
     return dict(shared=shared, concrete=concrete)
 
 
-def verify(work):
+def verify(work, fixture='sharing'):
     app = work / 'app'
     app.mkdir(parents=True)
     (app / 'module.json').write_text('{"entry":"main.phs"}')
-    (app / 'main.phs').write_bytes((HERE / 'sharing.phs').read_bytes())
+    (app / 'main.phs').write_bytes((HERE / (fixture + '.phs')).read_bytes())
     config = work / 'toolchain.json'
     config.write_text(json.dumps(dict(cxx='clang++', flags=FLAGS, jobs=2, cache=str(work / 'cache'))))
     facts = ROOT / 'build/clang/native-layout/facts.json'
@@ -55,11 +55,16 @@ def verify(work):
             assert bundle['format'] == 'scpp-llvm-text-v1' and not native['native']['cpp_objects']
             assert not bundle['bindings'] and not any(bundle['adapters'].values())
         execute(out / 'bin/program', 'passed')
-        results[backend] = inventory(out / 'gen', backend)
+        if fixture == 'owned':
+            failed = run(out / 'bin/program', 'bounds', status=1)
+            assert (failed.stdout, failed.stderr) == ('', 'sequence_index_out_of_range\n'), failed
+        results[backend] = inventory(out / 'gen', backend, fixture)
         (out / 'symbols.json').write_text(json.dumps(results[backend], indent=2) + '\n')
     assert results['cpp'] == results['llvm'], results
 
 
 if __name__ == '__main__':
     assert __debug__
-    verify(Path(sys.argv[1]).resolve())
+    work = Path(sys.argv[1]).resolve()
+    verify(work)
+    verify(work / 'owned', 'owned')
