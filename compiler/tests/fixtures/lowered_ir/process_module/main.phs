@@ -61,12 +61,18 @@ if (!$ok || !$done) { return 13; }
 $out = (process_output)process_result($child);
 if (!$out->timed_out || $out->stopped) { return 14; }
 class FragmentHolder { public fragment_session $session; }
+function return_fragment(function_fragment $input): function_fragment { return $input; }
 $session = fragment_open("/proc/self/cwd/fixture-php", "worker.php");
 $holder = new FragmentHolder();
 $holder->session = $session;
 $second = $holder->session;
 $id = fragment_register($session, "invoice.model", "fn(a,b) { return a; }");
 $good = fragment_parse($second, $id, 0);
+if (!fragment_parse($second, $id, 0)->ok || return_fragment($good)->body_start !== 8) { return 22; }
+if (return_fragment($good)->parameters[1] !== "b" || count(fragment_parse($session, $id, 0)->parameters) !== 2) { return 23; }
+$names string = "";
+foreach (fragment_parse($session, $id, 0)->parameters as $name) { $names .= $name; }
+if ($names !== "ab") { return 24; }
 $id = fragment_register($second, "bad.model", "fn(x) { return x !== ; }");
 $bad = fragment_parse($session, $id, 0);
 fragment_close($second);

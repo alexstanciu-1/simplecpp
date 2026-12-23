@@ -5,6 +5,7 @@ import sys
 import tempfile
 
 from fields import clients
+from modules import generated
 from run import ROOT, execute
 
 PROCESS = ('process',)
@@ -24,6 +25,15 @@ $long = fragment_register($session, "name.model", "fn(long_parameter_name_requir
 $full = fragment_parse($session, $long, 0);
 $list = $full->parameters;
 if ($list[0] !== "long_parameter_name_requiring_storage") { return 63; }
+function select_key(int &$calls): string { $calls++; return "name"; }
+$calls int = 0;
+$batch vector<function_fragment> = [$good, $full];
+$lookup hash<function_fragment,string> = ["name" => $full];
+$saved = $lookup[select_key($calls)]->parameters;
+if ($calls !== 1 || !$batch[0]->ok || $batch[0]->parameters[1] !== "b") { return 64; }
+$batch->clear();
+$lookup->clear();
+if (count($saved) !== 1 || $saved[0] !== "long_parameter_name_requiring_storage") { return 65; }
 fragment_close($second);
 ''')
 CHANNEL = r'''
@@ -63,6 +73,12 @@ def main():
                 client.sanitize(out, paths, sanitized, expected)
             _, report, _ = client.build(label, src, modules=PROCESS)
             assert not report['rebuilt'] and not report['native'].get('linked'), report
+        changed = FRAGMENTS.replace('long_parameter_name_requiring_storage', 'another_long_parameter_requiring_storage')
+        edited, _, _ = client.build('fragments', changed, modules=PROCESS)
+        clean, _, _ = client.build('fragments-clean', changed, modules=PROCESS)
+        assert generated(edited) == generated(clean)
+        execute(edited / 'bin/program', '')
+        execute(clean / 'bin/program', '')
         failure = '$child process_handle = process_start("/missing/scpp-program", [], "", 0); echo "unreachable";'
         out, _, _ = client.build('failed-extraction', failure, modules=PROCESS)
         execute(out / 'bin/program', 'carrier_no_value', failure=True)
