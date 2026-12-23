@@ -94,7 +94,7 @@ Extend the existing declarative matrices across operators, conversions, calls, s
 
 ### R04 — Establish release reliability
 
-Qualify the ordered hash from `dd84a3314` against the pinned R03C SDK, including ordered deletion, collisions, copy isolation, failure rollback and baseline CPU support. Promote only after equivalence on both backends. Preserve the existing four-buffer ABI and exclude experimental calling conventions.
+[R04 qualification](r04_results.md) adopted the grouped ordered hash from `dd84a3314` in the standard SDK. Preserve the collision, order, rollback and old/new SDK replay as release checks. Keep the four-buffer ABI and exclude experimental calling conventions. R07 will measure speed and deletion costs.
 
 Classify every default failure by reproducer, baseline, environment, owner and disposition. Review frozen expectations against the owning contracts before changing them. Qualify diagnostics, construction rollback, relocation, exceptional exits, final release, concurrency and thread confinement. Verify clean and incremental equivalence after edits, removals, invalid inputs and recovery. Check deterministic SDK publication and rejection of incompatible artifacts.
 

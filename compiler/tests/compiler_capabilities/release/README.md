@@ -48,3 +48,15 @@ done
 ```
 
 Composition reuses the multi-file syntax fixture and verifies each generic case independently before running grouped programs. Inspect `probes/*/results.csv`, `local-routes.txt`, `physical-hooks.json` and `native/outcomes.json` separately. The installed route list must be empty. Run sharing.py for grouped definition counts, including the split-file owner fixture. Keep the deliberate oversized exchange in physical.py separate. The installed-projections.txt fingerprint checks every positive probe’s body counts, descriptor names and fallback labels. The checkout provider keeps its own native policy checks. Compare inventories before updating it. A route change does not change the source oracle. Generated programs stay in scratch storage.
+
+## Integrated reliability check
+
+Run each command in its corresponding configured checkout. Use an absolute path to the previous core SDK generation directory to include the alternating hash provider check. The wide run needs strace and the service test prerequisites.
+
+```sh
+runner=compiler/tests/compiler_capabilities/release/reliability.py
+python3 -Bu "$runner" core "$WORK/check-core" --revision "$REV" --previous "$OLD_CORE"
+python3 -Bu "$runner" wide "$WORK/check-wide" --revision "$REV" --jobs 12
+```
+
+Record the exact staged revision in REV. The runner checks the installed module set, hashes the scope table and writes report.json plus logs under the fresh work directory. Check both exit codes and both final passed fields. An interrupted report is incomplete. Use the explicit --libcxxabi-workaround option only on the affected host and review each retry. Run the cross-provider standard_collections/run.py checks separately, then run each profile's default CTest suite in isolation.

@@ -45,7 +45,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 - [x] [R01](r01_results.md) ran unchanged queue-report and source and installed library clients on both backends. Preserve these inputs for R02 and the broader R06 portfolio.
 - [x] Confirm missing or incompatible SDKs fail with actionable diagnostics. Verify no implicit provider or backend fallback.
 
-- [ ] Qualify the ordered hash from `dd84a3314` against R03C before promotion.
+- [x] [Qualify the ordered hash](r04_results.md) from `dd84a3314` against R03C before promotion.
 
 ## Continuous checks
 
@@ -62,7 +62,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 | R01 Runtime | Opt-in SDK qualified | Default authored collections, supported profiles, retained frontend distribution, fresh SDK pins, native boundaries and retirement inventory verified |
 | R02 LLVM | Installed profile qualified | Ordinary CLI, SDK, library, retained and incremental builds select LLVM. Supported exports work without full C++ application emission. No silent fallback |
 | R03 Composition | [Installed composition replay](r03_results.md) | Review [R03C](r03c_results.md) for owned temporaries and fresh results. At Beta replay the empty local route list, projection inventory, split-file applications and separate oversized fallback. |
-| R04 Reliability | [R03C](r03c_results.md) passed 986 core and 1,056 wide | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
+| R04 Reliability | [R04](r04_results.md) passed 987 core and 1,057 wide. Review ten host-specific retries | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
 | R05 Developer workflow | Internal CLI | Clean user can discover, check, build, run, test and rebuild a project outside the source tree |
 | R06 Applications | Queue and fixtures | Portfolio executes from the installed distribution with independent expected output and documented service prerequisites |
 | R07 Performance | Subsystem baselines | Comparable compile, execution, memory, size, allocation, generic scaling and incremental measurements reviewed |
