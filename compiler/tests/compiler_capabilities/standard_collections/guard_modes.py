@@ -20,15 +20,15 @@ CASES = (
     (None, b'caught:buffer_index_out_of_rangeF'), (None, b'caught:buffer_fullF'),
     (None, b'caught:buffer_truncate_out_of_rangeF'), (None, b'caught:buffer_capacity_out_of_rangeF'),
     (BOUNDS, b'F'), (MISSING, b'F'),
+    (MISSING, b'F'), (MISSING, b'KF'), (None, b'KtrueF'), (None, b'KtrueF'),
 )
 
 
 # A separate unit is intentional. A second ordinary inner table would
 # incidentally register its destructor and mask missing LLVM dependencies.
 NESTED = """
-function later():string { echo "unexpected"; return "x"; }
 $rows hash<hash<string,string>,string> = [];
-try { echo empty($rows["missing"][later()]); } finally { echo "F"; }
+try { echo count($rows["missing"]); } finally { echo "F"; }
 """
 
 

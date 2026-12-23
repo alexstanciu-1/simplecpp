@@ -4870,6 +4870,12 @@ final class Preparation
 				$type = $receiver->member_type();
 			}
 			$roles = Collection_Roles::mask($type);
+			if ($operation === collection_cardinality::empty && $type === type_string::instance()
+				&& $receiver instanceof ast_index_expression && $receiver->receiver instanceof ast_index_expression
+				&& !$receiver->member_borrow && self::native_probe_path($receiver)) {
+				$call->settle_cardinality(collection_cardinality::projected_empty, type_bool::instance());
+				return;
+			}
 			if ($operation === collection_cardinality::empty && $receiver instanceof ast_index_expression
 				&& $receiver->receiver instanceof ast_index_expression && self::projectable_path($receiver)
 				&& ($type === type_string::instance() || ($roles & Generic_Capabilities::COLLECTION))) {
@@ -5715,6 +5721,16 @@ final class Preparation
 		if (!$owner && (!$entry->receiver instanceof ast_index_expression
 			|| ($probe->name !== 'has' && !$probe->runtime_binding() instanceof prepared_map_lookup))) return false;
 		return self::projectable_path($entry);
+	}
+
+	/** Native projection requires stored collections through the entire prefix. */
+	private static function native_probe_path(ast_index_expression $entry): bool
+	{
+		do {
+			$entry = $entry->receiver;
+			if (!$entry->type_def() instanceof nested_index_storage_type) return false;
+		} while ($entry instanceof ast_index_expression);
+		return ast_index_expression::collection_storage_root($entry) !== null;
 	}
 
 	/** Every prefix must provide a scoped element slot for a live observation. */

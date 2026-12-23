@@ -27,7 +27,9 @@ trait Lowered_Collections
 			$path[] = $receiver;
 			$receiver = $receiver->receiver;
 		}
-		$this->declarations->require_generic_layout($receiver->member_type());
+		if ($receiver->member_type() instanceof record_type_definition) {
+			$this->declarations->require_generic_layout($receiver->member_type());
+		}
 		return [$receiver, array_reverse($path)];
 	}
 
@@ -112,7 +114,8 @@ trait Lowered_Collections
 	{
 		[$source, $path] = $this->collection_path($entry);
 		$optional = $source->member_borrow ? $this->optional_collection_receiver($source) : null;
-		$root = $optional?->payload ?? $this->inline_receiver($source);
+		$native = $source->type_def() instanceof nested_index_storage_type;
+		$root = $native ? $this->collection_place($source) : ($optional?->payload ?? $this->inline_receiver($source));
 		$saved = [];
 		if ($optional) $this->probe_payload($optional, $missing);
 		foreach ($path as $part) {
@@ -120,6 +123,12 @@ trait Lowered_Collections
 			if ($optional) $this->probe_payload($optional, $missing);
 			$slot = $root;
 			foreach ($saved as [$step, $key]) {
+				if ($native) {
+					$type = $step->receiver->type_def();
+					$slot = $step === $entry ? $this->published_checked_slot($type, $slot, $key)
+						: $this->nested_slot($type, $slot, $key);
+					continue;
+				}
 				$slot = $step->position_probe ? $this->provider_slot($slot, $step, $key, $missing)
 					: $this->projected_slot($slot, $step->receiver, $key, 'buffer_list', $missing);
 				if ($step !== $entry && $step->type_def() instanceof nullable_record_type_definition) {
@@ -657,23 +666,25 @@ trait Lowered_Collections
 		return function () use ($root, $keys) {
 			$table = $root;
 			foreach ($keys as [$type, $key]) {
-				if (self::published_text_collection($type)) {
-					$table = $this->published_checked_slot($type, $table, $key);
-					continue;
-				}
-				if ($type instanceof vector_type_definition) {
-					$slot = $this->function->temporary_place($this->sequence_type($type));
-					$this->sequence_op(sequence_action::select, $type, $table, $slot, $key);
-					$table = $slot;
-					continue;
-				}
-				$element = lowered_hash_storage::from($table->type)->entry_lifetime()->value;
-				$slot = $this->function->temporary_place($element);
-				$this->function->instructions[] = new lowered_hash_slot($table, $key, $slot);
-				$table = $slot;
+				$table = $this->nested_slot($type, $table, $key);
 			}
 			return $table;
 		};
+	}
+
+	/** Resolve one checked native prefix from a saved selector after user code. */
+	private function nested_slot(nested_index_storage_type $type, scalar_place $table, scalar_place|int|string $key): scalar_place
+	{
+		if (self::published_text_collection($type)) return $this->published_checked_slot($type, $table, $key);
+		if ($type instanceof vector_type_definition) {
+			$slot = $this->function->temporary_place($this->sequence_type($type));
+			$this->sequence_op(sequence_action::select, $type, $table, $slot, $key);
+			return $slot;
+		}
+		$element = lowered_hash_storage::from($table->type)->entry_lifetime()->value;
+		$slot = $this->function->temporary_place($element);
+		$this->function->instructions[] = new lowered_hash_slot($table, $key, $slot);
+		return $slot;
 	}
 
 	/** Evaluate keys once, then resolve the destination anew at each read or write. */

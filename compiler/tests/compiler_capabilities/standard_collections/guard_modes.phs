@@ -1,5 +1,16 @@
 function mark(int $n):int {echo $n;return $n;}
 function side():int {echo "R";return 90;}
+function revise(hash<hash<string,string>,string> &$rows, int $mode):string {
+    echo "K";
+    if ($mode===28) {$rows->clear();}
+    else {$rows["r"]=["leaf"=>""];}
+    return "leaf";
+}
+function revise_list(vector<vector<string>> &$rows):int {
+    echo "K";
+    $rows[0]=[""];
+    return 0;
+}
 $n=cli_argc();
 $i=cli_argc()-$n+1;
 $s="A";
@@ -34,6 +45,15 @@ try {
     elseif ($n===24) {$b->grow_to(-$i);}
     elseif ($n===25) {$maps vector<hash<int,string>> = [[]]; $maps[1]["absent"]++;}
     elseif ($n===26) {$rows hash<vector<int>,string> = []; $rows["absent"][0]++;}
+    elseif ($n<=29) {
+        $names hash<hash<string,string>,string> = ["r"=>["leaf"=>"nonempty name in allocated storage"]];
+        $row = $n===27 ? "absent" : "r";
+        echo empty($names[$row][revise($names,$n)]);
+    }
+    elseif ($n===30) {
+        $words vector<vector<string>> = [["before"]];
+        echo empty($words[0][revise_list($words)]);
+    }
 } catch (Exception $e) {echo "caught:",$e->get_message();}
 finally {
     if ($n===20) {echo ":",count($m),":",$m[0];}
