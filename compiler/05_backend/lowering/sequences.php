@@ -29,7 +29,28 @@ final class compact_buffer
 		return $owner !== null && str_starts_with($owner, 'wide_');
 	}
 
+	/** A dense map owns each published value in insertion order. Its scratch
+	 * copies and element storage retain the ordinary physical representation.
+	 */
+	public static function forward_values(record_type_definition $record): ?ast_instance_field
+	{
+		$family = $record->application?->origin->standard_family;
+		if (!$family || !isset(Collection_Roles::of($record)['Map'])) return null;
+		$values = $record->declaration->root()->type_availability->collection_projections[$family]['values'];
+		$field = $record->declaration->fields[$values];
+		$type = $field->type_def()->element_type;
+		if ($type instanceof nullable_record_type_definition) $type = $type->payload_type;
+		if (!$type instanceof record_type_definition || !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) return null;
+		return Element_Provider::composed_record($type) ? $field : null;
+	}
+
 	public static function child(string $owner): string
+	{
+		$key = self::provider($owner);
+		return str_starts_with($key, 'forward_') ? substr($key, 8) : $key;
+	}
+
+	public static function provider(string $owner): string
 	{
 		$key = self::wide($owner) ? substr($owner, 5) : $owner;
 		return str_starts_with($key, 'in') ? substr($key, strpos($key, '_') + 1) : $key;

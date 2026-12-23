@@ -400,9 +400,13 @@ final class scalar_signature
 		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
 			$this->void || $template->return_type_def() instanceof record_type_definition, output: $this->output, buffers: $this->buffers);
 		$physical->shared = $plan;
+		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
+		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
 		foreach ($plan->projections() as [$i, $kind]) {
 			$type = record_projection::provider_type($fn, $i, $kind);
-			$physical->bind_projection($kind, $type, $i === $plan->result);
+			if ($values && $kind === generic_projection::buffer && $type === $values->type_def()->element_type) {
+				$physical->descriptors[] = 'buffer_forward_' . compact_buffer::slot($type);
+			} else $physical->bind_projection($kind, $type, $i === $plan->result);
 		}
 		foreach ($template->parameters as $i => $parameter) {
 			if (!$parameter->type_def() instanceof generic_parameter_type) continue;

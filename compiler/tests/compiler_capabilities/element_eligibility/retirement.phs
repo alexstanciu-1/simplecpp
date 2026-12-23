@@ -1,0 +1,26 @@
+// The same authored record is a direct map value and an inner value reached
+// through the outer list's physical field descriptor.
+struct Mark {
+    public int $id;
+    public function __destruct() { echo $this->id; }
+}
+$x Mark;
+$m hash<Mark,int> = [];
+$v vector<Mark> = [];
+$rows vector<hash<Mark,int>> = [];
+$rows[] = $m;
+$x->id = 1;
+$m[7] = $x;
+$v[] = $x;
+$rows[0][7] = $x;
+$x->id = 2;
+$m[3] = $x;
+$v[] = $x;
+$rows[0][3] = $x;
+echo "|";
+$m->clear();
+echo "|";
+$rows->clear();
+echo "|";
+$v->clear();
+echo "|";

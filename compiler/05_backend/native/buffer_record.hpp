@@ -76,6 +76,10 @@ struct buffer_record_layout {
         const auto& layout = of(l);
         while (count) layout.unwind(p + --count * l->width, layout.members, true);
     }
+    static void destroy_forward(const sequence_layout* l, unsigned char* p, size_t count) noexcept {
+        const auto& layout = of(l);
+        for (; count; --count, p += l->width) layout.unwind(p, layout.members, true);
+    }
     static void release(const sequence_layout* l, unsigned char* p, size_t count, bool assigning) noexcept {
         const auto& layout = of(l);
         while (count) layout.unwind(p + --count * l->width, layout.members, false, assigning);

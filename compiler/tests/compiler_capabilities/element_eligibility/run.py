@@ -13,7 +13,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
-GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings')
+GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'retirement')
 
 
 def identity_edits(client, source):
@@ -48,7 +48,7 @@ def identity_edits(client, source):
 def exercise(client, groups, symbols, sanitized):
     for group in groups:
         source = (HERE / (group + '.phs')).read_text()
-        expected = 'D2P2D1P1|D2P2D1P1!' if group == 'siblings' else group
+        expected = {'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '|12|12|21|2'}.get(group, group)
         out, _, paths = client.check(group, source, expected)
         SDK['counts'](out, symbols)
         if sanitized:

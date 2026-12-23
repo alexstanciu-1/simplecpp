@@ -161,6 +161,7 @@ final class lowered_layout
 		if (!$this->composed_range || $this->range_required) return;
 		$this->range_required = true;
 		foreach ($this->buffer_fields() as [$child]) {
+			$child = compact_buffer::child($child);
 			if (isset($layouts[$child])) $layouts[$child]->require_range($layouts);
 		}
 	}
@@ -175,7 +176,7 @@ final class lowered_layout
 		foreach ($this->fields as $field => $kind) {
 			$slot = $this->buffer_slot($field);
 			$children[$field] = $slot === null ? [$kind, 0, 0]
-				: [compact_buffer::child($slot), compact_buffer::wide($slot) ? 64 : 32, compact_buffer::extent($slot)];
+				: [compact_buffer::provider($slot), compact_buffer::wide($slot) ? 64 : 32, compact_buffer::extent($slot)];
 		}
 		return $children;
 	}
@@ -840,6 +841,9 @@ final class Lowered_Declarations
 			}
 			$fields[$field->short_name] = self::shared_slot($t) ? 'shared'
 				: ($integer_word ?? ((self::integer($t) || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field)));
+		}
+		if ($values = compact_buffer::forward_values($type)) {
+			$elements[$values->short_name] = new compact_buffer('forward_' . $elements[$values->short_name]->element);
 		}
 		if ($drops && !$owned_subobjects && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
 		$completed = $drops && (!$owned_subobjects || $inline_subobjects) ? self::subobject_cleanup($fields, $layouts, $drops) : [];

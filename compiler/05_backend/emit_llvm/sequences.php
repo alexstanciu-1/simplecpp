@@ -89,7 +89,7 @@ trait Llvm_Sequences
 	{
 		$wide = compact_buffer::wide($owner);
 		$n = compact_buffer::extent($owner);
-		$kind = compact_buffer::child($owner);
+		$kind = compact_buffer::provider($owner);
 		$binding = $n ? $this->inline_binding($wide) : 'buffer' . ($wide ? '64' : '');
 		$extra = $n ? ", i64 $n" : '';
 		return "void @scpp_{$binding}_$op(ptr @g_buffer_$kind$extra, $args)";
@@ -445,7 +445,7 @@ IR;
 	}
 
 	/** @param string[] $fields */
-	private function emit_range(string $name, string $type, array $fields, string $body = 'null', bool $optional = false): void
+	private function emit_range(string $name, string $type, array $fields, string $body = 'null', bool $optional = false, ?string $base = null): void
 	{
 		$entry = '{ i64, ptr, i64, i64 }';
 		$this->scalar_helpers['record.range'] ??= "declare void @scpp_record_copy(ptr, ptr, ptr, i64)\n"
@@ -456,17 +456,50 @@ IR;
 		$count = count($fields);
 		$width = "ptrtoint (ptr getelementptr ($type, ptr null, i32 1) to i64)";
 		$align = "ptrtoint (ptr getelementptr ({ i8, $type }, ptr null, i32 0, i32 1) to i64)";
-		$this->scalar_helpers[$name] = "$name.fields = private constant [$count x $entry] [" . implode(', ', $fields) . "]\n"
+		$destroy = 'scpp_record_destroy';
+		if ($base !== null) {
+			$destroy = 'g.record.forward.destroy';
+			$this->scalar_helpers[$destroy] ??= <<<'IR'
+define internal void @g.record.forward.destroy(ptr %layout, ptr %data, i64 %count) nounwind {
+entry:
+  %width = load i64, ptr %layout
+  br label %test
+test:
+  %p = phi ptr [ %data, %entry ], [ %next, %body ]
+  %remaining = phi i64 [ %count, %entry ], [ %rest, %body ]
+  %empty = icmp eq i64 %remaining, 0
+  br i1 %empty, label %done, label %body
+body:
+  call void @scpp_record_destroy(ptr %layout, ptr %p, i64 1)
+  %next = getelementptr i8, ptr %p, i64 %width
+  %rest = sub i64 %remaining, 1
+  br label %test
+done:
+  ret void
+}
+
+IR;
+		}
+		$rows = $base ?? $name;
+		$this->scalar_helpers[$name] = ($base ? '' : "$name.fields = private constant [$count x $entry] [" . implode(', ', $fields) . "]\n")
 			. "$name = private constant { i64, i64, ptr, ptr, ptr, ptr, ptr, ptr, ptr, i64, ptr, i8 } { i64 $width, i64 $align, "
-			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @scpp_record_destroy, ptr @scpp_record_shift, ptr @scpp_record_release, ptr $name.fields, ptr null, i64 $count, ptr $body, i8 " . (int)$optional . " }\n";
+			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @$destroy, ptr @scpp_record_shift, ptr @scpp_record_release, ptr $rows.fields, ptr null, i64 $count, ptr $body, i8 " . (int)$optional . " }\n";
 	}
 
 	/** Intern physical range operations only for slots actually referenced in this unit. */
 	private function buffer_provider(string $type): void
 	{
-		$type = compact_buffer::child($type);
+		$type = compact_buffer::provider($type);
 		$name = "@g_buffer_$type";
 		if (isset($this->scalar_helpers[$name])) return;
+		if (str_starts_with($type, 'forward_')) {
+			$child = compact_buffer::child($type);
+			$this->buffer_provider($child);
+			$record = $this->layouts[$child];
+			$body = isset($this->defined_drops[$child]) ? "@g_buffer_$child.retire" : 'null';
+			$this->emit_range($name, "%$child", $record->fields, $body, $record->optional_payload !== null, "@g_buffer_$child");
+			return;
+		}
 		if (str_starts_with($type, 'compact_')) {
 			$owner = substr($type, 8);
 			$child = compact_buffer::child($owner);

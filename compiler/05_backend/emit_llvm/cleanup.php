@@ -27,7 +27,7 @@ trait Llvm_Cleanup
 	{
 		if (($local->destructor === builtin_drop::sequence || $local->destructor === inline_member_reset::buffer) && $local->receiver->buffer !== null) {
 			if ($local->receiver->inline_slots) return '  call ' . $this->unit->inline_drop($local->receiver->buffer, "%$local->name") . "\n";
-			$kind = compact_buffer::child($local->receiver->buffer);
+			$kind = compact_buffer::provider($local->receiver->buffer);
 			$args = "ptr @g_buffer_$kind, ptr %$local->name";
 			return '  call ' . $this->buffer_call($local->receiver, 'drop', $args) . "\n";
 		}

@@ -193,11 +193,23 @@ inline void buffer_assign(const sequence_layout& l, basic_buffer_header<Count>& 
     buffer_replace(l, dst, next);
 }
 
+// Project the range callback only. Each entry keeps the original descriptor
+// and its reverse member order. Physical staging release stays unchanged.
+template<class T>
+inline constexpr auto forward_range = [] {
+    auto range = T::scpp_range;
+    range.range.destroy = decltype(range)::destroy_forward;
+    return range;
+}();
+
 // Static C++ scope binding. The same layout-free header crosses generic boundaries.
-template<class Count, class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
+template<class Count, class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>, bool Forward = false>
 struct basic_buffer_owner final : basic_buffer_header<Count> {
     static constexpr const sequence_layout& layout = []() -> const sequence_layout& {
-        if constexpr (requires { T::scpp_range; }) return T::scpp_range.range;
+        if constexpr (requires { T::scpp_range; }) {
+            if constexpr (Forward) return forward_range<T>.range;
+            else return T::scpp_range.range;
+        }
         else return Layout;
     }();
     basic_buffer_owner() noexcept = default;
@@ -225,6 +237,8 @@ struct basic_buffer_owner final : basic_buffer_header<Count> {
 };
 template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
 using buffer_owner = basic_buffer_owner<uint32_t, T, Layout>;
+template<class T>
+using forward_buffer_owner = basic_buffer_owner<uint32_t, T, scpp::detail::vector_element_layout<T>, true>;
 template<class T, const sequence_layout& Layout = scpp::detail::vector_element_layout<T>>
 using wide_buffer_owner = basic_buffer_owner<uint64_t, T, Layout>;
 static_assert(sizeof(buffer_owner<uint8_t>) == sizeof(buffer_header));
