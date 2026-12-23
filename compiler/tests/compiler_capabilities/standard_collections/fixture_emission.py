@@ -56,6 +56,19 @@ def stage_project(app, sources, manifest):
     return manifest
 
 
+def check_surface(name, runs):
+    """Compare distinct resolved types within each compilation, before lowering."""
+    baseline = runs['production-cpp']['surface']
+    installed = runs['cpp-cpp']['surface']
+    for label, run in runs.items():
+        expected = baseline if label.startswith('production-') else installed
+        if run['surface'] != expected or not expected['facts']:
+            raise AssertionError((name, label, run, expected))
+    if installed['native'] or baseline['applied'] or any(
+            baseline[family] != installed[family] for family in ('vector', 'hash')):
+        raise AssertionError((name, baseline, installed))
+
+
 def audit(project, work):
     name, sources, manifest = project
     with tempfile.TemporaryDirectory(dir=work) as temporary:
@@ -90,6 +103,7 @@ def audit(project, work):
         elif production:
             status = 'production-failed'
         elif not failed:
+            check_surface(name, runs)
             status = 'emitted'
         else:
             status = 'installed-only'
