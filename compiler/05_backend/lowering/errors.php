@@ -83,24 +83,11 @@ trait Lowered_Errors
 	private function checked_result_error(ast_expression $source, ?scalar_place $destination): lowered_runtime_call
 	{
 		$type = $source->type_def();
-		$exception = type_registry::exception();
-		$header = $exception->cpp_headers()[0];
 		$operand = $this->evaluate_carrier($source);
 		if ($operand->slot instanceof lowered_optional_record) {
-			$value = $operand->slot->error ?? Scalar_Lowering::unsupported($source);
-			$argument = new lowered_runtime_argument('exception', $value);
-			$recipe = new cpp_inline_adapter('checked_record_result_error',
-				[new cpp_adapter_parameter($exception, 'error', cpp_adapter_mode::const_reference)], $exception,
-				'if (!error.has_error()) throw std::runtime_error("result_no_error"); return error;', false,
-				headers: [$header, 'stdexcept']);
-		} else {
-			$value = $operand->place();
-			$argument = new lowered_runtime_argument('native_result', $value);
-			$recipe = new cpp_inline_adapter('checked_native_result_error',
-				[new cpp_adapter_parameter($type, 'result', cpp_adapter_mode::const_reference)], $exception,
-				'return result.error();', false, headers: [$header]);
+			return Native_Carrier_Recipes::error(null, $operand->slot->error ?? Scalar_Lowering::unsupported($source), $destination);
 		}
-		return new lowered_runtime_call($recipe->pattern, $header, [$argument], $destination, adapter: new lowered_native_adapter($recipe));
+		return Native_Carrier_Recipes::error($type, $operand->place(), $destination);
 	}
 
 	/** Materialize the selected exception or result in an addressable slot. */

@@ -684,7 +684,7 @@ trait Lowered_String_Output
 			case text_output_transport::floating:
 			case text_output_transport::unsigned_integer:
 			case text_output_transport::null_value:
-				$this->native_text_output($value, $transport);
+				$this->native_text_output($value, $transport, $value->type_def());
 				return;
 		}
 	}
@@ -706,9 +706,8 @@ trait Lowered_String_Output
 	}
 
 	/** Invoke the selected writer for a floating value, a full-width unsigned word or an evaluated null. */
-	private function native_text_output(ast_expression $value, text_output_transport $transport): void
+	private function native_text_output(ast_expression $value, text_output_transport $transport, type_definition $type, ?scalar_place $floating = null): void
 	{
-		$type = $value->type_def();
 		$operand = 'value';
 		if ($transport === text_output_transport::null_value) {
 			$this->value($value);
@@ -717,7 +716,7 @@ trait Lowered_String_Output
 		} else {
 			$parameters = [new cpp_adapter_parameter($type, $operand, cpp_adapter_mode::value)];
 			$arguments = [$transport === text_output_transport::floating
-				? new lowered_runtime_argument('float64_bits', $this->float_operand($value))
+				? new lowered_runtime_argument('float64_bits', $floating === null ? $this->float_operand($value) : $this->function->load($floating))
 				: new lowered_runtime_argument('uint64', $this->value($value))];
 		}
 		$recipe = new cpp_inline_adapter($type->name . '_output', $parameters, type_void::instance(),
@@ -727,12 +726,11 @@ trait Lowered_String_Output
 	}
 
 	/** Pass the evaluated box or carrier state to the type's output strategy. */
-	private function tagged_output(ast_expression $value, ?scalar_place $payload_slot = null): void
+	private function tagged_output(ast_expression $value, ?scalar_place $payload_slot = null, ?type_definition $type = null): void
 	{
-		$type = $value->type_def();
-		if ($payload_slot !== null) $type = $type->payload_type;
+		$type ??= $value->type_def();
 		if ($type instanceof aggregate_result_type_definition) {
-			$this->active_result($value, fn($payload) => $this->tagged_output($value, $payload), function ($alternative) use ($type) {
+			$this->active_result($value, fn($payload) => $this->tagged_output($value, $payload, $type->payload_type), function ($alternative) use ($type) {
 				if ($type->false_only_sentinel()) return;
 				if ($type->projection === value_projection::bool_sentinel) {
 					$this->function->define(scalar_opcode::echo_php_bool, [$alternative]);
@@ -746,22 +744,31 @@ trait Lowered_String_Output
 			});
 			return;
 		}
-		if ($payload_slot !== null && $type->integer_fits_int64()) {
-			$this->function->define(scalar_opcode::echo_int, [$this->function->load($payload_slot)]);
+		if ($payload_slot !== null && $type->scalar_kind() === value_kind::floating) {
+			$this->native_text_output($value, text_output_transport::floating, $type, $payload_slot);
 			return;
 		}
-		if ($payload_slot !== null && $type->scalar_kind() === value_kind::floating) {
-			$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::value)];
-			$args = [new lowered_runtime_argument(self::payload_argument($type), $this->function->load($payload_slot))];
-			$body = $type->lower_cpp_output($value, 'input');
-		} else {
-			$slot = $payload_slot ?? ($type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value));
-			$parameters = $args = [];
-			if ($this->bind_input($type, $slot, $parameters, $args, word: 'payload')) {
-				$body = 'if (present) { ' . $type->payload_type->lower_cpp_output($value, 'payload') . ' }';
-				if ($type->family === 'result_or_bool') $body .= ' else scpp::echo_php_bool(bool(payload));';
-			} else $body = $type->lower_cpp_output($value, 'input');
+		if ($payload_slot !== null && ($type->integer_fits_int64() || $type->scalar_kind() === value_kind::boolean)) {
+			$op = $type->scalar_kind() === value_kind::boolean ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int;
+			$this->function->define($op, [$this->function->load($payload_slot)]);
+			return;
 		}
+		$slot = $payload_slot ?? ($type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value));
+		if ($this->carrier_name($type) !== null) {
+			// A split payload alone cannot distinguish an absent nullable from a boolean sentinel.
+			$this->begin_flow();
+			$present = $this->function->load($this->function->field($slot, 'present'));
+			$payload = $this->function->field($slot, 'payload');
+			$this->short_selection($present, fn() => $this->tagged_output($value, $payload, $type->payload_type), function () use ($type, $payload) {
+				if ($type->result_protocol()?->projection === value_projection::bool_sentinel) {
+					$this->function->define(scalar_opcode::echo_php_bool, [$this->function->load($payload)]);
+				}
+			});
+			return;
+		}
+		$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];
+		$args = [new lowered_runtime_argument($slot->type, $slot)];
+		$body = $type->lower_cpp_output($value, 'input');
 		$headers = $type->output_headers();
 		$recipe = new cpp_inline_adapter('tagged_output', $parameters, type_void::instance(), $body, false, headers: $headers);
 		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $headers[0], $args, null, adapter: new lowered_native_adapter($recipe));

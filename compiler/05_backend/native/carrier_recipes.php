@@ -6,6 +6,58 @@ namespace scpp\compiler;
 /** C++ runtime spellings for carrier operations called by either IR emitter. */
 final class Native_Carrier_Recipes
 {
+	/** One native condition recipe for both the publisher and a prepared caller. */
+	public static function truth(type_definition $type, cpp_adapter_mode $mode, bool $checked): cpp_inline_adapter
+	{
+		return new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
+			'return ' . ($checked && $type->result_protocol()?->family === 'result'
+				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers(), variant: $checked ? 'checked' : null);
+	}
+
+	/** A checked observation must fail before evaluation of the next operand. */
+	public static function require_payload(carrier_type_definition $type): cpp_inline_adapter
+	{
+		return new cpp_inline_adapter('require_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+			type_void::instance(), '(void)input.checked_ref();', false, headers: $type->cpp_headers());
+	}
+
+	/** Preserve the prepared conversion and the already selected operand representation. */
+	public static function conversion(type_definition $input, type_definition $target, cpp_adapter_mode $mode,
+		int $conversion /** uint16 */, ?ast_expression $source = null): cpp_inline_adapter
+	{
+		$expression = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
+		return new cpp_inline_adapter('convert_carrier', [new cpp_adapter_parameter($input, 'input', $mode)],
+			$target, "return $expression;", false, headers: [...$input->cpp_headers(), ...$target->conversion_headers($conversion)], variant: (string)$conversion);
+	}
+
+	/** A record exposes an error slot. A native result owns the check and extraction. */
+	public static function error(?carrier_type_definition $type, scalar_place $value, ?scalar_place $destination): lowered_runtime_call
+	{
+		$exception = type_registry::exception();
+		$header = $exception->cpp_headers()[0];
+		if ($type === null) {
+			$argument = new lowered_runtime_argument('exception', $value);
+			$recipe = new cpp_inline_adapter('checked_record_result_error',
+				[new cpp_adapter_parameter($exception, 'error', cpp_adapter_mode::const_reference)], $exception,
+				'if (!error.has_error()) throw std::runtime_error("result_no_error"); return error;', false,
+				headers: [$header, 'stdexcept']);
+		} else {
+			$argument = new lowered_runtime_argument('native_result', $value);
+			$recipe = new cpp_inline_adapter('checked_native_result_error',
+				[new cpp_adapter_parameter($type, 'result', cpp_adapter_mode::const_reference)], $exception,
+				'return result.error();', false, headers: [$header]);
+		}
+		return new lowered_runtime_call($recipe->pattern, $header, [$argument], $destination, adapter: new lowered_native_adapter($recipe));
+	}
+
+	/** Construct the native error alternative from an evaluated exception. */
+	public static function failure(carrier_type_definition $target, string $name): cpp_inline_adapter
+	{
+		return new cpp_inline_adapter('fail_' . $name,
+			[new cpp_adapter_parameter(type_registry::exception(), 'error', cpp_adapter_mode::const_reference)],
+			$target, "return {$target->cpp_type()}(error);", false, headers: $target->cpp_headers());
+	}
+
 	public static function presence(type_definition $type, bool $success = false): cpp_inline_adapter
 	{
 		$parameter = new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference);

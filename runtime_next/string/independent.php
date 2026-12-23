@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/carriers.php';
+
 /** Publish one physical entry per supported signature. The consuming program never supplies recipes. */
 final class Independent_Operations
 {
@@ -50,21 +52,14 @@ final class Independent_Operations
         }
         if ($type instanceof carrier_type_definition) {
             $payload = $type->payload_type;
-            if ($type->family === 'result' && $payload->scalar_kind() === value_kind::boolean) {
-                $conversion = value_conversion::EXTRACT | value_conversion::identity;
-                $recipes = [
-                    new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::const_reference)],
-                        $payload, 'return ' . $payload->lower_cpp_condition('value.checked_ref()') . ';', false, headers: $type->condition_headers(), variant: 'checked'),
-                    new cpp_inline_adapter('convert_carrier', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
-                        $payload, 'return ' . $payload->lower_cpp_conversion($conversion, 'input', null, $type) . ';', false,
-                        headers: [...$type->cpp_headers(), ...$payload->conversion_headers($conversion)], variant: (string)$conversion),
-                ];
-                foreach ($recipes as $recipe) $this->add(new lowered_runtime_call($recipe->pattern, $header,
-                    [new lowered_runtime_argument($name, $slot)], new scalar_place('out'), adapter: new lowered_native_adapter($recipe)));
+            if ($type->result_protocol()?->has_error_alternative()) {
+                $this->error_access($type, $slot);
             }
-            if ($payload === type_string::instance()) $this->text_carrier($type, $slot);
-            if ($payload instanceof native_module_value) {
-                $argument = new lowered_runtime_argument(self::slot($payload), new scalar_place('input', self::slot($payload)));
+            if (Scalar_Function_Lowering::native_payload_carrier($type)) {
+                $input = self::slot($payload);
+                $argument = $input === 'i64'
+                    ? new lowered_runtime_argument(Scalar_Function_Lowering::payload_argument($payload), 0)
+                    : new lowered_runtime_argument($input, new scalar_place('input', $input));
                 $body = $type->lower_cpp_conversion(value_conversion::WRAP | value_conversion::identity, 'input', source_type: $payload);
                 $this->recipe(new cpp_inline_adapter("wrap_$name",
                     [new cpp_adapter_parameter($payload, 'input', cpp_adapter_mode::const_reference)],
@@ -99,13 +94,104 @@ final class Independent_Operations
         }
     }
 
-    /** Qualify both operand orders using the generated PHP peer contract. */
-    private function text_carrier(carrier_type_definition $type, scalar_place $slot): void
+    /** Discarding the observed error still performs the same checked access. */
+    private function error_access(?carrier_type_definition $type, scalar_place $slot): void
     {
-        $parameter = new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference);
-        $body = $type->output_state('input', 'scpp::echo_string((input).checked_ref());');
-        $this->recipe(new cpp_inline_adapter('tagged_output', [$parameter], type_void::instance(), $body,
-            false, headers: $type->output_headers()), [new lowered_runtime_argument($slot->type, $slot)], null);
+        foreach ([null, new scalar_place('out', 'exception')] as $out) {
+            $this->add(Native_Carrier_Recipes::error($type, $slot, $out));
+        }
+    }
+
+    /** Publish the carrier identities supplied by the same plan as the SDK headers. */
+    private function value_carriers(array $plan, object $metadata, bool $boxed): void
+    {
+        $this->error_access(null, new scalar_place('error', 'exception'));
+        foreach (sdk_value_carriers($plan, $boxed) as $row) {
+            $payload = type_registry::resolve(type_registry::scalar_source_spelling($row['payload']));
+            $type = type_registry::specialize($row['family'], $payload);
+            $descriptor = new lowered_carrier_descriptor($type);
+            if ($boxed && lowered_carrier_descriptor::boxed_argument($descriptor->direct)) {
+                foreach (array_keys(type_registry::BOXED_STORAGE) as $family) {
+                    $box = type_registry::resolve($family);
+                    if (!$box->admits_extraction($payload, conversion_context::typed_destination)) continue;
+                    $this->recipe($type->cpp_conversion_adapter(value_conversion::boxed_nullable_argument, $box),
+                        [new lowered_runtime_argument($family, new scalar_place('box', $family))], $descriptor->direct);
+                }
+            }
+            if ($descriptor->split() !== null) continue;
+            $this->storage($type);
+            $name = self::slot($type);
+            $slot = new scalar_place('slot', $name);
+            $args = [new lowered_runtime_argument($name, $slot)];
+            $ref = cpp_adapter_mode::const_reference;
+            $this->recipe(Native_Carrier_Recipes::conversion($type, $payload, $ref, value_conversion::EXTRACT | value_conversion::identity),
+                $args, self::slot($payload), $payload->scalar_kind() === value_kind::floating);
+            if ($type->result_protocol()?->has_error_alternative()) {
+                $this->recipe(Native_Carrier_Recipes::require_payload($type), $args, null);
+                if ($payload instanceof boxed_type_definition) {
+                    $this->recipe(Native_Carrier_Recipes::failure($type, $name),
+                        [new lowered_runtime_argument('exception', new scalar_place('error', 'exception'))], $name);
+                }
+            }
+            if ($type->can_hold_null_payload()) {
+                $bool = type_bool::instance();
+                $observation = $type->lower_result_observation(result_observation::null_payload, 'left');
+                $left = new cpp_adapter_parameter($type, 'left', $ref);
+                foreach ([binary_operator::identical, binary_operator::not_identical] as $operator) {
+                    $body = $bool->lower_cpp_binary($operator, $observation, 'true', $bool);
+                    $this->recipe(Native_Carrier_Recipes::peer([$left], $type->cpp_headers(), $body, $operator), $args, 'i64');
+                }
+            }
+            if ($payload->scalar_kind() === null) continue;
+            foreach ([false, true] as $checked) {
+                $this->recipe(Native_Carrier_Recipes::truth($type, $ref, $checked), $args, 'i64');
+            }
+            $writer = $metadata->compiler->output->{$payload->name}->binding ?? $metadata->compiler->php_scalar_output->{$payload->name};
+            $body = $type->output_state('input', "scpp::$writer((input).checked_ref());");
+            $this->recipe(new cpp_inline_adapter('tagged_output', [new cpp_adapter_parameter($type, 'input', $ref)],
+                type_void::instance(), $body, false, headers: $type->output_headers()), $args, null);
+            if ($payload instanceof scoped_byte_read_type) {
+                $this->text_carrier($type);
+                if ($type->accepts_empty()) $this->optional_bytes($type, $slot, $plan);
+            }
+        }
+    }
+
+    /** Borrow the selected optional only after evaluating the key and any replacement. */
+    private function optional_bytes(carrier_type_definition $type, scalar_place $slot, array $plan): void
+    {
+        $text = $type->payload_type;
+        $receiver = $type->lower_cpp_borrow('receiver');
+        $ref = cpp_adapter_mode::const_reference;
+        $parameters = [new cpp_adapter_parameter($type, 'receiver', $ref)];
+        $args = [new lowered_runtime_argument($slot->type, $slot)];
+        $headers = [...$type->cpp_headers(), ...$text->cpp_headers()];
+        foreach (collection_cardinality::cases() as $op) {
+            if (($result = $text->cardinality_result($op)) === null) continue;
+            $count = $text->lower_cpp_cardinality($op, $receiver);
+            $this->recipe(new cpp_inline_adapter('nullable_collection_cardinality', $parameters, $result,
+                "return $count;", false, headers: $headers), $args, 'i64');
+        }
+        $read = $plan['string_index_read'];
+        $key = type_registry::resolve(type_registry::scalar_source_spelling($read['key']));
+        $element = type_registry::resolve(type_registry::scalar_source_spelling($read['result']));
+        $parameters[] = new cpp_adapter_parameter($key, 'key', $ref);
+        $args[] = new lowered_runtime_argument('exact_int', 0);
+        $index = 'static_cast<' . $key->cpp_type() . '>(key)';
+        $this->recipe(new cpp_inline_adapter('nullable_collection_read', $parameters, $element,
+            "return ($receiver).{$read['name']}($index);", false, headers: $headers), $args, 'i64');
+        if (!$text instanceof index_replace_type) return;
+        $parameters[0] = new cpp_adapter_parameter($type, 'receiver', cpp_adapter_mode::reference);
+        $parameters[] = new cpp_adapter_parameter($text->write_type(), 'value', $ref);
+        $args[0] = new lowered_runtime_argument('nullable_collection_ref', $slot);
+        $args[] = new lowered_runtime_argument('exact_int', 0);
+        $this->recipe(new cpp_inline_adapter('nullable_collection_write', $parameters, type_void::instance(),
+            $text->lower_cpp_write($receiver, $index, 'value') . ';', false, headers: $headers), $args, null);
+    }
+
+    /** Qualify both operand orders using the generated PHP peer contract. */
+    private function text_carrier(carrier_type_definition $type): void
+    {
         $others = [type_string::instance()];
         if ($type->result_protocol()?->projection->has_sentinel()) $others[] = type_bool::instance();
         foreach ($others as $other) {
@@ -295,9 +381,8 @@ final class Independent_Operations
         $core = new self();
         if (is_file("$dir/scpp/boxed.hpp")) foreach (sdk_box_operations() as $call) $core->add($call);
         $core->scalar_services($dir);
-        $core->storage(type_registry::specialize('result', type_string::instance()));
-        $core->storage(type_registry::specialize('nullable', type_string::instance()));
-        [$plan] = sdk_runtime_plan(dirname(__DIR__, 2));
+        [$plan, $metadata] = sdk_runtime_plan(dirname(__DIR__, 2));
+        $core->value_carriers($plan, $metadata, is_file("$dir/scpp/boxed.hpp"));
         $records = ($plan['resource_types'] ?? []) + ($plan['regex_records'] ?? []) + ($plan['json_handles'] ?? []);
         $groups = ['core'=>$core];
         foreach ($modules as $alias => $profile) {

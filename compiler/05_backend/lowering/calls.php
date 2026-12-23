@@ -1101,7 +1101,7 @@ trait Scalar_Calls
 					? $this->string_vector_operand($operand, true) : $this->reference($operand);
 				continue;
 			}
-			if ($conversion === value_conversion::boxed_nullable_argument && in_array($type, ['nullable_string', 'ir_nullable_int64', 'ir_nullable_bool_t'], true)) {
+			if ($conversion === value_conversion::boxed_nullable_argument && lowered_carrier_descriptor::boxed_argument($type)) {
 				$recipe = $parameter_type->cpp_conversion_adapter($conversion, $operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
 				$box = $this->box_operand($operand);
 				if ($type === 'nullable_string') $out = $this->native_value_slot($type);

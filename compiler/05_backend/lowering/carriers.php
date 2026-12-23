@@ -157,6 +157,13 @@ final class lowered_carrier_descriptor
 	{
 		return $this->storage === carrier_storage::split ? $this->direct : null;
 	}
+
+	/** STATIC METHODS */
+	/** Layouts with a checked native box-to-parameter delivery convention. */
+	public static function boxed_argument(?string $layout): bool
+	{
+		return in_array($layout, ['nullable_string', 'ir_nullable_int64', 'ir_nullable_bool_t'], true);
+	}
 }
 
 /** A borrowed lowering-time view of one evaluation. The surrounding scope owns any temporary. */
@@ -337,9 +344,7 @@ trait Lowered_Carriers
 			$argument = new lowered_runtime_argument($slot->type, $slot);
 			$mode = cpp_adapter_mode::const_reference;
 		}
-		$expression = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
-		$recipe = new cpp_inline_adapter('convert_carrier', [new cpp_adapter_parameter($input, 'input', $mode)],
-			$target, "return $expression;", false, headers: [...$input->cpp_headers(), ...$target->conversion_headers($conversion)], variant: (string)$conversion);
+		$recipe = Native_Carrier_Recipes::conversion($input, $target, $mode, $conversion, $source);
 		$this->numeric_recipe($recipe, [$argument], $out, $target === type_float64::instance());
 	}
 
@@ -668,7 +673,7 @@ trait Lowered_Carriers
 	}
 
 	/** Transport scalar arguments and split payloads without losing floating-point bits. */
-	private static function payload_argument(type_definition $payload, string $integer = 'int'): string
+	public static function payload_argument(type_definition $payload, string $integer = 'int'): string
 	{
 		return match ($payload->scalar_kind()) {
 			value_kind::floating => 'float64_bits',

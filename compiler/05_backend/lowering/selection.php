@@ -115,8 +115,7 @@ trait Lowered_Selection
 			}
 			if ($projection === value_projection::checked) {
 				// Fail before evaluating the next operand, even for a fixed comparison.
-				$check = new cpp_inline_adapter('require_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
-					type_void::instance(), '(void)input.checked_ref();', false, headers: $type->cpp_headers());
+				$check = Native_Carrier_Recipes::require_payload($type);
 				$this->function->instructions[] = new lowered_runtime_call($check->pattern, $check->headers[0],
 					[new lowered_runtime_argument($from->type, $from)], null, adapter: new lowered_native_adapter($check));
 			}
@@ -497,9 +496,7 @@ trait Lowered_Selection
 	/** Test a materialized value with the type's published truthiness operation. */
 	private function native_truth(type_definition $type, lowered_runtime_argument $operand, cpp_adapter_mode $mode, bool $checked = false): string
 	{
-		$recipe = new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
-			'return ' . ($checked && $type->result_protocol()?->family === 'result'
-				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers(), variant: $checked ? 'checked' : null);
+		$recipe = Native_Carrier_Recipes::truth($type, $mode, $checked);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);
 		return $this->function->load($out);

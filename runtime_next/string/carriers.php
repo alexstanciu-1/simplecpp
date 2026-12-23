@@ -4,6 +4,19 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/sdk_plan.php';
 
+/** One physical inventory for native declarations and fixed service publication.
+ * @return array<string,array>
+ */
+function sdk_value_carriers(array $plan, bool $boxed): array
+{
+    $active = [];
+    foreach ($plan['carriers'] as $row) {
+        $kind = \Scpp\Api\carrierPayload($plan, $row['payload'])['kind'];
+        if ($kind === 'scalar' || $kind === 'string' || ($kind === 'boxed' && $boxed)) $active[$row['name']] = $row;
+    }
+    return $active;
+}
+
 /** Keep the configured source families and error identities. Applications supply
  * their own aggregate layout for collection payloads. Boxes have no optional module dependency.
  * @return array<string,string>
@@ -11,11 +24,7 @@ require_once __DIR__ . '/sdk_plan.php';
 function publish_value_carriers(string $dir, string $root): array
 {
     [$plan] = sdk_runtime_plan($root);
-    $active = [];
-    foreach ($plan['carriers'] as $row) {
-        $kind = \Scpp\Api\carrierPayload($plan, $row['payload'])['kind'];
-        if ($kind === 'scalar' || $kind === 'string' || ($kind === 'boxed' && sdk_boxed($plan))) $active[$row['name']] = $row;
-    }
+    $active = sdk_value_carriers($plan, sdk_boxed($plan));
     foreach ($active as $name => $row) {
         if (isset($row['error_identity_peers'])) {
             $active[$name]['error_identity_peers'] = array_intersect($row['error_identity_peers'], array_keys($active));
