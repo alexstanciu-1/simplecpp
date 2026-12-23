@@ -112,6 +112,21 @@ custom lifetime behavior. No collection name or role grants eligibility.
 
 ## Composed record elements
 
+Retire a published value once on removal or final destruction. Run its
+authored body while the members are live, then retire members in reverse
+order. Preserve ordinary member assignment for an occupied inline record.
+Relocation, discarded internal staging and cleanup of a moved-from slot
+release physical resources without invoking authored bodies for internal
+copies. Apply that distinction recursively to owned ranges. Release actual
+strong and weak holds normally, including final strong release. Source
+copies and ordinary source temporaries retain their own lifetimes.
+
+On erase retire only the selected logical element. Preserve each surviving
+value through compaction and release the moved-from tail once. On failed
+private acquisition unwind completed acquisitions only, without retiring
+unpublished entries. A failed source constructor retains the ordinary
+completed-member cleanup rules. Carrier retirement is presence guarded.
+
 A record meeting the existing Element requirements may supply both scalar
 value and range operations through a common description of its physical
 fields. Use a qualified provider directly when one exists, including the

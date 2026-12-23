@@ -152,7 +152,12 @@ still checks the actual slot, operation, visibility and publication.
 `Element` entails `Copyable`. It requires storable, independently copyable
 values with a proven nonthrowing relocation into aligned inactive storage,
 nonthrowing destruction and a legal replacement operation. Relocation ends
-the old lifetime exactly once. A staged replacement may acquire a copy that
+the old physical lifetime exactly once and preserves the logical value.
+An authored destructor, including one on a nested or present nullable
+payload, requires proof of accessible retirement and independent storage
+release through every live member. Require the complete physical provider
+before binding the operation. This proof grants no public move permission.
+A staged replacement may acquire a copy that
 throws before commit. Neither missing native evidence nor an address-fixed
 lifetime supplies relocation. Public move syntax, default construction,
 comparison, thread transfer and key semantics are independent. Element
