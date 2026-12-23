@@ -628,7 +628,7 @@ def check_program(exe, mode, work=None, out=None, units=None):
             assert (p.returncode, p.stdout, p.stderr) == (status, b'9:A\0B=9;A=7;22:13:7/31:', error), (mode, p)
         return
     if args.case in ('record_vectors', 'record_vector_drop_order'):
-        prefix, drops = (b'P|4:P4:P9|', b'P' * 10) if args.case == 'record_vectors' else (b'4|4:94:9449|', b'9494449494944')
+        prefix, drops = (b'P|4:P4:P9|', b'P' * 10) if args.case == 'record_vectors' else (b'4|4:94:449|', b'9494449494944')
         for argv, code, tail, error in [([], 0, b'okS|', b''), (['throw'], 1, b'S', b'stop\n')]:
             p = subprocess.run([exe, *argv], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == (code, prefix + tail + drops, error), (mode, p)

@@ -138,11 +138,15 @@ inline void buffer_erase(const sequence_layout& l, basic_buffer_header<Count>& b
         if (l.shift_left) l.shift_left(&l, first, suffix);
         else std::memmove(first, first + l.width, suffix * l.width);
     }
-    buffer_shrink(l, b, b.live - 1);
+    if (suffix) {
+        --b.live;
+        l.discard(b.data + b.live * l.width, 1);
+    } else buffer_shrink(l, b, b.live - 1);
 }
 template<class Count>
-inline void buffer_drop(const sequence_layout& l, basic_buffer_header<Count>& b) noexcept {
-    buffer_shrink(l, b, 0);
+inline void buffer_drop(const sequence_layout& l, basic_buffer_header<Count>& b, bool retire = true) noexcept {
+    if (retire) buffer_shrink(l, b, 0);
+    else if (b.live) l.discard(b.data, b.live);
     buffer_free(l, b.data);
     b = {};
 }
@@ -178,7 +182,7 @@ inline void buffer_rehome(const sequence_layout& l, basic_buffer_header<Count>& 
     // The range provider leaves moved-from elements live. Consume them here, exactly once.
     if (b.live) {
         buffer_relocate(l, p, b.data, b.live);
-        if (l.destroy) l.destroy(&l, b.data, b.live);
+        l.discard(b.data, b.live);
     }
     if constexpr (!Embedded) buffer_free(l, b.data);
     b.data = p;
@@ -221,22 +225,28 @@ inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, con
             l.copy(&l, out + bytes, in + bytes, count - replaced);
         }
     } catch (...) {
-        if (staged && l.destroy) l.destroy(&l, tmp, replaced);
+        if (staged) l.discard(tmp, replaced);
         if (tmp != local) buffer_free(l, tmp);
         throw;
     }
-    if (l.destroy) l.destroy(&l, out, replaced);
+    l.discard(out, replaced, true);
     buffer_relocate(l, out, tmp, replaced);
-    if (l.move && l.destroy) l.destroy(&l, tmp, replaced);
+    if (l.move) l.discard(tmp, replaced);
     if (tmp != local) buffer_free(l, tmp);
 }
 // Acquire before destroying the live destination. The source may alias it.
 // Range moves leave an object to destroy, unlike consuming descriptor relocation.
 template<class Count>
-inline void buffer_write(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t index, const void* input) {
+inline void buffer_write(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t index, const void* input,
+                         const sequence_layout* delivery = nullptr) {
     if (index >= b.live) buffer_failure(1);
     auto* dst = b.data + index * l.width;
     if (dst == input) return;
+    if (delivery == &l && l.move) {
+        l.discard(dst, 1, true);
+        l.move(&l, dst, static_cast<unsigned char*>(const_cast<void*>(input)), 1);
+        return;
+    }
     if (!l.copy) {
         std::memmove(dst, input, l.width);
         return;
@@ -345,7 +355,12 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
     const auto end = at + count;
     if (at) buffer_relocate(l, next, dst, at);
     if (end < live) buffer_relocate(l, next + end * l.width, dst + end * l.width, live - end);
-    if (live && l.destroy) l.destroy(&l, dst, live);
+    if (live) {
+        const auto stop = end < live ? end : live;
+        if (at) l.discard(dst, at);
+        if (stop > at) l.discard(dst + at * l.width, stop - at, true);
+        if (stop < live) l.discard(dst + stop * l.width, live - stop);
+    }
     if (dst != embedded) buffer_free(l, dst);
     dst = next;
     capacity = static_cast<Count>(required);
@@ -444,9 +459,10 @@ struct inline_access {
         std::memcpy(raw, &h, sizeof(h));
         if (bytes(l.width,l.alignment,slots) > sizeof(h)) *tag() = 0;
     }
-    [[gnu::always_inline]] void drop() const noexcept {
+    [[gnu::always_inline]] void drop(bool retire = true) const noexcept {
         auto h = view();
-        buffer_shrink(l,h,0);
+        if (retire) buffer_shrink(l,h,0);
+        else if (h.live) l.discard(h.data,h.live);
         if (h.data != raw) buffer_free(l,h.data);
         count(0);
     }
@@ -514,7 +530,7 @@ struct inline_access {
         if (h.data == src) {
             if (h.live) {
                 buffer_relocate(l,raw,h.data,h.live);
-                if (l.destroy) l.destroy(&l, h.data,h.live);
+                l.discard(h.data,h.live);
             }
             count(h.live);
         } else publish(h);

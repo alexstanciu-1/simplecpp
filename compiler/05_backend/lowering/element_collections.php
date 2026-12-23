@@ -218,7 +218,7 @@ trait Element_Collections
 			// Positive-N append checks the active alternative and publishes in the same operation.
 			if (!$append || !$type->inline) $this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index, buffer: $layout);
 			if ($layout !== null) {
-				$delivery = $shared && $append && $call->parent instanceof ast_call_statement ? $call->parent->private_delivery : null;
+				$delivery = $shared && $call->parent instanceof ast_call_statement ? $call->parent->private_delivery : null;
 				$this->function->instructions[] = new collection_leaf($append ? 'append' : 'replace', $base, $index, input: $input, delivery: $delivery, buffer: $layout);
 			} elseif (!$shared) $this->sequence_op($append ? sequence_action::append : sequence_action::set, $type, $base, $input, $index);
 			elseif ($append) $this->function->instructions[] = new collection_leaf('append', $base, input: $input, buffer: $layout);

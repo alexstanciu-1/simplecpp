@@ -155,7 +155,12 @@ trait Lowered_Collection_Algorithms
 			} elseif ($scan->key) $this->initialize($scan->key, $index);
 			if ($scan->read) {
 				$this->locals[spl_object_id($scan->read->arguments[0])] = $index;
-				$this->iteration_result($scan->item, $scan->read);
+				$element = $scan->read->type_def();
+				if ($element instanceof record_type_definition && Lowered_Declarations::collection_record($scan->source->member_type())) {
+					// Keep the snapshot independent of callback mutations without publishing a source local.
+					$slot = $this->projected_slot($owner, $scan->source, $index, 'buffer_list');
+					$this->locals[spl_object_id($scan->item)] = $this->stage_record($slot);
+				} else $this->iteration_result($scan->item, $scan->read);
 			} else {
 				$slot = $this->fixed_element($owner, $scan->source->type_def(), $index);
 				$this->initialize($scan->item, $this->function->define(scalar_opcode::byte_load, [$slot]));

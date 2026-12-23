@@ -966,13 +966,10 @@ trait Scalar_Calls
 					$this->function->store($this->function->field($storage, 'present'), 0);
 					$this->initialize_optional_record($storage, $operand, $conversion);
 					$args[$slot] = $storage;
-				} else {
-					$args[$slot] = $this->physical_input($parameter_type, $operand, $conversion);
-					if ($parameter_type instanceof record_type_definition && $owner && isset(Collection_Roles::of($owner)['List'])
-						&& ($parameter_type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
-						$this->complete_record($parameter_type, $args[$slot]);
-					}
-				}
+				} elseif ($parameter_type instanceof record_type_definition && $owner && isset(Collection_Roles::of($owner)['List'])
+					&& ($parameter_type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))) {
+					$args[$slot] = $this->snapshot_record($parameter_type, $operand);
+				} else $args[$slot] = $this->physical_input($parameter_type, $operand, $conversion);
 				continue;
 			}
 			if ($parameter_type instanceof generator_type_definition) {

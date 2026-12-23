@@ -150,10 +150,16 @@ inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, con
 // Acquire before destroying the live destination. The source may alias it.
 // Range moves leave an object to destroy, unlike consuming descriptor relocation.
 template<class Count>
-inline void buffer_write(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t index, const void* input) {
+inline void buffer_write(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t index, const void* input,
+                         const sequence_layout* delivery = nullptr) {
     if (index >= b.live) buffer_failure(1);
     auto* dst = b.data + index * l.width;
     if (dst == input) return;
+    if (delivery == &l && l.move) {
+        l.discard(dst, 1, true);
+        l.move(&l, dst, static_cast<unsigned char*>(const_cast<void*>(input)), 1);
+        return;
+    }
     if (!l.copy) {
         std::memmove(dst, input, l.width);
         return;

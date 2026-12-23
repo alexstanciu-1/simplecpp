@@ -81,16 +81,17 @@ final class Last_Use_Transfer
 	}
 
 	/** Only a terminal operation on a private by-value input may request physical delivery. */
-	public static function terminal_append(ast_function_body $body): ?ast_call_expression
+	public static function terminal_buffer_write(ast_function_body $body): ?ast_call_expression
 	{
 		$last = $body->statements[array_key_last($body->statements)] ?? null;
 		if (!$last instanceof ast_call_statement || generator_type_definition::produces($body->parent)) return null;
 		$call = $last->value;
-		if ($call->name !== 'construct_next' || !$call->receiver instanceof ast_field_expression) return null;
+		if (!in_array($call->name, ['construct_next', 'replace_initialized'], true) || !$call->receiver instanceof ast_field_expression) return null;
 		$type = $call->receiver->type_def();
-		$read = $call->arguments[0] ?? null;
+		$position = $call->name === 'construct_next' ? 0 : 1;
+		$read = $call->arguments[$position] ?? null;
 		if (!$type instanceof buffer_type_definition || $type->inline || !$read instanceof ast_name_expression
-			|| $read->type_def() !== $type->element_type || $call->conversion(1) !== value_conversion::identity) return null;
+			|| $read->type_def() !== $type->element_type || $call->conversion($position + 1) !== value_conversion::identity) return null;
 		$source = $read->local_binding();
 		if (!$source instanceof ast_parameter_declaration || $source->mode !== passing_mode::value) return null;
 		$candidates = [$source->name() => $read];

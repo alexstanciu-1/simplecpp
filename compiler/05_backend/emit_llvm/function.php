@@ -140,6 +140,7 @@ trait Scalar_Llvm_Function
 				return $text . ($append ? "  %$id.next = add nuw i32 %$id.raw, 1\n  store i32 %$id.next, ptr %$id.ptr\n" : '');
 			}
 			if ($n && $s->op === 'replace') return $flow->call("void @{$prefix}_write(ptr $l, i64 $n, ptr $base, i64 $index, ptr $input)", '', $actions);
+			if ($s->op === 'replace' && $s->delivery) return $flow->call("void @scpp_buffer{$suffix}_write_deliver(ptr $l, ptr $base, i64 $index, ptr $input, ptr %$s->delivery)", '', $actions);
 			if ($s->op === 'replace') return $flow->call("void @scpp_buffer{$suffix}_write(ptr $l, ptr $base, i64 $index, ptr $input)", '', $actions);
 			$op = match ($s->op) {
 				'reserve' => 'grow', 'clear' => 'truncate', default => $s->op,

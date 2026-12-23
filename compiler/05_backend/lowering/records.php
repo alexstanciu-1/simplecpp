@@ -468,7 +468,7 @@ trait Lowered_Records
 				$this->function->instructions[] = new lowered_empty_field($place);
 				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
 			} elseif (isset($values[$field->short_name]) && Lowered_Declarations::managed_record($field->type_def())) {
-				$this->copy_record($place, $values[$field->short_name], true, heap: $heap, arm_inline_fields: $arm_inline_fields);
+				$this->copy_record($place, $values[$field->short_name], true, transfer_members: Lowered_Declarations::collection_record($field->type_def()), heap: $heap, arm_inline_fields: $arm_inline_fields);
 			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
 			elseif ($field->initializer instanceof ast_collection_literal && $field->initializer->record_call) {
 				$this->populate_record($place, $field->initializer->record_call);

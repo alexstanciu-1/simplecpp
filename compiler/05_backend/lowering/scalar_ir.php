@@ -483,7 +483,8 @@ final class scalar_signature
 			generic_projection::initialize => 'init_' . generic_collection_layout::of($type)->value,
 			generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
 			generic_projection::entry => 'element_' . ($type->normalized_word_table() ? 'i64' : $this->element_storage($type->value_type, false)),
-			generic_projection::transfer => $type instanceof private_value_transfer_type && Lowered_Declarations::owned_text_storage($type)
+			generic_projection::transfer => ($type instanceof private_value_transfer_type && Lowered_Declarations::owned_text_storage($type))
+				|| Element_Provider::composed_record($type)
 				? 'buffer_' . compact_buffer::slot($type) : null,
 			generic_projection::buffer => 'buffer_' . compact_buffer::slot($type),
 			generic_projection::stride => 'element_' . $this->element_storage($type, false),

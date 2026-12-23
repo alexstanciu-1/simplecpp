@@ -258,7 +258,7 @@ trait Lowered_Record_Values
 				$this->initialize_record_value($slot, $arm, $fresh);
 			});
 		} elseif ($source instanceof ast_call_expression && ($source->mt_operation === 'mt_join'
-			|| ($source->has_direct_signature() && ($source instanceof ast_collection_call || $source->runtime_binding() instanceof Collection_IO
+			|| ($source->has_direct_signature() && ($source instanceof ast_collection_call || $source->runtime_binding() instanceof Collection_IO || $source->runtime_binding() instanceof prepared_collection_scan
 				|| ($source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference))))) {
 			if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
 			else $this->function->store($slot, $this->call($source));
