@@ -64,22 +64,27 @@ final class lowered_decode_field
 }
 
 /** An ordered schema and its lowered storage for a synchronous native Decoder consumer. */
-final readonly class lowered_record_decoder
+final class lowered_record_decoder
 {
-	public lowered_layout $layout;
-	/** @var lowered_layout[] */
-	public array $layouts;
-	/** @var lowered_decode_field[] */
-	public array $fields;
-	public bool $authored_drop;
-
-	/** @param lowered_layout[] $layouts @param lowered_decode_field[] $fields */
-	public function __construct(lowered_layout $layout, array $layouts, array $fields, bool $authored_drop)
+	/** @param array<string,lowered_layout> $layouts @param list<lowered_decode_field> $fields */
+	public function __construct(public private(set) lowered_layout $layout,
+		public private(set) array $layouts /** array<string,lowered_layout> */,
+		public private(set) array $fields /** list<lowered_decode_field> */, public private(set) bool $authored_drop)
 	{
-		$this->layout = $layout;
-		$this->layouts = $layouts;
-		$this->fields = $fields;
-		$this->authored_drop = $authored_drop;
+	}
+
+	/** Nested construction and authored cleanup may invalidate the input through another alias. */
+	public function borrows_input(): bool
+	{
+		if ($this->authored_drop) {
+			return false;
+		}
+		foreach ($this->fields as $field) {
+			if ($field->reader === null) {
+				return false;
+			}
+		}
+		return true;
 	}
 }
 
@@ -141,16 +146,15 @@ final class Record_Decode_Publication
 				}
 			}
 			$buffer = null;
-			if ($sequence && $source_json && $declarations->independent_llvm)
+			if ($list && $source_json)
 			{
 				$container = $layouts[$storage] ?? null;
-				$member = $list?->values;
-				$provider = $member === null ? null : $container?->buffer_slot($member);
+				$member = $list->values;
+				$provider = $container?->buffer_slot($member);
 				$slot = $owner_record ? 'shared' : ($record_element ?? Scalar_Function_Lowering::dense_scalar_slot($leaf));
-				if (($provider === null) || (compact_buffer::child($provider) !== $slot)) {
-					throw new \RuntimeException("No independent JSON construction and rollback provider for $type->name::$name");
+				if (($provider !== null) && (compact_buffer::child($provider) === $slot)) {
+					$buffer = new lowered_decode_buffer($provider, $container->indices[$member]);
 				}
-				$buffer = new lowered_decode_buffer($provider, $container->indices[$member]);
 			}
 			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
 				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values, $buffer);

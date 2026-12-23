@@ -146,6 +146,6 @@ their physical widths. Standard collections expose their selected dense values
 and, for maps, keys. The JSON input path additionally needs a compact list
 owner with a matching element layout. Its operations initialize fresh storage,
 grow and append, release partially built lists and transfer a completed value.
-Native retained vectors and maps have no such independent input plan. Lowering
-rejects them before emitting a reader. Ordinary C++ and LLVM adapters retain
+Native retained vectors and maps have no such independent input plan. The independent backend
+rejects them before emitting the list reader. Ordinary C++ and LLVM adapters retain
 their existing native decoder support.

@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 import tempfile
 
+import json_indexed
 from fields import clients, observe
 from run import FLAGS, ROOT, TARGETS, TESTS, execute, run
 
@@ -50,6 +51,7 @@ def production(trial, target):
 
 
 def installed(client, sanitized):
+    json_indexed.check(client)
     modules = ('json',)
     client.build('disabled', BODY, error='runtime-json')
     out, _, paths = client.build('codecs', BODY + OWNERS + BOXES, modules=modules)

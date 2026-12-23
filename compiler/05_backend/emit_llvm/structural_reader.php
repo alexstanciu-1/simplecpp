@@ -13,19 +13,25 @@ trait Llvm_Structural_Reader
 	private function structural_read(lowered_json_record_decode $step, Llvm_Control $flow,
 		array $actions /** list<lowered_cleanup_local> */): string
 	{
+		$document = $step->schemas[$step->record]->borrows_input() ? 'scpp_input_leaf_document' : 'scpp_input_document';
+		foreach ([$document, 'scpp_input_indexed_object'] as $symbol) {
+			if (!isset($this->fixed[$symbol])) {
+				throw new \RuntimeException("Missing independent JSON service $symbol. Republish the SDK.");
+			}
+		}
+		$this->scalar_helpers[$document] = "declare void @$document(ptr, ptr, ptr, ptr, ptr)\n";
 		$key = $step->record . ':' . implode(',', array_column($step->factories, 'name'));
 		$reader = $this->input_readers[$key] ??= $this->input_reader($step);
 		$args = array_map(static fn(scalar_place $place): string => 'ptr ' . self::operand($place),
 			[$step->text, $step->payload, $step->present, $step->error]);
-		return $flow->call('void @scpp_input_document(' . implode(', ', $args) . ", ptr @$reader)", '', $actions);
+		return $flow->call("void @$document(" . implode(', ', $args) . ", ptr @$reader)", '', $actions);
 	}
 
 	/** Read privately until the root closes and every required input and default succeeds. */
 	private function input_reader(lowered_json_record_decode $step): string
 	{
 		$this->scalar_helpers['input'] = "%input.field = type { ptr, i64, ptr, ptr, ptr, ptr }\n"
-			. "declare void @scpp_input_document(ptr, ptr, ptr, ptr, ptr)\n"
-			. "declare void @scpp_input_object(ptr, ptr, ptr, i64, ptr)\n"
+			. "declare void @scpp_input_indexed_object(ptr, ptr, ptr, i64, ptr, ptr, ptr)\n"
 			. "declare void @scpp_input_read_integer(ptr, ptr)\n"
 			. "declare void @scpp_input_read_boolean(ptr, ptr)\n"
 			. "declare void @scpp_input_read_string(ptr, ptr)\n"
@@ -91,12 +97,20 @@ trait Llvm_Structural_Reader
 			$rows[] = "%input.field { ptr $key, i64 $offset, ptr $missing, ptr @$read, ptr $init_ptr, ptr $release_ptr }";
 			if ($release) $drops[] = $source . "  call void @$release(ptr %s$i)\n";
 		}
+		// Sort only the lookup index. Construction, required diagnostics and rollback keep declaration order.
 		$n = count($rows);
+		$words = intdiv($n + 63, 64);
+		$names = array_column($schema->fields, 'name');
+		asort($names, SORT_STRING);
+		$order = implode(', ', array_map(static fn(int $i): string => "i32 $i", array_keys($names)));
 		$destroy .= implode('', array_reverse($drops));
 		$this->definitions .= "@$id.fields = private constant [$n x %input.field] [" . implode(",\n", $rows) . "]\n"
+			. "@$id.order = private constant [$n x i32] [$order]\n"
 			. "define internal void @$id(ptr %cursor, ptr %out) {\n  store %$name zeroinitializer, ptr %out\n"
 			. "  %live = alloca [$n x i8]\n  store [$n x i8] zeroinitializer, ptr %live\n"
-			. "  call void @scpp_input_object(ptr %cursor, ptr %out, ptr @$id.fields, i64 $n, ptr %live)\n  ret void\n}\n"
+			. "  %seen = alloca [$words x i64]\n  store [$words x i64] zeroinitializer, ptr %seen\n"
+			. "  call void @scpp_input_indexed_object(ptr %cursor, ptr %out, ptr @$id.fields, i64 $n, ptr %live, "
+			. "ptr @$id.order, ptr %seen)\n  ret void\n}\n"
 			. "define internal void @$id.drop(ptr %src) nounwind {\n$destroy  ret void\n}\n"
 			. "define internal void @$id.move(ptr %dst, ptr %src) nounwind {\n$move  ret void\n}\n";
 	}
@@ -128,6 +142,9 @@ trait Llvm_Structural_Reader
 	private function input_list(lowered_decode_field $field, string $id, string $read, string $release,
 		string $type): array /** array{string,string,string,string} */
 	{
+		if ($field->buffer === null) {
+			throw new \RuntimeException("No independent JSON construction and rollback provider for $field->name ($field->storage)");
+		}
 		$owner = $field->buffer->owner;
 		$this->buffer_provider($owner);
 		$index = $field->buffer->index;

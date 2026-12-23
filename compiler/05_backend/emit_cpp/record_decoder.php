@@ -143,14 +143,7 @@ trait Scalar_Cpp_Record_Decoder
 	{
 		$this->module_headers['nominal_json_read'] ??= "#include <expected>\n#include <scpp/json/decode_record.hpp>\n";
 		$name = $schema->layout->name;
-		$reader = $schema->authored_drop ? 'read_record' : 'read_leaf_record';
-		if (!$schema->authored_drop) {
-			foreach ($schema->fields as $field) {
-				if ($field->reader !== null) continue;
-				$reader = 'read_record';
-				break;
-			}
-		}
+		$reader = $schema->borrows_input() ? 'read_leaf_record' : 'read_record';
 		$this->definitions .= "inline std::expected<decoded_$name, scpp::exception> decode_json_$name(const scpp::string& text, scpp_ir::json_owner_factories factories = {}) {\n"
 			. "    struct decode_state { std::optional<decoded_$name> record; scpp_ir::json_owner_factories factories; };\n"
 			. "    decode_state state{{}, factories};\n"

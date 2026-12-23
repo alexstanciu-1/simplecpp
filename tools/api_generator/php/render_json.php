@@ -82,7 +82,7 @@ function renderJsonOperations(array $plan, array &$files, string $headers, bool 
                 . "        cursor.$method({$adapters}[&]($element value) { values.append(std::move(value)); });\n    }\n";
         }
         $files['public/' . $recordHeader] = BANNER . template('json/record_decoder', ['includes' => includeHeader($plan['carriers_header'])]);
-        $implementationHeaders .= includeHeader($recordHeader) . includeHeader('structural_reader.hpp');
+        $implementationHeaders .= includeHeader($recordHeader) . includeHeader('structural_reader.hpp') . includeHeader('record_lookup.hpp');
         $d .= template('json/record_reader_impl', compact('definitions', 'count'));
     }
     if (isset($signatures['encode']) || isset($signatures['encode_publication'])) {

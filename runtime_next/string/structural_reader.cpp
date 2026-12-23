@@ -1,7 +1,10 @@
 #include <scpp/json/decode_record.hpp>
+#include "record_lookup.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -28,31 +31,59 @@ struct value_guard {
     release_value release;
     ~value_guard() { if (release) release(slot); }
 };
-}
 
-extern "C" void scpp_input_document(const scpp::string* text, void* out, std::int64_t* present,
-                                     scpp::exception* error, read_value consume) {
+// Each record activation borrows its own immutable lookup table.
+struct field_index {
+    const input_field* fields;
+    std::span<const std::uint32_t> order;
+
+    static int lookup(const void* context, std::string_view key) {
+        const auto& index = *static_cast<const field_index*>(context);
+        const auto found = std::lower_bound(index.order.begin(), index.order.end(), key,
+            [&](std::uint32_t i, std::string_view name) { return index.fields[i].key < name; });
+        if (found == index.order.end() || index.fields[*found].key != key) return cursor::unknown_field;
+        return static_cast<int>(*found);
+    }
+
+    int next(cursor& d, std::uint64_t* seen) const {
+        return scpp::json::next_indexed_field(d, this, lookup, {seen, (order.size() + 63) / 64});
+    }
+};
+
+template<auto Read>
+void document(const scpp::string* text, void* out, std::int64_t* present,
+              scpp::exception* error, read_value consume) {
     struct request { void* out; read_value consume; } state{out, consume};
-    auto failure = scpp::json::read_record(*text, &state, [](void* p, cursor& d) {
+    auto failure = Read(*text, &state, [](void* p, cursor& d) {
         auto& work = *static_cast<request*>(p);
         work.consume(&d, work.out);
     });
     if (failure.has_error()) *error = std::move(failure);
     else *present = 1;
 }
+}
+
+extern "C" void scpp_input_document(const scpp::string* text, void* out, std::int64_t* present,
+                                     scpp::exception* error, read_value consume) {
+    document<scpp::json::read_record>(text, out, present, error, consume);
+}
+
+extern "C" void scpp_input_leaf_document(const scpp::string* text, void* out, std::int64_t* present,
+                                          scpp::exception* error, read_value consume) {
+    document<scpp::json::read_leaf_record>(text, out, present, error, consume);
+}
 
 // A null cursor requests a default-constructible embedded value. The JSON
 // cursor owns duplicate checks and final document validation on closing root.
-extern "C" void scpp_input_object(cursor* d, std::byte* out, const input_field* fields,
-                                  std::uint64_t count, std::uint8_t* live) {
+extern "C" void scpp_input_indexed_object(cursor* d, std::byte* out, const input_field* fields,
+                                          std::uint64_t count, std::uint8_t* live,
+                                          const std::uint32_t* order, std::uint64_t* seen) {
     try {
         if (d) {
+            const field_index index{fields, {order, count}};
             d->begin_object();
-            while (d->next_field()) {
-                const auto key = d->field_name();
-                std::uint64_t i = 0;
-                while (i != count && key != fields[i].key) ++i;
-                if (i == count) d->reject("unknown field");
+            for (int i; (i = index.next(*d, seen)) != cursor::end_fields;) {
+                if (i == cursor::unknown_field) d->reject("unknown field");
                 fields[i].read(d, out + fields[i].offset);
                 live[i] = 1;
             }
