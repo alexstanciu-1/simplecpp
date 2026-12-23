@@ -99,9 +99,7 @@ def run_case(name, program, folder):
     return invoke(expected=expected.get(name)).hex()
 
 
-def inspect(base, name, cwd, sdk, target):
-    base.mkdir(parents=True)
-    source = base/'app'
+def prepare(name, source):
     if name == 'vector-recipe':
         # Same inputs as translated_vector_recipe.py. Generate before handing
         # the source tree to the isolated client, using the ordinary checkout.
@@ -111,6 +109,12 @@ def inspect(base, name, cwd, sdk, target):
         shutil.copyfile(SOURCES[name]/'render.phs', source/'main.phs')
     else:
         shutil.copytree(SOURCES[name], source, ignore=shutil.ignore_patterns('module.sources.json'))
+
+
+def inspect(base, name, cwd, sdk, target, stage_source, oracle):
+    base.mkdir(parents=True)
+    source = base/'app'
+    stage_source(name, source)
     options = dict(cxx='clang++', flags=list(FLAGS), cache=str(base.parent/'cache'))
     if sdk:
         options['sdk'] = dict(root=str(sdk.parent), sha256=sdk.name)
@@ -140,16 +144,16 @@ def inspect(base, name, cwd, sdk, target):
             paths = [Path(p).resolve() for p in manifest['link_inputs']]
             assert paths and all(p.is_relative_to(sdk) for p in paths), paths
         stage = 'run'
-        observation = run_case(name, base/'bin/program', base/'run')
+        observation = oracle(name, base/'bin/program', base/'run')
         return ['pass', observation]
     except (AssertionError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         return [stage, str(exc)[:1000]]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(names=SOURCES, stage_source=prepare, oracle=run_case, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('work', type=Path)
-    parser.add_argument('--only', action='append', choices=sorted(SOURCES))
+    parser.add_argument('--only', action='append', choices=sorted(names))
     parser.add_argument('--provider', choices=TARGETS, action='append')
     parser.add_argument('--jobs', default=1, type=int, choices=range(1,5))
     args = parser.parse_args()
@@ -169,8 +173,9 @@ def main():
         modes.append((provider, consumer, sdk))
     failures = 0
     with ThreadPoolExecutor(max_workers=args.jobs) as pool, (trial/'results.jsonl').open('w') as stream:
-        for name in args.only or SOURCES:
-            tasks = {mode+'-'+target: pool.submit(inspect, trial/(mode+'-'+target)/name, name, cwd, sdk, target)
+        for name in args.only or names:
+            tasks = {mode+'-'+target: pool.submit(inspect, trial/(mode+'-'+target)/name, name, cwd, sdk, target,
+                                                  stage_source, oracle)
                      for mode,cwd,sdk in modes for target in TARGETS}
             rows = {key: task.result() for key,task in tasks.items()}
             baseline = rows['production-cpp']

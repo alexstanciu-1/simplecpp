@@ -45,18 +45,23 @@ def projects():
                 yield source.relative_to(FIXTURES).as_posix(), [source], None
 
 
+def stage_project(app, sources, manifest):
+    app.mkdir()
+    for source in sources:
+        shutil.copyfile(source, app/source.name)
+    if manifest is None:
+        entry = 'main.phs' if len(sources) > 1 else sources[0].name
+        manifest = {'name': 'app', 'general_api': True, 'sources': [s.name for s in sources], 'entry': entry}
+    (app/'module.json').write_text(json.dumps(manifest))
+    return manifest
+
+
 def audit(project, work):
     name, sources, manifest = project
     with tempfile.TemporaryDirectory(dir=work) as temporary:
         base = Path(temporary)
         app = base/'app'
-        app.mkdir()
-        for source in sources:
-            shutil.copyfile(source, app/source.name)
-        if manifest is None:
-            entry = 'main.phs' if len(sources) > 1 else sources[0].name
-            manifest = {'name': 'app', 'general_api': True, 'sources': [s.name for s in sources], 'entry': entry}
-        (app/'module.json').write_text(json.dumps(manifest))
+        manifest = stage_project(app, sources, manifest)
         modules = manifest.get('dependencies', {}).get('runtime', {}).get('modules', [])
         runs = {}
         missing = {}

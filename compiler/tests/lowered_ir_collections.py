@@ -12,6 +12,7 @@ root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--case', choices=['narrow_vector_fields', 'vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'float_vector_traversal', 'vector_conditionals', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'borrowed_collection_callbacks', 'private_readers', 'weak_hash', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'hash_callback_capture', 'hash_nullable_coalesce_store', 'nullable_vector', 'optional_record_collections', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_staging', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'nested_vector_traversal', 'foreach_object_guard', 'nullable_keys', 'nullable_boxing', 'nullable_power', 'nullable_collection_places', 'nullable_collection_quick', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
+parser.add_argument('--check-program', type=Path, help='Run the same behavioral assertions on an externally built program')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
@@ -107,6 +108,10 @@ def verify(work, mode):
         run([*clang, *objects, archive, '-o', exe])
     else:
         run([*clang, *units, *helpers, archive, '-o', exe])
+    check_program(exe, mode, work, out, units)
+
+
+def check_program(exe, mode, work=None, out=None, units=None):
     if args.case == 'vector_conditionals':
         result = subprocess.run([exe], capture_output=True, timeout=5)
         expected = (b'C;L:7:10\nC;L:7:10\nC;R:9:01\nC;R:9:01\nD9;D7;\n'
@@ -167,6 +172,8 @@ def verify(work, mode):
         return
     if args.case == 'foreach_object_guard':
         assert run([exe]) == b'2:rebound:2:rebound:2:1:1\n', mode
+        if work is None:
+            return
         invalid = work / f'{mode}-rebound.phs'
         text = (fixture / 'main.phs').read_text()
         after_rebind = "$node = $replacement;"
@@ -182,11 +189,12 @@ def verify(work, mode):
         # The default test builds this fixture once per backend and reuses the
         # binaries for every case. Two isolated dev002 runs took 3.15 and
         # 3.19 seconds for both builds and all present and absent checks.
-        emitted = next(unit.read_text() for unit in units if unit.stem == 'main')
-        check = 'scpp::nullable_int64{}.value()' if mode == 'cpp' else '@scpp_carrier_checked('
-        for symbol in ('fn_guarded_read', 'fn_guarded_ref', 'fn_guarded_foreach'):
-            definition = emitted.rsplit(symbol + '(', 1)[1].split('\n}', 1)[0]
-            assert definition.count(check) == 1, (mode, symbol, definition)
+        if units is not None:
+            emitted = next(unit.read_text() for unit in units if unit.stem == 'main')
+            check = 'scpp::nullable_int64{}.value()' if mode == 'cpp' else '@scpp_carrier_checked('
+            for symbol in ('fn_guarded_read', 'fn_guarded_ref', 'fn_guarded_foreach'):
+                definition = emitted.rsplit(symbol + '(', 1)[1].split('\n}', 1)[0]
+                assert definition.count(check) == 1, (mode, symbol, definition)
         for argv, expected in [
             ([], (0, b'Sempty:I10:I4\n', b'')),
             (['absent'], (1, b'S', b'carrier_no_value\n')),
@@ -641,6 +649,13 @@ def verify(work, mode):
     obj, symbol = provider
     run([*clang, '-DSUM_SYMBOL="' + symbol + '"', fixture.parent / 'vector_prices_bench.cpp', obj,
          *([native / 'packs.cpp'] if mode == 'llvm' else []), archive, '-o', out / 'traverse'])
+
+
+if args.check_program:
+    if args.benchmark or not __debug__:
+        parser.error('External program checks require assertions and cannot run benchmarks')
+    check_program(args.check_program.resolve(strict=True), 'external')
+    raise SystemExit(0)
 
 
 with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor(max_workers=3) as pool:
