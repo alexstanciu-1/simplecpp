@@ -14,6 +14,7 @@ trait Llvm_Structural_Reader
 		array $actions /** list<lowered_cleanup_local> */): string
 	{
 		$document = $step->schemas[$step->record]->borrows_input() ? 'scpp_input_leaf_document' : 'scpp_input_document';
+		if ($step->cursor) $document = 'scpp_input_cursor';
 		foreach ([$document, 'scpp_input_indexed_object'] as $symbol) {
 			if (!isset($this->fixed[$symbol])) {
 				throw new \RuntimeException("Missing independent JSON service $symbol. Republish the SDK.");
@@ -23,7 +24,7 @@ trait Llvm_Structural_Reader
 		$key = $step->record . ':' . implode(',', array_column($step->factories, 'name'));
 		$reader = $this->input_readers[$key] ??= $this->input_reader($step);
 		$args = array_map(static fn(scalar_place $place): string => 'ptr ' . self::operand($place),
-			[$step->text, $step->payload, $step->present, $step->error]);
+			[$step->input, $step->payload, $step->present, $step->error]);
 		return $flow->call("void @$document(" . implode(', ', $args) . ", ptr @$reader)", '', $actions);
 	}
 

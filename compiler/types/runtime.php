@@ -314,7 +314,7 @@ final class record_decode_function extends runtime_function
 {
 	/** @param array<string,record_type_definition> $schemas
 	 * @param array<string,structural_collection> $lists */
-	public function __construct(public private(set) record_type_definition $target, json_decoder_contract $contract, bool $cursor,
+	public function __construct(public private(set) record_type_definition $target, json_decoder_contract $contract, public private(set) bool $cursor,
 		public private(set) array $schemas, public private(set) array $lists /** array<string,structural_collection> */)
 	{
 		$result = $target->record_result();

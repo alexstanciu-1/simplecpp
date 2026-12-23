@@ -536,7 +536,7 @@ trait Lowered_Owners
 			return;
 		}
 		if ($e instanceof ast_call_expression && Lowered_Declarations::handle($e->type_def()) && $e->reference_origin() === null
-			&& ($e->callable_binding()?->type_def() instanceof callback_type_definition
+			&& ($e->runtime_binding() instanceof record_decode_function || $e->callable_binding()?->type_def() instanceof callback_type_definition
 				|| $e->callable_binding()?->type_def() instanceof owned_callable_type
 				|| $e->callable_binding()?->type_def() instanceof lambda_type_definition
 				|| ($e->qualifier === call_qualifier::stored_value && $e->receiver->type_def() instanceof owned_callable_type)

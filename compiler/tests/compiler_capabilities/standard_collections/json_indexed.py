@@ -6,14 +6,27 @@ import re
 from run import execute
 
 SOURCE = r'''
+data class Box { public int $n; }
 data struct Leaf { public int $n; }
 data struct Outer { public Leaf $inner; }
 data struct Guarded { public int $n; public function __destruct() {} }
 data struct OwnedText { public string $text; public int $defaulted = 42; }
 $wire = '{"text":"a long string that outlives the source buffer"}';
 $copy OwnedText = json_decode_as<OwnedText>($wire);
+$reader = json_pull_reader_create();
+$started bool = $reader->start($wire, "", 128);
+$direct OwnedText = OwnedText::decode($reader);
 $wire = "replaced";
+if (!$started || $direct->text !== $copy->text || $direct->defaulted !== 42) { return 68; }
+$scalar = json_pull_reader_create();
+$ready bool = $scalar->start('{"n":17}', "", 128);
+$leaf Leaf = Leaf::decode($scalar);
+if (!$ready || $leaf->n !== 17) { return 69; }
 if ($copy->text !== "a long string that outlives the source buffer" || $copy->defaulted !== 42) { return 61; }
+$owner = json_pull_reader_create();
+$ownerReady bool = $owner->start('{"n":29}', "", 128);
+$box Box = Box::decode($owner);
+if (!$ownerReady || $box->n !== 29) { return 70; }
 $guard Guarded = json_decode_as<Guarded>('{"n":1}');
 if ($guard->n !== 1) { return 67; }
 $saved Outer = json_decode_as<Outer>('{"inner":{"\u006e":2}}');
@@ -59,4 +72,5 @@ def check(client):
         # OwnedText and both reads of each wide scalar schema borrow their input.
         # Guarded has authored cleanup. Outer can construct a child before it finishes reading.
         assert calls.count('leaf_document') == 7 and calls.count('document') == 5, calls
+        assert len(re.findall(r'(?:invoke|call) void @scpp_input_cursor\(', ir)) == 3
         assert '%seen = alloca [2 x i64]' in ir and '@scpp_input_indexed_object(' in ir

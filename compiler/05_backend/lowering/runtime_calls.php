@@ -149,6 +149,13 @@ final class lowered_runtime_call implements lowered_operation
 	}
 
 	/** STATIC METHODS */
+	/** A nullary provider factory initializes fresh storage using its own declaration identity. */
+	public static function construct(runtime_function $fn, scalar_place $place): self
+	{
+		return new self(ltrim($fn->symbol, ':'), $fn->header, [], $place,
+			native_access::construct, policy_argument: $fn->full_arity_argument, binding: $fn);
+	}
+
 	/** The same checked owner conversion is used for application calls and precompiled support. */
 	public static function require_exception(scalar_place $slot): self
 	{

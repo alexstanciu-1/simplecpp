@@ -178,7 +178,7 @@ final class type_availability
 		if ($call instanceof inferred_runtime_factory || $this->allows($call->required_module)) return true;
 		if ($call instanceof regex_callback_overloads) return isset($this->callback_groups[$call->name]);
 		if ($call instanceof regex_callback_function) return isset($this->callback_groups[$call->name()]);
-		if ($call instanceof json_decoder_contract) return isset($this->partial_structural[$call->required_module][$call->header]);
+		if ($call instanceof json_decoder_contract || $call instanceof record_decode_function) return isset($this->partial_structural[$call->required_module][$call->header]);
 		if ($call instanceof runtime_overloads) {
 			$groups = $this->partial_overloads[$call->required_module] ?? [];
 			if (!$groups) return false;

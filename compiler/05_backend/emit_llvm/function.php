@@ -662,7 +662,7 @@ trait Scalar_Llvm_Function
 				$symbol = $step->symbol();
 				$this->runtime_calls[$symbol] ??= $step;
 				$args = array_map(static fn(scalar_place $place): string => 'ptr ' . self::operand($place),
-					[$step->text, $step->payload, $step->present, $step->error]);
+					[$step->input, $step->payload, $step->present, $step->error]);
 				foreach ($step->factories as $factory) $args[] = 'ptr @fn_' . $factory->name;
 				$parameters = implode(', ', array_fill(0, count($args), 'ptr'));
 				$this->scalar_helpers[$symbol] = "declare void @$symbol($parameters)\n";

@@ -3,20 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Decode text into initialized payload, presence and error storage. */
+/** Decode text or a started reader into initialized payload, presence and error storage. */
 final class lowered_json_record_decode implements lowered_operation
 {
 	/** @param array<string,lowered_record_decoder> $schemas @param array<string,lowered_destructor> $drops @param array<string,scalar_signature> $factories */
 	public function __construct(public private(set) string $record, public private(set) array $schemas,
-		public private(set) array $drops, public private(set) scalar_place $text, public private(set) scalar_place $payload,
+		public private(set) array $drops, public private(set) scalar_place $input, public private(set) scalar_place $payload,
 		public private(set) scalar_place $present, public private(set) scalar_place $error,
-		public private(set) array $factories = [])
+		public private(set) array $factories = [], public private(set) bool $cursor = false)
 	{
 	}
 
 	public function symbol(): string
 	{
-		return 'scpp_json_decode_' . $this->record;
+		return ($this->cursor ? 'scpp_json_cursor_' : 'scpp_json_decode_') . $this->record;
 	}
 
 	public function may_throw(): bool

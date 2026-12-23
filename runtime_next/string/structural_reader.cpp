@@ -1,4 +1,7 @@
 #include <scpp/json/decode_record.hpp>
+#if __has_include(<scpp/json/pull_reader.hpp>)
+#include <scpp/json/pull_reader.hpp>
+#endif
 #include "record_lookup.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -62,6 +65,19 @@ void document(const scpp::string* text, void* out, std::int64_t* present,
     else *present = 1;
 }
 }
+
+#if __has_include(<scpp/json/pull_reader.hpp>)
+extern "C" void scpp_input_cursor(const scpp::json_pull_reader* reader, void* out, std::int64_t* present,
+                                  scpp::exception*, read_value consume) {
+    struct request { void* out; read_value consume; } state{out, consume};
+    reader->with_decoder(&state, [](void* p, cursor& d) {
+        auto& work = *static_cast<request*>(p);
+        work.consume(&d, work.out);
+    });
+    *present = 1;
+}
+
+#endif
 
 extern "C" void scpp_input_document(const scpp::string* text, void* out, std::int64_t* present,
                                      scpp::exception* error, read_value consume) {

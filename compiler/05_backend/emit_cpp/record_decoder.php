@@ -158,8 +158,8 @@ trait Scalar_Cpp_Record_Decoder
 	public function json_record_bridge(lowered_json_record_decode $decode, bool $llvm = false): void
 	{
 		$name = $decode->record;
-		if (isset($this->json_record_bridges[$name])) return;
-		$this->json_record_bridges[$name] = true;
+		if (isset($this->json_record_bridges[$decode->symbol()])) return;
+		$this->json_record_bridges[$decode->symbol()] = true;
 		$parameters = $bindings = [];
 		foreach ($decode->factories as $child => $factory) {
 			$parameter = 'factory_' . count($parameters);
@@ -189,10 +189,21 @@ trait Scalar_Cpp_Record_Decoder
 			}
 			if (count($pending) === $previous_count) throw new \LogicException('Unresolved embedded structural decoder');
 		}
-		$this->nominal_json_reader($decode->schemas[$name]);
+		if (!$decode->cursor) $this->nominal_json_reader($decode->schemas[$name]);
 		$linkage = $llvm ? 'extern "C"' : 'inline';
 		$signature = $parameters ? ', ' . implode(', ', $parameters) : '';
 		$context = $bindings ? '    const scpp_ir::json_owner_binding factories[] = {' . implode(', ', $bindings) . "};\n" : '';
+		if ($decode->cursor) {
+			$reader = type_json_pull_reader::instance();
+			$this->module_headers['json_cursor'] = "#include <{$reader->cpp_headers()[0]}>\n";
+			$owners = $bindings ? 'factories' : '{}';
+			$this->definitions .= "$linkage void {$decode->symbol()}(const {$reader->cpp_type()}* reader, $name* out, int64_t* present, scpp::exception*$signature) {\n"
+				. $context . "    struct request { $name* out; scpp_ir::json_owner_factories owners; } state{out, $owners};\n"
+				. "    reader->with_decoder(&state, [](void* p, scpp::Decoder& d) {\n"
+				. "        auto& work = *static_cast<request*>(p);\n"
+				. "        *work.out = decode_$name(d, work.owners).take();\n    });\n    *present = 1;\n}\n";
+			return;
+		}
 		$this->definitions .= "$linkage void {$decode->symbol()}(const scpp::string* text, $name* out, int64_t* present, scpp::exception* error$signature) {\n"
 			. $context . "    auto decoded = decode_json_$name(*text" . ($bindings ? ', factories' : '') . ");\n"
 			. "    if (!decoded) { *error = std::move(decoded.error()); return; }\n"

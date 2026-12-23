@@ -245,8 +245,7 @@ trait Lowered_Native_Values
 		if ($source instanceof ast_call_expression && !$source->arguments && ($fn = $this->runtime_binding($source, $type)) !== null
 			&& !$fn->receiver_method && !$fn->parameters) {
 			$place = $this->function->place($name);
-			$this->function->instructions[] = new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, [], $place,
-				native_access::construct, policy_argument: $fn->full_arity_argument, binding: $fn);
+			$this->function->instructions[] = lowered_runtime_call::construct($fn, $place);
 			return $this->guard_native_slot($place);
 		}
 		return null;

@@ -245,6 +245,9 @@ final class Independent_Operations
             } elseif (!in_array($name, ['string','i64','u64'], true) && !isset(type_registry::MODULE_VALUE_HEADERS[$name])
                 && !isset(type_registry::BOXED_STORAGE[$name])) return;
             $out = new scalar_place('out', $name);
+            if (!$fn->parameters && !$fn->receiver_method && $result instanceof native_module_value) {
+                $this->add(lowered_runtime_call::construct($fn, $out));
+            }
         }
         $this->add(new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, $args, $out,
             $fn->receiver_method ? native_access::method : native_access::function_call,

@@ -219,7 +219,15 @@ trait Scalar_Calls
 	/** Lower a call whose operands are now eligible for evaluation. */
 	private function call_value(ast_call_expression $site, ?scalar_place $destination): int|string|scalar_place
 	{
-		if (($binding = $site->runtime_binding()) instanceof runtime_byte_operation) {
+		if (($binding = $site->runtime_binding()) instanceof record_decode_function && $binding->cursor) {
+			// A cursor throws on failure. Transfer the completed value out of the same guarded stage as text decoding.
+			$stage = $this->optional_record_storage($binding->target->record_result(), $site);
+			$this->decode_json_record($site, $binding, $stage->storage);
+			if ($destination === null) return $this->function->load($stage->payload);
+			$this->transfer_success($destination, $stage, true, fresh: true);
+			return $destination;
+		}
+		if ($binding instanceof runtime_byte_operation) {
 			$args = [];
 			foreach ($site->arguments as $argument) {
 				$type = $argument->type_def();

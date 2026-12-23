@@ -891,7 +891,7 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_json_record_decode) {
-				$text .= "  decode.json {$step->record} {$step->text->name} -> {$step->payload->name}\n";
+				$text .= "  decode.json {$step->record} {$step->input->name} -> {$step->payload->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_structural_export) {

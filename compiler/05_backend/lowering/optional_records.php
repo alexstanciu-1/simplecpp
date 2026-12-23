@@ -226,7 +226,7 @@ trait Lowered_Optional_Records
 			$this->function->instructions[] = $this->runtime_call($lookup, $source, $result);
 			return;
 		}
-		if (($binding = $source->runtime_binding()) instanceof record_decode_function && $binding->name() === 'json_decode_as') {
+		if (($binding = $source->runtime_binding()) instanceof record_decode_function && !$binding->cursor) {
 			$this->decode_json_record($source, $binding, $result);
 			return;
 		}
@@ -278,17 +278,18 @@ trait Lowered_Optional_Records
 			}
 		}
 		$slot = $this->optional_record_parts($result);
-		$text = $this->string_operand($source->arguments[0], $source->conversion(0));
+		$cursor = $binding->cursor;
+		$input = $cursor ? $this->reference($source->arguments[0]) : $this->string_operand($source->arguments[0], $source->conversion(0));
 		if ($slot->payload->type === 'shared') {
-			$this->decode_json_owner($binding, $slot, $text, $root ?? Scalar_Lowering::unsupported($source), $schemas, $drops, $factories);
+			$this->decode_json_owner($binding, $slot, $input, $root ?? Scalar_Lowering::unsupported($source), $schemas, $drops, $factories);
 			return;
 		}
 		$this->function->instructions[] = new lowered_json_record_decode($slot->payload->type, $schemas, $drops,
-			$text, $slot->payload, $slot->present, $slot->error, $factories);
+			$input, $slot->payload, $slot->present, $slot->error, $factories, $cursor);
 	}
 
 	/** @param array<string,lowered_record_decoder> $schemas @param array<string,lowered_destructor> $drops @param array<string,scalar_signature> $factories */
-	private function decode_json_owner(record_decode_function $binding, lowered_optional_record $slot, scalar_place $text,
+	private function decode_json_owner(record_decode_function $binding, lowered_optional_record $slot, scalar_place $input,
 		lowered_record_decoder $schema, array $schemas, array $drops, array $factories): void
 	{
 		$type = $binding->target;
@@ -297,7 +298,7 @@ trait Lowered_Optional_Records
 		$decoded = $this->function->place();
 		$this->function->store($decoded, 0);
 		$this->function->instructions[] = new lowered_json_record_decode($stage->type, $schemas, $drops,
-			$text, $stage, $decoded, $slot->error, $factories);
+			$input, $stage, $decoded, $slot->error, $factories, $binding->cursor);
 		$this->begin_flow();
 		$this->on_success($this->function->load($decoded),
 			fn() => $this->publish_optional_record($slot, $this->construct_decoded_owner($type, $schema, $stage)));
