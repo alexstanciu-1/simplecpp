@@ -80,11 +80,13 @@ final class llvm_compile_job
 /** Select IR objects independently of execution. Ninja owns native header watches and C++ recompilation. */
 final class Llvm_Objects
 {
+	/** PROPERTIES */
 	/** @var array<string,string> Input paths and their immutable object names in link order. */
 	public private(set) array $planned = [];
 	/** @var array<string,string> */
 	public private(set) array $dirty = [];
 
+	/** CONSTRUCTOR */
 	/** @param array<string,mixed> $manifest */
 	public function __construct(Llvm_Store $store, llvm_toolchain $tools, string $bundle, array $manifest)
 	{
@@ -95,6 +97,22 @@ final class Llvm_Objects
 			$output = 'llvm-objects/' . $key . '.o';
 			$this->planned[$path] = $output;
 			if (!$store->reuse($output)) $this->dirty[$path] = $output;
+		}
+	}
+
+	/** METHODS */
+	/** Compile relocation data relative to the final executable, after the generation directory is known. */
+	public function source_root(Llvm_Store $store, llvm_toolchain $tools, string $displacement): void
+	{
+		$bytes = $displacement . "\0";
+		$literal = '\\' . implode('\\', str_split(bin2hex($bytes), 2));
+		$text = '@scpp_source_root = constant [' . strlen($bytes) . ' x i8] c"' . $literal . '"' . "\n";
+		$path = 'llvm-objects/source-root.ll';
+		Cpp_Publication::write($path, $text);
+		$output = 'llvm-objects/' . llvm_toolchain::key([$tools->codegen, $path, $text]) . '.o';
+		$this->planned[$path] = $output;
+		if (!$store->reuse($output)) {
+			$this->dirty[$path] = $output;
 		}
 	}
 
@@ -109,6 +127,7 @@ final class Llvm_Objects
 		return [];
 	}
 
+	/** STATIC METHODS */
 	/** Ninja's mutable outputs are private working files. The linker consumes verified immutable snapshots.
 	 * @param string[] $sources
 	 * @return string[]

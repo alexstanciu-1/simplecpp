@@ -15,6 +15,9 @@ final class Library_Build
 	public function __construct(private native_toolchain_configuration $config, private string $facts,
 		private string $cache, private bool $llvm)
 	{
+		if ($config->llvm_independent && !$llvm) {
+			throw new \RuntimeException('Independent LLVM requires --ir-llvm');
+		}
 	}
 
 	/** METHODS */
@@ -37,6 +40,9 @@ final class Library_Build
 				throw new \RuntimeException('Incompatible SDK dependency closure');
 			}
 			$session->bind_value_abi(Installed_Sdk::fingerprint(), $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? []);
+			if ($this->config->llvm_independent) {
+				$session->select_independent_llvm($standard['independent'] ?? []);
+			}
 		}
 		return $session;
 	}
@@ -57,6 +63,9 @@ final class Library_Build
 	/** @return array<string,mixed> */
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false): array
 	{
+		if ($this->config->llvm_independent && (!$session->independent_llvm || ($provider !== null) || $runtime_guards)) {
+			throw new \RuntimeException('Expected an independent LLVM library consumer');
+		}
 		require_once __DIR__ . '/../05_backend/lowering/scalars.php';
 		if ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
 		else require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
@@ -99,7 +108,8 @@ final class Library_Build
 			}
 			foreach ($units as $path => $unit) {
 				$emitter = $this->llvm
-					? new Scalar_Llvm(true, $runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw', $session->fixed_operations)
+					? new Scalar_Llvm(true, $runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw',
+						$session->fixed_operations, $this->config->llvm_independent)
 					: new Scalar_Cpp(true, literal_failure: $failure);
 				$emitter->unit($unit);
 				$base = hash('sha256', $path);
@@ -116,6 +126,9 @@ final class Library_Build
 			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
 			// A C++ consumer also needs the native operations referenced by an LLVM provider.
 			if ($needs_support) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
+			if ($needs_support && $this->config->llvm_independent) {
+				$files[] = $this->config->sdk . '/independent.a';
+			}
 			$archives = [];
 			foreach ($files as $file) {
 				if (!is_file($file) || !str_ends_with($file, '.a')) throw new \RuntimeException('Only static library dependencies supported');
@@ -142,6 +155,14 @@ final class Library_Build
 	public function archive(string $dir, array $objects, array $support /** list<string> */ = [], array $c_flags = [], array $cxx_flags = []): bool
 	{
 		$config = $this->config;
+		if ($config->llvm_independent)
+		{
+			if ($support || $c_flags || $cxx_flags) {
+				throw new \RuntimeException('Independent LLVM cannot compile native library support');
+			}
+			require_once __DIR__ . '/llvm_archive.php';
+			return Llvm_Archive::build($dir, $objects, $config, $this->facts);
+		}
 		$cxx = Native_Build::executable($config->cxx);
 		$compile = Native_Build::shell([$cxx, ...$config->flags, '-I', dirname(__DIR__) . '/05_backend/native']);
 		$cpp = $cxx_flags ? $compile . ' ' . Native_Build::shell($cxx_flags) : $compile;

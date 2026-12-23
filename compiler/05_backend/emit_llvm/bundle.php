@@ -13,6 +13,7 @@ final class Llvm_Bundle
 	/** PROPERTIES */
 	private cpp_bundle_reservation $reservation;
 	private string $directory;
+	private bool $independent;
 	public private(set) string $manifest;
 	public private(set) string $identity;
 	/** @var array<string,mixed> */
@@ -20,8 +21,9 @@ final class Llvm_Bundle
 
 	/** CONSTRUCTOR */
 	/** Pin the output inventory and validate ownership before replacing any artifact. */
-	public function __construct(string $directory, bool $writing = true)
+	public function __construct(string $directory, bool $writing = true, bool $independent = false)
 	{
+		$this->independent = $independent;
 		if ($writing && !is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) {
 			throw new \RuntimeException('Cannot create LLVM bundle directory');
 		}
@@ -74,7 +76,12 @@ final class Llvm_Bundle
 	private function valid_artifacts(): bool
 	{
 		if (!is_array($this->old['helper_calls'] ?? null)) return false;
-		if (($this->old['support_sources'] ?? []) !== self::support()) return false;
+		if ($this->independent) {
+			self::require_ir($this->old);
+		}
+		elseif (($this->old['support_sources'] ?? []) !== self::support()) {
+			return false;
+		}
 		foreach ($this->old['artifacts'] as $name => $digest) {
 			$file = $this->directory . '/' . $name;
 			if (is_link($file) || !is_file($file) || hash_file('sha256', $file) !== $digest) return false;
@@ -99,7 +106,7 @@ final class Llvm_Bundle
 			$bindings = 'runtime_bindings.cpp';
 			$files[$bindings] = $output->bindings;
 		}
-		$support = self::support();
+		$support = $this->independent ? [] : self::support();
 		$owned = $this->old['artifacts'] ?? [];
 		$staged = $artifacts = $withdrawn = [];
 		try {
@@ -119,7 +126,12 @@ final class Llvm_Bundle
 			$data = ['format' => self::FORMAT, 'entry' => $output->entry_path, 'entry_digits' => 31, 'inputs' => $key,
 				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters, 'helper_calls' => $calls,
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
-			if ($program->session && array_any($adapters, static fn(array $symbols): bool => in_array('scpp_source_path', $symbols, true))) {
+			if ($this->independent) {
+				self::require_ir($data);
+			}
+			$relocate = $output->source_path || array_any($adapters,
+				static fn(array $symbols): bool => in_array('scpp_source_path', $symbols, true));
+			if ($program->session && $relocate) {
 				$data['source_root'] = $program->session->entry->root;
 			}
 			if (!$staged && $data === $this->old) return;
@@ -133,6 +145,26 @@ final class Llvm_Bundle
 	}
 
 	/** STATIC METHODS */
+	/**
+	 * Check the active inventory on both publication and reuse, before planning any native command.
+	 * @param array<string,mixed> $data
+	 */
+	private static function require_ir(array $data /** array<string,mixed> */): void
+	{
+		if (!array_key_exists('bindings', $data) || ($data['bindings'] !== null)
+			|| (($data['support_sources'] ?? null) !== []) || (($data['native_sources'] ?? null) !== [])
+			|| !is_array($data['adapters'] ?? null) || !is_array($data['link_inputs'] ?? null)
+			|| !array_is_list($data['link_inputs']) || (array_keys($data['adapters']) !== array_keys($data['sources']))
+			|| array_any($data['adapters'], static fn(mixed $parts): bool => $parts !== [])) {
+			throw new \RuntimeException('Independent LLVM cannot use native sources or C++ adapters');
+		}
+		foreach ($data['link_inputs'] as $path) {
+			if (!str_starts_with($path, '/') || !preg_match('/\.(a|so)$/D', $path)) {
+				throw new \RuntimeException('Expected prebuilt LLVM link input');
+			}
+		}
+	}
+
 	/** Read the SDK target's source list. @return string[] */
 	private static function support(): array /** list<string> */
 	{

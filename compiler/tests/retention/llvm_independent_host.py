@@ -1,0 +1,100 @@
+"""Exercise the installed IR host against an explicit SDK toolchain without invoking the source compiler."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+COMPILER = Path(__file__).resolve().parents[2]
+HOST = r'''
+namespace scpp\compiler;
+require "$argv[1]/boot.php";
+require "$argv[1]/host/llvm_build.php";
+require "$argv[1]/host/library.php";
+$config = Native_Build::configuration("toolchain.json");
+$facts = "$config->sdk/native-layout/facts.json";
+$config->bind_sdk($facts, "native");
+if ($argv[2] === "archive") {
+    $host = new Library_Build($config, $facts, "dependencies", true);
+    $name = hash("sha256", "library");
+    echo json_encode($host->archive("archive", ["$name.o"=>"$name.ll"]));
+} else {
+    $data = json_decode(file_get_contents("bundle/llvm-manifest.json"), true);
+    echo json_encode(Llvm_Build::run("bundle", "native", $config, $facts, $data["inventory_digest"]));
+}
+'''
+
+
+def verify(work, config):
+    config.update(llvm_independent=True, cache=str(work / 'qualification'), jobs=1)
+    toolchain = work / 'toolchain.json'
+    toolchain.write_text(json.dumps(config))
+
+    def host(action='build', error=None):
+        p = subprocess.run(['php', '-r', HOST, COMPILER, action], cwd=work, text=True, capture_output=True,
+                           env={**os.environ, 'XDEBUG_MODE': 'off'})
+        if error:
+            assert p.returncode and error in p.stderr, (p.stdout, p.stderr)
+            return
+        assert p.returncode == 0, (p.stdout, p.stderr)
+        return json.loads(p.stdout)
+
+    bundle = work / 'bundle'
+    bundle.mkdir()
+    unit = 'llvm-' + hashlib.sha256(b'main').hexdigest() + '.ll'
+    ir = b'''@scpp_source_root = external constant [0 x i8]
+define i32 @main() {
+    %char = load i8, ptr @scpp_source_root
+    %value = zext i8 %char to i32
+    ret i32 %value
+}
+'''
+    (bundle / unit).write_bytes(ir)
+
+    def publish(**changes):
+        data = dict(format='scpp-llvm-text-v1', entry='main', entry_digits=31, sources={'main': unit},
+                    artifacts={unit: hashlib.sha256(ir).hexdigest()}, bindings=None, adapters={'main': []},
+                    helper_calls=[], support_sources=[], native_sources=[], link_inputs=[], source_root=str(work))
+        data.update(changes)
+        encoded = json.dumps(data, separators=(',', ':')).replace('/', r'\/')
+        data['inventory_digest'] = hashlib.sha256(encoded.encode()).hexdigest()
+        (bundle / 'llvm-manifest.json').write_text(json.dumps(data))
+
+    publish()
+    cold = host()
+    assert not cold['qualification_cached'] and cold['linked'] and len(cold['compiled']) == 2, cold
+    assert subprocess.run([cold['executable']]).returncode == ord('.')
+    warm = host()
+    assert warm['qualification_cached'] and not warm['linked'] and not warm['compiled'], warm
+    assert not list((work / 'native').rglob('*.hpp'))
+    objects = list((work / 'native/llvm-objects').glob('*.o'))
+    original = objects[0].read_bytes()
+    objects[0].write_bytes(objects[1].read_bytes())
+    objects[0].with_suffix('.o.sha256').write_bytes(objects[1].with_suffix('.o.sha256').read_bytes())
+    assert len(host()['compiled']) == 1 and objects[0].read_bytes() == original
+    for changes in (dict(native_sources=['injected.cpp']), dict(adapters={'main': ['x']})):
+        publish(**changes)
+        host(error='cannot use native sources or C++ adapters')
+    publish(link_inputs=['/tmp/injected.cpp'])
+    host(error='Expected prebuilt LLVM link input')
+    publish()
+    toolchain.write_text(json.dumps({**config, 'flags': [*config['flags'], '-x', 'c++']}))
+    host(error='Unsupported LLVM compile option')
+    toolchain.write_text(json.dumps(config))
+    archive = work / 'archive'
+    archive.mkdir()
+    name = hashlib.sha256(b'library').hexdigest()
+    (archive / f'{name}.ll').write_text('define i32 @library() { ret i32 1 }\n')
+    assert host('archive') and not host('archive')
+    obj = archive / f'{name}.o'
+    original = obj.read_bytes()
+    obj.write_bytes(b'wrong object')
+    assert host('archive') and obj.read_bytes() == original
+    assert "'-x' 'ir'" in (archive / 'build.ninja').read_text()
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as root:
+        verify(Path(root), json.loads(Path(sys.argv[1]).read_text()))

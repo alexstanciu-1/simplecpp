@@ -69,6 +69,9 @@ final class Native_Build
 		return Cpp_Bundle::with_reader($bundle, static function (bool $present) use ($bundle, $directory, $config, $publish_only): native_build_report {
 			if (!$present) throw new \RuntimeException('Missing generated bundle');
 			$toolchain = is_array($config) ? native_toolchain_configuration::from_fields($config) : $config;
+			if ($toolchain->llvm_independent) {
+				throw new \RuntimeException('Independent LLVM requires --ir-llvm');
+			}
 			return self::run_with_bundle($bundle, $directory, $toolchain, $publish_only);
 		});
 	}

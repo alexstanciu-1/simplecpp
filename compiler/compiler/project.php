@@ -199,7 +199,7 @@ final class Project_Compiler
 		require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
 		$session ??= (new Module_Loader())->load($path, $directory);
 		if ($session->type_availability->library !== null) throw new \RuntimeException('Use build to publish a library');
-		$bundle = new Llvm_Bundle($directory);
+		$bundle = new Llvm_Bundle($directory, independent: $session->independent_llvm);
 		$key = self::llvm_inputs($session, $facts, $directory, $functions);
 		$target = Native_Target::load($facts);
 		if (!$force && ($cached = $bundle->reuse($key)) !== null) return $cached;
@@ -223,7 +223,14 @@ final class Project_Compiler
 		// The shared input scan covers compiler PHP. LLVM also embeds IR and support header text.
 		$backend = __DIR__ . '/../05_backend';
 		$digests = [array_column($session->optimization, 'digest'), Project_Changes::digest($facts), Project_Changes::digest($backend . '/emit_llvm/owner_fast_paths.json')];
-		foreach (glob($backend . '/native/*.hpp') as $header) $digests[$header] = Project_Changes::digest($header);
+		if ($session->independent_llvm) {
+			$digests[] = ['installed-ir-only-v1', $session->fixed_operations];
+		}
+		else {
+			foreach (glob($backend . '/native/*.hpp') as $header) {
+				$digests[$header] = Project_Changes::digest($header);
+			}
+		}
 		foreach ($session->entry->sources as $unit) $digests[] = Project_Changes::digest($unit->disk_path);
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) $digests[] = Project_Changes::digest($module->manifest);

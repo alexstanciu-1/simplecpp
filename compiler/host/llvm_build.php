@@ -19,11 +19,14 @@ final class Llvm_Build
 		string $facts, string $identity, ?string $sdk = null): array /** array<string,mixed> */
 	{
 		$start = hrtime(true);
-		$reader = new Llvm_Bundle($bundle, false);
+		$reader = new Llvm_Bundle($bundle, false, $config->llvm_independent);
 		if ($reader->identity !== $identity) throw new \RuntimeException('LLVM publication changed before native build, retry');
 		$manifest = $reader->inputs();
 		$bundle = realpath($bundle);
 		$facts = realpath($facts);
+		if ($config->llvm_independent) {
+			$sdk = $config->sdk;
+		}
 		$sdk = realpath($sdk ?? dirname(__DIR__, 2) . '/build/clang');
 		$cwd = getcwd();
 		if (!$bundle || !$sdk || !$facts || !$cwd || is_link($directory)
@@ -33,23 +36,31 @@ final class Llvm_Build
 		}
 		try {
 			$lock = Llvm_Store::acquire();
-			$store = new Llvm_Store();
+			$store = new Llvm_Store($config->llvm_independent);
 			$tools = new llvm_toolchain($config, $facts, $sdk);
 			$qualified = hrtime(true);
-			$plan = new Llvm_Objects($store, $tools, $bundle, $manifest);
+
 			$success = false;
 			try {
-				$timers = $plan->compile($store, $tools, $config->jobs);
-				$compiled = hrtime(true);
 				$native = $manifest['native_sources'];
 				if ($manifest['bindings'] !== null) $native[] = $bundle . '/' . $manifest['bindings'];
 				// /proc/self/exe resolves the program symlink to the immutable generation directory.
 				$generation = 'llvm-generations/' . bin2hex(random_bytes(16));
 				$displacement = isset($manifest['source_root'])
 					? Program_Loader::displacement(getcwd() . '/' . $generation, $manifest['source_root']) : null;
-				$cpp = Llvm_Objects::cpp($store, $tools, $config, $native, $displacement);
+				$plan = new Llvm_Objects($store, $tools, $bundle, $manifest);
+				if ($config->llvm_independent && ($displacement !== null)) {
+					$plan->source_root($store, $tools, $displacement);
+				}
+				$timers = $plan->compile($store, $tools, $config->jobs);
+				$compiled = hrtime(true);
+				$cpp = $config->llvm_independent ? [] : Llvm_Objects::cpp($store, $tools, $config, $native, $displacement);
 				$objects = [...array_values($plan->planned), ...$cpp];
-				$libraries = [$tools->support, ...$manifest['link_inputs']];
+				$libraries = [$tools->support];
+				if ($config->llvm_independent) {
+					$libraries[] = $sdk . '/independent.a';
+				}
+				array_push($libraries, ...$manifest['link_inputs']);
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
 				$group = $config->link_group($libraries);
 				$inputs = $tools->link_plan($ordered, $libraries, $group);

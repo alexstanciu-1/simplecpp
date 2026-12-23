@@ -54,6 +54,16 @@ final class llvm_toolchain
 		$this->link_files[] = $linker;
 		$this->validate_flags();
 		$cache = $config->cache ?? 'qualification';
+		if ($config->llvm_independent)
+		{
+			require_once __DIR__ . '/llvm_qualification.php';
+			require_once __DIR__ . '/llvm_store.php';
+			array_unshift($this->flags, '--no-default-config');
+			$abi = self::key([$layout, Installed_Sdk::fingerprint()]);
+			[$this->qualification, $this->cached, $this->codegen] =
+				Llvm_Qualification::qualify($this, $cache, $abi, $linker);
+			return;
+		}
 		$context = $this->qualify($config, $cache);
 		if (!str_contains($context['version'], 'clang version') || !preg_match('/^x86_64-.*linux-gnu$/D', $context['target'])) {
 			throw new \RuntimeException('LLVM builds require a qualified Linux x86-64 Clang driver');

@@ -8,6 +8,7 @@ final class Llvm_Store
 {
 	/** PROPERTIES */
 	private ?string $current;
+	private bool $independent;
 	/** @var array<string,mixed> */
 	private array $record;
 	/** @var array<string,string> Verified object paths and byte identities for this attempt. */
@@ -15,8 +16,9 @@ final class Llvm_Store
 
 	/** CONSTRUCTOR */
 	/** Open the dedicated LLVM build directory under the coordinator lock. Never replace a foreign executable or follow store symlinks. */
-	public function __construct()
+	public function __construct(bool $independent = false)
 	{
+		$this->independent = $independent;
 		clearstatcache(true);
 		foreach (['llvm-objects', 'llvm-generations', 'llvm-cpp'] as $dir) {
 			if (is_link($dir) || (!is_dir($dir) && !mkdir($dir))) throw new \RuntimeException('Unsafe native store: ' . $dir);
@@ -39,6 +41,11 @@ final class Llvm_Store
 		if (is_link($path) || is_link($path . '.sha256') || !is_file($path) || !is_file($path . '.sha256')) return false;
 		$digest = file_get_contents($path . '.sha256');
 		if (llvm_toolchain::digest($path) !== $digest) return false;
+		// Reject a replacement object even if its own sidecar was copied with it.
+		if ($this->independent && isset($this->record['objects'][$path])
+			&& ($this->record['objects'][$path] !== $digest)) {
+			return false;
+		}
 		$this->objects[$path] = $digest;
 		return true;
 	}
@@ -76,6 +83,9 @@ final class Llvm_Store
 	/** The executable identity is checked independently of missing or repaired input objects. */
 	public function runnable(string $key): bool
 	{
+		if ($this->independent && (($this->record['objects'] ?? []) != $this->objects)) {
+			return false;
+		}
 		return ($this->record['link'] ?? null) === $key && is_file('llvm-current/program')
 			&& is_executable('llvm-current/program') && !is_link('llvm-current/program')
 			&& llvm_toolchain::digest('llvm-current/program') === $this->record['digest'];
@@ -154,7 +164,7 @@ final class Llvm_Store
 	}
 
 	/** Require a Linux x86-64 relocatable object, or an executable including PIE. */
-	private static function elf(string $path, bool $object): bool
+	public static function elf(string $path, bool $object): bool
 	{
 		if (!is_file($path) || is_link($path)) return false;
 		$header = file_get_contents($path, false, null, 0, 64);
