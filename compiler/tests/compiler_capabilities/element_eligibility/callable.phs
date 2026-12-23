@@ -1,0 +1,62 @@
+class Receiver {
+    public int $n;
+    public function read():int { return $this->n; }
+    public function __destruct() { echo "D", $this->n; }
+}
+
+function constant_value():int { return 7; }
+function duplicate<T>(T $x):T { return $x; }
+function roundtrip(function<int()> $x):function<int()> {
+    $b buffer<function<int()>>;
+    $b->grow_to(1);
+    $b->construct_next($x);
+    $b->grow_to(9);
+    return $b->read_initialized(0);
+}
+
+$slots buffer<function<int()>>;
+$slots->grow_to(4);
+{
+    $free function<int()> = constant_value(...);
+    $receiver = new Receiver();
+    $receiver->n = 11;
+    $bound function<int()> = fn() => $receiver->read();
+    $number = 18;
+    $captured function<int()> = fn() => $number + 1;
+    $absent function<int()>;
+    $slots->construct_next($free);
+    $slots->construct_next($bound);
+    $slots->construct_next($captured);
+    $slots->construct_next($absent);
+    $receiver->n = 12;
+    $number = 0;
+}
+
+// Only the buffer owns the receiver. The scalar capture keeps its original value.
+$slots->grow_to(12);
+{
+    $a = $slots->read_initialized(0);
+    $b = $slots->read_initialized(1);
+    $c = $slots->read_initialized(2);
+    $empty = $slots->read_initialized(3);
+    if ($a() !== 7 || $b() !== 12 || $c() !== 19 || isset($empty)) { return 1; }
+}
+$slots->replace_initialized(0, $slots->read_initialized(1));
+$slots->erase(1);
+$slots->compact(0);
+$saved = duplicate($slots->read_initialized(0));
+$slots->reset();
+if (roundtrip($saved)() !== 12) { return 2; }
+
+// Transfer the final live reference through both collection providers.
+$list vector<function<int()>> = [];
+$list[] = $saved;
+clean($saved);
+$map hash<function<int()>,string> = [];
+$map["run"] = $list[0];
+$list->clear();
+if ($map["run"]() !== 12) { return 3; }
+echo "[";
+$map->clear();
+echo "]";
+return 0;

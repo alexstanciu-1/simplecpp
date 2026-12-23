@@ -442,6 +442,10 @@ field calls. Install the callable in executable code after declaration.
 A typed vector or hash can store an owned callable, for example
 `$ops vector<function<int(int)>> = [fn($n) => $n + 1];` or
 `$ops hash<function<int(int)>,string> = ["add" => fn($n) => $n + 1];`.
+A buffer such as `buffer<function<int()>>` stores the same owned value under the
+ordinary Element and range requirements. Relocation preserves the target and
+its captured environment. A borrowed callback view cannot occupy the slot.
+
 A collection provider's `source_families` metadata grants `owned_callable_element` to
 individual source families. The grant applies to the first type argument (the element
 or mapped value). Each family uses its provider's canonical storage and ordinary key

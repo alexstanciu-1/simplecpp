@@ -43,7 +43,10 @@ def prove(work):
     ordinary = '$t dispatch_table<int,string>=["run"=>8];return $t["run"];'
     callable_table = '$t dispatch_table<function<int(int)>,string>=["run"=>fn($x)=>$x+1];return $t["run"](7);'
     callable_key = '$t dispatch_table<int,function<int(int)>>=[];return 8;'
+    buffer_grants = metadata['buffer']['source_families']
+    assert buffer_grants['buffer'] == ['owned_callable_element']
     for enabled in (False, True):
+        buffer_grants['buffer'] = ['owned_callable_element'] if enabled else []
         if enabled:
             grants['dispatch_table'].append('owned_callable_element')
             grants['hash'] = []
@@ -52,6 +55,8 @@ def prove(work):
         subprocess.run(['php', GENERATOR, 'emit-compiler', fixture, ROOT / 'runtime/metadata/publication.json',
                         layout / 'facts.json', layout / 'context.json', generated], check=True)
         compile_source(ordinary)
+        compile_source('$b buffer<function<int()>>;return 0;',
+                       None if enabled else 'Type does not accept arguments: function')
         compile_source(callable_key, 'Type does not accept arguments: function')
         compile_source(callable_key.replace('dispatch_table', 'hash'), 'Type does not accept arguments: function')
         if enabled:

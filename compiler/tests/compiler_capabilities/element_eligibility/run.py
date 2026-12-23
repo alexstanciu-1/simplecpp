@@ -13,7 +13,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
-GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement')
+GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement', 'callable')
 
 
 def identity_edits(client, source):
@@ -65,7 +65,8 @@ def retirement_edits(client):
 def exercise(client, groups, symbols, sanitized):
     for group in groups:
         source = (HERE / (group + '.phs')).read_text()
-        expected = {'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '12|12|12|21|[3]4432'}.get(group, group)
+        expected = {'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '12|12|12|21|[3]4432',
+                    'callable': '[D12]'}.get(group, group)
         out, _, paths = client.check(group, source, expected)
         SDK['counts'](out, symbols)
         if sanitized:
@@ -74,6 +75,19 @@ def exercise(client, groups, symbols, sanitized):
             retirement_edits(client)
         if group == 'identity':
             identity_edits(client, source)
+        if group == 'callable':
+            client.build('borrowed', '$b buffer<callback_view<void>>;',
+                         error='Type does not accept arguments: callback_view')
+            client.build('escape', '$b buffer<function<int()>>; $n=1; '
+                         '$b->construct_next(function() use (&$n):int {return $n;});',
+                         error='construct_next requires')
+            client.build('erasure', '$b buffer<function<int()>>; $n=1; '
+                         '$op function<int()> = function() use (&$n):int {return $n;}; $b->construct_next($op);',
+                         error='Owned callable cannot erase a borrowed environment')
+            client.build('origin', '$b buffer<function<int&()>>;',
+                         error='Reference return requires exactly one writable parameter')
+            client.build('signature', '$b buffer<function<int()>>; $op function<int(int)> = fn($x)=>$x; '
+                         '$b->construct_next($op);', error='construct_next requires')
         if group == 'managed':
             client.build('budget', '$b buffer<buffer<int,128>,3>;', error='exceeds local storage budget')
             client.build('policy', 'function invalid(buffer<int,2,64> &$x):void { '

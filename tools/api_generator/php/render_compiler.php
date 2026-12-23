@@ -654,9 +654,14 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     // Alternate source families share the provider's canonical storage and key policy.
     $storageFamilies = [];
     $ownedCallableElements = [];
+    if (isset($metadata->buffer)) {
+        fields($metadata->buffer, ['source_type', 'source_families']);
+        literals($metadata->buffer, ['source_type' => 'buffer']);
+        fields(at($metadata->buffer, 'source_families'), ['buffer']);
+    }
     $reserved = array_fill_keys(array_merge(array_keys($genericCases), array_keys($definitions),
         $metadata->boxed->families ?? [], array_keys((array) ($compiler->generic_syntax ?? [])),
-        ['function', 'callback', 'shared', 'weak', 'void', 'segment', 'segment_range']), true);
+        ['function', 'callback', 'shared', 'weak', 'void', 'segment', 'segment_range', 'buffer']), true);
     if ($hashFamily !== null) $reserved[$hashFamily] = true;
     foreach ($definitions as $definition) {
         foreach ($definition['aliases'] as $alias) $reserved[$alias] = true;
