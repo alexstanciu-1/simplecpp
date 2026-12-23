@@ -99,7 +99,7 @@ HELP;
 				$root = self::project("$root/tests");
 			}
 			$product = self::compile($root, $profile, $command === 'check');
-			if ($exec) return self::execute($product, $arguments, $scratch === null);
+			if ($command === 'run' || $command === 'test') return self::execute($product, $arguments, $scratch === null);
 			if ($product !== null) echo $product, "\n";
 			return 0;
 		}

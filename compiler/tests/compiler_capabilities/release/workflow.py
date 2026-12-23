@@ -82,7 +82,7 @@ def qualify(work):
     assert all(p.stat().st_mtime_ns == stamp for p, stamp in unchanged.items())
     assert (debug.stat().st_mtime_ns, debug.read_bytes()) == previous
     starter = cli('run', cwd=nested)
-    assert starter.stdout.strip() and not starter.stderr, starter
+    assert starter.stdout == 'Hello, world!\n' and not starter.stderr, starter
     cli('test', app)
     assert (tests / '.scpp/debug').is_dir()
     cli('build', '--release', app)
