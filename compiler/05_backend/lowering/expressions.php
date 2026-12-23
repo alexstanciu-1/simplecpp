@@ -182,14 +182,14 @@ trait Scalar_Expressions
 			return $value->numeric_execution === numeric_execution::predicate ? $this->truth_word($value) : $this->numeric_binary($value);
 		}
 		if ($value instanceof ast_isset_expression && $value->operand instanceof ast_index_expression
-			&& ($lookup = $value->operand->collection_call?->runtime_binding()) instanceof prepared_map_lookup) {
+			&& !$value->operand->position_probe && ($lookup = $value->operand->collection_call?->runtime_binding()) instanceof prepared_map_lookup) {
 			$present = $this->function->place();
 			$this->map_read($lookup, $present, true);
 			return $this->function->load($present);
 		}
 		if ($value instanceof ast_isset_expression && ($probe = $value->indexed_entry?->collection_call)) {
 			if ($value->indexed_entry->position_probe || $probe->name === 'at') {
-				return $this->projected_owner_presence($value->indexed_entry);
+				return $this->projected_entry_presence($value->indexed_entry);
 			}
 			if ($probe->receiver_access !== record_access::checked_inline) return $this->value($probe);
 			$out = $this->function->place();

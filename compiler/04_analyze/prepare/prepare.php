@@ -1502,6 +1502,22 @@ final class Preparation
 		return $operand;
 	}
 
+	/** Only a continuous path of scoped storage providers can be reselected after a key effect. */
+	private static function projected_probe_path(ast_index_expression $entry): bool
+	{
+		$probe = $entry->collection_call;
+		if (!$probe) return false;
+		$owner = $entry->type_def() instanceof owned_callable_type
+			|| ($probe->name === 'at' && Resolved_Value::is_strong_owner($entry->type_def()));
+		if (!$owner && (!$entry->receiver instanceof ast_index_expression
+			|| ($probe->name !== 'has' && !$probe->runtime_binding() instanceof prepared_map_lookup))) return false;
+		do {
+			$entry = $entry->receiver;
+			if (!(Collection_Roles::mask($entry->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) return false;
+		} while ($entry instanceof ast_index_expression);
+		return true;
+	}
+
 	/** Bind the key-to-ordinal operation only for projections onto real storage. */
 	private function prepare_projection(ast_expression $entry): void
 	{
@@ -1511,7 +1527,9 @@ final class Preparation
 			if (!($roles & Generic_Capabilities::ELEMENT_ACCESS)) {
 				throw new diagnostic($entry->source(), $entry->byte_start(), 'Nested write requires scoped element access');
 			}
-			if ($roles & Generic_Capabilities::MAP) {
+			if (($lookup = $entry->collection_call?->runtime_binding()) instanceof prepared_map_lookup) {
+				$entry->select_probe($lookup->probe);
+			} elseif ($roles & Generic_Capabilities::MAP) {
 				$key = $this->saved_operand($entry, $entry->index->operand_type());
 				$probe = new ast_collection_call($entry->start, $entry->end, 'position', token_kind::member, [$key], $owner);
 				$probe->attach($entry);
@@ -2999,9 +3017,7 @@ final class Preparation
 				$syntax->settle_presence();
 				return;
 			}
-			if ($entry instanceof ast_index_expression && $entry->collection_call
-				&& ($type instanceof owned_callable_type || ($entry->collection_call->name === 'at' && Resolved_Value::is_strong_owner($type)))
-				&& (Collection_Roles::mask($entry->receiver->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) {
+			if ($entry instanceof ast_index_expression && self::projected_probe_path($entry)) {
 				$this->prepare_projection($entry);
 				$syntax->settle_presence($entry);
 				return;

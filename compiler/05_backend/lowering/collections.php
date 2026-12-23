@@ -108,28 +108,40 @@ trait Lowered_Collections
 
 	/** A later key can grow or replace any earlier collection. Save each key once and
 	 * reselect the prefix after evaluating it. Missing entries skip all remaining keys. */
-	private function projected_owner_presence(ast_index_expression $entry): string
+	private function projected_entry_presence(ast_index_expression $entry): string
 	{
 		[$source, $path] = $this->collection_path($entry);
 		$this->begin_flow();
 		$out = $this->function->place();
 		$this->function->store($out, 0);
 		$done = $this->label('tested');
-		$this->scoped(function () use ($path, $source, $out, $done) {
+		$this->scoped(function () use ($path, $source, $out, $done, $entry) {
 			$optional = $source->member_borrow ? $this->optional_collection_receiver($source) : null;
 			$root = $optional?->payload ?? $this->inline_receiver($source);
 			$saved = [];
 			if ($optional) $this->branch_absent($optional->present, $done);
-			foreach ($path as $entry) {
-				$saved[] = [$entry, $this->hash_key($entry->index)];
+			foreach ($path as $part) {
+				$saved[] = [$part, $this->hash_key($part->index)];
 				if ($optional) $this->branch_absent($optional->present, $done);
 				$slot = $root;
 				foreach ($saved as [$step, $key]) {
 					$slot = $step->position_probe ? $this->provider_slot($slot, $step, $key, $done)
 						: $this->projected_slot($slot, $step->receiver, $key, 'buffer_list', $done);
+					if ($step !== $entry && $step->type_def() instanceof nullable_record_type_definition) {
+						$inner = $this->optional_record_parts($slot);
+						$this->branch_absent($inner->present, $done);
+						$slot = $inner->payload;
+					}
 				}
 			}
-			$this->function->store($out, $this->slot_presence($slot, carrier_storage::owner));
+			$type = $entry->type_def();
+			$presence = match (true) {
+				$type instanceof owned_callable_type => $this->slot_presence($slot, carrier_storage::owner),
+				$entry->collection_call->name === 'has' => 1,
+				default => $this->slot_presence(self::record_carrier($type) ? $this->optional_record_parts($slot) : $slot,
+					carrier_storage::of($type)),
+			};
+			$this->function->store($out, $presence);
 		});
 		$this->function->instructions[] = $done;
 		return $this->function->load($out);

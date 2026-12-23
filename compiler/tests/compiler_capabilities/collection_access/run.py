@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
 GROUPS = {
     'writes': {'writes': 'IVKMwrites', 'nested': 'BKIR687', 'indexed_owners': 'FIVKMECok'},
-    'conditional': {'conditional': 'IKRIK47KFKF11011', 'guarded_lookup': 'F-1F-FI9FKnameCPCP78'},
+    'conditional': {'nested_presence': 'key failureok', 'conditional': 'IKRIK47KFKF11011', 'guarded_lookup': 'F-1F-FI9FKnameCPCP78'},
     'borrows': {'borrows': '67'},
     'fixed': {'fixed_arrays': 'R02255RRok'},
     'traversal': {
