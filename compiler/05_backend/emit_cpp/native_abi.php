@@ -30,7 +30,9 @@ trait Cpp_Native_Abi
 			. "        return order ? order : $delta;\n    }();\n";
 	}
 
-	/** Adapt a synchronous closure or a retained table slot to the SDK renderer signature. */
+	/** Adapt a synchronous closure or a retained table slot to the SDK renderer signature.
+	 * @param list<string> $args
+	 * @param list<string> $types */
 	private function renderer_arguments(lowered_runtime_argument $arg, array &$args, array &$types): string
 	{
 		$this->module_headers['new'] = "#include <new>\n";

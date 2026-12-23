@@ -743,6 +743,7 @@ trait Lowered_Sequences
 		return $type->element_type instanceof record_type_definition && $site->type_def() === type_vector_string::instance() ? $type : null;
 	}
 
+	/** Require a matching capture representation for the selected callback row. */
 	private static function application_callback_row(vector_type_definition $type): bool
 	{
 		if (!$type instanceof application_collection_type) return false;

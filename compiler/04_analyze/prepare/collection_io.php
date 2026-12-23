@@ -190,24 +190,13 @@ enum collection_abi
 /** Select only published native signatures that the compact collections SDK supplies. */
 final class Collection_IO extends runtime_function
 {
+	/** PROPERTIES */
 	public private(set) collection_abi $abi;
 	public private(set) ?owned_callable_type $callback = null;
 
-	/** The selected subject determines the result storage. The row selection stays independent. */
-	public static function renderer(regex_callback_function $binding, \Closure $resolve): self
-	{
-		$subject = $binding->parameters[$binding->table ? 1 : 2];
-		$shape = match (true) {
-			$subject === type_string::instance() => 'scalar',
-			$subject === type_vector_string::instance() => 'list',
-			$subject === type_hash_string_int64::instance() => 'word',
-			$subject === type_hash_string_string::instance() => 'text',
-			default => throw new \LogicException('Unpublished callback subject'),
-		};
-		return new self($binding, $resolve, 'scpp_callback_' . $shape);
-	}
-
-	/** Preserve the generated source contract while replacing native collection storage and dispatch. */
+	/** CONSTRUCTOR */
+	/** Preserve the generated source contract while replacing native collection storage and dispatch.
+	 * @param list<type_definition>|null $rules */
 	public function __construct(public private(set) runtime_function $binding, \Closure $resolve, string $symbol,
 		?array $rules /** list<type_definition>|null */ = null)
 	{
@@ -237,6 +226,21 @@ final class Collection_IO extends runtime_function
 			free_receiver: $binding->free_receiver, value_tail_types: $binding->value_tail_types, borrowed_local: $binding->borrowed_local,
 			parameter_names: $binding->parameter_names, exact_arguments: $binding->exact_arguments,
 			php_argument_labels: $binding->php_argument_labels, php_exact_inputs: $binding->php_exact_inputs);
+	}
+
+	/** STATIC METHODS */
+	/** The selected subject determines the result storage. The row selection stays independent. */
+	public static function renderer(regex_callback_function $binding, \Closure $resolve): self
+	{
+		$subject = $binding->parameters[$binding->table ? 1 : 2];
+		$shape = match (true) {
+			$subject === type_string::instance() => 'scalar',
+			$subject === type_vector_string::instance() => 'list',
+			$subject === type_hash_string_int64::instance() => 'word',
+			$subject === type_hash_string_string::instance() => 'text',
+			default => throw new \LogicException('Unpublished callback subject'),
+		};
+		return new self($binding, $resolve, 'scpp_callback_' . $shape);
 	}
 
 	/**

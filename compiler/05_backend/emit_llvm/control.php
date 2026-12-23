@@ -62,14 +62,6 @@ final class Llvm_Control
 		return self::integer_range($id, $value, $low, $high, $error);
 	}
 
-	/** The caller supplies the failure edge for its cleanup scope. */
-	public static function integer_range(string $id, string $value, string $low, string $high, string $error): string
-	{
-		return "  %$id.a = icmp slt i64 $value, $low\n  %$id.b = icmp sgt i64 $value, $high\n"
-			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
-			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n";
-	}
-
 	/** Only bodies containing guarded layouts need a look ahead for back edges.
 	 * @return iterable<object>
 	 */
@@ -243,6 +235,14 @@ final class Llvm_Control
 	}
 
 	/** STATIC METHODS */
+	/** The caller supplies the failure edge for its cleanup scope. */
+	public static function integer_range(string $id, string $value, string $low, string $high, string $error): string
+	{
+		return "  %$id.a = icmp slt i64 $value, $low\n  %$id.b = icmp sgt i64 $value, $high\n"
+			. "  %$id.bad = or i1 %$id.a, %$id.b\n  br i1 %$id.bad, label %$id.fail, label %$id.ok\n"
+			. "$id.fail:\n{$error}  unreachable\n$id.ok:\n";
+	}
+
 	/** @return list<lowered_label> */
 	private static function targets(object $step): array
 	{

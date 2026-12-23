@@ -1410,7 +1410,8 @@ trait Scalar_Llvm_Function
 		return self::result_type($step->callee) . ' ' . ($step->indirect === null ? '@fn_' . $step->callee->name : ($step->indirect->type === 'method' ? '%target_' : '%') . $step->indirect->name) . '(' . implode(', ', $args) . ')';
 	}
 
-	/** A synchronous row renderer borrows the capture frame or the current table slot. */
+	/** A synchronous row renderer borrows the capture frame or the current table slot.
+	 * @param list<string> $arguments */
 	private function render_context(lowered_runtime_argument $arg, string $id, string &$scratch, array &$arguments): string
 	{
 		$entry = $arg->value->name;

@@ -116,7 +116,8 @@ trait Lowered_Runtime_Calls
 		return $this->function->field($owner, $field);
 	}
 
-	/** Only the verified compact fields cross the module boundary. */
+	/** Only the verified compact fields cross the module boundary.
+	 * @return list<lowered_runtime_argument> */
 	private function map_outputs(scalar_place $owner): array /** list<lowered_runtime_argument> */
 	{
 		$layout = $this->function->layouts[$owner->type];

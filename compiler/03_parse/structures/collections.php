@@ -37,15 +37,6 @@ class ast_collection_expression extends ast_collection_literal
 		$this->attach_children($elements);
 	}
 
-	/** A prepared argument pack observes existing syntax. Do not reparent the written operands. */
-	public static function argument_tail(ast_invocation_expression $site, int $first /** uint32 */): self
-	{
-		$view = new self($site->start, $site->end);
-		$view->attach($site);
-		$view->elements = array_slice($site->arguments, $first);
-		return $view;
-	}
-
 	/** METHODS */
 	/** @param int[] $conversions */
 	public function settle_collection((type_definition&indexed_collection_type)|buffer_type_definition $type, array $conversions /** list<uint16> */ = []): void
@@ -63,6 +54,16 @@ class ast_collection_expression extends ast_collection_literal
 	{
 		parent::reset_preparation();
 		$this->conversions = [];
+	}
+
+	/** STATIC METHODS */
+	/** A prepared argument pack observes existing syntax. Do not reparent the written operands. */
+	public static function argument_tail(ast_invocation_expression $site, int $first /** uint32 */): self
+	{
+		$view = new self($site->start, $site->end);
+		$view->attach($site);
+		$view->elements = array_slice($site->arguments, $first);
+		return $view;
 	}
 }
 
@@ -253,7 +254,7 @@ final class ast_append_statement extends ast_statement
 	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
-	/** Prepared inactive destination, valid only under a successful capacity check. */
+	/** Prepared fact: inactive destination, valid only under a successful capacity check. */
 	public private(set) ?string $fresh_field = null;
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
 	public ?ast_storage_root $prepared_root = null;

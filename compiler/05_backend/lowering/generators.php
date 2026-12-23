@@ -39,13 +39,6 @@ final class lowered_cursor_contract
 	}
 
 	/** METHODS */
-	/** Store standard collection records and native string vectors in private frame owners. */
-	public static function snapshot_type(type_definition $type): ?type_definition
-	{
-		if (vector_storage_kind::of($type) === vector_storage_kind::strings) return $type;
-		return $type instanceof record_type_definition && $type->application?->origin->standard_family !== null ? $type : null;
-	}
-
 	/** An inline by-value capture carried in the existing owner slot is a private snapshot. */
 	public function snapshot_parameter(ast_function_declaration $producer): ?ast_parameter_declaration
 	{
@@ -64,6 +57,14 @@ final class lowered_cursor_contract
 	{
 		$kind = $this->capture_types[$position] ?? null;
 		return in_array($kind, ['shared', 'weak', 'unique'], true) ? builtin_drop::from($kind) : null;
+	}
+
+	/** STATIC METHODS */
+	/** Store standard collection records and native string vectors in private frame owners. */
+	public static function snapshot_type(type_definition $type): ?type_definition
+	{
+		if (vector_storage_kind::of($type) === vector_storage_kind::strings) return $type;
+		return $type instanceof record_type_definition && $type->application?->origin->standard_family !== null ? $type : null;
 	}
 }
 

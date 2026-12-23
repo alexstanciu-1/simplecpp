@@ -509,7 +509,7 @@ final class ast_cast_expression extends ast_expression
 	/** PREP FACTS */
 	/** Prepared fact: conversion of a reached boolean alternative. Null requires checked payload access. */
 	public private(set) ?int $alternative_conversion /** uint16 */ = null;
-	/** Standard list projections captured by a structural boxed cast. @var array<string,structural_collection> */
+	/** Prepared fact: standard list projections captured by a structural boxed cast. @var array<string,structural_collection> */
 	public private(set) array $export_lists = [];
 	/** Prepared fact: selected text strategy for a string cast, null for other casts or before preparation. */
 	public private(set) ?prepared_text_format $text_format = null;
@@ -528,7 +528,8 @@ final class ast_cast_expression extends ast_expression
 	}
 
 	/** METHODS */
-	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior. */
+	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior.
+	 * @param array<string,structural_collection> $lists */
 	public function settle_cast(type_definition $type, int $conversion /** uint16 */, array $lists /** array<string,structural_collection> */ = []): void
 	{
 		$this->export_lists = $lists;

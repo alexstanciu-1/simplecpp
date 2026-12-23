@@ -190,6 +190,7 @@ final class Scalar_Cpp
 		}
 	}
 
+	/** Register the global slot and its dependent layouts before emitting the unit. */
 	public function storage(lowered_global $global): void
 	{
 		$this->storage[$global->name] = $global;

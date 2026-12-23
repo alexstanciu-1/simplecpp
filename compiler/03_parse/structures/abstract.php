@@ -32,7 +32,6 @@ trait trait_member_origin
 	}
 }
 
-
 /** Declared visibility of a static property or constant; native uint8. */
 enum member_visibility: int
 {
@@ -633,8 +632,15 @@ abstract class ast_invocation_expression extends ast_expression
 	/** @var ast_expression[] */
 	public private(set) array $arguments /** list<ast_expression> */;
 
-	/** Prepared vector initializer observing the written tail. Unpack supplies its own vector. */
+	/** Prepared fact: vector initializer observing the written tail. Unpack supplies its own vector. */
 	public private(set) ?ast_collection_expression $argument_pack = null;
+
+	/** @param list<ast_expression> $arguments */
+	protected function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */)
+	{
+		parent::__construct($start, $end);
+		$this->arguments = $arguments;
+	}
 
 	public function settle_pack(ast_collection_expression $pack): void
 	{
@@ -645,13 +651,6 @@ abstract class ast_invocation_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->argument_pack = null;
-	}
-
-	/** @param list<ast_expression> $arguments */
-	protected function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */)
-	{
-		parent::__construct($start, $end);
-		$this->arguments = $arguments;
 	}
 }
 
@@ -746,7 +745,6 @@ enum update_operator: int
 	case increment = 1;
 	case decrement = 2;
 }
-
 
 /** A published nominal application type; struct layout and enum cases keep their distinct owners. */
 interface ast_type_declaration extends ast_file_declaration

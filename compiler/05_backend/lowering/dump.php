@@ -13,6 +13,7 @@ final class lowered_structural_export implements lowered_operation
 	{
 	}
 
+	/** Name the export using the observed physical shape of the source and destination. */
 	public function symbol(): string
 	{
 		$source = match ($this->shape->shape) {
@@ -23,6 +24,7 @@ final class lowered_structural_export implements lowered_operation
 		return "scpp_export_{$this->destination->type}_$source";
 	}
 
+	/** Owner fields require a retained handle while walking the exported schema. */
 	public function uses_owners(): bool
 	{
 		if ($this->shape->shape === encoding_shape::owner) return true;

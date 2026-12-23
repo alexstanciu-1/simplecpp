@@ -1502,22 +1502,6 @@ final class Preparation
 		return $operand;
 	}
 
-	/** Only a continuous path of scoped storage providers can be reselected after a key effect. */
-	private static function projected_probe_path(ast_index_expression $entry): bool
-	{
-		$probe = $entry->collection_call;
-		if (!$probe) return false;
-		$owner = $entry->type_def() instanceof owned_callable_type
-			|| ($probe->name === 'at' && Resolved_Value::is_strong_owner($entry->type_def()));
-		if (!$owner && (!$entry->receiver instanceof ast_index_expression
-			|| ($probe->name !== 'has' && !$probe->runtime_binding() instanceof prepared_map_lookup))) return false;
-		do {
-			$entry = $entry->receiver;
-			if (!(Collection_Roles::mask($entry->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) return false;
-		} while ($entry instanceof ast_index_expression);
-		return true;
-	}
-
 	/** Bind the key-to-ordinal operation only for projections onto real storage. */
 	private function prepare_projection(ast_expression $entry): void
 	{
@@ -1864,15 +1848,6 @@ final class Preparation
 		$borrow = $place->member_borrow;
 		if ($borrow === null || $borrow instanceof nullable_enum_type_definition || $borrow->payload_type instanceof shared_record_type_definition) return;
 		$place->retain_member_borrow = true;
-	}
-
-	/** Both native and standard providers supply a checked, by-value indexed read. */
-	private static function checked_indexed_read(ast_index_expression $read): bool
-	{
-		$type = $read->receiver->type_def();
-		return $type instanceof readonly_index_lookup_type
-			|| ($read->collection_call instanceof ast_collection_call && $type instanceof record_type_definition
-				&& $type->application?->origin->standard_family !== null);
 	}
 
 	/** A checked lookup yields an independent handle that field lowering retains through the write. */
@@ -2254,6 +2229,7 @@ final class Preparation
 		});
 	}
 
+	/** Prepare keys and values in source order before binding the keyed initializer. */
 	private static function keyed_collection(ast_keyed_collection_expression $syntax, type_definition&keyed_initializer_type $type, callable $prepare): void
 	{
 		foreach ($syntax->entries as $entry) {
@@ -2292,7 +2268,8 @@ final class Preparation
 		return type_registry::specialize('hash', $value, $key) instanceof key_lookup_type;
 	}
 
-	/** Start with the ordinary empty record. Each call consumes original syntax exactly once. */
+	/** Start with the ordinary empty record. Each call consumes original syntax exactly once.
+	 * @param list<int>|null $tail */
 	private static function standard_literal(ast_collection_literal $literal, record_type_definition $type, ?callable $prepare,
 		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
 		?array $tail /** list<uint16>|null */ = null): void
@@ -2321,7 +2298,8 @@ final class Preparation
 		}
 	}
 
-	/** Bind already prepared initializer operands to the installed method. @param list<ast_expression> $arguments */
+	/** Bind already prepared initializer operands to the installed method. @param list<ast_expression> $arguments
+	 * @param list<int>|null $approved */
 	private static function initializer_call(ast_collection_literal $literal, string $method, array $arguments,
 		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies,
 		?array $approved /** list<uint16>|null */ = null): void
@@ -3681,6 +3659,7 @@ final class Preparation
 			$map ? $type->key_type : null, $site, $this->symbols, $this->owner, $this->dependencies);
 	}
 
+	/** Resolve a published runtime signature against the active SDK before binding its storage. */
 	private function project_runtime_call(ast_call_expression|ast_new_expression $site, runtime_function $runtime): runtime_function
 	{
 		$availability = $site->root()->type_availability;
@@ -3996,7 +3975,8 @@ final class Preparation
 		return $target;
 	}
 
-	/** Validate and watch each embedded value schema once per cast. @param bool[] $seen @param string[] $path */
+	/** Validate and watch each embedded value schema once per cast. @param bool[] $seen @param string[] $path
+	 * @param array<string,structural_collection> $lists */
 	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen /** array<string,bool> */, array &$path /** list<string> */,
 		array &$lists /** array<string,structural_collection> */): void
 	{
@@ -4037,7 +4017,8 @@ final class Preparation
 	}
 
 	/** Check the recursive capability once per type, including layout dependencies across record boundaries.
-	 * @param bool[] $seen */
+	 * @param bool[] $seen
+	 * @param array<string,structural_collection> $collections */
 	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */, array &$collections /** array<string,structural_collection> */, ?string $field = null): void
 	{
 		if (isset($seen[spl_object_id($type)])) return;
@@ -4068,35 +4049,6 @@ final class Preparation
 				throw new diagnostic($site->source(), $site->byte_start(), $field === null
 					? 'Unsupported var_dump type: ' . $type->name : "No var_dump encoder for $field (" . $type->name . ')');
 		}
-	}
-
-	/** Only the verified dense prefixes participate. Private lookup state is never a source field. */
-	private static function structural_collection(type_definition $type, ast_node $site): ?structural_collection
-	{
-		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)) return null;
-		$projection = $site->root()->type_availability->collection_projections[$family] ?? [];
-		if (!isset($projection['values'])) return null;
-		$values = $type->declaration->fields[$projection['values']]->type_def();
-		if (!$values instanceof buffer_type_definition || $values->inline || $values->wide) return null;
-		$keys = $projection['keys'] ?? null;
-		if ($keys === null) return new structural_collection($values->element_type, $projection['values']);
-		$index = $type->declaration->fields[$keys]->type_def();
-		if (!$index instanceof buffer_type_definition || $index->inline || $index->wide) return null;
-		return new structural_collection($values->element_type, $projection['values'], $keys, $index->element_type === type_string::instance());
-	}
-
-	/** Structural codecs visit a list's selected element, never its private record schema.
-	 * @param array<string,structural_collection> $lists */
-	private static function structural_leaf(type_definition $type, ast_node $site, string $context, array &$lists): type_definition
-	{
-		if ($site->root()->type_availability->allows_structural_input('runtime-json', $type)) {
-			return $type instanceof native_sequence_type ? $type->write_type() : $type;
-		}
-		if (($projection = self::structural_collection($type, $site)) && $projection->keys === null) {
-			$lists[$type->name] = $projection;
-			return $projection->element;
-		}
-		throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON sequence $context");
 	}
 
 	/** Resolve field encoders using the active module's published overloads. */
@@ -5707,6 +5659,60 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** Only the verified dense prefixes participate. Private lookup state is never a source field. */
+	private static function structural_collection(type_definition $type, ast_node $site): ?structural_collection
+	{
+		if (!$type instanceof record_type_definition || !($family = $type->application?->origin->standard_family)) return null;
+		$projection = $site->root()->type_availability->collection_projections[$family] ?? [];
+		if (!isset($projection['values'])) return null;
+		$values = $type->declaration->fields[$projection['values']]->type_def();
+		if (!$values instanceof buffer_type_definition || $values->inline || $values->wide) return null;
+		$keys = $projection['keys'] ?? null;
+		if ($keys === null) return new structural_collection($values->element_type, $projection['values']);
+		$index = $type->declaration->fields[$keys]->type_def();
+		if (!$index instanceof buffer_type_definition || $index->inline || $index->wide) return null;
+		return new structural_collection($values->element_type, $projection['values'], $keys, $index->element_type === type_string::instance());
+	}
+
+	/** Structural codecs visit a list's selected element, never its private record schema.
+	 * @param array<string,structural_collection> $lists */
+	private static function structural_leaf(type_definition $type, ast_node $site, string $context, array &$lists): type_definition
+	{
+		if ($site->root()->type_availability->allows_structural_input('runtime-json', $type)) {
+			return $type instanceof native_sequence_type ? $type->write_type() : $type;
+		}
+		if (($projection = self::structural_collection($type, $site)) && $projection->keys === null) {
+			$lists[$type->name] = $projection;
+			return $projection->element;
+		}
+		throw new diagnostic($site->source(), $site->byte_start(), "No installed JSON sequence $context");
+	}
+
+	/** Both native and standard providers supply a checked, by-value indexed read. */
+	private static function checked_indexed_read(ast_index_expression $read): bool
+	{
+		$type = $read->receiver->type_def();
+		return $type instanceof readonly_index_lookup_type
+			|| ($read->collection_call instanceof ast_collection_call && $type instanceof record_type_definition
+				&& $type->application?->origin->standard_family !== null);
+	}
+
+	/** Only a continuous path of scoped storage providers can be reselected after a key effect. */
+	private static function projected_probe_path(ast_index_expression $entry): bool
+	{
+		$probe = $entry->collection_call;
+		if (!$probe) return false;
+		$owner = $entry->type_def() instanceof owned_callable_type
+			|| ($probe->name === 'at' && Resolved_Value::is_strong_owner($entry->type_def()));
+		if (!$owner && (!$entry->receiver instanceof ast_index_expression
+			|| ($probe->name !== 'has' && !$probe->runtime_binding() instanceof prepared_map_lookup))) return false;
+		do {
+			$entry = $entry->receiver;
+			if (!(Collection_Roles::mask($entry->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) return false;
+		} while ($entry instanceof ast_index_expression);
+		return true;
+	}
+
 	/** Keep only identical witnesses across reachable paths. @param ast_take_expression[] $a @param ast_take_expression[] $b @return ast_take_expression[] */
 	private static function common_status(array $a, array $b): array
 	{
@@ -5790,7 +5796,8 @@ final class Preparation
 		return $local && get_class($local) === ast_local_declaration::class && $local->type_def() === type_registry::integer();
 	}
 
-	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records */
+	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records
+	 * @param array<string,structural_collection> $lists */
 	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
 		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false, array &$lists /** array<string,structural_collection> */ = []): void
 	{

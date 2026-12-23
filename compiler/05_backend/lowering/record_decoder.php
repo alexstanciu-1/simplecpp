@@ -83,7 +83,8 @@ final class Record_Decode_Publication
 		return 'json_inputs_r_' . Lowered_Declarations::symbol($type->declaration->name());
 	}
 
-	/** Check that the data schema can be staged and construct the field contracts in storage order. */
+	/** Check that the data schema can be staged and construct the field contracts in storage order.
+	 * @param array<string,structural_collection> $lists */
 	public static function publish(record_type_definition $type, Lowered_Declarations $declarations,
 		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,structural_collection> */ = []): lowered_record_decoder
 	{

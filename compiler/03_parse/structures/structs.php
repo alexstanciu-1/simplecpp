@@ -497,8 +497,23 @@ final class ast_struct_default extends ast_construction_expression
 /** The prepared destination selects inline, shared or unique construction. */
 final class ast_new_expression extends ast_construction_expression
 {
+	/** PROPERTIES */
+	/** Native owning written payload type. */
+	public private(set) ast_type_reference $target;
+
+	/** PREP FACTS */
+	/** Prepared fact: selected native factory, cleared when the constructor is rebound. */
 	public private(set) ?runtime_function $runtime_factory = null;
 
+	/** CONSTRUCTOR */
+	/** @param ast_expression[] $arguments */
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_type_reference $target, array $arguments /** list<ast_expression> */ = [], ?Named_Arguments $named = null, bool $unpacked = false)
+	{
+		$this->target = $target;
+		parent::__construct($start, $end, $arguments, $named, $unpacked);
+	}
+
+	/** METHODS */
 	public function settle_runtime_factory(runtime_function $factory): void
 	{
 		$this->runtime_factory = $factory;
@@ -508,16 +523,6 @@ final class ast_new_expression extends ast_construction_expression
 	{
 		parent::reset_preparation();
 		$this->runtime_factory = null;
-	}
-
-	/** Native owning written payload type. */
-	public private(set) ast_type_reference $target;
-
-	/** @param ast_expression[] $arguments */
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_type_reference $target, array $arguments /** list<ast_expression> */ = [], ?Named_Arguments $named = null, bool $unpacked = false)
-	{
-		$this->target = $target;
-		parent::__construct($start, $end, $arguments, $named, $unpacked);
 	}
 
 	/** @param list<ast_expression> $arguments */

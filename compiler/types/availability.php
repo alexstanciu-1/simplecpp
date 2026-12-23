@@ -162,6 +162,7 @@ final class type_availability
 		return !isset($this->missing_headers[$binding->header]) && !$binding->requires_collection_bridge();
 	}
 
+	/** Check the installed signature when a module supplies only part of its overload set. */
 	public function allows_call(published_runtime_call|inferred_runtime_factory $call): bool
 	{
 		if ($call instanceof runtime_function && $call->required_module === null) return $this->supplies_builtin($call);
