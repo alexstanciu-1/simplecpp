@@ -4934,11 +4934,7 @@ final class Preparation
 		if ($from_vector) {
 			$prepared = $call->arguments[0];
 			$this->value($prepared, $initializing);
-			$vector = $prepared->type_def();
-			$element = $vector instanceof vector_type_definition ? $vector->element_type : null;
-			if ($vector instanceof record_type_definition && $vector->application?->origin->standard_family === 'vector') {
-				$element = $vector->application->arguments[0];
-			}
+			$element = Generic_Functions::vector_element($prepared->type_def());
 			if ($element === null) throw new diagnostic($prepared->source(), $prepared->byte_start(), 'Generic function requires a typed vector');
 			if ($written !== [] && Type_Resolution::named($written[0], $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies) !== $element) {
 				throw new diagnostic($written[0]->source(), $written[0]->byte_start(), 'Explicit type argument must match vector element type ' . $element->name);

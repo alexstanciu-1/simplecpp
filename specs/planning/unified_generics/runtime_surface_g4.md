@@ -195,3 +195,20 @@ in `Library_Build::session`. This is an intentional boundary. A complete
 switch needs a qualified distribution of the private providers or a separate
 decision about compiler bootstrapping. Keep the existing SDK isolation
 and the ordinary frontend build until reviewed.
+
+### Generic consumers and inferred aliases
+
+On dev002 all 15 generic client projects in `generic_clients.py` built and ran
+in six configurations. Seven integer failure paths per configuration also
+checked exit status, output before failure and exact diagnostics. The eight
+cross-source cases passed in the same configurations, including argument
+inference through a vector import alias. Sanitized projected-record and
+lifetime checks passed in all four installed pairs.
+
+The shared representation of a projected argument supplies separate fields.
+Passing those fields as one erased argument previously caused a compiler
+exception. Keep the existing concrete caller fallback for that mismatch until
+a whole-record address can be provided with the required lifetime. In the
+C++ SDK/C++ client composed-generics fixture the distinct concrete symbols
+were copy_row (3), copy_table (2), fixed (2), nested (2), relay (2) and
+staged (1). These counts describe the client, separate from the SDK exports.

@@ -1830,13 +1830,6 @@ abstract class type_definition
 	final public function prepare_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
-		if (($this instanceof generic_parameter_type || $source instanceof generic_parameter_type)
-			&& in_array($context, [conversion_context::explicit_cast, conversion_context::typed_destination, conversion_context::compound_write_back], true)) {
-			if ($this instanceof generic_parameter_type && $this->promises(Generic_Capabilities::INTEGER)
-				&& $source === type_registry::integer()) return value_conversion::integer_checked;
-			if ($source instanceof generic_parameter_type && $source->promises(Generic_Capabilities::INTEGER)
-				&& $this === type_registry::integer()) return value_conversion::integer_widen;
-		}
 		if ($source->result_protocol() !== null && $context !== conversion_context::explicit_cast
 			&& ($source !== $this || $context === conversion_context::value_argument || $context === conversion_context::assignment)) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Extract the result payload with take or an explicit cast');
@@ -1856,6 +1849,13 @@ abstract class type_definition
 			}
 			// Scalar conversion, checked extraction and wrapping reuse the typed-destination plan.
 			$context = conversion_context::typed_destination;
+		}
+		if (($this instanceof generic_parameter_type || $source instanceof generic_parameter_type)
+			&& in_array($context, [conversion_context::explicit_cast, conversion_context::typed_destination, conversion_context::compound_write_back], true)) {
+			if ($this instanceof generic_parameter_type && $this->promises(Generic_Capabilities::INTEGER)
+				&& $source === type_registry::integer()) return value_conversion::integer_checked;
+			if ($source instanceof generic_parameter_type && $source->promises(Generic_Capabilities::INTEGER)
+				&& $this === type_registry::integer()) return value_conversion::integer_widen;
 		}
 		if ($this instanceof aggregate_result_type_definition && $source !== $this && !$source instanceof carrier_sentinel_type_definition) {
 			if ($this->consumes_payload() && $value instanceof ast_name_expression && $source === $this->payload_type) {

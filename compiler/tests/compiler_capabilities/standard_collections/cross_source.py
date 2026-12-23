@@ -46,8 +46,8 @@ CASES = {
     $lists Table<ListOf<int>,string>=["k"=>[41,7]];
     $a=row<string,ListOf<int>>($lists,"k");
     $rows ListOf<Table<int,string>>=[["k"=>17]];
-    $b=head<Table<int,string>>($rows);
-    echo head<int>($a),row<string,int>($b,"k");
+    $b=head($rows);
+    echo head($a),row<string,int>($b,"k");
 }''',
     }),
     'import-relay': ('7:2', {

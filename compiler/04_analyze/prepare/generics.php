@@ -687,9 +687,17 @@ final class Generic_Functions
 	public static function infers_from_vector(ast_function_declaration $function): bool
 	{
 		$parameter = $function->parameters[0] ?? null;
-		$vector = $parameter?->type_reference;
-		return $parameter?->mode === passing_mode::readonly_reference
-			&& $vector?->name === 'vector' && self::bare_type($vector->first_child, array_key_first($function->generic_parameters));
+		if ($parameter?->mode !== passing_mode::readonly_reference) return false;
+		$element = self::vector_element($parameter->type_def());
+		return $element !== null && $element === $function->generic_arguments[array_key_first($function->generic_parameters)];
+	}
+
+	/** Aliases and qualified imports share the canonical standard vector identity. */
+	public static function vector_element(type_definition $type): ?type_definition
+	{
+		if ($type instanceof vector_type_definition) return $type->element_type;
+		return $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
+			? $type->application->arguments[0] : null;
 	}
 
 	/** Identify a reference to the binder itself, including when nested in a vector. */
