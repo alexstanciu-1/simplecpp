@@ -363,10 +363,16 @@ final class Scalar_Cpp
 				$name = $layout->name;
 				$text .= "static_assert(__is_standard_layout($name));\ninline constexpr scpp_ir::record_field fields_$name" . "[] = {\n";
 				$begin = "auto* row = ::new (p) $name{}; (void)row;";
-				foreach ($children as $field => [$child, $bits, $extent]) {
+				$count = 0;
+				foreach ($layout->range_entries() as $field => [$child, $bits, $extent]) {
+					++$count;
 					$member = self::field_name($field);
 					$text .= "    {offsetof($name, $member), &" . self::buffer_layout($child) . ", $bits, $extent},\n";
-					if (!$bits && !$extent) $begin .= " scpp_ir::end_default(row->$member);";
+				}
+				foreach ($children as $field => [, $bits, $extent]) {
+					$member = self::field_name($field);
+					// A trivial aggregate may be returned by value. Keep its inert words initialized.
+					if (!$bits && !$extent && (!$layout->alternatives || $layout->managed_value)) $begin .= " scpp_ir::end_default(row->$member);";
 				}
 				$body = 'nullptr';
 				if ($drop = $this->defined_drops[$name] ?? null) {
@@ -378,7 +384,7 @@ final class Scalar_Cpp
 				$optional = $layout->optional_payload !== null ? 'true' : 'false';
 				$text .= "inline constexpr scpp_ir::buffer_record_layout $name::scpp_range{{ sizeof($name), alignof($name),"
 					. " scpp_ir::buffer_record_layout::copy, scpp_ir::buffer_record_layout::move, scpp_ir::buffer_record_layout::destroy,"
-					. " scpp_ir::buffer_record_layout::shift, scpp_ir::buffer_record_layout::release }, fields_$name, [](void* p) noexcept { $begin }, " . count($children) . ", $body, $optional};\n";
+					. " scpp_ir::buffer_record_layout::shift, scpp_ir::buffer_record_layout::release }, fields_$name, [](void* p) noexcept { $begin }, " . $count . ", $body, $optional};\n";
 			}
 		}
 		$text .= $this->cleanup_types;

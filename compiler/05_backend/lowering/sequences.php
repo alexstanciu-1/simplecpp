@@ -81,6 +81,15 @@ final class compact_buffer
 			$slot = new lowered_element_layout($element);
 			return [$slot->stride, $slot->alignment];
 		}
+		if ($type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration) {
+			$widths = ['case_tag' => 8];
+			foreach ($type->declaration->variants as $variant) {
+				foreach (Lowered_Declarations::variant_slots($variant) as $slot) {
+					$widths[$slot->field] ??= (new lowered_element_layout($slot->storage))->stride;
+				}
+			}
+			return [array_sum($widths), 8];
+		}
 		$align = 1;
 		$bytes = 0;
 		$fields = $type instanceof record_type_definition ? $type->declaration->fields : lowered_layout::scalar_carrier($element)->fields;

@@ -126,6 +126,15 @@ Preserve field order, alignment, cleanup, aliasing and ordinary replacement
 guarantees. Eligibility depends on the physical contract and the absence of
 custom lifetime behavior. No collection name or role grants eligibility.
 
+## Enum elements
+
+A nullable integer-backed enum uses the split presence and value layout.
+Its payload retains nominal type identity. A present zero is distinct from
+absence. For a payload enum, qualify the child operations of every case
+before allowing a range. Copy, relocation and release select the active
+case by tag. Only acquired positions of that case participate in rollback.
+Replacement acquires the incoming case before releasing the old one.
+
 ## Composed record elements
 
 Retire a published value once on removal or final destruction. Run its

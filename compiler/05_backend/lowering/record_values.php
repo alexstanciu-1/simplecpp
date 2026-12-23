@@ -176,6 +176,10 @@ trait Lowered_Record_Values
 			return;
 		}
 		$layout = $this->function->layouts[$target->type];
+		if ($layout->alternatives && $layout->managed_value) {
+			$this->copy_alternative($layout, $target, $source, $move_strings, $transfer_members, $fresh);
+			return;
+		}
 		$authored = $arm_inline_fields ? $this->inline_authored_fields($layout) : [];
 		foreach ($layout->fields as $field => $kind) {
 			if ($field === $move_sequence || str_starts_with($field, lowered_layout::COMPLETE)) continue;
@@ -192,6 +196,47 @@ trait Lowered_Record_Values
 			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $element,
 				$this->function->field($target, $move_sequence), $this->function->field($source, $move_sequence));
 		}
+	}
+
+	/** Ranges construct only active positions. Never project an inactive source
+	 * member, even while copying from a range into a fully initialized local.
+	 */
+	private function copy_alternative(lowered_layout $layout, scalar_place $target, scalar_place $source,
+		bool $move_strings, bool $transfer_members, bool $fresh): void
+	{
+		$this->begin_flow();
+		$tag = $this->function->load($this->function->field($source, 'case_tag'));
+		$guards = [];
+		foreach ($layout->alternatives as $case => $fields) {
+			foreach ($fields as $field) $guards[$field][] = $case;
+		}
+		foreach ($guards as $field => $cases) {
+			$active = $this->label('active');
+			$done = $this->label('copied');
+			foreach ($cases as $case) {
+				$next = $this->label('next');
+				$this->function->instructions[] = new lowered_branch('eq', $tag, $case, $active, $next);
+				$this->function->instructions[] = $next;
+			}
+			// A local owns a complete shell. Retire a previous case when replacing it.
+			if (!$fresh && in_array($layout->fields[$field], ['shared', 'string'], true)) {
+				$this->scoped(function () use ($target, $field) {
+					$to = $this->function->field($target, $field);
+					$this->function->instructions[] = $to->type === 'shared'
+						? new lowered_owner_write($to, owner_opcode::empty, null, null, false)
+						: new lowered_string_transfer(string_transfer::move, $to, $this->string_literal_slot(''));
+				});
+			}
+			$this->jump($done);
+			$this->function->instructions[] = $active;
+			$this->scoped(function () use ($layout, $field, $target, $source, $move_strings, $transfer_members) {
+				$this->copy_field($layout, $field, $this->function->field($target, $field),
+					$this->function->field($source, $field), $move_strings, $transfer_members);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+		}
+		$this->function->store($this->function->field($target, 'case_tag'), $tag);
 	}
 
 	/** Copy into an initialized field using its published storage and element contract. */

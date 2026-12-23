@@ -51,7 +51,8 @@ final class Element_Provider
 		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
 		if ($type instanceof nullable_type_definition) {
 			$payload = $type->operand_payload();
-			return $payload === type_bool::instance() || type_registry::is_numeric_scalar($payload);
+			return $payload === type_bool::instance() || type_registry::is_numeric_scalar($payload)
+				|| ($payload instanceof enum_type_definition && Generic_Capabilities::supports_element($type));
 		}
 		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
 			&& !$owner->payload->exception_descendant();
@@ -90,8 +91,16 @@ final class Element_Provider
 	public static function record_lifetime(record_type_definition $type): bool
 	{
 		if (!Generic_Policy::compact_buffers() || !$type->supports_inline_layout()
-			|| $type->polymorphic() || $type->base() || !$type->declaration->fields
-			|| $type->declaration->is_restricted_union || $type->declaration instanceof ast_payload_enum_declaration) return false;
+			|| $type->polymorphic() || $type->base() || $type->declaration->is_restricted_union) return false;
+		if ($type->declaration instanceof ast_payload_enum_declaration) {
+			foreach ($type->declaration->variants as $variant) {
+				foreach ($variant->payloads as $payload) {
+					if (!Generic_Capabilities::supports_element($payload->type) || !self::range($payload->type)) return false;
+				}
+			}
+			return true;
+		}
+		if (!$type->declaration->fields) return false;
 		$drop = $type->declaration->method('__destruct');
 		if ($drop && ($drop->is_private || $drop->is_protected)) return false;
 		foreach ($type->declaration->fields as $field) {

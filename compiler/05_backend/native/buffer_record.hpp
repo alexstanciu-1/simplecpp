@@ -12,6 +12,16 @@ struct record_field {
     size_t counter_bits;
     size_t extent;
 
+    // A tagged member records its case number in extent. The first entry
+    // always supplies the ordinary word containing the discriminant.
+    static constexpr size_t tagged = 1;
+    bool active(const unsigned char* row, size_t tag_offset) const noexcept {
+        if (counter_bits != tagged) return true;
+        uint64_t tag;
+        __builtin_memcpy(&tag, row + tag_offset, sizeof(tag));
+        return tag == extent;
+    }
+
     template<class Count> void copy_owner(unsigned char* dst, const unsigned char* src) const {
         if (extent) return inline_access<Count>(*child, dst, extent).copy(src);
         using header = basic_buffer_header<Count>;
@@ -79,7 +89,7 @@ struct buffer_record_layout {
         if (retire && body) body(row);
         while (live) {
             const auto& f = fields[--live];
-            f.drop(row + f.offset, retire, assigning);
+            if (f.active(row, fields[0].offset)) f.drop(row + f.offset, retire, assigning);
         }
     }
     static void destroy(const sequence_layout* l, unsigned char* p, size_t count) noexcept {
@@ -103,7 +113,8 @@ struct buffer_record_layout {
                 if (layout.begin) layout.begin(out + base);
                 for (live = 0; live < layout.members; ++live) {
                     const auto& f = layout.fields[live];
-                    f.copy(out + base + f.offset, src + base + f.offset);
+                    if (f.active(src + base, layout.fields[0].offset))
+                        f.copy(out + base + f.offset, src + base + f.offset);
                 }
             }
         } catch (...) {
@@ -118,7 +129,7 @@ struct buffer_record_layout {
             if (layout.begin) layout.begin(out);
             for (size_t i = 0; i < layout.members; ++i) {
                 const auto& f = layout.fields[i];
-                f.move(out + f.offset, src + f.offset);
+                if (f.active(src, layout.fields[0].offset)) f.move(out + f.offset, src + f.offset);
             }
         }
     }

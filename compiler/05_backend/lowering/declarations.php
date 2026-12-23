@@ -47,6 +47,8 @@ final class lowered_layout
 	public const string BASE = '@base';
 	public const string COMPLETE = '@complete_';
 	public const string UNION_ACTIVE = '@union_active';
+	/** Private record_field discriminator shared with buffer_record.hpp. */
+	public const int TAGGED_FIELD /** uint8 */ = 1;
 	public const array DIRECT_WORDS = ['i64', 'u64', 'f64', ...self::NARROW_WORDS];
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
 	/** Packed payloads use the same checked conversion and word load as their scalar type. */
@@ -123,13 +125,15 @@ final class lowered_layout
 	 * @param array<string,lowered_record_table> $record_tables Storage contracts keyed by lowered table type.
 	 * @param array<string,string> $owned_subobjects Tracked heap subobjects and their completion slots.
 	 * @param ?string $optional_payload Source record identity for presence-guarded destruction.
+	 * @param array<int,list<string>> $alternatives Active field names in declaration order by tag.
 	 * @param bool $has_optional_fields Whether nested field cleanup uses a presence guard.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
 		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
 		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false,
-		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null)
+		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
+		public private(set) array $alternatives = [])
 	{
 		$this->name = $name;
 		$this->fields = $fields;
@@ -178,6 +182,22 @@ final class lowered_layout
 				: [compact_buffer::provider($slot), compact_buffer::wide($slot) ? 64 : 32, compact_buffer::extent($slot)];
 		}
 		return $children;
+	}
+
+	/** A tagged field carries its zero-based case number in the extent word.
+	 * Publish the tag first so partial cleanup can always select the same fields.
+	 * @return iterable<string,array{string,int,int}>
+	 */
+	public function range_entries(): iterable
+	{
+		if (!$this->alternatives) {
+			yield from $this->buffer_fields();
+			return;
+		}
+		yield 'case_tag' => [$this->fields['case_tag'], 0, 0];
+		foreach ($this->alternatives as $tag => $fields) {
+			foreach ($fields as $field) yield $field => [$this->fields[$field], self::TAGGED_FIELD, $tag];
+		}
 	}
 
 	public function buffer_slot(string $field): ?string
@@ -635,12 +655,11 @@ final class Lowered_Declarations
 			$fields = [];
 			$text = [];
 			$owners = [];
+			$alternatives = [];
 			foreach ($record->variants as $variant) {
-				$slots = [];
-				$last = array_key_last($variant->payloads);
-				foreach ($variant->payloads as $position => $payload) {
-					$slot = self::payload_enum_slot($payload->type, $position, $position === $last);
-					$slots[] = $slot;
+				$slots = self::variant_slots($variant);
+				foreach ($slots as $slot) {
+					$alternatives[$variant->tag][] = $slot->field;
 					if ($slot->storage === 'string') $text[$slot->field] = $slot->storage;
 					elseif ($slot->storage === 'shared') $owners[$slot->field] = $slot->storage;
 					else $fields[$slot->field] = $slot->storage;
@@ -648,7 +667,8 @@ final class Lowered_Declarations
 				$this->payload_enum_slots[spl_object_id($variant)] = $slots;
 			}
 			$fields['case_tag'] = 'i64';
-			return $layouts[$name] = $this->layouts[$name] = new lowered_layout($name, $text + $owners + $fields, managed_value: $text !== [] || $owners !== []);
+			return $layouts[$name] = $this->layouts[$name] = new lowered_layout($name, $text + $owners + $fields, managed_value: $text !== [] || $owners !== [],
+				composed_range: Element_Provider::composed_record($type), alternatives: $alternatives);
 		}
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
 		$fields = [];
@@ -1062,6 +1082,19 @@ final class Lowered_Declarations
 		if ($mode === passing_mode::value) return null;
 		$storage = self::native_vector_storage($type) ?? Scalar_Function_Lowering::native_integer_hash($type)?->value;
 		return $storage === null ? null : [$storage, $mode === passing_mode::readonly_reference ? 'view' : 'place'];
+	}
+
+	/** Share the exact positional slots between inline sizing and layout publication.
+	 * @return list<lowered_payload_enum_slot>
+	 */
+	public static function variant_slots(ast_payload_enum_case $variant): array
+	{
+		$slots = [];
+		$last = array_key_last($variant->payloads);
+		foreach ($variant->payloads as $position => $payload) {
+			$slots[] = self::payload_enum_slot($payload->type, $position, $position === $last);
+		}
+		return $slots;
 	}
 
 	/** Settle the field and the operand strategy, including text reads followed by other arguments. */

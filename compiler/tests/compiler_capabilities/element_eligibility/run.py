@@ -13,7 +13,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 SDK = runpy.run_path(HERE.parent / 'standard_collections/run.py')
-GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement', 'callable')
+GROUPS = ('identity', 'nullable', 'nested', 'managed', 'deep', 'siblings', 'documents', 'retirement', 'callable', 'enums')
 
 
 def identity_edits(client, source):
@@ -65,12 +65,16 @@ def retirement_edits(client):
 def exercise(client, groups, symbols, sanitized):
     for group in groups:
         source = (HERE / (group + '.phs')).read_text()
-        expected = {'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '12|12|12|21|[3]4432',
+        expected = {'enums': '[D]enums', 'siblings': 'D2P2D1P1|D2P2D1P1!', 'retirement': '12|12|12|21|[3]4432',
                     'callable': '[D12]'}.get(group, group)
         out, _, paths = client.check(group, source, expected)
         SDK['counts'](out, symbols)
         if sanitized:
             client.sanitize(out, paths, sanitized, expected)
+        if group == 'enums':
+            client.build('nominal', 'enum Left:int {case Z=0;} enum Right:int {case Z=0;} '
+                         '$v buffer<?Left>; $r ?Right=Right::Z; $v->construct_next($r);',
+                         error='construct_next requires')
         if group == 'retirement':
             retirement_edits(client)
         if group == 'identity':

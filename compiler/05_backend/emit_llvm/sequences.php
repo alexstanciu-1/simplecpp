@@ -456,7 +456,7 @@ IR;
 		$type = "%$record->name";
 		$entry = '{ i64, ptr, i64, i64 }';
 		$fields = [];
-		foreach ($record->buffer_fields() as $field => [$child, $bits, $extent]) {
+		foreach ($record->range_entries() as $field => [$child, $bits, $extent]) {
 			$this->buffer_provider($child);
 			$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$record->indices[$field]}) to i64)";
 			$fields[] = "$entry { i64 $offset, ptr @g_buffer_$child, i64 $bits, i64 $extent }";
@@ -467,11 +467,17 @@ IR;
 			$arg = $drop->needs_receiver() ? 'ptr %row' : '';
 			$this->scalar_helpers[$body] = "define internal void $body(ptr %row) nounwind {\n  call void @drop_$record->name($arg)\n  ret void\n}\n";
 		}
-		$this->emit_range($name, $type, $fields, $body, $record->optional_payload !== null);
+		$begin = 'null';
+		if ($record->alternatives && !$record->managed_value) {
+			// Trivial aggregates also cross the ordinary by-value ABI with inert words.
+			$begin = "$name.begin";
+			$this->scalar_helpers[$begin] = "define internal void $begin(ptr %row) nounwind {\n  store $type zeroinitializer, ptr %row\n  ret void\n}\n";
+		}
+		$this->emit_range($name, $type, $fields, $body, $record->optional_payload !== null, begin: $begin);
 	}
 
 	/** @param string[] $fields */
-	private function emit_range(string $name, string $type, array $fields, string $body = 'null', bool $optional = false, ?string $base = null): void
+	private function emit_range(string $name, string $type, array $fields, string $body = 'null', bool $optional = false, ?string $base = null, string $begin = 'null'): void
 	{
 		$entry = '{ i64, ptr, i64, i64 }';
 		$this->scalar_helpers['record.range'] ??= "declare void @scpp_record_copy(ptr, ptr, ptr, i64)\n"
@@ -509,7 +515,7 @@ IR;
 		$rows = $base ?? $name;
 		$this->scalar_helpers[$name] = ($base ? '' : "$name.fields = private constant [$count x $entry] [" . implode(', ', $fields) . "]\n")
 			. "$name = private constant { i64, i64, ptr, ptr, ptr, ptr, ptr, ptr, ptr, i64, ptr, i8 } { i64 $width, i64 $align, "
-			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @$destroy, ptr @scpp_record_shift, ptr @scpp_record_release, ptr $rows.fields, ptr null, i64 $count, ptr $body, i8 " . (int)$optional . " }\n";
+			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @$destroy, ptr @scpp_record_shift, ptr @scpp_record_release, ptr $rows.fields, ptr $begin, i64 $count, ptr $body, i8 " . (int)$optional . " }\n";
 	}
 
 	/** Intern physical range operations only for slots actually referenced in this unit. */

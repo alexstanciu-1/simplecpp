@@ -49,9 +49,9 @@ $check('function f<T>(T $x):T where T: Integer {return $x + (T)256;} $n int = 1;
 $types = 'struct S {public int $x;} class C {public int $x;} enum E:int {case X=1;} '
 	. 'struct Drop {public int $x;public function __destruct(){}} struct Outer {public Drop $d;} ';
 $integers = explode(' ', 'int int8 int16 int32 byte uint16 uint32');
-$elements = [...$integers, ...explode(' ', 'uint64 float bool string mixed dynamic E S C value<C> shared<S> weak<S> ?int ?float ?bool ?string ?int8 ?int16 ?uint32 ?S '
+$elements = [...$integers, ...explode(' ', 'uint64 float bool string mixed dynamic E ?E S C value<C> shared<S> weak<S> ?int ?float ?bool ?string ?int8 ?int16 ?uint32 ?S '
 	. 'vector<int> vector<string> hash<int,string> hash<string,string> text_builder string_parts_builder Exception ?Exception json_document json_pull_reader function<int()>')];
-$rejected = explode(' ', 'unique<S> Drop Outer ?Drop ?E');
+$rejected = explode(' ', 'unique<S> Drop Outer ?Drop');
 $keys = [...$integers, 'uint64', 'string', 'C', 'shared<S>'];
 $all = [...$elements, ...$rejected];
 foreach ($all as $type) {

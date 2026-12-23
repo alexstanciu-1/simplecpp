@@ -488,6 +488,15 @@ final class nullable_enum_type_definition extends application_optional_type impl
 		parent::__construct($payload);
 	}
 
+	/** Presence is trivial. Keep the nominal payload and derive its integer storage operations. */
+	public function storage_facts(): int /** uint32 */
+	{
+		$facts = parent::storage_facts();
+		$enum = $this->payload_type;
+		if (!$enum->prepared() || !$enum->backing()->integer_fits_int64()) return $facts;
+		return $facts | ($enum->storage_facts() & Value_Storage::NATIVE);
+	}
+
 	public function dispatch_label_type(): type_definition
 	{
 		return $this->payload_type;

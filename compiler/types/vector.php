@@ -118,6 +118,17 @@ final class buffer_type_definition extends dense_storage_type implements private
 	/** Conservatively charge field padding without creating synthetic buffer types. */
 	private static function record_bound(record_type_definition $type): int
 	{
+		if ($type->declaration instanceof ast_payload_enum_declaration) {
+			// Bound the tag and all positional slots, conservatively counting shared slots twice.
+			$bytes = 8;
+			foreach ($type->declaration->variants as $variant) {
+				foreach ($variant->payloads as $payload) {
+					$bytes += $payload->type->scalar_kind() === value_kind::string ? type_registry::STRING_PROVIDER['size'] : 8;
+					if ($bytes > Generic_Capabilities::FRAME_BYTES) return $bytes;
+				}
+			}
+			return $bytes;
+		}
 		$bytes = 0;
 		foreach ($type->declaration->fields as $field) {
 			$t = $field->type_def();

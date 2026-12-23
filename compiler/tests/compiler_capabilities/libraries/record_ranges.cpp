@@ -203,7 +203,45 @@ static void check_mixed(bool typed) {
     assert(tracked::live == 8);
 }
 
+// Both cases share the first slot. Only the second owns a second slot.
+// The empty case must acquire nothing, even when the next copy would throw.
+static void check_alternatives() {
+    struct reading { int64_t tag; tracked a, b; };
+    static constexpr record_field slots[] = {
+        {offsetof(reading, tag), &buffer_owner<int64_t>::layout, 0, 0},
+        {offsetof(reading, a), &buffer_owner<tracked>::layout, record_field::tagged, 0},
+        {offsetof(reading, a), &buffer_owner<tracked>::layout, record_field::tagged, 1},
+        {offsetof(reading, b), &buffer_owner<tracked>::layout, record_field::tagged, 1},
+    };
+    const buffer_record_layout layout{
+        {sizeof(reading), alignof(reading), buffer_record_layout::copy, buffer_record_layout::move,
+         buffer_record_layout::destroy, buffer_record_layout::shift, buffer_record_layout::release}, slots, nullptr, 4
+    };
+    reading rows[] = {{0, tracked(1), tracked(2)}, {2, tracked(3), tracked(4)}, {1, tracked(5), tracked(6)}};
+    auto src = reinterpret_cast<unsigned char*>(rows);
+    alignas(reading) unsigned char storage[sizeof(rows)], moved[sizeof(rows)];
+    auto l = &layout.range;
+    for (int fail = 0; fail < 3; ++fail) {
+        tracked::budget = fail;
+        try { l->copy(l, storage, src, 3); assert(false); }
+        catch (int error) { assert(error == 17); }
+        assert(tracked::live == 6);
+    }
+    tracked::budget = 3;
+    l->copy(l, storage, src, 3);
+    assert(tracked::live == 9);
+    l->move(l, moved, storage, 3);
+    l->discard(storage, 3);
+    assert(tracked::live == 9);
+    l->shift_left(l, moved, 2);
+    l->destroy(l, moved, 3);
+    assert(tracked::live == 6);
+    tracked::budget = -1;
+}
+
 int main() {
+    check_alternatives();
+    assert(!tracked::live);
     check_mixed(true);
     check_mixed(false);
     assert(!tracked::live);
