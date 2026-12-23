@@ -267,3 +267,15 @@ record fields, buffer elements, vector elements and hash values. A record
 containing these fields composes their lifetime obligations with its other
 fields. Cleanup releases each acquired reference exactly once, including
 during rollback. Existing cycle, thread and source mutation rules apply.
+
+## Runtime kind and collection policy
+
+The shared kind definition supplies the observable tags. Preparation uses
+the canonical provider's possible kinds and ordinary scalar rules to decide
+whether an operation is unsupported, guaranteed for those kinds or checked
+at runtime. See [operation admission](dynamic_types.md#runtime-observation-and-operation-admission).
+A kind test yields a bool and leaves the binding's declared type unchanged.
+Both families retain their existing key normalization, immutable tuples and
+missing-key behavior. Provider policies govern named access, mutation through
+aliases, null bootstrap and output labels. Resetting a binding and clearing a
+container remain distinct operations.
