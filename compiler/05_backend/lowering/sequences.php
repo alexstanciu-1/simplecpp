@@ -515,7 +515,7 @@ trait Lowered_Sequences
 	{
 		$type = $s->source_value->member_type();
 		$element = $type->element_type;
-		$nested_vector = $element instanceof vector_type_definition && self::nested_sequence($type);
+		$nested_vector = $element instanceof vector_type_definition && self::sequence_collection_element($element) !== null;
 		$handle = Lowered_Declarations::sequence_handle($element);
 		$optional = self::optional_collection_element($element);
 		$optional_record = $element instanceof nullable_record_type_definition;
@@ -525,7 +525,11 @@ trait Lowered_Sequences
 		if ((!$addressable && ($borrow || (!$nested_vector && $optional === null && !$optional_record)))
 			|| $s->keys_only || ($borrow && $s->destination !== $s->value)
 			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$table = $source === null ? $this->sequence_source($s->source_value) : $source();
+		$table = match (true) {
+			$source !== null => $source(),
+			$nested_vector => $this->vector_address($s->source_value, vector_storage_kind::of($type)),
+			default => $this->sequence_source($s->source_value),
+		};
 		$limit = $this->function->define(scalar_opcode::sequence_size, [$table]);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -717,7 +721,7 @@ trait Lowered_Sequences
 				$base = $this->function->require_owner($owner, $this->declarations->layout($type->payload, $this->function, true));
 				$source = $this->function->field($base, $argument->field);
 			} elseif ($argument->type_def() !== type_vector_int64::instance()) {
-				$source = $this->sequence_source($argument);
+				$source = $this->vector_address($argument, vector_storage_kind::of($argument->type_def()));
 			} elseif ($argument instanceof ast_name_expression) {
 				$source = $this->pack($argument);
 				if (!$source instanceof scalar_place) Scalar_Lowering::unsupported($argument);
@@ -729,14 +733,23 @@ trait Lowered_Sequences
 		return [$source, $signature, $captures];
 	}
 
-	/** Map records in order into a vector that owns its string results. */
-	private function map_record_strings(ast_call_expression $site, vector_type_definition $type): scalar_place
+	/** A native callback adapter cannot pass nested vectors. Reuse the checked record cursor. */
+	private static function mapped_rows(ast_expression $site): ?vector_type_definition
+	{
+		if (!$site instanceof ast_call_expression || !($fn = $site->runtime_binding()) instanceof collection_transform_function || $fn->filter) return null;
+		$type = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
+		if (!$type instanceof vector_type_definition) return null;
+		if (vector_storage_kind::of($type->element_type) === vector_storage_kind::strings) return $type;
+		return $type->element_type instanceof record_type_definition && $site->type_def() === type_vector_string::instance() ? $type : null;
+	}
+
+	/** Visit a live vector in order, copying each managed row before invoking the callback. */
+	private function map_vector_entries(ast_call_expression $site, vector_type_definition $type, scalar_place $result): void
 	{
 		$element = $type->element_type;
-		if (Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($site);
-		$result = $this->string_vector_slot();
+		if ($element instanceof record_type_definition && (Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($site);
 		$this->scoped(function () use ($site, $type, $result) {
-			[$source, $signature, $captures] = $this->record_transform_operands($site, 1);
+			[$source, $signature, $captures] = $this->record_transform_operands($site, $site->runtime_binding()->name() === 'array_map' ? 1 : 0);
 			$limit = $this->function->define(scalar_opcode::sequence_size, [$source]);
 			$position = $this->function->place();
 			$this->function->store($position, 0);
@@ -753,9 +766,15 @@ trait Lowered_Sequences
 			$this->scoped(function () use ($source, $signature, $captures, $type, $index, $result) {
 				$item = $this->function->temporary_place($this->sequence_type($type));
 				$this->sequence_op(sequence_action::select, $type, $source, $item, $index);
+				$input = $type->element_type instanceof vector_type_definition ? $this->string_vector_slot($item) : $this->function->load($item);
+				if ($result->type === 'vector') {
+					$value = $this->function->define(scalar_opcode::call, [$input, ...$captures], $signature);
+					$this->function->define(scalar_opcode::vector_append, [$result, $value]);
+					return;
+				}
 				$text = $this->function->place('string');
 				$this->function->instructions[] = new lowered_string_result($text);
-				$this->function->define(scalar_opcode::call, [$this->function->load($item), ...$captures], $signature, $text);
+				$this->function->define(scalar_opcode::call, [$input, ...$captures], $signature, $text);
 				$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
 				++$this->next_guard;
 				$this->function->define(scalar_opcode::vector_append, [$result, $text]);
@@ -764,7 +783,6 @@ trait Lowered_Sequences
 			$this->jump($test);
 			$this->function->instructions[] = $done;
 		});
-		return $result;
 	}
 
 	/** Map each visited integer into fresh application-record storage. */

@@ -1024,9 +1024,10 @@ trait Lowered_Collections
 		}
 		if ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce
 			&& $argument->left->type_def() instanceof type_nullable_vector_string) return $this->coalesce_string_vector($argument);
-		if ($argument instanceof ast_call_expression && ($map = $argument->runtime_binding()) instanceof collection_transform_function
-			&& !$map->filter && ($input = $map->parameters[1]) instanceof vector_type_definition && $input->element_type instanceof record_type_definition) {
-			return $this->map_record_strings($argument, $input);
+		if (($input = self::mapped_rows($argument)) !== null) {
+			$slot = $this->string_vector_slot();
+			$this->map_vector_entries($argument, $input, $slot);
+			return $slot;
 		}
 		if ($argument instanceof ast_call_expression && ($fn = $this->runtime_binding($argument, type_vector_string::instance())) !== null) {
 			$slot = $this->string_vector_slot();
@@ -1158,7 +1159,8 @@ trait Lowered_Collections
 		$join = $source instanceof ast_call_expression && $source->mt_operation === 'mt_join';
 		$transform = $source instanceof ast_call_expression && ($source->runtime_binding() instanceof collection_transform_function || $source->runtime_binding()?->name() === 'vector_filled')
 			? $this->runtime_binding($source, $source->type_def()) : null;
-		if ($direct || $transform !== null || $join || $hash_read || $source instanceof ast_collection_expression) $this->function->define(scalar_opcode::vector_init, [$place]);
+		$rows = self::mapped_rows($source);
+		if ($direct || $transform !== null || $rows !== null || $join || $hash_read || $source instanceof ast_collection_expression) $this->function->define(scalar_opcode::vector_init, [$place]);
 		else {
 			// A readonly variadic pack can also supply the elements of a by-value vector snapshot.
 			$from = $source instanceof ast_index_expression ? $this->sequence_source($source) : $this->pack($source);
@@ -1166,7 +1168,8 @@ trait Lowered_Collections
 		}
 		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);
 		++$this->next_guard;
-		if ($transform !== null) $this->scoped(function () use ($transform, $source, $place) {
+		if ($rows !== null) $this->map_vector_entries($source, $rows, $place);
+		elseif ($transform !== null) $this->scoped(function () use ($transform, $source, $place) {
 			$this->function->instructions[] = $this->runtime_call($transform, $source, $place);
 		});
 		if ($direct) $this->scoped(fn() => $this->call($source, $place));

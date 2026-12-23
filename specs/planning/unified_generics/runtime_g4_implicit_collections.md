@@ -10,7 +10,7 @@ The other two entries use optional modules. Production encountered a parse error
 
 ## Execution
 
-Run `python3 -B compiler/tests/compiler_capabilities/standard_collections/implicit_collections.py WORK --jobs 3` on demand using the SDKs published for `fields.py`. Each program has an independent exit code, stdout and stderr expectation. Only the eleven named service-free workloads execute. The checkout compiler builds production programs. Isolated compiler copies consume both published SDKs in both emitters and the test checks their link inputs.
+Run `python3 -B compiler/tests/compiler_capabilities/standard_collections/implicit_collections.py WORK --jobs 3` on demand using the SDKs published for `fields.py`. Each program has an independent exit code, stdout and stderr expectation. Only the named service-free workloads execute. The checkout compiler builds production programs. Isolated compiler copies consume both published SDKs in both emitters and the test checks their link inputs.
 
 The gate includes the two pack fixtures, JS and C++ temporary split results, Python inferred vectors, PHP split, filter, map, unpack, writable CSV traversal and destructuring, typed file calls, closure dependencies, signature interning, header expansion and the compiler mirror's file publication and relinking proof.
 
@@ -21,3 +21,11 @@ Two related probes outside the execution gate still differ at baseline. Direct t
 ## Verification
 
 The production C++ emitter now uses the native wrapper's existing checked slot accessor for a native slot selection. The generated PHP-flavor example binds a reference to the checked row. The original source vector and sibling rows keep their values. The SDK and LLVM paths are unchanged. Replaying all cases on dev002 passed 11/11 for each emitter in production and for each of the four installed provider and emitter pairs, 66/66 overall. The existing `census.py --match '^str\.split$'` case also passed in all six configurations.
+
+## Nested traversal and mapping
+
+At `307163e31` both reproducers above failed in production on dev002 with native text rows published. All eight installed executions passed. A build using application sequence storage already accepted traversal, which masked the native row failure in local checks.
+
+Traversal now uses the qualified vector address and the existing nested value destination. Mapping reuses the bounded record cursor, selects each row through checked storage, and gives the callback an owned copy. The grouped `nested-rows` workload checks temporary evaluation counts, fresh and reused bindings, whole-row writable traversal, empty inputs, integer and text outputs, named and captured callbacks, exception unwinding and record mapping.
+
+The expanded gate passed 72/72 on dev002. The final nested workload, including added record and replacement assertions, passed all six configurations and all four installed sanitizer and unchanged incremental checks. The production compiler still rejects a callback capturing the enclosing native row vector by reference, before the traversal body executes. A separate capture review owns this case.

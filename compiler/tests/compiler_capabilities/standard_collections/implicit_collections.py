@@ -73,6 +73,8 @@ return 0;
       ('change.phs', 'include as (vector<string> &$p):void;$p[1]="changed";'),
       ('consume.phs', 'include as (vector<string> $p):void;echo implode("|",$p);')), (), 0, 'changedd|e'
 
+    yield 'nested-rows', 'phs', Path(__file__).with_name('nested_rows.phs').read_text(), (), (), 0, (
+        'i8;bbchangedrightright;0a!b1a!b2a!b3changedchangedworldworld;222c|dc|d;stop2b;a!a!a;0;2;bb122')
     examples = ROOT/'compiler/examples'
     graph = examples/'closure_dependencies'
     yield 'closure', 'phs', (graph/'proof.phs').read_text(), (('graph.phs', (graph/'graph.phs').read_text()),), (), 8, \
