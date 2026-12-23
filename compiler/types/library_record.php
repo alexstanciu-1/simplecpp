@@ -47,7 +47,7 @@ final class Library_Record
 			}
 			if (!$fields || !$methods) throw new \RuntimeException('Expected exported storage and methods');
 			if (!Generic_Policy::compact_buffers()) throw new \RuntimeException('Record exports require compact buffer storage');
-			$row = ['version'=>1,'storage'=>'compact32','roles'=>$family->roles,'binders'=>$binders,'fields'=>$fields,'methods'=>$methods];
+			$row = ['version'=>2,'storage'=>'compact32','roles'=>$family->roles,'binders'=>$binders,'fields'=>$fields,'methods'=>$methods];
 			self::declaration($family->name(), $row);
 			$records[$family->name()] = $row;
 		}
@@ -156,7 +156,7 @@ final class Library_Record
 		$files = [];
 		foreach ($session->type_availability->records as $name => [$module,$row]) {
 			if (!Generic_Policy::compact_buffers() || ($row['storage'] ?? null) !== 'compact32') throw new \RuntimeException('Incompatible record storage');
-			if (($row['version'] ?? null) !== 1 || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
+			if (($row['version'] ?? null) !== 2 || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
 			$path = 'interface_' . hash('sha256', "$module/$name") . '.phs';
 			$source = new source_file($path, self::declaration($name, $row), flavor::php);
 			$file = (new Source_Frontend())->collect($source, null, $session->type_availability);

@@ -224,7 +224,7 @@ final class Installed_Sdk
 			$name = $profile['bindings'][$family];
 			$row = is_string($name) ? ($package->records[$name] ?? []) : [];
 			$required = $profile['requirements'][$family] ?? [];
-			if (($row['version'] ?? null) !== 1 || ($row['storage'] ?? null) !== $profile['storage']
+			if (($row['version'] ?? null) !== 2 || ($row['storage'] ?? null) !== $profile['storage']
 				|| !is_array($row['binders'] ?? null) || array_values($row['binders']) !== $constraints
 				|| !is_array($row['fields'] ?? null) || !is_array($required['fields'] ?? null)
 				|| !is_array($required['operations'] ?? null)) throw new \RuntimeException("Invalid SDK record for $family");

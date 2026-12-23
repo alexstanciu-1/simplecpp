@@ -43,9 +43,10 @@ struct inline_access {
         std::memcpy(raw, &h, sizeof(h));
         if (bytes(l.width,l.alignment,slots) > sizeof(h)) *tag() = 0;
     }
-    [[gnu::always_inline]] void drop() const noexcept {
+    [[gnu::always_inline]] void drop(bool retire = true) const noexcept {
         auto h = view();
-        buffer_shrink(l,h,0);
+        if (retire) buffer_shrink(l,h,0);
+        else if (h.live) l.discard(h.data,h.live);
         if (h.data != raw) buffer_free(l,h.data);
         count(0);
     }
@@ -113,7 +114,7 @@ struct inline_access {
         if (h.data == src) {
             if (h.live) {
                 buffer_relocate(l,raw,h.data,h.live);
-                if (l.destroy) l.destroy(&l, h.data,h.live);
+                l.discard(h.data,h.live);
             }
             count(h.live);
         } else publish(h);

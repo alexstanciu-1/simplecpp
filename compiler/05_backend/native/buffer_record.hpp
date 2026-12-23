@@ -24,9 +24,9 @@ struct record_field {
         __builtin_memcpy(dst, src, sizeof(header));
         *reinterpret_cast<header*>(src) = {};
     }
-    template<class Count> void drop_owner(unsigned char* p) const noexcept {
-        if (extent) return inline_access<Count>(*child, p, extent).drop();
-        buffer_drop(*child, *reinterpret_cast<basic_buffer_header<Count>*>(p));
+    template<class Count> void drop_owner(unsigned char* p, bool retire) const noexcept {
+        if (extent) return inline_access<Count>(*child, p, extent).drop(retire);
+        buffer_drop(*child, *reinterpret_cast<basic_buffer_header<Count>*>(p), retire);
     }
     void copy(unsigned char* dst, const unsigned char* src) const {
         if (counter_bits == 32) copy_owner<uint32_t>(dst, src);
@@ -39,9 +39,10 @@ struct record_field {
         else if (counter_bits == 64) move_owner<uint64_t>(dst, src);
         else buffer_relocate(*child, dst, src, 1);
     }
-    void drop(unsigned char* p) const noexcept {
-        if (counter_bits == 32) drop_owner<uint32_t>(p);
-        else if (counter_bits == 64) drop_owner<uint64_t>(p);
+    void drop(unsigned char* p, bool retire, bool assigning) const noexcept {
+        if (counter_bits == 32) drop_owner<uint32_t>(p, retire || assigning);
+        else if (counter_bits == 64) drop_owner<uint64_t>(p, retire || assigning);
+        else if (!retire) child->discard(p, 1, assigning);
         else if (child->destroy) child->destroy(child, p, 1);
     }
 };
@@ -51,19 +52,33 @@ struct buffer_record_layout {
     const record_field* fields;
     void (*begin)(void*) noexcept;
     size_t members;
+    void (*body)(const void*) noexcept = nullptr;
+    bool optional = false;
 
     static const buffer_record_layout& of(const sequence_layout* l) noexcept {
         return *reinterpret_cast<const buffer_record_layout*>(l);
     }
-    void unwind(unsigned char* row, size_t live) const noexcept {
+    void unwind(unsigned char* row, size_t live, bool retire = false, bool assigning = false) const noexcept {
+        if (optional) {
+            // Only a present payload owns a logical lifetime, including on replacement.
+            int64_t present;
+            __builtin_memcpy(&present, row + fields[0].offset, sizeof(present));
+            retire = (retire || assigning) && present;
+            assigning = false;
+        }
+        if (retire && body) body(row);
         while (live) {
             const auto& f = fields[--live];
-            f.drop(row + f.offset);
+            f.drop(row + f.offset, retire, assigning);
         }
     }
     static void destroy(const sequence_layout* l, unsigned char* p, size_t count) noexcept {
         const auto& layout = of(l);
-        while (count) layout.unwind(p + --count * l->width, layout.members);
+        while (count) layout.unwind(p + --count * l->width, layout.members, true);
+    }
+    static void release(const sequence_layout* l, unsigned char* p, size_t count, bool assigning) noexcept {
+        const auto& layout = of(l);
+        while (count) layout.unwind(p + --count * l->width, layout.members, false, assigning);
     }
     static void copy(const sequence_layout* l, unsigned char* out, const unsigned char* src, size_t count) {
         const auto& layout = of(l);
@@ -79,7 +94,7 @@ struct buffer_record_layout {
             }
         } catch (...) {
             layout.unwind(out + rows * l->width, live);
-            destroy(l, out, rows);
+            release(l, out, rows, false);
             throw;
         }
     }
@@ -95,14 +110,16 @@ struct buffer_record_layout {
     }
     static void shift(const sequence_layout* l, unsigned char* p, size_t suffix) noexcept {
         // Leave the moved-from tail live for the caller's truncate.
+        bool first = true;
         for (; suffix; --suffix, p += l->width) {
-            destroy(l, p, 1);
+            of(l).unwind(p, of(l).members, first);
+            first = false;
             move(l, p, p + l->width, 1);
         }
     }
 };
 static_assert(__is_standard_layout(buffer_record_layout) && offsetof(buffer_record_layout, range) == 0);
-static_assert(offsetof(buffer_record_layout, fields) == 48 && offsetof(buffer_record_layout, begin) == 56);
-static_assert(offsetof(buffer_record_layout, members) == 64 && sizeof(record_field) == 32);
+static_assert(offsetof(buffer_record_layout, fields) == 56 && offsetof(buffer_record_layout, begin) == 64);
+static_assert(offsetof(buffer_record_layout, members) == 72 && sizeof(record_field) == 32);
 }
 #endif

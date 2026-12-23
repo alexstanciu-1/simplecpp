@@ -12,6 +12,13 @@ from fixture_emission import projects, stage_project
 from run import ENV, ROOT
 
 CASES = (
+    'hash_authored_cleanup', 'hash_named_record_values', 'hash_record_cleanup',
+    'hash_record_embedded', 'hash_record_mixed', 'hash_record_shared_drop',
+    'hash_record_siblings', 'hash_record_string', 'hash_record_two_shared',
+    'hash_record_values', 'hash_record_vector', 'hash_staging',
+    'boxed_record_vectors', 'record_filter', 'record_transforms',
+    'record_vector_drop_order', 'record_vectors', 'sequence_snapshot',
+    'sequence_stored_record', 'traverse_records', 'optional_record_collections',
     'hash_literals', 'hash_nested_fields',
     'hash_nullable_coalesce_store', 'hash_callback_capture', 'owner_hash', 'value_hash',
     'hash_record_shared', 'vector_prices', 'writable_vector', 'writable_records',

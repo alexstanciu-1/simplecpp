@@ -22,6 +22,9 @@ extern "C" void scpp_record_move(const sequence_layout* l, unsigned char* dst, u
 extern "C" void scpp_record_destroy(const sequence_layout* l, unsigned char* data, size_t n) noexcept {
     scpp_ir::buffer_record_layout::destroy(l, data, n);
 }
+extern "C" void scpp_record_release(const sequence_layout* l, unsigned char* data, size_t n, bool assigning) noexcept {
+    scpp_ir::buffer_record_layout::release(l, data, n, assigning);
+}
 extern "C" void scpp_record_shift(const sequence_layout* l, unsigned char* data, size_t n) noexcept {
     scpp_ir::buffer_record_layout::shift(l, data, n);
 }

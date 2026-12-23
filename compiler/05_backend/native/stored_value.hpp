@@ -34,7 +34,7 @@ struct stored_value {
             for (; live < count; ++live)
                 ::new (scpp::detail::collection_slot{dest + live * sizeof(Record)}) Record(source[live]);
         } catch (...) {
-            destroy(self, dest, live);
+            self->discard(dest, live);
             throw;
         }
     }
@@ -43,6 +43,9 @@ struct stored_value {
         auto result = scpp::detail::vector_element_layout<Record>;
         result.copy = copy;
         result.destroy = destroy;
+        result.release = [](const scpp::detail::element_layout*, unsigned char* data, size_t count, bool) noexcept {
+            while (count) reinterpret_cast<Record*>(data)[--count].~Record();
+        };
         return result;
     }();
 

@@ -369,9 +369,17 @@ final class Scalar_Cpp
 					$text .= "    {offsetof($name, $member), &" . self::buffer_layout($child) . ", $bits, $extent},\n";
 					if (!$bits) $begin .= " scpp_ir::end_default(row->$member);";
 				}
-				$text .= "};\ninline constexpr scpp_ir::buffer_record_layout $name::scpp_range{{ sizeof($name), alignof($name),"
+				$body = 'nullptr';
+				if ($drop = $this->defined_drops[$name] ?? null) {
+					$body = "retire_$name";
+					$text .= "};\ninline void $body(const void*) noexcept;\n";
+					$arg = $drop->needs_receiver() ? 'row' : '';
+					$this->cleanup_types .= "inline void $body([[maybe_unused]] const void* row) noexcept { cleanup_$name::drop($arg); }\n";
+				} else $text .= "};\n";
+				$optional = $layout->optional_payload !== null ? 'true' : 'false';
+				$text .= "inline constexpr scpp_ir::buffer_record_layout $name::scpp_range{{ sizeof($name), alignof($name),"
 					. " scpp_ir::buffer_record_layout::copy, scpp_ir::buffer_record_layout::move, scpp_ir::buffer_record_layout::destroy,"
-					. " scpp_ir::buffer_record_layout::shift }, fields_$name, [](void* p) noexcept { $begin }, " . count($children) . "};\n";
+					. " scpp_ir::buffer_record_layout::shift, scpp_ir::buffer_record_layout::release }, fields_$name, [](void* p) noexcept { $begin }, " . count($children) . ", $body, $optional};\n";
 			}
 		}
 		$text .= $this->cleanup_types;

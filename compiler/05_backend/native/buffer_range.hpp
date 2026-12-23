@@ -35,7 +35,12 @@ inline void buffer_grow_range(const sequence_layout& l, unsigned char*& dst, Cou
     const auto end = at + count;
     if (at) buffer_relocate(l, next, dst, at);
     if (end < live) buffer_relocate(l, next + end * l.width, dst + end * l.width, live - end);
-    if (live && l.destroy) l.destroy(&l, dst, live);
+    if (live) {
+        const auto stop = end < live ? end : live;
+        if (at) l.discard(dst, at);
+        if (stop > at) l.discard(dst + at * l.width, stop - at, true);
+        if (stop < live) l.discard(dst + stop * l.width, live - stop);
+    }
     if (dst != embedded) buffer_free(l, dst);
     dst = next;
     capacity = static_cast<Count>(required);

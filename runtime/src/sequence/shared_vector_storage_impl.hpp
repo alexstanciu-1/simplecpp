@@ -102,7 +102,7 @@ void vector_storage::relocate_to(unsigned char* buffer, std::uint32_t capacity) 
     if (size_) {
         if (layout_->move) layout_->move(layout_, buffer, data_, size_);
         else copy_relocated_bytes(buffer, data_, size_ * layout_->width);
-        if (layout_->destroy) layout_->destroy(layout_, data_, size_);
+        if (layout_->move) layout_->discard(data_, size_);
     }
     release(data_);
     data_ = buffer;
@@ -142,8 +142,7 @@ void vector_storage::resize(std::uint64_t requested, const void* fill) {
         for (; end < requested; ++end)
             copy_into(buffer + end * width, static_cast<const unsigned char*>(fill), 1);
     } catch (...) {
-        if (end > size_ && layout_->destroy)
-            layout_->destroy(layout_, buffer + size_ * width, end - size_);
+        if (end > size_) layout_->discard(buffer + size_ * width, end - size_);
         if (grow) release(buffer);
         throw;
     }

@@ -355,11 +355,11 @@ final class Lowering_Publication
 				if (!$descriptor instanceof lowered_element_layout || !$descriptor->aggregate) continue;
 				$name = $descriptor->copy;
 				$layout = $_unit->provider_layouts[$name] ?? null;
-				if (!$layout?->managed_value) continue;
-				if ($layout->composed_range) {
+				if ($layout?->composed_range) {
 					$layout->require_range($_unit->provider_layouts);
 					continue;
 				}
+				if (!$layout?->managed_value) continue;
 				foreach ([true, false] as $copy) {
 					$_unit->record_providers[$name][] = (new Scalar_Function_Lowering([], $this->layouts))
 						->record_provider($_unit->provider_layouts, $name, $copy);

@@ -285,7 +285,7 @@ def check_program(exe, mode, work=None, out=None, units=None):
             assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
         return
     if args.case == 'sequence_stored_record':
-        growth = b'D10;D20;|grow|D20;D10;|'
+        growth = b'D10;D20;|grow||'
         cases = [
             (0, growth + b'D10;aax:10:30|D2b2;D1a1;D2b2;D1a1;|D1a1;D2b2;D1a1;D1x3;'
              b'D1a1;D1x3;D2b2;D1x3;D2b2;D1x3;|end|D30;D3c3;D3c3;|return:1|D3c3;D2b2;D1x3;D2b2;D1a1;', b''),

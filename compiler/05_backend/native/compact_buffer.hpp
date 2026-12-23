@@ -51,11 +51,15 @@ inline void buffer_erase(const sequence_layout& l, basic_buffer_header<Count>& b
         if (l.shift_left) l.shift_left(&l, first, suffix);
         else std::memmove(first, first + l.width, suffix * l.width);
     }
-    buffer_shrink(l, b, b.live - 1);
+    if (suffix) {
+        --b.live;
+        l.discard(b.data + b.live * l.width, 1);
+    } else buffer_shrink(l, b, b.live - 1);
 }
 template<class Count>
-inline void buffer_drop(const sequence_layout& l, basic_buffer_header<Count>& b) noexcept {
-    buffer_shrink(l, b, 0);
+inline void buffer_drop(const sequence_layout& l, basic_buffer_header<Count>& b, bool retire = true) noexcept {
+    if (retire) buffer_shrink(l, b, 0);
+    else if (b.live) l.discard(b.data, b.live);
     buffer_free(l, b.data);
     b = {};
 }
@@ -91,7 +95,7 @@ inline void buffer_rehome(const sequence_layout& l, basic_buffer_header<Count>& 
     // The range provider leaves moved-from elements live. Consume them here, exactly once.
     if (b.live) {
         buffer_relocate(l, p, b.data, b.live);
-        if (l.destroy) l.destroy(&l, b.data, b.live);
+        l.discard(b.data, b.live);
     }
     if constexpr (!Embedded) buffer_free(l, b.data);
     b.data = p;
@@ -134,13 +138,13 @@ inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, con
             l.copy(&l, out + bytes, in + bytes, count - replaced);
         }
     } catch (...) {
-        if (staged && l.destroy) l.destroy(&l, tmp, replaced);
+        if (staged) l.discard(tmp, replaced);
         if (tmp != local) buffer_free(l, tmp);
         throw;
     }
-    if (l.destroy) l.destroy(&l, out, replaced);
+    l.discard(out, replaced, true);
     buffer_relocate(l, out, tmp, replaced);
-    if (l.move && l.destroy) l.destroy(&l, tmp, replaced);
+    if (l.move) l.discard(tmp, replaced);
     if (tmp != local) buffer_free(l, tmp);
 }
 // Acquire before destroying the live destination. The source may alias it.

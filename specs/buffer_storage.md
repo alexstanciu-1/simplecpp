@@ -89,10 +89,13 @@ Retain sufficient capacity. Otherwise acquire the incoming values while the orig
 
 ## Composed range lifetime
 
-The physical element layout supplies width, alignment and four optional range
+The physical element layout supplies width, alignment and five optional range
 operations. Copy, move, destroy and shift-left receive their own immutable
 layout first. A missing operation selects the corresponding trivial operation.
-On LP64 the common prefix occupies six words. Extended layouts may carry
+Release takes an additional assignment flag. It cleans internal storage
+or prepares an occupied destination for member assignment. If absent,
+ordinary destruction supplies both operations. On LP64 the common prefix
+occupies seven words. Extended layouts may carry
 child layouts and field offsets. The compiler pairs each operation with its
 matching description and guarantees that the complete description outlives
 every use. No extra pointer is stored in a buffer.

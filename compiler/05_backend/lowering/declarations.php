@@ -130,7 +130,7 @@ final class lowered_layout
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
 		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
 		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false,
-		public private(set) bool $composed_range = false)
+		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null)
 	{
 		$this->name = $name;
 		$this->fields = $fields;
@@ -566,7 +566,7 @@ final class Lowered_Declarations
 		$fn->layouts += $this->required_layouts[$name];
 		foreach ($this->required_layouts[$name] as $layout) {
 			$fn->record_tables += $layout->record_tables;
-			$source = $layout->optional_payload ?? $layout->stored_value?->source_name;
+			$source = $layout->range_source ?? $layout->optional_payload ?? $layout->stored_value?->source_name;
 			if ($source !== null && ($drop = $this->destructors[$source] ?? null) !== null) $fn->destructors[$drop->record] = $drop;
 		}
 		foreach ($this->layouts[$name]->subobject_drops as $step) {
@@ -855,7 +855,8 @@ final class Lowered_Declarations
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
 			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup,
-			composed_range: $managed && Element_Provider::composed_record($type));
+			composed_range: ($managed || $record->method('__destruct')) && Element_Provider::composed_record($type),
+			range_source: Generic_Policy::compact_buffers() && $record->method('__destruct') ? $record->name() : null);
 	}
 
 	/** STATIC METHODS */

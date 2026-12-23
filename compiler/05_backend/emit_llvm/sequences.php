@@ -407,9 +407,9 @@ define internal void @g.record.drop(ptr %d, ptr %dst) nounwind {
 define internal void @g.record.commit(ptr %d, ptr %dst, ptr %src) nounwind {
   %p = getelementptr %g.buffer, ptr %d, i32 0, i32 5
   %layout = load ptr, ptr %p
-  call void @scpp_record_destroy(ptr %layout, ptr %dst, i64 1)
+  call void @scpp_record_release(ptr %layout, ptr %dst, i64 1, i1 zeroext true)
   call void @scpp_record_move(ptr %layout, ptr %dst, ptr %src, i64 1)
-  call void @scpp_record_destroy(ptr %layout, ptr %src, i64 1)
+  call void @scpp_record_release(ptr %layout, ptr %src, i64 1, i1 zeroext false)
   ret void
 }
 define internal void @g.record.assign(ptr %d, ptr %dst, ptr %src) {
@@ -435,23 +435,30 @@ IR;
 			$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$record->indices[$field]}) to i64)";
 			$fields[] = "$entry { i64 $offset, ptr @g_buffer_$child, i64 $bits, i64 $extent }";
 		}
-		$this->emit_range($name, $type, $fields);
+		$body = 'null';
+		if ($drop = $this->defined_drops[$record->name] ?? null) {
+			$body = "$name.retire";
+			$arg = $drop->needs_receiver() ? 'ptr %row' : '';
+			$this->scalar_helpers[$body] = "define internal void $body(ptr %row) nounwind {\n  call void @drop_$record->name($arg)\n  ret void\n}\n";
+		}
+		$this->emit_range($name, $type, $fields, $body, $record->optional_payload !== null);
 	}
 
 	/** @param string[] $fields */
-	private function emit_range(string $name, string $type, array $fields): void
+	private function emit_range(string $name, string $type, array $fields, string $body = 'null', bool $optional = false): void
 	{
 		$entry = '{ i64, ptr, i64, i64 }';
 		$this->scalar_helpers['record.range'] ??= "declare void @scpp_record_copy(ptr, ptr, ptr, i64)\n"
 			. "declare void @scpp_record_move(ptr, ptr, ptr, i64) nounwind\n"
 			. "declare void @scpp_record_destroy(ptr, ptr, i64) nounwind\n"
+			. "declare void @scpp_record_release(ptr, ptr, i64, i1 zeroext) nounwind\n"
 			. "declare void @scpp_record_shift(ptr, ptr, i64) nounwind\n";
 		$count = count($fields);
 		$width = "ptrtoint (ptr getelementptr ($type, ptr null, i32 1) to i64)";
 		$align = "ptrtoint (ptr getelementptr ({ i8, $type }, ptr null, i32 0, i32 1) to i64)";
 		$this->scalar_helpers[$name] = "$name.fields = private constant [$count x $entry] [" . implode(', ', $fields) . "]\n"
-			. "$name = private constant { i64, i64, ptr, ptr, ptr, ptr, ptr, ptr, i64 } { i64 $width, i64 $align, "
-			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @scpp_record_destroy, ptr @scpp_record_shift, ptr $name.fields, ptr null, i64 $count }\n";
+			. "$name = private constant { i64, i64, ptr, ptr, ptr, ptr, ptr, ptr, ptr, i64, ptr, i8 } { i64 $width, i64 $align, "
+			. "ptr @scpp_record_copy, ptr @scpp_record_move, ptr @scpp_record_destroy, ptr @scpp_record_shift, ptr @scpp_record_release, ptr $name.fields, ptr null, i64 $count, ptr $body, i8 " . (int)$optional . " }\n";
 	}
 
 	/** Intern physical range operations only for slots actually referenced in this unit. */
@@ -482,7 +489,7 @@ IR;
 			$this->record_elements($type, 'null', $name);
 			return;
 		}
-		$this->scalar_helpers[$name] = "$name = external constant [6 x i64]\n";
+		$this->scalar_helpers[$name] = "$name = external constant [7 x i64]\n";
 	}
 
 	/** Describe trivially copied vector elements using their target size and alignment. */
@@ -494,7 +501,7 @@ IR;
 		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
 		$alignment = "ptrtoint (ptr getelementptr ({ i8, $ir_type }, ptr null, i32 0, i32 1) to i64)";
 		$linkage = isset($this->external_elements[$layout]) ? 'weak_odr' : 'linkonce_odr';
-		$this->scalar_helpers[$layout] = "$layout = $linkage constant { i64, i64, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null }\n";
+		$this->scalar_helpers[$layout] = "$layout = $linkage constant { i64, i64, ptr, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null, ptr null }\n";
 		return $layout;
 	}
 

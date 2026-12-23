@@ -25,14 +25,16 @@ struct row {
     buffer_owner<tracked> a, b;
 };
 static_assert(sizeof(row) == 32 && alignof(row) == 8);
+static int retired;
 static constexpr record_field children[] = {{0, &buffer_owner<tracked>::layout, 32, 0}, {16, &buffer_owner<tracked>::layout, 32, 0}};
 static constexpr buffer_record_layout policy{
     {sizeof(row), alignof(row), buffer_record_layout::copy, buffer_record_layout::move,
-     buffer_record_layout::destroy, buffer_record_layout::shift}, children,
-    [](void* p) noexcept { ::new (p) row{}; }, 2
+     buffer_record_layout::destroy, buffer_record_layout::shift, buffer_record_layout::release}, children,
+    [](void* p) noexcept { ::new (p) row{}; }, 2, [](const void*) noexcept { ++retired; }
 };
 
 static void check(const sequence_layout& l) {
+    retired = 0;
     tracked first(3), second(9);
     row src[2];
     for (auto& r : src) {
@@ -67,11 +69,13 @@ static void check(const sequence_layout& l) {
     tracked::budget = -1;
     buffer_write(l, h, 0, h.data + l.width);
     assert(tracked::live == 10);
-    l.shift_left(&l, h.data, 1);
-    buffer_truncate(l, h, 1);
+    assert(retired == 0);
+    buffer_erase(l, h, 0);
+    assert(retired == 1);
     assert(tracked::live == 8);
     assert(reinterpret_cast<tracked*>(reinterpret_cast<buffer_header*>(h.data)->data)->value == 3);
     buffer_drop(l, h);
+    assert(retired == 2);
     assert(tracked::live == 6);
 }
 // Fail before and after each ordinary and embedded acquisition, including row two.
@@ -90,7 +94,7 @@ static constexpr record_field members[] = {
 static void check_mixed(bool typed) {
     buffer_record_layout layout{
         {sizeof(mixed_row), alignof(mixed_row), buffer_record_layout::copy, buffer_record_layout::move,
-         buffer_record_layout::destroy, buffer_record_layout::shift}, members, nullptr, 4
+         buffer_record_layout::destroy, buffer_record_layout::shift, buffer_record_layout::release}, members, nullptr, 4
     };
     if (typed) layout.begin = [](void* p) noexcept {
         auto r = ::new (p) mixed_row{};
@@ -116,7 +120,7 @@ static void check_mixed(bool typed) {
     tracked::budget = -1;
     l->copy(l, storage, src, 2);
     l->move(l, moved, storage, 2);
-    l->destroy(l, storage, 2);
+    l->discard(storage, 2);
     assert(tracked::live == 16);
     l->shift_left(l, moved, 1);
     l->destroy(l, moved, 2);
