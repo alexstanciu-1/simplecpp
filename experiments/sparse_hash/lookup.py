@@ -5,6 +5,9 @@ if '--read' in sys.argv:
     arms=[f'{backend}-{variant}-{vis}' for backend in ('cpp','llvm')
           for variant in ('shared','local','read') for vis in ('opaque','visible')]
     arms += [a+'-'+b for a in ('hand','typed') for b in ('shared','read')]+['swiss']
+if '--dispatch' in sys.argv:
+    arms=[f'{backend}-{variant}' for backend in ('cpp','llvm')
+          for variant in ('base','e','split','splitpair')]+['typed','swiss']
 samples={}
 seen={}
 ops=['hit','miss','insert','grow','replace','walk','churn']

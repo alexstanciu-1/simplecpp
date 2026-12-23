@@ -72,6 +72,20 @@ foreach (['position', 'put', 'reserve', 'remove', 'replace', 'clear', 'masks'] a
         $args[] = '&' . ($index === 'this' ? $field : ['k','v'][$index]);
     }
     $bindings .= "extern \"C\" void $symbol(const $context*, " . str_repeat('const void*, ', count($args)) . "void*);\n";
+    if ($name === 'position' && getenv('SPARSE_DISPATCH') === '1') {
+        $roles = [];
+        foreach ($method['projection']['providers'] as $field => [, $kind]) {
+            $roles[$kind] = $field;
+        }
+        if (count($args) !== 2 || !isset($roles['equality'], $roles['hashing'])) {
+            throw new \LogicException('Expected read-only position projection');
+        }
+        $bindings .= "using ProbeContext = $context;\n"
+            . "extern \"C\" void candidate_dispatch(const ProbeContext*,const void*,const void*,void*);\n"
+            . "#define PROBE_EQUAL {$roles['equality']}\n#define PROBE_HASH {$roles['hashing']}\n"
+            . "#define PROBE_CALL $symbol\n";
+        $symbol = 'candidate_dispatch';
+    }
     $args[] = $method['result'] === 'void' ? 'nullptr' : '&out';
     $parameters = match ($name) {'clear'=>'', 'masks'=>'I k, I v', 'reserve' => 'I k', 'put', 'replace' => 'const K& k, const V& v', default => 'const K& k'};
     $body .= "    inline static const $context meta_$name{" . implode(', ', $providers) . "};\n";

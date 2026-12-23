@@ -1,6 +1,8 @@
-import csv, subprocess, statistics, random
+import sys, csv, subprocess, statistics, random
 rng=random.Random(43788)
 arms=[a+'-'+b for a in ('llvm','cpp') for b in ('base','s','a','e','sa','se','ae','sae')]+['hand','typed','swiss']
+if '--dispatch' in sys.argv:
+    arms=[a+'-'+b for a in ('llvm','cpp') for b in ('base','e','entry','pair','inline','dual','split','splitpair')]+['hand','typed','swiss']
 samples={}
 checks={}
 ops=['hit','home','displaced','miss','clean','collision']
