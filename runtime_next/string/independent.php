@@ -128,6 +128,11 @@ final class Independent_Operations
             $ref = cpp_adapter_mode::const_reference;
             $this->recipe(Native_Carrier_Recipes::conversion($type, $payload, $ref, value_conversion::EXTRACT | value_conversion::identity),
                 $args, self::slot($payload), $payload->scalar_kind() === value_kind::floating);
+            if ($type->result_protocol()?->projection->has_sentinel() && ($alternate = $payload->explicit_boolean_conversion()) !== null) {
+                $active = Native_Carrier_Recipes::active($type, $payload, [new cpp_adapter_parameter($type, 'input', $ref)], false,
+                    value_conversion::EXTRACT | value_conversion::identity, $alternate);
+                $this->recipe($active, $args, self::slot($payload), $payload->scalar_kind() === value_kind::floating);
+            }
             if ($type->result_protocol()?->has_error_alternative()) {
                 $this->recipe(Native_Carrier_Recipes::require_payload($type), $args, null);
                 if ($payload instanceof boxed_type_definition) {

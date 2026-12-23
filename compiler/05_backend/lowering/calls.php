@@ -112,6 +112,16 @@ trait Scalar_Calls
 		}
 		if (($binding = $this->runtime_binding($site, $site->type_def())) !== null) {
 			$this->scoped(function () use ($binding, $site) {
+				// Discard owned text through ordinary result delivery and scoped cleanup.
+				$type = $site->type_def();
+				if ($type->scalar_kind() === value_kind::string) {
+					$this->string_operand($site);
+					return;
+				}
+				if ($type instanceof carrier_type_definition && $type->payload_type->scalar_kind() === value_kind::string) {
+					$this->native_payload_operand($site);
+					return;
+				}
 				$this->function->instructions[] = $this->runtime_call($binding, $site, null);
 			});
 			return;

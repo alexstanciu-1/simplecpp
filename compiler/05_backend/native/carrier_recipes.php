@@ -42,6 +42,21 @@ final class Native_Carrier_Recipes
 			[new lowered_runtime_argument('exception', $error)], null, adapter: new lowered_native_adapter($recipe));
 	}
 
+	/** @param list<cpp_adapter_parameter> $parameters */
+	public static function active(carrier_type_definition $type, type_definition $target, array $parameters, bool $split,
+		int $conversion /** uint16 */, int $alternate /** uint16 */, ?ast_expression $source = null): cpp_inline_adapter
+	{
+		$input = $split ? $type->payload_type : $type;
+		if ($split) $conversion &= ~value_conversion::EXTRACT;
+		$present = $split ? 'present' : 'input.has_value()';
+		$sentinel = $type->false_only_sentinel() ? 'false' : ($split ? 'bool(input)' : 'input.is_true()');
+		$value = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
+		$other = $target->lower_cpp_conversion($alternate, $sentinel, source_type: type_bool::instance());
+		$headers = [...$input->cpp_headers(), ...$target->conversion_headers($conversion), ...$target->conversion_headers($alternate)];
+		return new cpp_inline_adapter('convert_active', $parameters, $target,
+			"return $present ? $value : $other;", false, headers: array_unique($headers));
+	}
+
 	/** A record exposes an error slot. A native result owns the check and extraction. */
 	public static function error(?carrier_type_definition $type, scalar_place $value, ?scalar_place $destination): lowered_runtime_call
 	{

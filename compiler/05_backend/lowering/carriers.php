@@ -393,15 +393,7 @@ trait Lowered_Carriers
 		}
 		$parameters = $args = [];
 		$split = $this->bind_input($type, $this->native_payload_operand($source), $parameters, $args);
-		$input = $split ? $type->payload_type : $type;
-		if ($split) $conversion &= ~value_conversion::EXTRACT;
-		$present = $split ? 'present' : 'input.has_value()';
-		$sentinel = $type->false_only_sentinel() ? 'false' : ($split ? 'bool(input)' : 'input.is_true()');
-		$value = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
-		$other = $target->lower_cpp_conversion($alternate, $sentinel, source_type: $bool);
-		$headers = [...$input->cpp_headers(), ...$target->conversion_headers($conversion), ...$target->conversion_headers($alternate)];
-		$recipe = new cpp_inline_adapter('convert_active', $parameters, $target,
-			"return $present ? $value : $other;", false, headers: array_unique($headers));
+		$recipe = Native_Carrier_Recipes::active($type, $target, $parameters, $split, $conversion, $alternate, $source);
 		$this->numeric_recipe($recipe, $args, $out, $target === type_float64::instance());
 	}
 
