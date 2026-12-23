@@ -1,0 +1,58 @@
+function row<T>(const vector<vector<T>> &$v,int $i):T { return $v[0][$i]; }
+function deep<T>(const vector<vector<vector<T>>> &$v):T { return $v[0][0][0]; }
+function by_key<T,K>(const vector<hash<T,K>> &$v,K $k):T where K:HashKey { return $v[0][$k]; }
+function by_index<T,K>(const hash<vector<T>,K> &$m,K $k):T where K:HashKey { return $m[$k][0]; }
+function both<T,K>(const hash<hash<T,K>,K> &$m,K $k):T where K:HashKey { return $m[$k][$k]; }
+function project<A,B,C>(const vector<A> &$v,B $b,C $c):vector<C> {
+    $out vector<C> = [];
+    foreach ($v as $item) { $out[]=$c; }
+    return $out;
+}
+function make_map<V,K>(K $key,V $value,bool $fail):hash<V,K> where K:HashKey {
+    $out hash<V,K> = [];
+    $out[$key]=$value;
+    if ($fail) { throw new Exception("rollback"); }
+    return $out;
+}
+function build<T>(T $x,bool $stop):vector<T> {
+    $out vector<T> = [];
+    if ($stop) { return $out; }
+    $out[]=$x;
+    return $out;
+}
+data struct Entry<T> {
+    public vector<vector<T>> $rows;
+    public function read():T { return $this->rows[0][0]; }
+}
+function check():void {
+    $text="a long managed string surviving the intermediate owner";
+    $key="a managed key long enough for external storage";
+    $v vector<string> = [$text];
+    $rows vector<vector<string>> = [$v];
+    $tree vector<vector<vector<string>>> = [$rows];
+    $rec Entry<string> = {rows:$rows};
+    $map hash<string,string> = [$key=>$text];
+    $maps vector<hash<string,string>> = [$map];
+    $indexed hash<vector<string>,string> = [$key=>$v];
+    $nested hash<hash<string,string>,string> = [$key=>$map];
+    if (row<string>($rows,0)!==$text || deep<string>($tree)!==$text || $rec->read()!==$text) { throw new Exception("rows"); }
+    if (by_key<string,string>($maps,$key)!==$text || by_index<string,string>($indexed,$key)!==$text
+        || both<string,string>($nested,$key)!==$text) { throw new Exception("maps"); }
+    try { $s=row<string>($rows,1); throw new Exception("unexpected"); }
+    catch (Exception $e) { if ($e->get_message()!=="sequence_index_out_of_range") { throw new Exception("index"); } }
+    $ints vector<int> = [2,3];
+    $copy=project<int,bool,string>($ints,true,$text);
+    $flags=project<string,int,bool>($copy,1,true);
+    $empty=build<string>($text,true);
+    $single=build<int>(17,false);
+    build<string>($text,false);
+    if (count($copy)!==2 || $copy[1]!==$text || !$flags[0] || count($empty)!==0 || $single[0]!==17) { throw new Exception("delivery"); }
+    $result=make_map<string,string>($key,$text,false);
+    try { $result=make_map<string,string>($key,"wrong",true); throw new Exception("unexpected"); }
+    catch (Exception $err) { if ($err->get_message()!=="rollback" || $result[$key]!==$text) { throw new Exception("mutation"); } }
+    $result=make_map<string,string>($key,$result[$key],false);
+    if ($result[$key]!==$text || $rows[0][0]!==$text) { throw new Exception("alias"); }
+}
+check();
+echo "passed";
+return 0;
