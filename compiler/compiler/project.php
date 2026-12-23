@@ -41,6 +41,7 @@ final class Project_Compiler
 		$selection_changed = $previous !== null && (!$candidate->type_availability->same_as($previous->type_availability)
 			|| $candidate->native_abi?->fingerprint !== $previous->native_abi?->fingerprint
 			|| $candidate->independent_llvm !== $previous->independent_llvm
+			|| $candidate->sdk_generation !== $previous->sdk_generation
 			|| $candidate->value_abi() !== $previous->value_abi()
 			|| $candidate->generated_target !== $previous->generated_target);
 		// Providers may depend on any prepared model in their module.

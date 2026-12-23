@@ -43,7 +43,30 @@ final class Native_Build
 		catch (\JsonException $error) {
 			throw new \RuntimeException('Invalid native toolchain configuration: ' . $error->getMessage());
 		}
-		return native_toolchain_configuration::from_fields($config);
+		return self::consumer($config);
+	}
+
+	/** Resolve only host-owned build inputs. Provider publication uses from_fields directly. */
+	public static function consumer(mixed $config): native_toolchain_configuration
+	{
+		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
+		if (array_key_exists('runtime_provider', $config)) {
+			if ($config['runtime_provider'] !== 'native-reference' || array_key_exists('sdk', $config)) {
+				throw new \RuntimeException('Expected native-reference without an SDK override');
+			}
+			unset($config['runtime_provider']);
+			return native_toolchain_configuration::from_fields($config);
+		}
+		if (array_key_exists('sdk', $config)) return native_toolchain_configuration::from_fields($config);
+		$root = dirname(__DIR__, 2) . '/build/clang/standard-sdk';
+		$selection = json_decode((string)@file_get_contents("$root/selection.json"), true);
+		if (!is_array($selection) || array_keys($selection) !== ['sha256']) {
+			throw new \RuntimeException('Missing or invalid standard SDK selection. Build scpp_standard_sdk or reinstall the SDK.');
+		}
+		$config['sdk'] = ['root'=>$root, 'sha256'=>$selection['sha256']];
+		$toolchain = native_toolchain_configuration::from_fields($config);
+		if (!$toolchain->collections) throw new \RuntimeException('Standard SDK requires the authored collection provider');
+		return $toolchain;
 	}
 
 	/**

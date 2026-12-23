@@ -254,7 +254,9 @@ final class Frontend_Service
 					if ($command === 'frontend')
 					{
 						$start = hrtime(true);
-						$candidate = $compiler->frontend($root, $current);
+						require_once __DIR__ . '/library.php';
+						$candidate = Library_Build::with_project($root, $root . '/.scpp', null, false,
+							static fn(compilation_session $session) => $compiler->frontend($root, $current, candidate: $session));
 						$elapsed = (hrtime(true) - $start) / 1e6;
 						$counts = new frontend_change_counts(0, 0, count($candidate->removed_sources), 0);
 						foreach ($candidate->entry->sources as $path => $unit)
@@ -276,7 +278,7 @@ final class Frontend_Service
 						}
 						$report = new frontend_service_status(true, getmypid(), $root, $idle_seconds, ++$generation,
 							$current === null ? 'full' : 'incremental', $elapsed, count($candidate->entry->sources),
-							count($candidate->scope->declarations), $counts);
+							count($candidate->scope->declarations) - count($candidate->library_headers), $counts);
 						// No external AST readers: after publication, this host can retire older generations.
 						$candidate->previous = null;
 						$candidate->removed_sources = [];

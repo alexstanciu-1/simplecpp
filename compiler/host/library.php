@@ -39,7 +39,7 @@ final class Library_Build
 				|| ($application && ($session->modules['runtime']->root ?? null) !== $sdk)) {
 				throw new \RuntimeException('Incompatible SDK dependency closure');
 			}
-			$session->bind_value_abi(Installed_Sdk::fingerprint(), $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? []);
+			$session->bind_value_abi(Installed_Sdk::fingerprint(), $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? [], basename($sdk));
 			if ($this->config->llvm_independent) {
 				$session->select_independent_llvm($standard['independent'] ?? []);
 			}
@@ -198,6 +198,21 @@ final class Library_Build
 	}
 
 	/** STATIC METHODS */
+	/** Source-only commands use the same verified dependency walk as executable builds. */
+	public static function with_project(string $path, string $output, ?string $facts, bool $llvm, \Closure $visit, bool $reference = false): mixed
+	{
+		require_once __DIR__ . '/native_build.php';
+		$fields = ['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++']];
+		if ($reference) $fields['runtime_provider'] = 'native-reference';
+		$config = Native_Build::consumer($fields);
+		$facts ??= $config->sdk . '/native-layout/facts.json';
+		$config->bind_sdk($facts, $output . '/dependencies');
+		return $config->with_storage(static function () use ($config, $path, $output, $facts, $llvm, $visit): mixed {
+			$loader = new self($config, $facts, $output . '/dependencies', $llvm);
+			return $visit($loader->session($path, $output));
+		});
+	}
+
 	private static function directory(string $path): string
 	{
 		if (!is_dir($path) && !mkdir($path, 0777, true) && !is_dir($path)) throw new \RuntimeException("Cannot create $path");

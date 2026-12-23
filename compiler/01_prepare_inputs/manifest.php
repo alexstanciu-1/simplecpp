@@ -385,7 +385,9 @@ final class Module_Loader
 			foreach (array_unique($requested) as $alias)
 			{
 				if (!isset($document->modules[$alias])) {
-					throw new \RuntimeException('Unknown submodule: ' . $name . '::' . $alias);
+					$hint = $name === 'runtime' && $this->standard_collections
+						? ' Select an SDK with this module or rebuild scpp_standard_sdk with -DSCPP_ENABLE_' . strtoupper($alias) . '=ON.' : '';
+					throw new \RuntimeException('Unknown submodule: ' . $name . '::' . $alias . $hint);
 				}
 				$key = $path . '::' . $alias;
 				if (!isset($activated[$key])) {

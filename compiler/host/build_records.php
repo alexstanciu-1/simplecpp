@@ -51,6 +51,17 @@ final class native_toolchain_configuration
 	}
 
 	/** METHODS */
+	/** One physical convention for the entire dependency walk, including failed builds. */
+	public function with_storage(\Closure $compile): mixed
+	{
+		$previous = Generic_Policy::select_compact($this->collections !== []);
+		try {
+			return $compile();
+		} finally {
+			Generic_Policy::select_compact($previous);
+		}
+	}
+
 	/** Verify the target before staging headers for consumers that can run the native frontend. */
 	public function bind_sdk(string $facts, string $directory): void
 	{

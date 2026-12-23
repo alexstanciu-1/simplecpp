@@ -12,7 +12,7 @@ final class program_options
 	public private(set) array $functions /** list<string> */;
 
 	/** @param string[] $functions @param string[] $models */
-	public function __construct(bool $force, array $functions /** list<string> */, public private(set) array $models /** list<string> */ = [], bool $llvm = false)
+	public function __construct(bool $force, array $functions /** list<string> */, public private(set) array $models /** list<string> */ = [], bool $llvm = false, public private(set) bool $reference = false)
 	{
 		$this->force = $force;
 		$this->llvm = $llvm;
@@ -38,13 +38,7 @@ final class Program_Command
 		$config = Native_Build::configuration($arguments[6]);
 		require_once __DIR__ . '/library.php';
 		$config->bind_sdk($arguments[3], $arguments[5]);
-		$standard = $config->collections !== [];
-		$previous = Generic_Policy::select_compact($standard ? true : null);
-		try {
-			return self::compile($arguments, $options, $config);
-		} finally {
-			Generic_Policy::select_compact($previous);
-		}
+		return $config->with_storage(static fn() => self::compile($arguments, $options, $config));
 	}
 
 	/** @param string[] $arguments */
@@ -82,35 +76,41 @@ final class Program_Command
 	 */
 	public static function project(array $arguments /** list<string> */): int /** int32 */
 	{
-		$options = self::options(array_slice($arguments, 5));
+		$options = self::options(array_slice($arguments, 5), true);
 		if (count($arguments) < 5 || $options === null || ($options->llvm && $options->models)) {
 			fwrite(\STDERR,
-				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp|--ir-llvm] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
+				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--native-reference] [--force] [--ir-cpp|--ir-llvm] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
-		if ($options->llvm) {
-			return self::report(Project_Compiler::llvm_report($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
-		}
-		return self::report((new Project_Compiler(native_models: $options->models))->run_report($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
+		require_once __DIR__ . '/library.php';
+		return Library_Build::with_project($arguments[2], $arguments[4], $arguments[3], $options->llvm,
+			static function (compilation_session $session) use ($arguments, $options): int {
+				if ($options->llvm) {
+					return self::report(Project_Compiler::llvm_report($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions, $session));
+				}
+				return self::report((new Project_Compiler(native_models: $options->models))->project_report($session, $arguments[3],
+					$arguments[4], $options->force, $options->functions));
+			}, $options->reference);
 	}
 
 	/** Parse optional body selections shared by both project entry points.
 	 * @param string[] $flags
 	 */
-	private static function options(array $flags /** list<string> */): ?program_options
+	private static function options(array $flags /** list<string> */, bool $project = false): ?program_options
 	{
-		$force = false;
+		$force = $reference = false;
 		$functions = $models = [];
 		$explicit_ir = $llvm = false;
 		foreach ($flags as $flag) {
 			if ($flag === '--force' && !$force) $force = true;
+			elseif ($flag === '--native-reference' && !$reference && $project) $reference = true;
 			elseif ($flag === '--ir-llvm' && !$explicit_ir) $llvm = $explicit_ir = true;
 			elseif ($flag === '--ir-cpp' && !$explicit_ir) $explicit_ir = true;
 			elseif (str_starts_with($flag, '--native-model=') && ($name = substr($flag, strlen('--native-model='))) !== '') $models[] = $name;
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
 			else return null;
 		}
-		return new program_options($force, $functions, $models, $llvm);
+		return new program_options($force, $functions, $models, $llvm, $reference);
 	}
 
 	/**

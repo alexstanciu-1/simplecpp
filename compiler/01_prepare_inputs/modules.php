@@ -39,6 +39,7 @@ final class compilation_session
 	public private(set) array $fixed_operations = [];
 	public private(set) bool $independent_llvm = false;
 
+	public private(set) ?string $sdk_generation = null;
 	private string $value_abi = type_registry::STRING_PROVIDER['fingerprint'];
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
@@ -92,8 +93,9 @@ final class compilation_session
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
 	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
 	 */
-	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = []): void
+	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = [], ?string $generation = null): void
 	{
+		$this->sdk_generation = $generation;
 		$this->fixed_operations = $fixed;
 		$this->optimization = $optimization;
 		$this->value_abi = $fingerprint;
@@ -115,7 +117,7 @@ final class compilation_session
 	public function binding_digest(): string
 	{
 		$api = $this->type_availability->interface_digest;
-		return $this->value_abi . $api . $this->native_abi?->fingerprint
+		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
 			. ($this->runtime_buffer ? "\0runtime-buffer:" . $this->runtime_buffer->key : "")
 			. ($this->runtime_bytes ? "\0runtime-bytes:" . $this->runtime_bytes->key : "");
 	}
