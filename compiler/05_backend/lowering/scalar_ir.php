@@ -489,7 +489,7 @@ final class scalar_signature
 			generic_projection::stride => 'element_' . $this->element_storage($type, false),
 			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
 				&& record_type_definition::struct_field_type($type) !== $type ? 'element_required'
-					: 'element_' . $this->element_storage($type instanceof enum_type_definition ? $type->storage() : $type, $result),
+					: 'element_' . $this->element_storage($type instanceof enum_type_definition ? $type->storage() : $type, $result && !$this->shared->fixed_result),
 			generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared'
 				: generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
 		};
@@ -519,7 +519,7 @@ final class scalar_signature
 			}
 			if ($result) {
 				$this->element_member = current($type->declaration->fields)->short_name;
-				if (!$this->shared->fixed_result) $this->output = 'string';
+				$this->output = 'string';
 			}
 			return 'string';
 		}
