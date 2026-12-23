@@ -13,6 +13,15 @@ Use this file as the release index. Link detailed investigations and measurement
 - [ ] Reconcile the default suite. G4G passed 1,025/1,056 initially. One MySQLi probe and three environment-sensitive tests passed in isolation, leaving 27 inherited failures. Capture the individual cases and compare the next candidate with its unchanged reference.
 - [ ] Refresh integration refs before deciding the merge plan. At the G4G checkpoint, local `v0.2/develop-php` was 393 commits behind `be4611ff3` with no commits unique to that local integration ref. This is a local observation, not remote verification.
 
+## Before the default switches
+
+- [ ] [K-A](../boxed_values/goal_ka.md) — Qualify boxed physical descriptors and generic composition.
+- [ ] [K-B](../boxed_values/goal_kb.md) — Align runtime kinds, conversions and semantic rules.
+- [ ] [K-C](../boxed_values/goal_kc.md) — Consolidate boxed lowering and generated implementations. Pin the reviewed revision.
+- [ ] [T](../type_family_completeness/goal_t.md) — Refresh the [type-family audit](../type_family_completeness/README.md) against that revision. Complete T1–T8 and review installed SDK composition and any physical gaps.
+- [ ] [LLVM independence](llvm_application_build.md) — Refresh the inventory and enforcement after T. Remove application-generated C++ and C++ frontend work from supported LLVM builds. Retain prebuilt native runtime support.
+- [ ] Release roadmap — Refresh R01–R09, the checklist, support scope and qualification evidence. Keep provider and backend switches independently reversible.
+
 ## Migration checkpoints
 
 Use one unchanged source corpus and ordinary Clang throughout. Attach the commit, rollback point, SDK identity where applicable, actual backend and test report to each row.

@@ -14,11 +14,22 @@ Target a developer preview with an explicit support matrix. Start with Linux x86
 
 The roadmap records intended outcomes. The linked contracts own language behavior. Review changes to source permissions, public ABI and supported distribution before adopting them.
 
+## Work before the release switches
+
+Review each phase before starting the next. The original T probes were taken during K-A.
+
+1. [K-A](../boxed_values/goal_ka.md) — Qualify boxed physical descriptors and generic composition.
+2. [K-B](../boxed_values/goal_kb.md) — Align runtime kinds, conversions and semantic rules.
+3. [K-C](../boxed_values/goal_kc.md) — Consolidate boxed lowering and generated implementations. Pin the reviewed revision.
+4. [T](../type_family_completeness/goal_t.md) — Refresh the [type-family audit](../type_family_completeness/README.md) against that revision. Complete T1–T8 and review installed SDK composition and any physical gaps.
+5. [LLVM independence](llvm_application_build.md) — Refresh the inventory and enforcement after T. Remove application-generated C++ and C++ frontend work from supported LLVM builds. Retain prebuilt native runtime support.
+6. Release roadmap — Refresh R01–R09, the checklist, support scope and qualification evidence. Keep provider and backend switches independently reversible.
+
 ## Starting point after G4G
 
 At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) supersedes the earlier 127/148 checkpoint. All 148 projects matched across six configurations, including the 21 previously blocked lifetime cases. The new collection SDK is still opt-in. The [distribution boundary](../unified_generics/runtime_surface_g4.md#distribution-boundary-for-the-retained-frontend) and default-suite failures remain open.
 
-**First review** — refresh the integration history, inventory the 27 outstanding tests, and audit the SDK and LLVM switches together. Decide what needs qualification before each switch. Keep the two changes independently testable and reversible. Do not repeat G4G unless the candidate or its inputs changed.
+**Release baseline review** — refresh the integration history, inventory the 27 outstanding tests, and audit the SDK and LLVM switches together. Reuse earlier evidence only where the candidate and inputs still match.
 
 ## Sequence
 
