@@ -1,5 +1,6 @@
 // Private build-time client for compiler/host/fragment_worker.php.
 #pragma once
+#include "../sequence/resource_list.hpp"
 #include <array>
 #include <charconv>
 #include <string_view>
@@ -98,11 +99,6 @@ int64 fragment_register(const fragment_session &session, const string &path, con
     return s.sources++;
 }
 
-static void append_parameter(auto& names, string name) {
-    if constexpr (requires { names.append(std::move(name)); }) names.append(std::move(name));
-    else names.push_back(std::move(name));
-}
-
 function_fragment fragment_parse(const fragment_session &session, int64 source, int64 offset) {
     auto &s = open_session(session);
     if (source < 0 || source >= s.sources) throw_exception(process_detail::failure("fragment", "unknown source handle"));
@@ -130,7 +126,7 @@ function_fragment fragment_parse(const fragment_session &session, int64 source, 
     for (int64 i = 0; i < count; ++i) {
         line = s.line();
         fields = line;
-        append_parameter(out.parameters, s.bytes(s.number(fields, true)));
+        scpp::detail::append_resource_row(out.parameters, s.bytes(s.number(fields, true)));
     }
     out.ok = true;
     return out;

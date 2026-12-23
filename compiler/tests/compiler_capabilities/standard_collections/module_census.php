@@ -41,6 +41,7 @@ foreach ($types as [, $key, $module]) {
 		$records[$key]['module'] = substr($module, strlen('runtime-'));
 		if ($field instanceof type_int64) $records[$key]['int'] ??= $name;
 		if ($field instanceof type_bool) $records[$key]['bool'] ??= $name;
+		if ($field instanceof type_string) $records[$key]['string'] ??= $name;
 	}
 }
 

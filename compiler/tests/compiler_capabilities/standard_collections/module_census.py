@@ -2,7 +2,7 @@
 
     python3 -B compiler/tests/compiler_capabilities/standard_collections/module_census.py WORK
 
-WORK/sdk-cpp/current must identify a full ten-module publication. The production
+WORK/sdk-cpp/current must identify the ten-module publication with optional Webview and FastCGI. The production
 providers must also be built. Outputs stay under WORK. All callback bodies must compile. The processes suite exercises live values.
 """
 from collections import Counter
@@ -24,7 +24,9 @@ def inventory(trial, sdk):
     (trial/'grants.json').write_text(report)
     inventory = json.loads(report)
     grants = inventory['grants']
-    assert {m.removeprefix('runtime-') for m in grants} == MODULES, grants.keys()
+    active = {m.removeprefix('runtime-') for m in grants}
+    assert MODULES <= active <= MODULES | {'webview', 'fcgi'}, active
+    assert active == set(json.loads((sdk/'interface.json').read_text())['modules']), active
     totals = Counter()
     missing = []
     for module, groups in grants.items():
@@ -39,7 +41,7 @@ def inventory(trial, sdk):
 
 
 def cases(name, record):
-    kind = 'int' if 'int' in record else 'bool'
+    kind = next(k for k in ('int', 'bool', 'string') if k in record)
     field = record[kind]
     yield 'argument', f'''function check_arg({name} $x): int {{
     $cb function<int({name})> = fn($arg) => 7;

@@ -15,6 +15,9 @@ final class Sdk_Modules
 			'regex' => ['regex-deps/libpcre2-8.so'],
 			'curl' => ['curl-deps/libcurl.so'],
 			'mysqli' => ['mysqli-deps/libmariadb.so'],
+			'fcgi' => ['fcgi-deps/libfcgi.so'],
+			'webview' => ['webview-deps/libwebkit2gtk-4.1.so', 'webview-deps/libjavascriptcoregtk-4.1.so',
+				'webview-deps/libjson-glib-1.0.so', 'webview-deps/libgio-2.0.so'],
 			'ui' => ['ui-deps/libgtk-3.so', 'ui-deps/libgobject-2.0.so', 'ui-deps/libglib-2.0.so'],
 			default => [],
 		};
@@ -26,8 +29,24 @@ final class Sdk_Modules
 		return ["modules/$alias/provider.a", ...self::dependencies($alias)];
 	}
 
-	/** @param list<string> $keys @return array<string,array> */
-	public static function profile(string $alias, array $keys): array
+	/** A callable can infer its result without spelling the native type in source.
+	 * Validate these declarations once all provider profiles have been assembled.
+	 * @param array<string,array> $modules
+	 */
+	private static function require_native_types(runtime_function $binding, array $modules): void
+	{
+		foreach ([...$binding->parameters, $binding->return_type_def()] as $type) {
+			while ($type instanceof carrier_type_definition) $type = $type->payload_type;
+			if (!$type instanceof native_module_value) continue;
+			$owner = type_registry::required_module($type->name);
+			if ($owner !== null && !isset($modules[substr($owner, strlen('runtime-'))]["type:$type->name"])) {
+				throw new \RuntimeException("Missing SDK type $type->name for " . $binding->name());
+			}
+		}
+	}
+
+	/** @param list<string> $keys @param array<string,array>|null $modules @return array<string,array> */
+	public static function profile(string $alias, array $keys, ?array $modules = null): array
 	{
 		if (!$keys || !preg_match('/^[a-z][a-z0-9_]*$/D', $alias)) throw new \RuntimeException('Invalid SDK module name or profile');
 		$bindings = [];
@@ -110,6 +129,7 @@ final class Sdk_Modules
 			if (is_string($key) && str_starts_with($key, 'overload:')) {
 				[$binding, $arity] = runtime_overloads::published_variant($key);
 				if ($binding->required_module !== "runtime-$alias") throw new \RuntimeException("Unknown SDK overload for $alias");
+				if ($modules !== null) self::require_native_types($binding, $modules);
 				$bindings[$key] = ['overload'=>$binding->name(), 'arity'=>$arity] + $binding->physical_signature();
 				continue;
 			}
@@ -118,6 +138,7 @@ final class Sdk_Modules
 				&& !($binding->parameters[0] ?? null) instanceof native_module_value)) {
 				throw new \RuntimeException("Incompatible SDK module binding for $alias");
 			}
+			if ($modules !== null) self::require_native_types($binding, $modules);
 			$bindings[$key] = $binding->physical_signature();
 		}
 		return $bindings;
@@ -128,7 +149,7 @@ final class Sdk_Modules
 	{
 		$files = [];
 		foreach ($modules as $alias => $profile) {
-			if (!is_string($alias) || !is_array($profile) || self::profile($alias, array_keys($profile)) !== $profile) {
+			if (!is_string($alias) || !is_array($profile) || self::profile($alias, array_keys($profile), $modules) !== $profile) {
 				throw new \RuntimeException('Incompatible SDK module profile');
 			}
 			$files[] = "$alias.module.json";
@@ -167,6 +188,7 @@ final class Sdk_Modules
 		$bytes = file_get_contents("$dir/$alias.module.json");
 		$requires = json_decode($bytes, true)['dependencies']['runtime']['modules'] ?? [];
 		if (!is_array($requires) || !array_is_list($requires)) throw new \RuntimeException("Invalid SDK requirements for $alias");
+		if ($alias === 'webview' && $requires !== ['ui']) throw new \RuntimeException("Missing SDK requirement for $alias");
 		foreach ($requires as $dependency) {
 			if (!is_string($dependency) || $dependency === $alias || !isset($modules[$dependency])) {
 				throw new \RuntimeException("Missing SDK requirement for $alias");

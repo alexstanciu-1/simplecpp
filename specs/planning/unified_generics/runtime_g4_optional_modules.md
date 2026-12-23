@@ -360,7 +360,7 @@ python3 -B compiler/tests/compiler_capabilities/standard_collections/module_pref
   its nullable and result declarations. It needs the UI provider and its
   window and event declarations. No WebKit calls ran.
 
-Both native providers remain unqualified. The separate default-preset
+At preflight both native providers were unqualified. The separate default-preset
 configures with `-DSCPP_ENABLE_FCGI=ON` and `-DSCPP_ENABLE_WEBVIEW=ON`
 stopped at missing `fcgiapp.h` and missing `json-glib-1.0` pkg-config data
 respectively. Dev002 had WebKitGTK 2.52.6 and versioned FastCGI and
@@ -373,3 +373,79 @@ Pin `fcgi-deps/libfcgi.so`. Webview needs WebKitGTK 4.1 (at least 2.40),
 JSON-GLib development files, an explicit SDK dependency on UI, and all four
 shared objects in `runtime/webview.module.json`. Both modules still need
 a provider build, link and behavior checks before granting access.
+
+## Webview and FastCGI installed module qualification
+
+On dev002 the matching distribution development files were extracted under
+a private build directory. No packages or search paths were changed
+system-wide. FastCGI used `libfcgi-dev` 2.4.2-2.1ubuntu0.24.04.1 and
+Webview used `libjson-glib-dev` 1.8.0-2build2 with WebKitGTK 2.52.6.
+The preflight's two missing development dependencies were resolved for
+this build.
+
+* Both providers use the generated resource catalog and the configured
+  private headers and native link inputs. Webview requires UI even when
+  the application selects just Webview. A UI dependency alone does not
+  activate Webview. FastCGI has no UI dependency. The switches stay off
+  by default.
+* Curl, process and FastCGI share one private row append helper. FastCGI
+  snapshots expose both projected lists independently. A reduced pin
+  retaining only `header_names` can still read that field. Removing
+  `header_values` diagnoses that field in preparation.
+* Re-pinning a callable without its required native type used to reach
+  Clang with a missing header. The complete profile now checks the
+  canonical inputs and result of direct calls and overloads, including
+  carrier payloads. The gate removes a type and its headers from seven
+  cases covering UI, Webview, FastCGI, process, Curl and IO. It also
+  re-pins Webview without its UI dependency and checks missing and
+  altered shared objects.
+
+Separate builds requesting just FastCGI and just Webview each passed
+all four SDK pairings and rejected the unselected module. Webview
+activated its UI dependency even with the UI option initially off.
+
+The twelve-module publication granted all 332 lookup keys, 237 direct
+symbols, 148 overload rows, both regex callback groups, 53 constants,
+39 named types and 56 fields including four list projections. The
+non-handle survey now includes `fcgi_request` and passed all 108 builds.
+Production C++ and LLVM and the four SDK producer and consumer pairings
+passed the offline programs. Each SDK pairing passed ASan and UBSan,
+unchanged rebuilds, edits, module removal, pin recovery and comparison
+with clean emission. Both providers' actual installed FastCGI wrappers
+also passed the nonempty request projection test. The Curl and process
+sanitizer suites and reduced profile suite passed. Curl used its
+documented host workaround for the closed-handle throw.
+
+The Webview test calls all twelve functions on inert handles and checks
+failure or absence. The FastCGI test compiles all seven native calls
+and executes close, copies and field access without opening a socket.
+A visible WebKit session, FastCGI traffic, accepted request lifetimes
+and peer failure still need live integration tests.
+
+### Reproduction
+
+Start from the ten-switch build above and set both `SCPP_ENABLE_WEBVIEW`
+and `SCPP_ENABLE_FCGI` to `ON`. With a private development prefix
+`DEPS`, point the JSON-GLib pkg-config file's prefix to `$DEPS/usr`,
+set `PKG_CONFIG_PATH` to its pkg-config directory and resolve each
+development symlink to the matching installed versioned library.
+The following commands assume the Linux x86-64 layout used on dev002.
+
+```bash
+lib="$DEPS/usr/lib/x86_64-linux-gnu"
+export PKG_CONFIG_PATH="$lib/pkgconfig"
+cmake --preset default -DSCPP_ENABLE_WEBVIEW=ON -DSCPP_ENABLE_FCGI=ON \
+  -DSCPP_FCGI_INCLUDE="$DEPS/usr/include" -DSCPP_FCGI_LIBRARY="$lib/libfcgi.so" \
+  -DSCPP_LIB_json-glib-1.0="$lib/libjson-glib-1.0.so"
+cmake --build --preset default -j4 --target scpp_compiler_publication scpp_runtime scpp_llvm_support \
+  scpp_process scpp_curl scpp_mysqli scpp_regex scpp_filesystem scpp_json scpp_ui scpp_webview scpp_fcgi
+for target in cpp llvm; do
+  php runtime_next/string/package.php publish-collections "$WORK/sdk-$target" "$target" \
+    "$PWD/runtime_next/string/src" "$PWD/runtime_next/string/provider.json"
+  SANITIZE=1 php runtime_next/string/package.php publish-collections "$WORK/san/sdk-$target" "$target" \
+    "$PWD/runtime_next/string/src" "$PWD/runtime_next/string/provider.json"
+done
+tests=compiler/tests/compiler_capabilities/standard_collections
+python3 -B "$tests/module_census.py" "$WORK"
+python3 -B "$tests/web_modules.py" "$WORK" --production --sanitize
+```

@@ -1,3 +1,4 @@
+#include "../sequence/resource_list.hpp"
 #include "curl_provider.hpp"
 #include <curl/curl.h>
 #include <atomic>
@@ -98,12 +99,6 @@ result_bool_t setopt_boolean(const curl_handle& h, int64 opt, bool_t v) { return
 // may borrow a compact prefix, but an installed option always owns its bytes.
 using response_headers = decltype(curl_response::headers);
 template<class Headers>
-static void append_header(Headers& headers, string value) {
-    if constexpr (requires { headers.append(std::move(value)); }) headers.append(std::move(value));
-    else headers.push_back(std::move(value));
-}
-
-template<class Headers>
 static result_bool_t apply_headers(const curl_handle& h, int64 opt, const Headers& values) {
     auto* s = curl_handle_access::get(h);
     if (!s || s->closed || opt != 3) return result_bool_t{invalid(s, "invalid handle or header option")};
@@ -137,7 +132,7 @@ static size_t receive(char* data, size_t size, size_t count, void* context) noex
         if constexpr (header) {
             auto end = bytes;
             while (end && (data[end-1] == '\n' || data[end-1] == '\r')) --end;
-            if (end) append_header(t.headers, string{data, static_cast<int64>(end)});
+            if (end) scpp::detail::append_resource_row(t.headers, string{data, static_cast<int64>(end)});
         } else t.body.append(data, bytes);
     } catch (...) { return 0; }
     return bytes;
@@ -268,7 +263,7 @@ bool_t php_setopt_mixed(const curl_handle& h, int64 opt, const mixed& v) {
                 if (item.kind() != boxed_kind::string) {
                     invalid(curl_handle_access::get(h),"curl header must be a string"); return false;
                 }
-                append_header(headers, item.get_string());
+                scpp::detail::append_resource_row(headers, item.get_string());
             }
             return php_setopt_headers(h,opt,headers);
         }

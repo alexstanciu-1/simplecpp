@@ -15,9 +15,6 @@ from module_census import inventory
 from run import CHECK, FLAGS, ROOT, TARGETS, Client, execute, run
 
 PROBE = r'''
-#include "declarations.hpp"
-#include "projections.inc"
-#include "fields.inc"
 #include <string_view>
 
 int main() {
@@ -68,7 +65,7 @@ def render(trial):
     run('php', Path(__file__).with_suffix('.php'), trial)
     (trial/'runtime').unlink()  # The consumer sees no production modules.
     (trial/'app').mkdir()
-    (trial/'probe.cpp').write_text(PROBE)
+    (trial/'probe.cpp').write_text('#include "declarations.hpp"\n#include "projections.inc"\n#include "fields.inc"\n' + PROBE)
 
 
 def main():

@@ -86,6 +86,19 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
         $modules['ui'] = publish_generated_provider($builder, $dir, 'ui', $keys, $files,
             cxx_flags: sdk_provider_flags($root, $dir, 'ui'));
     }
+    if (isset($plan['resource_modules']['webview'], $modules['ui'])) {
+        [$files, $keys] = sdk_resource_files($plan, 'webview', ['webview'], array_keys($plan['resource_modules']['webview']['ops']));
+        $files['src/provider.cpp'] = "#include \"boot.hpp\"\n#include <webview/webview.cpp>\n";
+        $modules['webview'] = publish_generated_provider($builder, $dir, 'webview', $keys, $files, requires: ['ui'],
+            cxx_flags: [...sdk_provider_flags($root, $dir, 'webview'), '-iquote', "$dir/modules/ui"]);
+    }
+    if (isset($plan['resource_modules']['fcgi'])) {
+        [$files, $keys] = sdk_resource_files($plan, 'fcgi', ['fcgi_listener', 'fcgi_exchange', 'fcgi_request'],
+            array_keys($plan['resource_modules']['fcgi']['ops']));
+        $files['src/provider.cpp'] = "#include \"boot.hpp\"\n#include <fcgi/fcgi.cpp>\n";
+        $modules['fcgi'] = publish_generated_provider($builder, $dir, 'fcgi', $keys, $files,
+            cxx_flags: sdk_provider_flags($root, $dir, 'fcgi'));
+    }
     if (isset($plan['resource_modules']['process'])) {
         [$files, $keys] = sdk_resource_files($plan, 'process', ['process_channel', 'process_handle', 'process_output',
             'fragment_session', 'function_fragment'], [
