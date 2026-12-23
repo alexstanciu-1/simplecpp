@@ -22,6 +22,8 @@ trait Scalar_Cpp_Function
 	private ?scalar_signature $task_output = null;
 	/** @var array<string,string> Single-use scalar expressions keyed by their local IR value. */
 	private array $expressions = [];
+	/** @var array<string,true> Output places declared outside the operand evaluation scope. */
+	private array $string_results = [];
 
 	private function value(int|string|scalar_place $v): string
 	{
@@ -46,6 +48,7 @@ trait Scalar_Cpp_Function
 	{
 		$signature = $header === null ? self::signature($fn->signature, definition: true) : null;
 
+		$this->string_results = [];
 		$this->task_output = $fn->signature->async ? $fn->signature : null;
 		$text = $header ?? "$signature {\n";
 		foreach ($fn->shared_calls as $call) {
@@ -430,7 +433,8 @@ trait Scalar_Cpp_Function
 				}
 				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = "#include <$header>\n";
 				$this->module_headers[$step->header] = "#include <$step->header>\n";
-				$declaration = $step->access === native_access::construct || $step->result?->type === 'string' ? 'scpp::' . $step->result->type . ' ' : '';
+				$declaration = $step->access === native_access::construct || ($step->result?->type === 'string' && !isset($this->string_results[$step->result->name]))
+					? 'scpp::' . $step->result->type . ' ' : '';
 				$arguments = [];
 				foreach ($step->arguments as $arg) {
 					$value = $this->value($arg->value);
@@ -514,6 +518,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_string_result) {
+				$this->string_results[$step->place->name] = true;
 				$this->uses_repeat = true;
 				$text .= "    scpp::string {$step->place->name};\n";
 				continue;

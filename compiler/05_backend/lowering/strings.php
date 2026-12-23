@@ -434,6 +434,7 @@ trait Lowered_String_Output
 			return;
 		} elseif ($this->borrowed_string($expr)) $init = new lowered_string_transfer(string_transfer::copy, $place, $this->reference($expr));
 		elseif ($expr instanceof ast_binary_expression && $expr->execution_type() instanceof boxed_type_definition) {
+			$this->function->instructions[] = new lowered_string_result($place);
 			$this->boxed_operation($expr, $place);
 			$init = null;
 		} elseif ($expr instanceof ast_binary_expression && $expr->string_append
