@@ -101,7 +101,11 @@ template<class K,class V>void run(const char* type,I n){
         printf("%s,%ld,%s,%.4f,%lu\n",type,long(n),op.c_str(),std::chrono::duration<double,std::nano>(end-start).count()/(n*reps),static_cast<unsigned long>(check+sum));
     }
 }
+#ifdef SPARSE_CANDIDATES
+#include "candidate.inc"
+#else
 int main(int argc,char**argv){
     I n=argc>1?atoi(argv[1]):128;
     run<I,I>("ii",n);run<S,I>("si",n);run<I,S>("is",n);run<I,N>("iv",n);run<S,N>("sv",n);
 }
+#endif

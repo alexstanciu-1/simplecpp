@@ -66,7 +66,36 @@ void collisions(){
     assert(!t.position({181}) && t.slots.live==180);
     puts("PASS constant hash and tag across sentinel, collisions, tombstones and growth");
 }
+#ifdef SPARSE_CANDIDATES
+extern "C" int64_t scpp_sparse_equal(const void*,const void*,int64_t,const void*,scpp_generic::equal_fn);
+void invalid_candidates(){
+    Auth<I,I> t;
+    I key=77;
+    auto expect_failure=[&](I index){
+        try {
+            scpp_sparse_equal(&t.row.layout.range,&t.slots,index,&key,key_policy<I>::equal);
+        } catch(...) {return;}
+        std::abort();
+    };
+    expect_failure(0);
+    t.reserve(26);
+    t.put(key,42);
+    auto slot=t.position(key)-1;
+    assert(slot>=0);
+    expect_failure(-1);
+    expect_failure(INT64_MAX);
+    expect_failure(t.slots.limit);
+    expect_failure(t.slots.limit+1);
+    expect_failure((slot+1)%t.slots.limit);
+    t.remove(key);
+    expect_failure(slot);
+    puts("PASS empty, invalid, sentinel, cloned, vacant and retired candidates");
+}
+#endif
 int main(){
+#ifdef SPARSE_CANDIDATES
+    invalid_candidates();
+#endif
     collisions();
     verify<I,I>();verify<S,I>();verify<I,S>();verify<I,N>();verify<S,N>();
     puts("PASS 40000 randomized operations across five composed layouts");

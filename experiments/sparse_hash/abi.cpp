@@ -15,7 +15,25 @@ extern "C" I scpp_sparse_insert(const void* l,const void* h,I i,I tag,const void
 }
 extern "C" I g_key_equal_word(const void*,const void*) noexcept;
 extern "C" I scpp_sparse_equal(const void* l,const void* h,I i,const void* key,scpp_generic::equal_fn eq){
+#if defined(SPARSE_SENTINEL_CHECK) || defined(SPARSE_SHIFT_OFFSET)
+    auto& b=owner(h);
+    auto slot=uint64_t(i);
+#ifdef SPARSE_SENTINEL_CHECK
+    // An allocated table always has a non-live sentinel at limit.
+    // Invalid indices can only select that sentinel, never a cloned byte.
+    if(!b.limit || b.ctrl[std::min(slot,uint64_t(b.limit))]>=empty) buffer_failure(1);
+#else
+    if(control(b,slot)>=empty) buffer_failure(1);
+#endif
+    auto stride=layout(l).width;
+    auto offset=slot*stride;
+#ifdef SPARSE_SHIFT_OFFSET
+    if(std::has_single_bit(stride)) offset=slot<<std::countr_zero(stride);
+#endif
+    auto* entry=b.data+offset;
+#else
     auto* entry=checked(owner(h),layout(l),i);
+#endif
 #ifdef SPARSE_WORD_EQUAL
     if(eq==&g_key_equal_word) return __builtin_memcmp(entry,key,sizeof(uint64_t))==0;
 #endif
