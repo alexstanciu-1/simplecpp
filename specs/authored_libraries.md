@@ -166,6 +166,22 @@ not escape. Preserve ordered effects, validation before root publication,
 rollback of unpublished storage and final owner release. The qualification
 target does not change ordinary backend selection or source permissions.
 
+The independent consumer must also work without native implementation
+sources in the compiler distribution. Published layout and operation facts
+remain authoritative. Header staging and the C++ argument-order probe belong
+to builds that actually compile C++. Validate LLVM driver and target facts
+under a separate qualification identity. Apply the same restrictions to
+source dependencies, archive creation, retained partitions and reused
+objects. A cached C++ application object is not a qualified IR input.
+
+An application-specific operation must be expressed by prepared program
+data or LLVM instructions. A fixed service may instead use a verified
+precompiled entry in its owning module. Preserve argument modes, fresh
+versus live destinations, exceptional edges and selected providers. A
+source location may carry program-relative data and a relocation base.
+It must continue to resolve relative to the published executable.
+Qualification failures must not silently reuse a different executable.
+
 ## Shared collection record profile
 
 An individual exported generic data struct may publish synchronous public
