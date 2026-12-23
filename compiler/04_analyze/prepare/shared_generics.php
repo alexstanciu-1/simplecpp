@@ -248,7 +248,9 @@ final class Shared_Generics
 				$child = $target?->generic_summary;
 				if (!$child || ($child->destinations && $summary->shapes)
 					|| $child->callbacks || $child->vector_output || ($child->equality && !$summary->record) || $child->optional) return null;
-				if (!$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return null;
+				// Projected calls bind their own places. A method can use a buffer internally
+				// even when the caller passes only an ordinary record receiver.
+				if (!$child->record && !$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return null;
 				$next = [];
 				foreach ($edge->arguments as $argument) $next[] = is_int($argument) ? ($mapping[$argument] ?? $name . '#' . $argument) : $argument;
 				$queue[] = [$target, $next];

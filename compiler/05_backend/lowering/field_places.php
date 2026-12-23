@@ -45,6 +45,8 @@ trait Lowered_Field_Places
 	private function construct_leaf(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
 		$target ??= $value->type_def();
+		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call)
+			$value = $value->collection_call;
 		if ($target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER)
 			&& ($value->type_def() !== $target || $value instanceof ast_binary_expression || $value instanceof ast_cast_expression)) {
 			$this->checked_element($to, $value, $this->descriptor_for($target));
