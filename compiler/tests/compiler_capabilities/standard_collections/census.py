@@ -129,11 +129,14 @@ def diagnostic(result):
     return ['build', detail.strip()[-300:]]
 
 
-def compile_one(cwd, layout, config, out, body, target, suffix='phs', modules=()):
+def compile_one(cwd, layout, config, out, body, target, suffix='phs', modules=(), *, helpers=()):
     app = out/'app'
     app.mkdir(parents=True)
     entry = 'main.' + suffix
     manifest = dict(name='app', general_api=True, sources=[entry])
+    for file, text in helpers:
+        (app/file).write_text(text)
+        manifest['sources'].append(file)
     if modules:
         manifest['dependencies'] = dict(runtime=dict(modules=modules))
     (app/'module.json').write_text(json.dumps(manifest))
@@ -153,7 +156,21 @@ def compile_one(cwd, layout, config, out, body, target, suffix='phs', modules=()
     return ['run', observed.returncode, observed.stdout.hex(), observed.stderr.hex()]
 
 
-def census(trial, cases, mode, target, sdk):
+def configurations(trial, work, providers=TARGETS):
+    for folder in ('compiler', 'tools/layout_probe', 'tools/api_generator/php'):
+        shutil.copytree(ROOT/folder, trial/'isolated'/folder, ignore=shutil.ignore_patterns('tests','examples','docs'))
+    modes = [('production', None)]
+    for provider in providers:
+        folder = work / ('sdk-' + provider)
+        pin = (folder/'current').read_text().strip()
+        installed = trial/'installed'/pin
+        shutil.copytree(folder/pin, installed)
+        assert not list(installed.rglob('*.phs'))
+        modes.append((provider, installed))
+    return modes
+
+
+def configure(trial, mode, target, sdk):
     name = mode + '-' + target
     base = trial/name
     base.mkdir()
@@ -168,6 +185,12 @@ def census(trial, cases, mode, target, sdk):
         flags.extend(['-I', str(ROOT/'runtime/generated/public')])
     config = base/'toolchain.json'
     config.write_text(json.dumps(fields))
+    return base, cwd, layout, config
+
+
+def census(trial, cases, mode, target, sdk):
+    base, cwd, layout, config = configure(trial, mode, target, sdk)
+    name = base.name
     results = {}
     with (base/'rows.jsonl').open('w') as stream:
         for i, (label, body) in enumerate(cases.items()):
@@ -200,16 +223,7 @@ def main():
     assert len(dict(pairs)) == len(pairs) and cases
     trial = Path(tempfile.mkdtemp(prefix='census-', dir=args.work.resolve()))
     print('Trial', trial, len(cases), 'cases', flush=True)
-    for folder in ('compiler', 'tools/layout_probe', 'tools/api_generator/php'):
-        shutil.copytree(ROOT/folder, trial/'isolated'/folder, ignore=shutil.ignore_patterns('tests','examples','docs'))
-    modes = [('production', None)]
-    for provider in (() if args.production_only else args.provider or TARGETS):
-        folder = args.work / ('sdk-' + provider)
-        pin = (folder/'current').read_text().strip()
-        installed = trial/'installed'/pin
-        shutil.copytree(folder/pin, installed)
-        assert not list(installed.rglob('*.phs'))
-        modes.append((provider, installed))
+    modes = configurations(trial, args.work.resolve(), () if args.production_only else args.provider or TARGETS)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         tasks = [pool.submit(census, trial, cases, mode, target, sdk) for mode, sdk in modes for target in TARGETS]
         results = dict(task.result() for task in tasks)
