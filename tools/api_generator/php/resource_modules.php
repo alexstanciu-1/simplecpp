@@ -118,7 +118,9 @@ function prepareResourceModules(object $publication, array &$plan): void {
             $borrowedLocal = $row->borrowed_local ?? null;
             requireThat($borrowedLocal === null || (is_int($borrowedLocal) && $borrowedLocal >= 0
                 && $borrowedLocal < $required && ($mask & (1 << $borrowedLocal))), 'Borrowed local requires a const reference parameter');
-            $valueTail = names($row->value_tail ?? []);
+            // Preserve declaration order for physical argument tags. names() sorts its return value.
+            $valueTail = listValue($row->value_tail ?? []);
+            names($valueTail);
             foreach ($valueTail as $type) moduleFunctionTypeExport($plan, $type);
             $freshOwner = $row->fresh_owner ?? false;
             $retainsReceiver = $row->retains_receiver ?? true;

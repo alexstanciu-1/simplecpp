@@ -97,8 +97,19 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 		foreach ($this->parameters as $slot => $type) {
 			$inputs[] = [$type->name, $this->is_reference($slot), $this->is_const_reference($slot)];
 		}
-		return ['symbol'=>$this->symbol, 'header'=>$this->header, 'inputs'=>$inputs, 'result'=>$this->result->name,
+		$signature = ['symbol'=>$this->symbol, 'header'=>$this->header, 'inputs'=>$inputs, 'result'=>$this->result->name,
 			'required'=>$this->required_parameters, 'full_arity_argument'=>$this->full_arity_argument];
+		// Metadata order assigns the wire tag. The module publisher qualifies the corresponding native layout.
+		$domain = $this->retained_slot_types ?: $this->value_tail_types;
+		if ($domain) {
+			$service = $this->service_name ?? throw new \LogicException('Unpublished native pack');
+			$signature['pack'] = [
+				'entry' => 'scpp_' . str_replace(':', '_', $service) . '_pack',
+				'retained' => $this->retained_slot_types !== [],
+				'tags' => array_map(static fn(string $class): string => $class::instance()->name, array_keys($domain)),
+			];
+		}
+		return $signature;
 	}
 
 	public function is_reference(int $index /** uint32 */): bool
@@ -559,18 +570,18 @@ final class regex_callback_function extends runtime_function
 /** The variadic tail consists of exact caller slots whose lifetime preparation has proven. */
 final class borrowed_slot_function extends runtime_function
 {
-	private int $tail_start /** uint32 */;
+	public private(set) runtime_function $binding;
 
 	/** @param type_definition[] $parameters Fixed published operands followed by the prepared slots. */
 	public function __construct(runtime_function $signature, array $parameters /** list<type_definition> */)
 	{
-		$this->tail_start = count($signature->parameters);
+		$this->binding = $signature;
 		parent::__construct($signature->name(), $parameters, $signature->return_type_def(), $signature->symbol, $signature->header,
 			const_reference_mask: $signature->const_reference_mask, free_receiver: true, retains_receiver: $signature->retains_receiver);
 	}
 
 	public function is_reference(int $index /** uint32 */): bool
 	{
-		return $index >= $this->tail_start;
+		return $index >= count($this->binding->parameters);
 	}
 }

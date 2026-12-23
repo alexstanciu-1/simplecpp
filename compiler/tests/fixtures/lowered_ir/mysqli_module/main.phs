@@ -101,6 +101,11 @@ function live_database(): int {
     echo "|sum:", db_cursor_get_float($sums,0);
     if (!db_cursor_close($sums)) { return 38; }
     $ids vector<int> = [31,47];
+    $empty mysqli_stmt = db_prepare($db,"SELECT ?");
+    $empty->execute_id_slice($ids,0,1,"");
+    $single mysqli_cursor = db_statement_open_typed_cursor($empty,db_cursor_layout("i"));
+    if (db_cursor_advance($single) !== 1 || db_cursor_get_int($single,0) !== 31 || !db_cursor_close($single)) { return 86; }
+    $empty->close();
     $slice mysqli_stmt = db_prepare($db,"SELECT ?,?,?,?,?");
     if ($slice->execute_id_slice($ids,2,1,"idsb",8,1.25,null,"X\0Y") || db_stmt_errno_code($slice) === 0) { return 43; }
     if (!$slice->execute_id_slice($ids,1,1,"idsb",8,1.25,null,"X\0Y")) { return 44; }
@@ -116,6 +121,8 @@ function live_database(): int {
     $held_box mixed = 3;
     $replacement_id int = 71;
     $bound mysqli_stmt = db_prepare($db,"SELECT ?,?,?,?");
+    $bound->bind_param("sdbi",$held_id,$held_price,$held_text,$held_box);
+    if ($bound->errno === 0) { return 87; }
     if (!$bound->bind_param("idbi",$held_id,$held_price,$held_text,$held_box)) { return 47; }
     if (!$bound->execute()) { return 48; }
     $bound_layout = db_cursor_layout("idsi");

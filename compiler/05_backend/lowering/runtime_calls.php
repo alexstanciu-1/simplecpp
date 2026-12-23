@@ -107,11 +107,38 @@ final class lowered_enum_cases
 	}
 }
 
+/**
+ * The fixed SDK entry takes the published prefix and a borrowed span of tagged arguments.
+ * Retained entries point to caller storage already proven live by preparation.
+ */
+final class lowered_argument_pack
+{
+	public private(set) string $entry;
+	public private(set) int $start;
+	/** @var list<int> */
+	public private(set) array $tags = [];
+
+	/** @param array{entry:string,retained:bool,tags:list<string>} $pack
+	 * @param list<type_definition> $parameters
+	 */
+	public function __construct(array $pack, int $start, array $parameters)
+	{
+		$this->entry = $pack['entry'];
+		$this->start = $start;
+		foreach (array_slice($parameters, $start) as $parameter) {
+			$tag = array_search($parameter->name, $pack['tags'], true);
+			if ($tag === false) throw new \LogicException('Unqualified argument pack tag');
+			$this->tags[] = $tag;
+		}
+	}
+}
+
 /** Native binding with its arguments in parameter order and an explicit destination. */
 final class lowered_runtime_call implements lowered_operation
 {
 	/** PROPERTIES */
 	public private(set) bool $in_slot = false;
+	public private(set) ?lowered_argument_pack $pack = null;
 	/** @var array<mixed>|null Stable declaration and overload facts, without native spelling. */
 	public private(set) ?array $declaration = null;
 	public private(set) ?lowered_constant_table $constant_table;
@@ -134,7 +161,12 @@ final class lowered_runtime_call implements lowered_operation
 	{
 		$this->constant_table = $constant_table;
 		if ($binding === null) return;
+		$parameters = $binding->parameters;
+		if ($binding instanceof borrowed_slot_function || $binding instanceof Collection_IO) $binding = $binding->binding;
 		$signature = $binding->physical_signature();
+		if (isset($signature['pack'])) {
+			$this->pack = new lowered_argument_pack($signature['pack'], count($binding->parameters), $parameters);
+		}
 		$this->declaration = [$binding->service_name ?? $binding->name(), $binding->adapter_flavor,
 			$policy_argument === null ? null : $binding->policy_name, $signature['inputs'], $signature['result']];
 	}
@@ -563,7 +595,7 @@ trait Lowered_Runtime_Calls
 		if ($fn instanceof Collection_IO) {
 			if ($fn->abi === collection_abi::list_with_tail) {
 				// The ordinary typed native call packs the prepared scalar tail. Only the list transport changes.
-				return new lowered_runtime_call(ltrim($fn->binding->symbol, ':'), $fn->binding->header, $args, $destination, binding: $fn->binding);
+				return new lowered_runtime_call(ltrim($fn->binding->symbol, ':'), $fn->binding->header, $args, $destination, binding: $fn);
 			}
 			if ($fn->abi === collection_abi::callback) {
 				if ($fn->binding->table) array_splice($args, 1, 0, [$table_renderer]);

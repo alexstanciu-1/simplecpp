@@ -45,6 +45,32 @@ trait Scalar_Llvm_Packs
 	}
 
 	/**
+	 * Allocate once per frame. Fill from the already evaluated words and addresses at each call.
+	 * @param list<lowered_runtime_argument> $operands
+	 * @param list<string> $arguments
+	 */
+	private function argument_pack(lowered_argument_pack $pack, array $operands, Llvm_Control $flow,
+		string &$scratch, array &$arguments): string
+	{
+		$id = $flow->name('native.pack');
+		$count = count($pack->tags);
+		$row = '{ i32, i64 }';
+		$text = '';
+		if ($count) $scratch .= "  %$id = alloca $row, i64 $count\n";
+		foreach ($pack->tags as $index => $tag) {
+			$input = $operands[$pack->start + $index]->value;
+			$type = $input instanceof scalar_place ? 'ptr' : 'i64';
+			$text .= "  %$id.$index = getelementptr $row, ptr %$id, i64 $index\n"
+				. "  store i32 $tag, ptr %$id.$index\n"
+				. "  %$id.$index.payload = getelementptr $row, ptr %$id.$index, i32 0, i32 1\n"
+				. "  store $type " . self::operand($input) . ", ptr %$id.$index.payload\n";
+		}
+		$arguments[] = $count ? "ptr %$id" : 'ptr null';
+		$arguments[] = "i64 $count";
+		return $text;
+	}
+
+	/**
 	 * Emit a fixed-array operation using its known extent and element type.
 	 * @param string[] $args
 	 * @param lowered_cleanup_local[] $actions

@@ -737,7 +737,9 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				$this->uses_string_storage = true;
-				if ($step->access === native_access::output_slot) $symbol = $step->operation;
+				$pack = $this->independent ? $step->pack : null;
+				if ($pack !== null) $symbol = $pack->entry;
+				elseif ($step->access === native_access::output_slot) $symbol = $step->operation;
 				else {
 					$symbol = Fixed_Operations::runtime_symbol($step);
 					if ($step->access === native_access::construct && !$step->arguments && !$step->adapter
@@ -754,8 +756,10 @@ trait Scalar_Llvm_Function
 				}
 				$borrow = $step->access === native_access::borrow;
 				$arguments = $step->result === null || $borrow ? [] : ['ptr ' . self::operand($step->result)];
+				if ($pack !== null && $step->result === null) $arguments[] = 'ptr null';
 				$types = $arguments ? ['ptr'] : [];
-				foreach ($step->arguments as $arg)
+				$prefix = $pack === null ? $step->arguments : array_slice($step->arguments, 0, $pack->start);
+				foreach ($prefix as $arg)
 				{
 					if ($step->access === native_access::output_slot && $arg->kind === 'float64_bits') {
 						$id = 'argument.fp.' . $this->next_access++;
@@ -785,6 +789,10 @@ trait Scalar_Llvm_Function
 						$types[] = $type;
 						$arguments[] = "$type " . self::operand($operand);
 					}
+				}
+				if ($pack !== null) {
+					$text .= $this->argument_pack($pack, $step->arguments, $flow, $scratch, $arguments);
+					array_push($types, 'ptr', 'i64');
 				}
 				if ($step->access === native_access::output_slot && $step->policy_argument !== null) {
 					$types[] = 'i32';
