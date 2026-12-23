@@ -2,6 +2,8 @@
 
 Doc Status: supporting
 
+For the public CLI see [Using scpp](docs/developer_commands.md). The explicit compiler commands below support development and inspection.
+
 The compiler is authored in PHP and separates parsing, preparation, lowering and native publication. It requires 64-bit PHP 8.5+; this slice
 needs no PHP 8.6 features or packages. A future Simple C++ implementation will be
 ported manually or with assistance, without imposing converter constraints here.

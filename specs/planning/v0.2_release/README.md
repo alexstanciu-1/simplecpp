@@ -102,7 +102,7 @@ For every unexpected failure, add a regression test with a fix, agree on a restr
 
 ### R05 — Make the normal developer workflow usable
 
-Audit existing launchers before adding commands. Immediately after the switches, qualify version discovery, check, build and run outside the checkout. Discover the SDK, compiler tools, layout facts, include paths and output locations automatically. Keep backend flags and manual pins out of the ordinary workflow. Complete the remaining work before Alpha. Provide a runnable starter, a test workflow, debug and release profiles, incremental rebuilds, source locations and actionable diagnostics. Evaluate stdin execution separately. Proposed command names such as `scpp build` require CLI review. Test from outside the repository.
+[R05 results](r05_results.md) cover the [public launcher](../../../compiler/docs/developer_commands.md), project and standalone execution, tests, incremental profiles and automatic discovery outside the checkout. Preserve the relocated checks on both SDK profiles. Review source dependency publication during check, diagnostics and the debug profile before Alpha. R08 repeats discovery on a clean host with the packaged distribution.
 
 ### R06 — Qualify representative applications
 

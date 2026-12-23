@@ -8,6 +8,31 @@ The `simplecpp-active.zip` release asset contains the compiler, runtime, specs a
 git archive --format=zip --prefix=simplecpp/ -o simplecpp-active.zip HEAD -- . ':!v0.1'
 ```
 
+## Run your first program
+
+On Linux x86-64, use the [developer commands](specs/developer_workflow.md) with a standard SDK. From a source checkout with the build prerequisites installed, prepare the SDK once and put this checkout's launcher first on PATH in the current shell.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_standard_sdk
+export PATH="$PWD:$PATH"
+scpp --version
+```
+
+From a writable directory outside the checkout, choose a new project name.
+
+```sh
+scpp new hello
+cd hello
+scpp check
+scpp run
+scpp test
+scpp build --release
+./build/release/hello
+```
+
+Edit `main.phs` and repeat `scpp run`. The starter prints `Hello, world!`. The separate test program in `tests/main.phs` exits zero on success. Use `scpp run -- "two words"` to pass one argument. To try a standalone expression, run `echo 'echo 10 + 20;' | scpp -`. For command details run `scpp --help`.
+
 ## Run a file-processing prototype
 
 On Linux with the default build toolchain installed, run the queue report from the repository root.

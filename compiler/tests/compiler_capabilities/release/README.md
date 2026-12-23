@@ -60,3 +60,13 @@ python3 -Bu "$runner" wide "$WORK/check-wide" --revision "$REV" --jobs 12
 ```
 
 Record the exact staged revision in REV. The runner checks the installed module set, hashes the scope table and writes report.json plus logs under the fresh work directory. Check both exit codes and both final passed fields. An interrupted report is incomplete. Use the explicit --libcxxabi-workaround option only on the affected host and review each retry. Run the cross-provider standard_collections/run.py checks separately, then run each profile's default CTest suite in isolation.
+
+## Developer workflow
+
+Run on dev002 in both configured checkouts with a fresh absolute output directory per profile.
+
+```sh
+python3 -Bu compiler/tests/compiler_capabilities/release/workflow.py "$WORK/public-workflow"
+```
+
+The runner relocates the compiler and selected SDK, removes the full C++ application emitter and invokes scpp from an unrelated working directory. It records individual command wall times in timings.jsonl. The default compiler_developer_cli test checks command errors, starter creation and cleanup ownership without requiring an SDK.

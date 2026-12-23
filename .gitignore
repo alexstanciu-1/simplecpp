@@ -46,3 +46,6 @@ __pycache__/
 !/v0.1/source.tar.gz
 !/v0.1/README.md
 /compiler/nbproject/private/
+
+# Local developer commands
+.scpp/

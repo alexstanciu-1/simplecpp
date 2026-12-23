@@ -28,7 +28,7 @@ Use this file as the release index. Link detailed investigations and measurement
 
 ## Migration checkpoints
 
-[R02 verification](r02_results.md) covers the standard SDK candidate on dev002. Repeat clean-host discovery in R05 and packaging checks in R08.
+[R02 verification](r02_results.md) covers the standard SDK candidate on dev002. [R05](r05_results.md) covers relocated developer commands. Repeat on a clean host with the R08 package.
 
 Use one unchanged source corpus and ordinary Clang throughout. Attach the commit, rollback point, SDK identity where applicable, actual backend and test report to each row.
 
@@ -41,7 +41,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 - [x] Resolve or explicitly scope all [16 independent LLVM rejections](r01_independent_gaps.tsv) before the R02 switch.
 - [x] Switch the emitter second. Verify LLVM selection without flags and rebuild in an existing cache. Test rollback without changing the provider.
 - [x] Disable the full C++ application emitter. Exercise JSON decode, dumps, managed layouts, library exports and ordinary builds. Inventory generated C++ units and reasons. Keep native support enabled.
-- [ ] Exercise version, check, build and run from outside the checkout without manual toolchain files, layout facts, SDK pins or backend selection.
+- [x] Exercise version, check, build and run from outside the checkout without manual toolchain files, layout facts, SDK pins or backend selection.
 - [x] [R01](r01_results.md) ran unchanged queue-report and source and installed library clients on both backends. Preserve these inputs for R02 and the broader R06 portfolio.
 - [x] Confirm missing or incompatible SDKs fail with actionable diagnostics. Verify no implicit provider or backend fallback.
 
@@ -63,7 +63,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 | R02 LLVM | Installed profile qualified | Ordinary CLI, SDK, library, retained and incremental builds select LLVM. Supported exports work without full C++ application emission. No silent fallback |
 | R03 Composition | [Installed composition replay](r03_results.md) | Review [R03C](r03c_results.md) for owned temporaries and fresh results. At Beta replay the empty local route list, projection inventory, split-file applications and separate oversized fallback. |
 | R04 Reliability | [R04](r04_results.md) passed 987 core and 1,057 wide. Review ten host-specific retries | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
-| R05 Developer workflow | Internal CLI | Clean user can discover, check, build, run, test and rebuild a project outside the source tree |
+| R05 Developer workflow | [Relocated public CLI](r05_results.md) on core and wide | Review command behavior and source dependency publication. Repeat clean-host installation with the R08 package. |
 | R06 Applications | Queue and fixtures | Portfolio executes from the installed distribution with independent expected output and documented service prerequisites |
 | R07 Performance | Subsystem baselines | Comparable compile, execution, memory, size, allocation, generic scaling and incremental measurements reviewed |
 | R08 Distribution | SDK and source ZIP | Reproducible packages, installation, dependency manifests, documentation, release CI and distribution permissions reviewed |
