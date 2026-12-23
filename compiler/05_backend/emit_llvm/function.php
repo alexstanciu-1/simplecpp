@@ -14,6 +14,17 @@ trait Scalar_Llvm_Function
 	use Llvm_Native_Abi;
 	use Llvm_Parallel, Llvm_Boxes;
 
+	/** Fresh storage for a forwarded descriptor, including over-aligned payloads. */
+	private static function descriptor_storage(string $id, string $d): string
+	{
+		return "  %$id.bytes = load i64, ptr %$d\n  %$id.ap = getelementptr %g.desc, ptr %$d, i32 0, i32 1\n"
+			. "  %$id.align = load i64, ptr %$id.ap\n  %$id.pad = sub i64 %$id.align, 1\n"
+			. "  %$id.n = add i64 %$id.bytes, %$id.pad\n  %$id.raw = alloca i8, i64 %$id.n\n"
+			. "  %$id.addr = ptrtoint ptr %$id.raw to i64\n  %$id.end = add i64 %$id.addr, %$id.pad\n"
+			. "  %$id.mask = sub i64 0, %$id.align\n  %$id.start = and i64 %$id.end, %$id.mask\n"
+			. "  %$id = inttoptr i64 %$id.start to ptr\n";
+	}
+
 	/** Use the caller's unwind edge for a zero divisor. Keep the signed minimum case defined in IR. */
 	private static function checked_quotient(string $id, string $op, string $a, string $b, string $error): string
 	{
@@ -231,12 +242,9 @@ trait Scalar_Llvm_Function
 			if (!$task && !$place->inline_slots && $place->buffer !== null && compact_buffer::trivial(compact_buffer::child($place->buffer))) $flow->own_header($place);
 			$id = $place->name;
 			if ($d = $fn->forwarded_storage[$id] ?? null) {
-				$text .= "  %$id.bytes = load i64, ptr %$d\n  %$id.ap = getelementptr %g.desc, ptr %$d, i32 0, i32 1\n"
-					. "  %$id.align = load i64, ptr %$id.ap\n  %$id.pad = sub i64 %$id.align, 1\n"
-					. "  %$id.n = add i64 %$id.bytes, %$id.pad\n  %$id.raw = alloca i8, i64 %$id.n\n"
-					. "  %$id.addr = ptrtoint ptr %$id.raw to i64\n  %$id.end = add i64 %$id.addr, %$id.pad\n"
-					. "  %$id.mask = sub i64 0, %$id.align\n  %$id.start = and i64 %$id.end, %$id.mask\n"
-					. "  %$id = inttoptr i64 %$id.start to ptr\n";
+				$text .= self::descriptor_storage($id, $d);
+			} elseif ($type = $fn->projected_storage[$id] ?? null) {
+				$text .= "  %$id = alloca %$type\n";
 			} else $text .= $place->type === 'element' && !$place->buffer
 				? "  %$id = alloca i8, i64 " . shared_generic_plan::SLOT_BYTES . ", align 8\n" : "  %$id = alloca " . self::storage_type($place) . "\n";
 		}

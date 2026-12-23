@@ -732,11 +732,10 @@ trait Scalar_Calls
 					$template = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target->shared_body;
 					$type = $template->return_type_def()->declaration->fields[$field]->type_def();
 					$index = record_projection::position($type, record_projection::binders($template));
-					$word = $providers["d$index"];
-					$fresh = $this->function->place('element');
-					if (str_starts_with($word, 'element_compact_')) $fresh->bind_buffer(substr($word, 16));
-					$inputs[] = $fresh;
-					$commits[] = new lowered_field_commit($this->function->field($out, $field), $fresh, $providers["d$index"]);
+					$slot = $this->function->field($out, $field);
+					$commit = $this->function->projected_output($slot, $providers["d$index"]);
+					$inputs[] = $commit->source;
+					$commits[] = $commit;
 					continue;
 				}
 				$value = match ($source) {

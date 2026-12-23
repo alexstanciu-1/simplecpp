@@ -61,6 +61,10 @@ trait Scalar_Cpp_Function
 				$text .= "    void* $place->name = scpp_generic::aligned(__builtin_alloca({$d}->stride + {$d}->alignment - 1), {$d}->alignment);\n";
 				continue;
 			}
+			if ($type = $fn->projected_storage[$place->name] ?? null) {
+				$text .= "    alignas($type) unsigned char $place->name" . "[sizeof($type)];\n";
+				continue;
+			}
 			if ($place->type === 'element') {
 				$size = $place->buffer ? compact_buffer::bytes($place->buffer) : shared_generic_plan::SLOT_BYTES;
 				$text .= "    alignas(8) unsigned char $place->name" . "[" . $size . "];\n";

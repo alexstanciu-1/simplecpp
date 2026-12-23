@@ -603,6 +603,8 @@ final class scalar_function
 	public array $places = [];
 	/** @var array<string,string> Forwarding storage with size and alignment supplied by the caller. */
 	public array $forwarded_storage = [];
+	/** @var array<string,string> Inactive projected outputs sized and aligned by their applied record layout. */
+	public private(set) array $projected_storage = [];
 	/** @var list<lowered_element|lowered_slot_input|lowered_buffer_range|append_window|collection_leaf|integer_quotient|element_comparison|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
 	public array $instructions = [];
 	/** @var array<string,scalar_signature> Direct call dependencies. */
@@ -720,6 +722,16 @@ final class scalar_function
 	public function place(string $type = 'i64'): scalar_place
 	{
 		return $this->places[] = new scalar_place('s' . count($this->places), $type);
+	}
+
+	/** A projected callee acquires into inactive storage before committing to an initialized field. */
+	public function projected_output(scalar_place $slot, string $provider): lowered_field_commit
+	{
+		$fresh = $this->place('element');
+		if (str_starts_with($provider, 'element_compact_')) $fresh->bind_buffer(substr($provider, 16));
+		elseif (isset($this->layouts[$slot->type]) && $provider === 'element_' . $slot->type)
+			$this->projected_storage[$fresh->name] = $slot->type;
+		return new lowered_field_commit($slot, $fresh, $provider);
 	}
 
 	public function fresh_word(): string

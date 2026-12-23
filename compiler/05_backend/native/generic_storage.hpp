@@ -46,21 +46,6 @@ struct descriptor {
     const descriptor* const* arguments;
 };
 
-// All composed values of a range ABI share these two single-value projections.
-template<class Layout> struct range_value : descriptor {
-    const Layout* layout;
-    static void acquire(const descriptor* d, void* dst, const void* src) {
-        auto l = static_cast<const range_value*>(d)->layout;
-        l->copy(l, static_cast<unsigned char*>(dst), static_cast<const unsigned char*>(src), 1);
-    }
-    static void release(const descriptor* d, void* dst) noexcept {
-        auto l = static_cast<const range_value*>(d)->layout;
-        l->destroy(l, static_cast<unsigned char*>(dst), 1);
-    }
-    constexpr explicit range_value(const Layout& l)
-        : descriptor{l.width, l.alignment, acquire, release, nullptr}, layout(&l) {}
-};
-
 // Only materialize these callbacks at native lifetime boundaries.
 template<class T> inline void copy(const descriptor*, void* dst, const void* src) {
     ::new (dst) T(*static_cast<const T*>(src));
@@ -164,5 +149,32 @@ inline void* aligned(void* base, std::uint64_t alignment) noexcept {
     auto mask = alignment - 1;
     return reinterpret_cast<void*>((reinterpret_cast<std::uintptr_t>(base) + mask) & ~mask);
 }
+
+// All composed records share the ordinary Element prefix and one range provider.
+template<class Layout> struct range_value : element_descriptor {
+    const Layout* layout;
+    static void acquire(const descriptor* d, void* dst, const void* src) {
+        auto l = static_cast<const range_value*>(d)->layout;
+        l->copy(l, static_cast<unsigned char*>(dst), static_cast<const unsigned char*>(src), 1);
+    }
+    static void release(const descriptor* d, void* dst) noexcept {
+        auto l = static_cast<const range_value*>(d)->layout;
+        l->destroy(l, static_cast<unsigned char*>(dst), 1);
+    }
+    // Range move leaves a live source. A field commit consumes it.
+    static void publish(const descriptor* d, void* dst, void* src) noexcept {
+        auto l = static_cast<const range_value*>(d)->layout;
+        release(d, dst);
+        l->move(l, static_cast<unsigned char*>(dst), static_cast<unsigned char*>(src), 1);
+        release(d, src);
+    }
+    static void replace(const descriptor* d, void* dst, const void* src) {
+        auto tmp = aligned(__builtin_alloca(d->stride + d->alignment - 1), d->alignment);
+        acquire(d, tmp, src);
+        publish(d, dst, tmp);
+    }
+    constexpr explicit range_value(const Layout& l)
+        : element_descriptor{{l.width, l.alignment, acquire, release, nullptr}, 0, 0, publish, replace}, layout(&l) {}
+};
 }
 #endif

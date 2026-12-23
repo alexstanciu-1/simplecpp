@@ -36,6 +36,8 @@ CPP;
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	private const string RANGE_VALUE_DESCRIPTOR = "%g.buffer = type { %g.desc, i64, i64, ptr, ptr, ptr }\n";
+
 	/** A fitting trivial owner has neither live destructors nor a heap allocation. */
 	public function inline_drop(string $owner, string $slot): string
 	{
@@ -372,7 +374,7 @@ trait Llvm_Sequences
 			. " i64 0, i64 0, ptr @g.buffer{$suffix}.replace, ptr @g.buffer{$suffix}.assign, ptr @g_buffer_$slot }\n";
 		if (isset($this->scalar_helpers["buffer_ops$suffix"])) return;
 		$this->scalar_helpers["buffer_ops$suffix"] = '';
-		$this->scalar_helpers['buffer_descriptor'] = "%g.buffer = type { %g.desc, i64, i64, ptr, ptr, ptr }\n";
+		$this->scalar_helpers['buffer_descriptor'] = self::RANGE_VALUE_DESCRIPTOR;
 		foreach (['copy', 'drop', 'replace', 'assign'] as $op) {
 			$source = $op === 'drop' ? '' : ', ptr %src';
 			$effect = in_array($op, ['drop', 'replace'], true) ? ' nounwind' : '';
@@ -382,23 +384,40 @@ trait Llvm_Sequences
 		}
 	}
 
-	/** One pair of value callbacks delegates to the same range provider as buffer operations. */
+	/** Range-backed records use the full Element prefix, including projected result commits. */
 	private function buffer_record_value(string $kind, string $type, string $size, string $alignment): void
 	{
 		$this->buffer_provider($type);
-		$this->definitions .= "@g_$kind = private constant { %g.desc, ptr } { %g.desc { i64 $size, i64 $alignment,"
-			. " ptr @g.record.copy, ptr @g.record.drop, ptr null }, ptr @g_buffer_$type }\n";
+		$this->scalar_helpers['buffer_descriptor'] = self::RANGE_VALUE_DESCRIPTOR;
+		$this->definitions .= "@g_$kind = private constant %g.buffer { %g.desc { i64 $size, i64 $alignment,"
+			. " ptr @g.record.copy, ptr @g.record.drop, ptr null }, i64 0, i64 0, ptr @g.record.commit, ptr @g.record.assign, ptr @g_buffer_$type }\n";
 		$this->scalar_helpers['record.value'] ??= <<<'IR'
 define internal void @g.record.copy(ptr %d, ptr %dst, ptr %src) {
-  %p = getelementptr { %g.desc, ptr }, ptr %d, i32 0, i32 1
+  %p = getelementptr %g.buffer, ptr %d, i32 0, i32 5
   %layout = load ptr, ptr %p
   call void @scpp_record_copy(ptr %layout, ptr %dst, ptr %src, i64 1)
   ret void
 }
 define internal void @g.record.drop(ptr %d, ptr %dst) nounwind {
-  %p = getelementptr { %g.desc, ptr }, ptr %d, i32 0, i32 1
+  %p = getelementptr %g.buffer, ptr %d, i32 0, i32 5
   %layout = load ptr, ptr %p
   call void @scpp_record_destroy(ptr %layout, ptr %dst, i64 1)
+  ret void
+}
+define internal void @g.record.commit(ptr %d, ptr %dst, ptr %src) nounwind {
+  %p = getelementptr %g.buffer, ptr %d, i32 0, i32 5
+  %layout = load ptr, ptr %p
+  call void @scpp_record_destroy(ptr %layout, ptr %dst, i64 1)
+  call void @scpp_record_move(ptr %layout, ptr %dst, ptr %src, i64 1)
+  call void @scpp_record_destroy(ptr %layout, ptr %src, i64 1)
+  ret void
+}
+define internal void @g.record.assign(ptr %d, ptr %dst, ptr %src) {
+
+IR
+			. self::descriptor_storage('tmp', 'd') . <<<'IR'
+  call void @g.record.copy(ptr %d, ptr %tmp, ptr %src)
+  call void @g.record.commit(ptr %d, ptr %dst, ptr %tmp)
   ret void
 }
 

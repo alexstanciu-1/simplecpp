@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+// Shared record callbacks cover copy, drop, commit and assignment independent of type count.
 // On demand. Increase nominal diversity without changing the workload per record.
 putenv('SCPP_COMPACT_BUFFER=1');
 $reference = in_array('--concrete', $argv, true);
@@ -56,6 +57,6 @@ PHS);
 		throw new RuntimeException("C++ and LLVM disagree on method sharing for $i");
 	if ($reference && ($counts[0] || $counts[1] !== 3 * $i)) throw new RuntimeException("Expected concrete control for $i");
 	echo "Rows $i ", implode(' ', $counts), "\n";
-	if (!$reference && !in_array('--baseline', $argv, true) && $counts !== [3, 0, 0, 0, 0, 2, $i])
+	if (!$reference && !in_array('--baseline', $argv, true) && $counts !== [3, 0, 0, 0, 0, 4, $i])
 		throw new RuntimeException("Unexpected record implementations for $i");
 }

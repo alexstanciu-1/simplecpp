@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+// Shared record callbacks cover copy, drop, commit and assignment independent of type count.
 // On demand. Generate a single-module client of the installed-library fixture.
 putenv('SCPP_COMPACT_BUFFER=1');
 putenv('SCPP_SHARED_GENERICS=unified');
@@ -47,7 +48,7 @@ foreach (['Box', 'Dict'] as $family) {
 		];
 		if (!in_array('--baseline', $argv, true)) {
 			if ($counts !== [$map ? 3 : 2, 0, 0, 0, 0]) throw new RuntimeException("Unexpected implementations for $family$i");
-			if ($i > 1 && (substr_count($llvm, 'define internal void @g.record.') !== 2
+			if ($i > 1 && (substr_count($llvm, 'define internal void @g.record.') !== 4
 				|| substr_count($llvm, 'ptr @scpp_record_copy, ptr @scpp_record_move') !== $i-1))
 				throw new RuntimeException("Unexpected descriptor sharing for $family$i");
 		}
