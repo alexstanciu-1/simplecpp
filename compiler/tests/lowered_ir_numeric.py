@@ -23,6 +23,10 @@ def verify_numeric(exe, out, mode, *, ending=b'\n', failure_env=None):
         (b'', absent),
         (b'-9:', absent),
         (b'-9:65535:', absent),
+        (b'conversion edges', b''),
+        (b'', overflow),
+        (b'', overflow),
+        (b'', overflow),
     )):
         observed = subprocess.run([exe, *['arg'] * count], cwd=out, capture_output=True,
                                   env=failure_env if stderr else None, timeout=5)
