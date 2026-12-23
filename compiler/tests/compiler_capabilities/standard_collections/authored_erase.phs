@@ -1,0 +1,53 @@
+// The production vector currently cannot lower record remove or resize.
+// Keep both operations covered independently by the installed SDK.
+struct Item {
+    public int $id;
+    public string $label = "managed element with heap storage";
+    public function __destruct() { echo "D", $this->id; }
+}
+
+function erase(): void {
+    $a Item; $a->id = 1;
+    $b Item; $b->id = 2;
+    $c Item; $c->id = 3;
+    $d Item; $d->id = 4;
+    $items vector<Item> = [];
+    $items[] = $a;
+    $items[] = $b;
+    $items[] = $c;
+    $items[] = $d;
+    echo "compact[";
+    $items->reserve(64);
+    $items->compact();
+    echo "]erase[";
+    if (!$items->remove(1)) { throw new Exception("missing middle"); }
+    echo "/";
+    if (!$items->remove(0)) { throw new Exception("missing first"); }
+    echo "/";
+    if (!$items->remove(1)) { throw new Exception("missing last"); }
+    if ($items->remove(1)) { throw new Exception("unexpected removal"); }
+    echo "]clear[";
+    $items->clear();
+    echo "]";
+}
+
+function resize(): void {
+    $a Item; $a->id = 5;
+    $b Item; $b->id = 6;
+    $items vector<?Item> = [null, null, null];
+    $items[0] = $a;
+    $items[2] = $b;
+    echo "resize[";
+    $items->resize(7, null);
+    echo "/";
+    $items->resize(1, null);
+    echo "/";
+    $items->resize(0, null);
+    echo "]";
+}
+
+erase();
+echo "|";
+resize();
+echo "|";
+return 0;
