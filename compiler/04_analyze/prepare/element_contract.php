@@ -20,8 +20,8 @@ final class generic_call_edge
 		$this->target = $call instanceof generic_call_binding ? $call->name()
 			: ($call->generic_method_origin ?? $call->generic_origin)->name();
 		$arguments = [];
-		foreach ($call instanceof generic_call_binding ? $call->generic_arguments : record_projection::binders($call) as $type) {
-			$arguments[] = record_projection::position($type, $binders) ?? $type->name;
+		foreach (record_projection::body_binders($call) as $key => $type) {
+			$arguments[$key] = record_projection::position($type, $binders) ?? $type->name;
 		}
 		$this->arguments = $arguments;
 	}
@@ -751,7 +751,7 @@ final class Element_Contract
 	public static function begin(ast_function_declaration $fn): ?self
 	{
 		if (record_projection::applies($fn)) {
-			$binders = record_projection::binders($fn);
+			$binders = record_projection::body_binders($fn);
 			foreach ($fn->parameters as $parameter) {
 				$type = $parameter->type_def();
 				if ($parameter->mode === passing_mode::value) continue;

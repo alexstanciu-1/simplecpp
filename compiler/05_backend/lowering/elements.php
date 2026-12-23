@@ -195,11 +195,11 @@ trait Lowered_Elements
 	{
 		$this->shared_owners = $owners;
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
-		$this->binders = record_projection::binders($fn);
+		$this->binders = record_projection::body_binders($fn);
 		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
 		$element = $this->binders[$plan->result] ?? null;
 		$this->integer_element = $plan->record
-			? array_any($this->binders, static fn($type) => $type->promises(Generic_Capabilities::INTEGER))
+			? array_any($this->binders, static fn($type) => $type instanceof generic_parameter_type && $type->promises(Generic_Capabilities::INTEGER))
 			: !$plan->whole && ($element?->promises(Generic_Capabilities::INTEGER) ?? false);
 		$signature = new scalar_signature($plan->name, array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
 		$signature->forward_element($plan);

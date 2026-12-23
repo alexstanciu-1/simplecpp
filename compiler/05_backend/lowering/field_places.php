@@ -168,7 +168,7 @@ trait Lowered_Field_Places
 		$name = $fn instanceof generic_call_binding ? $fn->name() : ($fn->generic_method_origin ?? $fn->generic_origin)->name();
 		$owner = $this->shared_owners[$name] ?? $fn->generic_family->declaration();
 		$plan = $owner->shared_plan;
-		$types = $fn instanceof generic_call_binding ? $fn->generic_arguments : record_projection::binders($fn);
+		$types = record_projection::body_binders($fn);
 		$providers = [];
 		foreach ($plan->value_projections() as [$slot, $kind]) {
 			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
@@ -185,7 +185,7 @@ trait Lowered_Field_Places
 			elseif ($kind === generic_projection::buffer) $providers[] = $this->buffer_layout(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
 			elseif ($kind === generic_projection::stride) $providers[] = $this->slot_stride(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
 			elseif (!$plan->record && $fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
-			else $providers[] = is_int($slot) ? $this->descriptor_for($types[$slot]) : "d$slot";
+			else $providers[] = isset($types[$slot]) ? $this->descriptor_for($types[$slot]) : "d$slot";
 		}
 		$ordered = [];
 		if ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);

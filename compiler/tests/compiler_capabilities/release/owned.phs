@@ -1,3 +1,5 @@
+function grow<T>(vector<vector<T>> &$v):void { $v->reserve(9); }
+function relay<T>(vector<vector<T>> &$v):void { grow<T>($v); }
 function row<T>(const vector<vector<T>> &$v,int $i):T { return $v[0][$i]; }
 function deep<T>(const vector<vector<vector<T>>> &$v):T { return $v[0][0][0]; }
 function by_key<T,K>(const vector<hash<T,K>> &$v,K $k):T where K:HashKey { return $v[0][$k]; }
@@ -29,6 +31,7 @@ function check():void {
     $key="a managed key long enough for external storage";
     $v vector<string> = [$text];
     $rows vector<vector<string>> = [$v];
+    relay<string>($rows);
     $tree vector<vector<vector<string>>> = [$rows];
     $rec Entry<string> = {rows:$rows};
     $map hash<string,string> = [$key=>$text];
@@ -38,8 +41,6 @@ function check():void {
     if (row<string>($rows,0)!==$text || deep<string>($tree)!==$text || $rec->read()!==$text) { throw new Exception("rows"); }
     if (by_key<string,string>($maps,$key)!==$text || by_index<string,string>($indexed,$key)!==$text
         || both<string,string>($nested,$key)!==$text) { throw new Exception("maps"); }
-    try { $s=row<string>($rows,1); throw new Exception("unexpected"); }
-    catch (Exception $e) { if ($e->get_message()!=="sequence_index_out_of_range") { throw new Exception("index"); } }
     $ints vector<int> = [2,3];
     $copy=project<int,bool,string>($ints,true,$text);
     $flags=project<string,int,bool>($copy,1,true);

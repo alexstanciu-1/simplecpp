@@ -219,7 +219,8 @@ final class record_projection
 			}
 			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
 			if ($child->collection === 'hash' && !$child->record) $slot = $edge->inputs[$slot] ?? null;
-			elseif (is_int($slot)) $slot = $edge->arguments[$slot] ?? null;
+			elseif (is_int($slot) || isset($edge->arguments[$slot])) $slot = $edge->arguments[$slot] ?? null;
+			if (is_string($slot) && !preg_match('/^(word|bool|text|(?:arg|member)[0-9]+(?:_[0-9]+)+)$/D', $slot)) return false;
 			if ($slot === null) return false;
 			if ($kind === generic_projection::delivery && is_int($slot)) $this->providers["read$slot"] = [$slot, $kind];
 			if ($kind === generic_projection::transfer) {
@@ -313,6 +314,36 @@ final class record_projection
 		return [...($fn->generic_method_origin ? array_values($fn->parent->generic_arguments) : []), ...array_values($fn->generic_arguments)];
 	}
 
+	/** Index composed children by their path in the canonical signature. Only demanded slots enter the ABI.
+	 * @return array<int|string,type_definition> */
+	public static function body_binders(ast_function_declaration|generic_call_binding $fn): array
+	{
+		$types = self::binders($fn);
+		$header = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn;
+		foreach ($header->parameters as $i => $parameter) {
+			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $parameter->type_def();
+			self::children($type, "arg$i", $types);
+		}
+		if ($header->has_receiver()) {
+			$record = $fn instanceof generic_call_binding ? $fn->receiver->declaration : $fn->parent;
+			foreach (array_values($record->fields) as $i => $field) self::children($field->type_def(), "member$i", $types);
+		}
+		return $types;
+	}
+
+	/** Preserve declaration order even when two children have the same concrete type.
+	 * @param array<int|string,type_definition> $types */
+	private static function children(type_definition $type, string $path, array &$types): void
+	{
+		if (!Collection_Roles::mask($type)) return;
+		foreach ($type->application->arguments as $i => $child) {
+			if (!Collection_Roles::mask($child)) continue;
+			$key = $path . '_' . $i;
+			$types[$key] = $child;
+			self::children($child, $key, $types);
+		}
+	}
+
 	/** Translate a symbolic type to a stable provider position. @param list<type_definition> $binders */
 	public static function position(type_definition $type, array $binders): int|string|null
 	{
@@ -340,7 +371,7 @@ final class record_projection
 			'word' => type_registry::integer(),
 			'text' => type_string::instance(),
 			'bool' => type_bool::instance(),
-			default => self::binders($header)[$slot],
+			default => is_int($slot) ? self::binders($header)[$slot] : self::body_binders($header)[$slot],
 		};
 	}
 }
