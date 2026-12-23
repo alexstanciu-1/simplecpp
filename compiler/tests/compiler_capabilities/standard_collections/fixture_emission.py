@@ -69,6 +69,17 @@ def check_surface(name, runs):
         raise AssertionError((name, baseline, installed))
 
 
+def element_rejection(runs):
+    """Report a common blocker only when every SDK pairing has the same sole cause."""
+    installed = [runs[f'{provider}-{target}'] for provider in MODES for target in MODES]
+    if any(run['stage'] != 'prepare' for run in installed):
+        return False
+    messages = {run['message'] for run in installed}
+    lines = installed[0]['message'].splitlines()
+    return len(messages) == 1 and bool(lines) and all(
+        ': Generic record argument must satisfy Element: ' in line for line in lines)
+
+
 def audit(project, work):
     name, sources, manifest = project
     with tempfile.TemporaryDirectory(dir=work) as temporary:
@@ -105,6 +116,8 @@ def audit(project, work):
         elif not failed:
             check_surface(name, runs)
             status = 'emitted'
+        elif element_rejection(runs):
+            status = 'element-rejected'
         else:
             status = 'installed-only'
         return {'case': name, 'status': status, 'missing': missing, 'runs': runs}
@@ -128,7 +141,7 @@ def main():
             counts[row['status']] += 1
             print(json.dumps(row), flush=True)
     print(dict(counts), file=sys.stderr)
-    if counts['installed-only']:
+    if counts['installed-only'] or counts['element-rejected'] or counts['production-failed']:
         raise SystemExit(1)
 
 

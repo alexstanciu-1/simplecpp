@@ -14,8 +14,11 @@ python3 -B compiler/tests/compiler_capabilities/standard_collections/fixture_emi
 
 Add `--only vector_returns` or repeat the option for focused comparisons.
 The audit reports every stage and first failing diagnostic group per profile.
-An installed-only gap exits 1. Production failures and disabled modules remain
-visible separately. This audit does not bless any observed failure as expected.
+A production or installed failure exits 1. The audit reports `element-rejected`
+only when both production emitters succeed and all four SDK pairings stop in
+preparation with the same diagnostic group consisting solely of unsatisfied
+Element requirements. This also exits 1. Disabled optional modules remain
+visible separately. Use the complete module profile for switch qualification.
 
 The population includes PHS projects and individual positive sources under
 `compiler/tests/fixtures/lowered_ir` with explicit `vector<` or `hash<`
