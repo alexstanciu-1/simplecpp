@@ -19,7 +19,7 @@ SOURCES = [LLVM / 'owners.cpp', LLVM / 'integer_error.cpp', SDK / 'boot.cpp',
            Path('runtime/src/ownership/owner_access.cpp')]
 HEADERS = [
     LLVM / 'integer_error.hpp', LLVM / 'buffer_bytes.inc', LLVM / 'inline_lifetime.inc',
-    NATIVE / 'owner_support.hpp', NATIVE / 'callable_support.hpp',
+    NATIVE / 'exact_owner.hpp', LLVM / 'exact_owners.inc', NATIVE / 'owner_support.hpp', NATIVE / 'callable_support.hpp',
     NATIVE / 'compact_buffer.hpp', NATIVE / 'inline_buffer.hpp', NATIVE / 'buffer_range.hpp',
     SDK / 'boot.hpp', SDK / 'storage.hpp', PUBLIC / 'scpp/owner_access.hpp',
     *(PUBLIC / 'scpp/detail' / name for name in

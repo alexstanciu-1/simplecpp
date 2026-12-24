@@ -10,12 +10,12 @@
 
 using namespace llvm;
 
-// Stripping optimizer attributes is safe only for the simple pointer ABI used here.
+// Stripping optimizer attributes is safe only for the simple pointer and full-width offset ABI used here.
 static bool plain(const Function& fn) {
     if (fn.isVarArg() || fn.getCallingConv() != CallingConv::C || fn.getAddressSpace() ||
         (!fn.getReturnType()->isVoidTy() && !fn.getReturnType()->isPointerTy())) return false;
     for (auto& arg : fn.args()) {
-        if (!arg.getType()->isPointerTy() || arg.hasPassPointeeByValueCopyAttr() ||
+        if ((!arg.getType()->isPointerTy() && !arg.getType()->isIntegerTy(64)) || arg.hasPassPointeeByValueCopyAttr() ||
             arg.hasStructRetAttr() || arg.hasInRegAttr() || arg.hasByRefAttr()) return false;
     }
     return true;

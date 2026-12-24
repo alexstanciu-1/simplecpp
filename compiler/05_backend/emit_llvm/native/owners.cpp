@@ -89,3 +89,4 @@ extern "C" void scpp_cursor_drop_owners(control*** slots) noexcept {
 
 extern "C" void scpp_member_reset_shared(control** slot) noexcept { scpp_ir::drop_shared(scpp_ir::take(*slot)); }
 extern "C" void scpp_member_reset_weak(control** slot) noexcept { scpp_ir::drop_weak(scpp_ir::take(*slot)); }
+#include "exact_owners.inc"

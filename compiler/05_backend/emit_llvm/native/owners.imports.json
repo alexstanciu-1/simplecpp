@@ -6,7 +6,10 @@
             "scpp_owner_retain_shared", "scpp_owner_retain_weak", "scpp_owner_lock",
             "scpp_owner_drop_shared", "scpp_owner_drop_weak", "scpp_owner_replace_shared",
             "scpp_owner_replace_weak", "scpp_owner_take", "scpp_owner_require",
-            "scpp_owner_require_callable", "scpp_owner_method"
+            "scpp_owner_require_callable", "scpp_owner_method",
+            "scpp_owner_exact_retain_shared", "scpp_owner_exact_retain_weak", "scpp_owner_exact_lock",
+            "scpp_owner_exact_take", "scpp_owner_exact_require", "scpp_owner_exact_drop_shared",
+            "scpp_owner_exact_drop_weak", "scpp_owner_exact_replace_shared", "scpp_owner_exact_replace_weak"
         ]
     },
     "profiles": {
