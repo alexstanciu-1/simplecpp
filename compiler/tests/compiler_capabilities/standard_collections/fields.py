@@ -189,6 +189,11 @@ if ($sep !== "!" || implode("-", $parts) !== "aaa-bbb") {return 4;}
 $text = "aaa,bbb";
 $csv = str_getcsv($text, delimiter($text));
 if ($text !== "bad" || implode("=", $csv) !== "aaa=bbb") {return 5;}
+$parts = explode("=", implode("=", $parts));
+if (implode("+", $parts) !== "aaa+bbb") {return 6;}
+$numbered hash<string,int> = [9 => "nine", 2 => "two"];
+$named hash<string,string> = ["y" => "yes", "n" => "no"];
+if (implode("-", $numbered) !== "nine-two" || implode("-", $named) !== "yes-no") {return 7;}
 """),
         'cpp': ("""
 string change(vector<string>& values) { values[0] = "changed"; return "-"; }
@@ -213,12 +218,37 @@ if (text != "changed" || parts.join(change(parts)) != "a-b" || parts[0] != "chan
     return '\n'.join(lines) + '\n'
 
 
+def check_imports(package, out, flavor):
+    """Match consumer object imports to the pinned exports, before the final link."""
+    profile = json.loads((package / 'interface.json').read_text())['collections']
+    if 'fields' not in profile:
+        # Legacy SDKs publish native operations. The same behavior checks still apply.
+        assert 'aliases' not in profile
+        return
+    interface = package / 'runtime-fields' / profile['fields'] / 'interface.json'
+    exports = json.loads(interface.read_text())['functions']
+    aliases = [names for key, names in profile['aliases'].items() if flavor in key.split(':')]
+    expected = {exports['fields\\' + name]['symbol'] for names in aliases for name in names}
+    assert len(expected) == (7 if flavor == 'php' else 3), expected
+    objects = list((out / 'bin').rglob('*.o'))
+    assert objects
+    lines = run('nm', '-u', *objects).stdout.splitlines()
+    imports = {line.split()[-1] for line in lines if line.strip().startswith('U ')}
+    published = {entry['symbol'] for entry in exports.values()}
+    assert imports & published == expected, (out, expected ^ (imports & published))
+    retired = {'scpp_join_strings', 'scpp_split_php', 'scpp_split_cpp', 'scpp_split_js', 'scpp_csv'}
+    assert not imports & retired, (out, imports & retired)
+    assert ('scpp_join_hash' in imports) == (flavor == 'php'), out
+
+
 def check(client, flavor, rows, expected, sanitized):
     suffix = 'phs' if flavor == 'php' else flavor
     source = consumer(flavor, rows)
 
     def verify(label, code, edit=False):
         out, _, paths = client.build(label, code, suffix=suffix)
+        if label == flavor and not edit:
+            check_imports(client.pkg, out, flavor)
         program = out / 'bin/program'
         if sanitized and label == flavor and not (out / 'instrument').exists():
             program = client.instrument(out, paths, sanitized)
