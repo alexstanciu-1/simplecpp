@@ -39,6 +39,13 @@ final class native_abi_package
 		return $this->bindings[$key] ??= new native_abi_function($this->publication['calls'][$key], $this->publication['headers']);
 	}
 
+	/** The runtime publisher links these operations into its core archive. */
+	public static function embedded(array $plan /** array<string,mixed> */, array $inputs /** string[] */): self
+	{
+		$digest = hash('sha256', json_encode([$plan, array_map(static fn(string $file): string => hash_file('sha256', $file), $inputs)], JSON_THROW_ON_ERROR));
+		return new self($digest, $inputs, [], $plan);
+	}
+
 	/** Resolve only installed SDK manifests and check the offline qualification digest. */
 	public static function load(module $entry): ?self
 	{

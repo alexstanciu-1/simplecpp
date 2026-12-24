@@ -139,12 +139,20 @@ final class compilation_session
 		ksort($this->runtime_buffers);
 	}
 
+	/** Only the publisher can bind an offline-qualified private provider to its own sources. */
+	public function authorize_native_operations(native_abi_package $package): void
+	{
+		if ($this->native_abi || !$this->type_availability->library) throw new \LogicException('Expected a fresh library publisher');
+		$this->native_abi = $package;
+	}
+
 	public function availability_for(source_unit $unit): type_availability
 	{
-		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) return $this->type_availability->with_buffer_operations();
-		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) return $this->type_availability->with_byte_operations();
-		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $this->type_availability->with_native($this->native_abi);
-		return $this->type_availability;
+		$types = $this->type_availability;
+		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations();
+		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) $types = $types->with_byte_operations();
+		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $types->with_native($this->native_abi);
+		return $types;
 	}
 
 	/** Source keys retain the existing single-module bundle spelling. */

@@ -25,7 +25,7 @@ foreach ($denied as [$body,$diagnostic]) {
 	}
 }
 $meta = json_decode(file_get_contents($root.'/runtime_next/metadata/core.json'),true,flags:JSON_THROW_ON_ERROR);
-foreach (['input','role','unbounded','field','aggregate','namespace'] as $fault) {
+foreach (['input','role','unbounded','field','aggregate','namespace','writable','extent','report','second','result','projection'] as $fault) {
 	$bad = $meta;
 	switch ($fault) {
 		case 'input': $bad['functions']['first_bit']['inputs'] = ['string']; break;
@@ -33,6 +33,12 @@ foreach (['input','role','unbounded','field','aggregate','namespace'] as $fault)
 		case 'unbounded': array_pop($bad['functions']['write_stdout']['arguments']); break;
 		case 'field': $bad['functions']['monotonic_part']['read_on_success'] = 'absent'; break;
 		case 'aggregate': $bad['functions']['first_bit']['result'] = 'timespec'; break;
+		case 'writable': unset($bad['functions']['read']['output']); break;
+		case 'extent': $bad['functions']['read']['output']['limit'] = 1; break;
+		case 'report': $bad['functions']['read']['output']['written'] = 'capacity'; break;
+		case 'second': $bad['functions']['read']['inputs'][] = 'WritableBytes'; break;
+		case 'result': $bad['functions']['read']['result'] = 'size_t'; break;
+		case 'projection': array_pop($bad['functions']['read']['arguments']); break;
 		case 'namespace': $bad['namespace'] = 'user'; break;
 	}
 	try {
@@ -42,4 +48,4 @@ foreach (['input','role','unbounded','field','aggregate','namespace'] as $fault)
 		if (!str_starts_with($e->getMessage(), 'Invalid native ABI contract:') || str_contains($e->getMessage(),'mismatch')) throw $e;
 	}
 }
-echo count($denied)." access checks and 6 invalid metadata cases passed\n";
+echo count($denied)." access checks and 12 invalid metadata cases passed\n";

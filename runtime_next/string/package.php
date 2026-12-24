@@ -29,7 +29,7 @@ $work = "$output/work";
 if ($standard) $work .= '/' . hash_file('sha256', "$root/build/clang/runtime-publication.json");
 $dir = "$work/library-$mode";
 $flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
-    "-I$dir", '-I' . __DIR__, "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
+    "-I$dir", "-I$root/runtime_next/native", '-I' . __DIR__, "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
     "-I$root/runtime/generated/public", "-I$root/runtime/src", "-I$root/runtime/src/sequence",
     "-I$root/runtime/src/boxed", "-I$root/runtime/src/hash", "-I$root/runtime/src/ownership",
     "-I$root/runtime/src/datetime", "-I$root/runtime/src/json", "-I$root/runtime/src/numeric"];
@@ -113,7 +113,7 @@ try {
             $objects['exception.o'] = __DIR__ . '/exception.cpp';
             $objects['owner_access.o'] = "$root/runtime/src/ownership/owner_access.cpp";
             $objects['fixed_array.o'] = "$root/runtime/src/sequence/fixed_array.cpp";
-            $objects += ['collection_io.o'=>__DIR__.'/collection_io.cpp', 'owner.o'=>__DIR__.'/owner.cpp',
+            $objects += ['decimal.o'=>"$root/runtime_next/native/decimal.cpp", 'collection_io.o'=>__DIR__.'/collection_io.cpp', 'owner.o'=>__DIR__.'/owner.cpp',
                 'owners.o'=>"$root/compiler/05_backend/emit_llvm/native/owners.cpp"];
         }
         if ($mode === 'llvm') $objects['storage.o'] = 'storage.ll';
@@ -195,11 +195,19 @@ if ($collections) {
     $bootstrap['bootstrap_roles'] = true;
     $session = (new Module_Loader($fields, null, Installed_Sdk::fingerprint(), $bootstrap))
         ->load("$root/runtime_next/src/fields/module.json");
+    require_once "$root/runtime_next/qualify.php";
+    $native = "$root/runtime_next/native";
+    $metadata = "$root/runtime_next/metadata/fields.json";
+    $probe = "$work/fields-abi";
+    if (!is_dir($probe)) mkdir($probe, 0777, true);
+    $plan = \qualify(json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR), $probe, 'clang++', ["$native/decimal.cpp"]);
+    $session->authorize_native_operations(native_abi_package::embedded($plan,
+        [$metadata, "$root/runtime_next/qualify.php", "$native/decimal.hpp", "$native/decimal.cpp"]));
     $session->bind_value_abi(Installed_Sdk::fingerprint(), fixed: $api['fixed']['provider.a']);
     if ($mode === 'llvm') $session->select_independent_llvm($independent);
     foreach ($session->entry->sources as $unit) {
         $path = basename($unit->disk_path);
-        if (in_array($path, ['split.phs', 'csv.phs', 'write.phs', 'bytes.phs', 'casing.phs', 'ranges.phs', 'transforms.phs', 'boolean.phs', 'search.phs', 'spans.phs', 'url.phs'], true)) $session->authorize_byte_operations($unit);
+        if (in_array($path, ['split.phs', 'csv.phs', 'write.phs', 'bytes.phs', 'casing.phs', 'ranges.phs', 'transforms.phs', 'boolean.phs', 'search.phs', 'spans.phs', 'url.phs', 'decimal.phs', 'float_query.phs'], true)) $session->authorize_byte_operations($unit);
         if ($path === 'controls.phs') $controls = $unit;
     }
     if ($mode === 'cpp') {

@@ -1,0 +1,125 @@
+{
+  "units": [
+    "decimal.phs",
+    "float_query.phs"
+  ],
+  "namespace": "scpp\\native\\decimal",
+  "headers": [
+    "decimal.hpp"
+  ],
+  "functions": {
+    "fixed": {
+      "symbol": "scpp_decimal_fixed",
+      "inputs": [
+        "float64",
+        "WritableBytes"
+      ],
+      "arguments": [
+        [
+          "double",
+          0
+        ],
+        [
+          "char*",
+          "output_data:1"
+        ],
+        [
+          "size_t",
+          "output_limit:1"
+        ]
+      ],
+      "result": "long long",
+      "custom": true,
+      "output": {
+        "parameter": 1,
+        "limit": "available",
+        "written": "return",
+        "success": "nonnegative"
+      }
+    },
+    "exact": {
+      "symbol": "scpp_decimal_exact",
+      "inputs": [
+        "float64",
+        "WritableBytes"
+      ],
+      "arguments": [
+        [
+          "double",
+          0
+        ],
+        [
+          "char*",
+          "output_data:1"
+        ],
+        [
+          "size_t",
+          "output_limit:1"
+        ]
+      ],
+      "result": "long long",
+      "custom": true,
+      "output": {
+        "parameter": 1,
+        "limit": "available",
+        "written": "return",
+        "success": "nonnegative"
+      }
+    },
+    "general": {
+      "symbol": "scpp_decimal_general",
+      "inputs": [
+        "float64",
+        "WritableBytes",
+        "int"
+      ],
+      "arguments": [
+        [
+          "double",
+          0
+        ],
+        [
+          "char*",
+          "output_data:1"
+        ],
+        [
+          "size_t",
+          "output_limit:1"
+        ],
+        [
+          "long long",
+          2
+        ]
+      ],
+      "result": "long long",
+      "custom": true,
+      "output": {
+        "parameter": 1,
+        "limit": "available",
+        "written": "return",
+        "success": "nonnegative"
+      }
+    },
+    "max_size": {
+      "symbol": "scpp_decimal_max_size",
+      "inputs": [],
+      "arguments": [],
+      "result": "long long",
+      "custom": true
+    },
+    "too_large": {
+      "symbol": "scpp_decimal_too_large",
+      "inputs": [],
+      "arguments": [],
+      "result": "long long",
+      "custom": true
+    },
+    "nan_warning": {
+      "symbol": "scpp_decimal_nan_warning",
+      "inputs": [],
+      "arguments": [],
+      "result": "long long",
+      "custom": true
+    }
+  }
+}

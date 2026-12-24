@@ -23,6 +23,7 @@ final class Link_Identity
 enum library_value: string
 {
 	case word = 'int64';
+	case floating = 'float64';
 	case boolean = 'bool';
 	case optional_word = 'nullable<int64>';
 	case optional_text = 'nullable<string>';
@@ -36,7 +37,7 @@ enum library_value: string
 	{
 		return match ($this) {
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
-			self::boolean => $mode === passing_mode::value,
+			self::boolean, self::floating => $mode === passing_mode::value,
 			self::sentinel_word, self::sentinel_text => false,
 			self::optional_word, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
@@ -44,7 +45,7 @@ enum library_value: string
 
 	public function output(): bool
 	{
-		return $this !== self::optional_word && $this !== self::optional_text;
+		return $this !== self::floating && $this !== self::optional_word && $this !== self::optional_text;
 	}
 
 	public function extended(): bool
@@ -97,6 +98,7 @@ enum library_value: string
 	{
 		return match ($this) {
 			self::word => type_registry::integer(),
+			self::floating => type_float64::instance(),
 			self::optional_word => type_nullable_int64::instance(),
 			self::optional_text => type_nullable_string::instance(),
 			self::sentinel_word => type_result_or_false_int64::instance(),

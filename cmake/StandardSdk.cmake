@@ -12,7 +12,7 @@ endif()
 set(standard_sdk "${CMAKE_CURRENT_BINARY_DIR}/standard-sdk")
 file(GLOB_RECURSE sdk_sources RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS
   compiler/0[1-6]_*/* compiler/host/*.php compiler/compiler/*.php compiler/types/*.php compiler/types/sdk_roles.json
-  runtime/src/* runtime_next/string/* runtime_next/src/* runtime_next/metadata/*.json)
+  runtime/src/* runtime_next/string/* runtime_next/src/* runtime_next/metadata/*.json runtime_next/native/* runtime_next/qualify.php)
 list(FILTER sdk_sources EXCLUDE REGEX "/(tests|docs)/|\\.md$")
 add_custom_command(
   OUTPUT "${standard_sdk}/selection.json"
