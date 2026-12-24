@@ -8,3 +8,19 @@ export function reverse_bytes(const string &$input):string {
     }
     return move($out);
 }
+
+export function rotate_ascii(const string &$input):string {
+    $out string = "";
+    $bytes = __scpp_bytes($input);
+    $n = __scpp_length($bytes);
+    for ($i = 0; $i < $n; ++$i) {
+        $b = (int)$bytes[$i];
+        if (($b >= 65 && $b <= 77) || ($b >= 97 && $b <= 109)) {
+            $b += 13;
+        } else if (($b >= 78 && $b <= 90) || ($b >= 110 && $b <= 122)) {
+            $b -= 13;
+        }
+        __scpp_push($out, (byte)$b);
+    }
+    return move($out);
+}

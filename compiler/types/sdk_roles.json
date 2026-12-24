@@ -40,5 +40,8 @@
     ],
     "php:func:rawurldecode": [
         "decode_raw"
+    ],
+    "php:func:str_rot13": [
+        "rotate_ascii"
     ]
 }
