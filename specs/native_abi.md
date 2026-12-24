@@ -56,6 +56,30 @@ Internal C-linkage calls between compatible compiler-generated units may use the
 
 ## Synchronous byte projections
 
+The trusted runtime may consume an immediate checked byte view through
+`__scpp_append_bytes(destination, source, start, count)` or
+`__scpp_string(source, start, count)`. These operations fuse projection,
+slicing and consumption. No buffer-derived view can escape the expression.
+Use a named dense compact buffer with unsigned byte storage (any supported
+inline capacity and counter width) or a readonly string parameter as source.
+The destination is a named writable dense compact byte buffer. Ordinary
+synchronous helpers can bind private fields to those parameters. Exclude
+closures, suspended bodies and untrusted code.
+
+Select owners and evaluate arguments once in written order. Project current
+storage after evaluating scalar arguments. Require start in [0, initialized
+length] and count in [0, initialized length minus start], using the logical
+length for strings. Preserve checked byte-slice failures even for empty
+ranges. Empty ranges require no data access. Preserve embedded zeros.
+
+Append validates spare capacity before copying, raises `buffer_full` on
+insufficient room and publishes the complete suffix once. It never grows.
+The source lies in initialized bytes and a self-append writes only to fresh
+storage. Construction produces an independent canonical string through its
+ordinary fresh result contract. Keep the source intact on failure. No
+terminator is required on the input. The string owns its terminator rules.
+Existing partial-write semantics for native providers remain independent.
+
 A qualified declaration may request ReadableBytes for a stable initialized
 range or WritableBytes for one exclusive fresh suffix. These are internal
 physical capabilities. Preserve the existing string input projection.
