@@ -24,12 +24,18 @@ public:
     template<class... Args>
     pending_block(size_type bytes, size_type prefix, size_type align, Args&&... args)
         : alignment(align), offset(prefix) {
-        static_assert(__is_nothrow_constructible(Header, Args...));
-        if (prefix < sizeof(Header) || align < alignof(Header)) throw std::bad_alloc();
-        auto* raw = scpp::physical::acquire(scpp::physical::checked_size(bytes, prefix), align);
-        address = ::new (raw) Header(static_cast<Args&&>(args)...);
+        if constexpr (__is_same(Header, void)) {
+            static_assert(sizeof...(Args) == 0);
+            if (prefix) throw std::bad_alloc();
+            address = scpp::physical::acquire(bytes, align);
+        } else {
+            static_assert(__is_nothrow_constructible(Header, Args...));
+            if (prefix < sizeof(Header) || align < alignof(Header)) throw std::bad_alloc();
+            auto* raw = scpp::physical::acquire(scpp::physical::checked_size(bytes, prefix), align);
+            address = ::new (raw) Header(static_cast<Args&&>(args)...);
+        }
     }
-    Header& header() const noexcept { return *address; }
+    auto& header() const noexcept { return *address; }
     void* storage() const noexcept { return reinterpret_cast<unsigned char*>(address) + offset; }
     Header* publish() noexcept {
         auto* result = address;
@@ -37,7 +43,7 @@ public:
         return result;
     }
     static void dispose(Header* block, size_type align = scpp::physical::ordinary) noexcept {
-        block->~Header();
+        if constexpr (!__is_same(Header, void)) block->~Header();
         scpp::physical::release(block, align);
     }
     ~pending_block() { if (address) dispose(address, alignment); }

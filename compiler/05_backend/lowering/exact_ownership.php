@@ -7,7 +7,7 @@ namespace scpp\compiler;
  * the completed payload moves to a slot with an ordinary destruction obligation. */
 final class exact_owner
 {
-	public function __construct(public private(set) lowered_layout $layout, public private(set) ?string $drop)
+	public function __construct(public private(set) lowered_layout $layout, public private(set) ?string $drop, public private(set) bool $direct)
 	{
 	}
 }
@@ -35,7 +35,7 @@ final class Exact_Ownership
 	private function __construct(private scalar_function $function)
 	{
 		foreach ($function->places as $place) {
-			if ($place->type === 'shared' || $place->type === 'weak') $this->slots[$place->name] = $place;
+			if (in_array($place->type, ['shared', 'weak', 'unique'], true)) $this->slots[$place->name] = $place;
 		}
 	}
 
@@ -51,6 +51,14 @@ final class Exact_Ownership
 	{
 		$id = $op->slot->name;
 		if (($this->slots[$id] ?? null) !== $op->slot) {
+			$this->boundary($op->source);
+			$this->boundary($id);
+			return;
+		}
+		// Only moves may connect two direct payload slots. An erased or
+		// converted source disqualifies both ends of a transfer.
+		if ($op->slot->type === 'unique' && !in_array($op->op, [owner_opcode::empty, owner_opcode::allocate, owner_opcode::take], true)
+			|| $op->source && ($op->source->type === 'unique') !== ($op->slot->type === 'unique')) {
 			$this->boundary($op->source);
 			$this->boundary($id);
 			return;
@@ -90,7 +98,7 @@ final class Exact_Ownership
 					return false;
 				$this->factory[$step->owner->name] = true;
 			} elseif ($step instanceof lowered_cleanup_local) {
-				if ($step->destructor !== builtin_drop::shared && $step->destructor !== builtin_drop::weak)
+				if (!$step->destructor instanceof builtin_drop || !$step->destructor->is_owner())
 					$this->boundary($step->receiver);
 			} elseif ($step instanceof scalar_instruction) {
 				if ($step->op === scalar_opcode::owner_present) continue;
@@ -132,8 +140,9 @@ final class Exact_Ownership
 		$layout = $this->function->layouts[$type];
 		$completed = array_intersect_key($closed, $this->factory);
 		$drop = isset($this->function->owned_layouts[$type]) ? 'destroy_' . $type : null;
-		$ordinary = new exact_owner($layout, $completed ? 'destroy_completed_' . $type : $drop);
-		$rollback = $completed ? new exact_owner($layout, 'destroy_fields_' . $type) : null;
+		$direct = $this->slots[$start]->type === 'unique';
+		$ordinary = new exact_owner($layout, $completed ? 'destroy_completed_' . $type : $drop, $direct);
+		$rollback = $completed ? new exact_owner($layout, 'destroy_fields_' . $type, $direct) : null;
 		foreach ($closed as $id => $_) {
 			$this->slots[$id]->bind_exact_owner(isset($completed[$id]) ? $rollback : $ordinary);
 		}

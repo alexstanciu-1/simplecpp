@@ -13,6 +13,10 @@ extern "C" void scpp_owner_exact_drop_shared(header**, size_t, exact::destroy) n
 extern "C" void scpp_owner_exact_drop_weak(header**) noexcept;
 extern "C" control* scpp_owner_construct_record(const void*, size_t, allocation::payload_constructor, allocation::payload_destructor);
 
+extern "C" void* scpp_owner_direct_construct_record(const void*, size_t, size_t, exact::construct);
+extern "C" void scpp_owner_exact_drop_unique(void**, size_t, exact::destroy) noexcept;
+extern "C" void scpp_owner_direct_replace_unique(void**, void*, size_t, exact::destroy) noexcept;
+
 static int drops;
 static void retire(void* p) noexcept {
     assert(*static_cast<uint64_t*>(p) == 42);
@@ -48,4 +52,20 @@ int main() {
     }, retire);
     drop_unique(u);
     assert(drops == 3);
+
+    // Direct storage must keep the original disposal alignment through rollback and replacement.
+    auto* slot = scpp_owner_direct_construct_record(&v, sizeof(v), 64, nullptr);
+    assert(reinterpret_cast<uintptr_t>(slot) % 64 == 0);
+    auto* previous = slot;
+    try {
+        scpp_owner_direct_replace_unique(&slot, scpp_owner_direct_construct_record(&v, sizeof(v), 64, fail), 64, retire);
+        assert(false);
+    } catch (int n) { assert(n == 17 && slot == previous && drops == 3); }
+    auto* next = exact::allocate_storage<void>(&v, sizeof(v), 0, nullptr, 64);
+    scpp_owner_direct_replace_unique(&slot, next, 64, retire);
+    assert(slot == next && drops == 4);
+    scpp_owner_exact_drop_unique(&slot, 64, retire);
+    assert(!slot && drops == 5);
+    scpp_owner_exact_drop_unique(&slot, 64, retire);
+    assert(drops == 5);
 }

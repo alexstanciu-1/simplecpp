@@ -183,7 +183,12 @@ def profiles(work):
         b.options['llvm_imports'] = profile
         try:
             n = b.check(3, 2, True, fresh=True)['native']
-            assert n['imported'] == {'owners':5,'owners3':4,'owners4':5,'owners-native':17}[profile], n
+            # exclusive() uses direct storage while owned() still transports an ABI owner.
+            calls = json.loads((b.out/'llvm-manifest.json').read_text())['helper_calls']
+            used = {name for unit in calls.values() for name in unit}
+            assert {'scpp_owner_direct_require', 'scpp_owner_direct_take', 'scpp_owner_exact_drop_unique',
+                    'scpp_owner_drop_unique'} <= used, used
+            assert n['imported'] == {'owners':5,'owners3':4,'owners4':5,'owners-native':20}[profile], n
             b.check(3, 0, False)
             (b.app/'main.phs').write_text('echo strong(4);return 0;')
             assert not b.check(4, 1, True, fresh=True)['native']['imported']

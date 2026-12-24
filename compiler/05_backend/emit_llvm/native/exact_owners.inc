@@ -22,4 +22,19 @@ extern "C" void scpp_owner_exact_replace_shared(header** slot, header* next, siz
 extern "C" void scpp_owner_exact_replace_weak(header** slot, header* next) noexcept {
     replace(*slot, next, drop_weak);
 }
+
+extern "C" void* scpp_owner_direct_value(const void* value, size_type bytes, size_type align) {
+    return allocate_storage<void>(value, bytes, 0, nullptr, align);
+}
+extern "C" void* scpp_owner_direct_construct_record(const void* value, size_type bytes, size_type align, construct init) {
+    return allocate_storage<void>(value, bytes, 0, init, align);
+}
+extern "C" void* scpp_owner_direct_require(void** slot) { return require(*slot); }
+extern "C" void* scpp_owner_direct_take(void** slot) noexcept { return take(*slot); }
+extern "C" void scpp_owner_exact_drop_unique(void** slot, size_type align, destroy drop) noexcept {
+    drop_unique(take(*slot), align, drop);
+}
+extern "C" void scpp_owner_direct_replace_unique(void** slot, void* next, size_type align, destroy drop) noexcept {
+    replace(*slot, next, [=](void* old) noexcept { drop_unique(old, align, drop); });
+}
 }

@@ -39,6 +39,23 @@ Preserve overflow checks, publication before release, confinement and
 provider-specific synchronization. Physical optimization grants no new
 source permissions.
 
+### Exact unique storage
+
+An exact unique handle may point directly at its aligned payload when the
+compiler proves a single layout and matching disposal for every allocation,
+move, borrow and cleanup in the connected group. Empty is null. A scoped
+payload borrow may cross a call while the owner stays private. Keep ordinary
+transport throughout any group with unproved uses, escaping handles or ABI
+boundaries. Equal pointer widths do not establish interoperability.
+
+Acquire fresh storage before replacing a live value. Failed construction
+releases initialized fields and the allocation without completed destruction.
+Move clears its source, then replacement publishes the incoming address before
+retiring the old payload. Clear a retiring slot before final destruction.
+Preserve checked access before argument effects, stable payload addresses and
+exactly one matching deallocation. These rules leave source permissions,
+shared and weak ownership and published interfaces unchanged.
+
 ## Application struct ownership
 
 The source compiler also supports `unique<T>` for an exact concrete application struct. A typed unique local, value parameter or result selects unique construction for `new T()` in that destination. Inferred construction retains its existing shared semantics. A fresh unique result can initialize another unique destination. Transferring a named owner by value, including returning it, requires `move($owner)`. Moving empties the source slot. Reference parameters borrow the slot; a readonly reference cannot be moved from. Field access on an empty owner raises `ownership_empty_access`.

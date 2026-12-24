@@ -29,10 +29,11 @@ trait Llvm_Owners
 		return "@$name";
 	}
 
-	/** Ask LLVM for the aligned offset after the two counters, using the target layout. */
-	private static function exact_offset(exact_owner $plan): string
+	/** Use target alignment for direct payloads and aligned header extent for counted ones. */
+	private static function exact_storage_argument(exact_owner $plan): string
 	{
-		return "i64 ptrtoint (ptr getelementptr ({ i64, %{$plan->layout->name} }, ptr null, i32 0, i32 1) to i64)";
+		$prefix = $plan->direct ? 'i8' : 'i64';
+		return "i64 ptrtoint (ptr getelementptr ({ $prefix, %{$plan->layout->name} }, ptr null, i32 0, i32 1) to i64)";
 	}
 
 	/** Additional release operands for slots whose header carries no descriptor. */
@@ -40,7 +41,7 @@ trait Llvm_Owners
 	{
 		if (!$slot->exact_owner || $slot->type === 'weak') return '';
 		$drop = $slot->exact_owner->drop;
-		return ', ' . self::exact_offset($slot->exact_owner) . ', ptr ' . ($drop ? "@$drop" : 'null');
+		return ', ' . self::exact_storage_argument($slot->exact_owner) . ', ptr ' . ($drop ? "@$drop" : 'null');
 	}
 
 	/** @param lowered_cleanup_local[] $actions Previously live slots survive failed allocation. */
@@ -49,7 +50,7 @@ trait Llvm_Owners
 		$text = '';
 		$value = 'null';
 		$exact = $op->slot->exact_owner;
-		$prefix = $exact ? 'exact_' : '';
+		$prefix = $exact ? ($exact->direct ? 'direct_' : 'exact_') : '';
 		if ($op->op !== owner_opcode::empty) {
 			$arg = '@drop_' . ($op->drop?->record ?? '');
 			if ($op->op === owner_opcode::take) $arg = self::operand($op->source);
@@ -78,7 +79,7 @@ trait Llvm_Owners
 				}
 			}
 			if ($exact && $op->op === owner_opcode::allocate) {
-				$arg .= ', ' . self::exact_offset($exact);
+				$arg .= ', ' . self::exact_storage_argument($exact);
 				if ($op->default_layout) $arg .= ", ptr $construct";
 				else $fn = 'value';
 			} elseif ($op->dynamic_record()) {
@@ -89,7 +90,7 @@ trait Llvm_Owners
 			$result = $flow->name('acquired');
 			$text .= $flow->call("ptr @{$this->owner($prefix . $fn)}(ptr $arg)", $result, $actions);
 			$value = '%' . $result;
-			if ($op->allocated_type !== null && !$op->dynamic_record()) $text .= "  call void @{$this->owner('identify')}(ptr $value, ptr @members_$op->allocated_type, ptr " . (isset($this->implementations[$op->allocated_type]) ? "@methods_$op->allocated_type" : 'null') . ")\n";
+			if (!$exact && $op->allocated_type !== null && !$op->dynamic_record()) $text .= "  call void @{$this->owner('identify')}(ptr $value, ptr @members_$op->allocated_type, ptr " . (isset($this->implementations[$op->allocated_type]) ? "@methods_$op->allocated_type" : 'null') . ")\n";
 		}
 		$name = self::operand($op->slot);
 		$release = self::exact_release($op->slot);

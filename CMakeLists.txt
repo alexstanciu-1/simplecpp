@@ -1034,6 +1034,9 @@ if(BUILD_TESTING)
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
   add_test(NAME compiler_unique_preparation COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/unique_preparation.php)
+  add_test(NAME compiler_exact_unique COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/rt7a/check.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --build ${CMAKE_BINARY_DIR})
   add_test(NAME compiler_lowered_ir_unique_calls COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_string_calls.py --unique --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)

@@ -841,8 +841,8 @@ $id.managed:\n";
 				$helper = $step->callable ? 'require_callable' : 'require';
 				$owner = self::operand($step->owner);
 				if ($plan = $step->owner->exact_owner) {
-					$helper = 'exact_require';
-					$owner .= ', ' . self::exact_offset($plan);
+					$helper = $plan->direct ? 'direct_require' : 'exact_require';
+					if (!$plan->direct) $owner .= ', ' . self::exact_storage_argument($plan);
 				}
 				$text .= $flow->call("ptr @{$this->owner($helper)}(ptr $owner)", $step->result?->name ?? '', $actions);
 				continue;

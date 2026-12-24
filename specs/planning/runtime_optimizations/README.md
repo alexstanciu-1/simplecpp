@@ -52,3 +52,14 @@ Benchmark independently and review ABI consequences before production use.
 - Post results and commit IDs to the coordinator for review. Keep neutral and
   negative findings. Synchronize only from agreed checkpoints. The coordinator
   reviews the diff and integrates approved commits before release integration.
+
+## Main-track disposition after RT6
+
+- **O4** keeps RT3.7 bulk append and fresh snapshots. Recheck the strstr length hoist first in a future matched run. Track single-byte str_replace, copy/overwrite, ASCII case overwrite, default trim and CSV RHS hoisting independently. Managed result delivery and private checked writer access still need compiler and contract review.
+- **O5** keeps the visibility threshold at four pending application evidence.
+- **O6** is queued for integration review. The phase audit at `1ea8014f8` found that publishing the base and decorated string header separately invalidated scratch objects on unchanged builds. The disposable candidate at `e537731fa` composes the header in memory and writes it once when bytes differ. In two reversed-order pairs per backend on dev002, fresh C++ publication took 15.72 → 15.57 s and LLVM 13.85 → 13.78 s. Repeat publication took 12.72 → 5.37 s and 10.93 → 5.36 s respectively. Scratch object rewrites fell from 46 and 28 to six each. Fresh installed bytes and pins matched (92 and 95 files), as did plain SDKs (24 each). A real definition edit changed the pin and rebuilt the affected objects. Restoration selected the original pin and preserved published archive timestamps. Repeat these checks in production integration.
+- **O8** hands evidence at `9d7a2389b` to [RT7A](../v0.2_release/rt7_audit.md#recommended-sequence). The trivial pointer-only native control measured 11.437 ns against current C++ 21.620 ns and LLVM 28.796 ns. RT7A owns compiler emission and integrated verification. The control does not establish a production speedup.
+
+### O8 follow-up — LLVM allocation visibility
+
+[RT7A measurements](../v0.2_release/rt7a_results.md) show one eight-byte allocation on all three arms. LLVM still takes 16.275 ns versus 11.524 ns for emitted C++ and 11.661 ns for the native control. Its optimized kernel calls `scpp_owner_direct_value` and tests the returned pointer. Investigate these costs separately with the same opaque observer, ordinary Clang and the existing import mechanism. Verify the provider's non-null-on-success guarantee before exploiting it. Preserve allocation failure, moved-from checks, release alignment, ABI fallback and rollback. Compare IR, assembly, code size and compile cost. No forced flags or changes to production defaults. Deferred independently of RT7B.

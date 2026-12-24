@@ -55,13 +55,19 @@ trait Scalar_Cpp_Function
 		$ordered = $plan->layout->ordered_owned_fields() ? 'true' : 'false';
 		if ($drop === "destroy_fields_$type") $drop = "+[](void* p) noexcept { $drop(p, $ordered); }";
 		if ($plan->drop === "destroy_completed_$type") $ordered = 'true';
-		return "scpp_ir::exact::release<$type, $drop, $ordered>";
+		$prefix = $plan->direct ? ', void' : '';
+		return "scpp_ir::exact::release<$type, $drop, $ordered$prefix>";
 	}
 
 	/** Use the closed-slot allocation only with an exact proof from shared lowering. */
 	private function allocate_owner(lowered_owner_write $op): string
 	{
-		if ($op->slot->exact_owner) {
+		if ($plan = $op->slot->exact_owner) {
+			if ($plan->direct) {
+				$type = $plan->layout->name;
+				return $op->default_layout ? "scpp_ir::exact::fresh<$type, void>()"
+					: "scpp_ir::exact::own<$type, void>({$op->initial_value->name})";
+			}
 			return $op->default_layout ? "scpp_ir::exact::fresh<{$op->default_layout->name}>()"
 				: "scpp_ir::exact::own({$op->initial_value->name})";
 		}
@@ -481,7 +487,8 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_owner_require) {
 				if ($plan = $step->owner->exact_owner) {
-					$read = "scpp_ir::exact::require({$step->owner->name}, scpp_ir::exact::offset<{$plan->layout->name}>)";
+					$read = $plan->direct ? "scpp_ir::exact::require({$step->owner->name})"
+						: "scpp_ir::exact::require({$step->owner->name}, scpp_ir::exact::offset<{$plan->layout->name}>)";
 					$text .= $step->result === null ? "    (void)$read;\n"
 						: "    [[maybe_unused]] auto& {$step->result->name} = *static_cast<{$step->result->type}*>($read);\n";
 					continue;
@@ -504,9 +511,9 @@ trait Scalar_Cpp_Function
 					owner_opcode::observe => "{$ns}::retain_weak({$step->source->name})",
 					owner_opcode::lock => "{$ns}::lock({$step->source->name})",
 				};
-				if ($step->allocated_type !== null && !$step->dynamic_record())
+				if (!$exact && $step->allocated_type !== null && !$step->dynamic_record())
 					$rhs = "scpp_ir::identify($rhs, " . $this->owner_tables($step->allocated_type) . ')';
-				$header = $exact ? 'scpp_ir::exact::header' : 'scpp_ir::control';
+				$header = $exact ? ($step->slot->exact_owner->direct ? 'void' : 'scpp_ir::exact::header') : 'scpp_ir::control';
 				$release = $exact ? self::exact_release($step->slot) : "scpp_ir::drop_{$step->slot->type}";
 				$text .= $step->initialize ? "    $header* {$step->slot->name} = $rhs;\n"
 					: "    {$ns}::replace({$step->slot->name}, $rhs, $release);\n";

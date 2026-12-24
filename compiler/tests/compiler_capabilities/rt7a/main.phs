@@ -1,0 +1,23 @@
+function unique_case(int $input):int {
+    $owner unique<Cell> = new Cell();
+    $owner->value = $input;
+    $moved unique<Cell> = move($owner);
+    return $moved->observe();
+}
+function replace_case(int $id):int {
+    $a unique<Ticket> = new Ticket(1);
+    $b unique<Ticket> = new Ticket(2);
+    $a = move($b);
+    $a = new Ticket($id);
+    return $a->id;
+}
+function escape():unique<Cell> { return new Cell(); }
+function empty_case():int {
+    $a unique<Cell> = new Cell();
+    $b unique<Cell> = move($a);
+    return $a->observe();
+}
+if (cli_argc() === 2) { return empty_case(); }
+if (cli_argc() === 3) { return replace_case(3); }
+if (unique_case(19) !== 19 || replace_case(4) !== 4) {return 1;}
+return 0;
