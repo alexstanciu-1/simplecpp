@@ -1,0 +1,22 @@
+export data struct SparseObserve<K> where K:HashKey {
+    private sparse_buffer<K> $items;
+    public function clear():int { return __runtime_sparse_clear($this->items); }
+    public function read():K { return __runtime_sparse_read($this->items, 0); }
+    public function hash():int { return __scpp_key_hash(__runtime_sparse_read($this->items, 0)); }
+    public function direct(K $x):bool { return __scpp_key_equal(__runtime_sparse_read($this->items, 0), $x); }
+    public function sibling():bool { return __scpp_key_equal(__runtime_sparse_read($this->items, 0), $this->read()); }
+    public function observe(K $x, int $start):int {
+        $count = 0; $i = $start;
+        while ($i > 0) {
+            $item = __runtime_sparse_read($this->items, $i - 1);
+            if (__scpp_key_equal($item, $x)) { $count = $count + 1; }
+            $i = $i - 1;
+        }
+        return $count;
+    }
+}
+
+export data struct DenseOnly<T> {
+    private buffer<T> $items;
+    public function count(): int { return $this->items->initialized_count(); }
+}

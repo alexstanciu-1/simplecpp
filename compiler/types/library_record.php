@@ -183,7 +183,7 @@ final class Library_Record
 		$text .= "data struct $short<" . implode(',', array_keys($row['binders'])) . '> where ' . implode(',', $where);
 		$roles = [];
 		foreach ($row['roles'] as $role => $args) {
-			if (!is_string($role) || !is_array($args) || !array_is_list($args) || !array_all($args, is_string(...))) throw $invalid;
+			if (!is_string($role) || !is_array($args) || !array_is_list($args) || !array_all($args, static fn($arg): bool => is_string($arg))) throw $invalid;
 			$roles[] = self::identifier($role) . '<' . implode(',', array_map(self::identifier(...), $args)) . '>';
 		}
 		if ($roles) $text .= ' implements ' . implode(',', $roles);
