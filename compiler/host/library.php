@@ -238,12 +238,7 @@ final class Library_Build
 				$exports[$name] = library_generic::header($fn);
 				continue;
 			}
-			$parameters = [];
-			foreach ($fn->parameters as $p) {
-				$parameters[] = ['name'=>$p->name(), 'mode'=>'value', 'type'=>'int64'];
-			}
-			$exports[$name] = ['parameters'=>$parameters, 'result'=>'int64',
-				'symbol'=>'fn_' . library_function::identity($file->type_availability->library, $name)];
+			$exports[$name] = library_function::header($file->type_availability->library, $fn);
 		}
 		if (!$private && !$exports) throw new \RuntimeException('Library requires at least one export');
 		ksort($exports);

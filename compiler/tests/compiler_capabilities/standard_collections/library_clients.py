@@ -11,6 +11,9 @@ from fields import clients
 from run import run, execute
 
 LIBRARY = """
+export function repeat_text(const string &$text):vector<string> {return [$text,$text];}
+export function pick_text(const vector<string> &$values, int $index):string {return $values[$index];}
+export function text_count(const vector<string> &$values):int {return count($values);}
 export function copy_one<T>(T $x):T {return $x;}
 export data struct Values<T> implements List<T>,Appendable<T> {
     private buffer<T> $items;
@@ -23,6 +26,18 @@ export data struct Values<T> implements List<T>,Appendable<T> {
 }
 """
 APPLICATION = """
+$text="an exported string longer than inline storage";
+$pair=repeat_text($text);
+$selected=pick_text(index:1,values:$pair);
+$pair[1]="changed";
+$text="overwritten";
+if ($selected!==$pair[0] || $selected!=="an exported string longer than inline storage" || text_count($pair)!==2) {return 11;}
+try {
+    $selected=pick_text($pair,2);
+    return 12;
+} catch (Exception $error) {
+    if ($selected!==$pair[0]) {return 13;}
+}
 $names vector<string>=["a name longer than the inline limit"];
 $index hash<vector<string>,string>=["first"=>$names];
 $copy=copy_one<hash<vector<string>,string>>($index);
@@ -75,10 +90,20 @@ def check(client, producers=("cpp", "llvm"), *, default=False):
             assert any(p.is_relative_to(package) for p in links), links
             assert all(p.is_relative_to(package) or p.is_relative_to(client.pkg) for p in links), links
             interface = json.loads(next(package.glob("*/interface.json")).read_text())
-            symbols = [interface["functions"]["copy_one"]["abi"]["symbol"]]
+            functions = interface["functions"]
+            assert functions["pick_text"]["parameters"] == [
+                dict(name="values", mode="readonly_reference", type="vector<string>"),
+                dict(name="index", mode="value", type="int64"),
+            ]
+            assert functions["pick_text"]["result"] == "string"
+            assert functions["repeat_text"]["result"] == "vector<string>"
+            assert functions["text_count"]["result"] == "int64"
+            assert "collections" in interface["requires"]
+            symbols = [functions["copy_one"]["abi"]["symbol"]]
+            symbols.extend(functions[name]["symbol"] for name in ("repeat_text", "pick_text", "text_count"))
             symbols.extend(m["symbol"] for m in interface["records"]["Values"]["methods"].values())
             definitions = [line.split()[-1] for line in run("nm", "--defined-only", program).stdout.splitlines() if line.strip()]
-            assert len(symbols) == 4 and all(definitions.count(s) == 1 for s in symbols), symbols
+            assert len(symbols) == 7 and all(definitions.count(s) == 1 for s in symbols), symbols
         cached = build(client, app, out, None if default else client.target)
         assert not cached["rebuilt"] and not cached["native"].get("linked"), cached
         print(client.name, name, dep, "passed", flush=True)

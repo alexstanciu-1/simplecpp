@@ -3480,6 +3480,9 @@ final class Preparation
 			$name = $site instanceof ast_call_expression ? $site->name : $runtime->name();
 			throw new diagnostic($site->source(), $site->byte_start(), $availability->unavailable_call($name, $runtime));
 		}
+		if ($runtime instanceof library_function) {
+			return $runtime->needs_vector() ? $runtime->with_vector($this->runtime_collection(type_vector_string::instance(), $site)) : $runtime;
+		}
 		if ($runtime instanceof regex_callback_function && isset($availability->callback_groups[$runtime->name()])) {
 			return $this->installed_renderer($runtime, $site);
 		}
@@ -3659,6 +3662,10 @@ final class Preparation
 				$this->bind_reference($argument, $type, $writes, label: $label,
 					scoped: $slot === 0 && $runtime->receiver_method && !$runtime->retains_receiver && $type instanceof text_builder_type);
 			}
+			elseif ($runtime instanceof library_function && $runtime->is_const_reference($slot)) {
+				$this->bind_reference($argument, $type, $writes, readonly: true, scoped: true);
+				if ($argument instanceof ast_name_expression) $borrows[] = $argument;
+			}
 			elseif ($runtime->is_const_reference($slot) && $type instanceof buffer_type_definition) {
 				// A range borrows the owner, never an address into its possibly changing allocation.
 				$this->bind_reference($argument, $type, $writes, readonly: true, scoped: true);
@@ -3683,6 +3690,7 @@ final class Preparation
 			}
 		}
 		if ($writes !== []) $this->invalidate_references($call, $writes);
+		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->local_binding());
 		if ($tail_types !== []) $runtime = $runtime->with_inputs([...$runtime->parameters, ...$tail_types], $runtime->header);
 		if ($overloaded && !$availability->allows_overload($runtime instanceof Collection_IO ? $runtime->binding : $runtime, count($operands))) {
 			throw new diagnostic($call->source(), $call->byte_start(), $availability->unavailable_call($call->name, $runtime));

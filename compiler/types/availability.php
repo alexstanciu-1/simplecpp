@@ -73,7 +73,7 @@ final class type_availability
 		$copy->imports = $imports;
 		$copy->records = $records;
 		$copy->interface_digest = hash('sha256', json_encode([$library, $records, array_map(static fn($fn) => $fn instanceof library_generic
-			? [$fn->semantic_digest, $fn->physical_digest] : [$fn->symbol, $fn->labels], $imports)], JSON_THROW_ON_ERROR));
+			? [$fn->semantic_digest, $fn->physical_digest] : [$fn->physical_signature(), $fn->parameter_names], $imports)], JSON_THROW_ON_ERROR));
 		return $copy;
 	}
 
@@ -167,6 +167,7 @@ final class type_availability
 	/** A projected call uses its provider symbol instead of its original native header. */
 	private function supplies_builtin(runtime_function $binding): bool
 	{
+		if ($binding instanceof library_function) return !$binding->needs_vector() || isset($this->standard_collections['vector']);
 		if (!$this->collection_io || isset($this->collection_io[$binding->symbol])) return true;
 		return !isset($this->missing_headers[$binding->header]) && !$binding->requires_collection_bridge();
 	}
