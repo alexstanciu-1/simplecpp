@@ -23,47 +23,20 @@ extern "C" void scpp_cli_arguments(void* destination) {
     buffer_replace(staged.layout, *static_cast<buffer_header*>(destination), staged);
 }
 
-// A hash projects its insertion-ordered values buffer. It has no vector record to lend.
-extern "C" void scpp_join_hash(void* destination, const void* input, const void* delimiter) {
-    const auto& items = *static_cast<const scpp_ir::buffer_header*>(input);
-    const auto& separator = *static_cast<const scpp::string*>(delimiter);
-    scpp::string result;
-    for (uint32_t i = 0; i < items.live; ++i) {
-        if (i) result.append(separator);
-        result.append(*reinterpret_cast<const scpp::string*>(items.data + i * sizeof(scpp::string)));
-    }
-    ::new (destination) scpp::string(static_cast<scpp::string&&>(result));
-}
-
 #include "boxed/query_fields.hpp"
 
 namespace scpp::php {
 namespace {
-// A list supplies implicit positions. A map supplies its dense insertion-order keys.
-// Only the generated query overloads can supply these physical projections.
+// Only the approved floating list retains PHP precision and warning handling here.
 class compact_query : public query_fields {
-    template<class T>
-    static const T& read(const scpp_ir::buffer_header& storage, uint32_t i) {
-        return *reinterpret_cast<const T*>(storage.data + i * sizeof(T));
-    }
-
 public:
     using query_fields::query_fields;
 
-    void write(const scpp_ir::buffer_header* keys, int64 key_kind,
-               const scpp_ir::buffer_header& values, int64 value_kind) {
+    void write(const scpp_ir::buffer_header& values) {
         for (uint32_t i = 0; i < values.live; ++i) {
             path_.clear();
-            if (!keys) key(static_cast<int64>(i), true);
-            else if (key_kind == 1) key(read<string>(*keys, i), true);
-            else key(read<int64>(*keys, i), true);
-            switch (value_kind) {
-            case 1: leaf(read<string>(values, i)); break;
-            case 2: leaf(read<int64>(values, i)); break;
-            case 3: leaf(read<uint8>(values, i)); break;
-            case 4: leaf(read<double>(values, i)); break;
-            default: std::terminate();
-            }
+            key(static_cast<int64>(i), true);
+            leaf(*reinterpret_cast<const double*>(values.data + i * sizeof(double)));
         }
     }
 };
@@ -75,8 +48,8 @@ extern "C" void scpp_query(void* destination, const void* keys, int64 key_kind, 
     const nullable_string absent;
     compact_query query(prefix ? *static_cast<const string*>(prefix) : empty,
                         separator ? *static_cast<const nullable_string*>(separator) : absent, mode);
-    query.write(static_cast<const scpp_ir::buffer_header*>(keys), key_kind,
-                *static_cast<const scpp_ir::buffer_header*>(values), value_kind);
+    if (keys || key_kind != 0 || value_kind != 4) std::terminate();
+    query.write(*static_cast<const scpp_ir::buffer_header*>(values));
     ::new (destination) string(query.finish());
 }
 }

@@ -27,6 +27,8 @@ CASES = {
     'carrier_text': '$n=0; $s=str_ireplace("A","b","aA",$n); echo $n,str_contains($s,"b");'
                     'if (take($i)=strpos($s,"b")) {echo $i;} if (take($t)=strstr($s,"b")) {echo $t;}'
                     'echo strspn($s,"b",0,null), htmlspecialchars("&",3,null),str_decrement("aa");',
+    'collection_roles': '$m hash<string,int>=[7=>"a b",2=>"c"]; $f vector<float>=[1.25];'
+                        'echo implode("|",$m),http_build_query($m,"n",null,2),http_build_query($f);',
     'byte_roles': 'echo strrev("abc"),str_rot13("a"),urldecode(urlencode("a b")),rawurldecode(rawurlencode("+"));',
     'split': '$v=explode(",","a,b"); echo trim($v[0]);',
     'encode': HOTEL + '$s string=json_encode($h);echo $s;',
@@ -103,6 +105,8 @@ def verify(work, sdk, name, source, reference, executor=None):
             assert p.returncode == 0 and not p.stderr, (name, observation)
             if previous is not None:
                 assert observation == previous, (name, previous, observation)
+            if name == 'collection_roles':
+                assert p.stdout == b'a b|cn7=a%20b&n2=c0=1.25', observation
             if name == 'queue':
                 assert observation == (0, (QUEUE / 'expected.txt').read_bytes(), b'')
             if name == 'roundtrip':

@@ -363,6 +363,102 @@
         ],
         "overload:2:hash<string,string>:php:func:implode": [
             "implode_string_keys"
+        ],
+        "overload:1:vector<bool_t>:php:func:http_build_query": [
+            "query_bools"
+        ],
+        "overload:2:vector<bool_t>:php:func:http_build_query": [
+            "query_bools_prefix"
+        ],
+        "overload:3:vector<bool_t>:php:func:http_build_query": [
+            "query_bools_separator"
+        ],
+        "overload:4:vector<bool_t>:php:func:http_build_query": [
+            "query_bools_mode"
+        ],
+        "overload:1:vector<int64>:php:func:http_build_query": [
+            "query_ints"
+        ],
+        "overload:2:vector<int64>:php:func:http_build_query": [
+            "query_ints_prefix"
+        ],
+        "overload:3:vector<int64>:php:func:http_build_query": [
+            "query_ints_separator"
+        ],
+        "overload:4:vector<int64>:php:func:http_build_query": [
+            "query_ints_mode"
+        ],
+        "overload:1:vector<string>:php:func:http_build_query": [
+            "query_strings"
+        ],
+        "overload:2:vector<string>:php:func:http_build_query": [
+            "query_strings_prefix"
+        ],
+        "overload:3:vector<string>:php:func:http_build_query": [
+            "query_strings_separator"
+        ],
+        "overload:4:vector<string>:php:func:http_build_query": [
+            "query_strings_mode"
+        ],
+        "overload:1:hash<string,int64>:php:func:http_build_query": [
+            "query_text_by_int"
+        ],
+        "overload:2:hash<string,int64>:php:func:http_build_query": [
+            "query_text_by_int_prefix"
+        ],
+        "overload:3:hash<string,int64>:php:func:http_build_query": [
+            "query_text_by_int_separator"
+        ],
+        "overload:4:hash<string,int64>:php:func:http_build_query": [
+            "query_text_by_int_mode"
+        ],
+        "overload:1:hash<string,string>:php:func:http_build_query": [
+            "query_text_by_text"
+        ],
+        "overload:2:hash<string,string>:php:func:http_build_query": [
+            "query_text_by_text_prefix"
+        ],
+        "overload:3:hash<string,string>:php:func:http_build_query": [
+            "query_text_by_text_separator"
+        ],
+        "overload:4:hash<string,string>:php:func:http_build_query": [
+            "query_text_by_text_mode"
+        ],
+        "overload:1:hash<int64,int64>:php:func:http_build_query": [
+            "query_int_by_int"
+        ],
+        "overload:2:hash<int64,int64>:php:func:http_build_query": [
+            "query_int_by_int_prefix"
+        ],
+        "overload:3:hash<int64,int64>:php:func:http_build_query": [
+            "query_int_by_int_separator"
+        ],
+        "overload:4:hash<int64,int64>:php:func:http_build_query": [
+            "query_int_by_int_mode"
+        ],
+        "overload:1:hash<int64,string>:php:func:http_build_query": [
+            "query_int_by_text"
+        ],
+        "overload:2:hash<int64,string>:php:func:http_build_query": [
+            "query_int_by_text_prefix"
+        ],
+        "overload:3:hash<int64,string>:php:func:http_build_query": [
+            "query_int_by_text_separator"
+        ],
+        "overload:4:hash<int64,string>:php:func:http_build_query": [
+            "query_int_by_text_mode"
+        ],
+        "overload:1:hash<uint8,int64>:php:func:http_build_query": [
+            "query_byte_by_int"
+        ],
+        "overload:2:hash<uint8,int64>:php:func:http_build_query": [
+            "query_byte_by_int_prefix"
+        ],
+        "overload:3:hash<uint8,int64>:php:func:http_build_query": [
+            "query_byte_by_int_separator"
+        ],
+        "overload:4:hash<uint8,int64>:php:func:http_build_query": [
+            "query_byte_by_int_mode"
         ]
     }
 }

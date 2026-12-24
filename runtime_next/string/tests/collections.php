@@ -175,12 +175,29 @@ if (isset($providers['runtime-fields'])) {
     }
     $field_checks = ['stale','wrong-provider','missing-export','wrong-result','wrong-mode','bad-arity','missing-archive','native-fallback','unknown-alias','same-signature','untrusted','effect','scalar-mode','scalar-result'];
     if ($collections) array_push($field_checks, 'hash-provider','hash-selector','hash-write');
+    if (isset($bootstrap['native']['overload:1:vector<float64>:php:func:http_build_query'])) {
+        array_push($field_checks, 'query-withdrawn', 'query-arity', 'query-group');
+    }
     if ($ordinary) array_push($field_checks, 'role-profile', 'downgrade', 'bool-marker', 'sentinel-input',
         'nullable-output', 'writable-count', 'false-payload', 'bool-mode', 'alias-policy');
     foreach ($field_checks as $case) {
         $profile = $api['collections'];
         $changed = $original;
         switch ($case) {
+            case 'query-withdrawn':
+                $role = 'overload:2:vector<int64>:php:func:http_build_query';
+                unset($profile['aliases'][$role]);
+                $profile['native'][$role] = 'scpp_query';
+                $error = 'Conflicting SDK field provider';
+                break;
+            case 'query-group':
+                $profile['native']['php:func:http_build_query'] = 'scpp_query';
+                $error = 'Conflicting SDK field provider';
+                break;
+            case 'query-arity':
+                $profile['aliases']['overload:2:vector<int64>:php:func:http_build_query'] = ['query_ints_mode'];
+                $error = 'field alias';
+                break;
             case 'hash-provider':
                 $profile['native']['overload:2:hash<string,int64>:php:func:implode'] = 'scpp_join_hash';
                 $error = 'Conflicting SDK field provider';

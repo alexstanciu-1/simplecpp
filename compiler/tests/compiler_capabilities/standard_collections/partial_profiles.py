@@ -64,6 +64,20 @@ def check(client, folder):
         assert generated(restored.check('reverse', original, 'cba')[0]) == initial
         restored.check('direct-export', r'$value = "a b"; echo fields\encode_form(input: $value);', 'a+b')
     aliases = json.loads((client.pkg / 'interface.json').read_text())['collections'].get('aliases', {})
+    selector = 'overload:2:vector<int64>:php:func:http_build_query'
+    sibling = 'overload:2:hash<string,int64>:php:func:implode'
+    if selector in aliases:
+        subset = reduced(client, folder, operations=(selector, sibling))
+        prefix = '$v vector<int>=[3]; $s vector<string>=["a"]; $f vector<float>=[1.25]; '
+        maps = '$a hash<string,int>=[1=>"A"]; $b hash<string,string>=["b"=>"B"]; '
+        subset.check('typed', prefix + maps + 'echo http_build_query($v),http_build_query($s,"x"),'
+                     'http_build_query($f,"p"),implode(",",$b);', '0=3x0=ap0=1.25B')
+        for src in (prefix + 'echo http_build_query($v,"x");', maps + 'echo implode(",",$a);'):
+            subset.build('typed', src, error='Unsupported')
+        restored = Client(client.base, client.consumer, client.pkg, client.target)
+        code = prefix + maps + 'echo http_build_query($v,"x"),implode(",",$a);'
+        warm = generated(restored.check('typed', code, 'x0=3A')[0])
+        assert warm == generated(restored.check('typed-clean', code, 'x0=3A')[0])
     if 'cpp:string:find' in aliases and 'js:string:indexOf' in aliases:
         # The same native symbol has two different full-arity offset policies.
         only_js = reduced(client, folder, operations=('cpp:string:find',))
