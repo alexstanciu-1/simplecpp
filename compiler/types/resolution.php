@@ -531,7 +531,7 @@ final class Type_Resolution
 		}
 		if ($sparse || $family === 'buffer') {
 			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
-				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true));
+				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true, $sparse));
 			} elseif (!$sparse || !Element_Provider::open_product($element)) {
 				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
 				Element_Provider::require_range($element, $child);

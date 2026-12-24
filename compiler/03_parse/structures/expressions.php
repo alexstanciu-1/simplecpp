@@ -472,6 +472,8 @@ final class ast_unary_expression extends ast_expression
 /** Runtime word operations consume checked integer inputs. Group offsets count elements. */
 final class ast_probe_word extends ast_expression
 {
+	/** CONSTANTS */
+	/** @var array<string,int> */
 	public const array ARITY = [
 		'__runtime_bits'=>3, '__runtime_set_byte'=>3, '__runtime_group_masks'=>3,
 		'__runtime_first64'=>1, '__runtime_rest64'=>1, '__runtime_first32'=>1, '__runtime_rest32'=>1,
@@ -486,22 +488,32 @@ final class ast_probe_word extends ast_expression
 		'__runtime_sparse_clear'=>'s', '__runtime_sparse_reset'=>'s',
 	];
 
+	/** PROPERTIES */
+	public private(set) string $op;
+	/** @var ast_expression[] */
+	public private(set) array $args /** list<ast_expression> */;
+
+	/** PREP FACTS */
+	/** Prepared fact: byte stride for dense group reads, zero for other operations. */
 	public private(set) int $stride /** uint32 */ = 0;
-	/** Prepared field ordinal. Absent for whole values and header operations. */
+	/** Prepared fact: selected field ordinal. Absent for whole values and header operations. */
 	public private(set) ?int $member /** uint32 */ = null;
+	/** Prepared fact: true for a complete element operation. */
 	public private(set) bool $whole = false;
-	/** Only prepared synchronous observations can omit the owned snapshot. */
+	/** Prepared fact: only synchronous observations can omit the owned snapshot. */
 	public private(set) bool $borrowed = false;
 
-	public static function accepts(string $op, int $arity /** uint32 */): bool
+	/** CONSTRUCTOR */
+	/** @param list<ast_expression> $args */
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $op, array $args)
 	{
-		return match ($op) {
-			'__runtime_sparse_insert' => $arity >= 4,
-			'__runtime_sparse_read', '__runtime_sparse_replace' => in_array($arity, [strlen(self::SPARSE[$op]), strlen(self::SPARSE[$op]) - 1], true),
-			default => $arity === (isset(self::SPARSE[$op]) ? strlen(self::SPARSE[$op]) : (self::ARITY[$op] ?? -1)),
-		};
+		parent::__construct($start, $end);
+		$this->op = $op;
+		$this->args = $args;
+		foreach ($args as $child) $child->attach($this, observe: true);
 	}
 
+	/** METHODS */
 	public function role(int $i /** uint32 */): string
 	{
 		if ($this->whole && $i >= 2 && $this->op === '__runtime_sparse_replace') return 'v';
@@ -536,18 +548,21 @@ final class ast_probe_word extends ast_expression
 		$this->settle_value($type, null);
 	}
 
-	/** @param list<ast_expression> $args */
-	public function __construct(int $start, int $end, public private(set) string $op, public private(set) array $args)
-	{
-		parent::__construct($start, $end);
-		foreach ($args as $child) $child->attach($this, observe: true);
-	}
-
-	public function settle_word(int $stride): void
+	public function settle_word(int $stride /** uint32 */): void
 	{
 		$this->stride = $stride;
 		// Packed masks and bit scans have the same canonical result as a key hash.
 		$this->settle_value(type_registry::integer(), null);
+	}
+
+	/** STATIC METHODS */
+	public static function accepts(string $op, int $arity /** uint32 */): bool
+	{
+		return match ($op) {
+			'__runtime_sparse_insert' => $arity >= 4,
+			'__runtime_sparse_read', '__runtime_sparse_replace' => in_array($arity, [strlen(self::SPARSE[$op]), strlen(self::SPARSE[$op]) - 1], true),
+			default => $arity === (isset(self::SPARSE[$op]) ? strlen(self::SPARSE[$op]) : (self::ARITY[$op] ?? -1)),
+		};
 	}
 }
 

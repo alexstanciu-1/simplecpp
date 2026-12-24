@@ -275,6 +275,7 @@ final class type_availability
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	public function same_as(self $other): bool
 	{
-		return $this->buffer_operations === $other->buffer_operations && $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
+		return $this->layout_products === $other->layout_products && $this->buffer_operations === $other->buffer_operations
+			&& $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}
 }

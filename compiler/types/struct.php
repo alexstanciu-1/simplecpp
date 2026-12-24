@@ -561,7 +561,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		// Reuse this traversal's cycle checks even for unused binders with no physical field.
 		foreach ($this->pending_arguments as $pending) {
 			$pending->layout->prepare_layout($symbols, $active, $work, $failed, generic_argument: true);
-			if ($pending->buffer && $pending->site->parent->name === 'sparse_buffer' && Element_Provider::open_product($pending->argument)) continue;
+			if ($pending->sparse && Element_Provider::open_product($pending->argument)) continue;
 			Generic_Capabilities::require_argument($pending->argument, $pending->site, $pending->flags, 'Generic record argument', $pending->flavor);
 			if ($pending->buffer) Element_Provider::require_range($pending->argument, $pending->site);
 		}

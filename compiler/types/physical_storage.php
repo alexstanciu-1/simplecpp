@@ -122,6 +122,15 @@ final class Physical_Storage
 		return (new self())->owner_bytes($type);
 	}
 
+	/** A projected element address is passed directly to the value operations of its binder. */
+	public static function exact_member(type_definition $type): bool
+	{
+		if (record_type_definition::struct_field_type($type) !== $type) return false;
+		$layout = new self();
+		$value = $layout->element($type);
+		return $value !== null && $value === $layout->element($type, true);
+	}
+
 	/** Charge each independently aligned temporary against the shared activation budget. */
 	public static function fits_record(record_type_definition $type, int $count /** uint32 */): bool
 	{

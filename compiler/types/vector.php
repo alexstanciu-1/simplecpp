@@ -6,14 +6,17 @@ namespace scpp\compiler;
 /** A private owner with independently live elements and no dense-prefix operations. */
 final class sparse_buffer_type_definition extends type_definition
 {
+	/** PROPERTIES */
 	public private(set) type_definition $element_type;
 
+	/** CONSTRUCTOR */
 	public function __construct(type_definition $element)
 	{
 		parent::__construct('sparse_buffer<' . $element->name . '>');
 		$this->element_type = $element;
 	}
 
+	/** METHODS */
 	public function cpp_type(): string
 	{
 		return 'sparse::Header';

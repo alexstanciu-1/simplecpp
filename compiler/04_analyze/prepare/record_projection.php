@@ -19,9 +19,13 @@ final class record_projection
 	public private(set) array $tables = [];
 	/** @var array<int|string,int|string> Map declared vector parameters and receiver fields to their element binders. */
 	private array $vectors = [];
-	/** @var array<string,true> Physical receiver positions that require independent slot liveness. */
+	/** @var array<string,array<int|string,array{?string,int|string}>> Receiver layout to demanded field ordinal, name and type position. */
 	private array $sparse = [];
+	/** @var array<int|string,true> Physical element positions reachable through a private owner. */
+	private array $owned_slots = [];
+	public private(set) bool $mutates_receiver = false;
 
+	/** METHODS */
 	public function storage_slot(string $field): int|string
 	{
 		return $this->vectors[$field];
@@ -36,11 +40,30 @@ final class record_projection
 	{
 		return isset($this->sparse[$slot]);
 	}
-	/** @var array<int|string,true> Physical element positions reachable through a private owner. */
-	private array $owned_slots = [];
-	public private(set) bool $mutates_receiver = false;
 
-	/** METHODS */
+	/** Record only the selected entry operands. The importer checks them against the ordered product.
+	 * @param array<int|string,type_definition> $binders */
+	public function sparse_access(ast_probe_word $operation, array $binders): bool
+	{
+		$base = $operation->args[0];
+		$slot = $this->storage_slot($base->field);
+		$type = $base->type_def();
+		if ($operation->whole) {
+			$position = self::position($type->element_type, $binders);
+			if (!is_int($position) && $position !== 'word') return false;
+			$this->sparse[$slot]['whole'] = [null, $position];
+		} elseif ($operation->member !== null || $operation->op === '__runtime_sparse_insert') {
+			$names = array_keys($type->element_type->declaration->fields);
+			foreach ($type->components() as $i => $child) {
+				if ($operation->member !== null && $operation->member !== $i) continue;
+				$position = self::position($child, $binders);
+				if (!is_int($position) && $position !== 'word') return false;
+				$this->sparse[$slot][$i] = [$names[$i], $position];
+			}
+		}
+		return true;
+	}
+
 	public function write_receiver(): void
 	{
 		$this->mutates_receiver = true;
@@ -74,7 +97,9 @@ final class record_projection
 
 	public function demand_count(): int
 	{
-		return count($this->providers) + count($this->exact) + (int)$this->mutates_receiver;
+		$count = count($this->providers) + count($this->exact) + (int)$this->mutates_receiver;
+		foreach ($this->sparse as $demands) $count += count($demands);
+		return $count;
 	}
 
 	/** Loop bodies may be prepared before their enclosing traversal is observed. */
@@ -95,7 +120,7 @@ final class record_projection
 			$slot = self::position($type, $binders);
 			if (!is_string($slot)) return false;
 			$this->vectors[$source] = $slot;
-			$this->sparse[$slot] = true;
+			$this->sparse[$slot] ??= [];
 			$this->providers["layout$slot"] = [$slot, generic_projection::buffer];
 			return true;
 		}
@@ -280,7 +305,10 @@ final class record_projection
 				continue;
 			}
 			if ($kind === generic_projection::buffer) {
-				if ($child->record?->is_sparse($slot) && (!$edge->same_receiver || !$this->is_sparse($slot))) return false;
+				if ($child->record?->is_sparse($slot)) {
+					if (!$edge->same_receiver || !$this->is_sparse($slot)) return false;
+					$this->sparse[$slot] += $child->record->sparse[$slot];
+				}
 				$this->providers["layout$slot"] = [$slot, $kind];
 				continue;
 			}
@@ -325,6 +353,11 @@ final class record_projection
 			} else $type = self::input($header, $i);
 			if ($this->is_sparse($slot)) {
 				if (!$type instanceof sparse_buffer_type_definition || !Element_Provider::range($type->element_type)) return false;
+				foreach ($this->sparse[$slot] as $index => [, $position]) {
+					if ($index === 'whole') continue;
+					$part = self::provider_type($header, $position, generic_projection::element);
+					if (!Physical_Storage::exact_member($part) || ($type->components()[$index] ?? null) !== $part) return false;
+				}
 				continue;
 			}
 			if (!generic_call_binding::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;

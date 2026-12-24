@@ -447,6 +447,7 @@ final class Element_Contract
 						if (!$this->projected_collection($arg)) return false;
 					} elseif (!$this->expression($arg)) return false;
 				}
+				if (!$this->record->sparse_access($value, $this->binders)) return false;
 				if (in_array($value->op, ['__runtime_sparse_insert', '__runtime_sparse_replace', '__runtime_sparse_erase',
 					'__runtime_sparse_clear', '__runtime_sparse_reset', '__runtime_sparse_relocate'], true)) $this->record->write_receiver();
 				return $value->op !== '__runtime_sparse_read' || $this->record->require_type($value->type_def(), $this->binders);

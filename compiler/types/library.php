@@ -234,6 +234,10 @@ final class library_package
 			$providers[$owner] = $generation;
 		}
 		$records = $meta['records'] ?? [];
+		if (!is_array($records)) throw new \RuntimeException("Invalid record inventory in $name");
+		foreach ($records as $key => $record) {
+			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
+		}
 		if ($records) require_once __DIR__ . '/library_record.php';
 		return new self($exports, $artifacts, $providers, $records);
 	}

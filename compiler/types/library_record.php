@@ -25,14 +25,13 @@ final class Library_Record
 					default => throw new \RuntimeException("Unsupported record constraint: $name"),
 				};
 			}
-			$physical = array_any($family->fields, static fn(ast_instance_field $field): bool => $field->type_reference->name === 'sparse_buffer');
-			if ($physical) $fields = Record_Storage::fields($family);
-			else foreach ($family->fields as $name => $field) {
-				$type = $field->type_reference;
-				$child = $type->first_child;
-				if (!$field->is_private || $field->initializer || $field->is_readonly || $type->name !== 'buffer'
-					|| !$child || $child->next_sibling || (!isset($binders[$child->name]) && $child->name !== 'int')) throw new \RuntimeException("Expected private buffer field: $name");
-				$fields[$name] = $child->name;
+			$storage = Record_Storage::fields($family);
+			$physical = array_any($storage, static fn(array $field): bool => $field['owner'] === 'sparse');
+			if ($physical) $fields = $storage;
+			else foreach ($storage as $name => $field) {
+				$element = $field['element'];
+				if (!isset($element['binder']) && $element !== ['fixed'=>'int']) throw new \RuntimeException("Expected private buffer field: $name");
+				$fields[$name] = $element['binder'] ?? 'int';
 			}
 			foreach ($family->methods as $name => $method) {
 				$plan = $method->shared_body?->shared_plan;
@@ -73,17 +72,38 @@ final class Library_Record
 		$projection = $api['projection'] ?? null;
 		$result = $api['result'] ?? null;
 		$index = array_search($result, $binders, true);
+		$physical = $row['storage'] === 'physical32';
+		if ($physical && (count($api) !== 11 || !array_key_exists('collection', $api)
+			|| !in_array($api['collection'], [null, 'vector', 'sparse'], true) || !is_bool($api['equality'] ?? null)
+			|| !is_array($api['writes'] ?? null) || !is_string($api['symbol'] ?? null))) throw $invalid;
 		if (!is_array($projection) || !is_array($api['parameters'] ?? null)
 			|| ($index === false && !in_array($result, ['int', 'bool', 'void'], true))
-			|| $api['binder'] !== ($index === false ? null : $index)
-			|| $api['fixed'] !== in_array($result, ['int', 'bool'], true)
+			|| !array_key_exists('binder', $api) || $api['binder'] !== ($index === false ? null : $index)
+			|| ($api['fixed'] ?? null) !== in_array($result, ['int', 'bool'], true)
 			|| !is_bool($projection['mutates_receiver'] ?? null) || !is_int($api['snapshots'] ?? null) || $api['snapshots'] < 0
 			|| !is_array($projection['vectors'] ?? null) || !is_array($projection['providers'] ?? null)
 			|| ($projection['exact'] ?? null) !== [] || !is_array($api['uses'] ?? null)
 			|| array_diff_key($api['uses'], array_flip(['insert', 'replace', 'remove']))) throw $invalid;
+		if ($physical) {
+			if (!shared_generic_plan::fits($api['snapshots'])
+				|| array_diff_key($projection, array_flip(['places', 'mutates_receiver', 'providers', 'vectors', 'exact', 'sparse']))) throw $invalid;
+			foreach ($api['uses'] as $use) if ($use !== true) throw $invalid;
+			foreach ($api['writes'] as $i => $write) {
+				if (!is_int($i) || $write !== true || (array_values($api['parameters'])[$i][1] ?? null) !== 'value') throw $invalid;
+			}
+			if ($index !== false && ($projection['providers']["d$index"] ?? null) !== [$index, 'element']) throw $invalid;
+		}
 		$places = [];
 		foreach (array_values($api['parameters']) as $i => $param) {
-			if (!in_array($param[0] ?? null, [...$binders, 'int', 'bool'], true)) throw $invalid;
+			if (!is_array($param) || !array_is_list($param) || count($param) !== 2
+				|| !in_array($param[0], [...$binders, 'int', 'bool'], true)) throw $invalid;
+			if ($physical) {
+				$slot = match ($param[0]) {
+					'int' => 'word', 'bool' => 'bool',
+					default => array_search($param[0], $binders, true),
+				};
+				if (($projection['providers']["d$slot"] ?? null) !== [$slot, 'element']) throw $invalid;
+			}
 			$places[] = [$i, null];
 		}
 		foreach ($row['fields'] as $name => $binder) {
@@ -96,14 +116,30 @@ final class Library_Record
 			if ($row['storage'] === 'physical32' && ($storage['owner'] ?? null) === 'sparse') {
 				$ordinal = array_search($field, array_keys($row['fields']), true);
 				if ($slot !== "member$ordinal" || ($projection['providers']["layout$slot"] ?? null) !== [$slot, 'buffer']) throw $invalid;
-				$sparse[$slot] = true;
+				$demands = $projection['sparse'][$slot] ?? null;
+				if (!is_array($demands)) throw $invalid;
+				$element = $storage['element'];
+				foreach ($demands as $i => $demand) {
+					if (!is_array($demand) || !array_is_list($demand) || count($demand) !== 2) throw $invalid;
+					[$member, $position] = $demand;
+					$expected = match (true) {
+						$position === 'word' => ['fixed'=>'int'],
+						is_int($position) && isset($binders[$position]) => ['binder'=>$binders[$position]],
+						default => throw $invalid,
+					};
+					if ($i === 'whole') {
+						if ($member !== null || $element !== $expected) throw $invalid;
+					} elseif (!is_int($i) || !is_string($member) || (array_keys($element['fields'] ?? [])[$i] ?? null) !== $member
+						|| ($element['fields'][$member] ?? null) !== $expected) throw $invalid;
+				}
+				$sparse[$slot] = $demands;
 				continue;
 			}
 			$element = $slot === 'word' ? 'int' : (is_int($slot) ? ($binders[$slot] ?? null) : null);
 			if ($row['storage'] === 'physical32') $storage = $storage['element']['binder'] ?? $storage['element']['fixed'] ?? null;
 			if (!$element || $storage !== $element) throw $invalid;
 		}
-		if (($projection['sparse'] ?? []) !== $sparse) throw $invalid;
+		if (($projection['sparse'] ?? []) !== $sparse || ($physical && $api['collection'] === 'sparse' && !$sparse)) throw $invalid;
 		foreach ($projection['providers'] as $provider => $evidence) {
 			if (!is_array($evidence) || !array_is_list($evidence) || count($evidence) !== 2) throw $invalid;
 			[$slot, $kind] = $evidence;
@@ -129,19 +165,25 @@ final class Library_Record
 	/** Recreate only checked signature tokens for the ordinary generic header parser. @param array<string,mixed> $row @param array<string,true> $private */
 	private static function declaration(string $name, array $row, array &$private = []): string
 	{
-		if (empty($row['binders']) || empty($row['fields']) || !is_array($row['roles'] ?? null)
-			|| array_diff($row['binders'], ['Element','HashKey','Integer'])) throw new \RuntimeException('Invalid record header');
+		$invalid = new \RuntimeException('Invalid record header');
+		if (!is_array($row['roles'] ?? null) || ($row['storage'] === 'physical32' && count($row) !== 6)) throw $invalid;
+		foreach (['binders', 'fields', 'methods'] as $key) {
+			if (!is_array($row[$key] ?? null) || !$row[$key]) throw $invalid;
+			foreach ($row[$key] as $label => $_) if (!is_string($label)) throw $invalid;
+		}
 		$parts = array_map(self::identifier(...), explode('\\', $name));
 		$short = array_pop($parts);
 		$text = $parts ? 'namespace ' . implode('\\', $parts) . '; ' : '';
 		$where = [];
 		foreach ($row['binders'] as $binder => $constraint) {
+			if (!in_array($constraint, ['Element', 'HashKey', 'Integer'], true)) throw $invalid;
 			$where[] = self::identifier($binder) . ':' . self::identifier($constraint);
 		}
 		$types = $row['storage'] === 'physical32' ? Record_Storage::declarations($name, $row, implode(',', $where), $text, $private) : [];
 		$text .= "data struct $short<" . implode(',', array_keys($row['binders'])) . '> where ' . implode(',', $where);
 		$roles = [];
 		foreach ($row['roles'] as $role => $args) {
+			if (!is_string($role) || !is_array($args) || !array_is_list($args) || !array_all($args, is_string(...))) throw $invalid;
 			$roles[] = self::identifier($role) . '<' . implode(',', array_map(self::identifier(...), $args)) . '>';
 		}
 		if ($roles) $text .= ' implements ' . implode(',', $roles);
@@ -151,13 +193,15 @@ final class Library_Record
 				$text .= "private $types[$field] $" . self::identifier($field) . ";\n";
 				continue;
 			}
-			if ($binder !== 'int' && !isset($row['binders'][$binder])) throw new \RuntimeException('Unknown field binder');
+			if (!is_string($binder) || ($binder !== 'int' && !isset($row['binders'][$binder]))) throw new \RuntimeException('Unknown field binder');
 			$text .= "private buffer<$binder> $" . self::identifier($field) . ";\n";
 		}
 		foreach ($row['methods'] as $method => $api) {
+			if (!is_array($api)) throw $invalid;
 			self::validate($row, $method, $api);
 			$params = [];
 			foreach ($api['parameters'] as $label => [$type,$mode]) {
+				if (!is_string($label)) throw $invalid;
 				$borrow = match ($mode) {
 					'value'=>false, 'readonly_reference'=>true,
 					default=>throw new \RuntimeException('Invalid member mode'),

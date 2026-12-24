@@ -55,7 +55,8 @@ final class Iteration_Observation
 	{
 		return self::plain($e->type_def()) && ($e->is_effect_free_literal()
 			|| ($e::class === ast_name_expression::class && $e->local_binding())
-			|| ($e::class === ast_binary_expression::class && self::pure_word($e->left) && self::pure_word($e->right)));
+			|| ($e::class === ast_binary_expression::class && in_array($e->operator, [binary_operator::add, binary_operator::subtract], true)
+				&& self::pure_word($e->left) && self::pure_word($e->right)));
 	}
 
 	/** Called only for a provider with validated element access. Keep admission and key delivery intact. */

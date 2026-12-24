@@ -723,10 +723,13 @@ final class Generic_Functions
 /** A field may name an inline argument whose declaration appears later in the layout walk. */
 final class pending_generic_argument
 {
+	public private(set) bool $sparse;
+
 	public function __construct(public private(set) record_type_definition $layout, public private(set) type_definition $argument,
 		public private(set) ast_type_reference $site, public private(set) int $flags /** int64 */, public private(set) flavor $flavor,
-		public private(set) bool $buffer = false)
+		public private(set) bool $buffer = false, bool $sparse = false)
 	{
+		$this->sparse = $sparse;
 	}
 }
 

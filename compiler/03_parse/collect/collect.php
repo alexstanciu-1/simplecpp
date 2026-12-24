@@ -175,6 +175,14 @@ final class Body_Collection
 	/** Collect nested argument references without resolving declarations or inspecting foreign bodies. */
 	private function expression(ast_expression $value): void
 	{
+		if ($value instanceof ast_probe_word) {
+			foreach ($value->args as $arg) $this->expression($arg);
+			return;
+		}
+		if ($value instanceof ast_key_hash) {
+			$this->expression($value->operand);
+			return;
+		}
 		if ($value instanceof ast_take_expression) {
 			$this->expression($value->input);
 			foreach ($value->outputs as $output) if ($output instanceof ast_name_expression) $this->expression($output);
