@@ -12,5 +12,5 @@ export function repeat_bytes(const string &$input, int $count):string {
 
     $output string = "";
     for ($i = 0; $i < $count; ++$i) { $output .= $input; }
-    return $output;
+    return move($output);
 }

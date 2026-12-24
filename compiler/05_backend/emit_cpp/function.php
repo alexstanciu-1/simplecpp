@@ -1166,6 +1166,7 @@ trait Scalar_Cpp_Function
 		$result = $this->value($value);
 		if ($this->exported_assignment) return "    result = $result;\n    return;\n";
 		if ($this->exported_string_result) {
+			$this->module_headers['new'] = "#include <new>\n";
 			if ($kind === scalar_return::string_transfer) $result = "static_cast<scpp::string&&>($result)";
 			return "    ::new (result) scpp::string($result);\n    return;\n";
 		}
