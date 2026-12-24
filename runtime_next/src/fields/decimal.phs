@@ -1,0 +1,136 @@
+namespace fields;
+
+use function scpp\native\decimal\fixed;
+use function scpp\native\decimal\exact;
+use function scpp\native\decimal\max_size;
+use function scpp\native\decimal\too_large;
+
+// Locate the decimal point in the unsigned fixed spelling. A binary64
+// magnitude needs at most 309 whole digits and 1074 fractional digits.
+function whole_digits(const buffer<byte,1400> &$digits):int {
+    $n = $digits->initialized_count();
+    for ($i = 0; $i < $n; ++$i) {
+        if ((int)$digits->read_initialized($i) === 46) { return $i; }
+    }
+    return $n;
+}
+
+// Retain the requested digits and carry into the whole part if needed.
+// Reject an out-of-range negative precision before adding or negating it.
+function round_digits(buffer<byte,1400> &$digits, int $whole, int $decimals):void {
+    if ($decimals < -$whole) {
+        $digits->truncate(1);
+        $digits->replace_initialized(0, (byte)48);
+        return;
+    }
+    $fraction = $digits->initialized_count() - $whole;
+    if ($decimals >= $fraction) { return; }
+    $keep = $whole + $decimals;
+    $up = (int)$digits->read_initialized($keep) >= 53;
+    $digits->truncate($keep);
+    if ($up) {
+        $i = $keep;
+        while ($i > 0) {
+            --$i;
+            $b = (int)$digits->read_initialized($i);
+            if ($b < 57) {
+                $digits->replace_initialized($i, (byte)($b + 1));
+                return;
+            }
+            $digits->replace_initialized($i, (byte)48);
+        }
+        $digits->construct_next((byte)48);
+        $digits->replace_initialized(0, (byte)49);
+    }
+}
+
+function format_digits(buffer<byte,1400> &$digits, int $whole, bool $negative, int $decimals,
+        const string &$point, const string &$group):string {
+    if ($whole < $digits->initialized_count()) { $digits->erase($whole); }
+    $fraction = $digits->initialized_count() - $whole;
+    round_digits($digits, $whole, $decimals);
+    $n = $digits->initialized_count();
+    $nonzero = false;
+    for ($i = 0; $i < $n; ++$i) {
+        if ((int)$digits->read_initialized($i) !== 48) { $nonzero = true; break; }
+    }
+    $signed = $negative && $nonzero;
+    $precision = $decimals > 0 ? $decimals : 0;
+    if ($fraction > $precision) { $fraction = $precision; }
+    $integral = $n - $fraction;
+    if ($decimals < 0) { $integral = $nonzero ? $n - $decimals : 1; }
+
+    // Account for whole digits, padding, sign and arbitrary separator bytes
+    // before constructing output. Group count is bounded by the input width.
+    $remaining = max_size() - $integral - ($signed ? 1 : 0);
+    if ($precision > $remaining) { too_large(); }
+    $remaining -= $precision;
+    if ($precision > 0) { $remaining -= strlen($point); }
+    if ($remaining < 0) { too_large(); }
+    $width = strlen($group);
+    for ($i = 3; $i < $integral; $i += 3) {
+        if ($width > $remaining) { too_large(); }
+        $remaining -= $width;
+    }
+
+    $out string = "";
+    if ($signed) { $out .= "-"; }
+    for ($i = 0; $i < $integral; ++$i) {
+        if ($i > 0 && ($integral - $i) % 3 === 0) { $out .= $group; }
+        if ($i < $n) { __scpp_push($out, $digits->read_initialized($i)); }
+        else { $out .= "0"; }
+    }
+    if ($precision > 0) {
+        $out .= $point;
+        for ($i = $integral; $i < $n; ++$i) { __scpp_push($out, $digits->read_initialized($i)); }
+        for ($i = $fraction; $i < $precision; ++$i) { $out .= "0"; }
+    }
+    return move($out);
+}
+
+export function format_int_full(int $value, int $decimals, const string &$decimal_separator, const string &$thousands_separator):string {
+    $text = (string)$value;
+    $digits buffer<byte,1400>;
+    $n = strlen($text);
+    $start = $value < 0 ? 1 : 0;
+    for ($i = $start; $i < $n; ++$i) { $digits->construct_next($text[$i]); }
+    return format_digits($digits, $n - $start, $value < 0, $decimals, $decimal_separator, $thousands_separator);
+}
+
+export function format_int_precision(int $value, int $decimals):string {
+    $point = ".";
+    $group = ",";
+    return format_int_full($value, $decimals, $point, $group);
+}
+
+export function format_int(int $value):string {
+    return format_int_precision($value, 0);
+}
+
+export function format_float_full(float $value, int $decimals, const string &$decimal_separator, const string &$thousands_separator):string {
+    $digits buffer<byte,1400>;
+    $n = fixed($value, $digits);
+    if ($n < 1) { too_large(); }
+    $first = (int)$digits->read_initialized(0);
+    if ($first === 110) { return "nan"; }
+    if ($first === 105) { return "inf"; }
+    $whole = whole_digits($digits);
+    // Keep visible decimal ties, but round the exact terminating decimal
+    // when the requested precision exposes more than the shortest spelling.
+    if ($whole < $n && $decimals > $n - $whole - 1) {
+        $digits->clear();
+        if (exact($value, $digits) < 1) { too_large(); }
+        $whole = whole_digits($digits);
+    }
+    return format_digits($digits, $whole, $value < 0.0, $decimals, $decimal_separator, $thousands_separator);
+}
+
+export function format_float_precision(float $value, int $decimals):string {
+    $point = ".";
+    $group = ",";
+    return format_float_full($value, $decimals, $point, $group);
+}
+
+export function format_float(float $value):string {
+    return format_float_precision($value, 0);
+}

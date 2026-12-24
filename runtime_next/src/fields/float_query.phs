@@ -1,0 +1,62 @@
+namespace fields;
+
+use function scpp\native\decimal\general;
+use function scpp\native\decimal\nan_warning;
+use function scpp\native\decimal\too_large;
+
+// General conversion supplies significant digits. Query presentation owns
+// uppercase exponents, a decimal mantissa and explicit nonfinite spellings.
+function query_float_text(float $value):string {
+    $digits buffer<byte,64>;
+    $n = general($value, $digits, 14);
+    if ($n < 1) { too_large(); }
+    $start = (int)$digits->read_initialized(0) === 45 ? 1 : 0;
+    $first = (int)$digits->read_initialized($start);
+    if ($first === 110) {
+        nan_warning();
+        return "NAN";
+    }
+    if ($first === 105) { return $start === 1 ? "-INF" : "INF"; }
+    $out string = "";
+    $point = false;
+    for ($i = 0; $i < $n; ++$i) {
+        $b = $digits->read_initialized($i);
+        if ((int)$b === 46) { $point = true; }
+        if ((int)$b === 101) {
+            if (!$point) { $out .= ".0"; }
+            $out .= "E";
+            __scpp_push($out, $digits->read_initialized($i + 1));
+            ++$i;
+            while ($i + 2 < $n && (int)$digits->read_initialized($i + 1) === 48) { ++$i; }
+        } else {
+            __scpp_push($out, $b);
+        }
+    }
+    return move($out);
+}
+
+export function query_floats_mode(const vector<float> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    $raw = $mode === PHP_QUERY_RFC3986;
+    foreach ($data as $key => $value) {
+        query_integer_key($out, $sep, $prefix, $key);
+        $text = query_float_text($value);
+        $out .= encode_url_bytes($text, $raw);
+    }
+    return move($out);
+}
+
+export function query_floats_separator(const vector<float> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_floats_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_floats_prefix(const vector<float> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_floats_separator($data, $prefix, $separator);
+}
+
+export function query_floats(const vector<float> &$data):string {
+    $prefix = "";
+    return query_floats_prefix($data, $prefix);
+}
