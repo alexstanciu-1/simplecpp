@@ -88,6 +88,12 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 		return false;
 	}
 
+	/** One native symbol may serve several source policies with distinct authored implementations. */
+	public function role_key(): string
+	{
+		return $this->policy_name === null ? $this->symbol : $this->symbol . '#' . $this->policy_name;
+	}
+
 	/** Qualified SDK aliases must agree on native argument passing as well as the symbol.
 	 * @return array<string,mixed>
 	 */

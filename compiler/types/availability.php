@@ -96,7 +96,7 @@ final class type_availability
 			foreach (array_diff_key(Authored_Roles::catalog(), $profile['aliases'] ?? []) as $key => $names) {
 				if (str_starts_with($key, 'overload:')) continue;
 				$source = runtime_functions::resolve($key);
-				if ($source instanceof runtime_function) $this->unavailable_roles[$source->symbol] = true;
+				if ($source instanceof runtime_function) $this->unavailable_roles[$source->role_key()] = true;
 			}
 		}
 		$this->missing_headers = $profile['missing_headers'] ?? [];
@@ -190,7 +190,7 @@ final class type_availability
 	private function supplies_builtin(runtime_function $binding): bool
 	{
 		if ($binding instanceof library_function) return !$binding->needs_vector() || isset($this->standard_collections['vector']);
-		if (isset($this->unavailable_roles[$binding->symbol])) return false;
+		if (isset($this->unavailable_roles[$binding->role_key()])) return false;
 		if (!$this->collection_io || Collection_IO::published($binding, $this)) return true;
 		return !isset($this->missing_headers[$binding->header]) && !$binding->requires_collection_bridge();
 	}

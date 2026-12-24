@@ -63,6 +63,16 @@ def check(client, folder):
         restored = Client(client.base, client.consumer, client.pkg, client.target)
         assert generated(restored.check('reverse', original, 'cba')[0]) == initial
         restored.check('direct-export', r'$value = "a b"; echo fields\encode_form(input: $value);', 'a+b')
+    aliases = json.loads((client.pkg / 'interface.json').read_text())['collections'].get('aliases', {})
+    if 'cpp:string:find' in aliases and 'js:string:indexOf' in aliases:
+        # The same native symbol has two different full-arity offset policies.
+        only_js = reduced(client, folder, operations=('cpp:string:find',))
+        out, _, _ = only_js.build('policies', 'echo "abc".indexOf("a",-1); return 0;', suffix='js')
+        execute(out/'bin/program', '0')
+        only_js.build('policies', 'echo "abc".find("a",0); return 0;', suffix='cpp', error='not published')
+        full = Client(client.base, client.consumer, client.pkg, client.target)
+        out, _, _ = full.build('policies', 'echo "abc".find("a",0); return 0;', suffix='cpp')
+        execute(out/'bin/program', '0')
     partial = reduced(client, folder, omit=CLI, operations=SPLIT)
     partial.build('pinned', CALL, error='Function cli_argument_count is not published by installed SDK')
     partial.check('ordinary', ORDINARY, '41')

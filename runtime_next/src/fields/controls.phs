@@ -15,3 +15,27 @@ function check_csv(const string &$separator, const string &$enclosure, const str
 function check_comparison_limit(int $limit):void {
     if ($limit < 0) { throw new Exception("Byte comparison limit must be nonnegative"); }
 }
+
+function check_pad(const string &$fill, int $side):void {
+    if (strlen($fill) === 0) { throw new Exception('str_pad(): Argument #3 ($pad_string) must not be empty'); }
+    if ($side < 0 || $side > 2) { throw new Exception('str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH'); }
+}
+
+function check_chunk(int $width):void {
+    if ($width <= 0) { throw new Exception('chunk_split(): Argument #2 ($length) must be greater than 0'); }
+}
+
+function check_position(int $offset):void {
+    if ($offset < 0) { throw new Exception("Search position must be nonnegative"); }
+}
+
+function check_count_window(int $size, int $needle, int $offset, int $width):void {
+    if ($needle === 0) { throw new Exception("Substring count requires a nonempty needle"); }
+    if ($offset < 0 || $offset > $size) { throw new Exception("Substring count offset outside subject"); }
+    if ($width < 0 || $width > $size - $offset) { throw new Exception("Substring count length outside subject"); }
+}
+
+function check_increment(int $length, int $pivot):void {
+    if ($length === 0) { throw new Exception('str_increment(): Argument #1 ($string) must not be empty'); }
+    if ($pivot < -1) { throw new Exception('str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters'); }
+}

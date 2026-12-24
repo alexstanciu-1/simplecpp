@@ -1,5 +1,5 @@
 """On-demand RT3.1 comparison. Run in each built checkout with its own SDKs.
-python3 -B .../text_roles_bench.py WORK
+python3 -B .../text_roles_bench.py WORK [--rt32]
 WORK/sdk-{cpp,llvm} follow fields.py. On Linux, pin the process to one CPU for timing.
 """
 import json
@@ -16,6 +16,10 @@ from run import FLAGS, run
 # Each application entry is called from a separate object to prevent folding the loop.
 CASES = ['strrev', 'str_rot13', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode']
 INPUT = 'Ab+%20_c ~12' * 8
+EXPECTED = '96:96:144:144:80:80'
+if '--rt32' in sys.argv:
+    CASES = ['strtolower', 'strtoupper', 'trim', 'bin2hex', 'addslashes', 'quoted_printable_encode']
+    EXPECTED = '96:96:96:192:96:99'
 DRIVER = r'''
 #include <chrono>
 #include <cstdio>
@@ -62,7 +66,7 @@ def probe(client):
                      f'$r = {name}($s); return strlen($r) + $i; }}\n' for name in CASES)
     source += 'echo ' + ',":",'.join(f'test_{name}(0)' for name in CASES) + ';'
     start = time.monotonic()
-    out, report, paths = client.check('roles', source, '96:96:144:144:80:80')
+    out, report, paths = client.check('roles', source, EXPECTED)
     elapsed = time.monotonic() - start
     print(client.name, 'clean_ms', round(1000*elapsed, 2), 'bytes', (out/'bin/program').stat().st_size, flush=True)
     symbols = ''.join(f'int64_t fn_test_{name}(int64_t);\n' for name in CASES)

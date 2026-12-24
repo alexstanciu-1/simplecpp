@@ -3643,7 +3643,7 @@ final class Preparation
 				$selector = $runtime->selector_type($selected->type_def(), $variants, $call->source()->flavor);
 				$binding = $availability->collection_io && $selector instanceof record_type_definition
 					? Collection_IO::select($selector, $runtime, $arity, $availability) : null;
-				$runtime = $binding ? (isset($availability->authored_aliases[$binding->symbol]) ? $binding
+				$runtime = $binding ? (isset($availability->authored_aliases[$binding->role_key()]) ? $binding
 					: $this->bind_collection_io($call, $binding, $availability->collection_io[$binding->symbol]))
 					: $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
 					? $this->record_encoder($runtime, $selector, $selected) : null);
@@ -3656,7 +3656,7 @@ final class Preparation
 			throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
 		}
 		// Check the generated value-call contract before settling the selected ordinary implementation.
-		$alias = $availability->authored_aliases[$runtime->symbol][count($operands)] ?? null;
+		$alias = $availability->authored_aliases[$runtime->role_key()][count($operands)] ?? null;
 		if ($alias !== null) {
 			$target = $this->project_runtime_call($call, $availability->imported($alias));
 			$sink = Authored_Roles::sink($runtime);

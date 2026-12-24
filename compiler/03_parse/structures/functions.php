@@ -301,13 +301,13 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) int $stable_reads /** uint32 */ = 0;
 	/** Prepared fact: a generated value-call surface supplies operands to an ordinary library export. */
 	public private(set) bool $library_alias = false;
-	/** Prepared formatter borrows the original trailing operands without reparenting them. */
-	private ?ast_collection_call $formatted_input = null;
 	/** Prepared fact: joined-batch intrinsic, or null for ordinary calls. */
 	public private(set) ?string $mt_operation = null;
 	/** Prepared fact: native entry point for a segment borrowed by a worker. */
 	public private(set) ?string $segment_borrow = null;
 
+	/** Prepared fact: formatter borrows the original trailing operands without reparenting them. */
+	private ?ast_collection_call $formatted_input = null;
 	/** Prepared fact: native non-owning target binding or direct producer operand; null before preparation or after reset. */
 	private ?prepared_call_target $function_symbol = null;
 	/** @var int[] Prepared fact: approved positional conversions; empty before preparation or after reset. */

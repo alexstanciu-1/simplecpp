@@ -308,7 +308,7 @@ final class Collection_IO extends runtime_function
 
 	public static function published(runtime_function $binding, type_availability $availability): bool
 	{
-		return isset($availability->collection_io[$binding->symbol]) || isset($availability->authored_aliases[$binding->symbol]);
+		return isset($availability->collection_io[$binding->symbol]) || isset($availability->authored_aliases[$binding->role_key()]);
 	}
 
 	/** Select a published overload by the complete application. All applied records share one PHP class. */

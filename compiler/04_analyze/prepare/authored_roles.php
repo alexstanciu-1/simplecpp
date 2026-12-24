@@ -47,7 +47,7 @@ final class Authored_Roles
 			$source = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0] : runtime_functions::resolve($key);
 			$sink = $source instanceof runtime_function ? self::sink($source) : null;
 			$skip = (int)($sink !== null);
-			if (!$source instanceof runtime_function || ($source->required_module !== null && !$sink) || isset($native[$source->symbol]) || isset($aliases[$source->symbol])
+			if (!$source instanceof runtime_function || ($source->required_module !== null && !$sink) || isset($native[$source->symbol]) || isset($aliases[$source->role_key()])
 				|| count($names) !== count($source->parameters) - $source->required_parameters + 1) {
 				throw new \RuntimeException("Incompatible SDK field alias: $key");
 			}
@@ -65,7 +65,7 @@ final class Authored_Roles
 						throw new \RuntimeException("Incompatible SDK field parameter: $name");
 					}
 				}
-				$aliases[$source->symbol][$arity] = $export;
+				$aliases[$source->role_key()][$arity] = $export;
 			}
 		}
 		return $aliases;

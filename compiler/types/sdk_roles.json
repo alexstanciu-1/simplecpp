@@ -130,5 +130,120 @@
     ],
     "php:func:strnatcasecmp": [
         "compare_natural_folded"
+    ],
+    "php:func:substr": [
+        "slice_tail",
+        "slice_length"
+    ],
+    "cpp:string:substr": [
+        "slice_tail",
+        "slice_length"
+    ],
+    "js:string:slice": [
+        "slice_tail",
+        "slice_until"
+    ],
+    "php:func:substr_replace": [
+        "insert_at",
+        "replace_window"
+    ],
+    "cpp:string:find": [
+        "find_first",
+        "find_from"
+    ],
+    "cpp:string:rfind": [
+        "find_last",
+        "find_before"
+    ],
+    "js:string:indexOf": [
+        "find_first",
+        "index_of"
+    ],
+    "js:string:lastIndexOf": [
+        "find_last",
+        "last_index_of"
+    ],
+    "cpp:string:count_matches": [
+        "count_bytes",
+        "count_from",
+        "count_range"
+    ],
+    "js:string:countMatches": [
+        "count_bytes",
+        "count_from",
+        "count_range"
+    ],
+    "php:func:substr_count": [
+        "count_bytes",
+        "count_from",
+        "count_range"
+    ],
+    "cpp:string:replace_first": [
+        "replace_one"
+    ],
+    "js:string:replace": [
+        "replace_one"
+    ],
+    "cpp:string:replace_all": [
+        "replace_every"
+    ],
+    "js:string:replaceAll": [
+        "replace_every"
+    ],
+    "php:func:str_replace_first": [
+        "replace_one_php"
+    ],
+    "php:func:strtr": [
+        "translate_bytes"
+    ],
+    "cpp:string:pad_start": [
+        "pad_left_space",
+        "pad_left"
+    ],
+    "cpp:string:pad_end": [
+        "pad_right_space",
+        "pad_right"
+    ],
+    "js:string:padStart": [
+        "pad_left_space",
+        "pad_left"
+    ],
+    "js:string:padEnd": [
+        "pad_right_space",
+        "pad_right"
+    ],
+    "php:func:str_pad": [
+        "pad_right_space",
+        "pad_php_right",
+        "pad_php"
+    ],
+    "php:func:chunk_split": [
+        "chunk_default",
+        "chunk_lines",
+        "chunk_bytes"
+    ],
+    "php:func:ord": [
+        "first_byte"
+    ],
+    "php:func:chr": [
+        "low_byte"
+    ],
+    "php:func:bin2hex": [
+        "hex_bytes"
+    ],
+    "php:func:addslashes": [
+        "escape_slashes"
+    ],
+    "php:func:stripslashes": [
+        "unescape_slashes"
+    ],
+    "php:func:quoted_printable_encode": [
+        "encode_quoted"
+    ],
+    "php:func:quoted_printable_decode": [
+        "decode_quoted"
+    ],
+    "php:func:str_increment": [
+        "increment_ascii"
     ]
 }

@@ -3,6 +3,11 @@ function change(vector<string> &$values, int &$calls): string {
     ++$calls;
     return ";";
 }
+function change_separator(string &$separator, int &$calls):string {
+    ++$calls;
+    $separator = ",";
+    return "q";
+}
 $h file_stream = fopen("fields.csv", "w+b");
 $values vector<string> = ["left;right", "a\0b"];
 $calls = 0;
@@ -22,6 +27,9 @@ fputcsv($h, ["", "a b", "a\tb", "a\rb", "a\nb", chr(11), chr(12)]);
 fputcsv($h, ["aqqb", "qq"], ",", "q", "q", "\0");
 fputcsv($h, ["!!q", "!q", "q", "!!"], ",", "q", "!");
 fputcsv($h, ["aqqb", "qq"], ",", "q", "", "\n");
+$sep = ";";
+fputcsv($h, ["a;b", "cd"], $sep, change_separator($sep, $calls));
+if ($calls !== 2 || $sep !== ",") { return 6; }
 if (!rewind($h)) { return 3; }
 $bytes string = fread($h, 2048);
 echo $bytes;

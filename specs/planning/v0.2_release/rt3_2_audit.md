@@ -2,13 +2,13 @@
 
 Doc Status: planning
 
-Static audit at `e67bf74a3`. See [RT3](rt3_audit.md) and [RT3.1 qualification](rt3_1_results.md).
-This is a proposal for discussion. No source permissions, ABI or defaults change.
+Static audit at `e67bf74a3`. See [RT3](rt3_audit.md), [results](rt3_2_results.md) and [RT3.1 qualification](rt3_1_results.md).
+The original proposal below preserves source permissions, ABI and defaults.
 
 ## CSV boundary
 
 [Publication](../../../runtime/metadata/io_publication.json) admits PHP
-`fputcsv` with 2–6 inputs in the I/O module. The [SDK bridge](../../../runtime_next/string/csv_writer.inc)
+`fputcsv` with 2–6 inputs in the I/O module. The former SDK bridge (`csv_writer.inc` at `e67bf74a3`)
 projects a string list, resolves omitted controls and splits the result.
 [Native policy](../../../runtime/src/io/csv_writer.hpp) validates controls,
 builds the entire row and calls [write_bytes](../../../runtime/src/io/streams.inc)
