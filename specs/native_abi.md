@@ -2,6 +2,14 @@
 
 Doc Status: normative
 
+For [application ownership](ownership_slice.md#physical-ownership), a
+pointer-sized slot alone does not establish binary compatibility. Producers,
+consumers, imported optimization bodies and cached native objects must
+agree on control layout, payload access and lifetime operations whenever
+those representations cross their boundary. Reject incompatible contracts
+before linking or reuse. Keep opaque provider controls within their own
+declared lifecycle.
+
 Follow [runtime implementation and authority](authored_libraries.md#runtime-implementation-and-authority). A C-compatible calling convention alone does not make an authored export an external declaration. Its compiler-produced interface owns the binding. Keep native adapters limited to the required physical or foreign operation and keep application policy in authored wrappers.
 
 The SDK owns native metadata under runtime_next/metadata. A native declaration describes a link symbol, target C signature, typed source arguments and result, physical projections and effects. The compiler validates declarations before use. Native declarations and compiler service roles are private. Selecting a package, choosing a namespace or module name, copying a manifest, importing an alias or qualifying a name never grants access. Only SDK-authorized runtime source units can bind internal native operations. Application code sees ordinary safe library declarations. Ordinary functions outside the reserved namespace retain their existing meaning. Raw pointers are never application values.

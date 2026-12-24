@@ -15,6 +15,28 @@ An optimizer may omit redundant count operations, a control block or an allocati
 
 For example, returning a scalar field of a local shared object may permit local storage or elimination of the object. Prove that construction and intervening calls do not expose the owner in a way that requires shared storage. A returned reference, escaping capture or published weak observer can invalidate that proof. A managed field returned by value must acquire or transfer its own required lifetime before receiver cleanup. These permissions do not require an optimization pass.
 
+### Physical ownership
+
+Ordinary application shared and weak slots carry one control address.
+All aliases, including separately compiled views, must agree on its physical
+contract. An exact owner may use a pair of 32-bit counts followed by aligned
+payload storage when every access, replacement and release can obtain the
+matching lifetime evidence. Supply it statically or through the existing
+descriptor context. A dynamic owner may retain one immutable descriptor
+pointer alongside the counts. Allow a provider's existing representation
+where this proof is unavailable. Never reinterpret one representation as
+another or change identity on a view conversion.
+
+Check size and alignment before allocation. Hide unfinished payloads from
+weak locking. On construction failure unwind initialized resources without
+calling the completed object's authored destructor. On final strong release
+expire weak locking before destruction, preserve an implicit weak hold
+through destruction and dispose storage on final weak release. Surviving
+weak references may retain co-allocated storage but no live payload.
+Preserve overflow checks, publication before release, confinement and
+provider-specific synchronization. Physical optimization grants no new
+source permissions.
+
 ## Application struct ownership
 
 The source compiler also supports `unique<T>` for an exact concrete application struct. A typed unique local, value parameter or result selects unique construction for `new T()` in that destination. Inferred construction retains its existing shared semantics. A fresh unique result can initialize another unique destination. Transferring a named owner by value, including returning it, requires `move($owner)`. Moving empties the source slot. Reference parameters borrow the slot; a readonly reference cannot be moved from. Field access on an empty owner raises `ownership_empty_access`.
