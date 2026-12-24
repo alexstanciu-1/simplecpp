@@ -60,6 +60,7 @@ final class Scalar_Lowering
 	private static function library_storage(type_definition $type): string
 	{
 		if ($type instanceof record_type_definition) return 'r_' . Lowered_Declarations::symbol($type->name);
+		if (Scalar_Function_Lowering::word_scalar($type)) return 'i64';
 		return Lowered_Declarations::owned_text_storage($type) ?? Lowered_Declarations::integer_word_storage($type)
 			?? throw new \LogicException('Unqualified library storage');
 	}

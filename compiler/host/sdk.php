@@ -280,7 +280,9 @@ final class Installed_Sdk
 		$pin = $profile['fields'] ?? null;
 		$manifest = "$root/module.json";
 		$enabled = $profile['aliases'] ?? null;
-		if (!is_string($pin) || !is_array($enabled) || !$enabled || realpath($manifest) !== $manifest
+		$roles = $profile['role_profile'] ?? 'managed-v1';
+		if (!is_string($roles) || !is_array($enabled) || array_diff_key($enabled, Authored_Roles::catalog($roles))
+			|| !is_string($pin) || !$enabled || realpath($manifest) !== $manifest
 			|| json_decode(file_get_contents($manifest), true) !== ['name'=>'runtime-fields', 'kind'=>'archive', 'publication'=>$pin]) {
 			throw new \RuntimeException('Incompatible SDK fields binding');
 		}

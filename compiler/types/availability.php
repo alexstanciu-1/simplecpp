@@ -93,7 +93,7 @@ final class type_availability
 		$this->collection_io = Collection_IO::operations($profile['native']);
 		$this->authored_aliases = Authored_Roles::bind($profile['aliases'] ?? [], $this->imports, $this->collection_io);
 		if (isset($profile['fields']) || $this->library === 'runtime-fields' || isset($profile['bootstrap_roles'])) {
-			foreach (array_diff_key(Authored_Roles::catalog(), $profile['aliases'] ?? []) as $key => $names) {
+			foreach (array_diff_key(Authored_Roles::catalog($profile['role_profile'] ?? 'managed-v1'), $profile['aliases'] ?? []) as $key => $names) {
 				if (str_starts_with($key, 'overload:')) continue;
 				$source = runtime_functions::resolve($key);
 				if ($source instanceof runtime_function) $this->unavailable_roles[$source->role_key()] = true;

@@ -7,13 +7,18 @@ namespace scpp\compiler;
 final class Authored_Roles
 {
 	/** @return array<string,list<string>> */
-	public static function catalog(): array
+	public static function catalog(string $profile = 'ordinary-v2'): array
 	{
 		static $roles;
-		if ($roles !== null) return $roles;
-		$roles = json_decode(file_get_contents(__DIR__ . '/../../types/sdk_roles.json'), true, flags: JSON_THROW_ON_ERROR);
-		if (!runtime_functions::resolve('php:func:fputcsv')) unset($roles['php:func:fputcsv']);
-		return $roles;
+		if (isset($roles[$profile])) return $roles[$profile];
+		$groups = json_decode(file_get_contents(__DIR__ . '/../../types/sdk_roles.json'), true, flags: JSON_THROW_ON_ERROR);
+		$base = $groups['managed-v1'];
+		if (!runtime_functions::resolve('php:func:fputcsv')) unset($base['php:func:fputcsv']);
+		return $roles[$profile] = match ($profile) {
+			'managed-v1' => $base,
+			'ordinary-v2' => $base + $groups['ordinary-v2'],
+			default => throw new \RuntimeException('Unknown SDK role profile'),
+		};
 	}
 
 	/** Only the authorized module operation may project its trailing arguments into a formatter. */
@@ -47,7 +52,7 @@ final class Authored_Roles
 			$source = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0] : runtime_functions::resolve($key);
 			$sink = $source instanceof runtime_function ? self::sink($source) : null;
 			$skip = (int)($sink !== null);
-			if (!$source instanceof runtime_function || ($source->required_module !== null && !$sink) || isset($native[$source->symbol]) || isset($aliases[$source->role_key()])
+			if (!$source instanceof runtime_function || ($source->required_module !== null && !$sink) || isset($native[$source->symbol])
 				|| count($names) !== count($source->parameters) - $source->required_parameters + 1) {
 				throw new \RuntimeException("Incompatible SDK field alias: $key");
 			}
@@ -65,6 +70,8 @@ final class Authored_Roles
 						throw new \RuntimeException("Incompatible SDK field parameter: $name");
 					}
 				}
+				$existing = $aliases[$source->role_key()][$arity] ?? null;
+				if ($existing !== null && $existing !== $export) throw new \RuntimeException("Conflicting SDK field alias: $key");
 				$aliases[$source->role_key()][$arity] = $export;
 			}
 		}

@@ -23,17 +23,33 @@ final class Link_Identity
 enum library_value: string
 {
 	case word = 'int64';
+	case boolean = 'bool';
 	case text = 'string';
 	case strings = 'vector<string>';
 
-	public function mode(): passing_mode
+	/** Input and output admission are independent properties of an ordinary signature. */
+	public function admits(passing_mode $mode): bool
 	{
-		return $this === self::word ? passing_mode::value : passing_mode::readonly_reference;
+		return match ($this) {
+			self::word, self::boolean => $mode === passing_mode::value,
+			self::text, self::strings => $mode === passing_mode::readonly_reference,
+		};
+	}
+
+	public function output(): bool
+	{
+		return true;
+	}
+
+	public function fresh(): bool
+	{
+		return $this === self::text || $this === self::strings;
 	}
 
 	/** Native vector storage has no qualified ordinary export ABI. */
 	public static function prepared(type_definition $type): ?self
 	{
+		if ($type === type_bool::instance()) return self::boolean;
 		if ($type === type_registry::integer()) return self::word;
 		if ($type === type_string::instance()) return self::text;
 		if ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
@@ -41,10 +57,12 @@ enum library_value: string
 		return null;
 	}
 
+	/** Recover the canonical source identity for an installed slot. */
 	public function canonical(): type_definition
 	{
 		return match ($this) {
 			self::word => type_registry::integer(),
+			self::boolean => type_bool::instance(),
 			self::text => type_string::instance(),
 			self::strings => type_vector_string::instance(),
 		};
@@ -60,19 +78,25 @@ final class library_function extends runtime_function
 	/** CONSTRUCTOR */
 	/** @param type_definition[] $parameters
 	 * @param string[] $labels
+	 * @param passing_mode[] $modes
 	 */
 	private function __construct(string $name, string $symbol, array $parameters /** list<type_definition> */,
-		type_definition $result, array $labels /** list<string> */)
+		type_definition $result, array $labels /** list<string> */, private array $modes /** list<passing_mode> */)
 	{
 		parent::__construct($name, $parameters, $result, $symbol, '', parameter_names: $labels,
-			fresh_owner: $result !== type_registry::integer(), synchronous_reader: true);
+			fresh_owner: library_value::prepared($result)?->fresh() ?? false, synchronous_reader: !in_array(passing_mode::reference, $modes, true));
 	}
 
 	/** METHODS */
-	/** The profile fixes one mode per type, including slots beyond the native builtin bit masks. */
+	/** Use ordered modes even for slots beyond the native builtin bit masks. */
 	public function is_const_reference(int $index /** uint32 */): bool
 	{
-		return isset($this->parameters[$index]) && $this->parameters[$index] !== type_registry::integer();
+		return ($this->modes[$index] ?? null) === passing_mode::readonly_reference;
+	}
+
+	public function is_reference(int $index /** uint32 */): bool
+	{
+		return ($this->modes[$index] ?? null) === passing_mode::reference;
 	}
 
 	public function needs_vector(): bool
@@ -86,23 +110,34 @@ final class library_function extends runtime_function
 	{
 		if (library_value::prepared($vector) !== library_value::strings) throw new \LogicException('Expected standard string vector');
 		$resolve = static fn(type_definition $type): type_definition => $type === type_vector_string::instance() ? $vector : $type;
-		return new self($this->name(), $this->symbol, array_map($resolve, $this->parameters), $resolve($this->return_type_def()), $this->parameter_names);
+		return new self($this->name(), $this->symbol, array_map($resolve, $this->parameters), $resolve($this->return_type_def()), $this->parameter_names, $this->modes);
 	}
 
 	/** STATIC METHODS */
+	/** Preserve the old word and managed signatures exactly. @param list<array<string,string>> $parameters */
+	private static function abi(library_value $result, array $parameters /** list<array<string,string>> */): ?string
+	{
+		$managed = $result->fresh();
+		if ($result === library_value::boolean) return 'ordinary-v2';
+		foreach ($parameters as $parameter) {
+			$type = library_value::from($parameter['type']);
+			if ($type === library_value::boolean || $parameter['mode'] === passing_mode::reference->name) return 'ordinary-v2';
+			$managed = $managed || $type->fresh();
+		}
+		return $managed ? self::MANAGED_ABI : null;
+	}
+
 	/** @return array<string,mixed> */
 	public static function header(string $module, ast_function_declaration $fn): array
 	{
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def());
-		$managed = $result !== library_value::word;
 		foreach ($fn->parameters as $p) {
 			$type = library_value::prepared($p->type_def());
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type->value];
-			$managed = $managed || $type !== library_value::word;
 		}
 		$row = ['parameters'=>$parameters, 'result'=>$result->value, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
-		if ($managed) $row['abi'] = self::MANAGED_ABI;
+		if (($abi = self::abi($result, $parameters)) !== null) $row['abi'] = $abi;
 		return $row;
 	}
 
@@ -111,24 +146,30 @@ final class library_function extends runtime_function
 	{
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
-		if (!$result || !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
-		$managed = $result !== library_value::word;
-		$labels = $parameters = [];
+		if (!$result?->output() || !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
+		$labels = $parameters = $modes = [];
 		foreach ($row['parameters'] as $slot) {
 			$type = is_string($slot['type'] ?? null) ? library_value::tryFrom($slot['type']) : null;
 			$label = $slot['name'] ?? null;
-			if (!$type || ($slot['mode'] ?? null) !== $type->mode()->name || count($slot) !== 3
+			$mode = match ($slot['mode'] ?? null) {
+				'value' => passing_mode::value,
+				'reference' => passing_mode::reference,
+				'readonly_reference' => passing_mode::readonly_reference,
+				default => null,
+			};
+			if (!$mode || !$type?->admits($mode) || count($slot) !== 3
 				|| !is_string($label) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*$/D', $label) || isset($labels[$label])) {
 				throw new \RuntimeException("Invalid parameter in $key");
 			}
 			$labels[$label] = true;
 			$parameters[] = $type->canonical();
-			$managed = $managed || $type !== library_value::word;
+			$modes[] = $mode;
 		}
-		if ($managed ? (($row['abi'] ?? null) !== self::MANAGED_ABI || count($row) !== 4) : count($row) !== 3) throw $invalid;
+		$abi = self::abi($result, $row['parameters']);
+		if (($row['abi'] ?? null) !== $abi || count($row) !== ($abi === null ? 3 : 4)) throw $invalid;
 		$symbol = self::identity($module, $key);
 		if (($row['symbol'] ?? null) !== 'fn_' . $symbol) throw new \RuntimeException("Invalid link symbol for $key");
-		return new self($key, $symbol, $parameters, $result->canonical(), array_keys($labels));
+		return new self($key, $symbol, $parameters, $result->canonical(), array_keys($labels), $modes);
 	}
 
 	/** Injective and independent of installation directory or backend. */

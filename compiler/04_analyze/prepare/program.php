@@ -333,9 +333,9 @@ final class Library_Exports
 				continue;
 			}
 			if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
-				|| library_value::prepared($fn->return_type_def()) === null) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
+				|| !library_value::prepared($fn->return_type_def())?->output()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
 			foreach ($fn->parameters as $p) {
-				if ($p->mode !== library_value::prepared($p->type_def())?->mode() || $p->effective_default() !== null) {
+				if (!library_value::prepared($p->type_def())?->admits($p->mode) || $p->effective_default() !== null) {
 					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
 				}
 			}

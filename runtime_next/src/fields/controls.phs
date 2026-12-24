@@ -39,3 +39,10 @@ function check_increment(int $length, int $pivot):void {
     if ($length === 0) { throw new Exception('str_increment(): Argument #1 ($string) must not be empty'); }
     if ($pivot < -1) { throw new Exception('str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters'); }
 }
+
+function check_wrap(int $width, int $length, bool $cut):void {
+    if ($length === 0) { throw new Exception('wordwrap(): Argument #3 ($break) must not be empty'); }
+    if ($cut && $width === 0) {
+        throw new Exception('wordwrap(): Argument #4 ($cut_long_words) cannot be true when argument #2 ($width) is 0');
+    }
+}

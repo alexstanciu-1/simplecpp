@@ -2,5 +2,5 @@
     "kind": "library",
     "name": "runtime-fields",
     "general_api": true,
-    "sources": ["join.phs", "split.phs", "csv.phs", "write.phs", "controls.phs", "bytes.phs", "casing.phs", "ranges.phs", "transforms.phs", "url.phs"]
+    "sources": ["join.phs", "split.phs", "csv.phs", "write.phs", "controls.phs", "bytes.phs", "casing.phs", "ranges.phs", "transforms.phs", "boolean.phs", "url.phs"]
 }
