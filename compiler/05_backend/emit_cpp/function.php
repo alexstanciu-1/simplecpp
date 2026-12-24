@@ -44,6 +44,7 @@ trait Scalar_Cpp_Function
 		return "members_$id, " . (isset($this->implementations[$id]) ? "methods_$id" : 'nullptr');
 	}
 
+	/** Bind the static application descriptor before constructing the payload. */
 	private function allocate_owner(lowered_owner_write $op): string
 	{
 		$typed = $op->dynamic_record();

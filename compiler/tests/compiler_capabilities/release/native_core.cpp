@@ -12,6 +12,11 @@ using scpp_ir::sequence_layout;
 extern "C" {
 control* scpp_owner_construct_record(const void*, size_t, scpp_ir::allocation::payload_constructor,
                                      scpp_ir::allocation::payload_destructor);
+control* scpp_owner_dynamic_record(const scpp_ir::dynamic_descriptor*, const void*, size_t,
+                                   scpp_ir::allocation::payload_constructor);
+void scpp_owner_dynamic_complete(control**, const scpp_ir::dynamic_descriptor*) noexcept;
+const void* scpp_owner_borrow_model(control*, const char*);
+const scpp_ir::erased_method* scpp_owner_method(control**, const char*);
 void scpp_owner_drop_shared(control**) noexcept;
 void scpp_inline64_range(const sequence_layout*, size_t, void*, uint64_t, const void*,
                          uint64_t, uint64_t, uint64_t, bool);
@@ -21,13 +26,18 @@ void scpp_inline64_drop(const sequence_layout*, size_t, void*) noexcept;
 }
 
 static bool reject_allocations;
+static size_t allocations, requested, frees;
 void* operator new(size_t size) {
     if (!reject_allocations) {
-        if (auto* p = std::malloc(size ? size : 1)) return p;
+        if (auto* p = std::malloc(size ? size : 1)) {
+            ++allocations;
+            requested = size;
+            return p;
+        }
     }
     throw std::bad_alloc();
 }
-void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p) noexcept { ++frees; std::free(p); }
 
 static int drops;
 static void construct(void* out, const void* source) {
@@ -39,7 +49,60 @@ static void destroy(void* value) noexcept {
     ++drops;
 }
 
+// The caller publishes the descriptor, the separately compiled core consumes it.
+static constexpr char model = 0, base = 0, method = 0;
+static constexpr const char* types[]{&model, &base, nullptr};
+static int complete;
+static void check_completed(void* value) noexcept {
+    assert(*static_cast<int*>(value) == 42);
+    ++complete;
+}
+static void method_body() {}
+static constexpr scpp_ir::method_entry methods[]{{&method, method_body}, {nullptr, nullptr}};
+static void dynamic_owners() {
+    using namespace scpp_ir;
+    static_assert(sizeof(control) == 16);
+    constexpr auto& initial = record_ops<types, methods, destroy>;
+    constexpr auto& ready = record_ops<types, methods, check_completed>;
+    const int value = 42;
+    const auto acquired = allocations;
+    try {
+        scpp_owner_dynamic_record(&initial, &value, SIZE_MAX, construct);
+        assert(false);
+    } catch (const std::bad_alloc&) { assert(allocations == acquired); }
+    const auto released = frees;
+    try {
+        scpp_owner_dynamic_record(&initial, nullptr, sizeof(value), construct);
+        assert(false);
+    } catch (int code) { assert(code == 17 && !drops && frees == released + 1); }
+    auto* owner = scpp_owner_dynamic_record(&initial, &value, sizeof(value), construct);
+    assert(allocations == acquired + 2 && requested == sizeof(control) + sizeof(value));
+    auto* weak = retain_weak(owner);
+    begin_construction(owner);
+    assert(!lock(weak));
+    end_construction(owner);
+    scpp_owner_dynamic_complete(&owner, &ready);
+    assert(scpp_owner_borrow_model(owner, &base) == owner + 1);
+    assert(*scpp_owner_method(&owner, &method) == method_body);
+    auto* view = lock(weak);
+    scpp_owner_drop_shared(&owner);
+    assert(!complete && *static_cast<const int*>(scpp_owner_borrow_model(view, &model)) == value);
+    scpp_owner_drop_shared(&view);
+    assert(complete == 1 && !lock(weak) && frees == released + 1);
+    drop_weak(weak);
+    assert(frees == released + 2 && !drops);
+
+    // Control-vs-payload confusion must fail before reading any extra bytes.
+    constexpr control::lifecycle custom{[](control*) noexcept {}, [](control*) noexcept {}};
+    control foreign(custom);
+    try {
+        scpp_owner_borrow_model(&foreign, &model);
+        assert(false);
+    } catch (const std::runtime_error& e) { assert(!std::strcmp(e.what(), "invalid_object_cast")); }
+}
+
 int main() {
+    dynamic_owners();
     int value = 42;
     try {
         scpp_owner_construct_record(nullptr, sizeof(value), construct, destroy);
