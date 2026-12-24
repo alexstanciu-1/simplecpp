@@ -6,12 +6,15 @@ The [scope table](../../../../specs/planning/v0.2_release/support_v02.tsv) ident
 
 ```sh
 tests=compiler/tests/compiler_capabilities
+python3 -B "$tests/release/native_core.py" "$WORK/native-core"
 python3 -B "$tests/release/arity.py"
 python3 -B "$tests/release/physical.py" "$WORK" --sanitize
 mkdir "$WORK/element"
 ln -s "$PWD/build/clang/standard-sdk" "$WORK/element/llvm-release"
 python3 -B "$tests/element_eligibility/run.py" "$WORK/element" --reuse --provider llvm --sanitize
 ```
+
+The native core probe copies only the owner, integer failure and SDK boot units and their physical dependencies. It checks the include closure, records unresolved symbols in `imports.txt`, links without SDK archives and exercises supplied callbacks, unwinding and allocation failure. It does not qualify the rest of the runtime.
 
 On dev002 the checked exception can hit the host libc++abi exception allocation mismatch. Only for that case, pass `--libcxxabi-workaround` to physical.py to permit the same trace-checked retry as the installed fixture suite.
 
