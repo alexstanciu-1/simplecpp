@@ -8,7 +8,7 @@ $root = dirname(__DIR__, 4);
 require_once "$root/compiler/boot.php";
 require_once "$root/compiler/host/sdk.php";
 require_once "$root/compiler/host/native_build.php";
-require_once "$root/runtime_next/string/private_unit.php";
+require_once "$root/runtime_next/string/publish.php";
 
 [, $out, $mode, $dir, $variant] = $argv;
 Generic_Policy::select_compact(true);

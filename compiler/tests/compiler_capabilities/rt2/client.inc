@@ -1,6 +1,4 @@
 if (exercise(17)!==42) {return 1;}
-try { $ignore=exercise(-1); return 2; }
-catch (Exception $failure) { if ($failure->get_message()!=="hash_missing_key") {return 3;} }
 $grid SparseProbe<int,int>;
 $i=0;
 while ($i<4096) {
@@ -27,6 +25,6 @@ $strings SparseProbe<string,string>;
 $key="this string key is heap allocated";
 $value="this string value is heap allocated";
 $ok=$strings->put($key,$value);
-$backup=$strings;
+$savedStrings=$strings;
 $ok=$strings->replace($key,$key);
-if ($backup->at($key)!==$value || $strings->at($key)!==$key) {return 7;}
+if ($savedStrings->at($key)!==$value || $strings->at($key)!==$key) {return 7;}

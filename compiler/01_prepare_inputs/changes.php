@@ -9,6 +9,9 @@ final class Generic_Policy
 	/** One build invocation may select the required SDK storage convention. */
 	private static ?bool $compact = null;
 
+	/** Internal qualification controls. Independent of source permissions. */
+	private static int $sparse = 7;
+
 	public static function select_compact(?bool $required): ?bool
 	{
 		$previous = self::$compact;
@@ -21,9 +24,6 @@ final class Generic_Policy
 	{
 		return self::$compact ?? (getenv('SCPP_COMPACT_BUFFER') === '1');
 	}
-
-	/** Internal qualification controls. Independent of source permissions. */
-	private static int $sparse = 7;
 
 	public static function select_sparse(bool $guard, bool $direct, bool $borrow): void
 	{

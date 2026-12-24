@@ -65,10 +65,15 @@ def exercise(client, trial, provider, variant, sanitized):
     nm = run('nm', '-C', '--defined-only', out / 'bin/program').stdout
     assert not re.search(r'\b[TtW] [^()\n]*fn_Q_\w*SparseProbe', nm)
     if sanitized:
-        client.sanitize(out, links, sanitized, 'verified')
+        instrument(client, out, links, sanitized, provider, mode=client.base.name)
     if variant in ('both', 'composition'):
         cached = build(client, app, out, client.target)
         assert not cached['rebuilt'] and not cached['native'].get('linked')
+        failure = folder / 'failure'
+        program.write_text((HERE / 'exercise.inc').read_text() + '\nreturn exercise(-1);\n')
+        build(client, app, failure, client.target)
+        execute(failure / 'bin/program', 'hash_missing_key', failure=True)
+        program.write_text(source)
         edited = source.replace('echo "verified"', 'echo "edited"')
         verify(edited, expected='edited')
         verify(edited, folder / 'fresh', 'edited')
