@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[5]
 NATIVE = Path('compiler/05_backend/native')
 SOURCE = NATIVE.parent / 'emit_llvm/native/sparse_buffer.cpp'
 PUBLIC = Path('runtime/generated/public')
+SDK = Path('sdk')
 HEADERS = ['compact_buffer', 'inline_buffer', 'buffer_range', 'buffer_record', 'sparse_owner', 'sparse_buffer']
 DETAIL = ['collection_operations', 'shared_vector_storage', 'vector_application_storage']
 
@@ -22,8 +23,8 @@ def check(work, public, sanitize):
     for name in DETAIL:
         path = Path('scpp/detail') / (name + '.hpp')
         files[PUBLIC / path] = public / path
-    files[PUBLIC / 'scpp/detail/buffer_boot.hpp'] = ROOT / 'runtime_next/string/storage.hpp'
-    files[PUBLIC / 'boot.hpp'] = ROOT / 'runtime_next/string/boot.hpp'
+    files[SDK / 'scpp/detail/buffer_boot.hpp'] = ROOT / 'runtime_next/string/storage.hpp'
+    files[SDK / 'boot.hpp'] = ROOT / 'runtime_next/string/boot.hpp'
     work.mkdir(parents=True)
     for path, source in files.items():
         (work / path).parent.mkdir(parents=True, exist_ok=True)
@@ -40,6 +41,15 @@ def check(work, public, sanitize):
              '-I', PUBLIC, '-I', NATIVE]
     if sanitize:
         flags.extend(['-fsanitize=address,undefined', '-fno-sanitize-recover=all'])
+    # The checkout member binds the failure hook supplied by packs.cpp.
+    # A missing SDK must not silently introduce high-level string dependencies.
+    if not sanitize:
+        run(*flags, '-c', SOURCE, '-o', 'checkout.o')
+        imports = run('nm', '-u', '-C', 'checkout.o')
+        names = [line.split(' U ')[-1] for line in imports.splitlines() if 'scpp' in line]
+        if names != ['scpp_buffer_failure']:
+            raise RuntimeError(f'Unexpected checkout imports: {names}')
+    flags.extend(['-I', SDK])
     run(*flags, '-fPIC', '-MMD', '-c', SOURCE, '-o', 'sparse.o')
     deps = (work / 'sparse.d').read_text().replace('\\\n', ' ')
     closure = {(work / path).resolve().relative_to(work) for path in shlex.split(deps)[1:]}

@@ -2,7 +2,17 @@
 #if __has_include(<scpp/detail/buffer_boot.hpp>)
 #include <scpp/detail/buffer_boot.hpp>
 #else
-#include "../../native/sequence.hpp"
+// The checkout runtime supplies the same failure codes through packs.cpp.
+// Keep its high-level exception construction out of this physical member.
+#include <scpp/detail/vector_application_storage.hpp>
+extern "C" [[noreturn]] void scpp_buffer_failure(int);
+namespace scpp_ir {
+    using sequence_layout = scpp::detail::element_layout;
+    namespace sparse_support {
+        [[noreturn]] inline void buffer_failure(int code) { scpp_buffer_failure(code); }
+    }
+    using sparse_support::buffer_failure;
+}
 #endif
 #include "../../native/sparse_buffer.hpp"
 
