@@ -164,7 +164,7 @@ if (isset($providers['runtime-fields'])) {
     $bootstrap['bootstrap_roles'] = true;
     $open(false, null);
     $session = (new Module_Loader($dir, null, Installed_Sdk::fingerprint(), $bootstrap))->load("$work/app/module.json");
-    $collections = ($bootstrap['role_profile'] ?? null) === 'collections-v3';
+    $collections = in_array($bootstrap['role_profile'] ?? null, ['collections-v3', 'numeric-v4'], true);
     $ordinary = $collections || ($bootstrap['role_profile'] ?? null) === 'ordinary-v2';
     $blocked = ['strrev', 'str_rot13', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode'];
     if ($ordinary) array_push($blocked, 'str_contains', 'strpos', 'strstr', 'strchr', 'strspn', 'htmlspecialchars', 'str_replace', 'str_decrement');

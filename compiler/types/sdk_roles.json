@@ -460,5 +460,25 @@
         "overload:4:hash<uint8,int64>:php:func:http_build_query": [
             "query_byte_by_int_mode"
         ]
+    },
+    "numeric-v4": {
+        "overload:1:int64:php:func:number_format": [
+            "format_int"
+        ],
+        "overload:2:int64:php:func:number_format": [
+            "format_int_precision"
+        ],
+        "overload:4:int64:php:func:number_format": [
+            "format_int_full"
+        ],
+        "overload:1:float64:php:func:number_format": [
+            "format_float"
+        ],
+        "overload:2:float64:php:func:number_format": [
+            "format_float_precision"
+        ],
+        "overload:4:float64:php:func:number_format": [
+            "format_float_full"
+        ]
     }
 }

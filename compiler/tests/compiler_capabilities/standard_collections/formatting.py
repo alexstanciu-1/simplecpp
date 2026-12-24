@@ -123,12 +123,7 @@ def main():
     trial = Path(tempfile.mkdtemp(prefix='format-', dir=Path(sys.argv[1]).resolve()))
     print('Formatting trial', trial, flush=True)
     source, expected = program()
-    # The native reference lacks direct nullable-float lowering. Its explicit
-    # extraction preserves the same value. Test the implicit form in the new SDK.
-    reference = source.replace('number_format($opt,', 'number_format((float)$opt,')
-    baseline(trial, reference, expected)
-    if '--legacy' in sys.argv:
-        source = reference
+    baseline(trial, source, expected)
     if '--reference-only' in sys.argv:
         return
     for client, sanitized in clients(trial.parent, trial):

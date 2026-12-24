@@ -32,15 +32,18 @@ final class native_abi_function extends runtime_function
 /** Internal SDK publication. An application manifest never selects its own privilege or bindings. */
 final class native_abi_package
 {
+	/** PROPERTIES */
 	/** @var array<string,native_abi_function> */
 	private array $bindings = [];
 
+	/** CONSTRUCTOR */
 	/** @param string[] $inputs @param string[] $libraries @param array<string,mixed> $publication */
 	private function __construct(public private(set) string $fingerprint, public private(set) array $inputs,
 		public private(set) array $libraries, private array $publication)
 	{
 	}
 
+	/** METHODS */
 	public function allows(source_unit $unit): bool
 	{
 		return in_array($unit->path, $this->publication['units'], true) && realpath($unit->disk_path) === $unit->disk_path;
@@ -52,7 +55,11 @@ final class native_abi_package
 		return $this->bindings[$key] ??= new native_abi_function($this->publication['calls'][$key], $this->publication['headers']);
 	}
 
-	/** The runtime publisher links these operations into its core archive. */
+	/** STATIC METHODS */
+	/** The runtime publisher links these operations into its core archive.
+	 * @param array<string,mixed> $plan
+	 * @param string[] $inputs
+	 */
 	public static function embedded(array $plan /** array<string,mixed> */, array $inputs /** string[] */): self
 	{
 		$digest = hash('sha256', json_encode([$plan, array_map(static fn(string $file): string => hash_file('sha256', $file), $inputs)], JSON_THROW_ON_ERROR));

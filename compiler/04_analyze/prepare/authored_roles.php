@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class Authored_Roles
 {
 	/** @return array<string,list<string>> */
-	public static function catalog(string $profile = 'collections-v3'): array
+	public static function catalog(string $profile = 'numeric-v4'): array
 	{
 		static $roles;
 		if (isset($roles[$profile])) return $roles[$profile];
@@ -18,6 +18,7 @@ final class Authored_Roles
 			'managed-v1' => $base,
 			'ordinary-v2' => $base + $groups['ordinary-v2'],
 			'collections-v3' => $base + $groups['ordinary-v2'] + $groups['collections-v3'],
+			'numeric-v4' => self::catalog('collections-v3') + $groups['numeric-v4'],
 			default => throw new \RuntimeException('Unknown SDK role profile'),
 		};
 	}
