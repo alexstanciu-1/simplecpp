@@ -67,7 +67,7 @@ core dependency, special-purpose emitter or new public generic constraint.
    Inspect both application and runtime call graphs for recursion. Prove
    a further compatible export needs no compiler edit. Checkpoint before
    wider migration.
-2. **RT3.2 — CSV and remaining compatible text.** Author a row encoder
+2. **RT3.2 — CSV and remaining compatible text.** See the [CSV and text audit](rt3_2_audit.md). Author a row encoder
    taking a borrowed vector and four resolved string controls, returning
    one fresh string. Supply omitted defaults at the binding boundary.
    Prefer an authored wrapper calling a narrow native write if the existing
