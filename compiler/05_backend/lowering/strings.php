@@ -142,7 +142,10 @@ trait Lowered_String_Output
 	private function format_string(scalar_place $place, ast_expression $input, runtime_function|ast_function_declaration $formatter): void
 	{
 		$type = $input->type_def();
-		if ($formatter instanceof runtime_function && $type->scalar_kind() === value_kind::null) {
+		if ($formatter instanceof library_function) {
+			$this->function->instructions[] = new lowered_string_result($place);
+			$this->function->define(scalar_opcode::call, [$this->reference($input)], Scalar_Lowering::library_signature($formatter), $place);
+		} elseif ($formatter instanceof runtime_function && $type->scalar_kind() === value_kind::null) {
 			$this->function->instructions[] = $this->converted_text($place, $input, value_conversion::format_null_t);
 		} elseif ($formatter instanceof runtime_function && $input->operand_type()->scalar_kind() === value_kind::integer
 			&& $input->operand_type()->integer_fits_int64() && $formatter === $input->operand_type()->native_string_formatter()) {

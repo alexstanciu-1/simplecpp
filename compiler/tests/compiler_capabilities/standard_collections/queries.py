@@ -156,7 +156,7 @@ def check_query_imports(package, out):
         return
     selectors = ('vector<int64>', 'vector<bool_t>', 'vector<string>', 'hash<string,int64>',
                  'hash<string,string>', 'hash<int64,int64>', 'hash<int64,string>', 'hash<uint8,int64>')
-    numeric = profile.get('role_profile') == 'numeric-v4'
+    numeric = profile.get('role_profile') == 'builders-v5'
     if numeric:
         selectors += ('vector<float64>',)
     roles = [f'overload:{arity}:{selector}:php:func:http_build_query'

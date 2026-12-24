@@ -320,6 +320,11 @@ final class Scalar_Cpp
 		}
 		foreach ($this->layouts as $layout) {
 			if (isset($this->native_models->names[$layout->name])) continue;
+			if ($layout->provider) {
+				$text .= "using $layout->name = scpp::{$layout->provider->value};\n";
+				$declared[$layout->name] = true;
+				continue;
+			}
 			$declared[$layout->name] = true;
 			foreach ($layout->slots as $slot) {
 				foreach ([$slot->output, ...$slot->parameter_types] as $type) {
@@ -572,6 +577,10 @@ final class Scalar_Cpp
 				$this->uses_inline_buffers = true;
 			}
 			if (in_array('optional_sequence', $layout->fields, true) || $layout->sequence_elements || array_intersect(['hash_integer_sequence', 'hash_string_sequence'], $layout->fields)) $this->uses_sequences = true;
+			if ($layout->provider) {
+				$header = type_registry::BUILDER_HEADERS[$layout->provider->value];
+				$this->module_headers[$header] = "#include <$header>\n";
+			}
 			foreach ($layout->sequence_elements as $slot) {
 				if (!$slot instanceof compact_buffer) continue;
 				$this->buffer_dependencies($slot->element);

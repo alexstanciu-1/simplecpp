@@ -49,14 +49,14 @@ final class Scalar_Lowering
 			$view = $fn instanceof library_function ? $fn->is_const_reference($i) : $parameter->mode === passing_mode::readonly_reference;
 			$write = $fn instanceof library_function ? $fn->is_reference($i) : $parameter->mode === passing_mode::reference;
 			$inputs[] = $view ? 'view' : ($write ? 'place' : 'value');
-			if ($view) $types[$i] = self::library_storage($type);
-			if (carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
+			if ($view || ($write && $type !== type_registry::integer())) $types[$i] = self::library_storage($type);
+			if ($type instanceof text_builder_type || carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
 		}
 		$name = $fn instanceof library_function ? $fn->symbol : library_function::identity($fn->root()->type_availability->library, $fn->name());
 		$result = $fn->return_type_def();
-		$native = carrier_storage::of($result) === carrier_storage::native_scalar;
+		$native = $result instanceof text_builder_type || carrier_storage::of($result) === carrier_storage::native_scalar;
 		if ($native) $headers = array_merge($result->cpp_headers(), $headers);
-		return new scalar_signature($name, $inputs, null, false, $types, self::library_storage($result),
+		return new scalar_signature($name, $inputs, null, $result === type_void::instance(), $types, self::library_storage($result),
 			native_headers: array_unique($headers), record_result: Lowered_Declarations::managed_record($result),
 			native_result_storage: $native ? $result : null, c_linkage: true);
 	}
@@ -64,6 +64,8 @@ final class Scalar_Lowering
 	/** Admission has already checked the canonical provider for every managed type. */
 	private static function library_storage(type_definition $type): string
 	{
+		if ($type === type_void::instance()) return 'i64';
+		if ($type instanceof text_builder_type) return $type->name;
 		if ($type instanceof record_type_definition) return 'r_' . Lowered_Declarations::symbol($type->name);
 		if (($direct = carrier_storage::direct_name($type)) !== null) return $direct;
 		if (carrier_storage::of($type) === carrier_storage::native_scalar) return Scalar_Function_Lowering::native_value_name($type);

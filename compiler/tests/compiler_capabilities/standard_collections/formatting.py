@@ -152,7 +152,7 @@ def main():
             check(client.instrument(out, paths, sanitized), expected, instrumented=True)
         profile = json.loads((client.pkg/'interface.json').read_text())['collections']
         if '--legacy' not in sys.argv:
-            assert profile['role_profile'] == 'numeric-v4'
+            assert profile['role_profile'] == 'builders-v5'
             roles = [f'overload:{arity}:{kind}:php:func:number_format'
                      for kind in ('int64', 'float64') for arity in (1, 2, 4)]
             _, _, symbols = field_imports(client.pkg, profile, out, roles)

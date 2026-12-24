@@ -3882,6 +3882,11 @@ final class Preparation
 			$this->dependencies?->watch($this->symbols->entry($type->payload->declaration->symbol_key()), $this->owner);
 		}
 		$target = Stringable_Contract::target($type, $this->symbols, fallback: true);
+		if ($target instanceof runtime_function) {
+			$availability = $value->root()->type_availability;
+			$alias = $availability->authored_aliases[$target->role_key()][1] ?? null;
+			if ($alias !== null) $target = $availability->imported($alias);
+		}
 		if ($target !== null && $type !== $value->type_def()) $value->settle_formatter_payload($type);
 		if ($target instanceof ast_function_declaration) Readonly_Access::write($value, true);
 		return $target;

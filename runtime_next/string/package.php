@@ -140,7 +140,7 @@ if ($collections) {
     $published = $publisher->publish($session, "$work/collections", $package, runtime_guards: true);
     $pin = basename(dirname($published['interface']));
     $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
-    $profile['role_profile'] = 'numeric-v4';
+    $profile['role_profile'] = 'builders-v5';
     $profile['aliases'] = Authored_Roles::catalog();
     $mapping = Installed_Sdk::validate_collections($package, ['publication'=>$pin] + $profile);
     $map = $mapping->records[$profile['bindings']['hash']];
@@ -207,7 +207,7 @@ if ($collections) {
     if ($mode === 'llvm') $session->select_independent_llvm($independent);
     foreach ($session->entry->sources as $unit) {
         $path = basename($unit->disk_path);
-        if (in_array($path, ['split.phs', 'csv.phs', 'write.phs', 'bytes.phs', 'casing.phs', 'ranges.phs', 'transforms.phs', 'boolean.phs', 'search.phs', 'spans.phs', 'url.phs', 'decimal.phs', 'float_query.phs'], true)) $session->authorize_byte_operations($unit);
+        if (in_array($path, ['builders.phs', 'split.phs', 'csv.phs', 'write.phs', 'bytes.phs', 'casing.phs', 'ranges.phs', 'transforms.phs', 'boolean.phs', 'search.phs', 'spans.phs', 'url.phs', 'decimal.phs', 'float_query.phs'], true)) $session->authorize_byte_operations($unit);
         if ($path === 'controls.phs') $controls = $unit;
     }
     if ($mode === 'cpp') {

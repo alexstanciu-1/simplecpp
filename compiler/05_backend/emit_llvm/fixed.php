@@ -75,30 +75,8 @@ final class Fixed_Operations
 			foreach (['acquire', 'deliver', 'stage'] as $operation) {
 				$calls["scpp_{$type}_slot_$operation"] = new Llvm_Field_Adapter($type, $operation);
 			}
-			foreach (type_registry::BUILDER_OPERATIONS[$type] as $method) {
-				$call = self::method(runtime_functions::resolve("general:func:{$type}_$method"));
-				$calls[self::runtime_symbol($call)] = $call;
-			}
 		}
 		return $calls;
-	}
-
-	/** Use the generated signature and the ordinary argument modes. Only the publisher needs placeholder operands. */
-	private static function method(runtime_function $binding): lowered_runtime_call
-	{
-		$arguments = [];
-		foreach ($binding->parameters as $slot => $type) {
-			if ($type instanceof text_builder_type || $type->scalar_kind() === value_kind::string) {
-				$kind = $type->name . ($binding->is_reference($slot) ? '_ref' : '');
-				$arguments[] = new lowered_runtime_argument($kind, new scalar_place('input', $type->name));
-			} elseif ($type->integer_fits_int64() || $type->scalar_kind() === value_kind::boolean) {
-				$arguments[] = new lowered_runtime_argument(lowered_runtime_argument::word_kind($type, $binding, $slot), 0);
-			} else throw new \LogicException('Unqualified builder input');
-		}
-		$result = $binding->return_type_def();
-		$out = $result === type_void::instance() ? null : new scalar_place('out', $result->integer_fits_int64() ? 'i64' : $result->name);
-		return new lowered_runtime_call(ltrim($binding->symbol, ':'), $binding->header, $arguments, $out,
-			$binding->receiver_method ? native_access::method : native_access::function_call, binding: $binding);
 	}
 
 	/** Include the finalizer's implicit lifetime operations in the archive inventory.

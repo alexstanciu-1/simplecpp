@@ -2,7 +2,8 @@
   "units": [
     "decimal.phs",
     "float_query.phs",
-    "repeat.phs"
+    "repeat.phs",
+    "builders.phs"
   ],
   "namespace": "scpp\\native\\decimal",
   "headers": [

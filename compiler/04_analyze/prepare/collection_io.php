@@ -246,7 +246,7 @@ final class Collection_IO extends runtime_function
 	/** @param array<string,mixed> $profile @return array<string,array<int,string>> */
 	public static function profile(array $profile, bool $legacy = true): array
 	{
-		$authored = in_array($profile['role_profile'] ?? null, ['collections-v3', 'numeric-v4'], true);
+		$authored = in_array($profile['role_profile'] ?? null, ['collections-v3', 'numeric-v4', 'builders-v5'], true);
 		$operations = self::operations($profile['native'], $legacy, $authored);
 		// Withdrawing an authored overload cannot restore a retired projection,
 		// even through an older native key naming its entire overload group.

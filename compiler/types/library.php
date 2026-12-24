@@ -22,6 +22,9 @@ final class Link_Identity
 /** Ordinary interface identities. Collection applications belong to the consuming generation. */
 enum library_value: string
 {
+	case unit = 'void';
+	case bytes_builder = 'text_builder';
+	case parts_builder = 'string_parts_builder';
 	case word = 'int64';
 	case floating = 'float64';
 	case boolean = 'bool';
@@ -36,6 +39,8 @@ enum library_value: string
 	public function admits(passing_mode $mode): bool
 	{
 		return match ($this) {
+			self::unit => false,
+			self::bytes_builder, self::parts_builder => $mode === passing_mode::reference || $mode === passing_mode::readonly_reference,
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating => $mode === passing_mode::value,
 			self::sentinel_word, self::sentinel_text => false,
@@ -55,14 +60,39 @@ enum library_value: string
 
 	public function fresh(): bool
 	{
-		return $this === self::text || $this === self::strings || $this === self::sentinel_text;
+		return $this === self::bytes_builder || $this === self::parts_builder || $this === self::text || $this === self::strings || $this === self::sentinel_text;
+	}
+
+	/** Physical fields in declaration order. The SDK and both emitters use one checked shape.
+	 * @return array<string,string>
+	 */
+	public function fields(): array
+	{
+		return match ($this) {
+			self::bytes_builder => ['bytes'=>'wide_u8'],
+			self::parts_builder => ['parts'=>'wide_string', 'length'=>'i64'],
+			default => throw new \LogicException('Expected an authored physical record'),
+		};
+	}
+
+	/** Only the authorized fields unit can supply the private records behind the public identities. */
+	public static function provider(type_definition $type): ?self
+	{
+		if (!$type instanceof record_type_definition || $type->application !== null) return null;
+		$source = $type->declaration->root()->type_availability;
+		if (!$source->byte_operations || $source->library !== 'runtime-fields') return null;
+		return match ($type->name) {
+			'fields\\TextBuilder' => self::bytes_builder,
+			'fields\\StringPartsBuilder' => self::parts_builder,
+			default => null,
+		};
 	}
 
 	/** An ordinary result retains its closed set of qualified delivery conventions. */
 	public static function prepared(type_definition $type): ?self
 	{
 		if ($type instanceof record_type_definition) {
-			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : null;
+			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : self::provider($type);
 		}
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
@@ -72,6 +102,7 @@ enum library_value: string
 	public static function input(type_definition $type, passing_mode $mode): ?string
 	{
 		if ($type instanceof record_type_definition) {
+			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			$published = Type_Resolution::published_collection($type);
 			return $published && self::parameter($published->name, $mode) === $published ? $published->name : null;
 		}
@@ -97,6 +128,9 @@ enum library_value: string
 	public function canonical(): type_definition
 	{
 		return match ($this) {
+			self::unit => type_void::instance(),
+			self::bytes_builder => type_text_builder::instance(),
+			self::parts_builder => type_string_parts_builder::instance(),
 			self::word => type_registry::integer(),
 			self::floating => type_float64::instance(),
 			self::optional_word => type_nullable_int64::instance(),

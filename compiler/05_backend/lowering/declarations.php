@@ -130,8 +130,16 @@ final class lowered_layout
 		bool $owned_member = false, ?lowered_stored_value $stored_value = null, array $record_tables = [], array $owned_subobjects = [],
 		int $union_words /** uint32 */ = 0, ?string $optional_payload = null, bool $has_optional_fields = false, bool $ordered_inline_cleanup = false,
 		public private(set) bool $composed_range = false, public private(set) ?string $range_source = null,
-		public private(set) array $active_cases = [])
+		public private(set) array $active_cases = [], public private(set) ?library_value $provider = null)
 	{
+		if ($provider) {
+			$physical = $fields;
+			foreach ($sequence_elements as $field => $owner) {
+				if (!$owner instanceof compact_buffer || $owner->sparse) throw new \LogicException('Expected compact storage');
+				$physical[$field] = $owner->element;
+			}
+			if ($physical !== $provider->fields() || $slots || $subobject_drops) throw new \LogicException("Incompatible provider layout for $name");
+		}
 		$this->name = $name;
 		$this->fields = $fields;
 		$this->slots = $slots;
@@ -912,6 +920,7 @@ final class Lowered_Declarations
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
 			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup,
 			composed_range: ($managed || $record->method('__destruct')) && Element_Provider::composed_record($type),
+			provider: library_value::provider($type),
 			range_source: Generic_Policy::compact_buffers() && $record->method('__destruct') ? $record->name() : null);
 	}
 

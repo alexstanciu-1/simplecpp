@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class Authored_Roles
 {
 	/** @return array<string,list<string>> */
-	public static function catalog(string $profile = 'numeric-v4'): array
+	public static function catalog(string $profile = 'builders-v5'): array
 	{
 		static $roles;
 		if (isset($roles[$profile])) return $roles[$profile];
@@ -18,9 +18,23 @@ final class Authored_Roles
 			'managed-v1' => $base,
 			'ordinary-v2' => $base + $groups['ordinary-v2'],
 			'collections-v3' => $base + $groups['ordinary-v2'] + $groups['collections-v3'],
+			'builders-v5' => self::catalog('numeric-v4') + self::builders(),
 			'numeric-v4' => self::catalog('collections-v3') + $groups['numeric-v4'],
 			default => throw new \RuntimeException('Unknown SDK role profile'),
 		};
+	}
+
+	/** @return array<string,list<string>> */
+	private static function builders(): array
+	{
+		$roles = [];
+		foreach (type_registry::BUILDER_OPERATIONS as $type => $operations) {
+			foreach ($operations as $operation) {
+				$name = $type . '_' . $operation;
+				$roles['general:func:' . $name] = [$name];
+			}
+		}
+		return $roles;
 	}
 
 	/** Only the authorized module operation may project its trailing arguments into a formatter. */
