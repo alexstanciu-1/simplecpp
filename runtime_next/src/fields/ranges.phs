@@ -1,0 +1,275 @@
+namespace fields;
+
+// Relative bounds clamp without negating the caller's index (possibly INT64_MIN).
+function range_position(int $size, int $index):int {
+    if ($index < 0) { return $index < -$size ? 0 : $size + $index; }
+    return $index > $size ? $size : $index;
+}
+
+export function slice_tail(const string &$input, int $offset):string {
+    $size = strlen($input);
+    $start = range_position($size, $offset);
+    return string_byte_slice($input, $start, $size - $start);
+}
+
+export function slice_until(const string &$input, int $offset, int $end):string {
+    $size = strlen($input);
+    $start = range_position($size, $offset);
+    return string_byte_slice($input, $start, range_position($size, $end) - $start);
+}
+
+export function slice_length(const string &$input, int $offset, int $length):string {
+    if ($length < 0) { return slice_until($input, $offset, $length); }
+    return string_byte_slice($input, range_position(strlen($input), $offset), $length);
+}
+
+export function replace_window(const string &$input, const string &$replacement, int $offset, int $length):string {
+    $size = strlen($input);
+    $start = range_position($size, $offset);
+    if ($length < 0) {
+        $length = range_position($size, $length) - $start;
+        if ($length <= 0) { return $input; }
+    }
+    if ($length > $size - $start) { $length = $size - $start; }
+    $out string = "";
+    __scpp_append($out, $input, 0, $start);
+    __scpp_append($out, $replacement, 0, strlen($replacement));
+    __scpp_append($out, $input, $start + $length, $size - $start - $length);
+    return move($out);
+}
+
+// The published three-argument overload inserts at offset.
+export function insert_at(const string &$input, const string &$replacement, int $offset):string {
+    return replace_window($input, $replacement, $offset, 0);
+}
+
+function find_position(const string &$input, const string &$pattern, int $offset, bool $backward):int {
+    $size = strlen($input);
+    $width = strlen($pattern);
+    if ($offset > $size) {
+        if (!$backward) { return -1; }
+        $offset = $size;
+    }
+    if ($width === 0) { return $offset; }
+    $bytes = __scpp_bytes($input);
+    $needle = __scpp_bytes($pattern);
+    $first = $needle[0];
+    $last = $size - $width;
+    if ($backward) {
+        if ($offset > $last) { $offset = $last; }
+        for ($i = $offset; $i >= 0; --$i) {
+            if ($bytes[$i] === $first && __scpp_matches($bytes, $needle, $i)) { return $i; }
+        }
+    } else {
+        $at = __scpp_find_byte($bytes, $first, $offset);
+        while ($at <= $last) {
+            if (__scpp_matches($bytes, $needle, $at)) { return $at; }
+            $at = __scpp_find_byte($bytes, $first, $at + 1);
+        }
+    }
+    return -1;
+}
+
+export function find_first(const string &$input, const string &$pattern):int {
+    return find_position($input, $pattern, 0, false);
+}
+
+export function find_last(const string &$input, const string &$pattern):int {
+    return find_position($input, $pattern, strlen($input), true);
+}
+
+export function find_from(const string &$input, const string &$pattern, int $offset):int {
+    check_position($offset);
+    return find_position($input, $pattern, $offset, false);
+}
+
+export function find_before(const string &$input, const string &$pattern, int $offset):int {
+    check_position($offset);
+    return find_position($input, $pattern, $offset, true);
+}
+
+export function index_of(const string &$input, const string &$pattern, int $offset):int {
+    $size = strlen($input);
+    if ($offset > $size) { $offset = $size; }
+    return find_position($input, $pattern, $offset < 0 ? 0 : $offset, false);
+}
+
+export function last_index_of(const string &$input, const string &$pattern, int $offset):int {
+    return find_position($input, $pattern, $offset < 0 ? 0 : $offset, true);
+}
+
+function count_window(const string &$input, const string &$pattern, int $offset, int $width, bool $to_end):int {
+    $size = strlen($input);
+    $step = strlen($pattern);
+    if ($offset < 0) { $offset += $size; }
+    if ($offset >= 0 && $offset <= $size) {
+        if ($to_end) { $width = $size - $offset; }
+        else if ($width < 0) { $width += $size - $offset; }
+    }
+    check_count_window($size, $step, $offset, $width);
+    $bytes = __scpp_bytes($input);
+    $window = __scpp_slice($bytes, $offset, $width);
+    $needle = __scpp_bytes($pattern);
+    $first = $needle[0];
+    $count = 0;
+    $at = 0;
+    while ($at < $width) {
+        $at = __scpp_find_byte($window, $first, $at);
+        if ($at > $width - $step) { break; }
+        if (__scpp_matches($window, $needle, $at)) {
+            ++$count;
+            $at += $step;
+        } else {
+            ++$at;
+        }
+    }
+    return $count;
+}
+
+export function count_bytes(const string &$input, const string &$pattern):int {
+    return count_window($input, $pattern, 0, 0, true);
+}
+
+export function count_from(const string &$input, const string &$pattern, int $offset):int {
+    return count_window($input, $pattern, $offset, 0, true);
+}
+
+export function count_range(const string &$input, const string &$pattern, int $offset, int $length):int {
+    return count_window($input, $pattern, $offset, $length, false);
+}
+
+function replace_matches(const string &$input, const string &$pattern, const string &$replacement, bool $once):string {
+    $width = strlen($pattern);
+    if ($width === 0) { return $input; }
+    $size = strlen($input);
+    $insert = strlen($replacement);
+    $out string = "";
+    $bytes = __scpp_bytes($input);
+    $needle = __scpp_bytes($pattern);
+    $first = $needle[0];
+    $start = 0;
+    $at = 0;
+    while ($at < $size) {
+        $at = __scpp_find_byte($bytes, $first, $at);
+        if ($at > $size - $width) { break; }
+        if (__scpp_matches($bytes, $needle, $at)) {
+            __scpp_append($out, $input, $start, $at - $start);
+            __scpp_append($out, $replacement, 0, $insert);
+            $at += $width;
+            $start = $at;
+            if ($once) { break; }
+        } else {
+            ++$at;
+        }
+    }
+    __scpp_append($out, $input, $start, $size - $start);
+    return move($out);
+}
+
+export function replace_one(const string &$input, const string &$pattern, const string &$replacement):string {
+    return replace_matches($input, $pattern, $replacement, true);
+}
+
+export function replace_every(const string &$input, const string &$pattern, const string &$replacement):string {
+    return replace_matches($input, $pattern, $replacement, false);
+}
+
+export function replace_one_php(const string &$pattern, const string &$replacement, const string &$input):string {
+    return replace_matches($input, $pattern, $replacement, true);
+}
+
+export function translate_bytes(const string &$input, const string &$source, const string &$target):string {
+    $pairs = strlen($source);
+    if ($pairs > strlen($target)) { $pairs = strlen($target); }
+    if ($pairs === 0 || strlen($input) === 0) { return $input; }
+    $table fixed_array<byte,256>;
+    for ($i = 0; $i < 256; ++$i) { $table[$i] = (byte)$i; }
+    $out string = "";
+    $from = __scpp_bytes($source);
+    $to = __scpp_bytes($target);
+    // Repeated source bytes take the final paired entry.
+    for ($j = 0; $j < $pairs; ++$j) { $table[(int)$from[$j]] = $to[$j]; }
+    $bytes = __scpp_bytes($input);
+    $size = __scpp_length($bytes);
+    for ($k = 0; $k < $size; ++$k) { __scpp_push($out, $table[(int)$bytes[$k]]); }
+    return move($out);
+}
+
+function padded(const string &$input, int $width, const string &$fill, int $side):string {
+    $size = strlen($input);
+    $step = strlen($fill);
+    if ($width <= $size || $step === 0) { return $input; }
+    $extra = $width - $size;
+    $left = 0;
+    if ($side === 0) { $left = $extra; }
+    else if ($side === 2) { $left = $extra >> 1; }
+    $out string = "";
+    // Both halves start at the beginning of the pattern.
+    $remaining = $left;
+    for ($part = 0; $part < 2; ++$part) {
+        while ($remaining >= $step) {
+            __scpp_append($out, $fill, 0, $step);
+            $remaining -= $step;
+        }
+        if ($remaining > 0) { __scpp_append($out, $fill, 0, $remaining); }
+        if ($part === 0) {
+            __scpp_append($out, $input, 0, $size);
+            $remaining = $extra - $left;
+        }
+    }
+    return move($out);
+}
+
+export function pad_left(const string &$input, int $width, const string &$fill):string {
+    return padded($input, $width, $fill, 0);
+}
+
+export function pad_right(const string &$input, int $width, const string &$fill):string {
+    return padded($input, $width, $fill, 1);
+}
+
+export function pad_left_space(const string &$input, int $width):string {
+    $space = " ";
+    return pad_left($input, $width, $space);
+}
+
+export function pad_right_space(const string &$input, int $width):string {
+    $space = " ";
+    return pad_right($input, $width, $space);
+}
+
+export function pad_php(const string &$input, int $width, const string &$fill, int $side):string {
+    check_pad($fill, $side);
+    return padded($input, $width, $fill, $side);
+}
+
+export function pad_php_right(const string &$input, int $width, const string &$fill):string {
+    return pad_php($input, $width, $fill, 1);
+}
+
+export function chunk_bytes(const string &$input, int $width, const string &$separator):string {
+    check_chunk($width);
+    $size = strlen($input);
+    $suffix = strlen($separator);
+    if ($size === 0) { return $separator; }
+    if ($suffix === 0) { return $input; }
+    $out string = "";
+    $at = 0;
+    while ($at < $size) {
+        $count = $size - $at;
+        if ($count > $width) { $count = $width; }
+        __scpp_append($out, $input, $at, $count);
+        __scpp_append($out, $separator, 0, $suffix);
+        $at += $count;
+    }
+    return move($out);
+}
+
+export function chunk_lines(const string &$input, int $width):string {
+    $ending = "\r\n";
+    return chunk_bytes($input, $width, $ending);
+}
+
+export function chunk_default(const string &$input):string {
+    return chunk_lines($input, 76);
+}
