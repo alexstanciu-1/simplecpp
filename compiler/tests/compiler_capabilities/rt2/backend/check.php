@@ -36,7 +36,7 @@ function check_sparse_budget(structured_unit $unit): void
 }
 
 /** Check the same prepared method through both emitters and the independent optimization controls. */
-function check_sparse_emission(string $manifest, bool $guard, bool $direct, bool $borrow): void
+function check_sparse_emission(string $manifest, bool $guard, bool $direct, bool $borrow, ?string $out = null): void
 {
 	Generic_Policy::select_sparse($guard, $direct, $borrow);
 	$session = (new Module_Loader())->load($manifest);
@@ -53,7 +53,9 @@ function check_sparse_emission(string $manifest, bool $guard, bool $direct, bool
 		'SparseProbe::probe' => ['eq1' => 'g_key_equal_word'],
 	];
 	expect_sparse($unit->provider_loops === ($guard ? $expected : []), 'Unexpected provider specialization');
-	if ($guard) check_sparse_budget($unit);
+	if ($guard) {
+		check_sparse_budget($unit);
+	}
 	$visit = $unit->operations['SparseProbe::matches'];
 	$clear = $unit->operations['SparseProbe::survives_clear'];
 	expect_sparse(count($visit->forwarded_storage) === ($borrow ? 0 : 2), 'Wrong visit snapshot count');
@@ -65,6 +67,12 @@ function check_sparse_emission(string $manifest, bool $guard, bool $direct, bool
 	$llvm->unit($unit);
 	$source = $cpp->finish();
 	$ir = $llvm->finish();
+	if ($out !== null) {
+		$id = Lowered_Declarations::symbol($unit->algorithms['SparseProbe::position']->link_name);
+		file_put_contents("$out/position.hpp", "#define SCPP_POSITION scpp_g_$id\n");
+		file_put_contents("$out/table.cpp", $source);
+		file_put_contents("$out/table.ll", $ir);
+	}
 	expect_sparse(substr_count($source, '[[clang::noinline]] body_') === ($guard ? 2 : 0), 'C++ fallback count');
 	expect_sparse(substr_count($ir, 'define internal void @body_') === ($guard ? 2 : 0), 'LLVM fallback count');
 	expect_sparse(str_contains($source, 'hash1 == &g_key_hash_word') === $guard, 'C++ paired hash guard');
@@ -88,7 +96,7 @@ try
 	$table = substr($table, 0, strrpos($table, '}')) . file_get_contents(__DIR__ . '/../provider/visit.inc') . "}\n";
 	file_put_contents("$dir/table.phs", $table);
 	file_put_contents("$dir/module.json", '{"kind":"library","name":"sparse_lib","sources":["table.phs"]}');
-	check_sparse_emission("$dir/module.json", true, true, true);
+	check_sparse_emission("$dir/module.json", true, true, true, $argv[1] ?? null);
 	check_sparse_emission("$dir/module.json", false, true, false);
 	check_sparse_emission("$dir/module.json", true, false, true);
 }
