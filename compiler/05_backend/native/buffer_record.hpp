@@ -1,5 +1,8 @@
 #ifndef SCPP_BUFFER_RECORD_HPP
 #define SCPP_BUFFER_RECORD_HPP
+#ifndef SCPP_PRIVATE_SPARSE_OWNER
+#include "sparse_owner.hpp"
+#endif
 
 namespace scpp_ir {
 // The typed shell starts enclosing C++ object lifetimes. Ordinary fields then
@@ -15,6 +18,7 @@ struct record_field {
     // A tagged member records its case number in extent. The first entry
     // always supplies the ordinary word containing the discriminant.
     static constexpr size_t tagged = 1;
+    static constexpr size_t sparse_owner = 2;
     bool active(const unsigned char* row, size_t tag_offset) const noexcept {
         if (counter_bits != tagged) return true;
         uint64_t tag;
@@ -42,7 +46,10 @@ struct record_field {
     bool guarded() const noexcept { return !counter_bits && extent; }
     void copy(unsigned char* dst, const unsigned char* src) const {
         if (guarded() && !src[extent]) { dst[extent] = 0; return; }
-        if (counter_bits == 32) copy_owner<uint32_t>(dst, src);
+        if (counter_bits == sparse_owner) {
+            auto *owner = ::new (dst) sparse::Header{};
+            sparse::assign(*owner, *child, *reinterpret_cast<const sparse::Header *>(src));
+        } else if (counter_bits == 32) copy_owner<uint32_t>(dst, src);
         else if (counter_bits == 64) copy_owner<uint64_t>(dst, src);
         else if (child->copy) child->copy(child, dst, src, 1);
         else __builtin_memcpy(dst, src, child->width);
@@ -50,7 +57,10 @@ struct record_field {
     }
     void move(unsigned char* dst, unsigned char* src) const noexcept {
         if (guarded() && !src[extent]) { dst[extent] = 0; return; }
-        if (counter_bits == 32) move_owner<uint32_t>(dst, src);
+        if (counter_bits == sparse_owner) {
+            auto *owner = ::new (dst) sparse::Header{};
+            owner->swap(*reinterpret_cast<sparse::Header *>(src));
+        } else if (counter_bits == 32) move_owner<uint32_t>(dst, src);
         else if (counter_bits == 64) move_owner<uint64_t>(dst, src);
         else buffer_relocate(*child, dst, src, 1);
         // Relocation leaves a live source shell until its caller discards the range.
@@ -61,7 +71,8 @@ struct record_field {
             if (!p[extent]) return;
             p[extent] = 0;
         }
-        if (counter_bits == 32) drop_owner<uint32_t>(p, retire || assigning);
+        if (counter_bits == sparse_owner) sparse::reset(*reinterpret_cast<sparse::Header *>(p), *child, retire || assigning);
+        else if (counter_bits == 32) drop_owner<uint32_t>(p, retire || assigning);
         else if (counter_bits == 64) drop_owner<uint64_t>(p, retire || assigning);
         else if (!retire) child->discard(p, 1, assigning);
         else if (child->destroy) child->destroy(child, p, 1);
