@@ -1,0 +1,196 @@
+namespace fields;
+
+use function scpp\native\decimal\length_error;
+use function scpp\native\decimal\max_size;
+
+// Grow geometrically for repeated appends, retaining a representable minimum
+// when doubling would overflow. Reserve requests themselves remain exact.
+function builder_growth(int $capacity, int $minimum):int {
+    if ($capacity > 4611686018427387903) { return $minimum; }
+    $next = $capacity * 2 + 1;
+    return $next > $minimum ? $next : $minimum;
+}
+
+struct TextBuilder {
+    private buffer<byte,0,64> $bytes;
+
+    public function reserve(int $count):void {
+        check_builder_reserve($count, false);
+        if ($count > max_size()) { length_error("text builder capacity overflow"); }
+        $this->bytes->grow_to($count);
+    }
+
+    public function append(const string &$part):void {
+        $size = strlen($part);
+        $current = $this->bytes->initialized_count();
+        if ($size > max_size() - $current) { length_error("text builder byte length overflow"); }
+        $minimum = $current + $size;
+        $capacity = $this->bytes->capacity();
+        if ($minimum > $capacity) {
+            $this->bytes->grow_to(builder_growth($capacity, $minimum));
+        }
+        for ($i = 0; $i < $size; ++$i) {
+            $this->bytes->construct_next($part[$i]);
+        }
+    }
+
+    public function clear():void {
+        $this->bytes->clear();
+    }
+
+    public static function capacity(const TextBuilder &$self):int {
+        return $self->bytes->capacity();
+    }
+
+    public static function length(const TextBuilder &$self):int {
+        return $self->bytes->initialized_count();
+    }
+
+    public static function snapshot(const TextBuilder &$self):string {
+        $out string = "";
+        $size = $self->bytes->initialized_count();
+        for ($i = 0; $i < $size; ++$i) {
+            __scpp_push($out, $self->bytes->read_initialized($i));
+        }
+        return move($out);
+    }
+}
+
+struct StringPartsBuilder {
+    private buffer<string,0,64> $parts;
+    private int $length = 0;
+
+    public function reserve(int $count):void {
+        check_builder_reserve($count, true);
+        $this->parts->grow_to($count);
+    }
+
+    public function append(const string &$part):void {
+        $size = strlen($part);
+        if ($size > 9223372036854775807 - $this->length) { length_error("string parts byte length overflow"); }
+        $count = $this->parts->initialized_count();
+        if ($count === $this->parts->capacity()) {
+            $this->parts->grow_to(builder_growth($count, $count + 1));
+        }
+        // An empty string contributes a part. Publish the new byte length
+        // only after the managed copy has succeeded.
+        $this->parts->construct_next($part);
+        $this->length += $size;
+    }
+
+    public function clear():void {
+        $this->parts->clear();
+        $this->length = 0;
+    }
+
+    public static function capacity(const StringPartsBuilder &$self):int {
+        return $self->parts->capacity();
+    }
+
+    public static function count(const StringPartsBuilder &$self):int {
+        return $self->parts->initialized_count();
+    }
+
+    public static function length(const StringPartsBuilder &$self):int {
+        return $self->length;
+    }
+
+    public static function snapshot(const StringPartsBuilder &$self):string {
+        if ($self->length > max_size()) { length_error("string parts byte length overflow"); }
+        $out string = "";
+        $count = $self->parts->initialized_count();
+        for ($i = 0; $i < $count; ++$i) {
+            $part = $self->parts->read_initialized($i);
+            $out .= $part;
+        }
+        return move($out);
+    }
+}
+
+export function text_builder_create():TextBuilder {
+    $out TextBuilder;
+    return move($out);
+}
+
+export function text_builder_reserve_bytes(TextBuilder &$builder, int $count):void {
+    $builder->reserve($count);
+}
+
+export function text_builder_capacity_bytes(const TextBuilder &$builder):int {
+    return TextBuilder::capacity($builder);
+}
+
+export function text_builder_byte_len(const TextBuilder &$builder):int {
+    return TextBuilder::length($builder);
+}
+
+export function text_builder_append_string(TextBuilder &$builder, const string &$part):void {
+    $builder->append($part);
+}
+
+export function text_builder_append_int(TextBuilder &$builder, int $value):void {
+    $part = (string)$value;
+    $builder->append($part);
+}
+
+export function text_builder_append_bool(TextBuilder &$builder, bool $value):void {
+    $part = (string)$value;
+    $builder->append($part);
+}
+
+export function text_builder_to_string(const TextBuilder &$builder):string {
+    return TextBuilder::snapshot($builder);
+}
+
+export function text_builder_take_string(TextBuilder &$builder):string {
+    $out = TextBuilder::snapshot($builder);
+    $builder->clear();
+    return move($out);
+}
+
+export function text_builder_clear(TextBuilder &$builder):void {
+    $builder->clear();
+}
+
+export function string_parts_builder_create():StringPartsBuilder {
+    $out StringPartsBuilder;
+    return move($out);
+}
+
+export function string_parts_builder_reserve(StringPartsBuilder &$builder, int $count):void {
+    $builder->reserve($count);
+}
+
+export function string_parts_builder_capacity(const StringPartsBuilder &$builder):int {
+    return StringPartsBuilder::capacity($builder);
+}
+
+export function string_parts_builder_count(const StringPartsBuilder &$builder):int {
+    return StringPartsBuilder::count($builder);
+}
+
+export function string_parts_builder_byte_len(const StringPartsBuilder &$builder):int {
+    return StringPartsBuilder::length($builder);
+}
+
+export function string_parts_builder_append_string(StringPartsBuilder &$builder, const string &$part):void {
+    $builder->append($part);
+}
+
+export function string_parts_builder_append_int(StringPartsBuilder &$builder, int $value):void {
+    $part = (string)$value;
+    $builder->append($part);
+}
+
+export function string_parts_builder_append_bool(StringPartsBuilder &$builder, bool $value):void {
+    $part = (string)$value;
+    $builder->append($part);
+}
+
+export function string_parts_builder_to_string(const StringPartsBuilder &$builder):string {
+    return StringPartsBuilder::snapshot($builder);
+}
+
+export function string_parts_builder_clear(StringPartsBuilder &$builder):void {
+    $builder->clear();
+}

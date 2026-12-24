@@ -74,3 +74,10 @@ function check_decrement(const string &$input, int $pivot, int $first):void {
         throw new Exception($message);
     }
 }
+
+function check_builder_reserve(int $count, bool $parts):void {
+    if ($count < 0) {
+        if ($parts) { throw new Exception("negative string parts reserve"); }
+        throw new Exception("negative text builder reserve");
+    }
+}
