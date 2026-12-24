@@ -439,6 +439,18 @@ final class Element_Contract
 		++$this->cost;
 		if ($value instanceof ast_collection_position) return true;
 		if ($value instanceof ast_probe_word) {
+			if (isset(ast_probe_word::SPARSE[$value->op])) {
+				foreach ($value->args as $i => $arg) {
+					$role = $value->role($i);
+					if ($role === 'f') continue;
+					if ($role === 's' || $role === 'p') {
+						if (!$this->projected_collection($arg)) return false;
+					} elseif (!$this->expression($arg)) return false;
+				}
+				if (in_array($value->op, ['__runtime_sparse_insert', '__runtime_sparse_replace', '__runtime_sparse_erase',
+					'__runtime_sparse_clear', '__runtime_sparse_reset', '__runtime_sparse_relocate'], true)) $this->record->write_receiver();
+				return $value->op !== '__runtime_sparse_read' || $this->record->require_type($value->type_def(), $this->binders);
+			}
 			if ($value->op === '__runtime_group_masks' && $value->args[0] instanceof ast_field_expression
 				&& !$this->projected_collection($value->args[0])) return false;
 			foreach ($value->args as $x) if (!$this->expression($x)) return false;
@@ -675,6 +687,7 @@ final class Element_Contract
 				is_int($index) ? $index : null, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
 				collection: match (true) {
 					$this->collection instanceof hash_type_definition => 'hash',
+					$this->collection instanceof sparse_buffer_type_definition => 'sparse',
 					$this->collection instanceof dense_storage_type => 'vector',
 					default => null,
 				}, removal: $this->removal, insert: $this->insertion, key_snapshot: $this->key_snapshot,

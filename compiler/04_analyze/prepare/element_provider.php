@@ -116,7 +116,7 @@ final class Element_Provider
 	/** A compact owner needs a complete element lifetime independent of its own address. */
 	public static function range(type_definition $type): bool
 	{
-		if ($type instanceof buffer_type_definition) return self::range($type->element_type);
+		if ($type instanceof buffer_type_definition || $type instanceof sparse_buffer_type_definition) return self::range($type->element_type);
 		if ($type instanceof nullable_record_type_definition) {
 			if (!self::composed_record($type->payload_type)) return false;
 			// A standard provider's compact buffer uses the composed range lifetime.

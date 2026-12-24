@@ -425,7 +425,8 @@ final class Type_Resolution
 		$family = $syntax->name;
 		if ($syntax instanceof ast_variadic_type_reference) $family = self::VARIADIC_FAMILY;
 		elseif ($syntax->source()->flavor === flavor::php) $family = self::builtin_spelling($syntax, $symbols, $watcher, $dependencies);
-		$arity = type_registry::generic_arity($family);
+		$sparse = $family === 'sparse_buffer' && $syntax->lexical_root()->type_availability->buffer_operations;
+		$arity = $sparse ? 1 : type_registry::generic_arity($family);
 		$child = $syntax->first_child;
 		$record_family = null;
 		$selection = $symbols !== null && $watcher !== null ? $syntax->root()->type_availability : null;
@@ -521,14 +522,20 @@ final class Type_Resolution
 			return self::apply_record($record_family, $arguments, $family_symbol, $symbols, $watcher, $dependencies);
 		}
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
-		if ($family === 'buffer') {
+		if ($sparse) {
+			$field = $syntax->parent;
+			if (!$watcher instanceof record_type_definition || !$field instanceof ast_instance_field || !$field->is_private
+				|| $field->is_readonly || $field->initializer || !Generic_Policy::compact_buffers())
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Sparse storage requires a private runtime field');
+		}
+		if ($sparse || $family === 'buffer') {
 			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
 				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true));
 			} else {
 				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
 				Element_Provider::require_range($element, $child);
 			}
-			return $element->buffer_type($wide, $inline);
+			return $sparse ? new sparse_buffer_type_definition($element) : $element->buffer_type($wide, $inline);
 		}
 		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && Resolved_Value::payload($element) === type_bool::instance()) {
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');

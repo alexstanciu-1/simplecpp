@@ -1358,7 +1358,7 @@ final class Parser
 		if ($args->labels !== []) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked);
 		if ($args->unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
 		if (!$receiver && $this->availability->buffer_operations && $qualifier === call_qualifier::ordinary
-			&& (ast_probe_word::ARITY[$name] ?? -1) === count($args->operands)) {
+			&& ast_probe_word::accepts($name, count($args->operands))) {
 			return new ast_probe_word($start, $this->cursor->position(), $name, $args->operands);
 		}
 		if (!$receiver && $name === '__scpp_key_hash' && count($args->operands) === 1 && $qualifier === call_qualifier::ordinary) {

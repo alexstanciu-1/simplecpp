@@ -19,6 +19,18 @@ final class record_projection
 	public private(set) array $tables = [];
 	/** @var array<int|string,int|string> Map declared vector parameters and receiver fields to their element binders. */
 	private array $vectors = [];
+	/** @var array<string,true> Physical receiver positions that require independent slot liveness. */
+	private array $sparse = [];
+
+	public function storage_slot(string $field): int|string
+	{
+		return $this->vectors[$field];
+	}
+
+	public function is_sparse(int|string $slot): bool
+	{
+		return isset($this->sparse[$slot]);
+	}
 	/** @var array<int|string,true> Physical element positions reachable through a private owner. */
 	private array $owned_slots = [];
 	public private(set) bool $mutates_receiver = false;
@@ -34,7 +46,7 @@ final class record_projection
 	{
 		$providers = [];
 		foreach ($this->providers as $name => [$slot, $kind]) $providers[$name] = [$slot, $kind->name];
-		return ['mutates_receiver'=>$this->mutates_receiver, 'places'=>$this->places, 'providers'=>$providers, 'vectors'=>$this->vectors, 'exact'=>$this->exact];
+		return ['mutates_receiver'=>$this->mutates_receiver, 'places'=>$this->places, 'providers'=>$providers, 'vectors'=>$this->vectors, 'exact'=>$this->exact] + ($this->sparse ? ['sparse'=>$this->sparse] : []);
 	}
 
 	/** Select only the receiver and input fields actually read by the prepared operations. */
@@ -72,6 +84,14 @@ final class record_projection
 	{
 		if ($type instanceof hash_type_definition) {
 			$this->tables[$source] = '';
+			return true;
+		}
+		if ($type instanceof sparse_buffer_type_definition) {
+			$slot = self::position($type, $binders);
+			if (!is_string($slot)) return false;
+			$this->vectors[$source] = $slot;
+			$this->sparse[$slot] = true;
+			$this->providers["layout$slot"] = [$slot, generic_projection::buffer];
 			return true;
 		}
 		if (!$type instanceof dense_storage_type) return false;
@@ -255,6 +275,7 @@ final class record_projection
 				continue;
 			}
 			if ($kind === generic_projection::buffer) {
+				if ($child->record?->is_sparse($slot) && (!$edge->same_receiver || !$this->is_sparse($slot))) return false;
 				$this->providers["layout$slot"] = [$slot, $kind];
 				continue;
 			}
@@ -297,6 +318,10 @@ final class record_projection
 					: self::input($header, (int)$source);
 				foreach ($path as $field) $type = $type->declaration->fields[$field]->type_def();
 			} else $type = self::input($header, $i);
+			if ($this->is_sparse($slot)) {
+				if (!$type instanceof sparse_buffer_type_definition || !Element_Provider::range($type->element_type)) return false;
+				continue;
+			}
 			if (!generic_call_binding::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}
 		return true;
@@ -310,6 +335,7 @@ final class record_projection
 		$p->mutates_receiver = $data['mutates_receiver'];
 		$p->places = $data['places'];
 		$p->vectors = $data['vectors'];
+		$p->sparse = $data['sparse'] ?? [];
 		$p->exact = $data['exact'];
 		$kinds = array_column(generic_projection::cases(), null, 'name');
 		foreach ($data['providers'] as $name => [$slot, $kind]) {
@@ -355,7 +381,11 @@ final class record_projection
 		}
 		if ($header->has_receiver()) {
 			$record = $fn instanceof generic_call_binding ? $fn->receiver->declaration : $fn->parent;
-			foreach (array_values($record->fields) as $i => $field) self::children($field->type_def(), "member$i", $types);
+			foreach (array_values($record->fields) as $i => $field) {
+				$storage = $field->type_def();
+				if ($storage instanceof sparse_buffer_type_definition) $types["member$i"] = $storage;
+				else self::children($storage, "member$i", $types);
+			}
 		}
 		if (Collection_Roles::mask($fn->return_type_def())) $types['result'] = $fn->return_type_def();
 		return $types;
@@ -397,11 +427,12 @@ final class record_projection
 	public static function provider_type(ast_function_declaration|generic_call_binding $header, int|string $slot, generic_projection $kind): type_definition
 	{
 		if ($kind === generic_projection::table || $kind === generic_projection::entry) return self::input($header, $slot);
-		return match ($slot) {
+		$type = match ($slot) {
 			'word' => type_registry::integer(),
 			'text' => type_string::instance(),
 			'bool' => type_bool::instance(),
 			default => is_int($slot) ? self::binders($header)[$slot] : self::body_binders($header)[$slot],
 		};
+		return $type instanceof sparse_buffer_type_definition ? $type->element_type : $type;
 	}
 }

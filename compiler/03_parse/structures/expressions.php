@@ -477,7 +477,64 @@ final class ast_probe_word extends ast_expression
 		'__runtime_first64'=>1, '__runtime_rest64'=>1, '__runtime_first32'=>1, '__runtime_rest32'=>1,
 	];
 
-	public private(set) int $stride = 0;
+	/** @var array<string,string> Owner, word, plan, literal field, value and declaration-order pack. */
+	public const array SPARSE = [
+		'__runtime_sparse_masks'=>'sii', '__runtime_sparse_capacity'=>'s',
+		'__runtime_sparse_count'=>'s', '__runtime_sparse_control'=>'si',
+		'__runtime_sparse_read'=>'sif', '__runtime_sparse_insert'=>'sii*', '__runtime_sparse_replace'=>'sifv',
+		'__runtime_sparse_erase'=>'si', '__runtime_sparse_relocate'=>'sp',
+		'__runtime_sparse_clear'=>'s', '__runtime_sparse_reset'=>'s',
+	];
+
+	public private(set) int $stride /** uint32 */ = 0;
+	/** Prepared field ordinal. Absent for whole values and header operations. */
+	public private(set) ?int $member /** uint32 */ = null;
+	public private(set) bool $whole = false;
+	/** Only prepared synchronous observations can omit the owned snapshot. */
+	public private(set) bool $borrowed = false;
+
+	public static function accepts(string $op, int $arity /** uint32 */): bool
+	{
+		return match ($op) {
+			'__runtime_sparse_insert' => $arity >= 4,
+			'__runtime_sparse_read', '__runtime_sparse_replace' => in_array($arity, [strlen(self::SPARSE[$op]), strlen(self::SPARSE[$op]) - 1], true),
+			default => $arity === (isset(self::SPARSE[$op]) ? strlen(self::SPARSE[$op]) : (self::ARITY[$op] ?? -1)),
+		};
+	}
+
+	public function role(int $i /** uint32 */): string
+	{
+		if ($this->whole && $i >= 2 && $this->op === '__runtime_sparse_replace') return 'v';
+		return self::SPARSE[$this->op][$i] ?? '*';
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->stride = 0;
+		$this->member = null;
+		$this->whole = $this->borrowed = false;
+	}
+
+	public function select_member(int $index /** uint32 */): void
+	{
+		$this->member = $index;
+	}
+
+	public function select_whole(): void
+	{
+		$this->whole = true;
+	}
+
+	public function borrow_read(): void
+	{
+		$this->borrowed = true;
+	}
+
+	public function settle_member(type_definition $type): void
+	{
+		$this->settle_value($type, null);
+	}
 
 	/** @param list<ast_expression> $args */
 	public function __construct(int $start, int $end, public private(set) string $op, public private(set) array $args)

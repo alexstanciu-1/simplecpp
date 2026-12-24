@@ -31,6 +31,7 @@ final class Physical_Storage
 	private function element(type_definition $type, bool $field = false): ?array
 	{
 		if ($type instanceof generic_parameter_type) return null;
+		if ($type instanceof sparse_buffer_type_definition) return [24, 8];
 		if ($type instanceof buffer_type_definition) {
 			$size = $this->owner_bytes($type);
 			return $size ? [$size, 8] : null;

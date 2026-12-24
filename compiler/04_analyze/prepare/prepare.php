@@ -2415,6 +2415,48 @@ final class Preparation
 		$this->take_status[$slot->storage_id()] = $take;
 	}
 
+	/** Bind the selected owner, optional field ordinal and exact input types in evaluation order. */
+	private function sparse_operation(ast_probe_word $syntax, ?string $initializing): void
+	{
+		$owner = $syntax->args[0];
+		$this->value($owner, $initializing);
+		$storage = $owner->type_def();
+		if (!$storage instanceof sparse_buffer_type_definition || !$owner instanceof ast_field_expression
+			|| !$owner->receiver instanceof ast_this_expression)
+			throw new diagnostic($owner->source(), $owner->byte_start(), 'Expected a private sparse owner');
+		$count = count($syntax->args);
+		$members = $storage->components();
+		if (($syntax->op === '__runtime_sparse_read' && $count === 2)
+			|| ($syntax->op === '__runtime_sparse_replace' && $count === 3)
+			|| ($syntax->op === '__runtime_sparse_insert' && !$members && $count === 4)) $syntax->select_whole();
+		if ($syntax->op === '__runtime_sparse_insert' && !$syntax->whole && count($members) !== $count - 3)
+			throw new diagnostic($owner->source(), $owner->byte_start(), 'Sparse product arity mismatch');
+		$selected = $storage->element_type;
+		for ($i = 1; $i < $count; ++$i) {
+			$x = $syntax->args[$i];
+			$this->value($x, $initializing);
+			$type = $x->type_def();
+			$role = $syntax->role($i);
+			if ($role === 'p') {
+				if (!$x instanceof ast_field_expression || !$x->receiver instanceof ast_this_expression || !$type instanceof buffer_type_definition
+					|| $type->wide || $type->inline || $type->element_type !== type_registry::integer())
+					throw new diagnostic($x->source(), $x->byte_start(), 'Expected compact relocation plan');
+			} elseif ($role === 'i') {
+				if (!$type->integer_fits_int64()) throw new diagnostic($x->source(), $x->byte_start(), 'Expected integer operand');
+			} elseif ($role === 'f') {
+				$member = $members && $x instanceof ast_string_expression
+					? array_search($x->bytes(), array_keys($storage->element_type->declaration->fields), true) : false;
+				if ($member === false) throw new diagnostic($x->source(), $x->byte_start(), 'Expected a declared sparse member');
+				$syntax->select_member($member);
+				$selected = $members[$member];
+			} elseif (!$x instanceof ast_name_expression || !$x->local_binding() instanceof ast_parameter_declaration
+				|| ($role === 'v' || $syntax->whole ? $selected : $members[$i - 3]) !== $type)
+				throw new diagnostic($x->source(), $x->byte_start(), 'Sparse entry field mismatch');
+		}
+		if ($syntax->op === '__runtime_sparse_read') $syntax->settle_member($selected);
+		else $syntax->settle_word(0);
+	}
+
 	/** Resolve each expression once; a reference retains its exact declaration binding. */
 	private function value(ast_expression $syntax, ?string $initializing = null, bool $allow_callback = false, ?type_definition $destination = null): void
 	{
@@ -2878,6 +2920,12 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_probe_word) {
+			if (!$syntax->lexical_root()->type_availability->buffer_operations)
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Runtime primitive requires trusted buffer access');
+			if (isset(ast_probe_word::SPARSE[$syntax->op])) {
+				$this->sparse_operation($syntax, $initializing);
+				return;
+			}
 			$stride = 0;
 			foreach ($syntax->args as $i => $x) {
 				$this->value($x, $initializing);
