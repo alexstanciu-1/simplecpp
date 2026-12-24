@@ -6,6 +6,16 @@ Follow [runtime implementation and authority](authored_libraries.md#runtime-impl
 
 The SDK owns native metadata under runtime_next/metadata. A native declaration describes a link symbol, target C signature, typed source arguments and result, physical projections and effects. The compiler validates declarations before use. Native declarations and compiler service roles are private. Selecting a package, choosing a namespace or module name, copying a manifest, importing an alias or qualifying a name never grants access. Only SDK-authorized runtime source units can bind internal native operations. Application code sees ordinary safe library declarations. Ordinary functions outside the reserved namespace retain their existing meaning. Raw pointers are never application values.
 
+## Native core dependency direction
+
+The native core must build independently of the authored standard library. It may depend on qualified system and foreign services and shared physical contracts. It must not import authored library symbols, require authored library headers or interpret concrete application types. Keep process entry glue that names a particular program and C++ consumer facades outside the core.
+
+The authored runtime consumes platform services through trusted metadata. These include memory allocation, filesystem and socket calls, clocks, processes, threads and synchronization. Bind directly when the declaration can express all safety and failure requirements. For example, a read may publish only the bytes actually initialized on success. Use a narrow adapter when a foreign layout, callback or error convention requires it. Compiler intrinsics may use core operations without making the underlying native bindings callable by applications.
+
+The core may invoke an explicitly supplied entry point, task, foreign callback or descriptor operation through its validated contract. Respect context lifetime, retention, thread access and unwind rules. Such calls require no link-time knowledge of the concrete implementation. Boot error reporting must work without the authored library.
+
+## Allocation and call boundaries
+
 Allocation and release belong to the same provider. A compiler service has no callable source spelling. An allocation must respect requested size, alignment and the provider's failure and release rules. The first provider can be fixed. Generic provider selection and a public unsafe language are out of scope.
 
 The initial source boundary covers fixed C signatures with integer scalars, call-borrowed bytes, opaque handles and pointers to target-qualified records. A source operand can supply multiple physical arguments. Evaluate it exactly once in ordinary source order. Keep the captured value live through the call and release it on all exits. Byte lengths exclude any extra terminator and include embedded zeros. A C string requiring a terminator must have a proven terminator and an explicit embedded-zero policy. Do not retain call-borrowed bytes. Reject unsupported conversions and unqualified signatures before emission. Use existing checked conversions where required.

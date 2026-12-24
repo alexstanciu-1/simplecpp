@@ -7,6 +7,14 @@ for inline class values and destination-driven construction.
 The [carrier capability responsibilities](type_use_modifiers.md#carrier-capability-responsibilities)
 distinguish handle operations from access to the underlying record.
 
+## Ownership policy and optimization
+
+Preparation establishes the source ownership contract. Lowering places acquisitions, transfers and releases on normal and exceptional paths. The runtime implements counting and weak locking through the [runtime boundary](authored_libraries.md#runtime-implementation-and-authority). A confined implementation may use ordinary counts only where confinement is guaranteed. Preserve synchronization and memory ordering wherever concurrent access is permitted. This grants no additional worker permissions.
+
+An optimizer may omit redundant count operations, a control block or an allocation independently when it proves equivalent observable behavior. Keep the resolved type, source permissions and published ABI. Preserve construction and call effects, identity, aliases, weak observation and expiry, address stability where required, failure behavior, destruction order and exactly-once final release. Preserve returned values and the lifetime of any storage they depend on. Unknown effects require conservative handling.
+
+For example, returning a scalar field of a local shared object may permit local storage or elimination of the object. Prove that construction and intervening calls do not expose the owner in a way that requires shared storage. A returned reference, escaping capture or published weak observer can invalidate that proof. A managed field returned by value must acquire or transfer its own required lifetime before receiver cleanup. These permissions do not require an optimization pass.
+
 ## Application struct ownership
 
 The source compiler also supports `unique<T>` for an exact concrete application struct. A typed unique local, value parameter or result selects unique construction for `new T()` in that destination. Inferred construction retains its existing shared semantics. A fresh unique result can initialize another unique destination. Transferring a named owner by value, including returning it, requires `move($owner)`. Moving empties the source slot. Reference parameters borrow the slot; a readonly reference cannot be moved from. Field access on an empty owner raises `ownership_empty_access`.

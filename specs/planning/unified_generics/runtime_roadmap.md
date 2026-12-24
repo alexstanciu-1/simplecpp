@@ -20,6 +20,23 @@ The [runtime authority contract](../../authored_libraries.md#runtime-implementat
 
 Freeze the ownership rules and prove publication before Alpha. RT2–RT5 can continue afterwards within those boundaries. Review any change to frozen architecture, defaults or public permissions separately.
 
+### Independent core and ownership follow-ups
+
+Build the [native core](../../native_abi.md#native-core-dependency-direction) independently. Validate external and intrinsic metadata, compile the authored library, then publish its generated interface and matching binaries. Keep the application entry adapter and native consumer facades on the consumer side. During RT1, classify existing reverse dependencies and enforce the rule for the migrated subset. Track remaining exceptions by owner until the entire core qualifies.
+
+- **Ownership migration after RT2 qualification.** Audit which physical operations are missing. Prototype retain, release and weak locking in a low-level authored unit whose own initialization and failure paths require no shared ownership. Keep the native implementation until parity. Test last strong release, the implicit weak hold during destruction, expired locks, rollback, nested releases and thread confinement. Require atomic primitives and an explicit ordering proof for any permitted concurrent provider. Preserve public layouts and existing worker permissions.
+- **Future optimization pass.** Use prepared ownership and effect facts to prove which operations can disappear. Evaluate count elimination, control-block elimination and allocation elimination separately. Authored bodies can improve visibility. Keep an ordinary shared fallback for unknown escapes. Measure generated calls and allocations alongside destructor traces and failure behavior on both backends.
+
+```php
+$worker = new MyClass();
+// Other operations may publish or retain the receiver.
+return $worker->result;
+```
+
+Compare an independent scalar result against a managed field, a constructor publishing the receiver, a weak observer, a retained alias and an exceptional exit. Follow the [ownership proof requirements](../../ownership_slice.md#ownership-policy-and-optimization). Neither follow-up blocks Alpha.
+
+### Collection scope
+
 Ship the standard library without requiring imported generic implementations. A type like `vector<hash<vector<MyStruct>,string>>` should be available when its constituents satisfy their contracts. Keep canonical identities for the bindings. Share physical algorithms across compatible bindings. Measure descriptors, private adapters and generated implementations separately.
 
 The compiler owns safe physical storage primitives and their lifetime rules. Ordinary Simple C++ code owns growth policy, text operations and vector algorithms. The current authored hash owns probing and insertion order. G4.H will evaluate alternative physical providers under the same ordered Map contract. Native libraries may use templates privately. A concrete ABI boundary must describe ownership, bounds and failure without requiring the compiler to interpret a C++ template. Preserve everyday source syntax and behavior. Review changes to published layouts, native interfaces or source permissions before adopting them.

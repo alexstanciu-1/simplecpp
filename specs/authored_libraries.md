@@ -26,7 +26,9 @@ Simple C++ is the primary implementation language of its own runtime. Native cod
 
 The compiler owns physical storage, lifetime enforcement and capability selection. The library owns algorithms and policy, including text, builders, JSON, CSV, vector growth, hash probing and insertion order. Use checked dense buffer operations for initialized prefixes. Sparse storage requires independent slot liveness with the same element construction, transfer, rollback and final release guarantees. Neither storage model determines hash policy. This separation grants no new source operations or export profiles.
 
-Keep native allocation and matching release, platform calls and external bindings behind the [trusted boundary](native_abi.md). Native support may initially supply unwinding, reference counts and scheduling. Boot failures must be reportable without constructing the failed higher-level service. Preserve application visibility, ordered effects and cleanup across every boundary.
+Build the [independent native core](native_abi.md#native-core-dependency-direction) first. Validate trusted ABI metadata, compile the authored runtime and publish its derived interface with matching artifacts. Applications consume the installed interface. Keep allocation and matching release, platform calls and external bindings behind the trusted boundary. Boot failures must be reportable without constructing the failed higher-level service.
+
+The authored runtime owns memory policy, including growth, reference-count transitions, weak locking and final-release decisions. Native implementations may supply these operations during migration. Keep physical allocation, atomic operations, memory ordering and descriptor invocation available independently of that policy. Native unwinding and scheduling may remain where required. The compiler determines ownership effects and places lifetime operations according to the [ownership contract](ownership_slice.md#ownership-policy-and-optimization).
 
 ## Compiler knowledge and type descriptions
 

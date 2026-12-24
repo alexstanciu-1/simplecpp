@@ -109,6 +109,8 @@ For every unexpected failure, add a regression test with a fix, agree on a restr
 
 Apply the [authority contract](../../authored_libraries.md#runtime-implementation-and-authority) and [RT1–RT5 roadmap](../unified_generics/runtime_roadmap.md#direction). RT1 must demonstrate ordinary source-only additions to the runtime within a qualified signature profile. Recheck R01 provider compatibility, R02 LLVM independence, R03 composition, R04 lifetime and R05 installed workflow on the resulting candidate. Remaining algorithm migrations can follow Alpha. Preserve ordered hashes and evaluate optimization policy separately under R07.
 
+RT1 establishes the [one-way native dependency](../../native_abi.md#native-core-dependency-direction) for migrated components. Track remaining reverse dependencies separately. [Authored reference counting and ownership optimization](../unified_generics/runtime_roadmap.md#independent-core-and-ownership-follow-ups) are later qualification work outside the Alpha gate.
+
 ### R06 — Qualify representative applications
 
 Start a permanent source compatibility corpus during R01–R02. Preserve unchanged valid applications, expected diagnostics and library consumers with independent oracles. Run them at both switches and during R03. Qualify the complete installed portfolio here. Start with the [queue report](../../../examples/queue-report/check.py), a multi-module library and a realistic data transformation such as grouping hotel offers by supplier and destination, filtering prices and serializing JSON. Include a service, database, worker and large incremental project where supported. Separate offline and service-backed checks. Use a compiler subset as a future bootstrap probe.
