@@ -21,6 +21,7 @@ trait Scalar_Cpp_Function
 	private Cpp_Scalar_Uses $uses;
 	private ?scalar_signature $task_output = null;
 	private bool $exported_string_result = false;
+	private bool $exported_assignment = false;
 	/** @var array<string,string> Single-use scalar expressions keyed by their local IR value. */
 	private array $expressions = [];
 	/** @var array<string,true> Output places declared outside the operand evaluation scope. */
@@ -135,6 +136,7 @@ trait Scalar_Cpp_Function
 
 		$this->string_results = [];
 		$this->exported_string_result = $fn->signature->exported_string_result();
+		$this->exported_assignment = $fn->signature->exported_assignment();
 		$this->task_output = $fn->signature->async ? $fn->signature : null;
 		$text = $header ?? "$signature {\n";
 		foreach ($fn->shared_calls as $call) {
@@ -1036,7 +1038,7 @@ trait Scalar_Cpp_Function
 				$text .= $this->string_slot_call($step->result, 'fn_' . $step->callee->name, $args, false);
 				continue;
 			}
-			if ($step->callee?->record_result && !$step->callee->async) {
+			if ($step->callee?->exported_assignment() || ($step->callee?->record_result && !$step->callee->async)) {
 				array_unshift($args, $step->result);
 				if ($step->indirect?->type === 'method' && !$step->callee->static_method) $args[array_key_last($args)] = '&' . end($args);
 				$target = $step->indirect?->name ?? 'fn_' . $step->callee->name;
@@ -1173,6 +1175,7 @@ trait Scalar_Cpp_Function
 		if ($kind === scalar_return::unreachable) return "    __builtin_unreachable();\n";
 		if ($kind === scalar_return::absent) return $this->task_output !== null ? "    co_return 0;\n" : "    return;\n";
 		$result = $this->value($value);
+		if ($this->exported_assignment) return "    result = $result;\n    return;\n";
 		if ($this->exported_string_result) {
 			if ($kind === scalar_return::string_transfer) $result = "static_cast<scpp::string&&>($result)";
 			return "    ::new (result) scpp::string($result);\n    return;\n";
@@ -1228,7 +1231,7 @@ trait Scalar_Cpp_Function
 	/** Use the published native spelling for provider results in declarations, definitions and dispatch slots. */
 	private static function signature_result(scalar_signature $signature): string
 	{
-		if ($signature->void || $signature->record_result || $signature->exported_string_result()) return 'void';
+		if ($signature->void || $signature->record_result || $signature->exported_string_result() || $signature->exported_assignment()) return 'void';
 		$result = $signature->native_result_storage !== null ? ltrim($signature->native_result_storage->cpp_type(), ':')
 			: self::result_type($signature->output);
 		return $result . ($signature->return_origin !== null ? '&' : '');
@@ -1262,7 +1265,7 @@ trait Scalar_Cpp_Function
 			$params[$i] = ($signature->inputs[$i] === 'view' ? 'const ' : '') . self::owner_type($slot) . "& p$i";
 		}
 		if ($signature->exported_string_result()) array_unshift($params, 'void* result');
-		elseif ($signature->record_result || $signature->task_slot) array_unshift($params, self::result_type($signature->output) . '& result');
+		elseif ($signature->record_result || $signature->task_slot || $signature->exported_assignment()) array_unshift($params, self::result_type($signature->output) . '& result');
 		if ($definition) foreach ($params as $i => $parameter) $params[$i] = '[[maybe_unused]] ' . $parameter;
 		return ($signature->noreturn ? '[[noreturn]] ' : '') . $name . '(' . implode(', ', $params) . ')';
 	}

@@ -19,6 +19,12 @@ try {
 		['export function answer(const int &$i): int { return $i; }', 'Unsupported export parameter'],
 		['export function answer(): bool { return true; }', null],
 		['export function answer(bool $flag): bool { return !$flag; }', null],
+		['export function answer(const ?int &$n): int { return $n ?? 1; }', null],
+		['export function answer(const ?string &$s): string { return $s ?? ""; }', null],
+		['export function answer(): result_or_false<int> { return 0; }', null],
+		['export function answer(): result_or_false<string> { return false_sentinel; }', null],
+		['export function answer(): ?int { return null; }', 'Unsupported export'],
+		['export function answer(?int $n): int { return $n ?? 0; }', 'Unsupported export parameter'],
 		['export function answer(): float { return 1.0; }', 'Unsupported export'],
 		['export function answer(): vector<string> { return []; }', 'Unsupported export'],
 		['export function answer(const vector<string> &$xs): int { return 0; }', 'Unsupported export parameter'],
@@ -53,7 +59,9 @@ try {
 				$import = library_function::installed('lib', 'answer', $header);
 				if ($import->return_type_def() !== $fn->return_type_def()) throw new LogicException('Lost result identity');
 				foreach ($fn->parameters as $slot => $parameter) {
-					if ($import->parameters[$slot] !== $parameter->type_def() || $import->parameter_names[$slot] !== $parameter->name()) {
+					if ($import->is_reference($slot) !== ($parameter->mode === scpp\compiler\passing_mode::reference)
+						|| $import->is_const_reference($slot) !== ($parameter->mode === scpp\compiler\passing_mode::readonly_reference)
+						|| $import->parameters[$slot] !== $parameter->type_def() || $import->parameter_names[$slot] !== $parameter->name()) {
 						throw new LogicException('Lost parameter identity');
 					}
 				}

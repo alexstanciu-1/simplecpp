@@ -591,6 +591,12 @@ final class scalar_signature
 		return $this->return_origin === null && isset(type_registry::BOXED_STORAGE[$this->output]);
 	}
 
+	/** Across producer languages use the same explicit live destination as LLVM assignment. */
+	public function exported_assignment(): bool
+	{
+		return $this->c_linkage && $this->native_result_storage !== null && !$this->constructs_native_result();
+	}
+
 	/** A C entry constructs the returned text in caller-provided, initially inactive storage. */
 	public function exported_string_result(): bool
 	{

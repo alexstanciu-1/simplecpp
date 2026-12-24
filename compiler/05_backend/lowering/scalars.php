@@ -43,23 +43,29 @@ final class Scalar_Lowering
 	/** Imported calls and their exported definitions share the fixed, prepared physical contract. */
 	public static function library_signature(ast_function_declaration|library_function $fn): scalar_signature
 	{
-		$inputs = $types = [];
+		$inputs = $types = $headers = [];
 		foreach ($fn->parameters as $i => $parameter) {
 			$type = $parameter instanceof ast_parameter_declaration ? $parameter->type_def() : $parameter;
 			$view = $fn instanceof library_function ? $fn->is_const_reference($i) : $parameter->mode === passing_mode::readonly_reference;
 			$inputs[] = $view ? 'view' : 'value';
 			if ($view) $types[$i] = self::library_storage($type);
+			if (carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
 		}
 		$name = $fn instanceof library_function ? $fn->symbol : library_function::identity($fn->root()->type_availability->library, $fn->name());
 		$result = $fn->return_type_def();
+		$native = carrier_storage::of($result) === carrier_storage::native_scalar;
+		if ($native) $headers = array_merge($result->cpp_headers(), $headers);
 		return new scalar_signature($name, $inputs, null, false, $types, self::library_storage($result),
-			record_result: Lowered_Declarations::managed_record($result), c_linkage: true);
+			native_headers: array_unique($headers), record_result: Lowered_Declarations::managed_record($result),
+			native_result_storage: $native ? $result : null, c_linkage: true);
 	}
 
 	/** Admission has already checked the canonical provider for every managed type. */
 	private static function library_storage(type_definition $type): string
 	{
 		if ($type instanceof record_type_definition) return 'r_' . Lowered_Declarations::symbol($type->name);
+		if (($direct = carrier_storage::direct_name($type)) !== null) return $direct;
+		if (carrier_storage::of($type) === carrier_storage::native_scalar) return Scalar_Function_Lowering::native_value_name($type);
 		if (Scalar_Function_Lowering::word_scalar($type)) return 'i64';
 		return Lowered_Declarations::owned_text_storage($type) ?? Lowered_Declarations::integer_word_storage($type)
 			?? throw new \LogicException('Unqualified library storage');

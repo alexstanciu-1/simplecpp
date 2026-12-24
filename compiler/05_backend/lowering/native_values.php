@@ -475,7 +475,7 @@ trait Lowered_Native_Values
 		$type = $source->type_def();
 		if ($source instanceof ast_call_expression && $type === $target) {
 			$target_call = $source->has_direct_signature() ? $source->implementation() : null;
-			$direct = $target_call instanceof ast_function_declaration
+			$direct = $target_call instanceof ast_function_declaration || $target_call instanceof library_function
 				|| ($target_call instanceof generic_call_binding && $target_call->shared_plan !== null);
 			$binding = $source->callable_binding();
 			$callback = $binding?->type_def() instanceof owned_callable_type

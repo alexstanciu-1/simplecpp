@@ -290,6 +290,60 @@
             "compare_rest",
             "compare_range",
             "compare_window"
+        ],
+        "php:func:strpos": [
+            "position",
+            "position_from"
+        ],
+        "php:func:stripos": [
+            "position_folded",
+            "position_folded_from"
+        ],
+        "php:func:strrpos": [
+            "position_last",
+            "position_last_from"
+        ],
+        "php:func:strripos": [
+            "position_last_folded",
+            "position_last_folded_from"
+        ],
+        "php:func:strstr": [
+            "substring_tail",
+            "substring_part"
+        ],
+        "php:func:strchr": [
+            "substring_tail",
+            "substring_part"
+        ],
+        "php:func:stristr": [
+            "substring_tail_folded",
+            "substring_part_folded"
+        ],
+        "php:func:strrchr": [
+            "last_byte_tail",
+            "last_byte_part"
+        ],
+        "php:func:strpbrk": [
+            "byte_set_tail"
+        ],
+        "php:func:hex2bin": [
+            "decode_hex"
+        ],
+        "php:func:strspn": [
+            "span_prefix",
+            "span_from",
+            "span_window"
+        ],
+        "php:func:strcspn": [
+            "skip_prefix",
+            "skip_from",
+            "skip_window"
+        ],
+        "php:func:htmlspecialchars": [
+            "html_default",
+            "html_flags",
+            "html_encoding",
+            "html_escaped"
         ]
     }
 }

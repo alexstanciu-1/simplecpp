@@ -46,3 +46,22 @@ function check_wrap(int $width, int $length, bool $cut):void {
         throw new Exception('wordwrap(): Argument #4 ($cut_long_words) cannot be true when argument #2 ($width) is 0');
     }
 }
+
+function check_search_offset(int $size, int $offset):void {
+    if ($offset < 0 || $offset > $size) { throw new Exception("Search offset outside subject"); }
+}
+
+function check_search_set(int $width):void {
+    if ($width === 0) { throw new Exception("strpbrk(): characters must be non-empty"); }
+}
+
+function check_html(int $flags, bool $double):void {
+    if ($flags < 0 || $flags > 15 || ($flags & 3) === 1) {
+        throw new Exception("htmlspecialchars(): unsupported flags for HTML 4.01");
+    }
+    if (!$double) { throw new Exception("htmlspecialchars(): double_encode must be true"); }
+}
+
+function check_html_encoding(bool $utf8):void {
+    if (!$utf8) { throw new Exception("htmlspecialchars(): encoding must be UTF-8"); }
+}

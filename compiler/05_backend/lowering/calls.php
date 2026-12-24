@@ -156,6 +156,7 @@ trait Scalar_Calls
 		if ($target instanceof library_function) {
 			foreach ([...$target->parameters, $target->return_type_def()] as $type) {
 				if ($type instanceof record_type_definition) $this->declarations->layout($type, $this->function, true);
+				if (carrier_storage::of($type) === carrier_storage::split) $this->carrier_layout(carrier_storage::direct_name($type));
 			}
 			return Scalar_Lowering::library_signature($target);
 		}
@@ -451,6 +452,7 @@ trait Scalar_Calls
 		$callee = $site->implementation();
 		if ($callee instanceof library_function) {
 			$signature = $this->published_direct_signature($site);
+			if ($destination === null && $signature->native_result_storage) return $this->native_snapshot($site->type_def(), $site, value_conversion::identity);
 			if ($destination === null && $signature->record_result) return $this->record_source($site);
 			return $this->direct_delivery($site, $signature, $destination, null);
 		}
@@ -957,9 +959,9 @@ trait Scalar_Calls
 			$conversion = $i === $pack_slot ? value_conversion::identity : $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
-			$parameter_type = $binding?->parameter_type($slot) ?? $parameter?->type_def();
+			$parameter_type = $target instanceof library_function ? $target->parameters[$slot] : ($binding?->parameter_type($slot) ?? $parameter?->type_def());
 			// Flavor aliases pass values to a synchronous reader. Preserve each value before later effects.
-			if ($alias) {
+			if ($alias && $signature->inputs[$slot] !== 'place' && !$parameter_type instanceof carrier_type_definition) {
 				$input = $target->parameters[$slot];
 				$stable = $i === array_key_last($operands) || ($site->stable_reads & (1 << $i));
 				if ($input instanceof record_type_definition) {
@@ -1155,7 +1157,14 @@ trait Scalar_Calls
 					$out = $this->function->place($type);
 				}
 				$this->numeric_recipe($recipe, [new lowered_runtime_argument($box->type, $box)], $out);
-				$args[$slot] = $type === 'nullable_string' ? $out : $this->function->load($out);
+				$args[$slot] = $type === 'nullable_string' || $signature->inputs[$slot] === 'view' ? $out : $this->function->load($out);
+				continue;
+			}
+			if ($alias && $parameter_type instanceof carrier_type_definition) {
+				// Builtin inputs are values. Materialize the converted value before later argument effects.
+				$out = $type === 'nullable_string' ? $this->native_value_slot($type) : $this->function->place($type);
+				$this->write_direct_carrier($out, $operand, $conversion);
+				$args[$slot] = $out;
 				continue;
 			}
 			if ($type === 'nullable_string' || (($signature->inputs[$slot] ?? null) === 'value' && lowered_layout::carrier_layout_name($type))) {

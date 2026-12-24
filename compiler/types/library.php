@@ -24,6 +24,10 @@ enum library_value: string
 {
 	case word = 'int64';
 	case boolean = 'bool';
+	case optional_word = 'nullable<int64>';
+	case optional_text = 'nullable<string>';
+	case sentinel_word = 'result_or_false<int64>';
+	case sentinel_text = 'result_or_false<string>';
 	case text = 'string';
 	case strings = 'vector<string>';
 
@@ -32,23 +36,33 @@ enum library_value: string
 	{
 		return match ($this) {
 			self::word, self::boolean => $mode === passing_mode::value,
-			self::text, self::strings => $mode === passing_mode::readonly_reference,
+			self::sentinel_word, self::sentinel_text => false,
+			self::optional_word, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
 
 	public function output(): bool
 	{
-		return true;
+		return $this !== self::optional_word && $this !== self::optional_text;
+	}
+
+	public function extended(): bool
+	{
+		return $this !== self::word && $this !== self::text && $this !== self::strings;
 	}
 
 	public function fresh(): bool
 	{
-		return $this === self::text || $this === self::strings;
+		return $this === self::text || $this === self::strings || $this === self::sentinel_text;
 	}
 
 	/** Native vector storage has no qualified ordinary export ABI. */
 	public static function prepared(type_definition $type): ?self
 	{
+		if ($type instanceof type_nullable_int64) return self::optional_word;
+		if ($type instanceof type_nullable_string) return self::optional_text;
+		if ($type instanceof type_result_or_false_int64) return self::sentinel_word;
+		if ($type instanceof type_result_or_false_string) return self::sentinel_text;
 		if ($type === type_bool::instance()) return self::boolean;
 		if ($type === type_registry::integer()) return self::word;
 		if ($type === type_string::instance()) return self::text;
@@ -62,6 +76,10 @@ enum library_value: string
 	{
 		return match ($this) {
 			self::word => type_registry::integer(),
+			self::optional_word => type_nullable_int64::instance(),
+			self::optional_text => type_nullable_string::instance(),
+			self::sentinel_word => type_result_or_false_int64::instance(),
+			self::sentinel_text => type_result_or_false_string::instance(),
 			self::boolean => type_bool::instance(),
 			self::text => type_string::instance(),
 			self::strings => type_vector_string::instance(),
@@ -118,10 +136,10 @@ final class library_function extends runtime_function
 	private static function abi(library_value $result, array $parameters /** list<array<string,string>> */): ?string
 	{
 		$managed = $result->fresh();
-		if ($result === library_value::boolean) return 'ordinary-v2';
+		if ($result->extended()) return 'ordinary-v2';
 		foreach ($parameters as $parameter) {
 			$type = library_value::from($parameter['type']);
-			if ($type === library_value::boolean || $parameter['mode'] === passing_mode::reference->name) return 'ordinary-v2';
+			if ($type->extended() || $parameter['mode'] === passing_mode::reference->name) return 'ordinary-v2';
 			$managed = $managed || $type->fresh();
 		}
 		return $managed ? self::MANAGED_ABI : null;
