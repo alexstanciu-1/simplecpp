@@ -2,6 +2,8 @@
 
 Doc Status: normative
 
+Follow [runtime implementation and authority](authored_libraries.md#runtime-implementation-and-authority). A C-compatible calling convention alone does not make an authored export an external declaration. Its compiler-produced interface owns the binding. Keep native adapters limited to the required physical or foreign operation and keep application policy in authored wrappers.
+
 The SDK owns native metadata under runtime_next/metadata. A native declaration describes a link symbol, target C signature, typed source arguments and result, physical projections and effects. The compiler validates declarations before use. Native declarations and compiler service roles are private. Selecting a package, choosing a namespace or module name, copying a manifest, importing an alias or qualifying a name never grants access. Only SDK-authorized runtime source units can bind internal native operations. Application code sees ordinary safe library declarations. Ordinary functions outside the reserved namespace retain their existing meaning. Raw pointers are never application values.
 
 Allocation and release belong to the same provider. A compiler service has no callable source spelling. An allocation must respect requested size, alignment and the provider's failure and release rules. The first provider can be fixed. Generic provider selection and a public unsafe language are out of scope.

@@ -80,7 +80,11 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 
 ## Milestones
 
-- [ ] **Alpha** — R01–R05 accepted. Architecture and defaults frozen, basic installation usable, known issues classified.
+- [x] [RT1 static inventory and publication audit](rt1_audit.md) recorded against `2bbde7811`. Build-specific symbol and dependency counts remain open.
+- [ ] RT1. Reconcile native sources, generated services, archive definitions and actual client references per SDK profile. Document retained native responsibilities.
+- [ ] RT1. Prove compiler-derived metadata for managed exports, join, split, CSV and one new supported function added solely in authored source. Verify privacy, flavor parity, rollback, package invalidation and relocated consumption on C++ and LLVM.
+- [ ] RT1. Repeat affected R01–R05 gates including zero application C++ compilation in supported installed LLVM builds. Track [RT2–RT5](../unified_generics/runtime_roadmap.md#direction) separately.
+- [ ] **Alpha** — R01–R05 and RT1 proof accepted. Architecture and defaults frozen, basic installation usable, known issues classified.
 - [ ] **Beta** — R06–R08 accepted. Supported surface frozen, release configuration green, applications, performance and clean installation verified.
 - [ ] **RC1** — Exact artifacts tested from a clean environment. Review known issues, compatibility notes, checksums and rollback. No unresolved release-blocking correctness issues.
 - [ ] **Final** — Integration lines reconciled, release branch reviewed, root changelog finalized, approved main commit tagged and matching assets and notes published.

@@ -8,6 +8,18 @@ The library work supporting Goal C proceeds through [private native declarations
 
 ## Direction
 
+The [runtime authority contract](../../authored_libraries.md#runtime-implementation-and-authority) and the RT sequence below supersede earlier provider preferences. [RT1 audit and C++ inventory](../v0.2_release/rt1_audit.md).
+
+| Goal | Scope | Exit evidence |
+|---|---|---|
+| RT1 · Before Alpha | Derive the installed interface from ordinary prepared exports. Prove join, split and CSV through shared publication. | A further supported function needs only authored source. Verify source and installed parity, removal of redundant bridges and LLVM application independence. |
+| RT2 · Physical storage | Qualify intrinsic sparse storage alongside dense buffers. Share descriptors, allocation, rollback and final release. | Independent slot lifetime, managed entries, unwinding, portability and compiler-owned cleanup. Keep optimization policy separate. |
+| RT3 · Standard algorithms | Migrate remaining text, builders, CSV, collection helpers and suitable numeric conversions. | Compare observable behavior, failures, allocations and required native leaves. |
+| RT4 · JSON | Author reader, writer and structural algorithms using existing encode/decode contracts. | Verify grammar, number fidelity, field traversal, error positions, cleanup and round trips. |
+| RT5 · Modules | Author wrappers and remaining language policies over trusted ABI services. Review boxed algorithms and native exceptions. | Account for every retained native dependency by responsibility and evidence. |
+
+Freeze the ownership rules and prove publication before Alpha. RT2–RT5 can continue afterwards within those boundaries. Review any change to frozen architecture, defaults or public permissions separately.
+
 Ship the standard library without requiring imported generic implementations. A type like `vector<hash<vector<MyStruct>,string>>` should be available when its constituents satisfy their contracts. Keep canonical identities for the bindings. Share physical algorithms across compatible bindings. Measure descriptors, private adapters and generated implementations separately.
 
 The compiler owns safe physical storage primitives and their lifetime rules. Ordinary Simple C++ code owns growth policy, text operations and vector algorithms. The current authored hash owns probing and insertion order. G4.H will evaluate alternative physical providers under the same ordered Map contract. Native libraries may use templates privately. A concrete ABI boundary must describe ownership, bounds and failure without requiring the compiler to interpret a C++ template. Preserve everyday source syntax and behavior. Review changes to published layouts, native interfaces or source permissions before adopting them.
@@ -46,7 +58,7 @@ These are preferred destinations. Existing implementations remain until their re
 |---|---|
 | Compiler and physical support | Checked buffer operations, layout and descriptor projection, construction and cleanup decisions, safe range operations and lowering to native memory operations. |
 | Simple C++ library | String storage and algorithms, vector, builders, split and join, CSV, integer conversions, collection helpers, validation, URL and Base64 handling. Own safe application-facing wrappers and orchestration for IO, filesystem, HTTP, MySQL, regex, time and processes. |
-| C++ support initially | Exception machinery, ownership counts, scheduling, dynamic and mixed storage, floating-point parsing and formatting, optimized hashing. Evaluate JSON scanning separately. |
+| Native support initially | Exception machinery, ownership counts, scheduling, dynamic and mixed storage, floating-point parsing and formatting. Reassess each as the authored library gains coverage. |
 | Native services behind private metadata | Allocation and matched release, OS and thread primitives, connectors, PCRE and Unicode libraries. Qualify external structures and error conventions. Use narrow C++ shims where required. |
 
 Target one consumer-facing [library interface](../../authored_libraries.md#canonical-library-interface) with source metadata, physical ABI, lifetime and error rules, descriptor requirements and matched artifacts. Generate it from source exports or qualify a native provider. Keep [private native imports](../../native_abi.md) inaccessible to applications. An optional optimization artifact must preserve a callable archive entry and invalidate clients that used a changed body. Current loaders support a subset of this target.
@@ -55,7 +67,7 @@ Prioritize LLVM performance work. Keep C++ usable for independent behavior, life
 
 ## G4.H — interchangeable hash providers (follow-up)
 
-After G4.1, compare the authored implementation with a full descriptor-driven C++ provider and, if its boundary is viable, a native index over authored ordered key and value storage. The full native provider is the first candidate to evaluate. Retain the authored implementation as a reference. No provider switch is approved by this plan.
+Keep the authored ordered hash. Compare alternatives as controls under R07. The unordered sparse experiment at `51f790432` motivates RT2. Its capability-based optimization needs separate evidence for managed keys, fallback cost, code size and incremental identity. The ordered study at `dd84a3314` supplies the order-preserving comparison. Neither study authorizes changing observable ordering or production optimization defaults.
 
 1. Audit record publication, private projections, HashKey operations, descriptor lifetime and rollback. Reuse shared symbols and ordered descriptors. No imported C++ templates, per-combination algorithms or source-visible provider changes.
 2. Compare equal ordered semantics and comparable lookup counts. Measure hits, misses, insertion, replacement, growth, traversal, erase and reinsertion with scalar and managed keys and values. Separate probing costs from repeated calls in frequency counting.

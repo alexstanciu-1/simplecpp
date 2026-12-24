@@ -14,6 +14,20 @@ Publish complete generations. Reject missing, stale or incompatible artifacts be
 
 Each installed package identifies its complete static dependency closure. A final link must select one generation per module, including private dependencies. Reject conflicting selections before linking. Consumers may distribute the selected generation without provider work directories. Integrity checks assume a trusted native package producer.
 
+## Runtime implementation and authority
+
+Simple C++ is the primary implementation language of its own runtime. Native code provides physical primitives, platform integration and external ABI interoperability. Additional native implementations require demonstrated necessity. Record the missing guarantee, external requirement or reproducible measurement, the narrow operation needed and how to verify it. Existing native services remain available until their replacements qualify.
+
+**Authored source is authoritative for authored functionality. Metadata is authoritative for externally supplied functionality and intrinsic contracts.**
+
+- Compile the runtime through ordinary preparation and lowering. Derive installed metadata from explicit exports, their resolved types, capabilities, effects and validated physical bindings. Generate only facts required by the supported interface. Keep helpers private. Do not maintain a second handwritten declaration for an authored export.
+- External metadata owns native signatures, projections, lifetime and failure rules. Intrinsic metadata specifies physical operations and their guarantees. The compiler checks the implementation against those requirements. A language role or flavor alias may select a compatible export without redeclaring its signature. Reject conflicts before publication. An authored provider cannot grant itself an intrinsic, native privilege or canonical language role.
+- Derive required foreign declarations and emitter bindings from the same validated interface. Keep private storage details inside their owner unless a physical boundary requires them. Use existing package integrity, dependency and invalidation rules. Publication must not introduce application C++ compilation into supported installed LLVM builds.
+
+The compiler owns physical storage, lifetime enforcement and capability selection. The library owns algorithms and policy, including text, builders, JSON, CSV, vector growth, hash probing and insertion order. Use checked dense buffer operations for initialized prefixes. Sparse storage requires independent slot liveness with the same element construction, transfer, rollback and final release guarantees. Neither storage model determines hash policy. This separation grants no new source operations or export profiles.
+
+Keep native allocation and matching release, platform calls and external bindings behind the [trusted boundary](native_abi.md). Native support may initially supply unwinding, reference counts and scheduling. Boot failures must be reportable without constructing the failed higher-level service. Preserve application visibility, ordered effects and cleanup across every boundary.
+
 ## Compiler knowledge and type descriptions
 
 Resolve a type's identity separately from the operations and representation its

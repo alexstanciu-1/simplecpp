@@ -49,7 +49,8 @@ At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../uni
 | Application portfolio · R06 | Run unchanged source and independent oracles, beginning with queue-report, a multi-module library and hotel data processing. |
 | Composition · R03 | Reconcile matrix expectations and application failures across published families and flavors. |
 | Reliability · R04 | Resolve diagnostic, lifetime, concurrency, sanitizer and incremental failures for supported operations. |
-| Alpha | Accept R01–R05, freeze architecture and defaults, and classify outstanding issues. |
+| Runtime publication · RT1 | Review the [native inventory and audit](rt1_audit.md). Prove source-derived publication and managed calls before the freeze. |
+| Alpha | Accept R01–R05 and the RT1 proof, freeze architecture and defaults, and classify outstanding issues. |
 | Performance · R07 | Review budgets and matched scalability, resource and execution measurements, including G4.H. |
 | Distribution · R06/R08 | Qualify the portfolio, clean packages, upgrades, documentation and release CI. |
 | Beta and candidates · R09 | Accept R06–R08, freeze the supported surface and qualify exact artifacts before approved publication. |
@@ -103,6 +104,10 @@ For every unexpected failure, add a regression test with a fix, agree on a restr
 ### R05 — Make the normal developer workflow usable
 
 [R05 results](r05_results.md) cover the [public launcher](../../../compiler/docs/developer_commands.md), project and standalone execution, tests, incremental profiles and automatic discovery outside the checkout. Preserve the relocated checks on both SDK profiles. Review source dependency publication during check, diagnostics and the debug profile before Alpha. R08 repeats discovery on a clean host with the packaged distribution.
+
+### Runtime consolidation before Alpha
+
+Apply the [authority contract](../../authored_libraries.md#runtime-implementation-and-authority) and [RT1–RT5 roadmap](../unified_generics/runtime_roadmap.md#direction). RT1 must demonstrate ordinary source-only additions to the runtime within a qualified signature profile. Recheck R01 provider compatibility, R02 LLVM independence, R03 composition, R04 lifetime and R05 installed workflow on the resulting candidate. Remaining algorithm migrations can follow Alpha. Preserve ordered hashes and evaluate optimization policy separately under R07.
 
 ### R06 — Qualify representative applications
 
