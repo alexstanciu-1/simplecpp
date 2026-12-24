@@ -1,0 +1,1 @@
+function sample_retained(int $n): int {return $n;}
