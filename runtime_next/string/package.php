@@ -140,6 +140,7 @@ if ($collections) {
     $published = $publisher->publish($session, "$work/collections", $package, runtime_guards: true);
     $pin = basename(dirname($published['interface']));
     $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
+    $profile['aliases'] = Authored_Roles::catalog();
     $mapping = Installed_Sdk::validate_collections($package, ['publication'=>$pin] + $profile);
     $map = $mapping->records[$profile['bindings']['hash']];
 }
@@ -190,13 +191,14 @@ if ($collections) {
     $api['independent'] = $independent;
     $bootstrap = $api['collections'];
     unset($bootstrap['aliases']);
+    $bootstrap['bootstrap_roles'] = true;
     $session = (new Module_Loader($fields, null, Installed_Sdk::fingerprint(), $bootstrap))
         ->load("$root/runtime_next/src/fields/module.json");
     $session->bind_value_abi(Installed_Sdk::fingerprint(), fixed: $api['fixed']['provider.a']);
     if ($mode === 'llvm') $session->select_independent_llvm($independent);
     foreach ($session->entry->sources as $unit) {
         $path = basename($unit->disk_path);
-        if ($path === 'split.phs' || $path === 'csv.phs') $session->authorize_byte_operations($unit);
+        if (in_array($path, ['split.phs', 'csv.phs', 'bytes.phs'], true)) $session->authorize_byte_operations($unit);
         if ($path === 'controls.phs') $controls = $unit;
     }
     if ($mode === 'cpp') {

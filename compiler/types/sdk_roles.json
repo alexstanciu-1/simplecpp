@@ -1,0 +1,32 @@
+{
+    "php:func:explode": [
+        "split_php",
+        "split_php_limit"
+    ],
+    "cpp:string:split": [
+        "split",
+        "split_limit"
+    ],
+    "js:string:split": [
+        "split",
+        "split_js"
+    ],
+    "php:func:str_getcsv": [
+        "csv",
+        "csv_separator",
+        "csv_enclosure",
+        "csv_fields"
+    ],
+    "overload:2:vector<string>:php:func:implode": [
+        "implode_strings"
+    ],
+    "cpp:func:join": [
+        "join_strings"
+    ],
+    "js:vector<string>:join": [
+        "join_strings"
+    ],
+    "php:func:strrev": [
+        "reverse_bytes"
+    ]
+}

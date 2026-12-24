@@ -1,0 +1,10 @@
+namespace fields;
+
+export function reverse_bytes(const string &$input):string {
+    $out string = "";
+    $bytes = __scpp_bytes($input);
+    for ($i = __scpp_length($bytes); $i > 0; --$i) {
+        __scpp_push($out, $bytes[$i - 1]);
+    }
+    return move($out);
+}

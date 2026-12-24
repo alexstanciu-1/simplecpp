@@ -36,155 +36,159 @@ function renderSequences(array $plan, array &$files, string &$definitions, array
                     . "namespace scpp { class string; namespace php { int64 parse_decimal_int64(const string& value); } }\n";
                 $d .= template('strings/php_decimal_int64');
             }
-            $carrierIncludes = [];
-            foreach ($plan['string_functions'] ?? [] as $binding) {
-                foreach ($binding['adapters'] ?? [] as $flavor => $adapter) {
-                    $path = 'public/' . $adapter['header'];
-                    $aggregate = 'public/' . stringAdapterHeader($flavor, $binding['implementation']);
-                    if ($path !== $aggregate) {
-                        $files[$aggregate] ??= BANNER . "#pragma once\n" . includeHeader($binding['header']);
-                        $files[$aggregate] .= includeHeader($adapter['header']);
-                    }
-                    $inputHeader = $path !== $aggregate ? ($binding['direct_header'] ?? $binding['header']) : $binding['header'];
-                    $files[$path] ??= BANNER . "#pragma once\n" . includeHeader($inputHeader);
-                    $result = $adapter['result'] ?? $binding['result'];
-                    $result = $plan['source_types']->{$result} ?? $result;
-                    $resultHeader = $binding['result_header'] ?? (isset($adapter['body']) ? providerHeader($plan['submodules'], typeExport($plan['submodules'], $result)['provider']) : null);
-                    foreach ([$resultHeader, $binding['input_header'] ?? null] as $header) {
-                        if ($header === null || isset($carrierIncludes[$path][$header])) continue;
-                        $files[$path] .= includeHeader($header);
-                        $carrierIncludes[$path][$header] = true;
-                    }
-                    if (isset($binding['overloads'])) {
-                        foreach ($binding['overloads'] as $arity => $variants) {
-                            foreach ($variants as $types) {
-                                $parameters = $arguments = [];
-                                $constRefs = stringAdapterConstReferenceMask($types);
-                                foreach ($types as $i => $type) {
-                                    $parameters[] = (($constRefs & (1 << $i)) ? "const ::scpp::$type&" : "::scpp::$type") . " arg$i";
-                                    $arguments[] = "arg$i";
-                                }
-                                if ($arity === 1) $arguments[] = '0';
-                                if ($arity < 4) array_push($arguments, '::scpp::string{".", 1}', '::scpp::string{",", 1}');
-                                $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, $parameters, $binding['symbol'], $arguments);
-                            }
-                        }
-                        continue;
-                    }
-                    $parameters = [];
-                    $arguments = [];
-                    $types = stringAdapterOrder($adapter['parameters'] ?? $binding['parameters'], $adapter);
-                    $constRefs = stringAdapterConstReferenceMask($types);
-                    foreach ($types as $i => $type) {
-                        $arguments[] = $arg = "arg$i";
-                        $cppType = ($constRefs & (1 << $i))
-                            ? 'const ::scpp::' . $plan['source_types']->{$type} . '&' : "::scpp::$type";
-                        if (in_array($i, $adapter['reference_parameters'] ?? [], true)) $cppType .= '&';
-                        $parameters[] = "$cppType $arg";
-                    }
-                    $arguments = stringAdapterOrder($arguments, $adapter);
-                    if (in_array($binding['implementation'], ['count_matches', 'compare_window'], true) || isset($adapter['search_offset'])) {
-                        for ($arity = $binding['required_parameters']; $arity < count($parameters); ++$arity) {
-                            $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, array_slice($parameters, 0, $arity),
-                                $binding['symbol'], array_slice($arguments, 0, $arity));
-                        }
-                    }
-                    if (isset($adapter['complement'])) {
-                        $mode = $adapter['complement'] ? 'true' : 'false';
-                        $short = array_slice($parameters, 0, 3);
-                        $short[2] .= ' = 0';
-                        $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, $short, $binding['symbol'],
-                            ['arg0', 'arg1', 'arg2', 'arg0.size()', $mode]);
-                        $arguments[3] = 'arg3.has_value() ? arg3.value() : arg0.size()';
-                        $arguments[] = $mode;
-                    }
-                    if ($binding['implementation'] === 'chunk_bytes') {
-                        $parameters[1] .= ' = 76';
-                        $parameters[2] .= ' = ::scpp::string{"\r\n", 2}';
-                    }
-                    if ($binding['implementation'] === 'parse_csv') {
-                        $parameters[1] .= ' = ::scpp::string{","}';
-                        $parameters[2] .= ' = ::scpp::string{"\""}';
-                        $parameters[3] .= ' = ::scpp::string{"\\\\"}';
-                    }
-                    if ($binding['implementation'] === 'wrap_words') {
-                        $parameters[1] .= ' = 75';
-                        $parameters[2] .= ' = ::scpp::string{"\n", 1}';
-                        $parameters[3] .= ' = false';
-                    }
-                    if ($binding['implementation'] === 'ascii_words') $parameters[1] .= ' = ::scpp::string{" \t\r\n\f\v", 6}';
-                    if ($binding['implementation'] === 'newline_breaks') $parameters[1] .= ' = true';
-                    if (isset($adapter['before_needle'])) $parameters[2] .= ' = false';
-                    if ($binding['implementation'] === 'replace_window') $parameters[3] .= ' = 0';
-                    if (isset($adapter['ascii_fold'])) $arguments[] = $adapter['ascii_fold'] ? 'true' : 'false';
-                    if (isset($adapter['search_offset'])) $arguments[] = '::scpp::str::search_policy::' . $adapter['search_offset'];
-                    if (isset($adapter['limit_policy'])) {
-                        $short = implode(', ', array_slice($parameters, 0, 2));
-                        $args = implode(', ', array_slice($arguments, 0, 2));
-                        $files[$path] .= "namespace scpp::$flavor {\ninline ::scpp::$result {$adapter['name']}($short)"
-                            . " { return ::{$binding['symbol']}($args); }\n}\n";
-                        $policy = $adapter['limit_policy'];
-                        if ($policy === 'uint32_cap') {
-                            $arguments[2] = '(arg2 & 0xffffffffLL)';
-                            $policy = 'cap';
-                        }
-                        $arguments[] = "::scpp::str::split_policy::$policy";
-                    }
-                    foreach ($adapter['constants'] ?? [] as $constant => $number) {
-                        $files[$path] .= "namespace scpp::php { inline constexpr ::scpp::int64 $constant = $number; }\n";
-                    }
-                    if ($binding['implementation'] === 'html_escape') {
-                        $short = array_slice($parameters, 0, 2);
-                        $short[1] .= ' = ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401';
-                        $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, $short, $binding['symbol'],
-                            ['arg0', 'arg1', 'nullptr', 'true']);
-                        $parameters[3] .= ' = true';
-                        $arguments[2] = 'arg2.has_value() ? &arg2.checked_ref() : nullptr';
-                    }
-                    if (isset($adapter['pad_side'])) {
-                        $parameters[2] .= ' = ::scpp::string{" ", 1}';
-                        if ($adapter['pad_side'] === 'argument') {
-                            $parameters[3] .= ' = STR_PAD_RIGHT';
-                            $arguments[] = 'true';
-                        } else {
-                            $arguments[] = 'static_cast<::scpp::int64>(::scpp::str::pad_side::' . $adapter['pad_side'] . ')';
-                            $arguments[] = 'false';
-                        }
-                    }
-                    if (isset($adapter['replace_mode'])) {
-                        if ($flavor === 'php') $arguments = ['arg2', 'arg0', 'arg1'];
-                        $arguments[] = '::scpp::str::replace_mode::' . $adapter['replace_mode'];
-                        if (isset($adapter['reference_parameters'])) {
-                            $files[$path] .= stringAdapterOverload($flavor, $adapter, $result,
-                                array_slice($parameters, 0, $adapter['required_parameters']), $binding['symbol'], $arguments);
-                            $arguments[] = 'arg3';
-                        }
-                    }
-                    if (isset($adapter['bound'])) {
-                        $short = implode(', ', array_slice($parameters, 0, $binding['required_parameters']));
-                        $files[$path] .= "namespace scpp::$flavor {\ninline ::scpp::$result {$adapter['name']}($short)"
-                            . " { return ::{$binding['symbol']}(arg0, arg1, 0, ::scpp::str::slice_bound::to_end); }\n}\n";
-                        $arguments[] = '::scpp::str::slice_bound::' . $adapter['bound'];
-                    }
-                    if (isset($adapter['trim_side'])) {
-                        $side = '::scpp::str::trim_side::' . $adapter['trim_side'];
-                        $default = [$arguments[0], $side, '::scpp::str::trim_set::' . $adapter['trim_set']];
-                        if (isset($adapter['parameters'])) {
-                            $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, [$parameters[0]], $binding['symbol'], $default);
-                            $arguments[] = $side;
-                        } else {
-                            $arguments = $default;
-                        }
-                    }
-                    $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, $parameters, $binding['symbol'], $arguments);
-                    foreach ($binding['php_aliases'] ?? [] as $alias) {
-                        $files[$path] .= stringAdapterOverload('php', ['name' => $alias], $result, $parameters, $binding['symbol'], $arguments);
-                    }
-                }
-            }
+            renderStringAdapters($plan, $files);
         }
         $groups[] = ['provider' => $provider, 'declarations' => $h, 'system' => []];
         $definitions .= $d;
+    }
+}
+
+function renderStringAdapters(array $plan, array &$files): void {
+    $carrierIncludes = [];
+    foreach ($plan['string_functions'] ?? [] as $binding) {
+        foreach ($binding['adapters'] ?? [] as $flavor => $adapter) {
+            $path = 'public/' . $adapter['header'];
+            $aggregate = 'public/' . stringAdapterHeader($flavor, $binding['implementation']);
+            if ($path !== $aggregate) {
+                $files[$aggregate] ??= BANNER . "#pragma once\n" . includeHeader($binding['header']);
+                $files[$aggregate] .= includeHeader($adapter['header']);
+            }
+            $inputHeader = $path !== $aggregate ? ($binding['direct_header'] ?? $binding['header']) : $binding['header'];
+            $files[$path] ??= BANNER . "#pragma once\n" . includeHeader($inputHeader);
+            $result = $adapter['result'] ?? $binding['result'];
+            $result = $plan['source_types']->{$result} ?? $result;
+            $resultHeader = $binding['result_header'] ?? (isset($adapter['body']) ? providerHeader($plan['submodules'], typeExport($plan['submodules'], $result)['provider']) : null);
+            foreach ([$resultHeader, $binding['input_header'] ?? null] as $header) {
+                if ($header === null || isset($carrierIncludes[$path][$header])) continue;
+                $files[$path] .= includeHeader($header);
+                $carrierIncludes[$path][$header] = true;
+            }
+            if (isset($binding['overloads'])) {
+                foreach ($binding['overloads'] as $arity => $variants) {
+                    foreach ($variants as $types) {
+                        $parameters = $arguments = [];
+                        $constRefs = stringAdapterConstReferenceMask($types);
+                        foreach ($types as $i => $type) {
+                            $parameters[] = (($constRefs & (1 << $i)) ? "const ::scpp::$type&" : "::scpp::$type") . " arg$i";
+                            $arguments[] = "arg$i";
+                        }
+                        if ($arity === 1) $arguments[] = '0';
+                        if ($arity < 4) array_push($arguments, '::scpp::string{".", 1}', '::scpp::string{",", 1}');
+                        $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, $parameters, $binding['symbol'], $arguments);
+                    }
+                }
+                continue;
+            }
+            $parameters = [];
+            $arguments = [];
+            $types = stringAdapterOrder($adapter['parameters'] ?? $binding['parameters'], $adapter);
+            $constRefs = stringAdapterConstReferenceMask($types);
+            foreach ($types as $i => $type) {
+                $arguments[] = $arg = "arg$i";
+                $cppType = ($constRefs & (1 << $i))
+                    ? 'const ::scpp::' . $plan['source_types']->{$type} . '&' : "::scpp::$type";
+                if (in_array($i, $adapter['reference_parameters'] ?? [], true)) $cppType .= '&';
+                $parameters[] = "$cppType $arg";
+            }
+            $arguments = stringAdapterOrder($arguments, $adapter);
+            if (in_array($binding['implementation'], ['count_matches', 'compare_window'], true) || isset($adapter['search_offset'])) {
+                for ($arity = $binding['required_parameters']; $arity < count($parameters); ++$arity) {
+                    $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, array_slice($parameters, 0, $arity),
+                        $binding['symbol'], array_slice($arguments, 0, $arity));
+                }
+            }
+            if (isset($adapter['complement'])) {
+                $mode = $adapter['complement'] ? 'true' : 'false';
+                $short = array_slice($parameters, 0, 3);
+                $short[2] .= ' = 0';
+                $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, $short, $binding['symbol'],
+                    ['arg0', 'arg1', 'arg2', 'arg0.size()', $mode]);
+                $arguments[3] = 'arg3.has_value() ? arg3.value() : arg0.size()';
+                $arguments[] = $mode;
+            }
+            if ($binding['implementation'] === 'chunk_bytes') {
+                $parameters[1] .= ' = 76';
+                $parameters[2] .= ' = ::scpp::string{"\r\n", 2}';
+            }
+            if ($binding['implementation'] === 'parse_csv') {
+                $parameters[1] .= ' = ::scpp::string{","}';
+                $parameters[2] .= ' = ::scpp::string{"\""}';
+                $parameters[3] .= ' = ::scpp::string{"\\\\"}';
+            }
+            if ($binding['implementation'] === 'wrap_words') {
+                $parameters[1] .= ' = 75';
+                $parameters[2] .= ' = ::scpp::string{"\n", 1}';
+                $parameters[3] .= ' = false';
+            }
+            if ($binding['implementation'] === 'ascii_words') $parameters[1] .= ' = ::scpp::string{" \t\r\n\f\v", 6}';
+            if ($binding['implementation'] === 'newline_breaks') $parameters[1] .= ' = true';
+            if (isset($adapter['before_needle'])) $parameters[2] .= ' = false';
+            if ($binding['implementation'] === 'replace_window') $parameters[3] .= ' = 0';
+            if (isset($adapter['ascii_fold'])) $arguments[] = $adapter['ascii_fold'] ? 'true' : 'false';
+            if (isset($adapter['search_offset'])) $arguments[] = '::scpp::str::search_policy::' . $adapter['search_offset'];
+            if (isset($adapter['limit_policy'])) {
+                $short = implode(', ', array_slice($parameters, 0, 2));
+                $args = implode(', ', array_slice($arguments, 0, 2));
+                $files[$path] .= "namespace scpp::$flavor {\ninline ::scpp::$result {$adapter['name']}($short)"
+                    . " { return ::{$binding['symbol']}($args); }\n}\n";
+                $policy = $adapter['limit_policy'];
+                if ($policy === 'uint32_cap') {
+                    $arguments[2] = '(arg2 & 0xffffffffLL)';
+                    $policy = 'cap';
+                }
+                $arguments[] = "::scpp::str::split_policy::$policy";
+            }
+            foreach ($adapter['constants'] ?? [] as $constant => $number) {
+                $files[$path] .= "namespace scpp::php { inline constexpr ::scpp::int64 $constant = $number; }\n";
+            }
+            if ($binding['implementation'] === 'html_escape') {
+                $short = array_slice($parameters, 0, 2);
+                $short[1] .= ' = ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401';
+                $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, $short, $binding['symbol'],
+                    ['arg0', 'arg1', 'nullptr', 'true']);
+                $parameters[3] .= ' = true';
+                $arguments[2] = 'arg2.has_value() ? &arg2.checked_ref() : nullptr';
+            }
+            if (isset($adapter['pad_side'])) {
+                $parameters[2] .= ' = ::scpp::string{" ", 1}';
+                if ($adapter['pad_side'] === 'argument') {
+                    $parameters[3] .= ' = STR_PAD_RIGHT';
+                    $arguments[] = 'true';
+                } else {
+                    $arguments[] = 'static_cast<::scpp::int64>(::scpp::str::pad_side::' . $adapter['pad_side'] . ')';
+                    $arguments[] = 'false';
+                }
+            }
+            if (isset($adapter['replace_mode'])) {
+                if ($flavor === 'php') $arguments = ['arg2', 'arg0', 'arg1'];
+                $arguments[] = '::scpp::str::replace_mode::' . $adapter['replace_mode'];
+                if (isset($adapter['reference_parameters'])) {
+                    $files[$path] .= stringAdapterOverload($flavor, $adapter, $result,
+                        array_slice($parameters, 0, $adapter['required_parameters']), $binding['symbol'], $arguments);
+                    $arguments[] = 'arg3';
+                }
+            }
+            if (isset($adapter['bound'])) {
+                $short = implode(', ', array_slice($parameters, 0, $binding['required_parameters']));
+                $files[$path] .= "namespace scpp::$flavor {\ninline ::scpp::$result {$adapter['name']}($short)"
+                    . " { return ::{$binding['symbol']}(arg0, arg1, 0, ::scpp::str::slice_bound::to_end); }\n}\n";
+                $arguments[] = '::scpp::str::slice_bound::' . $adapter['bound'];
+            }
+            if (isset($adapter['trim_side'])) {
+                $side = '::scpp::str::trim_side::' . $adapter['trim_side'];
+                $default = [$arguments[0], $side, '::scpp::str::trim_set::' . $adapter['trim_set']];
+                if (isset($adapter['parameters'])) {
+                    $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, [$parameters[0]], $binding['symbol'], $default);
+                    $arguments[] = $side;
+                } else {
+                    $arguments = $default;
+                }
+            }
+            $files[$path] .= stringAdapterOverload($flavor, $adapter, $result, $parameters, $binding['symbol'], $arguments);
+            foreach ($binding['php_aliases'] ?? [] as $alias) {
+                $files[$path] .= stringAdapterOverload('php', ['name' => $alias], $result, $parameters, $binding['symbol'], $arguments);
+            }
+        }
     }
 }
 

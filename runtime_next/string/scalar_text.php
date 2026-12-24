@@ -27,6 +27,7 @@ function publish_scalar_text(string $dir, string $root): array
         $plan[$family] = array_filter($plan[$family],
             static fn(array $binding): bool => in_array($binding['header'], Sdk_Text::HEADERS, true));
     }
+    \Scpp\Api\renderStringAdapters($plan, $files);
     \Scpp\Api\renderTextHelpers($plan, $files);
     \Scpp\Api\renderTextBuilders($plan, $files);
     \Scpp\Api\renderStringable($plan, $files);

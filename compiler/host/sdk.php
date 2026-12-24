@@ -292,7 +292,7 @@ final class Installed_Sdk
 				throw new \RuntimeException('Unexpected SDK field export');
 			}
 		}
-		Collection_IO::aliases($enabled, $package->exports, Collection_IO::operations($profile['native'], legacy: false));
+		Authored_Roles::bind($enabled, $package->exports, Collection_IO::operations($profile['native'], legacy: false));
 		return $package;
 	}
 

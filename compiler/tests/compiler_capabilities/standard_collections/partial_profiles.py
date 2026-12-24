@@ -51,6 +51,11 @@ def check(client, folder):
     for suffix, source in count.items():
         out, _, _ = client.build(suffix, source, suffix=suffix)
         execute(out / 'bin/program', '')
+    if 'php:func:strrev' in json.loads((client.pkg / 'interface.json').read_text())['collections'].get('aliases', {}):
+        Client(client.base, client.consumer, client.pkg, client.target).check('reverse', 'echo strrev("abc");', 'cba')
+        missing = reduced(client, folder, operations=('php:func:strrev',))
+        missing.build('reverse', 'echo strrev("abc");', error='Function strrev is not published by installed SDK')
+        Client(client.base, client.consumer, client.pkg, client.target).check('reverse', 'echo strrev("abc");', 'cba')
     partial = reduced(client, folder, omit=CLI, operations=SPLIT)
     partial.build('pinned', CALL, error='Function cli_argument_count is not published by installed SDK')
     partial.check('ordinary', ORDINARY, '41')

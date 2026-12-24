@@ -24,6 +24,7 @@ CASES = {
     'queue': (QUEUE / 'main.phs').read_text(),
     'library': 'namespace Values; export function add_ten<T>(T $x):T where T:Integer {return $x+10;}',
     'math': '$n int=0; $n+=2;echo $n;',
+    'byte_roles': 'echo strrev("abc"),str_rot13("a"),urldecode(urlencode("a b")),rawurldecode(rawurlencode("+"));',
     'split': '$v=explode(",","a,b"); echo trim($v[0]);',
     'encode': HOTEL + '$s string=json_encode($h);echo $s;',
     'decode': HOTEL + """$x Hotel=json_decode_as<Hotel>('{"id":17,"name":"ok"}');echo $x->id;""",
