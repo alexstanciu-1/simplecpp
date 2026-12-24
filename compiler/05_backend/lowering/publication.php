@@ -327,6 +327,9 @@ final class Lowering_Publication
 				$unit->operations[$name] = $lowered_bodies[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
 					->element_body($this->shared[$name], $this->shared);
 				$unit->collect_shared($unit->operations[$name]);
+				if (isset($unit->algorithms[$name]) && ($bindings = Sparse_Provider_Loop::bindings($plan, $unit->operations[$name]))) {
+					$unit->provider_loops[$name] = $bindings;
+				}
 			}
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
 				$next_expression = 0;

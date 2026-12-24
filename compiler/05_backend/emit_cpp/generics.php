@@ -213,12 +213,46 @@ final class Cpp_Generics
 		return 'extern "C" void ' . $symbol . '(' . implode(', ', $params) . ");\n";
 	}
 
+	/**
+	 * Specialize only the guarded call. The other call keeps the original descriptor ABI.
+	 * @param string[] $params
+	 * @param string[] $bindings
+	 */
+	private static function guarded_body(shared_generic_plan $plan, array $params /** list<string> */,
+		array $bindings /** array<string,string> */, string &$header): string
+	{
+		$id = 'body_' . Lowered_Declarations::symbol($plan->link_name);
+		$args = array_keys($plan->projections());
+		foreach ($plan->inputs as $i => $slot) $args[] = $slot < 0 ? "raw$i" : "p$i";
+		$args[] = 'out';
+		$guards = [];
+		foreach ($bindings as $field => $symbol) $guards[] = "$field == &$symbol";
+		$direct = array_map(static fn(string $arg): string => match ($bindings[$arg] ?? null) {
+			'g_key_equal_word' => '&sparse_word_equal',
+			'g_key_hash_word' => '&g_key_hash_word',
+			default => $arg,
+		}, $args);
+		$dispatch = $header . '    if (' . implode(' && ', $guards) . ") {\n"
+			. "        [[clang::always_inline]] $id(" . implode(', ', $direct) . ");\n"
+			. "    } else {\n        [[clang::noinline]] $id(" . implode(', ', $args) . ");\n    }\n}\n";
+		$header = "static void $id(" . implode(', ', $params) . ") {\n";
+		return $dispatch;
+	}
+
 	/** Emit source-owned definitions and the declarations for forwarded calls.
 	 * @param array<string,string> $headers */
 	public static function algorithms(structured_unit $unit, \Closure $definition, array &$headers): string
 	{
 		$text = '';
 		$kinds = $unit->descriptors;
+		if ($unit->provider_loops || isset($kinds['key_equal_word'])) {
+			$text .= "extern \"C\" int64_t g_key_equal_word(const void*, const void*) noexcept;\n";
+		}
+		if ($unit->provider_loops) {
+			$text .= "extern \"C\" int64_t g_key_hash_word(const void*) noexcept;\n"
+				. "static inline int64_t sparse_word_equal(const void* a, const void* b) noexcept {\n"
+				. "    return __builtin_memcmp(a, b, sizeof(uint64_t)) == 0;\n}\n";
+		}
 		if (isset($kinds['word'])) {
 			$text .= "static constexpr scpp_generic::descriptor g_word{8, 8,\n"
 				. "    [](auto*, void* dst, const void* src) { __builtin_memcpy(dst, src, 8); },\n"
@@ -229,7 +263,7 @@ final class Cpp_Generics
 				$text .= "extern \"C\" int64_t g_$kind(const void*) noexcept;\n";
 				continue;
 			}
-			if (str_starts_with($kind, 'equal_')) continue;
+			if (($kind === 'key_equal_word') || str_starts_with($kind, 'equal_')) continue;
 			if ($projection instanceof table_provider) {
 				$arguments = match ($projection->kind) {
 					'hash_vector' => 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true',
@@ -339,10 +373,12 @@ final class Cpp_Generics
 			$prefix = $foreign ? 'extern "C" { extern inline __attribute__((gnu_inline)) ' : 'extern "C" ';
 			if ($force) $prefix .= '__attribute__((always_inline)) ';
 			$header = $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ") {\n";
+			$bindings = $unit->provider_loops[$plan->name] ?? [];
+			$dispatch = $bindings ? self::guarded_body($plan, $params, $bindings, $header) : '';
 			foreach ($plan->inputs as $i => $slot) {
 				if ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
 			}
-			$text .= $definition($unit->operations[$plan->name], $header) . ($foreign ? "}\n" : '');
+			$text .= $definition($unit->operations[$plan->name], $header) . $dispatch . ($foreign ? "}\n" : '');
 		}
 		return $text;
 	}

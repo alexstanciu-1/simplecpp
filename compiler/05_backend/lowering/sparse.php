@@ -122,3 +122,61 @@ trait Lowered_Sparse
 		return $this->function->load($out);
 	}
 }
+
+/** One shared budget decision per source-owned sparse loop, before either backend runs. */
+final class Sparse_Provider_Loop
+{
+	private const int MAX_STEPS /** uint16 */ = 160;
+
+	/**
+	 * Charge nested instructions once. Labels and structured region containers have no independent charge.
+	 * @param object[] $steps
+	 */
+	private static function fits(array $steps /** list<object> */, int &$remaining /** int32 */, bool &$loop): bool
+	{
+		foreach ($steps as $step)
+		{
+			if ($step instanceof lowered_cleanup_edge) $step = $step->step;
+			if ($step instanceof lowered_label) continue;
+			if ($step instanceof structured_region) {
+				$loop = $loop || in_array($step->role, ['while', 'do_while', 'while_else', 'for'], true);
+				if (!self::fits($step->steps, $remaining, $loop)) return false;
+				continue;
+			}
+			if (--$remaining < 0) return false;
+			if (($step instanceof structured_for) || ($step instanceof structured_if)) {
+				if ($step instanceof structured_for) $loop = true;
+				elseif (!self::fits([$step->test], $remaining, $loop)) return false;
+				if (!self::fits($step->body, $remaining, $loop)) return false;
+			}
+			elseif ($step instanceof structured_logical) {
+				if (!self::fits($step->left, $remaining, $loop)) return false;
+				if (!self::fits($step->right, $remaining, $loop)) return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Match a single equality slot and its paired hash if present. Other providers remain dynamic.
+	 * @return string[] Projection names to canonical symbols.
+	 */
+	public static function bindings(shared_generic_plan $plan, scalar_function $body): array /** array<string,string> */
+	{
+		if (!$plan->record?->has_sparse() || !Generic_Policy::sparse_guard() || $body->signature->async) return [];
+		$equal = $hash = [];
+		foreach ($plan->projections() as $name => [$slot, $kind]) {
+			if ($kind === generic_projection::equality) $equal[$name] = $slot;
+			if ($kind === generic_projection::hashing) $hash[$slot] = $name;
+		}
+		if (count($equal) !== 1) return [];
+		$remaining = self::MAX_STEPS;
+		$loop = false;
+		if (!self::fits($body->instructions, $remaining, $loop) || !$loop) return [];
+		$key = array_key_first($equal);
+		$bindings = [$key => 'g_key_equal_word'];
+		$paired = $hash[$equal[$key]] ?? null;
+		if ($paired !== null) $bindings[$paired] = 'g_key_hash_word';
+		return $bindings;
+	}
+}

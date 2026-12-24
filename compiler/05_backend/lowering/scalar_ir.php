@@ -497,7 +497,8 @@ final class scalar_signature
 		}
 		$this->descriptors[] = match ($projection) {
 			generic_projection::hashing => 'key_hash_' . generic_call_binding::equality_provider($type),
-			generic_projection::equality => 'equal_' . ($type instanceof nullable_type_definition
+			generic_projection::equality => ($this->shared->record?->has_sparse() && (generic_call_binding::equality_provider($type) === 'word'))
+				? 'key_equal_word' : 'equal_' . ($type instanceof nullable_type_definition
 				? carrier_storage::direct_name($type) : generic_call_binding::equality_provider($type)),
 			generic_projection::initialize => 'init_' . ($type instanceof record_type_definition
 				? $this->element_storage($type, false) : generic_collection_layout::of($type)->value),

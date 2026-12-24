@@ -179,8 +179,12 @@ final class Scalar_Llvm
 					. "@g_element_required = private constant %g.desc { i64 8, i64 8, ptr @g.copy.required, ptr @g.drop.shared, ptr null }\n";
 				continue;
 			}
+			if ($kind === 'key_equal_word') {
+				$this->scalar_helpers[$kind] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
+				continue;
+			}
 			if (str_starts_with($kind, 'key_hash_')) {
-				$this->definitions .= "declare i64 @g_$kind(ptr) nounwind\n";
+				$this->scalar_helpers[$kind] = "declare i64 @g_$kind(ptr) nounwind\n";
 				continue;
 			}
 			if (str_starts_with($kind, 'equal_')) {
@@ -316,6 +320,37 @@ final class Scalar_Llvm
 			$params[] = 'ptr %out';
 			$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ')' . $force;
 			unset($external[$plan->link_name]);
+			$bindings = $unit->provider_loops[$name] ?? [];
+			if ($bindings)
+			{
+				$this->scalar_helpers['key_equal_word'] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
+				$this->scalar_helpers['sparse_word_equal'] = "define internal i64 @sparse_word_equal(ptr %a, ptr %b) alwaysinline nounwind {
+  %x = load i64, ptr %a, align 1
+  %y = load i64, ptr %b, align 1
+  %same = icmp eq i64 %x, %y
+  %result = zext i1 %same to i64
+  ret i64 %result
+}\n";
+				$id = 'body_' . Lowered_Declarations::symbol($plan->link_name);
+				$dispatch = "$header {\n";
+				$guard = null;
+				$direct = $params;
+				foreach ($bindings as $field => $symbol)
+				{
+					if ($symbol === 'g_key_hash_word') {
+						$this->scalar_helpers['key_hash_word'] = "declare i64 @g_key_hash_word(ptr) nounwind\n";
+					}
+					$direct[array_search("ptr %$field", $params, true)] = $symbol === 'g_key_equal_word'
+						? 'ptr @sparse_word_equal' : "ptr @$symbol";
+					$dispatch .= "  %is.$field = icmp eq ptr %$field, @$symbol\n";
+					if ($guard !== null) $dispatch .= "  %both = and i1 $guard, %is.$field\n";
+					$guard = $guard === null ? "%is.$field" : '%both';
+				}
+				$this->definitions .= $dispatch . "  br i1 $guard, label %direct, label %general\ndirect:\n"
+					. "  call void @$id(" . implode(', ', $direct) . ") alwaysinline\n  ret void\ngeneral:\n"
+					. "  call void @$id(" . implode(', ', $params) . ") noinline\n  ret void\n}\n";
+				$header = "define internal void @$id(" . implode(', ', $params) . ')';
+			}
 			$this->definitions .= $this->definition($unit->operations[$name], $header, $entry);
 		}
 		foreach ($external as $name => [$descriptors, $inputs]) {

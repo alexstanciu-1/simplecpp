@@ -60,6 +60,8 @@ final class structured_unit
 	public array $symbols = [];
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
+	/** @var string[][] Canonical provider bindings for bounded source-owned loops only. */
+	public array $provider_loops /** array<string,array<string,string>> */ = [];
 	/** @var array<string,scalar_function> Source-owned or optimizer-visible bodies. */
 	public array $operations = [];
 	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> Interned physical projections used by this source. */
@@ -81,7 +83,7 @@ final class structured_unit
 	private function descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
-		if (str_starts_with($kind, 'key_hash_')) {
+		if (($kind === 'key_equal_word') || str_starts_with($kind, 'key_hash_')) {
 			$this->descriptors[$kind] = true;
 			return;
 		}
