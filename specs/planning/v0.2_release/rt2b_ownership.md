@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-Baseline `92b8137bb`. Discussion only. The [ownership contract](../../ownership_slice.md)
+Baseline `92b8137bb`. Original audit. See [integrated results](rt2b_results.md). The [ownership contract](../../ownership_slice.md)
 and [carrier rules](../../type_use_modifiers.md) remain in force.
 
 ## What is actually allocated

@@ -111,7 +111,7 @@ Apply the [authority contract](../../authored_libraries.md#runtime-implementatio
 
 RT1 establishes the [one-way native dependency](../../native_abi.md#native-core-dependency-direction) for migrated components. Track remaining reverse dependencies separately. [Authored reference counting and ownership optimization](../unified_generics/runtime_roadmap.md#independent-core-and-ownership-follow-ups) are later qualification work outside the Alpha gate.
 
-The [RT2 production plan](rt2_integration.md) reviews the P9 sparse storage checkpoint and its optimizations. [RT2B](../unified_generics/runtime_roadmap.md#independent-core-and-ownership-follow-ups) targets an 8-byte shared allocation header where the compiler can supply all remaining ownership evidence. Neither changes the Alpha gate.
+The [RT2 production plan](rt2_integration.md) reviews the P9 sparse storage checkpoint and its optimizations. [RT2B results](rt2b_results.md) qualify an 8-byte count header for closed local groups and a 16-byte dynamic header for escaping application records. Neither changes the Alpha gate.
 
 ### R06 — Qualify representative applications
 
