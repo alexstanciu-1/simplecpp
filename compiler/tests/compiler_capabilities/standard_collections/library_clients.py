@@ -3,6 +3,7 @@
 Run library_clients.py WORK using the two publications described by fields.py.
 """
 from pathlib import Path
+import hashlib
 import json
 import shutil
 import sys
@@ -13,8 +14,12 @@ from run import run, execute
 
 LIBRARY = """
 export function repeat_text(const string &$text):vector<string> {return [$text,$text];}
-export function pick_text(const vector<string> &$values, int $index):string {return $values[$index];}
-export function text_count(const vector<string> &$values):int {return count($values);}
+export function pick_text(const vector<string> &$values, int $index):string {
+    if ($index >= count($values)) {throw new Exception("missing entry");}
+    return $values[$index];
+}
+function private_count(const vector<string> &$values):int {return count($values)+0;}
+export function text_count(const vector<string> &$values):int {return private_count($values);}
 export function copy_one<T>(T $x):T {return $x;}
 export data struct Values<T> implements List<T>,Appendable<T> {
     private buffer<T> $items;
@@ -37,7 +42,7 @@ try {
     $selected=pick_text($pair,2);
     return 12;
 } catch (Exception $error) {
-    if ($selected!==$pair[0]) {return 13;}
+    if ($error->get_message()!=="missing entry" || $selected!==$pair[0]) {return 13;}
 }
 $names vector<string>=["a name longer than the inline limit"];
 $index hash<vector<string>,string>=["first"=>$names];
@@ -61,11 +66,70 @@ APPLICATION = CLIENT + APPLICATION
 EXPECTED = "a name longer than the inline limit:a name longer than the inline limit:changed:1:another heap allocated string"
 
 
-def build(client, app, out, mode):
+def build(client, app, out, mode, error=None):
     flags = [] if mode is None else ["--ir-" + mode]
     result = run("php", "compiler/main.php", "build", app, client.pkg / "native-layout/facts.json",
-                 out / "gen", out / "bin", client.config, *flags, cwd=client.consumer)
+                 out / "gen", out / "bin", client.config, *flags, cwd=client.consumer, status=1 if error else 0)
+    if error:
+        assert error in result.stderr and "Fatal error" not in result.stderr, result.stderr
+        return
     return json.loads(result.stdout)
+
+
+def changed_imports(client, library, app, out, mode):
+    source = library / "ops.phs"
+    program = out / "bin/program"
+    # Change only a private body. The caller must link to the new generation without recompiling.
+    source.write_text(LIBRARY.replace("count($values)+0", "count($values)+1"))
+    native = build(client, app, out, mode)["native"]
+    assert native.get("linked", True) and not native.get("compiled") and " -c " not in native.get("stdout", ""), native
+    run(program, status=11)
+    source.write_text(LIBRARY.replace("$index", "$position"))
+    build(client, app, out, mode, "Unknown named argument: index")
+    run(program, status=11)
+    source.write_text(LIBRARY.replace("export function text_count(const vector<string> &$values):int {return private_count($values);}",
+                                      "export function text_count(const string &$values):int {return 2;}"))
+    build(client, app, out, mode, "exact storage type")
+    source.write_text(LIBRARY.replace("const string &$text", "string &$text"))
+    build(client, app, out, mode, "Unsupported export parameter")
+    run(program, status=11)
+    source.write_text(LIBRARY)
+    build(client, app, out, mode)
+    execute(program, EXPECTED)
+
+
+def rejected_package(client, package, app, out, mode):
+    # Re-pin an otherwise intact package so verification reaches the provider checks.
+    manifest = package / "module.json"
+    original = manifest.read_bytes()
+    info = json.loads(original)
+    directory = package / info["publication"]
+    for pin, error in ((None, "Missing standard collections provider"), ("0" * 64, "Conflicting library generation")):
+        api = json.loads((directory / "interface.json").read_bytes())
+        if pin is None:
+            del api["requires"]["collections"]
+        else:
+            api["requires"]["collections"] = pin
+        data = json.dumps(api).encode()
+        digest = hashlib.sha256(data).hexdigest()
+        generation = package / digest
+        generation.mkdir()
+        try:
+            (generation / "interface.json").write_bytes(data)
+            for archive in directory.glob("*.a"):
+                (generation / archive.name).hardlink_to(archive)
+            manifest.write_text(json.dumps(dict(info, publication=digest)))
+            build(client, app, out, mode, error)
+            execute(out / "bin/program", EXPECTED)
+        finally:
+            manifest.write_bytes(original)
+            shutil.rmtree(generation)
+    main = app / "main.phs"
+    main.write_text(APPLICATION.replace("text_count($pair)", "private_count($pair)"))
+    build(client, app, out, mode, "Unknown function")
+    main.write_text(APPLICATION)
+    build(client, app, out, mode)
+    execute(out / "bin/program", EXPECTED)
 
 
 def check(client, producers=("cpp", "llvm"), *, default=False):
@@ -112,6 +176,8 @@ def check(client, producers=("cpp", "llvm"), *, default=False):
         print(client.name, name, dep, "passed", flush=True)
 
     verify("support", "source")
+    mode = None if default else client.target
+    changed_imports(client, library, app, folder / "source", mode)
     for backend in producers:
         build(client, library, folder / backend, None if default else backend)
         if default:
@@ -122,6 +188,8 @@ def check(client, producers=("cpp", "llvm"), *, default=False):
     for backend in producers:
         verify("package-" + backend, "installed-" + backend, True)
         verify("package-" + backend, "source", True)
+        if backend == client.target:
+            rejected_package(client, folder / ("package-" + backend), app, folder / "source", mode)
 
 
 if __name__ == "__main__":

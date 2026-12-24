@@ -118,7 +118,7 @@ final class library_function extends runtime_function
 			$type = is_string($slot['type'] ?? null) ? library_value::tryFrom($slot['type']) : null;
 			$label = $slot['name'] ?? null;
 			if (!$type || ($slot['mode'] ?? null) !== $type->mode()->name || count($slot) !== 3
-				|| !is_string($label) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $label) || isset($labels[$label])) {
+				|| !is_string($label) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*$/D', $label) || isset($labels[$label])) {
 				throw new \RuntimeException("Invalid parameter in $key");
 			}
 			$labels[$label] = true;
@@ -204,7 +204,7 @@ final class library_package
 		if ($required !== ['string'=>$string_abi ?? self::VALUE_ABIS['string']]) throw new \RuntimeException("Incompatible canonical value ABI: $name");
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
-			if (!is_string($key) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*(?:\\\\[a-zA-Z_][a-zA-Z_0-9]*)*$/D', $key)
+			if (!is_string($key) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*(?:\\\\[a-zA-Z_$][a-zA-Z_$0-9]*)*$/D', $key)
 				|| str_starts_with($key, 'scpp\\native\\') || !is_array($row)) throw new \RuntimeException("Invalid exported signature in $name");
 			if (isset($row['generic'])) {
 				require_once __DIR__ . '/library_generic.php';

@@ -6,7 +6,21 @@ An authored module declares `"kind":"library"` in module.json. It owns sources a
 
 A top-level declaration belongs to its module. Only an individual declaration prefixed by `export` is published to direct dependents. For example, PHP flavor admits `export function plusone(int $x): int { return helper($x); }`. A helper without the modifier remains accessible across files of its module. A namespace, import, alias or dependency edge cannot re-export declarations. Reject ambiguous identities, exports of internal signature types, export blocks and namespace exports. Public members require a visible owner and retain their own visibility. Keep exports even without a local caller. The manifest contains no export list.
 
-The initial binary profile publishes ordinary synchronous free functions with fixed required by-value int parameters and int result. Preserve parameter names and order. Unsupported exports must be diagnosed. Types, defaults, references, asynchronous operations, callbacks, public managed layouts and a general cross-provider exception protocol are deferred. Keep the existing target's checked failures and unwind behavior. Code relying on a different target or exception ABI is unsupported.
+## Ordinary binary exports
+
+Both ordinary profiles publish synchronous free functions with fixed required arguments. Preserve parameter names and declaration order across syntax flavors. Apply the usual source rules for named arguments, evaluation order and reference binding. Diagnose unsupported exports during preparation, before publishing a generation. Defaults, variadic parameters, mutable references, returned references, asynchronous operations, callbacks, arbitrary records and a general cross-provider exception protocol remain outside these profiles.
+
+The original profile uses only by-value signed 64-bit integers and a signed 64-bit result. Keep its existing interface rows with no per-function ABI field. A row using any managed input or result requires `"abi":"managed-v1"`. Use the same profile for ordinary and SDK exports. The ABI version and ordered canonical signature determine all physical slots and ownership obligations.
+
+| Canonical type | Parameter mode and physical slot | Result |
+|---|---|---|
+| `int64` | `value`, one signed 64-bit word | Direct signed 64-bit return |
+| `string` | `readonly_reference`, address of the canonical string | Construct into fresh, uninitialized caller storage |
+| `vector<string>` | `readonly_reference`, address of the selected standard vector | Deliver into a fresh caller-owned empty vector with guarded storage |
+
+For a managed result the physical return is void. Place the destination address first, followed by one slot per parameter in declaration order. A readonly borrow is synchronous and cannot escape. Preserve each selected owner through the call. The caller takes ownership of a completed result only on success. On failure unwind constructed state exactly once, preserve any live destination being replaced and propagate the original failure. Use the existing target's checked failures and exception ABI. The producer must check its lowered entry against the same physical contract used for imported calls.
+
+Verify the canonical string ABI and, for vector signatures, the exact pinned standard collections generation. Resolve the vector role against the consumer's validated declaration. A matching name, user-defined list or native checkout vector cannot substitute for that provider. An incompatible or missing provider must fail before use. For example, PHP flavor admits `export function pick(const vector<string> &$values, int $index): string { return $values[$index]; }` with the qualified standard vector.
 
 Generate a versioned public declaration interface from prepared declarations. Bind it to the target, physical call convention, module-qualified symbols, link requirements and matching archive. On the initial LP64 target each published word is a signed 64-bit integer with the platform C calling convention. This is a compiler-owned ABI. Keep implementation bodies out of the public declaration interface. Private helpers remain private even when distributed as specialization inputs. Never transfer native privileges. Internal symbol identities must not collide across providers. Resolve private native bindings only in their authorized SDK units under the [native contract](native_abi.md).
 

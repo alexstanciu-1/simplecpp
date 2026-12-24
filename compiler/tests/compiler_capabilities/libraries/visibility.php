@@ -31,6 +31,7 @@ try {
 	];
 	$cases[] = ['export int answer(int x) { return x; }', null, flavor::cpp];
 	$cases[] = ['export function answer(x: int): int { return x; }', null, flavor::js];
+	$cases[] = ['export function answer($x$1: int): int { return $x$1; }', null, flavor::js];
 	$cases[] = ["export def answer(x: int) -> int:\n    return x\n", null, flavor::python];
 	foreach ($cases as $case) {
 		[$body, $error] = $case;
