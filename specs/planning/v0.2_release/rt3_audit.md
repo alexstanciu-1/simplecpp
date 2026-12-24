@@ -79,13 +79,12 @@ core dependency, special-purpose emitter or new public generic constraint.
    Keep the existing API. Checkpoint on cross-backend ownership and effects.
 3. **RT3.3 — Text results, writable inputs and failures.** See the
    [results](rt3_3_results.md) for completed work.
-   **Remaining collection and conversion policy.** Qualify borrowed collection
-   arguments through existing physical descriptors before moving hash join
-   and typed queries. Reuse shared iteration without materializing another
-   collection. Inventory each callback and carrier route. Migrate integer
-   policy and the remaining compatible text groups together. Keep an
-   explicit ledger for bool, nullable, callback, result and writable modes.
-4. **RT3.4 — Builders and closeout.** Prove the existing builder storage
+4. **RT3.4 — Collection arguments, hash joins and typed queries.** See the
+   [results](rt3_4_results.md) for the migrated shapes and native dependencies.
+5. **RT3.5 — Numeric formatting.** Review the digit conversion boundary,
+   precision and failure rules in the [audit](rt3_4_collection_audit.md)
+   before migrating formatting. Keep recursive boxed callers separate.
+6. **Builders and closeout.** Prove the existing builder storage
    boundary before moving both implementations. Seek review if this needs
    a new representation or ABI. Compare explicit source exports with the
    installed manifest, archive definitions and live consumers. Remove

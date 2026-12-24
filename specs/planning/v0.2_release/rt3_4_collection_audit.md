@@ -2,6 +2,8 @@
 
 Doc Status: planning
 
+See the [RT3.4 results](rt3_4_results.md). Numeric formatting is the separate RT3.5 review.
+
 Audit at `55e12911b` after [RT3.3](rt3_3_results.md). This is a proposed
 split of the remaining collection and conversion work in the [RT3 plan](rt3_audit.md).
 Keep builder migration separate. No change to source permissions.
