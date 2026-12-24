@@ -2,11 +2,7 @@
     "storage": "compact32",
     "bindings": {"vector": "RuntimeVector", "hash": "RuntimeHash"},
     "native": {
-        "general:func:cli_arguments": "scpp_cli_arguments",
-        "overload:1:vector<float64>:php:func:http_build_query": "scpp_query",
-        "overload:2:vector<float64>:php:func:http_build_query": "scpp_query",
-        "overload:3:vector<float64>:php:func:http_build_query": "scpp_query",
-        "overload:4:vector<float64>:php:func:http_build_query": "scpp_query"
+        "general:func:cli_arguments": "scpp_cli_arguments"
     },
     "requirements": {
         "vector": {

@@ -16,7 +16,7 @@ final class type_availability
 	public private(set) ?string $library = null;
 	/** @var array<string,library_function|library_generic> */
 	private array $imports = [];
-	/** @var array<string,true> Disabled while publishing the provider itself. */
+	/** @var array<string,array<int,true>> Missing provider roles by supplied arity. -1 covers a complete binding. */
 	private array $unavailable_roles = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
 	public private(set) array $records = [];
@@ -94,8 +94,8 @@ final class type_availability
 		$this->authored_aliases = Authored_Roles::bind($profile['aliases'] ?? [], $this->imports, $this->collection_io);
 		if (isset($profile['fields']) || $this->library === 'runtime-fields' || isset($profile['bootstrap_roles'])) {
 			foreach (array_diff_key(Authored_Roles::catalog($profile['role_profile'] ?? 'managed-v1'), $profile['aliases'] ?? []) as $key => $names) {
-				$source = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0] : runtime_functions::resolve($key);
-				if ($source instanceof runtime_function) $this->unavailable_roles[$source->role_key()] = true;
+				[$source, $arity] = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key) : [runtime_functions::resolve($key), -1];
+				if ($source instanceof runtime_function) $this->unavailable_roles[$source->role_key()][$arity] = true;
 			}
 		}
 		$this->missing_headers = $profile['missing_headers'] ?? [];
@@ -189,7 +189,8 @@ final class type_availability
 	private function supplies_builtin(runtime_function $binding, ?int $arity = null): bool
 	{
 		if ($binding instanceof library_function) return $binding->supports_collections($this->standard_collections);
-		if (isset($this->unavailable_roles[$binding->role_key()])) return false;
+		$missing = $this->unavailable_roles[$binding->role_key()] ?? [];
+		if (isset($missing[-1]) || ($arity !== null && isset($missing[$arity]))) return false;
 		if (!$this->collection_io || Collection_IO::published($binding, $this, $arity)) return true;
 		return !isset($this->missing_headers[$binding->header]) && !$binding->requires_collection_bridge();
 	}

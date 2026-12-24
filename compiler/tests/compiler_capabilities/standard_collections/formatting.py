@@ -35,6 +35,19 @@ catch (Exception $failure) { echo "caught|"; }
 '''
 
 
+BOXED = r'''
+$number mixed=1234.125;
+$whole dynamic=5678;
+if (number_format($number,2,".",",") !== "1,234.13" || number_format($whole) !== "5,678") { return 62; }
+if (number_format($number) !== "1,234" || number_format($number,2) !== "1,234.13") { return 67; }
+if (number_format($whole,-2) !== "5,700" || number_format($whole,1,",","_") !== "5_678,0") { return 68; }
+$precise mixed=9007199254740993;
+$decimal dynamic=0.1;
+if (number_format($precise) !== "9,007,199,254,740,993" || number_format($decimal,20) !== "0.10000000000000000555") { return 69; }
+echo "ok";
+'''
+
+
 def examples():
     yield '1234', '1,234'
     yield '1234,2', '1,234.00'
@@ -127,6 +140,12 @@ def main():
     if '--reference-only' in sys.argv:
         return
     for client, sanitized in clients(trial.parent, trial):
+        boxed, _, inputs = client.check('boxed-format', BOXED, 'ok')
+        if sanitized:
+            client.sanitize(boxed, inputs, sanitized, 'ok')
+        for family in ('mixed', 'dynamic'):
+            client.check('bad-' + family, '$v ' + family + ' = "123"; echo number_format($v);',
+                         'boxed_scalar_kind', failure=True)
         out, _, paths = client.build('format', source)
         check(out/'bin/program', expected)
         if sanitized:

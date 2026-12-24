@@ -32,7 +32,7 @@ function publish_boxes(string $dir, string $root): array
     $plan['cli_helpers'] = array_intersect_key($plan['cli_helpers'], ['mixed_arguments'=>true]);
     $files['src/runtime.cpp'] = '';
     \Scpp\Api\renderCliHelpers($plan, $files);
-    // Typed overloads consume SDK list/map projections in collection_io.cpp. Generate only the boxed table walk.
+    // Authored fields own the typed query overloads. Generate only the boxed table walk.
     $plan['query_builder']['inputs'] = array_filter($plan['query_builder']['inputs'], static fn(array $shape): bool => !$shape);
     $plan['query_builder']['includes'] = ['scpp/mixed.hpp', $plan['carriers_header']];
     \Scpp\Api\renderQueryBuilder($plan, $files);

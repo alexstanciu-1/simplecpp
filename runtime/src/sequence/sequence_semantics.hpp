@@ -56,11 +56,17 @@ std::size_t byte_count(Integer count) {
     return static_cast<std::size_t>(count);
 }
 
+// Bound physical string output before multiplication or allocation. Callers
+// retain their own negative-count, empty-input and failure policies.
+inline std::size_t string_output_limit() noexcept {
+    return std::min<std::size_t>(std::string{}.max_size(), std::numeric_limits<long long>::max());
+}
+
 inline std::string repeat_bytes(std::string_view value, long long count) {
     if (count < 0) throw std::invalid_argument("negative_string_repeat");
     std::string result;
     if (value.empty() || count == 0) return result;
-    if (std::cmp_greater(count, result.max_size() / value.size())) throw std::length_error("string_repeat_too_large");
+    if (std::cmp_greater(count, string_output_limit() / value.size())) throw std::length_error("string_repeat_too_large");
     result.reserve(static_cast<std::size_t>(count) * value.size());
     while (count-- > 0) result.append(value);
     return result;

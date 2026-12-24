@@ -83,7 +83,7 @@ def check(client, folder):
         subset = reduced(client, folder, operations=(numeric,))
         subset.check('decimal', 'echo number_format(1234,2),"|",number_format(1.5);', '1,234.00|2')
         code = 'echo number_format(1.005,2);'
-        subset.build('decimal', code, error='Unsupported')
+        subset.build('decimal', code, error='Function number_format is not published by installed SDK')
         restored = Client(client.base, client.consumer, client.pkg, client.target)
         warm = generated(restored.check('decimal', code, '1.01')[0])
         assert warm == generated(restored.check('decimal-clean', code, '1.01')[0])

@@ -7,7 +7,13 @@ trap 'rm -rf "$work"' EXIT
 sdk=$PWD/build/clang
 clang++ -std=c++23 -stdlib=libc++ -O1 -fsanitize=address,undefined -Iruntime_next/native \
     runtime_next/native/decimal.cpp compiler/tests/compiler_capabilities/native_abi/decimal.cpp -o "$work/decimal"
-"$work/decimal"
+# Some host libc++abi builds free length_error messages with a different
+# allocator. Scope that workaround to the standalone exception probe.
+if [[ ${1:-} == --libcxxabi-workaround ]]; then
+    ASAN_OPTIONS="${ASAN_OPTIONS:-}:alloc_dealloc_mismatch=0" "$work/decimal"
+else
+    "$work/decimal"
+fi
 src=$work/runtime_next/src/core
 mkdir -p "$src"
 cp -r compiler "$work/"

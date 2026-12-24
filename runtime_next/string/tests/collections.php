@@ -32,8 +32,8 @@ $native = $api['collections']['native'];
 $output = 'general:func:cli_arguments';
 denied(fn() => Collection_IO::operations([$output=>'bad symbol'] + $native), 'Invalid collection ABI operation');
 $join = $native['php:func:implode'] ?? $native['overload:2:hash<string,string>:php:func:implode']
-    ?? $native['php:func:http_build_query'] ?? $native['overload:1:vector<float64>:php:func:http_build_query'];
-denied(fn() => Collection_IO::operations([$output=>$join] + $native), 'Incompatible collection ABI signature');
+    ?? $native['php:func:http_build_query'] ?? $native['overload:1:vector<float64>:php:func:http_build_query'] ?? $native[$output];
+denied(fn() => Collection_IO::operations([$output=>$join, 'overload:1:vector<float64>:php:func:http_build_query'=>$join] + $native), 'Incompatible collection ABI signature');
 denied(fn() => Collection_IO::operations([$output=>$native[$output]]), 'Incomplete collection ABI');
 $build = new Library_Build($config, "$dir/native-layout/facts.json", $work, false);
 mkdir("$work/app");
@@ -175,7 +175,7 @@ if (isset($providers['runtime-fields'])) {
     }
     $field_checks = ['stale','wrong-provider','missing-export','wrong-result','wrong-mode','bad-arity','missing-archive','native-fallback','unknown-alias','same-signature','untrusted','effect','scalar-mode','scalar-result'];
     if ($collections) array_push($field_checks, 'hash-provider','hash-selector','hash-write');
-    if (isset($bootstrap['native']['overload:1:vector<float64>:php:func:http_build_query'])) {
+    if ($collections) {
         array_push($field_checks, 'query-withdrawn', 'query-arity', 'query-group');
     }
     if ($ordinary) array_push($field_checks, 'role-profile', 'downgrade', 'bool-marker', 'sentinel-input',

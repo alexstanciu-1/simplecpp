@@ -1,5 +1,5 @@
 #include "decimal.hpp"
-#include <algorithm>
+#include "../../runtime/src/sequence/sequence_semantics.hpp"
 #include <charconv>
 #include <cmath>
 #include <cstdio>
@@ -34,7 +34,7 @@ extern "C" long long scpp_decimal_general(double value, char* out, std::size_t n
 }
 
 extern "C" long long scpp_decimal_max_size() {
-    return std::min<std::size_t>(std::string{}.max_size(), std::numeric_limits<long long>::max());
+    return scpp::detail::string_output_limit();
 }
 
 extern "C" long long scpp_decimal_too_large() {

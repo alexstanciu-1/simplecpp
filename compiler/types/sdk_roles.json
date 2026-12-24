@@ -479,6 +479,18 @@
         ],
         "overload:4:float64:php:func:number_format": [
             "format_float_full"
+        ],
+        "overload:1:vector<float64>:php:func:http_build_query": [
+            "query_floats"
+        ],
+        "overload:2:vector<float64>:php:func:http_build_query": [
+            "query_floats_prefix"
+        ],
+        "overload:3:vector<float64>:php:func:http_build_query": [
+            "query_floats_separator"
+        ],
+        "overload:4:vector<float64>:php:func:http_build_query": [
+            "query_floats_mode"
         ]
     }
 }
