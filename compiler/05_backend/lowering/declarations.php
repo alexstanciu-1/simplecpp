@@ -655,6 +655,15 @@ final class Lowered_Declarations
 			composed_range: Element_Provider::composed_record($type));
 	}
 
+	/** @param array<string,lowered_layout> $layouts Publish dependencies shared by dense and sparse element providers. */
+	private function collect_buffer_child(type_definition $child, string $word, array &$layouts, ast_node $site): void
+	{
+		while ($child instanceof buffer_type_definition) $child = $child->element_type;
+		if ($child instanceof nullable_record_type_definition) $this->collect_optional_record_layout($child, $layouts, $site)->require_range($layouts);
+		if ($child instanceof record_type_definition) $this->collect_layout($child, $layouts)->require_range($layouts);
+		if (lowered_layout::carrier_layout_name($word)) $layouts[$word] ??= lowered_layout::scalar_carrier($word);
+	}
+
 	/** @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order. */
 	public function collect_layout(record_type_definition $type, array &$layouts): lowered_layout
 	{
@@ -797,6 +806,7 @@ final class Lowered_Declarations
 				}
 				else {
 					$word = compact_buffer::slot($child);
+					$this->collect_buffer_child($child, $word, $layouts, $field);
 				}
 				$elements[$field->short_name] = new compact_buffer($word, sparse: true);
 				$fields[$field->short_name] = 'sequence';
@@ -806,13 +816,8 @@ final class Lowered_Declarations
 				? Scalar_Function_Lowering::dense_slot($t) : Scalar_Function_Lowering::sequence_word_kind($t->element_type)) !== null) {
 				if ($field->initializer !== null && !$field->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($field);
 				if ($t instanceof buffer_type_definition) {
-					$child = $t->element_type;
-					while ($child instanceof buffer_type_definition) $child = $child->element_type;
-					if ($child instanceof nullable_record_type_definition) $this->collect_optional_record_layout($child, $layouts, $field)->require_range($layouts);
-					if ($child instanceof record_type_definition) $this->collect_layout($child, $layouts)->require_range($layouts);
+					$this->collect_buffer_child($t->element_type, $word, $layouts, $field);
 				}
-				if ($t instanceof buffer_type_definition && lowered_layout::carrier_layout_name($word))
-					$layouts[$word] ??= lowered_layout::scalar_carrier($word);
 				$elements[$field->short_name] = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers()
 					? new compact_buffer(compact_buffer::owner($t, $word)) : $word;
 				$fields[$field->short_name] = 'sequence';
