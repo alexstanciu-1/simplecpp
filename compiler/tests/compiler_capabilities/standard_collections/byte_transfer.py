@@ -14,15 +14,20 @@ from run import CHECK, FLAGS, TARGETS, TESTS, run
 
 def rejected(snapshot):
     append = '__scpp_append_bytes($b,$s,0,0);'
-    yield False, '$b buffer<byte>; __scpp_append_bytes($b,$b,0,0); return 0;'
-    for kind in ('int', 'string', 'int8'):
-        yield True, f'$b buffer<{kind}>; __scpp_append_bytes($b,$b,0,0); return 0;'
-    yield True, 'function denied(const buffer<byte> &$b,const string &$s):void {' + append + '} return 0;'
-    yield True, 'function denied(string &$s):void {$b buffer<byte>;' + append + '} return 0;'
+    owner = 'named dense byte buffer'
+    suspended = 'synchronous immediate byte transfer'
+    self_copy = '__scpp_append_bytes($b,$b,0,0);'
+    yield False, 'Unknown function', '$b buffer<byte>; ' + self_copy + ' return 0;'
+    for kind in ('int', 'string', 'bool'):
+        yield True, owner, f'$b buffer<{kind}>; ' + self_copy + ' return 0;'
+    yield True, 'read-only reference', 'function denied(const buffer<byte> &$b,const string &$s):void {' + append + '} return 0;'
+    yield True, owner, 'function denied(string &$s):void {$b buffer<byte>;' + append + '} return 0;'
+    yield True, suspended, 'async function denied():int {$b buffer<byte>;' + self_copy + 'return 0;} return 0;'
     if snapshot:
-        yield False, '$b buffer<byte>; echo __scpp_string($b,0,0); return 0;'
-        yield True, '$b buffer<int>; echo __scpp_string($b,0,0); return 0;'
-        yield True, 'echo __scpp_string("temporary",0,1); return 0;'
+        yield False, 'Unknown function', '$b buffer<byte>; echo __scpp_string($b,0,0); return 0;'
+        yield True, owner, '$b buffer<int>; echo __scpp_string($b,0,0); return 0;'
+        yield True, owner, 'echo __scpp_string("temporary",0,1); return 0;'
+        yield True, suspended, 'async function denied():string {$b buffer<byte>; return __scpp_string($b,0,0);} return 0;'
 
 
 def check(binary, snapshot):

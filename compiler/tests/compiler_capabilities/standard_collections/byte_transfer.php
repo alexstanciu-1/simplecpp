@@ -19,13 +19,13 @@ $prepare = function (bool $trusted) use ($app, $out, $builder, $target): prepare
 	if ($trusted) $session->authorize_byte_operations($session->entry->entry);
 	return (new Program_Frontend())->prepare($session, $target);
 };
-foreach (json_decode(file_get_contents("$out/rejections.json"), true, flags: JSON_THROW_ON_ERROR) as [$trusted, $source]) {
+foreach (json_decode(file_get_contents("$out/rejections.json"), true, flags: JSON_THROW_ON_ERROR) as [$trusted, $diagnostic, $source]) {
 	file_put_contents("$app/main.phs", $source);
 	try {
 		$prepare($trusted);
 		throw new \RuntimeException("Unexpected admission of $source");
 	} catch (diagnostic|diagnostic_group $e) {
-		if (!$trusted && !str_contains($e->getMessage(), 'Unknown function')) throw $e;
+		if (!str_contains($e->getMessage(), $diagnostic)) throw $e;
 	}
 }
 copy("$out/positive.phs", "$app/main.phs");
