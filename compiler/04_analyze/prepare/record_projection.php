@@ -27,6 +27,11 @@ final class record_projection
 		return $this->vectors[$field];
 	}
 
+	public function has_sparse(): bool
+	{
+		return $this->sparse !== [];
+	}
+
 	public function is_sparse(int|string $slot): bool
 	{
 		return isset($this->sparse[$slot]);

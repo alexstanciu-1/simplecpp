@@ -65,6 +65,25 @@ final class Element_Provider
 			$f->type_def() === type_bool::instance() || type_registry::is_numeric_scalar($f->type_def()));
 	}
 
+	/** An open product has no native layout yet. Require each leaf promise now.
+	 * The concrete application still passes both ordinary Element and range checks. */
+	public static function open_product(type_definition $type): bool
+	{
+		if (!$type instanceof record_type_definition || !$type->application || !$type->layout_ready()) return false;
+		$record = $type->declaration;
+		if (!$record->is_data || $record->base_reference || $record->method('__destruct') || $record->is_restricted_union) return false;
+		$open = false;
+		foreach ($record->fields as $field) {
+			$child = $field->type_def();
+			if ($child instanceof generic_parameter_type) {
+				if (!$child->promises(Generic_Capabilities::ELEMENT)) return false;
+				$open = true;
+			} elseif (self::open_product($child)) $open = true;
+			elseif (!Generic_Capabilities::supports_element($child) || !self::range($child)) return false;
+		}
+		return $open;
+	}
+
 	/** Check the physical boundary after semantic eligibility, including deferred record fields. */
 	public static function require_range(type_definition $element, ast_type_reference $site): void
 	{

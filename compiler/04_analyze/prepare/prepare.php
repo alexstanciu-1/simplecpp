@@ -232,6 +232,7 @@ final class Preparation
 	{
 		$generator = generator_type_definition::produces($function) ? $function->return_type_def() : null;
 		$completion = statement_completion::fallthrough;
+		$has_projection = false;
 		foreach ($syntax as $statement)
 		{
 			$this->statement_visits++;
@@ -591,9 +592,12 @@ final class Preparation
 				$this->take_ready = $outer_ready;
 				$this->take_status = [];
 			}
+			if ($statement::class === ast_local_declaration::class && $statement->initializer instanceof ast_probe_word
+				&& $statement->initializer->op === '__runtime_sparse_read') $has_projection = true;
 			if ($this->element_contract && !$this->element_contract->observe($statement)) $this->element_contract = null;
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
 		}
+		if ($has_projection && $this->element_contract) Iteration_Observation::projections($syntax);
 		return $completion;
 	}
 
@@ -2956,6 +2960,7 @@ final class Preparation
 			if (!$key instanceof generic_parameter_type || !$key->has_hash_policy()) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Key hashing requires a HashKey binder');
 			}
+			Iteration_Observation::observe_key($syntax->operand);
 			$syntax->settle_hash();
 			return;
 		}
@@ -2984,6 +2989,8 @@ final class Preparation
 				if (!$key instanceof generic_parameter_type || !$key->has_hash_policy() || $key !== $syntax->right->type_def()) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Key equivalence requires the same HashKey binder');
 				}
+				Iteration_Observation::observe_key($syntax->left, $syntax->right);
+				Iteration_Observation::observe_key($syntax->right, $syntax->left);
 				$syntax->settle_binary(type_bool::instance(), $key);
 				return;
 			}

@@ -6,6 +6,58 @@ namespace scpp\compiler;
 /** Prove that a prepared value loop observes a stable slot for at most one visit. */
 final class Iteration_Observation
 {
+	/** A trusted HashKey observer consumes an address synchronously. An effectful sibling
+	 * could invalidate a selected slot before the observation. */
+	public static function observe_key(ast_expression $read, ?ast_expression $sibling = null): void
+	{
+		if (!$read instanceof ast_probe_word || $read->op !== '__runtime_sparse_read' || !Generic_Policy::sparse_borrow()) return;
+		if ($sibling !== null && (!$sibling instanceof ast_name_expression || !$sibling->local_binding() instanceof ast_parameter_declaration)) return;
+		$read->borrow_read();
+	}
+
+	/** Prove a complete block suffix. A call, escape, unknown effect or owner write ends the proof.
+	 * @param list<ast_statement> $statements */
+	public static function projections(array $statements): void
+	{
+		if (!Generic_Policy::sparse_borrow()) return;
+		$observed = [];
+		for ($i = count($statements) - 1; $i >= 0; --$i) {
+			$s = $statements[$i];
+			if ($s::class === ast_local_declaration::class && ($read = $s->initializer) instanceof ast_probe_word
+				&& $read->op === '__runtime_sparse_read' && self::pure_word($read->args[1])
+				&& $s->type_def() === $read->type_def() && $s->type_def() instanceof generic_parameter_type
+				&& $s->type_def()->has_hash_policy()) {
+				if (isset($observed[spl_object_id($s)]) && $s->parent instanceof ast_statement_block
+					&& $s->parent->statements === $statements) $read->borrow_read();
+				continue;
+			}
+			if ($s instanceof ast_if_statement) {
+				foreach ($s->arms as $arm) {
+					$e = $arm->condition;
+					if ($e instanceof ast_key_equivalence && $e->left instanceof ast_name_expression
+						&& ($local = $e->left->local_binding()) instanceof ast_local_declaration
+						&& $e->right instanceof ast_name_expression && $e->right->local_binding() instanceof ast_parameter_declaration)
+						$observed[spl_object_id($local)] = true;
+					elseif ($e && !self::pure_word($e)) return;
+					foreach ($arm->body->statements as $inner) if (!self::scalar_write($inner)) return;
+				}
+			} elseif (!self::scalar_write($s)) return;
+		}
+	}
+
+	private static function scalar_write(ast_statement $s): bool
+	{
+		return $s::class === ast_assignment_statement::class && $s->local_def()::class === ast_local_declaration::class
+			&& self::plain($s->local_def()->type_def()) && self::pure_word($s->value);
+	}
+
+	private static function pure_word(ast_expression $e): bool
+	{
+		return self::plain($e->type_def()) && ($e->is_effect_free_literal()
+			|| ($e::class === ast_name_expression::class && $e->local_binding())
+			|| ($e::class === ast_binary_expression::class && self::pure_word($e->left) && self::pure_word($e->right)));
+	}
+
 	/** Called only for a provider with validated element access. Keep admission and key delivery intact. */
 	public static function eligible(ast_foreach_statement $loop): bool
 	{
