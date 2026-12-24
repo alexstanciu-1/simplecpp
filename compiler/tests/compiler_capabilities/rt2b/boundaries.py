@@ -39,7 +39,7 @@ def verify(mode, work, args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--build', type=Path, default=ROOT / 'build/clang')
-    parser.add_argument('--php', default='php8.5')
+    parser.add_argument('--php', default='php')
     parser.add_argument('--sanitize', action='store_true')
     with tempfile.TemporaryDirectory() as work:
         args = parser.parse_args()

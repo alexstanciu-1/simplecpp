@@ -1,5 +1,6 @@
 // Client callbacks enter through explicit arguments. No concrete type enters the core.
 #include "owner_support.hpp"
+#include "exact_owner.hpp"
 #include "storage.hpp"
 #include "compact_buffer.hpp"
 #include "inline_buffer.hpp"
@@ -101,7 +102,36 @@ static void dynamic_owners() {
     } catch (const std::runtime_error& e) { assert(!std::strcmp(e.what(), "invalid_object_cast")); }
 }
 
+static void exact_owners() {
+    namespace ex = scpp_ir::exact;
+    struct alignas(16) Wide { int value; };
+    static_assert(ex::offset<Wide> == 16 && ex::offset<int> == 8);
+    auto before = allocations;
+    auto released = frees;
+    try {
+        ex::allocate(nullptr, SIZE_MAX, 8, construct);
+        assert(false);
+    } catch (const std::bad_alloc&) { assert(allocations == before); }
+    try {
+        ex::allocate(nullptr, sizeof(int), 8, construct);
+        assert(false);
+    } catch (int code) { assert(code == 17 && frees == released + 1); }
+    auto* c = ex::own(Wide{42});
+    assert(requested == sizeof(Wide) + 16 && allocations == before + 2);
+    auto* p = static_cast<Wide*>(ex::require(c, ex::offset<Wide>));
+    assert(reinterpret_cast<uintptr_t>(p) % alignof(Wide) == 0 && p->value == 42);
+    auto* observer = ex::retain_weak(c);
+    auto* second = ex::lock(observer);
+    ex::release<Wide>(c);
+    assert(second && second->count == 1);
+    ex::release<Wide>(second);
+    assert(!ex::lock(observer) && frees == released + 1);
+    ex::drop_weak(observer);
+    assert(frees == released + 2);
+}
+
 int main() {
+    exact_owners();
     dynamic_owners();
     int value = 42;
     try {
