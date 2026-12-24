@@ -157,6 +157,17 @@ if (isset($providers['runtime-fields'])) {
     $id = $providers['runtime-fields'];
     $folder = "$dir/runtime-fields/$id";
     $original = json_decode(file_get_contents("$folder/interface.json"), true, flags: JSON_THROW_ON_ERROR);
+    // The provider must not re-enter its own roles through native bootstrap calls.
+    $bootstrap = $api['collections'];
+    unset($bootstrap['aliases'], $bootstrap['fields']);
+    $bootstrap['bootstrap_roles'] = true;
+    $open(false, null);
+    $session = (new Module_Loader($dir, null, Installed_Sdk::fingerprint(), $bootstrap))->load("$work/app/module.json");
+    foreach (['strrev', 'str_rot13', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode'] as $name) {
+        if ($session->type_availability->allows_call(runtime_functions::resolve("php:func:$name"))) {
+            throw new \RuntimeException("Bootstrap re-entered $name");
+        }
+    }
     $field_checks = ['stale','wrong-provider','missing-export','wrong-result','wrong-mode','bad-arity','missing-archive','native-fallback','unknown-alias','same-signature','untrusted','effect','scalar-mode','scalar-result'];
     foreach ($field_checks as $case) {
         $profile = $api['collections'];

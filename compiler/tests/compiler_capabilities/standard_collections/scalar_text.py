@@ -11,7 +11,7 @@ from urllib.parse import quote_from_bytes
 
 from census import FIXTURES, compile_one
 from fields import clients, observe
-from run import FLAGS, ROOT, TARGETS
+from run import FLAGS, ROOT, TARGETS, run
 
 
 def byte_transforms():
@@ -73,6 +73,25 @@ if ($d !== "A\0B") { return 4; }
         yield suffix, (FIXTURES/name).read_text() + f'\nreturn check_{suffix}_members();\n'
 
 
+def check_text_imports(client, out):
+    profile = json.loads((client.pkg/'interface.json').read_text())['collections']
+    package = client.pkg/'runtime-fields'/profile['fields']
+    exports = json.loads((package/'interface.json').read_text())['functions']
+    expected = set()
+    for name in ('strrev', 'str_rot13', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode'):
+        target, = profile['aliases']['php:func:' + name]
+        expected.add(exports['fields\\' + target]['symbol'])
+    objects = list((out/'bin').rglob('*.o'))
+    imports = {line.split()[-1] for line in run('nm', '-u', *objects).stdout.splitlines()
+               if line.strip().startswith('U ')}
+    assert len(expected) == 6 and expected <= imports, expected - imports
+    if client.target == 'llvm':
+        assert not list((out/'gen').rglob('*.cpp'))
+    definitions = run('nm', '-C', '--defined-only', client.pkg/'provider.a').stdout
+    for name in ('reverse_bytes', 'ascii_rot13', 'urlencode', 'rawurlencode', 'rawurldecode'):
+        assert ' T scpp::str::' + name + '(' not in definitions, name
+
+
 def main():
     work = Path(sys.argv[1]).resolve()
     trial = Path(tempfile.mkdtemp(prefix='scalar-text-', dir=work))
@@ -90,6 +109,8 @@ def main():
     for client, sanitized in clients(work, trial):
         for suffix, source in programs():
             out, _, paths = client.build('text-'+suffix, source, suffix=suffix)
+            if suffix == 'phs':
+                check_text_imports(client, out)
             programs_to_test = [out/'bin/program']
             if sanitized:
                 programs_to_test.append(client.instrument(out, paths, sanitized))

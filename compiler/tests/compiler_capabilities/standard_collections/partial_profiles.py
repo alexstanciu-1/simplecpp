@@ -52,10 +52,17 @@ def check(client, folder):
         out, _, _ = client.build(suffix, source, suffix=suffix)
         execute(out / 'bin/program', '')
     if 'php:func:strrev' in json.loads((client.pkg / 'interface.json').read_text())['collections'].get('aliases', {}):
-        Client(client.base, client.consumer, client.pkg, client.target).check('reverse', 'echo strrev("abc");', 'cba')
+        original = 'echo strrev("abc");'
+        initial = generated(client.check('reverse', original, 'cba')[0])
+        assert not client.check('reverse', original, 'cba')[1]['rebuilt']
+        edited = 'echo urlencode(string: "a b");'
+        warm = generated(client.check('reverse', edited, 'a+b')[0])
+        assert warm != initial and warm == generated(client.check('clean-role', edited, 'a+b')[0])
         missing = reduced(client, folder, operations=('php:func:strrev',))
-        missing.build('reverse', 'echo strrev("abc");', error='Function strrev is not published by installed SDK')
-        Client(client.base, client.consumer, client.pkg, client.target).check('reverse', 'echo strrev("abc");', 'cba')
+        missing.build('reverse', original, error='Function strrev is not published by installed SDK')
+        restored = Client(client.base, client.consumer, client.pkg, client.target)
+        assert generated(restored.check('reverse', original, 'cba')[0]) == initial
+        restored.check('direct-export', r'$value = "a b"; echo fields\encode_form(input: $value);', 'a+b')
     partial = reduced(client, folder, omit=CLI, operations=SPLIT)
     partial.build('pinned', CALL, error='Function cli_argument_count is not published by installed SDK')
     partial.check('ordinary', ORDINARY, '41')
