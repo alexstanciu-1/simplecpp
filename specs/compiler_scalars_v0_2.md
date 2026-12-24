@@ -940,8 +940,18 @@ not request decimal parsing. Carrier extraction follows the policy of the
 originating context.
 
 For a PHP builtin with the published numeric selector `int64|float64`, exact
-membership selects a native overload. A participating carrier projects one
+membership selects a published overload. A participating carrier projects one
 payload under the implicit extraction policy. A mixed or dynamic box selects
 by its actual integer or floating kind and rejects other kinds. Other static
 types reject during preparation. PHP number_format uses this selector at arity
 one, two and four. Its remaining parameters use typed argument admission.
+
+PHP number_format selects the exact numeric input independently of provider.
+Keep integer digits exact. Round the shortest fixed decimal half away from
+zero, using the exact terminating binary64 decimal when requested precision
+exceeds the shortest fractional length. Negative precision rounds to the
+left of the decimal point. Suppress the sign of rounded zero. Preserve
+literal separator bytes, grouping in threes, defaults of zero decimals,
+point and comma, and the existing nan and inf spellings for nonfinite
+inputs including negative infinity. Reject unrepresentable output sizes
+before construction with the existing length_error number_format_too_large.

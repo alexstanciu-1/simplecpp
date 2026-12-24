@@ -596,3 +596,12 @@ backend, including when it exports only scalar signatures.
 ### Trusted text failure and write-back boundary
 
 A trusted SDK unit may supply a computed diagnostic through a private, synchronous failure operation. Preserve byte length, native exception identity and cleanup. Ordinary source cannot authorize this operation. Preserve existing repeat limits, failure categories and validation order across direct output and value contexts. Replacement functions publish an optional writable count only after successful result construction, including zero for an empty search. Failure before completion preserves the previous count. Source spellings sharing a role and policy may share the same validated export mapping. Conflicting mappings are invalid.
+
+## Numeric formatting inputs
+
+Ordinary exports may accept float64 by value through the established
+binary64 word transport, preserving all bits. This adds no reference or
+result mode. Select each numeric formatting provider by its original
+overload and supplied arity. Preserve boxed selection, checked carrier
+extraction, evaluation order, diagnostics and older profiles. Trusted
+authored formatting may use [native byte projections](native_abi.md#synchronous-byte-projections).

@@ -53,3 +53,27 @@ The calling convention determines how arguments cross a boundary. The interface 
 | Runtime bootstrap | Use bounded, allocation-safe diagnostics. Propagate allocation failure without constructing a language string. Translate recoverable errors only at a safe boundary, as required by the [bootstrap contract](authored_libraries.md#isolated-sdk-string-provider-qualification). |
 
 Internal C-linkage calls between compatible compiler-generated units may use the agreed unwind protocol. C linkage alone supplies no such guarantee. These rules add no application syntax.
+
+## Synchronous byte projections
+
+A qualified declaration may request ReadableBytes for a stable initialized
+range or WritableBytes for one exclusive fresh suffix. These are internal
+physical capabilities. Preserve the existing string input projection.
+Initially accept writable dense byte buffers across supported inline counts
+and counter widths. Neither Element nor trivial copy alone grants access.
+Do not expose a source pointer, escaping view, header or count setter.
+
+Evaluate arguments once in source order. Resolve current owner storage after
+argument effects. Reject unstable, conflicting, escaping or reentrant borrows.
+Validate an explicit nonnegative byte limit against spare capacity before
+calling, or supply all spare capacity. The synchronous provider may initialize
+only that range and must never retain it. Zero extent permits no access.
+A negative signed result publishes nothing. Validate a nonnegative returned
+byte count against the supplied limit before publishing that prefix once.
+An invalid count or unwind publishes nothing. Preserve the old live prefix.
+Authored callers own growth and retries. Trust requires a qualified provider
+that actually respects the bound and initializes every reported byte.
+
+A qualified binary64 input maps to C double without numeric conversion.
+Private decimal providers produce bounded fixed shortest, exact terminating
+or precision-controlled general digits. Presentation belongs to the caller.
