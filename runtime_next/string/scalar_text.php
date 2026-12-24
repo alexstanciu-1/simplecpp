@@ -12,6 +12,7 @@ require_once dirname(__DIR__, 2) . '/compiler/host/sdk_text.php';
 function publish_scalar_text(string $dir, string $root): array
 {
     [$plan] = sdk_runtime_plan($root);
+    $plan = sdk_native_text($plan);
     $groups = [];
     [$header, $body] = \Scpp\Api\renderStringOperations($plan, $groups);
     $facade = "#define SCPP_SDK_SCALAR_TEXT 1\n" . file_get_contents("$dir/scpp/string.hpp");
