@@ -18,13 +18,23 @@ DRIVER = r"""
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include "owner_support.hpp"
+#include "exact_owner.hpp"
+#ifdef EXACT
+using control = scpp_ir::exact::header;
+#else
 using control = scpp::application_control;
+#endif
 extern "C" void cycle(control**, control**, long);
 int main() {
+#ifdef EXACT
+    control a{}, b{};
+#else
     static constexpr control::lifecycle unexpected{
         [](control*) noexcept { std::abort(); }, [](control*) noexcept { std::abort(); }
     };
     control a(unexpected), b(unexpected);
+#endif
     constexpr long n = 4096;
     control* input[n];
     control* output[n]{};
@@ -39,9 +49,11 @@ int main() {
 
 
 def loop(operation, visible):
-    kind = 'weak' if operation == 'retain_weak' else 'shared'
+    kind = 'weak' if operation.endswith('retain_weak') else 'shared'
+    exact = operation.startswith('exact_')
+    extra = ', i64 8, ptr null' if exact and kind == 'shared' else ''
     acquire = 'scpp_owner_' + operation
-    drop = 'scpp_owner_drop_' + kind
+    drop = ('scpp_owner_exact_drop_' if exact else 'scpp_owner_drop_') + kind
     selected = {acquire, drop}
     deps = {d for name in selected for d in INDEX[name].get('needs', [])} if visible else set()
     declarations = ''.join(v['body' if visible and k in selected else 'abi']
@@ -64,7 +76,7 @@ release:
   %left = phi i64 [%n, %acquire], [%j, %release]
   %j = sub nuw i64 %left, 1
   %slot = getelementptr ptr, ptr %output, i64 %j
-  call void @{drop}(ptr %slot)
+  call void @{drop}(ptr %slot{extra})
   %last = icmp eq i64 %j, 0
   br i1 %last, label %exit, label %release
 exit:
@@ -78,10 +90,12 @@ def measure(work):
         return subprocess.check_output(cmd, text=True, cwd=work).strip()
 
     (work / 'driver.cpp').write_text(DRIVER)
-    run('clang++', '-std=c++23', '-stdlib=libc++', '-O2', '-I', ROOT / 'runtime/generated/public',
-        '-c', 'driver.cpp')
     times = {}
-    for operation in ['retain_shared', 'retain_weak', 'lock']:
+    ops = ['retain_shared', 'retain_weak', 'lock']
+    for operation in ops + ['exact_' + op for op in ops]:
+        flags = ['-DEXACT'] if operation.startswith('exact_') else []
+        run('clang++', '-std=c++23', '-stdlib=libc++', '-O2', '-I', ROOT / 'runtime/generated/public',
+            '-I', ROOT / 'compiler/05_backend/native', *flags, '-c', 'driver.cpp')
         for visible in (False, True):
             name = operation + ('-visible' if visible else '-abi')
             times[name] = []

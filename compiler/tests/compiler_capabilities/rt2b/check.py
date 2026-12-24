@@ -77,6 +77,13 @@ def build(mode, args):
     (out / 'counts.csv').write_text(counts)
     print(mode, 'calls,total,peak,peak_usable,weak,weak_usable,requests...', flush=True)
     print(counts, end='', flush=True)
+    # Requested bytes are the representation contract. Allocator rounding is observational.
+    rows = {name: list(map(int, row)) for name, *row in (x.split(',') for x in counts.splitlines())}
+    for name in ('tiny', 'class', 'copy', 'lock'):
+        assert rows[name][0:2] == [1, 16], (mode, name, rows[name])
+    assert rows['managed'][6:] == [40, 45], rows
+    assert rows['cast'][0:2] == [1, 40], rows
+    assert rows['expired'][0:2] == [1, 136] and rows['expired'][4] == 136, rows
 
 
 def main():
