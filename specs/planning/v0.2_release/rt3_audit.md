@@ -60,7 +60,7 @@ core dependency, special-purpose emitter or new public generic constraint.
 
 ## Proposed delivery order
 
-1. **RT3.1 — Publication and first text family.** Generalize existing alias
+1. **RT3.1 — Publication and first text family.** See the [binding audit](rt3_1_binding_audit.md). Generalize existing alias
    binding for compatible signatures. Start with the four URL encode/decode
    forms and a simple non-vector transform. Use checked views and existing
    construction. Compare all bytes, malformed escapes and embedded NUL.
