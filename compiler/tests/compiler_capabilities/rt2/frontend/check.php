@@ -120,6 +120,8 @@ foreach ($program->files as $file) {
 	if ($file->type_availability->buffer_operations) throw new \RuntimeException('Import granted private operations');
 }
 reject(fn() => publish($root, $source, false), 'sparse_buffer');
+reject(fn() => publish($root, 'data struct Raw { private sparse_buffer<int> $data;
+	public function size():int { return __runtime_sparse_count($this->data); } }'), 'shared record projection');
 reject(fn() => publish($root, str_replace('private sparse_buffer', 'public sparse_buffer', $source)), 'private runtime field');
 reject(fn() => publish($root, str_replace('7, "stamp"', '7, "missing"', $source)), 'declared sparse member');
 reject(fn() => publish($root, str_replace('$stamp, $x, $y);', '$stamp, $x);', $source)), 'product arity');

@@ -2422,6 +2422,8 @@ final class Preparation
 	/** Bind the selected owner, optional field ordinal and exact input types in evaluation order. */
 	private function sparse_operation(ast_probe_word $syntax, ?string $initializing): void
 	{
+		if (!$this->element_contract || !$this->owner->parent->generic_method_origin)
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Sparse operation requires a shared record projection');
 		$owner = $syntax->args[0];
 		$this->value($owner, $initializing);
 		$storage = $owner->type_def();
