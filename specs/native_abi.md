@@ -16,6 +16,13 @@ The core may invoke an explicitly supplied entry point, task, foreign callback o
 
 ## Allocation and call boundaries
 
+Sparse storage support belongs to the independently built physical core.
+Supply element evidence at the call boundary. Support may invoke validated
+descriptor operations and failure hooks. It must not import authored
+collection implementations or require application-specific C++ bindings.
+Package and pin the support with the consuming SDK. Layout-dependent loads
+must agree with the qualified target ABI.
+
 Allocation and release belong to the same provider. A compiler service has no callable source spelling. An allocation must respect requested size, alignment and the provider's failure and release rules. The first provider can be fixed. Generic provider selection and a public unsafe language are out of scope.
 
 The initial source boundary covers fixed C signatures with integer scalars, call-borrowed bytes, opaque handles and pointers to target-qualified records. A source operand can supply multiple physical arguments. Evaluate it exactly once in ordinary source order. Keep the captured value live through the call and release it on all exits. Byte lengths exclude any extra terminator and include embedded zeros. A C string requiring a terminator must have a proven terminator and an explicit embedded-zero policy. Do not retain call-borrowed bytes. Reject unsupported conversions and unqualified signatures before emission. Use existing checked conversions where required.

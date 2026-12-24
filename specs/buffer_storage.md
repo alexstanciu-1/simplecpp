@@ -2,6 +2,45 @@
 
 Doc Status: normative
 
+## Private sparse storage
+
+Only compiler-authorized runtime units may declare or operate on `sparse_buffer<T>`.
+Keep the intrinsic private when a library publishes a record containing it.
+Require ordinary physical Element evidence for T. A sparse owner has independent
+slots. It has no initialized prefix. The LP64 header contains data and control
+pointers followed by unsigned 32-bit live count and limit, in 24 bytes. Borrow
+the matching layout from the operation. Empty storage needs no allocation.
+The dense buffer rules below continue to apply to dense owners.
+
+Only storage operations publish occupancy. Each live original slot owns one
+value and an opaque seven-bit tag. Vacancies, tombstones, sentinels and any
+mirrored controls own none. A checked group observation is a snapshot. Check
+the current original index and liveness again before access. Neither raw
+addresses nor writable control bytes can escape. Bounds, sizes, alignment,
+count arithmetic and control padding must be valid before use.
+
+Evaluate operands once in order. Construct only into vacancies, acquire all
+members before publication and restore the old state on failure. Replace
+only live values. Use the same alias-safe replacement rules as dense storage.
+Erase withdraws occupancy before retiring the value. Clear retires live
+values and resets tombstones while retaining storage. Reset detaches and
+releases storage. Retire in reverse physical order on bulk cleanup. Copy
+independently, preserving positions and tombstones. Move empties the source.
+Unpublished copies and relocated shells use internal discard, including
+genuine owner releases. Preserve cleanup on exceptional exit.
+
+A relocation plan uses zero for vacancy and one plus the source index for
+each occupied destination. Verify complete unique coverage of live sources
+and finish allocation before nonthrowing relocation. Preserve original tags.
+Failure leaves the owner unchanged. Placement, probing and growth are
+authored policy.
+
+Preparation may permit a checked projection to borrow for a stable visit
+only when all uses are nonescaping, synchronous, cannot invalidate the slot
+and removing acquisition and release is unobservable. Otherwise preserve
+the source snapshot. A physical provider guard must retain equivalent
+shared execution when evidence differs.
+
 The lowercase type constructor `buffer<T, N, W>` takes one [Element](metaprogramming_contract.md#L150), an optional nonnegative inline element count N (default 0) and an optional counter width W in bits (default 32, supported 32 and 64). Policy arguments are integer literals. Omitted and explicit defaults denote the same type. Different policies are distinct even for the same T. Exact reference binding, substitution and range operands preserve the policy.
 
 Preserve the resolved element identity, including explicit inline class

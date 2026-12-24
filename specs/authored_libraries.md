@@ -8,6 +8,16 @@ A top-level declaration belongs to its module. Only an individual declaration pr
 
 ## Ordinary binary exports
 
+An installed record can carry private dense and [sparse storage](buffer_storage.md#private-sparse-storage).
+Derive field order, storage kind and canonical element expressions from the
+prepared declaration. Bind fixed types and ordered binder references,
+including repeated arguments, through validated descriptors. Keep child
+layouts and field offsets for projections even when copying is trivial.
+Reject inconsistent declarations, dependencies, storage and provider pins
+before use. Existing compact32 declarations retain their meaning. Imported
+private storage grants no source privileges. The consumer must be able to
+own, transfer and unwind the record without access to the producer source.
+
 Both ordinary profiles publish synchronous free functions with fixed required arguments. Preserve parameter names and declaration order across syntax flavors. Apply the usual source rules for named arguments, evaluation order and reference binding. Diagnose unsupported exports during preparation, before publishing a generation. Defaults, variadic parameters, mutable references, returned references, asynchronous operations, callbacks, arbitrary records and a general cross-provider exception protocol remain outside these profiles.
 
 The original profile uses only by-value signed 64-bit integers and a signed 64-bit result. Keep its existing interface rows with no per-function ABI field. A row using any managed input or result requires `"abi":"managed-v1"`. Use the same profile for ordinary and SDK exports. The ABI version and ordered canonical signature determine all physical slots and ownership obligations.
