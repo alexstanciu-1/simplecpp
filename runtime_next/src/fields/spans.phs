@@ -1,0 +1,123 @@
+namespace fields;
+
+function masked_prefix(const string &$input, const string &$mask, int $offset, int $length, bool $complement):int {
+    $data = __scpp_bytes($input);
+    $size = __scpp_length($data);
+    if ($offset < 0) { $offset += $size; }
+    if ($offset < 0) { $offset = 0; }
+    if ($offset >= $size) { return 0; }
+    $available = $size - $offset;
+    if ($length < 0) { $length += $available; }
+    if ($length <= 0) { return 0; }
+    if ($length > $available) { $length = $available; }
+    $keys = __scpp_bytes($mask);
+    $members fixed_array<byte,256>;
+    $n = __scpp_length($keys);
+    for ($i = 0; $i < $n; ++$i) { $members[(int)$keys[$i]] = 1; }
+    $count = 0;
+    while ($count < $length) {
+        $key = (int)$data[$offset + $count];
+        if (((int)$members[$key] === 1) === $complement) { break; }
+        ++$count;
+    }
+    return $count;
+}
+
+export function span_window(const string &$input, const string &$mask, int $offset, const ?int &$length):int {
+    return masked_prefix($input, $mask, $offset, $length ?? strlen($input), false);
+}
+
+export function span_from(const string &$input, const string &$mask, int $offset):int {
+    return masked_prefix($input, $mask, $offset, strlen($input), false);
+}
+
+export function span_prefix(const string &$input, const string &$mask):int {
+    return span_from($input, $mask, 0);
+}
+
+export function skip_window(const string &$input, const string &$mask, int $offset, const ?int &$length):int {
+    return masked_prefix($input, $mask, $offset, $length ?? strlen($input), true);
+}
+
+export function skip_from(const string &$input, const string &$mask, int $offset):int {
+    return masked_prefix($input, $mask, $offset, strlen($input), true);
+}
+
+export function skip_prefix(const string &$input, const string &$mask):int {
+    return skip_from($input, $mask, 0);
+}
+
+function html_bytes(const string &$input, int $flags):string {
+    $bytes = __scpp_bytes($input);
+    $n = __scpp_length($bytes);
+    $out string = "";
+    $run = 0;
+    $i = 0;
+    while ($i < $n) {
+        $b = (int)$bytes[$i];
+        if ($b < 128) {
+            ++$i;
+            if ($b !== 38 && $b !== 60 && $b !== 62 && !($b === 34 && ($flags & 2) !== 0)
+                    && !($b === 39 && ($flags & 1) !== 0)) { continue; }
+            __scpp_append($out, $input, $run, $i - 1 - $run);
+            if ($b === 38) { $out .= "&amp;"; }
+            else if ($b === 60) { $out .= "&lt;"; }
+            else if ($b === 62) { $out .= "&gt;"; }
+            else if ($b === 34) { $out .= "&quot;"; }
+            else { $out .= "&#039;"; }
+            $run = $i;
+            continue;
+        }
+
+        // Consume a malformed sequence only up to the next possible character.
+        $valid = $b >= 194 && $b <= 244;
+        $width = $valid ? ($b < 224 ? 2 : ($b < 240 ? 3 : 4)) : 1;
+        $used = 1;
+        while ($used < $width && $used < $n - $i) {
+            $next = (int)$bytes[$i + $used];
+            if ($next < 128 || ($next >= 194 && $next <= 244)) { break; }
+            if ($next > 191) { $valid = false; }
+            // Exclude overlong sequences, surrogates and scalars above U+10FFFF.
+            if ($used === 1 && (($b === 224 && $next < 160) || ($b === 237 && $next >= 160)
+                    || ($b === 240 && $next < 144) || ($b === 244 && $next >= 144))) {
+                $valid = false;
+            }
+            ++$used;
+        }
+        if (!$valid || $used !== $width) {
+            __scpp_append($out, $input, $run, $i - $run);
+            if (($flags & 4) === 0) {
+                if (($flags & 8) === 0) { return ""; }
+                // U+FFFD in UTF-8.
+                __scpp_push($out, (byte)239);
+                __scpp_push($out, (byte)191);
+                __scpp_push($out, (byte)189);
+            }
+            $run = $i + $used;
+        }
+        $i += $used;
+    }
+    __scpp_append($out, $input, $run, $n - $run);
+    return move($out);
+}
+
+export function html_escaped(const string &$input, int $flags, const ?string &$encoding, bool $double):string {
+    check_html($flags, $double);
+    $name = $encoding ?? "UTF-8";
+    $expected = "UTF-8";
+    check_html_encoding(compare_folded($name, $expected) === 0);
+    return html_bytes($input, $flags);
+}
+
+export function html_encoding(const string &$input, int $flags, const ?string &$encoding):string {
+    return html_escaped($input, $flags, $encoding, true);
+}
+
+export function html_flags(const string &$input, int $flags):string {
+    check_html($flags, true);
+    return html_bytes($input, $flags);
+}
+
+export function html_default(const string &$input):string {
+    return html_bytes($input, 11);
+}
