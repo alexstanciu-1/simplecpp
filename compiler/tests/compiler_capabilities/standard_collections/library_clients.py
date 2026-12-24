@@ -34,6 +34,9 @@ export function pick_text(const vector<string> &$values, int $index):string {
 }
 function private_count(const vector<string> &$values):int {return count($values)+0;}
 export function text_count(const vector<string> &$values):int {return private_count($values);}
+export function borrowed_total(const hash<string,int> &$labels, const vector<int> &$numbers):int {
+    return strlen($labels[7]) + $numbers[1];
+}
 export function copy_one<T>(T $x):T {return $x;}
 export data struct Values<T> implements List<T>,Appendable<T> {
     private buffer<T> $items;
@@ -46,6 +49,9 @@ export data struct Values<T> implements List<T>,Appendable<T> {
 }
 """
 APPLICATION = """
+$labels hash<string,int> = [7=>"an entry longer than inline storage"];
+$numbers vector<int> = [2,3];
+if (borrowed_total(numbers:$numbers,labels:$labels) !== strlen($labels[7]) + 3) {return 51;}
 $total = 7;
 if (!advance_if(total:$total,enabled:true) || advance_if(false,$total) || $total !== 8) {return 41;}
 $offset ?int = null;
@@ -200,15 +206,20 @@ def check(client, producers=("cpp", "llvm"), *, default=False):
                 dict(name="values", mode="readonly_reference", type="vector<string>"),
                 dict(name="index", mode="value", type="int64"),
             ]
+            assert functions["borrowed_total"]["abi"] == "ordinary-v2"
+            assert functions["borrowed_total"]["parameters"] == [
+                dict(name="labels", mode="readonly_reference", type="hash<string,int64>"),
+                dict(name="numbers", mode="readonly_reference", type="vector<int64>"),
+            ]
             assert functions["pick_text"]["result"] == "string"
             assert functions["repeat_text"]["result"] == "vector<string>"
             assert functions["text_count"]["result"] == "int64"
             assert "collections" in interface["requires"]
             symbols = [functions["copy_one"]["abi"]["symbol"]]
-            symbols.extend(functions[name]["symbol"] for name in ("repeat_text", "pick_text", "text_count"))
+            symbols.extend(functions[name]["symbol"] for name in ("repeat_text", "pick_text", "text_count", "borrowed_total"))
             symbols.extend(m["symbol"] for m in interface["records"]["Values"]["methods"].values())
             definitions = [line.split()[-1] for line in run("nm", "--defined-only", program).stdout.splitlines() if line.strip()]
-            assert len(symbols) == 7 and all(definitions.count(s) == 1 for s in symbols), symbols
+            assert len(symbols) == 8 and all(definitions.count(s) == 1 for s in symbols), symbols
         cached = build(client, app, out, None if default else client.target)
         assert not cached["rebuilt"] and not cached["native"].get("linked"), cached
         print(client.name, name, dep, "passed", flush=True)

@@ -84,8 +84,28 @@ try {
 	$original = $available->with_library(null, ['func:answer'=>$binding]);
 	foreach ([['result'=>'int64'], ['parameters'=>[['type'=>'vector<string>']]]] as $edit) {
 		$other = library_function::installed('lib', 'answer', array_replace_recursive($signature, $edit));
-		if ($other->needs_vector() && $available->allows_call($other)) throw new LogicException('Missing vector provider accepted');
+		if ($other->needs_collections() && $available->allows_call($other)) throw new LogicException('Missing vector provider accepted');
 		if ($original->same_as($available->with_library(null, ['func:answer'=>$other]))) throw new LogicException('Stale library signature');
+	}
+	// The importer validates the complete application even before an SDK binds its record identity.
+	$borrow = array_replace_recursive($signature, ['abi'=>'ordinary-v2', 'parameters'=>[
+		['type'=>'hash<string,int64>'], ['type'=>'vector<bool_t>', 'mode'=>'readonly_reference'],
+	]]);
+	$pair = library_function::installed('lib', 'answer', $borrow);
+	if (!$pair->needs_collections() || $available->allows_call($pair) || $pair->supports_collections(['hash'=>'Dict'])
+		|| $pair->supports_collections(['vector'=>'List']) || !$pair->supports_collections(['hash'=>'Dict','vector'=>'List'])) {
+		throw new LogicException('Incomplete provider checks');
+	}
+	foreach ([['result'=>'hash<string,int64>'], ['abi'=>'managed-v1'], ['parameters'=>[['mode'=>'reference']]],
+		['parameters'=>[['mode'=>'value']]], ['parameters'=>[['type'=>'hash<string>']]],
+		['parameters'=>[['type'=>'hash<string,int>']]], ['parameters'=>[['type'=>'hash<string,Unknown>']]],
+		['parameters'=>[1=>['type'=>'vector<int64,int64>']]]] as $mutation) {
+		try {
+			library_function::installed('lib', 'answer', array_replace_recursive($borrow, $mutation));
+			throw new LogicException('Invalid collection signature admitted');
+		} catch (RuntimeException $error) {
+			if (!str_contains($error->getMessage(), 'Invalid')) throw $error;
+		}
 	}
 	foreach ([['result'=>'bool'], ['abi'=>'unknown'], ['symbol'=>'fn_other'], ['parameters'=>null],
 		['parameters'=>[['mode'=>'value']]], ['parameters'=>[['name'=>'i']]], ['parameters'=>[['type'=>'vector<int>']]],

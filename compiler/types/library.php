@@ -19,7 +19,7 @@ final class Link_Identity
 	}
 }
 
-/** Ordinary interface identities. The vector role is instantiated only in the consuming generation. */
+/** Ordinary interface identities. Collection applications belong to the consuming generation. */
 enum library_value: string
 {
 	case word = 'int64';
@@ -57,15 +57,39 @@ enum library_value: string
 		return $this === self::text || $this === self::strings || $this === self::sentinel_text;
 	}
 
-	/** Native vector storage has no qualified ordinary export ABI. */
+	/** An ordinary result retains its closed set of qualified delivery conventions. */
 	public static function prepared(type_definition $type): ?self
 	{
-		// The wire spelling of bool differs from its internal name. Always verify identity.
+		if ($type instanceof record_type_definition) {
+			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : null;
+		}
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
-		if ($value !== self::strings && $value?->canonical() === $type) return $value;
-		if ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
-			&& $type->application->arguments === [type_string::instance()]) return self::strings;
-		return null;
+		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
+	}
+
+	/** Encode a qualified application by its published identity. Never export a native container. */
+	public static function input(type_definition $type, passing_mode $mode): ?string
+	{
+		if ($type instanceof record_type_definition) {
+			$published = Type_Resolution::published_collection($type);
+			return $published && self::parameter($published->name, $mode) === $published ? $published->name : null;
+		}
+		$value = self::prepared($type);
+		return $value?->admits($mode) ? $value->value : null;
+	}
+
+	/** Accept only canonical applications in the active metadata, with arguments in declaration order. */
+	public static function parameter(string $identity, passing_mode $mode): ?type_definition
+	{
+		$value = self::tryFrom($identity);
+		if ($value) return $value->admits($mode) ? $value->canonical() : null;
+		if ($mode !== passing_mode::readonly_reference
+			|| !preg_match('/^([a-z_]+)<([a-z0-9_]+)(?:,([a-z0-9_]+))?>$/D', $identity, $parts)) return null;
+		$element = type_registry::resolve(type_registry::scalar_source_spelling($parts[2]));
+		$key = isset($parts[3]) ? type_registry::resolve(type_registry::scalar_source_spelling($parts[3])) : null;
+		if (!$element || (isset($parts[3]) && !$key)) return null;
+		$type = type_registry::specialize($parts[1], $element, $key);
+		return ($type instanceof vector_type_definition || $type instanceof hash_type_definition) && $type->name === $identity ? $type : null;
 	}
 
 	/** Recover the canonical source identity for an installed slot. */
@@ -114,18 +138,31 @@ final class library_function extends runtime_function
 		return ($this->modes[$index] ?? null) === passing_mode::reference;
 	}
 
-	public function needs_vector(): bool
+	public function needs_collections(): bool
 	{
-		$vector = type_vector_string::instance();
-		return $this->return_type_def() === $vector || in_array($vector, $this->parameters, true);
+		return !$this->supports_collections([]);
 	}
 
-	/** Keep the package independent of source generation ownership and dependency watches. */
-	public function with_vector(record_type_definition $vector): self
+	/** @param array<string,string> $bindings */
+	public function supports_collections(array $bindings /** array<string,string> */): bool
 	{
-		if (library_value::prepared($vector) !== library_value::strings) throw new \LogicException('Expected standard string vector');
-		$resolve = static fn(type_definition $type): type_definition => $type === type_vector_string::instance() ? $vector : $type;
-		return new self($this->name(), $this->symbol, array_map($resolve, $this->parameters), $resolve($this->return_type_def()), $this->parameter_names, $this->modes);
+		foreach ([...$this->parameters, $this->return_type_def()] as $type) {
+			if ($type instanceof vector_type_definition && !isset($bindings['vector'])) return false;
+			if ($type instanceof hash_type_definition && !isset($bindings['hash'])) return false;
+		}
+		return true;
+	}
+
+	/** Rebind only at a consuming site so its generation owns the records and dependency watches. */
+	public function with_collections(callable $resolve): self
+	{
+		$apply = static function(type_definition $type) use ($resolve): type_definition {
+			if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition) return $type;
+			$record = $resolve($type);
+			if (Type_Resolution::published_collection($record) !== $type) throw new \LogicException('Mismatched standard collection application');
+			return $record;
+		};
+		return new self($this->name(), $this->symbol, array_map($apply, $this->parameters), $apply($this->return_type_def()), $this->parameter_names, $this->modes);
 	}
 
 	/** STATIC METHODS */
@@ -135,8 +172,8 @@ final class library_function extends runtime_function
 		$managed = $result->fresh();
 		if ($result->extended()) return 'ordinary-v2';
 		foreach ($parameters as $parameter) {
-			$type = library_value::from($parameter['type']);
-			if ($type->extended() || $parameter['mode'] === passing_mode::reference->name) return 'ordinary-v2';
+			$type = library_value::tryFrom($parameter['type']);
+			if (!$type || $type->extended() || $parameter['mode'] === passing_mode::reference->name) return 'ordinary-v2';
 			$managed = $managed || $type->fresh();
 		}
 		return $managed ? self::MANAGED_ABI : null;
@@ -148,8 +185,8 @@ final class library_function extends runtime_function
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def());
 		foreach ($fn->parameters as $p) {
-			$type = library_value::prepared($p->type_def());
-			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type->value];
+			$type = library_value::input($p->type_def(), $p->mode);
+			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
 		$row = ['parameters'=>$parameters, 'result'=>$result->value, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
 		if (($abi = self::abi($result, $parameters)) !== null) $row['abi'] = $abi;
@@ -164,7 +201,6 @@ final class library_function extends runtime_function
 		if (!$result?->output() || !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
 		$labels = $parameters = $modes = [];
 		foreach ($row['parameters'] as $slot) {
-			$type = is_string($slot['type'] ?? null) ? library_value::tryFrom($slot['type']) : null;
 			$label = $slot['name'] ?? null;
 			$mode = match ($slot['mode'] ?? null) {
 				'value' => passing_mode::value,
@@ -172,12 +208,13 @@ final class library_function extends runtime_function
 				'readonly_reference' => passing_mode::readonly_reference,
 				default => null,
 			};
-			if (!$mode || !$type?->admits($mode) || count($slot) !== 3
+			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode) : null;
+			if (!$type || count($slot) !== 3
 				|| !is_string($label) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*$/D', $label) || isset($labels[$label])) {
 				throw new \RuntimeException("Invalid parameter in $key");
 			}
 			$labels[$label] = true;
-			$parameters[] = $type->canonical();
+			$parameters[] = $type;
 			$modes[] = $mode;
 		}
 		$abi = self::abi($result, $row['parameters']);
@@ -269,7 +306,7 @@ final class library_package
 				continue;
 			}
 			$fn = library_function::installed($name, $key, $row);
-			if ($fn->needs_vector() && !isset($meta['requires']['collections'])) {
+			if ($fn->needs_collections() && !isset($meta['requires']['collections'])) {
 				throw new \RuntimeException("Missing standard collections provider for $key");
 			}
 			$exports["func:$key"] = $fn;

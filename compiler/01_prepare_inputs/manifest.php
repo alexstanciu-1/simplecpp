@@ -163,7 +163,7 @@ final class Module_Loader
 				}
 				foreach ($this->packages[$name]->exports ?? [] as $key => $function) {
 					if (isset($imports[$key]) || $session->type_availability->runtime_function($key, flavor::php)) throw new \RuntimeException("Conflicting library export: $key");
-					if ($function instanceof library_function && $function->needs_vector() && !isset($this->standard_collections['bindings']['vector'])) {
+					if ($function instanceof library_function && !$function->supports_collections($this->standard_collections['bindings'] ?? [])) {
 						throw new \RuntimeException("Unavailable standard collections provider for $key");
 					}
 					$imports[$key] = $function;
