@@ -47,7 +47,7 @@ final class Cpp_Scalar_Uses
 				$this->count($step->at);
 				$this->count($step->start);
 				$this->count($step->count);
-			} elseif ($step instanceof runtime_word_operation) {
+			} elseif (($step instanceof runtime_word_operation) || ($step instanceof sparse_mutation)) {
 				foreach ($step->args as $arg) $this->count($arg);
 			}
 			elseif ($step instanceof collection_leaf) $this->count($step->index);

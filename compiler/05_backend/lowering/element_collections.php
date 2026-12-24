@@ -46,14 +46,17 @@ final class lowered_buffer_range implements lowered_operation
 final class collection_leaf implements lowered_operation
 {
 	public private(set) ?scalar_place $window = null;
+	public private(set) ?int $member /** uint32 */;
 
 	public function __construct(public private(set) string $op, public private(set) scalar_place $receiver,
 		public private(set) int|string $index = 0, public private(set) ?scalar_place $key = null,
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
 		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0',
 		public private(set) ?string $policy = null, public private(set) ?scalar_place $word = null,
-		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null)
+		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null,
+		?int $member /** uint32 */ = null)
 	{
+		$this->member = $member;
 	}
 
 	public function bind_window(scalar_place $index): void

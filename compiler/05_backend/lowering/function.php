@@ -431,6 +431,10 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement::class === ast_local_declaration::class && ($statement->type_def() instanceof generic_parameter_type || ($this->function->signature->shared?->whole && generic_call_binding::collection($statement->type_def())))) {
+				if (($statement->initializer instanceof ast_probe_word) && $statement->initializer->borrowed) {
+					$this->locals[spl_object_id($statement)] = $this->sparse_slot($statement->initializer);
+					continue;
+				}
 				if ($statement === $this->result_local) {
 					$this->element_construct(new scalar_place('out', 'element'), $statement->initializer, $statement->type_def());
 				} else $this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer, target: $statement->type_def());

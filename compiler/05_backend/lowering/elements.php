@@ -354,6 +354,11 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
+		if (($value instanceof ast_probe_word) && ($value->op === '__runtime_sparse_read')) {
+			$this->function->instructions[] = new lowered_element(element_action::copy, $to,
+				$this->sparse_slot($value), $this->element_descriptor($value->type_def()));
+			return;
+		}
 		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding())) {
 			$this->scoped(function () use ($callback, $value, $to) {
 				$arg = $value->arguments[0];
@@ -404,6 +409,9 @@ trait Lowered_Elements
 	/** Equality observes the field as stored, even when another read must check presence. */
 	private function comparison_input(ast_expression $value): scalar_place
 	{
+		if (($value instanceof ast_probe_word) && $value->borrowed) {
+			return $this->sparse_slot($value);
+		}
 		if ($value instanceof ast_name_expression) return $this->reference($value);
 		if ($value instanceof ast_field_expression) return $this->copy_leaf($this->reference($value), $value->type_def());
 		return $this->element_acquire($value);

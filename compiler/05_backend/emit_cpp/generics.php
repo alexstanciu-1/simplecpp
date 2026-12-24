@@ -29,6 +29,53 @@ final class Cpp_Generics
 		$input = $s->input?->name ?? 'nullptr';
 		$out = $s->output?->name;
 		$slot = $s->slot?->name;
+		if ($s->op === 'sparse_word') {
+			return "    __builtin_memcpy(&$out, $base, sizeof($out));\n";
+		}
+		$limit = $s->op === 'sparse_count' ? sparse_header::LIVE : sparse_header::LIMIT;
+		$controls = sparse_header::CONTROLS;
+		$empty = sparse_header::EMPTY;
+		if (str_starts_with($s->op, 'sparse_') && ($s->op !== 'sparse_masks'))
+		{
+			$read = "const auto* h=static_cast<const unsigned char*>($base);
+        uint32_t n; __builtin_memcpy(&n,h+$limit,4);\n";
+			if ($s->op === 'sparse_count' || $s->op === 'sparse_capacity') return "    { $read        $out=n; }\n";
+			$read .= "        if (uint64_t($index)>=n) scpp_ir::buffer_failure(1);
+        const unsigned char* c; __builtin_memcpy(&c,h+$controls,8);\n";
+			if ($s->op === 'sparse_control') return "    { $read        $out=c[$index]; }\n";
+			if ($s->op !== 'sparse_slot') throw new \LogicException($s->op);
+			$data = sparse_header::DATA;
+			$offset = '';
+			if ($s->member !== null) {
+				$fields = sparse_header::FIELDS;
+				$pos = sparse_header::FIELD_BYTES * $s->member;
+				$read .= "        const unsigned char* fields; uint64_t offset;
+        __builtin_memcpy(&fields,reinterpret_cast<const unsigned char*>($s->buffer)+$fields,8);
+        __builtin_memcpy(&offset,fields+$pos,8);\n";
+				$offset = ' + offset';
+			}
+			return "    const auto* $slot = [&](){
+        $read        if (c[$index]>=$empty) scpp_ir::buffer_failure(1);
+        const unsigned char* p; __builtin_memcpy(&p,h+$data,8);
+        return p+uint64_t($index)*{$s->buffer}->width$offset;
+    }();\n";
+		}
+		if ($s->op === 'sparse_masks')
+		{
+			$deleted = sparse_header::DELETED;
+			return "    {
+				const unsigned char* c; uint32_t limit;
+				__builtin_memcpy(&c,static_cast<const unsigned char*>($base)+$controls,8);
+				__builtin_memcpy(&limit,static_cast<const unsigned char*>($base)+$limit,4);
+				const uint64_t tag=$input;
+				if (!limit || uint64_t($index)>limit || tag>=$empty) scpp_ir::buffer_failure(1);
+				using Bytes=unsigned char __attribute__((ext_vector_type(16)));
+				using Bits=bool __attribute__((ext_vector_type(16)));
+				Bytes x; __builtin_memcpy(&x,c+$index,16);
+				auto mask=[](auto v){return uint64_t(__builtin_bit_cast(uint16_t,__builtin_convertvector(v,Bits)));};
+				$out=__builtin_bit_cast(int64_t,mask(x==uint8_t(tag)) | (mask(x==uint8_t($empty))<<16) | (mask(x==uint8_t($deleted))<<32) | (mask(x<uint8_t($empty))<<48));
+			}\n";
+		}
 		if ($s->op === 'group_masks') {
 			$tail = intdiv(32, (int)$s->stride) - 1;
 			return "    {
@@ -281,7 +328,10 @@ final class Cpp_Generics
 		}
 		foreach ($bodies as $plan) {
 			$params = [];
-			foreach ($plan->projections() as $name => [, $projection]) $params[] = self::parameter($projection, $headers) . " $name";
+			$unused = $plan->record?->has_sparse() ? '[[maybe_unused]] ' : '';
+			foreach ($plan->projections() as $name => [, $projection]) {
+				$params[] = $unused . self::parameter($projection, $headers) . " $name";
+			}
 			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);

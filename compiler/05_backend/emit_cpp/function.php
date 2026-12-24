@@ -44,6 +44,53 @@ trait Scalar_Cpp_Function
 		return $this->partitionable ? "\0L" . $line . "\0" : (string) $line;
 	}
 
+	/** Bind the selected child layout before choosing direct transfer or staged acquisition. */
+	private function sparse_mutation(sparse_mutation $step): string
+	{
+		$layout = $step->layout;
+		$out = $step->out->name;
+		$types = ['const void*'];
+		$text = "    {\n";
+		if ($step->member !== null)
+		{
+			$fields = sparse_header::FIELDS;
+			$child = sparse_header::FIELD_BYTES * $step->member + sparse_header::CHILD;
+			$text .= "        const unsigned char* fields; const scpp_ir::sequence_layout* child;\n"
+				. "        __builtin_memcpy(&fields, reinterpret_cast<const unsigned char*>($layout) + $fields, 8);\n"
+				. "        __builtin_memcpy(&child, fields + $child, 8);\n";
+			$layout = 'child';
+		}
+		$args = [$layout];
+		foreach ($step->args as $arg) {
+			$types[] = $arg instanceof scalar_place ? 'const void*' : 'int64_t';
+			$args[] = self::sparse_operand($arg);
+		}
+		if ($step->fields)
+		{
+			$types[] = 'const void* const*';
+			$types[] = 'int64_t';
+			$pack = implode(', ', array_map(self::sparse_operand(...), $step->fields));
+			$text .= "        const void* values[] = { $pack };\n";
+			$args[] = 'values';
+			$args[] = count($step->fields);
+		}
+		$this->module_headers[$step->name] = "extern \"C\" int64_t scpp_{$step->name}(" . implode(', ', $types) . ");\n";
+		if ($step->direct) {
+			[, $dst, $src] = $args;
+			$text .= "        if (!{$layout}->copy) {\n"
+				. "            __builtin_memmove(const_cast<void*>(static_cast<const void*>($dst)), $src, {$layout}->width);\n"
+				. "            $out = 1;\n        } else ";
+		}
+		return $text . "        $out = scpp_{$step->name}(" . implode(', ', $args) . ");\n    }\n";
+	}
+
+	/** Fixed word parameters are local values. Abstract parameters are already addresses. */
+	private static function sparse_operand(int|string|scalar_place $arg): string
+	{
+		if (!$arg instanceof scalar_place) return self::operand($arg);
+		return $arg->type === 'i64' ? "&$arg->name" : $arg->name;
+	}
+
 	/** Emit the prepared operations and terminator for one function. */
 	private function definition(scalar_function $fn, ?string $header = null): string
 	{
@@ -118,6 +165,10 @@ trait Scalar_Cpp_Function
 					. "    {$step->out->name} = static_cast<int64_t>(static_cast<__int128>($a) $op ($b));\n";
 				continue;
 			}
+			if ($step instanceof sparse_mutation) {
+				$text .= $this->sparse_mutation($step);
+				continue;
+			}
 			if ($step instanceof runtime_word_operation) {
 				$a = array_map($this->value(...), $step->args);
 				[$x, $y, $z] = $a + [1=>0, 2=>0];
@@ -179,7 +230,7 @@ trait Scalar_Cpp_Function
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
 				if ($step->receiver->inline_slots) $this->uses_inline_buffers = true;
-				if ($step->buffer !== null || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
+				if ($step->buffer !== null || str_starts_with($step->op, 'sparse_') || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
 				// A single body can use both table and vector operations, in either parameter order.
 				if ($step->policy === null) $this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index));

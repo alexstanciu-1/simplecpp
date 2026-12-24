@@ -4,11 +4,12 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/numeric.php';
+require_once __DIR__ . '/sparse.php';
 
 /** Scalar operands and direct calls evaluated in the current function. */
 trait Scalar_Expressions
 {
-	use Lowered_Numeric;
+	use Lowered_Numeric, Lowered_Sparse;
 	/** Carry the exact binary64 immediate in the IR's integer operand. */
 	public static function float_bits(float $value): int
 	{
@@ -130,15 +131,18 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
-		if ($value instanceof ast_probe_word && $value->op === '__runtime_group_masks') {
+		if (($value instanceof ast_probe_word) && in_array($value->op, ['__runtime_group_masks', '__runtime_sparse_masks'], true)) {
 			[$base, $offset, $tag] = $value->args;
 			$owner = $this->reference($base);
 			$index = $this->value($offset);
 			$byte = $this->function->place();
 			$this->function->store($byte, $this->value($tag));
 			$out = $this->function->place();
-			$this->function->instructions[] = new collection_leaf('group_masks', $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
+			$this->function->instructions[] = new collection_leaf(substr($value->op, strlen('__runtime_')), $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
 			return $this->function->load($out);
+		}
+		if (($value instanceof ast_probe_word) && isset(ast_probe_word::SPARSE[$value->op])) {
+			return $this->sparse_operation($value);
 		}
 		if ($value instanceof ast_probe_word) {
 			$out = $this->function->place();
