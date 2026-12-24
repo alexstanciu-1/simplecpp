@@ -71,7 +71,7 @@ foreach ($api['files'] as $name => $digest) {
     if (!is_dir(dirname("$trial/$name"))) mkdir(dirname("$trial/$name"), 0777, true);
     copy("$dir/$name", "$trial/$name");
 }
-$checks = ['closure','abi','layout','constraint','roles','replace-role','replace-effect','replace-field','replace-key','method',
+$checks = ['closure','previous-owner','abi','layout','constraint','roles','replace-role','replace-effect','replace-field','replace-key','method',
     'position','position-effect','projection','archive'];
 foreach ($checks as $case) {
     $changed = $row;
@@ -79,6 +79,10 @@ foreach ($checks as $case) {
     $map = $bindings['hash'];
     switch ($case) {
         case 'closure': $changed['requires']['extra'] = $pin; $error = 'collections closure'; break;
+        case 'previous-owner':
+            $changed['target'] = PHP_OS_FAMILY . '-' . php_uname('m') . '-lp64-c-i64-v1';
+            $error = 'Incompatible library: collections';
+            break;
         case 'abi': $changed['value_abis']['string'] = $pin; $error = 'canonical value ABI'; break;
         case 'layout': $changed['records'][$map]['fields'] = array_reverse($changed['records'][$map]['fields']); $error = 'SDK layout'; break;
         case 'constraint': $changed['records'][$map]['binders'] = array_reverse($changed['records'][$map]['binders']); $error = 'SDK record'; break;

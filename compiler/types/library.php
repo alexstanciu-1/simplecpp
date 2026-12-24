@@ -157,7 +157,8 @@ final class library_package
 	/** STATIC METHODS */
 	public static function target(): string
 	{
-		return PHP_OS_FAMILY . '-' . php_uname('m') . '-lp64-c-i64-v1';
+		// The SDK, its optimization index and every linked archive must agree on owner access and final release.
+		return PHP_OS_FAMILY . '-' . php_uname('m') . '-lp64-c-i64-v1-owner2';
 	}
 
 	/** R2 publishes host objects only. Reject incompatible native facts before compilation. */
