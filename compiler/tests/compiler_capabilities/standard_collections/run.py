@@ -175,11 +175,13 @@ class Client:
         execute(self.instrument(out, paths, sanitized), expected, failure=failure)
         print(self.name, 'sanitized', flush=True)
 
-    def instrument(self, out, paths, sanitized):
+    def instrument(self, out, paths, sanitized, *, extra_units=(), extra_sources=()):
         staging = out / 'instrument'
         staging.mkdir()
         sources = list((out / 'gen').rglob('*.cpp'))
         units = list((out / 'gen').glob('*.ll'))
+        sources.extend(extra_sources)
+        units.extend(extra_units)
         provider = json.loads((sanitized / 'interface.json').read_text())['backend']
         if provider == 'llvm':
             # Instrument the actual provider definition units as well. Linking

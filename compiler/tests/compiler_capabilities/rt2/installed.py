@@ -14,7 +14,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'standard_collections'))
 from fields import clients
-from run import ENV, run, execute
+from run import run, execute
 from library_clients import build
 
 
@@ -30,6 +30,43 @@ def publish(work, sdk, mode, variant):
     assert all(defined.count(item['symbol']) == 1 for item in methods.values())
     print(mode, variant, 'shared methods', len(methods), 'total bodies', len(defined), flush=True)
     return root / 'pkg'
+
+
+def instrument(client, out, links, sanitized, provider, mode):
+    units = provider.parent / 'work' / ('library-' + mode)
+    files = list(units.glob('*.ll' if mode == 'llvm' else '*.cpp'))
+    assert files
+    paths = [p for p in links if p.is_relative_to(client.pkg)]
+    if mode == 'llvm':
+        paths.append(client.pkg / 'libscpp_llvm_support.a')
+    program = client.instrument(out, paths, sanitized,
+                                extra_units=files if mode == 'llvm' else (),
+                                extra_sources=files if mode == 'cpp' else ())
+    execute(program, 'verified')
+
+
+def reject_projection(client, package, app, out):
+    manifest = package / 'module.json'
+    original = manifest.read_bytes()
+    info = json.loads(original)
+    directory = package / info['publication']
+    api = json.loads((directory / 'interface.json').read_bytes())
+    projection = api['records']['SparseProbe']['methods']['position']['projection']
+    assert projection.pop('sparse')
+    data = json.dumps(api).encode()
+    digest = hashlib.sha256(data).hexdigest()
+    generation = package / digest
+    generation.mkdir()
+    try:
+        (generation / 'interface.json').write_bytes(data)
+        for archive in directory.glob('*.a'):
+            (generation / archive.name).hardlink_to(archive)
+        manifest.write_text(json.dumps(dict(info, publication=digest)))
+        build(client, app, out, client.target, 'Invalid member contract')
+        execute(out / 'bin/program', 'verified')
+    finally:
+        manifest.write_bytes(original)
+        shutil.rmtree(generation)
 
 
 def exercise(client, trial, provider, variant, sanitized):
@@ -69,6 +106,7 @@ def exercise(client, trial, provider, variant, sanitized):
     if variant in ('both', 'composition'):
         cached = build(client, app, out, client.target)
         assert not cached['rebuilt'] and not cached['native'].get('linked')
+        reject_projection(client, package, app, out)
         failure = folder / 'failure'
         program.write_text((HERE / 'exercise.inc').read_text() + '\nreturn exercise(-1);\n')
         build(client, app, failure, client.target)
