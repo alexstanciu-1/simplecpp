@@ -62,7 +62,7 @@ closed groups. Keep RT2B as the default.
 ## Recommended sequence
 
 1. **RT7A — Exact unique.** Extend the existing closed-group proof to eligible unique locals and their factory temporaries. Use one payload allocation with checked access, moves, replacement and distinct rollback and completed cleanup. Keep escaping, polymorphic, imported and erased boundaries unchanged. Compare against production on both backends. O8's pointer-only C++ control is a reference for trivial transport only.
-2. **RT7B — Authored policy binding.** Bind the minimum private physical operations through existing preparation and lowering. Reuse RT6 and the current representation while proving policy calls, nonthrowing release, failure propagation and SDK visibility. Avoid a general pointer API or another handwritten ownership algorithm.
+2. Superseded by [RT-R2](rt_r0_audit.md). **RT7B — [Compiler-owned ownership lowering](rt7b_audit.md).** Keep intents until representation selection. Expand transitions through ordinary IR and share release decisions across normal and exceptional exits.
 3. **RT7C — Reviewed observation representation.** After comparing O3 arms, qualify the selected layout and domain in isolated closed groups. Test first-observation failure with unchanged destination, retained observers, overflow, reentry, address reuse and recovery. No expiry on a caught constructor exception. Expire before the first ranked cleanup on an escaping failure.
 4. **RT7D — Composition and publication.** Qualify records, weak tables, cursors, results, collection descriptors, calls, exceptions, dynamic views and cross-module teardown. Reject stale ABI combinations before reuse. Review production promotion separately.
 
