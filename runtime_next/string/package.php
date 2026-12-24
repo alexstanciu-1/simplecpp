@@ -99,6 +99,7 @@ try {
             }
             $objects['standalone_storage.o'] = "$root/runtime/src/hash/standalone_storage.cpp";
             $objects['weak_tables.o'] = "$root/compiler/05_backend/emit_llvm/native/weak_tables.cpp";
+            $objects['sparse_buffer.o'] = "$root/compiler/05_backend/emit_llvm/native/sparse_buffer.cpp";
             require_once __DIR__ . '/scalar_text.php';
             $objects += publish_scalar_text($dir, $root);
             require_once "$root/compiler/05_backend/emit_llvm/unit.php";
