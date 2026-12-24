@@ -3538,13 +3538,14 @@ final class Preparation
 			throw new diagnostic($site->source(), $site->byte_start(), $availability->unavailable_call($name, $runtime));
 		}
 		if ($runtime instanceof library_function) {
-			return $runtime->needs_vector() ? $runtime->with_vector($this->runtime_collection(type_vector_string::instance(), $site)) : $runtime;
+			return $runtime->needs_collections() ? $runtime->with_collections(fn($type) => $this->runtime_collection($type, $site)) : $runtime;
 		}
 		if ($runtime instanceof regex_callback_function && isset($availability->callback_groups[$runtime->name()])) {
 			return $this->installed_renderer($runtime, $site);
 		}
 		if (!$availability->collection_io) return $runtime;
-		$symbol = $availability->collection_io[$runtime->symbol] ?? null;
+		$arity = $site instanceof ast_call_expression ? count($site->runtime_operands($runtime)) : count($site->arguments);
+		$symbol = $availability->collection_io[$runtime->role_key()][$arity] ?? null;
 		if ($symbol === null) return $runtime;
 		return $this->bind_collection_io($site, $runtime, $symbol);
 	}
@@ -3634,7 +3635,7 @@ final class Preparation
 				if ($selected !== $prepared) {
 					$context = $selected instanceof ast_collection_expression ? $runtime->list_context : null;
 					if ($availability->collection_io && ($context instanceof vector_type_definition || $context instanceof hash_type_definition)
-						&& isset($variants[$context::class]) && Collection_IO::published($variants[$context::class], $availability)) {
+						&& isset($variants[$context::class]) && Collection_IO::published($variants[$context::class], $availability, $arity)) {
 						$context = $this->runtime_collection($context, $call);
 					}
 					$this->value($selected, destination: $context);
@@ -3643,8 +3644,8 @@ final class Preparation
 				$selector = $runtime->selector_type($selected->type_def(), $variants, $call->source()->flavor);
 				$binding = $availability->collection_io && $selector instanceof record_type_definition
 					? Collection_IO::select($selector, $runtime, $arity, $availability) : null;
-				$runtime = $binding ? (isset($availability->authored_aliases[$binding->role_key()]) ? $binding
-					: $this->bind_collection_io($call, $binding, $availability->collection_io[$binding->symbol]))
+				$runtime = $binding ? (isset($availability->authored_aliases[$binding->role_key()][$arity]) ? $binding
+					: $this->bind_collection_io($call, $binding, $availability->collection_io[$binding->role_key()][$arity]))
 					: $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
 					? $this->record_encoder($runtime, $selector, $selected) : null);
 				if ($runtime === null) {
@@ -3656,6 +3657,7 @@ final class Preparation
 			throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
 		}
 		// Check the generated value-call contract before settling the selected ordinary implementation.
+		$source_binding = $runtime instanceof Collection_IO ? $runtime->binding : $runtime;
 		$alias = $availability->authored_aliases[$runtime->role_key()][count($operands)] ?? null;
 		if ($alias !== null) {
 			$target = $this->project_runtime_call($call, $availability->imported($alias));
@@ -3758,7 +3760,7 @@ final class Preparation
 		if ($writes !== []) $this->invalidate_references($call, $writes);
 		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->local_binding());
 		if ($tail_types !== []) $runtime = $runtime->with_inputs([...$runtime->parameters, ...$tail_types], $runtime->header);
-		if ($overloaded && !$availability->allows_overload($runtime instanceof Collection_IO ? $runtime->binding : $runtime, count($operands))) {
+		if ($overloaded && !$availability->allows_overload($source_binding, count($operands))) {
 			throw new diagnostic($call->source(), $call->byte_start(), $availability->unavailable_call($call->name, $runtime));
 		}
 		if (isset($sink)) {

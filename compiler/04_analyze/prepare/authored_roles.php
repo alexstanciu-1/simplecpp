@@ -39,26 +39,27 @@ final class Authored_Roles
 	 * Validate every enabled alias against generated source facts and ordinary package declarations.
 	 * @param array<string,list<string>> $enabled Export names in increasing supplied arity.
 	 * @param array<string,library_function|library_generic> $exports
-	 * @param string[] $native
+	 * @param array<string,array<int,string>> $native
 	 * @return array<string,array<int,string>>
 	 */
 	public static function bind(array $enabled /** array<string,list<string>> */, array $exports /** array<string,library_function|library_generic> */,
-		array $native /** array<string,string> */): array /** array<string,array<uint32,string>> */
+		array $native /** array<string,array<uint32,string>> */): array /** array<string,array<uint32,string>> */
 	{
 		$aliases = [];
 		$roles = self::catalog();
 		foreach ($enabled as $key => $names) {
 			if (($roles[$key] ?? null) !== $names || !is_array($names)) throw new \RuntimeException('Unknown SDK field alias');
-			$source = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0] : runtime_functions::resolve($key);
+			[$source, $selected] = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key) : [runtime_functions::resolve($key), null];
 			$sink = $source instanceof runtime_function ? self::sink($source) : null;
 			$skip = (int)($sink !== null);
-			if (!$source instanceof runtime_function || ($source->required_module !== null && !$sink) || isset($native[$source->symbol])
-				|| count($names) !== count($source->parameters) - $source->required_parameters + 1) {
+			if (!$source instanceof runtime_function || ($source->required_module !== null && !$sink)
+				|| count($names) !== ($selected === null ? count($source->parameters) - $source->required_parameters + 1 : 1)) {
 				throw new \RuntimeException("Incompatible SDK field alias: $key");
 			}
 			foreach ($names as $offset => $name) {
 				if (!is_string($name)) throw new \RuntimeException('Expected SDK field export name');
-				$arity = $source->required_parameters + $offset;
+				$arity = $selected ?? $source->required_parameters + $offset;
+				if (isset($native[$source->role_key()][$arity])) throw new \RuntimeException("Conflicting SDK field provider: $key");
 				$export = 'func:fields\\' . $name;
 				$fn = $exports[$export] ?? null;
 				if (!$fn instanceof library_function || ($sink ? $sink->parameters[1] : $source->return_type_def()) !== $fn->return_type_def()

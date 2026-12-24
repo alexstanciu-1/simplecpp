@@ -246,16 +246,16 @@ final class Collection_IO extends runtime_function
 	/**
 	 * Older SDKs provide just the argument producer and join operations.
 	 * @param string[] $native
-	 * @return string[]
+	 * @return array<string,array<int,string>>
 	 */
-	public static function operations(array $native /** array<string,string> */, bool $legacy = true): array /** array<string,string> */
+	public static function operations(array $native /** array<string,string> */, bool $legacy = true, bool $authored_join = false): array /** array<string,array<uint32,string>> */
 	{
 		$operations = [];
 		$signatures = $outputs = [];
 		foreach ($native as $key => $symbol)
 		{
-			$fn = is_string($key) && str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0]
-				: (is_string($key) ? runtime_functions::resolve($key) : null);
+			[$fn, $selected] = is_string($key) && str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)
+				: [is_string($key) ? runtime_functions::resolve($key) : null, null];
 			if (!is_string($symbol) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $symbol)) {
 				throw new \RuntimeException('Invalid collection ABI operation');
 			}
@@ -265,7 +265,7 @@ final class Collection_IO extends runtime_function
 					foreach ($group as $variant) {
 						$selector = $variant->parameters[$fn->argument_index];
 						if ($selector instanceof vector_type_definition || $selector instanceof hash_type_definition) {
-							$variants[$selector::class] = $variant;
+							$variants[$variant->role_key()] = $variant;
 						}
 					}
 				}
@@ -291,24 +291,30 @@ final class Collection_IO extends runtime_function
 					default => $result->result_protocol()?->payload_type ?? $result,
 				};
 				if (($abi === collection_abi::list_with_tail && !str_ends_with($variant->symbol, '::' . $symbol))
-					|| ($signatures[$symbol] ?? $abi) !== $abi || ($outputs[$symbol] ?? $output) !== $output
-					|| ($operations[$variant->symbol] ?? $symbol) !== $symbol) {
+					|| ($signatures[$symbol] ?? $abi) !== $abi || ($outputs[$symbol] ?? $output) !== $output) {
 					throw new \RuntimeException('Incompatible collection ABI signature');
 				}
 				$signatures[$symbol] = $abi;
 				$outputs[$symbol] = $output;
-				$operations[$variant->symbol] = $symbol;
+				$role = $variant->role_key();
+				$last = $selected ?? count($variant->parameters);
+				for ($arity = $selected ?? $variant->required_parameters; $arity <= $last; ++$arity) {
+					if (($operations[$role][$arity] ?? $symbol) !== $symbol) throw new \RuntimeException('Incompatible collection ABI signature');
+					$operations[$role][$arity] = $symbol;
+				}
 			}
 		}
-		if (!in_array(collection_abi::arguments, $signatures, true) || !in_array(collection_abi::join, $signatures, true)) {
+		if (!in_array(collection_abi::arguments, $signatures, true) || (!$authored_join && !in_array(collection_abi::join, $signatures, true))) {
 			throw new \RuntimeException('Incomplete collection ABI');
 		}
 		return $operations;
 	}
 
-	public static function published(runtime_function $binding, type_availability $availability): bool
+	public static function published(runtime_function $binding, type_availability $availability, ?int $arity = null): bool
 	{
-		return isset($availability->collection_io[$binding->symbol]) || isset($availability->authored_aliases[$binding->role_key()]);
+		$role = $binding->role_key();
+		if ($arity === null) return isset($availability->collection_io[$role]) || isset($availability->authored_aliases[$role]);
+		return isset($availability->collection_io[$role][$arity]) || isset($availability->authored_aliases[$role][$arity]);
 	}
 
 	/** Select a published overload by the complete application. All applied records share one PHP class. */
@@ -319,6 +325,6 @@ final class Collection_IO extends runtime_function
 		if ($native === null) return null;
 		$binding = $group->by_arity[$arity][$native::class] ?? null;
 		if ($binding === null || $binding->parameters[$group->argument_index] !== $native) return null;
-		return self::published($binding, $availability) ? $binding : null;
+		return self::published($binding, $availability, $arity) ? $binding : null;
 	}
 }

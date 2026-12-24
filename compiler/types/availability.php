@@ -26,7 +26,7 @@ final class type_availability
 	public private(set) array $position_index_keys = type_registry::POSITION_INDEX_KEYS;
 	/** The provider supplies the job bridge and owns the joined list result. */
 	public private(set) bool $segment_storage = false;
-	/** @var array<string,string> Qualified output-slot symbols indexed by source binding. */
+	/** @var array<string,array<int,string>> Qualified output-slot symbols by binding and arity. */
 	public private(set) array $collection_io = [];
 	/** @var array<string,array<int,string>> Ordinary export keys by generated binding and supplied arity. */
 	public private(set) array $authored_aliases /** array<string,array<uint32,string>> */ = [];
@@ -187,11 +187,11 @@ final class type_availability
 	}
 
 	/** A projected call uses its provider symbol instead of its original native header. */
-	private function supplies_builtin(runtime_function $binding): bool
+	private function supplies_builtin(runtime_function $binding, ?int $arity = null): bool
 	{
-		if ($binding instanceof library_function) return !$binding->needs_vector() || isset($this->standard_collections['vector']);
+		if ($binding instanceof library_function) return $binding->supports_collections($this->standard_collections);
 		if (isset($this->unavailable_roles[$binding->role_key()])) return false;
-		if (!$this->collection_io || Collection_IO::published($binding, $this)) return true;
+		if (!$this->collection_io || Collection_IO::published($binding, $this, $arity)) return true;
 		return !isset($this->missing_headers[$binding->header]) && !$binding->requires_collection_bridge();
 	}
 
@@ -227,7 +227,7 @@ final class type_availability
 	/** Test the final binding after selector projection and any rewrite of input modes. */
 	public function allows_overload(runtime_function $binding, int $arity): bool
 	{
-		if ($binding->required_module === null) return $this->supplies_builtin($binding);
+		if ($binding->required_module === null) return $this->supplies_builtin($binding, $arity);
 		if ($this->allows($binding->required_module)) return true;
 		if ($binding instanceof record_encode_function) return isset($this->partial_structural[$binding->required_module][$binding->header]);
 		$grants = $this->partial_overloads[$binding->required_module][$binding->name()][$arity] ?? [];
