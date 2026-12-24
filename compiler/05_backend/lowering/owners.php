@@ -15,10 +15,12 @@ enum owner_opcode: string
 }
 
 /** Construct an ownership slot. Assignment publishes the new control before releasing the old one. */
-final readonly class lowered_owner_write implements lowered_operation
+final class lowered_owner_write implements lowered_operation
 {
-	public function __construct(public scalar_place $slot, public owner_opcode $op, public ?scalar_place $source,
-		public ?lowered_destructor $drop, public bool $initialize, public ?scalar_place $initial_value = null, public ?string $allocated_type = null, public ?lowered_layout $default_layout = null)
+	public function __construct(public private(set) scalar_place $slot, public private(set) owner_opcode $op, public private(set) ?scalar_place $source,
+		public private(set) ?lowered_destructor $drop,
+		public private(set) bool $initialize, public private(set) ?scalar_place $initial_value = null,
+		public private(set) ?string $allocated_type = null, public private(set) ?lowered_layout $default_layout = null)
 	{
 	}
 
@@ -36,9 +38,10 @@ final readonly class lowered_owner_write implements lowered_operation
 }
 
 /** Arm the authored drop only after the constructor returned normally. */
-final readonly class lowered_owner_constructed implements lowered_operation
+final class lowered_owner_constructed implements lowered_operation
 {
-	public function __construct(public scalar_place $owner, public lowered_destructor $drop, public string $allocated_type)
+	public function __construct(public private(set) scalar_place $owner, public private(set) lowered_destructor $drop,
+		public private(set) string $allocated_type)
 	{
 	}
 
