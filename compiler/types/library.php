@@ -35,7 +35,8 @@ enum library_value: string
 	public function admits(passing_mode $mode): bool
 	{
 		return match ($this) {
-			self::word, self::boolean => $mode === passing_mode::value,
+			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
+			self::boolean => $mode === passing_mode::value,
 			self::sentinel_word, self::sentinel_text => false,
 			self::optional_word, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
@@ -59,13 +60,9 @@ enum library_value: string
 	/** Native vector storage has no qualified ordinary export ABI. */
 	public static function prepared(type_definition $type): ?self
 	{
-		if ($type instanceof type_nullable_int64) return self::optional_word;
-		if ($type instanceof type_nullable_string) return self::optional_text;
-		if ($type instanceof type_result_or_false_int64) return self::sentinel_word;
-		if ($type instanceof type_result_or_false_string) return self::sentinel_text;
-		if ($type === type_bool::instance()) return self::boolean;
-		if ($type === type_registry::integer()) return self::word;
-		if ($type === type_string::instance()) return self::text;
+		// The wire spelling of bool differs from its internal name. Always verify identity.
+		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
+		if ($value !== self::strings && $value?->canonical() === $type) return $value;
 		if ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
 			&& $type->application->arguments === [type_string::instance()]) return self::strings;
 		return null;

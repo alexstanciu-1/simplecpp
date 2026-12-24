@@ -66,7 +66,7 @@ final class Authored_Roles
 					throw new \RuntimeException("Incompatible SDK field export: $name");
 				}
 				foreach ($fn->parameters as $slot => $type) {
-					if ($source->is_reference($slot + $skip) || $source->is_const_reference($slot + $skip) !== $fn->is_const_reference($slot)) {
+					if ($source->is_reference($slot + $skip) !== $fn->is_reference($slot) || $source->is_const_reference($slot + $skip) !== $fn->is_const_reference($slot)) {
 						throw new \RuntimeException("Incompatible SDK field parameter: $name");
 					}
 				}

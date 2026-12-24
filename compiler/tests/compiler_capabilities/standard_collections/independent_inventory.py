@@ -24,6 +24,9 @@ CASES = {
     'queue': (QUEUE / 'main.phs').read_text(),
     'library': 'namespace Values; export function add_ten<T>(T $x):T where T:Integer {return $x+10;}',
     'math': '$n int=0; $n+=2;echo $n;',
+    'carrier_text': '$n=0; $s=str_ireplace("A","b","aA",$n); echo $n,str_contains($s,"b");'
+                    'if (take($i)=strpos($s,"b")) {echo $i;} if (take($t)=strstr($s,"b")) {echo $t;}'
+                    'echo strspn($s,"b",0,null), htmlspecialchars("&",3,null),str_decrement("aa");',
     'byte_roles': 'echo strrev("abc"),str_rot13("a"),urldecode(urlencode("a b")),rawurldecode(rawurlencode("+"));',
     'split': '$v=explode(",","a,b"); echo trim($v[0]);',
     'encode': HOTEL + '$s string=json_encode($h);echo $s;',

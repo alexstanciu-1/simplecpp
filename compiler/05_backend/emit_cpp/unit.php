@@ -95,7 +95,7 @@ final class Scalar_Cpp
 	public function __construct(private readonly bool $cross_unit = false, private readonly ?Cpp_Native_Models $native_models = null,
 		private readonly string $application_scope = 'scpp_scalar', private readonly bool $partitionable = false,
 		private readonly int $entry_digits /** uint8 */ = 31, private ?string $sequence_header = null,
-		private ?string $literal_failure = null)
+		private ?string $literal_failure = null, private ?string $exception_failure = null)
 	{
 	}
 

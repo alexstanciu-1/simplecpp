@@ -13,6 +13,20 @@ from library_delivery import PROVIDER, CLIENT
 from run import run, execute
 
 LIBRARY = """
+export function advance_if(bool $enabled, int &$total):bool {
+    if ($enabled) { ++$total; }
+    return $enabled;
+}
+export function lookup_offset(const ?int &$offset):result_or_false<int> {
+    if ($offset === null) { return false_sentinel; }
+    return $offset ?? 0;
+}
+export function lookup_label(const ?string &$label, bool $fail):result_or_false<string> {
+    if ($label === null) { return false_sentinel; }
+    $copy = ($label ?? "") . "!";
+    if ($fail) { throw new Exception("label rollback"); }
+    return move($copy);
+}
 export function repeat_text(const string &$text):vector<string> {return [$text,$text];}
 export function pick_text(const vector<string> &$values, int $index):string {
     if ($index >= count($values)) {throw new Exception("missing entry");}
@@ -32,6 +46,26 @@ export data struct Values<T> implements List<T>,Appendable<T> {
 }
 """
 APPLICATION = """
+$total = 7;
+if (!advance_if(total:$total,enabled:true) || advance_if(false,$total) || $total !== 8) {return 41;}
+$offset ?int = null;
+if (take($missing_offset) = lookup_offset($offset)) {return 42;}
+$offset = 0;
+if (take($found_offset) = lookup_offset($offset)) {
+    if ($found_offset !== 0) {return 43;}
+} else {return 44;}
+$label ?string = null;
+if (take($nothing) = lookup_label($label,false)) {return 45;}
+$label = "a label longer than inline storage";
+if (take($found_label) = lookup_label($label,false)) {
+    if ($found_label !== "a label longer than inline storage!") {return 46;}
+} else {return 47;}
+try {
+    if (take($aborted) = lookup_label($label,true)) {return 48;}
+    return 49;
+} catch (Exception $failure) {
+    if ($failure->get_message() !== "label rollback") {return 50;}
+}
 $text="an exported string longer than inline storage";
 $pair=repeat_text($text);
 $selected=pick_text(index:1,values:$pair);
@@ -158,6 +192,10 @@ def check(client, producers=("cpp", "llvm"), *, default=False):
             assert all(p.is_relative_to(package) or p.is_relative_to(client.pkg) for p in links), links
             interface = json.loads(next(package.glob("*/interface.json")).read_text())
             functions = interface["functions"]
+            for key in ("advance_if", "lookup_offset", "lookup_label"):
+                assert functions[key]["abi"] == "ordinary-v2"
+            assert functions["advance_if"]["parameters"][1]["mode"] == "reference"
+            assert functions["lookup_label"]["result"] == "result_or_false<string>"
             assert functions["pick_text"]["parameters"] == [
                 dict(name="values", mode="readonly_reference", type="vector<string>"),
                 dict(name="index", mode="value", type="int64"),

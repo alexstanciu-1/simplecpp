@@ -69,7 +69,8 @@ final class Scalar_Llvm
 
 	/** CONSTRUCTOR */
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol. */
-	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw', private array $fixed = [], private bool $independent = false)
+	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw', private array $fixed = [], private bool $independent = false,
+		private ?string $exception_failure = null)
 	{
 	}
 

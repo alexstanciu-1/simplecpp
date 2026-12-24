@@ -1,5 +1,5 @@
 """On-demand RT3.1 comparison. Run in each built checkout with its own SDKs.
-python3 -B .../text_roles_bench.py WORK [--rt32]
+python3 -B .../text_roles_bench.py WORK [--rt32|--rt33]
 WORK/sdk-{cpp,llvm} follow fields.py. On Linux, pin the process to one CPU for timing.
 """
 import json
@@ -20,6 +20,9 @@ EXPECTED = '96:96:144:144:80:80'
 if '--rt32' in sys.argv:
     CASES = ['strtolower', 'strtoupper', 'trim', 'bin2hex', 'addslashes', 'quoted_printable_encode']
     EXPECTED = '96:96:96:192:96:99'
+if '--rt33' in sys.argv:
+    CASES = ['str_contains', 'strpos', 'strstr', 'strspn', 'htmlspecialchars', 'str_replace']
+    EXPECTED = '1:2:94:2:96:104'
 DRIVER = r'''
 #include <chrono>
 #include <cstdio>
@@ -64,6 +67,17 @@ extern "C" int __wrap_main(int, char**) {
 def probe(client):
     source = ''.join(f'function test_{name}(int $i):int {{ $s = "{INPUT}"; '
                      f'$r = {name}($s); return strlen($r) + $i; }}\n' for name in CASES)
+    if '--rt33' in sys.argv:
+        bodies = [
+            'return $i + (str_contains($s,"+") ? 1 : 0);',
+            'if (take($n) = strpos($s,"+")) {return $i+$n;} return -1;',
+            'if (take($r) = strstr($s,"+")) {return $i+strlen($r);} return -1;',
+            'return $i + strspn($s,"Ab",0,null);',
+            'return $i + strlen(htmlspecialchars($s,3,null,true));',
+            '$n=0; $r=str_replace("+","-",$s,$n); return $i + strlen($r) + $n;',
+        ]
+        source = ''.join(f'function test_{name}(int $i):int {{ $s = "{INPUT}"; {body} }}\n'
+                         for name, body in zip(CASES, bodies, strict=True))
     source += 'echo ' + ',":",'.join(f'test_{name}(0)' for name in CASES) + ';'
     start = time.monotonic()
     out, report, paths = client.check('roles', source, EXPECTED)

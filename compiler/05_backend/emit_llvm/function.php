@@ -1346,6 +1346,7 @@ $id.managed:\n";
 					scalar_opcode::error_assign => $type . (isset(type_registry::BOXED_STORAGE[$type]) ? '_box_assign' : '_assign'),
 					default => $step->op->name,
 				};
+				if ($step->op === scalar_opcode::error_throw && $this->exception_failure !== null) $symbol = $this->exception_failure;
 				$ret = $step->result === '' ? 'void' : ($step->op === scalar_opcode::optional_collection_payload ? 'ptr' : 'i64');
 				$args = $types = [];
 				foreach ($step->arguments as $v) {

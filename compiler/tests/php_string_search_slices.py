@@ -176,4 +176,8 @@ with tempfile.TemporaryDirectory() as directory:
             assert (generated / 'llvm-manifest.json').is_file()
             continue
         cpp = ''.join(unit.read_text() for unit in generated.rglob('*.cpp'))
-        assert 'strchr(' not in cpp and 'strstr(' in cpp
+        # Both PHP aliases must reach the same two authored arities.
+        assert 'strchr(' not in cpp and 'strstr(' not in cpp
+        for name in ('substring_tail', 'substring_part'):
+            symbol = 'fn_Q_export_' + b'runtime-fields'.hex() + '_' + ('fields\\' + name).encode().hex()
+            assert symbol + '(' in cpp, symbol

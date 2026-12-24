@@ -114,10 +114,11 @@ final class Library_Build
 			foreach ($units as $path => $unit) {
 				// Only the trusted publisher can select a checked native failure for this unit.
 				$throw = $path === $value_errors?->key ? 'scpp_sdk_value_error' : null;
+				$exception = $throw === null ? null : 'scpp_sdk_exception_value_error';
 				$emitter = $this->llvm
 					? new Scalar_Llvm(true, $throw ?? ($runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw'),
-						$session->fixed_operations, $this->config->llvm_independent)
-					: new Scalar_Cpp(true, literal_failure: $throw ?? $failure);
+						$session->fixed_operations, $this->config->llvm_independent, $exception)
+					: new Scalar_Cpp(true, literal_failure: $throw ?? $failure, exception_failure: $exception);
 				$emitter->unit($unit);
 				$base = hash('sha256', $path);
 				$source = $base . ($this->llvm ? '.ll' : '.cpp');

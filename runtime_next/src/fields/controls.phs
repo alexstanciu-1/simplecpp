@@ -1,6 +1,6 @@
 namespace fields;
 
-// This unit's literal failures use the SDK's native ValueError boundary.
+// This unit's failures use the SDK's native ValueError boundary.
 function check_split(const string &$separator, int $limit):void {
     if (strlen($separator) === 0) { throw new Exception("Split requires a nonempty separator"); }
     if ($limit < 0) { throw new Exception("Split limit must be nonnegative"); }
@@ -64,4 +64,13 @@ function check_html(int $flags, bool $double):void {
 
 function check_html_encoding(bool $utf8):void {
     if (!$utf8) { throw new Exception("htmlspecialchars(): encoding must be UTF-8"); }
+}
+
+function check_decrement(const string &$input, int $pivot, int $first):void {
+    if (strlen($input) === 0) { throw new Exception('str_decrement(): Argument #1 ($string) must not be empty'); }
+    if ($pivot < -1) { throw new Exception('str_decrement(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters'); }
+    if ($first === 48 || (strlen($input) === 1 && $pivot < 0)) {
+        $message = 'str_decrement(): Argument #1 ($string) "' . $input . '" is out of decrement range';
+        throw new Exception($message);
+    }
 }

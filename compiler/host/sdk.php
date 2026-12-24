@@ -281,11 +281,11 @@ final class Installed_Sdk
 		$manifest = "$root/module.json";
 		$enabled = $profile['aliases'] ?? null;
 		$roles = $profile['role_profile'] ?? 'managed-v1';
-		if (!is_string($roles) || !is_array($enabled) || array_diff_key($enabled, Authored_Roles::catalog($roles))
-			|| !is_string($pin) || !$enabled || realpath($manifest) !== $manifest
+		if (!is_string($roles) || !is_array($enabled) || !is_string($pin) || !$enabled || realpath($manifest) !== $manifest
 			|| json_decode(file_get_contents($manifest), true) !== ['name'=>'runtime-fields', 'kind'=>'archive', 'publication'=>$pin]) {
 			throw new \RuntimeException('Incompatible SDK fields binding');
 		}
+		if (array_diff_key($enabled, Authored_Roles::catalog($roles))) throw new \RuntimeException('Unknown SDK field alias');
 		$package = library_package::load($root, 'runtime-fields', $pin, self::fingerprint());
 		if ($package->providers !== ['runtime-fields'=>$pin, 'collections'=>$profile['publication']] || $package->records) {
 			throw new \RuntimeException('Unexpected SDK fields closure');

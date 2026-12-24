@@ -47,7 +47,8 @@ final class Scalar_Lowering
 		foreach ($fn->parameters as $i => $parameter) {
 			$type = $parameter instanceof ast_parameter_declaration ? $parameter->type_def() : $parameter;
 			$view = $fn instanceof library_function ? $fn->is_const_reference($i) : $parameter->mode === passing_mode::readonly_reference;
-			$inputs[] = $view ? 'view' : 'value';
+			$write = $fn instanceof library_function ? $fn->is_reference($i) : $parameter->mode === passing_mode::reference;
+			$inputs[] = $view ? 'view' : ($write ? 'place' : 'value');
 			if ($view) $types[$i] = self::library_storage($type);
 			if (carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
 		}

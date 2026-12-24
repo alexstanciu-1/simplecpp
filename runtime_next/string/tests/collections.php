@@ -163,16 +163,30 @@ if (isset($providers['runtime-fields'])) {
     $bootstrap['bootstrap_roles'] = true;
     $open(false, null);
     $session = (new Module_Loader($dir, null, Installed_Sdk::fingerprint(), $bootstrap))->load("$work/app/module.json");
-    foreach (['strrev', 'str_rot13', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode'] as $name) {
+    $ordinary = ($bootstrap['role_profile'] ?? null) === 'ordinary-v2';
+    $blocked = ['strrev', 'str_rot13', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode'];
+    if ($ordinary) array_push($blocked, 'str_contains', 'strpos', 'strstr', 'strchr', 'strspn', 'htmlspecialchars', 'str_replace', 'str_decrement');
+    foreach ($blocked as $name) {
         if ($session->type_availability->allows_call(runtime_functions::resolve("php:func:$name"))) {
             throw new \RuntimeException("Bootstrap re-entered $name");
         }
     }
     $field_checks = ['stale','wrong-provider','missing-export','wrong-result','wrong-mode','bad-arity','missing-archive','native-fallback','unknown-alias','same-signature','untrusted','effect','scalar-mode','scalar-result'];
+    if ($ordinary) array_push($field_checks, 'role-profile', 'downgrade', 'bool-marker', 'sentinel-input',
+        'nullable-output', 'writable-count', 'false-payload', 'bool-mode', 'alias-policy');
     foreach ($field_checks as $case) {
         $profile = $api['collections'];
         $changed = $original;
         switch ($case) {
+            case 'role-profile': $profile['role_profile'] = 'future'; $error = 'Unknown SDK role profile'; break;
+            case 'downgrade': unset($profile['role_profile']); $error = 'field alias'; break;
+            case 'bool-marker': $changed['functions']['fields\\has_prefix']['abi'] = 'managed-v1'; $error = 'Invalid exported signature'; break;
+            case 'sentinel-input': $changed['functions']['fields\\span_window']['parameters'][3]['type'] = 'result_or_false<int64>'; $error = 'Invalid parameter'; break;
+            case 'nullable-output': $changed['functions']['fields\\span_window']['result'] = 'nullable<int64>'; $error = 'Invalid exported signature'; break;
+            case 'writable-count': $changed['functions']['fields\\replace_counted']['parameters'][3]['mode'] = 'value'; $error = 'Invalid exported signature'; break;
+            case 'false-payload': $changed['functions']['fields\\decode_hex']['result'] = 'result_or_false<int64>'; $error = 'field export'; break;
+            case 'bool-mode': $changed['functions']['fields\\newline_breaks']['parameters'][1]['mode'] = 'reference'; $error = 'Invalid parameter'; break;
+            case 'alias-policy': $profile['aliases']['php:func:strchr'] = $profile['aliases']['php:func:stristr']; $error = 'field alias'; break;
             case 'stale': $error = 'fields binding'; break;
             case 'wrong-provider': $changed['requires']['collections'] = $id; $error = 'fields closure'; break;
             case 'missing-export': unset($changed['functions']['fields\\join_strings']); $error = 'field export'; break;

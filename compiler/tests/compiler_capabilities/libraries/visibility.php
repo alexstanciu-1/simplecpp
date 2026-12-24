@@ -9,7 +9,8 @@ mkdir($dir);
 try {
 	$cases = [
 		['export function answer(int $x): int { return $x; }', null],
-		['export function answer(int &$x): int { return $x; }', 'Unsupported export parameter'],
+		['export function answer(int &$x): int { return $x; }', null],
+		['export function answer(bool &$x): bool { return $x; }', 'Unsupported export parameter'],
 		['export function answer(int $x = 0): int { return $x; }', 'Unsupported export parameter'],
 		['export function answer(): string { return "x"; }', null],
 		['export function answer(const string &$s, int $i): string { return $s; }', null],

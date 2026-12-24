@@ -344,6 +344,17 @@
             "html_flags",
             "html_encoding",
             "html_escaped"
+        ],
+        "php:func:str_replace": [
+            "replace_php",
+            "replace_counted"
+        ],
+        "php:func:str_ireplace": [
+            "replace_folded_php",
+            "replace_folded_counted"
+        ],
+        "php:func:str_decrement": [
+            "decrement_ascii"
         ]
     }
 }
