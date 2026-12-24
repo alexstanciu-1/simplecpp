@@ -1,7 +1,7 @@
 #ifndef SCPP_IR_OWNER_SUPPORT_HPP
 #define SCPP_IR_OWNER_SUPPORT_HPP
 #include <scpp/owner_access.hpp>
-#include <new>
+#include <scpp/detail/physical_storage.hpp>
 
 namespace scpp_ir {
 using control = scpp::application_control;
@@ -9,8 +9,44 @@ using control = scpp::application_control;
 using erased_method = void (*)();
 struct method_entry { const char* id; erased_method method; };
 
+// Only prepared layouts enter this interface. The temporary owns the raw
+// block until initialization succeeds. Published aliases never copy the guard.
+template<class Header>
+class pending_block {
+    using size_type = scpp::physical::size_type;
+    Header* address;
+    size_type alignment;
+    size_type offset;
+public:
+    pending_block(const pending_block&) = delete;
+    pending_block& operator=(const pending_block&) = delete;
+
+    template<class... Args>
+    pending_block(size_type bytes, size_type prefix, size_type align, Args&&... args)
+        : alignment(align), offset(prefix) {
+        static_assert(__is_nothrow_constructible(Header, Args...));
+        if (prefix < sizeof(Header) || align < alignof(Header)) throw std::bad_alloc();
+        auto* raw = scpp::physical::acquire(scpp::physical::checked_size(bytes, prefix), align);
+        address = ::new (raw) Header(static_cast<Args&&>(args)...);
+    }
+    Header& header() const noexcept { return *address; }
+    void* storage() const noexcept { return reinterpret_cast<unsigned char*>(address) + offset; }
+    Header* publish() noexcept {
+        auto* result = address;
+        address = nullptr;
+        return result;
+    }
+    static void dispose(Header* block, size_type align = scpp::physical::ordinary) noexcept {
+        block->~Header();
+        scpp::physical::release(block, align);
+    }
+    ~pending_block() { if (address) dispose(address, alignment); }
+};
+
 // Allocation owns the backing bytes. Its payload hooks own field lifetimes.
 struct allocation final : control {
+    static void* operator new(__SIZE_TYPE__ bytes) { return scpp::physical::acquire(bytes); }
+    static void operator delete(void* p) noexcept { scpp::physical::release(p); }
     using destructor = void (*)() noexcept;
     destructor destroy;
     using payload_destructor = void (*)(void*) noexcept;
@@ -19,16 +55,16 @@ struct allocation final : control {
     const char* const* types{};
     const method_entry* methods{};
     explicit allocation(destructor fn) : control(table), destroy(fn) {}
-    allocation(const void* value, __SIZE_TYPE__ bytes, payload_destructor drop = nullptr) : control(table), destroy(nullptr), destroy_fields(drop), payload(new unsigned char[bytes]) {
+    allocation(const void* value, __SIZE_TYPE__ bytes, payload_destructor drop = nullptr) : control(table), destroy(nullptr), destroy_fields(drop), payload(scpp::physical::acquire_bytes(bytes)) {
         __builtin_memcpy(payload, value, bytes);
     }
     using payload_constructor = void (*)(void*, const void*);
     allocation(const void* value, __SIZE_TYPE__ bytes, payload_constructor construct, payload_destructor drop)
-        : control(table), destroy(nullptr), destroy_fields(drop), payload(new unsigned char[bytes]) {
+        : control(table), destroy(nullptr), destroy_fields(drop), payload(scpp::physical::acquire_bytes(bytes)) {
         try {
             construct(payload, value);
         } catch (...) {
-            delete[] payload;
+            scpp::physical::release_bytes(payload);
             throw;
         }
     }
@@ -36,7 +72,7 @@ struct allocation final : control {
         auto* a = static_cast<allocation*>(c);
         if (a->destroy_fields) a->destroy_fields(a->payload);
         if (a->destroy) a->destroy();
-        delete[] a->payload;
+        scpp::physical::release_bytes(a->payload);
     }
     static void dispose(control* c) noexcept { delete static_cast<allocation*>(c); }
     static inline constexpr lifecycle table{destroy_payload, dispose};
@@ -63,8 +99,7 @@ extern "C" inline void scpp_owner_dynamic_destroy(control* c) noexcept {
     if (auto drop = descriptor(c).drop) drop(dynamic_payload(c));
 }
 extern "C" inline void scpp_owner_dynamic_dispose(control* c) noexcept {
-    c->~control();
-    ::operator delete(c);
+    pending_block<control>::dispose(c);
 }
 inline bool dynamic_record(control* c) noexcept {
     return c->ops->dispose == scpp_owner_dynamic_dispose && c->ops->destroy == scpp_owner_dynamic_destroy;
@@ -75,16 +110,10 @@ inline constexpr dynamic_descriptor record_ops{{scpp_owner_dynamic_destroy, scpp
 
 inline control* make_dynamic(const dynamic_descriptor& ops, const void* value, __SIZE_TYPE__ bytes,
                              allocation::payload_constructor construct) {
-    if (bytes > __PTRDIFF_MAX__ - sizeof(control)) throw std::bad_alloc();
-    auto* c = ::new (::operator new(sizeof(control) + bytes)) control(ops.life);
-    if (!construct) __builtin_memcpy(dynamic_payload(c), value, bytes);
-    else try {
-        construct(dynamic_payload(c), value);
-    } catch (...) {
-        scpp_owner_dynamic_dispose(c);
-        throw;
-    }
-    return c;
+    pending_block<control> block(bytes, sizeof(control), scpp::physical::ordinary, ops.life);
+    if (construct) construct(block.storage(), value);
+    else __builtin_memcpy(block.storage(), value, bytes);
+    return block.publish();
 }
 
 template<const char* const* Types, const method_entry* Methods, allocation::payload_destructor Drop>

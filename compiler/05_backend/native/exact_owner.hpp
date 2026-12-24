@@ -13,22 +13,17 @@ namespace scpp_ir::exact {
         __UINT32_TYPE__ count{1};
         __UINT32_TYPE__ weak_count{1};
     };
-    static_assert(sizeof(header) == 8);
+    static_assert(sizeof(header) == 8 && __builtin_offsetof(header, count) == 0
+                  && __builtin_offsetof(header, weak_count) == 4);
     inline void* payload(header* c, size_type offset) noexcept {
         return reinterpret_cast<unsigned char*>(c) + offset;
     }
     inline header* allocate(const void* source, size_type bytes, size_type offset, construct init) {
-        if (offset < sizeof(header) || offset > __STDCPP_DEFAULT_NEW_ALIGNMENT__
-            || bytes > __PTRDIFF_MAX__ - offset) throw std::bad_alloc();
-        auto* c = ::new (::operator new(bytes + offset)) header{};
-        try {
-            if (init) init(payload(c, offset), source);
-            else __builtin_memcpy(payload(c, offset), source, bytes);
-        } catch (...) {
-            ::operator delete(c);
-            throw;
-        }
-        return c;
+        if (offset > scpp::physical::ordinary || !scpp::physical::valid_alignment(offset)) throw std::bad_alloc();
+        pending_block<header> block(bytes, offset, scpp::physical::ordinary);
+        if (init) init(block.storage(), source);
+        else __builtin_memcpy(block.storage(), source, bytes);
+        return block.publish();
     }
     inline void* require(header* c, size_type offset) {
         if (!c) scpp::throw_empty_owner();
@@ -49,7 +44,7 @@ namespace scpp_ir::exact {
         return old;
     }
     inline void drop_weak(header* c) noexcept {
-        if (c && !--c->weak_count) ::operator delete(c);
+        if (c && !--c->weak_count) pending_block<header>::dispose(c);
     }
     inline void drop_shared(header* c, size_type offset, destroy drop) noexcept {
         if (c && !--c->count) {
