@@ -6,35 +6,35 @@ export function checked_pair(const string &$text, int $first, int $second):vecto
     if ($first !== 1 || $second !== 2) { throw new Exception("rollback"); }
     return $items;
 }
-export function delivered_text(const string &$text, int $copy):string {
-    if ($copy === 1) { return $text; }
+export function delivered_text(const string &$text, int $delivery_copy):string {
+    if ($delivery_copy === 1) { return $text; }
     return $text . "!";
 }
 """
 
 CLIENT = """
-function delivery_index(int &$counter):int { $counter++; return $counter; }
+function delivery_index(int &$delivery_counter):int { $delivery_counter++; return $delivery_counter; }
 function delivery_fail():int { throw new Exception("argument"); }
-$source = "heap text still owned after a borrowed call";
-$counter = 0;
-$delivered = checked_pair(second:delivery_index($counter) + 1, text:$source, first:delivery_index($counter) - 1);
-if ($counter !== 2 || $delivered[1] !== $source) { return 61; }
-$delivered[0] = "keep";
+$delivery_source = "heap text still owned after a borrowed call";
+$delivery_counter = 0;
+$delivery_delivered = checked_pair(second:delivery_index($delivery_counter) + 1, text:$delivery_source, first:delivery_index($delivery_counter) - 1);
+if ($delivery_counter !== 2 || $delivery_delivered[1] !== $delivery_source) { return 61; }
+$delivery_delivered[0] = "keep";
 try {
-    $delivered = checked_pair($source, 1, 0);
+    $delivery_delivered = checked_pair($delivery_source, 1, 0);
     return 62;
-} catch (Exception $failure) {
-    if ($failure->get_message() !== "rollback" || $delivered[0] !== "keep") { return 63; }
+} catch (Exception $delivery_failure) {
+    if ($delivery_failure->get_message() !== "rollback" || $delivery_delivered[0] !== "keep") { return 63; }
 }
 try {
-    $delivered = checked_pair(second:delivery_fail(), first:delivery_index($counter), text:$source);
+    $delivery_delivered = checked_pair(second:delivery_fail(), first:delivery_index($delivery_counter), text:$delivery_source);
     return 64;
-} catch (Exception $failure) {
-    if ($failure->get_message() !== "argument" || $counter !== 2) { return 65; }
+} catch (Exception $delivery_failure) {
+    if ($delivery_failure->get_message() !== "argument" || $delivery_counter !== 2) { return 65; }
 }
-checked_pair($source, 1, 2);
-delivered_text($source, 0);
-$copy = delivered_text($source, 1);
-$source = delivered_text($source, 0);
-if ($copy !== $delivered[1] || $source !== $copy . "!") { return 66; }
+checked_pair($delivery_source, 1, 2);
+delivered_text($delivery_source, 0);
+$delivery_copy = delivered_text($delivery_source, 1);
+$delivery_source = delivered_text($delivery_source, 0);
+if ($delivery_copy !== $delivery_delivered[1] || $delivery_source !== $delivery_copy . "!") { return 66; }
 """
