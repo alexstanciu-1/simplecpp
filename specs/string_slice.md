@@ -235,6 +235,8 @@ for reuse. Capacity after take is unspecified.
 
 ## PHP scalar byte helpers
 
+The authored SDK supplies byte reversal, ASCII ROT13 and both form and raw URL encoding and decoding through ordinary library exports. Preserve the existing PHP names, labels and byte rules below. Private helpers may share policy across these exports. Native internal consumers may retain their own dependencies until migrated.
+
 `ord(s)` reads the first unsigned byte and yields zero for an empty string.
 `chr(n)` writes the low eight bits of the integer as a single byte, including
 NUL. These use the PHP 8.5 value results, without emitting PHP deprecation
