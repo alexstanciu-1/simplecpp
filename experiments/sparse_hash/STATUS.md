@@ -20,7 +20,7 @@ These figures measure the standalone unordered fixture. The ordered SDK, unorder
 ## Remaining integration decisions
 
 1. Preserve insertion order for existing maps. Qualify sparse storage separately, including compiler-owned cleanup, general record projections, tombstone compaction and target portability. The fixture accepts a two-field entry and relies on checked native leaves.
-2. Keep the compiler policy disabled by default. Opaque native helpers erased the integer-hit gain. LLVM string-key misses rose from 16.67 to 20.77 ns in the general workload. The repeat confirmed this. Investigate provider visibility and fallback overhead before widening eligibility.
+2. Keep the compiler policy disabled by default. [V1–V4](README.md#v1v4-without-lto) recovered the integer-hit gain without LTO in the private study. The following regression was observed in the earlier LTO comparison. LLVM string-key misses rose from 16.67 to 20.77 ns in the general workload. The repeat confirmed this. Investigate provider visibility and fallback overhead before widening eligibility.
 3. Account for code size and caching. The two guarded methods added 1,072 text bytes in the measured LLVM build. The current heuristic counts structured steps and checks for a loop and equality projection. It does not establish hotness. Include optimization settings in incremental build identities before production use.
 4. Keep physical storage and algorithm policy separate. The bitmap relocation option shares validation scratch and avoids an extra list allocation. It still needs a placement plan. Managed relocation, allocation and dense removal remain independent performance topics.
 

@@ -132,12 +132,30 @@ trait Scalar_Expressions
 	{
 		if ($value instanceof ast_probe_word && isset(ast_probe_word::SPARSE[$value->op]) && $value->op !== '__runtime_sparse_masks') {
 			$base = $value->args[0];
+			$name = substr($value->op, strlen('__runtime_'));
+			if (defined('SCPP_VISIBLE_STORAGE') && in_array($name, ['sparse_count','sparse_capacity','sparse_control','sparse_hash','sparse_equal'], true)) {
+				$owner = $this->reference($base);
+				$index = isset($value->args[1]) ? $this->value($value->args[1]) : 0;
+				$out = $this->function->place();
+				if ($name === 'sparse_equal' || $name === 'sparse_hash') {
+					// The first field of the prepared entry is at offset zero. Consume the borrow immediately.
+					$slot = record_projection::position($base->type_def()->components()[0], $this->binders);
+					$right = isset($value->args[2]) ? $this->reference($value->args[2]) : null;
+					$key = $this->function->temporary_place('element');
+					$this->function->instructions[] = new collection_leaf('sparse_slot', $owner, $index, slot: $key, buffer: 'layoutsparse_' . $base->field);
+					$this->function->instructions[] = $right
+						? new element_comparison($key, $right, $out, "eq$slot")
+						: new element_key_hash($key, $out, "hash$slot");
+				} else {
+					$this->function->instructions[] = new collection_leaf($name, $owner, $index, output: $out);
+				}
+				return $this->function->load($out);
+			}
 			$args = [['ptr','layoutsparse_' . $base->field]];
 			foreach ($value->args as $i=>$x) {
 				$role = ast_probe_word::SPARSE[$value->op][$i];
 				$args[] = $role === 'i' ? ['i64',$this->value($x)] : ['ptr',$this->reference($x)->name];
 			}
-			$name = substr($value->op, strlen('__runtime_'));
 			if ($name === 'sparse_equal' || $name === 'sparse_hash') {
 				$key = $base->type_def()->components()[0];
 				$slot = record_projection::position($key,$this->binders);

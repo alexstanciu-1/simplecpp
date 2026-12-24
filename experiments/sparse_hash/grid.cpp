@@ -73,7 +73,11 @@ void invalid_candidates(){
     I key=77;
     auto expect_failure=[&](I index){
         try {
+#ifdef SPARSE_CHECK_SLOT
+            t.candidate(index,key);
+#else
             scpp_sparse_equal(&t.row.layout.range,&t.slots,index,&key,key_policy<I>::equal);
+#endif
         } catch(...) {return;}
         std::abort();
     };
@@ -82,6 +86,9 @@ void invalid_candidates(){
     t.put(key,42);
     auto slot=t.position(key)-1;
     assert(slot>=0);
+#ifdef SPARSE_CHECK_SLOT
+    assert(t.candidate(slot,key) && !t.candidate(slot,key+1));
+#endif
     expect_failure(-1);
     expect_failure(INT64_MAX);
     expect_failure(t.slots.limit);

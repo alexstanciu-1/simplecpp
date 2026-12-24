@@ -1,10 +1,14 @@
-import random,csv,statistics,subprocess
+import random,csv,statistics,subprocess,sys
 rng=random.Random(43788)
 arms=['typed-bench','swiss-bench']
 for lang in ['cpp','llvm']:
-    arms += [lang+'-'+v+'-bench' for v in ['base','e','splitpair','policy','base-opaque','policy-opaque']]
-    arms += ['scan-'+lang+'-'+v for v in ['base','policy']]
-    arms += [lang+'-control',lang+'-general']
+    if '--visibility' in sys.argv:
+        arms += [lang+'-'+v+'-'+suffix for v in ['opaque','visible'] for suffix in ['bench','general']]
+        arms += ['scan-'+lang+'-'+v for v in ['opaque','visible']]
+    else:
+        arms += [lang+'-'+v+'-bench' for v in ['base','e','splitpair','policy','base-opaque','policy-opaque']]
+        arms += ['scan-'+lang+'-'+v for v in ['base','policy']]
+        arms += [lang+'-control',lang+'-general']
 data={}
 checks={}
 with open('raw.csv','w') as f:

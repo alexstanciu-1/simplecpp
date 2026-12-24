@@ -3,6 +3,13 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Private LP64 sparse storage ABI, checked against Header in the provider. */
+final class sparse_header
+{
+	public const int DATA = 0, CONTROLS = 8, LIVE = 16, LIMIT = 20;
+	public const int EMPTY = 128, DELETED = 254;
+}
+
 /** Fixed scalar results use the normalized call word even for narrow elements. */
 final class collection_word_result implements lowered_operation
 {

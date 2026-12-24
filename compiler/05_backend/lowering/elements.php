@@ -460,12 +460,20 @@ trait Lowered_Elements
 	{
 		$result = $this->function->place();
 		$this->scoped(function () use ($site, $result) {
-			// The other operand is just a bound name. No effects or invalidation before equality.
-            $observe = defined('SCPP_RUNTIME_PRIMITIVES') && $site instanceof ast_key_equivalence && self::buffer_read($site->left)
-                && $site->right instanceof ast_name_expression && $site->right->local_binding() instanceof ast_parameter_declaration
-                && $site->left->receiver instanceof ast_name_expression && $site->left->arguments[0] instanceof ast_name_expression
-                && $site->left->type_def() === $site->right->type_def() && $site->left->type_def()->has_hash_policy();
-            $left = $observe ? $this->checked_element_slot($site->left) : $this->comparison_input($site->left);
+			// Only a trusted, synchronous key observer may see a checked slot.
+			// The RHS is already bound and cannot invalidate the left operand.
+			$observe = defined('SCPP_RUNTIME_PRIMITIVES') && $site instanceof ast_key_equivalence
+				&& self::buffer_read($site->left) && $site->left->arguments[0] instanceof ast_name_expression
+				&& $site->right instanceof ast_name_expression && $site->right->local_binding() instanceof ast_parameter_declaration
+				&& $site->left->type_def() === $site->right->type_def() && $site->left->type_def()->has_hash_policy();
+			if ($observe) {
+				$receiver = $site->left->receiver;
+				$observe = $receiver instanceof ast_name_expression
+					|| (defined('SCPP_VISIBLE_STORAGE') && $receiver instanceof ast_field_expression
+						&& $receiver->receiver instanceof ast_this_expression && $this->function->signature->shared?->record
+						&& $site->right->local_binding()->mode === passing_mode::value);
+			}
+			$left = $observe ? $this->checked_element_slot($site->left) : $this->comparison_input($site->left);
 			$right = $this->comparison_input($site->right);
 			$provider = $this->function->signature->shared->record ? $this->equality_for($site->left->type_def()) : 'eq';
 			$this->function->instructions[] = new element_comparison($left, $right, $result, $provider);

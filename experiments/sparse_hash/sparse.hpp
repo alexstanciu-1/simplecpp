@@ -23,7 +23,7 @@ struct Header {
         std::swap(live,b.live); std::swap(limit,b.limit);
     }
 };
-static_assert(sizeof(Header)==24 && offsetof(Header,ctrl)==8 && offsetof(Header,limit)==20);
+static_assert(sizeof(Header)==24 && offsetof(Header,data)==0 && offsetof(Header,live)==16 && offsetof(Header,ctrl)==8 && offsetof(Header,limit)==20);
 inline void init_controls(byte* c,unsigned n) noexcept {
     std::memset(c,empty,size_t(n)+width);
     c[n]=sentinel;

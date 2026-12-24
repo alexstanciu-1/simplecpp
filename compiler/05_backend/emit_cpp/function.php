@@ -196,7 +196,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
-				if ($step->op === 'sparse_masks') $this->uses_sequences = true;
+				if (str_starts_with($step->op, 'sparse_')) $this->uses_sequences = true;
 				if ($step->receiver->inline_slots) $this->uses_inline_buffers = true;
 				if ($step->buffer !== null || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
 				// A single body can use both table and vector operations, in either parameter order.

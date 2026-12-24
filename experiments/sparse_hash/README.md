@@ -146,3 +146,34 @@ Run policy.py in the policy output directory with taskset on each pinned CPU in 
 - String-key integer-value misses regressed from 16.671 to 20.771 ns on LLVM, reproduced on the second CPU. An earlier flattened argument experiment also regressed. The exact cause is unresolved. The fallback tail jump still follows register saves and restores. Leave disabled until the trade-off, ordinary helper visibility, cache keys and profitability are addressed.
 
 Both providers passed randomized, collision, rollback and invalid-slot checks including sanitizer runs with the bitmap implementation. The scan fixtures passed with sanitizer instrumentation too. LLVM IR was verified and C++ used ASan and UBSan. Prebuilt archives remain uninstrumented. With the switch off, both generated hash sources matched their pre-experiment references byte for byte.
+
+## V1–V4 without LTO
+
+The [primary run](visibility.csv) and [repeat](visibility_repeat.csv) used dev002 CPUs 14 and 18 respectively. Each run shuffled 14 executables for one warmup and 31 measured rounds, checking results before recording 9,176 samples. The study compiled separate objects at O2, without LTO, concrete generic instantiation, a dispatch wrapper or edits to emitted code. Both arms enable the existing provider guard. Only the visible arm exposes checked storage and immediate key observation. The [earlier LTO measurements](policy.csv) are historical.
+
+| Integer lookup, ns | C++ opaque | C++ visible | LLVM opaque | LLVM visible | Typed C++ | Unordered Abseil |
+|---|---:|---:|---:|---:|---:|---:|
+| 4,096 hits | 6.843 | 4.837 | 6.951 | 4.759 | 4.724 | 4.302 |
+| 4,096 misses | 5.513 | 4.290 | 5.548 | 4.525 | 4.434 | 4.957 |
+| 7,168 hits | 7.528 | 5.306 | 7.618 | 5.280 | 5.214 | 4.920 |
+| 7,168 misses | 12.903 | 9.476 | 12.984 | 9.256 | 8.959 | 10.167 |
+| 7,168 collision subset | 23.056 | 18.681 | 23.116 | 18.813 | 17.404 | 14.604 |
+
+The collision subset uses the same queries for every executable, classified by the authored probe sequence. Abseil can place those keys differently. Historical LLVM hits took 4.635 and 5.143 ns with LTO. The second no-LTO run took 4.717 and 5.212 ns. Both runs stayed within 5% of the previous LTO hit timings on both backends.
+
+V1 and V2 exposed header loads and checked slot projection to the existing hash and equality instructions. The checkpoint passed both randomized grids on dev002. Eight shared exports remain, with one additional internal fallback each for position and probe. Interface bindings matched across both arms. Size-reported text bytes for the eight-method objects changed from 6,462 to 6,402 for C++ and 4,686 to 4,590 for LLVM.
+
+Optimized position IR no longer calls sparse capacity or candidate equality. Both word paths guard provider identities, load 16 bytes with movdqu, extract masks with pmovmskb, use a bit scan, check occupancy, multiply by physical stride and compare a word directly. Clang's fixed-length bcmp in C++ IR becomes a machine comparison. A cold invalid-access call remains. Other providers can call through hash and equality pointers. Sparse insert, replace, erase, clear and relocation remain native. LLVM also references buffer construction, growth, truncation, drop, failure and the SDK guard. The C++ object retains allocation, memory and exception support.
+
+V3 removed dynamic scratch and copy/drop calls from a separate buffer linear scan. Median ns per inspected element changed from 2.688 to 0.471 for C++ words and 2.246 to 0.468 for LLVM words. String scans changed from 23.979 to 6.994 and 24.194 to 7.620. Custom parity equality and ordinary callbacks still use their selected provider. The general LLVM string-key miss changed from 17.982 to 17.492 ns. Growth and managed operations still need separate work. The native harness implements traversal and owns final cleanup.
+
+V4 checked the direct candidate with a test-only ninth export, including empty, negative, oversized, sentinel, cloned, vacant, live and retired slots. Both sanitizer grids passed 40,000 randomized operations across five layouts, collisions and growth. Storage and transfer tests cover rollback and 8,192 group comparisons. C++ and the harness used ASan and UBSan, emitted LLVM used ASan, and prebuilt archives were uninstrumented.
+
+Run with a built SDK and the Abseil inputs from the candidate study.
+
+```bash
+bash experiments/sparse_hash/visibility.sh
+bash experiments/sparse_hash/visibility_checks.sh
+```
+
+The build retains optimized IR and assembly under build/visibility/{opaque,visible}. Copy run and san/checks to a fresh dev002 study directory, run each check there, then execute `taskset -c 14 python3 policy.py --visibility` inside run. Save policy.csv before repeating on a second CPU.

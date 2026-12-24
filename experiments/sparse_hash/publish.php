@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 define('SCPP_RUNTIME_PRIMITIVES', true);
+if (getenv('SPARSE_VISIBLE') === '1') define('SCPP_VISIBLE_STORAGE', true);
 if (getenv('SPARSE_POLICIES') === '1') define('SCPP_PROVIDER_LOOPS', true);
 define('SCPP_SPARSE_STUDY', true);
 define('SCPP_BENCHMARK_CONTEXT', true);
@@ -26,6 +27,17 @@ if (getenv('SPARSE_BY_VALUE') === '1') {
     Library_Build::write("$source/module.json", file_get_contents(__DIR__ . '/module.json'));
     $body = str_replace('probe(const K &$key,', 'probe(K $key,', file_get_contents(__DIR__ . '/table.phs'), $edits);
     if ($edits !== 1) throw new \RuntimeException('Expected one probe declaration');
+    Library_Build::write("$source/table.phs", $body);
+}
+if (getenv('SPARSE_CHECK_SLOT') === '1') {
+    $source = "$output/check-slot";
+    if (!is_dir($source)) mkdir($source, 0777, true);
+    Library_Build::write("$source/module.json", file_get_contents(__DIR__ . '/module.json'));
+    $body = str_replace('public function position(', 'public function candidate(int $i, K $key):int {
+        return __runtime_sparse_equal($this->slots,$i,$key);
+    }
+    public function position(', file_get_contents(__DIR__ . '/table.phs'), $edits);
+    check($edits === 1, 'Expected one position declaration');
     Library_Build::write("$source/table.phs", $body);
 }
 $position = getenv('SPARSE_SHARED_POSITION');

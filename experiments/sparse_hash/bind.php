@@ -43,7 +43,9 @@ $body = "template<class K, class V> struct Auth {
     scpp_ir::buffer_owner<I> plan;
     ~Auth(){sparse::reset(slots,row.layout.range);}
 ";
-foreach (['position', 'put', 'reserve', 'remove', 'replace', 'clear', 'masks'] as $name) {
+$exports = ['position', 'put', 'reserve', 'remove', 'replace', 'clear', 'masks'];
+if (getenv('SPARSE_CHECK_SLOT') === '1') $exports[] = 'candidate';
+foreach ($exports as $name) {
     $method = $methods[$name];
     $symbol = $method['symbol'];
     $context = 'ctx_' . substr($symbol, 7);
@@ -87,7 +89,7 @@ foreach (['position', 'put', 'reserve', 'remove', 'replace', 'clear', 'masks'] a
         $symbol = 'candidate_dispatch';
     }
     $args[] = $method['result'] === 'void' ? 'nullptr' : '&out';
-    $parameters = match ($name) {'clear'=>'', 'masks'=>'I k, I v', 'reserve' => 'I k', 'put', 'replace' => 'const K& k, const V& v', default => 'const K& k'};
+    $parameters = match ($name) {'candidate'=>'I k, const K& v', 'clear'=>'', 'masks'=>'I k, I v', 'reserve' => 'I k', 'put', 'replace' => 'const K& k, const V& v', default => 'const K& k'};
     $body .= "    inline static const $context meta_$name{" . implode(', ', $providers) . "};\n";
     $body .= "    static constexpr auto call_$name = &$symbol;\n";
     $body .= "    NI I $name($parameters) { I out=0; $symbol(&meta_$name, " . implode(', ', $args) . "); return out; }\n";

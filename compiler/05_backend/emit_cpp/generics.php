@@ -29,18 +29,37 @@ final class Cpp_Generics
 		$input = $s->input?->name ?? 'nullptr';
 		$out = $s->output?->name;
 		$slot = $s->slot?->name;
+		$limit = $s->op === 'sparse_count' ? sparse_header::LIVE : sparse_header::LIMIT;
+		$controls = sparse_header::CONTROLS;
+		$empty = sparse_header::EMPTY;
+		if (str_starts_with($s->op, 'sparse_') && $s->op !== 'sparse_masks') {
+			$read = "const auto* h=static_cast<const unsigned char*>($base);
+        uint32_t n; __builtin_memcpy(&n,h+$limit,4);\n";
+			if ($s->op === 'sparse_count' || $s->op === 'sparse_capacity') return "    { $read        $out=n; }\n";
+			$read .= "        if (uint64_t($index)>=n) scpp_ir::buffer_failure(1);
+        const unsigned char* c; __builtin_memcpy(&c,h+$controls,8);\n";
+			if ($s->op === 'sparse_control') return "    { $read        $out=c[$index]; }\n";
+			if ($s->op !== 'sparse_slot') throw new \LogicException($s->op);
+			$data = sparse_header::DATA;
+			return "    const auto* $slot = [&](){
+        $read        if (c[$index]>=$empty) scpp_ir::buffer_failure(1);
+        const unsigned char* p; __builtin_memcpy(&p,h+$data,8);
+        return p+uint64_t($index)*{$s->buffer}->width;
+    }();\n";
+		}
 		if ($s->op === 'sparse_masks') {
+			$deleted = sparse_header::DELETED;
 			return "    {
 				const unsigned char* c; uint32_t limit;
-				__builtin_memcpy(&c,static_cast<const unsigned char*>($base)+8,8);
-				__builtin_memcpy(&limit,static_cast<const unsigned char*>($base)+20,4);
+				__builtin_memcpy(&c,static_cast<const unsigned char*>($base)+$controls,8);
+				__builtin_memcpy(&limit,static_cast<const unsigned char*>($base)+$limit,4);
 				const uint64_t tag=$input;
-				if (!limit || uint64_t($index)>limit || tag>=128) scpp_ir::buffer_failure(1);
+				if (!limit || uint64_t($index)>limit || tag>=$empty) scpp_ir::buffer_failure(1);
 				using Bytes=unsigned char __attribute__((ext_vector_type(16)));
 				using Bits=bool __attribute__((ext_vector_type(16)));
 				Bytes x; __builtin_memcpy(&x,c+$index,16);
 				auto mask=[](auto v){return uint64_t(__builtin_bit_cast(uint16_t,__builtin_convertvector(v,Bits)));};
-				$out=__builtin_bit_cast(int64_t,mask(x==uint8_t(tag)) | (mask(x==uint8_t(128))<<16) | (mask(x==uint8_t(254))<<32) | (mask(x<uint8_t(128))<<48));
+				$out=__builtin_bit_cast(int64_t,mask(x==uint8_t(tag)) | (mask(x==uint8_t($empty))<<16) | (mask(x==uint8_t($deleted))<<32) | (mask(x<uint8_t($empty))<<48));
 			}\n";
 		}
 		if ($s->op === 'group_masks') {

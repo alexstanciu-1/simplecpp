@@ -52,18 +52,36 @@ trait Scalar_Llvm_Function
 		$out = $s->output ? self::operand($s->output) : 'null';
 		$key = $s->key ? self::operand($s->key) : 'null';
 		$id = $flow->name('collection');
+		$limit = $s->op === 'sparse_count' ? sparse_header::LIVE : sparse_header::LIMIT;
+		$controls = sparse_header::CONTROLS;
+		if (str_starts_with($s->op, 'sparse_') && $s->op !== 'sparse_masks') {
+			$text = "  %$id.lp = getelementptr i8, ptr $base, i64 $limit
+  %$id.n = load i32, ptr %$id.lp
+  %$id.limit = zext i32 %$id.n to i64\n";
+			if ($s->op === 'sparse_count' || $s->op === 'sparse_capacity') return $text . "  store i64 %$id.limit, ptr $out\n";
+			$text .= $this->buffer_guard($flow, $actions, "$id.index", "ult i64 $index, %$id.limit", 1)
+				. "  %$id.cp = getelementptr i8, ptr $base, i64 $controls
+  %$id.ctrl = load ptr, ptr %$id.cp
+  %$id.p = getelementptr i8, ptr %$id.ctrl, i64 $index
+  %$id.byte = load i8, ptr %$id.p\n";
+			if ($s->op === 'sparse_control') return $text . "  %$id.control = zext i8 %$id.byte to i64\n  store i64 %$id.control, ptr $out\n";
+			if ($s->op !== 'sparse_slot') throw new \LogicException($s->op);
+			return $text . $this->buffer_guard($flow, $actions, "$id.live", "ult i8 %$id.byte, " . sparse_header::EMPTY, 1)
+				. self::slot_address("ptr %$s->buffer", $base, "%{$s->slot->name}", $index, $id, null);
+		}
 		if ($s->op === 'sparse_masks') {
-			$text = "  %$id.lp = getelementptr i8, ptr $base, i64 20
+			$empty = sparse_header::EMPTY;
+			$text = "  %$id.lp = getelementptr i8, ptr $base, i64 $limit
   %$id.n = load i32, ptr %$id.lp
   %$id.limit = zext i32 %$id.n to i64
   %$id.t = load i64, ptr $input
   %$id.a = icmp ule i64 $index, %$id.limit
-  %$id.b = icmp ult i64 %$id.t, 128
+  %$id.b = icmp ult i64 %$id.t, $empty
   %$id.c = icmp ne i32 %$id.n, 0
   %$id.ab = and i1 %$id.a, %$id.b
   %$id.ok = and i1 %$id.ab, %$id.c
 " . $this->buffer_guard($flow,$actions,$id,"eq i1 %$id.ok, true",1)
-				. "  %$id.cp = getelementptr i8, ptr $base, i64 8
+				. "  %$id.cp = getelementptr i8, ptr $base, i64 $controls
   %$id.ctrl = load ptr, ptr %$id.cp
   %$id.p = getelementptr i8, ptr %$id.ctrl, i64 $index
   %$id.x = load <16 x i8>, ptr %$id.p, align 1
@@ -71,7 +89,7 @@ trait Scalar_Llvm_Function
   %$id.one = insertelement <16 x i8> poison, i8 %$id.byte, i32 0
   %$id.tags = shufflevector <16 x i8> %$id.one, <16 x i8> poison, <16 x i32> zeroinitializer\n";
 			$acc = '0';
-			foreach ([null,128,254,128] as $i=>$byte) {
+			foreach ([null,$empty,sparse_header::DELETED,$empty] as $i=>$byte) {
 				$rhs = $i ? '<' . implode(', ',array_fill(0,16,"i8 $byte")) . '>' : "%$id.tags";
 				$op = $i === 3 ? 'ult' : 'eq';
 				$shift = 16*$i;
