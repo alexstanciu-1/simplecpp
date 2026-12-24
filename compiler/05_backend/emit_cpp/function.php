@@ -44,6 +44,7 @@ trait Scalar_Cpp_Function
 		return "members_$id, " . (isset($this->implementations[$id]) ? "methods_$id" : 'nullptr');
 	}
 
+	/** Select physical rollback or completed destruction at the release site. */
 	private static function exact_release(scalar_place $slot): string
 	{
 		if ($slot->type === 'weak') return 'scpp_ir::exact::drop_weak';
@@ -56,7 +57,7 @@ trait Scalar_Cpp_Function
 		return "scpp_ir::exact::release<$type, $drop, $ordered>";
 	}
 
-	/** Bind the static application descriptor before constructing the payload. */
+	/** Use the closed-slot allocation only with an exact proof from shared lowering. */
 	private function allocate_owner(lowered_owner_write $op): string
 	{
 		if ($op->slot->exact_owner) {

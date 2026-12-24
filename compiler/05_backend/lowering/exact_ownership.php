@@ -7,7 +7,6 @@ namespace scpp\compiler;
  * the completed payload moves to a slot with an ordinary destruction obligation. */
 final class exact_owner
 {
-	/** CONSTRUCTOR */
 	public function __construct(public private(set) lowered_layout $layout, public private(set) ?string $drop)
 	{
 	}
@@ -47,6 +46,7 @@ final class Exact_Ownership
 		if (is_string($operand) && isset($this->slots[$operand])) $this->blocked[$operand] = true;
 	}
 
+	/** All alias-producing writes join the same ownership group, including weak handles. */
 	private function write(lowered_owner_write $op): void
 	{
 		$id = $op->slot->name;
@@ -109,6 +109,7 @@ final class Exact_Ownership
 			} elseif ($step instanceof scalar_load || $step instanceof scalar_store) $this->boundary($step->place);
 			elseif (!$step instanceof lowered_projection && !$step instanceof lowered_region && !$step instanceof lowered_scope
 				&& !$step instanceof lowered_label && !$step instanceof lowered_jump && !$step instanceof lowered_branch
+				&& !$step instanceof lowered_literal_comparison && !$step instanceof lowered_output
 				&& !$step instanceof lowered_string_init && !$step instanceof lowered_string_transfer
 				&& !$step instanceof lowered_string_result && !$step instanceof lowered_string_echo
 				&& !$step instanceof lowered_string_format && !$step instanceof integer_quotient) return false;
@@ -116,6 +117,7 @@ final class Exact_Ownership
 		return true;
 	}
 
+	/** Publish only after every alias is accounted for and the payload layout agrees. */
 	private function certify(string $start, string $type): void
 	{
 		$pending = [$start];
@@ -138,6 +140,7 @@ final class Exact_Ownership
 	}
 
 	/** STATIC METHODS */
+	/** Restrict this proof to closed local lifetimes without suspension or erased transport. */
 	public static function settle(scalar_function $body): void
 	{
 		if (!$body->type_sets || $body->signature->async || $body->signature->shared) return;
