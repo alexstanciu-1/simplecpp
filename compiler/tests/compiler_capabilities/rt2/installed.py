@@ -98,7 +98,13 @@ def exercise(client, trial, provider, variant, sanitized):
         assert all(p.is_relative_to(client.pkg) or p.is_relative_to(package) for p in links)
         return report, links
 
+    def emitted(dest):
+        return {p.relative_to(dest / 'gen'): hashlib.sha256(p.read_bytes()).digest()
+                for p in (dest / 'gen').rglob('*') if p.suffix in ('.cpp', '.ll', '.hpp')}
+
     report, links = verify(source)
+    initial = emitted(out)
+    assert initial
     nm = run('nm', '-C', '--defined-only', out / 'bin/program').stdout
     assert not re.search(r'\b[TtW] [^()\n]*fn_Q_\w*SparseProbe', nm)
     if sanitized:
@@ -115,9 +121,11 @@ def exercise(client, trial, provider, variant, sanitized):
         edited = source.replace('echo "verified"', 'echo "edited"')
         verify(edited, expected='edited')
         verify(edited, folder / 'fresh', 'edited')
+        assert emitted(out) == emitted(folder / 'fresh') and emitted(out) != initial
         program.write_text('$bad sparse_buffer<int>;')
         build(client, app, out, client.target, 'sparse_buffer')
         verify(source)
+        assert emitted(out) == initial
     print(client.name, variant, 'passed', flush=True)
 
 

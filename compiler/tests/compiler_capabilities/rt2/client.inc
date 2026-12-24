@@ -28,3 +28,25 @@ $ok=$strings->put($key,$value);
 $savedStrings=$strings;
 $ok=$strings->replace($key,$key);
 if ($savedStrings->at($key)!==$value || $strings->at($key)!==$key) {return 7;}
+
+$permuted SparseProbe<int,int>;
+$state = 123;
+$round = 0;
+while ($round < 4) {
+    $j = 0;
+    while ($j < 2048) {
+        $state = ($state * 109 + 37) % 2048;
+        $ok = $permuted->put($state, $round * 2048 + $state);
+        $j++;
+    }
+    $permuted = $permuted;
+    $before = $permuted;
+    $j = 0;
+    while ($j < 2048) {
+        if ($permuted->at($j) !== $round * 2048 + $j) {return 10;}
+        $ok = $permuted->remove($j);
+        if ($permuted->position($j) !== 0 || $before->at($j) !== $round * 2048 + $j) {return 11;}
+        $j++;
+    }
+    $round++;
+}
