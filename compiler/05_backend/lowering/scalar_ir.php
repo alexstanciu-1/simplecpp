@@ -225,6 +225,7 @@ final class scalar_place
 	public private(set) string $name;
 	public private(set) ?string $buffer = null;
 	public private(set) bool $sparse = false;
+	public private(set) ?exact_owner $exact_owner = null;
 	private ?buffer_policy $policy = null;
 	public bool $wide_header {
 		get => $this->policy?->wide ?? false;
@@ -241,6 +242,12 @@ final class scalar_place
 	}
 
 	/** METHODS */
+	public function bind_exact_owner(exact_owner $contract): void
+	{
+		if ($this->exact_owner) throw new \LogicException('Owner contract already settled');
+		$this->exact_owner = $contract;
+	}
+
 	public function bind_policy(bool $wide, int $slots): void
 	{
 		if (!$this->policy) $this->policy = new buffer_policy($wide, $slots);

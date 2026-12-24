@@ -6,6 +6,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../named_record_return.php';
 
 require_once __DIR__ . '/scalar_ir.php';
+require_once __DIR__ . '/exact_ownership.php';
 require_once __DIR__ . '/expressions.php';
 require_once __DIR__ . '/declarations.php';
 require_once __DIR__ . '/records.php';
@@ -351,7 +352,10 @@ final class Scalar_Function_Lowering
 				$this->function->return_value = 0;
 			}
 		}
-		if ($this->next_guard > 0) (new Cleanup_Planner())->finish($this->function);
+		if ($this->next_guard > 0) {
+			Exact_Ownership::settle($this->function);
+			(new Cleanup_Planner())->finish($this->function);
+		}
 		return $this->function;
 	}
 

@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Static release evidence for one exact slot. The factory guard owns rollback until
+ * the completed payload moves to a slot with an ordinary destruction obligation. */
+final class exact_owner
+{
+	/** CONSTRUCTOR */
+	public function __construct(public private(set) lowered_layout $layout, public private(set) ?string $drop)
+	{
+	}
+}
+
+/** Certify whole connected sets of private slots before cleanup edges are published.
+ * Reject a set if an owner can enter or leave through a boundary without its evidence.
+ * All aliases of a surviving set use the same physical layout on either backend. */
+final class Exact_Ownership
+{
+	/** PROPERTIES */
+	/** @var array<string,scalar_place> */
+	private array $slots = [];
+	/** @var array<string,string[]> */
+	private array $edges = [];
+	/** @var array<string,string> */
+	private array $allocations = [];
+	/** @var array<string,true> */
+	private array $blocked = [];
+	/** @var array<string,true> */
+	private array $factory = [];
+	/** @var array<string,true> */
+	private array $initialized = [];
+
+	/** CONSTRUCTOR */
+	private function __construct(private scalar_function $function)
+	{
+		foreach ($function->places as $place) {
+			if ($place->type === 'shared' || $place->type === 'weak') $this->slots[$place->name] = $place;
+		}
+	}
+
+	/** METHODS */
+	private function boundary(int|string|scalar_place|null $operand): void
+	{
+		if ($operand instanceof scalar_place) $operand = $operand->name;
+		if (is_string($operand) && isset($this->slots[$operand])) $this->blocked[$operand] = true;
+	}
+
+	private function write(lowered_owner_write $op): void
+	{
+		$id = $op->slot->name;
+		if (($this->slots[$id] ?? null) !== $op->slot) {
+			$this->boundary($op->source);
+			$this->boundary($id);
+			return;
+		}
+		if ($op->initialize) $this->initialized[$id] = true;
+		if ($op->source) {
+			$other = $op->source->name;
+			if (($this->slots[$other] ?? null) !== $op->source) {
+				$this->blocked[$id] = true;
+				return;
+			}
+			$this->edges[$id][] = $other;
+			$this->edges[$other][] = $id;
+		}
+		if ($op->op !== owner_opcode::allocate) return;
+		$name = $op->default_layout?->name ?? $op->initial_value?->type;
+		$type = $op->allocated_type;
+		if (!$type || ($this->function->type_sets[$type] ?? null) !== [$type] || !isset($this->function->layouts[$name])
+			|| ($this->allocations[$id] ?? $name) !== $name) {
+			$this->blocked[$id] = true;
+			return;
+		}
+		$this->allocations[$id] = $name;
+	}
+
+	/** Unknown operations are deliberately outside the closed proof.
+	 * @param list<object> $steps */
+	private function scan(array $steps): bool
+	{
+		foreach ($steps as $i => $step) {
+			if ($step instanceof lowered_owner_write) $this->write($step);
+			elseif ($step instanceof lowered_owner_require) {
+				if ($step->callable) $this->boundary($step->owner);
+			} elseif ($step instanceof lowered_owner_constructed) {
+				$next = $steps[$i + 1] ?? null;
+				if (!$next instanceof lowered_owner_write || $next->op !== owner_opcode::take || $next->source !== $step->owner)
+					return false;
+				$this->factory[$step->owner->name] = true;
+			} elseif ($step instanceof lowered_cleanup_local) {
+				if ($step->destructor !== builtin_drop::shared && $step->destructor !== builtin_drop::weak)
+					$this->boundary($step->receiver);
+			} elseif ($step instanceof scalar_instruction) {
+				if ($step->op === scalar_opcode::owner_present) continue;
+				$this->boundary($step->result);
+				$this->boundary($step->indirect);
+				foreach ($step->arguments as $arg) $this->boundary($arg);
+			} elseif ($step instanceof lowered_exit) $this->boundary($step->value);
+			elseif ($step instanceof structured_region) {
+				if (!$this->scan($step->steps)) return false;
+			} elseif ($step instanceof structured_for) {
+				if (!$this->scan($step->body)) return false;
+			} elseif ($step instanceof structured_if) {
+				if (!$this->scan([$step->test]) || !$this->scan($step->body)) return false;
+			} elseif ($step instanceof structured_logical) {
+				if (!$this->scan($step->left) || !$this->scan($step->right)) return false;
+			} elseif ($step instanceof scalar_load || $step instanceof scalar_store) $this->boundary($step->place);
+			elseif (!$step instanceof lowered_projection && !$step instanceof lowered_region && !$step instanceof lowered_scope
+				&& !$step instanceof lowered_label && !$step instanceof lowered_jump && !$step instanceof lowered_branch
+				&& !$step instanceof lowered_string_init && !$step instanceof lowered_string_transfer
+				&& !$step instanceof lowered_string_result && !$step instanceof lowered_string_echo
+				&& !$step instanceof lowered_string_format && !$step instanceof integer_quotient) return false;
+		}
+		return true;
+	}
+
+	private function certify(string $start, string $type): void
+	{
+		$pending = [$start];
+		$closed = [];
+		while ($pending) {
+			$id = array_pop($pending);
+			if (isset($closed[$id])) continue;
+			if (isset($this->blocked[$id]) || !isset($this->initialized[$id]) || ($this->allocations[$id] ?? $type) !== $type) return;
+			$closed[$id] = true;
+			foreach ($this->edges[$id] ?? [] as $next) $pending[] = $next;
+		}
+		$layout = $this->function->layouts[$type];
+		$completed = array_intersect_key($closed, $this->factory);
+		$drop = isset($this->function->owned_layouts[$type]) ? 'destroy_' . $type : null;
+		$ordinary = new exact_owner($layout, $completed ? 'destroy_completed_' . $type : $drop);
+		$rollback = $completed ? new exact_owner($layout, 'destroy_fields_' . $type) : null;
+		foreach ($closed as $id => $_) {
+			$this->slots[$id]->bind_exact_owner(isset($completed[$id]) ? $rollback : $ordinary);
+		}
+	}
+
+	/** STATIC METHODS */
+	public static function settle(scalar_function $body): void
+	{
+		if (!$body->type_sets || $body->signature->async || $body->signature->shared) return;
+		$proof = new self($body);
+		if (!$proof->slots || !$proof->scan($body->instructions)) return;
+		$proof->boundary($body->return_value ?? null);
+		foreach ($proof->allocations as $id => $type) {
+			if (!$proof->slots[$id]->exact_owner) $proof->certify($id, $type);
+		}
+	}
+}
