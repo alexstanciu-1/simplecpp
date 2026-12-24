@@ -123,8 +123,8 @@ trait Cpp_Native_Abi
 			. "    $target = static_cast<scpp::string&&>(*live_$out);\n    live_$out->~string();\n";
 	}
 
-	/** Project only fresh bytes. Inline headers are snapshots and must be published through their owner. */
-	private function writable_bytes(scalar_place $place, ?string $requested): string
+	/** Project current storage once. Inline headers are snapshots and must be published through their owner. */
+	private function byte_header(scalar_place $place, bool $read): string
 	{
 		$this->uses_sequences = true;
 		$base = $place->type === 'sequence' ? "&$place->name" : $place->name;
@@ -132,14 +132,30 @@ trait Cpp_Native_Abi
 			$this->uses_inline_buffers = true;
 			$count = $place->wide_header ? 'uint64_t' : 'uint32_t';
 			$layout = self::buffer_layout($place->buffer);
-			$text = "        scpp_ir::inline_access<$count> owner($layout, $base, $n);\n        auto bytes = owner.view();\n";
-		} else {
-			$header = $place->wide_header ? 'wide_buffer_header' : 'buffer_header';
-			$text = "        auto& bytes = *static_cast<scpp_ir::{$header}*>(const_cast<void*>(static_cast<const void*>($base)));\n";
+			return "        scpp_ir::inline_access<$count> owner($layout, $base, $n);\n        auto bytes = owner.view();\n";
 		}
+		$header = $place->wide_header ? 'wide_buffer_header' : 'buffer_header';
+		if ($read) return "        const auto& bytes = *static_cast<const scpp_ir::{$header}*>(static_cast<const void*>($base));\n";
+		return "        auto& bytes = *static_cast<scpp_ir::{$header}*>(const_cast<void*>(static_cast<const void*>($base)));\n";
+	}
+
+	/** Project only fresh bytes. Native writers can report a partial result. */
+	private function writable_bytes(scalar_place $place, ?string $requested, int $failure = 1): string
+	{
+		$text = $this->byte_header($place, false);
 		$text .= "        const uint64_t room = bytes.limit - bytes.live;\n";
 		if ($requested === null) return $text . "        const auto limit = room;\n";
-		return $text . "        const auto limit = static_cast<uint64_t>($requested);\n        if (limit > room) scpp_ir::buffer_failure(1);\n";
+		return $text . "        const auto limit = static_cast<uint64_t>($requested);\n        if (limit > room) scpp_ir::buffer_failure($failure);\n";
+	}
+
+	/** An initialized slice cannot overlap the fresh suffix, even on self-append. */
+	private function append_bytes(scalar_place $place, string $view): string
+	{
+		$text = "    {\n" . $this->writable_bytes($place, "$view.size()", 0)
+			. "        if (limit) {\n            std::memcpy(bytes.data + bytes.live, $view.data(), limit);\n"
+			. "            bytes.live += static_cast<decltype(bytes.live)>(limit);\n";
+		if ($place->inline_slots) $text .= "            owner.publish(bytes);\n";
+		return $text . "        }\n    }\n";
 	}
 
 	/** Materialize each native projection from one completed source operand. */

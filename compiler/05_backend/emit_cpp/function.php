@@ -987,9 +987,21 @@ trait Scalar_Cpp_Function
 				$text .= "    $args[0].$method(" . implode(', ', array_slice($args, 1)) . ");\n";
 				continue;
 			}
-			if ($step->op === scalar_opcode::byte_view) {
+			if ($step->op === scalar_opcode::append_bytes) {
+				$text .= $this->append_bytes($step->arguments[0], $args[1]);
+				continue;
+			}
+			if ($step->op === scalar_opcode::view_string) {
+				$this->uses_string_storage = true;
+				$text .= "    scpp::string $args[1]($args[0].data(), $args[0].size());\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::byte_view || $step->op === scalar_opcode::buffer_view) {
 				$this->module_headers['scpp/str/checked_byte_view.hpp'] = "#include <scpp/str/checked_byte_view.hpp>\n";
-				$text .= "    const auto $step->result = $args[0].checked_bytes();\n";
+				if ($step->op === scalar_opcode::buffer_view) {
+					$text .= "    const auto $step->result = [&]() {\n" . $this->byte_header($step->arguments[0], true)
+						. "        return scpp::detail::checked_byte_view::initialized(bytes.data, bytes.live);\n    }();\n";
+				} else $text .= "    const auto $step->result = $args[0].checked_bytes();\n";
 				continue;
 			}
 			if (in_array($step->op, [scalar_opcode::sequence_size, scalar_opcode::sequence_capacity], true)) {

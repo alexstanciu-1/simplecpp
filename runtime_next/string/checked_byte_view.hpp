@@ -13,6 +13,10 @@ class checked_byte_view final {
     [[noreturn]] static void invalid_index() { scpp_ir::buffer_failure(4); }
 public:
     checked_byte_view(const checked_byte_view&) = delete;
+    // Dense buffer allocation bounds live by PTRDIFF_MAX. Keep empty slicing valid for null storage.
+    static checked_byte_view initialized(const unsigned char* data, uint64_t live) noexcept {
+        return checked_byte_view(live ? reinterpret_cast<const char*>(data) : "", static_cast<int64_t>(live));
+    }
     const char* data() const noexcept { return bytes_; }
     int64_t size() const noexcept { return size_; }
     uint8_t read(int64_t index) const {
