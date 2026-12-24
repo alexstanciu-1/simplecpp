@@ -6,7 +6,7 @@ Use the [side-chat handoff](handoff.md) to start. The main track owns the
 [RT roadmap](../unified_generics/runtime_roadmap.md#component-consolidation),
 contracts, ABI, defaults and integration. This track owns measurements, experiments,
 regression tests and proposed implementation commits. The initial code baseline
-is `6812a4c23`. The two tracks start together at the following planning commit.
+is `6812a4c23`. The two tracks share a planning-only checkpoint after this baseline.
 Record the actual baseline SHA for each comparison. Keep one active investigation
 at a time unless experiments are independent.
 
@@ -33,8 +33,15 @@ and one to stable observation state. It costs 16 bytes per handle, up by eight.
 A 32-bit count shared by all weak handles costs four logical bytes **per observed
 object** before padding or allocator overhead. With N handles to one object,
 8N + 4 is only the proposed incremental bookkeeping before other changes.
-Account for any removed inline count, owner-to-state link, expiry flag, alignment,
-allocation and live owners with no observers. A count alone cannot describe
+The proposed design removes the inline weak count entirely. Prefer allocating
+observation state only on first observation. Measure where the owner finds it,
+including the cost to owners with no observers. Deduct the removed count only
+when calculating net cost, then account for the owner-to-state link, expiry flag,
+alignment and allocator rounding. For an exact 24-byte payload aligned to eight,
+a four-byte strong count followed by four bytes of padding still requests 32
+bytes in total. At four-byte alignment the same payload could request 28 bytes
+if no other fields are needed. Check both cases and report actual usable bytes.
+A count alone cannot describe
 both expiry and the number of surviving observers unless its encoding explicitly
 supports both. Check overflow limits and compare an independent liveness field.
 
