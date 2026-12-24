@@ -176,7 +176,39 @@ def consumer(flavor, rows):
         'cpp': 'if (join("a,b".split(","), "-") != "a-b") {return 2;}',
         'js': 'if ("a,b".split(",").join("-") != "a-b") {return 2;}',
     }
-    lines.extend(['    return [];', '}', main, nested[flavor],
+    # A later argument replaces the source. The reader must still observe
+    # the value selected at the earlier operand, including a method receiver.
+    mutations = {
+        'php': ("""
+function change_separator(string &$sep):string { $sep = "!"; return "aaa,bbb"; }
+function delimiter(string &$text):string { $text = "bad"; return ","; }
+""", """
+$sep = ",";
+$parts = explode($sep, change_separator($sep));
+if ($sep !== "!" || implode("-", $parts) !== "aaa-bbb") {return 4;}
+$text = "aaa,bbb";
+$csv = str_getcsv($text, delimiter($text));
+if ($text !== "bad" || implode("=", $csv) !== "aaa=bbb") {return 5;}
+"""),
+        'cpp': ("""
+string change(vector<string>& values) { values[0] = "changed"; return "-"; }
+string delimiter(string& text) { text = "changed"; return ","; }
+""", """
+string text = "a,b";
+vector<string> parts = text.split(delimiter(text));
+if (text != "changed" || join(parts, change(parts)) != "a-b" || parts[0] != "changed") {return 4;}
+"""),
+        'js': ("""
+function change(&values:vector<string>):string { values[0] = "changed"; return "-"; }
+function delimiter(&text:string):string { text = "changed"; return ","; }
+""", """
+let text:string = "a,b";
+let parts:vector<string> = text.split(delimiter(text));
+if (text != "changed" || parts.join(change(parts)) != "a-b" || parts[0] != "changed") {return 4;}
+"""),
+    }
+    declarations, checks = mutations[flavor]
+    lines.extend(['    return [];', '}', declarations, main, nested[flavor], checks,
                   f'foreach ({prefix}items as {prefix}item) {{ echo {prefix}item, "|"; }}', 'return 0;'])
     return '\n'.join(lines) + '\n'
 
