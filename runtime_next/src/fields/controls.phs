@@ -1,0 +1,13 @@
+namespace fields;
+
+// This unit's literal failures use the SDK's native ValueError boundary.
+function check_split(const string &$separator, int $limit):void {
+    if (strlen($separator) === 0) { throw new Exception("Split requires a nonempty separator"); }
+    if ($limit < 0) { throw new Exception("Split limit must be nonnegative"); }
+}
+
+function check_csv(const string &$separator, const string &$enclosure, const string &$escape):void {
+    if (strlen($separator) !== 1) { throw new Exception("CSV separator must be one byte"); }
+    if (strlen($enclosure) !== 1) { throw new Exception("CSV enclosure must be one byte"); }
+    if (strlen($escape) > 1) { throw new Exception("CSV escape must be empty or one byte"); }
+}

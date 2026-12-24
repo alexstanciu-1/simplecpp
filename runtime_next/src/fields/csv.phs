@@ -1,5 +1,7 @@
-// The bridge has validated all three control widths.
-function csv_fields(const string &$input, const string &$separator, const string &$enclosure, const string &$escape):vector<string> {
+namespace fields;
+
+export function csv_fields(const string &$input, const string &$separator, const string &$enclosure, const string &$escape):vector<string> {
+    check_csv($separator, $enclosure, $escape);
     $fields vector<string> = [];
     $slots = field_capacity($input, $separator, (int)$enclosure[0], 4096);
     if ($slots > 1) { $fields->reserve($slots); }
@@ -82,4 +84,19 @@ function csv_fields(const string &$input, const string &$separator, const string
         $start = $endQuoted + 1;
     }
     return move($fields);
+}
+
+export function csv(const string &$input):vector<string> {
+    $separator = ",";
+    return csv_separator($input, $separator);
+}
+
+export function csv_separator(const string &$input, const string &$separator):vector<string> {
+    $enclosure = "\"";
+    return csv_enclosure($input, $separator, $enclosure);
+}
+
+export function csv_enclosure(const string &$input, const string &$separator, const string &$enclosure):vector<string> {
+    $escape = "\\";
+    return csv_fields($input, $separator, $enclosure, $escape);
 }

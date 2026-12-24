@@ -1,3 +1,5 @@
+namespace fields;
+
 // Reservation is a bounded hint only. Escapes and malformed quotes can
 // change the actual field count. Stop early for sparse inputs and small caps.
 function field_capacity(const string &$input, const string &$separator, int $quote, int $cap):int {
@@ -69,4 +71,27 @@ function split_fields(const string &$input, const string &$separator, int $limit
         $start = $end + $width;
     }
     return move($fields);
+}
+
+export function split(const string &$input, const string &$separator):vector<string> {
+    return split_limit($input, $separator, 9223372036854775807);
+}
+
+export function split_limit(const string &$input, const string &$separator, int $limit):vector<string> {
+    check_split($separator, $limit);
+    return split_fields($input, $separator, $limit, 0);
+}
+
+export function split_js(const string &$input, const string &$separator, int $limit):vector<string> {
+    return split_limit($input, $separator, $limit & 4294967295);
+}
+
+export function split_php(const string &$separator, const string &$string):vector<string> {
+    return split_php_limit($separator, $string, 9223372036854775807);
+}
+
+export function split_php_limit(const string &$separator, const string &$string, int $limit):vector<string> {
+    check_split($separator, 0);
+    if ($limit === 0) { $limit = 1; }
+    return split_fields($string, $separator, $limit, 1);
 }

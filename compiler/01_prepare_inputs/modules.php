@@ -28,8 +28,8 @@ final class compilation_session
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
 	public private(set) ?native_abi_package $native_abi;
-	/** Non-owning grant for one entry source. */
-	private ?source_unit $runtime_bytes = null;
+	/** @var source_unit[] Non-owning grants by entry source key. */
+	private array $runtime_bytes /** array<string,source_unit> */ = [];
 	/** @var array<string,source_unit> */
 	private array $runtime_buffers = [];
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
@@ -120,14 +120,15 @@ final class compilation_session
 		$api = $this->type_availability->interface_digest;
 		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-buffer:" . $unit->key, $this->runtime_buffers))
-			. ($this->runtime_bytes ? "\0runtime-bytes:" . $this->runtime_bytes->key : "");
+			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-bytes:" . $unit->key, $this->runtime_bytes));
 	}
 
 	/** Host-only authorization, with no source or module manifest switch. */
 	public function authorize_byte_operations(source_unit $unit): void
 	{
 		if ($unit->module !== $this->entry) throw new \LogicException('Expected runtime entry unit');
-		$this->runtime_bytes = $unit;
+		$this->runtime_bytes[$unit->key] = $unit;
+		ksort($this->runtime_bytes);
 	}
 
 	/** Only the host can grant private suffix construction to a runtime unit. */
@@ -141,7 +142,7 @@ final class compilation_session
 	public function availability_for(source_unit $unit): type_availability
 	{
 		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) return $this->type_availability->with_buffer_operations();
-		if ($unit === $this->runtime_bytes) return $this->type_availability->with_byte_operations();
+		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) return $this->type_availability->with_byte_operations();
 		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $this->type_availability->with_native($this->native_abi);
 		return $this->type_availability;
 	}

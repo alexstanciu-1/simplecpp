@@ -1,0 +1,6 @@
+{
+    "kind": "library",
+    "name": "fields",
+    "general_api": true,
+    "sources": ["join.phs", "split.phs", "csv.phs", "controls.phs"]
+}
