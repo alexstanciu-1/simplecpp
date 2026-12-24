@@ -101,7 +101,7 @@ def revisions(work):
         check(32)
         b.options['llvm_imports'] = 'owners3'
         initial = check(4)
-        assert initial['imported'] == 8, initial
+        assert initial['imported'] == 4, initial
         check(0)
         # Shared-only units have no dependency on the extra unique symbol.
         b.options['llvm_imports'] = 'owners4'
@@ -130,12 +130,12 @@ def revisions(work):
         check(0)
         # An addition to an existing profile changes precisely the keys that gained a body.
         b.options['llvm_imports'] = 'owners3'
-        record['groups']['base'].remove('scpp_owner_identify')
+        record['groups']['base'].remove('scpp_owner_exact_value')
+        descriptor.write_text(json.dumps(record))
+        assert check(4)['imported'] == 0
+        record['groups']['base'].append('scpp_owner_exact_value')
         descriptor.write_text(json.dumps(record))
         assert check(4)['imported'] == 4
-        record['groups']['base'].append('scpp_owner_identify')
-        descriptor.write_text(json.dumps(record))
-        assert check(4)['imported'] == 8
         check(0)
         b.options['llvm_imports'] = 'absent'
         check(None,'Unknown LLVM import profile')
@@ -161,10 +161,10 @@ def demand(work):
             calls = manifest['helper_calls']
             assert len(n['compiled']) <= 1
             if text == owner:
-                assert n['imported'] == 2 and len(calls) == 1
+                assert n['imported'] == 1 and len(calls) == 1
                 name, = calls
                 assert set(calls[name]) == {'scpp_owner_' + op for op in
-                                            ('value', 'identify', 'require', 'drop_shared')}
+                                            ('exact_value', 'exact_require', 'exact_drop_shared')}, calls
                 ir = (b.out/name).read_text()
                 assert ir.count('define available_externally') == 2 and 'scpp_owner_lock' not in ir
             else:
@@ -183,7 +183,7 @@ def profiles(work):
         b.options['llvm_imports'] = profile
         try:
             n = b.check(3, 2, True, fresh=True)['native']
-            assert n['imported'] == {'owners':3,'owners3':2,'owners4':3,'owners-native':11}[profile], n
+            assert n['imported'] == {'owners':5,'owners3':4,'owners4':5,'owners-native':17}[profile], n
             b.check(3, 0, False)
             (b.app/'main.phs').write_text('echo strong(4);return 0;')
             assert not b.check(4, 1, True, fresh=True)['native']['imported']
