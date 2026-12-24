@@ -18,7 +18,7 @@ before use. Existing compact32 declarations retain their meaning. Imported
 private storage grants no source privileges. The consumer must be able to
 own, transfer and unwind the record without access to the producer source.
 
-Both ordinary profiles publish synchronous free functions with fixed required arguments. Preserve parameter names and declaration order across syntax flavors. Apply the usual source rules for named arguments, evaluation order and reference binding. Diagnose unsupported exports during preparation, before publishing a generation. Defaults, variadic parameters, mutable references, returned references, asynchronous operations, callbacks, arbitrary records and a general cross-provider exception protocol remain outside these profiles.
+Both ordinary profiles publish synchronous free functions with fixed required arguments. Preserve parameter names and declaration order across syntax flavors. Apply the usual source rules for named arguments, evaluation order and reference binding. Diagnose unsupported exports during preparation, before publishing a generation. Defaults, variadic parameters, writable references other than synchronous int64 slots, returned references, asynchronous operations, callbacks, arbitrary records and a general cross-provider exception protocol remain outside these profiles.
 
 The original profile uses only by-value signed 64-bit integers and a signed 64-bit result. Keep its existing interface rows with no per-function ABI field. A row using any managed input or result requires `"abi":"managed-v1"`. Use the same profile for ordinary and SDK exports. The ABI version and ordered canonical signature determine all physical slots and ownership obligations.
 
@@ -27,6 +27,13 @@ The original profile uses only by-value signed 64-bit integers and a signed 64-b
 | `int64` | `value`, one signed 64-bit word | Direct signed 64-bit return |
 | `string` | `readonly_reference`, address of the canonical string | Construct into fresh, uninitialized caller storage |
 | `vector<string>` | `readonly_reference`, address of the selected standard vector | Deliver into a fresh caller-owned empty vector with guarded storage |
+
+Additional ordinary signatures use the same validated interface. Validate each ordered type and mode independently and reject unknown combinations. A signature using these additions requires an explicit ABI marker. Preserve previously admitted rows unchanged.
+
+- A bool argument or result uses the ordinary normalized scalar truth representation.
+- A writable int64 reference borrows an exact writable slot for the call. It may be modified and must never escape. Preserve argument evaluation and alias rules. Such calls cannot claim pure reader effects.
+- A nullable int64 or string input is a synchronous readonly reference. Respect absence without reading an inactive payload.
+- A result_or_false of int64 or string may be returned through the ordinary carrier delivery convention. Preserve the active alternative independently of payload truth. Only a live payload needs cleanup. Whole-result inputs remain forbidden.
 
 For a managed result the physical return is void. Place the destination address first, followed by one slot per parameter in declaration order. A readonly borrow is synchronous and cannot escape. Preserve each selected owner through the call. The caller takes ownership of a completed result only on success. On failure unwind constructed state exactly once, preserve any live destination being replaced and propagate the original failure. Use the existing target's checked failures and exception ABI. The producer must check its lowered entry against the same physical contract used for imported calls.
 
@@ -578,3 +585,8 @@ physical operation grants no new source permission. Preserve private native
 import restrictions and ordinary library export restrictions. A separately
 compiled library must carry its required link dependencies for either consumer
 backend, including when it exports only scalar signatures.
+
+
+### Trusted text failure and write-back boundary
+
+A trusted SDK unit may supply a computed diagnostic through a private, synchronous failure operation. Preserve byte length, native exception identity and cleanup. Ordinary source cannot authorize this operation. Preserve existing repeat limits, failure categories and validation order across direct output and value contexts. Replacement functions publish an optional writable count only after successful result construction, including zero for an empty search. Failure before completion preserves the previous count. Source spellings sharing a role and policy may share the same validated export mapping. Conflicting mappings are invalid.
