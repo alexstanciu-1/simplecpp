@@ -28,37 +28,10 @@ control pointer per ordinary weak slot. In RT2B an expired weak observer kept
 136 requested bytes for a 128-byte inline payload. Final strong release already
 destroys owned resources. Measure the retained allocation separately.
 
-The proposed LP64 weak handle has two pointers, one to the owner or payload
-and one to stable observation state. It costs 16 bytes per handle, up by eight.
-A 32-bit count shared by all weak handles costs four logical bytes **per observed
-object** before padding or allocator overhead. With N handles to one object,
-8N + 4 is only the proposed incremental bookkeeping before other changes.
-The proposed design removes the inline weak count entirely. Prefer allocating
-observation state only on first observation. Measure where the owner finds it,
-including the cost to owners with no observers. Deduct the removed count only
-when calculating net cost, then account for the owner-to-state link, expiry flag,
-alignment and allocator rounding. For an exact 24-byte payload aligned to eight,
-a four-byte strong count followed by four bytes of padding still requests 32
-bytes in total. At four-byte alignment the same payload could request 28 bytes
-if no other fields are needed. Check both cases and report actual usable bytes.
-A count alone cannot describe
-both expiry and the number of surviving observers unless its encoding explicitly
-supports both. Check overflow limits and compare an independent liveness field.
-
-Require a proof that every final strong release can invalidate the observation
-state before teardown, including destruction by an alias that never created a
-weak handle. Check expiry before any use of freed memory. Preserve empty versus
-expired identity, locking during construction, rollback, nested destruction,
-address reuse, final weak disposal and existing confinement. Include collections
-and separately compiled clients. A changed weak slot also affects enclosing
-record layouts, descriptors and SDK compatibility.
-
-Compare the current co-allocation, the proposed two pointers, one pointer to
-shared state holding a nullable owner address, and separate payload storage.
-Use zero, one and many observers, varying inline sizes, weak-key maps and
-long-lived caches. Measure live and expired bytes, lock cost, allocations,
-peak resident memory and churn. Discuss before implementation. Preserve RT2B
-until the representation and ABI are explicitly agreed.
+The [RT7 candidate and O3 handoff](o3_weak_pool.md) define the four arms.
+The preferred weak handle carries the owner pointer and a 32-bit pool
+position. Policy B preserves the implicit hold until teardown completes.
+Benchmark independently and review ABI consequences before production use.
 
 ## Coordination and evidence
 
