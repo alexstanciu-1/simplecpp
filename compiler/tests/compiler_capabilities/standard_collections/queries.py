@@ -5,6 +5,9 @@
 Run with --reference-only to check production without installed SDKs.
 The same Simple C++ clients run through both production emitters before
 testing each combination of installed SDK and consumer backend.
+Independent LLVM runs every typed query and join. The baseline SDK lacks
+http_build_query(mixed) at arities 1 through 4 and parse_str(string, mixed_ref).
+Use the explicit LLVM companion profile for the complete boxed comparison.
 """
 import json
 from pathlib import Path
@@ -80,6 +83,8 @@ $map_optional ?hash<string,string> = ["k"=>"item"];
 echo implode(",", $optional), ":", http_build_query($optional), ":", http_build_query($numbers_optional), "\n";
 echo implode(",", $map_optional), ":", http_build_query($map_optional), "\n";
 echo is_array($labels),is_array($names),is_string($ints),is_array(explode(",", "a,b")), "\n";
+'''
+BOXED = r'''
 $table["tags"]=(mixed)$labels;
 $table["present"]=true;
 $table["empty"]=null;
@@ -92,14 +97,18 @@ try {
 } catch (Exception $failure) { echo http_build_query($table,"n"), "\n"; }
 parse_str("", $table);
 if (count($table) !== 0) { return 33; }
+'''
+EDIT = r'''
 $edit vector<int> = [17,-8];
 echo http_build_query($edit), "\n";
 '''
 
 
-def source():
+def source(boxed=True):
     lines = [HELPERS]
     for name, (kind, values, _) in QUERIES.items():
+        if not boxed and kind == 'mixed':
+            continue
         lines.append(f'${name} {kind} = {values};')
         for options in OPTIONS:
             lines.append(f'echo http_build_query(${name}{options}), "\\n";')
@@ -109,10 +118,10 @@ def source():
             for sep in ('""', r'"|\0|"', '"a long delimiter that needs heap storage"'):
                 lines.append(f'echo implode({sep}, ${name}), "\\n";')
             lines.append(f'echo implode(",", $empty_{name}), "\\n";')
-    return '\n'.join([*lines, EXTRA])
+    return '\n'.join([*lines, EXTRA, BOXED if boxed else '', EDIT])
 
 
-def production(trial, target, original, changed):
+def production(trial, target, original, changed, typed, typed_edit):
     base = trial / ('production-' + target)
     app = base / 'app'
     app.mkdir(parents=True)
@@ -134,10 +143,11 @@ def production(trial, target, original, changed):
 
     expected = build(original)
     edited = build(changed)
+    typed_output = build(typed), build(typed_edit)
     for body, error in INVALID:
         build(body, error)
     print(target, 'production reference passed', flush=True)
-    return expected, edited
+    return expected, edited, typed_output
 
 
 def main():
@@ -145,10 +155,15 @@ def main():
     trial = Path(tempfile.mkdtemp(prefix='queries-', dir=work))
     print('Query trial', trial, flush=True)
     original = source()
-    changed = original.replace('$edit vector<int> = [17,-8];', '$edit hash<int,string> = ["name"=>3];')
-    references = [production(trial, target, original, changed) for target in TARGETS]
+    typed = source(boxed=False)
+
+    def edit(body):
+        return body.replace('$edit vector<int> = [17,-8];', '$edit hash<int,string> = ["name"=>3];')
+
+    changed, typed_edit = edit(original), edit(typed)
+    references = [production(trial, target, original, changed, typed, typed_edit) for target in TARGETS]
     assert references[0] == references[1], references
-    expected, edited = references[0]
+    expected, edited, (typed_expected, typed_edited) = references[0]
     for _, _, anchor in QUERIES.values():
         assert anchor.encode() in expected[1].splitlines(), anchor
     assert b'q7=a%20b;label=17;tags%5B0%5D=two%20words;tags%5B1%5D=a%2Bb~%25;tags%5B2%5D=;tags%5B3%5D=%C3%A9%00;present=1\n' in expected[1]
@@ -171,17 +186,28 @@ def main():
         # No client-side reserve/append call can pull the collection methods into the link.
         verify('nested', 'echo implode("|",explode(",","a,b,c")),implode("|",str_getcsv("d,e,f"));',
                (0, b'a|b|cd|e|f', b''))
-        out, _, paths = verify('queries', original, expected)
-        if sanitized:
-            actual = observe(client.instrument(out, paths, sanitized))
-            assert actual == expected, (client.name, actual, expected)
-        _, report, _ = verify('queries', original, expected)
-        assert not report['rebuilt'] and not report['native'].get('linked'), report
-        verify('queries', changed, edited)
-        verify('fresh', changed, edited)
-        for body, error in INVALID:
-            client.build('queries', body, error=error)
-        verify('queries', original, expected)
+
+        def exercise(label, body, result, change, changed_result):
+            out, _, paths = verify(label, body, result)
+            if sanitized:
+                actual = observe(client.instrument(out, paths, sanitized))
+                assert actual == result, (client.name, actual, result)
+            _, report, _ = verify(label, body, result)
+            assert not report['rebuilt'] and not report['native'].get('linked'), report
+            verify(label, change, changed_result)
+            verify(label + '-fresh', change, changed_result)
+            for invalid, error in INVALID:
+                client.build(label, invalid, error=error)
+            verify(label, body, result)
+
+        if client.target == 'llvm':
+            exercise('typed', typed, typed_expected, typed_edit, typed_edited)
+            # The schema 2 baseline also lacks boxed query and parse_str services in independent LLVM.
+            # Keep those comparisons in the explicit companion profile.
+            options = json.loads(client.config.read_text())
+            client.config.write_text(json.dumps(dict(options, llvm_independent=False)))
+            print(client.name, 'independent typed queries and joins passed', flush=True)
+        exercise('queries', original, expected, changed, edited)
         print(client.name, '10 queries, 2 joins, effects, edits and', len(INVALID), 'rejections passed', flush=True)
 
 
