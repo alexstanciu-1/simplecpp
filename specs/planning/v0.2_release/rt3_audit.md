@@ -84,12 +84,9 @@ core dependency, special-purpose emitter or new public generic constraint.
 5. **RT3.5 — Numeric formatting.** See the [results](rt3_5_results.md)
    for writable output, all concrete formatting and typed query exports,
    and retained boxed, repeat and diagnostic dependencies.
-6. **Builders and closeout.** Prove the existing builder storage
-   boundary before moving both implementations. Seek review if this needs
-   a new representation or ABI. Compare explicit source exports with the
-   installed manifest, archive definitions and live consumers. Remove
-   redundant native bodies only after proving the last caller migrated.
-   Record retained symbols, reason, tests and follow-up for every family.
+6. **RT3.6 — Builders and closeout.** See the [results](rt3_6_results.md)
+   for repeat, builder storage, native boundaries and the measured cost of
+   constructing snapshots.
 
 ## Acceptance and decisions
 
