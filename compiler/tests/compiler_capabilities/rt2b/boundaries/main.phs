@@ -1,0 +1,37 @@
+class Managed {
+    public string $text = "a managed allocation which cannot fit inline";
+    public int $n;
+    public function __construct(int $n) {
+        $this->n = $n;
+        if ($n === 7) { throw new Exception("rollback"); }
+    }
+    public function __destruct() { echo "D", $this->n; }
+}
+function local(int $n): int {
+    $record = new Managed($n);
+    $weak = weak($record);
+    $other = lock($weak);
+    return $other->n;
+}
+function escaped(int $n): Managed {
+    $record = new Managed($n);
+    $copy = $record;
+    return $copy;
+}
+function use_record(Managed $record): int { return $record->n; }
+function sent(int $n): int {
+    $record = new Managed($n);
+    $copy = $record;
+    return use_record($copy);
+}
+function weak_escape(int $n): weak<Managed> {
+    $record = new Managed($n);
+    $copy = $record;
+    return weak($copy);
+}
+if (local(1) !== 1 || escaped(2)->n !== 2 || sent(3) !== 3) { return 1; }
+$watch = weak_escape(4);
+if (lock($watch) !== null || $watch->is_empty()) { return 3; }
+try { local(7); }
+catch (Exception $failure) { echo $failure->get_message(); return 0; }
+return 2;
