@@ -104,9 +104,33 @@ The independent local legacy text trace reproduced 24 + 65 bytes with
 linker wrapping. Interposing global operator new also observed 72 bytes
 inside libc++ reserve, bringing that local total to three calls and 161
 bytes. The trace used staged RT3.3 files matching the RT3.5 builder and
-bridge. A matched dev002 rerun with both providers is needed to compare
-physical allocation counts. The table alone cannot establish an extra
-allocation. The timings were measured separately without counters.
+bridge. An independent dev002 rerun confirmed the same 72-byte legacy
+reserve request. Both legacy and current text workloads therefore make
+three observed scalar allocations, totaling 161 and 202 bytes respectively.
+The timings were measured separately without counters.
+
+### Independent dev002 builder experiment
+
+The optimization worktree tested the integrated RT3.6 source in isolation.
+Median ns per 64-byte workload, with provider first and consumer second.
+Compare arms within this run. Production remains unchanged.
+
+| Arm | C++ → C++ | C++ → LLVM | LLVM → C++ | LLVM → LLVM | Observed requests in bytes |
+|---|---:|---:|---:|---:|---|
+| Ordinary | 812 | 835 | 563 | 530 | 64 + 46 + 92 |
+| Checked bulk append | 662 | 673 | 365 | 346 | 64 + 46 + 92 |
+| Fresh snapshot diagnostic | 246 | 254 | 311 | 301 | 64 + 65 |
+| Both, diagnostic | 94 | 86 | 108 | 98 | 64 + 65 |
+
+The append arm passes the private buffer by writable reference to a
+synchronous authored helper. Existing WritableBytes admission accepts the
+named parameter. With only length observed, time fell from 221–286 to
+68–83 ns with one 64-byte request throughout. All four installed pairs
+passed. Both providers passed injected short, negative-after-write,
+overreported and growth allocation failure cases. Review append separately.
+Fresh snapshot delivery still needs a reviewed contract for projecting
+initialized buffer bytes into a fresh string. The diagnostic demonstrates
+the opportunity without granting new source access.
 
 The text builder copies each byte through construct_next and reads it back
 through read_initialized and __scpp_push. Parts snapshots copy each part
