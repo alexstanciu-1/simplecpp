@@ -152,7 +152,11 @@ final class Installed_Sdk
 		if (json_decode(file_get_contents("$dir/module.json"), true) !== self::manifest($modules)) throw new \RuntimeException('SDK dependency conflict');
 		foreach ($modules as $alias => $profile) {
 			foreach ($profile as $key => $_) {
-				if (Sdk_Modules::projected($key) && !isset($api['collections']['native'][$key])) {
+				if (isset($api['collections']['aliases'][$key])) {
+					$source = runtime_functions::resolve($key);
+					$sink = $source instanceof runtime_function ? Authored_Roles::sink($source) : null;
+					if (!$sink || !isset($profile['general:func:io_write'])) throw new \RuntimeException("Missing SDK write sink for $key");
+				} elseif (Sdk_Modules::projected($key) && !isset($api['collections']['native'][$key])) {
 					throw new \RuntimeException("Missing SDK collection bridge for $key");
 				}
 			}

@@ -16,6 +16,12 @@ fputcsv($h, ["a'b", "c"], ";", "'", "");
 fputcsv($h, ["q", "r"], ":", "'", "", "\r\n");
 fputcsv($h, ["s", "t"], ":", "'", "", "");
 fputcsv($h, []);
+take($n, $ok) = fputcsv($h, [], ",", "q", "", "");
+if (!$ok || $n !== 0) { return 5; }
+fputcsv($h, ["", "a b", "a\tb", "a\rb", "a\nb", chr(11), chr(12)]);
+fputcsv($h, ["aqqb", "qq"], ",", "q", "q", "\0");
+fputcsv($h, ["!!q", "!q", "q", "!!"], ",", "q", "!");
+fputcsv($h, ["aqqb", "qq"], ",", "q", "", "\n");
 if (!rewind($h)) { return 3; }
 $bytes string = fread($h, 2048);
 echo $bytes;

@@ -133,7 +133,6 @@ CPP;
             'standard_input', 'standard_output', 'standard_error', 'error', 'open', 'tell', 'write',
             'read', 'read_line', 'seek', 'rewind', 'flush', 'eof', 'close',
         ]);
-        $native['php:func:fputcsv'] = 'scpp_write_csv';
         $keys[] = 'php:func:fputcsv';
         foreach (['SEEK_SET', 'SEEK_CUR', 'SEEK_END'] as $name) {
             $keys[] = "constant:const:$name";
@@ -143,7 +142,6 @@ CPP;
 #include "boot.hpp"
 #include "io_provider.hpp"
 #include <io/streams.inc>
-#include "csv_writer.inc"
 #include <io/unix_socket.hpp>
 #include "io_values.hpp"
 CPP;

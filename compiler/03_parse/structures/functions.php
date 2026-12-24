@@ -301,6 +301,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) int $stable_reads /** uint32 */ = 0;
 	/** Prepared fact: a generated value-call surface supplies operands to an ordinary library export. */
 	public private(set) bool $library_alias = false;
+	/** Prepared formatter borrows the original trailing operands without reparenting them. */
+	private ?ast_collection_call $formatted_input = null;
 	/** Prepared fact: joined-batch intrinsic, or null for ordinary calls. */
 	public private(set) ?string $mt_operation = null;
 	/** Prepared fact: native entry point for a segment borrowed by a worker. */
@@ -436,6 +438,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public function runtime_operands(?runtime_function $binding = null): array /** list<ast_expression> */
 	{
 		$binding ??= $this->function_symbol instanceof runtime_function ? $this->function_symbol : null;
+		if ($this->formatted_input !== null) return [$this->arguments[0], $this->formatted_input];
 		if ($binding instanceof layout_query_function) return [];
 		if ($binding instanceof record_decode_function && $binding->name() === 'json_decode_as'
 			&& $this->source()->flavor !== flavor::php) return [$this->arguments[0]];
@@ -456,10 +459,11 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 
 	/** @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments. */
 	public function settle_runtime(runtime_function $function, array $conversions /** list<uint16> */ = [], int $stable_reads /** uint32 */ = 0,
-		bool $library_alias = false): void
+		bool $library_alias = false, ?ast_collection_call $formatted_input = null): void
 	{
 		$this->stable_reads = $stable_reads;
 		$this->library_alias = $library_alias;
+		$this->formatted_input = $formatted_input;
 		$this->settle_value($function->return_type_def(), null);
 		$this->function_symbol = $function;
 		$this->conversions = $conversions;
@@ -545,6 +549,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->suspending_operands = false;
 		$this->stable_reads = 0;
 		$this->library_alias = false;
+		$this->formatted_input = null;
 		$this->conversions = [];
 	}
 }

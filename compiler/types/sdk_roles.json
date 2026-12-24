@@ -43,5 +43,12 @@
     ],
     "php:func:str_rot13": [
         "rotate_ascii"
+    ],
+    "php:func:fputcsv": [
+        "csv_row",
+        "csv_row_separator",
+        "csv_row_enclosure",
+        "csv_row_escape",
+        "csv_row_full"
     ]
 }

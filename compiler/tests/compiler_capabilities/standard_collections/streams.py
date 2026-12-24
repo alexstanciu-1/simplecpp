@@ -69,6 +69,9 @@ CSV = Path(__file__).with_name('write_csv.phs').read_text()
 CSV_BYTES = b"\"left;right\";a\0b\n\"a,b\",c\n'a;b';'it''s'\n'a''b';c\nq:r\r\ns:t\n"
 
 
+CSV_BYTES += b',"a b","a\tb","a\rb","a\nb",\v,\f\nqaqqbq,qqqq\0q!!qq,q!qq,qqqq,q!!q\nqaqqqqbq,qqqqqq\n'
+
+
 def check_csv(program):
     result = subprocess.run([program], cwd=program.parent, env=ENV, capture_output=True)
     assert (result.returncode, result.stdout, result.stderr) == (0, CSV_BYTES, b''), result
@@ -130,6 +133,10 @@ def main():
         for source, expected in [
             ('$in=io_stdin();$alias=$in;$ok=fclose($alias);$bad=fread($in,2);', 'stream is closed'),
             ('$bad=fopen("missing","x");', 'unsupported stream mode'),
+            ('$out=io_stdout();fputcsv($out,["a"],"","","xx");', 'CSV separator must be one byte'),
+            ('$out=io_stdout();fputcsv($out,["a"],",","","xx");', 'CSV enclosure must be one byte'),
+            ('$in=io_stdin();fputcsv($in,["a"],"");', 'CSV separator must be one byte'),
+            ('$in=io_stdin();fputcsv($in,["a"]);', 'stream is not writable'),
             ('$out=io_stdout();fputcsv($out,["a"],",","q","xx");', 'CSV escape must be empty or one byte'),
         ]:
             out, _, _ = client.build('errors', source, modules=IO)

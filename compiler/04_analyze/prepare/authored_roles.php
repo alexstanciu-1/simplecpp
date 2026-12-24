@@ -10,7 +10,24 @@ final class Authored_Roles
 	public static function catalog(): array
 	{
 		static $roles;
-		return $roles ??= json_decode(file_get_contents(__DIR__ . '/../../types/sdk_roles.json'), true, flags: JSON_THROW_ON_ERROR);
+		if ($roles !== null) return $roles;
+		$roles = json_decode(file_get_contents(__DIR__ . '/../../types/sdk_roles.json'), true, flags: JSON_THROW_ON_ERROR);
+		if (!runtime_functions::resolve('php:func:fputcsv')) unset($roles['php:func:fputcsv']);
+		return $roles;
+	}
+
+	/** Only the authorized module operation may project its trailing arguments into a formatter. */
+	public static function sink(runtime_function $source): ?runtime_function
+	{
+		if ($source->service_name !== 'io:write_csv') return null;
+		$sink = runtime_functions::resolve('general:func:io_write');
+		if (!$sink instanceof runtime_function || $sink->required_module !== $source->required_module
+			|| $sink->parameters !== [$source->parameters[0], type_string::instance()]
+			|| $sink->return_type_def() !== $source->return_type_def()
+			|| !$sink->is_const_reference(0) || !$sink->is_const_reference(1) || !$source->is_const_reference(0)) {
+			throw new \RuntimeException('Incompatible SDK write sink');
+		}
+		return $sink;
 	}
 
 	/**
@@ -28,7 +45,9 @@ final class Authored_Roles
 		foreach ($enabled as $key => $names) {
 			if (($roles[$key] ?? null) !== $names || !is_array($names)) throw new \RuntimeException('Unknown SDK field alias');
 			$source = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0] : runtime_functions::resolve($key);
-			if (!$source instanceof runtime_function || $source->required_module !== null || isset($native[$source->symbol]) || isset($aliases[$source->symbol])
+			$sink = $source instanceof runtime_function ? self::sink($source) : null;
+			$skip = (int)($sink !== null);
+			if (!$source instanceof runtime_function || ($source->required_module !== null && !$sink) || isset($native[$source->symbol]) || isset($aliases[$source->symbol])
 				|| count($names) !== count($source->parameters) - $source->required_parameters + 1) {
 				throw new \RuntimeException("Incompatible SDK field alias: $key");
 			}
@@ -37,12 +56,12 @@ final class Authored_Roles
 				$arity = $source->required_parameters + $offset;
 				$export = 'func:fields\\' . $name;
 				$fn = $exports[$export] ?? null;
-				if (!$fn instanceof library_function || $source->return_type_def() !== $fn->return_type_def()
-					|| array_slice($source->parameters, 0, $arity) !== $fn->parameters) {
+				if (!$fn instanceof library_function || ($sink ? $sink->parameters[1] : $source->return_type_def()) !== $fn->return_type_def()
+					|| array_slice($source->parameters, $skip, $arity - $skip) !== $fn->parameters) {
 					throw new \RuntimeException("Incompatible SDK field export: $name");
 				}
 				foreach ($fn->parameters as $slot => $type) {
-					if ($source->is_reference($slot) || $source->is_const_reference($slot) !== $fn->is_const_reference($slot)) {
+					if ($source->is_reference($slot + $skip) || $source->is_const_reference($slot + $skip) !== $fn->is_const_reference($slot)) {
 						throw new \RuntimeException("Incompatible SDK field parameter: $name");
 					}
 				}

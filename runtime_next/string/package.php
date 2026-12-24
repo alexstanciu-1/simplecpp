@@ -198,7 +198,7 @@ if ($collections) {
     if ($mode === 'llvm') $session->select_independent_llvm($independent);
     foreach ($session->entry->sources as $unit) {
         $path = basename($unit->disk_path);
-        if (in_array($path, ['split.phs', 'csv.phs', 'bytes.phs', 'url.phs'], true)) $session->authorize_byte_operations($unit);
+        if (in_array($path, ['split.phs', 'csv.phs', 'write.phs', 'bytes.phs', 'url.phs'], true)) $session->authorize_byte_operations($unit);
         if ($path === 'controls.phs') $controls = $unit;
     }
     if ($mode === 'cpp') {

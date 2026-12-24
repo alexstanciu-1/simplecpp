@@ -3659,7 +3659,9 @@ final class Preparation
 		$alias = $availability->authored_aliases[$runtime->symbol][count($operands)] ?? null;
 		if ($alias !== null) {
 			$target = $this->project_runtime_call($call, $availability->imported($alias));
-			$runtime = $runtime->with_inputs($target->parameters, $runtime->header);
+			$sink = Authored_Roles::sink($runtime);
+			$inputs = $sink ? [$runtime->parameters[0], ...$target->parameters] : $target->parameters;
+			$runtime = $runtime->with_inputs($inputs, $runtime->header);
 		}
 		$writes = [];
 		$tail_types = [];
@@ -3758,6 +3760,18 @@ final class Preparation
 		if ($tail_types !== []) $runtime = $runtime->with_inputs([...$runtime->parameters, ...$tail_types], $runtime->header);
 		if ($overloaded && !$availability->allows_overload($runtime instanceof Collection_IO ? $runtime->binding : $runtime, count($operands))) {
 			throw new diagnostic($call->source(), $call->byte_start(), $availability->unavailable_call($call->name, $runtime));
+		}
+		if (isset($sink)) {
+			// Project only after the source declaration has checked every written argument.
+			$this->project_runtime_call($call, $sink);
+			$tail = array_slice($operands, 1);
+			$format = new ast_collection_call($call->start, $call->end, $target->name(), null, $tail);
+			$format->attach($call);
+			$format->suspending_operands = $call->suspending_operands;
+			$inputs = array_slice($conversions, 1);
+			$format->settle_runtime($target, $inputs, self::stable_reads($format, $target, $tail, $inputs), true);
+			$call->settle_runtime($sink, array_slice($conversions, 0, 1), formatted_input: $format);
+			return;
 		}
 		if ($alias !== null) $runtime = $target;
 		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions), $alias !== null);
