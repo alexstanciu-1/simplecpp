@@ -91,13 +91,22 @@ The combined executable grew from 737,216 to 875,168 bytes for C++ and
 
 Separately relinked C++ consumers with scalar and aligned operator new
 counters. Subtracting one common 48-byte allocation per process gave these
-calls and requested bytes per iteration. Both new providers agreed.
+linker-visible calls and requested bytes per iteration. Both new providers
+agreed. Linker wrapping can miss calls inside shared libc++.
 
 | Workload | RT3.5 | RT3.6 |
 |---|---:|---:|
 | Text | 2 / 89 | 3 / 202 |
 | Parts | 3 / 193 | 3 / 234 |
 | Repeat | 1 / 65 | 2 / 138 |
+
+The independent local legacy text trace reproduced 24 + 65 bytes with
+linker wrapping. Interposing global operator new also observed 72 bytes
+inside libc++ reserve, bringing that local total to three calls and 161
+bytes. The trace used staged RT3.3 files matching the RT3.5 builder and
+bridge. A matched dev002 rerun with both providers is needed to compare
+physical allocation counts. The table alone cannot establish an extra
+allocation. The timings were measured separately without counters.
 
 The text builder copies each byte through construct_next and reads it back
 through read_initialized and __scpp_push. Parts snapshots copy each part
