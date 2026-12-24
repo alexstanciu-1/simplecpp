@@ -218,32 +218,41 @@ if (text != "changed" || parts.join(change(parts)) != "a-b" || parts[0] != "chan
     return '\n'.join(lines) + '\n'
 
 
-def check_imports(package, out, flavor):
+HASH_JOINS = ('overload:2:hash<string,int64>:php:func:implode', 'overload:2:hash<string,string>:php:func:implode')
+
+
+def field_imports(package, profile, out, roles):
     """Match consumer object imports to the pinned exports, before the final link."""
-    profile = json.loads((package / 'interface.json').read_text())['collections']
-    if 'fields' not in profile:
-        # Legacy SDKs publish native operations. The same behavior checks still apply.
-        assert 'aliases' not in profile
-        return
     interface = package / 'runtime-fields' / profile['fields'] / 'interface.json'
     exports = json.loads(interface.read_text())['functions']
-    roles = {
-        'php': ('php:func:explode', 'php:func:str_getcsv', 'overload:2:vector<string>:php:func:implode'),
-        'cpp': ('cpp:string:split', 'cpp:func:join'),
-        'js': ('js:string:split', 'js:vector<string>:join'),
-    }
-    aliases = [profile['aliases'][key] for key in roles[flavor]]
-    expected = {exports['fields\\' + name]['symbol'] for names in aliases for name in names}
-    assert len(expected) == (7 if flavor == 'php' else 3), expected
+    expected = {exports['fields\\' + name]['symbol'] for key in roles for name in profile['aliases'][key]}
     objects = list((out / 'bin').rglob('*.o'))
     assert objects
     lines = run('nm', '-u', *objects).stdout.splitlines()
     imports = {line.split()[-1] for line in lines if line.strip().startswith('U ')}
     published = {entry['symbol'] for entry in exports.values()}
-    assert imports & published == expected, (out, expected ^ (imports & published))
+    assert expected <= imports, (out, expected - imports)
+    return imports, imports & published, expected
+
+
+def check_imports(package, out, flavor):
+    profile = json.loads((package / 'interface.json').read_text())['collections']
+    if 'fields' not in profile:
+        # Legacy SDKs publish native operations. The same behavior checks still apply.
+        assert 'aliases' not in profile
+        return
+    roles = {
+        'php': ('php:func:explode', 'php:func:str_getcsv', 'overload:2:vector<string>:php:func:implode'),
+        'cpp': ('cpp:string:split', 'cpp:func:join'),
+        'js': ('js:string:split', 'js:vector<string>:join'),
+    }
+    joins = tuple(key for key in HASH_JOINS if flavor == 'php' and key in profile['aliases'])
+    imports, actual, expected = field_imports(package, profile, out, roles[flavor] + joins)
+    assert len(expected) == (7 + len(joins) if flavor == 'php' else 3), expected
+    assert actual == expected, (out, actual ^ expected)
     retired = {'scpp_join_strings', 'scpp_split_php', 'scpp_split_cpp', 'scpp_split_js', 'scpp_csv'}
     assert not imports & retired, (out, imports & retired)
-    assert ('scpp_join_hash' in imports) == (flavor == 'php'), out
+    assert ('scpp_join_hash' in imports) == (flavor == 'php' and len(joins) < len(HASH_JOINS)), out
 
 
 def check(client, flavor, rows, expected, sanitized):

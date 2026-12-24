@@ -15,7 +15,7 @@ import re
 import sys
 import tempfile
 
-from fields import clients, observe
+from fields import HASH_JOINS, clients, field_imports, observe
 from run import FLAGS, ROOT, TARGETS, run
 
 
@@ -104,6 +104,55 @@ echo http_build_query($edit), "\n";
 '''
 
 
+# A later argument may mutate an earlier readonly collection or separator.
+# Check the selected values independently of the native-reference implementation.
+SNAPSHOTS = r'''
+function change_list(vector<string> &$values):string {
+    echo "V";
+    $values[0] = "changed";
+    return "p ";
+}
+function change_map(hash<string,string> &$values):string {
+    echo "M";
+    $values->remove("a");
+    $values["a"] = "new";
+    return ";";
+}
+function change_separator(string &$separator):hash<string,int> {
+    echo "S";
+    $separator = "!";
+    $values hash<string,int> = [4=>"left",1=>"right"];
+    return $values;
+}
+$list vector<string> = ["original + value held on the heap",""];
+$map hash<string,string> = ["a"=>"first","b"=>"second"];
+$sep = ":";
+echo http_build_query($list,change_list($list)), "|", $list[0], "\n";
+echo http_build_query($map,"",change_map($map)), "|", implode(",", $map), "\n";
+echo implode($sep,change_separator($sep)), "|", $sep, "\n";
+'''
+SNAPSHOT_OUTPUT = (b'Vp 0=original+%2B+value+held+on+the+heap&p 1=|changed\n'
+                   b'Ma=first;b=second|second,new\nSleft:right|!\n')
+
+
+def check_query_imports(package, out):
+    profile = json.loads((package/'interface.json').read_text())['collections']
+    if 'fields' not in profile:
+        return
+    if profile['native'].get('php:func:http_build_query') == 'scpp_query':
+        # The previous provider projects the entire overload group to a single native call.
+        imports, _, _ = field_imports(package, profile, out, ())
+        assert 'scpp_query' in imports, out
+        return
+    selectors = ('vector<int64>', 'vector<bool_t>', 'vector<string>', 'hash<string,int64>',
+                 'hash<string,string>', 'hash<int64,int64>', 'hash<int64,string>', 'hash<uint8,int64>')
+    roles = [f'overload:{arity}:{selector}:php:func:http_build_query'
+             for selector in selectors for arity in range(1, 5)]
+    imports, _, expected = field_imports(package, profile, out, [*roles, *HASH_JOINS])
+    assert len(expected) == len(roles) + len(HASH_JOINS), expected
+    assert 'scpp_query' in imports and 'scpp_join_hash' not in imports, out
+
+
 def source(boxed=True):
     lines = [HELPERS]
     for name, (kind, values, _) in QUERIES.items():
@@ -187,8 +236,20 @@ def main():
         verify('nested', 'echo implode("|",explode(",","a,b,c")),implode("|",str_getcsv("d,e,f"));',
                (0, b'a|b|cd|e|f', b''))
 
+        snapshot, _, snapshot_paths = verify('snapshots', SNAPSHOTS, (0, SNAPSHOT_OUTPUT, b''))
+        if sanitized:
+            checked = observe(client.instrument(snapshot, snapshot_paths, sanitized))
+            assert checked == (0, SNAPSHOT_OUTPUT, b''), (client.name, checked)
+        profile = json.loads((client.pkg/'interface.json').read_text())['collections']
+        if 'overload:2:vector<string>:php:func:http_build_query' in profile.get('aliases', {}):
+            roles = [*HASH_JOINS, 'overload:2:vector<string>:php:func:http_build_query',
+                     'overload:3:hash<string,string>:php:func:http_build_query']
+            imports, _, _ = field_imports(client.pkg, profile, snapshot, roles)
+            assert not imports & {'scpp_query', 'scpp_join_hash'}, imports
+
         def exercise(label, body, result, change, changed_result):
             out, _, paths = verify(label, body, result)
+            check_query_imports(client.pkg, out)
             if sanitized:
                 actual = observe(client.instrument(out, paths, sanitized))
                 assert actual == result, (client.name, actual, result)
