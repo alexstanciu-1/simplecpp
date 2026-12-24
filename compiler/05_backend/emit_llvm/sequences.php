@@ -61,6 +61,7 @@ trait Llvm_Sequences
 	private function empty_owner(string $owner, string $ptr): string
 	{
 		$n = compact_buffer::extent($owner);
+		if (str_starts_with($owner, 'sparse_')) return "  store [3 x i64] zeroinitializer, ptr $ptr, align 8\n";
 		if (!$n) return self::empty_header(sequence_header::owner($owner), $ptr);
 		$id = 'init.tag.' . $this->next_access++;
 		$last = compact_buffer::bytes($owner) - 1;
@@ -97,6 +98,11 @@ trait Llvm_Sequences
 		$wide = compact_buffer::wide($owner);
 		$n = compact_buffer::extent($owner);
 		$kind = compact_buffer::provider($owner);
+		if (str_starts_with($owner, 'sparse_')) {
+			$params = $op === 'drop' ? 'ptr, ptr' : 'ptr, ptr, ptr';
+			$this->scalar_helpers["sparse_owner_$op"] = "declare void @scpp_sparse_owner_$op($params)\n";
+			return "void @scpp_sparse_owner_$op(ptr @g_buffer_$kind, $args)";
+		}
 		$binding = $n ? $this->inline_binding($wide) : 'buffer' . ($wide ? '64' : '');
 		$extra = $n ? ", i64 $n" : '';
 		return "void @scpp_{$binding}_$op(ptr @g_buffer_$kind$extra, $args)";

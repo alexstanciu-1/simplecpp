@@ -395,8 +395,31 @@ trait Scalar_Llvm_Function
 				}
 				$this->scalar_helpers[$step->name] = "declare i64 @scpp_{$step->name}(" . implode(',',$types) . ")\n";
 				$id = $flow->name('sparse');
+				$direct = (!defined('SCPP_OUTLINE_REPLACE') && $step->name === 'replace_member');
+				if ($direct) {
+					[$layout,,$dst,$src] = $args;
+					$fields = sparse_header::FIELDS;
+					$child = sparse_header::FIELD_BYTES * $step->args[1][1] + sparse_header::CHILD;
+					$copy = sparse_header::COPY;
+					$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+					$text .= "  %$id.fp = getelementptr i8, $layout, i64 $fields
+  %$id.fields = load ptr, ptr %$id.fp
+  %$id.cp = getelementptr i8, ptr %$id.fields, i64 $child
+  %$id.child = load ptr, ptr %$id.cp
+  %$id.fn = getelementptr i8, ptr %$id.child, i64 $copy
+  %$id.copy = load ptr, ptr %$id.fn
+  %$id.raw = icmp eq ptr %$id.copy, null
+  br i1 %$id.raw, label %$id.direct, label %$id.managed
+$id.direct:
+  %$id.width = load i64, ptr %$id.child
+  call void @llvm.memmove.p0.p0.i64($dst, $src, i64 %$id.width, i1 false)
+  store i64 1, ptr %{$step->out->name}
+  br label %$id.done
+$id.managed:\n";
+				}
 				$text .= $flow->call("i64 @scpp_{$step->name}(" . implode(',',$args) . ")",$id,$actions)
 					. "  store i64 %$id, ptr %{$step->out->name}\n";
+				if ($direct) $text .= "  br label %$id.done\n$id.done:\n";
 				continue;
 			}
 			if ($step instanceof runtime_word_operation) {
@@ -1517,7 +1540,7 @@ callback:
 			}
 			if ($step->callee?->shared !== null) {
 				$args = $step->callee->forwarded ? array_map(static fn(string $id): string => "ptr %$id", $step->callee->descriptors)
-					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
+					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : 'ptr @g_' . lowered_provider_loop::provider($kind), $step->callee->descriptors);
 				if ($args && shared_generic_plan::bundled($step->callee->shared->link_name)) {
 					$id = $flow->name('providers');
 					$scratch .= "  %$id = alloca ptr, i64 " . count($args) . ", align 8\n";

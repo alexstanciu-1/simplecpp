@@ -257,6 +257,7 @@ final class record_projection
 				[$parameter, $field] = explode('/', $i, 2);
 				$type = self::input($header, (int)$parameter)->declaration->fields[$field]->type_def();
 			} else $type = self::input($header, $i);
+			if ($type instanceof sparse_buffer_type_definition && $slot === "sparse_$i" && $type->components()) continue;
 			if (!generic_call_binding::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}
 		return true;
@@ -325,6 +326,8 @@ final class record_projection
 	/** Recover the concrete provider type at the application boundary. */
 	public static function provider_type(ast_function_declaration|generic_call_binding $header, int|string $slot, generic_projection $kind): type_definition
 	{
+		if ($kind === generic_projection::buffer && is_string($slot) && str_starts_with($slot, 'sparse_'))
+			return self::input($header, substr($slot, 7))->element_type;
 		if ($kind === generic_projection::table || $kind === generic_projection::entry) return self::input($header, $slot);
 		return match ($slot) {
 			'word' => type_registry::integer(),

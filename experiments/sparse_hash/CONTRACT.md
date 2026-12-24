@@ -21,3 +21,9 @@ The private library interface publishes plain product members in declaration ord
 Storage owns the live entries, controls and allocation. Compiler-produced owner bindings select the descriptor outside each header. Copy stages the complete new owner, including tombstones, before assignment. Failed copies discard unpublished fields. Move detaches the source. Clear retains capacity, reset releases it and owner exit resets exactly once. Projected reads return owned copies. A traversal cursor is a position, never a lifetime proof. Recheck liveness for every subsequent read.
 
 A relocation plan assigns one source per occupied destination using source index plus one, with zero for vacancy. Storage preserves the original 7-bit tag. Validate complete unique coverage before consuming any source. Allocation or validation failure leaves the old owner intact. Sparse traversal is physical and unordered. This study does not change installed collection permissions.
+
+## Independent consumption and observation
+
+Private sparse interfaces must describe declaration-order fields with validated bindings. The compiler constructs, copies, moves and drops the owner through ordinary record lifetime paths. A consumer must not depend on the benchmark owner template or generated C++ glue for LLVM. The provider supplies the physical lifetime operations. No externally accessible raw slots or controls are added.
+
+Read-only observations may borrow only during a proved stable visit. Escaping values, calls with unknown effects and observable acquisition or release retain owned delivery. Replacing a live member must preserve aliasing, checked access and acquisition failure behavior. Provider selection may affect profitability only.

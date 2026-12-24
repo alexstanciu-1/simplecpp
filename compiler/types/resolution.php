@@ -483,6 +483,9 @@ final class Type_Resolution
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
 		if ($sparse) {
 			if (!$watcher instanceof record_type_definition) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Sparse storage requires a private runtime field');
+			if ($element instanceof record_type_definition && !$element->layout_ready()
+				&& !array_any($element->application?->arguments ?? [], static fn($t) => $t instanceof generic_parameter_type))
+				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true));
 			return new sparse_buffer_type_definition($element);
 		}
 		if ($family === 'buffer') {

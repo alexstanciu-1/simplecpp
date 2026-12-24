@@ -379,7 +379,7 @@ final class Cpp_Generics
 			if ($provider === null) return 'nullptr';
 			if (str_starts_with($provider, 'buffer_')) return '&' . Scalar_Cpp::buffer_layout(substr($provider, 7));
 			if (str_starts_with($provider, 'init_')) return '&scpp_generic::construct<' . generic_collection_layout::from(substr($provider, 5))->cpp() . '>';
-			return "&g_$provider";
+			return '&g_' . lowered_provider_loop::provider($provider);
 		}, $step->callee->descriptors);
 		$setup = '';
 		if ($args && shared_generic_plan::bundled($step->callee->shared->link_name)) {

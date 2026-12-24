@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Private LP64 sparse storage ABI, checked against Header in the provider. */
 final class sparse_header
 {
-	public const int FIELDS = 56, FIELD_BYTES = 32;
+	public const int FIELDS = 56, FIELD_BYTES = 32, CHILD = 8, COPY = 16;
 	public const int DATA = 0, CONTROLS = 8, LIVE = 16, LIMIT = 20;
 	public const int EMPTY = 128, DELETED = 254;
 }

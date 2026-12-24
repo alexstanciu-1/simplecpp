@@ -41,6 +41,7 @@ $body = "template<class K, class V> struct Auth {\n"
     . "    scpp_ir::buffer_owner<I> plan;\n";
 $exports = ['position', 'put', 'reserve', 'remove', 'replace', 'clear', 'reset', 'masks', 'at', 'key_at', 'value_at', 'next_live'];
 if (getenv('SPARSE_CHECK_SLOT') === '1') $exports[] = 'candidate';
+if (isset($methods['matches'])) array_push($exports,'matches','survives_clear');
 foreach ($exports as $name) {
     $method = $methods[$name];
     $symbol = $method['symbol'];
@@ -65,6 +66,7 @@ foreach ($exports as $name) {
         $providers[] = $provider;
     }
     $header .= "};\n}\nusing scpp_scalar::$context;\n";
+    if ($name === 'matches') $header .= "using VisitContext = $context;\n";
     $args = [];
     foreach ($method['projection']['places'] as [$index, $field]) {
         $args[] = '&' . ($index === 'this' ? $field : ['k','v'][$index]);
@@ -85,7 +87,7 @@ foreach ($exports as $name) {
         $symbol = 'candidate_dispatch';
     }
     $args[] = $method['result'] === 'void' ? 'nullptr' : '&out';
-    $parameters = match ($name) {'candidate'=>'I k, const K& v', 'clear','reset'=>'', 'masks'=>'I k, I v', 'next_live', 'key_at', 'value_at', 'reserve' => 'I k', 'put', 'replace' => 'const K& k, const V& v', default => 'const K& k'};
+    $parameters = match ($name) {'survives_clear'=>'I k, const V& v', 'candidate'=>'I k, const K& v', 'clear','reset'=>'', 'masks'=>'I k, I v', 'next_live', 'key_at', 'value_at', 'reserve' => 'I k', 'matches', 'put', 'replace' => 'const K& k, const V& v', default => 'const K& k'};
     $body .= "    inline static const $context meta_$name{" . implode(', ', $providers) . "};\n";
     $body .= "    static constexpr auto call_$name = &$symbol;\n";
     if (isset($record['binders'][$method['result']])) {

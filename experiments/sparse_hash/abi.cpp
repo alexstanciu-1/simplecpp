@@ -23,3 +23,17 @@ extern "C" I scpp_sparse_relocate(const void* l,const void* h,const void* plan){
     relocate(owner(h),layout(l),*static_cast<const buffer_header*>(plan));
     return 1;
 }
+
+namespace sparse {
+extern "C" void scpp_sparse_owner_drop(const void* l,void* h) noexcept {reset(owner(h),layout(l));}
+extern "C" void scpp_sparse_owner_assign(const void* l,void* h,const void* src) {assign(owner(h),layout(l),owner(src));}
+extern "C" void scpp_sparse_owner_copy(const void* l,void* h,const void* src) {
+    auto* p=::new(h) Header{};
+    assign(*p,layout(l),owner(src));
+}
+extern "C" void scpp_sparse_owner_replace(const void* l,void* h,void* src) noexcept {
+    if(h==src)return;
+    reset(owner(h),layout(l));
+    owner(h).swap(owner(src));
+}
+}

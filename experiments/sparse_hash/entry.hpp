@@ -9,6 +9,7 @@ void sparse_stamp(unsigned);
 #endif
 namespace sparse {
 static_assert(sizeof(record_field)==32 && offsetof(record_field,offset)==0 && offsetof(buffer_record_layout,fields)==56);
+static_assert(offsetof(record_field,child)==8 && offsetof(Layout,copy)==16);
 // Compose in declaration order. The descriptor and field array share a lifetime.
 template<size_t N> struct Record {
     std::array<record_field,N> fields{};

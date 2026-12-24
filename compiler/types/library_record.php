@@ -122,6 +122,7 @@ final class Library_Record
 		}
 		if ($places !== ($projection['places'] ?? null)) throw $invalid;
 		foreach ($projection['vectors'] as $field => $slot) {
+			if (is_array($row['fields'][$field] ?? null) && $slot === 'sparse_' . $field) continue;
 			$element = $slot === 'word' ? 'int' : (is_int($slot) ? ($binders[$slot] ?? null) : null);
 			if (!$element || ($row['fields'][$field] ?? null) !== $element) throw $invalid;
 		}
@@ -138,6 +139,8 @@ final class Library_Record
 				default=>throw $invalid,
 			};
 			if ($provider !== $prefix . $slot || !(is_int($slot) && isset($binders[$slot])
+				|| $kind === 'buffer' && is_string($slot) && str_starts_with($slot, 'sparse_')
+					&& is_array($row['fields'][substr($slot, 7)] ?? null)
 				|| $slot === 'word' && in_array($kind, ['buffer', 'stride'], true)
 				|| $kind === 'element' && in_array($slot, ['word','bool'], true))) throw $invalid;
 		}
@@ -158,6 +161,25 @@ final class Library_Record
 		foreach ($row['binders'] as $binder => $constraint) {
 			$where[] = self::identifier($binder) . ':' . self::identifier($constraint);
 		}
+		$products = [];
+		foreach ($row['fields'] as $field => $storage) {
+			if (!is_array($storage)) continue;
+			if (!defined('SCPP_SPARSE_STUDY') || $row['storage'] !== 'private_sparse'
+				|| ($storage['owner'] ?? null) !== 'sparse' || !is_array($storage['components'] ?? null)
+				|| !is_array($storage['members'] ?? null) || !$storage['components']
+				|| !array_is_list($storage['members']) || !array_is_list($storage['components'])
+				|| count(array_unique($storage['members'])) !== count($storage['members'])
+				|| count($storage['components']) !== count($storage['members'])) throw new \RuntimeException('Invalid product');
+			$product = 'Product_' . hash('sha256', "$name/$field");
+			$types = implode(',', array_keys($row['binders']));
+			$products[$field] = "$product<$types>";
+			$text .= "data struct $product<$types> where " . implode(',', $where) . " {\n";
+			foreach ($storage['components'] as $i => $type) {
+				if (!isset($row['binders'][$type])) throw new \RuntimeException('Invalid member type');
+				$text .= "public $type $" . self::identifier($storage['members'][$i]) . ";\n";
+			}
+			$text .= "}\n";
+		}
 		$text .= "data struct $short<" . implode(',', array_keys($row['binders'])) . '> where ' . implode(',', $where);
 		$roles = [];
 		foreach ($row['roles'] as $role => $args) {
@@ -166,6 +188,10 @@ final class Library_Record
 		if ($roles) $text .= ' implements ' . implode(',', $roles);
 		$text .= " {\n";
 		foreach ($row['fields'] as $field => $binder) {
+			if (isset($products[$field])) {
+				$text .= "private sparse_buffer<$products[$field]> $" . self::identifier($field) . ";\n";
+				continue;
+			}
 			if ($binder !== 'int' && !isset($row['binders'][$binder])) throw new \RuntimeException('Unknown field binder');
 			$text .= "private buffer<$binder> $" . self::identifier($field) . ";\n";
 		}
@@ -189,12 +215,13 @@ final class Library_Record
 	{
 		$files = [];
 		foreach ($session->type_availability->records as $name => [$module,$row]) {
-			if (!Generic_Policy::compact_buffers() || ($row['storage'] ?? null) !== 'compact32') throw new \RuntimeException('Incompatible record storage');
+			if (!Generic_Policy::compact_buffers() || (($row['storage'] ?? null) !== 'compact32'
+				&& !(defined('SCPP_SPARSE_STUDY') && $row['storage'] === 'private_sparse'))) throw new \RuntimeException('Incompatible record storage');
 			if (($row['version'] ?? null) !== 2 || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
 			$path = 'interface_' . hash('sha256', "$module/$name") . '.phs';
 			$source = new source_file($path, self::declaration($name, $row), flavor::php);
-			$file = (new Source_Frontend())->collect($source, null, $session->type_availability);
-			$family = $file->declaration_nodes[0];
+			$file = (new Source_Frontend())->collect($source, null, $row['storage'] === 'private_sparse' ? $session->type_availability->with_buffer_operations() : $session->type_availability);
+			$family = $file->declaration_nodes[array_key_last($file->declaration_nodes)];
 			$plans = [];
 			foreach ($family->methods as $key => $method) {
 				$api = $row['methods'][$key];

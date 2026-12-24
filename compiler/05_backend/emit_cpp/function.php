@@ -131,7 +131,23 @@ trait Scalar_Cpp_Function
 					$args[] = count($fields);
 				}
 				$this->module_headers[$step->name] = "extern \"C\" int64_t scpp_{$step->name}(" . implode(',',$types) . ");\n";
-				$text .= "    {$step->out->name} = scpp_{$step->name}(" . implode(',',$args) . ");\n";
+				$call = "scpp_{$step->name}(" . implode(',',$args) . ")";
+				if ((!defined('SCPP_OUTLINE_REPLACE') && $step->name === 'replace_member')) {
+					[$layout,$member,$dst,$src] = $args;
+					$fields = sparse_header::FIELDS;
+					$child = sparse_header::FIELD_BYTES * $step->args[1][1] + sparse_header::CHILD;
+					$copy = sparse_header::COPY;
+					$text .= "    { const unsigned char *fields, *child; void* copy; uint64_t width;
+        __builtin_memcpy(&fields,reinterpret_cast<const unsigned char*>($layout)+$fields,8);
+        __builtin_memcpy(&child,fields+$child,8);
+        __builtin_memcpy(&copy,child+$copy,8);
+        if (!copy) {
+            __builtin_memcpy(&width,child,8);
+            __builtin_memmove(const_cast<void*>(static_cast<const void*>($dst)), $src, width);
+            {$step->out->name}=1;
+        } else {$step->out->name} = $call;
+    }\n";
+				} else $text .= "    {$step->out->name} = $call;\n";
 				continue;
 			}
 			if ($step instanceof runtime_word_operation) {

@@ -6,6 +6,52 @@ namespace scpp\compiler;
 /** Prove that a prepared value loop observes a stable slot for at most one visit. */
 final class Iteration_Observation
 {
+	/** A checked projection may live through a suffix of scalar work and trusted
+	 * observers. A call, escape, write to the owner or unknown statement ends the proof.
+	 * @return array<int,true> eligible declaration identities
+	 */
+	public static function projections(array $statements): array
+	{
+		$observed = $borrow = [];
+		foreach (array_reverse($statements) as $s) {
+			if ($s::class === ast_local_declaration::class && ($read = $s->initializer) instanceof ast_probe_word
+				&& $read->op === '__runtime_sparse_read' && $read->args[0] instanceof ast_field_expression
+				&& $read->args[0]->receiver instanceof ast_this_expression && self::pure_word($read->args[1])
+				&& $s->type_def() === $read->type_def() && $s->type_def() instanceof generic_parameter_type
+				&& $s->type_def()->has_hash_policy()) {
+				$id = spl_object_id($s);
+				if (isset($observed[$id]) && $s->parent instanceof ast_statement_block && $s->parent->statements === $statements)
+					$borrow[$id] = true;
+				continue;
+			}
+			if ($s instanceof ast_if_statement) {
+				foreach ($s->arms as $arm) {
+					$e = $arm->condition;
+					if ($e instanceof ast_key_equivalence && $e->left instanceof ast_name_expression
+						&& ($local = $e->left->local_binding()) instanceof ast_local_declaration
+						&& $e->right instanceof ast_name_expression && $e->right->local_binding() instanceof ast_parameter_declaration)
+						$observed[spl_object_id($local)] = true;
+					elseif ($e && !self::pure_word($e)) break 2;
+					foreach ($arm->body->statements as $inner) if (!self::scalar_write($inner)) break 3;
+				}
+			} elseif (!self::scalar_write($s)) break;
+		}
+		return $borrow;
+	}
+
+	private static function scalar_write(ast_statement $s): bool
+	{
+		return $s::class === ast_assignment_statement::class && $s->local_def()::class === ast_local_declaration::class
+			&& self::plain($s->local_def()->type_def()) && self::pure_word($s->value);
+	}
+
+	private static function pure_word(ast_expression $e): bool
+	{
+		return self::plain($e->type_def()) && ($e->is_effect_free_literal()
+			|| ($e::class === ast_name_expression::class && $e->local_binding())
+			|| ($e::class === ast_binary_expression::class && self::pure_word($e->left) && self::pure_word($e->right)));
+	}
+
 	/** Called only for a provider with validated element access. Keep admission and key delivery intact. */
 	public static function eligible(ast_foreach_statement $loop): bool
 	{

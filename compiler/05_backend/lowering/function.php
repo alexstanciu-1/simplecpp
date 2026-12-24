@@ -406,6 +406,8 @@ final class Scalar_Function_Lowering
 	 */
 	private function statements(array $statements): void
 	{
+		$observations = defined('SCPP_SPARSE_STUDY') && !defined('SCPP_OWN_VISIT') && $this->function->signature->shared?->record
+			? Iteration_Observation::projections($statements) : [];
 		foreach ($statements as $statement) {
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
 			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->vector_output
@@ -422,7 +424,9 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($statement::class === ast_local_declaration::class && ($statement->type_def() instanceof generic_parameter_type || ($this->function->signature->shared?->whole && generic_call_binding::collection($statement->type_def())))) {
-				if ($statement === $this->result_local) {
+				if (isset($observations[spl_object_id($statement)])) {
+					$this->locals[spl_object_id($statement)] = $this->projected_input($statement->initializer);
+				} elseif ($statement === $this->result_local) {
 					$this->element_construct(new scalar_place('out', 'element'), $statement->initializer, $statement->type_def());
 				} else $this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer, target: $statement->type_def());
 				continue;

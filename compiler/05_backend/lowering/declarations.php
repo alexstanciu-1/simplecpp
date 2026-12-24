@@ -155,8 +155,9 @@ final class lowered_layout
 	/** Publish the transitive lifetime data only for records used as physical elements.
 	 * @param array<string,lowered_layout> $layouts
 	 */
-	public function require_range(array $layouts): void
+	public function require_range(array $layouts, bool $projected = false): void
 	{
+		if ($projected) $this->composed_range = true;
 		if (!$this->composed_range || $this->range_fields !== null) return;
 		$children = [];
 		foreach ($this->fields as $field => $kind) {
@@ -777,6 +778,13 @@ final class Lowered_Declarations
 						|| !$this->collect_layout($t->value_type, $layouts)->scalar_fields_only($layouts)) Scalar_Lowering::unsupported($field);
 					$fields[$field->short_name] = $hash->value;
 				}
+				continue;
+			}
+			if ($t instanceof sparse_buffer_type_definition) {
+				$nested = $this->collect_layout($t->element_type, $layouts);
+				$nested->require_range($layouts, true);
+				$elements[$field->short_name] = new compact_buffer('sparse_' . $nested->name);
+				$fields[$field->short_name] = 'sequence';
 				continue;
 			}
 			if ($t instanceof dense_storage_type && ($word = $t instanceof buffer_type_definition && !$t->element_type instanceof record_type_definition

@@ -2,6 +2,7 @@
 #include "map_io.hpp"
 #include "inline_buffer.hpp"
 #include "buffer_record.hpp"
+#include "sparse_owner.hpp"
 #include <bit>
 #include <memory>
 #include <utility>
@@ -11,18 +12,6 @@ using byte = unsigned char;
 using Layout = sequence_layout;
 constexpr byte empty = 128, deleted = 254, sentinel = 255;
 constexpr unsigned width = 16;
-struct Header {
-    byte* data = nullptr;
-    byte* ctrl = nullptr;
-    unsigned live = 0, limit = 0;
-    Header() = default;
-    Header(const Header&) = delete;
-    Header& operator=(const Header&) = delete;
-    void swap(Header& b) noexcept {
-        std::swap(data,b.data); std::swap(ctrl,b.ctrl);
-        std::swap(live,b.live); std::swap(limit,b.limit);
-    }
-};
 static_assert(sizeof(Header)==24 && offsetof(Header,data)==0 && offsetof(Header,live)==16 && offsetof(Header,ctrl)==8 && offsetof(Header,limit)==20);
 inline void init_controls(byte* c,unsigned n) noexcept {
     std::memset(c,empty,size_t(n)+width);

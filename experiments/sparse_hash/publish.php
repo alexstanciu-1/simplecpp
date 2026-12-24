@@ -3,6 +3,10 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 define('SCPP_RUNTIME_PRIMITIVES', true);
+if (getenv('SPARSE_COST_CONTROL')) define('SCPP_COUNT_MARKERS', true);
+if (getenv('SPARSE_REPLACE_CONTROL')) define('SCPP_OUTLINE_REPLACE', true);
+if (getenv('SPARSE_OWN_VISIT')) define('SCPP_OWN_VISIT', true);
+if (getenv('SPARSE_TRACE')) define('SCPP_TRACE_POLICY', true);
 if (getenv('SPARSE_VISIBLE') === '1') define('SCPP_VISIBLE_STORAGE', true);
 if (getenv('SPARSE_POLICIES') === '1') define('SCPP_PROVIDER_LOOPS', true);
 define('SCPP_SPARSE_STUDY', true);
@@ -76,10 +80,17 @@ if ($position === '1' || $position === 'local') {
     }
     Library_Build::write("$source/table.phs", substr_replace($body, $control, $start, $end-$start));
 }
+if (getenv('SPARSE_VISIT')) {
+    $source = "$output/visit";
+    if (!is_dir($source)) mkdir($source);
+    Library_Build::write("$source/module.json", file_get_contents(__DIR__ . '/module.json'));
+    $body = str_replace('where K:HashKey', 'where K:HashKey,V:HashKey',file_get_contents(__DIR__.'/table.phs'));
+    Library_Build::write("$source/table.phs",substr($body,0,strrpos($body,'}')).file_get_contents(__DIR__.'/visit.inc')."}\n");
+}
 $profile = hash_file('sha256', "$root/build/clang/runtime-publication.json");
 $dir = realpath("$root/build/clang/standard-sdk/work/$profile/library-llvm");
 check($dir !== false, 'build scpp_standard_sdk first');
-$flags = ['-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
+$flags = ['-I' . __DIR__, '-O2','-std=c++23','-stdlib=libc++','-Wno-override-module','-Wno-unused-command-line-argument',
     "-I$dir", '-I' . $root . '/runtime_next/string', "-I$root/compiler/05_backend/native", "-I$root/runtime/generated/private",
     "-I$root/runtime/generated/public", "-I$root/runtime/src", "-I$root/runtime/src/sequence",
     "-I$root/runtime/src/boxed", "-I$root/runtime/src/hash", "-I$root/runtime/src/ownership",
@@ -88,10 +99,19 @@ if (runtime_functions::resolve('general:func:regex_test')) $flags[] = "-I$root/b
 if (getenv('SANITIZE') === '1') array_push($flags, '-fsanitize=address,undefined', '-fno-sanitize-recover=all');
 $config = native_toolchain_configuration::from_fields(['cxx'=>'clang++','flags'=>$flags]);
 $package = "$output/pkg";
-$session = (new Module_Loader())->load("$source/module.json");
+if (getenv('SPARSE_CONSUMER')) {
+    $source = "$output/client";
+    if (!is_dir($source)) mkdir($source);
+    $dep = realpath(getenv('SPARSE_PROVIDER') ?: "build/n8/visible/$mode/pkg");
+    Library_Build::write("$source/module.json", json_encode(['name'=>'trial','kind'=>'library','sources'=>['client.phs'],
+        'dependencies'=>['collections'=>['path'=>$dep]]],JSON_THROW_ON_ERROR));
+    Library_Build::write("$source/client.phs",file_get_contents(getenv('SPARSE_CLIENT_SOURCE') ?: __DIR__.'/client.inc'));
+}
+$session = (new Module_Loader(null,null,Installed_Sdk::fingerprint()))->load("$source/module.json");
 foreach ($session->entry->sources as $unit) {
-    $session->authorize_buffer_operations($unit);
+    if (!getenv('SPARSE_CONSUMER')) $session->authorize_buffer_operations($unit);
 }
 $session->bind_value_abi(Installed_Sdk::fingerprint());
 $publisher = new Library_Build($config, "$dir/native-layout/facts.json", $work, $mode === 'llvm');
 $published = $publisher->publish($session, "$work/collections", $package, runtime_guards: true);
+if (getenv('SPARSE_REBUILD_TRACE')) echo (int)$published['rebuilt'], PHP_EOL;

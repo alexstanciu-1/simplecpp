@@ -183,6 +183,10 @@ final class Scalar_Llvm
 				$this->definitions .= "declare i64 @g_$kind(ptr) nounwind\n";
 				continue;
 			}
+			if (lowered_provider_loop::provider($kind) !== $kind) {
+				$this->scalar_helpers['word_equal_decl'] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
+				continue;
+			}
 			if (str_starts_with($kind, 'equal_')) {
 				$this->definitions .= "define internal i64 @g_$kind(ptr %a, ptr %b) nounwind {\n";
 				if ($kind === 'equal_text') {

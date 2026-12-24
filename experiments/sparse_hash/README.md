@@ -222,3 +222,57 @@ bash experiments/sparse_hash/products.sh
 ```
 
 Copy run, san/checks and products/checks to an isolated dev002 directory. Execute both check directories with leak detection, then run `taskset -c 14 python3 policy.py --storage` inside run. Save the CSV outputs between runs. Historical opaque sparse helpers and packed relocation inputs require the V4 checkout.
+
+## P1–P9 independent ownership and traversal
+
+Experimental follow-up to bb0217a55. Production and ordered storage remain unchanged.
+All timings below are medians on dev002 CPU 18, Clang 18 -O2 with separate native objects, no LTO and no per-type generic implementations. Builds ran in the isolated local worktree. Only executable bundles and drivers were staged remotely.
+
+### P4 ownership checkpoint
+
+The private archive importer validates declaration-order product fields and projects each binder from the application. The compiler emits 24-byte owners with external descriptors. Even a trivial projected record needs its offsets and child descriptors. Independent consumer client.inc exercises an ordinary local, copy, mutation, move, a managed table inside another record and unwind after a missing key. Both archived consumers passed on dev002. The client driver checks that the exceptional invocation throws, without inspecting its diagnostic. LLVM needs no client-specific C++ owner binding. The separately linked native support object remains required.
+
+### P6 provider and replacement checkpoint
+
+The guard counts executable work and nested operations once, excluding labels and structural regions. The probe now costs 145 within the unchanged 160 budget. A shared physical word equality address allows an independent consumer to pass the same guard as the harness. Checked replacement uses the child layout's null copy callback for overlap-safe byte transfer. Managed replacement still stages acquisition.
+
+[p6.csv](p6.csv) contains profile, operation, backend-arm and ns/op. Profiles use i for integer, s for managed string and v for nested integer storage, key first. Control restores the old budget accounting and outlined replacement. Probe and direct change one decision each. Both enables both. The four variants use the same source, harness and native ABI. One warmup and 21 measured shuffled rounds at 4096 elements with per-arm checksums. These are matched controls built together, not a byte-for-byte N8 checkout.
+
+| Integer replacement | Control | Guard only | Direct only | Both |
+|---|---:|---:|---:|---:|
+| C++ | 12.453 | 10.977 | 10.515 | 9.906 |
+| LLVM | 12.252 | 10.794 | 10.483 | 9.725 |
+
+Hits stayed near 5.2 ns. Misses rose from 4.35 to 4.57 ns in C++ and from 4.50 to 4.57 ns in LLVM. String-key integer insertion rose from 82.00 to 85.07 and 83.06 to 84.86 ns. Managed string replacement was essentially flat. Object text grew from 6908 to 7524 bytes and 5041 to 5633 bytes respectively. Each provider has 13 exported shared methods.
+
+### P7–P9 read-only observations
+
+The separate visit fixture requires HashKey for both operands because it observes both by equality. The table still admits ordinary Element values. A conservative check on the whole remaining lexical scope allows stable projections for synchronous key observers and scalar work. Other uses retain copies. The negative control reads a managed value, clears the owner and compares the surviving snapshot.
+
+[p8.csv](p8.csv) records the first traversal run. [p9.csv](p9.csv) adds an independently compiled, descriptor-erased handwritten C++ arm with the same context and slot checks. Columns are profile, holes flag, enclosing binary backend, implementation and ns/live entry. The hand code is C++ in both binaries. Each trial starts with 4096 entries, then removes alternating input keys. Each timing covers 12 traversals. One warmup and 15 measured shuffled rounds per binary. External combines both builds of the three-export copying loop. Within each process the workloads run in a fixed order. The score counts needle and target matches. It differs from the general harness checksum, so compare only within the traversal study.
+
+| Fresh profile | External | Owned | Borrowed | Hand borrowed |
+|---|---:|---:|---:|---:|
+| C++ integer pair | 9.15 | 5.28 | 3.56 | 3.52 |
+| LLVM integer pair | 9.82 | 5.28 | 3.83 | 3.50 |
+| C++ string pair | 70.75 | 53.03 | 16.30 | 16.17 |
+| LLVM string pair | 69.90 | 53.13 | 18.05 | 17.35 |
+
+Optimized traversal inlines next_live. Both borrowed assemblies retain two indirect equality sites and a cold failure call. The copy and drop sites disappear. The base algorithm has 13 methods. The visit fixture adds two qualification methods. Native dependencies include allocation, atomic insertion, relocation, erase, retirement, managed replacement, owner lifetime and exception support. LLVM also references the dense scratch-plan operations. The private importer handles flat products of bound fields. Arbitrary product composition, SDK-wide publication, target portability beyond the LP64 study and unrestricted callback borrowing remain open.
+
+### Verification
+
+Run the scripts from the checkout root with the study SDK available. Use fresh output directories. Run the benchmark drivers only on dev002 inside their respective run directories.
+
+```bash
+s=experiments/sparse_hash
+OUT=build/owner SANITIZE=1 bash "$s/client.sh"
+OUT=build/owner SANITIZE=1 bash "$s/reuse.sh"
+OUT=build/check bash "$s/visibility_checks.sh"
+OUT=build/check bash "$s/products.sh"
+OUT=build/pair bash "$s/paired.sh"
+OUT=build/visit bash "$s/visit.sh"
+OUT=build/visit-check SANITIZE=1 bash "$s/visit.sh"
+```
+
+Local republishing produced no rebuild, rebuild, no rebuild, rebuild and no rebuild across unchanged, edited, unchanged, restored and unchanged client sources. Restoring reproduced the original manifest digest for both targets. Both final consumer binaries passed remotely. The 14 sanitizer-linked executables covered storage, transfer, collisions, randomized grids, reordered products, scan, clients and both visit modes. The mutation fallback was rerun on both backends and modes. ASan/UBSan cover instrumented C++ and native support. Passing sanitizer flags to raw LLVM IR does not provide equivalent source-level instrumentation. No claim of exhaustive LLVM instrumentation or a complete SDK release suite.

@@ -9,11 +9,19 @@ final class lowered_provider_loop
 	/** Count nested operations too. This is a conservative study budget, not machine bytes. */
 	private const MAX_STEPS = 160;
 
+	/** The same physical equality provider must have one address across independently built units. */
+	public static function provider(?string $kind): ?string
+	{
+		return defined('SCPP_RUNTIME_PRIMITIVES') && defined('SCPP_PROVIDER_LOOPS') && $kind === 'equal_word'
+			? 'key_equal_word' : $kind;
+	}
+
 	/** @param list<object> $steps */
 	private static function fits(array $steps, int &$remaining, bool &$loop): bool
 	{
 		foreach ($steps as $step) {
-			if (--$remaining < 0) return false;
+			// Labels and scope markers generate no independent operation. Count nested instructions once.
+			if ((defined('SCPP_COUNT_MARKERS') || !($step instanceof lowered_label || $step instanceof structured_region)) && --$remaining < 0) return false;
 			if ($step instanceof structured_region) {
 				$loop = $loop || in_array($step->role, ['while', 'do_while', 'while_else', 'for'], true);
 				if (!self::fits($step->steps, $remaining, $loop)) return false;
@@ -40,7 +48,9 @@ final class lowered_provider_loop
 		if (count($equal) !== 1) return [];
 		$remaining = self::MAX_STEPS;
 		$loop = false;
-		if (!self::fits($body->instructions, $remaining, $loop) || !$loop) return [];
+		$fits = self::fits($body->instructions, $remaining, $loop);
+		if (defined('SCPP_TRACE_POLICY')) fprintf(STDERR, "%s loop=%d steps=%d budget=%d\n", $plan->name, $loop, self::MAX_STEPS - $remaining, self::MAX_STEPS);
+		if (!$fits || !$loop) return [];
 		$key = array_key_first($equal);
 		$bindings = [$key => 'g_key_equal_word'];
 		$paired = $hash[$equal[$key]] ?? null;

@@ -49,6 +49,7 @@ final class compact_buffer
 
 	public static function provider(string $owner): string
 	{
+		if (str_starts_with($owner, 'sparse_')) return substr($owner, 7);
 		$key = self::wide($owner) ? substr($owner, 5) : $owner;
 		return str_starts_with($key, 'in') ? substr($key, strpos($key, '_') + 1) : $key;
 	}
@@ -61,6 +62,7 @@ final class compact_buffer
 
 	public static function bytes(string $owner): int
 	{
+		if (str_starts_with($owner, 'sparse_')) return 24;
 		return self::extent($owner) ? (int)substr($owner, strpos($owner, 'x') + 1) : sequence_header::owner($owner)->size();
 	}
 

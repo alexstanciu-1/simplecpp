@@ -28,6 +28,7 @@ final class sparse_buffer_type_definition extends type_definition
 		return $types;
 	}
 	public function supports_instance_field(): bool { return true; }
+	public function supports_value_copy(): bool { return (bool)$this->components() && array_all($this->components(), static fn($type) => $type->supports_value_copy()); }
 	public function storage_facts(): int { return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED; }
 }
 
