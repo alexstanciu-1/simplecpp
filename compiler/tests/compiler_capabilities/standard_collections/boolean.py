@@ -62,12 +62,12 @@ def cases():
     for suffix, declaration in [('cpp', 'string s'), ('js', 'let s:string')]:
         start, end, contains = KEYS[suffix].split()
         source = declaration + rf''' = "a\0b";
-echo s.{start}("a\0"), s.{end}("\0b"), s.{contains}("\0"), "|";
-echo s.{start}("a\0bc"), s.{end}("xa\0b"), s.{contains}("ab"), "|";
+if (!s.{start}("a\0") || !s.{end}("\0b") || !s.{contains}("\0")) {{ return 2; }}
+if (s.{start}("a\0bc") || s.{end}("xa\0b") || s.{contains}("ab")) {{ return 3; }}
 if (s.{start}("") && s.{end}("") && s.{contains}("")) {{ echo "ok"; }}
 return 0;
 '''
-        yield suffix, source, b'truetruetrue|falsefalsefalse|ok', {}
+        yield suffix, source, b'ok', {}
 
 
 def main():
