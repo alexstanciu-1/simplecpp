@@ -1,5 +1,7 @@
 # Unordered sparse hash study
 
+See the [branch handoff](STATUS.md) for the ordered SDK candidate, sparse storage, compiler optimization and full reproduction sequence.
+
 The experiment is private to this worktree. The ordered SDK provider remains unchanged. See [storage invariants](CONTRACT.md), [Simple C++ algorithm](table.phs), [storage](sparse.hpp), [entry composition and relocation](entry.hpp), [native leaves](abi.cpp), [handwritten control](hand.hpp) and [fixture binding](bind.php).
 
 ## Boundaries
