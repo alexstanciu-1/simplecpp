@@ -77,7 +77,9 @@ core dependency, special-purpose emitter or new public generic constraint.
    argument changes them. Test equal controls, disabled escaping, quote
    doubling, whitespace, custom endings, empty rows and failed writes.
    Keep the existing API. Checkpoint on cross-backend ownership and effects.
-3. **RT3.3 — Collection and conversion policy.** Qualify borrowed collection
+3. **RT3.3 — Text results, writable inputs and failures.** See the
+   [results](rt3_3_results.md) for completed work.
+   **Remaining collection and conversion policy.** Qualify borrowed collection
    arguments through existing physical descriptors before moving hash join
    and typed queries. Reuse shared iteration without materializing another
    collection. Inventory each callback and carrier route. Migrate integer

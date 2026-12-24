@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-Static audit at `fe163cfeb`. [RT3.2 results](rt3_2_results.md) · [RT3 plan](rt3_audit.md) · [Library contract](../../authored_libraries.md) · [Text](../../string_slice.md) · [Carriers](../../carrier_slice.md)
+[Results](rt3_3_results.md) · Static audit at `fe163cfeb`. [RT3.2 results](rt3_2_results.md) · [RT3 plan](rt3_audit.md) · [Library contract](../../authored_libraries.md) · [Text](../../string_slice.md) · [Carriers](../../carrier_slice.md)
 
 ## Inventory
 
