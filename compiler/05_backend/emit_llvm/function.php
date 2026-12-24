@@ -1077,7 +1077,7 @@ trait Scalar_Llvm_Function
 					continue;
 				}
 				if ($step->slot->buffer !== null) {
-					$text .= $this->empty_owner($step->slot->buffer, "%{$step->slot->name}");
+					$text .= $this->empty_owner($step->slot->buffer, "%{$step->slot->name}", $step->slot->sparse);
 					continue;
 				}
 				if ($step->element !== null) {

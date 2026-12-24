@@ -224,6 +224,7 @@ final class scalar_place
 	/** PROPERTIES */
 	public private(set) string $name;
 	public private(set) ?string $buffer = null;
+	public private(set) bool $sparse = false;
 	private ?buffer_policy $policy = null;
 	public bool $wide_header {
 		get => $this->policy?->wide ?? false;
@@ -248,9 +249,12 @@ final class scalar_place
 	}
 
 	/** The layout belongs to this typed place, never to its object bytes. */
-	public function bind_buffer(string $slot): void
+	public function bind_buffer(string $slot, bool $sparse = false): void
 	{
-		if ($this->buffer !== null && $slot !== $this->buffer) throw new \LogicException('Conflicting buffer layout');
+		if (($this->buffer !== null) && (($slot !== $this->buffer) || ($sparse !== $this->sparse))) {
+			throw new \LogicException('Conflicting buffer layout');
+		}
+		$this->sparse = $sparse;
 		$this->buffer = $slot;
 		$this->bind_policy(compact_buffer::wide($slot), compact_buffer::extent($slot));
 	}
@@ -722,7 +726,7 @@ final class scalar_function
 		}
 		$result = new scalar_place('v' . $this->next_value++, $layout->fields[$field], aggregate: $base->aggregate ?? $base,
 			union_selection: $selection);
-		if ($slot = $layout->buffer_slot($field)) $result->bind_buffer($slot);
+		if ($slot = $layout->buffer_slot($field)) $result->bind_buffer($slot, $layout->sparse_field($field));
 		$this->instructions[] = new lowered_projection($base, $layout, $index, $field, $result, $activate);
 		return $result;
 	}

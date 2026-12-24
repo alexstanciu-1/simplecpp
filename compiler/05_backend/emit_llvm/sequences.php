@@ -58,8 +58,11 @@ trait Llvm_Sequences
 	}
 
 	/** Initialize an empty buffer using the active header or inline tag and count representation. */
-	private function empty_owner(string $owner, string $ptr): string
+	private function empty_owner(string $owner, string $ptr, bool $sparse = false): string
 	{
+		if ($sparse) {
+			return "  store [3 x i64] zeroinitializer, ptr $ptr, align 8\n";
+		}
 		$n = compact_buffer::extent($owner);
 		if (!$n) return self::empty_header(sequence_header::owner($owner), $ptr);
 		$id = 'init.tag.' . $this->next_access++;
@@ -92,8 +95,13 @@ trait Llvm_Sequences
 	}
 
 	/** Bind the element provider and optional inline extent to a buffer operation. */
-	private function owner_operation(string $owner, string $op, string $args): string
+	public function owner_operation(string $owner, string $op, string $args, bool $sparse = false): string
 	{
+		if ($sparse) {
+			$params = $op === 'drop' ? 'ptr, ptr' : 'ptr, ptr, ptr';
+			$this->scalar_helpers["sparse_owner_$op"] = "declare void @scpp_sparse_owner_$op($params)\n";
+			return "void @scpp_sparse_owner_$op(ptr @g_buffer_$owner, $args)";
+		}
 		$wide = compact_buffer::wide($owner);
 		$n = compact_buffer::extent($owner);
 		$kind = compact_buffer::provider($owner);
@@ -654,8 +662,8 @@ IR;
 		if ($s instanceof lowered_sequence_assignment) {
 			$args = "ptr %{$s->destination->name}, ptr %{$s->source->name}";
 			if ($kind = $s->destination->buffer) {
-				if ($s->mode === sequence_assignment::move) return '  call ' . $this->owner_operation($kind, 'replace', $args) . "\n";
-				return $flow->call($this->owner_operation($kind, 'assign', $args), '', $actions);
+				if ($s->mode === sequence_assignment::move) return '  call ' . $this->owner_operation($kind, 'replace', $args, $s->destination->sparse) . "\n";
+				return $flow->call($this->owner_operation($kind, 'assign', $args, $s->destination->sparse), '', $actions);
 			}
 			switch ($s->mode) {
 				case sequence_assignment::copy:

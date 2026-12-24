@@ -6,8 +6,13 @@ namespace scpp\compiler;
 /** Static projection of the same physical slot used by a dense sequence. */
 final class compact_buffer
 {
-	public function __construct(public private(set) string $element)
+	public private(set) string $element;
+	public private(set) bool $sparse;
+
+	public function __construct(string $element, bool $sparse = false)
 	{
+		$this->element = $element;
+		$this->sparse = $sparse;
 	}
 
 	/** The owner key includes counter policy. The range provider depends on T alone. */

@@ -118,9 +118,9 @@ final class Scalar_Llvm
 		}
 	}
 
-	private function field_buffer_drop(string $owner, int $index): string
+	private function field_buffer_drop(string $owner, int $index /** uint32 */, bool $sparse): string
 	{
-		return '  call ' . $this->owner_operation($owner, 'drop', "ptr %f$index") . "\n";
+		return '  call ' . $this->owner_operation($owner, 'drop', "ptr %f$index", $sparse) . "\n";
 	}
 
 	/** Feed a lowered source unit into the LLVM emitter. */
@@ -405,7 +405,7 @@ final class Scalar_Llvm
 			else continue;
 			$j = $layout->indices[$previous];
 			$drops = (($compact = $layout->buffer_slot($previous)) !== null
-				? $this->field_buffer_drop($compact, $j)
+				? $this->field_buffer_drop($compact, $j, $layout->sparse_field($previous))
 				: "  call void @$drop(ptr %f$j)\n") . $drops;
 		}
 		if ($drops === '') return $text . "  call void $call\n";
@@ -436,7 +436,7 @@ final class Scalar_Llvm
 			foreach ($layout->sequence_elements as $field => $slot) {
 				if (!$slot instanceof compact_buffer) continue;
 				$this->buffer_provider($slot->element);
-				$members[$field] = self::owner_storage($slot->element);
+				$members[$field] = $slot->sparse ? '[3 x i64]' : self::owner_storage($slot->element);
 			}
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
@@ -476,7 +476,7 @@ final class Scalar_Llvm
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
 						if (($compact = $layout->buffer_slot($field)) !== null) {
-							$text .= $this->empty_owner($compact, "%f$i");
+							$text .= $this->empty_owner($compact, "%f$i", $layout->sparse_field($field));
 							continue;
 						}
 						$text .= $this->initialize_sequence_field($element, "%f$i", "%layout$i");
@@ -555,7 +555,7 @@ final class Scalar_Llvm
 				}
 				if (($compact = $layout->buffer_slot($field)) !== null) {
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n"
-						. $this->field_buffer_drop($compact, $i);
+						. $this->field_buffer_drop($compact, $i, $layout->sparse_field($field));
 					continue;
 				}
 				$drop = $this->field_drop($layout, $type);

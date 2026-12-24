@@ -51,8 +51,11 @@ trait Cpp_Sequences
 	}
 
 	/** Select the static range policy without changing the owner header. */
-	public static function owner_type(string $slot): string
+	public static function owner_type(string $slot, bool $sparse = false): string
 	{
+		if ($sparse) {
+			return 'sparse::Bound<' . self::buffer_type($slot) . '>';
+		}
 		if (str_starts_with($slot, 'forward_')) return 'scpp_ir::forward_buffer_owner<' . self::buffer_type(compact_buffer::child($slot)) . '>';
 		if ($n = compact_buffer::extent($slot)) {
 			$count = compact_buffer::wide($slot) ? 'uint64_t' : 'uint32_t';

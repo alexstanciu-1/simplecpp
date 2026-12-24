@@ -26,6 +26,9 @@ trait Llvm_Cleanup
 	private function drop_local(lowered_cleanup_local $local): string
 	{
 		if (($local->destructor === builtin_drop::sequence || $local->destructor === inline_member_reset::buffer) && $local->receiver->buffer !== null) {
+			if ($local->receiver->sparse) {
+				return '  call ' . $this->unit->owner_operation($local->receiver->buffer, 'drop', "ptr %$local->name", true) . "\n";
+			}
 			if ($local->receiver->inline_slots) return '  call ' . $this->unit->inline_drop($local->receiver->buffer, "%$local->name") . "\n";
 			$kind = compact_buffer::provider($local->receiver->buffer);
 			$args = "ptr @g_buffer_$kind, ptr %$local->name";

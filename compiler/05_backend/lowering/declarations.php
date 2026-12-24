@@ -50,6 +50,7 @@ final class lowered_layout
 	/** Private record_field discriminator shared with buffer_record.hpp. */
 	public const int DIRECT_FIELD /** uint8 */ = 0;
 	public const int TAGGED_FIELD /** uint8 */ = 1;
+	public const int SPARSE_FIELD /** uint8 */ = 2;
 	public const array DIRECT_WORDS = ['i64', 'u64', 'f64', ...self::NARROW_WORDS];
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
 	/** Packed payloads use the same checked conversion and word load as their scalar type. */
@@ -155,8 +156,9 @@ final class lowered_layout
 	/** Publish the transitive lifetime data only for records used as physical elements.
 	 * @param array<string,lowered_layout> $layouts
 	 */
-	public function require_range(array $layouts): void
+	public function require_range(array $layouts, bool $projected = false): void
 	{
+		if ($projected) $this->composed_range = true;
 		if (!$this->composed_range || $this->range_fields !== null) return;
 		$children = [];
 		foreach ($this->fields as $field => $kind) {
@@ -166,7 +168,7 @@ final class lowered_layout
 				throw new \LogicException('Incompatible record field lifetime modes');
 			}
 			$children[$field] = $slot === null ? [$kind, self::DIRECT_FIELD, $guard]
-				: [compact_buffer::provider($slot), compact_buffer::wide($slot) ? 64 : 32, compact_buffer::extent($slot)];
+				: [compact_buffer::provider($slot), $this->sparse_field($field) ? self::SPARSE_FIELD : (compact_buffer::wide($slot) ? 64 : 32), compact_buffer::extent($slot)];
 		}
 		$this->range_fields = $children;
 		foreach ($children as [$child]) {
@@ -207,6 +209,12 @@ final class lowered_layout
 	{
 		$element = $this->sequence_elements[$field] ?? null;
 		return $element instanceof compact_buffer ? $element->element : null;
+	}
+
+	public function sparse_field(string $field): bool
+	{
+		$element = $this->sequence_elements[$field] ?? null;
+		return ($element instanceof compact_buffer) && $element->sparse;
 	}
 
 	public function sequence_element(string $field): string
@@ -777,6 +785,21 @@ final class Lowered_Declarations
 						|| !$this->collect_layout($t->value_type, $layouts)->scalar_fields_only($layouts)) Scalar_Lowering::unsupported($field);
 					$fields[$field->short_name] = $hash->value;
 				}
+				continue;
+			}
+			if ($t instanceof sparse_buffer_type_definition)
+			{
+				$child = $t->element_type;
+				if ($child instanceof record_type_definition) {
+					$nested = $this->collect_layout($child, $layouts);
+					$nested->require_range($layouts, projected: true);
+					$word = $nested->name;
+				}
+				else {
+					$word = compact_buffer::slot($child);
+				}
+				$elements[$field->short_name] = new compact_buffer($word, sparse: true);
+				$fields[$field->short_name] = 'sequence';
 				continue;
 			}
 			if ($t instanceof dense_storage_type && ($word = $t instanceof buffer_type_definition && !$t->element_type instanceof record_type_definition

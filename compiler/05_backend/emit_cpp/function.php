@@ -592,7 +592,7 @@ trait Scalar_Cpp_Function
 					$type = lowered_element_layout::native_profile($kind) ? self::result_type($kind) : generic_collection_layout::from($kind)->cpp();
 					if ($slot = $step->receiver->buffer) {
 						$kind = 'compact_' . $slot;
-						$type = self::owner_type($slot);
+						$type = self::owner_type($slot, $step->receiver->sparse);
 					}
 					$text .= "    [[maybe_unused]] auto& $step->name = *reinterpret_cast<$type*>(storage_$step->name);\n"
 						. "    scpp_generic::live result_$step->name{&g_$kind, storage_$step->name};\n";
