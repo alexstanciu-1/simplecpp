@@ -196,6 +196,17 @@ All three validate the complete input. A malformed sequence anywhere switches
 the whole operation to unsigned byte units. U+0000 counts as one scalar and
 decomposed combining marks count individually. No normalization is performed.
 
+## Repetition
+
+PHP `str_repeat` and the C++ and JS flavor `repeat` bindings share one
+authored operation in the SDK. Preserve the original argument labels and
+evaluate supplied arguments once in written order. Reject a negative count
+with invalid argument `negative_string_repeat` even for empty input. Zero
+count or empty input then yields an empty string. Check the physical output
+limit divided by the nonzero input length before multiplying. Excess raises
+length error `string_repeat_too_large`. Repeat the exact bytes, including
+NUL. Finish construction before echo publishes any bytes of the result.
+
 ## Text builders
 
 The general API publishes two owning value types. Prefix each operation below

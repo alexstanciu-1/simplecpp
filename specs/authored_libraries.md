@@ -605,3 +605,22 @@ result mode. Select each numeric formatting provider by its original
 overload and supplied arity. Preserve boxed selection, checked carrier
 extraction, evaluation order, diagnostics and older profiles. Trusted
 authored formatting may use [native byte projections](native_abi.md#synchronous-byte-projections).
+
+## Authored builder storage and calls
+
+The SDK binds the two [builder identities](string_slice.md#text-builders)
+to private authored record layouts. Text owns a heap-only byte buffer with
+64-bit counters. Parts owns a heap-only string buffer with 64-bit counters
+followed by a signed 64-bit cached byte length. On the 64-bit target the
+records occupy 24 and 32 bytes respectively with alignment eight. Rebuild
+the SDK and dependent objects for this change from one-word handles.
+Validate the physical contract before binding. Reject incompatible packages.
+
+Use ordinary composed lifetime operations and the same descriptor for
+fields, generic storage and calls. Creation delivers fresh storage. Queries
+borrow synchronously and mutation requires an exact writable slot. The
+private fields grant no source access. Retain the published free functions,
+Stringable snapshots and existing source restrictions. Publish the cached
+length only after a successful part insertion. Failed snapshot construction
+leaves the builder intact, including on take. Shared scalar formatting
+determines the bytes appended by both builders.
