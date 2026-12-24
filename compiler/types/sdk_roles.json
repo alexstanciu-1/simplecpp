@@ -28,5 +28,17 @@
     ],
     "php:func:strrev": [
         "reverse_bytes"
+    ],
+    "php:func:urlencode": [
+        "encode_form"
+    ],
+    "php:func:rawurlencode": [
+        "encode_raw"
+    ],
+    "php:func:urldecode": [
+        "decode_form"
+    ],
+    "php:func:rawurldecode": [
+        "decode_raw"
     ]
 }

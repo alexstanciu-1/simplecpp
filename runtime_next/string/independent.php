@@ -261,7 +261,7 @@ final class Independent_Operations
             if (is_file("$dir/" . $helper['header'])) array_push($keys, ...$helper['keys']);
         }
         if (is_file("$dir/scpp/mt_segment.hpp")) $keys[] = 'func:balanced_range';
-        foreach ($plan['string_functions'] as $binding) {
+        foreach (sdk_native_text($plan)['string_functions'] as $binding) {
             foreach ($binding['adapters'] ?? [] as $flavor => $entry) {
                 if (!is_file("$dir/" . $entry['header'])) continue;
                 $keys[] = $flavor . ($flavor === 'php' ? ':func:' : ':string:') . $entry['name'];

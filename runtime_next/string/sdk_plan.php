@@ -17,6 +17,12 @@ function sdk_runtime_plan(string $root): array
     $target = \Scpp\Api\targetFacts($read("$layout/facts.json"), $read("$layout/context.json"));
     $metadata = $read("$root/runtime/metadata/runtime.json");
     $plan = \Scpp\Api\prepareRuntime($metadata, $read("$root/build/clang/runtime-publication.json"), $target);
+    return $plans[$root] = [$plan, $metadata];
+}
+
+/** Select native definitions and adapters without changing the source contracts used by other generators. */
+function sdk_native_text(array $plan): array
+{
     // Keep the native body if another flavor still uses it. Both adapter
     // generators consume the same reduced inventory as the SDK headers.
     $roles = Authored_Roles::catalog();
@@ -26,7 +32,10 @@ function sdk_runtime_plan(string $root): array
             $key = $flavor . ($flavor === 'php' ? ':func:' : ':string:') . $adapter['name'];
             if (isset($roles[$key])) unset($plan['string_functions'][$name]['adapters'][$flavor]);
         }
-        if (!$plan['string_functions'][$name]['adapters']) unset($plan['string_functions'][$name]);
+        // Native parse_str still consumes the form decoder until boxed parsing moves.
+        if (!$plan['string_functions'][$name]['adapters'] && !($name === 'urldecode' && sdk_boxed($plan))) {
+            unset($plan['string_functions'][$name]);
+        }
     }
-    return $plans[$root] = [$plan, $metadata];
+    return $plan;
 }
