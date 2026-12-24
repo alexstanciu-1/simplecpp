@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The three split policies share a calling convention but cannot share an implementation symbol. */
+/** Native projection kinds, including the field operations in schema 2 SDKs. */
 enum collection_abi
 {
 	case arguments;
@@ -302,9 +302,47 @@ final class Collection_IO extends runtime_function
 		return $operations;
 	}
 
-	public static function operation(published_runtime_call $binding, type_availability $availability): ?string
+	/**
+	 * Validate every enabled alias against generated source facts and ordinary package declarations.
+	 * @param array<string,list<string>> $enabled Export names in increasing supplied arity.
+	 * @param array<string,library_function|library_generic> $exports
+	 * @param string[] $native
+	 * @return array<string,array<int,string>>
+	 */
+	public static function aliases(array $enabled /** array<string,list<string>> */, array $exports /** array<string,library_function|library_generic> */,
+		array $native /** array<string,string> */): array /** array<string,array<uint32,string>> */
 	{
-		return $binding instanceof runtime_function ? ($availability->collection_io[$binding->symbol] ?? null) : null;
+		$aliases = [];
+		foreach ($enabled as $key => $names) {
+			if (!is_string($key) || !is_array($names) || !array_is_list($names)) throw new \RuntimeException('Unknown SDK field alias');
+			$source = str_starts_with($key, 'overload:') ? runtime_overloads::published_variant($key)[0] : runtime_functions::resolve($key);
+			if (!$source instanceof runtime_function || $source->required_module !== null || isset($native[$source->symbol]) || isset($aliases[$source->symbol])
+				|| count($names) !== count($source->parameters) - $source->required_parameters + 1) {
+				throw new \RuntimeException("Incompatible SDK field alias: $key");
+			}
+			foreach ($names as $offset => $name) {
+				if (!is_string($name)) throw new \RuntimeException('Expected SDK field export name');
+				$arity = $source->required_parameters + $offset;
+				$export = 'func:fields\\' . $name;
+				$fn = $exports[$export] ?? null;
+				if (!$fn instanceof library_function || !$fn->needs_vector() || $source->return_type_def() !== $fn->return_type_def()
+					|| array_slice($source->parameters, 0, $arity) !== $fn->parameters) {
+					throw new \RuntimeException("Incompatible SDK field export: $name");
+				}
+				foreach ($fn->parameters as $slot => $type) {
+					if ($source->is_reference($slot) || $source->is_const_reference($slot) !== $fn->is_const_reference($slot)) {
+						throw new \RuntimeException("Incompatible SDK field parameter: $name");
+					}
+				}
+				$aliases[$source->symbol][$arity] = $export;
+			}
+		}
+		return $aliases;
+	}
+
+	public static function published(runtime_function $binding, type_availability $availability): bool
+	{
+		return isset($availability->collection_io[$binding->symbol]) || isset($availability->collection_aliases[$binding->symbol]);
 	}
 
 	/** Select a published overload by the complete application. All applied records share one PHP class. */
@@ -315,6 +353,6 @@ final class Collection_IO extends runtime_function
 		if ($native === null) return null;
 		$binding = $group->by_arity[$arity][$native::class] ?? null;
 		if ($binding === null || $binding->parameters[$group->argument_index] !== $native) return null;
-		return self::operation($binding, $availability) ? $binding : null;
+		return self::published($binding, $availability) ? $binding : null;
 	}
 }

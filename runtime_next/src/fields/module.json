@@ -1,6 +1,6 @@
 {
     "kind": "library",
-    "name": "fields",
+    "name": "runtime-fields",
     "general_api": true,
     "sources": ["join.phs", "split.phs", "csv.phs", "controls.phs"]
 }

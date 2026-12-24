@@ -3,14 +3,18 @@
     "bindings": {"vector": "RuntimeVector", "hash": "RuntimeHash"},
     "native": {
         "general:func:cli_arguments": "scpp_cli_arguments",
-        "php:func:explode": "scpp_split_php",
-        "cpp:string:split": "scpp_split_cpp",
-        "js:string:split": "scpp_split_js",
-        "php:func:str_getcsv": "scpp_csv",
         "php:func:http_build_query": "scpp_query",
-        "php:func:implode": "scpp_join_strings",
-        "cpp:func:join": "scpp_join_strings",
-        "js:vector<string>:join": "scpp_join_strings"
+        "overload:2:hash<string,int64>:php:func:implode": "scpp_join_hash",
+        "overload:2:hash<string,string>:php:func:implode": "scpp_join_hash"
+    },
+    "aliases": {
+        "php:func:explode": ["split_php", "split_php_limit"],
+        "cpp:string:split": ["split", "split_limit"],
+        "js:string:split": ["split", "split_js"],
+        "php:func:str_getcsv": ["csv", "csv_separator", "csv_enclosure", "csv_fields"],
+        "overload:2:vector<string>:php:func:implode": ["implode_strings"],
+        "cpp:func:join": ["join_strings"],
+        "js:vector<string>:join": ["join_strings"]
     },
     "requirements": {
         "vector": {

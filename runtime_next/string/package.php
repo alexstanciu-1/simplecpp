@@ -175,7 +175,7 @@ if ($collections) {
     ]) + array_fill_keys(array_keys($algorithms), true);
 }
 foreach (Installed_Sdk::files($collections, $modules, $selected) as $name) $files[$name] = hash_file('sha256', "$dir/$name");
-$api = ['schema'=>2, 'module'=>'runtime', 'target'=>library_package::target(),
+$api = ['schema'=>$collections ? 3 : 2, 'module'=>'runtime', 'target'=>library_package::target(),
     'contract'=>$contract, 'backend'=>$mode, 'functions'=>[], 'requires'=>[],
     'supplies'=>['string'=>Installed_Sdk::fingerprint()], 'files'=>$files];
 if ($collections) {
@@ -185,12 +185,27 @@ if ($collections) {
     if (type_registry::POSITION_INDEX_KEYS) $profile['position_index_keys'] = type_registry::POSITION_INDEX_KEYS;
     $api['collections'] = ['publication'=>$pin] + $profile;
     $provider = Installed_Sdk::validate_collections($package, $api['collections']);
-    require_once __DIR__ . '/fields.php';
-    $archive = publish_fields($dir, $fields, $mode, $api['collections'], $flags);
-    $api['files']['provider.a'] = hash_file('sha256', $archive);
     $api['fixed'] = Installed_Sdk::fixed_contract();
     $api['independent'] = $independent;
-    foreach (['provider.a'=>$archive, 'libscpp_llvm_support.a'=>"$dir/libscpp_llvm_support.a"] as $owner => $file) {
+    $bootstrap = $api['collections'];
+    unset($bootstrap['aliases']);
+    $session = (new Module_Loader($fields, null, Installed_Sdk::fingerprint(), $bootstrap))
+        ->load("$root/runtime_next/src/fields/module.json");
+    $session->bind_value_abi(Installed_Sdk::fingerprint(), fixed: $api['fixed']['provider.a']);
+    if ($mode === 'llvm') $session->select_independent_llvm($independent);
+    foreach ($session->entry->sources as $unit) {
+        $path = basename($unit->disk_path);
+        if ($path === 'split.phs' || $path === 'csv.phs') $session->authorize_byte_operations($unit);
+        if ($path === 'controls.phs') $controls = $unit;
+    }
+    if ($mode === 'cpp') {
+        $field_config = native_toolchain_configuration::from_fields(['cxx'=>'clang++', 'flags'=>[...$flags, '-include', "$dir/boot.hpp"]]);
+        $publisher = new Library_Build($field_config, "$dir/native-layout/facts.json", $work, false);
+    }
+    $field_report = $publisher->publish($session, "$work/fields", "$fields/runtime-fields", value_errors: $controls);
+    $api['collections']['fields'] = basename(dirname($field_report['interface']));
+    $functions = Installed_Sdk::validate_fields("$fields/runtime-fields", $api['collections']);
+    foreach (['provider.a'=>"$dir/provider.a", 'libscpp_llvm_support.a'=>"$dir/libscpp_llvm_support.a"] as $owner => $file) {
         $symbols = sdk_llvm_command($dir, ['nm', '--defined-only', '-g', $file]);
         preg_match_all('/^\w+ [A-Z] (\w+)$/m', $symbols, $matches);
         $counts = array_count_values($matches[1]);
@@ -205,15 +220,27 @@ if (!is_dir("$output/$hash")) {
     $stage = "$output/.pending-" . bin2hex(random_bytes(6));
     foreach (array_keys($files) as $name) {
         if (!is_dir(dirname("$stage/$name"))) mkdir(dirname("$stage/$name"), 0777, true);
-        if (!copy($collections && $name === 'provider.a' ? $archive : "$dir/$name", "$stage/$name")) throw new \RuntimeException("Cannot stage $name");
+        if (!copy("$dir/$name", "$stage/$name")) throw new \RuntimeException("Cannot stage $name");
     }
     if ($collections) {
-        $dest = "$stage/collections/$pin";
-        mkdir($dest, 0777, true);
-        foreach ([$published['interface'], ...$provider->artifacts] as $file) {
-            if (!copy($file, $dest . '/' . basename($file))) throw new \RuntimeException('Cannot stage collections');
+        // Ordinary archives carry their complete closure. Share identical installed bytes within this generation.
+        $archives = [];
+        foreach ($files as $name => $digest) {
+            if (str_ends_with($name, '.a')) $archives[$digest] = "$stage/$name";
         }
-        Library_Build::write("$stage/collections/module.json", file_get_contents("$package/module.json"));
+        foreach (['collections'=>$provider, 'runtime-fields'=>$functions] as $name => $library) {
+            $id = $library->providers[$name];
+            $dest = "$stage/$name/$id";
+            mkdir($dest, 0777, true);
+            foreach (["$fields/$name/$id/interface.json", ...$library->artifacts] as $file) {
+                $path = $dest . '/' . basename($file);
+                $digest = pathinfo($file, PATHINFO_FILENAME);
+                if (isset($archives[$digest]) && @link($archives[$digest], $path)) continue;
+                if (!copy($file, $path)) throw new \RuntimeException("Cannot stage $name");
+                if (str_ends_with($file, '.a')) $archives[$digest] = $path;
+            }
+            Library_Build::write("$stage/$name/module.json", file_get_contents("$fields/$name/module.json"));
+        }
     }
     Library_Build::write("$stage/interface.json", $bytes);
     if (!rename($stage, "$output/$hash")) throw new \RuntimeException('SDK rename failed');

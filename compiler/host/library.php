@@ -61,7 +61,8 @@ final class Library_Build
 	}
 
 	/** @return array<string,mixed> */
-	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false): array
+	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,
+		?source_unit $value_errors = null): array
 	{
 		if ($this->config->llvm_independent && (!$session->independent_llvm || ($provider !== null) || $runtime_guards)) {
 			throw new \RuntimeException('Expected an independent LLVM library consumer');
@@ -106,11 +107,17 @@ final class Library_Build
 				require_once __DIR__ . '/sdk.php';
 				if ($session->value_abi() === Installed_Sdk::fingerprint()) $failure = 'scpp_boot::raise';
 			}
+			if ($value_errors !== null && ($value_errors->module !== $session->entry || $runtime_guards
+				|| $session->value_abi() !== Installed_Sdk::fingerprint() || !isset($units[$value_errors->key]))) {
+				throw new \RuntimeException('Expected an SDK source unit for value errors');
+			}
 			foreach ($units as $path => $unit) {
+				// Only the trusted publisher can select a checked native failure for this unit.
+				$throw = $path === $value_errors?->key ? 'scpp_sdk_value_error' : null;
 				$emitter = $this->llvm
-					? new Scalar_Llvm(true, $runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw',
+					? new Scalar_Llvm(true, $throw ?? ($runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw'),
 						$session->fixed_operations, $this->config->llvm_independent)
-					: new Scalar_Cpp(true, literal_failure: $failure);
+					: new Scalar_Cpp(true, literal_failure: $throw ?? $failure);
 				$emitter->unit($unit);
 				$base = hash('sha256', $path);
 				$source = $base . ($this->llvm ? '.ll' : '.cpp');
@@ -126,8 +133,8 @@ final class Library_Build
 			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
 			// A C++ consumer also needs the native operations referenced by an LLVM provider.
 			if ($needs_support) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
-			if ($needs_support && $this->config->llvm_independent) {
-				$files[] = $this->config->sdk . '/independent.a';
+			if ($this->llvm && $session->independent_llvm && ($needs_support || $this->config->sdk === null)) {
+				$files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/independent.a';
 			}
 			$archives = [];
 			foreach ($files as $file) {

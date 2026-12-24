@@ -23,8 +23,8 @@ extern "C" void scpp_cli_arguments(void* destination) {
     buffer_replace(staged.layout, *static_cast<buffer_header*>(destination), staged);
 }
 
-// Borrow the live prefix for this call only. Publish the fresh result last.
-extern "C" void scpp_join_strings(void* destination, const void* input, const void* delimiter) {
+// A hash projects its insertion-ordered values buffer. It has no vector record to lend.
+extern "C" void scpp_join_hash(void* destination, const void* input, const void* delimiter) {
     const auto& items = *static_cast<const scpp_ir::buffer_header*>(input);
     const auto& separator = *static_cast<const scpp::string*>(delimiter);
     scpp::string result;

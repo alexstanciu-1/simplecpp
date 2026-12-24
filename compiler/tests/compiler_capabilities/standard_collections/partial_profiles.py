@@ -29,7 +29,7 @@ def reduced(client, folder, *, omit=(), operations=(), carriers=None):
     for name in omit:
         del api['files'][name]
     for key in operations:
-        del api['collections']['native'][key]
+        del api['collections']['aliases' if 'fields' in api['collections'] else 'native'][key]
     if carriers is not None:
         api['files']['scpp/carriers.hpp'] = sha256(carriers).hexdigest()
     data = json.dumps(api, separators=(',', ':')).encode()

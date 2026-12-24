@@ -24,6 +24,8 @@ final class type_availability
 	public private(set) bool $segment_storage = false;
 	/** @var array<string,string> Qualified output-slot symbols indexed by source binding. */
 	public private(set) array $collection_io = [];
+	/** @var array<string,array<int,string>> Ordinary export keys by generated binding and supplied arity. */
+	public private(set) array $collection_aliases /** array<string,array<uint32,string>> */ = [];
 	/** @var array<string,true> Optional provider headers absent from this verified SDK. */
 	private array $missing_headers = [];
 	/** @var array<string,array<string,string>> Copy-out symbols for native fields returning standard collections. */
@@ -85,6 +87,7 @@ final class type_availability
 		$this->segment_storage = $profile['segment_storage'] ?? false;
 		$this->position_index_keys = $profile['position_index_keys'] ?? [];
 		$this->collection_io = Collection_IO::operations($profile['native']);
+		$this->collection_aliases = Collection_IO::aliases($profile['aliases'] ?? [], $this->imports, $this->collection_io);
 		$this->missing_headers = $profile['missing_headers'] ?? [];
 		foreach ($profile['requirements'] as $family => $contract) {
 			$this->collection_methods[$family] = $contract['operations'];
@@ -94,7 +97,7 @@ final class type_availability
 		}
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->missing_headers, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->collection_aliases, $this->missing_headers, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */
@@ -168,7 +171,7 @@ final class type_availability
 	private function supplies_builtin(runtime_function $binding): bool
 	{
 		if ($binding instanceof library_function) return !$binding->needs_vector() || isset($this->standard_collections['vector']);
-		if (!$this->collection_io || isset($this->collection_io[$binding->symbol])) return true;
+		if (!$this->collection_io || Collection_IO::published($binding, $this)) return true;
 		return !isset($this->missing_headers[$binding->header]) && !$binding->requires_collection_bridge();
 	}
 

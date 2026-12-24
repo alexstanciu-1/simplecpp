@@ -104,7 +104,7 @@ final class Installed_Sdk
 		if (($api['target'] ?? null) !== library_package::target()) {
 			throw new \RuntimeException('Incompatible string SDK target. Expected ' . library_package::target());
 		}
-		if (($api['schema'] ?? null) !== 2 || ($api['supplies'] ?? null) !== ['string'=>self::fingerprint()]
+		if (!in_array($api['schema'] ?? null, [2, 3], true) || ($api['supplies'] ?? null) !== ['string'=>self::fingerprint()]
 			|| ($api['contract'] ?? null) !== $contract || ($api['requires'] ?? null) !== []
 			|| ($api['functions'] ?? null) !== [] || ($api['module'] ?? null) !== 'runtime'
 			|| !in_array($api['backend'] ?? null, ['cpp','llvm'], true)
@@ -164,8 +164,13 @@ final class Installed_Sdk
 		}
 		$keys = isset($api['files']['scpp/position_index.hpp']) ? type_registry::POSITION_INDEX_KEYS : [];
 		if (($api['collections']['position_index_keys'] ?? []) !== $keys) throw new \RuntimeException('Incompatible SDK position index keys');
+		if ($api['schema'] === 3 && !isset($api['collections'])) throw new \RuntimeException('Missing SDK collections');
 		if (array_key_exists('collections', $api)) {
 			self::validate_collections("$dir/collections", $api['collections']);
+			if ($api['schema'] === 3) self::validate_fields("$dir/runtime-fields", $api['collections']);
+			elseif (array_key_exists('fields', $api['collections']) || array_key_exists('aliases', $api['collections'])) {
+				throw new \RuntimeException('Unexpected SDK field publication');
+			}
 			if (($api['fixed'] ?? null) !== self::fixed_contract()) throw new \RuntimeException('Incompatible SDK fixed operations');
 		}
 		return $dir;
@@ -260,6 +265,35 @@ final class Installed_Sdk
 		$profile['fixed'] = $api['fixed']['provider.a'];
 		$profile['missing_headers'] = array_diff_key(array_fill_keys($optional, true), $api['files']);
 		return $profile;
+	}
+
+	/**
+	 * Reuse ordinary package verification and admit aliases only for the selected collections generation.
+	 * @param array<string,mixed> $profile
+	 */
+	public static function validate_fields(string $root, array $profile /** array<string,mixed> */): library_package
+	{
+		$pin = $profile['fields'] ?? null;
+		$manifest = "$root/module.json";
+		$enabled = $profile['aliases'] ?? null;
+		if (!is_string($pin) || !is_array($enabled) || !$enabled || realpath($manifest) !== $manifest
+			|| json_decode(file_get_contents($manifest), true) !== ['name'=>'runtime-fields', 'kind'=>'archive', 'publication'=>$pin]) {
+			throw new \RuntimeException('Incompatible SDK fields binding');
+		}
+		$package = library_package::load($root, 'runtime-fields', $pin, self::fingerprint());
+		if ($package->providers !== ['runtime-fields'=>$pin, 'collections'=>$profile['publication']] || $package->records) {
+			throw new \RuntimeException('Unexpected SDK fields closure');
+		}
+		foreach (["$root/$pin/interface.json", ...$package->artifacts] as $path) {
+			if (realpath($path) !== $path) throw new \RuntimeException('Unexpected SDK field artifact path');
+		}
+		foreach ($package->exports as $key => $function) {
+			if (!$function instanceof library_function || !str_starts_with($key, 'func:fields\\')) {
+				throw new \RuntimeException('Unexpected SDK field export');
+			}
+		}
+		Collection_IO::aliases($enabled, $package->exports, Collection_IO::operations($profile['native']));
+		return $package;
 	}
 
 	/** Check the selected closures before the ordinary record and capability binders run. */

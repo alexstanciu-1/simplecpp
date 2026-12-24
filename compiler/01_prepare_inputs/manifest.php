@@ -103,6 +103,13 @@ final class Module_Loader
 				throw new \RuntimeException('Conflicting standard collections provider');
 			}
 			if (!$explicit) $this->definitions[$entry]->dependencies[] = 'collections';
+			if (isset($this->standard_collections['fields'])) {
+				if (!isset($this->definitions['runtime-fields'])) $this->read($this->manifest_path($this->runtime . '/runtime-fields'));
+				if (($this->packages['runtime-fields']->providers['runtime-fields'] ?? null) !== $this->standard_collections['fields']) {
+					throw new \RuntimeException('Conflicting SDK fields provider');
+				}
+				if (!in_array('runtime-fields', $this->definitions[$entry]->dependencies, true)) $this->definitions[$entry]->dependencies[] = 'runtime-fields';
+			}
 		}
 		if (!$library) $this->definitions[$entry]->dependencies[] = 'runtime';
 		foreach ($this->definitions as $name => $input) {

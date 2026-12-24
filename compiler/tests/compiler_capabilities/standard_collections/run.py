@@ -185,6 +185,10 @@ class Client:
             # Instrument the actual provider definition units as well. Linking
             # them first prevents the archive from supplying unchecked copies.
             provider_ir = list((sanitized.parent / 'work/collections/library-llvm').glob('*.ll'))
+            if (sanitized / 'runtime-fields').exists():
+                field_ir = list((sanitized.parent / 'work/fields/library-llvm').glob('*.ll'))
+                assert field_ir
+                provider_ir.extend(field_ir)
             assert provider_ir
             units.extend(provider_ir)
         if self.target == 'llvm':
@@ -196,9 +200,11 @@ class Client:
             sources.append(patched)
         libraries = []
         for path in paths:
-            if path.is_relative_to(self.pkg / 'collections'):
-                if not any(p.is_relative_to(sanitized / 'collections') for p in libraries):
-                    libraries.extend(sorted((sanitized / 'collections').glob('*/*.a')))
+            package = path.relative_to(self.pkg).parts[0]
+            if package in ('collections', 'runtime-fields'):
+                if not any(p.is_relative_to(sanitized / package) for p in libraries):
+                    pin = json.loads((sanitized / package / 'module.json').read_text())['publication']
+                    libraries.extend(sorted((sanitized / package / pin).glob('*.a')))
             else:
                 libraries.append(sanitized / path.relative_to(self.pkg))
         if self.target == 'llvm':

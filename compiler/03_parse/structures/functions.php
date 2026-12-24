@@ -299,6 +299,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public bool $suspending_operands = false;
 	/** Prepared fact: earlier reader inputs stable until invocation, indexed in written order. */
 	public private(set) int $stable_reads /** uint32 */ = 0;
+	/** Prepared fact: a generated value-call surface supplies operands to an ordinary library export. */
+	public private(set) bool $library_alias = false;
 	/** Prepared fact: joined-batch intrinsic, or null for ordinary calls. */
 	public private(set) ?string $mt_operation = null;
 	/** Prepared fact: native entry point for a segment borrowed by a worker. */
@@ -453,9 +455,11 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	}
 
 	/** @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments. */
-	public function settle_runtime(runtime_function $function, array $conversions /** list<uint16> */ = [], int $stable_reads /** uint32 */ = 0): void
+	public function settle_runtime(runtime_function $function, array $conversions /** list<uint16> */ = [], int $stable_reads /** uint32 */ = 0,
+		bool $library_alias = false): void
 	{
 		$this->stable_reads = $stable_reads;
+		$this->library_alias = $library_alias;
 		$this->settle_value($function->return_type_def(), null);
 		$this->function_symbol = $function;
 		$this->conversions = $conversions;
@@ -540,6 +544,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->project_cardinality = false;
 		$this->suspending_operands = false;
 		$this->stable_reads = 0;
+		$this->library_alias = false;
 		$this->conversions = [];
 	}
 }

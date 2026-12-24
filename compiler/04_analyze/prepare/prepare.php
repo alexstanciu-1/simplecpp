@@ -3487,7 +3487,7 @@ final class Preparation
 			return $this->installed_renderer($runtime, $site);
 		}
 		if (!$availability->collection_io) return $runtime;
-		$symbol = Collection_IO::operation($runtime, $availability);
+		$symbol = $availability->collection_io[$runtime->symbol] ?? null;
 		if ($symbol === null) return $runtime;
 		return $this->bind_collection_io($site, $runtime, $symbol);
 	}
@@ -3577,7 +3577,7 @@ final class Preparation
 				if ($selected !== $prepared) {
 					$context = $selected instanceof ast_collection_expression ? $runtime->list_context : null;
 					if ($availability->collection_io && ($context instanceof vector_type_definition || $context instanceof hash_type_definition)
-						&& isset($variants[$context::class]) && Collection_IO::operation($variants[$context::class], $availability) !== null) {
+						&& isset($variants[$context::class]) && Collection_IO::published($variants[$context::class], $availability)) {
 						$context = $this->runtime_collection($context, $call);
 					}
 					$this->value($selected, destination: $context);
@@ -3586,7 +3586,8 @@ final class Preparation
 				$selector = $runtime->selector_type($selected->type_def(), $variants, $call->source()->flavor);
 				$binding = $availability->collection_io && $selector instanceof record_type_definition
 					? Collection_IO::select($selector, $runtime, $arity, $availability) : null;
-				$runtime = $binding ? $this->bind_collection_io($call, $binding, $availability->collection_io[$binding->symbol])
+				$runtime = $binding ? (isset($availability->collection_aliases[$binding->symbol]) ? $binding
+					: $this->bind_collection_io($call, $binding, $availability->collection_io[$binding->symbol]))
 					: $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
 					? $this->record_encoder($runtime, $selector, $selected) : null);
 				if ($runtime === null) {
@@ -3596,6 +3597,12 @@ final class Preparation
 		}
 		elseif (count($operands) < $runtime->required_parameters || ($runtime->value_tail_types === [] && count($operands) > count($runtime->parameters))) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
+		}
+		// Check the generated value-call contract before settling the selected ordinary implementation.
+		$alias = $availability->collection_aliases[$runtime->symbol][count($operands)] ?? null;
+		if ($alias !== null) {
+			$target = $availability->imported($alias)->with_vector($this->runtime_collection(type_vector_string::instance(), $call));
+			$runtime = $runtime->with_inputs($target->parameters, $runtime->header);
 		}
 		$writes = [];
 		$tail_types = [];
@@ -3695,7 +3702,8 @@ final class Preparation
 		if ($overloaded && !$availability->allows_overload($runtime instanceof Collection_IO ? $runtime->binding : $runtime, count($operands))) {
 			throw new diagnostic($call->source(), $call->byte_start(), $availability->unavailable_call($call->name, $runtime));
 		}
-		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions));
+		if ($alias !== null) $runtime = $target;
+		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions), $alias !== null);
 		if ($runtime instanceof runtime_byte_operation) {
 			if ($this->enclosing_lambda !== null) throw new diagnostic($call->source(), $call->byte_start(), 'Byte observation cannot escape through a closure');
 			runtime_byte_operation::check($this->owner, $call);
@@ -4394,7 +4402,7 @@ final class Preparation
 					if ($method === null && !$static && $record instanceof record_type_definition && $call->member_separator === token_kind::dot
 						&& $record->application?->origin->standard_family === 'vector' && $record->application->arguments === [type_string::instance()]
 						&& ($binding = runtime_functions::resolve($call->source()->flavor->name . ':vector<string>:' . $name)) instanceof runtime_function
-						&& Collection_IO::operation($binding, $call->root()->type_availability) !== null) {
+						&& Collection_IO::published($binding, $call->root()->type_availability)) {
 						$this->runtime_call($call, $binding, $receiver);
 						return;
 					}
