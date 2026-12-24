@@ -356,5 +356,13 @@
         "php:func:str_decrement": [
             "decrement_ascii"
         ]
+    },
+    "collections-v3": {
+        "overload:2:hash<string,int64>:php:func:implode": [
+            "implode_integer_keys"
+        ],
+        "overload:2:hash<string,string>:php:func:implode": [
+            "implode_string_keys"
+        ]
     }
 }

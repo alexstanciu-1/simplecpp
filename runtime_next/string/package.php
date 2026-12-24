@@ -140,7 +140,7 @@ if ($collections) {
     $published = $publisher->publish($session, "$work/collections", $package, runtime_guards: true);
     $pin = basename(dirname($published['interface']));
     $profile = json_decode(file_get_contents(__DIR__ . '/collections.json'), true, flags: JSON_THROW_ON_ERROR);
-    $profile['role_profile'] = 'ordinary-v2';
+    $profile['role_profile'] = 'collections-v3';
     $profile['aliases'] = Authored_Roles::catalog();
     $mapping = Installed_Sdk::validate_collections($package, ['publication'=>$pin] + $profile);
     $map = $mapping->records[$profile['bindings']['hash']];

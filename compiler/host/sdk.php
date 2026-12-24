@@ -298,7 +298,7 @@ final class Installed_Sdk
 				throw new \RuntimeException('Unexpected SDK field export');
 			}
 		}
-		Authored_Roles::bind($enabled, $package->exports, Collection_IO::operations($profile['native'], legacy: false));
+		Authored_Roles::bind($enabled, $package->exports, Collection_IO::profile($profile, legacy: false));
 		return $package;
 	}
 
@@ -313,7 +313,7 @@ final class Installed_Sdk
 				['name'=>'collections', 'kind'=>'archive', 'publication'=>$pin]) throw new \RuntimeException('Incompatible SDK collections binding');
 		require_once __DIR__ . '/../04_analyze/prepare/collection_io.php';
 		if (!is_array($profile['native'] ?? null)) throw new \RuntimeException('Missing collection ABI');
-		Collection_IO::operations($profile['native']);
+		Collection_IO::profile($profile);
 		$package = library_package::load($root, 'collections', $pin, self::fingerprint());
 		if ($package->providers !== ['collections'=>$pin] || $package->exports || count($package->records) !== count(self::FAMILIES)) {
 			throw new \RuntimeException('Unexpected SDK collections closure');

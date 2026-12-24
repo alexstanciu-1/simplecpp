@@ -3,9 +3,7 @@
     "bindings": {"vector": "RuntimeVector", "hash": "RuntimeHash"},
     "native": {
         "general:func:cli_arguments": "scpp_cli_arguments",
-        "php:func:http_build_query": "scpp_query",
-        "overload:2:hash<string,int64>:php:func:implode": "scpp_join_hash",
-        "overload:2:hash<string,string>:php:func:implode": "scpp_join_hash"
+        "php:func:http_build_query": "scpp_query"
     },
     "requirements": {
         "vector": {

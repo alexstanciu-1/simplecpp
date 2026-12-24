@@ -31,7 +31,8 @@ $bindings = $api['collections']['bindings'];
 $native = $api['collections']['native'];
 $output = 'general:func:cli_arguments';
 denied(fn() => Collection_IO::operations([$output=>'bad symbol'] + $native), 'Invalid collection ABI operation');
-$join = $native['php:func:implode'] ?? $native['overload:2:hash<string,string>:php:func:implode'];
+$join = $native['php:func:implode'] ?? $native['overload:2:hash<string,string>:php:func:implode']
+    ?? $native['php:func:http_build_query'] ?? $native['overload:1:vector<float64>:php:func:http_build_query'];
 denied(fn() => Collection_IO::operations([$output=>$join] + $native), 'Incompatible collection ABI signature');
 denied(fn() => Collection_IO::operations([$output=>$native[$output]]), 'Incomplete collection ABI');
 $build = new Library_Build($config, "$dir/native-layout/facts.json", $work, false);
@@ -163,7 +164,8 @@ if (isset($providers['runtime-fields'])) {
     $bootstrap['bootstrap_roles'] = true;
     $open(false, null);
     $session = (new Module_Loader($dir, null, Installed_Sdk::fingerprint(), $bootstrap))->load("$work/app/module.json");
-    $ordinary = ($bootstrap['role_profile'] ?? null) === 'ordinary-v2';
+    $collections = ($bootstrap['role_profile'] ?? null) === 'collections-v3';
+    $ordinary = $collections || ($bootstrap['role_profile'] ?? null) === 'ordinary-v2';
     $blocked = ['strrev', 'str_rot13', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode'];
     if ($ordinary) array_push($blocked, 'str_contains', 'strpos', 'strstr', 'strchr', 'strspn', 'htmlspecialchars', 'str_replace', 'str_decrement');
     foreach ($blocked as $name) {
@@ -172,12 +174,25 @@ if (isset($providers['runtime-fields'])) {
         }
     }
     $field_checks = ['stale','wrong-provider','missing-export','wrong-result','wrong-mode','bad-arity','missing-archive','native-fallback','unknown-alias','same-signature','untrusted','effect','scalar-mode','scalar-result'];
+    if ($collections) array_push($field_checks, 'hash-provider','hash-selector','hash-write');
     if ($ordinary) array_push($field_checks, 'role-profile', 'downgrade', 'bool-marker', 'sentinel-input',
         'nullable-output', 'writable-count', 'false-payload', 'bool-mode', 'alias-policy');
     foreach ($field_checks as $case) {
         $profile = $api['collections'];
         $changed = $original;
         switch ($case) {
+            case 'hash-provider':
+                $profile['native']['overload:2:hash<string,int64>:php:func:implode'] = 'scpp_join_hash';
+                $error = 'Conflicting SDK field provider';
+                break;
+            case 'hash-selector':
+                $changed['functions']['fields\\implode_integer_keys']['parameters'][1]['type'] = 'hash<string,string>';
+                $error = 'field export';
+                break;
+            case 'hash-write':
+                $changed['functions']['fields\\implode_integer_keys']['parameters'][1]['mode'] = 'reference';
+                $error = 'Invalid parameter';
+                break;
             case 'role-profile': $profile['role_profile'] = 'future'; $error = 'Unknown SDK role profile'; break;
             case 'downgrade': unset($profile['role_profile']); $error = 'field alias'; break;
             case 'bool-marker': $changed['functions']['fields\\has_prefix']['abi'] = 'managed-v1'; $error = 'Invalid exported signature'; break;

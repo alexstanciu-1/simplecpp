@@ -243,6 +243,12 @@ final class Collection_IO extends runtime_function
 		return new self($binding, $resolve, 'scpp_callback_' . $shape);
 	}
 
+	/** @param array<string,mixed> $profile @return array<string,array<int,string>> */
+	public static function profile(array $profile, bool $legacy = true): array
+	{
+		return self::operations($profile['native'], $legacy, ($profile['role_profile'] ?? null) === 'collections-v3');
+	}
+
 	/**
 	 * Older SDKs provide just the argument producer and join operations.
 	 * @param string[] $native

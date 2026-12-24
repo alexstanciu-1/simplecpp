@@ -90,7 +90,7 @@ final class type_availability
 		if (!$bindings || $this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->segment_storage = $profile['segment_storage'] ?? false;
 		$this->position_index_keys = $profile['position_index_keys'] ?? [];
-		$this->collection_io = Collection_IO::operations($profile['native']);
+		$this->collection_io = Collection_IO::profile($profile);
 		$this->authored_aliases = Authored_Roles::bind($profile['aliases'] ?? [], $this->imports, $this->collection_io);
 		if (isset($profile['fields']) || $this->library === 'runtime-fields' || isset($profile['bootstrap_roles'])) {
 			foreach (array_diff_key(Authored_Roles::catalog($profile['role_profile'] ?? 'managed-v1'), $profile['aliases'] ?? []) as $key => $names) {
