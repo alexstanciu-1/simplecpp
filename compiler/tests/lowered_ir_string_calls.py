@@ -33,6 +33,7 @@ def check(mode, work):
             assert '@scpp_owner_allocate' not in relay and '@scpp_owner_retain' not in relay
         for unit in units:
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+        units.extend(out.glob('runtime_bindings.cpp'))
     objects = []
     for i, unit in enumerate(units):
         obj = out / f'unit{i}.o'

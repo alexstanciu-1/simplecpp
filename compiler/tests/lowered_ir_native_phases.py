@@ -25,7 +25,7 @@ def measure(project, work, modes, emit, clang, archive, root, helpers, expected_
         out = work / ('native-' + mode)
         start = time.perf_counter_ns()
         receipt = emit(mode, project, out)
-        cpp = sorted(out.rglob('*.cpp')) if mode != 'llvm' else list(helpers)
+        cpp = sorted(out.rglob('*.cpp')) if mode != 'llvm' else [*helpers, *out.glob('runtime_bindings.cpp')]
         ir = sorted(out.glob('*.ll'))
         inputs = cpp + ir
         objects = [out / f'{i}.o' for i in range(len(inputs))]

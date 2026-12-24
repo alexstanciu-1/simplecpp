@@ -119,7 +119,6 @@ trait Llvm_Cleanup_Unit
 	private string $literal_definitions = '';
 	private int $next_literal /** uint32 */ = 0;
 	private bool $uses_string_storage = false;
-	private bool $uses_repeat = false;
 	/** @var array<string,string> Private native declarations used by scalar output and checked byte operations. */
 	private array $scalar_helpers = [];
 	private bool $uses_output = false;
@@ -194,8 +193,7 @@ trait Llvm_Cleanup_Unit
 	private function cleanup_declarations(): string
 	{
 		return $this->literal_definitions . ($this->uses_echo ? "declare void @scpp_cleanup_echo(ptr, i64) nounwind\n" : '')
-			. ($this->uses_string_storage ? "declare i64 @scpp_string_size(ptr) nounwind\ndeclare i64 @scpp_string_compare(ptr, ptr) nounwind\ndeclare void @scpp_string_format_int64(ptr, i64)\ndeclare void @scpp_string_format_uint8(ptr, i64)\ndeclare void @scpp_string_format_bool(ptr, i64)\ndeclare void @scpp_string_copy(ptr, ptr)\ndeclare void @scpp_string_move(ptr, ptr) nounwind\ndeclare void @scpp_string_replace(ptr, ptr)\ndeclare void @scpp_string_append(ptr, ptr)\ndeclare void @scpp_string_bytes(ptr, ptr, i64)\ndeclare void @scpp_string_repeat(ptr, ptr, i64, i64)\ndeclare void @scpp_string_echo(ptr)\n" : '')
-			. ($this->uses_repeat ? "declare void @scpp_output_repeat(ptr, i64, i64)\n" : '')
+			. ($this->uses_string_storage ? "declare i64 @scpp_string_size(ptr) nounwind\ndeclare i64 @scpp_string_compare(ptr, ptr) nounwind\ndeclare void @scpp_string_format_int64(ptr, i64)\ndeclare void @scpp_string_format_uint8(ptr, i64)\ndeclare void @scpp_string_format_bool(ptr, i64)\ndeclare void @scpp_string_copy(ptr, ptr)\ndeclare void @scpp_string_move(ptr, ptr) nounwind\ndeclare void @scpp_string_replace(ptr, ptr)\ndeclare void @scpp_string_append(ptr, ptr)\ndeclare void @scpp_string_bytes(ptr, ptr, i64)\ndeclare void @scpp_string_echo(ptr)\n" : '')
 			. ($this->uses_output ? "declare void @scpp_output_bytes(ptr, i64)\n" : '')
 			. implode('', $this->scalar_helpers)
 			. ($this->uses_throw ? "declare void @$this->literal_failure(ptr, i64, i64, ptr) noreturn\n" : '')

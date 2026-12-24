@@ -1,7 +1,8 @@
 {
   "units": [
     "decimal.phs",
-    "float_query.phs"
+    "float_query.phs",
+    "repeat.phs"
   ],
   "namespace": "scpp\\native\\decimal",
   "headers": [
@@ -107,17 +108,46 @@
       "result": "long long",
       "custom": true
     },
-    "too_large": {
-      "symbol": "scpp_decimal_too_large",
+    "nan_warning": {
+      "symbol": "scpp_decimal_nan_warning",
       "inputs": [],
       "arguments": [],
       "result": "long long",
       "custom": true
     },
-    "nan_warning": {
-      "symbol": "scpp_decimal_nan_warning",
-      "inputs": [],
-      "arguments": [],
+    "invalid_argument": {
+      "symbol": "scpp_text_invalid_argument",
+      "inputs": [
+        "ReadableBytes"
+      ],
+      "arguments": [
+        [
+          "const char*",
+          "data:0"
+        ],
+        [
+          "size_t",
+          "length:0"
+        ]
+      ],
+      "result": "long long",
+      "custom": true
+    },
+    "length_error": {
+      "symbol": "scpp_text_length_error",
+      "inputs": [
+        "ReadableBytes"
+      ],
+      "arguments": [
+        [
+          "const char*",
+          "data:0"
+        ],
+        [
+          "size_t",
+          "length:0"
+        ]
+      ],
       "result": "long long",
       "custom": true
     }

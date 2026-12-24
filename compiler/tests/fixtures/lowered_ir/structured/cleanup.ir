@@ -32,7 +32,11 @@ exercise(i64 p0)
   s0 = slot.i64
   s1 = slot.i64
   s2 = slot.i64
-  s3 = slot.i64
+  s3 = slot.string
+  s4 = slot.string
+  s5 = slot.i64
+  s6 = slot.string
+  s7 = slot.string
   store.i64 s0, p0
   for.i64 advance0 (s1 = 0; < 2; +1) {
     scope.enter
@@ -63,7 +67,13 @@ exercise(i64 p0)
       v3 = load.i64 s0
       if.eq v3, 6 {
         scope.enter
-        echo.repeat.bytes 410042, 64 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.enter
+        init.string s4 bytes 410042 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        live s4 drop string at scope exit
+        s3 = call.runtime.string scpp::php::str_repeat string s4, int 64 ; unwind to caller [s4:string, guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        live s3 drop string at scope exit
+        echo.string s3 ; unwind to caller [s3:string, s4:string, guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave ; drop [s3:string, s4:string]
         return.i64 75 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
         scope.leave
       }
@@ -72,9 +82,15 @@ exercise(i64 p0)
         scope.enter
         v5 = load.i64 s0
         v6 = sub.i64(6, v5)
-        store.i64 s3, v6
-        v7 = load.i64 s3
-        echo.repeat.bytes 410042, v7 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        store.i64 s5, v6
+        scope.enter
+        init.string s7 bytes 410042 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        live s7 drop string at scope exit
+        v7 = load.i64 s5
+        s6 = call.runtime.string scpp::php::str_repeat string s7, int v7 ; unwind to caller [s7:string, guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        live s6 drop string at scope exit
+        echo.string s6 ; unwind to caller [s6:string, s7:string, guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave ; drop [s6:string, s7:string]
         return.i64 76 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
         scope.leave
       }

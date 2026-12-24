@@ -1054,7 +1054,7 @@ $id.managed:\n";
 			if ($step instanceof lowered_string_init) {
 				$this->uses_string_storage = true;
 				$args = "ptr %{$step->place->name}, ptr " . $this->literal($step->bytes) . ', i64 ' . strlen($step->bytes);
-				$call = $step->count === null ? "void @scpp_string_bytes($args)" : "void @scpp_string_repeat($args, i64 " . self::operand($step->count) . ')';
+				$call = "void @scpp_string_bytes($args)";
 				$text .= $flow->call($call, '', $actions);
 				continue;
 			}
@@ -1089,13 +1089,6 @@ $id.managed:\n";
 			if ($step instanceof lowered_string_echo) {
 				$this->uses_string_storage = true;
 				$text .= $flow->call('void @scpp_string_echo(ptr ' . self::operand($step->place) . ')', '', $actions);
-				continue;
-			}
-			if ($step instanceof lowered_repeat_output) {
-				$this->uses_repeat = true;
-				$call = 'void @scpp_output_repeat(ptr ' . $this->literal($step->bytes) . ', i64 ' . strlen($step->bytes)
-					. ', i64 ' . self::operand($step->count) . ')';
-				$text .= $flow->call($call, '', $actions);
 				continue;
 			}
 			if ($step instanceof lowered_output) {

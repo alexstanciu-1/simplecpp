@@ -1,6 +1,7 @@
+#include <scpp/php/string.hpp>
 #include <scpp/entry.hpp>
 #include <scpp/cli/argument_count.hpp>
-#include <scpp/string.hpp>
+#include <scpp/string/type.hpp>
 #include <scpp/exception.hpp>
 #include <scpp/output.hpp>
 SCPP_REQUIRE_ENTRY_TARGET(31);
@@ -53,7 +54,7 @@ int64_t fn_exercise([[maybe_unused]] int64_t p0) {
     [[maybe_unused]] int64_t s0;
     [[maybe_unused]] int64_t s1;
     [[maybe_unused]] int64_t s2;
-    [[maybe_unused]] int64_t s3;
+    [[maybe_unused]] int64_t s5;
     s0 = p0;
     for (s1 = INT64_C(0); s1 < INT64_C(2); ++s1) {
         {
@@ -72,13 +73,21 @@ int64_t fn_exercise([[maybe_unused]] int64_t p0) {
                     return INT64_C(74);
                 }
                 if (s0 == INT64_C(6)) {
-                    scpp::echo_string(scpp::str::repeat(scpp::string{"A\000B", 3}, INT64_C(64)));
+                    {
+                    scpp::string s4 = scpp::string{"A\000B", 3};
+                    scpp::string s3 = ::scpp::php::str_repeat(s4, INT64_C(64));
+                    scpp::echo_string(s3);
+                    }
                     return INT64_C(75);
                 }
                 if (s0 == INT64_C(7)) {
-                    s3 = (INT64_C(6) - s0);
-                    [[maybe_unused]] const int64_t v7 = s3;
-                    scpp::echo_string(scpp::str::repeat(scpp::string{"A\000B", 3}, v7));
+                    s5 = (INT64_C(6) - s0);
+                    {
+                    scpp::string s7 = scpp::string{"A\000B", 3};
+                    [[maybe_unused]] const int64_t v7 = s5;
+                    scpp::string s6 = ::scpp::php::str_repeat(s7, v7);
+                    scpp::echo_string(s6);
+                    }
                     return INT64_C(76);
                 }
                 if (s0 == INT64_C(8) && fn_fail_predicate() > INT64_C(0)) {

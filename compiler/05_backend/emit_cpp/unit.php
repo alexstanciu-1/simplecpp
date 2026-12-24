@@ -69,7 +69,7 @@ final class Scalar_Cpp
 	private bool $uses_exact_owners = false;
 	private bool $uses_callable_check = false;
 	private bool $uses_integer_conversion = false;
-	private bool $uses_repeat = false;
+	private bool $uses_string_storage = false;
 	private bool $uses_string_library = false;
 	private bool $uses_output = false;
 	private bool $throws = false;
@@ -199,7 +199,7 @@ final class Scalar_Cpp
 		$this->layouts += $global->layouts;
 		if (lowered_layout::carrier_layout_name($global->type)) $this->layouts[$global->type] ??= lowered_layout::scalar_carrier($global->type);
 		if (isset(type_registry::BOXED_STORAGE[$global->type])) $this->box_types[$global->type] = true;
-		if ($global->type === 'string') $this->uses_repeat = true;
+		if ($global->type === 'string') $this->uses_string_storage = true;
 		if ($global->type === 'nullable_string') $this->uses_carriers = true;
 	}
 
@@ -271,12 +271,12 @@ final class Scalar_Cpp
 		if ($fn->signature->name === '@entry') $this->has_entry = true;
 		if (in_array('callback_view', $fn->signature->parameter_types, true)) $this->uses_callback_views = true;
 		if ($fn->signature->owner_payloads || $fn->signature->owner_result_payload !== null) $this->uses_owners = true;
-		if ($fn->signature->output === 'string' || in_array('string', $fn->signature->parameter_types, true)) $this->uses_repeat = true;
+		if ($fn->signature->output === 'string' || in_array('string', $fn->signature->parameter_types, true)) $this->uses_string_storage = true;
 		foreach ($fn->signatures as $name => $callee) {
 			if (in_array('callback_view', $callee->parameter_types, true)) $this->uses_callback_views = true;
 			if ($callee->owner_payloads || $callee->owner_result_payload !== null) $this->uses_owners = true;
 			if (in_array('vector', $callee->parameter_types, true)) $this->uses_pack = true;
-			if ($callee->output === 'string' || in_array('string', $callee->parameter_types, true)) $this->uses_repeat = true;
+			if ($callee->output === 'string' || in_array('string', $callee->parameter_types, true)) $this->uses_string_storage = true;
 			if ($callee->async && !$callee->owned_task_result()) $this->module_headers['task_forward'] = "namespace scpp_ir { struct task_i64; }\n";
 			$this->declarations[$name] = self::signature($callee) . ";\n";
 		}
@@ -289,7 +289,7 @@ final class Scalar_Cpp
 		$this->imports += $fn->globals;
 		foreach ($fn->globals as $place) {
 			if (isset(type_registry::BOXED_STORAGE[$place->type])) $this->box_types[$place->type] = true;
-			if ($place->type === 'string') $this->uses_repeat = true;
+			if ($place->type === 'string') $this->uses_string_storage = true;
 			if ($place->type === 'nullable_string') $this->uses_carriers = true;
 		}
 		$definition = $this->definition($fn);
@@ -595,7 +595,7 @@ final class Scalar_Cpp
 			if (self::needs_hash_aliases($global->type)) $this->uses_application_hashes = true;
 			if (lowered_weak_hash::uses_storage($global->type)) $this->uses_weak_hashes = true;
 		}
-		if ($stored_header !== '') $this->uses_repeat = true;
+		if ($stored_header !== '') $this->uses_string_storage = true;
 		foreach ($this->storage as $global) {
 			if ($global->type !== 'shared') continue;
 			$this->uses_owners = true;
@@ -603,7 +603,7 @@ final class Scalar_Cpp
 		}
 		$scope = $this->cross_unit ? $this->application_scope : '';
 		$string_headers = $this->uses_string_library ? "#include <scpp/string.hpp>\n" : '';
-		if ($this->uses_repeat && !$this->uses_string_library) {
+		if ($this->uses_string_storage && !$this->uses_string_library) {
 			foreach (type_string::instance()->cpp_headers() as $header) $string_headers .= "#include <$header>\n";
 		}
 		return $stored_header . ($this->native_models !== null ? "#include \"native_models.hpp\"\n" : '') . ($this->uses_parallel ? file_get_contents(__DIR__ . '/../native/parallel.hpp') : '') . implode('', $this->module_headers) . ($this->uses_errors ? file_get_contents(__DIR__ . '/../native/errors.hpp') : '') . ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '') . implode('', array_map(static fn($type) => "#include <scpp/$type.hpp>\n", array_keys($this->box_types))) . ($this->uses_box_cursor ? file_get_contents(__DIR__ . '/../native/generator_box.hpp') : '') . ($this->uses_hash_cursor ? file_get_contents(__DIR__ . '/../native/generator_hash.hpp') : '') . ($this->uses_vector_cursor ? file_get_contents(__DIR__ . '/../native/generator_vector.hpp') : '') . (($this->uses_application_hashes || $this->uses_weak_hashes) ? Native_Record_Table::header($this->uses_application_hashes) : '') . ($this->uses_weak_hashes ? file_get_contents(__DIR__ . '/../native/weak_hash.hpp') : '') . ($this->uses_callback_tables ? file_get_contents(__DIR__ . '/../native/callback_table.hpp') : '') . ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : "") . ($this->uses_sequences ? ($this->sequence_header ?? file_get_contents(__DIR__ . '/../native/sequence.hpp')) . ((Generic_Policy::compact_buffers() || $this->uses_buffer_range) ? file_get_contents(__DIR__ . '/../native/compact_buffer.hpp') : '')

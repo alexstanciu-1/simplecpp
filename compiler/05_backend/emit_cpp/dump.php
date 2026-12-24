@@ -36,7 +36,7 @@ trait Cpp_Dumps
 		$native = __DIR__ . '/../native/';
 		return implode('', $this->module_headers)
 			. ($this->uses_errors ? file_get_contents($native . 'errors.hpp') : '')
-			. ($this->uses_repeat ? "#include <scpp/string/type.hpp>\n" : '')
+			. ($this->uses_string_storage ? "#include <scpp/string/type.hpp>\n" : '')
 			. ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '')
 			. ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '')
 			. ($this->box_types ? "#include <scpp/boxed.hpp>\n" : '')
@@ -84,7 +84,7 @@ trait Cpp_Dumps
 			$this->uses_sequences = true;
 			if ($shape->keys === null) $input .= '.' . self::field_name($shape->projection);
 		}
-		if ($shape->storage === 'string' || $shape->text_key) $this->uses_repeat = true;
+		if ($shape->storage === 'string' || $shape->text_key) $this->uses_string_storage = true;
 		if (in_array($shape->storage, ['mixed', 'dynamic'], true)) $this->box_types[$shape->storage] = true;
 		if ($shape->storage === 'shared') $this->uses_owners = true;
 		if (in_array($shape->storage, ['vector', 'vector_string'], true)) $this->uses_pack = true;

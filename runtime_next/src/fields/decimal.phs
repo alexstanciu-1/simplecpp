@@ -3,7 +3,7 @@ namespace fields;
 use function scpp\native\decimal\fixed;
 use function scpp\native\decimal\exact;
 use function scpp\native\decimal\max_size;
-use function scpp\native\decimal\too_large;
+use function scpp\native\decimal\length_error;
 
 // Locate the decimal point in the unsigned fixed spelling. A binary64
 // magnitude needs at most 309 whole digits and 1074 fractional digits.
@@ -63,13 +63,13 @@ function format_digits(buffer<byte,1400> &$digits, int $whole, bool $negative, i
     // Account for whole digits, padding, sign and arbitrary separator bytes
     // before constructing output. Group count is bounded by the input width.
     $remaining = max_size() - $integral - ($signed ? 1 : 0);
-    if ($precision > $remaining) { too_large(); }
+    if ($precision > $remaining) { length_error("number_format_too_large"); }
     $remaining -= $precision;
     if ($precision > 0) { $remaining -= strlen($point); }
-    if ($remaining < 0) { too_large(); }
+    if ($remaining < 0) { length_error("number_format_too_large"); }
     $width = strlen($group);
     for ($i = 3; $i < $integral; $i += 3) {
-        if ($width > $remaining) { too_large(); }
+        if ($width > $remaining) { length_error("number_format_too_large"); }
         $remaining -= $width;
     }
 
@@ -110,7 +110,7 @@ export function format_int(int $value):string {
 export function format_float_full(float $value, int $decimals, const string &$decimal_separator, const string &$thousands_separator):string {
     $digits buffer<byte,1400>;
     $n = fixed($value, $digits);
-    if ($n < 1) { too_large(); }
+    if ($n < 1) { length_error("number_format_too_large"); }
     $first = (int)$digits->read_initialized(0);
     if ($first === 110) { return "nan"; }
     if ($first === 105) { return "inf"; }
@@ -119,7 +119,7 @@ export function format_float_full(float $value, int $decimals, const string &$de
     // when the requested precision exposes more than the shortest spelling.
     if ($whole < $n && $decimals > $n - $whole - 1) {
         $digits->clear();
-        if (exact($value, $digits) < 1) { too_large(); }
+        if (exact($value, $digits) < 1) { length_error("number_format_too_large"); }
         $whole = whole_digits($digits);
     }
     return format_digits($digits, $whole, $value < 0.0, $decimals, $decimal_separator, $thousands_separator);

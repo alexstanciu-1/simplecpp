@@ -13,6 +13,10 @@ from run import run
 
 def examples(flavor):
     if flavor == 'php':
+        yield r'str_repeat(times:3,string:"a\0")', b'a\0' * 3
+        yield 'str_repeat("",9223372036854775807)', b''
+        yield 'str_repeat($s,0)', b''
+        yield 'str_repeat($s,2)', b'abcabc'
         yield 'substr("abcdef",-3)', b'def'
         yield 'substr("abcdef",1,-1)', b'bcde'
         yield 'substr("abc",-9223372036854775808,9223372036854775807)', b'abc'
@@ -65,6 +69,10 @@ def examples(flavor):
     yield f'"X".{left}(4,"ab")', b'abaX'
     yield f'"X".{right}(4,"")', b'X'
     yield '"xy".repeat(2)', b'xyxy'
+    yield r'"a\0".repeat(3)', b'a\0' * 3
+    yield '"".repeat(9223372036854775807)', b''
+    yield 's.repeat(0)', b''
+    yield 's.repeat(2)', b'abcabc'
     yield f's.{cut}(mutate(s))', b'bc'
     yield 's', b'changed'
 
@@ -80,6 +88,7 @@ def failures(flavor):
     if flavor == 'cpp':
         yield '"abc".find("",-1)', 'Search position must be nonnegative'
         yield '"abc".rfind("",-1)', 'Search position must be nonnegative'
+    yield ('str_repeat("",-1)' if flavor == 'php' else '"".repeat(-1)'), 'negative_string_repeat'
     for argument, message in [('-1','negative_string_repeat'), ('9223372036854775807','string_repeat_too_large')]:
         yield ('str_repeat("ab",' if flavor == 'php' else '"ab".repeat(') + argument + ')', message
 
@@ -107,9 +116,9 @@ def check_imports(pkg, out, flavor):
     profile = json.loads((pkg/'interface.json').read_text())['collections']
     exports = json.loads((pkg/'runtime-fields'/profile['fields']/'interface.json').read_text())['functions']
     keys = {
-        'php': 'substr substr_replace substr_count str_replace_first strtr str_pad chunk_split',
-        'cpp': 'substr count_matches find rfind replace_first replace_all pad_start pad_end',
-        'js': 'slice countMatches indexOf lastIndexOf replace replaceAll padStart padEnd',
+        'php': 'substr substr_replace substr_count str_replace_first strtr str_pad chunk_split str_repeat',
+        'cpp': 'substr count_matches find rfind replace_first replace_all pad_start pad_end repeat',
+        'js': 'slice countMatches indexOf lastIndexOf replace replaceAll padStart padEnd repeat',
     }[flavor].split()
     prefix = flavor + (':func:' if flavor == 'php' else ':string:')
     names = {name for key in keys for name in profile['aliases'][prefix + key]}

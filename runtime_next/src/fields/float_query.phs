@@ -2,14 +2,14 @@ namespace fields;
 
 use function scpp\native\decimal\general;
 use function scpp\native\decimal\nan_warning;
-use function scpp\native\decimal\too_large;
+use function scpp\native\decimal\length_error;
 
 // General conversion supplies significant digits. Query presentation owns
 // uppercase exponents, a decimal mantissa and explicit nonfinite spellings.
 function query_float_text(float $value):string {
     $digits buffer<byte,64>;
     $n = general($value, $digits, 14);
-    if ($n < 1) { too_large(); }
+    if ($n < 1) { length_error("number_format_too_large"); }
     $start = (int)$digits->read_initialized(0) === 45 ? 1 : 0;
     $first = (int)$digits->read_initialized($start);
     if ($first === 110) {

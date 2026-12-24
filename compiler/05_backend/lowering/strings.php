@@ -33,28 +33,10 @@ final readonly class lowered_output implements lowered_operation
 	}
 }
 
-/** Repeat a byte literal and output its owned temporary within this full expression. */
-final readonly class lowered_repeat_output implements lowered_operation
-{
-	public string $bytes;
-	public int|string $count;
-
-	public function __construct(string $bytes, int|string $count)
-	{
-		$this->bytes = $bytes;
-		$this->count = $count;
-	}
-
-	public function may_throw(): bool
-	{
-		return true;
-	}
-}
-
-/** Construct string storage from a byte literal, optionally repeating it before publication. */
+/** Construct string storage from a byte literal. */
 final readonly class lowered_string_init implements lowered_operation
 {
-	public function __construct(public scalar_place $place, public string $bytes, public int|string|null $count)
+	public function __construct(public scalar_place $place, public string $bytes)
 	{
 	}
 
@@ -153,7 +135,7 @@ final readonly class lowered_string_echo implements lowered_operation
 	}
 }
 
-/** Lower output operands in written order. A repeated literal owns its result through the echo call. */
+/** Lower output operands in written order. */
 trait Lowered_String_Output
 {
 	/** Use the formatter preparation selected and hold a user receiver through dispatch. */
@@ -209,19 +191,10 @@ trait Lowered_String_Output
 		return new lowered_runtime_argument($source->type, $source);
 	}
 
-	private function literal_repeat(ast_expression $v): bool
-	{
-		return $v::class === ast_call_expression::class && $v->type_def() === type_string::instance() && $v->blocking_producer() === null && $v->callable_binding() === null && $v->qualifier !== call_qualifier::stored_value && $v->implementation() instanceof runtime_function
-				&& $v->implementation()->name() === 'str_repeat' && $v->receiver === null
-				&& count($v->arguments) === 2 && $v->arguments[0] instanceof ast_string_expression
-				&& $v->conversion(0) === value_conversion::identity && $v->conversion(1) === value_conversion::identity
-				&& ($v->arguments[1] instanceof ast_integer_expression || $v->arguments[1] instanceof ast_name_expression);
-	}
-
 	private function string_literal_slot(string $bytes): scalar_place
 	{
 		$place = $this->function->place('string');
-		$this->function->instructions[] = new lowered_string_init($place, $bytes, null);
+		$this->function->instructions[] = new lowered_string_init($place, $bytes);
 		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
 		return $place;
@@ -314,14 +287,14 @@ trait Lowered_String_Output
 	{
 		if ($expr instanceof ast_index_expression && $expr->collection_call) $expr = $expr->collection_call;
 		if ($conversion === value_conversion::identity && self::buffer_read($expr)) {
-			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			$this->scoped(fn() => $this->call($expr, $place));
 			return;
 		}
 		if (($moved = self::moved_source($expr)) !== null && $conversion === value_conversion::identity) {
-			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			$this->store_string($place, $this->reference($moved), true);
@@ -330,7 +303,7 @@ trait Lowered_String_Output
 		$expr = $this->awaited_operand($expr);
 		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
 			if ($expr->operand->has_projected_sentinel() && $expr->alternative_conversion !== null) {
-				$this->function->instructions[] = new lowered_string_init($place, '', null);
+				$this->function->instructions[] = new lowered_string_init($place, '');
 				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 				++$this->next_guard;
 				$this->active_result($expr->operand, function () use ($place, $expr) {
@@ -362,7 +335,7 @@ trait Lowered_String_Output
 			return;
 		}
 		if (($expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def() === type_string::instance()) {
-			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			$write = function (ast_expression $arm, int $convert) use ($place) {
@@ -384,7 +357,7 @@ trait Lowered_String_Output
 		}
 		if ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::coalesce
 			&& ($expr->left->type_def() instanceof carrier_type_definition || ($expr->left instanceof ast_index_expression && $expr->left->coalescing_lookup !== null && self::string_hash($expr->left->receiver->type_def())))) {
-			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			$carrier = $expr->left->type_def() instanceof carrier_type_definition ? null : $this->coalescing_hash_lookup($expr->left);
@@ -392,7 +365,7 @@ trait Lowered_String_Output
 			return;
 		}
 		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $expr->value_type() === type_string::instance()) {
-			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
 			$this->scoped(fn() => $this->extract_string($place, $expr));
@@ -402,7 +375,7 @@ trait Lowered_String_Output
 			$key = $decl->symbol_key();
 			$bytes = $this->declarations->constants[$key]->backing_bytes;
 			$this->function->constants[$key] = 'bytes=' . bin2hex($bytes);
-			$init = new lowered_string_init($place, $bytes, null);
+			$init = new lowered_string_init($place, $bytes);
 		} elseif ($expr instanceof ast_name_expression && ($source = $expr->declaration()) instanceof php_source_path) {
 			$path = $expr->source()->path;
 			$root = $this->declarations->source_root;
@@ -431,10 +404,9 @@ trait Lowered_String_Output
 		} elseif ($expr instanceof ast_call_expression && $expr->receiver !== null && $this->exception_operand($expr->receiver) && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
 			$this->function->define($expr->name === 'get_file' ? scalar_opcode::error_file : scalar_opcode::error_message, [$this->error_value($expr->receiver, 'exception'), $place]);
 			$init = null;
-		} elseif ($this->literal_repeat($expr)) $init = new lowered_string_init($place, $expr->arguments[0]->bytes(), $this->value($expr->arguments[1]));
-		elseif ($expr instanceof ast_call_expression && ($binding = $this->runtime_binding($expr, type_string::instance())) !== null) {
+		} elseif ($expr instanceof ast_call_expression && ($binding = $this->runtime_binding($expr, type_string::instance())) !== null) {
 			$init = $this->runtime_call($binding, $expr, $place);
-		} elseif ($expr instanceof ast_string_expression) $init = new lowered_string_init($place, $expr->bytes(), null);
+		} elseif ($expr instanceof ast_string_expression) $init = new lowered_string_init($place, $expr->bytes());
 		elseif ($expr instanceof ast_interpolated_string) {
 			foreach ($expr->parts as $i => $part) {
 				if ($i === 0) $this->initialize_string($place, $part);
@@ -670,8 +642,6 @@ trait Lowered_String_Output
 					$this->function->instructions[] = new lowered_output($value->bytes());
 				} elseif ($value instanceof ast_name_expression && $this->borrowed_string($value)) {
 					$this->function->instructions[] = new lowered_string_echo($this->reference($value));
-				} elseif ($this->literal_repeat($value)) {
-					$this->function->instructions[] = new lowered_repeat_output($value->arguments[0]->bytes(), $this->value($value->arguments[1]));
 				} else {
 					$this->scoped(fn() => $this->function->instructions[] = new lowered_string_echo($this->string_operand($value)));
 				}

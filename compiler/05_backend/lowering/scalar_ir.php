@@ -912,7 +912,7 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_string_init) {
-				$text .= "  init.string {$step->place->name} bytes " . bin2hex($step->bytes) . ($step->count === null ? '' : " repeat $step->count") . "\n";
+				$text .= "  init.string {$step->place->name} bytes " . bin2hex($step->bytes) . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_source_path) {
@@ -999,10 +999,6 @@ final class scalar_function
 			}
 			if ($step instanceof lowered_string_echo) {
 				$text .= "  echo.string {$step->place->name}\n";
-				continue;
-			}
-			if ($step instanceof lowered_repeat_output) {
-				$text .= '  echo.repeat.bytes ' . bin2hex($step->bytes) . ", $step->count\n";
 				continue;
 			}
 			if ($step instanceof lowered_output) {

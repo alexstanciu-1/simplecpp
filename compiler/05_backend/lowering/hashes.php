@@ -328,7 +328,7 @@ trait Lowered_Hashes
 					$this->function->store($this->function->field($out, 'present'), 1);
 				} elseif ($out->type === 'nullable_string') {
 					$text = $this->function->place('string');
-					$this->function->instructions[] = new lowered_string_init($text, '', null);
+					$this->function->instructions[] = new lowered_string_init($text, '');
 					$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
 					++$this->next_guard;
 					$this->bound_call($read, $signature, $text, $owner);
@@ -1197,7 +1197,7 @@ trait Lowered_Hashes
 			++$this->next_guard;
 		}
 		if ($key->type === 'string') {
-			$this->function->instructions[] = new lowered_string_init($key, '', null);
+			$this->function->instructions[] = new lowered_string_init($key, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($key);
 			++$this->next_guard;
 		}
@@ -1224,7 +1224,7 @@ trait Lowered_Hashes
 			++$this->next_guard;
 		}
 		if ($out->type === 'string' && !$borrow) {
-			$this->function->instructions[] = new lowered_string_init($out, '', null);
+			$this->function->instructions[] = new lowered_string_init($out, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($out);
 			++$this->next_guard;
 		}

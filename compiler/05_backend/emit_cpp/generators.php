@@ -77,7 +77,7 @@ CPP;
 	{
 		$this->uses_cursors = $this->uses_owners = true;
 		$this->module_headers['new'] = "#include <new>\n";
-		if (in_array('string', $contract->capture_types, true) || $contract->value_type === 'string' || $contract->key_type === 'string') $this->uses_repeat = true;
+		if (in_array('string', $contract->capture_types, true) || $contract->value_type === 'string' || $contract->key_type === 'string') $this->uses_string_storage = true;
 		if (in_array($contract->capture_type, ['mixed', 'dynamic'], true)) $this->uses_box_cursor = true;
 		if ($contract->capture_type === 'hash') $this->uses_hash_cursor = true;
 		if ($contract->capture_type === 'vector') $this->uses_vector_cursor = true;
@@ -310,7 +310,7 @@ CPP;
 			$text .= "    delete static_cast<$storage*>(frame.capture); frame.capture = nullptr;\n";
 		}
 		if ($generator->text_count()) {
-			$this->uses_repeat = true;
+			$this->uses_string_storage = true;
 			$text .= "    delete[] static_cast<scpp::string*>(frame.strings); frame.strings = nullptr;\n";
 		}
 		if ($generator->owner_count()) $text .= "    delete[] frame.owners; frame.owners = nullptr;\n";

@@ -37,8 +37,12 @@ extern "C" long long scpp_decimal_max_size() {
     return scpp::detail::string_output_limit();
 }
 
-extern "C" long long scpp_decimal_too_large() {
-    throw std::length_error("number_format_too_large");
+extern "C" long long scpp_text_invalid_argument(const char* message, std::size_t length) {
+    throw std::invalid_argument(std::string(message, length));
+}
+
+extern "C" long long scpp_text_length_error(const char* message, std::size_t length) {
+    throw std::length_error(std::string(message, length));
 }
 
 extern "C" long long scpp_decimal_nan_warning() {

@@ -38,8 +38,7 @@ final class Cpp_Scalar_Uses
 				$this->body($step->body);
 			} elseif ($step instanceof lowered_callback_view) {
 				foreach ($step->closure->captures as $capture) $this->count($capture);
-			} elseif ($step instanceof lowered_repeat_output) $this->count($step->count);
-			elseif ($step instanceof lowered_hash_slot) $this->count($step->key);
+			} elseif ($step instanceof lowered_hash_slot) $this->count($step->key);
 			elseif ($step instanceof lowered_destination_append) {
 				foreach ($step->fields as $field) $this->count($field);
 			} elseif ($step instanceof lowered_buffer_range) {

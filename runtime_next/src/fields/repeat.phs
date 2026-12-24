@@ -1,0 +1,16 @@
+namespace fields;
+
+use function scpp\native\decimal\max_size;
+use function scpp\native\decimal\invalid_argument;
+use function scpp\native\decimal\length_error;
+
+export function repeat_bytes(const string &$input, int $count):string {
+    if ($count < 0) { invalid_argument("negative_string_repeat"); }
+    $width = strlen($input);
+    if ($width === 0 || $count === 0) { return ""; }
+    if ($count > max_size() / $width) { length_error("string_repeat_too_large"); }
+
+    $output string = "";
+    for ($i = 0; $i < $count; ++$i) { $output .= $input; }
+    return $output;
+}

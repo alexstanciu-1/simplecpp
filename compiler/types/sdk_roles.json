@@ -491,6 +491,15 @@
         ],
         "overload:4:vector<float64>:php:func:http_build_query": [
             "query_floats_mode"
+        ],
+        "php:func:str_repeat": [
+            "repeat_bytes"
+        ],
+        "cpp:string:repeat": [
+            "repeat_bytes"
+        ],
+        "js:string:repeat": [
+            "repeat_bytes"
         ]
     }
 }

@@ -620,12 +620,8 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_string_init) {
-				$this->uses_repeat = true;
+				$this->uses_string_storage = true;
 				$rhs = 'scpp::string{' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . '}';
-				if ($step->count !== null) {
-					$this->uses_string_library = true;
-					$rhs = 'scpp::str::repeat(' . $rhs . ', ' . $this->value($step->count) . ')';
-				}
 				$text .= "    scpp::string {$step->place->name} = $rhs;\n";
 				continue;
 			}
@@ -642,12 +638,12 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_string_result) {
 				$this->string_results[$step->place->name] = true;
-				$this->uses_repeat = true;
+				$this->uses_string_storage = true;
 				$text .= "    scpp::string {$step->place->name};\n";
 				continue;
 			}
 			if ($step instanceof lowered_string_bytes) {
-				$this->uses_repeat = true;
+				$this->uses_string_storage = true;
 				$dest = $step->destination->name;
 				[$data, $length] = $this->byte_span($step->right);
 				if ($step->left === null) $text .= "    scpp::detail::append_literal($dest, $data, $length);\n";
@@ -750,13 +746,6 @@ trait Scalar_Cpp_Function
 					? self::reset_member($cleanup->destructor, $cleanup->name) . ';'
 					: self::optional_record_drop($cleanup->destructor, $cleanup->present->name, '&' . $cleanup->name, $cleanup->clear_presence);
 				$text .= "    $drop\n";
-				continue;
-			}
-			if ($step instanceof lowered_repeat_output) {
-				$this->uses_output = true;
-				$this->uses_string_library = true;
-				$text .= '    scpp::echo_string(scpp::str::repeat(scpp::string{' . self::literal($step->bytes) . ', ' . strlen($step->bytes)
-					. '}, ' . self::operand($step->count) . "));\n";
 				continue;
 			}
 			if ($step instanceof lowered_output) {
@@ -875,7 +864,7 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_structural_export) {
 				if ($step->uses_owners()) $this->uses_owners = true;
 				$symbol = $step->symbol();
-				$this->uses_sequences = $this->uses_pack = $this->uses_repeat = true;
+				$this->uses_sequences = $this->uses_pack = $this->uses_string_storage = true;
 				$this->module_headers[$step->header] = "#include <$step->header>\n";
 				$this->module_headers['scpp/encoder.hpp'] = "#include <scpp/encoder.hpp>\n";
 				$this->dump_visitors[$symbol] ??= "namespace {$symbol}_abi {\n"

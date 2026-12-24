@@ -7,7 +7,6 @@
 #include <string>
 #include <utility>
 using scpp::string;
-extern "C" void scpp_string_repeat(void*, const char*, int64_t, int64_t);
 extern "C" void scpp_string_format_bool(void*, int64_t);
 extern "C" void scpp_string_format_uint8(void*, int64_t);
 
@@ -61,5 +60,5 @@ int main() {
     fresh([](void* p){scpp_string_format_bool(p,0);},"false");
     fresh([](void* p){scpp_string_format_bool(p,1);},"true");
     fresh([](void* p){scpp_string_format_uint8(p,255);},"255");
-    fresh([](void* p){scpp_string_repeat(p,"a\0",2,3);},std::string_view("a\0a\0a\0",6));
+    verify(scpp::str::repeat(string{"a\0",2},3),std::string_view("a\0a\0a\0",6));
 }
