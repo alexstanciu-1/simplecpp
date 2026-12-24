@@ -51,4 +51,6 @@ function test(const string &$part, int $case):int {
     // SNAPSHOTS
     return 0;
 }
-return test("xa\0\xffz",cli_argc());
+$input = "xa\0qz";
+$input[3] = (byte)255;
+return test($input,cli_argc());

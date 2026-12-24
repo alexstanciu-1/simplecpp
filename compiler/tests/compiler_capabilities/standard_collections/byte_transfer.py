@@ -39,7 +39,7 @@ def emit(sdk, mode, out, snapshot):
     source = (TESTS / 'byte_transfer.phs').read_bytes()
     if snapshot:
         source = source.replace(b'    // SNAPSHOTS', (TESTS / 'byte_snapshot.phs').read_bytes())
-    (out / 'positive.phs').write_bytes(source.replace(br'\xff', b'\xff'))
+    (out / 'positive.phs').write_bytes(source)
     (out / 'rejections.json').write_text(json.dumps(list(rejected(snapshot))))
     run('php', TESTS / 'byte_transfer.php', sdk, app, out, mode)
 

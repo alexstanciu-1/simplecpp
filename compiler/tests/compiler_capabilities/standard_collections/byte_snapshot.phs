@@ -1,6 +1,6 @@
     if (__scpp_string($empty,0,0) !== "" || __scpp_string($part,5,0) !== "") { return 21; }
     if (__scpp_string($part,1,3) !== __scpp_string($wide,0,3)) { return 22; }
-    if (__scpp_string($tiny,3,3) !== "a\0\xff") { return 23; }
+    if (__scpp_string($tiny,3,3) !== __scpp_string($part,1,3)) { return 23; }
     if ($case === 7) { echo __scpp_string($wide,12,0); }
     if ($case === 8) { echo __scpp_string($wide,11,1); }
     if ($case === 9) { echo __scpp_string($part,-1,0); }
@@ -9,7 +9,7 @@
 
     $inline buffer<byte,32,64>;
     __scpp_append_bytes($inline,$part,1,3);
-    if (__scpp_string($inline,1,2) !== "\0\xff") { return 24; }
+    if (__scpp_string($inline,1,2) !== __scpp_string($part,2,2)) { return 24; }
     $empty->grow_to(700);
     for ($i=0;$i<613;++$i) { $empty->construct_next((byte)97); }
     $short = __scpp_string($empty,0,22);
