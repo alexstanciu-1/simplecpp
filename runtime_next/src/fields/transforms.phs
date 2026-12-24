@@ -151,22 +151,26 @@ export function decode_quoted(const string &$input):string {
     return move($out);
 }
 
-// Validate the entire input and locate the last byte that can absorb a carry.
-// A pivot of -1 grows the string, -2 signals an invalid alphabet.
-function increment_pivot(const string &$input):int {
+// Validate the entire input and locate the last byte that can absorb a carry or borrow.
+// A pivot of -1 wraps every byte, -2 signals an invalid alphabet.
+function step_pivot(const string &$input, bool $increment):int {
     $bytes = __scpp_bytes($input);
     $n = __scpp_length($bytes);
     $pivot = -1;
     for ($i = 0; $i < $n; ++$i) {
         $b = (int)$bytes[$i];
         if (($b < 48 || $b > 57) && ($b < 65 || $b > 90) && ($b < 97 || $b > 122)) { return -2; }
-        if ($b !== 57 && $b !== 90 && $b !== 122) { $pivot = $i; }
+        if ($increment) {
+            if ($b !== 57 && $b !== 90 && $b !== 122) { $pivot = $i; }
+        } else if ($b !== 48 && $b !== 65 && $b !== 97) {
+            $pivot = $i;
+        }
     }
     return $pivot;
 }
 
 export function increment_ascii(const string &$input):string {
-    $pivot = increment_pivot($input);
+    $pivot = step_pivot($input, true);
     $n = strlen($input);
     check_increment($n, $pivot);
     $out string = "";
@@ -181,6 +185,25 @@ export function increment_ascii(const string &$input):string {
     for ($i = $pivot + 1; $i < $n; ++$i) {
         $b = (int)$bytes[$i];
         __scpp_push($out, (byte)($b === 57 ? 48 : ($b === 90 ? 65 : 97)));
+    }
+    return move($out);
+}
+
+export function decrement_ascii(const string &$input):string {
+    $pivot = step_pivot($input, false);
+    $n = strlen($input);
+    $first = first_byte($input);
+    check_decrement($input, $pivot, $first);
+    $bytes = __scpp_bytes($input);
+    $out string = "";
+    // A borrow reaching leading 1, a or A removes it on multi-byte inputs.
+    if ($pivot > 0) { __scpp_append($out, $input, 0, $pivot); }
+    if ($pivot >= 0 && !($pivot === 0 && $n > 1 && $first === 49)) {
+        __scpp_push($out, (byte)((int)$bytes[$pivot] - 1));
+    }
+    for ($i = $pivot < 0 ? 1 : $pivot + 1; $i < $n; ++$i) {
+        $b = (int)$bytes[$i];
+        __scpp_push($out, (byte)($b === 48 ? 57 : ($b === 65 ? 90 : 122)));
     }
     return move($out);
 }

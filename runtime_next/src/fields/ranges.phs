@@ -138,44 +138,67 @@ export function count_range(const string &$input, const string &$pattern, int $o
     return count_window($input, $pattern, $offset, $length, false);
 }
 
-function replace_matches(const string &$input, const string &$pattern, const string &$replacement, bool $once):string {
+// The count is scratch owned by the caller until delivery of the completed string.
+function replace_matches(const string &$input, const string &$pattern, const string &$replacement,
+                         bool $once, bool $fold, int &$matches):string {
     $width = strlen($pattern);
     if ($width === 0) { return $input; }
     $size = strlen($input);
     $insert = strlen($replacement);
     $out string = "";
-    $bytes = __scpp_bytes($input);
-    $needle = __scpp_bytes($pattern);
-    $first = $needle[0];
     $start = 0;
     $at = 0;
-    while ($at < $size) {
-        $at = __scpp_find_byte($bytes, $first, $at);
-        if ($at > $size - $width) { break; }
-        if (__scpp_matches($bytes, $needle, $at)) {
-            __scpp_append($out, $input, $start, $at - $start);
-            __scpp_append($out, $replacement, 0, $insert);
-            $at += $width;
-            $start = $at;
-            if ($once) { break; }
-        } else {
-            ++$at;
-        }
+    while ($at <= $size - $width) {
+        $at = $fold ? folded_position($input, $pattern, $at, false)
+                    : find_position($input, $pattern, $at, false);
+        if ($at < 0) { break; }
+        __scpp_append($out, $input, $start, $at - $start);
+        __scpp_append($out, $replacement, 0, $insert);
+        ++$matches;
+        $at += $width;
+        $start = $at;
+        if ($once) { break; }
     }
     __scpp_append($out, $input, $start, $size - $start);
     return move($out);
 }
 
 export function replace_one(const string &$input, const string &$pattern, const string &$replacement):string {
-    return replace_matches($input, $pattern, $replacement, true);
+    $matches = 0;
+    return replace_matches($input, $pattern, $replacement, true, false, $matches);
 }
 
 export function replace_every(const string &$input, const string &$pattern, const string &$replacement):string {
-    return replace_matches($input, $pattern, $replacement, false);
+    $matches = 0;
+    return replace_matches($input, $pattern, $replacement, false, false, $matches);
 }
 
 export function replace_one_php(const string &$pattern, const string &$replacement, const string &$input):string {
-    return replace_matches($input, $pattern, $replacement, true);
+    return replace_one($input, $pattern, $replacement);
+}
+
+export function replace_php(const string &$pattern, const string &$replacement, const string &$input):string {
+    return replace_every($input, $pattern, $replacement);
+}
+
+export function replace_folded_php(const string &$pattern, const string &$replacement, const string &$input):string {
+    $matches = 0;
+    return replace_matches($input, $pattern, $replacement, false, true, $matches);
+}
+
+function counted_matches(const string &$pattern, const string &$replacement, const string &$input, bool $fold, int &$count):string {
+    $matches = 0;
+    $result = replace_matches($input, $pattern, $replacement, false, $fold, $matches);
+    $count = $matches;
+    return move($result);
+}
+
+export function replace_counted(const string &$pattern, const string &$replacement, const string &$input, int &$count):string {
+    return counted_matches($pattern, $replacement, $input, false, $count);
+}
+
+export function replace_folded_counted(const string &$pattern, const string &$replacement, const string &$input, int &$count):string {
+    return counted_matches($pattern, $replacement, $input, true, $count);
 }
 
 export function translate_bytes(const string &$input, const string &$source, const string &$target):string {
