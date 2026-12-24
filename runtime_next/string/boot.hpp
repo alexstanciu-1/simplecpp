@@ -3,8 +3,6 @@
 #include <cstdint>
 #include <cstddef>
 
-extern "C" [[noreturn]] void scpp_sdk_value_error(const char*, std::int64_t, std::int64_t, const char*);
-
 // Internal to the standalone SDK link. Messages and file names have static storage.
 namespace scpp_boot {
 enum class reason { full, index, truncate, capacity, literal, guard };

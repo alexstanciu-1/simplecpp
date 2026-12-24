@@ -199,7 +199,7 @@ if ($collections) {
         if ($path === 'controls.phs') $controls = $unit;
     }
     if ($mode === 'cpp') {
-        $field_config = native_toolchain_configuration::from_fields(['cxx'=>'clang++', 'flags'=>[...$flags, '-include', "$dir/boot.hpp"]]);
+        $field_config = native_toolchain_configuration::from_fields(['cxx'=>'clang++', 'flags'=>[...$flags, '-include', __DIR__ . '/sdk_value_error.hpp']]);
         $publisher = new Library_Build($field_config, "$dir/native-layout/facts.json", $work, false);
     }
     $field_report = $publisher->publish($session, "$work/fields", "$fields/runtime-fields", value_errors: $controls);

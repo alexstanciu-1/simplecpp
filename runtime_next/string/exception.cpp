@@ -1,3 +1,4 @@
+#include "sdk_value_error.hpp"
 #include "errors.hpp"
 #include <scpp/output.hpp>
 #include <scpp/value_error.hpp>
