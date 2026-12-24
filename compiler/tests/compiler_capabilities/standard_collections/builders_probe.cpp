@@ -6,7 +6,8 @@
 extern "C" void* __real__Znwm(std::size_t);
 extern "C" void* __wrap__Znwm(std::size_t bytes) {
     static bool first = false, injected = false;
-    if (!injected && first && bytes == 7 * sizeof(scpp::string)) {
+    // The separate take case fails its 613-byte snapshot plus terminator.
+    if (!injected && (bytes == 614 || (first && bytes == 7 * sizeof(scpp::string)))) {
         injected = true;
         scpp::throw_exception(scpp::exception(scpp::string("injected", 8)));
     }

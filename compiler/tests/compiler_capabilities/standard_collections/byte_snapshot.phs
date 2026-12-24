@@ -14,6 +14,10 @@
     for ($i=0;$i<613;++$i) { $empty->construct_next((byte)97); }
     $short = __scpp_string($empty,0,22);
     $long = __scpp_string($empty,1,23);
+    // Discarding an owned result still evaluates the coordinates and ends its lifetime.
+    $effects = 0;
+    __scpp_string($empty,mark($effects,1),mark($effects,23));
+    if ($effects !== 33) { return 29; }
     $saved string = "original";
     try { $saved = __scpp_string($empty,0,613); return 25; }
     catch (Exception $failure) { if ($failure->get_message() !== "injected") { return 26; } }

@@ -41,6 +41,8 @@ def check(program, prefix=PREFIX, instrumented=False):
         got = observe(program, case, host_exception=instrumented)
         assert got == (1, b'T\0P', message + b'\n'), (program, got)
     if instrumented:
+        got = observe(program, 'take')
+        assert got == (0, b'retry', b''), (program, got)
         got = observe(program, 'rollback')
         assert got == (0, b'rollback', b''), (program, got)
 

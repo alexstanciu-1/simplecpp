@@ -111,6 +111,31 @@ final class runtime_byte_view extends type_definition implements index_read_type
 /** Granted by the runtime build host only. All arguments have exact types. */
 final class runtime_byte_operation extends runtime_function
 {
+	/** A fused operation consumes its byte view immediately. */
+	public function immediate(): bool
+	{
+		return $this->symbol === 'append_bytes' || $this->symbol === 'view_string';
+	}
+
+	/** Bind only stable owners. Range coordinates are ordinary evaluated integers. */
+	public function bind_owner(int $slot, ast_expression $argument): self
+	{
+		$type = $argument->type_def();
+		$local = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
+		$text = $type === type_string::instance() && !$this->is_reference($slot)
+			&& $local instanceof ast_parameter_declaration && $local->mode === passing_mode::readonly_reference;
+		$field = !$this->is_reference($slot) && $argument instanceof ast_field_expression
+			&& $argument->field_access === record_access::inline && $argument->receiver instanceof ast_name_expression
+			&& ($owner = $argument->receiver->local_binding()) instanceof ast_parameter_declaration
+			&& $owner->mode === passing_mode::readonly_reference;
+		if ((!$local && !$field) || (!$text && !($type instanceof buffer_type_definition && $type->byte_storage() && Generic_Policy::compact_buffers()))) {
+			throw new diagnostic($argument->source(), $argument->byte_start(), 'Expected a named dense byte buffer or readonly string source');
+		}
+		$parameters = $this->parameters;
+		$parameters[$slot] = $type;
+		return $this->with_inputs($parameters, $this->header);
+	}
+
 	/** Resolve a trusted byte operation with its exact operand types and borrowing modes. */
 	public static function resolve(string $key): ?self
 	{
@@ -119,6 +144,8 @@ final class runtime_byte_operation extends runtime_function
 		$text = type_string::instance();
 		$int = type_int64::instance();
 		$signature = match ($key) {
+			'func:__scpp_append_bytes' => [[type_uint8::instance()->buffer_type(), $text, $int, $int], type_void::instance(), 'append_bytes'],
+			'func:__scpp_string' => [[$text, $int, $int], $text, 'view_string'],
 			'func:__scpp_bytes' => [[$text], $view, 'byte_view'],
 			'func:__scpp_length' => [[$view], $int, 'view_size'],
 			'func:__scpp_find_byte' => [[$view, type_uint8::instance(), $int], $int, 'view_find'],
@@ -132,7 +159,7 @@ final class runtime_byte_operation extends runtime_function
 		[$inputs, $result, $op] = $signature;
 		$write = $result === type_void::instance();
 		return new self(substr($key, 5), $inputs, $result, $op, 'scpp/str/checked_byte_view.hpp',
-			reference_mask: $write ? 1 : 0, const_reference_mask: $write ? ($op === 'byte_append' ? 2 : 0) : ($op === 'view_matches' ? 3 : 1),
+			reference_mask: $write ? 1 : 0, const_reference_mask: $write ? (in_array($op, ['byte_append', 'append_bytes'], true) ? 2 : 0) : ($op === 'view_matches' ? 3 : 1),
 			php_exact_inputs: 15);
 	}
 
@@ -144,7 +171,12 @@ final class runtime_byte_operation extends runtime_function
 		$slot = $input instanceof ast_name_expression ? $input->local_binding() : null;
 		$write = $op === 'byte_push' || $op === 'byte_append';
 		$local = $call->parent;
-		if ($body->parent->has_receiver() || $body->parent->is_async || generator_type_definition::produces($body->parent)
+		if ($call->runtime_binding()->immediate()) {
+			if ($call instanceof ast_named_call || $body->parent->is_async || generator_type_definition::produces($body->parent)
+				|| ($op === 'append_bytes' && !($local instanceof ast_call_statement))) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'Expected a synchronous immediate byte transfer');
+			}
+		} elseif ($body->parent->has_receiver() || $body->parent->is_async || generator_type_definition::produces($body->parent)
 			|| $call instanceof ast_named_call
 			|| ($write && (!($slot instanceof ast_local_declaration) || $slot::class !== ast_local_declaration::class
 				|| !($local instanceof ast_call_statement)))

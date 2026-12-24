@@ -60,7 +60,7 @@ trait Scalar_Calls
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
 		if ($site->runtime_binding() instanceof runtime_byte_operation) {
-			$this->scoped(fn() => $this->call($site));
+			$this->scoped(fn() => $site->type_def() === type_string::instance() ? $this->string_operand($site) : $this->call($site));
 			return;
 		}
 		if ($site->collection_call) {
@@ -248,6 +248,20 @@ trait Scalar_Calls
 			if ($destination === null) return $this->function->load($stage->payload);
 			$this->transfer_success($destination, $stage, true, fresh: true);
 			return $destination;
+		}
+		if ($binding instanceof runtime_byte_operation && $binding->immediate()) {
+			$append = $binding->symbol === 'append_bytes';
+			$offset = (int)$append;
+			if ($append) $destination = $this->byte_owner($site->arguments[0]);
+			$source = $this->byte_owner($site->arguments[$offset]);
+			$start = $this->value($site->arguments[$offset + 1]);
+			$count = $this->value($site->arguments[$offset + 2]);
+			// Project only after coordinate effects. The view is consumed before any further source operation.
+			$op = $source->buffer === null ? scalar_opcode::byte_view : scalar_opcode::buffer_view;
+			$view = $this->function->define($op, [$source]);
+			$slice = $this->function->define(scalar_opcode::view_slice, [$view, $start, $count]);
+			return $append ? $this->function->define(scalar_opcode::append_bytes, [$destination, $slice])
+				: $this->function->define(scalar_opcode::view_string, [$slice, $destination]);
 		}
 		if ($binding instanceof runtime_byte_operation) {
 			$args = [];

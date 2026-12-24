@@ -11,6 +11,10 @@ function builder_growth(int $capacity, int $minimum):int {
     return $next > $minimum ? $next : $minimum;
 }
 
+function append_bytes(buffer<byte,0,64> &$output, const string &$source, int $size):void {
+    __scpp_append_bytes($output, $source, 0, $size);
+}
+
 struct TextBuilder {
     private buffer<byte,0,64> $bytes;
 
@@ -29,9 +33,7 @@ struct TextBuilder {
         if ($minimum > $capacity) {
             $this->bytes->grow_to(builder_growth($capacity, $minimum));
         }
-        for ($i = 0; $i < $size; ++$i) {
-            $this->bytes->construct_next($part[$i]);
-        }
+        append_bytes($this->bytes, $part, $size);
     }
 
     public function clear():void {
@@ -47,12 +49,7 @@ struct TextBuilder {
     }
 
     public static function snapshot(const TextBuilder &$self):string {
-        $out string = "";
-        $size = $self->bytes->initialized_count();
-        for ($i = 0; $i < $size; ++$i) {
-            __scpp_push($out, $self->bytes->read_initialized($i));
-        }
-        return move($out);
+        return __scpp_string($self->bytes, 0, $self->bytes->initialized_count());
     }
 }
 

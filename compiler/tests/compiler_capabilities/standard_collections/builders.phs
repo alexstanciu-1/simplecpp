@@ -58,7 +58,21 @@ function rollback():int {
     return 0;
 }
 
+function failed_take():int {
+    $b=text_builder_create();
+    text_builder_reserve_bytes($b,700);
+    for ($i=0;$i<613;++$i) { text_builder_append_string($b,"x"); }
+    try { $lost=text_builder_take_string($b); return 51; }
+    catch (Exception $e) { if ($e->get_message()!=="injected") { return 52; } }
+    if (text_builder_byte_len($b)!==613 || text_builder_capacity_bytes($b)<700) { return 53; }
+    $saved=text_builder_take_string($b);
+    if (text_builder_byte_len($b)!==0 || strlen($saved)!==613 || (int)$saved[612]!==120) { return 54; }
+    echo "retry";
+    return 0;
+}
+
 $args=cli_arguments();
+if ($args[1]==="take") { return failed_take(); }
 if ($args[1]==="rollback") { return rollback(); }
 $b=text_builder_create();
 $p=string_parts_builder_create();

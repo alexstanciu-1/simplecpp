@@ -3713,6 +3713,12 @@ final class Preparation
 					} else $runtime = $runtime->with_inputs($parameters, $rule_group->rule_header);
 				}
 			}
+			elseif ($runtime instanceof runtime_byte_operation && $runtime->immediate() && $slot < count($operands) - 2) {
+				$this->value($argument);
+				$runtime = $runtime->bind_owner($slot, $argument);
+				$type = $runtime->parameters[$slot];
+				$borrows[] = $argument instanceof ast_field_expression ? $argument->receiver : $argument;
+			}
 			elseif ($runtime instanceof native_abi_function && $runtime->is_reference($slot)) {
 				$this->value($argument);
 				$runtime = $runtime->bind_output($argument);

@@ -276,7 +276,7 @@ trait Lowered_Runtime_Calls
 			$receiver = $site->receiver;
 			$fn = $site->runtime_binding();
 		}
-		if ($fn instanceof library_function || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
+		if ($fn instanceof library_function || $fn instanceof runtime_byte_operation || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
 		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn->type_qualified) $receiver = null;
@@ -359,6 +359,15 @@ trait Lowered_Runtime_Calls
 		return $type instanceof type_file_lock_handle ? 'file_lock_ref' : $storage;
 	}
 
+	/** Keep the owner stable while subsequent operands run. */
+	private function byte_owner(ast_expression $argument): scalar_place
+	{
+		$place = $this->reference($argument);
+		$type = $argument->type_def();
+		if ($type instanceof buffer_type_definition) $place->bind_buffer(compact_buffer::owner($type));
+		return $place;
+	}
+
 	/** Snapshot arguments in written order before placing them in native parameter order. */
 	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call|lowered_structural_export
 	{
@@ -376,10 +385,7 @@ trait Lowered_Runtime_Calls
 			$type = $fn->parameters[$slot];
 			if ($fn instanceof native_abi_function && $fn->is_reference($slot)) {
 				// Capture only the owner. Evaluate the live suffix after later operand effects.
-				$place = $this->reference($argument);
-				$place->bind_policy($type->wide, $type->inline);
-				$place->bind_buffer(compact_buffer::owner($type));
-				$args[$slot] = new lowered_runtime_argument('writable_bytes', $place);
+				$args[$slot] = new lowered_runtime_argument('writable_bytes', $this->byte_owner($argument));
 				continue;
 			}
 			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {

@@ -993,7 +993,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step->op === scalar_opcode::view_string) {
 				$this->uses_string_storage = true;
-				$text .= "    scpp::string $args[1]($args[0].data(), $args[0].size());\n";
+				$text .= "    $args[1] = scpp::string($args[0].data(), $args[0].size());\n";
 				continue;
 			}
 			if ($step->op === scalar_opcode::byte_view || $step->op === scalar_opcode::buffer_view) {

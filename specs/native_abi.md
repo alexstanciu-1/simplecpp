@@ -62,6 +62,8 @@ The trusted runtime may consume an immediate checked byte view through
 slicing and consumption. No buffer-derived view can escape the expression.
 Use a named dense compact buffer with unsigned byte storage (any supported
 inline capacity and counter width) or a readonly string parameter as source.
+An inline record parameter borrowed readonly may also supply a declared
+buffer field through the ordinary scoped readonly field projection.
 The destination is a named writable dense compact byte buffer. Ordinary
 synchronous helpers can bind private fields to those parameters. Exclude
 closures, suspended bodies and untrusted code.
