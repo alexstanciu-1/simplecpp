@@ -926,6 +926,8 @@ trait Scalar_Calls
 			$tail = null;
 		}
 		$target = $site instanceof ast_call_expression && $site->has_direct_signature() ? $site->implementation() : $constructor;
+		$alias = $target instanceof library_function && $site->library_alias;
+		if ($alias) $operands = $site->runtime_operands($target);
 		$callable = $site instanceof ast_call_expression
 			? ($site->callable_binding()?->type_def() ?? ($site->qualifier === call_qualifier::stored_value ? $site->receiver?->type_def() : null))
 			: null;
@@ -952,6 +954,20 @@ trait Scalar_Calls
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			$parameter_type = $binding?->parameter_type($slot) ?? $parameter?->type_def();
+			// Flavor aliases pass values to a synchronous reader. Preserve each value before later effects.
+			if ($alias) {
+				$input = $target->parameters[$slot];
+				$stable = $i === array_key_last($operands) || ($site->stable_reads & (1 << $i));
+				if ($input instanceof record_type_definition) {
+					if ($conversion & value_conversion::EXTRACT) {
+						$owner = $this->checked_record_payload($operand);
+						$args[$slot] = $stable ? $owner : $this->stage_record($owner);
+					} else $args[$slot] = $stable ? $this->record_source($operand) : $this->snapshot_record($input, $operand);
+				} elseif ($type === 'string') {
+					$args[$slot] = $this->reader_string($operand, $conversion, $stable);
+				} else $args[$slot] = $this->word_operand($input, $operand, $conversion);
+				continue;
+			}
 			// A later argument may rebind the owner. Select and retain before choosing the call convention.
 			if ($operand instanceof ast_field_expression && $operand->call_borrow) {
 				$args[$slot] = $this->collection_place($operand);

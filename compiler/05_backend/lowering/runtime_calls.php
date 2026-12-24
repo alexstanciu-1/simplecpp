@@ -257,6 +257,13 @@ trait Lowered_Runtime_Calls
 		return Lowered_Callables::capture_row($name) ? $name : null;
 	}
 
+	/** Complete the checked conversion, or snapshot an earlier borrow, before later operands run. */
+	private function reader_string(ast_expression $argument, int $conversion /** uint16 */, bool $stable): scalar_place
+	{
+		return !$stable && $this->borrowed_string($argument)
+			? $this->materialize_string($argument, $conversion) : $this->string_operand($argument, $conversion);
+	}
+
 	/** Select a published operation with supported argument conversions and passing modes. */
 	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
 	{
@@ -582,13 +589,8 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('static_bytes', $bytes);
 				continue;
 			}
-			// Complete the checked conversion, or snapshot an earlier borrow, before later operands run.
-			if ($site->conversion($i) !== value_conversion::identity
-				|| ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local
-					&& !(($site->stable_reads ?? 0) & (1 << $i)) && $this->borrowed_string($argument))) {
-				$place = $this->function->place('string');
-				$this->initialize_string($place, $argument, $site->conversion($i));
-			} else $place = $this->string_operand($argument);
+			$stable = $i === array_key_last($operands) || $slot === $fn->borrowed_local || (($site->stable_reads ?? 0) & (1 << $i));
+			$place = $this->reader_string($argument, $site->conversion($i), $stable);
 			$args[$slot] = new lowered_runtime_argument('string', $place);
 		}
 		ksort($args);
