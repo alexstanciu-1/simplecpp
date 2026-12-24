@@ -49,7 +49,7 @@ At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../uni
 | Application portfolio · R06 | Run unchanged source and independent oracles, beginning with queue-report, a multi-module library and hotel data processing. |
 | Composition · R03 | Reconcile matrix expectations and application failures across published families and flavors. |
 | Reliability · R04 | Resolve diagnostic, lifetime, concurrency, sanitizer and incremental failures for supported operations. |
-| Runtime publication · RT1 | Review the [native inventory and audit](rt1_audit.md). Prove source-derived publication and managed calls before the freeze. |
+| Runtime publication · RT1 | Review the [integrated results](rt1_results.md), including the linked size increase and remaining native services, before the freeze. |
 | Alpha | Accept R01–R05 and the RT1 proof, freeze architecture and defaults, and classify outstanding issues. |
 | Performance · R07 | Review budgets and matched scalability, resource and execution measurements, including G4.H. |
 | Distribution · R06/R08 | Qualify the portfolio, clean packages, upgrades, documentation and release CI. |
