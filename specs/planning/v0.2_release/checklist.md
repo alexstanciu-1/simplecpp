@@ -84,7 +84,7 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 - [x] RT1. Reconcile native sources, generated services, archive definitions and actual client references per SDK profile. Document retained native responsibilities.
 - [x] RT1. Build the migrated native core subset without authored headers or archives. Verify zero static imports of authored symbols, exercise supplied callbacks and record outstanding reverse dependencies.
 - [x] RT1. Prove compiler-derived metadata for managed exports, join, split, CSV and one new supported function added solely in authored source. Verify privacy, flavor parity, rollback, package invalidation and relocated consumption on C++ and LLVM.
-- [x] RT1. Repeat affected R01–R05 gates including zero application C++ compilation in supported installed LLVM builds. Track [RT2–RT5](../unified_generics/runtime_roadmap.md#direction) separately.
+- [x] RT1. Repeat affected R01–R05 gates including zero application C++ compilation in supported installed LLVM builds. Track [RT2–RT9](../unified_generics/runtime_roadmap.md#direction) separately.
 - [ ] **Alpha** — R01–R05 and RT1 proof accepted. Architecture and defaults frozen, basic installation usable, known issues classified.
 - [ ] **Beta** — R06–R08 accepted. Supported surface frozen, release configuration green, applications, performance and clean installation verified.
 - [ ] **RC1** — Exact artifacts tested from a clean environment. Review known issues, compatibility notes, checksums and rollback. No unresolved release-blocking correctness issues.

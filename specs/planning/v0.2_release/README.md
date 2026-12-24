@@ -107,11 +107,11 @@ For every unexpected failure, add a regression test with a fix, agree on a restr
 
 ### Runtime consolidation before Alpha
 
-Apply the [authority contract](../../authored_libraries.md#runtime-implementation-and-authority) and [RT1–RT5 roadmap](../unified_generics/runtime_roadmap.md#direction). RT1 must demonstrate ordinary source-only additions to the runtime within a qualified signature profile. Recheck R01 provider compatibility, R02 LLVM independence, R03 composition, R04 lifetime and R05 installed workflow on the resulting candidate. Remaining algorithm migrations can follow Alpha. Preserve ordered hashes and evaluate optimization policy separately under R07.
+Apply the [authority contract](../../authored_libraries.md#runtime-implementation-and-authority) and [RT1–RT9 roadmap](../unified_generics/runtime_roadmap.md#direction). RT1 must demonstrate ordinary source-only additions to the runtime within a qualified signature profile. Recheck R01 provider compatibility, R02 LLVM independence, R03 composition, R04 lifetime and R05 installed workflow on the resulting candidate. Remaining algorithm migrations can follow Alpha. Preserve ordered hashes and evaluate optimization policy separately under R07.
 
 RT1 establishes the [one-way native dependency](../../native_abi.md#native-core-dependency-direction) for migrated components. Track remaining reverse dependencies separately. [Authored reference counting and ownership optimization](../unified_generics/runtime_roadmap.md#independent-core-and-ownership-follow-ups) are later qualification work outside the Alpha gate.
 
-The [RT2 production plan](rt2_integration.md) reviews the P9 sparse storage checkpoint and its optimizations. [RT2B results](rt2b_results.md) qualify an 8-byte count header for closed local groups and a 16-byte dynamic header for escaping application records. Neither changes the Alpha gate.
+The [RT2 production plan](rt2_integration.md) reviews the P9 sparse storage checkpoint and its optimizations. [RT2B results](rt2b_results.md) qualify an 8-byte count header for closed local groups and a 16-byte dynamic header for escaping application records. Neither changes the Alpha gate. Continue with RT3 → RT6 → RT7 → RT4 → RT5 → RT8 → RT9. See [component review gates](../unified_generics/runtime_roadmap.md#component-consolidation) and the [independent optimization backlog](../runtime_optimizations/README.md).
 
 ### R06 — Qualify representative applications
 
