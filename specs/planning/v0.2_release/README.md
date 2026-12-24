@@ -111,6 +111,8 @@ Apply the [authority contract](../../authored_libraries.md#runtime-implementatio
 
 RT1 establishes the [one-way native dependency](../../native_abi.md#native-core-dependency-direction) for migrated components. Track remaining reverse dependencies separately. [Authored reference counting and ownership optimization](../unified_generics/runtime_roadmap.md#independent-core-and-ownership-follow-ups) are later qualification work outside the Alpha gate.
 
+The [RT2 production plan](rt2_integration.md) reviews the P9 sparse storage checkpoint and its optimizations. [RT2B](../unified_generics/runtime_roadmap.md#independent-core-and-ownership-follow-ups) targets an 8-byte shared allocation header where the compiler can supply all remaining ownership evidence. Neither changes the Alpha gate.
+
 ### R06 — Qualify representative applications
 
 Start a permanent source compatibility corpus during R01–R02. Preserve unchanged valid applications, expected diagnostics and library consumers with independent oracles. Run them at both switches and during R03. Qualify the complete installed portfolio here. Start with the [queue report](../../../examples/queue-report/check.py), a multi-module library and a realistic data transformation such as grouping hotel offers by supplier and destination, filtering prices and serializing JSON. Include a service, database, worker and large incremental project where supported. Separate offline and service-backed checks. Use a compiler subset as a future bootstrap probe.
