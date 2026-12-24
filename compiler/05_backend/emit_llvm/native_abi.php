@@ -47,7 +47,7 @@ trait Llvm_Native_Abi
 	}
 
 	/** Load the active storage only after evaluating every source argument. */
-	private static function writable_bytes(scalar_place $place, string $id): string
+	private static function byte_storage(scalar_place $place, string $id): string
 	{
 		$base = self::operand($place);
 		$wide = $place->wide_header;
@@ -60,9 +60,30 @@ trait Llvm_Native_Abi
 	 * @param lowered_cleanup_local[] $actions */
 	private function publish_bytes(scalar_place $place, string $id, string $written, string $limit, Llvm_Control $flow, array $actions): string
 	{
-		$text = "  %$id.success = icmp sge i64 $written, 0\n  br i1 %$id.success, label %$id.commit, label %$id.end\n$id.commit:\n"
+		return "  %$id.success = icmp sge i64 $written, 0\n  br i1 %$id.success, label %$id.commit, label %$id.end\n$id.commit:\n"
 			. $this->buffer_guard($flow, $actions, "$id.report", "ule i64 $written, $limit", 1)
-			. "  %$id.next = add nuw i64 %$id.live, $written\n";
+			. self::commit_bytes($place, $id, $written);
+	}
+
+	/** The checked view ends before the fresh suffix even when the owner is shared by both operands.
+	 * @param lowered_cleanup_local[] $actions */
+	private function append_bytes(scalar_place $place, string $view, Llvm_Control $flow, array $actions): string
+	{
+		$id = $flow->name('append');
+		$this->uses_memcpy = true;
+		return self::byte_storage($place, $id)
+			. "  %$id.room = sub nuw i64 %$id.cap, %$id.live\n"
+			. $this->buffer_guard($flow, $actions, "$id.extent", "ule i64 $view.length, %$id.room", 0)
+			. "  %$id.empty = icmp eq i64 $view.length, 0\n  br i1 %$id.empty, label %$id.end, label %$id.copy\n$id.copy:\n"
+			. "  %$id.tail = getelementptr i8, ptr %$id.data, i64 %$id.live\n"
+			. "  call void @llvm.memcpy.p0.p0.i64(ptr %$id.tail, ptr $view, i64 $view.length, i1 false)\n"
+			. self::commit_bytes($place, $id, "$view.length");
+	}
+
+	/** Publish once the entire reported suffix is initialized and known to fit. */
+	private static function commit_bytes(scalar_place $place, string $id, string $written): string
+	{
+		$text = "  %$id.next = add nuw i64 %$id.live, $written\n";
 		if ($n = $place->inline_slots) $text .= self::inline_publish(self::operand($place), $n, $place->wide_header, $id, "%$id.next");
 		elseif ($place->wide_header) $text .= "  store i64 %$id.next, ptr %$id.live.ptr\n";
 		else $text .= "  %$id.raw = trunc i64 %$id.next to i32\n  store i32 %$id.raw, ptr %$id.live.ptr\n";
@@ -87,7 +108,7 @@ trait Llvm_Native_Abi
 		if ($output = $plan['output'] ?? null) {
 			$i = $output['parameter'];
 			$place = $step->arguments[$i]->value;
-			$text .= self::writable_bytes($place, $id) . "  %$id.room = sub nuw i64 %$id.cap, %$id.live\n";
+			$text .= self::byte_storage($place, $id) . "  %$id.room = sub nuw i64 %$id.cap, %$id.live\n";
 			$limit = "%$id.room";
 			if ($output['limit'] !== 'available') {
 				$limit = $values[$output['limit']];

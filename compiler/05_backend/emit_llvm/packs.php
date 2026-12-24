@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Emit Llvm operations for scalar variadic packs. */
 trait Scalar_Llvm_Packs
 {
-	private const string PACK_DECLARATIONS = "%pack = type { ptr, i64 }\ndeclare ptr @scpp_scalar_element(ptr, i64, i64)\ndeclare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+	private const string PACK_DECLARATIONS = "%pack = type { ptr, i64 }\ndeclare ptr @scpp_scalar_element(ptr, i64, i64)\n";
 	private int $next_access = 0;
 
 	/** @var array<string,true> Private data emitted once per consuming source unit. */

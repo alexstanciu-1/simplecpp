@@ -1484,6 +1484,23 @@ $id.managed:\n";
 					. "  %$id.length = add i64 $count, 0\n";
 				continue;
 			}
+			if ($step->op === scalar_opcode::buffer_view) {
+				$id = $step->result;
+				$text .= self::byte_storage($step->arguments[0], "$id.owner")
+					. "  %$id = getelementptr i8, ptr %$id.owner.data, i64 0\n"
+					. "  %$id.length = add i64 %$id.owner.live, 0\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::append_bytes) {
+				$text .= $this->append_bytes($step->arguments[0], self::operand($step->arguments[1]), $flow, $actions);
+				continue;
+			}
+			if ($step->op === scalar_opcode::view_string) {
+				$this->uses_string_storage = true;
+				[$view, $out] = array_map(self::operand(...), $step->arguments);
+				$text .= $flow->call("void @scpp_string_bytes(ptr $out, ptr $view, i64 $view.length)", '', $actions);
+				continue;
+			}
 			if ($step->op === scalar_opcode::byte_view) {
 				$this->byte_span($step->arguments[0], $step->result, $text);
 				continue;

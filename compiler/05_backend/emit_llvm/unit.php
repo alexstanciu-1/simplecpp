@@ -41,6 +41,7 @@ final class Scalar_Llvm
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
+	private bool $uses_memcpy = false;
 	/** @var array<string,lowered_destructor> */
 	private array $defined_drops = [];
 	private string $definitions = '';
@@ -703,6 +704,7 @@ final class Scalar_Llvm
 			$imports .= "declare $type @fn_{$callee->name}($args)" . ($callee->noreturn ? " noreturn" : "") . "\n";
 		}
 		$pack = $this->uses_pack ? self::PACK_DECLARATIONS : '';
+		if ($this->uses_pack || $this->uses_memcpy) $pack .= "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 		$stack = $this->uses_stack_scopes ? "declare ptr @llvm.stacksave()\ndeclare void @llvm.stackrestore(ptr)\n" : '';
 		$declarations = $this->declarations();
 		$header = $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $declarations . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports;
