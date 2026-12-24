@@ -325,7 +325,7 @@ trait Lowered_Runtime_Calls
 				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && $argument->type_def() instanceof carrier_type_definition
 				&& $argument->type_def()->payload_type === $type && $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
-			if ($type === type_int64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+			if (($type === type_int64::instance() || $type === type_float64::instance()) && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
 				&& $argument->type_def() instanceof carrier_type_definition && $argument->type_def()->payload_type === $type
 				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if ($type === type_float64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot

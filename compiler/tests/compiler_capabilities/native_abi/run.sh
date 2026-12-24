@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 sdk=$PWD/build/clang
 php compiler/tests/compiler_capabilities/native_abi/access.php
 cat > "$work/config.json" <<EOF
-{"cxx":"clang++","flags":["-std=c++23","-stdlib=libc++","-O2","-I","$PWD/runtime/generated/public","-I","$PWD/runtime_next/native"],"cache":"$sdk/native-qualification"}
+{"cxx":"clang++","runtime_provider":"native-reference","flags":["-std=c++23","-stdlib=libc++","-O2","-I","$PWD/runtime/generated/public","-I","$PWD/runtime_next/native"],"cache":"$sdk/native-qualification"}
 EOF
 cp -r runtime_next/src/core "$work/impostor"
 if php compiler/tools/lowered_ir.php dump "$work/impostor/module.json" "$work/no" >"$work/error" 2>&1 ||

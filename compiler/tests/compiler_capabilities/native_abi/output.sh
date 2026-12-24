@@ -5,6 +5,9 @@ export XDEBUG_MODE=off SCPP_COMPACT_BUFFER=1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 sdk=$PWD/build/clang
+clang++ -std=c++23 -stdlib=libc++ -O1 -fsanitize=address,undefined -Iruntime_next/native \
+    runtime_next/native/decimal.cpp compiler/tests/compiler_capabilities/native_abi/decimal.cpp -o "$work/decimal"
+"$work/decimal"
 src=$work/runtime_next/src/core
 mkdir -p "$src"
 cp -r compiler "$work/"

@@ -1,4 +1,5 @@
 #include "decimal.hpp"
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdio>
