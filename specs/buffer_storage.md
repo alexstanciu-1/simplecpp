@@ -41,6 +41,8 @@ and removing acquisition and release is unobservable. Otherwise preserve
 the source snapshot. A physical provider guard must retain equivalent
 shared execution when evidence differs.
 
+## Dense storage
+
 The lowercase type constructor `buffer<T, N, W>` takes one [Element](metaprogramming_contract.md#L150), an optional nonnegative inline element count N (default 0) and an optional counter width W in bits (default 32, supported 32 and 64). Policy arguments are integer literals. Omitted and explicit defaults denote the same type. Different policies are distinct even for the same T. Exact reference binding, substitution and range operands preserve the policy.
 
 Preserve the resolved element identity, including explicit inline class

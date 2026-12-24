@@ -2,6 +2,8 @@
 
 Doc Status: planning
 
+See the [integrated results, limitations and measurements](rt2_results.md).
+
 Production baseline `47a434bd7`. Review [P9](https://github.com/alexstanciu-1/simplecpp/commit/40c89aa62967ff9d7e36dc0b202bb5daedc3305d)
 and its parent `bb0217a55`. The P9 commit depends on earlier experimental
 changes. Of 41 compiler files changed from the common base `e3b3cc3b9`,
