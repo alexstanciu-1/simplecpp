@@ -19,7 +19,7 @@ namespace scpp_ir::exact {
         return reinterpret_cast<unsigned char*>(c) + offset;
     }
     inline header* allocate(const void* source, size_type bytes, size_type offset, construct init) {
-        if (offset > scpp::physical::ordinary || !scpp::physical::valid_alignment(offset)) throw std::bad_alloc();
+        if (offset != sizeof(header) && offset != scpp::physical::ordinary) throw std::bad_alloc();
         pending_block<header> block(bytes, offset, scpp::physical::ordinary);
         if (init) init(block.storage(), source);
         else __builtin_memcpy(block.storage(), source, bytes);
