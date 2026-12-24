@@ -425,7 +425,8 @@ final class Type_Resolution
 		$family = $syntax->name;
 		if ($syntax instanceof ast_variadic_type_reference) $family = self::VARIADIC_FAMILY;
 		elseif ($syntax->source()->flavor === flavor::php) $family = self::builtin_spelling($syntax, $symbols, $watcher, $dependencies);
-		$sparse = $family === 'sparse_buffer' && $syntax->lexical_root()->type_availability->buffer_operations;
+		$sparse = $family === 'sparse_buffer' && ($syntax->lexical_root()->type_availability->buffer_operations
+			|| $syntax->lexical_root()->type_availability->layout_products !== null);
 		$arity = $sparse ? 1 : type_registry::generic_arity($family);
 		$child = $syntax->first_child;
 		$record_family = null;

@@ -338,6 +338,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** Implicit SDK declarations do not occupy the application's class namespace. */
 	public function symbol_key(): string
 	{
+		if (isset($this->parent->type_availability->layout_products[$this->short_name])) return 'layout:' . $this->name();
 		return $this->standard_family === null ? parent::symbol_key()
 			: $this->root()->type_availability->collection_symbol($this->standard_family);
 	}

@@ -9,6 +9,8 @@ final class type_availability
 	/** PROPERTIES */
 	public private(set) bool $byte_operations = false;
 	public private(set) bool $buffer_operations = false;
+	/** @var array<string,true>|null Private product spellings, only in a reconstructed record header. */
+	public private(set) ?array $layout_products = null;
 
 	private ?native_abi_package $native = null;
 	public private(set) ?string $library = null;
@@ -104,6 +106,14 @@ final class type_availability
 	public function collection_symbol(string $family): string
 	{
 		return $this->explicit_collections ? 'class:' . $this->standard_collections[$family] : 'sdk:' . $family;
+	}
+
+	/** @param array<string,true> $products Grant only private type spelling to the reconstructed declarations. */
+	public function with_record_layout(array $products): self
+	{
+		$copy = clone $this;
+		$copy->layout_products = $products;
+		return $copy;
 	}
 
 	/** Authorize checked suffix construction only in the selected runtime unit. */

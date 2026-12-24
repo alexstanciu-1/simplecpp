@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/record_storage.php';
 require_once __DIR__ . '/../04_analyze/prepare/shared_generics.php';
 require_once __DIR__ . '/../04_analyze/prepare/record_projection.php';
 
@@ -24,7 +25,9 @@ final class Library_Record
 					default => throw new \RuntimeException("Unsupported record constraint: $name"),
 				};
 			}
-			foreach ($family->fields as $name => $field) {
+			$physical = array_any($family->fields, static fn(ast_instance_field $field): bool => $field->type_reference->name === 'sparse_buffer');
+			if ($physical) $fields = Record_Storage::fields($family);
+			else foreach ($family->fields as $name => $field) {
 				$type = $field->type_reference;
 				$child = $type->first_child;
 				if (!$field->is_private || $field->initializer || $field->is_readonly || $type->name !== 'buffer'
@@ -47,7 +50,7 @@ final class Library_Record
 			}
 			if (!$fields || !$methods) throw new \RuntimeException('Expected exported storage and methods');
 			if (!Generic_Policy::compact_buffers()) throw new \RuntimeException('Record exports require compact buffer storage');
-			$row = ['version'=>2,'storage'=>'compact32','roles'=>$family->roles,'binders'=>$binders,'fields'=>$fields,'methods'=>$methods];
+			$row = ['version'=>$physical ? 3 : 2,'storage'=>$physical ? 'physical32' : 'compact32','roles'=>$family->roles,'binders'=>$binders,'fields'=>$fields,'methods'=>$methods];
 			self::declaration($family->name(), $row);
 			$records[$family->name()] = $row;
 		}
@@ -55,7 +58,7 @@ final class Library_Record
 		return $records;
 	}
 
-	private static function identifier(string $name): string
+	public static function identifier(string $name): string
 	{
 		if (!preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $name)) throw new \RuntimeException('Invalid record identifier');
 		return $name;
@@ -87,10 +90,20 @@ final class Library_Record
 			if (array_key_exists($name, $projection['vectors'])) $places[] = ['this', $name];
 		}
 		if ($places !== ($projection['places'] ?? null)) throw $invalid;
+		$sparse = [];
 		foreach ($projection['vectors'] as $field => $slot) {
+			$storage = $row['fields'][$field] ?? null;
+			if ($row['storage'] === 'physical32' && ($storage['owner'] ?? null) === 'sparse') {
+				$ordinal = array_search($field, array_keys($row['fields']), true);
+				if ($slot !== "member$ordinal" || ($projection['providers']["layout$slot"] ?? null) !== [$slot, 'buffer']) throw $invalid;
+				$sparse[$slot] = true;
+				continue;
+			}
 			$element = $slot === 'word' ? 'int' : (is_int($slot) ? ($binders[$slot] ?? null) : null);
-			if (!$element || ($row['fields'][$field] ?? null) !== $element) throw $invalid;
+			if ($row['storage'] === 'physical32') $storage = $storage['element']['binder'] ?? $storage['element']['fixed'] ?? null;
+			if (!$element || $storage !== $element) throw $invalid;
 		}
+		if (($projection['sparse'] ?? []) !== $sparse) throw $invalid;
 		foreach ($projection['providers'] as $provider => $evidence) {
 			if (!is_array($evidence) || !array_is_list($evidence) || count($evidence) !== 2) throw $invalid;
 			[$slot, $kind] = $evidence;
@@ -104,6 +117,7 @@ final class Library_Record
 				default=>throw $invalid,
 			};
 			if ($provider !== $prefix . $slot || !(is_int($slot) && isset($binders[$slot])
+				|| $kind === 'buffer' && isset($sparse[$slot])
 				|| $slot === 'word' && in_array($kind, ['buffer', 'stride'], true)
 				|| $kind === 'element' && in_array($slot, ['word','bool'], true))) throw $invalid;
 		}
@@ -112,8 +126,8 @@ final class Library_Record
 		}
 	}
 
-	/** Recreate only checked signature tokens for the ordinary generic header parser. @param array<string,mixed> $row */
-	private static function declaration(string $name, array $row): string
+	/** Recreate only checked signature tokens for the ordinary generic header parser. @param array<string,mixed> $row @param array<string,true> $private */
+	private static function declaration(string $name, array $row, array &$private = []): string
 	{
 		if (empty($row['binders']) || empty($row['fields']) || !is_array($row['roles'] ?? null)
 			|| array_diff($row['binders'], ['Element','HashKey','Integer'])) throw new \RuntimeException('Invalid record header');
@@ -124,6 +138,7 @@ final class Library_Record
 		foreach ($row['binders'] as $binder => $constraint) {
 			$where[] = self::identifier($binder) . ':' . self::identifier($constraint);
 		}
+		$types = $row['storage'] === 'physical32' ? Record_Storage::declarations($name, $row, implode(',', $where), $text, $private) : [];
 		$text .= "data struct $short<" . implode(',', array_keys($row['binders'])) . '> where ' . implode(',', $where);
 		$roles = [];
 		foreach ($row['roles'] as $role => $args) {
@@ -132,6 +147,10 @@ final class Library_Record
 		if ($roles) $text .= ' implements ' . implode(',', $roles);
 		$text .= " {\n";
 		foreach ($row['fields'] as $field => $binder) {
+			if (isset($types[$field])) {
+				$text .= "private $types[$field] $" . self::identifier($field) . ";\n";
+				continue;
+			}
 			if ($binder !== 'int' && !isset($row['binders'][$binder])) throw new \RuntimeException('Unknown field binder');
 			$text .= "private buffer<$binder> $" . self::identifier($field) . ";\n";
 		}
@@ -155,12 +174,15 @@ final class Library_Record
 	{
 		$files = [];
 		foreach ($session->type_availability->records as $name => [$module,$row]) {
-			if (!Generic_Policy::compact_buffers() || ($row['storage'] ?? null) !== 'compact32') throw new \RuntimeException('Incompatible record storage');
-			if (($row['version'] ?? null) !== 2 || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
+			$physical = ($row['storage'] ?? null) === 'physical32';
+			if (!Generic_Policy::compact_buffers() || (!$physical && ($row['storage'] ?? null) !== 'compact32')) throw new \RuntimeException('Incompatible record storage');
+			if (($row['version'] ?? null) !== ($physical ? 3 : 2) || empty($row['methods'])) throw new \RuntimeException('Invalid record interface');
 			$path = 'interface_' . hash('sha256', "$module/$name") . '.phs';
-			$source = new source_file($path, self::declaration($name, $row), flavor::php);
-			$file = (new Source_Frontend())->collect($source, null, $session->type_availability);
-			$family = $file->declaration_nodes[0];
+			$private = [];
+			$source = new source_file($path, self::declaration($name, $row, $private), flavor::php);
+			$availability = $session->type_availability;
+			$file = (new Source_Frontend())->collect($source, null, $physical ? $availability->with_record_layout($private) : $availability);
+			$family = $file->declaration_nodes[count($private)];
 			$plans = [];
 			foreach ($family->methods as $key => $method) {
 				$api = $row['methods'][$key];
