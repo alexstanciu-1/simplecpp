@@ -248,7 +248,7 @@ final class Collection_IO extends runtime_function
 	 * @param string[] $native
 	 * @return string[]
 	 */
-	public static function operations(array $native /** array<string,string> */): array /** array<string,string> */
+	public static function operations(array $native /** array<string,string> */, bool $legacy = true): array /** array<string,string> */
 	{
 		$operations = [];
 		$signatures = $outputs = [];
@@ -275,6 +275,10 @@ final class Collection_IO extends runtime_function
 			if (!$variants) throw new \RuntimeException('Invalid collection ABI operation');
 			foreach ($variants as $variant) {
 				$abi = collection_abi::signature($variant);
+				if (!$legacy && (in_array($abi, [collection_abi::csv, collection_abi::split_cpp, collection_abi::split_php, collection_abi::split_js], true)
+					|| ($abi === collection_abi::join && in_array(type_vector_string::instance(), $variant->parameters, true)))) {
+					throw new \RuntimeException('Unexpected native SDK field operation');
+				}
 				// Explicit row or column order becomes a flag before the native call.
 				if ($abi === collection_abi::capture_rows || $abi === collection_abi::capture_columns) $abi = collection_abi::capture_matrix;
 				// Input descriptors can vary for a shared operation. Each writer constructs one exact

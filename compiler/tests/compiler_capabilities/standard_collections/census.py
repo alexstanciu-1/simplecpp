@@ -182,6 +182,7 @@ def configure(trial, mode, target, sdk):
         layout = sdk
         fields['sdk'] = dict(root=str(sdk.parent), sha256=sdk.name)
     else:
+        fields['runtime_provider'] = 'native-reference'
         flags.extend(['-I', str(ROOT/'runtime/generated/public')])
     config = base/'toolchain.json'
     config.write_text(json.dumps(fields))

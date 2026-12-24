@@ -118,7 +118,7 @@ def production(trial, target, original, changed):
     app.mkdir(parents=True)
     (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True, sources=['main.phs'])))
     config = base / 'toolchain.json'
-    config.write_text(json.dumps(dict(cxx='clang++', flags=[*FLAGS, '-I', str(ROOT/'runtime/generated/public')],
+    config.write_text(json.dumps(dict(cxx='clang++', runtime_provider='native-reference', flags=[*FLAGS, '-I', str(ROOT/'runtime/generated/public')],
                                       cache=str(base / 'cache'))))
 
     def build(body, error=None):

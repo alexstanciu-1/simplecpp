@@ -31,25 +31,35 @@ $bindings = $api['collections']['bindings'];
 $native = $api['collections']['native'];
 $output = 'general:func:cli_arguments';
 denied(fn() => Collection_IO::operations([$output=>'bad symbol'] + $native), 'Invalid collection ABI operation');
-denied(fn() => Collection_IO::operations([$output=>$native['php:func:implode']] + $native), 'Incompatible collection ABI signature');
+$join = $native['php:func:implode'] ?? $native['overload:2:hash<string,string>:php:func:implode'];
+denied(fn() => Collection_IO::operations([$output=>$join] + $native), 'Incompatible collection ABI signature');
 denied(fn() => Collection_IO::operations([$output=>$native[$output]]), 'Incomplete collection ABI');
 $build = new Library_Build($config, "$dir/native-layout/facts.json", $work, false);
 mkdir("$work/app");
 file_put_contents("$work/app/main.phs", "echo 1;\n");
 $open = function (bool $library, ?string $package) use ($build, $work): compilation_session {
-    $app = ['name'=>'sample', 'sources'=>['main.phs']];
+    $app = ['name'=>'fields', 'sources'=>['main.phs']];
     if ($library) $app['kind'] = 'library';
     if ($package !== null) $app['dependencies'] = ['collections'=>['path'=>$package]];
     file_put_contents("$work/app/module.json", json_encode($app, JSON_THROW_ON_ERROR));
     return $build->session("$work/app", "$work/objects");
 };
+$providers = ['collections'=>$pin];
+if (isset($config->collections['fields'])) $providers['runtime-fields'] = $config->collections['fields'];
 foreach ([false, true] as $library) {
     $implicit = $open($library, null);
     $explicit = $open($library, "$dir/collections");
     foreach ([$implicit, $explicit] as $session) {
-        if ($session->library_providers !== ['collections'=>$pin] || $session->type_availability->standard_collections !== $bindings
+        if ($session->library_providers !== $providers || $session->type_availability->standard_collections !== $bindings
             || $session->type_availability->explicit_collections !== ($session === $explicit)
-            || count($session->entry->dependencies) !== ($library ? 1 : 2)) throw new \RuntimeException('Ambiguous SDK dependency');
+            || count($session->entry->dependencies) !== count($providers) + (int)!$library) throw new \RuntimeException('Ambiguous SDK dependency');
+    }
+    $types = $implicit->type_availability;
+    if ($types->byte_operations || $types->runtime_function('func:__scpp_bytes', flavor::php)
+        || $types->imported('func:fields\\split_fields') || $types->imported('func:fields\\check_split')
+        || $types->imported('func:join_strings') || $types->imported('func:fields\\field_capacity')
+        || isset($providers['runtime-fields']) !== ($types->imported('func:fields\\join_strings') instanceof library_function)) {
+        throw new \RuntimeException('Unexpected SDK field visibility');
     }
     if ($implicit->binding_digest() === $explicit->binding_digest()) throw new \RuntimeException('Visibility missing from cache identity');
 }
@@ -138,4 +148,41 @@ foreach ($probes as [$family, $container, $field, $value, $error]) {
     denied(fn() => Installed_Sdk::resolve(['root'=>$work, 'sha256'=>$test]), $error);
     rename("$work/$test", $trial);
 }
-echo 'Collections SDK activation, visibility, conflict and ', count($checks) + count($probes), " re-pinned checks passed\n";
+$field_checks = [];
+if (isset($providers['runtime-fields'])) {
+    $id = $providers['runtime-fields'];
+    $folder = "$dir/runtime-fields/$id";
+    $original = json_decode(file_get_contents("$folder/interface.json"), true, flags: JSON_THROW_ON_ERROR);
+    $field_checks = ['stale','wrong-provider','missing-export','wrong-result','wrong-mode','bad-arity','missing-archive','native-fallback','unknown-alias'];
+    foreach ($field_checks as $case) {
+        $profile = $api['collections'];
+        $changed = $original;
+        switch ($case) {
+            case 'stale': $error = 'fields binding'; break;
+            case 'wrong-provider': $changed['requires']['collections'] = $id; $error = 'fields closure'; break;
+            case 'missing-export': unset($changed['functions']['fields\\join_strings']); $error = 'field export'; break;
+            case 'wrong-result': $changed['functions']['fields\\csv']['result'] = 'string'; $error = 'field export'; break;
+            case 'wrong-mode': $changed['functions']['fields\\csv']['parameters'][0]['mode'] = 'value'; $error = 'Invalid parameter'; break;
+            case 'bad-arity': array_pop($profile['aliases']['php:func:str_getcsv']); $error = 'field alias'; break;
+            case 'missing-archive': $error = 'Missing or stale archive'; break;
+            case 'native-fallback':
+                unset($profile['aliases']['php:func:explode']);
+                $profile['native']['php:func:explode'] = 'scpp_split_php';
+                $error = 'Unexpected native SDK field operation';
+                break;
+            case 'unknown-alias': $profile['aliases']['unknown'] = ['csv']; $error = 'field alias'; break;
+        }
+        $bytes = json_encode($changed, JSON_THROW_ON_ERROR);
+        $new = hash('sha256', $bytes);
+        $root = "$work/$case/runtime-fields";
+        mkdir("$root/$new", 0777, true);
+        file_put_contents("$root/$new/interface.json", $bytes);
+        foreach ($original['archives'] as $hash) {
+            if ($case !== 'missing-archive') copy("$folder/$hash.a", "$root/$new/$hash.a");
+        }
+        file_put_contents("$root/module.json", json_encode(['name'=>'runtime-fields','kind'=>'archive','publication'=>$new], JSON_THROW_ON_ERROR));
+        if ($case !== 'stale') $profile['fields'] = $new;
+        denied(fn() => Installed_Sdk::validate_fields($root, $profile), $error);
+    }
+}
+echo 'Collections SDK activation, visibility, conflict and ', count($checks) + count($probes) + count($field_checks), " re-pinned checks passed\n";
