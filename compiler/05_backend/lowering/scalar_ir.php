@@ -579,6 +579,12 @@ final class scalar_signature
 		return $this->return_origin === null && isset(type_registry::BOXED_STORAGE[$this->output]);
 	}
 
+	/** A C entry constructs the returned text in caller-provided, initially inactive storage. */
+	public function exported_string_result(): bool
+	{
+		return $this->c_linkage && $this->string_result();
+	}
+
 	public function string_result(): bool
 	{
 		return $this->output === 'string' && $this->return_origin === null;

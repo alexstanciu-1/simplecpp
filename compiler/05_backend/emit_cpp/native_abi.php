@@ -109,11 +109,18 @@ trait Cpp_Native_Abi
 			$invoke = "    $symbol(" . implode(', ', $args) . ");\n";
 			return $setup === '' ? $invoke : "    {\n$setup$invoke    }\n";
 		}
+		return $this->string_slot_call($out, $symbol, $args, true);
+	}
+
+	/** Move the completed value out only on the normal edge. @param list<string> $args */
+	private function string_slot_call(string $out, string $symbol, array $args, bool $declare): string
+	{
 		$this->uses_string_library = true;
+		$target = $declare ? "scpp::string $out" : $out;
 		return "    alignas(scpp::string) unsigned char storage_$out" . "[sizeof(scpp::string)];\n"
 			. "    $symbol(" . implode(', ', $args) . ");\n"
 			. "    auto* live_$out = static_cast<scpp::string*>(static_cast<void*>(storage_$out));\n"
-			. "    scpp::string $out(static_cast<scpp::string&&>(*live_$out));\n    live_$out->~string();\n";
+			. "    $target = static_cast<scpp::string&&>(*live_$out);\n    live_$out->~string();\n";
 	}
 
 	/** Materialize each native projection from one completed source operand. */

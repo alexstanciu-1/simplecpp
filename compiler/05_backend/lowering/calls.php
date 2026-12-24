@@ -149,6 +149,12 @@ trait Scalar_Calls
 	private function published_direct_signature(ast_call_expression $site): ?scalar_signature
 	{
 		$target = $site->has_direct_signature() ? $site->implementation() : null;
+		if ($target instanceof library_function) {
+			foreach ([...$target->parameters, $target->return_type_def()] as $type) {
+				if ($type instanceof record_type_definition) $this->declarations->layout($type, $this->function, true);
+			}
+			return Scalar_Lowering::library_signature($target);
+		}
 		if ($target instanceof generic_call_binding) {
 			$owner = $target->generic_family->declaration();
 			if ($target->receiver) return $this->function->signature->shared ? null : $this->declarations->bound_method($target);
@@ -440,7 +446,8 @@ trait Scalar_Calls
 		}
 		$callee = $site->implementation();
 		if ($callee instanceof library_function) {
-			$signature = new scalar_signature($callee->symbol, array_fill(0, count($callee->parameters), 'value'), null, false, c_linkage: true);
+			$signature = $this->published_direct_signature($site);
+			if ($destination === null && $signature->record_result) return $this->record_source($site);
 			return $this->direct_delivery($site, $signature, $destination, null);
 		}
 		if ($callee instanceof generic_call_binding) {
@@ -592,7 +599,9 @@ trait Scalar_Calls
 			};
 		}
 		if ($callee?->has_receiver()) return $this->method_call($site, $signature, $destination);
-		if ($destination === null && !$signature->void && $signature->output === 'i64' && ($this->staged_record_boundary($site, $signature, $callee) !== null || $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
+		if ($destination === null && !$signature->void && $signature->output === 'i64' && (
+			($signature->c_linkage && $signature->parameter_types) || $this->staged_record_boundary($site, $signature, $callee) !== null
+			|| $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
 			$result = $this->function->place($signature->result_slot);
 			$this->scoped(function () use ($result, $site, $signature) {
 				$this->function->store($result, $this->bound_call($site, $signature, null));
@@ -1018,6 +1027,10 @@ trait Scalar_Calls
 			}
 			if ($type === 'string' && ($tail === null || $slot < $tail)) {
 				$args[$slot] = $this->string_argument($operand, $signature->inputs[$slot], $conversion);
+				continue;
+			}
+			if ($target instanceof library_function && $target->parameters[$slot] instanceof record_type_definition) {
+				$args[$slot] = $this->record_source($operand);
 				continue;
 			}
 			if ($type === 'callback_view') {

@@ -40,6 +40,30 @@ final class Scalar_Lowering
 		$defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (is_string($value) ? $value : (int)$value);
 	}
 
+	/** Imported calls and their exported definitions share the fixed, prepared physical contract. */
+	public static function library_signature(ast_function_declaration|library_function $fn): scalar_signature
+	{
+		$inputs = $types = [];
+		foreach ($fn->parameters as $i => $parameter) {
+			$type = $parameter instanceof ast_parameter_declaration ? $parameter->type_def() : $parameter;
+			$view = $fn instanceof library_function ? $fn->is_const_reference($i) : $parameter->mode === passing_mode::readonly_reference;
+			$inputs[] = $view ? 'view' : 'value';
+			if ($view) $types[$i] = self::library_storage($type);
+		}
+		$name = $fn instanceof library_function ? $fn->symbol : library_function::identity($fn->root()->type_availability->library, $fn->name());
+		$result = $fn->return_type_def();
+		return new scalar_signature($name, $inputs, null, false, $types, self::library_storage($result),
+			record_result: Lowered_Declarations::managed_record($result), c_linkage: true);
+	}
+
+	/** Admission has already checked the canonical provider for every managed type. */
+	private static function library_storage(type_definition $type): string
+	{
+		if ($type instanceof record_type_definition) return 'r_' . Lowered_Declarations::symbol($type->name);
+		return Lowered_Declarations::owned_text_storage($type) ?? Lowered_Declarations::integer_word_storage($type)
+			?? throw new \LogicException('Unqualified library storage');
+	}
+
 	/** Translate a prepared free-function signature, including the returned borrow origin. */
 	public static function signature(ast_function_declaration $fn, Lowered_Declarations $layouts = new Lowered_Declarations(),
 		?generic_call_binding $binding = null): scalar_signature
@@ -271,9 +295,13 @@ final class Scalar_Lowering
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
 		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
 		if ($result instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers['result'] = compact_buffer::owner($result);
-		return new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
+		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported);
+		if ($fn->exported && !$fn->generic_parameters && $library !== null && $signature != self::library_signature($fn)) {
+			throw new \LogicException("Physical signature does not match the library interface for $name");
+		}
+		return $signature;
 	}
 
 }

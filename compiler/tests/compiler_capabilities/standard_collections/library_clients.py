@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 from fields import clients
+from library_delivery import PROVIDER, CLIENT
 from run import run, execute
 
 LIBRARY = """
@@ -55,6 +56,8 @@ $values[]="extra";
 echo ":",count($outer[0]),":",$outer[0][0];
 return 0;
 """
+LIBRARY += PROVIDER
+APPLICATION = CLIENT + APPLICATION
 EXPECTED = "a name longer than the inline limit:a name longer than the inline limit:changed:1:another heap allocated string"
 
 
