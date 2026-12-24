@@ -1,0 +1,150 @@
+namespace fields;
+
+// The caller has already normalized the signed offset. Compare in place to
+// preserve original byte positions and avoid allocating two folded strings.
+function folded_position(const string &$input, const string &$pattern, int $offset, bool $backward):int {
+    $width = strlen($pattern);
+    $last = strlen($input) - $width;
+    if ($last < 0 || (!$backward && $offset > $last)) { return -1; }
+    $at = $offset > $last ? $last : $offset;
+    if ($width === 0) { return $at; }
+    $bytes = __scpp_bytes($input);
+    $needle = __scpp_bytes($pattern);
+    $step = $backward ? -1 : 1;
+    while ($at >= 0 && $at <= $last) {
+        $i = 0;
+        while ($i < $width) {
+            $a = (int)$bytes[$at + $i];
+            $b = (int)$needle[$i];
+            if ($a >= 65 && $a <= 90) { $a += 32; }
+            if ($b >= 65 && $b <= 90) { $b += 32; }
+            if ($a !== $b) { break; }
+            ++$i;
+        }
+        if ($i === $width) { return $at; }
+        $at += $step;
+    }
+    return -1;
+}
+
+function signed_position(const string &$input, const string &$pattern, int $offset, bool $backward, bool $fold):result_or_false<int> {
+    $size = strlen($input);
+    // Reverse search with a nonnegative offset searches the whole suffix.
+    // A negative offset instead bounds the last allowed starting position.
+    $suffix = $backward && $offset >= 0;
+    if ($offset < 0) { $offset += $size; }
+    check_search_offset($size, $offset);
+    $start = $suffix ? $size : $offset;
+    $at = $fold ? folded_position($input, $pattern, $start, $backward) : find_position($input, $pattern, $start, $backward);
+    if ($at < 0 || ($suffix && $at < $offset)) { return false_sentinel; }
+    return $at;
+}
+
+export function position(const string &$input, const string &$pattern):result_or_false<int> {
+    return signed_position($input, $pattern, 0, false, false);
+}
+
+export function position_from(const string &$input, const string &$pattern, int $offset):result_or_false<int> {
+    return signed_position($input, $pattern, $offset, false, false);
+}
+
+export function position_folded(const string &$input, const string &$pattern):result_or_false<int> {
+    return signed_position($input, $pattern, 0, false, true);
+}
+
+export function position_folded_from(const string &$input, const string &$pattern, int $offset):result_or_false<int> {
+    return signed_position($input, $pattern, $offset, false, true);
+}
+
+export function position_last(const string &$input, const string &$pattern):result_or_false<int> {
+    return signed_position($input, $pattern, 0, true, false);
+}
+
+export function position_last_from(const string &$input, const string &$pattern, int $offset):result_or_false<int> {
+    return signed_position($input, $pattern, $offset, true, false);
+}
+
+export function position_last_folded(const string &$input, const string &$pattern):result_or_false<int> {
+    return signed_position($input, $pattern, 0, true, true);
+}
+
+export function position_last_folded_from(const string &$input, const string &$pattern, int $offset):result_or_false<int> {
+    return signed_position($input, $pattern, $offset, true, true);
+}
+
+function match_slice(const string &$input, int $at, bool $before):result_or_false<string> {
+    if ($at < 0) { return false_sentinel; }
+    if ($before) { return string_byte_slice($input, 0, $at); }
+    return string_byte_slice($input, $at, strlen($input) - $at);
+}
+
+export function substring_part(const string &$input, const string &$pattern, bool $before):result_or_false<string> {
+    return match_slice($input, find_position($input, $pattern, 0, false), $before);
+}
+
+export function substring_tail(const string &$input, const string &$pattern):result_or_false<string> {
+    return substring_part($input, $pattern, false);
+}
+
+export function substring_part_folded(const string &$input, const string &$pattern, bool $before):result_or_false<string> {
+    return match_slice($input, folded_position($input, $pattern, 0, false), $before);
+}
+
+export function substring_tail_folded(const string &$input, const string &$pattern):result_or_false<string> {
+    return substring_part_folded($input, $pattern, false);
+}
+
+function last_byte_position(const string &$input, const string &$pattern):int {
+    $bytes = __scpp_bytes($input);
+    $needle = __scpp_bytes($pattern);
+    $first = __scpp_length($needle) === 0 ? 0 : (int)$needle[0];
+    for ($i = __scpp_length($bytes) - 1; $i >= 0; --$i) {
+        if ((int)$bytes[$i] === $first) { return $i; }
+    }
+    return -1;
+}
+
+export function last_byte_part(const string &$input, const string &$pattern, bool $before):result_or_false<string> {
+    return match_slice($input, last_byte_position($input, $pattern), $before);
+}
+
+export function last_byte_tail(const string &$input, const string &$pattern):result_or_false<string> {
+    return last_byte_part($input, $pattern, false);
+}
+
+function byte_set_position(const string &$input, const string &$characters):int {
+    $width = strlen($characters);
+    check_search_set($width);
+    $mask = __scpp_bytes($characters);
+    $members fixed_array<byte,256>;
+    for ($k = 0; $k < $width; ++$k) { $members[(int)$mask[$k]] = 1; }
+    $bytes = __scpp_bytes($input);
+    $size = __scpp_length($bytes);
+    for ($i = 0; $i < $size; ++$i) {
+        if ((int)$members[(int)$bytes[$i]] === 1) { return $i; }
+    }
+    return -1;
+}
+
+export function byte_set_tail(const string &$input, const string &$characters):result_or_false<string> {
+    return match_slice($input, byte_set_position($input, $characters), false);
+}
+
+export function decode_hex(const string &$input):result_or_false<string> {
+    $size = strlen($input);
+    if (($size & 1) !== 0) { return false_sentinel; }
+    $out string = "";
+    $bytes = __scpp_bytes($input);
+    for ($i = 0; $i < $size; $i += 2) {
+        $value = 0;
+        for ($j = 0; $j < 2; ++$j) {
+            $c = (int)$bytes[$i + $j];
+            if ($c >= 65 && $c <= 70) { $c += 32; }
+            if ($c >= 48 && $c <= 57) { $value = $value * 16 + ($c - 48); }
+            else if ($c >= 97 && $c <= 102) { $value = $value * 16 + ($c - 87); }
+            else { return false_sentinel; }
+        }
+        __scpp_push($out, (byte)$value);
+    }
+    return move($out);
+}
