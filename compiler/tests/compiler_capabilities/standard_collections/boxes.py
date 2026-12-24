@@ -62,6 +62,11 @@ echo (int)$b[0],(int)$a[0];
 $number mixed=1234.125;
 $whole dynamic=5678;
 if (number_format($number,2,".",",") !== "1,234.13" || number_format($whole) !== "5,678") { return 62; }
+if (number_format($number) !== "1,234" || number_format($number,2) !== "1,234.13") { return 67; }
+if (number_format($whole,-2) !== "5,700" || number_format($whole,1,",","_") !== "5_678,0") { return 68; }
+$precise mixed=9007199254740993;
+$decimal dynamic=0.1;
+if (number_format($precise) !== "9,007,199,254,740,993" || number_format($decimal,20) !== "0.10000000000000000555") { return 69; }
 $flags Flags={bits:[false,true]};
 $weights vector<float> = [2.5,-1.25];
 $fm mixed=(mixed)$flags->bits;

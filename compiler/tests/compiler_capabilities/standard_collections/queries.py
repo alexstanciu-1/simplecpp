@@ -84,6 +84,16 @@ echo implode(",", $optional), ":", http_build_query($optional), ":", http_build_
 echo implode(",", $map_optional), ":", http_build_query($map_optional), "\n";
 echo is_array($labels),is_array($names),is_string($ints),is_array(explode(",", "a,b")), "\n";
 '''
+# Isolate NaN so other cases must still have empty stderr.
+FLOAT_QUERY = r'''
+$huge = 1.0e308;
+$inf = $huge * $huge;
+$numbers vector<float> = [$inf,-$inf,$inf-$inf,-0.0,1.0e20,1.0e-8,1.234567890123456];
+echo http_build_query($numbers,"n",";",PHP_QUERY_RFC3986);
+'''
+FLOAT_OUTPUT = (0, b'n0=INF;n1=-INF;n2=NAN;n3=-0;n4=1.0E%2B20;n5=1.0E-8;n6=1.2345678901235',
+                b'Warning: unexpected NAN value was coerced to string\n')
+
 BOXED = r'''
 $table["tags"]=(mixed)$labels;
 $table["present"]=true;
@@ -146,11 +156,15 @@ def check_query_imports(package, out):
         return
     selectors = ('vector<int64>', 'vector<bool_t>', 'vector<string>', 'hash<string,int64>',
                  'hash<string,string>', 'hash<int64,int64>', 'hash<int64,string>', 'hash<uint8,int64>')
+    numeric = profile.get('role_profile') == 'numeric-v4'
+    if numeric:
+        selectors += ('vector<float64>',)
     roles = [f'overload:{arity}:{selector}:php:func:http_build_query'
              for selector in selectors for arity in range(1, 5)]
     imports, _, expected = field_imports(package, profile, out, [*roles, *HASH_JOINS])
     assert len(expected) == len(roles) + len(HASH_JOINS), expected
-    assert 'scpp_query' in imports and 'scpp_join_hash' not in imports, out
+    assert ('scpp_query' in imports) == (not numeric), out
+    assert 'scpp_join_hash' not in imports, out
 
 
 def source(boxed=True):
@@ -179,7 +193,7 @@ def production(trial, target, original, changed, typed, typed_edit):
     config.write_text(json.dumps(dict(cxx='clang++', runtime_provider='native-reference', flags=[*FLAGS, '-I', str(ROOT/'runtime/generated/public')],
                                       cache=str(base / 'cache'))))
 
-    def build(body, error=None):
+    def build(body, error=None, warning=False):
         (app / 'main.phs').write_text(body)
         result = run('php', 'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
                      base/'gen', base/'bin', config, '--ir-' + target, status=1 if error else 0)
@@ -187,9 +201,11 @@ def production(trial, target, original, changed, typed, typed_edit):
             assert re.search(error, result.stderr, re.I) and 'Fatal error' not in result.stderr, (body, result.stderr)
             return
         actual = observe(base/'bin/program')
-        assert actual[0] == 0 and not actual[2], actual
+        assert actual[0] == 0 and (warning or not actual[2]), actual
         return actual
 
+    floats = build(FLOAT_QUERY, warning=True)
+    assert floats == FLOAT_OUTPUT, floats
     expected = build(original)
     edited = build(changed)
     typed_output = build(typed), build(typed_edit)
@@ -236,6 +252,10 @@ def main():
         verify('nested', 'echo implode("|",explode(",","a,b,c")),implode("|",str_getcsv("d,e,f"));',
                (0, b'a|b|cd|e|f', b''))
 
+        floats, _, float_paths = verify('float-query', FLOAT_QUERY, FLOAT_OUTPUT)
+        if sanitized:
+            checked = observe(client.instrument(floats, float_paths, sanitized))
+            assert checked == FLOAT_OUTPUT, (client.name, checked)
         snapshot, _, snapshot_paths = verify('snapshots', SNAPSHOTS, (0, SNAPSHOT_OUTPUT, b''))
         if sanitized:
             checked = observe(client.instrument(snapshot, snapshot_paths, sanitized))

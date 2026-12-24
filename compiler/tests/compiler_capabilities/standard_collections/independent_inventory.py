@@ -27,6 +27,8 @@ CASES = {
     'carrier_text': '$n=0; $s=str_ireplace("A","b","aA",$n); echo $n,str_contains($s,"b");'
                     'if (take($i)=strpos($s,"b")) {echo $i;} if (take($t)=strstr($s,"b")) {echo $t;}'
                     'echo strspn($s,"b",0,null), htmlspecialchars("&",3,null),str_decrement("aa");',
+    'numeric_roles': 'echo number_format(9007199254740993), "|", number_format(1.005,2), "|",'
+                     'number_format(0.1,20,".","");',
     'collection_roles': '$m hash<string,int>=[7=>"a b",2=>"c"]; $f vector<float>=[1.25];'
                         'echo implode("|",$m),http_build_query($m,"n",null,2),http_build_query($f);',
     'byte_roles': 'echo strrev("abc"),str_rot13("a"),urldecode(urlencode("a b")),rawurldecode(rawurlencode("+"));',
@@ -105,6 +107,8 @@ def verify(work, sdk, name, source, reference, executor=None):
             assert p.returncode == 0 and not p.stderr, (name, observation)
             if previous is not None:
                 assert observation == previous, (name, previous, observation)
+            if name == 'numeric_roles':
+                assert p.stdout == b'9,007,199,254,740,993|1.01|0.10000000000000000555', observation
             if name == 'collection_roles':
                 assert p.stdout == b'a b|cn7=a%20b&n2=c0=1.25', observation
             if name == 'queue':

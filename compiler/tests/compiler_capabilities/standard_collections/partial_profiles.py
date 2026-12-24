@@ -78,6 +78,15 @@ def check(client, folder):
         code = prefix + maps + 'echo http_build_query($v,"x"),implode(",",$a);'
         warm = generated(restored.check('typed', code, 'x0=3A')[0])
         assert warm == generated(restored.check('typed-clean', code, 'x0=3A')[0])
+    numeric = 'overload:2:float64:php:func:number_format'
+    if numeric in aliases:
+        subset = reduced(client, folder, operations=(numeric,))
+        subset.check('decimal', 'echo number_format(1234,2),"|",number_format(1.5);', '1,234.00|2')
+        code = 'echo number_format(1.005,2);'
+        subset.build('decimal', code, error='Unsupported')
+        restored = Client(client.base, client.consumer, client.pkg, client.target)
+        warm = generated(restored.check('decimal', code, '1.01')[0])
+        assert warm == generated(restored.check('decimal-clean', code, '1.01')[0])
     if 'cpp:string:find' in aliases and 'js:string:indexOf' in aliases:
         # The same native symbol has two different full-arity offset policies.
         only_js = reduced(client, folder, operations=('cpp:string:find',))
