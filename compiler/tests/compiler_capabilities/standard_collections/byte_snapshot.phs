@@ -1,0 +1,25 @@
+    if (__scpp_string($empty,0,0) !== "" || __scpp_string($part,5,0) !== "") { return 21; }
+    if (__scpp_string($part,1,3) !== __scpp_string($wide,0,3)) { return 22; }
+    if (__scpp_string($tiny,3,3) !== "a\0\xff") { return 23; }
+    if ($case === 7) { echo __scpp_string($wide,12,0); }
+    if ($case === 8) { echo __scpp_string($wide,11,1); }
+    if ($case === 9) { echo __scpp_string($part,-1,0); }
+    if ($case === 10) { echo __scpp_string($part,1,-1); }
+    if ($case === 11) { echo __scpp_string($wide,1,9223372036854775807); }
+
+    $inline buffer<byte,32,64>;
+    __scpp_append_bytes($inline,$part,1,3);
+    if (__scpp_string($inline,1,2) !== "\0\xff") { return 24; }
+    $empty->grow_to(700);
+    for ($i=0;$i<613;++$i) { $empty->construct_next((byte)97); }
+    $short = __scpp_string($empty,0,22);
+    $long = __scpp_string($empty,1,23);
+    $saved string = "original";
+    try { $saved = __scpp_string($empty,0,613); return 25; }
+    catch (Exception $failure) { if ($failure->get_message() !== "injected") { return 26; } }
+    if ($saved !== "original" || $empty->initialized_count() !== 613 ||
+        (int)$empty->read_initialized(612) !== 97) { return 27; }
+    $saved = __scpp_string($empty,0,613);
+    $empty->clear();
+    if ($short !== "aaaaaaaaaaaaaaaaaaaaaa" || $long !== "aaaaaaaaaaaaaaaaaaaaaaa" ||
+        strlen($saved) !== 613 || (int)$saved[612] !== 97) { return 28; }

@@ -1,0 +1,54 @@
+function mark(int &$order, int $n):int {
+    $order = $order * 10 + $n;
+    return $n;
+}
+
+function promote(buffer<byte,4> &$bytes, int &$calls):int {
+    ++$calls;
+    $bytes->grow_to(400);
+    return 3;
+}
+
+function test(const string &$part, int $case):int {
+    $empty buffer<byte,0,64>;
+    __scpp_append_bytes($empty,$empty,0,0);
+    $tiny buffer<byte,4>;
+    $wide buffer<byte,8,64>;
+    $plain buffer<byte>;
+    $plain->grow_to(8);
+    $order = 0;
+    __scpp_append_bytes($tiny,$part,mark($order,1),mark($order,3));
+    if ($order !== 13 || $tiny->initialized_count() !== 3) { return 11; }
+    if ((int)$tiny->read_initialized(0) !== 97 || (int)$tiny->read_initialized(1) !== 0 ||
+        (int)$tiny->read_initialized(2) !== 255) { return 12; }
+    __scpp_append_bytes($wide,$tiny,0,3);
+    __scpp_append_bytes($wide,$wide,1,2);
+    __scpp_append_bytes($plain,$wide,0,5);
+    __scpp_append_bytes($plain,$plain,2,3);
+    __scpp_append_bytes($plain,$plain,8,0);
+    if ($plain->initialized_count() !== 8 || (int)$plain->read_initialized(5) !== 255 ||
+        (int)$plain->read_initialized(6) !== 0 || (int)$plain->read_initialized(7) !== 255) { return 13; }
+    try { __scpp_append_bytes($plain,$wide,0,1); return 14; }
+    catch (Exception $full) { if ($full->get_message() !== "buffer_full") { return 15; } }
+    if ($plain->initialized_count() !== 8 || $plain->capacity() !== 8 ||
+        (int)$plain->read_initialized(7) !== 255) { return 16; }
+
+    $calls = 0;
+    __scpp_append_bytes($tiny,$tiny,0,promote($tiny,$calls));
+    if ($calls !== 1 || $tiny->initialized_count() !== 6 || (int)$tiny->read_initialized(5) !== 255) { return 17; }
+    $wide->grow_to(128);
+    __scpp_append_bytes($wide,$tiny,0,6);
+    if ($wide->initialized_count() !== 11 || (int)$wide->read_initialized(10) !== 255) { return 18; }
+    try {
+        if ($case === 2) { __scpp_append_bytes($tiny,$wide,-1,0); }
+        if ($case === 3) { __scpp_append_bytes($tiny,$wide,12,0); }
+        if ($case === 4) { __scpp_append_bytes($tiny,$wide,10,9223372036854775807); }
+        if ($case === 5) { __scpp_append_bytes($tiny,$part,0,-1); }
+        if ($case === 6) { __scpp_append_bytes($plain,$wide,11,1); }
+    } finally {
+        if ($case >= 2 && $case <= 6) { echo $tiny->initialized_count(),$plain->initialized_count(); }
+    }
+    // SNAPSHOTS
+    return 0;
+}
+return test("xa\0\xffz",cli_argc());
