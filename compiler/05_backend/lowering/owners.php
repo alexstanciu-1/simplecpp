@@ -22,6 +22,13 @@ final readonly class lowered_owner_write implements lowered_operation
 	{
 	}
 
+	/** Erased consumers need the concrete descriptor through the control prefix. */
+	public function dynamic_record(): bool
+	{
+		return $this->slot->type === 'shared' && $this->allocated_type !== null
+			&& ($this->default_layout !== null || $this->initial_value !== null);
+	}
+
 	public function may_throw(): bool
 	{
 		return $this->op === owner_opcode::allocate;
@@ -31,7 +38,7 @@ final readonly class lowered_owner_write implements lowered_operation
 /** Arm the authored drop only after the constructor returned normally. */
 final readonly class lowered_owner_constructed implements lowered_operation
 {
-	public function __construct(public scalar_place $owner, public lowered_destructor $drop)
+	public function __construct(public scalar_place $owner, public lowered_destructor $drop, public string $allocated_type)
 	{
 	}
 
@@ -383,7 +390,7 @@ trait Lowered_Owners
 			$this->initialize_fields($this->function->require_owner($tmp, $layout), $type, $values, heap: true);
 			if (($drop = $this->declarations->destructors[$type->declaration->name()] ?? null) !== null) {
 				$this->function->destructors[$drop->record] = $drop;
-				$this->function->instructions[] = new lowered_owner_constructed($tmp, $drop);
+				$this->function->instructions[] = new lowered_owner_constructed($tmp, $drop, $this->allocated_type($type));
 			}
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
 		});

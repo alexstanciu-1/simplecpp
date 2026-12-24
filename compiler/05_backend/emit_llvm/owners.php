@@ -17,6 +17,18 @@ trait Llvm_Owners
 		return $name;
 	}
 
+	/** The dynamic descriptor begins with the ordinary two-pointer lifecycle. */
+	private function dynamic_descriptor(string $id, string $drop): string
+	{
+		$destroy = $this->owner('dynamic_destroy', false);
+		$dispose = $this->owner('dynamic_dispose', false);
+		$methods = isset($this->implementations[$id]) ? "@methods_$id" : 'null';
+		$name = 'owner_' . $id . '_' . ltrim($drop, '@');
+		$this->scalar_helpers[$name] = "@$name = private constant { ptr, ptr, ptr, ptr, ptr } "
+			. "{ ptr @$destroy, ptr @$dispose, ptr $drop, ptr @members_$id, ptr $methods }\n";
+		return "@$name";
+	}
+
 	/** @param lowered_cleanup_local[] $actions Previously live slots survive failed allocation. */
 	private function owner_write(lowered_owner_write $op, Llvm_Control $flow, array $actions): string
 	{
@@ -34,22 +46,30 @@ trait Llvm_Owners
 				owner_opcode::observe => 'retain_weak',
 				default => $op->op->value,
 			};
+			$drop = $construct = 'null';
 			if (($layout = $op->default_layout) !== null) {
 				$fn = 'construct_record';
 				$this->owner_initializers[$layout->name] = true;
-				$arg = "null, i64 ptrtoint (ptr getelementptr (%$layout->name, ptr null, i32 1) to i64), ptr @init_$layout->name, ptr @destroy_fields_$layout->name";
+				$construct = "@init_$layout->name";
+				$drop = "@destroy_fields_$layout->name";
+				$arg = "null, i64 ptrtoint (ptr getelementptr (%$layout->name, ptr null, i32 1) to i64)";
 			} elseif (($initial = $op->initial_value) !== null) {
 				$fn = 'value';
 				$arg = "%$initial->name, i64 ptrtoint (ptr getelementptr (%$initial->type, ptr null, i32 1) to i64)";
 				if (isset($this->owned_layouts[$initial->type])) {
 					$fn = 'record';
-					$arg .= ", ptr @destroy_$initial->type";
+					$drop = "@destroy_$initial->type";
 				}
 			}
+			if ($op->dynamic_record()) {
+				$fn = 'dynamic_record';
+				$arg = $this->dynamic_descriptor($op->allocated_type, $drop) . ", ptr $arg, ptr $construct";
+			} elseif ($fn === 'construct_record') $arg .= ", ptr $construct, ptr $drop";
+			elseif ($fn === 'record') $arg .= ", ptr $drop";
 			$result = $flow->name('acquired');
 			$text .= $flow->call("ptr @{$this->owner($fn)}(ptr $arg)", $result, $actions);
 			$value = '%' . $result;
-			if ($op->allocated_type !== null) $text .= "  call void @{$this->owner('identify')}(ptr $value, ptr @members_$op->allocated_type, ptr " . (isset($this->implementations[$op->allocated_type]) ? "@methods_$op->allocated_type" : 'null') . ")\n";
+			if ($op->allocated_type !== null && !$op->dynamic_record()) $text .= "  call void @{$this->owner('identify')}(ptr $value, ptr @members_$op->allocated_type, ptr " . (isset($this->implementations[$op->allocated_type]) ? "@methods_$op->allocated_type" : 'null') . ")\n";
 		}
 		$name = self::operand($op->slot);
 		return $text . ($op->initialize ? "  store ptr $value, ptr $name\n"

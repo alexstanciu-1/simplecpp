@@ -38,6 +38,25 @@ trait Scalar_Cpp_Function
 		return "    auto $place->name = scpp_ir::model_storage::fields<$place->type>();\n";
 	}
 
+	/** Both the initial and completed lifetime refer to the same concrete identity. */
+	private function owner_tables(string $id): string
+	{
+		return "members_$id, " . (isset($this->implementations[$id]) ? "methods_$id" : 'nullptr');
+	}
+
+	private function allocate_owner(lowered_owner_write $op): string
+	{
+		$typed = $op->dynamic_record();
+		$tables = $typed ? ', ' . $this->owner_tables($op->allocated_type) : '';
+		if (($layout = $op->default_layout) !== null) {
+			$ordered = $layout->ordered_owned_fields() ? 'true' : 'false';
+			return "scpp_ir::default_record<$layout->name, destroy_fields_$layout->name, $ordered$tables>()";
+		}
+		if (($src = $op->initial_value) === null) return "new scpp_ir::allocation(cleanup_{$op->drop->record}::drop)";
+		$drop = isset($this->owned_layouts[$src->type]) ? "destroy_$src->type" : 'nullptr';
+		return "scpp_ir::own_record<$src->type, $drop$tables>($src->name)";
+	}
+
 	/** A private line slot changes independently from the authored body. */
 	private function exception_line(int $line /** uint32 */): string
 	{
@@ -433,7 +452,10 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_owner_constructed) {
 				$type = $step->drop->record;
-				$text .= "    static_cast<scpp_ir::allocation*>({$step->owner->name})->destroy_fields = destroy_completed_$type;\n";
+				if ($step->owner->type === 'shared') {
+					$tables = $this->owner_tables($step->allocated_type);
+					$text .= "    {$step->owner->name}->ops = &scpp_ir::record_ops<$tables, destroy_completed_$type>.life;\n";
+				} else $text .= "    static_cast<scpp_ir::allocation*>({$step->owner->name})->destroy_fields = destroy_completed_$type;\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_require) {
@@ -446,16 +468,14 @@ trait Scalar_Cpp_Function
 				$this->uses_owners = true;
 				$rhs = match ($step->op) {
 					owner_opcode::empty => 'nullptr',
-					owner_opcode::allocate => $step->default_layout !== null ? "scpp_ir::default_record<{$step->default_layout->name}, destroy_fields_{$step->default_layout->name}"
-						. ($step->default_layout->ordered_owned_fields() ? ', true>()' : '>()')
-						: ($step->initial_value === null ? "new scpp_ir::allocation(cleanup_{$step->drop->record}::drop)"
-						: "scpp_ir::own_record<{$step->initial_value->type}" . (isset($this->owned_layouts[$step->initial_value->type]) ? ", destroy_{$step->initial_value->type}" : '') . ">({$step->initial_value->name})"),
+					owner_opcode::allocate => $this->allocate_owner($step),
 					owner_opcode::take => "scpp_ir::take({$step->source->name})",
 					owner_opcode::retain => "scpp_ir::retain_{$step->slot->type}({$step->source->name})",
 					owner_opcode::observe => "scpp_ir::retain_weak({$step->source->name})",
 					owner_opcode::lock => "scpp_ir::lock({$step->source->name})",
 				};
-				if ($step->allocated_type !== null) $rhs = "scpp_ir::identify($rhs, members_$step->allocated_type, " . (isset($this->implementations[$step->allocated_type]) ? "methods_$step->allocated_type" : 'nullptr') . ')';
+				if ($step->allocated_type !== null && !$step->dynamic_record())
+					$rhs = "scpp_ir::identify($rhs, " . $this->owner_tables($step->allocated_type) . ')';
 				$text .= $step->initialize ? "    scpp_ir::control* {$step->slot->name} = $rhs;\n"
 					: "    scpp_ir::replace({$step->slot->name}, $rhs, scpp_ir::drop_{$step->slot->type});\n";
 				continue;

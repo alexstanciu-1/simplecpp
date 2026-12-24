@@ -33,6 +33,13 @@ extern "C" control* scpp_owner_construct_record(const void* value, __SIZE_TYPE__
         scpp_ir::allocation::payload_constructor construct, scpp_ir::allocation::payload_destructor drop) {
     return new scpp_ir::allocation(value, bytes, construct, drop);
 }
+extern "C" control* scpp_owner_dynamic_record(const scpp_ir::dynamic_descriptor* ops, const void* value,
+        __SIZE_TYPE__ bytes, scpp_ir::allocation::payload_constructor construct) {
+    return scpp_ir::make_dynamic(*ops, value, bytes, construct);
+}
+extern "C" void scpp_owner_dynamic_complete(control** slot, const scpp_ir::dynamic_descriptor* ops) noexcept {
+    (*slot)->ops = &ops->life;
+}
 extern "C" void scpp_owner_constructed(control** slot, scpp_ir::allocation::payload_destructor drop) noexcept {
     static_cast<scpp_ir::allocation*>(*slot)->destroy_fields = drop;
 }

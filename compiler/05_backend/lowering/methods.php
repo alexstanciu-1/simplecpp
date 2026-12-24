@@ -149,7 +149,7 @@ trait Lowered_Methods
 					$this->invoke_constructor($type, $receiver, $signature, $arguments, $tmp);
 				});
 			} else $this->invoke_constructor($type, $receiver, $signature, $arguments);
-			if ($drop !== null) $this->function->instructions[] = new lowered_owner_constructed($tmp, $drop);
+			if ($drop !== null) $this->function->instructions[] = new lowered_owner_constructed($tmp, $drop, $this->allocated_type($type));
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
 		});
 	}

@@ -829,7 +829,11 @@ $id.managed:\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_constructed) {
-				$text .= "  call void @{$this->owner('constructed')}(ptr %{$step->owner->name}, ptr @destroy_completed_{$step->drop->record})\n";
+				$drop = "@destroy_completed_{$step->drop->record}";
+				if ($step->owner->type === 'shared') {
+					$descriptor = $this->dynamic_descriptor($step->allocated_type, $drop);
+					$text .= "  call void @{$this->owner('dynamic_complete')}(ptr %{$step->owner->name}, ptr $descriptor)\n";
+				} else $text .= "  call void @{$this->owner('constructed')}(ptr %{$step->owner->name}, ptr $drop)\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_require) {

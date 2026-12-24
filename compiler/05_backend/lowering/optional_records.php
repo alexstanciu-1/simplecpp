@@ -345,7 +345,7 @@ trait Lowered_Optional_Records
 		}
 		if (($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
 			$this->function->destructors[$drop->record] = $drop;
-			$this->function->instructions[] = new lowered_owner_constructed($owner, $drop);
+			$this->function->instructions[] = new lowered_owner_constructed($owner, $drop, $this->allocated_type($type));
 		}
 		return $owner;
 	}
