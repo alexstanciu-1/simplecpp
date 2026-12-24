@@ -81,9 +81,9 @@ core dependency, special-purpose emitter or new public generic constraint.
    [results](rt3_3_results.md) for completed work.
 4. **RT3.4 — Collection arguments, hash joins and typed queries.** See the
    [results](rt3_4_results.md) for the migrated shapes and native dependencies.
-5. **RT3.5 — Numeric formatting.** Review the digit conversion boundary,
-   precision and failure rules in the [audit](rt3_4_collection_audit.md)
-   before migrating formatting. Keep recursive boxed callers separate.
+5. **RT3.5 — Numeric formatting.** See the [results](rt3_5_results.md)
+   for writable output, all concrete formatting and typed query exports,
+   and retained boxed, repeat and diagnostic dependencies.
 6. **Builders and closeout.** Prove the existing builder storage
    boundary before moving both implementations. Seek review if this needs
    a new representation or ABI. Compare explicit source exports with the
