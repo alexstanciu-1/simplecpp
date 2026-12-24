@@ -1,0 +1,121 @@
+struct BuilderPair {
+    public text_builder $text;
+    public string_parts_builder $parts;
+    public function reset():void {
+        text_builder_clear($this->text);
+        string_parts_builder_clear($this->parts);
+    }
+    public function seed():void {
+        text_builder_append_string($this->text, "stable");
+        string_parts_builder_append_string($this->parts, "original");
+    }
+    public function fill():void {
+        text_builder_reserve_bytes($this->text, 2048);
+        string_parts_builder_reserve($this->parts, 20);
+        $i=0;
+        while ($i<613) {
+            text_builder_append_string($this->text, "x");
+            $i+=1;
+        }
+        $i=0;
+        while ($i<7) {
+            string_parts_builder_append_string($this->parts, "part with heap storage and embedded NUL\0");
+            $i+=1;
+        }
+    }
+}
+struct BuilderOwner { public BuilderPair $pair; }
+class Output { public text_builder $text; }
+
+function redirect(Output &$out):int {
+    $out = new Output();
+    return 17;
+}
+function observe(const text_builder &$b):int { return text_builder_byte_len($b); }
+function extend(string_parts_builder $parts):string_parts_builder {
+    string_parts_builder_append_string($parts, "!");
+    return $parts;
+}
+function preserve<T>(T $value):T where T: Element { return $value; }
+function deliver(BuilderPair $pair):result<BuilderPair> { return $pair; }
+
+function rollback():int {
+    // Both source buffers have spare capacity. Deep copy acquires 613 live
+    // bytes and then seven live strings. The probe fails the second allocation.
+    $src BuilderOwner;
+    $src->pair->fill();
+    $dst BuilderOwner;
+    $dst->pair->seed();
+    try { $dst=$src; return 41; }
+    catch (Exception $e) { if ($e->get_message()!=="injected") { return 42; } }
+    if (text_builder_to_string($dst->pair->text)!=="stable") { return 43; }
+    if (string_parts_builder_to_string($dst->pair->parts)!=="original") { return 44; }
+    if (text_builder_byte_len($src->pair->text)!==613 || string_parts_builder_count($src->pair->parts)!==7) { return 45; }
+    $dst=$src;
+    $src->pair->reset();
+    if (string_parts_builder_count($dst->pair->parts)!==7 || text_builder_byte_len($dst->pair->text)!==613) { return 46; }
+    echo "rollback";
+    return 0;
+}
+
+$args=cli_arguments();
+if ($args[1]==="rollback") { return rollback(); }
+$b=text_builder_create();
+$p=string_parts_builder_create();
+if (observe($b)!==0 || string_parts_builder_count($p)!==0) { return 1; }
+if ($args[1]!=="ok") {
+    text_builder_append_string($b,"T\0");
+    string_parts_builder_append_string($p,"P");
+    try {
+        if ($args[1]==="parts") { string_parts_builder_reserve($p,-1); }
+        else { text_builder_reserve_bytes($b,-1); }
+    } finally { echo text_builder_to_string($b),string_parts_builder_to_string($p); }
+    return 2;
+}
+text_builder_reserve_bytes($b,128);
+string_parts_builder_reserve($p,17);
+if (text_builder_capacity_bytes($b)<128 || string_parts_builder_capacity($p)<17) { return 3; }
+$seed="a string beyond inline capacity\0é";
+text_builder_append_string($b,$seed);
+string_parts_builder_append_string($p,"");
+string_parts_builder_append_string($p,$seed);
+text_builder_append_bool($b,false);
+string_parts_builder_append_bool($p,false);
+text_builder_append_int($b,-9223372036854775807-1);
+string_parts_builder_append_int($p,-9223372036854775807-1);
+text_builder_append_bool($b,true);
+string_parts_builder_append_bool($p,true);
+$want=$seed."false-9223372036854775808true";
+if (observe($b)!==strlen($want) || string_parts_builder_byte_len($p)!==strlen($want)) { return 4; }
+if (string_parts_builder_count($p)!==5) { return 5; }
+$x=preserve($b);
+$y=preserve($p);
+$snapshot=string_parts_builder_to_string($p);
+$extended=extend($p);
+if (string_parts_builder_to_string($extended)!==$want."!" || string_parts_builder_count($p)!==5) { return 6; }
+$taken=text_builder_take_string($b);
+string_parts_builder_clear($p);
+if ($snapshot!==$want || $taken!==$want || observe($b)!==0) { return 7; }
+if (string_parts_builder_count($p)!==0 || string_parts_builder_byte_len($p)!==0) { return 8; }
+text_builder_append_int($b,-71);
+string_parts_builder_append_int($p,-71);
+if (text_builder_to_string($b)!=="-71" || string_parts_builder_to_string($p)!=="-71") { return 9; }
+text_builder_clear($b);
+if (text_builder_to_string($b)!=="" || text_builder_to_string($x)!==$want) { return 10; }
+if ((string)$x!==$want || "$y"!==$want || $y->to_string()!==$want) { return 11; }
+$pair BuilderPair;
+$pair->text=$x;
+$pair->parts=$y;
+$maybe ?BuilderPair=$pair;
+unset($maybe);
+if (isset($maybe)) { return 12; }
+if (take($copy)=deliver($pair)) {
+    $pair->reset();
+    if (text_builder_to_string($copy->text)!==$want || string_parts_builder_to_string($copy->parts)!==$want) { return 13; }
+} else { return 14; }
+$out=new Output();
+$old=$out;
+text_builder_append_int($out->text,redirect($out));
+if (text_builder_to_string($old->text)!=="17" || text_builder_byte_len($out->text)!==0) { return 15; }
+echo $x,"|",$y;
+return 0;
