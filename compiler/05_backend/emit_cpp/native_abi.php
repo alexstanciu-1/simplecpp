@@ -123,6 +123,25 @@ trait Cpp_Native_Abi
 			. "    $target = static_cast<scpp::string&&>(*live_$out);\n    live_$out->~string();\n";
 	}
 
+	/** Project only fresh bytes. Inline headers are snapshots and must be published through their owner. */
+	private function writable_bytes(scalar_place $place, ?string $requested): string
+	{
+		$this->uses_sequences = true;
+		$base = $place->type === 'sequence' ? "&$place->name" : $place->name;
+		if ($n = $place->inline_slots) {
+			$this->uses_inline_buffers = true;
+			$count = $place->wide_header ? 'uint64_t' : 'uint32_t';
+			$layout = self::buffer_layout($place->buffer);
+			$text = "        scpp_ir::inline_access<$count> owner($layout, $base, $n);\n        auto bytes = owner.view();\n";
+		} else {
+			$header = $place->wide_header ? 'wide_buffer_header' : 'buffer_header';
+			$text = "        auto& bytes = *static_cast<scpp_ir::{$header}*>(const_cast<void*>(static_cast<const void*>($base)));\n";
+		}
+		$text .= "        const uint64_t room = bytes.limit - bytes.live;\n";
+		if ($requested === null) return $text . "        const auto limit = room;\n";
+		return $text . "        const auto limit = static_cast<uint64_t>($requested);\n        if (limit > room) scpp_ir::buffer_failure(1);\n";
+	}
+
 	/** Materialize each native projection from one completed source operand. */
 	private function native_abi(lowered_runtime_call $step): string
 	{
@@ -134,7 +153,17 @@ trait Cpp_Native_Abi
 			if ($argument->kind === 'static_bytes' || $argument->kind === 'string') {
 				[$values["data:$i"], $length] = $this->byte_span($argument->value);
 				$values["length:$i"] = "static_cast<size_t>($length)";
+			} elseif ($argument->kind === 'float64_bits') {
+				$word = $this->value($argument->value);
+				$values[$i] = "__builtin_bit_cast(double, static_cast<int64_t>($word))";
 			} else $values[$i] = $this->value($argument->value);
+		}
+		if ($output = $plan['output'] ?? null) {
+			$i = $output['parameter'];
+			$place = $step->arguments[$i]->value;
+			$text .= $this->writable_bytes($place, $output['limit'] === 'available' ? null : $values[$output['limit']]);
+			$values["output_data:$i"] = 'reinterpret_cast<char*>(bytes.live ? bytes.data + bytes.live : bytes.data)';
+			$values["output_limit:$i"] = 'limit';
 		}
 		if ($record = $plan['record']) {
 			$text .= "        ::{$record['name']} native_record{};\n";
@@ -145,6 +174,12 @@ trait Cpp_Native_Abi
 		$args = [];
 		foreach ($plan['args'] as [, $from]) $args[] = is_array($from) ? $from['constant'] : $values[$from];
 		$text .= "        [[maybe_unused]] auto native_result = ::$step->operation(" . implode(', ', $args) . ");\n";
+		if ($output) {
+			$text .= "        if (native_result >= 0) {\n            if (static_cast<uint64_t>(native_result) > limit) scpp_ir::buffer_failure(1);\n"
+				. "            bytes.live += native_result;\n";
+			if ($place->inline_slots) $text .= "            owner.publish(bytes);\n";
+			$text .= "        }\n";
+		}
 		$result = 'native_result';
 		if ($field = $plan['read']) $result = "(native_result == 0 ? native_record.$field : -1)";
 		if ($drop = $plan['release']) {

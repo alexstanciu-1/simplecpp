@@ -6,13 +6,26 @@ namespace scpp\compiler;
 final class native_abi_function extends runtime_function
 {
 	/** @param array<string,mixed> $plan @param string[] $headers */
-	public function __construct(public private(set) array $plan, public private(set) array $headers)
+	public function __construct(public private(set) array $plan, public private(set) array $headers, ?buffer_type_definition $output = null)
 	{
 		$parameters = array_map(static fn(string $kind): type_definition => match ($kind) {
 			'int' => type_int64::instance(),
-			'string' => type_string::instance(),
+			'string', 'ReadableBytes' => type_string::instance(),
+			'float64' => type_float64::instance(),
+			'WritableBytes' => $output ?? type_uint8::instance()->buffer_type(),
 		}, $plan['inputs']);
-		parent::__construct(substr($plan['key'], 5), $parameters, type_int64::instance(), $plan['symbol'], $headers[0]);
+		parent::__construct(substr($plan['key'], 5), $parameters, type_int64::instance(), $plan['symbol'], $headers[0],
+			reference_mask: isset($plan['output']) ? 1 << $plan['output']['parameter'] : 0);
+	}
+
+	/** Resolve the concrete owner policy without changing the cached SDK declaration. */
+	public function bind_output(ast_expression $argument): self
+	{
+		$type = $argument->type_def();
+		if (!$type instanceof buffer_type_definition || !$type->byte_storage() || !Generic_Policy::compact_buffers()) {
+			throw new diagnostic($argument->source(), $argument->byte_start(), 'WritableBytes requires a dense descriptor-free byte buffer');
+		}
+		return new self($this->plan, $this->headers, $type);
 	}
 }
 

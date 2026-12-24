@@ -113,6 +113,14 @@ final class buffer_type_definition extends dense_storage_type implements private
 		return 'scpp_ir::sequence';
 	}
 
+	/** Dense unsigned octets have a valid value for every initialized byte pattern. */
+	public function byte_storage(): bool
+	{
+		$element = $this->element_type;
+		return $element->scalar_kind() === value_kind::integer && $element->integer_value_bits() === 8
+			&& !$element->integer_is_signed() && type_registry::is_numeric_scalar($element);
+	}
+
 	/** Bind the intrinsic through the ordinary call and reference contracts. */
 	public function runtime_method(string $name): ?published_runtime_call
 	{
@@ -124,9 +132,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 			'capacity', 'initialized_count' => [[$this], $int],
 			'grow_to', 'compact', 'truncate', 'erase' => [[$this, $int], $void],
 			'construct_next' => [[$this, $element], $void],
-			'compare_range' => $element->scalar_kind() === value_kind::integer
-				&& $element->integer_value_bits() === 8 && !$element->integer_is_signed()
-				&& type_registry::is_numeric_scalar($element) ? [[$this, $int, $this, $int, $int], $int] : null,
+			'compare_range' => $this->byte_storage() ? [[$this, $int, $this, $int, $int], $int] : null,
 			'copy_from' => [[$this, $int, $this, $int, $int], $void],
 			'grow_and_copy_from' => [[$this, $int, $int, $this, $int, $int], $void],
 			'read_initialized' => [[$this, $int], $element],

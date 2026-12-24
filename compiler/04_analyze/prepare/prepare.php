@@ -3713,6 +3713,12 @@ final class Preparation
 					} else $runtime = $runtime->with_inputs($parameters, $rule_group->rule_header);
 				}
 			}
+			elseif ($runtime instanceof native_abi_function && $runtime->is_reference($slot)) {
+				$this->value($argument);
+				$runtime = $runtime->bind_output($argument);
+				$type = $runtime->parameters[$slot];
+				if ($argument instanceof ast_name_expression) $borrows[] = $argument;
+			}
 			elseif (!$tail_input && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
 				$this->value($argument, allow_callback: $type instanceof callback_type_definition, destination: $labels === [] || $typed ? $type : null);
 			}

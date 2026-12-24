@@ -46,6 +46,29 @@ trait Llvm_Native_Abi
 			. "  %$step->result = phi i64 [ %$id.delta, %$id.skip ], [ %$id.value, %$id.compare ]\n";
 	}
 
+	/** Load the active storage only after evaluating every source argument. */
+	private static function writable_bytes(scalar_place $place, string $id): string
+	{
+		$base = self::operand($place);
+		$wide = $place->wide_header;
+		if ($n = $place->inline_slots) return self::inline_view($base, '', $n, $wide, $id, $place->buffer);
+		return "  %$id.data = load ptr, ptr $base\n" . self::vector_header($base, "$id.live", false, true, $wide)
+			. self::vector_header($base, "$id.cap", true, true, $wide);
+	}
+
+	/** A negative report leaves all bytes private. Reject over-reports before touching the owner.
+	 * @param lowered_cleanup_local[] $actions */
+	private function publish_bytes(scalar_place $place, string $id, string $written, string $limit, Llvm_Control $flow, array $actions): string
+	{
+		$text = "  %$id.success = icmp sge i64 $written, 0\n  br i1 %$id.success, label %$id.commit, label %$id.end\n$id.commit:\n"
+			. $this->buffer_guard($flow, $actions, "$id.report", "ule i64 $written, $limit", 1)
+			. "  %$id.next = add nuw i64 %$id.live, $written\n";
+		if ($n = $place->inline_slots) $text .= self::inline_publish(self::operand($place), $n, $place->wide_header, $id, "%$id.next");
+		elseif ($place->wide_header) $text .= "  store i64 %$id.next, ptr %$id.live.ptr\n";
+		else $text .= "  %$id.raw = trunc i64 %$id.next to i32\n  store i32 %$id.raw, ptr %$id.live.ptr\n";
+		return $text . "  br label %$id.end\n$id.end:\n";
+	}
+
 	/** @param lowered_cleanup_local[] $actions */
 	private function native_abi(lowered_runtime_call $step, Llvm_Control $flow, array $actions, string &$scratch): string
 	{
@@ -56,7 +79,23 @@ trait Llvm_Native_Abi
 		foreach ($step->arguments as $i => $argument) {
 			if ($argument->kind === 'static_bytes' || $argument->kind === 'string') {
 				[$values["data:$i"], $values["length:$i"]] = $this->byte_span($argument->value, "$id.$i", $text);
+			} elseif ($argument->kind === 'float64_bits') {
+				$values[$i] = "%$id.$i";
+				$text .= "  %$id.$i = bitcast i64 " . self::operand($argument->value) . " to double\n";
 			} else $values[$i] = self::operand($argument->value);
+		}
+		if ($output = $plan['output'] ?? null) {
+			$i = $output['parameter'];
+			$place = $step->arguments[$i]->value;
+			$text .= self::writable_bytes($place, $id) . "  %$id.room = sub nuw i64 %$id.cap, %$id.live\n";
+			$limit = "%$id.room";
+			if ($output['limit'] !== 'available') {
+				$limit = $values[$output['limit']];
+				$text .= $this->buffer_guard($flow, $actions, "$id.extent", "ule i64 $limit, %$id.room", 1);
+			}
+			$text .= "  %$id.tail = getelementptr i8, ptr %$id.data, i64 %$id.live\n";
+			$values["output_data:$i"] = "%$id.tail";
+			$values["output_limit:$i"] = $limit;
 		}
 		if ($record = $plan['record']) {
 			$size = $record['size'];
@@ -71,7 +110,13 @@ trait Llvm_Native_Abi
 		$types = $args = [];
 		foreach ($plan['args'] as [$type, $from]) {
 			$types[] = $type;
-			$args[] = "$type " . (is_array($from) ? $from['constant'] : $values[$from]);
+			$value = is_array($from) ? $from['constant'] : $values[$from];
+			if ($type === 'i32' && is_int($from)) {
+				$n = count($args);
+				$text .= "  %$id.arg.$n = trunc i64 $value to i32\n";
+				$value = "%$id.arg.$n";
+			}
+			$args[] = "$type $value";
 		}
 		$type = $plan['result'];
 		$this->scalar_helpers["native.$step->operation"] = "declare $type @$step->operation(" . implode(', ', $types) . ")\n";
@@ -91,6 +136,7 @@ trait Llvm_Native_Abi
 			$text .= "  %$id.word = sext i32 %$id to i64\n";
 			$result = "%$id.word";
 		}
+		if ($output) $text .= $this->publish_bytes($place, $id, $result, $limit, $flow, $actions);
 		if ($step->result) $text .= "  store i64 $result, ptr " . self::operand($step->result) . "\n";
 		return $text;
 	}

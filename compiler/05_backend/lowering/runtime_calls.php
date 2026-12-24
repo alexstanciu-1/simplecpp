@@ -333,7 +333,7 @@ trait Lowered_Runtime_Calls
 			if ($fn->name() === 'vector_filled' && $slot === 0 && $type === type_int64::instance()
 				&& in_array($site->conversion($i), [value_conversion::boolean_integer, value_conversion::integer_widen, value_conversion::integer_proven], true)) continue;
 			if ($site->conversion($i) !== value_conversion::identity) return null;
-			if ($fn instanceof borrowed_slot_function && $fn->is_reference($slot)) continue;
+			if (($fn instanceof borrowed_slot_function || $fn instanceof native_abi_function) && $fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot)) continue;
 			if (self::native_integer_hash($type) !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
 			if (($type instanceof text_builder_type || $type instanceof type_file_lock_handle || self::native_collection($type) || $type === type_vector_string::instance()) && $fn->is_reference($slot)) continue;
@@ -374,6 +374,14 @@ trait Lowered_Runtime_Calls
 		foreach ($operands as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
 			$type = $fn->parameters[$slot];
+			if ($fn instanceof native_abi_function && $fn->is_reference($slot)) {
+				// Capture only the owner. Evaluate the live suffix after later operand effects.
+				$place = $this->reference($argument);
+				$place->bind_policy($type->wide, $type->inline);
+				$place->bind_buffer(compact_buffer::owner($type));
+				$args[$slot] = new lowered_runtime_argument('writable_bytes', $place);
+				continue;
+			}
 			if ($fn instanceof Collection_IO && $type instanceof record_type_definition) {
 				if ($fn->is_reference($slot)) {
 					// Reference binding selected a stable owner. Later arguments can replace its contents.
@@ -617,6 +625,11 @@ trait Lowered_Runtime_Calls
 			return $this->collection_output_call($fn, $args, $destination, $keys ?? null);
 		}
 		if ($fn instanceof native_abi_function) {
+			foreach ($fn->plan['args'] as [$type, $from]) {
+				if ($type !== 'i32' || !is_int($from)) continue;
+				$word = $this->function->define(scalar_opcode::checked_integer, [$args[$from]->value, 32, 1]);
+				$args[$from] = new lowered_runtime_argument('int', $word);
+			}
 			return new lowered_runtime_call($fn->symbol, $fn->header, $args, $destination,
 				abi: $fn->plan + ['headers' => $fn->headers]);
 		}
