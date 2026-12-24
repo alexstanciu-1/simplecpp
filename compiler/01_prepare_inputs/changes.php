@@ -22,8 +22,32 @@ final class Generic_Policy
 		return self::$compact ?? (getenv('SCPP_COMPACT_BUFFER') === '1');
 	}
 
+	/** Internal qualification controls. Independent of source permissions. */
+	private static int $sparse = 7;
+
+	public static function select_sparse(bool $guard, bool $direct, bool $borrow): void
+	{
+		self::$sparse = (int)$guard | ((int)$direct << 1) | ((int)$borrow << 2);
+	}
+
+	public static function sparse_guard(): bool
+	{
+		return (bool)(self::$sparse & 1);
+	}
+
+	public static function sparse_direct(): bool
+	{
+		return (bool)(self::$sparse & 2);
+	}
+
+	public static function sparse_borrow(): bool
+	{
+		return (bool)(self::$sparse & 4);
+	}
+
 	public static function cache_key(string $policy): string
 	{
+		if (self::$sparse !== 7) $policy .= '-sparse-' . self::$sparse;
 		return self::compact_buffers() ? "compact-v1-$policy" : $policy;
 	}
 
