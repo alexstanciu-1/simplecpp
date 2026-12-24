@@ -59,7 +59,7 @@ template<class K=void,class V=void> struct Algorithm {
                 for(unsigned j=0;j<16;++j){
                     auto pos=(start+j)&n;
                     if(pos!=n && !slots[pos]){
-                        slots[pos]=(i+1)*128+(h&127);found=true;break;
+                        slots[pos]=i+1;found=true;break;
                     }
                 }
                 step+=16;start=(start+step)&n;

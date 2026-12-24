@@ -203,7 +203,7 @@ final class integer_quotient implements lowered_operation
 final class sparse_leaf implements lowered_operation
 {
 	public function __construct(public private(set) string $name, public private(set) array $args,
-		public private(set) scalar_place $out) {}
+		public private(set) scalar_place $out, public private(set) array $fields = []) {}
 	public function may_throw(): bool { return true; }
 }
 
@@ -389,7 +389,9 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
-		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding())) {
+		if ($value instanceof ast_probe_word && $value->op === '__runtime_sparse_read') {
+			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $this->projected_input($value), $this->element_descriptor($value->type_def()));
+		} elseif ($value instanceof ast_call_expression && ($callback = $value->callable_binding())) {
 			$this->scoped(function () use ($callback, $value, $to) {
 				$arg = $value->arguments[0];
 				$input = $callback->type_def()->input_mode(0) === passing_mode::value ? $this->element_acquire($arg) : $this->reference($arg);
@@ -433,6 +435,18 @@ trait Lowered_Elements
 			&& $e->left->type_def() instanceof generic_parameter_type && in_array(self::predicate($e->operator), ['eq', 'ne'], true);
 	}
 
+	/** A projected address remains valid only through the immediate observer or copy. */
+	private function projected_input(ast_expression $value): scalar_place
+	{
+		if (!$value instanceof ast_probe_word || !in_array($value->op, ['__runtime_sparse_read','__runtime_sparse_replace'], true)) return $this->comparison_input($value);
+		[$base, $index] = $value->args;
+		$owner = $this->reference($base);
+		$slot = $this->function->temporary_place('element');
+		$this->function->instructions[] = new collection_leaf('sparse_slot', $owner, $this->value($index), slot: $slot,
+			buffer: 'layoutsparse_' . $base->field, member: $value->member);
+		return $slot;
+	}
+
 	/** Checked address valid through immediate comparison or copying only. */
     private function checked_element_slot(ast_call_expression $value): scalar_place
     {
@@ -473,7 +487,10 @@ trait Lowered_Elements
 						&& $receiver->receiver instanceof ast_this_expression && $this->function->signature->shared?->record
 						&& $site->right->local_binding()->mode === passing_mode::value);
 			}
-			$left = $observe ? $this->checked_element_slot($site->left) : $this->comparison_input($site->left);
+			$borrow = $site instanceof ast_key_equivalence && $site->right instanceof ast_name_expression
+				&& $site->right->local_binding() instanceof ast_parameter_declaration;
+			$left = $observe ? $this->checked_element_slot($site->left)
+				: ($borrow ? $this->projected_input($site->left) : $this->comparison_input($site->left));
 			$right = $this->comparison_input($site->right);
 			$provider = $this->function->signature->shared->record ? $this->equality_for($site->left->type_def()) : 'eq';
 			$this->function->instructions[] = new element_comparison($left, $right, $result, $provider);

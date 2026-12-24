@@ -36,8 +36,8 @@ final class Library_Record
 						if ($position === false) throw new \RuntimeException('Unbound physical member');
 						$components[] = $position;
 					}
-					if (count($components) !== 2) throw new \RuntimeException('Expected an entry with two generic fields');
-					$fields[$name] = ['sparse' => $child->spelling(), 'components'=>$components];
+					if (!$components) throw new \RuntimeException('Expected a plain product of bound fields');
+					$fields[$name] = ['sparse' => $child->spelling(), 'components'=>$components, 'members'=>array_keys($storage->element_type->declaration->fields), 'owner'=>'sparse'];
 					continue;
 				}
 				if (!$field->is_private || $field->initializer || $field->is_readonly || $type->name !== 'buffer'
@@ -69,6 +69,24 @@ final class Library_Record
 		}
 		ksort($records);
 		return $records;
+	}
+
+	/** Bind a private sparse field through the same product descriptor on both targets. */
+	public static function sparse_binding(array $record, string $field, string $descriptor): string
+	{
+		$storage = $record['fields'][$field];
+		if (!defined('SCPP_SPARSE_STUDY') || $record['storage'] !== 'private_sparse'
+			|| ($storage['owner'] ?? null) !== 'sparse' || !$storage['components']
+			|| count($storage['members']) !== count($storage['components'])) throw new \LogicException('Invalid sparse product');
+		$children = [];
+		foreach ($storage['components'] as $name) {
+			if (!isset($record['binders'][$name])) throw new \LogicException('Unbound product field');
+			$children[] = '&scpp_ir::buffer_owner<' . self::identifier($name) . '>::layout';
+		}
+		$n = count($children);
+		$id = self::identifier($descriptor);
+		return "    inline static const sparse::Record<$n> $id = sparse::Record<$n>({" . implode(',', $children) . "});\n"
+			. "    sparse::Owner<$id> " . self::identifier($field) . ";\n";
 	}
 
 	private static function identifier(string $name): string

@@ -3,6 +3,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once dirname(__DIR__, 2) . '/compiler/boot.php';
+define('SCPP_SPARSE_STUDY', true);
+require_once dirname(__DIR__, 2) . '/compiler/types/library_record.php';
 
 // The native fixture borrows all arguments. Only the test profiles name concrete keys.
 [, $interface, $out] = $argv;
@@ -34,16 +36,10 @@ foreach (array_slice($argv, 3) as $name) {
     }
     $bindings .= "    static constexpr auto hash = &$hash;\n    static constexpr auto equal = &$equal;\n};\n";
 }
-$parts = $record['fields']['slots']['components'];
-if ($parts !== ['K','V']) throw new \RuntimeException("Wrong record order");
-$children = implode(',',array_map(fn($t)=>"&scpp_ir::buffer_owner<$t>::layout",$parts));
-$body = "template<class K, class V> struct Auth {
-    inline static const sparse::Record<2> row = sparse::Record<2>({ $children });
-    sparse::Header slots;
-    scpp_ir::buffer_owner<I> plan;
-    ~Auth(){sparse::reset(slots,row.layout.range);}
-";
-$exports = ['position', 'put', 'reserve', 'remove', 'replace', 'clear', 'masks'];
+$body = "template<class K, class V> struct Auth {\n"
+    . Library_Record::sparse_binding($record, 'slots', 'row')
+    . "    scpp_ir::buffer_owner<I> plan;\n";
+$exports = ['position', 'put', 'reserve', 'remove', 'replace', 'clear', 'reset', 'masks', 'at', 'key_at', 'value_at', 'next_live'];
 if (getenv('SPARSE_CHECK_SLOT') === '1') $exports[] = 'candidate';
 foreach ($exports as $name) {
     $method = $methods[$name];
@@ -89,9 +85,20 @@ foreach ($exports as $name) {
         $symbol = 'candidate_dispatch';
     }
     $args[] = $method['result'] === 'void' ? 'nullptr' : '&out';
-    $parameters = match ($name) {'candidate'=>'I k, const K& v', 'clear'=>'', 'masks'=>'I k, I v', 'reserve' => 'I k', 'put', 'replace' => 'const K& k, const V& v', default => 'const K& k'};
+    $parameters = match ($name) {'candidate'=>'I k, const K& v', 'clear','reset'=>'', 'masks'=>'I k, I v', 'next_live', 'key_at', 'value_at', 'reserve' => 'I k', 'put', 'replace' => 'const K& k, const V& v', default => 'const K& k'};
     $body .= "    inline static const $context meta_$name{" . implode(', ', $providers) . "};\n";
     $body .= "    static constexpr auto call_$name = &$symbol;\n";
+    if (isset($record['binders'][$method['result']])) {
+        $type = $method['result'];
+        $body .= "    NI $type $name($parameters) {
+        alignas($type) unsigned char storage[sizeof($type)];
+        auto* out = reinterpret_cast<$type*>(storage);
+        $symbol(&meta_$name, " . implode(',',array_slice($args,0,-1)) . ",out);
+        std::unique_ptr<$type,decltype([]($type* p){std::destroy_at(p);})> guard(out);
+        return std::move(*out);
+    }\n";
+        continue;
+    }
     $body .= "    NI I $name($parameters) { I out=0; $symbol(&meta_$name, " . implode(', ', $args) . "); return out; }\n";
 }
 file_put_contents("$out/contexts.inc", $header);

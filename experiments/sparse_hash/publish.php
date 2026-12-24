@@ -34,10 +34,27 @@ if (getenv('SPARSE_CHECK_SLOT') === '1') {
     if (!is_dir($source)) mkdir($source, 0777, true);
     Library_Build::write("$source/module.json", file_get_contents(__DIR__ . '/module.json'));
     $body = str_replace('public function position(', 'public function candidate(int $i, K $key):int {
-        return __runtime_sparse_equal($this->slots,$i,$key);
+        if (__scpp_key_equal(__runtime_sparse_read($this->slots,$i,"key"),$key)) {return 1;} return 0;
     }
     public function position(', file_get_contents(__DIR__ . '/table.phs'), $edits);
     check($edits === 1, 'Expected one position declaration');
+    Library_Build::write("$source/table.phs", $body);
+}
+$test = getenv('SPARSE_PRODUCT_TEST');
+if ($test) {
+    $source = "$output/product";
+    if (!is_dir($source)) mkdir($source, 0777, true);
+    Library_Build::write("$source/module.json", file_get_contents(__DIR__ . '/module.json'));
+    $body = str_replace('public K $key; public V $value;', 'public V $value; public K $key; public V $snapshot;', file_get_contents(__DIR__ . '/table.phs'));
+    $args = match ($test) {
+        'three', 'unknown' => '$value,$key,$value',
+        'short' => '$value,$key',
+        'wrong' => '$key,$value,$value',
+        default => throw new \LogicException('Invalid fixture'),
+    };
+    $body = str_replace('127),$key,$value);', '127),' . $args . ');', $body, $edits);
+    check($edits === 1, 'Expected one insertion');
+    if ($test === 'unknown') $body = str_replace('"value"', '"missing"', $body);
     Library_Build::write("$source/table.phs", $body);
 }
 $position = getenv('SPARSE_SHARED_POSITION');

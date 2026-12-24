@@ -66,8 +66,17 @@ trait Scalar_Llvm_Function
   %$id.byte = load i8, ptr %$id.p\n";
 			if ($s->op === 'sparse_control') return $text . "  %$id.control = zext i8 %$id.byte to i64\n  store i64 %$id.control, ptr $out\n";
 			if ($s->op !== 'sparse_slot') throw new \LogicException($s->op);
-			return $text . $this->buffer_guard($flow, $actions, "$id.live", "ult i8 %$id.byte, " . sparse_header::EMPTY, 1)
-				. self::slot_address("ptr %$s->buffer", $base, "%{$s->slot->name}", $index, $id, null);
+			$address = "%{$s->slot->name}";
+			$text .= $this->buffer_guard($flow, $actions, "$id.live", "ult i8 %$id.byte, " . sparse_header::EMPTY, 1)
+				. self::slot_address("ptr %$s->buffer", $base, $s->member ? "%$id.row" : $address, $index, $id, null);
+			if (!$s->member) return $text;
+			$offset = sparse_header::FIELD_BYTES * $s->member;
+			$fields = sparse_header::FIELDS;
+			return $text . "  %$id.fp = getelementptr i8, ptr %$s->buffer, i64 $fields
+  %$id.fields = load ptr, ptr %$id.fp
+  %$id.member = getelementptr i8, ptr %$id.fields, i64 $offset
+  %$id.off = load i64, ptr %$id.member
+  $address = getelementptr i8, ptr %$id.row, i64 %$id.off\n";
 		}
 		if ($s->op === 'sparse_masks') {
 			$empty = sparse_header::EMPTY;
@@ -372,6 +381,17 @@ trait Scalar_Llvm_Function
 				foreach ($step->args as [$type,$arg]) {
 					$types[] = $type === 'i64' ? 'i64' : 'ptr';
 					$args[] = $type === 'i64' ? 'i64 ' . self::operand($arg) : "ptr %$arg";
+				}
+				if ($fields = $step->fields) {
+					$n = count($fields);
+					$pack = $flow->name('fields');
+					$scratch .= "  %$pack = alloca ptr, i64 $n, align 8\n";
+					foreach ($fields as $i => $field) {
+						$text .= "  %$pack.$i = getelementptr ptr, ptr %$pack, i64 $i\n  store ptr %$field, ptr %$pack.$i\n";
+					}
+					$types = [...$types, 'ptr', 'i64'];
+					$args[] = "ptr %$pack";
+					$args[] = "i64 $n";
 				}
 				$this->scalar_helpers[$step->name] = "declare i64 @scpp_{$step->name}(" . implode(',',$types) . ")\n";
 				$id = $flow->name('sparse');

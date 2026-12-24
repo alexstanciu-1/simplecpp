@@ -13,3 +13,11 @@ Growth plans destinations without consuming source values. Validate complete uni
 The publisher can opt into checked direct reads with `SPARSE_VISIBLE=1`. The LP64 header offsets are 0 for data, 8 for controls, 16 for live and 20 for limit. Allocation validates the product of limit and stride. Check the original index against limit as unsigned before reading the current control. Require a live control before forming the entry address. The private pair layout places its first field at offset zero. Equality and hashing use the prepared provider for that field.
 
 Trusted HashKey providers must be synchronous, nonthrowing, read-only and nonescaping. They must not reenter and mutate storage. A checked initialized read from a directly projected buffer on the receiver can be borrowed until immediate key equality with an already bound by-value parameter. This relies on trusted provider obligations. It grants no borrowing permission to arbitrary user callbacks or general value reads.
+
+## Composed sparse storage
+
+The private library interface publishes plain product members in declaration order, including repeated binders. A field projection identifies a member at preparation time and consumes its physical offset from the matching record descriptor. A fresh insertion supplies every member once in declaration order. No pointers or mutable controls are exposed to source code.
+
+Storage owns the live entries, controls and allocation. Compiler-produced owner bindings select the descriptor outside each header. Copy stages the complete new owner, including tombstones, before assignment. Failed copies discard unpublished fields. Move detaches the source. Clear retains capacity, reset releases it and owner exit resets exactly once. Projected reads return owned copies. A traversal cursor is a position, never a lifetime proof. Recheck liveness for every subsequent read.
+
+A relocation plan assigns one source per occupied destination using source index plus one, with zero for vacancy. Storage preserves the original 7-bit tag. Validate complete unique coverage before consuming any source. Allocation or validation failure leaves the old owner intact. Sparse traversal is physical and unordered. This study does not change installed collection permissions.

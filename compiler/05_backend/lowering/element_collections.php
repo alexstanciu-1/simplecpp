@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Private LP64 sparse storage ABI, checked against Header in the provider. */
 final class sparse_header
 {
+	public const int FIELDS = 56, FIELD_BYTES = 32;
 	public const int DATA = 0, CONTROLS = 8, LIVE = 16, LIMIT = 20;
 	public const int EMPTY = 128, DELETED = 254;
 }
@@ -59,7 +60,7 @@ final class collection_leaf implements lowered_operation
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
 		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0',
 		public private(set) ?string $policy = null, public private(set) ?scalar_place $word = null,
-		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null)
+		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null, public private(set) ?int $member = null)
 	{
 	}
 

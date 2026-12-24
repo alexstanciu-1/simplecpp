@@ -1363,7 +1363,9 @@ final class Parser
 			return $site;
 		}
 		if (defined('SCPP_SPARSE_STUDY') && !$receiver && isset(ast_probe_word::SPARSE[$name])
-			&& count($args->operands) === strlen(ast_probe_word::SPARSE[$name]))
+			&& (str_ends_with(ast_probe_word::SPARSE[$name], '*')
+				? count($args->operands) >= strlen(ast_probe_word::SPARSE[$name])
+				: count($args->operands) === strlen(ast_probe_word::SPARSE[$name])))
 			return new ast_probe_word($start,$this->cursor->position(),$name,$args->operands);
 		if (defined('SCPP_RUNTIME_PRIMITIVES') && !$receiver && (['__runtime_bits'=>3,'__runtime_set_byte'=>3,'__runtime_group_masks'=>3,'__runtime_first64'=>1,'__runtime_rest64'=>1,'__runtime_first32'=>1,'__runtime_rest32'=>1][$name] ?? -1) === count($args->operands))
             return new ast_probe_word($start,$this->cursor->position(),$name,$args->operands);

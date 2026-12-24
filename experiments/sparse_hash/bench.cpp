@@ -33,6 +33,7 @@ template<class K,class V>struct Table{
 #else
 template<class K,class V>struct Table:Auth<K,V>{
     using Auth<K,V>::slots,Auth<K,V>::row,Auth<K,V>::plan;
+    size_t size(){return slots.live;}
 #if defined(HAND) || defined(TYPED)
     inline static const comparison::Context policy{&row.layout.range,key_policy<K>::hash,key_policy<K>::equal};
     auto alg(){
@@ -54,17 +55,27 @@ template<class K,class V>struct Table:Auth<K,V>{
     }
     NI I remove(const K& k){return alg().remove(&k);}
 #endif
+#if !defined(HAND) && !defined(TYPED)
+    V get(const K& k){return this->at(k);}
+    template<class F> void visit(F f){
+        for(I i=0;(i=this->next_live(i))!=0;){
+            auto k=this->key_at(i-1);
+            auto v=this->value_at(i-1);
+            f(k,v);
+        }
+    }
+#else
     const V& get(const K& k){
         auto* p=sparse::checked(slots,row.layout.range,this->position(k)-1);
         return *reinterpret_cast<const V*>(p+row.fields[1].offset);
     }
-    size_t size(){return slots.live;}
     template<class F> void visit(F f){
         for(unsigned i=0;i<slots.limit;++i)if(slots.ctrl[i]<128){
             auto* p=slots.data+i*row.layout.range.width;
             f(*reinterpret_cast<K*>(p),*reinterpret_cast<V*>(p+row.fields[1].offset));
         }
     }
+#endif
 };
 #endif
 uint64_t score(const S& x){return x.size()*31+static_cast<unsigned char>(x.data()[x.size()-1]);}

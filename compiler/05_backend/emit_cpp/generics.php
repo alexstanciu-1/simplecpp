@@ -41,10 +41,19 @@ final class Cpp_Generics
 			if ($s->op === 'sparse_control') return "    { $read        $out=c[$index]; }\n";
 			if ($s->op !== 'sparse_slot') throw new \LogicException($s->op);
 			$data = sparse_header::DATA;
+			$offset = '';
+			if ($s->member) {
+				$fields = sparse_header::FIELDS;
+				$pos = sparse_header::FIELD_BYTES * $s->member;
+				$read .= "        const unsigned char* fields; uint64_t offset;
+        __builtin_memcpy(&fields,reinterpret_cast<const unsigned char*>($s->buffer)+$fields,8);
+        __builtin_memcpy(&offset,fields+$pos,8);\n";
+				$offset = ' + offset';
+			}
 			return "    const auto* $slot = [&](){
         $read        if (c[$index]>=$empty) scpp_ir::buffer_failure(1);
         const unsigned char* p; __builtin_memcpy(&p,h+$data,8);
-        return p+uint64_t($index)*{$s->buffer}->width;
+        return p+uint64_t($index)*{$s->buffer}->width$offset;
     }();\n";
 		}
 		if ($s->op === 'sparse_masks') {

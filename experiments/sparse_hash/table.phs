@@ -3,6 +3,28 @@ export data struct SparseProbe<V,K> where K:HashKey {
     private sparse_buffer<Entry<K,V>> $slots;
     private buffer<int> $plan;
 
+    public function next_live(int $start):int {
+        $i = $start;
+        $limit = __runtime_sparse_capacity($this->slots);
+        while ($i < $limit) {
+            $mask = __runtime_bits(__runtime_sparse_masks($this->slots,$i,0),48,65535);
+            if ($mask !== 0) {
+                $next = $i + __runtime_first32($mask);
+                if ($next < $limit) { return $next + 1; }
+                return 0;
+            }
+            $i = $i + 16;
+        }
+        return 0;
+    }
+    public function key_at(int $i):K {return __runtime_sparse_read($this->slots,$i,"key");}
+    public function value_at(int $i):V {return __runtime_sparse_read($this->slots,$i,"value");}
+    public function at(K $key):V {
+        $p = $this->position($key);
+        if ($p === 0) {throw new Exception("hash_missing_key");}
+        return __runtime_sparse_read($this->slots,$p-1,"value");
+    }
+
     public function masks(int $at, int $tag):int {
         return __runtime_sparse_masks($this->slots,$at,$tag);
     }
@@ -19,7 +41,7 @@ export data struct SparseProbe<V,K> where K:HashKey {
             $hits = __runtime_bits($m,0,65535);
             while ($hits !== 0) {
                 $idx = __runtime_bits($start + __runtime_first32($hits),0,$n);
-                if (__runtime_sparse_equal($this->slots,$idx,$key) !== 0) {return $idx + 1;}
+                if (__scpp_key_equal(__runtime_sparse_read($this->slots,$idx,"key"),$key)) {return $idx + 1;}
                 $hits = __runtime_rest32($hits);
             }
             $empty = __runtime_bits($m,16,65535);
@@ -46,7 +68,7 @@ export data struct SparseProbe<V,K> where K:HashKey {
         $i = 0;
         while ($i < $old) {
             if (__runtime_sparse_control($this->slots,$i) < 128) {
-                $h = __runtime_sparse_hash($this->slots,$i);
+                $h = __scpp_key_hash(__runtime_sparse_read($this->slots,$i,"key"));
                 $start = __runtime_bits($h,7,$n);
                 $step = 0;
                 $found = 0;
@@ -55,7 +77,7 @@ export data struct SparseProbe<V,K> where K:HashKey {
                     while ($j < 16 && $found === 0) {
                         $pos = __runtime_bits($start+$j,0,$n);
                         if ($pos !== $n && $this->plan->read_initialized($pos) === 0) {
-                            $this->plan->replace_initialized($pos,($i+1)*128+__runtime_bits($h,0,127));
+                            $this->plan->replace_initialized($pos,$i+1);
                             $found = 1;
                         }
                         $j = $j+1;
@@ -83,7 +105,7 @@ export data struct SparseProbe<V,K> where K:HashKey {
             $hits = __runtime_bits($m,0,65535);
             while ($hits !== 0) {
                 $idx = __runtime_bits($start + __runtime_first32($hits),0,$n);
-                if (__runtime_sparse_equal($this->slots,$idx,$key) !== 0) {return $idx + 1;}
+                if (__scpp_key_equal(__runtime_sparse_read($this->slots,$idx,"key"),$key)) {return $idx + 1;}
                 $hits = __runtime_rest32($hits);
             }
             $empty = __runtime_bits($m,16,65535);
@@ -96,7 +118,7 @@ export data struct SparseProbe<V,K> where K:HashKey {
     public function put(K $key,V $value):int {
         $h = __scpp_key_hash($key);
         $p = $this->probe($key,$h);
-        if ($p > 0) {return __runtime_sparse_replace($this->slots,$p-1,$value);}
+        if ($p > 0) {return __runtime_sparse_replace($this->slots,$p-1,"value",$value);}
         $count = __runtime_sparse_count($this->slots)+1;
         if ($p === 0 || $count*8 > (__runtime_sparse_capacity($this->slots)+1)*7) {
             $ok = $this->reserve($count);
@@ -107,12 +129,16 @@ export data struct SparseProbe<V,K> where K:HashKey {
     public function replace(K $key,V $value):int {
         $p = $this->probe($key,__scpp_key_hash($key));
         if ($p <= 0) {throw new Exception("hash_missing_key");}
-        return __runtime_sparse_replace($this->slots,$p-1,$value);
+        return __runtime_sparse_replace($this->slots,$p-1,"value",$value);
     }
     public function remove(K $key):int {
         $p = $this->probe($key,__scpp_key_hash($key));
         if ($p <= 0) {return 0;}
         return __runtime_sparse_erase($this->slots,$p-1);
+    }
+    public function reset():int {
+        $this->plan->reset();
+        return __runtime_sparse_reset($this->slots);
     }
     public function clear():int {return __runtime_sparse_clear($this->slots);}
 }

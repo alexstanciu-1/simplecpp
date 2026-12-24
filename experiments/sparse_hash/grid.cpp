@@ -11,6 +11,11 @@ using N=scpp_ir::buffer_owner<I>;
 #define NI __attribute__((noinline))
 #include "calls.inc"
 #include "values.hpp"
+#ifdef SPARSE_REORDERED
+constexpr size_t key_index=1,value_index=0;
+#else
+constexpr size_t key_index=0,value_index=1;
+#endif
 template<class K,class V>void verify(){
     Auth<K,V> table;
     std::map<I,I> expected;
@@ -20,10 +25,11 @@ template<class K,class V>void verify(){
         auto pos=table.position(key);
         assert(bool(pos)==expected.contains(id));
         if(pos){
+            assert(same(table.at(key), make<V>(expected.at(id))));
             auto& row=table.row;
             auto p=sparse::checked(table.slots,row.layout.range,pos-1);
-            assert(same(*reinterpret_cast<K*>(p),key));
-            assert(same(*reinterpret_cast<V*>(p+row.fields[1].offset),make<V>(expected.at(id))));
+            assert(same(*reinterpret_cast<K*>(p+row.fields[key_index].offset),key));
+            assert(same(*reinterpret_cast<V*>(p+row.fields[value_index].offset),make<V>(expected.at(id))));
         }
     };
     for(int j=0;j<8000;++j){
@@ -35,10 +41,30 @@ template<class K,class V>void verify(){
         if(j%211==0)for(I i=0;i<450;++i)check(i);
         check(id);assert(table.slots.live==expected.size());
     }
+    size_t visited=0;
+    for(I i=0; (i=table.next_live(i))!=0;) {
+        auto key=table.key_at(i-1);
+        assert(table.position(key)==i && same(table.value_at(i-1),table.at(key)));
+        ++visited;
+    }
+    assert(visited==table.slots.live);
     for(unsigned i=0;i<=table.slots.limit;++i)
         assert(uint64_t(table.masks(i,0))==sparse::masks(table.slots.ctrl,table.slots.limit,i,0));
-    table.clear();assert(!table.slots.live);
+    {
+        auto copy=table.slots;
+        assert(copy.data!=table.slots.data && copy.live==table.slots.live);
+        auto moved=std::move(copy);
+        assert(!copy.data && moved.live==table.slots.live);
+    }
+    auto limit=table.slots.limit;
+    table.clear();assert(!table.slots.live && table.slots.limit==limit && !table.next_live(0));
+    try { table.value_at(0); std::abort(); } catch (...) {}
+    try { table.at(make<K>(0)); std::abort(); } catch (...) {}
     table.put(make<K>(1),make<V>(2));expected[1]=2;check(1);
+    auto saved=table.at(make<K>(1));
+    table.reset();
+    assert(!table.slots.data && !table.slots.ctrl && !table.slots.limit && !table.plan.data && !table.next_live(0));
+    assert(same(saved,make<V>(2)));
 }
 // Every key starts at the sentinel with the same tag. Exercise full groups,
  // wraparound, deletion before a later hit and replacement without duplication.
@@ -61,13 +87,13 @@ void collisions(){
         auto pos=t.position({i});
         assert(pos>0);
         auto p=sparse::checked(t.slots,t.row.layout.range,pos-1);
-        assert(*reinterpret_cast<I*>(p+t.row.fields[1].offset)==i+1);
+        assert(*reinterpret_cast<I*>(p+t.row.fields[value_index].offset)==i+1);
     }
     assert(!t.position({181}) && t.slots.live==180);
     puts("PASS constant hash and tag across sentinel, collisions, tombstones and growth");
 }
 #ifdef SPARSE_CANDIDATES
-extern "C" int64_t scpp_sparse_equal(const void*,const void*,int64_t,const void*,scpp_generic::equal_fn);
+
 void invalid_candidates(){
     Auth<I,I> t;
     I key=77;
@@ -76,7 +102,7 @@ void invalid_candidates(){
 #ifdef SPARSE_CHECK_SLOT
             t.candidate(index,key);
 #else
-            scpp_sparse_equal(&t.row.layout.range,&t.slots,index,&key,key_policy<I>::equal);
+            t.key_at(index);
 #endif
         } catch(...) {return;}
         std::abort();

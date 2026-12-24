@@ -473,15 +473,39 @@ final class ast_unary_expression extends ast_expression
 final class ast_probe_word extends ast_expression
 {
 	// Synchronous runtime leaves. s = owner, i = word, p = relocation plan,
-	// numeric fields are borrowed from the corresponding declaration positions.
+	// f = literal member, v = bound input, * = complete declaration-order field pack.
 	public const SPARSE = [
 		'__runtime_sparse_masks'=>'sii', '__runtime_sparse_capacity'=>'s',
 		'__runtime_sparse_count'=>'s', '__runtime_sparse_control'=>'si',
-		'__runtime_sparse_equal'=>'si0', '__runtime_sparse_hash'=>'si',
-		'__runtime_sparse_insert'=>'sii01', '__runtime_sparse_replace'=>'si1',
+		'__runtime_sparse_read'=>'sif',
+		'__runtime_sparse_insert'=>'sii*', '__runtime_sparse_replace'=>'sifv',
 		'__runtime_sparse_erase'=>'si', '__runtime_sparse_relocate'=>'sp',
-		'__runtime_sparse_clear'=>'s',
+		'__runtime_sparse_clear'=>'s', '__runtime_sparse_reset'=>'s',
 	];
+	public private(set) ?int $member = null;
+
+	public function role(int $i): string
+	{
+		return self::SPARSE[$this->op][$i] ?? '*';
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->member = null;
+		$this->stride = 0;
+	}
+
+	public function select_member(int $index): void
+	{
+		$this->member = $index;
+	}
+
+	public function settle_member(type_definition $type): void
+	{
+		$this->settle_value($type, null);
+	}
+
 	public private(set) int $stride = 0;
 
 	/** @param list<ast_expression> $args */

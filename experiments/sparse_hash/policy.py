@@ -2,7 +2,9 @@ import random,csv,statistics,subprocess,sys
 rng=random.Random(43788)
 arms=['typed-bench','swiss-bench']
 for lang in ['cpp','llvm']:
-    if '--visibility' in sys.argv:
+    if '--storage' in sys.argv:
+        arms += [lang+'-'+v+'-'+suffix for v in ['v4','n8'] for suffix in ['bench','general']]
+    elif '--visibility' in sys.argv:
         arms += [lang+'-'+v+'-'+suffix for v in ['opaque','visible'] for suffix in ['bench','general']]
         arms += ['scan-'+lang+'-'+v for v in ['opaque','visible']]
     else:

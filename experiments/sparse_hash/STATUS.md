@@ -7,8 +7,8 @@ The branch `codex/sparse-buffer-swisstable` contains both studies, compiler chan
 | Component | State | Entry points |
 |---|---|---|
 | Insertion-ordered hash | Opt-in SDK candidate with grouped probes, dense iteration and removal repair. Use this for integration review where order is observable. | [Build](../ordered_hash/README.md), [algorithm](../ordered_hash/hash.phs), [qualification](../ordered_hash/CONSOLIDATION.md) |
-| Sparse storage | Private runtime experiment. Control bytes govern liveness. The native caller still owns final cleanup. | [Contract](CONTRACT.md), [storage](sparse.hpp), [entry lifetime](entry.hpp), [checked native operations](abi.cpp) |
-| Unordered SwissTable-style hash | Authored Simple C++ with eight shared methods. Its traversal order cannot substitute for ordered map semantics. | [Algorithm](table.phs), [binding](bind.php), [study](README.md) |
+| Sparse storage | Private runtime experiment. Control bytes govern liveness. The compiler selects a native owner in the private host binding. | [Contract](CONTRACT.md), [storage](sparse.hpp), [entry lifetime](entry.hpp), [checked native operations](abi.cpp) |
+| Unordered SwissTable-style hash | Authored Simple C++ with thirteen shared methods. Its traversal order cannot substitute for ordered map semantics. | [Algorithm](table.phs), [binding](bind.php), [study](README.md) |
 | Capability-based optimization | Opt-in compiler experiment. Both emitters select a physical path using equality and optional hashing from the same binder. An outlined fallback covers other providers. | [Lowering](../../compiler/05_backend/lowering/elements.php), [C++](../../compiler/05_backend/emit_cpp/generics.php), [LLVM](../../compiler/05_backend/emit_llvm/unit.php), [independent linear search](scan/scan.phs) |
 
 ## What the evidence supports
@@ -19,7 +19,7 @@ These figures measure the standalone unordered fixture. The ordered SDK, unorder
 
 ## Remaining integration decisions
 
-1. Preserve insertion order for existing maps. Qualify sparse storage separately, including compiler-owned cleanup, general record projections, tombstone compaction and target portability. The fixture accepts a two-field entry and relies on checked native leaves.
+1. Preserve insertion order for existing maps. Qualify sparse storage separately, including compiler-owned cleanup, general record projections, tombstone compaction and target portability. The [N1–N8 study](README.md#n1n8-sparse-ownership-and-physical-operations) qualifies two-field and reordered three-field products. General SDK lifetime integration, traversal costs and replacement remain open.
 2. Keep the compiler policy disabled by default. [V1–V4](README.md#v1v4-without-lto) recovered the integer-hit gain without LTO in the private study. The following regression was observed in the earlier LTO comparison. LLVM string-key misses rose from 16.67 to 20.77 ns in the general workload. The repeat confirmed this. Investigate provider visibility and fallback overhead before widening eligibility.
 3. Account for code size and caching. The two guarded methods added 1,072 text bytes in the measured LLVM build. The current heuristic counts structured steps and checks for a loop and equality projection. It does not establish hotness. Include optimization settings in incremental build identities before production use.
 4. Keep physical storage and algorithm policy separate. The bitmap relocation option shares validation scratch and avoids an extra list allocation. It still needs a placement plan. Managed relocation, allocation and dense removal remain independent performance topics.

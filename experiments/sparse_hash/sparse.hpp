@@ -60,25 +60,26 @@ inline void insert(Header& b,const Layout& l,uint64_t i,uint64_t tag,const void*
     });
 }
 inline void replace(byte* p,const Layout& l,const void* source) {
-    buffer_header slot{p,1,1};
-    buffer_write(l,slot,0,source);
+    replace_live(l,p,source);
+}
+// The caller has proved liveness. Withdraw the slot before running user cleanup.
+inline void retire_at(Header& b,const Layout& l,unsigned i,byte marker,bool retire) noexcept {
+    mark(b.ctrl,b.limit,i,marker);
+    --b.live;
+    auto* p=b.data+i*l.width;
+    if (!retire) l.discard(p,1);
+    else if (l.destroy) l.destroy(&l,p,1);
 }
 inline void erase(Header& b,const Layout& l,uint64_t i,bool vacancy=false) {
-    auto* p=checked(b,l,i);
-    mark(b.ctrl,b.limit,i,vacancy?empty:deleted);
-    --b.live;
-    if (l.destroy) l.destroy(&l,p,1);
+    if(control(b,i)>=empty)buffer_failure(1);
+    retire_at(b,l,i,vacancy?empty:deleted,true);
 }
 inline void clear(Header& b,const Layout& l,bool retire=true) noexcept {
     if (!b.limit) return;
     if (l.destroy || l.release) {
         for (auto i=b.limit;i && b.live;) {
             if (b.ctrl[--i]>=empty) continue;
-            mark(b.ctrl,b.limit,i,empty);
-            --b.live;
-            auto* p=b.data+i*l.width;
-            if (!retire) l.discard(p,1);
-            else if (l.destroy) l.destroy(&l,p,1);
+            retire_at(b,l,i,empty,retire);
         }
     }
     b.live=0;

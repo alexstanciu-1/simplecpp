@@ -21,7 +21,8 @@ final class sparse_buffer_type_definition extends type_definition
 		$types = [];
 		foreach ($record->fields as $field) {
 			$ref = $field->type_reference;
-			if ($ref->first_child || $field->initializer || !isset($record->generic_arguments[$ref->name])) return [];
+			if ($field->is_private || $field->is_protected || $field->is_readonly || $field->is_private_set
+				|| $ref->first_child || $field->initializer || !isset($record->generic_arguments[$ref->name])) return [];
 			$types[] = $record->generic_arguments[$ref->name];
 		}
 		return $types;

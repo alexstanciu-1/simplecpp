@@ -8,6 +8,7 @@ void sparse_stamp(unsigned);
 #define SPARSE_PHASE(i) ((void)0)
 #endif
 namespace sparse {
+static_assert(sizeof(record_field)==32 && offsetof(record_field,offset)==0 && offsetof(buffer_record_layout,fields)==56);
 // Compose in declaration order. The descriptor and field array share a lifetime.
 template<size_t N> struct Record {
     std::array<record_field,N> fields{};
@@ -39,6 +40,25 @@ template<size_t N> struct Record {
 #endif
     }
 };
+// Empty binding at run time. The descriptor belongs to the enclosing declaration.
+template<const auto& Product> struct Owner final : Header {
+    Owner() = default;
+    Owner(const Owner& src) { assign(*this,Product.layout.range,src); }
+    Owner& operator=(const Owner& src) {
+        assign(*this,Product.layout.range,src);
+        return *this;
+    }
+    Owner(Owner&& src) noexcept { swap(src); }
+    Owner& operator=(Owner&& src) noexcept {
+        if(this!=&src) {
+            Owner old;
+            old.swap(*this);
+            swap(src);
+        }
+        return *this;
+    }
+    ~Owner() { reset(*this,Product.layout.range); }
+};
 inline void construct_fields(Header& b,const Layout& l,uint64_t i,uint64_t tag,
                              const void* const* args,size_t count) {
     auto& r=buffer_record_layout::of(&l);
@@ -53,7 +73,7 @@ inline void construct_fields(Header& b,const Layout& l,uint64_t i,uint64_t tag,
         } catch (...) { r.unwind(dst,done); throw; }
     });
 }
-// plan[destination] = 128 * (source + 1) + tag, or zero. No references escape.
+// plan[destination] = source + 1, or zero. Preserve the original live tag. No references escape.
 static inline void relocate(Header& b,const Layout& l,const buffer_header& plan) {
     SPARSE_PHASE(1);
     if (plan.live<b.live) buffer_failure(3);
@@ -74,7 +94,7 @@ static inline void relocate(Header& b,const Layout& l,const buffer_header& plan)
     for(unsigned i=0;i<plan.live;++i) {
         uint64_t word=words[i];
         if (!word) continue;
-        auto src=(word>>7)-1;
+        auto src=word-1;
 #ifdef SPARSE_BITMAP_PLAN
         uint64_t bit=uint64_t{1}<<(src%64);
         if (control(b,src)>=empty || (seen[src/64]&bit)) buffer_failure(1);
@@ -110,9 +130,9 @@ static inline void relocate(Header& b,const Layout& l,const buffer_header& plan)
         uint64_t word=words[i];
         if (!word) continue;
 #endif
-        auto src=(word>>7)-1;
+        auto src=word-1;
         buffer_relocate(l,next.data+i*l.width,b.data+src*l.width,1);
-        mark(next.ctrl,next.limit,i,word&127);
+        mark(next.ctrl,next.limit,i,b.ctrl[src]);
         ++next.live;
     }
     SPARSE_PHASE(4);

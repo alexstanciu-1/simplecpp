@@ -177,3 +177,48 @@ bash experiments/sparse_hash/visibility_checks.sh
 ```
 
 The build retains optimized IR and assembly under build/visibility/{opaque,visible}. Copy run and san/checks to a fresh dev002 study directory, run each check there, then execute `taskset -c 14 python3 policy.py --visibility` inside run. Save policy.csv before repeating on a second CPU.
+
+## N1–N8 sparse ownership and physical operations
+
+N2 checkpoint on dev002 passed C++ and LLVM randomized grids and the transfer tests. The private library binding derives a product descriptor from declaration-order binders and selects an owner with copy, move, rollback and final cleanup. The header stays 24 bytes. Ownership is implemented by native support selected by the compiler's private C++ host binding for both targets. Standalone LLVM application ownership and installed SDK consumption remain outside this fixture.
+
+N5 checkpoint passed both grids and transfer on dev002 after adding authored at, key_at, value_at and next_live. Named projections are resolved during preparation. Equality and hashing borrow a checked field through the ordinary key operations. Insertion carries one complete declaration-order field pack. Replacement shares replace_live with dense buffers. A second product orders the fields as V, K, V. Tests reject a missing operand, a misplaced operand and an unknown field.
+
+N6–N8 share retirement between erase, clear and reset. The relocation plan contains source positions plus one, with zero meaning vacant. Tags come from the original controls. Validation and allocation precede nonthrowing relocation. Final ASan grids passed 40,000 operations per backend per product (160,000 total), including managed and nested values. The native harness and C++ used UBSan too. Prebuilt archives were uninstrumented. Both private exporters produced 13 methods with a single outlined fallback for position. The test-only candidate adds a fourteenth. Object text grew from 6,402 to 6,908 bytes for C++ and 4,590 to 5,041 for LLVM. The word position path retains the provider checks, SIMD masks, bit scan and direct comparison with only a cold failure call. Probe no longer has a separate guarded body. Its general equality path and the extra replacement checks warrant measurement independently.
+
+Four sparse-specific native operations remain (construct, erase, retire and relocate), plus the shared live member replacement bridge. The five removed read helpers were already absent from optimized V4 objects. Symbol count alone overstates the reduction. Managed callbacks, allocation, failure and unwind support remain. LLVM also calls dense buffer helpers for the scratch plan. The native host drives the traversal loop and consumes results. Slot selection and field copies execute in authored exports.
+
+### No-LTO comparison
+
+[First run](storage.csv), [second run](storage_repeat.csv) and [third run](storage_check.csv) on dev002 CPUs 14, 18 and 14. Each run shuffled 10 executables, discarded one warmup, checked output agreement and retained 31 rounds (8,804 timings per run). V4 controls are the saved visible binaries from commit 2dc32ef71. Machine conditions varied considerably. Typed integer hits at 4,096 ranged from 5.02 to 13.28 ns. Compare the median of three within-run N8/V4 ratios. Lower is faster.
+
+| Workload at 4,096 unless indicated | C++ | LLVM |
+|---|---:|---:|
+| Integer hit | 1.017 | 0.971 |
+| Integer miss | 1.057 | 0.918 |
+| Integer hit at 7,168 | 1.035 | 0.956 |
+| Integer miss at 7,168 | 0.988 | 0.957 |
+| Integer insertion | 1.031 | 0.978 |
+| Integer growth | 0.999 | 1.010 |
+| Integer replacement | 1.187 | 1.162 |
+| Integer removal and reinsertion | 1.064 | 1.026 |
+| String-key hit | 0.999 | 1.012 |
+| String-key miss | 1.012 | 1.008 |
+| Integer traversal | 5.655 | 5.443 |
+| String-key traversal | 5.990 | 6.127 |
+| Nested buffer traversal | 11.495 | 10.851 |
+
+Traversal changes semantics at the harness boundary. V4 borrows directly in C++. N8 calls next_live, key_at and value_at, acquiring owned copies and releasing them. This comparison measures the cost of the new interface. It cannot isolate compiler overhead. Investigate borrowed traversal in one authored body and compare against a C++ arm with identical ownership. Measure replacement independently of probing. Keep this unordered study separate from ordered production maps.
+
+### Reproduce
+
+Use the V4 visible binaries from the earlier checkpoint in BASELINE. Use a fresh output directory with the SDK and Abseil prerequisites above.
+
+```bash
+export OUT=build/n8
+BASELINE=build/v4/run bash experiments/sparse_hash/visibility.sh
+bash experiments/sparse_hash/visibility_checks.sh
+bash experiments/sparse_hash/products.sh
+```
+
+Copy run, san/checks and products/checks to an isolated dev002 directory. Execute both check directories with leak detection, then run `taskset -c 14 python3 policy.py --storage` inside run. Save the CSV outputs between runs. Historical opaque sparse helpers and packed relocation inputs require the V4 checkout.

@@ -403,20 +403,15 @@ final class Element_Contract
 		if ($value instanceof ast_probe_word) {
             if (isset(ast_probe_word::SPARSE[$value->op])) {
 				foreach ($value->args as $i=>$arg) {
-					$role = ast_probe_word::SPARSE[$value->op][$i];
+					$role = $value->role($i);
+					if ($role === 'f') continue;
 					if ($role === 's' || $role === 'p') {
 						if (!$this->projected_collection($arg)) return false;
 					} elseif (!$this->expression($arg)) return false;
 				}
-				if (in_array($value->op,['__runtime_sparse_insert','__runtime_sparse_replace','__runtime_sparse_erase','__runtime_sparse_clear','__runtime_sparse_relocate'],true))
+				if (in_array($value->op,['__runtime_sparse_insert','__runtime_sparse_replace','__runtime_sparse_erase','__runtime_sparse_clear','__runtime_sparse_reset','__runtime_sparse_relocate'],true))
 					$this->record->write_receiver();
-				if (in_array($value->op,['__runtime_sparse_equal','__runtime_sparse_hash'],true)) {
-					$entry = $value->args[0]->type_def()->element_type;
-					if (!$entry instanceof record_type_definition) return false;
-					$key = $value->args[0]->type_def()->components()[0];
-					if (!$key->has_hash_policy()) return false;
-					return $value->op === '__runtime_sparse_equal' ? $this->record->require_type($key,$this->binders,true) : $this->record->require_hash($key,$this->binders);
-				}
+				if ($value->op === '__runtime_sparse_read') return $this->record->require_type($value->type_def(), $this->binders);
 				return true;
 			}
             if ($value->op === '__runtime_group_masks' && $value->args[0] instanceof ast_field_expression

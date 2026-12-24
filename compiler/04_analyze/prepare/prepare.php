@@ -2886,19 +2886,26 @@ final class Preparation
 				$this->value($x, $initializing);
 				$type = $x->type_def();
 				if (isset(ast_probe_word::SPARSE[$syntax->op])) {
-					$role = ast_probe_word::SPARSE[$syntax->op][$i];
+					$role = $syntax->role($i);
 					if (!$i) {
 						if (!$type instanceof sparse_buffer_type_definition || !$x instanceof ast_field_expression || !$x->receiver instanceof ast_this_expression)
 							throw new diagnostic($x->source(), $x->byte_start(), 'Expected a private sparse owner');
 						$members = $type->components();
+						if (!$members || ($syntax->op === '__runtime_sparse_insert' && count($members) !== count($syntax->args)-3))
+							throw new diagnostic($x->source(), $x->byte_start(), 'Sparse product arity mismatch');
 					} elseif ($role === 'p') {
 						if (!$x instanceof ast_field_expression || !$x->receiver instanceof ast_this_expression || !$type instanceof buffer_type_definition
 							|| $type->wide || $type->inline || $type->element_type !== type_registry::integer())
 							throw new diagnostic($x->source(), $x->byte_start(), 'Expected compact relocation plan');
 					} elseif ($role === 'i') {
 						if (!$type->integer_fits_int64()) throw new diagnostic($x->source(), $x->byte_start(), 'Expected integer operand');
-					} elseif (count($members)!==2 || !$x instanceof ast_name_expression || !$x->local_binding() instanceof ast_parameter_declaration
-						|| $members[(int)$role] !== $type)
+					} elseif ($role === 'f') {
+						$record = $syntax->args[0]->type_def()->element_type->declaration;
+						$member = $x instanceof ast_string_expression ? array_search($x->bytes(), array_keys($record->fields), true) : false;
+						if ($member === false) throw new diagnostic($x->source(), $x->byte_start(), 'Expected a declared sparse member');
+						$syntax->select_member($member);
+					} elseif (!$x instanceof ast_name_expression || !$x->local_binding() instanceof ast_parameter_declaration
+						|| $members[$role === 'v' ? $syntax->member : $i - 3] !== $type)
 						throw new diagnostic($x->source(), $x->byte_start(), 'Sparse entry field mismatch');
 					continue;
 				}
@@ -2919,7 +2926,8 @@ final class Preparation
 					throw new diagnostic($x->source(), $x->byte_start(), 'Expected an integer representable in a word');
 				}
 			}
-			$syntax->settle_word($stride);
+			if ($syntax->op === '__runtime_sparse_read') $syntax->settle_member($members[$syntax->member]);
+			else $syntax->settle_word($stride);
 			return;
 		}
 		if ($syntax instanceof ast_key_hash) {

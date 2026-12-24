@@ -122,6 +122,14 @@ trait Scalar_Cpp_Function
 					$types[] = match ($type) { 'ptr'=>'const void*','i64'=>'int64_t',default=>"scpp_generic::$type" };
 					$args[] = $type === 'i64' ? $this->value($arg) : $arg;
 				}
+				if ($fields = $step->fields) {
+					$types[] = 'const void* const*';
+					$types[] = 'int64_t';
+					$pack = 'fields_' . $step->out->name;
+					$text .= "    const void* $pack" . "[] = {" . implode(',', $fields) . "};\n";
+					$args[] = $pack;
+					$args[] = count($fields);
+				}
 				$this->module_headers[$step->name] = "extern \"C\" int64_t scpp_{$step->name}(" . implode(',',$types) . ");\n";
 				$text .= "    {$step->out->name} = scpp_{$step->name}(" . implode(',',$args) . ");\n";
 				continue;
