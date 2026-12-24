@@ -8,15 +8,24 @@
   "%\"struct.scpp_ir::allocation\"": {
     "abi": "%\"struct.scpp_ir::allocation\" = type { %\"struct.scpp::application_control\", ptr, ptr, ptr, ptr, ptr }\n"
   },
+  "%\"struct.scpp_ir::dynamic_descriptor\"": {
+    "abi": "%\"struct.scpp_ir::dynamic_descriptor\" = type { %\"struct.scpp::application_control::lifecycle\", ptr, ptr, ptr }\n"
+  },
   "%\"struct.scpp_ir::method_entry\"": {
     "abi": "%\"struct.scpp_ir::method_entry\" = type { ptr, ptr }\n"
+  },
+  "%\"struct.scpp_ir::exact::header\"": {
+    "abi": "%\"struct.scpp_ir::exact::header\" = type { i32, i32 }\n"
   },
   "scpp_owner_allocate": {
     "abi": "declare ptr @scpp_owner_allocate(ptr) local_unnamed_addr\n"
   },
+  "_ZdlPv": {
+    "abi": "declare void @_ZdlPv(ptr) local_unnamed_addr nounwind\n"
+  },
   "scpp_owner_retain_shared": {
     "abi": "declare ptr @scpp_owner_retain_shared(ptr) local_unnamed_addr nounwind\n",
-    "body": "define available_externally ptr @scpp_owner_retain_shared(ptr %0) local_unnamed_addr nounwind {\n  %2 = icmp eq ptr %0, null\n  br i1 %2, label %9, label %3\n3:\n  %4 = load i32, ptr %0, align 8\n  %5 = icmp eq i32 %4, -1\n  br i1 %5, label %6, label %7\n6:\n  tail call void @llvm.trap()\n  unreachable\n7:\n  %8 = add nuw i32 %4, 1\n  store i32 %8, ptr %0, align 8\n  br label %9\n9:\n  ret ptr %0\n}\n",
+    "body": "define available_externally ptr @scpp_owner_retain_shared(ptr %0) local_unnamed_addr nounwind {\n  %2 = icmp eq ptr %0, null\n  br i1 %2, label %9, label %3\n3:\n  %4 = load i32, ptr %0, align 4\n  %5 = icmp eq i32 %4, -1\n  br i1 %5, label %6, label %7\n6:\n  tail call void @llvm.trap()\n  unreachable\n7:\n  %8 = add nuw i32 %4, 1\n  store i32 %8, ptr %0, align 4\n  br label %9\n9:\n  ret ptr %0\n}\n",
     "needs": [
       "llvm.trap"
     ]
@@ -31,7 +40,7 @@
   },
   "scpp_owner_lock": {
     "abi": "declare ptr @scpp_owner_lock(ptr) local_unnamed_addr nounwind\n",
-    "body": "define available_externally ptr @scpp_owner_lock(ptr %0) local_unnamed_addr nounwind {\n  %2 = icmp eq ptr %0, null\n  br i1 %2, label %8, label %3\n3:\n  %4 = load i32, ptr %0, align 8\n  switch i32 %4, label %6 [\n    i32 0, label %8\n    i32 -1, label %5\n  ]\n5:\n  tail call void @llvm.trap()\n  unreachable\n6:\n  %7 = add nuw i32 %4, 1\n  store i32 %7, ptr %0, align 8\n  br label %8\n8:\n  %9 = phi ptr [ %0, %6 ], [ null, %3 ], [ null, %1 ]\n  ret ptr %9\n}\n",
+    "body": "define available_externally ptr @scpp_owner_lock(ptr %0) local_unnamed_addr nounwind {\n  %2 = icmp eq ptr %0, null\n  br i1 %2, label %8, label %3\n3:\n  %4 = load i32, ptr %0, align 8\n  switch i32 %4, label %6 [\n    i32 0, label %8\n    i32 -1, label %5\n  ]\n5:\n  tail call void @llvm.trap()\n  unreachable\n6:\n  %7 = add nuw i32 %4, 1\n  store i32 %7, ptr %0, align 4\n  br label %8\n8:\n  %9 = phi ptr [ %0, %6 ], [ null, %3 ], [ null, %1 ]\n  ret ptr %9\n}\n",
     "needs": [
       "llvm.trap"
     ]
@@ -88,6 +97,12 @@
   "scpp_owner_construct_record": {
     "abi": "declare ptr @scpp_owner_construct_record(ptr, i64, ptr, ptr) local_unnamed_addr\n"
   },
+  "scpp_owner_dynamic_record": {
+    "abi": "declare ptr @scpp_owner_dynamic_record(ptr, ptr, i64, ptr) local_unnamed_addr\n"
+  },
+  "scpp_owner_dynamic_complete": {
+    "abi": "declare void @scpp_owner_dynamic_complete(ptr, ptr) local_unnamed_addr nounwind\n"
+  },
   "scpp_owner_constructed": {
     "abi": "declare void @scpp_owner_constructed(ptr, ptr) local_unnamed_addr nounwind\n"
   },
@@ -96,11 +111,16 @@
   },
   "scpp_owner_require": {
     "abi": "declare ptr @scpp_owner_require(ptr) local_unnamed_addr\n",
-    "body": "define available_externally ptr @scpp_owner_require(ptr %0) local_unnamed_addr {\n  %2 = load ptr, ptr %0, align 8\n  %3 = icmp eq ptr %2, null\n  br i1 %3, label %4, label %5\n4:\n  tail call void @_ZN4scpp17throw_empty_ownerEv()\n  unreachable\n5:\n  %6 = getelementptr inbounds %\"struct.scpp_ir::allocation\", ptr %2, i64 0, i32 3\n  %7 = load ptr, ptr %6, align 8\n  ret ptr %7\n}\n",
+    "body": "define available_externally ptr @scpp_owner_require(ptr %0) local_unnamed_addr {\n  %2 = load ptr, ptr %0, align 8\n  %3 = icmp eq ptr %2, null\n  br i1 %3, label %4, label %5\n4:\n  tail call void @_ZN4scpp17throw_empty_ownerEv()\n  unreachable\n5:\n  %6 = getelementptr inbounds %\"struct.scpp::application_control\", ptr %2, i64 0, i32 2\n  %7 = load ptr, ptr %6, align 8\n  %8 = getelementptr inbounds %\"struct.scpp::application_control::lifecycle\", ptr %7, i64 0, i32 1\n  %9 = load ptr, ptr %8, align 8\n  %10 = icmp eq ptr %9, @scpp_owner_dynamic_dispose\n  br i1 %10, label %11, label %16\n11:\n  %12 = load ptr, ptr %7, align 8\n  %13 = icmp eq ptr %12, @scpp_owner_dynamic_destroy\n  br i1 %13, label %14, label %18\n14:\n  %15 = getelementptr inbounds %\"struct.scpp::application_control\", ptr %2, i64 1\n  br label %22\n16:\n  %17 = icmp eq ptr %9, @_ZN7scpp_ir10allocation7disposeEPN4scpp19application_controlE\n  br i1 %17, label %19, label %18\n18:\n  tail call void @_ZN4scpp25throw_invalid_object_castEv()\n  unreachable\n19:\n  %20 = getelementptr inbounds %\"struct.scpp_ir::allocation\", ptr %2, i64 0, i32 3\n  %21 = load ptr, ptr %20, align 8\n  br label %22\n22:\n  %23 = phi ptr [ %15, %14 ], [ %21, %19 ]\n  ret ptr %23\n}\n",
     "needs": [
       "%\"struct.scpp::application_control\"",
+      "%\"struct.scpp::application_control::lifecycle\"",
       "%\"struct.scpp_ir::allocation\"",
-      "_ZN4scpp17throw_empty_ownerEv"
+      "_ZN4scpp17throw_empty_ownerEv",
+      "_ZN4scpp25throw_invalid_object_castEv",
+      "_ZN7scpp_ir10allocation7disposeEPN4scpp19application_controlE",
+      "scpp_owner_dynamic_destroy",
+      "scpp_owner_dynamic_dispose"
     ]
   },
   "scpp_owner_identify": {
@@ -108,12 +128,17 @@
   },
   "scpp_owner_method": {
     "abi": "declare ptr @scpp_owner_method(ptr, ptr) local_unnamed_addr\n",
-    "body": "define available_externally ptr @scpp_owner_method(ptr %0, ptr %1) local_unnamed_addr {\n  %3 = load ptr, ptr %0, align 8\n  %4 = getelementptr inbounds %\"struct.scpp_ir::allocation\", ptr %3, i64 0, i32 5\n  %5 = load ptr, ptr %4, align 8\n  %6 = icmp eq ptr %5, null\n  br i1 %6, label %18, label %7\n7:\n  %8 = load ptr, ptr %5, align 8\n  %9 = icmp eq ptr %8, null\n  br i1 %9, label %18, label %10\n10:\n  %11 = phi ptr [ %16, %14 ], [ %8, %7 ]\n  %12 = phi ptr [ %15, %14 ], [ %5, %7 ]\n  %13 = icmp eq ptr %11, %1\n  br i1 %13, label %19, label %14\n14:\n  %15 = getelementptr inbounds %\"struct.scpp_ir::method_entry\", ptr %12, i64 1\n  %16 = load ptr, ptr %15, align 8\n  %17 = icmp eq ptr %16, null\n  br i1 %17, label %18, label %10\n18:\n  tail call void @_ZN4scpp25throw_invalid_object_castEv()\n  unreachable\n19:\n  %20 = getelementptr inbounds %\"struct.scpp_ir::method_entry\", ptr %12, i64 0, i32 1\n  ret ptr %20\n}\n",
+    "body": "define available_externally ptr @scpp_owner_method(ptr %0, ptr %1) local_unnamed_addr {\n  %3 = load ptr, ptr %0, align 8\n  %4 = icmp eq ptr %3, null\n  br i1 %4, label %5, label %6\n5:\n  tail call void @_ZN4scpp25throw_invalid_object_castEv()\n  unreachable\n6:\n  %7 = getelementptr inbounds %\"struct.scpp::application_control\", ptr %3, i64 0, i32 2\n  %8 = load ptr, ptr %7, align 8\n  %9 = getelementptr inbounds %\"struct.scpp::application_control::lifecycle\", ptr %8, i64 0, i32 1\n  %10 = load ptr, ptr %9, align 8\n  %11 = icmp eq ptr %10, @scpp_owner_dynamic_dispose\n  br i1 %11, label %12, label %17\n12:\n  %13 = load ptr, ptr %8, align 8\n  %14 = icmp eq ptr %13, @scpp_owner_dynamic_destroy\n  br i1 %14, label %15, label %36\n15:\n  %16 = getelementptr inbounds %\"struct.scpp_ir::dynamic_descriptor\", ptr %8, i64 0, i32 3\n  br label %21\n17:\n  %18 = icmp eq ptr %10, @_ZN7scpp_ir10allocation7disposeEPN4scpp19application_controlE\n  br i1 %18, label %19, label %36\n19:\n  %20 = getelementptr inbounds %\"struct.scpp_ir::allocation\", ptr %3, i64 0, i32 5\n  br label %21\n21:\n  %22 = phi ptr [ %20, %19 ], [ %16, %15 ]\n  %23 = load ptr, ptr %22, align 8\n  %24 = icmp eq ptr %23, null\n  br i1 %24, label %36, label %25\n25:\n  %26 = load ptr, ptr %23, align 8\n  %27 = icmp eq ptr %26, null\n  br i1 %27, label %36, label %28\n28:\n  %29 = phi ptr [ %34, %32 ], [ %26, %25 ]\n  %30 = phi ptr [ %33, %32 ], [ %23, %25 ]\n  %31 = icmp eq ptr %29, %1\n  br i1 %31, label %37, label %32\n32:\n  %33 = getelementptr inbounds %\"struct.scpp_ir::method_entry\", ptr %30, i64 1\n  %34 = load ptr, ptr %33, align 8\n  %35 = icmp eq ptr %34, null\n  br i1 %35, label %36, label %28\n36:\n  tail call void @_ZN4scpp25throw_invalid_object_castEv()\n  unreachable\n37:\n  %38 = getelementptr inbounds %\"struct.scpp_ir::method_entry\", ptr %30, i64 0, i32 1\n  ret ptr %38\n}\n",
     "needs": [
       "%\"struct.scpp::application_control\"",
+      "%\"struct.scpp::application_control::lifecycle\"",
       "%\"struct.scpp_ir::allocation\"",
+      "%\"struct.scpp_ir::dynamic_descriptor\"",
       "%\"struct.scpp_ir::method_entry\"",
-      "_ZN4scpp25throw_invalid_object_castEv"
+      "_ZN4scpp25throw_invalid_object_castEv",
+      "_ZN7scpp_ir10allocation7disposeEPN4scpp19application_controlE",
+      "scpp_owner_dynamic_destroy",
+      "scpp_owner_dynamic_dispose"
     ]
   },
   "scpp_owner_is_type": {
@@ -149,7 +174,88 @@
   "_ZN4scpp25throw_invalid_object_castEv": {
     "abi": "declare void @_ZN4scpp25throw_invalid_object_castEv() local_unnamed_addr noreturn\n"
   },
+  "scpp_owner_exact_value": {
+    "abi": "declare ptr @scpp_owner_exact_value(ptr, i64, i64) local_unnamed_addr\n"
+  },
+  "scpp_owner_exact_construct_record": {
+    "abi": "declare ptr @scpp_owner_exact_construct_record(ptr, i64, i64, ptr) local_unnamed_addr\n"
+  },
+  "scpp_owner_exact_require": {
+    "abi": "declare ptr @scpp_owner_exact_require(ptr, i64) local_unnamed_addr\n",
+    "body": "define available_externally ptr @scpp_owner_exact_require(ptr %0, i64 %1) local_unnamed_addr {\n  %3 = load ptr, ptr %0, align 8\n  %4 = icmp eq ptr %3, null\n  br i1 %4, label %5, label %6\n5:\n  tail call void @_ZN4scpp17throw_empty_ownerEv()\n  unreachable\n6:\n  %7 = getelementptr inbounds i8, ptr %3, i64 %1\n  ret ptr %7\n}\n",
+    "needs": [
+      "_ZN4scpp17throw_empty_ownerEv"
+    ]
+  },
+  "scpp_owner_exact_retain_shared": {
+    "abi": "declare ptr @scpp_owner_exact_retain_shared(ptr) local_unnamed_addr nounwind\n",
+    "body": "define available_externally ptr @scpp_owner_exact_retain_shared(ptr %0) local_unnamed_addr nounwind {\n  %2 = icmp eq ptr %0, null\n  br i1 %2, label %9, label %3\n3:\n  %4 = load i32, ptr %0, align 4\n  %5 = icmp eq i32 %4, -1\n  br i1 %5, label %6, label %7\n6:\n  tail call void @llvm.trap()\n  unreachable\n7:\n  %8 = add nuw i32 %4, 1\n  store i32 %8, ptr %0, align 4\n  br label %9\n9:\n  ret ptr %0\n}\n",
+    "needs": [
+      "llvm.trap"
+    ]
+  },
+  "scpp_owner_exact_retain_weak": {
+    "abi": "declare ptr @scpp_owner_exact_retain_weak(ptr) local_unnamed_addr nounwind\n",
+    "body": "define available_externally ptr @scpp_owner_exact_retain_weak(ptr %0) local_unnamed_addr nounwind {\n  %2 = icmp eq ptr %0, null\n  br i1 %2, label %10, label %3\n3:\n  %4 = getelementptr inbounds %\"struct.scpp_ir::exact::header\", ptr %0, i64 0, i32 1\n  %5 = load i32, ptr %4, align 4\n  %6 = icmp eq i32 %5, -1\n  br i1 %6, label %7, label %8\n7:\n  tail call void @llvm.trap()\n  unreachable\n8:\n  %9 = add nuw i32 %5, 1\n  store i32 %9, ptr %4, align 4\n  br label %10\n10:\n  ret ptr %0\n}\n",
+    "needs": [
+      "%\"struct.scpp_ir::exact::header\"",
+      "llvm.trap"
+    ]
+  },
+  "scpp_owner_exact_lock": {
+    "abi": "declare ptr @scpp_owner_exact_lock(ptr) local_unnamed_addr nounwind\n",
+    "body": "define available_externally ptr @scpp_owner_exact_lock(ptr %0) local_unnamed_addr nounwind {\n  %2 = icmp eq ptr %0, null\n  br i1 %2, label %8, label %3\n3:\n  %4 = load i32, ptr %0, align 8\n  switch i32 %4, label %6 [\n    i32 0, label %8\n    i32 -1, label %5\n  ]\n5:\n  tail call void @llvm.trap()\n  unreachable\n6:\n  %7 = add nuw i32 %4, 1\n  store i32 %7, ptr %0, align 4\n  br label %8\n8:\n  %9 = phi ptr [ %0, %6 ], [ null, %3 ], [ null, %1 ]\n  ret ptr %9\n}\n",
+    "needs": [
+      "llvm.trap"
+    ]
+  },
+  "scpp_owner_exact_take": {
+    "abi": "declare ptr @scpp_owner_exact_take(ptr) local_unnamed_addr nounwind\n",
+    "body": "define available_externally ptr @scpp_owner_exact_take(ptr %0) local_unnamed_addr nounwind {\n  %2 = load ptr, ptr %0, align 8\n  store ptr null, ptr %0, align 8\n  ret ptr %2\n}\n",
+    "needs": []
+  },
+  "scpp_owner_exact_drop_shared": {
+    "abi": "declare void @scpp_owner_exact_drop_shared(ptr, i64, ptr) local_unnamed_addr nounwind\n",
+    "body": "define available_externally void @scpp_owner_exact_drop_shared(ptr %0, i64 %1, ptr %2) local_unnamed_addr nounwind {\n  %4 = load ptr, ptr %0, align 8\n  %5 = icmp eq ptr %4, null\n  br i1 %5, label %20, label %6\n6:\n  %7 = load i32, ptr %4, align 8\n  %8 = add i32 %7, -1\n  store i32 %8, ptr %4, align 8\n  %9 = icmp eq i32 %8, 0\n  br i1 %9, label %10, label %20\n10:\n  %11 = icmp eq ptr %2, null\n  br i1 %11, label %14, label %12\n12:\n  %13 = getelementptr inbounds i8, ptr %4, i64 %1\n  tail call void %2(ptr %13)\n  br label %14\n14:\n  %15 = getelementptr inbounds %\"struct.scpp_ir::exact::header\", ptr %4, i64 0, i32 1\n  %16 = load i32, ptr %15, align 4\n  %17 = add i32 %16, -1\n  store i32 %17, ptr %15, align 4\n  %18 = icmp eq i32 %17, 0\n  br i1 %18, label %19, label %20\n19:\n  tail call void @_ZdlPv(ptr %4)\n  br label %20\n20:\n  ret void\n}\n",
+    "needs": [
+      "%\"struct.scpp_ir::exact::header\"",
+      "_ZdlPv"
+    ]
+  },
+  "scpp_owner_exact_drop_weak": {
+    "abi": "declare void @scpp_owner_exact_drop_weak(ptr) local_unnamed_addr nounwind\n",
+    "body": "define available_externally void @scpp_owner_exact_drop_weak(ptr %0) local_unnamed_addr nounwind {\n  %2 = load ptr, ptr %0, align 8\n  %3 = icmp eq ptr %2, null\n  br i1 %3, label %10, label %4\n4:\n  %5 = getelementptr inbounds %\"struct.scpp_ir::exact::header\", ptr %2, i64 0, i32 1\n  %6 = load i32, ptr %5, align 4\n  %7 = add i32 %6, -1\n  store i32 %7, ptr %5, align 4\n  %8 = icmp eq i32 %7, 0\n  br i1 %8, label %9, label %10\n9:\n  tail call void @_ZdlPv(ptr %2)\n  br label %10\n10:\n  ret void\n}\n",
+    "needs": [
+      "%\"struct.scpp_ir::exact::header\"",
+      "_ZdlPv"
+    ]
+  },
+  "scpp_owner_exact_replace_shared": {
+    "abi": "declare void @scpp_owner_exact_replace_shared(ptr, ptr, i64, ptr) local_unnamed_addr nounwind\n",
+    "body": "define available_externally void @scpp_owner_exact_replace_shared(ptr %0, ptr %1, i64 %2, ptr %3) local_unnamed_addr nounwind {\n  %5 = load ptr, ptr %0, align 8\n  store ptr %1, ptr %0, align 8\n  %6 = icmp eq ptr %5, null\n  br i1 %6, label %21, label %7\n7:\n  %8 = load i32, ptr %5, align 8\n  %9 = add i32 %8, -1\n  store i32 %9, ptr %5, align 8\n  %10 = icmp eq i32 %9, 0\n  br i1 %10, label %11, label %21\n11:\n  %12 = icmp eq ptr %3, null\n  br i1 %12, label %15, label %13\n13:\n  %14 = getelementptr inbounds i8, ptr %5, i64 %2\n  tail call void %3(ptr %14)\n  br label %15\n15:\n  %16 = getelementptr inbounds %\"struct.scpp_ir::exact::header\", ptr %5, i64 0, i32 1\n  %17 = load i32, ptr %16, align 4\n  %18 = add i32 %17, -1\n  store i32 %18, ptr %16, align 4\n  %19 = icmp eq i32 %18, 0\n  br i1 %19, label %20, label %21\n20:\n  tail call void @_ZdlPv(ptr %5)\n  br label %21\n21:\n  ret void\n}\n",
+    "needs": [
+      "%\"struct.scpp_ir::exact::header\"",
+      "_ZdlPv"
+    ]
+  },
+  "scpp_owner_exact_replace_weak": {
+    "abi": "declare void @scpp_owner_exact_replace_weak(ptr, ptr) local_unnamed_addr nounwind\n",
+    "body": "define available_externally void @scpp_owner_exact_replace_weak(ptr %0, ptr %1) local_unnamed_addr nounwind {\n  %3 = load ptr, ptr %0, align 8\n  store ptr %1, ptr %0, align 8\n  %4 = icmp eq ptr %3, null\n  br i1 %4, label %11, label %5\n5:\n  %6 = getelementptr inbounds %\"struct.scpp_ir::exact::header\", ptr %3, i64 0, i32 1\n  %7 = load i32, ptr %6, align 4\n  %8 = add i32 %7, -1\n  store i32 %8, ptr %6, align 4\n  %9 = icmp eq i32 %8, 0\n  br i1 %9, label %10, label %11\n10:\n  tail call void @_ZdlPv(ptr %3)\n  br label %11\n11:\n  ret void\n}\n",
+    "needs": [
+      "%\"struct.scpp_ir::exact::header\"",
+      "_ZdlPv"
+    ]
+  },
+  "_ZN7scpp_ir10allocation7disposeEPN4scpp19application_controlE": {
+    "abi": "declare void @_ZN7scpp_ir10allocation7disposeEPN4scpp19application_controlE(ptr) nounwind align 2\n"
+  },
   "llvm.trap": {
     "abi": "declare void @llvm.trap() noreturn nounwind\n"
+  },
+  "scpp_owner_dynamic_dispose": {
+    "abi": "declare void @scpp_owner_dynamic_dispose(ptr) nounwind\n"
+  },
+  "scpp_owner_dynamic_destroy": {
+    "abi": "declare void @scpp_owner_dynamic_destroy(ptr) nounwind\n"
   }
 }

@@ -17,7 +17,7 @@ extern "C" void scpp_owner_exact_drop_shared(header** slot, size_type offset, de
 }
 extern "C" void scpp_owner_exact_drop_weak(header** slot) noexcept { drop_weak(*slot); }
 extern "C" void scpp_owner_exact_replace_shared(header** slot, header* next, size_type offset, destroy drop) noexcept {
-    replace(*slot, next, [=](header* old) { drop_shared(old, offset, drop); });
+    replace(*slot, next, [=](header* old) noexcept { drop_shared(old, offset, drop); });
 }
 extern "C" void scpp_owner_exact_replace_weak(header** slot, header* next) noexcept {
     replace(*slot, next, drop_weak);
