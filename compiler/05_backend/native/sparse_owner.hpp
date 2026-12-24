@@ -40,11 +40,11 @@ namespace sparse {
         if (owner.limit || limit < width - 1 || limit > UINT32_MAX || !layout.width
             || !std::has_single_bit(layout.alignment) || layout.width % layout.alignment
             || limit > PTRDIFF_MAX / layout.width) buffer_failure(3);
-        auto *ctrl = new byte[limit + width];
+        auto *ctrl = scpp::physical::acquire_bytes(limit + width);
         try {
             owner.data = scpp_ir::buffer_allocate(layout, limit);
         } catch (...) {
-            delete[] ctrl;
+            scpp::physical::release_bytes(ctrl);
             throw;
         }
         owner.ctrl = ctrl;
@@ -107,7 +107,7 @@ namespace sparse {
         owner.swap(old);
         clear(old, layout, retire);
         scpp_ir::buffer_free(layout, old.data);
-        delete[] old.ctrl;
+        scpp::physical::release_bytes(old.ctrl);
     }
 
     inline void assign(Header &owner, const Layout &layout, const Header &source) {

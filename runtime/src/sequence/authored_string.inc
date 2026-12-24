@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <utility>
-#include <new>
+#include <scpp/detail/physical_storage.hpp>
 #include <type_traits>
 #include <cstring>
 #include <bit>
@@ -109,15 +109,13 @@ static_assert(offsetof(buffer_header, data) == 0 && offsetof(buffer_header, live
 
 template<class Count = uint32_t>
 inline unsigned char* buffer_allocate(const sequence_layout& l, uint64_t n) {
-    if (n > static_cast<Count>(-1) || n > PTRDIFF_MAX / l.width) buffer_failure(3);
+    if (!l.width || !scpp::physical::valid_alignment(l.alignment)
+        || n > static_cast<Count>(-1) || n > PTRDIFF_MAX / l.width) buffer_failure(3);
     if (!n) return nullptr;
-    const auto bytes = n * l.width;
-    return static_cast<unsigned char*>(l.alignment > __STDCPP_DEFAULT_NEW_ALIGNMENT__
-        ? ::operator new(bytes, std::align_val_t(l.alignment)) : ::operator new(bytes));
+    return static_cast<unsigned char*>(scpp::physical::acquire(n * l.width, l.alignment));
 }
 inline void buffer_free(const sequence_layout& l, unsigned char* p) noexcept {
-    if (l.alignment > __STDCPP_DEFAULT_NEW_ALIGNMENT__) ::operator delete(p, std::align_val_t(l.alignment));
-    else ::operator delete(p);
+    scpp::physical::release(p, l.alignment);
 }
 template<class Count>
 inline void buffer_shrink(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) noexcept {

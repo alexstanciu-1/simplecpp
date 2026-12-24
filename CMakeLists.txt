@@ -31,6 +31,7 @@ file(GLOB_RECURSE generator_sources CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.php.tpl
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.concrete.json)
 list(APPEND generator_sources ${php_generator_source}
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/metadata/storage.json
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/position_index_impl.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/position_index.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/concrete_index.hpp
@@ -102,6 +103,7 @@ foreach(helper argument_count arguments mixed_arguments)
 endforeach()
 list(APPEND runtime_outputs
   ${runtime_generated}/public/scpp/arithmetic.hpp
+  ${runtime_generated}/public/scpp/detail/physical_storage.hpp
   ${runtime_generated}/public/scpp/owner_access.hpp
   ${runtime_generated}/public/scpp/fixed_array.hpp
   ${runtime_generated}/public/scpp/exception.hpp

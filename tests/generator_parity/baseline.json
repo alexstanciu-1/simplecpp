@@ -14,12 +14,13 @@
     },
     "compiler": {
       "files": {
-        "inventory.json": "3a25f844363454df3c87e25ea9412a1b8e7d771fd516802553421449a9d79be3",
+        "inventory.json": "38c0ecb463c1689ccff1fa2a1a4a3d912e1ab4b51a1feabad6629799d05a8f95",
         "prepared.json": "759f2b6e669339c769727e5a6ff068e05dbae19964be60400a8a1b21d4100f3d",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "9d0f6d595b0a2fbc4f50918d4722b9e19a1a3466f0c8318e752c017a2ad89709",
         "public/scpp/conversions.hpp": "854e4bfa9be5baeac4703e1320886c2113cb5513d49ae00b6ae40a7850667002",
         "public/scpp/core/scalars.hpp": "121d459d47f4f2c1facc44160393f20b3ecc70c00552fbeaf2bf0157131c950d",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "737f129a1097b0cdeee7579d8eaf0198efa8c7a38f365b1c5e210953b5f0cbf7",
@@ -31,11 +32,11 @@
       },
       "input_sha256": "4b4488587784c5d99f73ccdf9d533abebc150ab2f15f5086bf792edf06deff0d",
       "prepared_model": "c417e25fcb926a9a4f41aeb1b33e51c4e0a8442710380a2a45f0680f3b8d0451",
-      "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
     "configured_alias": {
       "files": {
-        "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
+        "inventory.json": "7450e123b6345e3938be5564cfa4b1f301e6a87134213bb53a2fc67a12200dcf",
         "prepared.json": "dd30d0e3b352def1901168e744ba174c39796420b5531a736e1ac91fdf041c8c",
         "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
@@ -44,6 +45,7 @@
         "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
         "public/scpp/core/scalars.hpp": "adeb04d7504345ca48a4d87a90ef7bb19fa70374b08e87ddb7ee21d7947c89e1",
         "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/detail/shared_vector_storage.hpp": "5ce45e0bba54ef72b9f913fcca36225d1db7c9acdd83e49df774d88b379dbf40",
         "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
         "public/scpp/detail/vector_application_storage.hpp": "de40be29422e97118188a64324a6b7af50bfea56fe37e665bf32f535f73f29e7",
@@ -66,11 +68,11 @@
       },
       "input_sha256": "e4aa00cb190f93221aeced34bedc50825f060ab5e81d649f4a6668c1ea0fb558",
       "prepared_model": "026db5bcf2fb4053b369a39a2bcb598222b4622d6c7642fd8afec1e822f9a3d9",
-      "summary": "{\"artifacts\":28,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":29,\"status\":\"generated\"}"
     },
     "custom_headers": {
       "files": {
-        "inventory.json": "8a4b9f3d688dc455cd749953ea591e3a3b27de243a3e36b7dc27242fb7bcb8ff",
+        "inventory.json": "de9bfe7d93f63c36217e86a24b2753e42ec89e6c7ff04ec843068cb751eb7e49",
         "prepared.json": "e3f5d8ace77efb7fad6ecc82298010ec612d10da1dac680bc67bdd5dd4725566",
         "private/output_provider.hpp": "762da968af570239d76062db20e8a2eaafe2dc1aa2b555048f4eb4e56e33c9d5",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
@@ -84,6 +86,7 @@
         "public/scpp/custom/string.hpp": "f37ad616a17b004b461b43bfa1b2ed03d7bd0de519ea272b48893d8e7925926d",
         "public/scpp/custom/vectors.hpp": "6a60e5753e7590e369b769752b33ea766a8094c9092c8acb9e8e602b5bfca50a",
         "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/detail/shared_vector_storage.hpp": "5ce45e0bba54ef72b9f913fcca36225d1db7c9acdd83e49df774d88b379dbf40",
         "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
         "public/scpp/detail/vector_application_storage.hpp": "de40be29422e97118188a64324a6b7af50bfea56fe37e665bf32f535f73f29e7",
@@ -101,11 +104,11 @@
       },
       "input_sha256": "f48761b435bb0b82b796e3d66bae2d75ce3aecb20ea881cbcde6f3eb2bb75706",
       "prepared_model": "5bb0addb6d4ea30ac7d8064001630aef4b4467422613d51314a59c35260fd2a4",
-      "summary": "{\"artifacts\":28,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":29,\"status\":\"generated\"}"
     },
     "default": {
       "files": {
-        "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
+        "inventory.json": "7450e123b6345e3938be5564cfa4b1f301e6a87134213bb53a2fc67a12200dcf",
         "prepared.json": "f3cf72576ec309ea94c2f7ad58bc9d2865244f90abbe68f9320c707b0dda7ba1",
         "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
@@ -114,6 +117,7 @@
         "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
         "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
         "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/detail/shared_vector_storage.hpp": "5ce45e0bba54ef72b9f913fcca36225d1db7c9acdd83e49df774d88b379dbf40",
         "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
         "public/scpp/detail/vector_application_storage.hpp": "de40be29422e97118188a64324a6b7af50bfea56fe37e665bf32f535f73f29e7",
@@ -136,7 +140,7 @@
       },
       "input_sha256": "8425988f93c2fa5e143d864be07fea4b12b8dc94a663a180c8e5a44f5bc092d3",
       "prepared_model": "df62b9a740c3f013dab22b5987df6b5c34e1426142315ab8e47ec6adf3894060",
-      "summary": "{\"artifacts\":28,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":29,\"status\":\"generated\"}"
     },
     "duplicate_operator": {
       "input_sha256": "d84187fc7b84a144304a89cfb2b4a1a6326d1bb7d757f51293b3b2b921eaf175",
@@ -148,7 +152,7 @@
     },
     "explicit_carriers": {
       "files": {
-        "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
+        "inventory.json": "7450e123b6345e3938be5564cfa4b1f301e6a87134213bb53a2fc67a12200dcf",
         "prepared.json": "edacb94b82393a27a6c6e78c8edcb8d25edf3c3f614985808708b0f9e6e758cf",
         "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
@@ -157,6 +161,7 @@
         "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
         "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
         "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/detail/shared_vector_storage.hpp": "5ce45e0bba54ef72b9f913fcca36225d1db7c9acdd83e49df774d88b379dbf40",
         "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
         "public/scpp/detail/vector_application_storage.hpp": "de40be29422e97118188a64324a6b7af50bfea56fe37e665bf32f535f73f29e7",
@@ -179,7 +184,7 @@
       },
       "input_sha256": "20f635a38fc7231b743b7e3beeba2b6084352067087027077adb5585f4b80cc8",
       "prepared_model": "68296bbd31bc66d9e5a3504249bf5a7b4385a1d3b63d5a435fa0b6fa5dac7e74",
-      "summary": "{\"artifacts\":28,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":29,\"status\":\"generated\"}"
     },
     "header_collision": {
       "input_sha256": "34481224a8f763bf1a5bca96a6cbb343cdee189be66b8e141c55e19c6d3a3ec0",
@@ -235,12 +240,13 @@
     },
     "native_one_way": {
       "files": {
-        "inventory.json": "3a25f844363454df3c87e25ea9412a1b8e7d771fd516802553421449a9d79be3",
+        "inventory.json": "38c0ecb463c1689ccff1fa2a1a4a3d912e1ab4b51a1feabad6629799d05a8f95",
         "prepared.json": "5e6102c58cd3248194a7ff027cb00dff55d51a5e37358f6d06a2b74e70d4f69d",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
         "public/scpp/conversions.hpp": "3dd8d4f64a5afb7d9031b394c47033123627a4ca911e531a8f9ccff87e0a27cd",
         "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "737f129a1097b0cdeee7579d8eaf0198efa8c7a38f365b1c5e210953b5f0cbf7",
@@ -252,17 +258,18 @@
       },
       "input_sha256": "c519f53459185d646d3c9b7fae57e651ef62103aa65bc008620f897442c69a0c",
       "prepared_model": "1ffa5049f63a4024197ea7ade25879cfac6378e89c41c5556d076653bb78e964",
-      "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
     "nullable_only": {
       "files": {
-        "inventory.json": "a2b460faf62f8bc806ebd3a7d53f49e4d70e2167d30edd87c84951902378d895",
+        "inventory.json": "c2d5e322417269e4e28f742c606de04fc1a1b2577f585b1ceb603c02681ce371",
         "prepared.json": "fa819f9392a9fca70c126325003354ed60729dce628efc32c27c62272905eb1e",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
         "public/scpp/carriers.hpp": "60fce40f37b8a1f022ae78030c938a8d3dd6d9d799a24a6afe21d79facfed859",
         "public/scpp/conversions.hpp": "3dd8d4f64a5afb7d9031b394c47033123627a4ca911e531a8f9ccff87e0a27cd",
         "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "737f129a1097b0cdeee7579d8eaf0198efa8c7a38f365b1c5e210953b5f0cbf7",
@@ -274,16 +281,17 @@
       },
       "input_sha256": "a140fe96fdce9bffabeb1255012ea27d9f0e6105707e43a4c8dd65da2951be62",
       "prepared_model": "4b953e2998f6c059b4b78fc84d4e51a133f4d30321b5d0eb910f51411d10863b",
-      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":16,\"status\":\"generated\"}"
     },
     "numeric_forms": {
       "files": {
-        "inventory.json": "3a25f844363454df3c87e25ea9412a1b8e7d771fd516802553421449a9d79be3",
+        "inventory.json": "38c0ecb463c1689ccff1fa2a1a4a3d912e1ab4b51a1feabad6629799d05a8f95",
         "prepared.json": "18375984305f1f6a3ced8fbe2cda040c61a60f9b8e94d552d34f52335865452f",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "927d0daeda2a1d3138d6a8dde73e10499346868e655f017b7710ff1254345cdc",
         "public/scpp/conversions.hpp": "1fdf3936c8326fc733ba7cce54642c2a1015ab99c2c9d8209f2fbb400842c316",
         "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "737f129a1097b0cdeee7579d8eaf0198efa8c7a38f365b1c5e210953b5f0cbf7",
@@ -295,7 +303,7 @@
       },
       "input_sha256": "61979d3c75a6846ea0d485a474d10e10681896033655421d838e08d87a5cd0fa",
       "prepared_model": "7cd1dfb3cac812a0104de076a3ba7f10f9023a4d7e9e0b290e69c386c9c396bd",
-      "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
     "operand_count": {
       "input_sha256": "f010e072a0df6fe8f2187dd729ddfca8056ff850687a75f52d943501970b7d33",
@@ -303,12 +311,13 @@
     },
     "ownership": {
       "files": {
-        "inventory.json": "547cbacf0275f6d538448f3fa619d6085da99ea0e1b21390ce199d73a8d2dff0",
+        "inventory.json": "c7b097f9861cb1624cd02774bcc375a279729be3b15479f15e1736b910352e13",
         "prepared.json": "28506a060260d6dd01cb2e1bc78cf80b37c3d3ef55bf453ad276e55981cc7cf2",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "1c2ef754eddb8f7850eb171bfdf4102f6f311947fcdc6ba91dd2871ed6cccd0c",
         "public/scpp/conversions.hpp": "a8281f65046887d9bd274dd10736c1e1c6ea54e27fe62728e3f0f200eb00712d",
         "public/scpp/core/scalars.hpp": "121d459d47f4f2c1facc44160393f20b3ecc70c00552fbeaf2bf0157131c950d",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "61fdfde0cd42200ad06ee2cf84c92abaf83ae09090b87cf29f24c350534a5a29",
@@ -321,16 +330,17 @@
       },
       "input_sha256": "03546df8e4a5f9f11251ea3069957ffb20fab0256a49275c9e145ec55c4ae57d",
       "prepared_model": "df1565050d1780747652e44eeb93a1470a7d599a804851ea8c01ada8cc79e2a2",
-      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":16,\"status\":\"generated\"}"
     },
     "ownership_const_only": {
       "files": {
-        "inventory.json": "547cbacf0275f6d538448f3fa619d6085da99ea0e1b21390ce199d73a8d2dff0",
+        "inventory.json": "c7b097f9861cb1624cd02774bcc375a279729be3b15479f15e1736b910352e13",
         "prepared.json": "152527cf236ad7fabb27f0df8af73a549f7a2f5451b212dcf5122d424862d577",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "1c2ef754eddb8f7850eb171bfdf4102f6f311947fcdc6ba91dd2871ed6cccd0c",
         "public/scpp/conversions.hpp": "a8281f65046887d9bd274dd10736c1e1c6ea54e27fe62728e3f0f200eb00712d",
         "public/scpp/core/scalars.hpp": "121d459d47f4f2c1facc44160393f20b3ecc70c00552fbeaf2bf0157131c950d",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "61fdfde0cd42200ad06ee2cf84c92abaf83ae09090b87cf29f24c350534a5a29",
@@ -343,7 +353,7 @@
       },
       "input_sha256": "894e5df8c8dab09356f5d1fc4d611ba6506c1abf5bdb119726c50c08d1bea34e",
       "prepared_model": "7d9ca8a381f3ae4975961e37d8a58797ee9965982d3000affb52508bcbb34d91",
-      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":16,\"status\":\"generated\"}"
     },
     "ownership_const_value": {
       "input_sha256": "fdbe982b697ee62ee800fb1a2d65151a9faa78bd9e63824e33161891b7aeba34",
@@ -363,12 +373,13 @@
     },
     "ownership_unique_only": {
       "files": {
-        "inventory.json": "547cbacf0275f6d538448f3fa619d6085da99ea0e1b21390ce199d73a8d2dff0",
+        "inventory.json": "c7b097f9861cb1624cd02774bcc375a279729be3b15479f15e1736b910352e13",
         "prepared.json": "795ab2692b0f1da739ecffee0aa4a0e5ed4a516c3719a7a4c90e262e848155c0",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "1c2ef754eddb8f7850eb171bfdf4102f6f311947fcdc6ba91dd2871ed6cccd0c",
         "public/scpp/conversions.hpp": "a8281f65046887d9bd274dd10736c1e1c6ea54e27fe62728e3f0f200eb00712d",
         "public/scpp/core/scalars.hpp": "121d459d47f4f2c1facc44160393f20b3ecc70c00552fbeaf2bf0157131c950d",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "61fdfde0cd42200ad06ee2cf84c92abaf83ae09090b87cf29f24c350534a5a29",
@@ -381,16 +392,17 @@
       },
       "input_sha256": "f2576a2e07f36274e68fbe94835cc6e774afe9c9edde946b1db1c877999540ba",
       "prepared_model": "3bc0ffb5b8c558415366e003fa27a51a38e95baf1c7ae43f8d4b691997e43a22",
-      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":16,\"status\":\"generated\"}"
     },
     "ownership_value_only": {
       "files": {
-        "inventory.json": "547cbacf0275f6d538448f3fa619d6085da99ea0e1b21390ce199d73a8d2dff0",
+        "inventory.json": "c7b097f9861cb1624cd02774bcc375a279729be3b15479f15e1736b910352e13",
         "prepared.json": "8404a6566399e249cd0e671257ca64b06a6122c1dc55a6d18f427d33dbf135ec",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "1c2ef754eddb8f7850eb171bfdf4102f6f311947fcdc6ba91dd2871ed6cccd0c",
         "public/scpp/conversions.hpp": "a8281f65046887d9bd274dd10736c1e1c6ea54e27fe62728e3f0f200eb00712d",
         "public/scpp/core/scalars.hpp": "121d459d47f4f2c1facc44160393f20b3ecc70c00552fbeaf2bf0157131c950d",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "61fdfde0cd42200ad06ee2cf84c92abaf83ae09090b87cf29f24c350534a5a29",
@@ -403,7 +415,7 @@
       },
       "input_sha256": "d1e2855c8200692c1d07cf7d3a12436f50baf96e36ae9c15e564cba8545301f4",
       "prepared_model": "04d69bdc07be15300772e40c309d57f555791d022f6864eaf8c166d2dd2095be",
-      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":16,\"status\":\"generated\"}"
     },
     "ownership_weak": {
       "input_sha256": "8481491cc4f0d4bb54147d495169f588c044f8ee5b70fd474e14abf74f0e7e79",
@@ -411,12 +423,13 @@
     },
     "runtime_mixed_only": {
       "files": {
-        "inventory.json": "3a25f844363454df3c87e25ea9412a1b8e7d771fd516802553421449a9d79be3",
+        "inventory.json": "38c0ecb463c1689ccff1fa2a1a4a3d912e1ab4b51a1feabad6629799d05a8f95",
         "prepared.json": "4959a6d6d4b2932ed00fe37099617bda13eb9d5a3ce7229465bfeca6d7ab2a58",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
         "public/scpp/conversions.hpp": "3dd8d4f64a5afb7d9031b394c47033123627a4ca911e531a8f9ccff87e0a27cd",
         "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "737f129a1097b0cdeee7579d8eaf0198efa8c7a38f365b1c5e210953b5f0cbf7",
@@ -428,16 +441,17 @@
       },
       "input_sha256": "8f5c113ab1a1b993590a830278108f0cb99861b0c78eb1881b11d252313761ce",
       "prepared_model": "838f42ec6ca218eaef69876c3736355cda7aae64b0e2496aac84543e2db87dc4",
-      "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
     "scalar_minimal": {
       "files": {
-        "inventory.json": "3a25f844363454df3c87e25ea9412a1b8e7d771fd516802553421449a9d79be3",
+        "inventory.json": "38c0ecb463c1689ccff1fa2a1a4a3d912e1ab4b51a1feabad6629799d05a8f95",
         "prepared.json": "f310d01695c32f20634eb58a1d0d71c2c74e3540db3546a0a022c9b3b2a57049",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
         "public/scpp/conversions.hpp": "3dd8d4f64a5afb7d9031b394c47033123627a4ca911e531a8f9ccff87e0a27cd",
         "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "737f129a1097b0cdeee7579d8eaf0198efa8c7a38f365b1c5e210953b5f0cbf7",
@@ -449,7 +463,7 @@
       },
       "input_sha256": "673eb1e24148f3d470286aab41db83e7a1e94846a3c7ce8e65e9a9940d816d36",
       "prepared_model": "26b1b76bc56dea0351aa2f4eac02c0d142776c5ef0945cf841f003603187e504",
-      "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
     "signed_uint64": {
       "input_sha256": "a3fff7fd1c2e9b307c050a506d29770fac958d26c3bb913d625c0f32d7de40d8",
@@ -457,12 +471,13 @@
     },
     "string_storage_only": {
       "files": {
-        "inventory.json": "5694f82d8893550be44e733fd433b9d3908561d94703d5dc273fdbab70ed29e7",
+        "inventory.json": "ca51daff5acf0bd44fc5f44d4db6e6350a298db2174f1cc0155f59f1da6a4346",
         "prepared.json": "d16930b3dbeb6879d8fd27b86dfca0c684d40e184c3e92ed08df34452e5051fd",
         "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
         "public/scpp/conversions.hpp": "3dd8d4f64a5afb7d9031b394c47033123627a4ca911e531a8f9ccff87e0a27cd",
         "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -480,7 +495,7 @@
       },
       "input_sha256": "ea704bc69616420bdf4bc94895bcf2d0b1e399d82ebf0c956f7228d48f2727d1",
       "prepared_model": "ffe22175c0cdbc0105f50bf5f30c934aeb52035e2eb38696a30dfdef502fcab7",
-      "summary": "{\"artifacts\":20,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":21,\"status\":\"generated\"}"
     },
     "text_null": {
       "input_sha256": "78913554eacc971e159f80d6cf629ba761bb5efdb6342f64377cc65858e55e30",
@@ -508,12 +523,13 @@
     },
     "values_only": {
       "files": {
-        "inventory.json": "fd7c1b6c380b3a11b274ad085f56e02175ee3064e6fabfc66df6f248f7e869cf",
+        "inventory.json": "c944c733dac1af493dbcc7b8f340dab6010895191bbf27641280b6588eabd26e",
         "prepared.json": "ba8e4900088f81f618268ad5d36668c1db81689a673c7106b41513f8c31ce8d5",
         "private/output_provider.hpp": "e1cbd856f34dbd24ea738bd4bb0b3b1cac6e203eff72c24026d0713aa8c8d30c",
         "public/scpp/arithmetic.hpp": "1c2ef754eddb8f7850eb171bfdf4102f6f311947fcdc6ba91dd2871ed6cccd0c",
         "public/scpp/conversions.hpp": "ec33ddccaa8b222071adeba10f83da91fc57765d627a964765af4c821ef9c9dd",
         "public/scpp/core/scalars.hpp": "dca4696dfaf053eb3b65a3a324a9b7a22501f15fbfb790fc61599d20c5eb4195",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
         "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
         "public/scpp/numeric.hpp": "61fdfde0cd42200ad06ee2cf84c92abaf83ae09090b87cf29f24c350534a5a29",
@@ -524,17 +540,18 @@
       },
       "input_sha256": "704ec2387c4171a4cd88e95dec8c03f0dc62d633636c759fb2200bb97289d7e7",
       "prepared_model": "69f6755f206679704c9ad9d3e8b7e6b4ac9ad57e718511000d159657ceab4133",
-      "summary": "{\"artifacts\":13,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
     },
     "vector_casts": {
       "files": {
-        "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
+        "inventory.json": "dbc5d499efdb679c4149558e927e18ed01426bedcbc2b661f9fcad65168d9456",
         "prepared.json": "780dab3c1fcd0a56cd9fbb797928c63ec0280e777ff571535b28efef613958d4",
         "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
         "public/scpp/arithmetic.hpp": "4964832c4eb4600128368753849a4b7a17a5d3183e9ae7883ddaeafa6ab6b18c",
         "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
         "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
         "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+        "public/scpp/detail/physical_storage.hpp": "38d070656cbde82ae14fa3f0db221ac2d1aa3d2b301bc0e1d8005e21a50952ca",
         "public/scpp/detail/shared_vector_storage.hpp": "5ce45e0bba54ef72b9f913fcca36225d1db7c9acdd83e49df774d88b379dbf40",
         "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
         "public/scpp/detail/vector_application_storage.hpp": "de40be29422e97118188a64324a6b7af50bfea56fe37e665bf32f535f73f29e7",
@@ -557,7 +574,7 @@
       },
       "input_sha256": "d61ae0a8ccd1672ce8929a83080bcdab7bbbc70db544c6fb5aba5ea691a9ff49",
       "prepared_model": "eab536761e6213ce3f53cf27c083a390d7c66f0992508580270b083adb733655",
-      "summary": "{\"artifacts\":26,\"status\":\"generated\"}"
+      "summary": "{\"artifacts\":27,\"status\":\"generated\"}"
     },
     "vector_identity_cast": {
       "input_sha256": "71b2626b12fff0d9b52a55abed42781a18efe1048830d599d6b95acb63228948",

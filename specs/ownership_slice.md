@@ -17,6 +17,8 @@ For example, returning a scalar field of a local shared object may permit local 
 
 ### Physical ownership
 
+Carry the [physical disposal obligation](native_abi.md#allocation-and-call-boundaries) through the existing factory, rollback and final release paths. Static layout evidence or the retained provider contract must suffice at the last release, including a weak release after payload death. Keep control and payload dispositions distinct when stored separately. Never consult retired payload fields for release evidence.
+
 Ordinary application shared and weak slots carry one control address.
 All aliases, including separately compiled views, must agree on its physical
 contract. An exact owner may use a pair of 32-bit counts followed by aligned

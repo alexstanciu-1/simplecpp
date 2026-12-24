@@ -296,6 +296,15 @@ function render(array $plan): array {
     }
     foreach (collectionAlgorithms($plan) as $path => $content) $files["public/$path"] = $content;
     $files['public/scpp/fixed_array.hpp'] = BANNER . template('collections/fixed_array_index');
+    $storage = json_decode(readFile(__DIR__ . '/../../../runtime_next/metadata/storage.json'), true, flags: \JSON_THROW_ON_ERROR);
+    $provider = $storage['provider'] ?? null;
+    requireThat($provider === 'cpp_new' && count($storage) === 6
+        && ($storage['ordinary'] ?? null) === ['operator new', 'operator delete']
+        && ($storage['aligned'] ?? null) === ['operator new(align_val_t)', 'operator delete(align_val_t)']
+        && ($storage['bytes'] ?? null) === ['new[]', 'delete[]']
+        && ($storage['failure'] ?? null) === 'bad_alloc' && ($storage['release'] ?? null) === 'noexcept',
+        'Unsupported physical allocation pair');
+    $files['public/scpp/detail/physical_storage.hpp'] = BANNER . template('core/physical_storage');
     $files['public/scpp/owner_access.hpp'] = BANNER . template('ownership/application_control');
     if (isset($plan['exception']) || isset($plan['error'])) {
         $path = 'public/scpp/exception.hpp';

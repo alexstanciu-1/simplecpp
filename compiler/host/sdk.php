@@ -21,7 +21,7 @@ final class Installed_Sdk
 		'copy'=>'fr', 'move'=>'fm', 'drop'=>'w', 'assign'=>'wr', 'replace'=>'wm', 'data'=>'r'];
 	public const array TASK_HEADERS = ['async/frame.hpp', 'async_timer.hpp'];
 	public const array HEADERS = ['entry.hpp', 'output.hpp', 'vectors.hpp', 'core/scalars.hpp', 'numeric/scalars.hpp', 'conversions.hpp', 'arithmetic.hpp',
-		'detail/vector_application_storage.hpp', 'detail/shared_vector_storage.hpp', 'detail/collection_operations.hpp'];
+		'detail/physical_storage.hpp', 'detail/vector_application_storage.hpp', 'detail/shared_vector_storage.hpp', 'detail/collection_operations.hpp'];
 
 	/** @return array<string,mixed> */
 	public static function contract(): array

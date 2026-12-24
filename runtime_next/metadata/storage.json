@@ -1,0 +1,8 @@
+{
+  "provider": "cpp_new",
+  "ordinary": ["operator new", "operator delete"],
+  "aligned": ["operator new(align_val_t)", "operator delete(align_val_t)"],
+  "bytes": ["new[]", "delete[]"],
+  "failure": "bad_alloc",
+  "release": "noexcept"
+}
