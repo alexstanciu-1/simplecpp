@@ -18,7 +18,7 @@ final class Authored_Roles
 			'managed-v1' => $base,
 			'ordinary-v2' => $base + $groups['ordinary-v2'],
 			'collections-v3' => $base + $groups['ordinary-v2'] + $groups['collections-v3'],
-			'builders-v5' => self::catalog('numeric-v4') + self::builders(),
+			'builders-v5' => self::catalog('numeric-v4') + $groups['builders-v5'] + self::builders(),
 			'numeric-v4' => self::catalog('collections-v3') + $groups['numeric-v4'],
 			default => throw new \RuntimeException('Unknown SDK role profile'),
 		};

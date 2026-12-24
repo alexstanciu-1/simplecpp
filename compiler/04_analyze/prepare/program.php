@@ -333,8 +333,9 @@ final class Library_Exports
 				continue;
 			}
 			if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
-				|| (($fn->return_type_def() === type_void::instance() || $fn->return_type_def() instanceof text_builder_type)
-					&& !$file->type_availability->byte_operations)
+				|| $fn->return_type_def() instanceof text_builder_type
+				|| ($fn->return_type_def() === type_void::instance()
+					&& !array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null))
 				|| !library_value::prepared($fn->return_type_def())?->output()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
 			foreach ($fn->parameters as $p) {
 				if ($p->type_def() instanceof text_builder_type || library_value::input($p->type_def(), $p->mode) === null || $p->effective_default() !== null) {

@@ -75,5 +75,4 @@ namespace scpp::str {
 string format_int64(int64_t);
 string format_bool(bool);
 string format_uint8(uint8_t);
-string repeat(const string&,int64_t);
 }

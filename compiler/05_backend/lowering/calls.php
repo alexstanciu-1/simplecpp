@@ -961,7 +961,7 @@ trait Scalar_Calls
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			$parameter_type = $target instanceof library_function ? $target->parameters[$slot] : ($binding?->parameter_type($slot) ?? $parameter?->type_def());
 			// Scoped references select their original slot before any later argument can rebind its owner.
-			if ($parameter_type instanceof native_snapshot_value && in_array($signature->inputs[$slot] ?? null, ['view', 'place'], true)) {
+			if ($target instanceof library_function && $parameter_type instanceof native_snapshot_value && in_array($signature->inputs[$slot] ?? null, ['view', 'place'], true)) {
 				$args[$slot] = $this->collection_place($operand);
 				continue;
 			}

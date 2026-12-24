@@ -33,14 +33,15 @@ function publish_scalar_text(string $dir, string $root): array
     // The exported implementation and installed C++ consumers share the very
     // same aggregate. Its implicit special members use ordinary buffer owners.
     require_once "$root/compiler/05_backend/emit_cpp/unit.php";
+    $files['public/scpp/detail/builder_storage.hpp'] = "#pragma once\n#include <scpp/string.hpp>\n#include <scpp/detail/buffer_boot.hpp>\n"
+        . file_get_contents("$root/compiler/05_backend/native/compact_buffer.hpp");
     foreach ($plan['text_builders'] as $name => $builder) {
         $members = '';
         foreach (library_value::from($name)->fields() as $field => $slot) {
             $type = $slot === 'i64' ? 'int64_t' : Scalar_Cpp::owner_type($slot);
             $members .= "    $type f_$field{};\n";
         }
-        $files['public/' . $builder['header']] = "#pragma once\n#include <scpp/string.hpp>\n#include <scpp/detail/buffer_boot.hpp>\n"
-            . file_get_contents("$root/compiler/05_backend/native/compact_buffer.hpp")
+        $files['public/' . $builder['header']] = "#pragma once\n#include <scpp/detail/builder_storage.hpp>\n"
             . "\nnamespace scpp {\nstruct $name {\n$members};\n}\n" . lowered_layout::storage_checks($name);
     }
     \Scpp\Api\renderStringable($plan, $files);

@@ -253,6 +253,11 @@ final class library_function extends runtime_function
 			$parameters[] = $type;
 			$modes[] = $mode;
 		}
+		// The SDK owns the managed record ABI. A public library cannot opt into
+		// the private delivery convention by editing its interface.
+		$has_builder = array_any($parameters, static fn($type) => $type instanceof text_builder_type);
+		if ($result === library_value::unit && !$has_builder) throw $invalid;
+		if ($module !== 'runtime-fields' && ($has_builder || $result->canonical() instanceof text_builder_type)) throw $invalid;
 		$abi = self::abi($result, $row['parameters']);
 		if (($row['abi'] ?? null) !== $abi || count($row) !== ($abi === null ? 3 : 4)) throw $invalid;
 		$symbol = self::identity($module, $key);

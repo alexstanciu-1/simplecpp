@@ -49,7 +49,7 @@ final class Scalar_Lowering
 			$view = $fn instanceof library_function ? $fn->is_const_reference($i) : $parameter->mode === passing_mode::readonly_reference;
 			$write = $fn instanceof library_function ? $fn->is_reference($i) : $parameter->mode === passing_mode::reference;
 			$inputs[] = $view ? 'view' : ($write ? 'place' : 'value');
-			if ($view || ($write && $type !== type_registry::integer())) $types[$i] = self::library_storage($type);
+			if ($view || ($write && ($type instanceof record_type_definition || $type instanceof native_snapshot_value))) $types[$i] = self::library_storage($type);
 			if ($type instanceof text_builder_type || carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
 		}
 		$name = $fn instanceof library_function ? $fn->symbol : library_function::identity($fn->root()->type_availability->library, $fn->name());

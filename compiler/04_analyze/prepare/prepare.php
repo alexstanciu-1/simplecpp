@@ -3884,6 +3884,9 @@ final class Preparation
 		$target = Stringable_Contract::target($type, $this->symbols, fallback: true);
 		if ($target instanceof runtime_function) {
 			$availability = $value->root()->type_availability;
+			if (!$availability->allows_overload($target, 1)) {
+				throw new diagnostic($value->source(), $value->byte_start(), $availability->unavailable_call($target->name(), $target));
+			}
 			$alias = $availability->authored_aliases[$target->role_key()][1] ?? null;
 			if ($alias !== null) $target = $availability->imported($alias);
 		}

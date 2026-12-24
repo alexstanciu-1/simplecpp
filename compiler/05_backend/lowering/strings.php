@@ -160,7 +160,7 @@ trait Lowered_String_Output
 				$payload instanceof type_uint64 && $type === $payload => new lowered_runtime_argument('uint64', $this->value($input)),
 				$payload === type_int64::instance(), self::word_scalar($payload) => new lowered_runtime_argument(
 					self::payload_argument($payload, 'exact_int'), $this->numeric_operand_word($input, $conversion, $payload)),
-				self::native_handle($type), $type instanceof string_parts_builder_type => $this->native_formatter_input($input),
+				self::native_handle($type), $type instanceof text_builder_type => $this->native_formatter_input($input),
 				default => Scalar_Lowering::unsupported($input),
 			};
 			$this->function->instructions[] = new lowered_runtime_call(ltrim($formatter->symbol, ':'), $formatter->header, [$argument], $place,

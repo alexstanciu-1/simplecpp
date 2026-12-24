@@ -1,15 +1,15 @@
 {
   "cases": {
     "bad_policy": {
-      "input_sha256": "6667c27ba86864f581f3e32e42ad6695dfb74194012e182a0b9876718ee2f0c2",
+      "input_sha256": "fd32df00999dfdfd672c6bfcad0a542c25da0ce9f59fb17610b697b15102fccb",
       "rejection_fragment": "Unsupported same_type"
     },
     "carrier_nested": {
-      "input_sha256": "6e893f048d6cee53a67e3e10430a00eea9e8aee98a2b935514776bc05cc8bf3b",
+      "input_sha256": "234f6b8d2ad3928093f9b587d8b6c0b9ea166b1efc6e164dcb9a359a3eed7626",
       "rejection_fragment": "payload"
     },
     "carrier_policy": {
-      "input_sha256": "b91370ca87335059738b05c091c234da4e6af4c809613827dc8623e34b521bbb",
+      "input_sha256": "c4638933d0dfa330c5118f3f963fb8101c49ac162f2666424d2166951570244a",
       "rejection_fragment": "Unsupported carrier extraction policy"
     },
     "compiler": {
@@ -29,7 +29,7 @@
         "public/scpp/short_names.hpp": "88f4b9de7fe2428c012d13a56312cdf11adc3bf9cca822c3e154cb5e7fe0ea93",
         "src/runtime.cpp": "f17de5fbb6a6a51319164f3b2f890515a120842b0c3fc7164f3b7aa490e3153e"
       },
-      "input_sha256": "34596d3efd583f994fa33da2038b3319305670dcf22044d05a0e76afc64f1072",
+      "input_sha256": "4b4488587784c5d99f73ccdf9d533abebc150ab2f15f5086bf792edf06deff0d",
       "prepared_model": "c417e25fcb926a9a4f41aeb1b33e51c4e0a8442710380a2a45f0680f3b8d0451",
       "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
     },
@@ -64,7 +64,7 @@
         "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
         "src/runtime.cpp": "b701d3de69ddcd0f999df8e7149202a156e7b97049170b3ee42f197c236d29fa"
       },
-      "input_sha256": "a86052555c32387ef78fdf5fdcc858cdd74623f6eb60c34c6826efbfcf916cc8",
+      "input_sha256": "e4aa00cb190f93221aeced34bedc50825f060ab5e81d649f4a6668c1ea0fb558",
       "prepared_model": "026db5bcf2fb4053b369a39a2bcb598222b4622d6c7642fd8afec1e822f9a3d9",
       "summary": "{\"artifacts\":28,\"status\":\"generated\"}"
     },
@@ -99,7 +99,7 @@
         "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
         "src/runtime.cpp": "7dc821cc308ea3b5c20ecbf1745f14e2654ea7e3530088bce1f17c8bd2f0d4a9"
       },
-      "input_sha256": "bdffcf03f43f1cdc3f2436ba1fe0703cb647151064eb77f56c1058a7b83f1d96",
+      "input_sha256": "f48761b435bb0b82b796e3d66bae2d75ce3aecb20ea881cbcde6f3eb2bb75706",
       "prepared_model": "5bb0addb6d4ea30ac7d8064001630aef4b4467422613d51314a59c35260fd2a4",
       "summary": "{\"artifacts\":28,\"status\":\"generated\"}"
     },
@@ -134,16 +134,16 @@
         "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
         "src/runtime.cpp": "b701d3de69ddcd0f999df8e7149202a156e7b97049170b3ee42f197c236d29fa"
       },
-      "input_sha256": "1262ff786894607df0b9280724d976767d1e5a5f4df5aebcfee589fd57c4ea31",
+      "input_sha256": "8425988f93c2fa5e143d864be07fea4b12b8dc94a663a180c8e5a44f5bc092d3",
       "prepared_model": "df62b9a740c3f013dab22b5987df6b5c34e1426142315ab8e47ec6adf3894060",
       "summary": "{\"artifacts\":28,\"status\":\"generated\"}"
     },
     "duplicate_operator": {
-      "input_sha256": "e190b80b4d8801d4d1131aa76429c8ab5daf85908dd50c6b40e08030d6520671",
+      "input_sha256": "d84187fc7b84a144304a89cfb2b4a1a6326d1bb7d757f51293b3b2b921eaf175",
       "rejection_fragment": "Duplicate operator request"
     },
     "duplicate_type": {
-      "input_sha256": "a7fec9955107ec518fd1ccc118139bc81be560bce45627aad1863491aaa98a68",
+      "input_sha256": "8aadaff0c17bf4b4af391ea422a42c37099722bf03389b04e476896094bb4bf7",
       "rejection_fragment": "Duplicate published type"
     },
     "explicit_carriers": {
@@ -177,60 +177,60 @@
         "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
         "src/runtime.cpp": "b701d3de69ddcd0f999df8e7149202a156e7b97049170b3ee42f197c236d29fa"
       },
-      "input_sha256": "b6dbb51e6dc1604dfdc8634538d924d10f776bd16cd571f67f9073daa37c6a1e",
+      "input_sha256": "20f635a38fc7231b743b7e3beeba2b6084352067087027077adb5585f4b80cc8",
       "prepared_model": "68296bbd31bc66d9e5a3504249bf5a7b4385a1d3b63d5a435fa0b6fa5dac7e74",
       "summary": "{\"artifacts\":28,\"status\":\"generated\"}"
     },
     "header_collision": {
-      "input_sha256": "d7bfa9d1bf4a136e9e32ef9b97851090b32569ea983d1d6aacccbb0309913f6f",
+      "input_sha256": "34481224a8f763bf1a5bca96a6cbb343cdee189be66b8e141c55e19c6d3a3ec0",
       "rejection_fragment": "Conflicting public headers"
     },
     "implicit_integer": {
-      "input_sha256": "3af7688242fe525bf76f30d0d7d2c82799b88ec7e6cb4cae88cdc6394e496742",
+      "input_sha256": "eeccffbbae4b0c7316e92f3cc0dec25eb58fcdbd3715cf202fc0d790413bec49",
       "rejection_fragment": "Integer constructors must be explicit"
     },
     "json_depth": {
-      "input_sha256": "7ee0e36427218090c122aeb426bf91e0e29ea9be72a2307bee0c4fca9b4423be",
+      "input_sha256": "a7d366a68738e956757f29da9725ca0868236dab8500da6bbb78f28ce2946820",
       "rejection_fragment": "nesting limit"
     },
     "json_duplicate_decoded_key": {
-      "input_sha256": "11120b3bad1561af069141e7c648156b66c650e687eeb2d745e82ae67a63253d",
+      "input_sha256": "24a9561474bdb6d1db3d05fd34d413f9e678bddac0503d1ed4d69fc9f233a65a",
       "rejection_fragment": "duplicate object key"
     },
     "json_huge_exponent": {
-      "input_sha256": "160e3aa9214f4ce9eb0178578251c1a65fb70c8f9316de15da48bc41e12fe6b8",
+      "input_sha256": "923ca0d6dea65fb011d75df74dab5d64820c5e0cad13e5f7fd9e22fd2b2fe758",
       "rejection_fragment": "Unsupported metadata version"
     },
     "json_invalid_utf8": {
-      "input_sha256": "2d4c0fa0b3ec96afa82c8a61f61c7e774aa78df4c187e3bca24831129c516c55",
+      "input_sha256": "4270efcdd3409703e7ec72cac31efe442860cff51afc70c7f698f1db0c634ab9",
       "rejection_fragment": "UTF-8"
     },
     "json_leading_zero": {
-      "input_sha256": "ce0820f9bbbbe39987534ed7e35d1d5897064fb49cca7e8bc96aabce29599463",
+      "input_sha256": "649f20ee1b88e8c551a93f4f8fc3ea9aad224c848eb9b9416b906b0acc1b167a",
       "rejection_fragment": "byte"
     },
     "json_lone_surrogate": {
-      "input_sha256": "387d5a324ecdafe0ceca6c4053c6cdec76f7aa14a06a7cc2524d9b53f62988ce",
+      "input_sha256": "df414c10750aba540689bb2e1be129b95921b61f478a1fa484739bce87e99548",
       "rejection_fragment": "surrogate"
     },
     "json_trailing": {
-      "input_sha256": "d8691b322bfa9a0588e0f78200d42ca9065a9bd49c8bf8db14ab8face0249a43",
+      "input_sha256": "0e27f79cc3fc4bab2a91c7a59dc98694d740a950b191a98fee09c23f5bf987d6",
       "rejection_fragment": "trailing"
     },
     "json_trailing_comma": {
-      "input_sha256": "975ff51623631d243f02bf2326a87521f6a9997326ae392b4a74ab1cc4c76cb8",
+      "input_sha256": "137ff777ca3856dd6d66d240379b49c36d055274e39f62213f40cef47f9fccd4",
       "rejection_fragment": "byte"
     },
     "json_wrong_root": {
-      "input_sha256": "b35162f483d90e65a42d92c68ec89d78cfe6e92733fa8b4880946e332a794340",
+      "input_sha256": "cdb353a36ea030973adf07deebb2670fdb197a5a1b801782a74c2a53174e413d",
       "rejection_fragment": "runtime publication: expected object"
     },
     "missing_native_execution": {
-      "input_sha256": "421154b4cbb1a3f2ce72068a35a135739351b600bda5eda914024a4696f6fb34",
+      "input_sha256": "2abbe21383bf27d810fbb8f36254d9d08fa2a92d01200002ca971584695907aa",
       "rejection_fragment": "Native bridge requires published same-type execution operator"
     },
     "namespace": {
-      "input_sha256": "88bc9a414a7e4911eddcba2f9a8f394f5c5be201a1df6e670104c50157f86371",
+      "input_sha256": "eef7fcc7dd845207190b2eeedc681fcc4c9f7e1f4c10f4cdd7b894f300bab59f",
       "rejection_fragment": "Unsupported namespace"
     },
     "native_one_way": {
@@ -250,7 +250,7 @@
         "public/scpp/short_names.hpp": "d51d6e272c0cd64cb376cf69c89784f283357ef068a77c85bd464ce87ba32f6a",
         "src/runtime.cpp": "4f9540d6f39e0702a816b96fa546f7a0dd01cd4014b1a21611f75921182280f2"
       },
-      "input_sha256": "037d50883d9874f6b93ae1cc9f7c090d3ca945fef2d7ca0347fde4a2f8c43a34",
+      "input_sha256": "c519f53459185d646d3c9b7fae57e651ef62103aa65bc008620f897442c69a0c",
       "prepared_model": "1ffa5049f63a4024197ea7ade25879cfac6378e89c41c5556d076653bb78e964",
       "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
     },
@@ -272,7 +272,7 @@
         "public/scpp/short_names.hpp": "0f50f0ccad4ba5582759fbfb24a762a609cfc5711549d8cea8aa02312c5bc5a2",
         "src/runtime.cpp": "73fbc0139d47593ea6ca471964b10b3332d41c74271cb6944df70a31ce85ef13"
       },
-      "input_sha256": "f1547a56ef1f06c9a26103c7bb6cbbbd53cfe04aff9fa6d0373f772efb7129f2",
+      "input_sha256": "a140fe96fdce9bffabeb1255012ea27d9f0e6105707e43a4c8dd65da2951be62",
       "prepared_model": "4b953e2998f6c059b4b78fc84d4e51a133f4d30321b5d0eb910f51411d10863b",
       "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
@@ -293,12 +293,12 @@
         "public/scpp/short_names.hpp": "fb1527c571940ca4db0a3b53bd0efc4beddad1d40ecfbad28e70a1008add9c79",
         "src/runtime.cpp": "c3d71c835bf810831f152b44c8d5a42abf98263e81491fa743b4c01b1266bd15"
       },
-      "input_sha256": "5ff4532e2cd8be789c4923f0d8069bd5311db620fc83195bbfeb2974e0a55696",
+      "input_sha256": "61979d3c75a6846ea0d485a474d10e10681896033655421d838e08d87a5cd0fa",
       "prepared_model": "7cd1dfb3cac812a0104de076a3ba7f10f9023a4d7e9e0b290e69c386c9c396bd",
       "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
     },
     "operand_count": {
-      "input_sha256": "511e844cad593af11cdb9d4f7e73b0026deb47ffb5cbfa7b77d43f1e669e1af4",
+      "input_sha256": "f010e072a0df6fe8f2187dd729ddfca8056ff850687a75f52d943501970b7d33",
       "rejection_fragment": "Operator operand count"
     },
     "ownership": {
@@ -319,7 +319,7 @@
         "src/ownership.cpp": "adf3b51669f00d6419f22c26bdb47acb09289ba3d96c987a9b360d59891ca293",
         "src/runtime.cpp": "d93917c64ceaf5141a8e7096084b1ed21cb9968866970663460e3fab74c12bef"
       },
-      "input_sha256": "fd85acc5a3f69c468fe458f1dadcbcf316e506d90e4cccc1bb1958d77918dca7",
+      "input_sha256": "03546df8e4a5f9f11251ea3069957ffb20fab0256a49275c9e145ec55c4ae57d",
       "prepared_model": "df1565050d1780747652e44eeb93a1470a7d599a804851ea8c01ada8cc79e2a2",
       "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
@@ -341,24 +341,24 @@
         "src/ownership.cpp": "8a7fd60f9611ada451524d42c658667504085164cd1fa2941c7ddaf5a9c9d0df",
         "src/runtime.cpp": "d93917c64ceaf5141a8e7096084b1ed21cb9968866970663460e3fab74c12bef"
       },
-      "input_sha256": "ec76b58bcae498e227b523c605789ad1aa2882b904fefe48eec314672c125c20",
+      "input_sha256": "894e5df8c8dab09356f5d1fc4d611ba6506c1abf5bdb119726c50c08d1bea34e",
       "prepared_model": "7d9ca8a381f3ae4975961e37d8a58797ee9965982d3000affb52508bcbb34d91",
       "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
     "ownership_const_value": {
-      "input_sha256": "0f4faea99fabb9ae8cb02b240cb46d8661feb6c274316c8794df2064fe55389b",
+      "input_sha256": "fdbe982b697ee62ee800fb1a2d65151a9faa78bd9e63824e33161891b7aeba34",
       "rejection_fragment": "invalid or duplicate family"
     },
     "ownership_constructor": {
-      "input_sha256": "e7db8493b74b884423132ab0a7c6ec454d069d39ff64fb6a0da71379079f0e88",
+      "input_sha256": "e4379ac9197891d6766f05b8ba936406e6f35ebcc007494403d37882acdbcd22",
       "rejection_fragment": "constructor argument must be a published scalar"
     },
     "ownership_record_keyword": {
-      "input_sha256": "f15ff00990480e27bb31c06b41a8da51115f034a7d964e953207ee9a33c390b7",
+      "input_sha256": "8ef77f835da849cdd68a9d7475abfe11d740d97530c2ca5efc91876da0cc2c81",
       "rejection_fragment": "invalid or conflicting record name"
     },
     "ownership_throw_policy": {
-      "input_sha256": "e117b9c961fa2f585e4613e5b778e3821cb2083d00d25cfe839cdb5e9c28e6b3",
+      "input_sha256": "c0ed045010453762b8bf7d7e46778a8551c13287b1f56bb3dd939ae1df42181c",
       "rejection_fragment": "Unknown field"
     },
     "ownership_unique_only": {
@@ -379,7 +379,7 @@
         "src/ownership.cpp": "00d4da11dd117c37c89e028e85ac384760a05c902432c5bc5eda006a9a109b9e",
         "src/runtime.cpp": "d93917c64ceaf5141a8e7096084b1ed21cb9968866970663460e3fab74c12bef"
       },
-      "input_sha256": "979851de6d5dcc7bbfd38009d2cb47a6d84cde421b60edcccf6d9371662622fc",
+      "input_sha256": "f2576a2e07f36274e68fbe94835cc6e774afe9c9edde946b1db1c877999540ba",
       "prepared_model": "3bc0ffb5b8c558415366e003fa27a51a38e95baf1c7ae43f8d4b691997e43a22",
       "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
@@ -401,12 +401,12 @@
         "src/ownership.cpp": "a02654a16d89dd01f980e37b0dc02c8ffd3ac62043bd5e268fdcbff6a916e61a",
         "src/runtime.cpp": "d93917c64ceaf5141a8e7096084b1ed21cb9968866970663460e3fab74c12bef"
       },
-      "input_sha256": "f62b5dcccb4f9befea9c68c98044c3de856450919e00049529bba0227f2135ba",
+      "input_sha256": "d1e2855c8200692c1d07cf7d3a12436f50baf96e36ae9c15e564cba8545301f4",
       "prepared_model": "04d69bdc07be15300772e40c309d57f555791d022f6864eaf8c166d2dd2095be",
       "summary": "{\"artifacts\":15,\"status\":\"generated\"}"
     },
     "ownership_weak": {
-      "input_sha256": "b32febe2ebb49b6d40649e106177568f7d2ed9246a4790ca7aaa227dabc738c4",
+      "input_sha256": "8481491cc4f0d4bb54147d495169f588c044f8ee5b70fd474e14abf74f0e7e79",
       "rejection_fragment": "weak requires matching shared"
     },
     "runtime_mixed_only": {
@@ -426,7 +426,7 @@
         "public/scpp/short_names.hpp": "d51d6e272c0cd64cb376cf69c89784f283357ef068a77c85bd464ce87ba32f6a",
         "src/runtime.cpp": "4f9540d6f39e0702a816b96fa546f7a0dd01cd4014b1a21611f75921182280f2"
       },
-      "input_sha256": "3e3899d8c2cd9d4616bc6de761c672ab8501e049c7f707e7728b488c1bb9c95d",
+      "input_sha256": "8f5c113ab1a1b993590a830278108f0cb99861b0c78eb1881b11d252313761ce",
       "prepared_model": "838f42ec6ca218eaef69876c3736355cda7aae64b0e2496aac84543e2db87dc4",
       "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
     },
@@ -447,12 +447,12 @@
         "public/scpp/short_names.hpp": "d51d6e272c0cd64cb376cf69c89784f283357ef068a77c85bd464ce87ba32f6a",
         "src/runtime.cpp": "4f9540d6f39e0702a816b96fa546f7a0dd01cd4014b1a21611f75921182280f2"
       },
-      "input_sha256": "55c0e99583511dd328def9234513707f85af3282fc184d988a99039e326642eb",
+      "input_sha256": "673eb1e24148f3d470286aab41db83e7a1e94846a3c7ce8e65e9a9940d816d36",
       "prepared_model": "26b1b76bc56dea0351aa2f4eac02c0d142776c5ef0945cf841f003603187e504",
       "summary": "{\"artifacts\":14,\"status\":\"generated\"}"
     },
     "signed_uint64": {
-      "input_sha256": "eff2a41f226300bf81b8f5db50f2c81c5d9a2394b01b6570f6c97bf303c6b418",
+      "input_sha256": "a3fff7fd1c2e9b307c050a506d29770fac958d26c3bb913d625c0f32d7de40d8",
       "rejection_fragment": "Signed and uint64 arithmetic is not admitted"
     },
     "string_storage_only": {
@@ -478,32 +478,32 @@
         "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
         "src/runtime.cpp": "16daad8cc77f315bdba9a6d54db62bc13c018c509169f7e00dd5a0ff76882b4b"
       },
-      "input_sha256": "c782a9d108b04d9547a271792af9992fb610b6c89858565d98d6064a77eb60f4",
+      "input_sha256": "ea704bc69616420bdf4bc94895bcf2d0b1e399d82ebf0c956f7228d48f2727d1",
       "prepared_model": "ffe22175c0cdbc0105f50bf5f30c934aeb52035e2eb38696a30dfdef502fcab7",
       "summary": "{\"artifacts\":20,\"status\":\"generated\"}"
     },
     "text_null": {
-      "input_sha256": "4ca52319e2e74866f5ce7be841be68380f167ecd7e25e6f8500c56a80cdcaae1",
+      "input_sha256": "78913554eacc971e159f80d6cf629ba761bb5efdb6342f64377cc65858e55e30",
       "rejection_fragment": "Text cast requires"
     },
     "unknown_operator": {
-      "input_sha256": "9406bc511398961a668e9d385e24642341fa3e69a76d0b94bfdf2323c3262be8",
+      "input_sha256": "2b2c7073cde6cd5b82d02dd6558b41b35855d4e045161c51203451305e6bec61",
       "rejection_fragment": "Unregistered numeric operation"
     },
     "unknown_root": {
-      "input_sha256": "bfe2bc1154ac1690b9102b870289388a53baf880d0b8385d39c990c27747774f",
+      "input_sha256": "05e503de0a9f762f630785d685f0ae5dc809e58e6af1e5f0ec1fd8ba421b3382",
       "rejection_fragment": "unknown field typo"
     },
     "unknown_type": {
-      "input_sha256": "61ed2c95431f8f4607cc733ca6429de002603dc91eef796dcf8040a64c9b2ac3",
+      "input_sha256": "a8de40186689f6aa980cdd0b981bfe007b60bf848121077f2953a07631dde297",
       "rejection_fragment": "Unknown published integer type"
     },
     "unrequested_native": {
-      "input_sha256": "906c6c46842778a86fb0579379618789779847f1ac778fe5d69f0063cb66257b",
+      "input_sha256": "2df280baccd45b6c816b5564a11e71bea28ba06d39e6cad7888f609832b66903",
       "rejection_fragment": "Unregistered native arithmetic input"
     },
     "unsafe_header": {
-      "input_sha256": "c304f8494962be8e842ca19fafc462d270bdaaddfb7684de2bb16ab8b838e93f",
+      "input_sha256": "f077b338a00138d77456fb8f7598810f3327202d26508fd1915870f58a5ca131",
       "rejection_fragment": "Invalid public header path"
     },
     "values_only": {
@@ -522,7 +522,7 @@
         "public/scpp/short_names.hpp": "0a2b6d4743e049a22bbf8505f658c188705bce32ced3d00bee329190074b94c9",
         "src/runtime.cpp": "a44ee8c059c26f0ace704e4d061a02c050ca6a81e6daae4dbb9ac8f494b17f40"
       },
-      "input_sha256": "8df48335995953d4ea34efa15547fd4f9b94a49b755fa4b080420b2a07e8ba8d",
+      "input_sha256": "704ec2387c4171a4cd88e95dec8c03f0dc62d633636c759fb2200bb97289d7e7",
       "prepared_model": "69f6755f206679704c9ad9d3e8b7e6b4ac9ad57e718511000d159657ceab4133",
       "summary": "{\"artifacts\":13,\"status\":\"generated\"}"
     },
@@ -555,32 +555,32 @@
         "public/scpp/vectors.hpp": "7fbbf0cfcca305ff08a1f27419f2650f966b2ac7fe52e22b4eeee0a676b7d631",
         "src/runtime.cpp": "dbef87b981ca562eb739bfadf078dbd3bb92bed627dd1d8446b59008a4e016cc"
       },
-      "input_sha256": "a7fa5987d64d262b555840d8d0ac978f5679146fb3760347e5b5ee8771fd0d8f",
+      "input_sha256": "d61ae0a8ccd1672ce8929a83080bcdab7bbbc70db544c6fb5aba5ea691a9ff49",
       "prepared_model": "eab536761e6213ce3f53cf27c083a390d7c66f0992508580270b083adb733655",
       "summary": "{\"artifacts\":26,\"status\":\"generated\"}"
     },
     "vector_identity_cast": {
-      "input_sha256": "8725dc2c9599e11bdd3e50252d94947ae68ca98a3db72328cf422755c7036959",
+      "input_sha256": "71b2626b12fff0d9b52a55abed42781a18efe1048830d599d6b95acb63228948",
       "rejection_fragment": "Vector identity uses copy construction"
     },
     "vector_unpublished": {
-      "input_sha256": "600f6bed910c923efe0bb8a136f59bc57bdcb1d321510ba5bec6ac1f39806c42",
+      "input_sha256": "9a7f269470177b3b624771b57606e2f01e41c4dd772141824f6c41e2eb0ebb8a",
       "rejection_fragment": "Vector requires supported published element type"
     },
     "version_decimal": {
-      "input_sha256": "27f7028ed0058b3e5083678ca7db4e43ebb37f547057b7354535dd02aabdd71f",
+      "input_sha256": "468fd3973059bcb8eb36831f1d321c0ca5f58bf7eced499aed1e80d9e4449d98",
       "rejection_fragment": "Unsupported metadata version"
     },
     "version_string": {
-      "input_sha256": "d547c51bad938f74374a0595d88b1d69faae3fed9ef1c2fc7bfd8560022ca5e2",
+      "input_sha256": "be1233c790f2c852bcdd22f083f2edff43c99c9f63394905076082b7204692ed",
       "rejection_fragment": "Unsupported metadata version"
     },
     "wide_float": {
-      "input_sha256": "ebb99640b17befd337c46dfe1f10e27eb59924a2471f8e6eec3b70f68695c4b2",
+      "input_sha256": "5be096dcbc1fc8a8483ebb9b6caf23f2a8fda168d831405fba8ae6be21b44caf",
       "rejection_fragment": "explicit"
     },
     "width_decimal": {
-      "input_sha256": "f727a4655526492877ccd11d7ff8cbd6ece4085da1f3f89cc2026cc5ee9af811",
+      "input_sha256": "4ca78ad7ccdd64791a5de0d076f69d9f972b0a1eab975f1560963ebc827368e1",
       "rejection_fragment": "Unsupported integer width"
     }
   },

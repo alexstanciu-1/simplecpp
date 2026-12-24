@@ -545,7 +545,7 @@ SCPP;
 	foreach ($transform_names as $name) {
 		verify(str_contains($classic_cpp, $name . '('), 'Missing string adapter call: ' . $name);
 	}
-	verify(substr_count($classic_cpp, '::repeat(') === 1, 'Expected one repeat operation');
+	verify(substr_count($classic_cpp, $flavor === flavor::php ? '::str_repeat(' : '::repeat(') === 1, 'Expected one repeat operation');
 	$fixtures[$flavor->name . '-classic'] = ['cpp' => $classic_cpp,
 		'stdout_hex' => bin2hex(($flavor === flavor::php ? "5502" : "55-12") . "ÉabéABx\0x\0")];
 	[$first, $last] = match ($flavor) {

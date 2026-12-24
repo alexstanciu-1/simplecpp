@@ -33,7 +33,7 @@ foreach ([[], [$profiles, $profiles], [(object)(['fallible_default' => true] + (
     $source = (object)['capabilities' => (object)['native_storage' => $groups]];
     try {
         prepareNativeStorage($source, $publication);
-        requireThat($groups === [$profiles] && $publication['native_storage']['probe_value']['size'] === 8,
+        requireThat($groups === [$profiles] && $publication['native_storage']['probe_value']['size'] === $profiles->size,
             'Invalid field profile accepted');
     } catch (\RuntimeException $error) {
         if ($groups === [$profiles] || !str_contains($error->getMessage(), 'native storage')) throw $error;

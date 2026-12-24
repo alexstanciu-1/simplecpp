@@ -168,6 +168,13 @@ if (isset($providers['runtime-fields'])) {
     $ordinary = $collections || ($bootstrap['role_profile'] ?? null) === 'ordinary-v2';
     $blocked = ['strrev', 'str_rot13', 'urlencode', 'rawurlencode', 'urldecode', 'rawurldecode'];
     if ($ordinary) array_push($blocked, 'str_contains', 'strpos', 'strstr', 'strchr', 'strspn', 'htmlspecialchars', 'str_replace', 'str_decrement');
+    if (($bootstrap['role_profile'] ?? null) === 'builders-v5') {
+        foreach (array_keys(array_diff_key(Authored_Roles::catalog('builders-v5'), Authored_Roles::catalog('numeric-v4'))) as $role) {
+            if ($session->type_availability->allows_call(runtime_functions::resolve($role))) {
+                throw new \RuntimeException("Bootstrap re-entered $role");
+            }
+        }
+    }
     foreach ($blocked as $name) {
         if ($session->type_availability->allows_call(runtime_functions::resolve("php:func:$name"))) {
             throw new \RuntimeException("Bootstrap re-entered $name");
@@ -180,10 +187,29 @@ if (isset($providers['runtime-fields'])) {
     }
     if ($ordinary) array_push($field_checks, 'role-profile', 'downgrade', 'bool-marker', 'sentinel-input',
         'nullable-output', 'writable-count', 'false-payload', 'bool-mode', 'alias-policy');
+    if (($api['collections']['role_profile'] ?? null) === 'builders-v5') {
+        array_push($field_checks, 'builder-mode', 'builder-identity', 'builder-create', 'builder-alias');
+    }
     foreach ($field_checks as $case) {
         $profile = $api['collections'];
         $changed = $original;
         switch ($case) {
+            case 'builder-mode':
+                $changed['functions']['fields\\text_builder_clear']['parameters'][0]['mode'] = 'readonly_reference';
+                $error = 'field parameter';
+                break;
+            case 'builder-identity':
+                $changed['functions']['fields\\text_builder_append_string']['parameters'][0]['type'] = 'string_parts_builder';
+                $error = 'field export';
+                break;
+            case 'builder-create':
+                $changed['functions']['fields\\string_parts_builder_create']['result'] = 'text_builder';
+                $error = 'field export';
+                break;
+            case 'builder-alias':
+                $profile['aliases']['general:func:text_builder_take_string'] = ['text_builder_to_string'];
+                $error = 'field alias';
+                break;
             case 'query-withdrawn':
                 $role = 'overload:2:vector<int64>:php:func:http_build_query';
                 unset($profile['aliases'][$role]);
