@@ -90,7 +90,7 @@ namespace scpp_ir::exact {
     template<class Record, destroy Before = nullptr, bool Ordered = false>
     inline void release(header* c) noexcept {
         drop_shared(c, offset<Record>, [](void* p) noexcept {
-            if constexpr (Before) Before(p);
+            if constexpr (Before != nullptr) Before(p);
             if constexpr (!Ordered) static_cast<Record*>(p)->~Record();
         });
     }

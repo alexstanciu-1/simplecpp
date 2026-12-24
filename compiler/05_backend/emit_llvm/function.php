@@ -829,6 +829,7 @@ $id.managed:\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_constructed) {
+				if ($step->owner->exact_owner) continue;
 				$drop = "@destroy_completed_{$step->drop->record}";
 				if ($step->owner->type === 'shared') {
 					$descriptor = $this->dynamic_descriptor($step->allocated_type, $drop);
@@ -839,6 +840,10 @@ $id.managed:\n";
 			if ($step instanceof lowered_owner_require) {
 				$helper = $step->callable ? 'require_callable' : 'require';
 				$owner = self::operand($step->owner);
+				if ($plan = $step->owner->exact_owner) {
+					$helper = 'exact_require';
+					$owner .= ', ' . self::exact_offset($plan);
+				}
 				$text .= $flow->call("ptr @{$this->owner($helper)}(ptr $owner)", $step->result?->name ?? '', $actions);
 				continue;
 			}

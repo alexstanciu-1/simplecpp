@@ -54,6 +54,10 @@ trait Llvm_Cleanup
 			return "  call void @" . ($local->finish_members ? 'finish_' : 'drop_') . "{$local->destructor->record}(" . ($local->destructor->needs_receiver() ? "ptr %$local->name" : "") . ")\n";
 		}
 		$kind = $local->destructor;
+		if ($local->receiver->exact_owner) {
+			$release = $this->unit::exact_release($local->receiver);
+			return "  call void @{$this->unit->owner('exact_drop_' . $kind->value)}(ptr %$local->name$release)\n";
+		}
 		$binding = $kind->is_owner() ? $this->unit->owner('drop_' . $kind->value) : match ($kind) {
 			builtin_drop::hash_record, builtin_drop::hash_record_string => "scpp_{$local->receiver->type}_drop",
 			builtin_drop::file_invocation, builtin_drop::file_attempt => "scpp_{$kind->value}",

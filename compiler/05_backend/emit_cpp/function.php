@@ -44,9 +44,25 @@ trait Scalar_Cpp_Function
 		return "members_$id, " . (isset($this->implementations[$id]) ? "methods_$id" : 'nullptr');
 	}
 
+	private static function exact_release(scalar_place $slot): string
+	{
+		if ($slot->type === 'weak') return 'scpp_ir::exact::drop_weak';
+		$plan = $slot->exact_owner;
+		$type = $plan->layout->name;
+		$drop = $plan->drop ?? 'nullptr';
+		$ordered = $plan->layout->ordered_owned_fields() ? 'true' : 'false';
+		if ($drop === "destroy_fields_$type") $drop = "+[](void* p) noexcept { $drop(p, $ordered); }";
+		if ($plan->drop === "destroy_completed_$type") $ordered = 'true';
+		return "scpp_ir::exact::release<$type, $drop, $ordered>";
+	}
+
 	/** Bind the static application descriptor before constructing the payload. */
 	private function allocate_owner(lowered_owner_write $op): string
 	{
+		if ($op->slot->exact_owner) {
+			return $op->default_layout ? "scpp_ir::exact::fresh<{$op->default_layout->name}>()"
+				: "scpp_ir::exact::own({$op->initial_value->name})";
+		}
 		$typed = $op->dynamic_record();
 		$tables = $typed ? ', ' . $this->owner_tables($op->allocated_type) : '';
 		if (($layout = $op->default_layout) !== null) {
@@ -452,6 +468,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_owner_constructed) {
+				if ($step->owner->exact_owner) continue;
 				$type = $step->drop->record;
 				if ($step->owner->type === 'shared') {
 					$tables = $this->owner_tables($step->allocated_type);
@@ -460,6 +477,12 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_owner_require) {
+				if ($plan = $step->owner->exact_owner) {
+					$read = "scpp_ir::exact::require({$step->owner->name}, scpp_ir::exact::offset<{$plan->layout->name}>)";
+					$text .= $step->result === null ? "    (void)$read;\n"
+						: "    [[maybe_unused]] auto& {$step->result->name} = *static_cast<{$step->result->type}*>($read);\n";
+					continue;
+				}
 				if ($step->callable) $this->uses_callable_check = true;
 				$this->uses_owners = true;
 				$text .= $step->result === null ? "    (void)scpp_ir::require({$step->owner->name});\n" : "    [[maybe_unused]] auto& {$step->result->name} = *static_cast<{$step->result->type}*>(scpp_ir::" . ($step->callable ? 'require_callable' : 'require') . "({$step->owner->name}));\n";
@@ -467,18 +490,23 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_owner_write) {
 				$this->uses_owners = true;
+				$exact = $step->slot->exact_owner !== null;
+				if ($exact) $this->uses_exact_owners = true;
+				$ns = $exact ? 'scpp_ir::exact' : 'scpp_ir';
 				$rhs = match ($step->op) {
 					owner_opcode::empty => 'nullptr',
 					owner_opcode::allocate => $this->allocate_owner($step),
-					owner_opcode::take => "scpp_ir::take({$step->source->name})",
-					owner_opcode::retain => "scpp_ir::retain_{$step->slot->type}({$step->source->name})",
-					owner_opcode::observe => "scpp_ir::retain_weak({$step->source->name})",
-					owner_opcode::lock => "scpp_ir::lock({$step->source->name})",
+					owner_opcode::take => "{$ns}::take({$step->source->name})",
+					owner_opcode::retain => "{$ns}::retain_{$step->slot->type}({$step->source->name})",
+					owner_opcode::observe => "{$ns}::retain_weak({$step->source->name})",
+					owner_opcode::lock => "{$ns}::lock({$step->source->name})",
 				};
 				if ($step->allocated_type !== null && !$step->dynamic_record())
 					$rhs = "scpp_ir::identify($rhs, " . $this->owner_tables($step->allocated_type) . ')';
-				$text .= $step->initialize ? "    scpp_ir::control* {$step->slot->name} = $rhs;\n"
-					: "    scpp_ir::replace({$step->slot->name}, $rhs, scpp_ir::drop_{$step->slot->type});\n";
+				$header = $exact ? 'scpp_ir::exact::header' : 'scpp_ir::control';
+				$release = $exact ? self::exact_release($step->slot) : "scpp_ir::drop_{$step->slot->type}";
+				$text .= $step->initialize ? "    $header* {$step->slot->name} = $rhs;\n"
+					: "    {$ns}::replace({$step->slot->name}, $rhs, $release);\n";
 				continue;
 			}
 			if ($step instanceof lowered_nullable_string_write) {
@@ -701,6 +729,11 @@ trait Scalar_Cpp_Function
 				if ($step->destructor instanceof builtin_drop) {
 					// Ordinary native values have automatic storage duration. Only raw owners need a guard.
 					if (!$step->destructor->is_owner()) continue;
+					if ($step->receiver->exact_owner) {
+						$release = self::exact_release($step->receiver);
+						$text .= "    scpp_ir::exact::guard guard_$step->name{{$step->name}, $release};\n";
+						continue;
+					}
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
 				}
