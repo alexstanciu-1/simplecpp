@@ -186,7 +186,7 @@ if (isset($providers['runtime-fields'])) {
                 $error = 'Unexpected native SDK field operation';
                 break;
             case 'same-signature': $profile['aliases']['php:func:strrev'] = ['encode_form']; $error = 'field alias'; break;
-            case 'untrusted': $profile['aliases']['php:func:strtolower'] = ['reverse_bytes']; $error = 'field alias'; break;
+            case 'untrusted': $profile['aliases']['php:func:str_repeat'] = ['reverse_bytes']; $error = 'field alias'; break;
             case 'effect': $changed['functions']['fields\\reverse_bytes']['async'] = true; $error = 'Invalid exported signature'; break;
             case 'scalar-mode': $changed['functions']['fields\\reverse_bytes']['parameters'][0]['mode'] = 'value'; $error = 'Invalid parameter'; break;
             case 'scalar-result': $changed['functions']['fields\\reverse_bytes']['result'] = 'int64'; $error = 'field export'; break;

@@ -228,7 +228,7 @@ def check_imports(package, out, flavor):
     interface = package / 'runtime-fields' / profile['fields'] / 'interface.json'
     exports = json.loads(interface.read_text())['functions']
     aliases = [names for key, names in profile['aliases'].items() if flavor in key.split(':')
-               and (flavor != 'php' or key in {'php:func:explode', 'php:func:str_getcsv', 'overload:2:vector<string>:php:func:implode'})]
+               and (key in {'cpp:string:split', 'js:string:split', 'cpp:func:join', 'js:vector<string>:join', 'php:func:explode', 'php:func:str_getcsv', 'overload:2:vector<string>:php:func:implode'})]
     expected = {exports['fields\\' + name]['symbol'] for names in aliases for name in names}
     assert len(expected) == (7 if flavor == 'php' else 3), expected
     objects = list((out / 'bin').rglob('*.o'))

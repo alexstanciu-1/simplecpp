@@ -50,5 +50,85 @@
         "csv_row_enclosure",
         "csv_row_escape",
         "csv_row_full"
+    ],
+    "php:func:strtolower": [
+        "lower_ascii"
+    ],
+    "cpp:string:to_lower": [
+        "lower_ascii"
+    ],
+    "js:string:toLowerCase": [
+        "lower_ascii"
+    ],
+    "php:func:strtoupper": [
+        "upper_ascii"
+    ],
+    "cpp:string:to_upper": [
+        "upper_ascii"
+    ],
+    "js:string:toUpperCase": [
+        "upper_ascii"
+    ],
+    "php:func:lcfirst": [
+        "lower_initial"
+    ],
+    "php:func:ucfirst": [
+        "upper_initial"
+    ],
+    "php:func:ucwords": [
+        "capitalize_words",
+        "capitalize_separated"
+    ],
+    "php:func:trim": [
+        "trim_php",
+        "trim_mask"
+    ],
+    "php:func:ltrim": [
+        "trim_php_start",
+        "trim_mask_start"
+    ],
+    "php:func:rtrim": [
+        "trim_php_end",
+        "trim_mask_end"
+    ],
+    "php:func:chop": [
+        "trim_php_end",
+        "trim_mask_end"
+    ],
+    "cpp:string:trim": [
+        "trim_ascii"
+    ],
+    "js:string:trim": [
+        "trim_ascii"
+    ],
+    "cpp:string:trim_start": [
+        "trim_ascii_start"
+    ],
+    "js:string:trimStart": [
+        "trim_ascii_start"
+    ],
+    "cpp:string:trim_end": [
+        "trim_ascii_end"
+    ],
+    "js:string:trimEnd": [
+        "trim_ascii_end"
+    ],
+    "php:func:strcmp": [
+        "compare_bytes"
+    ],
+    "php:func:strcasecmp": [
+        "compare_folded"
+    ],
+    "php:func:strncmp": [
+        "compare_prefix"
+    ],
+    "php:func:strncasecmp": [
+        "compare_prefix_folded"
+    ],
+    "php:func:strnatcmp": [
+        "compare_natural"
+    ],
+    "php:func:strnatcasecmp": [
+        "compare_natural_folded"
     ]
 }

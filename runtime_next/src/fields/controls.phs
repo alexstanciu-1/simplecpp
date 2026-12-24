@@ -11,3 +11,7 @@ function check_csv(const string &$separator, const string &$enclosure, const str
     if (strlen($enclosure) !== 1) { throw new Exception("CSV enclosure must be one byte"); }
     if (strlen($escape) > 1) { throw new Exception("CSV escape must be empty or one byte"); }
 }
+
+function check_comparison_limit(int $limit):void {
+    if ($limit < 0) { throw new Exception("Byte comparison limit must be nonnegative"); }
+}

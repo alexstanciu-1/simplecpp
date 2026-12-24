@@ -32,8 +32,8 @@ function sdk_native_text(array $plan): array
             $key = $flavor . ($flavor === 'php' ? ':func:' : ':string:') . $adapter['name'];
             if (isset($roles[$key])) unset($plan['string_functions'][$name]['adapters'][$flavor]);
         }
-        // Native parse_str still consumes the form decoder until boxed parsing moves.
-        if (!$plan['string_functions'][$name]['adapters'] && !($name === 'urldecode' && sdk_boxed($plan))) {
+        // String operators still call compare_bytes. Native parse_str still consumes the form decoder until boxed parsing moves.
+        if (!$plan['string_functions'][$name]['adapters'] && $name !== 'strcmp' && !($name === 'urldecode' && sdk_boxed($plan))) {
             unset($plan['string_functions'][$name]);
         }
     }
