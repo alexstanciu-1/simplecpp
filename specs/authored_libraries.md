@@ -73,6 +73,12 @@ Build the [independent native core](native_abi.md#native-core-dependency-directi
 
 The authored runtime owns memory policy, including growth, reference-count transitions, weak locking and final-release decisions. Native implementations may supply these operations during migration. Keep physical allocation, atomic operations, memory ordering and descriptor invocation available independently of that policy. Native unwinding and scheduling may remain where required. The compiler determines ownership effects and places lifetime operations according to the [ownership contract](ownership_slice.md#ownership-policy-and-optimization).
 
+## Bootstrap publication during runtime migration
+
+An independently published minimal SDK may provide a strict subset of the standard services. Build it from source without an installed SDK, legacy runtime objects or optional provider headers. Use the ordinary library and application pipeline, pinned interfaces and matched target facts. The selection identifies the available services. Diagnose unavailable operations before linking. Never supply an absent service from an ambient SDK. A minimal publication cannot qualify as a complete release.
+
+Require checked process exit, scalar arithmetic with checked failures, integer output and a callable authored export. Preserve the same evaluation and failure semantics for admitted operations on both backends. The compiler supplies physical primitives and schedules ownership effects. Authored code owns policy. During migration, enumerate temporary native entry, diagnostics and physical support with their callers and removal criteria. Keep bootstrap failures independent of managed text and optional providers. The LLVM application build consumes prebuilt support without compiling C++.
+
 ## Compiler knowledge and type descriptions
 
 Resolve a type's identity separately from the operations and representation its

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/bootstrap_sdk.php';
 require_once __DIR__ . '/sdk_modules.php';
 require_once __DIR__ . '/sdk_text.php';
 
@@ -90,14 +91,9 @@ final class Installed_Sdk
 		}
 	}
 
-	/** Verify the selected interface and its complete payload before admitting the generation. */
-	private static function verify(string $path, string $pin): string
+	/** @param array<string,mixed> $api */
+	private static function verify_string_profile(array $api): void
 	{
-		$dir = realpath($path);
-		if (!$dir || basename($dir) !== $pin || !is_file("$dir/interface.json")) {
-			throw new \RuntimeException('Missing pinned SDK or interface.json');
-		}
-		$api = self::interface_data($dir);
 		$contract = self::contract();
 		$modules = $api['modules'] ?? [];
 		if (!is_array($modules)) throw new \RuntimeException('Incompatible SDK modules');
@@ -129,6 +125,24 @@ final class Installed_Sdk
 				}
 			}
 		}
+	}
+
+	/** Verify the selected interface and its complete payload before admitting the generation. */
+	private static function verify(string $path, string $pin): string
+	{
+		$dir = realpath($path);
+		if (!$dir || basename($dir) !== $pin || !is_file("$dir/interface.json")) {
+			throw new \RuntimeException('Missing pinned SDK or interface.json');
+		}
+		$api = self::interface_data($dir);
+		$bootstrap = ($api['profile'] ?? null) === 'scalar-bootstrap';
+		if ($bootstrap) {
+			if (!is_array($api['files'] ?? null) || array_keys($api['files']) !== Bootstrap_Sdk::FILES
+				|| $api !== Bootstrap_Sdk::description($api['files'])) throw new \RuntimeException('Invalid scalar bootstrap SDK');
+		} else {
+			self::verify_string_profile($api);
+		}
+		$modules = $api['modules'] ?? [];
 		foreach ($api['files'] as $name => $hash) {
 			$file = "$dir/$name";
 			$header = null;
@@ -414,6 +428,11 @@ final class Installed_Sdk
 			if (is_link($file) || hash_file('sha256', $file) !== $digest) throw new \RuntimeException('Incompatible cached SDK header');
 		}
 		return realpath($base);
+	}
+
+	public static function bootstrap(string $dir): bool
+	{
+		return (self::interface_data($dir)['profile'] ?? null) === 'scalar-bootstrap';
 	}
 
 	public static function fingerprint(): string

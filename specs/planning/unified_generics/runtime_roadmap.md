@@ -15,7 +15,7 @@ Authored source owns algorithms. Generate its interface from prepared declaratio
 | Stage | Objective | Exit evidence |
 |---|---|---|
 | RT-R0 | [Refresh dependency audit](../v0.2_release/rt_r0_audit.md) and agree on the migration baseline. | Distinguish built, packaged, linked and executed dependencies. Review bootstrap, deferrals and gates before changing code. |
-| RT-R1 | Establish the smallest independently buildable bootstrap. | Clean LLVM build and installed scalar client without legacy SDK or optional providers. Inventory each temporary native service and its removal test. |
+| RT-R1 | [Verified scalar bootstrap](../v0.2_release/rt_r1_results.md). | Clean LLVM build and installed scalar client without legacy SDK or optional providers. Inventory each temporary native service and its removal test. |
 | RT-R2 | Author shared, unique and weak policy over restricted physical primitives. | Verify publication, aliasing, rollback, exact/erased boundaries and final release. Preserve RT7A and RT2B evidence. Review indexed weak storage independently. |
 | RT-R3 | Complete string, builders and scalar text. | One canonical implementation. Preserve checked bytes, borrowing, lifetime, numeric and failure contracts. |
 | RT-R4 | Complete authored collections and descriptor composition. | Nested lists and ordered maps, mutation, traversal, element cleanup and shared exports without native algorithm twins. |
@@ -23,7 +23,7 @@ Authored source owns algorithms. Generate its interface from prepared declaratio
 | RT-R6 | Restore deferred services through external ABI and authored code. | Restore boxed operations, JSON, regex, database and platform integrations in reviewed groups. Reconcile all retained tests with release scope. |
 | RT-R7 | Requalify performance and retire remaining project-owned native dependencies. | Account for every retained source, header, generated service, archive and symbol. Review any exception to B with measurements. |
 
-Preserve the working reference and isolate disruptive work on a migration branch after approval. Keep unavailable features explicit at compile time. Maintain a mandatory migration suite plus the full recovery ledger. No silent native fallback, deleted coverage or release waiver. A green subset alone cannot authorize Alpha. Review any change to the [authority contract](../../authored_libraries.md#runtime-implementation-and-authority) before implementation.
+Preserve the working reference at `c9fd43e45`. Isolate disruptive work on `codex/runtime-migration`. Keep unavailable features explicit at compile time. Maintain a mandatory migration suite plus the full recovery ledger. No silent native fallback, deleted coverage or release waiver. A green subset alone cannot authorize Alpha. Review any change to the [authority contract](../../authored_libraries.md#runtime-implementation-and-authority) before implementation.
 
 ### Earlier RT milestones and evidence
 

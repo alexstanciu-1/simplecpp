@@ -87,7 +87,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$before = serialize($entry);
 	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
-	verify(str_contains($cpp, '#include <scpp/arithmetic.hpp>'), 'Missing arithmetic public include');
+	verify(str_contains($cpp, '#include <stdexcept>') && str_contains($cpp, 'division_by_zero')
+		&& str_contains($cpp, 'modulo_by_zero'), 'Missing checked quotient or its error declaration');
 	verify(!str_contains(Lowered_Cpp_Program::standalone($prepare('return 4 + 4;')), 'scpp/arithmetic.hpp'), 'Plain arithmetic added runtime include');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());

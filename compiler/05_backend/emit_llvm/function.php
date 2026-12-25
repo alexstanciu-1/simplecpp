@@ -450,6 +450,7 @@ $id.managed:\n";
 			}
 			if (!$flow->open) continue;
 			if ($step instanceof integer_quotient) {
+				$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 				$id = $flow->name('quotient');
 				$a = self::operand($step->left);
 				$b = self::operand($step->right);

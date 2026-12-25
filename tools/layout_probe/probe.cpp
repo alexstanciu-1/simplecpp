@@ -5,7 +5,9 @@
 #include <limits>
 #include <memory>
 #include <type_traits>
+#ifndef SCPP_SCALAR_LAYOUT
 #include "../../runtime/src/boxed/boxed_value.hpp"
+#endif
 #ifndef SCPP_PROBE_CONTEXT_ID
 #define SCPP_PROBE_CONTEXT_ID "unbound"
 #endif
@@ -70,9 +72,11 @@ int main() {
     layout<std::shared_ptr<void>>("shared", false);
     layout<std::weak_ptr<void>>("weak", true);
     layout<std::unique_ptr<unsigned char>>("unique", true);
+#ifndef SCPP_SCALAR_LAYOUT
     std::cout << "},\"boxed\":{";
     layout<scpp::detail::boxed_value<scpp::detail::boxed_family::mixed>>("mixed", false);
     layout<scpp::detail::boxed_value<scpp::detail::boxed_family::dynamic>>("dynamic", true);
+#endif
     std::cout << "}}\n";
     return std::cout ? 0 : 1;
 }

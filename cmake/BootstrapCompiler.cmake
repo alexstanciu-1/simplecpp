@@ -1,0 +1,28 @@
+# Stage ordinary compiler sources separately so the full compiler's generated catalog stays intact.
+file(COPY "${ROOT}/compiler" DESTINATION "${OUT}"
+  PATTERN "tests" EXCLUDE PATTERN "generated" EXCLUDE PATTERN "docs" EXCLUDE)
+file(COPY "${ROOT}/tools/api_generator/php" DESTINATION "${OUT}/tools/api_generator")
+file(COPY "${ROOT}/tools/layout_probe/probe.py" "${ROOT}/tools/layout_probe/qualification.py" "${ROOT}/tools/layout_probe/argument_order.cpp"
+  DESTINATION "${OUT}/tools/layout_probe")
+file(READ "${ROOT}/runtime/metadata/publication.json" profile)
+# Boxed layouts have no physical provider in the scalar build.
+string(JSON profile REMOVE "${profile}" boxed)
+string(JSON profile REMOVE "${profile}" cli_helpers mixed_arguments)
+string(JSON profile REMOVE "${profile}" cli_helpers arguments)
+string(JSON profile REMOVE "${profile}" cli_helpers environment)
+string(JSON count LENGTH "${profile}" carriers specializations)
+while(count GREATER 0)
+  math(EXPR count "${count} - 1")
+  string(JSON payload GET "${profile}" carriers specializations ${count} payload)
+  if(payload MATCHES "^(mixed|dynamic)$")
+    string(JSON profile REMOVE "${profile}" carriers specializations ${count})
+  endif()
+endwhile()
+set(PUBLICATION "${OUT}/compiler-publication.json")
+file(WRITE "${PUBLICATION}" "${profile}")
+set(GENERATOR "${ROOT}/tools/api_generator/generate.php")
+set(METADATA "${ROOT}/runtime/metadata/runtime.json")
+set(FACTS "${OUT}/layout/facts.json")
+set(CONTEXT "${OUT}/layout/context.json")
+set(OUTPUT "${OUT}/compiler/generated")
+include("${ROOT}/cmake/PublishCompiler.cmake")

@@ -280,6 +280,7 @@ final class library_package
 	private const string LEGACY_STRING_ABI = '740a7bef808d194be55a7abb29dc40243d0e2b87e120a24bfc574fe0d378ef27';
 
 	public const array VALUE_ABIS = ['string' => type_registry::STRING_PROVIDER['fingerprint']];
+	public const string NO_STRING = 'no-string-provider';
 
 	/** CONSTRUCTOR */
 	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers @param array<string,array> $records */
@@ -289,6 +290,12 @@ final class library_package
 	}
 
 	/** STATIC METHODS */
+	/** @return array<string,string> */
+	public static function value_contract(string $abi): array
+	{
+		return $abi === self::NO_STRING ? [] : ['string'=>$abi];
+	}
+
 	public static function target(): string
 	{
 		// The SDK, its optimization index and every linked archive must agree on owner access and final release.
@@ -336,7 +343,7 @@ final class library_package
 			|| empty($meta['archives']) || !is_array($meta['archives']) || !array_is_list($meta['archives'])
 			|| (empty($meta['functions']) && empty($meta['records'])) || !is_array($meta['functions'] ?? null)) throw new \RuntimeException("Incompatible library: $name");
 		$required = array_key_exists('value_abis', $meta) ? $meta['value_abis'] : ['string' => self::LEGACY_STRING_ABI];
-		if ($required !== ['string'=>$string_abi ?? self::VALUE_ABIS['string']]) throw new \RuntimeException("Incompatible canonical value ABI: $name");
+		if ($required !== self::value_contract($string_abi ?? self::VALUE_ABIS['string'])) throw new \RuntimeException("Incompatible canonical value ABI: $name");
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
 			if (!is_string($key) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*(?:\\\\[a-zA-Z_$][a-zA-Z_$0-9]*)*$/D', $key)

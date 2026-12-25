@@ -378,6 +378,12 @@ trait Lowered_Numeric
 		if ($op === binary_operator::power && $execution->scalar_kind() === value_kind::floating
 			&& $right_type->integer_fits_int64()) $right_type = type_registry::integer();
 		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
+		// Prepared signed words share the checked quotient used by descriptor calculations.
+		if (($op === binary_operator::divide || $op === binary_operator::remainder)
+			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
+			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
+			return $this->function->quotient($left, $right, $op === binary_operator::remainder);
+		}
 		$body = match (true) {
 			$site instanceof ast_assignment_statement => $execution->lower_prepared_compound($site, 'left', 'right'),
 			$site instanceof ast_binary_expression => $execution->lower_prepared_binary($site, 'left', 'right'),

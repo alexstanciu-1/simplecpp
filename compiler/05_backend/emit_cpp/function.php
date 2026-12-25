@@ -202,12 +202,14 @@ trait Scalar_Cpp_Function
 				$step = $step->step;
 			}
 			if ($step instanceof integer_quotient) {
+				$this->module_headers['stdexcept'] = "#include <stdexcept>\n";
 				$a = $this->value($step->left);
 				$b = $this->value($step->right);
 				$error = $step->remainder ? 'modulo_by_zero' : 'division_by_zero';
 				$op = $step->remainder ? '%' : '/';
-				$text .= "    if (!($b)) throw std::domain_error(\"$error\");\n"
-					. "    {$step->out->name} = static_cast<int64_t>(static_cast<__int128>($a) $op ($b));\n";
+				$text .= "    { const int64_t dividend = $a; const int64_t divisor = $b;\n"
+					. "      if (!divisor) throw std::domain_error(\"$error\");\n"
+					. "      {$step->out->name} = static_cast<int64_t>(static_cast<__int128>(dividend) $op divisor); }\n";
 				continue;
 			}
 			if ($step instanceof sparse_mutation) {

@@ -384,6 +384,9 @@ final class Lowering_Publication
 				}
 			}
 		}
+		if ($this->prepared instanceof prepared_program && $this->prepared->session?->value_abi() === library_package::NO_STRING) {
+			foreach ($units as $unit) Bootstrap_Sdk::validate($unit);
+		}
 		return $units;
 	}
 }

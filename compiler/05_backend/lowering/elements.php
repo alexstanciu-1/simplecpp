@@ -435,9 +435,7 @@ trait Lowered_Elements
 	private function element_calculation(binary_operator $op, int|string $left, int|string $right, type_definition $execution): string
 	{
 		if ($op === binary_operator::divide || $op === binary_operator::remainder) {
-			$out = $this->function->place();
-			$this->function->instructions[] = new integer_quotient($left, $right, $out, $op === binary_operator::remainder);
-			$value = $this->function->load($out);
+			$value = $this->function->quotient($left, $right, $op === binary_operator::remainder);
 		} else $value = $this->function->define(match ($op) {
 			binary_operator::add => scalar_opcode::wrapping_add,
 			binary_operator::subtract => scalar_opcode::wrapping_subtract,

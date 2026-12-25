@@ -687,6 +687,14 @@ final class scalar_function
 	}
 
 	/** METHODS */
+	/** Checked integer words share the same exceptional edge in ordinary and generic calculations. */
+	public function quotient(int|string $left, int|string $right, bool $remainder): string
+	{
+		$out = $this->place();
+		$this->instructions[] = new integer_quotient($left, $right, $out, $remainder);
+		return $this->load($out);
+	}
+
 	/** @param list<int|string|scalar_place> $arguments */
 	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
 	{
@@ -830,6 +838,11 @@ final class scalar_function
 				$text .= rtrim($this->dump_steps([$op])) . " ; $kind " . lowered_cleanup_edge::names($step->actions())
 					. ($op instanceof lowered_branch ? ' else ' . lowered_cleanup_edge::names($step->actions(true)) : '')
 					. ($op instanceof lowered_exit && $step->unwind !== null ? ' unwind to ' . $step->unwind->name . ' ' . lowered_cleanup_edge::names($step->actions(true)) : '') . "\n";
+				continue;
+			}
+			if ($step instanceof integer_quotient) {
+				$op = $step->remainder ? 'rem' : 'div';
+				$text .= "  {$step->out->name} = checked.$op.i64 $step->left, $step->right\n";
 				continue;
 			}
 			if ($step instanceof lowered_segment_value_slot) {

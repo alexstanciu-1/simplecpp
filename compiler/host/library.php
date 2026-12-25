@@ -25,7 +25,7 @@ final class Library_Build
 	public function session(string $path, string $output): compilation_session
 	{
 		$sdk = $this->config->sdk;
-		$abi = $sdk === null ? null : Installed_Sdk::fingerprint();
+		$abi = $sdk === null ? null : ($this->config->bootstrap ? library_package::NO_STRING : Installed_Sdk::fingerprint());
 		$standard = $this->config->collections;
 		$session = (new Module_Loader($sdk, $this->dependency(...), $abi, $standard))->load($path, $output);
 		if ($sdk !== null) {
@@ -39,9 +39,9 @@ final class Library_Build
 				|| ($application && ($session->modules['runtime']->root ?? null) !== $sdk)) {
 				throw new \RuntimeException('Incompatible SDK dependency closure');
 			}
-			$session->bind_value_abi(Installed_Sdk::fingerprint(), $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? [], basename($sdk));
+			$session->bind_value_abi($abi, $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? [], basename($sdk));
 			if ($this->config->llvm_independent) {
-				$session->select_independent_llvm($standard['independent'] ?? []);
+				$session->select_independent_llvm($this->config->bootstrap ? Bootstrap_Sdk::SERVICES : ($standard['independent'] ?? []));
 			}
 		}
 		return $session;
@@ -133,7 +133,7 @@ final class Library_Build
 			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
 			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
 			// A C++ consumer also needs the native operations referenced by an LLVM provider.
-			if ($needs_support) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
+			if ($needs_support && !$this->config->bootstrap) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
 			if ($this->llvm && $session->independent_llvm && ($needs_support || $this->config->sdk === null)) {
 				$files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/independent.a';
 			}
@@ -144,7 +144,7 @@ final class Library_Build
 			}
 			$name = $session->entry->name;
 			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target(),
-				'value_abis'=>['string'=>$session->value_abi()], 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+				'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 			$digest = hash('sha256', $bytes);
 			$generation = self::directory("$root/$digest");
 			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));

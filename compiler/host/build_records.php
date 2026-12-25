@@ -19,6 +19,7 @@ final class native_toolchain_configuration
 	public private(set) string $llvm_executor;
 	public private(set) ?string $llvm_executor_path = null;
 	public private(set) bool $llvm_independent = false;
+	public private(set) bool $bootstrap = false;
 	public private(set) ?string $llvm_imports;
 	public private(set) ?string $sdk = null;
 	/** @var array<string,mixed> Pinned family contracts selected once for this build. */
@@ -136,7 +137,8 @@ final class native_toolchain_configuration
 			}
 			$toolchain->sdk = Installed_Sdk::resolve($config['sdk']);
 			$toolchain->collections = Installed_Sdk::collections($toolchain->sdk);
-			if ($toolchain->llvm_independent && !isset($toolchain->collections['independent'])) {
+			$toolchain->bootstrap = Installed_Sdk::bootstrap($toolchain->sdk);
+			if ($toolchain->llvm_independent && !$toolchain->bootstrap && !isset($toolchain->collections['independent'])) {
 				throw new \RuntimeException('Missing independent LLVM SDK operations');
 			}
 			$toolchain->optimization = Installed_Sdk::optimization($toolchain->sdk, $toolchain->cxx);
