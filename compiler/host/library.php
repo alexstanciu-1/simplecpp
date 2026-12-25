@@ -25,7 +25,7 @@ final class Library_Build
 	public function session(string $path, string $output): compilation_session
 	{
 		$sdk = $this->config->sdk;
-		$abi = $sdk === null ? null : ($this->config->bootstrap ? library_package::NO_STRING : Installed_Sdk::fingerprint());
+		$abi = $sdk === null ? null : Installed_Sdk::value_abi($sdk);
 		$standard = $this->config->collections;
 		$session = (new Module_Loader($sdk, $this->dependency(...), $abi, $standard))->load($path, $output);
 		if ($sdk !== null) {

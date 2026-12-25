@@ -1,31 +1,72 @@
 """Isolated lifetime checks shared by the two checkpoint runs and final acceptance."""
+import json
 import os
 from pathlib import Path
 import re
 import resource
+import shlex
 import signal
 import subprocess
 
 
-def instrument(mode, gen, package):
+def linked_members(mode, executable):
+    native = executable.parent
+    if mode == 'llvm':
+        plan = json.loads((native / 'llvm-current/build.json').read_text())['plan']
+        inputs = [p for p, _ in plan['objects']] + plan['group'] + plan['options']
+    else:
+        commands = subprocess.check_output(['ninja', '-t', 'commands', 'program'], cwd=native, text=True)
+        command = shlex.split(commands.splitlines()[-1])
+        assert command[-2:] == ['-o', 'program']
+        inputs = command[1:-2]
+    subprocess.run(['clang++', '-stdlib=libc++', '-Wl,-Map=link.map', *inputs, '-o', 'mapped'],
+                   cwd=native, check=True)
+    data = (native / 'link.map').read_text().split('Discarded input sections')[0]
+    members = re.findall(r'^(\S+\.a\([^)]+\))', data, re.M)
+    assert (native / 'mapped').read_bytes() == executable.read_bytes(), mode
+    return members
+
+
+def sanitizer_flags():
+    return ['-std=c++23', '-stdlib=libc++', '-O1', '-fsanitize=address,undefined',
+             '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
+
+
+def instrument(mode, gen, package, text_work=None):
     # Instrument the actual emitted client separately from the normal qualified build.
     # Compile the matching physical provider once per run so accesses inside
     # archive-only helpers are instrumented as well as emitted client code.
     provider = package.parent / 'sanitized-provider.o'
-    flags = ['-std=c++23', '-stdlib=libc++', '-O1', '-fsanitize=address,undefined',
-             '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
+    flags = sanitizer_flags()
     if not provider.exists():
         base = Path(__file__).resolve().parents[1]
         backend = base.parents[1] / 'compiler/05_backend'
         native = backend / 'emit_llvm/native'
         objects = []
-        for source in [base / (name + '.cpp') for name in
-                       ('core', 'ownership', 'buffer', 'handle_elements', 'destructor')] + [native / 'inline_buffer.cpp']:
+        sources = [base / (name + '.cpp') for name in
+                   ('core', 'ownership', 'buffer', 'handle_elements', 'destructor')] + [native / 'inline_buffer.cpp']
+        if text_work:
+            flags += ['-I', base.parent / 'string', '-Wno-override-module']
+            sources += [text_work / 'provider.cpp', base / 'text.cpp']
+            if package.parent.name == 'text-llvm':
+                sources.append(instrument_ir(text_work / 'storage.ll', provider.with_name('storage.ll')))
+        for source in sources:
             obj = provider.with_name(source.stem + '.o')
             subprocess.run(['clang++', *flags, '-I', package, '-I', base, '-I', native,
                             '-I', backend / 'native', '-c', source, '-o', obj], check=True)
             objects.append(obj)
         subprocess.run(['ld', '-r', *objects, '-o', provider], check=True)
+    return instrument_client(mode, gen, package, [provider])
+
+
+def instrument_ir(source, target):
+    target.write_text(re.sub(r'^define (.*?)( personality| \{)', r'define \1 sanitize_address\2',
+                             source.read_text(), flags=re.M))
+    return target
+
+
+def instrument_client(mode, gen, package, extra_objects=()):
+    flags = sanitizer_flags()
     scratch = gen.parent / 'sanitized'
     scratch.mkdir(exist_ok=True)
     sources = list(gen.rglob('*.cpp'))
@@ -33,9 +74,7 @@ def instrument(mode, gen, package):
         assert not sources
         for index, source in enumerate(gen.rglob('*.ll')):
             target = scratch / f'unit{index}.ll'
-            target.write_text(re.sub(r'^define (.*?)( personality| \{)', r'define \1 sanitize_address\2',
-                                     source.read_text(), flags=re.M))
-            sources.append(target)
+            sources.append(instrument_ir(source, target))
     assert sources
     program = scratch / 'program'
     # Ubuntu libc++abi 18's shared exception destructor calls free for a
@@ -44,7 +83,7 @@ def instrument(mode, gen, package):
     runtime = (['-nostdlib++', '-Wl,-Bstatic', '-lc++', '-lc++abi', '-lunwind', '-Wl,-Bdynamic']
                if os.environ.get('SCPP_TEST_STATIC_LIBCXX') == '1' else [])
     subprocess.run(['clang++', *flags, '-Wno-override-module',
-                    '-I', package, '-I', gen, *sources, provider, '-Wl,--start-group', *sorted(package.glob('*.a')),
+                    '-I', package, '-I', gen, *sources, *extra_objects, '-Wl,--start-group', *sorted(package.glob('*.a')),
                     '-Wl,--end-group', *runtime, '-o', program], check=True)
     return program
 

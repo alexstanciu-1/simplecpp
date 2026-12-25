@@ -203,6 +203,12 @@ to create a language string. Keep recoverable errors distinct from allocation
 failure. Translate at a language boundary only when safe, without recursive
 translation. Ordinary application exception behavior is unchanged.
 
+## String services in a reduced SDK
+
+The trusted publisher may extend the isolated physical services with the canonical string independently of collection and carrier publication. The selected generation binds exactly one verified string implementation and its compiler-facing ABI. A scalar-only generation remains valid and must diagnose missing text operations before linking. Select string availability, physical services and build identities from the same verified interface. Do not infer the string ABI from the presence of collection modules.
+
+Prepare the private storage provider without depending on its own string service. Both provider backends must supply the same ten authored roles and ten physical bridges. Both application backends consume the selected prebuilt implementation without needing its source or legacy runtime. Keep application-specific C++ out of LLVM builds. Preserve bounded diagnostics during bootstrap, embedded zeros, byte ordering and bounds, expression ordering, independent copies, transfer and cleanup on failure. Public permissions and production selection stay unchanged.
+
 ## Installed canonical string qualification
 
 A trusted SDK build may publish a private canonical provider without public exports. Only the SDK build owner can select this profile. An application manifest cannot grant this authority or import its private declarations. The ordinary library publisher prepares the provider against declarations and target facts before native implementation linkage. A provider cannot depend on the implementation it supplies. Bootstrap must work without the production runtime archive.

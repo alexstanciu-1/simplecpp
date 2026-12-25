@@ -137,8 +137,9 @@ final class Installed_Sdk
 		$api = self::interface_data($dir);
 		$bootstrap = ($api['profile'] ?? null) === 'scalar-bootstrap';
 		if ($bootstrap) {
-			if (!is_array($api['files'] ?? null) || array_keys($api['files']) !== Bootstrap_Sdk::FILES
-				|| $api !== Bootstrap_Sdk::description($api['files'])) throw new \RuntimeException('Invalid scalar bootstrap SDK');
+			$text = array_key_exists('string', $api);
+			if (!is_array($api['files'] ?? null) || array_keys($api['files']) !== Bootstrap_Sdk::files($text)
+				|| $api !== Bootstrap_Sdk::description($api['files'], $text)) throw new \RuntimeException('Invalid scalar bootstrap SDK');
 		} else {
 			self::verify_string_profile($api);
 		}
@@ -433,6 +434,13 @@ final class Installed_Sdk
 	public static function bootstrap(string $dir): bool
 	{
 		return (self::interface_data($dir)['profile'] ?? null) === 'scalar-bootstrap';
+	}
+
+	public static function value_abi(string $dir): string
+	{
+		$api = self::interface_data($dir);
+		return ($api['profile'] ?? null) === 'scalar-bootstrap' && !isset($api['string'])
+			? library_package::NO_STRING : self::fingerprint();
 	}
 
 	public static function fingerprint(): string

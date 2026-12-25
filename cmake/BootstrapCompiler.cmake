@@ -48,3 +48,8 @@ file(WRITE "${OUT}/primitives/scpp/detail/element_layout.hpp"
 file(READ "${ROOT}/runtime_next/string/boot.hpp" failure)
 file(WRITE "${OUT}/primitives/scpp/detail/buffer_boot.hpp"
   "#pragma once\n#define SCPP_BUFFER_OWNER_ONLY\n#define SCPP_BUFFER_PHYSICAL_OWNERS\n#include <scpp/ownership.hpp>\n#include <new>\n#include <scpp/detail/element_layout.hpp>\n${failure}\nnamespace scpp_ir { using sequence_layout = scpp::detail::element_layout; }\n")
+
+# Keep private string preparation on the staged compiler and its scalar catalog.
+foreach(part private_unit.php publish.php optimization.php bridge.inc client.inc facade.inc)
+  configure_file("${ROOT}/runtime_next/string/${part}" "${OUT}/runtime_next/string/${part}" COPYONLY)
+endforeach()

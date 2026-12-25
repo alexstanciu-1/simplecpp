@@ -59,7 +59,7 @@ final class llvm_toolchain
 			require_once __DIR__ . '/llvm_qualification.php';
 			require_once __DIR__ . '/llvm_store.php';
 			array_unshift($this->flags, '--no-default-config');
-			$abi = self::key([$layout, $config->bootstrap ? library_package::NO_STRING : Installed_Sdk::fingerprint()]);
+			$abi = self::key([$layout, $config->bootstrap ? Installed_Sdk::value_abi($config->sdk) : Installed_Sdk::fingerprint()]);
 			[$this->qualification, $this->cached, $this->codegen, $context] =
 				Llvm_Qualification::qualify($this, $cache, $abi, $linker, $config->jobs);
 		}

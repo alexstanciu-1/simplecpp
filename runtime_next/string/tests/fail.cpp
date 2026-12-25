@@ -98,7 +98,9 @@ int main() {
         assert(x.view()==y.view());
     }
     assert(live==baseline);
-#ifdef LITERAL_WORKLOAD
+#if defined(SCPP_STORAGE_TEST_ONLY)
+    // The isolated provider has no dependency on the separate exported consumer.
+#elif defined(LITERAL_WORKLOAD)
     acquisitions(0,114,0);
     acquisitions(1,110,0);
     acquisitions(2,110,0);

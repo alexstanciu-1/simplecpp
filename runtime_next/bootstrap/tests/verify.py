@@ -5,12 +5,11 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import shutil
 import subprocess
 import tempfile
 
-from lifetimes import verify_lifetimes
+from lifetimes import linked_members, verify_lifetimes
 
 
 def run(*args, cwd=None):
@@ -21,22 +20,12 @@ def save(path, value):
     path.write_text(json.dumps(value))
 
 
-def link_map(mode, native, executable):
-    if mode == 'llvm':
-        plan = json.loads((native / 'llvm-current/build.json').read_text())['plan']
-        inputs = [p for p, _ in plan['objects']] + plan['group'] + plan['options']
-    else:
-        command = shlex.split(run('ninja', '-t', 'commands', 'program', cwd=native).splitlines()[-1])
-        assert command[-2:] == ['-o', 'program']
-        inputs = command[1:-2]
-    run('clang++', '-stdlib=libc++', '-Wl,-Map=link.map', *inputs, '-o', 'mapped', cwd=native)
-    data = (native / 'link.map').read_text().split('Discarded input sections')[0]
-    members = re.findall(r'^(\S+\.a\([^)]+\))', data, re.M)
+def link_map(mode, executable):
+    members = linked_members(mode, executable)
     assert len(members) <= (2 if mode == 'cpp' else 4), members
     assert members and all(Path(m.split('(')[0]).is_relative_to(root) for m in members), members
     symbols = run('nm', '-C', executable)
     assert not re.search(r'scpp::(mixed|dynamic|string|vector|hash)|sdk_text_|scpp_buffer_', symbols)
-    assert (native / 'mapped').read_bytes() == executable.read_bytes(), mode
     return len(members)
 
 
@@ -75,7 +64,7 @@ def verify(mode, work):
         if label in ('bytes', 'bounds', 'nested'):
             assert 'scpp_owner_' not in symbols, label
         if measure:
-            count = link_map(mode, executable.parent, executable)
+            count = link_map(mode, executable)
             print(mode, label, 'members', count, 'bytes', executable.stat().st_size, flush=True)
         return executable.read_bytes()
 

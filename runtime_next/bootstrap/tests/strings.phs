@@ -1,0 +1,48 @@
+struct Caption {
+    public string $text;
+    public function __destruct() { echo "drop"; }
+}
+function rewrite_text(string &$value): string {
+    echo "rhs";
+    $value = "changed";
+    return "!";
+}
+function decorate(string $value): string {
+    $value .= "!";
+    return $value;
+}
+function exercise(int $index): int {
+    $field Caption;
+    $s string = "";
+    echo strlen($s);
+    $s = "1";
+    echo strlen($s);
+    $s = "123456789012345678901";
+    echo strlen($s);
+    $s .= "2";
+    echo strlen($s);
+    $field->text = decorate($s);
+    echo strlen($field->text);
+    $s = $field->text;
+    $s .= "4";
+    echo strlen($s);
+    $copy string = $s;
+    $s .= $s;
+    if (strlen($s) != 48 || $copy !== "1234567890123456789012!4") { return 1; }
+    $copy .= rewrite_text($copy);
+    $out string = move($copy);
+    $copy = "reused";
+    if ($copy !== "reused") { return 3; }
+    echo $out;
+    $binary string = "a\0b";
+    $binary[2] = (byte)255;
+    if ($binary <= "a\0z" || $binary === "a") { return 2; }
+    $join string = "ab" . $s . "cd";
+    if (strlen($join) != 52 || $join[0] != (byte)97) { return 4; }
+    $binary[1] = (byte)$index;
+    $binary[1] = (byte)0;
+    echo $binary;
+    echo (int)$s[$index];
+    return 0;
+}
+return exercise(47);

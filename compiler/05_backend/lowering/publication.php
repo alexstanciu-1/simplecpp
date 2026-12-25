@@ -385,7 +385,8 @@ final class Lowering_Publication
 			}
 		}
 		if ($this->prepared instanceof prepared_program && $this->prepared->session?->primitives !== null) {
-			foreach ($units as $unit) Bootstrap_Sdk::validate($unit);
+			$services = new Bootstrap_Sdk($this->prepared->session->value_abi() === Installed_Sdk::fingerprint());
+			foreach ($units as $unit) $services->validate($unit);
 		}
 		return $units;
 	}

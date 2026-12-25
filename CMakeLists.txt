@@ -41,6 +41,15 @@ if(TARGET scpp_llvm_visibility)
     COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/publish.php
       ${bootstrap_root}/sdk ${bootstrap_root}/layout/facts.json ${CMAKE_CXX_COMPILER} ${bootstrap_root}
     VERBATIM)
+  add_custom_target(scpp_bootstrap_strings
+    COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/publish.php
+      ${bootstrap_root}/text-cpp ${bootstrap_root}/layout/facts.json ${CMAKE_CXX_COMPILER} ${bootstrap_root} cpp
+    COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/publish.php
+      ${bootstrap_root}/text-llvm ${bootstrap_root}/layout/facts.json ${CMAKE_CXX_COMPILER} ${bootstrap_root} llvm
+    DEPENDS scpp_bootstrap_sdk VERBATIM)
+  add_custom_target(scpp_bootstrap_strings_verify
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/tests/verify_strings.py ${bootstrap_root}
+    DEPENDS scpp_bootstrap_strings VERBATIM)
   add_custom_target(scpp_bootstrap_verify
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/tests/verify.py ${bootstrap_root}
     DEPENDS scpp_bootstrap_sdk VERBATIM)
