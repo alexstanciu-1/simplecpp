@@ -213,7 +213,10 @@ final class Lowering_Publication
 						$called = $fn->instance?->called->declaration();
 						$key = $called === null || $called === $fn->parent ? $fn->symbol_key() : 'method-body:' . $signature->name;
 						$unit->symbols[$key] = new structured_function_symbol($signature, $fn->is_abstract);
-						if ($fn->is_abstract) continue;
+						if ($fn->is_abstract) {
+							$unit->requirements->need('abstract-method');
+							continue;
+						}
 						$this->pending[$path][$key] = $fn;
 					}
 				} elseif ($decl instanceof ast_record_declaration) {
@@ -225,6 +228,7 @@ final class Lowering_Publication
 					}
 					$required = [];
 					$layout = $this->layouts->collect_layout($decl->definition, $required);
+					$unit->requirements->layouts($required + [$layout->name => $layout]);
 					$this->layouts->required_layouts[$layout->name] = $required;
 					$method = $decl->method('__destruct');
 					if ($method !== null) {
@@ -235,13 +239,16 @@ final class Lowering_Publication
 					}
 					$unit->symbols[$decl->symbol_key()] = $symbol;
 				} elseif ($decl instanceof ast_global_declaration) {
+					$unit->requirements->need('globals');
 					$key = $decl->symbol_key();
 					$global = $unit->symbols[$key] = Lowered_Declarations::storage($decl, $this->layouts);
 					if ($global->initializer !== null) $this->initializers[$path][$key] = $decl->initializer->record_call;
 				} elseif ($decl instanceof ast_member_table_constant) {
+					$unit->requirements->need('constant-table');
 					$key = $decl->symbol_key();
 					$unit->symbols[$key] = $this->layouts->constant_tables[$key] = lowered_constant_table::from($decl);
 				} elseif ($decl instanceof ast_constant_declaration) {
+					if ($decl->type_def() === type_string::instance()) $unit->requirements->need('string-constant');
 					$key = $decl->symbol_key();
 					$unit->symbols[$key] = $this->layouts->constants[$key] = match (true) {
 						$decl->type_def() === type_string::instance() && $decl->initializer instanceof ast_string_expression => new lowered_constant(0, $decl->initializer->bytes(), 'string'),
@@ -286,11 +293,11 @@ final class Lowering_Publication
 		if ($symbol->abstract) throw new \LogicException("Abstract method $key has no body");
 		if (!isset($symbol->body)) {
 			$fn = $this->pending[$path][$key];
-			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->body($fn, $this->destination_plans[$path][$fn->name()] ?? null);
+			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $this->units[$path]->requirements))->body($fn, $this->destination_plans[$path][$fn->name()] ?? null);
 			if (($reader = $this->layouts->private_readers[spl_object_id($fn)] ?? null) !== null) {
 				$companion = new structured_function_symbol($reader);
 				$companion->body = $fn->body()->reads_parameter_without_copy($fn->parameters[0], $fn->parameters[1] ?? null)
-					? (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->body($fn, signature: $reader)
+					? (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $this->units[$path]->requirements))->body($fn, signature: $reader)
 					: Lowered_Private_Readers::copying_body($reader, $symbol->contract);
 				$this->units[$path]->collect_shared($companion->body);
 				$this->units[$path]->symbols['reader:' . $key] = $companion;
@@ -310,6 +317,9 @@ final class Lowering_Publication
 			$drop = $this->layouts->destructors[$name];
 			if (isset($drop->outputs)) continue;
 			$drop->lower($method, $this->layouts->required_layouts[$drop->record] ?? []);
+			if (array_any($drop->outputs, static fn($out) => !$out instanceof lowered_drop_field)) {
+				$this->units[$path]->requirements->need('text-output', $name);
+			}
 			if ($drop->callable !== null) {
 				$key = $method->symbol_key();
 				$this->signatures[spl_object_id($method)] = $drop->callable;
@@ -332,6 +342,7 @@ final class Lowering_Publication
 				}
 			}
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
+				$unit->requirements->need('generator');
 				$next_expression = 0;
 				$constructors = [];
 				$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,
@@ -369,6 +380,7 @@ final class Lowering_Publication
 			}
 			$functions = $this->pending[$path] ?? [];
 			foreach ($functions as $key => $_) $_unit->collect_shared($this->lower($path, $key));
+			if ($_unit->algorithms || $_unit->operations || $_unit->descriptors) $_unit->requirements->need('generic-storage');
 			foreach ($_unit->descriptors as $descriptor) {
 				if (!$descriptor instanceof lowered_element_layout || !$descriptor->aggregate) continue;
 				$name = $descriptor->copy;
@@ -383,10 +395,6 @@ final class Lowering_Publication
 						->record_provider($_unit->provider_layouts, $name, $copy);
 				}
 			}
-		}
-		if ($this->prepared instanceof prepared_program && $this->prepared->session?->primitives !== null) {
-			$services = new Bootstrap_Sdk($this->prepared->session->value_abi() === Installed_Sdk::fingerprint());
-			foreach ($units as $unit) $services->validate($unit);
 		}
 		return $units;
 	}

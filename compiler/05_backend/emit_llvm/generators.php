@@ -30,6 +30,7 @@ trait Llvm_Generators
 	/** Route failed integer operations through the suspended frame's finalizers. */
 	private function cursor_integer_failure(string $id, int $code): string
 	{
+		$this->binding('scpp_generic_integer_error', 'checked-word');
 		$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 		return "  invoke void @scpp_generic_integer_error(i32 $code) to label %$id.unreachable unwind label %failure\n$id.unreachable:\n";
 	}

@@ -34,19 +34,23 @@ trait Llvm_Cleanup
 			$args = "ptr @g_buffer_$kind, ptr %$local->name";
 			return '  call ' . $this->buffer_call($local->receiver, 'drop', $args) . "\n";
 		}
-		if ($local->destructor instanceof lowered_descriptor_drop) return Llvm_Generic_Lifetime::drop($local, $local->activate_result ? $this->name('drop.result') : '');
+		if ($local->destructor instanceof lowered_descriptor_drop) {
+			if ($local->destructor->private_range) $this->unit->binding('scpp_buffer_discard_one', 'compact-buffers');
+			return Llvm_Generic_Lifetime::drop($local, $local->activate_result ? $this->name('drop.result') : '');
+		}
 		if ($local->destructor instanceof native_destructor) {
 			if ($local->receiver->aggregate !== null && field_lifetime::guarded($local->receiver->type)) {
 				$live = $this->field_live($local->name);
 				if ($live === false) return '';
 				if ($live === null) return "  call void @scpp_{$local->receiver->type}_slot_drop(ptr %$local->name)\n";
 			}
-			return "  call void @{$local->destructor->llvm_binding}(ptr %$local->name)\n";
+			return "  call void @{$this->unit->binding($local->destructor->llvm_binding)}(ptr %$local->name)\n";
 		}
 		if ($local->destructor === inline_member_reset::slot) {
 			return "  call void @scpp_{$local->receiver->type}_slot_drop(ptr %$local->name)\n";
 		}
 		if ($local->destructor instanceof inline_member_reset) {
+			$this->unit->binding("scpp_member_reset_{$local->destructor->value}");
 			return "  call void @scpp_member_reset_{$local->destructor->value}(ptr %$local->name)\n";
 		}
 		if ($local->destructor instanceof lowered_cursor_contract) return "  call void @cursor_close_{$local->destructor->name}(ptr %$local->name)\n";
@@ -66,6 +70,7 @@ trait Llvm_Cleanup
 			builtin_drop::vector => 'scpp_vec_drop',
 			default => "scpp_{$kind->value}_drop",
 		};
+		if (!$kind->is_owner()) $this->unit->binding($binding);
 		return "  call void @$binding(ptr %$local->name)\n";
 	}
 
@@ -151,16 +156,19 @@ trait Llvm_Cleanup_Unit
 		$this->definitions .= "define internal void @drop_$drop->record(" . ($drop->needs_receiver() ? "ptr %self" : "") . ") nounwind {\n";
 		if ($drop->callable !== null) {
 			$this->called[$drop->callable->name] = $drop->callable;
+			$this->binding('scpp_destructor_call', 'destructor-call');
 			$this->scalar_helpers['destructor_call'] = "declare void @scpp_destructor_call(ptr, ptr) nounwind\n";
 			$this->definitions .= "  call void @scpp_destructor_call(ptr @fn_{$drop->callable->name}, ptr %self)\n";
 		}
 		foreach ($drop->outputs as $i => $bytes) {
 			if ($bytes instanceof lowered_drop_field) {
+				$this->binding('scpp_output_int', 'integer-output');
 				$this->scalar_helpers['int'] = "declare void @scpp_output_int(i64)\n";
 				$this->definitions .= "  %field$i = getelementptr %$drop->record, ptr %self, i32 0, i32 $bytes->index\n"
 					. "  %value$i = load i64, ptr %field$i\n  call void @scpp_output_int(i64 %value$i)\n";
 				continue;
 			}
+			$this->binding('scpp_cleanup_echo', 'text-output');
 			$this->uses_echo = true;
 			$this->definitions .= '  call void @scpp_cleanup_echo(ptr ' . $this->literal($bytes) . ', i64 ' . strlen($bytes) . ")\n";
 		}
@@ -180,7 +188,7 @@ trait Llvm_Cleanup_Unit
 		$text = "define internal void @finish_$name(ptr %row) nounwind {\n  call void @drop_$name(ptr %row)\n";
 		foreach ($members as $field => $kind) {
 			$index = $layout->indices[$field];
-			$reset = "scpp_member_reset_$kind";
+			$reset = $this->binding("scpp_member_reset_$kind");
 			$this->scalar_helpers[$reset] = "declare void @$reset(ptr) nounwind\n";
 			$text .= "  %f$index = getelementptr %$name, ptr %row, i32 0, i32 $index\n  call void @$reset(ptr %f$index)\n";
 		}

@@ -79,6 +79,14 @@ An independently published minimal SDK may provide a strict subset of the standa
 
 Require checked process exit, scalar arithmetic with checked failures, integer output and a callable authored export. Preserve the same evaluation and failure semantics for admitted operations on both backends. The compiler schedules ownership effects and selects qualified primitives. Application-specific destruction remains in the compiled application. During migration, enumerate temporary native entry, diagnostics and physical support with their callers and removal criteria. Keep bootstrap failures independent of managed text and optional providers. The LLVM application build consumes prebuilt support without compiling C++.
 
+### Physical service requirements
+
+Source permissions, physical representation and installed services are independent decisions. A verified SDK supplies qualified bindings with their ABI and artifact dependencies. A package label, symbol spelling or optimization body alone cannot grant a capability. The isolated scalar core supports checked unsigned byte conversion independently of string publication. Preserve the integer range failure and source module boundaries.
+
+Record requirements when selecting physical layouts and external bindings, including implicit construction, rollback, cleanup, address-only references and entry support. Direct instructions require no service unless they use an external dependency such as a failure edge. Both backends implement the same published source contract and may select different resources. Never derive support requirements by searching rendered source or IR.
+
+Keep requirements per emitted source unit and combine them with those of retained units and imported libraries before publication or linking. Replacement and retirement remove obsolete uses. Preserve the last successful generation on failure. Compiled libraries carry the requirements of their implementation, including private operations, across consumer backends. Reject an incompatible migration package lacking this evidence and require republication. Keep existing standard package compatibility outside the isolated profile. Missing services must fail before linking, with the requesting origin and missing dependency. Unknown or unqualified features remain unavailable.
+
 ### Isolated storage and lifetime services
 
 A minimal SDK can publish compact buffer storage independently of collection algorithms. Pin that convention with the service publication. Check each reachable operation against the supplied physical services, including implicit field construction, transfer, partial rollback, destruction and calls from authored destructors. Follow inline subobjects recursively and handle indirect references through their ownership contract. A requirement to release a field alone imposes no requirement to copy it.

@@ -178,7 +178,8 @@ final class Module_Loader
 				$providers[$owner] = $generation;
 			}
 			ksort($providers);
-			$session->configure_library($library ? $entry : null, $imports, $providers, $records);
+			$session->configure_library($library ? $entry : null, $imports, $providers, $records,
+				array_map(static fn(library_package $package) => $package->services, $this->packages));
 			if ($this->standard_collections) $session->type_availability->bind_standard_collections($this->standard_collections, $explicit);
 		}
 		if (isset($app['generator'])) {

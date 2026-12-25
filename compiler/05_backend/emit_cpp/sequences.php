@@ -81,7 +81,7 @@ trait Cpp_Sequences
 	{
 		$this->uses_sequences = true;
 		$native = vector_storage_kind::tryFrom($s->element)?->slot_header() ?? lowered_layout::NATIVE_POINTER_FIELDS[$s->element] ?? null;
-		if ($native !== null) $this->module_headers[$native] = "#include <$native>\n";
+		if ($native !== null) $this->module_headers[$native] = $this->header($native);
 		if (in_array($s->element, lowered_layout::APPLICATION_HASH_MEMBERS, true)) $this->uses_application_hashes = true;
 		if ($s instanceof lowered_sequence_assignment && $s->destination->buffer !== null) {
 			$src = $s->source->name;

@@ -197,6 +197,7 @@ trait Element_Collections
 		$append = $call->name === 'construct_next';
 		$index = $call->arguments && !$append ? $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(1)) : 0;
 		if ($compare || $call->name === 'copy_from' || $call->name === 'grow_and_copy_from') {
+			$this->requirements?->need('buffer-ranges');
 			$i = 1;
 			$minimum = null;
 			if ($call->name === 'grow_and_copy_from') {

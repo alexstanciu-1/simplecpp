@@ -29,6 +29,89 @@ def link_map(mode, executable):
     return len(members)
 
 
+def verify_services(mode, work, config, app, module, build, check):
+    helper = 'function narrow(int $value): byte {return (byte)$value;} '
+    source = 'echo (int)narrow(0); echo (int)narrow(255); return 0;'
+    for value in [-1, 256]:
+        check(helper + f'echo (int)narrow({value}); return 0;', error='integer_cast_out_of_range\n',
+              label='narrow')
+
+    for op in ('<<', '>>'):
+        build(f'function shift(int $x): int {{return $x {op} 2;}} return shift(4);',
+              label='shift', reject='checked-shifts')
+    # Keep the use in another unit through a main-only edit, a rejected edit and recovery.
+    other = app / 'range.phs'
+    other.write_text(helper)
+    module.update(entry='main.phs', sources=['main.phs', other.name])
+    save(app / 'module.json', module)
+    check(source, '0255', label='range')
+    changed = source.replace('narrow(0)', 'narrow(1)')
+    report = build(changed, label='range')
+    program = Path(report['native']['executable'])
+    image = program.read_bytes()
+    assert run(program) == '1255'
+    build('function unused(string $x): int {return 1;} ' + changed, label='range', reject='canonical-string')
+    assert image == program.read_bytes()
+    assert check(changed, '1255', label='range') == image
+    module.pop('entry')
+    module['sources'] = ['main.phs']
+    save(app / 'module.json', module)
+    other.unlink()
+    direct = 'echo 7 & 3; return 0;'
+    assert check(direct, '3', label='range') == check(direct, '3', label='range-clean')
+
+    # The export signature alone cannot reveal the checked conversion in its private helper.
+    provider = 'llvm' if mode == 'cpp' else 'cpp'
+    library = work / 'library'
+    package = work / 'package'
+    library.mkdir()
+    save(library / 'module.json', dict(name='rangecheck', kind='library', sources=['range.phs'], general_api=True))
+    body = library / 'range.phs'
+    body.write_text(helper + 'export function widen(int $value): int {return (int)narrow($value);}')
+
+    def publish():
+        report = json.loads(run('php', root / 'compiler/main.php', 'build', library, facts,
+                                work / 'provider-gen', package, config, '--ir-' + provider))
+        metadata = json.loads(Path(report['interface']).read_text())
+        services = metadata['services']
+        assert services == sorted(set(services)), services
+        return metadata, run('nm', '-uC', report['archive'])
+
+    service, symbol = (('checked-byte', 'scpp::checked_int64_to_uint8') if provider == 'cpp'
+                       else ('symbol:scpp_generic_integer_error', 'scpp_generic_integer_error'))
+    metadata, symbols = publish()
+    assert service in metadata['services'] and symbol in symbols, (metadata, symbols)
+    module['dependencies'] = {'rangecheck': {'path': os.path.relpath(package, app)}}
+    save(app / 'module.json', module)
+    client = 'echo widen(255); echo widen(256); return 0;'
+    check(client, '255', 'integer_cast_out_of_range\n', label='import')
+
+    # Re-pin each negative fixture so integrity checks succeed before service validation.
+    manifest = json.loads((package / 'module.json').read_text())
+    original = package / manifest['publication']
+    for services, diagnostic in [(sorted(metadata['services'] + ['unknown-service']),
+                                  'Unavailable in the scalar bootstrap SDK: unknown-service'),
+                                 (None, 'Republish')]:
+        altered = dict(metadata)
+        if services is None:
+            del altered['services']
+        else:
+            altered['services'] = services
+        payload = json.dumps(altered).encode()
+        digest = hashlib.sha256(payload).hexdigest()
+        shutil.copytree(original, package / digest)
+        (package / digest / 'interface.json').write_bytes(payload)
+        save(package / 'module.json', dict(manifest, publication=digest))
+        build(client, label='import', reject=diagnostic)
+    save(package / 'module.json', manifest)
+    body.write_text('export function widen(int $value): int {return $value & 255;}')
+    metadata, symbols = publish()
+    assert service not in metadata['services'] and symbol not in symbols, (metadata, symbols)
+    assert check(client, '2550', label='import') == check(client, '2550', label='import-clean')
+    module.pop('dependencies')
+    save(app / 'module.json', module)
+
+
 def verify(mode, work):
     app = work / 'app'
     app.mkdir(parents=True)
@@ -105,7 +188,8 @@ def verify(mode, work):
           error='Entry return is outside native int range\n')
     check('function lhs(): int {echo 1; return 10;} function rhs(): int {echo 2; return 3;} '
           'echo lhs() / rhs(); return 0;', '123')
-    for bad in ['function unused(string $x): int {return 1;} return 0;', 'echo "outside"; return 0;', '$v vector<int> = [1]; return $v[0];',
+    verify_services(mode, work, config, app, module, build, check)
+    for bad in ['echo "outside"; return 0;', '$v vector<int> = [1]; return $v[0];',
                 'if (true) { $s string = "x"; echo $s; } return 0;']:
         build(bad, reject='Unavailable in the scalar bootstrap SDK')
     build('echo calc(2, 4); return 0;', reject='calc')
@@ -140,6 +224,20 @@ def verify(mode, work):
         path.write_bytes(payload + b'x')
         build('return 0;', reject='SHA-256 mismatch')
         path.write_bytes(payload)
+    # Change only the SDK declaration. The native definition is still present, so
+    # a late linker check would incorrectly accept this implicit release.
+    if mode == 'llvm':
+        entry = json.loads((altered / pin / 'interface.json').read_text())
+        del entry['symbols']['scpp_owner_exact_drop_shared']
+        encoded = json.dumps(entry).encode()
+        key = hashlib.sha256(encoded).hexdigest()
+        shutil.copytree(altered / pin, altered / key)
+        (altered / key / 'interface.json').write_bytes(encoded)
+        settings['sdk']['sha256'] = key
+        save(config, settings)
+        build(owners, label='owners', reject='symbol:scpp_owner_exact_drop_shared')
+        settings['sdk']['sha256'] = pin
+        save(config, settings)
     # Even a correctly pinned package cannot change a callback into an ordinary pointer.
     physical = altered / pin / 'primitives.json'
     data = json.loads(physical.read_text())

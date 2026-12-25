@@ -285,7 +285,7 @@ final class library_package
 	/** CONSTRUCTOR */
 	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers @param array<string,array> $records */
 	private function __construct(public private(set) array $exports, public private(set) array $artifacts,
-		public private(set) array $providers, public private(set) array $records)
+		public private(set) array $providers, public private(set) array $records, public private(set) ?array $services)
 	{
 	}
 
@@ -381,6 +381,15 @@ final class library_package
 			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
 		}
 		if ($records) require_once __DIR__ . '/library_record.php';
-		return new self($exports, $artifacts, $providers, $records);
+		$services = $meta['services'] ?? null;
+		if (array_key_exists('services', $meta)) {
+			if (!is_array($services) || !array_is_list($services)) throw new \RuntimeException("Invalid service dependencies for $name");
+			$last = '';
+			foreach ($services as $service) {
+				if (!is_string($service) || strcmp($service, $last) <= 0) throw new \RuntimeException("Invalid service dependency for $name");
+				$last = $service;
+			}
+		}
+		return new self($exports, $artifacts, $providers, $records, $services);
 	}
 }

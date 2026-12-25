@@ -1,3 +1,4 @@
+#include <scpp/conversions.hpp>
 #include <scpp/entry.hpp>
 #include "../string/boot.hpp"
 #include <scpp/output.hpp>
@@ -6,6 +7,12 @@
 #include <stdexcept>
 
 namespace scpp {
+std::uint8_t checked_int64_to_uint8(std::int64_t value) {
+    if (static_cast<std::uint64_t>(value) > UINT8_MAX)
+        throw std::out_of_range("integer_cast_out_of_range");
+    return static_cast<std::uint8_t>(value);
+}
+
 int entry_exit_checked(std::int64_t value) {
     if (value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max())
         throw std::out_of_range("Entry return is outside native int range");

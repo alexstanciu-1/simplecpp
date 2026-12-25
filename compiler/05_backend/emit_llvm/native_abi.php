@@ -10,7 +10,9 @@ trait Llvm_Native_Abi
 	{
 		if (is_string($input)) return [$this->literal($input), (string)strlen($input)];
 		$this->uses_string_storage = true;
+		$this->binding('scpp_string_data', 'canonical-string');
 		$this->scalar_helpers['string_data'] = "declare ptr @scpp_string_data(ptr) nounwind\n";
+		$this->binding('scpp_string_size', 'canonical-string');
 		$this->provider_calls['scpp_string_size'] = true;
 		$owner = self::operand($input);
 		$text .= "  %$id = call ptr @scpp_string_data(ptr $owner)\n"
@@ -23,12 +25,14 @@ trait Llvm_Native_Abi
 	{
 		$id = $flow->name('literal');
 		$this->uses_string_storage = true;
+		$this->binding('scpp_string_size', 'canonical-string');
 		$this->provider_calls['scpp_string_size'] = true;
 		$owner = self::operand($step->owner);
 		$text = "  %$id.size = call i64 @scpp_string_size(ptr $owner)\n";
 		[$literal, $n] = $this->byte_span($step->bytes, $id, $text);
 		$delta = $step->literal_left ? "$n, %$id.size" : "%$id.size, $n";
 		if ($step->bytes === '') return $text . "  %$step->result = sub i64 $delta\n";
+		$this->binding('scpp_string_data', 'canonical-string');
 		$this->scalar_helpers['string_data'] = "declare ptr @scpp_string_data(ptr) nounwind\n";
 		$this->scalar_helpers['memcmp'] = "declare i32 @memcmp(ptr, ptr, i64) nounwind\n";
 		$args = $step->literal_left ? "ptr $literal, ptr %$id.data" : "ptr %$id.data, ptr $literal";

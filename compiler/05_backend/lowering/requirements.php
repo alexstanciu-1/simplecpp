@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One emitted source owns its uses. Origins are diagnostic only and never enter an archive identity. */
+final class Runtime_Requirements
+{
+	/** @var array<string,string> */
+	private array $uses = [];
+
+	public function need(string $role, string $origin = ''): void
+	{
+		$this->uses[$role] ??= $origin;
+	}
+
+	public function body(scalar_function $body): void
+	{
+		$this->layouts($body->layouts);
+		$this->signature($body->signature, $body->layouts);
+		foreach ($body->signatures as $callee) $this->signature($callee, $body->layouts);
+		if ($body->closures) $this->need('closures');
+		if ($body->globals) $this->need('globals');
+		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
+		foreach ($body->places as $place) {
+			if ($place->sparse) $this->need('sparse-storage');
+			$this->storage($place->type, $body->layouts, $place->buffer);
+		}
+	}
+
+	/** The lowered layout table already contains the transitive inline closure.
+	 * Indirect owner references terminate traversal, including recursive records.
+	 * @param array<string,lowered_layout> $layouts
+	 */
+	public function layouts(array $layouts): void
+	{
+		foreach ($layouts as $layout) {
+			if ($layout->provider || $layout->union_words || $layout->optional_payload !== null) $this->need('storage:' . $layout->name, 'composed layout');
+			foreach ($layout->fields as $field => $kind) {
+				if ($layout->sparse_field($field)) $this->need('sparse-storage', $layout->name);
+				$this->storage($kind, $layouts, $layout->buffer_slot($field), "$layout->name.$field");
+			}
+		}
+	}
+
+	/** Check the physical slot, including member-only operations with no explicit load. */
+	private function storage(string $kind, array $layouts, ?string $buffer, string $field = ''): void
+	{
+		$origin = $field === '' ? 'physical storage' : "managed record fields ($field requires $kind)";
+		if ($buffer !== null) {
+			$this->need('compact-buffers', $origin);
+			$element = compact_buffer::child($buffer);
+			if (!compact_buffer::trivial($element) && !isset($layouts[$element])) $this->need("element:$element", $origin);
+		} elseif (!isset($layouts[$kind])) {
+			$this->need($kind === 'string' ? 'canonical-string' : "storage:$kind", $origin);
+		}
+	}
+
+	/** An unused parameter can still require an unavailable header or physical ABI. */
+	private function signature(scalar_signature $signature, array $layouts): void
+	{
+		$this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
+		foreach ($signature->parameter_types as $index => $storage) {
+			$this->storage($storage, $layouts, $signature->buffers[$index] ?? null);
+		}
+		if ($signature->async || $signature->callbacks || $signature->native_headers
+			|| $signature->variadic !== null || $signature->shared) $this->need('extended-signature', $signature->name);
+	}
+
+	/** @return array<string,string> */
+	public function all(): array
+	{
+		return $this->uses;
+	}
+
+	/** @param array<string,string>|null $services Verified role to resource mapping. */
+	public function validate(?array $services, string $unit): void
+	{
+		if ($services === null) return;
+		foreach ($this->uses as $role => $origin) {
+			if (isset($services[$role])) continue;
+			$detail = $origin === '' ? '' : " ($origin)";
+			throw new \RuntimeException("Unavailable in the scalar bootstrap SDK: $role$detail in $unit");
+		}
+	}
+}

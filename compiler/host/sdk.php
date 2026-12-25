@@ -139,7 +139,8 @@ final class Installed_Sdk
 		if ($bootstrap) {
 			$text = array_key_exists('string', $api);
 			if (!is_array($api['files'] ?? null) || array_keys($api['files']) !== Bootstrap_Sdk::files($text)
-				|| $api !== Bootstrap_Sdk::description($api['files'], $text)) throw new \RuntimeException('Invalid scalar bootstrap SDK');
+				|| !is_array($api['symbols'] ?? null) || $api !== Bootstrap_Sdk::description($api['files'], $text, $api['symbols'])) throw new \RuntimeException('Invalid scalar bootstrap SDK. Republish the SDK.');
+			Bootstrap_Sdk::services($api);
 		} else {
 			self::verify_string_profile($api);
 		}
@@ -429,6 +430,12 @@ final class Installed_Sdk
 			if (is_link($file) || hash_file('sha256', $file) !== $digest) throw new \RuntimeException('Incompatible cached SDK header');
 		}
 		return realpath($base);
+	}
+
+	public static function services(string $dir): ?array
+	{
+		$api = self::interface_data($dir);
+		return ($api['profile'] ?? null) === 'scalar-bootstrap' ? Bootstrap_Sdk::services($api) : null;
 	}
 
 	public static function bootstrap(string $dir): bool

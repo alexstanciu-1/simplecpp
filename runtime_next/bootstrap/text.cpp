@@ -8,12 +8,6 @@
 #include "string_operations.inc"
 
 namespace scpp {
-std::uint8_t checked_int64_to_uint8(std::int64_t value) {
-    if (static_cast<std::uint64_t>(value) > UINT8_MAX)
-        throw std::out_of_range("integer_cast_out_of_range");
-    return static_cast<std::uint8_t>(value);
-}
-
 void echo_bytes(const char* bytes, std::size_t length) {
     if (length && std::fwrite(bytes, 1, length, stdout) != length)
         throw std::runtime_error("echo: stdout write failed");

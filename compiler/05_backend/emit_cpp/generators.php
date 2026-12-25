@@ -129,7 +129,7 @@ CPP;
 		}
 		if ($value instanceof generator_word_call) return $this->cursor_call($value, $text, $serial);
 		if ($value instanceof generator_integer_division) {
-			$this->module_headers['scpp/arithmetic.hpp'] = "#include <scpp/arithmetic.hpp>\n";
+			$this->module_headers['scpp/arithmetic.hpp'] = $this->header('scpp/arithmetic.hpp');
 			[$left, $right] = $this->cursor_word_pair($value->left, $value->right, $text, $serial);
 			$name = $value->remainder ? 'remainder' : 'divide';
 			return "scpp::int64_$name($left, $right)";
@@ -369,7 +369,7 @@ CPP;
 				} elseif ($step === generator_exit::complete) $text .= "            $finish(frame); return 0;\n";
 				elseif ($step instanceof generator_handle_slot) {
 					$header = lowered_layout::NATIVE_POINTER_FIELDS[$step->storage];
-					$this->module_headers[$header] = "#include <$header>\n";
+					$this->module_headers[$header] = $this->header($header);
 					++$active;
 					$bytes = "frame.words[{$step->word->index}].storage";
 					$text .= "            static_assert(sizeof(scpp::$step->storage) <= sizeof(cursor_cell) && alignof(scpp::$step->storage) <= alignof(cursor_cell));\n"
@@ -414,8 +414,7 @@ CPP;
 					} else $text .= "            scpp_ir::replace($slot, $acquired, scpp_ir::drop_$kind);\n";
 					if (!$write) $text .= "            frame.resume = " . ($i + 1) . ";\n            return 1;\n";
 				} elseif ($step instanceof lowered_output) {
-					$this->uses_output = true;
-					$text .= '            scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n";
+					$text .= $this->output('text-output', '            scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n");
 				} elseif ($step instanceof lowered_destructor) $text .= "            frame.live = " . ++$active . ";\n";
 				elseif ($step instanceof generator_key) {
 					if ($step->value instanceof generator_string_value) {

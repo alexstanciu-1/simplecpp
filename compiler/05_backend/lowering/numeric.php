@@ -347,6 +347,8 @@ trait Lowered_Numeric
 			return $this->function->define(self::integer_word_opcode($op), [$left, $right]);
 		}
 		if ($execution->integer_fits_int64() && in_array($op, [binary_operator::shift_left, binary_operator::shift_right], true)) {
+			// Qualify checked shifts as a family even when one emitter can inline the operation.
+			$this->requirements?->need('checked-shifts', $op->name);
 			$shift = $op === binary_operator::shift_left ? scalar_opcode::shift_left : scalar_opcode::shift_right;
 			return $this->integer_instruction($shift, $execution, $left, $right);
 		}

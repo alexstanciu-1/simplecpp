@@ -67,15 +67,25 @@ final class Scalar_Llvm
 	public private(set) array $provider_calls = [];
 
 	public private(set) bool $source_path = false;
+	public private(set) Runtime_Requirements $requirements;
 
 	/** CONSTRUCTOR */
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol. */
 	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw', private array $fixed = [], private bool $independent = false,
 		private ?string $exception_failure = null)
 	{
+		$this->requirements = new Runtime_Requirements();
 	}
 
 	/** METHODS */
+	/** Register a selected external target without adding a use for an unused declaration. */
+	public function binding(string $symbol, string $role = ''): string
+	{
+		if ($role !== '') $this->requirements->need($role, $symbol);
+		$this->requirements->need('symbol:' . $symbol, $symbol);
+		return $symbol;
+	}
+
 	/** Read selected fields through a synchronous opaque model borrow. */
 	public function selector(Lowered_Selector $selector): void
 	{
@@ -128,6 +138,7 @@ final class Scalar_Llvm
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
+		$this->requirements = $unit->requirements;
 		$this->primitive_index = $unit->primitives['index'] ?? null;
 		if (Generic_Policy::compact_buffers()) {
 			$this->scalar_helpers['buffer_discard_one'] = "declare void @scpp_buffer_discard_one(ptr, ptr) nounwind\n";
@@ -442,6 +453,7 @@ final class Scalar_Llvm
 			elseif ($layout->native_field($previous)) $drop = $this->field_drop($layout, $type);
 			else continue;
 			$j = $layout->indices[$previous];
+			if ($layout->buffer_slot($previous) === null && str_starts_with($drop, "scpp_")) $this->binding($drop);
 			$drops = (($compact = $layout->buffer_slot($previous)) !== null
 				? $this->field_buffer_drop($compact, $j, $layout->sparse_field($previous))
 				: "  call void @$drop(ptr %f$j)\n") . $drops;
@@ -551,6 +563,7 @@ final class Scalar_Llvm
 					}
 					if (!in_array($type, ['string', 'vector', 'vector_string'], true)) continue;
 					$i = $layout->indices[$field];
+					if ($type === 'string') $this->binding('scpp_string_default_field');
 					$name = $type === 'vector' ? 'scpp_vec_init' : 'scpp_' . $type . '_default_field';
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$name(ptr %f$i)\n";
 					$this->scalar_helpers[$type === 'vector' ? 'vec_init' : $name] = "declare void @$name(ptr) nounwind\n";
@@ -597,6 +610,7 @@ final class Scalar_Llvm
 					continue;
 				}
 				$drop = $this->field_drop($layout, $type);
+				$this->binding($drop);
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";
 			}
 			$text .= "  ret void\n}\n";

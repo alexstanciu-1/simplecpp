@@ -15,7 +15,8 @@ trait Llvm_Owners
 	{
 		$name = 'scpp_owner_' . $operation;
 		$this->owner_uses[$name] = $direct || ($this->owner_uses[$name] ?? false);
-		return $name;
+		$exact = str_starts_with($operation, 'exact_') || str_starts_with($operation, 'direct_');
+		return $this->binding($name, $exact ? 'exact-ownership' : 'general-ownership');
 	}
 
 	/** The dynamic descriptor begins with the ordinary two-pointer lifecycle. */
@@ -108,7 +109,11 @@ trait Llvm_Owners
 		$needed = $this->owner_uses;
 		foreach ($this->owner_uses as $name => $direct) {
 			if (!isset($index[$name])) throw new \RuntimeException('Unknown ownership helper: ' . $name);
-			if ($direct) foreach ($index[$name]['needs'] ?? [] as $dependency) $needed[$dependency] ??= false;
+			if (!$direct || !isset($index[$name]['body'])) continue;
+			foreach ($index[$name]['needs'] ?? [] as $dependency) {
+				if (str_starts_with($dependency, 'scpp_')) $this->binding($dependency);
+				$needed[$dependency] ??= false;
+			}
 		}
 		$text = '';
 		foreach (array_intersect_key($index, $needed) as $name => $entry) {

@@ -264,6 +264,7 @@ trait Scalar_Calls
 				: $this->function->define(scalar_opcode::view_string, [$slice, $destination]);
 		}
 		if ($binding instanceof runtime_byte_operation) {
+			$this->requirements?->need('byte-views');
 			$args = [];
 			foreach ($site->arguments as $argument) {
 				$type = $argument->type_def();

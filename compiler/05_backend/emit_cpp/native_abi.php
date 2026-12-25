@@ -162,7 +162,7 @@ trait Cpp_Native_Abi
 	private function native_abi(lowered_runtime_call $step): string
 	{
 		$plan = $step->abi;
-		foreach ($plan['headers'] as $header) $this->module_headers[$header] = "#include <$header>\n";
+		foreach ($plan['headers'] as $header) $this->module_headers[$header] = $this->header($header);
 		$text = "    {\n";
 		$values = [];
 		foreach ($step->arguments as $i => $argument) {

@@ -8,13 +8,15 @@ final class Cpp_Native_Models
 {
 	/** PROPERTIES */
 	/** @var array<string,string> Lowered layout to absolute native payload name. */
-	public readonly array $names;
+	public private(set) array $names;
 	/** @var array<string,array<string,string>> Native field paths used by lowered projections. */
-	public readonly array $projections;
+	public private(set) array $projections;
 	/** @var array<string,bool> Exported layouts with an authored constructor. */
-	public readonly array $authored;
-	public readonly string $header;
-	public readonly string $constructors;
+	public private(set) array $authored;
+	/** @var string[] SDK headers selected by the generated native model declarations. */
+	public private(set) array $headers /** list<string> */;
+	public private(set) string $header;
+	public private(set) string $constructors;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $requested Qualified source model identities and explicitly exported function names ending in (). */
@@ -109,12 +111,14 @@ final class Cpp_Native_Models
 		$headers = "#pragma once\n";
 		foreach ($includes as $header => $_) $headers .= "#include <$header>\n";
 		if ($uses_model_fields) {
+			$includes['scpp/carriers.hpp'] = true;
 			$headers .= "#include <scpp/carriers.hpp>\n";
 			foreach (['owner_support', 'sequence', 'model_fields'] as $support) {
 				$headers .= file_get_contents(__DIR__ . '/../native/' . $support . '.hpp');
 			}
 			$names['ir_nullable_int64'] = '::scpp_ir::model_nullable_int64';
 		}
+		$this->headers = array_keys($includes);
 		$this->authored = $authored;
 		$this->projections = $projections;
 		$this->names = $names;

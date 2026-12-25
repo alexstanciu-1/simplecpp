@@ -90,6 +90,8 @@ def verify(work, root, package, mode, text_work, scalar_pin):
     check(source.replace('exercise(47)', 'exercise(256)'), 'narrow', prefix[:-3] + b'drop',
           b'integer_cast_out_of_range\n')
     build('$v vector<int> = [1]; return $v[0];', 'collections', reject='Unavailable in the scalar bootstrap SDK')
+    build('$values buffer<string,2,64>; return 0;', 'missing-element', reject='element:string')
+    build('$a buffer<byte>; $b buffer<byte>; $a->copy_from(0,$b,0,0); return 0;', 'range', reject='buffer-ranges')
     # A cached string client cannot be relinked against the scalar-only generation.
     settings = json.loads(config.read_text())
     scalar = root / 'sdk'

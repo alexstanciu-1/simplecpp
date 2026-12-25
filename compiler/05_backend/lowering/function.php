@@ -74,7 +74,8 @@ final class Scalar_Function_Lowering
 
 	/** CONSTRUCTOR */
 	/** @param array<int,scalar_signature> $signatures @param array<int,int> $file_slots */
-	public function __construct(array $signatures, private readonly Lowered_Declarations $declarations, private readonly array $file_slots = [])
+	public function __construct(array $signatures, private readonly Lowered_Declarations $declarations, private readonly array $file_slots = [],
+		private ?Runtime_Requirements $requirements = null)
 	{
 		$this->signatures = $signatures;
 	}

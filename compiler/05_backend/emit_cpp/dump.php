@@ -36,14 +36,14 @@ trait Cpp_Dumps
 		$native = __DIR__ . '/../native/';
 		return implode('', $this->module_headers)
 			. ($this->uses_errors ? file_get_contents($native . 'errors.hpp') : '')
-			. ($this->uses_string_storage ? "#include <scpp/string/type.hpp>\n" : '')
-			. ($this->uses_carriers ? "#include <scpp/carriers.hpp>\n" : '')
-			. ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '')
-			. ($this->box_types ? "#include <scpp/boxed.hpp>\n" : '')
+			. ($this->uses_string_storage ? $this->header('scpp/string/type.hpp') : '')
+			. ($this->uses_carriers ? $this->header('scpp/carriers.hpp') : '')
+			. ($this->uses_pack ? $this->header('scpp/vectors.hpp') : '')
+			. ($this->box_types ? $this->header('scpp/boxed.hpp') : '')
 			. ($this->uses_owners ? file_get_contents($native . 'owner_support.hpp') : '')
 			. ($this->uses_sequences ? file_get_contents($native . 'sequence.hpp') : '')
 			. ($this->uses_sequences && Generic_Policy::compact_buffers() ? file_get_contents($native . 'compact_buffer.hpp') : '')
-			. ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : '')
+			. ($this->uses_hashes ? $this->header('scpp/hashes.hpp') : '')
 			. ($this->uses_application_hashes ? Native_Record_Table::header() : '')
 			. "namespace {$symbol}_abi {\n" . $records . implode('', $this->declarations) . implode('', $this->dump_visitors)
 			. "extern \"C\" void $symbol($input) {\n$call}\n}\n";
@@ -52,7 +52,7 @@ trait Cpp_Dumps
 	/** Publish one visitor for each reachable record, including shared recursive records. */
 	private function declare_dump_visitors(lowered_dump $dump): void
 	{
-		$this->module_headers['scpp/encoder.hpp'] = "#include <scpp/encoder.hpp>\n";
+		$this->module_headers['scpp/encoder.hpp'] = $this->header('scpp/encoder.hpp');
 		foreach ($dump->records as $name => $record) {
 			$this->declarations["dump:$name"] = "inline void dump_$name(const void*, scpp::Encoder&);\n";
 		}

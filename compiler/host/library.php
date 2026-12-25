@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../05_backend/lowering/requirements.php';
+
 /** One build's dependency traversal. Each library has an isolated ordinary preparation session. */
 final class Library_Build
 {
@@ -40,7 +42,15 @@ final class Library_Build
 				throw new \RuntimeException('Incompatible SDK dependency closure');
 			}
 			$session->bind_value_abi($abi, $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? [], basename($sdk),
-				$this->config->bootstrap ? Bootstrap_Sdk::primitives($sdk) : null);
+				$this->config->bootstrap ? Bootstrap_Sdk::primitives($sdk) : null, Installed_Sdk::services($sdk));
+			if ($session->services !== null) {
+				foreach ($session->library_services as $name => $uses) {
+					if ($uses === null) throw new \RuntimeException("Republish $name with physical service requirements");
+					$required = new Runtime_Requirements();
+					foreach ($uses as $role) $required->need($role);
+					$required->validate($session->services, "library $name");
+				}
+			}
 			if ($this->config->llvm_independent) {
 				$session->select_independent_llvm($this->config->bootstrap ? Bootstrap_Sdk::SERVICES : ($standard['independent'] ?? []));
 			}
@@ -98,6 +108,10 @@ final class Library_Build
 			}
 			$objects = [];
 			$bytes_emitted = 0;
+			$requirements = [];
+			foreach ($session->library_services as $uses) {
+				foreach ($uses ?? [] as $role) $requirements[$role] = true;
+			}
 			$needs_support = $this->llvm && $records;
 			$failure = null;
 			if ($runtime_guards) {
@@ -128,8 +142,19 @@ final class Library_Build
 				self::write("$dir/$source", $contents);
 				if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');
 				$objects["$base.o"] = $source;
-				if ($this->llvm && str_contains($contents, 'void @scpp_generic_integer_error(i32 ')) $needs_support = true;
+				$unit->requirements->validate($session->services, $path);
+				$requirements += $unit->requirements->all();
 			}
+			if ($this->llvm) {
+				foreach ($requirements as $role => $_) {
+					if (($session->services[$role] ?? null) === 'independent.a' || $role === 'checked-word') {
+						$needs_support = true;
+						break;
+					}
+				}
+			}
+			$services = array_keys($requirements);
+			sort($services, SORT_STRING);
 			$rebuilt = $this->archive($dir, $objects);
 			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
 			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
@@ -145,7 +170,7 @@ final class Library_Build
 			}
 			$name = $session->entry->name;
 			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target(),
-				'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+				'services'=>$services, 'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 			$digest = hash('sha256', $bytes);
 			$generation = self::directory("$root/$digest");
 			foreach ($archives as $hash => $file) self::write("$generation/$hash.a", file_get_contents($file));

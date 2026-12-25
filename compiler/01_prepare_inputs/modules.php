@@ -30,6 +30,10 @@ final class compilation_session
 	public private(set) ?native_abi_package $native_abi;
 	/** Installed compiler-only physical roles, shared across units of this SDK generation. */
 	public private(set) ?array $primitives = null;
+	/** @var array<string,string>|null Qualified resources of the isolated SDK. */
+	public private(set) ?array $services = null;
+	/** @var array<string,list<string>|null> Requirements of imported implementations by module. */
+	public private(set) array $library_services = [];
 	/** @var source_unit[] Non-owning grants by entry source key. */
 	private array $runtime_bytes /** array<string,source_unit> */ = [];
 	/** @var array<string,source_unit> */
@@ -87,18 +91,20 @@ final class compilation_session
 
 	/** METHODS */
 	/** @param array<string,library_function|library_generic> $imports @param array<string,string> $providers @param array<string,array> $records */
-	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = []): void
+	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = [], array $services = []): void
 	{
 		$this->library_providers = $providers;
+		$this->library_services = $services;
 		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records);
 	}
 
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
 	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
 	 */
-	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = [], ?string $generation = null, ?array $primitives = null): void
+	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = [], ?string $generation = null, ?array $primitives = null, ?array $services = null): void
 	{
 		$this->primitives = $primitives;
+		$this->services = $services;
 		$this->sdk_generation = $generation;
 		$this->fixed_operations = $fixed;
 		$this->optimization = $optimization;

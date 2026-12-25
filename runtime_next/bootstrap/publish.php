@@ -26,7 +26,7 @@ if ($text) {
 	bind_storage($mode, $work, "$src/provider.json", private_unit("$src/src", $facts, $mode));
 	// The full SDK derives this layout from vector storage. Bootstrap already has the descriptor.
 	Library_Build::write("$work/storage.hpp", "#pragma once\n#include <scpp/detail/buffer_boot.hpp>\n");
-	array_unshift($flags, "-I$work", '-I' . __DIR__ . '/text');
+	array_unshift($flags, "-I$work");
 	$flags[] = "-I$src";
 	$objects['string_provider.o'] = "$work/provider.cpp";
 	if ($mode === 'llvm') $objects['string_storage.o'] = "$work/storage.ll";
@@ -53,13 +53,21 @@ if ($text) {
 	foreach (['sdk_text.h', 'string.hpp', 'scpp/string.hpp', 'scpp/string/type.hpp'] as $name) {
 		$paths[$name] = "$work/$name";
 	}
-	$paths['scpp/conversions.hpp'] = __DIR__ . '/text/scpp/conversions.hpp';
 }
 foreach (Bootstrap_Sdk::files($text) as $name) {
 	$paths[$name] ??= str_starts_with($name, 'scpp/') ? __DIR__ . "/$name" : "$work/$name";
 	$files[$name] = hash_file('sha256', $paths[$name]);
 }
-$bytes = json_encode(Bootstrap_Sdk::description($files, $text), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+// The pinned archive owns its physical exports. The compiler selects only qualified bindings.
+$symbols = [];
+foreach (['provider.a', 'independent.a'] as $archive) {
+	$scan = Native_Build::execute(['nm', '-g', '--defined-only', $paths[$archive]], $work);
+	if ($scan->exit_code) throw new \RuntimeException($scan->stderr);
+	preg_match_all('/ [A-Z] ((?:scpp_|g_buffer_|sdk_text_)\w+)$/m', $scan->stdout, $matches);
+	foreach ($matches[1] as $symbol) $symbols[$symbol] = $archive;
+}
+ksort($symbols, SORT_STRING);
+$bytes = json_encode(Bootstrap_Sdk::description($files, $text, $symbols), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 $pin = hash('sha256', $bytes);
 $dir = "$output/$pin";
 foreach ($paths as $name => $path) {

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/requirements.php';
+
 /** Physical slot dimensions are independent of normalized call words and live assignment. */
 class lowered_slot_layout
 {
@@ -58,6 +60,7 @@ final class structured_unit
 	/** PROPERTIES */
 	/** @var array<string,structured_function_symbol|structured_record_symbol|lowered_global> */
 	public array $symbols = [];
+	public private(set) Runtime_Requirements $requirements;
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
 	/** @var string[][] Canonical provider bindings for bounded source-owned loops only. */
@@ -76,6 +79,7 @@ final class structured_unit
 	/** CONSTRUCTOR */
 	public function __construct(public private(set) ?generic_visibility $visibility = null, public private(set) ?array $primitives = null)
 	{
+		$this->requirements = new Runtime_Requirements();
 	}
 
 	/** METHODS */
@@ -120,6 +124,7 @@ final class structured_unit
 	/** Include nested worker and closure calls in the consuming source. */
 	public function collect_shared(scalar_function $body): void
 	{
+		$this->requirements->body($body);
 		foreach ($body->shared_calls as $call) {
 			if (!$call->forwarded) $this->provider_layouts += $body->layouts;
 			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null && !str_starts_with($kind, 'init_') && !str_starts_with($kind, 'buffer_')) $this->descriptor($kind);

@@ -11,6 +11,7 @@ require_once __DIR__ . '/bundle.php';
 /** One source's immutable text and rendered adapter contributions, independent of the AST generation. */
 final class llvm_source_output
 {
+	public private(set) Runtime_Requirements $requirements;
 	public private(set) string $text;
 	public private(set) bool $source_path;
 	/** @var list<string> Direct native calls, independent of the installed SDK policy. */
@@ -28,6 +29,7 @@ final class llvm_source_output
 		$emitter = new Scalar_Llvm(true, fixed: $fixed, independent: $independent);
 		$emitter->unit($unit);
 		$this->text = $emitter->finish($optimization);
+		$this->requirements = $unit->requirements;
 		$this->provider_calls = $emitter->provider_calls;
 		$this->helper_calls = array_keys(array_filter($emitter->owner_uses));
 		$this->source_path = $emitter->source_path;
@@ -92,6 +94,7 @@ final class llvm_program_output
 		$this->emitted_sources = array_keys($units);
 		foreach ($program->files as $path => $_) {
 			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [], $this->fixed, $this->independent) : $previous->sources[$path];
+			$this->sources[$path]->requirements->validate($program->session?->services, $path);
 			if ($this->sources[$path]->source_path) $this->source_path = true;
 		}
 		if ($this->sources === $previous?->sources) {
