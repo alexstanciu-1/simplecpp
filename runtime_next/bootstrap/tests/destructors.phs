@@ -1,0 +1,21 @@
+function show_id(int $id):void { echo $id; }
+struct Stamp {
+    public int $id;
+    public function __destruct() {
+        if ($this->id > 0) { show_id($this->id); }
+    }
+}
+struct Envelope {
+    public Stamp $first;
+    public Stamp $last;
+    public function __destruct() { show_id(3); }
+}
+function release_envelope():void {
+    $packet Envelope;
+    $packet->first->id = 1;
+    $packet->last->id = 2;
+}
+release_envelope();
+$a shared<Stamp> = new Stamp();
+$a->id = 4;
+return 0;

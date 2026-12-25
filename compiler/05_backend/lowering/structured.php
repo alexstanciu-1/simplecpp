@@ -74,7 +74,7 @@ final class structured_unit
 	public private(set) array $shared_imports = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(public private(set) ?generic_visibility $visibility = null)
+	public function __construct(public private(set) ?generic_visibility $visibility = null, public private(set) ?array $primitives = null)
 	{
 	}
 

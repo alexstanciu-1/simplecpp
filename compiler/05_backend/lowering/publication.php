@@ -128,7 +128,7 @@ final class Lowering_Publication
 				if ($call->once) $this->file_slots[spl_object_id($call->function_def())] ??= count($this->file_slots);
 			}
 			$visibility = $prepared instanceof prepared_program ? ($prepared->dependencies->generic_functions()?->visibility[$path] ?? null) : null;
-			$unit = $this->units[$path] = new structured_unit($visibility);
+			$unit = $this->units[$path] = new structured_unit($visibility, $prepared instanceof prepared_program ? $prepared->session?->primitives : null);
 			if ($prepared instanceof prepared_program) foreach ($prepared->dependencies->generic_functions()?->shared ?? [] as $name => $owner) {
 				if (!$owner->generic_method_origin || $owner->generic_method_source() !== $file) continue;
 				$unit->algorithms[$name] = $owner->shared_plan;
@@ -384,7 +384,7 @@ final class Lowering_Publication
 				}
 			}
 		}
-		if ($this->prepared instanceof prepared_program && $this->prepared->session?->value_abi() === library_package::NO_STRING) {
+		if ($this->prepared instanceof prepared_program && $this->prepared->session?->primitives !== null) {
 			foreach ($units as $unit) Bootstrap_Sdk::validate($unit);
 		}
 		return $units;

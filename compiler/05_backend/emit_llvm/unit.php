@@ -128,6 +128,7 @@ final class Scalar_Llvm
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
+		$this->primitive_index = $unit->primitives['index'] ?? null;
 		if (Generic_Policy::compact_buffers()) {
 			$this->scalar_helpers['buffer_discard_one'] = "declare void @scpp_buffer_discard_one(ptr, ptr) nounwind\n";
 			foreach (['', '64'] as $suffix) {

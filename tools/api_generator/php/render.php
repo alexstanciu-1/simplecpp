@@ -205,7 +205,8 @@ function render(array $plan): array {
     }
     if (!empty($plan['vectors'])) {
         $sequence = __DIR__ . '/../../../runtime/src/sequence/';
-        $files['public/scpp/detail/shared_vector_storage.hpp'] = BANNER . readFile($sequence . 'shared_vector_storage.hpp');
+        $files['public/scpp/detail/shared_vector_storage.hpp'] = BANNER . str_replace(
+            '#include "element_layout.inc"' . "\n", readFile($sequence . 'element_layout.inc'), readFile($sequence . 'shared_vector_storage.hpp'));
         $files['public/scpp/detail/trivial_append_cursor.hpp'] = BANNER . readFile($sequence . 'trivial_append_cursor.hpp');
         $files['public/scpp/detail/vector_application_storage.hpp'] = BANNER . "#pragma once\n"
             . includeHeader('scpp/detail/shared_vector_storage.hpp')

@@ -15,6 +15,10 @@ An optimizer may omit redundant count operations, a control block or an allocati
 
 For example, returning a scalar field of a local shared object may permit local storage or elimination of the object. Prove that construction and intervening calls do not expose the owner in a way that requires shared storage. A returned reference, escaping capture or published weak observer can invalidate that proof. A managed field returned by value must acquire or transfer its own required lifetime before receiver cleanup. These permissions do not require an optimization pass.
 
+A private physical provider may implement shared, weak and unique operations. The compiler selects the provider only after representation qualification. It supplies payload-specific initialization, rollback and completed destruction through typed lifecycle targets. A provider must never import an application type. Keep direct unique free of count traffic. Reject unsupported representation boundaries in a reduced SDK before linking. Count overflow traps and must never wrap or unwind through cleanup.
+
+A private closed-group proof cannot cross an unqualified call, return or field boundary. Use the existing general representation consistently across every escaping alias, including weak observers and collection slots. Preserve the general unique disposal contract on transfer. All units must agree on identity-sensitive operations. Keep payload callbacks in the owning application and physical control operations in the provider. Preserve construction visibility, weak expiry before reentrant finalization and field-only rollback. Physical publication grants no new source permissions.
+
 ### Physical ownership
 
 Carry the [physical disposal obligation](native_abi.md#allocation-and-call-boundaries) through the existing factory, rollback and final release paths. Static layout evidence or the retained provider contract must suffice at the last release, including a weak release after payload death. Keep control and payload dispositions distinct when stored separately. Never consult retired payload fields for release evidence.

@@ -22,10 +22,7 @@ extern "C" void scpp_cursor_finish(void* frame, void (*drain)(void*), void* exce
     if (pending) std::rethrow_exception(pending);
 }
 
-// An escaping source exception terminates at the destructor boundary.
-extern "C" void scpp_destructor_call(void (*body)(void*), void* receiver) noexcept {
-    body(receiver);
-}
+#include "destructor_call.inc"
 
 
 extern "C" scpp::string* scpp_cursor_copy_string(const scpp::string* value) {

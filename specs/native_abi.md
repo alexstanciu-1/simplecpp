@@ -22,6 +22,12 @@ The authored runtime consumes platform services through trusted metadata. These 
 
 The core may invoke an explicitly supplied entry point, task, foreign callback or descriptor operation through its validated contract. Respect context lifetime, retention, thread access and unwind rules. Such calls require no link-time knowledge of the concrete implementation. Boot error reporting must work without the authored library.
 
+## Physical primitive publication
+
+A compiler-only service binds a physical role to a qualified calling convention, argument and result representation, failure behavior and provider. It has no application or runtime source spelling. An optional trusted source mapping for other services requires separate authority. Preserve the difference between a slot address and its contents, and between initialization callbacks that may fail and nonthrowing drop callbacks.
+
+Ship a linkable definition for every external role. Optional optimizer-visible LLVM bodies and the linkable implementation must derive from the same authoritative source and agree on target, layout, dependencies, effects and ABI. Pin the manifest, archive and visibility information together. Reject stale or incompatible deliveries before use. Address-only references and residual calls use the archive. No application C++ compilation, worker imports or cross-unit optimization are required for LLVM. Only qualified direct uses may import bodies.
+
 ## Allocation and call boundaries
 
 Sparse storage support belongs to the independently built physical core.

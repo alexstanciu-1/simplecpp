@@ -28,6 +28,8 @@ final class compilation_session
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
 	public private(set) ?native_abi_package $native_abi;
+	/** Installed compiler-only physical roles, shared across units of this SDK generation. */
+	public private(set) ?array $primitives = null;
 	/** @var source_unit[] Non-owning grants by entry source key. */
 	private array $runtime_bytes /** array<string,source_unit> */ = [];
 	/** @var array<string,source_unit> */
@@ -94,8 +96,9 @@ final class compilation_session
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
 	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
 	 */
-	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = [], ?string $generation = null): void
+	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = [], ?string $generation = null, ?array $primitives = null): void
 	{
+		$this->primitives = $primitives;
 		$this->sdk_generation = $generation;
 		$this->fixed_operations = $fixed;
 		$this->optimization = $optimization;

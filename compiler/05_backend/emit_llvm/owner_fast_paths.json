@@ -103,9 +103,6 @@
   "scpp_owner_constructed": {
     "abi": "declare void @scpp_owner_constructed(ptr, ptr) local_unnamed_addr nounwind\n"
   },
-  "scpp_owner_borrow_model": {
-    "abi": "declare ptr @scpp_owner_borrow_model(ptr, ptr) local_unnamed_addr\n"
-  },
   "scpp_owner_require": {
     "abi": "declare ptr @scpp_owner_require(ptr) local_unnamed_addr\n",
     "body": "define available_externally ptr @scpp_owner_require(ptr %0) local_unnamed_addr {\n  %2 = load ptr, ptr %0, align 8\n  %3 = icmp eq ptr %2, null\n  br i1 %3, label %4, label %5\n4:\n  tail call void @_ZN4scpp17throw_empty_ownerEv()\n  unreachable\n5:\n  %6 = getelementptr inbounds %\"struct.scpp::application_control\", ptr %2, i64 0, i32 2\n  %7 = load ptr, ptr %6, align 8\n  %8 = getelementptr inbounds %\"struct.scpp::application_control::lifecycle\", ptr %7, i64 0, i32 1\n  %9 = load ptr, ptr %8, align 8\n  %10 = icmp eq ptr %9, @scpp_owner_dynamic_dispose\n  br i1 %10, label %11, label %16\n11:\n  %12 = load ptr, ptr %7, align 8\n  %13 = icmp eq ptr %12, @scpp_owner_dynamic_destroy\n  br i1 %13, label %14, label %18\n14:\n  %15 = getelementptr inbounds %\"struct.scpp::application_control\", ptr %2, i64 1\n  br label %22\n16:\n  %17 = icmp eq ptr %9, @_ZN7scpp_ir10allocation7disposeEPN4scpp19application_controlE\n  br i1 %17, label %19, label %18\n18:\n  tail call void @_ZN4scpp25throw_invalid_object_castEv()\n  unreachable\n19:\n  %20 = getelementptr inbounds %\"struct.scpp_ir::allocation\", ptr %2, i64 0, i32 3\n  %21 = load ptr, ptr %20, align 8\n  br label %22\n22:\n  %23 = phi ptr [ %15, %14 ], [ %21, %19 ]\n  ret ptr %23\n}\n",
@@ -122,6 +119,9 @@
   },
   "scpp_owner_identify": {
     "abi": "declare void @scpp_owner_identify(ptr, ptr, ptr) local_unnamed_addr nounwind\n"
+  },
+  "scpp_owner_borrow_model": {
+    "abi": "declare ptr @scpp_owner_borrow_model(ptr, ptr) local_unnamed_addr\n"
   },
   "scpp_owner_method": {
     "abi": "declare ptr @scpp_owner_method(ptr, ptr) local_unnamed_addr\n",

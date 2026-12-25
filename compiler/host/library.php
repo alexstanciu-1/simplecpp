@@ -39,7 +39,8 @@ final class Library_Build
 				|| ($application && ($session->modules['runtime']->root ?? null) !== $sdk)) {
 				throw new \RuntimeException('Incompatible SDK dependency closure');
 			}
-			$session->bind_value_abi($abi, $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? [], basename($sdk));
+			$session->bind_value_abi($abi, $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? [], basename($sdk),
+				$this->config->bootstrap ? Bootstrap_Sdk::primitives($sdk) : null);
 			if ($this->config->llvm_independent) {
 				$session->select_independent_llvm($this->config->bootstrap ? Bootstrap_Sdk::SERVICES : ($standard['independent'] ?? []));
 			}

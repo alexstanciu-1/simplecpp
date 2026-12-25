@@ -10,13 +10,14 @@ The library work supporting Goal C proceeds through [private native declarations
 
 **Active plan from RT7A, `87fa5d372`.** Target B, a runtime authored in Simple C++ using compiler intrinsics and external ABI services. Allow A, a small handwritten native bootstrap, during migration. Record its responsibilities, callers and retirement conditions. The C++ emitter remains useful for verification. A C++ implementation of the compiler host, toolchain or an external library is outside the runtime rewrite.
 
-Authored source owns algorithms. Generate its interface from prepared declarations. Metadata owns external contracts and intrinsics. Common lowering chooses when ownership effects occur and how to realize physical operations. Prefer authored lifecycle algorithms over embedding policy in either emitter or in PHP lowering. Measure substitution or specialization later. Keep the existing compiler pipeline.
+Authored source owns algorithms. Generate its interface from prepared declarations. Metadata owns external contracts and intrinsics. Common lowering chooses when ownership effects occur and how to realize physical operations. RT-R2 permits a private C++-authored physical provider for ownership. Keep application-specific lifecycle callbacks in the compiler. Measure substitution or specialization later. Keep the existing compiler pipeline.
 
 | Stage | Objective | Exit evidence |
 |---|---|---|
 | RT-R0 | [Refresh dependency audit](../v0.2_release/rt_r0_audit.md) and agree on the migration baseline. | Distinguish built, packaged, linked and executed dependencies. Review bootstrap, deferrals and gates before changing code. |
 | RT-R1 | [Verified scalar bootstrap](../v0.2_release/rt_r1_results.md). | Clean LLVM build and installed scalar client without legacy SDK or optional providers. Inventory each temporary native service and its removal test. |
-| RT-R2 | Author shared, unique and weak policy over restricted physical primitives. | Verify publication, aliasing, rollback, exact/erased boundaries and final release. Preserve RT7A and RT2B evidence. Review indexed weak storage independently. |
+| RT-R2 | [Publish physical ownership primitives and bind qualified operations](../v0.2_release/rt_r2_primitives_audit.md). | Verify publication, aliasing, rollback, exact/erased boundaries and final release. Preserve RT7A and RT2B evidence. Review indexed weak storage independently. |
+| RT-R2B | [Consolidate isolated ownership, managed fields and general destruction](../v0.2_release/rt_r2b_results.md). | Both checkpoints passed. Carry checked conversion and package-size findings into the string review. |
 | RT-R3 | Complete string, builders and scalar text. | One canonical implementation. Preserve checked bytes, borrowing, lifetime, numeric and failure contracts. |
 | RT-R4 | Complete authored collections and descriptor composition. | Nested lists and ordered maps, mutation, traversal, element cleanup and shared exports without native algorithm twins. |
 | RT-R5 | Complete language services, exceptions, basic I/O and carrier composition. | Verify unwinding and entry, diagnostics, formatting, nullable/result semantics and installed execution. Minimal failure and output support must already work in R1. |
@@ -55,9 +56,9 @@ These are responsibilities within existing goals. **Discuss every Partial or Sig
 | `string` | Partial | RT3. Keep authored storage, migrate text policy and algorithms, separate native facade use from bootstrap requirements. |
 | `vector<T>` | Close | RT3. Keep authored shared methods. Move residual list helpers and reduce physical assumptions in bindings. RT6 covers underlying storage. |
 | `hash<V,K>` | Close | RT3. Preserve ordered authored methods. Consolidate joins, typed queries and traversal through capabilities. Keep sparse experiments separate. |
-| `shared<T>` | Significant work | RT-R2. Author checked retain, release and last-strong decisions. Preserve static and dynamic evidence across aliases. |
-| `unique<T>` | Significant work | RT-R2. Author reusable disposal policy where required. Compiler retains move and lifetime enforcement. Direct payloads are qualified for closed local groups. Preserve ordinary transport across unproved boundaries. |
-| `weak<T>` | Significant work | RT-R2. Author observation, locking and final weak disposal. Review [O3](../runtime_optimizations/README.md#o3-weak-retention) before any layout change. |
+| `shared<T>` | Significant work | RT-R2. Bind checked retain, release and last-strong decisions. Preserve static and dynamic evidence across aliases. |
+| `unique<T>` | Significant work | RT-R2. Bind reusable physical disposal. Compiler retains move and lifetime enforcement. Direct payloads are qualified for closed local groups. Preserve ordinary transport across unproved boundaries. |
+| `weak<T>` | Significant work | RT-R2. Bind observation, locking and final weak disposal. Review [O3](../runtime_optimizations/README.md#o3-weak-retention) before any layout change. |
 | `nullable<T>` | Partial | RT8. Compose presence, inactive payload and transfer using common compiler facts. Qualify existing native string borrowing first. |
 | `result<T>` and result families | Partial | RT8. Keep protocol separate from payload operations. Qualify every existing alternative and consuming extraction. |
 | `value<T>` | Essentially aligned | RT8. Verify exact inline storage, field lifetimes and no implicit shared allocation. |
@@ -72,7 +73,7 @@ These are responsibilities within existing goals. **Discuss every Partial or Sig
 
 RT6 must build the [native core](../../native_abi.md#native-core-dependency-direction) independently. Validate trusted metadata, compile the authored library and publish its derived interface with matching binaries. Keep consumer adapters above the core. Track remaining reverse dependencies until RT-R7.
 
-[RT7A](../v0.2_release/rt7a_results.md) qualifies direct storage for closed unique groups. RT-R2 reuses closed groups and existing cleanup planning. Reconcile runtime authority contracts before implementation. Keep native support until parity. Test last strong release, the implicit weak hold during destruction, expired locks, rollback, nested releases and thread confinement. Preserve current layouts and worker permissions pending review. Any concurrent provider requires an explicit ordering proof.
+[RT7A](../v0.2_release/rt7a_results.md) qualifies direct storage for closed unique groups. RT-R2 reuses closed groups and existing cleanup planning. See the [physical provider results](../v0.2_release/rt_r2_results.md). Keep native support until parity. Test last strong release, the implicit weak hold during destruction, expired locks, rollback, nested releases and thread confinement. Preserve current layouts and worker permissions pending review. Any concurrent provider requires an explicit ordering proof.
 
 - **Future optimization pass.** Use prepared ownership and effect facts to prove which operations can disappear. Evaluate count elimination, control-block elimination and allocation elimination separately. Authored bodies can improve visibility. Keep an ordinary shared fallback for unknown escapes. Measure generated calls and allocations alongside destructor traces and failure behavior on both backends.
 

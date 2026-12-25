@@ -1,4 +1,5 @@
 #include <scpp/entry.hpp>
+#include "../string/boot.hpp"
 #include <scpp/output.hpp>
 #include <charconv>
 #include <cstdio>
@@ -14,6 +15,11 @@ int entry_exit_checked(std::int64_t value) {
 int run_entry_with_exceptions(int (*entry)(), int, char**) {
     try {
         return entry();
+    } catch (const scpp_boot::failure& failure) {
+        if (failure.file && failure.line > 0)
+            std::fprintf(stderr, "%s:%lld: ", failure.file, static_cast<long long>(failure.line));
+        std::fwrite(failure.message, 1, failure.length, stderr);
+        std::fputc('\n', stderr);
     } catch (const std::bad_alloc&) {
         std::fputs("allocation failed\n", stderr);
     } catch (const std::exception& failure) {
@@ -27,4 +33,9 @@ void echo_int(std::int64_t value) {
     auto end = std::to_chars(digits, digits + sizeof digits, value).ptr;
     std::fwrite(digits, 1, end - digits, stdout);
 }
+}
+
+namespace scpp {
+[[noreturn]] void throw_invalid_object_cast() { throw std::runtime_error("invalid_object_cast"); }
+[[noreturn]] void throw_empty_owner() { throw std::runtime_error("ownership_empty_access"); }
 }

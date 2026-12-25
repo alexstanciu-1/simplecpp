@@ -24,20 +24,29 @@ if(NOT php_supported EQUAL 0)
   message(FATAL_ERROR "v0.2 tools require 64-bit PHP 8.5+; set PHP_EXECUTABLE to a supported PHP binary")
 endif()
 # Independent migration SDK. Its layout probe excludes optional provider definitions.
-set(bootstrap_root "${CMAKE_CURRENT_BINARY_DIR}/bootstrap-sdk")
-add_custom_target(scpp_bootstrap_sdk
-  COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/probe.py
-    --cxx ${CMAKE_CXX_COMPILER} --flag=-stdlib=libc++ --flag=-DSCPP_SCALAR_LAYOUT
-    --cross-compiling ${CMAKE_CROSSCOMPILING} --out ${bootstrap_root}/layout
-  COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR} -DOUT=${bootstrap_root}
-    -DPHP=${PHP_EXECUTABLE} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BootstrapCompiler.cmake
-  COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/publish.php
-    ${bootstrap_root}/sdk ${bootstrap_root}/layout/facts.json ${CMAKE_CXX_COMPILER} ${bootstrap_root}
-  VERBATIM)
-add_custom_target(scpp_bootstrap_verify
-  COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/tests/verify.py ${bootstrap_root}
-  DEPENDS scpp_bootstrap_sdk VERBATIM)
 option(SCPP_BOOTSTRAP_ONLY "Configure only the independent runtime migration SDK" OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+  add_subdirectory(compiler/06_native/llvm)
+endif()
+if(TARGET scpp_llvm_visibility)
+  set(bootstrap_root "${CMAKE_CURRENT_BINARY_DIR}/bootstrap-sdk")
+  add_custom_target(scpp_bootstrap_sdk
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/probe.py
+      --cxx ${CMAKE_CXX_COMPILER} --flag=-stdlib=libc++ --flag=-DSCPP_SCALAR_LAYOUT
+      --cross-compiling ${CMAKE_CROSSCOMPILING} --out ${bootstrap_root}/layout
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR} -DOUT=${bootstrap_root}
+      -DPHP=${PHP_EXECUTABLE} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BootstrapCompiler.cmake
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/primitives.py
+      ${CMAKE_CXX_COMPILER} $<TARGET_FILE:scpp_llvm_visibility> ${bootstrap_root}
+    COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/publish.php
+      ${bootstrap_root}/sdk ${bootstrap_root}/layout/facts.json ${CMAKE_CXX_COMPILER} ${bootstrap_root}
+    VERBATIM)
+  add_custom_target(scpp_bootstrap_verify
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/tests/verify.py ${bootstrap_root}
+    DEPENDS scpp_bootstrap_sdk VERBATIM)
+elseif(SCPP_BOOTSTRAP_ONLY)
+  message(FATAL_ERROR "Physical primitives publication requires the LLVM 18 SDK")
+endif()
 if(SCPP_BOOTSTRAP_ONLY)
   return()
 endif()
@@ -57,6 +66,7 @@ list(APPEND generator_sources ${php_generator_source}
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/hash_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/weak_identity_table.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/boxed/value_kinds.def
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/element_layout.inc
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/shared_vector_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/vector_element_layout.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/trivial_append_cursor.hpp
@@ -233,9 +243,6 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
   add_dependencies(scpp_runtime scpp_compiler_publication)
   if("${runtime_generated}/public/scpp/string.hpp" IN_LIST runtime_outputs)
     include(cmake/AuthoredString.cmake)
-  endif()
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
-    add_subdirectory(compiler/06_native/llvm)
   endif()
   # The LLVM SDK owns the same archive input list as the emitted bundle.
   set(llvm_native_dir "${CMAKE_CURRENT_SOURCE_DIR}/compiler/05_backend/emit_llvm/native")

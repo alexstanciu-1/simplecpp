@@ -55,7 +55,7 @@ final class native_toolchain_configuration
 	/** One physical convention for the entire dependency walk, including failed builds. */
 	public function with_storage(\Closure $compile): mixed
 	{
-		$previous = Generic_Policy::select_compact($this->collections !== []);
+		$previous = Generic_Policy::select_compact($this->bootstrap || $this->collections !== []);
 		try {
 			return $compile();
 		} finally {

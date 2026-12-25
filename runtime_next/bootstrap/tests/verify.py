@@ -1,4 +1,6 @@
 """Installed bootstrap acceptance. Run against a clean, staged compiler on dev002."""
+import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -6,8 +8,9 @@ import re
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
+
+from lifetimes import verify_lifetimes
 
 
 def run(*args, cwd=None):
@@ -67,6 +70,10 @@ def verify(mode, work):
         executable = Path(report['native']['executable'])
         result = subprocess.run([executable], capture_output=True, text=True)
         assert (result.returncode, result.stdout, result.stderr) == (int(bool(error)), output, error), (source, result)
+        symbols = run('nm', '-C', executable)
+        assert not re.search(r'scpp::(mixed|dynamic|string|vector|hash)|sdk_text_', symbols), label
+        if label in ('bytes', 'bounds', 'nested'):
+            assert 'scpp_owner_' not in symbols, label
         if measure:
             count = link_map(mode, executable.parent, executable)
             print(mode, label, 'members', count, 'bytes', executable.stat().st_size, flush=True)
@@ -74,6 +81,27 @@ def verify(mode, work):
 
     check('return 0;', label='empty', measure=True)
     check('echo 42; return 0;', '42', label='echo', measure=True)
+    fixtures = Path(__file__).parent
+    owners = (fixtures / 'owners.phs').read_text()
+    check(owners, '192354466', label='owners', measure=True)
+    generated = work / 'owners/gen'
+    text = '\n'.join(f.read_text() for f in generated.rglob('*') if f.suffix in ('.ll', '.cpp', '.hpp'))
+    if mode == 'llvm':
+        assert 'define available_externally void @scpp_owner_exact_drop_shared' in text
+        assert 'scpp_owner_direct_value' in text and 'scpp_owner_drop_shared(' not in text
+    else:
+        assert '<scpp/owned_record.hpp>' in text and 'class pending_block' not in text
+    build(owners.replace('aliases(1)', 'missing(1)'), label='owners', reject='missing')
+    changed = owners.replace('aliases(1)', 'aliases(8)')
+    assert check(changed, '892354466', label='owners') == check(changed, '892354466', label='owners-clean')
+    rollback = (fixtures / 'rollback.phs').read_text()
+    for kind in ['unique', 'shared']:
+        check(rollback.replace('unique', kind), '6', 'division_by_zero\n', label='rollback-' + kind)
+    cell = 'struct Cell {public int $x;} '
+    check(cell + '$a unique<Cell> = new Cell(); $b unique<Cell> = move($a); echo $a->x; return 0;',
+          error='ownership_empty_access\n', label='empty-owner')
+    build('struct Text {public string $s;} return 0;', label='text', reject='managed record fields (r_Text.s requires string)')
+    verify_lifetimes(mode, work, sdk / pin, app, module, save, build, check, args.checkpoint, args.sanitize)
     base = 'function calc(int $a, int $b): int {return ($a+$b)*$a - $b/$a;} '
     source = base + 'echo calc(2, 4); return 0;'
     check(source, '10')
@@ -112,20 +140,46 @@ def verify(mode, work):
               label='from-' + provider, measure=True)
     altered = work / 'altered'
     shutil.copytree(sdk / pin, altered / pin)
-    with (altered / pin / 'provider.a').open('ab') as stream:
-        stream.write(b'x')
+
     settings = json.loads(config.read_text())
     settings['sdk']['root'] = str(altered)
     save(config, settings)
-    build('return 0;', reject='SHA-256 mismatch')
+    for name in ['primitives.json', 'scpp/ownership.hpp', 'scpp/owner_support.hpp', 'scpp/detail/element_layout.hpp',
+                 'scpp/detail/buffer_boot.hpp', 'provider.a']:
+        path = altered / pin / name
+        payload = path.read_bytes()
+        path.write_bytes(payload + b'x')
+        build('return 0;', reject='SHA-256 mismatch')
+        path.write_bytes(payload)
+    # Even a correctly pinned package cannot change a callback into an ordinary pointer.
+    physical = altered / pin / 'primitives.json'
+    data = json.loads(physical.read_text())
+    data['roles']['exact_drop_shared']['parameters'][-1] = 'void*'
+    save(physical, data)
+    manifest = altered / pin / 'interface.json'
+    api = json.loads(manifest.read_text())
+    api['files'][physical.name] = hashlib.sha256(physical.read_bytes()).hexdigest()
+    save(manifest, api)
+    new_pin = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    (altered / pin).rename(altered / new_pin)
+    settings['sdk']['sha256'] = new_pin
+    save(config, settings)
+    build('return 0;', reject='Incompatible physical primitive exact_drop_shared')
 
 
-stage = Path(sys.argv[1]).resolve()
+parser = argparse.ArgumentParser()
+parser.add_argument('stage', type=Path)
+parser.add_argument('--checkpoint', type=int, choices=[1, 2])
+parser.add_argument('--sanitize', action='store_true')
+args = parser.parse_args()
+stage = args.stage.resolve()
 with tempfile.TemporaryDirectory() as directory:
     # Only the selected payload, frontend tools and ordinary published libraries move.
     root = Path(directory) / 'installed'
     for name in ['compiler', 'tools', 'libraries']:
         shutil.copytree(stage / name, root / name)
+    # A reduced installation must never consult the legacy compiler-side index.
+    (root / 'compiler/05_backend/emit_llvm/owner_fast_paths.json').unlink(missing_ok=True)
     sdk = root / 'sdk'
     pin = json.loads((stage / 'sdk/selection.json').read_text())['sha256']
     shutil.copytree(stage / 'sdk' / pin, sdk / pin)
@@ -133,6 +187,10 @@ with tempfile.TemporaryDirectory() as directory:
     assert 'boxed' not in json.loads(facts.read_text())
     for archive in (sdk / pin).glob('*.a'):
         assert 'fn_Q_export_' not in run('nm', '-u', archive)
+    provider = root / 'ownership'
+    run('clang++', '-std=c++23', '-stdlib=libc++', '-O0', Path(__file__).with_name('ownership.cpp'),
+        sdk / pin / 'provider.a', '-o', provider)
+    assert run(provider) == 'Ownership ABI OK\n'
     for backend in ('cpp', 'llvm'):
         verify(backend, Path(directory) / backend)
 print('Installed bootstrap OK')

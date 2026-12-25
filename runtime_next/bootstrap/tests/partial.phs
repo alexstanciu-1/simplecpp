@@ -1,0 +1,14 @@
+struct Partial {
+    public shared<Resource> $item;
+    private buffer<byte,23,64> $bytes;
+    public int $id;
+    public function __construct(int $divisor) {
+        $this->item = create_shared(6);
+        $this->bytes->grow_to(32);
+        $this->bytes->construct_next((byte)7);
+        $this->id = 8 / $divisor;
+    }
+    public function __destruct() { echo $this->id; }
+}
+$owner shared<Partial> = new Partial(0);
+return 0;

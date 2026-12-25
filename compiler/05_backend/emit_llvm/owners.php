@@ -8,6 +8,7 @@ trait Llvm_Owners
 {
 	/** @var array<string,bool> Direct calls need visibility. Address-only references need the ABI. */
 	public private(set) array $owner_uses = [];
+	private ?array $primitive_index = null;
 
 	/** Register the symbol at its use site, including cleanup and generator edges. */
 	public function owner(string $operation, bool $direct = true): string
@@ -102,8 +103,8 @@ trait Llvm_Owners
 	private function owner_declarations(): string
 	{
 		if (!$this->owner_uses) return '';
-		static $index = null;
-		$index ??= json_decode(file_get_contents(__DIR__ . '/owner_fast_paths.json'), true, flags: \JSON_THROW_ON_ERROR);
+		static $standard = null;
+		$index = $this->primitive_index ?? ($standard ??= json_decode(file_get_contents(__DIR__ . '/owner_fast_paths.json'), true, flags: \JSON_THROW_ON_ERROR));
 		$needed = $this->owner_uses;
 		foreach ($this->owner_uses as $name => $direct) {
 			if (!isset($index[$name])) throw new \RuntimeException('Unknown ownership helper: ' . $name);
