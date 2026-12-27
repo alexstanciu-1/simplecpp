@@ -263,8 +263,8 @@ final class Llvm2_Renderer
 			$layout = Llvm2_Return::layout($s);
 			$label = 'call.' . $this->next++;
 			$call = "%$label";
-			// Only concrete roots expose constant descriptors. LLVM can then erase trivial snapshots.
-			$inline = !$s->forwarded && isset($s->shared->record->providers['init']) && $this->visibility?->inline($s->shared)
+			// The consumer's bounded chain carries constants through forwarded operations.
+			$inline = $s->shared && $this->visibility?->inline_call($s->forwarded ? $this->function->signature->shared : null, $s->shared)
 				? ' alwaysinline' : '';
 			return "  $call = call " . $this->signature($s, $args, $step->result) . "$inline\n" . $layout->check($call)
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"

@@ -27,6 +27,8 @@ final class record_projection
 	private array $snapshots = [];
 	/** @var array<int|string,int> Tightest stride accepted across all forwarding paths. */
 	public private(set) array $limits = [];
+	/** Local reservations for the visibility cost model. Transitive demands have separate frames. */
+	public private(set) int $scratch_places = 0;
 	/** @var array<string,record_type_definition> Canonical open owners requested inside this body. */
 	public private(set) array $temporaries = [];
 	public private(set) bool $mutates_receiver = false;
@@ -114,6 +116,7 @@ final class record_projection
 	/** Divide the remaining frame budget between independent copies. A child has its own frame. */
 	public function reserve_snapshots(int $places /** uint32 */): void
 	{
+		$this->scratch_places = $places;
 		if (!$this->snapshots) return;
 		if (!Generic_Policy::projected_locals()) {
 			if (isset($this->providers['init'])) $this->limits = array_fill_keys(array_keys($this->snapshots), Generic_Capabilities::SLOT_BYTES);
@@ -481,7 +484,7 @@ final class record_projection
 			}
 		}
 		if (Collection_Roles::mask($fn->return_type_def())) $types['result'] = $fn->return_type_def();
-		return $types + ($fn instanceof generic_call_binding ? $fn->temporary_types : ($fn->generic_summary?->record?->temporaries ?? []));
+		return $types + ($fn instanceof generic_call_binding ? $fn->temporary_types : []);
 	}
 
 	/** Preserve declaration order even when two children have the same concrete type.

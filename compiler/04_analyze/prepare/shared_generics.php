@@ -41,7 +41,7 @@ final class shared_generic_plan
 	public private(set) array $callees = [];
 
 	/** CONSTRUCTOR */
-	/** @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes @param array<int,int> $destinations */
+	/** @param list<int> $relay_slots @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes @param array<int,int> $destinations */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) bool $worker_values,
 		public private(set) array $shapes, array $required = [], public private(set) int $snapshots = 0,
@@ -52,7 +52,7 @@ final class shared_generic_plan
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
 		public private(set) ?record_projection $record = null,
 		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
-		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false)
+		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [])
 	{
 		$this->link_name = $name;
 		$this->fixed_scratch = $snapshots > 0;
@@ -79,10 +79,66 @@ final class shared_generic_plan
 		$this->callees[$child->name] = $child->convention();
 	}
 
+	/** One cost model for exposing a body and duplicating its operations at a selected call. */
+	public function visibility_cost(bool $projected): int
+	{
+		$places = $projected && $this->record ? $this->record->scratch_places : $this->snapshots;
+		return max(1, $this->cost) + count($this->inputs) + 2 * $places;
+	}
+
+	/** Compact construction or observation can expose a constant physical descriptor. */
+	public function owner_chain(): bool
+	{
+		return isset($this->record->providers['init']) || (bool)$this->record?->temporaries;
+	}
+
 	/** Transitive providers belong to this publication, never the reusable prepared summary. */
 	public function __clone()
 	{
 		if ($this->record) $this->record = clone $this->record;
+		foreach ($this->edges as $i => $edge) if ($edge->binding) $this->edges[$i] = clone $edge;
+	}
+
+	/** Promote an ordinary address relay only when its callee needs private applied storage.
+	 * @param array<int|string,type_definition> $binders */
+	private function project_relay(ast_function_declaration $fn, array $binders): bool
+	{
+		if ($this->collection || $this->shapes || $this->callbacks || $this->vector_output || $this->writes
+			|| $this->destinations || $this->optional || $this->equality || $this->fixed_result) return false;
+		$projection = new record_projection();
+		if (!$projection->finish($fn, $binders, [])) return false;
+		$count = count($this->relay_slots);
+		foreach ($this->relay_slots as $slot) $projection->snapshot($slot);
+		if (!self::fits($count)) return false;
+		$projection->reserve_snapshots($count);
+		$this->record = $projection;
+		$this->whole = $this->fixed_scratch = false;
+		$this->storage_only = false;
+		$this->inputs = array_fill(0, count($projection->places), 0);
+		return true;
+	}
+
+	/** Resolve local call substitutions in source order after descendant summaries are known.
+	 * @param array<string,shared_generic_plan> $plans */
+	public function settle_owners(ast_function_declaration $fn, array $plans, scope $symbols, ?Dependency_Watches $dependencies): bool
+	{
+		if (!$this->edges || !Generic_Policy::projected_locals()) return true;
+		$binders = record_projection::body_binders($fn) + ($this->record?->temporaries ?? []);
+		foreach ($this->edges as $edge) {
+			$record = $plans[$edge->target]->record;
+			if (!$record?->temporaries) {
+				$edge->binding?->clear_temporaries();
+				continue;
+			}
+			if (!$dependencies || !$edge->binding?->bind_temporaries($record, $symbols, $dependencies)) return false;
+			if (!$this->record && !$this->project_relay($fn, $binders)) return false;
+			foreach ($edge->binding->temporary_types as $type) {
+				$this->record->temporary($type, $binders);
+				if (!$this->record->owner($type, $binders)) return false;
+			}
+		}
+		foreach ($this->edges as $edge) if ($edge->binding && !$edge->settle($binders)) return false;
+		return true;
 	}
 
 	/** @return array<string,array{int|string,generic_projection}> Stable descriptor names in binder order. */
@@ -185,9 +241,43 @@ final class shared_generic_plan
 /** Immutable after selection. No declaration or body references cross generation boundaries. */
 final class generic_visibility
 {
-	/** @param array<string,shared_generic_plan> $plans @param array<string,string> $sources */
-	public function __construct(public private(set) array $plans, public private(set) array $sources, public private(set) bool $force)
+	/** CONSTANTS */
+	public const int UNIT_COST = 64;
+	public const int FIELD_COST = 32;
+
+	/** PROPERTIES */
+	/** @var array<string,array<string,true>> Selected caller to callee edges. Empty caller denotes a concrete site. */
+	private array $calls = [];
+
+	/** CONSTRUCTOR */
+	/** @param array<string,shared_generic_plan> $plans @param array<string,string> $sources
+	 * @param array<string,int> $roots Number of concrete requests in this unit. */
+	public function __construct(public private(set) array $plans, public private(set) array $sources, public private(set) bool $force, array $roots = [])
 	{
+		// Visibility charges a definition once. Expansion pays for every occurrence along a path.
+		$remaining = self::UNIT_COST + self::FIELD_COST;
+		foreach ($roots as $root => $sites) {
+			$todo = [['', $root]];
+			$cost = 0;
+			$calls = [];
+			while ($todo) {
+				[$caller, $name] = array_pop($todo);
+				$plan = $plans[$name] ?? null;
+				if (!$plan || !$this->inline($plan) || !$plan->owner_chain()) continue;
+				$cost += $plan->visibility_cost(true);
+				if ($cost > intdiv($remaining, $sites)) continue 2;
+				$calls[$caller][$name] = true;
+				foreach ($plan->edges as $edge) $todo[] = [$name, $edge->target];
+			}
+			$remaining -= $cost * $sites;
+			foreach ($calls as $caller => $targets) $this->calls[$caller] = $targets + ($this->calls[$caller] ?? []);
+		}
+	}
+
+	/** METHODS */
+	public function inline_call(?shared_generic_plan $caller, shared_generic_plan $target): bool
+	{
+		return isset($this->calls[$caller?->name ?? ''][$target->name]);
 	}
 
 	/** Small forwarding bodies pay for inner calls before seeing a constant descriptor.
@@ -209,7 +299,7 @@ final class Shared_Generics
 	private array $plans = [];
 	/** @var array<string,ast_function_declaration> */
 	private array $owners = [];
-	/** @var array<string,array<string,bool>> Ordinary call roots. Opaque forwarding edges alone never force inlining. */
+	/** @var array<string,array<string,int>> Ordinary call roots. Opaque forwarding edges alone never force inlining. */
 	private array $roots = [];
 	private string $policy;
 
@@ -225,7 +315,7 @@ final class Shared_Generics
 	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration|null $binding,
 		?Dependency_Watches $dependencies = null): ?shared_generic_plan
 	{
-		$pending = $owners = $active = [];
+		$pending = $owners = $active = $postorder = [];
 		$root_name = $origin->generic_summary?->name ?? $origin->name();
 		$queue = [[$origin, array_keys(record_projection::binders($origin))]];
 		while ($queue) {
@@ -235,6 +325,7 @@ final class Shared_Generics
 			// A second independent use may substitute different arguments. Only a back edge must close.
 			if ($mapping === null) {
 				unset($active[$name]);
+				$postorder[] = $name;
 				continue;
 			}
 			if (isset($active[$name]) && $mapping !== $active[$name]) return null;
@@ -261,6 +352,10 @@ final class Shared_Generics
 				foreach ($edge->arguments as $argument) $next[] = is_int($argument) ? ($mapping[$argument] ?? $name . '#' . $argument) : $argument;
 				$queue[] = [$target, $next];
 			}
+		}
+		$plans = $pending + $this->plans;
+		foreach ($postorder as $name) {
+			if (!$pending[$name]->settle_owners($owners[$name], $plans, $symbols, $dependencies)) return null;
 		}
 		do {
 			$changed = false;
@@ -299,6 +394,7 @@ final class Shared_Generics
 			}
 		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
+		if (!$root->record?->temporaries && $binding instanceof generic_call_binding) $binding->clear_temporaries();
 		if ($root->record?->temporaries && (!$binding instanceof generic_call_binding || !$dependencies
 			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return null;
 		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record
@@ -307,17 +403,17 @@ final class Shared_Generics
 		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return null;
 		$this->plans += $pending;
 		$this->owners += $owners;
-		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = true;
+		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = ($this->roots[$source][$root_name] ?? 0) + 1;
 		return $root;
 	}
 
 	/** Record call sites use the same per-consumer visibility budget as direct binder calls. */
 	public function expose(string $source, shared_generic_plan $plan): void
 	{
-		if ($this->policy !== 'shared' && isset($this->plans[$plan->name])) $this->roots[$source][$plan->name] = true;
+		if ($this->policy !== 'shared' && isset($this->plans[$plan->name])) $this->roots[$source][$plan->name] ??= 1;
 	}
 
-	/** Select entire small acyclic chains in stable order. Charge each definition once per caller unit.
+	/** Select connected acyclic bodies in stable order. Charge each definition once per caller unit.
 	 * @return array<string,generic_visibility>
 	 */
 	public function visibility(): array
@@ -326,11 +422,12 @@ final class Shared_Generics
 		foreach ($this->roots as $source => $roots) {
 			// Keep visibility deterministic across discovery and edit order.
 			ksort($roots);
-			$selected = $sources = [];
-			$budget = 64;
+			$selected = $sources = $admitted = [];
+			$budget = generic_visibility::UNIT_COST;
 			// A projected record may supply several addresses for one source parameter.
-			$field_budget = 32;
-			foreach ($roots as $root => $_) {
+			$field_budget = generic_visibility::FIELD_COST;
+			foreach ($roots as $root => $sites) {
+				$owners = Generic_Policy::projected_locals() && $this->plans[$root]->owner_chain();
 				$chain = [];
 				$cost = 0;
 				$active = [];
@@ -343,14 +440,19 @@ final class Shared_Generics
 					}
 					if (isset($active[$name])) continue 2;
 					if (isset($chain[$name])) continue;
+					$plan = $this->plans[$name];
+					$charge = isset($selected[$name]) ? 0 : $plan->visibility_cost($owners);
+					if (!isset($this->owners[$name]) || $plan->snapshots > 2 || $cost + $charge > $budget + $field_budget) {
+						// A visible owner can still call a linked operation at the budget boundary.
+						if ($owners && $name !== $root) continue;
+						continue 2;
+					}
+					if (!$owners && count($chain) >= 4) continue 2;
 					$active[$name] = true;
 					$todo[] = [$name, true];
-
-					$plan = $this->plans[$name];
-					if (!isset($this->owners[$name]) || count($chain) >= 4 || $plan->snapshots > 2) continue 2;
+					$cost += $charge;
 					$chain[$name] = $plan;
 					foreach ($plan->edges as $edge) $todo[] = [$edge->target, false];
-					if (!isset($selected[$name])) $cost += max(1, $plan->cost) + count($plan->inputs) + 2 * $plan->snapshots;
 				}
 				if ($this->plans[$root]->record) {
 					if ($cost > $budget + $field_budget) continue;
@@ -360,12 +462,13 @@ final class Shared_Generics
 				} elseif ($cost > $budget) continue;
 				$budget -= $cost;
 				$selected += $chain;
+				if ($owners) $admitted[$root] = $sites;
 			}
 			if (!$selected) continue;
 			ksort($selected, SORT_STRING);
 			// Visible callers depend on the owner even when the signature is unchanged.
 			foreach ($selected as $name => $plan) $sources[$name] = $this->owners[$name]->dependency_source_key();
-			$result[$source] = new generic_visibility($selected, $sources, $this->policy === 'inline');
+			$result[$source] = new generic_visibility($selected, $sources, $this->policy === 'inline', $admitted);
 		}
 		return $result;
 	}

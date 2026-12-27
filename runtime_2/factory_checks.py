@@ -219,3 +219,76 @@ def factories(case,verify_ir,inject,work,check):
     check(original,out='7',name='consumer_edit')
     check(original,out='7',name='consumer_original')
     assert units('consumer_edit')==units('consumer_original')
+
+def chains(case,check,build,work):
+    """Compare owned definitions before optimization, independently of visible copies."""
+    import json,os,subprocess
+    pick='function pick<T>(T $x):T{return wrap<T>($x)[0];}'
+    relay='function relay<T>(T $x):T{return pick<T>($x);}'
+    entry='echo relay<int>(7),relay<string>("ok");'
+    for name,source in [('ordered',WRAP+pick+relay),('reverse',relay+pick+WRAP),('last',pick+relay+WRAP)]:
+        case('chain_'+name,source+entry,out='7ok')
+        ir=bodies(work,'chain_'+name,5)
+        for fn in ('relay','pick','wrap'):
+            assert re.search(r'call i64 @fn_g\.'+fn+r'\(.*\) alwaysinline',ir)
+    case('chain_forward','''
+        function swap<X,Y>(X $x,Y $y):X{return choose<Y,X>($y,$x);}
+        function choose<A,B>(A $x,B $y):B{$a=wrap<A>($x);$b=wrap<B>($y);return $b[0];}
+        data struct Box<T>{public T $item;public function read():T{return pick<T>($this->item);}}
+        function twice<T>(T $x):T{$a=pick<T>($x);$b=pick<T>($a);return $b;}
+    '''+pick+WRAP+'''
+        $a Box<string>;$a->item="yes";echo $a->read();
+        echo swap<int,string>(3,"ok"),swap<string,int>("hi",9),swap<int,int>(3,2);
+        echo twice<string>("abcdefghijklmnopqrstuvwxyz");
+    ''',out='yes3hi3'+LONG)
+    bodies(work,'chain_forward',8)
+    case('chain_rollback',relay+pick+WRAP.replace('$v[]=$x;', '')+
+         'echo relay<string>("abcdefghijklmnopqrstuvwxyz");',1,'','sequence_index_out_of_range\n')
+    bodies(work,'chain_rollback',4)
+    case('chain_recursive','''
+        function rec<T>(T $x,bool $stop):T{if($stop){return $x;}return rec<T>($x,true);}
+        echo rec<int>(8,false);
+    ''',out='8')
+    assert all('alwaysinline' not in p.read_text() for p in (work/'chain_recursive/gen').glob('llvm-*.ll'))
+    check(WRAP+'echo '+','.join('wrap<int>(7)[0]' for _ in range(24))+';',out='7'*24,name='chain_fanout')
+    assert not re.search(r'call i64 @fn_g\.wrap\(.*\) alwaysinline',bodies(work,'chain_fanout',3))
+
+    project=work/'chain_sources'
+    project.mkdir()
+    def split(name,main,other,reverse=False,reject=None):
+        sources=['main.phs','z.phs']
+        (project/'module.json').write_text(json.dumps(dict(name='app',entry=sources[0],
+            sources=sources[::-1] if reverse else sources,general_api=True)))
+        (project/sources[0]).write_text(main+entry)
+        (project/sources[1]).write_text(other)
+        result=build('',name,project,reject=reject)
+        if reject:return
+        assert not result['native']['cpp_objects']
+        assert subprocess.check_output([result['native']['executable']],timeout=5)==b'7ok'
+        return sorted(p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll'))
+    old=os.environ.get('SCPP_GENERIC_VISIBILITY')
+    try:
+        for policy in ('visible','shared'):
+            os.environ['SCPP_GENERIC_VISIBILITY']=policy
+            for n,(a,b) in enumerate([(relay,WRAP+pick),(WRAP+pick,relay)]):
+                name='chain_'+policy+str(n)
+                split(name,a,b,reverse=bool(n))
+                ir=bodies(work,name,5)
+                assert ('alwaysinline' in ir)==(policy=='visible')
+                assert ('available_externally' in ir)==(policy=='visible')
+    finally:
+        if old is None:os.environ.pop('SCPP_GENERIC_VISIBILITY',None)
+        else:os.environ['SCPP_GENERIC_VISIBILITY']=old
+    original=split('chain_edit',relay,WRAP+pick)
+    split('chain_edit',relay,WRAP+pick.replace('wrap<T>($x)[0]','$x'))
+    split('chain_edit',relay,WRAP,reject='pick')
+    assert split('chain_edit',relay,WRAP+pick)==original==split('chain_clean',relay,WRAP+pick)
+
+    # Keep one ordinary linked boundary when a chain exceeds the visibility budget.
+    depth=18
+    hops=''.join('function hop'+str(i)+'<T>(T $x):T{return '+
+                 ('hop'+str(i+1) if i+1<depth else 'pick')+'<T>($x);}' for i in range(depth))
+    split('chain_depth',relay.replace('pick<T>', 'hop0<T>'),hops+pick+WRAP)
+    ir=bodies(work,'chain_depth',depth+5)
+    assert 0 < ir.count('define available_externally') < depth+4
+    assert re.search(r'call i64 @fn_g\.hop\d+\(.*\)$',ir,re.M)

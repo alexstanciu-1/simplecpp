@@ -8,17 +8,22 @@ require_once __DIR__ . '/record_projection.php';
 /** Store ordered substitutions independently of the declarations owned by this generation. */
 final class generic_call_edge
 {
+	/** PROPERTIES */
 	/** @var array<int|string,true> Closed types without a physical position in the caller. */
 	public private(set) array $unbound = [];
 	/** @var array<int|string,int|string> Binder positions or canonical closed and composed arguments. */
 	public private(set) array $arguments;
 	public private(set) string $target;
+	/** Borrowed only while resolving the local summary. Published edges retain positions alone. */
+	public private(set) ?generic_call_binding $binding;
 
+	/** CONSTRUCTOR */
 	/** @param list<type_definition> $binders @param list<int|string|null> $inputs
 	 * @param array<int,int|string> $tables Callee argument positions mapped to caller parameters or receiver fields. */
 	public function __construct(generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection, public private(set) array $inputs = [], public private(set) bool $same_receiver = false,
 		public private(set) array $tables = [])
 	{
+		$this->binding = Generic_Policy::projected_locals() && $call instanceof generic_call_binding ? $call : null;
 		$this->target = $call instanceof generic_call_binding ? $call->name()
 			: ($call->generic_method_origin ?? $call->generic_origin)->name();
 		$arguments = [];
@@ -28,6 +33,20 @@ final class generic_call_edge
 			$arguments[$key] = $slot ?? $type->name;
 		}
 		$this->arguments = $arguments;
+	}
+
+	/** METHODS */
+	/** Freeze the ordered mapping on the generation's copy of this edge.
+	 * @param array<int|string,type_definition> $binders */
+	public function settle(array $binders): bool
+	{
+		foreach ($this->binding?->temporary_types ?? [] as $key => $type) {
+			$position = record_projection::position($type, $binders);
+			if ($position === null) return false;
+			$this->arguments[$key] = $position;
+		}
+		$this->binding = null;
+		return true;
 	}
 }
 
@@ -42,6 +61,8 @@ final class Element_Contract
 	private ?vector_type_definition $vector_output = null;
 	private bool $whole = false;
 	private int $slots = 0;
+	/** @var list<int> Private copies in a plain relay if a child later requires projections. */
+	private array $relay_slots = [];
 	private int $cost = 0;
 	private bool $replacement = false;
 	/** @var array<int,true> Symbolic table types with writes in this body. */
@@ -106,6 +127,7 @@ final class Element_Contract
 			}
 			$inputs[$j] = $slot;
 			if ($parameters[$j]->mode === passing_mode::value) {
+				$this->relay_slots[] = $slot;
 				$this->required[] = $slot;
 				++$this->slots;
 			}
@@ -232,6 +254,17 @@ final class Element_Contract
 	{
 		++$this->cost;
 		if ($s::class === ast_local_declaration::class) $this->owner_use($s->type_def());
+		if (!$this->record && Generic_Policy::projected_locals()) {
+			$local = match (true) {
+				$s::class === ast_local_declaration::class => $s,
+				$s::class === ast_assignment_statement::class && !$s->value instanceof ast_name_expression => $s->local_def(),
+				default => null,
+			};
+			if ($local?->type_def() instanceof generic_parameter_type) {
+				$slot = record_projection::position($local->type_def(), $this->binders);
+				if (is_int($slot)) $this->relay_slots[] = $slot;
+			}
+		}
 		if ($s::class === ast_local_declaration::class && $s->type_def() instanceof buffer_type_definition
 			&& Generic_Policy::projected_locals() && !$this->record && !$this->whole) {
 			$type = $s->type_def();
@@ -728,6 +761,10 @@ final class Element_Contract
 				if (!$this->index($argument)) return false;
 				if ($fn->parameters[$slot]->mode === passing_mode::value) $this->key_snapshot = true;
 			} elseif ($type !== $this->element || !$this->expression($argument)) return false;
+			if ($fn->parameters[$slot]->mode === passing_mode::value && $type instanceof generic_parameter_type) {
+				$position = record_projection::position($type, $this->binders);
+				if (is_int($position)) $this->relay_slots[] = $position;
+			}
 			++$this->slots;
 		}
 		$this->edges[] = new generic_call_edge($target, $this->binders, $forward);
@@ -800,7 +837,7 @@ final class Element_Contract
 			$single = !$shapes && !$this->edges && $result !== false && array_all($this->required, static fn($i) => $i === $result);
 			return new shared_generic_plan($fn->name(), $inputs, $result === false ? null : $result,
 				array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value), $shapes,
-				$this->required, $this->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, writes: $writes, whole: !$single, destinations: $destinations);
+				$this->required, $this->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, writes: $writes, whole: !$single, destinations: $destinations, relay_slots: $this->relay_slots);
 		}
 		$type = $this->element;
 		$binders = array_values($fn->generic_arguments);
@@ -855,7 +892,7 @@ final class Element_Contract
 		if ($this->collection && !$optional && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
 		return new shared_generic_plan($fn->name(), $inputs, $result, $worker, [],
-			snapshots: !$this->collection && $this->replacement ? $this->slots : 0, edges: $this->edges, cost: $this->cost,
+			relay_slots: $this->relay_slots, snapshots: !$this->collection && $this->replacement ? $this->slots : 0, edges: $this->edges, cost: $this->cost,
 			buffer: $this->buffer_layout, stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
 			equality: $this->equality, optional: $optional, table_only: $this->collection instanceof hash_type_definition && $observation && !$this->edges,
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),

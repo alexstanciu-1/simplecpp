@@ -4880,13 +4880,7 @@ final class Preparation
 		$conversions = $this->bind_arguments($call, $binding ? $template : $target->declaration(), $initializing, $prepared, $binding);
 		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
 		$call->settle_function($target, $conversions);
-		if ($this->element_contract) {
-			$this->element_contract->owner_use($call->type_def());
-			if ($binding && $template->generic_summary?->record?->temporaries
-				&& $binding->bind_temporaries($template->generic_summary->record, $this->symbols, $this->dependencies)) {
-				foreach ($binding->temporary_types as $type) $this->element_contract->owner_use($type);
-			}
-		}
+		$this->element_contract?->owner_use($call->type_def());
 	}
 
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */

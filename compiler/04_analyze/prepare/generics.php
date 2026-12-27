@@ -160,6 +160,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $this->output;
 	}
 
+	public function clear_temporaries(): void
+	{
+		$this->temporary_types = [];
+	}
+
 	/** Rebind only demanded owner applications after the symbolic body has settled. */
 	public function bind_temporaries(record_projection $record, scope $symbols, Dependency_Watches $dependencies): bool
 	{
