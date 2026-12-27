@@ -41,6 +41,26 @@ def freeze(path):
     print(len(rows), 'cases', hashlib.sha256(path.read_bytes()).hexdigest())
 
 
+def diagnostic(row, code, reason):
+    """Report the first failing boundary. A later message must not mask a crash."""
+    if code < 0 or re.search('Fatal error|Uncaught |Stack trace:|PHP Warning|PHP Notice', reason):
+        return 'compiler-crash'
+    if re.search('Clang failed|linker command failed|undefined reference to|LLVM ERROR:',reason,re.I):
+        return 'native-build'
+    first = reason.strip().partition('\n')[0]
+    if row.get('reject') and row['reject'] in first:
+        return 'expected-rejection'
+    if re.search('Unavailable runtime service|Unavailable in the scalar bootstrap|unavailable in runtime_2',first,re.I):
+        return 'service-denied'
+    if re.search('Unavailable runtime specialization|Type does not accept arguments|Unknown or unsupported type:|'
+                 'Unknown function:|requires module|dependency|provider|SDK|catalog',first,re.I):
+        return 'publication'
+    if re.search('Missing binary64 operation|unsupported (?:instruction|operation|.*lowering)|'
+                 'lowering|runtime_2|LLVM',first,re.I):
+        return 'implementation-gap'
+    return 'source-diagnostic'
+
+
 def outcome(row, site, directory, fields=False):
     app = directory/'app'
     app.mkdir(parents=True)
@@ -57,19 +77,7 @@ def outcome(row, site, directory, fields=False):
     run = subprocess.run(cmd, cwd=site, capture_output=True, timeout=60)
     if run.returncode:
         reason = run.stderr.decode(errors='replace').replace(str(directory),'<case>').replace(str(site),'<site>')
-        if run.returncode < 0 or re.search('Fatal error|Uncaught |Stack trace:|PHP Warning|PHP Notice', reason):
-            return 'compiler-crash',reason
-        if 'Clang failed' in reason or 'linker command failed' in reason:
-            return 'native-build',reason
-        if row.get('reject') and row['reject'] in reason:
-            return 'expected-rejection',reason
-        if re.search('Unavailable runtime service|Unavailable in the scalar bootstrap|unavailable in runtime_2',reason,re.I):
-            return 'service-denied',reason
-        if re.search('Missing binary64 operation|unsupported|lowering|runtime_2|LLVM',reason,re.I):
-            return 'implementation-gap',reason
-        if re.search('module|dependency|provider|SDK|catalog|Unknown function:',reason,re.I):
-            return 'publication',reason
-        return 'source-diagnostic',reason
+        return diagnostic(row, run.returncode, reason), reason
     if row.get('reject'):
         return 'unexpected-admission',''
     report = json.loads(run.stdout)['native']
@@ -99,6 +107,7 @@ def replay(args):
     counts = Counter()
     (root/'profile').write_text('fields' if args.fields else 'default')
     (root/'matrix.sha256').write_text(hashlib.sha256(args.matrix.read_bytes()).hexdigest())
+    (root/'selected.json').write_text(json.dumps([row['id'] for row in selected]))
     with (root/'report.jsonl').open('x') as out:
         for row in selected:
             name = row['id']
@@ -117,7 +126,11 @@ def compare(paths):
     assert len({(p.parent/'profile').read_text() for p in paths}) == 1, 'Different runtime source selections'
     reports = []
     for path in paths:
-        reports.append({r['id']:r['status'] for r in map(json.loads,path.read_text().splitlines())})
+        ids = json.loads((path.parent/'selected.json').read_text())
+        rows = list(map(json.loads,path.read_text().splitlines()))
+        if not ids or len(ids) != len(set(ids)) or ids != [r['id'] for r in rows]:
+            sys.exit(f'Incomplete or duplicated observations in {path}')
+        reports.append({r['id']:r['status'] for r in rows})
     before, after = reports
     assert before.keys() == after.keys()
     good = {'passed','expected-rejection'}
@@ -132,6 +145,8 @@ def compare(paths):
 
 
 if __name__ == '__main__':
+    if not __debug__:
+        sys.exit('Qualification requires enabled assertions')
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest='mode',required=True)
     modes.add_parser('freeze').add_argument('matrix',type=Path)
