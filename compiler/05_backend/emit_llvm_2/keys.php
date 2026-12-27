@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Physical operations only. The installed map owns probing and ordering. */
+trait Llvm2_Keys
+{
+	/** Use defined zero scans and mask shifts before applying LLVM word operations. */
+	private function word_operation(runtime_word_operation $step, string $id): string
+	{
+		$args = array_map(self::operand(...), $step->args);
+		[$x, $y, $z] = $args + [1=>0, 2=>0];
+		if ($step->op === '__runtime_first64') {
+			$this->globals['runtime_cttz64'] = "declare i64 @llvm.cttz.i64(i64, i1 immarg)\n";
+			$text = "  %$id = call i64 @llvm.cttz.i64(i64 $x, i1 false)\n";
+		} elseif ($step->op === '__runtime_rest64') {
+			$text = "  %$id.prev = sub i64 $x, 1\n  %$id = and i64 $x, %$id.prev\n";
+		} elseif ($step->op === '__runtime_first32') {
+			$this->globals['runtime_cttz'] = "declare i32 @llvm.cttz.i32(i32, i1 immarg)\n";
+			$text = "  %$id.low = trunc i64 $x to i32\n  %$id.bit = call i32 @llvm.cttz.i32(i32 %$id.low, i1 false)\n  %$id = zext i32 %$id.bit to i64\n";
+		} elseif ($step->op === '__runtime_rest32') {
+			$text = "  %$id.low = and i64 $x, 4294967295\n  %$id.prev = sub i64 %$id.low, 1\n  %$id = and i64 %$id.low, %$id.prev\n";
+		} elseif ($step->op === '__runtime_bits') {
+			$text = "  %$id.shift = and i64 $y, 63\n  %$id.part = lshr i64 $x, %$id.shift\n  %$id = and i64 %$id.part, $z\n";
+		} elseif ($step->op === '__runtime_set_byte') {
+			$text = "  %$id.lane = and i64 $y, 7\n  %$id.shift = shl i64 %$id.lane, 3\n  %$id.mask = shl i64 255, %$id.shift\n  %$id.keep = xor i64 %$id.mask, -1\n  %$id.old = and i64 $x, %$id.keep\n  %$id.c = and i64 $z, 255\n  %$id.byte = shl i64 %$id.c, %$id.shift\n  %$id = or i64 %$id.old, %$id.byte\n";
+		} else {
+			throw new \LogicException('Unrecognized runtime bit operation');
+		}
+		return $text . "  store i64 %$id, ptr %{$step->out->name}\n";
+	}
+
+	/** Validate the entire initialized group before a single unaligned read. */
+	private function group_masks(collection_leaf $s, string $id, string $index): string
+	{
+		$width = (int)$s->stride;
+		$slots = intdiv(32, $width);
+		return "  %$id.enough = icmp uge i64 %$id.size, $slots\n  %$id.limit = sub i64 %$id.size, $slots\n"
+			. "  %$id.inside = icmp ule i64 $index, %$id.limit\n  %$id.ok = and i1 %$id.inside, %$id.enough\n"
+			. $this->checked("%$id.ok", 'buffer_index_out_of_range')
+			. "  %$id.p = getelementptr [$width x i8], ptr %$id.data, i64 $index\n"
+			. "  %$id.block = load <32 x i8>, ptr %$id.p, align 1\n"
+			. "  %$id.tag = load i64, ptr %{$s->input->name}\n  %$id.byte = trunc i64 %$id.tag to i8\n"
+			. "  %$id.one = insertelement <32 x i8> poison, i8 %$id.byte, i32 0\n"
+			. "  %$id.tags = shufflevector <32 x i8> %$id.one, <32 x i8> poison, <32 x i32> zeroinitializer\n"
+			. "  %$id.hit = icmp eq <32 x i8> %$id.block, %$id.tags\n"
+			. "  %$id.free = icmp eq <32 x i8> %$id.block, zeroinitializer\n"
+			. "  %$id.lo = bitcast <32 x i1> %$id.hit to i32\n  %$id.hi = bitcast <32 x i1> %$id.free to i32\n"
+			. "  %$id.l = zext i32 %$id.lo to i64\n  %$id.h = zext i32 %$id.hi to i64\n"
+			. "  %$id.upper = shl i64 %$id.h, 32\n  %$id.pair = or i64 %$id.upper, %$id.l\n  store i64 %$id.pair, ptr %{$s->output->name}\n";
+	}
+
+	/** The borrowed byte range excludes the optional live terminator. */
+	private function key_view(string $arg): string
+	{
+		$ops = $this->text_ops();
+		return <<<IR
+  %$arg.v = call {ptr,i64,i64} $ops.view(ptr %$arg)
+  %$arg.data = extractvalue {ptr,i64,i64} %$arg.v, 0
+  %$arg.size = extractvalue {ptr,i64,i64} %$arg.v, 1
+  %$arg.empty = icmp ule i64 %$arg.size, 1
+  %$arg.last = sub i64 %$arg.size, 1
+  %$arg.n = select i1 %$arg.empty, i64 0, i64 %$arg.last
+
+IR;
+	}
+
+	/** One function per demanded physical operation, independent of the mapped value. */
+	private function key_operation(string $id): string
+	{
+		$name = "@physical.$id";
+		if (isset($this->globals[$name])) return $name;
+		$hash = str_starts_with($id, 'key_hash_');
+		$kind = substr($id, $hash ? 9 : 6);
+		$params = $hash ? 'ptr %a' : 'ptr %a, ptr %b';
+		$body = "define internal i64 $name($params) nounwind {\nentry:\n";
+		if ($kind === 'text') {
+			$body .= $this->key_view('a');
+			if ($hash) {
+				$body .= <<<IR
+  br label %loop
+loop:
+  %i = phi i64 [0, %entry], [%next, %read]
+  %seed = phi i64 [14695981039346656037, %entry], [%updated, %read]
+  %done = icmp eq i64 %i, %a.n
+  br i1 %done, label %mix, label %read
+read:
+  %p = getelementptr i8, ptr %a.data, i64 %i
+  %byte = load i8, ptr %p
+  %word = zext i8 %byte to i64
+  %joined = xor i64 %seed, %word
+  %updated = mul i64 %joined, 1099511628211
+  %next = add nuw i64 %i, 1
+  br label %loop
+mix:
+
+IR;
+			} else {
+				$cmp = $this->external('compare');
+				$body .= $this->key_view('b') . <<<IR
+  %same = icmp eq i64 %a.n, %b.n
+  br i1 %same, label %matched, label %no
+no:
+  ret i64 0
+matched:
+  br i1 %a.empty, label %yes, label %compare
+yes:
+  ret i64 1
+compare:
+  %diff = call $cmp(ptr %a.data, ptr %b.data, i64 %a.n)
+  %equal = icmp eq i32 %diff, 0
+
+IR;
+			}
+		} else {
+			$bits = $kind === 'word' ? 64 : (int)$kind;
+			if (!in_array($bits, [8, 16, 32, 64], true)) throw new \RuntimeException("Unsupported key operation $id");
+			$body .= "  %x = load i$bits, ptr %a, align 1\n";
+			if (!$hash) $body .= "  %y = load i$bits, ptr %b, align 1\n  %equal = icmp eq i$bits %x, %y\n";
+			else $body .= $bits === 64 ? "  %seed = add i64 %x, 0\n" : "  %seed = zext i$bits %x to i64\n";
+		}
+		$body .= $hash ? <<<IR
+  %hi = lshr i64 %seed, 30
+  %v = xor i64 %seed, %hi
+  %w = mul i64 %v, 13787848793156543929
+  %mid = lshr i64 %w, 27
+  %x1 = xor i64 %w, %mid
+  %y1 = mul i64 %x1, 10723151780598845931
+  %last = lshr i64 %y1, 31
+  %mixed = xor i64 %y1, %last
+  %result = and i64 %mixed, 9223372036854775807
+
+IR : "  %result = zext i1 %equal to i64\n";
+		$this->globals[$name] = $body . "  ret i64 %result\n}\n";
+		return $name;
+	}
+}

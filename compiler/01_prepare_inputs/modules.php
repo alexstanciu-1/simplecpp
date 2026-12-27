@@ -120,8 +120,9 @@ final class compilation_session
 		$name = 'r2_collections';
 		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
 		$module = new module($name, dirname(__DIR__, 2) . '/runtime_2/collections');
+		$bindings = ['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'];
 		$this->type_availability->bind_source_collections([
-			'bindings'=>['vector'=>'RuntimeVector'],
+			'bindings'=>$bindings,
 			'requirements'=>['vector'=>[
 				'element_access'=>true, 'writable_iteration'=>true,
 				'projection'=>['values'=>'items', 'position'=>'index', 'fresh_append'=>true, 'presence'=>'has', 'observe'=>['has', 'capacity']],
@@ -129,15 +130,24 @@ final class compilation_session
 					'compact'=>['void', 'int'], 'capacity'=>['int'], 'has'=>['bool', 'int'],
 					'reserve'=>['void', 'int'], 'clear'=>['void'], 'resize'=>['void', 'int', 0], 'remove'=>['bool', 'int'],
 				],
+			], 'hash'=>[
+				'element_access'=>true, 'writable_iteration'=>false,
+				'projection'=>['values'=>'values', 'keys'=>'keys', 'position'=>'position', 'observe'=>['position']],
+				'operations'=>[
+					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],
+					'position'=>['int', 1], 'insert_initial'=>['void', 1, 0],
+				],
 			]],
 		]);
-		$unit = new source_unit($module, 'vector.phs', flavor::php, true);
-		if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
-		$module->sources[$unit->path] = $unit;
+		foreach (array_keys($bindings) as $family) {
+			$unit = new source_unit($module, "$family.phs", flavor::php, true);
+			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
+			$module->sources[$unit->path] = $unit;
+			$this->runtime_buffers[$unit->key] = $unit;
+			$this->source_collections[$unit->key] = $family;
+		}
 		$this->entry->dependencies[$name] = $module;
 		$this->modules[$name] = $module;
-		$this->runtime_buffers[$unit->key] = $unit;
-		$this->source_collections[$unit->key] = 'vector';
 	}
 
 	public function select_scalar_target(): void

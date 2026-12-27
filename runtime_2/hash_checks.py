@@ -1,0 +1,111 @@
+"""Private checks on an isolated installation, including trusted-only physical operations."""
+from generic_checks import bodies
+from managed_checks import FAILURE
+
+def keys(case,work,root,build):
+    build('echo __runtime_first64(7);',reject='Unknown function: __runtime_first64')
+    unit=root/'runtime_2/collections/vector.phs'
+    before=unit.read_bytes()
+    try:
+        with unit.open('a') as f:
+            f.write('''
+function observe_key<K>(K $key):int where K:HashKey{return __scpp_key_hash($key);}
+function relay_key<A,B>(A $x,B $y):int where A:HashKey,B:HashKey{return observe_key<B>($y);}
+function same_key<K>(K $x,K $y):bool where K:HashKey{return __scpp_key_equal($x,$y);}
+''')
+        case('key_projection',r'''
+            $zero string;
+            echo same_key<string>($zero,""),same_key<string>("a\0b","a\0c");
+            echo same_key<int>(-1,0),same_key<byte>((byte)255,(byte)255);
+            echo observe_key<string>($zero)===observe_key<string>("");
+            echo relay_key<int,string>(7,"abcdefghijklmnopqrstuvwxyz")===observe_key<string>("abcdefghijklmnopqrstuvwxyz");
+            echo relay_key<string,int>("k",-1)===observe_key<int>(-1);
+            echo observe_key<byte>((byte)255)>=0;
+        ''',out='truefalsefalsetruetruetruetruetrue')
+        bodies(work,'key_projection',3)
+        with unit.open('a') as f:
+            f.write('''
+function lanes(const buffer<int> &$b,int $offset):int{return __runtime_group_masks($b,$offset,1);}
+function scan_bits(int $x):void {
+    echo __runtime_first32($x),__runtime_first64($x),__runtime_rest32($x),__runtime_rest64($x);
+    echo __runtime_bits(__runtime_set_byte(0,7,255),56,255);
+}
+''')
+        case('key_bits','scan_bits(0);scan_bits(4294967296);',out='326400255323200255')
+        prefix='$b buffer<int>;$b->grow_to(6);'+'$b->construct_next(1);'*4
+        case('key_masks',prefix+'echo lanes($b,0);echo lanes($b,1);',1,'-72340177099357951','buffer_index_out_of_range\n')
+        case('key_short','$b buffer<int>;echo lanes($b,0);',1,'','buffer_index_out_of_range\n')
+        case('key_negative',prefix+'echo lanes($b,-1);',1,'','buffer_index_out_of_range\n')
+    finally:
+        unit.write_bytes(before)
+
+def maps(case,verify_ir,inject,work,root,build,check):
+    build('$h hash<int,float>;',reject='must satisfy HashKey')
+    case('map_shared','''
+        $h hash<string,string>;$h->put("a","b");$h->put("c","d");$h->remove("a");$h->put("a","e");
+        echo $h->key_at(0),$h->key_at(1),$h->value_at(1);$h->clear();echo $h->size();
+        $x hash<int,int>;$x->put(5,9);echo $x->at(5);
+        $z hash<int,string>;$z->put("k",1);echo $z->at("k");
+        $q hash<string,int>;$q->put(1,"a");$q->put(1,"b");echo $q->size(),$q->at(1);
+        $w hash<int,byte>;$w->put((byte)255,42);echo $w->at((byte)255);
+        $a hash<vector<int>,string>;$v vector<int> = [1,2,3];$a->put("v",$v);$v->clear();echo $a->at("v")[1];
+    ''',out='cae0911b422')
+    bodies(work,'map_shared',14)
+    case('map_growth','''
+        $h hash<int,int>;for($i=0;$i<500;$i++){$h->put($i,$i+3);}
+        for($i=0;$i<500;$i+=2){$h->remove($i);}
+        $sum=0;for($i=1;$i<500;$i+=2){$sum+=$h->at($i);}
+        echo $h->size(),$sum,$h->key_at(0),$h->value_at(0);
+    ''',out='2506325014')
+    bodies(work,'map_growth',10)
+    # Force every key through the same fingerprint and full hash. This also
+    # exercises deletion from a full group followed by index reconstruction.
+    def collide(ir):
+        import re
+        ir,n=re.subn(r'(^define internal i64 @physical\.key_hash_word\([^\n]*\{).*?^}',
+                     r'\1\n  ret i64 0\n}',ir,flags=re.M|re.S)
+        assert n==1
+        return ir
+    verify_ir('map_growth',0,'2506325014','',collide)
+    case('map_bytes',r'''
+        $h hash<int,string>;$h->put("a\0b",1);$h->put("a\0c",2);$zero string;$h->put($zero,3);
+        echo $h->at("a\0b"),$h->at("a\0c"),$h->at("");
+        $h->replace("a\0b",4);echo $h->at("a\0b"),$h->has("x");$h->at("missing");
+    ''',1,'1234false','hash_missing_key\n')
+    for name,operation,error in [('reserve','reserve(2147483648)','hash_reserve_size_limit'),
+                                 ('negative','reserve(-1)','hash_reserve_size_limit'),
+                                 ('duplicate','insert_initial(1,3)','duplicate_initializer_key'),
+                                 ('replace','replace(2,3)','hash_missing_key')]:
+        case('map_'+name,'$h hash<int,int>;$h->put(1,2);try{$h->'+operation+';}finally{echo $h->size(),$h->at(1);}',
+             1,'12',error+'\n')
+    case('map_atomic','''
+        $h hash<string,string>;$h->reserve(2);$h->put("old","safe");
+        $k="abcdefghijklmnopqrstuvwxyz";$v="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        try{$h->put($k,$v);}finally{echo $h->size(),$h->at("old"),$h->has($k);}
+    ''',out='2safetrue')
+    # Descriptor acquisitions include the value copy after the key has been constructed.
+    for n in range(1,6):
+        verify_ir('map_atomic',1,'1safefalse',FAILURE,lambda ir:inject(ir,n))
+    case('map_update','''
+        $h hash<string,string>;$h->put("old","safe");$v="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        try{$h->replace("old",$v);}finally{echo $h->at("old");}
+    ''',out='ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+    for n in (1,2):
+        verify_ir('map_update',1,'safe',FAILURE,lambda ir:inject(ir,n))
+    source='$h hash<int,int>;$h->put(-3,4);echo $h->size();'
+    path=root/'runtime_2/collections/hash.phs'
+    original=path.read_text()
+    try:
+        check(source,out='1',name='map_edit')
+        assert not check(source,out='1',name='map_edit')['linked']
+        path.write_text(original.replace('return $this->keys->initialized_count();','return $this->keys->initialized_count()+1;'))
+        check(source,out='2',name='map_edit')
+        path.write_text(original.replace('private buffer<K>', 'public buffer<K>'))
+        build(source,name='map_edit',reject='Invalid source collection contract')
+    finally:
+        path.write_text(original)
+    check(source,out='1',name='map_edit')
+    check(source,out='1',name='map_clean')
+    def units(name):
+        return sorted(p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll'))
+    assert units('map_clean')==units('map_edit')

@@ -430,7 +430,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         }
         $keyContract = $runtime['hashes']['key_contracts'][$identity] ?? null;
         $typeTraits = $keyContract === null ? '' : "\tuse hash_key_specializations;\n";
+        if ($keyContract === null && ($intrinsics['key_policies'][$identity] ?? null) === 'bytes') $typeTraits .= "\tuse hash_key_policy;\n";
         if ($keyContract === null && $definition['strategy'] === 'integer') {
+            // Semantic key eligibility is independent of native collection publication.
             $policy = isset($runtime['hashes']['key_contracts']['int64']) ? 'integer_hash_policy' : 'hash_key_policy';
             $typeTraits .= "\tuse $policy;\n";
         }

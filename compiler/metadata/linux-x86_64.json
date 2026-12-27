@@ -169,7 +169,10 @@
     "negative_vector_capacity": 17,
     "vector_too_large": 18,
     "negative_vector_size": 19,
-    "sequence_index_out_of_range": 20
+    "sequence_index_out_of_range": 20,
+    "hash_missing_key": 21,
+    "hash_reserve_size_limit": 22,
+    "duplicate_initializer_key": 23
   },
   "text": {
     "record": "StringStorage",
@@ -197,6 +200,7 @@
       ]
     },
     "binding": {
+      "key_policies": {"string": "bytes"},
       "string_functions": {
         "strlen": {
           "implementation": "byte_length",

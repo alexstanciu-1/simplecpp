@@ -324,7 +324,7 @@ IR;
 	private function leaf(collection_leaf $step, string $id): string
 	{
 		$p = $step->receiver;
-		$d = $this->projection($p, $step->buffer, in_array($step->op, ['count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_list'], true));
+		$d = $this->projection($p, $step->buffer, in_array($step->op, ['group_masks', 'count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_list'], true));
 		$ctx = $d ? "ptr $d, " : '';
 		$stride = $d ? 0 : ($this->geometry(compact_buffer::child($p->buffer)))->stride;
 		$bits = $stride * 8;
@@ -339,6 +339,8 @@ IR;
 		$i = self::operand($step->index);
 		$lifetime = $d ? null : $this->element_ops(compact_buffer::child($p->buffer));
 		switch ($step->op) {
+			case 'group_masks':
+				return $v . $this->group_masks($step, substr($id, 1), $i);
 			case 'slot':
 				return $v . self::address('%' . $step->slot->name, "$id.data", $i, $d, $stride);
 			case 'buffer_capacity':

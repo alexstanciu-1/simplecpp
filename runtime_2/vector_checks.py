@@ -45,6 +45,9 @@ def vectors(case, verify_ir, inject, work, root, build, check):
         factories(case,verify_ir,inject,work,check)
         chains(case,check,build,work)
         edits(check,build,root,work)
+        from hash_checks import keys,maps
+        keys(case,work,root,build)
+        maps(case,verify_ir,inject,work,root,build,check)
     finally:
         config.write_bytes(original)
 

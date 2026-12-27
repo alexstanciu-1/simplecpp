@@ -44,6 +44,7 @@ trait Llvm2_Descriptors
 	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
 	private function physical_descriptor(string $id, bool $scratch = false): string
 	{
+		if (str_starts_with($id, 'key_hash_') || str_starts_with($id, 'equal_')) return $this->key_operation($id);
 		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
 		if ($role === 'init' && isset($this->records[$slot])) {
 			foreach ($this->records[$slot]->physical_fields() as [, $mode, $extent]) {

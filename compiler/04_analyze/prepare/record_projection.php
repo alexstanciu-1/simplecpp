@@ -452,6 +452,7 @@ final class record_projection
 		foreach ($fn->parameters as $parameter) {
 			$type = $parameter->type_def();
 			if ($type instanceof record_type_definition) return true;
+			if (Generic_Policy::projected_locals() && $type instanceof generic_parameter_type && $type->has_hash_policy()) return true;
 			if ($type !== $first && $parameter->mode !== passing_mode::value
 				&& ($type instanceof hash_type_definition || $type instanceof dense_storage_type)) return true;
 		}

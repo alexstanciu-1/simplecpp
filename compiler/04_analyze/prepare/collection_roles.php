@@ -66,12 +66,23 @@ final class Collection_Roles
 		$types = $family->root()->type_availability;
 		$name = $types->source_collection;
 		$args = array_keys($family->generic_parameters);
-		$field = $family->fields[$types->collection_projections[$name]['values']] ?? null;
-		if ($family->name() !== $types->standard_collections[$name] || count($args) !== 1
+		$projection = $types->collection_projections[$name];
+		$map = isset($projection['keys']);
+		$fields = [$projection['values']=>$args[0] ?? null];
+		if ($map) $fields[$projection['keys']] = $args[1] ?? null;
+		foreach ($fields as $field => $type) {
+			$member = $family->fields[$field] ?? null;
+			if (!$member?->is_private || $member->type_reference->spelling() !== "buffer<$type>") {
+				throw new diagnostic($family->source(), $family->byte_start(), "Invalid source collection contract: $name");
+			}
+		}
+		if ($family->name() !== $types->standard_collections[$name] || count($args) !== ($map ? 2 : 1)
 			|| Generic_Capabilities::closure($family->generic_parameters[$args[0]]) !== Generic_Capabilities::closure(Generic_Capabilities::ELEMENT)
-			|| count($family->fields) !== 1 || !$field?->is_private || $field->type_reference->spelling() !== "buffer<$args[0]>"
-			|| ($family->roles['List'] ?? null) !== $args || ($family->roles['Appendable'] ?? null) !== $args
-			|| ($family->roles['IndexReplaceable'] ?? null) !== [$args[0], 'int']) {
+			|| ($map && Generic_Capabilities::closure($family->generic_parameters[$args[1]]) !== Generic_Capabilities::closure(Generic_Capabilities::HASH_KEY))
+			|| (!$map && count($family->fields) !== count($fields))
+			|| ($family->roles[$map ? 'Map' : 'List'] ?? null) !== $args
+			|| ($family->roles[$map ? 'IndexInsertable' : 'Appendable'] ?? null) !== $args
+			|| ($family->roles['IndexReplaceable'] ?? null) !== [$args[0], $args[1] ?? 'int']) {
 			throw new diagnostic($family->source(), $family->byte_start(), "Invalid source collection contract: $name");
 		}
 		foreach ($family->methods as $method) {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/keys.php';
 require_once __DIR__ . '/composition.php';
 require_once __DIR__ . '/descriptors.php';
 require_once __DIR__ . '/returns.php';
@@ -23,6 +24,7 @@ final class Llvm2_Renderer
 	use Llvm2_Buffers;
 	use Llvm2_Mutation;
 	use Llvm2_Text;
+	use Llvm2_Keys;
 	use Llvm2_Descriptors;
 	use Llvm2_Composition;
 
@@ -407,6 +409,11 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_sequence_assignment) return $this->transfer($step->source, self::operand($step->destination), $step->mode === sequence_assignment::move, $id);
 		if ($step instanceof lowered_buffer_range) return $this->dense_range($step, $id);
 		if ($step instanceof append_window) return $this->append_window($step);
+		if ($step instanceof runtime_word_operation) return $this->word_operation($step, substr($id, 1));
+		if ($step instanceof element_key_hash || $step instanceof element_comparison) {
+			$args = $step instanceof element_key_hash ? "ptr %{$step->input->name}" : "ptr %{$step->left->name}, ptr %{$step->right->name}";
+			return "  $id = call i64 %{$step->provider}($args) nounwind\n  store i64 $id, ptr %{$step->out->name}\n";
+		}
 		if ($step instanceof collection_leaf) return $this->leaf($step, $id);
 		if ($step instanceof lowered_sequence_op) return $this->sequence($step, $id);
 		if ($step instanceof lowered_projection) {

@@ -106,10 +106,11 @@ For the optional matched benchmark only, prepare a separate reference
 from this directory on dev002, pinned to an available CPU. The measurement
 driver builds independent executables. The reference SDK uses libc++.
 
-## R2-8 opt-in standard vector
+## Opt-in standard collections
 
 The staged compiler includes the trusted source in
-[collections/vector.phs](collections/vector.phs). To include it in a Runtime 2
+[collections/vector.phs](collections/vector.phs) and
+[collections/hash.phs](collections/hash.phs). To include it in a Runtime 2
 application, add the source package to the internal build configuration.
 
 ```json
@@ -130,12 +131,28 @@ implementation spelling RuntimeVector<T> denotes the same application as
 vector<T>. Both use shared source methods. The package supports int, byte,
 bool, float and string elements. It also composes qualified inline records,
 exact strong handles and nested compact vectors. Copies own independent
-dense storage and retain shared identity. Fixed generic snapshots still
-require an element of at most 24 bytes with alignment at most eight.
-Generic collection factories can build an independent result from a local,
-a typed literal, a borrowed parameter or another shared factory. Protected
-returns through finally and oversized argument snapshots retain ordinary
-typed delivery. No hash provider is selected.
+dense storage and retain shared identity. Generic relays use the settled
+owner projections and bounded scratch described in the
+[R2-13 measurements](../specs/planning/v0.2_release/runtime_2_r213_results.md).
+
+### Ordered map methods
+
+```php
+$h hash<int,string>;
+$h->put("first",7);
+$h->put("second",8);
+$h->replace("first",9);
+echo $h->at("first"),$h->key_at(1);
+```
+
+This prints `9second`. The Simple C++ provider keeps keys and values in
+insertion order. Use `has` to test presence and `remove` to erase a key.
+Reinsertion appends. Qualification covers method calls, including a vector
+as a mapped value. Full indexed syntax, traversal and recursive whole-map
+storage remain separate work. The private key hash is not a stable identifier.
+
+Run `python3 measure_hash.py hash_measurements` in the staged installation
+on dev002 for checked integer and string map workloads.
 
 Run `python3 check.py verification --sanitize` inside a disposable staged
 installation. The suite temporarily edits the installed source to verify
