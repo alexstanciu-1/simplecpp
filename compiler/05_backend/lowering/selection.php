@@ -505,6 +505,10 @@ trait Lowered_Selection
 	/** Test the materialized bytes, leaving the slot available for a value-retaining arm. */
 	private function byte_truth(ast_expression $site, scalar_place $slot): string
 	{
+		if ($slot->type === 'string' && $this->requirements?->provides('text-truth')) {
+			$this->requirements->need('text-truth');
+			return $this->function->define(scalar_opcode::string_truth, [$slot]);
+		}
 		return $this->native_truth($site->type_def(), new lowered_runtime_argument($slot->type, $slot), cpp_adapter_mode::const_reference);
 	}
 

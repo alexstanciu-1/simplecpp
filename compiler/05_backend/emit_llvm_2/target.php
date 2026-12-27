@@ -23,6 +23,21 @@ final class Llvm2_Target
 		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
 	}
 
+	/** Load only the compiler installation's private, sealed module. @return array<string,mixed> */
+	public static function text(): array
+	{
+		static $provider;
+		if ($provider !== null) return $provider;
+		$file = dirname(__DIR__, 2) . '/generated/text.json';
+		$bytes = @file_get_contents($file);
+		if (!$bytes || hash('sha256', $bytes) !== @file_get_contents("$file.sha256")) {
+			throw new \RuntimeException('Missing or damaged canonical-string provider');
+		}
+		$data = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		if ($data['abi'] !== self::abi()) throw new \RuntimeException('Incompatible canonical-string provider');
+		return $provider = $data;
+	}
+
 	/** Invalidate incremental output after ABI, catalog or renderer changes. */
 	public static function identity(): string
 	{
@@ -35,7 +50,10 @@ final class Llvm2_Target
 			throw new \RuntimeException('Republish the standalone runtime_2 compiler catalog');
 		}
 		return hash('sha256', self::abi() . $stamp
+			. (@hash_file('sha256', "$root/generated/text.json") ?: '')
+			. (@file_get_contents("$root/generated/text.json.sha256") ?: '')
 			. hash_file('sha256', __DIR__ . '/ownership.php')
+			. hash_file('sha256', __DIR__ . '/text.php')
 			. hash_file('sha256', __DIR__ . '/buffers.php')
 			. hash_file('sha256', __DIR__ . '/returns.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')

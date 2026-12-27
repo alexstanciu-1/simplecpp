@@ -107,6 +107,15 @@ final class Llvm_Bundle
 			if ($unit->helper_calls) $calls[$name] = $unit->helper_calls;
 			$adapters[$path] = array_keys($unit->parts);
 		}
+		if ($program->session?->runtime_2 && (array_any($output->sources,
+			static fn(llvm_source_output $unit): bool => isset($unit->requirements->all()['canonical-string']))
+			|| array_any($program->session->library_services, static fn(?array $roles): bool => in_array('canonical-string', $roles ?? [], true)))) {
+			$path = '@runtime_2/text';
+			$name = self::unit($path);
+			$sources[$path] = $name;
+			$files[$name] = Llvm2_Target::text()['ir'];
+			$adapters[$path] = [];
+		}
 		$bindings = null;
 		if ($output->bindings !== null) {
 			$bindings = 'runtime_bindings.cpp';

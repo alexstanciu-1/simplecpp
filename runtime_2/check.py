@@ -122,7 +122,8 @@ check('function touch(int $n): int {echo $n; return $n;} if (touch(1)==1 || touc
 good = 'echo 42; return 0;'
 binary = Path(check(good,out='42')['executable'])
 image = binary.read_bytes()
-build('function unused(string $x): int {return 1;} return 0;',reject='canonical-string')
+from text_checks import binding, libraries
+binding(root,build,check)
 check('try {return 1;} finally {echo 5;}',1,'5',name='finally')
 bad = work/'bad.json'
 save(bad,dict(json.loads(facts.read_text()),pointer_bytes=4))
@@ -144,6 +145,7 @@ from failure_checks import verify
 verify(check,build,work,root,'--sanitize' in sys.argv)
 from buffer_checks import packages
 packages(check, build, save, work, module)
+libraries(check, build, save, work, module)
 for path in work.rglob('program'):
     # Sanitizer executables have distinct names and are inspected separately.
     if not path.is_file(): continue
@@ -155,7 +157,7 @@ for path in objects:
     for line in inspect('nm','-u',path).splitlines():
         if line.strip().startswith('U '):
             symbol=line.split()[-1]
-            assert symbol in ('dprintf','write','_Exit','malloc','free','memcmp','memmove','memcpy','memset','bcmp') or symbol.startswith('fn_'), (path, symbol)
+            assert symbol in ('dprintf','write','_Exit','malloc','free','memcmp','memmove','memcpy','memset','bcmp') or symbol.startswith(('fn_', 'r2.')), (path, symbol)
             imports.add(symbol)
 assert not any(f.suffix in ('.cpp','.cc','.cxx','.hpp') for f in work.rglob('*'))
 assert {'dprintf','write','fn_compute'} <= imports, imports

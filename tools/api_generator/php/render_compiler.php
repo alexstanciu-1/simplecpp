@@ -297,8 +297,9 @@ function compilerDefaultResetInterface(?object $provider, string $prefix = ', ')
 }
 
 /** Generate the supported core scalar definitions; module membership determines availability. */
-function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?array $kinds = null): array {
+function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?array $kinds = null, array $intrinsics = []): array {
     $kinds ??= valueKinds();
+    $textBindings = $runtime ?? $intrinsics;
     // A null plan publishes fundamental compiler types without installing runtime functions or collections.
     $providers = $runtime['submodules'] ?? submodulePlan($metadata);
     $metadata = compilerProviderMetadata($metadata, $providers);
@@ -565,14 +566,14 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             $methods .= "\n\tpublic function runtime_field(string \$name): ?type_definition { return match (\$name) { "
                 . implode(', ', $fields) . ", default => null }; }\n";
         }
-        if ($identity === 'string' && isset($runtime['string_index_read'])) {
-            $read = $runtime['string_index_read'];
+        if ($identity === 'string' && isset($textBindings['string_index_read'])) {
+            $read = $textBindings['string_index_read'];
             requireThat(isset($definitions[$read['key']], $definitions[$read['result']]), 'Compiler string index requires key and result types');
             $indexInterface = ' implements index_read_type';
-            foreach ($runtime['string_functions'] ?? [] as $binding) {
+            foreach ($textBindings['string_functions'] ?? [] as $binding) {
                 if ($binding['implementation'] !== 'byte_length') continue;
                 $indexInterface = ' implements scoped_byte_read_type';
-                $viewHeader = var_export($runtime['string_view']['header'], true);
+                $viewHeader = var_export($textBindings['string_view']['header'], true);
                 $methods .= "\n\tpublic function byte_view_header(): string { return $viewHeader; }\n";
                 $methods .= "\n\tpublic function is_byte_length(runtime_function \$function): bool\n\t{\n"
                     . "\t\treturn \$function->symbol === " . var_export($binding['symbol'], true) . ";\n\t}\n";
@@ -593,7 +594,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         }
         if ($identity === 'string' && isset($runtime['string'])) {
             $indexInterface .= $indexInterface === '' ? ' implements counted_collection_type' : ', counted_collection_type';
-            $indexInterface .= compilerAccessInterfaces($metadata->string, isset($runtime['string_index_read']));
+            $indexInterface .= compilerAccessInterfaces($metadata->string, isset($textBindings['string_index_read']));
             $methods .= "\n" . readFile(__DIR__ . '/../templates/strings/string_cardinality.php.tpl');
         }
         if ($identity === 'string' && ($runtime['string']['private_observation'] ?? false)) {
@@ -810,7 +811,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         }
     }
 
-    foreach ($runtime['string_functions'] ?? [] as $name => $binding) {
+    foreach ($textBindings['string_functions'] ?? [] as $name => $binding) {
         if (!isset($runtimeTypes[$binding['result']])) continue;
         $parameters = [];
         foreach ($binding['parameters'] as $type) {

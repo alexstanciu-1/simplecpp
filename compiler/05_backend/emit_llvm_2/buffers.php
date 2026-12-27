@@ -122,7 +122,7 @@ IR;
 
 	private function view(scalar_place $place, string $id): string
 	{
-		$ops = $this->buffer_ops($place->buffer);
+		$ops = $this->buffer_ops($place->buffer ?? $this->text_key());
 		return "  $id.v = call {ptr,i64,i64} $ops.view(ptr %$place->name)\n"
 			. "  $id.data = extractvalue {ptr,i64,i64} $id.v, 0\n  $id.size = extractvalue {ptr,i64,i64} $id.v, 1\n"
 			. "  $id.cap = extractvalue {ptr,i64,i64} $id.v, 2\n";
@@ -146,12 +146,13 @@ IR;
 	/** A fallible copy grows before touching live bytes. A move transfers the entire owner. */
 	private function transfer(scalar_place $source, string $dst, bool $move, string $id): string
 	{
-		$ops = $this->buffer_ops($source->buffer);
+		$key = $source->buffer ?? $this->text_key();
+		$ops = $this->buffer_ops($key);
 		$src = '%' . $source->name;
 		$label = substr($id, 1);
 		$text = "  $id.same = icmp eq ptr $src, $dst\n  br i1 $id.same, label %$label.done, label %$label.transfer\n$label.transfer:\n";
 		if ($move) {
-			$bytes = compact_buffer::bytes($source->buffer);
+			$bytes = compact_buffer::bytes($key);
 			$text .= "  call void $ops.drop(ptr $dst)\n  call void @llvm.memcpy.p0.p0.i64(ptr $dst, ptr $src, i64 $bytes, i1 false)\n"
 				. "  call void $ops.init(ptr $src)\n";
 		} else {

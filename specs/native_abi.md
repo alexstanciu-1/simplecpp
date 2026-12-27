@@ -155,3 +155,7 @@ A pending exit survives cleanup and normally completing finalizers. A supersedin
 For R2-3, an intrinsic error owns one strong reference to an aligned control with a catalog diagnostic identifier in its payload. The built-in release routine identifies this closed provider. Preserve that identity and reference through propagation and pending exits. The outer boundary reports the stable diagnostic before final release. Keep its ownership tag distinct from an allocation failure. No public raw pointer, user-visible allocator, or C++ exception support is implied.
 
 Dense byte storage uses the target allocation pair and no over-aligned provider. Empty owners acquire no block. Checked byte comparison may use the private C memcmp contract after bounds validation. Transfer may use LLVM memory intrinsics with the proven alignment and overlap semantics. Publish compatible service and layout identities for independently compiled callers and providers.
+
+#### Runtime 2 canonical text
+
+Use the verified dense byte owner for private string storage. The authored provider uses the same synchronous tagged return ABI as its callers. A trusted catalog failure uses tag 01 with the allocation-independent fallback from R2-3. Literal storage is immutable and does not escape into an owned value without copying. A fresh indirect text result is live only on success. A readonly reference carries the address of a live owner. Bind private roles through the compiler-owned publication and reject incompatible layout, signature, failure or lifetime facts before use.

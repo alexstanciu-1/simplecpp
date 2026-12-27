@@ -76,11 +76,16 @@ final class Llvm2_Return
 		return new self('i64', alternatives: true);
 	}
 
+	public static function direct(bool $void): self
+	{
+		return new self($void ? null : 'i64');
+	}
+
 	public static function layout(scalar_signature $s): self
 	{
 		if ($s->return_origin !== null) return new self('ptr');
-		if ($s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
-		return new self($s->void ? null : 'i64');
+		if ($s->string_result() || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
+		return self::direct($s->void);
 	}
 }
 

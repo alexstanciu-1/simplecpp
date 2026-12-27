@@ -30,6 +30,7 @@ stage=$(mktemp -d)/standalone
 bash runtime_2/stage.sh "$stage"
 cd "$stage"
 php8.5 compiler/metadata/publish.php "$PWD/compiler/generated"
+php8.5 publish_text.php
 PHP=php8.5 python3 check.py verification --sanitize
 ```
 
@@ -78,3 +79,15 @@ diagnostic across source units and installed archives.
 
 See the [qualified subset](../specs/buffer_storage.md#runtime-2-dense-byte-qualification)
 and [verification notes](../specs/planning/v0.2_release/runtime_2_r23_results.md).
+
+## R2-4 canonical strings
+
+Run the text publisher in the staged installation after catalog generation.
+It compiles the private Simple C++ module into a checked LLVM package in
+`compiler/generated`. Application builds use that package without reading the
+provider source. A scalar-only application can still build without the package.
+The digest detects damage, assuming a trusted compiler installation.
+
+The supported surface includes string ownership, calls, fields, output,
+length, checked byte reads, truth, comparisons, concatenation and append.
+General exceptions, formatting and managed container elements remain separate.

@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+$root = __DIR__ . '/compiler';
+require_once "$root/boot.php";
+require_once "$root/05_backend/lowering/scalars.php";
+require_once "$root/05_backend/emit_llvm_2/target.php";
+require_once "$root/05_backend/emit_llvm_2/renderer.php";
+require_once "$root/06_native/target.php";
+
+set_exception_handler(static function (\Throwable $error): never {
+    fwrite(STDERR, $error->getMessage() . "\n");
+    exit(1);
+});
+
+Generic_Policy::select_compact(true);
+$session = (new Module_Loader(null, null, Llvm2_Target::abi(), [], false))->load(__DIR__ . '/string/module.json');
+$session->select_scalar_target();
+$services = $session->services;
+unset($services['canonical-string']);
+$services['exceptions'] = 'catalog';
+$session->bind_value_abi(Llvm2_Target::abi(), services: $services);
+$program = (new Program_Frontend())->prepare($session, Native_Target::load("$root/metadata/linux-x86_64.json"));
+$units = (new Lowering_Publication($program))->finish();
+$unit = reset($units);
+$contract = Llvm2_Target::facts()['text'];
+$record = $contract['record'];
+if (!isset($unit->symbols["class:$record"])) throw new \RuntimeException("Missing private storage record");
+$layout = $unit->symbols["class:$record"]->layout;
+$key = $layout->buffer_slot($contract['field']);
+$shape = type_registry::STRING_PROVIDER;
+if (count($units) !== 1 || !$key || $layout->fields !== [$contract['field']=>'sequence']
+    || $layout->indices[$contract['field']] !== 0 || $layout->union_words || $layout->has_optional_fields
+    || compact_buffer::child($key) !== 'u8' || compact_buffer::extent($key) !== $contract['inline']
+    || $shape['inline_capacity'] + 1 !== $contract['inline'] || $shape['alignment'] !== 8
+    || (compact_buffer::wide($key) ? 64 : 32) !== $contract['counter_bits']
+    || compact_buffer::bytes($key) !== $shape['size']) {
+    throw new \RuntimeException('Incompatible canonical text layout');
+}
+$functions = [];
+foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
+    if ($fn instanceof ast_function_declaration) $functions[$fn->name()] = $fn;
+}
+$roles = [];
+foreach ($contract['roles'] as $name=>$inputs) {
+    $fn = $functions[$name] ?? throw new \RuntimeException("Missing text role $name");
+    $s = $unit->symbols["func:$name"]->contract;
+    if ($fn->is_async || count($fn->parameters) !== count($inputs)
+        || $fn->return_type_def() !== ($s->void ? type_void::instance() : type_registry::integer()))
+        throw new \RuntimeException("Invalid declaration of $name");
+    if ($s->inputs !== $inputs || $s->void !== in_array('place', $inputs, true)
+        || $s->return_origin !== null || $s->output !== 'i64') throw new \RuntimeException("Incompatible text role $name");
+    foreach ($inputs as $i=>$input) {
+        $param = $fn->parameters[$i];
+        $mode = match ($input) {'value'=>passing_mode::value, 'place'=>passing_mode::reference, 'view'=>passing_mode::readonly_reference};
+        if ($param->mode !== $mode || $param->effective_default() !== null
+            || ($input === 'value' && $param->type_def() !== type_registry::integer()))
+            throw new \RuntimeException("Invalid argument mode or type for $name");
+        if (($s->parameter_types[$i] ?? 'i64') !== ($input === 'value' ? 'i64' : $layout->name))
+            throw new \RuntimeException("Invalid parameter for $name");
+    }
+    $roles[$name] = ['name'=>'r2.' . $s->name, 'inputs'=>$s->inputs, 'void'=>$s->void];
+}
+$ir = (new Llvm2_Renderer(true))->render($unit);
+if (isset($unit->requirements->all()['canonical-string'])) throw new \RuntimeException('Recursive string dependency');
+$package = json_encode(['abi'=>Llvm2_Target::abi(), 'key'=>$key, 'roles'=>$roles, 'ir'=>$ir], JSON_THROW_ON_ERROR);
+$file = "$root/generated/text.json";
+file_put_contents("$file.tmp", $package);
+rename("$file.tmp", $file);
+file_put_contents("$file.sha256", hash('sha256', $package));

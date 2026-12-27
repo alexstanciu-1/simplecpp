@@ -2,20 +2,26 @@
 def verify(check, build, work, root, sanitized=False):
     import os, subprocess
     div = 'division_by_zero\n'
-    def verify_ir(name, code, out, err, transform=lambda text:text):
+    def verify_ir(name, code, out, err, transform=lambda text:text, provider=False):
         directory = work/name
-        source, = (directory/'gen').glob('llvm-*.ll')
-        ir = transform(source.read_text())
-        assert not any(token in ir for token in ('landingpad', 'personality', 'invoke ', '__cxa_', 'swifterror'))
-        test = directory/'fixture.ll'
-        test.write_text(ir)
+        tests = []
+        import re
+        matched = False
+        for source in (directory/'gen').glob('llvm-*.ll'):
+            ir = source.read_text()
+            if ('define i32 @main(' in ir) != provider:
+                ir = transform(ir)
+                matched = True
+            assert not any(token in ir for token in ('landingpad', 'personality', 'invoke ', '__cxa_', 'swifterror'))
+            if sanitized:
+                ir = re.sub(r'^(define .+\)) \{$', r'\1 sanitize_address {', ir, flags=re.M)
+            test = directory/('fixture'+str(len(tests))+'.ll')
+            test.write_text(ir)
+            tests.append(test)
+        assert matched
         flags = ['-O1', '-fsanitize=address,undefined', '-fno-omit-frame-pointer'] if sanitized else ['-O0']
-        # Existing IR needs the function attribute for the ASan instrumentation pass.
-        if sanitized:
-            import re
-            test.write_text(re.sub(r'^(define .+\)) \{$', r'\1 sanitize_address {', ir, flags=re.M))
         exe = directory/'checked'
-        subprocess.run(['clang', *flags, test, '-o', exe],check=True)
+        subprocess.run(['clang', *flags, *tests, '-o', exe],check=True)
         run = subprocess.run([exe], capture_output=True, text=True, timeout=5,
                              env=dict(os.environ,ASAN_OPTIONS='detect_leaks=1:halt_on_error=1'))
         assert (run.returncode,run.stdout,run.stderr)==(code,out,err), (name,run)
@@ -114,3 +120,5 @@ echo relay(3);'''
 
     from buffer_checks import buffers
     buffers(case, build, verify_ir, inject)
+    from text_checks import strings
+    strings(case, verify_ir, inject)

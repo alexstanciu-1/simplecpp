@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Physical text delivery over the verified private byte owner and ordinary authored calls. */
+trait Llvm2_Text
+{
+	private function text_key(): string
+	{
+		if ($this->provider) throw new \RuntimeException('Recursive text provider dependency');
+		$this->requirements->need('canonical-string');
+		return Llvm2_Target::text()['key'];
+	}
+
+	private function text_ops(): string
+	{
+		return $this->buffer_ops($this->text_key());
+	}
+
+	/** Read-only static storage. No writable owner or cleanup ever refers to this address. */
+	private function literal(string $bytes): string
+	{
+		$id = '@literal.' . hash('sha256', $bytes);
+		if (!isset($this->globals[$id])) {
+			$n = strlen($bytes) + 1;
+			$data = implode('', array_map(static fn(string $byte): string => sprintf('\\%02X', ord($byte)), str_split($bytes)));
+			$this->globals[$id] = "$id = private unnamed_addr constant [$n x i8] c\"$data\\00\"\n";
+		}
+		return $id;
+	}
+
+	/** Present a terminated range synchronously to a validated readonly parameter. */
+	private function text_input(string|scalar_place $input): string
+	{
+		if ($input instanceof scalar_place) return self::operand($input);
+		$bytes = $this->literal($input);
+		$n = $input === '' ? 0 : strlen($input) + 1;
+		$view = "$bytes.view";
+		$this->globals[$view] = "$view = private constant {ptr,i64,i64} {ptr $bytes, i64 $n, i64 $n}, align 8\n";
+		return $view;
+	}
+
+	/** Call a prepared provider signature. A failed second append retires the unpublished prefix.
+	 * @param list<string> $args
+	 */
+	private function text_call(string $role, array $args, string $result = '', string $rollback = ''): string
+	{
+		$this->text_key();
+		$s = Llvm2_Target::text()['roles'][$role];
+		$layout = Llvm2_Return::direct($s['void']);
+		$types = $values = [];
+		foreach ($s['inputs'] as $i => $mode) {
+			$type = $mode === 'value' ? 'i64' : 'ptr';
+			$types[] = $type;
+			$values[] = "$type $args[$i]";
+		}
+		$name = $layout->type() . ' @' . $s['name'];
+		$this->globals[$role] = "declare $name(" . implode(', ', $types) . ")\n";
+		$label = 'text.' . $this->next++;
+		$id = "%$label";
+		return "  $id = call $name(" . implode(', ', $values) . ")\n" . $layout->check($id)
+			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
+			. $rollback . $this->propagate($layout->state($id)) . "$label.ok:\n" . $layout->read($id, $result);
+	}
+
+	/** Skip empty writes and continue after a short successful write. */
+	private function output_bytes(string $data, string $n, string $id): string
+	{
+		$write = $this->external('write');
+		$this->globals['output'] = <<<IR
+define internal i1 @output(ptr %base, i64 %n) {
+  br label %test
+test:
+  %i = phi i64 [0, %0], [%next, %body]
+  %complete = icmp eq i64 %i, %n
+  br i1 %complete, label %done, label %body
+body:
+  %data = getelementptr i8, ptr %base, i64 %i
+  %left = sub i64 %n, %i
+  %written = call $write(i32 1, ptr %data, i64 %left)
+  %next = add i64 %i, %written
+  %ok = icmp sgt i64 %written, 0
+  br i1 %ok, label %test, label %fail
+fail:
+  ret i1 false
+done:
+  ret i1 true
+}
+
+IR;
+		return "  $id.written = call i1 @output(ptr $data, i64 $n)\n" . $this->guard("$id.written", 'output_failed');
+	}
+
+	/** The caller owns a reserved slot. Publish only after successful acquisition. */
+	private function text_operation(object $step, string $id): string
+	{
+		if ($step instanceof lowered_output) return $this->output_bytes($this->literal($step->bytes), (string)strlen($step->bytes), $id);
+		$ops = $this->text_ops();
+		if ($step instanceof lowered_string_result) return '';
+		if ($step instanceof lowered_member_init) return "  call void $ops.init(ptr %{$step->slot->name})\n";
+		if ($step instanceof lowered_literal_comparison) {
+			$args = [self::operand($step->owner), $this->text_input($step->bytes)];
+			return $this->text_call('compare_bytes', $step->literal_left ? array_reverse($args) : $args, $step->result);
+		}
+		if ($step instanceof lowered_string_echo) {
+			$size = substr($id, 1) . '.length';
+			return $this->text_call('size_of', [self::operand($step->place)], $size)
+				. $this->view($step->place, $id) . $this->output_bytes("$id.data", "%$size", $id);
+		}
+		if ($step instanceof lowered_string_init) {
+			$dst = self::operand($step->place);
+			return "  call void $ops.init(ptr $dst)\n" . ($step->bytes === '' ? ''
+				: $this->text_call('append_text', [$dst, $this->text_input($step->bytes)]));
+		}
+		$dst = self::operand($step->destination);
+		$init = "  call void $ops.init(ptr $dst)\n";
+		if ($step instanceof lowered_string_bytes) {
+			$prefix = $rollback = '';
+			if ($step->left !== null) {
+				$prefix = $init . $this->text_call('append_text', [$dst, $this->text_input($step->left)]);
+				$rollback = "  call void $ops.drop(ptr $dst)\n";
+			}
+			return $prefix . $this->text_call('append_text', [$dst, $this->text_input($step->right)], rollback: $rollback);
+		}
+		if ($step->op === string_transfer::append) return $this->text_call('append_text', [$dst, self::operand($step->source)]);
+		return ($step->op === string_transfer::copy ? $init : '')
+			. $this->transfer($step->source, $dst, $step->op === string_transfer::move, $id);
+	}
+}

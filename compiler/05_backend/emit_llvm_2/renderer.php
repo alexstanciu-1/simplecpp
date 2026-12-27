@@ -6,6 +6,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/ownership.php';
 require_once __DIR__ . '/buffers.php';
+require_once __DIR__ . '/text.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -15,6 +16,7 @@ final class Llvm2_Renderer
 	use Llvm2_Failures;
 	use Llvm2_Ownership;
 	use Llvm2_Buffers;
+	use Llvm2_Text;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -23,6 +25,11 @@ final class Llvm2_Renderer
 	/** @var array<string,scalar_signature> */
 	private array $imports = [];
 	private Runtime_Requirements $requirements;
+
+	/** CONSTRUCTOR */
+	public function __construct(private bool $provider = false)
+	{
+	}
 
 	/** METHODS */
 	/** Emit one verified unit and declare only foreign references. */
@@ -33,7 +40,13 @@ final class Llvm2_Renderer
 		if ($unit->algorithms || $unit->shared_imports || $unit->operations || $unit->descriptors || $unit->record_providers) {
 			throw new \RuntimeException('runtime_2 requires generic storage support');
 		}
-		$unit->requirements->validate(array_flip($facts['services']), implode(', ', array_keys($unit->symbols)));
+		$services = array_flip($facts['services']);
+		if ($this->provider) {
+			unset($services['canonical-string']);
+			$services['exceptions'] = true;
+		}
+		$unit->requirements->validate($services, implode(', ', array_keys($unit->symbols)));
+		if (isset($unit->requirements->all()['canonical-string'])) Llvm2_Target::text();
 		$text = '';
 		$defined = [];
 		foreach ($unit->symbols as $symbol) {
@@ -46,7 +59,7 @@ final class Llvm2_Renderer
 			$text .= $this->body($fn);
 		}
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
-			$text .= 'declare ' . self::signature($signature) . "\n";
+			$text .= 'declare ' . $this->signature($signature) . "\n";
 		}
 		return "target datalayout = \"{$facts['layout']}\"\ntarget triple = \"{$facts['triple']}\"\n"
 			. implode('', $this->globals) . $text;
@@ -76,6 +89,12 @@ final class Llvm2_Renderer
 	{
 		$v = self::operand($value);
 		$id = '%exit.' . $this->next++;
+		if ($kind === scalar_return::string_transfer || $kind === scalar_return::string) {
+			$ops = $this->text_ops();
+			return "  call void $ops.init(ptr %out)\n"
+				. $this->transfer($value, '%out', $kind === scalar_return::string_transfer, $id)
+				. $this->drops() . $this->delivery->send('0');
+		}
 		if ($value instanceof scalar_place && $value->buffer && ($kind === scalar_return::sequence_transfer || $kind === scalar_return::result)) {
 			return $this->transfer($value, '%out', $kind === scalar_return::sequence_transfer, $id) . $this->drops() . $this->delivery->send('0');
 		}
@@ -98,7 +117,7 @@ final class Llvm2_Renderer
 		$this->pending = [];
 		$this->entry = $fn->signature->name === '@entry';
 		$this->delivery = Llvm2_Return::layout($fn->signature);
-		$text = 'define ' . self::signature($fn->signature) . " {\nentry:\n";
+		$text = 'define ' . $this->signature($fn->signature) . " {\nentry:\n";
 		foreach ($fn->places as $place) {
 			if ($place->global || $place->aggregate) {
 				throw new \RuntimeException("runtime_2 unsupported storage $place->type");
@@ -108,6 +127,7 @@ final class Llvm2_Renderer
 				'shared' => 'ptr',
 				'u8' => 'i8',
 				'sequence' => self::buffer_type($place->buffer),
+				'string' => self::buffer_type($this->text_key()),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
@@ -118,6 +138,14 @@ final class Llvm2_Renderer
 			$step = $this->edge?->step ?? $step;
 			if ($step instanceof lowered_protection) {
 				if ($step->enter) $this->pending[$step->handler->name] = $step->pending;
+				continue;
+			}
+			if ($step instanceof lowered_throw && $this->provider) {
+				if (!str_starts_with($step->message, 'string_') || !isset(Llvm2_Target::facts()['diagnostics'][$step->message])) {
+					throw new \RuntimeException('Unknown provider failure');
+				}
+				$text .= $this->checked('false', $step->message) . "  unreachable\n";
+				$open = false;
 				continue;
 			}
 			if ($step instanceof lowered_label) {
@@ -194,13 +222,21 @@ final class Llvm2_Renderer
 			$layout = Llvm2_Return::layout($s);
 			$label = 'call.' . $this->next++;
 			$call = "%$label";
-			return "  $call = call " . self::signature($s, $args, $step->result) . "\n" . $layout->check($call)
+			return "  $call = call " . $this->signature($s, $args, $step->result) . "\n" . $layout->check($call)
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 				. $this->propagate($layout->state($call)) . "$label.ok:\n" . $layout->read($call, $step->result);
 		}
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {
+			case scalar_opcode::string_at:
+				return $this->text_call('read_at', [$a, $b], $step->result);
+			case scalar_opcode::string_compare:
+				return $this->text_call('compare_bytes', [$a, $b], $step->result);
+			case scalar_opcode::string_truth:
+				return $this->text_call('truth', [$a], $step->result);
+			case scalar_opcode::string_size:
+				return $this->text_call('size_of', [$a], $step->result);
 			case scalar_opcode::checked_integer:
 				if ($args[1] === 8 && !$args[2]) $this->requirements->need('checked-byte');
 				return $this->bounds($a, $args[1], (bool)$args[2], false) . "  $id = add i64 $a, 0\n";
@@ -286,6 +322,10 @@ final class Llvm2_Renderer
 	private function operation(object $step): string
 	{
 		$id = '%op.' . $this->next++;
+		if ($step instanceof lowered_output || $step instanceof lowered_string_init || $step instanceof lowered_string_echo
+			|| $step instanceof lowered_string_result || $step instanceof lowered_string_transfer || $step instanceof lowered_string_bytes
+			|| $step instanceof lowered_literal_comparison || ($step instanceof lowered_member_init && $step->slot->type === 'string'))
+			return $this->text_operation($step, $id);
 		if ($step instanceof lowered_record_begin) return '';
 		if ($step instanceof lowered_member_init && $step->element !== null) {
 			$ops = $this->buffer_ops($step->element);
@@ -327,11 +367,10 @@ final class Llvm2_Renderer
 		throw new \RuntimeException('runtime_2 unsupported operation ' . $step::class);
 	}
 
-	/** STATIC METHODS */
 	/** Share one ABI between declarations, definitions and calls.
 	 * @param list<int|string|scalar_place>|null $arguments
 	 */
-	private static function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out'): string
+	private function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out'): string
 	{
 		foreach ($s->buffers as $key) self::buffer_type($key);
 		if ($s->name === '@entry') return 'i32 @main()';
@@ -342,16 +381,19 @@ final class Llvm2_Renderer
 		$args = $layout->indirect ? ["ptr %$out"] : [];
 		foreach ($s->inputs as $i => $kind) {
 			$transport = match ($kind) {
-				'value' => 'i64',
+				'value' => ($s->parameter_types[$i] ?? null) === 'string' ? 'ptr' : 'i64',
 				'place' => 'ptr',
-				'snapshot', 'view' => isset($s->buffers[$i]) ? 'ptr' : throw new \RuntimeException("runtime_2 missing transport $kind"),
+				'view' => 'ptr',
+				'snapshot' => isset($s->buffers[$i]) || ($s->parameter_types[$i] ?? null) === 'string' ? 'ptr' : throw new \RuntimeException("runtime_2 missing transport $kind"),
 				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),
 			};
 			$args[] = $transport . ' ' . ($arguments === null ? "%p$i" : self::operand($arguments[$i]));
 		}
-		return "$type @fn_$s->name(" . implode(', ', $args) . ')';
+		$prefix = $this->provider ? 'r2.' : 'fn_';
+		return "$type @$prefix$s->name(" . implode(', ', $args) . ')';
 	}
 
+	/** STATIC METHODS */
 	private static function operand(int|string|scalar_place $value): string
 	{
 		if ($value instanceof scalar_place) return '%' . $value->name;
