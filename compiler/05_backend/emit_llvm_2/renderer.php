@@ -355,6 +355,21 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_owner_construct && !$step->source && $step->to->type === 'sequence') {
 			return $this->local_buffer($step->to, 'init');
 		}
+		if ($step instanceof lowered_owner_member) {
+			return "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
+		}
+		if ($step instanceof lowered_owner_construct && isset($this->function->signature->shared?->record->providers['init'])) {
+			// Only compact dense owners have a zero empty state and bytewise consuming transfer.
+			$this->globals['memset'] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n";
+			$text = "  $id.width = load i64, ptr %init\n";
+			$empty = $step->to->name;
+			if ($step->source) {
+				$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+				$empty = $step->source->name;
+				$text .= "  call void @llvm.memcpy.p0.p0.i64(ptr %{$step->to->name}, ptr %$empty, i64 $id.width, i1 false)\n";
+			}
+			return $text . "  call void @llvm.memset.p0.i64(ptr %$empty, i8 0, i64 $id.width, i1 false)\n";
+		}
 		if ($step instanceof lowered_element) return $this->element($step, $id);
 		if ($step instanceof collection_word_result) return "  store i64 " . self::operand($step->word) . ", ptr %out\n";
 		if ($step instanceof lowered_slot_input) return "  %{$step->address->name} = getelementptr i8, ptr %{$step->source->name}, i64 0\n";

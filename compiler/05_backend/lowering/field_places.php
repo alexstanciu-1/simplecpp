@@ -48,6 +48,25 @@ trait Lowered_Field_Places
 		return 'eq' . record_projection::position($type, $this->binders);
 	}
 
+	/** Arm the private owner before any of its prepared initializer calls can fail. */
+	private function fresh_owner(type_definition $type, ast_expression $initializer): scalar_place
+	{
+		$slot = $this->function->place('element');
+		$d = $this->descriptor_for($type);
+		$this->function->forwarded_storage[$slot->name] = $d;
+		if ($initializer instanceof ast_call_expression) $this->construct_leaf($slot, $initializer);
+		else $this->function->instructions[] = new lowered_owner_construct($slot);
+		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
+		++$this->next_guard;
+		if ($initializer instanceof ast_collection_expression && $initializer->record_call->initializers) {
+			$fields = $this->owner_fields($type, $slot);
+			foreach ($initializer->record_call->initializers as $call) {
+				$this->scoped(fn() => $this->forward_places($call, [], null, $fields));
+			}
+		}
+		return $slot;
+	}
+
 	/** Borrow fields from a live canonical owner. The enclosing scope owns its cleanup.
 	 * @return array<string,scalar_place> */
 	private function owner_fields(type_definition $type, scalar_place $owner): array
@@ -191,8 +210,11 @@ trait Lowered_Field_Places
 		}, $result);
 	}
 
-	/** Rebind the existing prepared call in declaration order after evaluation in written order. @param array<string,scalar_place> $out */
-	private function forward_places(ast_call_expression $site, array $out, ?scalar_place $to): void
+	/** Rebind the existing prepared call in declaration order after evaluation in written order.
+	 * @param array<string,scalar_place> $out
+	 * @param array<string,scalar_place>|null $receiver
+	 */
+	private function forward_places(ast_call_expression $site, array $out, ?scalar_place $to, ?array $receiver = null): void
 	{
 		$fn = $site->implementation();
 		$name = $fn instanceof generic_call_binding ? $fn->name() : ($fn->generic_method_origin ?? $fn->generic_origin)->name();
@@ -206,6 +228,8 @@ trait Lowered_Field_Places
 				elseif (is_int($slot)) $policy = $this->table_policy($site->arguments[$slot]);
 				else $policy = $this->function->signature->shared->record->tables[$slot];
 				$providers[] = $kind === generic_projection::table ? $policy : "entry_$policy";
+			} elseif ($kind === generic_projection::initialize) {
+				$providers[] = 'init';
 			} elseif ($kind === generic_projection::delivery && is_int($slot)) {
 				$index = record_projection::position($types[$slot], $this->binders);
 				$providers[] = (is_int($index) ? 'read' : 'd') . $index;
@@ -220,8 +244,9 @@ trait Lowered_Field_Places
 			elseif (!$plan->record && $fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
 			else $providers[] = isset($types[$slot]) ? $this->descriptor_for($types[$slot]) : "d$slot";
 		}
-		$ordered = [];
-		if ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
+		$ordered = $owners = [];
+		if ($receiver !== null) $ordered['this'] = $receiver;
+		elseif ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
 		foreach ($site->arguments as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
 			if (in_array($owner->parameters[$slot]->type_def(), [type_bool::instance(), type_registry::integer()], true)) {
@@ -231,13 +256,16 @@ trait Lowered_Field_Places
 				continue;
 			}
 			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value;
+			if ($borrow && $argument instanceof ast_name_expression && Collection_Roles::mask($argument->type_def())) {
+				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
+			}
 			if ($argument->type_def() instanceof record_type_definition) $ordered[$slot] = $borrow ? $this->field_source($argument) : $this->acquire_fields($argument);
 			else $ordered[$slot] = $borrow ? $this->reference($argument) : $this->element_acquire($argument, forwarding: true);
 		}
 		if ($plan->record) {
 			$ordered['out'] = $out;
 			$inputs = [];
-			foreach ($plan->record->places as [$index, $name]) $inputs[] = $name === null ? $ordered[$index] : $ordered[$index][$name];
+			foreach ($plan->record->places as [$index, $name]) $inputs[] = $name === null ? ($owners[$index] ?? $ordered[$index]) : $ordered[$index][$name];
 		} else {
 			ksort($ordered);
 			$inputs = array_values($ordered);

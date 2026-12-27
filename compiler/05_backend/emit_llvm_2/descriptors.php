@@ -37,6 +37,13 @@ trait Llvm2_Descriptors
 	private function physical_descriptor(string $id, bool $scratch = false): string
 	{
 		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
+		if ($role === 'init' && isset($this->records[$slot])) {
+			foreach ($this->records[$slot]->physical_fields() as [, $mode, $extent]) {
+				if ($mode !== 32 || $extent) throw new \RuntimeException("Unsupported compact owner $slot");
+			}
+			$scratch = true;
+			$role = 'element';
+		}
 		if (!in_array($role, ['element', 'buffer'], true) || !$this->supports_slot($slot)) {
 			throw new \RuntimeException("runtime_2 unsupported physical projection $id");
 		}

@@ -337,3 +337,26 @@ without publishing partial values. Acquire replacements before retiring the
 old value, including aliases. Relocation transfers ownership without releasing
 the transferred resources. Preserve real final strong release. No descriptor
 or field operation may depend on the address of an enclosing value.
+
+### Runtime 2 collection factory delivery
+
+A prepared default construction of an empty compact collection and an
+explicit empty literal have the same physical requirements. This rule
+requires evidence of empty construction. It grants no default constructor
+to an arbitrary element.
+
+Pass immutable physical descriptors for the constructed owner and its
+required children through the ordinary shared call convention. Bind each
+projection to the declared type even when generic arguments are reordered.
+A compact owner consists solely of qualified non-inline dense buffer fields.
+Initialize each field empty. A consuming transfer into fresh storage preserves
+capacity and the live prefix and leaves the source empty and safe to retire.
+A borrowed source instead requires an independent acquisition.
+
+An output address denotes inactive storage until successful delivery. Keep
+an existing destination alive through argument evaluation and construction.
+Select the result before finally, preserve subsequent observations of the
+source, and release a pending result if a later failure supersedes it.
+Forward output storage only when no alias, cleanup or failure can expose
+partial publication. Caller-provided output space does not count as a
+fixed-size generic temporary.

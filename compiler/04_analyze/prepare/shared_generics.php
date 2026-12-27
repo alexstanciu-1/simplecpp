@@ -295,7 +295,7 @@ final class Shared_Generics
 			}
 		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
-		if ($binding instanceof ast_function_declaration || $binding?->receiver) {
+		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record && Collection_Roles::mask($origin->return_type_def()))) {
 			if (!$root->record?->supplies($binding, $root->uses)) return null;
 		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return null;
 		$this->plans += $pending;

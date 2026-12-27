@@ -35,8 +35,17 @@ trait Lowered_Returns
 	{
 		if ($this->function->signature->output === 'element') {
 			if (isset($this->function->signature->shared?->record->providers['init'])) {
-				$source = $this->locals[spl_object_id($statement->value->local_binding())];
-				$this->function->instructions[] = new lowered_owner_construct(new scalar_place('out', 'element'), $source);
+				$out = new scalar_place('out', 'element');
+				$value = $statement->value;
+				if ($value instanceof ast_collection_expression) {
+					$source = $this->fresh_owner($value->type_def(), $value);
+					$this->function->instructions[] = new lowered_owner_construct($out, $source);
+				} elseif ($value instanceof ast_call_expression || $value->local_binding() instanceof ast_parameter_declaration) {
+					$this->construct_leaf($out, $value);
+				} else {
+					$source = $this->locals[spl_object_id($value->local_binding())];
+					$this->function->instructions[] = new lowered_owner_construct($out, $source);
+				}
 			} elseif ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
 				$this->deliver_fields($statement->value, $this->field_places['out']);
 			} elseif ($statement->value && $this->function->signature->shared?->optional) {

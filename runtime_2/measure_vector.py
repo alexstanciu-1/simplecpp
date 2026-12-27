@@ -23,14 +23,33 @@ function measure(int $n):int {
 echo measure(COUNT);
 '''
 
+factories='--factories' in sys.argv
+factory_source='''
+function wrap<T>(T $x):vector<T> {
+    $items vector<T>;$items[]=$x;return $items;
+}
+function measure(int $n):int {
+    INIT
+    $sum=0; PREPARE
+    for($i=0;$i<$n;$i++) {
+        $items=wrap<TYPE>(INPUT);
+        $x=$items[0];$sum+=OBSERVE;
+    }
+    return $sum;
+}
+echo measure(COUNT);
+'''
+
 def compile_one(label,length,vector,count):
-    path=output/(label+('-vector' if vector else '-buffer'))
+    suffix=('-assign' if vector else '-fresh') if factories else ('-vector' if vector else '-buffer')
+    path=output/(label+suffix)
     app=path/'app'
     app.mkdir(parents=True)
     (app/'module.json').write_text(json.dumps(dict(name='app',sources=['main.phs'],general_api=True)))
     nested=label=='nested'
     element='vector<int>' if nested else 'string' if length else 'int'
-    program=source.replace('OWNER','vector' if vector else 'buffer').replace('TYPE',element)
+    body=factory_source.replace('PREPARE','$items vector<TYPE>;' if vector else '') if factories else source
+    program=body.replace('OWNER','vector' if vector else 'buffer').replace('TYPE',element)
     program=program.replace('RESERVE','reserve' if vector else 'grow_to').replace('APPEND','append' if vector else 'construct_next')
     program=program.replace('READ','at' if vector else 'read_initialized').replace('COUNT',str(count))
     init='$s vector<int> = [1,2,3];' if nested else '$s="'+'a'*length+'";' if length else ''
@@ -38,7 +57,7 @@ def compile_one(label,length,vector,count):
     program=program.replace('INIT',init).replace('INPUT','$s' if length else '$i')
     (app/'main.phs').write_text(program.replace('OBSERVE',observe))
     config=dict(runtime_provider='runtime_2',cxx='clang',flags=['-O1'],cache=str(path/'cache'))
-    if vector or label=='nested':
+    if vector or nested or factories:
         config['runtime_sources']=['collections']
     (path/'config.json').write_text(json.dumps(config))
     timing=[]
@@ -66,6 +85,7 @@ def compile_one(label,length,vector,count):
     return exe
 
 for label,length,count in [('word',0,1000000),('inline',22,150000),('heap',23,150000),('nested',3,100000)]:
+    if factories: count=min(count,100000)
     binaries=[(compile_one(label,length,vector,count),[]) for vector in (False,True)]
     for sample in range(12):
         for exe,results in binaries[::1 if sample%2 else -1]:

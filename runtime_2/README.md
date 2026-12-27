@@ -132,9 +132,16 @@ bool, float and string elements. It also composes qualified inline records,
 exact strong handles and nested compact vectors. Copies own independent
 dense storage and retain shared identity. Fixed generic snapshots still
 require an element of at most 24 bytes with alignment at most eight.
-No hash provider is selected.
+Generic collection factories can build an independent result from a local,
+a typed literal, a borrowed parameter or another shared factory. Protected
+returns through finally and oversized argument snapshots retain ordinary
+typed delivery. No hash provider is selected.
 
 Run `python3 check.py verification --sanitize` inside a disposable staged
 installation. The suite temporarily edits the installed source to verify
 invalidation and recovery. Run `python3 measure_vector.py measurements` there
 afterward for the matched reserved append and read benchmark.
+
+Use `python3 measure_vector.py factory_measurements --factories` in the
+same installation for fresh and replacement factory results. Each timing
+includes constructing a one-element vector and checking its element.

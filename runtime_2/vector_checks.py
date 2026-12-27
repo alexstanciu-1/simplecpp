@@ -41,6 +41,8 @@ def vectors(case, verify_ir, inject, work, root, build, check):
         exercise(case,verify_ir,inject,work,build)
         standard(case,verify_ir,inject,work,build)
         composition(case,verify_ir,inject,work,build,check)
+        from factory_checks import factories
+        factories(case,verify_ir,inject,work,check)
         edits(check,build,root,work)
     finally:
         config.write_bytes(original)

@@ -23,6 +23,8 @@ final class record_projection
 	private array $sparse = [];
 	/** @var array<int|string,true> Physical element positions reachable through a private owner. */
 	private array $owned_slots = [];
+	/** @var array<int|string,true> Binders copied into physical argument temporaries. */
+	private array $snapshots = [];
 	public private(set) bool $mutates_receiver = false;
 
 	/** METHODS */
@@ -95,9 +97,19 @@ final class record_projection
 		elseif (!$value->type_def()->promises(Generic_Capabilities::INTEGER)) $this->providers["read$slot"] = [$slot, generic_projection::delivery];
 	}
 
+	public function read_owner(ast_parameter_declaration $input): void
+	{
+		$this->reads[spl_object_id($input) . '/@owner'] = true;
+	}
+
+	public function snapshot(int|string $slot): void
+	{
+		$this->snapshots[$slot] = true;
+	}
+
 	public function demand_count(): int
 	{
-		$count = count($this->providers) + count($this->exact) + (int)$this->mutates_receiver;
+		$count = count($this->providers) + count($this->snapshots) + count($this->exact) + (int)$this->mutates_receiver;
 		foreach ($this->sparse as $demands) $count += count($demands);
 		return $count;
 	}
@@ -212,6 +224,7 @@ final class record_projection
 			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$type instanceof generic_parameter_type
 				&& !$type instanceof hash_type_definition && !$type instanceof dense_storage_type && !Collection_Roles::mask($type))) return false;
 			if ($type instanceof record_type_definition) {
+				if (isset($this->reads[spl_object_id($p) . '/@owner'])) $this->places[] = [$i, null];
 				if (!$this->fields($type, $i, spl_object_id($p), $binders)) return false;
 			} else {
 				if ($type instanceof hash_type_definition || $type instanceof dense_storage_type) {
@@ -280,6 +293,9 @@ final class record_projection
 	public function forwards(shared_generic_plan $child, generic_call_edge $edge): bool
 	{
 		if ($edge->same_receiver && $child->record?->mutates_receiver) $this->write_receiver();
+		foreach ($child->record?->snapshots ?? [] as $slot => $_) {
+			if (isset($edge->arguments[$slot]) && !isset($edge->unbound[$slot])) $this->snapshot($edge->arguments[$slot]);
+		}
 		foreach ($child->record?->exact ?? [] as $slot => $_) {
 			$parent = $edge->arguments[$slot] ?? null;
 			if (is_int($parent)) $this->exact[$parent] = true;
@@ -292,6 +308,10 @@ final class record_projection
 				if ($source === null || !isset($this->tables[$source])) return false;
 				$name = $this->tables[$source];
 				if ($kind === generic_projection::entry) $this->providers["entry_$name"] ??= [$source, $kind];
+				continue;
+			}
+			if ($kind === generic_projection::initialize) {
+				if (!isset($this->providers['init']) || ($edge->arguments[$slot] ?? null) !== 'result') return false;
 				continue;
 			}
 			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
@@ -328,6 +348,9 @@ final class record_projection
 	/** Check concrete provider availability before publishing any part of the call graph. @param array<string,true> $uses */
 	public function supplies(ast_function_declaration|generic_call_binding $header, array $uses): bool
 	{
+		if (isset($this->providers['init'])) foreach ($this->snapshots as $slot => $_) {
+			if (!Physical_Storage::fits_snapshot(self::provider_type($header, $slot, generic_projection::element))) return false;
+		}
 		foreach ($this->exact as $slot => $_) {
 			$type = self::binders($header)[$slot];
 			if (record_type_definition::struct_field_type($type) !== $type) return false;

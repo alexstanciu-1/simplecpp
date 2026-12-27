@@ -392,7 +392,12 @@ final class Element_Contract
 			if ($this->record && $s->type_def() instanceof record_type_definition) {
 				if (Collection_Roles::mask($s->type_def())) {
 					$init = $s->initializer;
-					if (!(($init instanceof ast_collection_expression && !$init->elements)
+					if ($init instanceof ast_collection_expression && $init->record_call) return $this->owner_literal($init);
+					if ($init instanceof ast_call_expression && $init->has_direct_signature()) {
+						++$this->slots;
+						return $this->record->construct_owner($s->type_def(), $this->binders) && $this->delivery($init);
+					}
+					if (!(($init instanceof ast_struct_default && !$init->deferred)
 						|| ($init instanceof ast_keyed_collection_expression && !$init->entries))) return false;
 					$this->slots += count($s->type_def()->declaration->fields);
 					return $this->record->construct_owner($s->type_def(), $this->binders);
@@ -430,11 +435,27 @@ final class Element_Contract
 			if (!$s->value) return true;
 			if ($s->value->type_def() instanceof type_null) return $this->collection !== null;
 			if ($this->record && Collection_Roles::mask($s->value->type_def())) {
+				if ($s->value instanceof ast_collection_expression && $s->value->record_call) return $this->owner_literal($s->value);
+				if ($s->value instanceof ast_name_expression && ($parameter = $s->value->local_binding()) instanceof ast_parameter_declaration) {
+					$this->record->read_owner($parameter);
+					return $this->record->construct_owner($s->value->type_def(), $this->binders);
+				}
+				if ($s->value instanceof ast_call_expression && $s->value->has_direct_signature()) {
+					return $this->record->construct_owner($s->value->type_def(), $this->binders) && $this->delivery($s->value);
+				}
 				return $s->value instanceof ast_name_expression && $s->value->local_binding() instanceof ast_local_declaration
 					&& isset($this->record->providers['init']);
 			}
 			if (!$this->delivery($s->value)) return false;
 		} else return false;
+		return true;
+	}
+
+	private function owner_literal(ast_collection_expression $value): bool
+	{
+		if (!$this->record->construct_owner($value->type_def(), $this->binders)) return false;
+		$this->slots += count($value->type_def()->declaration->fields);
+		foreach ($value->record_call->initializers as $call) if (!$this->expression($call)) return false;
 		return true;
 	}
 
@@ -589,6 +610,16 @@ final class Element_Contract
 					$this->record->field_use($arg, $this->binders);
 					$fn = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
 					$slot = $call->named->slots[$i] ?? $i;
+					if ($fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof generic_parameter_type) {
+						$position = record_projection::position($arg->type_def(), $this->binders);
+						if ($position === null) return false;
+						$this->record->snapshot($position);
+					}
+					if (Collection_Roles::mask($arg->type_def()) && Collection_Roles::mask($call->type_def())
+						&& $fn->parameters[$slot]->mode !== passing_mode::value) {
+						if (!$arg instanceof ast_name_expression) return false;
+						if (($input = $arg->local_binding()) instanceof ast_parameter_declaration) $this->record->read_owner($input);
+					}
 					// An opaque binder requires a contiguous value. Field projections supply independent addresses.
 					if ($arg->type_def() instanceof record_type_definition && $fn->parameters[$slot]->type_def() instanceof generic_parameter_type) return false;
 					// An owning call needs a whole snapshot. Independent addresses alone cannot supply it.

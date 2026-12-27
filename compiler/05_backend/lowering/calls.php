@@ -162,7 +162,7 @@ trait Scalar_Calls
 		}
 		if ($target instanceof generic_call_binding) {
 			$owner = $target->generic_family->declaration();
-			if ($target->receiver) return $this->function->signature->shared ? null : $this->declarations->bound_method($target);
+			if ($target->receiver || $target->shared_plan?->record) return $this->function->signature->shared ? null : $this->declarations->bound_method($target);
 			$plan = $target->shared_plan ?? $owner->shared_plan ?? $owner->generic_summary;
 			$inputs = $types = [];
 			foreach ($target->generic_family->declaration()->parameters as $i => $p) {
@@ -956,7 +956,7 @@ trait Scalar_Calls
 		$args = [];
 		$elements = [];
 		$staged_records = [];
-		$binding = $target instanceof generic_call_binding && $target->receiver ? $target : null;
+		$binding = $target instanceof generic_call_binding && ($target->receiver || $signature->projected) ? $target : null;
 		if ($binding) $target = $binding->generic_family->declaration();
 		$last_effect = $this->staged_record_boundary($site, $signature, $target instanceof ast_function_declaration ? $target : null, $binding);
 

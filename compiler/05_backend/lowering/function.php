@@ -425,12 +425,7 @@ final class Scalar_Function_Lowering
 				&& $statement->type_def() instanceof record_type_definition) {
 				$id = spl_object_id($statement);
 				if (Collection_Roles::mask($statement->type_def())) {
-					$slot = $this->locals[$id] = $this->function->place('element');
-					$d = $this->descriptor_for($statement->type_def());
-					$this->function->forwarded_storage[$slot->name] = $d;
-					$this->function->instructions[] = new lowered_owner_construct($slot);
-					$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
-					++$this->next_guard;
+					$slot = $this->locals[$id] = $this->fresh_owner($statement->type_def(), $statement->initializer);
 					$this->field_places[$id] = $this->owner_fields($statement->type_def(), $slot);
 				} else $this->field_places[$id] = $this->acquire_fields($statement->initializer);
 				continue;

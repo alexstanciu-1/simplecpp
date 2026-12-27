@@ -273,7 +273,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
 		$physical = [];
-		if (!$this->receiver && $plan && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
+		if (!$this->receiver && $plan && !$plan->record && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
 			if ($slot >= 0 && !$this->parameters[$i] instanceof callback_type_definition && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
 		}
 		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;
@@ -281,6 +281,21 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$this->shared_plan = $plan;
 		$this->fallback = $fallback;
 		return $changed;
+	}
+
+	/** Resolve canonical applied types once for method and free collection signatures. */
+	private function bind_application(ast_function_declaration $fn, scope $symbols, Dependency_Watches $dependencies): ?self
+	{
+		$binders = record_projection::binders($fn);
+		foreach ($fn->parameters as $parameter) {
+			$type = $this->substitute($binders, $parameter->type_def(), $symbols, $dependencies);
+			if (!$type) return null;
+			$this->parameters[] = $type;
+		}
+		$result = $this->substitute($binders, $fn->return_type_def(), $symbols, $dependencies);
+		if (!$result) return null;
+		$this->output = $result;
+		return $this;
 	}
 
 	/** STATIC METHODS */
@@ -293,26 +308,21 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$arguments = $receiver->application->arguments;
 		if ($element) $arguments[] = $element;
 		$binding = new self($template, $arguments, $receiver);
-		$binders = record_projection::binders($fn);
-		foreach ($fn->parameters as $parameter) {
-			$type = $binding->substitute($binders, $parameter->type_def(), $symbols, $dependencies);
-			if (!$type) return null;
-			$binding->parameters[] = $type;
-		}
-		$result = $binding->substitute($binders, $fn->return_type_def(), $symbols, $dependencies);
-		if (!$result) return null;
-		$binding->output = $result;
-		return $binding;
+		return $binding->bind_application($fn, $symbols, $dependencies);
 	}
 
 	/** @param list<type_definition> $arguments */
-	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments): ?self
+	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments, ?scope $symbols = null, ?Dependency_Watches $dependencies = null): ?self
 	{
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
 		$unified = Generic_Policy::route() === 'unified';
 		if ($unified) require_once __DIR__ . '/shared_generics.php';
+		if ($unified && $symbols && $dependencies && Collection_Roles::mask($fn->return_type_def())
+			&& array_all($fn->parameters, static fn($p) => $p->effective_default() === null)) {
+			return $binding->bind_application($fn, $symbols, $dependencies);
+		}
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
 		$reference = $unified && Element_Contract::has_destination($fn);
 		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def() === type_void::instance()) || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
@@ -485,7 +495,7 @@ final class Generic_Functions
 	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
 		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry|generic_call_binding
 	{
-		$binding = Generic_Policy::current() !== '' ? generic_call_binding::bind($family, $origin, $arguments) : null;
+		$binding = Generic_Policy::current() !== '' ? generic_call_binding::bind($family, $origin, $arguments, $symbols, $dependencies) : null;
 		if ($origin instanceof library_generic) {
 			if (!$binding || (!$caller->parent->is_symbolic_generic() && !$binding->supplies($origin->shared_plan))) {
 				throw new diagnostic($caller->source(), $caller->byte_start(), 'Unavailable descriptor for imported generic ' . $origin->name());

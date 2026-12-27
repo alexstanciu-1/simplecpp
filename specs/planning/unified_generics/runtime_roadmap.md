@@ -22,6 +22,7 @@ The active migration follows the [Runtime 2 architecture checklist](../../author
 | R2-7 | [Verified](../v0.2_release/runtime_2_r27_results.md) | Private authored vector source, fixed method arguments, dense erase, compaction, repeated construction and tagged failures. |
 | R2-8 | [Verified](../v0.2_release/runtime_2_r28_results.md) | Opt-in standard vector binding, typed literals, indexed updates, snapshots and writable traversal. |
 | R2-9 | [Verified](../v0.2_release/runtime_2_r29_results.md) | Recursive physical descriptors for compact vectors, inline records and exact strong slots. |
+| R2-10 | [Verified](../v0.2_release/runtime_2_r210_results.md) | Shared compact collection factories and managed return delivery. Review the measured factory call overhead before optimization. |
 | Subsequent work | Order subject to review | Qualify descriptor-based collections and wider ownership and carrier composition. Revisit deferred services and parity before promotion. |
 
 For each milestone, record applicable checklist items, implementation evidence and deferrals. Use small focused WSL checks during development and dev002 for final verification. Compare with the reference where useful. Keep target builds independent of the reference. Optimization work follows semantic qualification.

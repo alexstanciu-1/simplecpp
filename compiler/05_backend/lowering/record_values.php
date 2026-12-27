@@ -259,11 +259,20 @@ trait Lowered_Record_Values
 		else $this->function->store($to, $this->function->load($from));
 	}
 
-	/** Resolve the RHS before a deferred field selection. Only an explicit owned source may transfer. */
+	/** A successful factory produces an independent owner in caller storage. */
+	private static function fresh_collection_result(ast_expression $source): bool
+	{
+		if (!$source instanceof ast_call_expression || !$source->has_direct_signature() || $source->reference_origin() !== null) return false;
+		$target = $source->implementation();
+		return $target instanceof generic_call_binding && isset($target->shared_plan?->record->providers['init']);
+	}
+
+	/** Resolve the RHS before a deferred field selection. Transfer only an owned source. */
 	private function assign_record(ast_assignment_statement|ast_field_assignment $write, scalar_place|\Closure $destination): void
 	{
 		$consume = $write->replacement === replacement_mode::consume;
 		$value = $consume ? $this->reference($write->value->operand) : $this->record_source($write->value);
+		$consume = $consume || self::fresh_collection_result($write->value);
 		if (!$consume && $this->function->layouts[$value->type]->has_fallible_copy($this->function->layouts)) {
 			$value = $this->stage_record($value);
 			$consume = true;
@@ -297,6 +306,7 @@ trait Lowered_Record_Values
 		} elseif ($source instanceof ast_call_expression && ($source->runtime_binding() instanceof record_decode_function || $source->mt_operation === 'mt_join'
 			|| ($source->has_direct_signature() && ($source instanceof ast_collection_call || $source->runtime_binding() instanceof Collection_IO || $source->runtime_binding() instanceof prepared_collection_scan
 				|| $source->implementation() instanceof library_function
+				|| self::fresh_collection_result($source)
 				|| ($source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference))))) {
 			if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
 			else $this->function->store($slot, $this->call($source));
