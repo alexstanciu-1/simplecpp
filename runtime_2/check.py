@@ -148,7 +148,7 @@ def inspect(*args):
 from generic_checks import incremental
 incremental(check,build,work,module,app)
 from failure_checks import verify
-verify(check,build,work,root,'--sanitize' in sys.argv)
+verify(check,build,work,root,'--sanitize' in sys.argv,module=module)
 from buffer_checks import packages
 packages(check, build, save, work, module)
 libraries(check, build, save, work, module)

@@ -1,5 +1,5 @@
 """Focused R2-2 oracles, also exercised by the isolated integration runner."""
-def verify(check, build, work, root, sanitized=False):
+def verify(check, build, work, root, sanitized=False, *, module):
     import os, subprocess
     div = 'division_by_zero\n'
     def verify_ir(name, code, out, err, transform=lambda text:text, provider=False):
@@ -33,6 +33,8 @@ def verify(check, build, work, root, sanitized=False):
 
     from scalar_checks import verify as scalar_checks
     scalar_checks(case)
+    from scalar_checks import dense_widths
+    dense_widths(case,module,work)
     divide = 'function divide(int $n): int {return 8/$n;} '
     guard = 'class Guard {public int $id; public function __destruct(){echo $this->id;}} '
     case('relay',divide+'function relay(int $d): int {return divide($d);} echo relay(2); echo relay(0); echo 9;',1,'4',div)

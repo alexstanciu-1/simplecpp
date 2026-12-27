@@ -51,3 +51,46 @@ def verify(case):
         try{$s->b=enum_from_value(State::class,65792);}
         finally{echo enum_name($s->a),enum_name($s->b);}
     ''',1,'4222LowHigh','Invalid value for enum helper\n')
+
+
+def dense_widths(case, module, work):
+    """The numeric catalog grants source names. Descriptors retain the exact stored width."""
+    import json
+    from generic_checks import bodies
+    config = work/'config.json'
+    old = config.read_bytes()
+    options = json.loads(old)
+    options['runtime_sources'] = ['collections']
+    previous = module.get('dependencies')
+    module['dependencies'] = dict(runtime=dict(modules=['numeric']))
+    try:
+        config.write_text(json.dumps(options))
+        source = 'function first<T>(const vector<T> &$v):T{return $v[0];}'
+        expected = ''
+        for kind, low, high in [('int8',-128,127),('int16',-32768,32767),('uint16',0,65535),
+                                ('int32',-2147483648,2147483647),('uint32',0,4294967295)]:
+            source += f'''
+                ${kind} vector<{kind}>;${kind}[]=({kind})({low});${kind}[]=({kind})({high});
+                echo (int)first<{kind}>(${kind}), (int)${kind}[1];
+                foreach(${kind} as $n{kind}){{echo (int)$n{kind};}}
+            '''
+            expected += (str(low)+str(high))*2
+        case('dense_widths',source,out=expected)
+        bodies(work,'dense_widths',4)
+        case('dense_width_failure','''
+            $v vector<int8>;$v[]=(int8)127;$v[]=(int8)-128;
+            try{$v[0]+=1;}finally{echo (int)$v[0],(int)$v[1];}
+        ''',1,'127-128','integer_cast_out_of_range\n')
+        case('mixed_widths','''
+            struct W{public int8 $n;}
+            $v vector<W>;$w W;$w->n=(int8)-128;$v[]=$w;$w->n=(int8)127;$v[]=$w;
+            echo (int)$v[0]->n,(int)$v[1]->n;
+            $b hash<int16,int>;$b[3]=(int16)-22;echo (int)$b[3];$b[3]++;echo (int)$b[3];
+            $m buffer<uint32,3>;$m->construct_next((uint32)4294967295);echo (int)$m->read_initialized(0);
+        ''',out='-128127-22-214294967295')
+    finally:
+        if previous is None:
+            module.pop('dependencies')
+        else:
+            module['dependencies'] = previous
+        config.write_bytes(old)
