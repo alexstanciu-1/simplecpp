@@ -32,6 +32,7 @@ def binding(root, build, check):
 def strings(case, verify_ir, inject):
     byte_writes(case)
     decimals(case)
+    binary64(case,verify_ir,inject)
     algorithms(case,verify_ir,inject)
     long = 'abcdefghijklmnopqrstuvwxyz'
     case('text_spill', '$s="old";try{$s.="'+long+'";}finally{echo $s;}',out='old'+long)
@@ -179,3 +180,18 @@ def fields(case,verify_ir,inject,work,check,build):
     finally:
         config.write_bytes(original)
     build(client,name='fields_edit',reject='Unknown function:')
+
+def binary64(case, verify_ir, inject):
+    case('binary64_stream',r'''
+        function render(float $x):void {echo $x,"\n";}
+        render(-0.0); render(5e-324); render(2.2250738585072014e-308);
+        render(-1.7976931348623157e308); render(1e23);
+        render(1.152921504606847e18); render(0.001); render(0.0001);
+        $x=1e300;$i=$x*$x;render($i-$i);render($i);render(-$i);
+    ''',out='-0\n5e-324\n2.2250738585072014e-308\n-1.7976931348623157e+308\n'
+            '1e+23\n1152921504606846976\n0.001\n1e-04\nnan\ninf\n-inf\n')
+    case('binary64_failure','''
+        function extreme():float{echo 1;return -1.7976931348623157e308;}
+        try{echo extreme();}finally{echo 2;}
+    ''',out='1-1.7976931348623157e+3082')
+    verify_ir('binary64_failure',1,'12','allocation_failed\n',lambda text:inject(text,1),provider=True)

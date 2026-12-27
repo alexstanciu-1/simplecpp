@@ -1,0 +1,102 @@
+"""Exercise the actual compiled output routine on raw words independent of literal parsing."""
+import argparse
+from decimal import Decimal
+import math
+from pathlib import Path
+import random
+import re
+import struct
+import subprocess
+import tempfile
+
+
+def expected(bits):
+    # Python supplies shortest digits. The source contract chooses notation
+    # by byte length, choosing fixed on a tie, including exact large integers.
+    x = struct.unpack('<d',struct.pack('<Q',bits))[0]
+    if math.isnan(x):
+        return 'nan'
+    if math.isinf(x):
+        return '-inf' if x < 0 else 'inf'
+    if x == 0:
+        return '-0' if bits >> 63 else '0'
+    digits = Decimal(repr(x)).normalize()
+    fixed = str(int(x)) if x.is_integer() else format(digits,'f')
+    coefficient, exponent = format(digits,'e').split('e')
+    scientific = f'{coefficient}e{int(exponent):+03d}'
+    return min((fixed,scientific),key=len)
+
+
+def words():
+    # Powers of two change the midpoint spacing. Include both parities at
+    # the surrounding exponent transitions and the extremes of each binade.
+    for exponent in range(2048):
+        for mantissa in (0,1,2,(1<<52)-2,(1<<52)-1):
+            yield exponent<<52 | mantissa
+    for exponent in range(-323,309):
+        bits = struct.unpack('<Q',struct.pack('<d',float(f'1e{exponent}')))[0]
+        yield from (bits-1,bits,bits+1)
+    rng = random.Random(21622)
+    for _ in range(8192):
+        yield rng.getrandbits(64)
+
+
+def exercise(directory, values):
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work)
+        units = []
+        changed = 0
+        for file in sorted((directory/'gen').glob('llvm-*.ll')):
+            ir = file.read_text()
+            if 'define i64 @fn_render(i64 %p0)' in ir:
+                # The driver is the only substitute. Keep the emitted function,
+                # output code, failure transport, string provider and linkage.
+                n = len(values)
+                data = ', '.join(f'i64 {x}' for x in values)
+                driver = f'''@inputs = private constant [{n} x i64] [{data}]
+define i32 @main(i32 %argc, ptr %argv) {{
+entry:
+  br label %body
+body:
+  %i = phi i64 [0, %entry], [%next, %advance]
+  %addr = getelementptr [{n} x i64], ptr @inputs, i64 0, i64 %i
+  %x = load i64, ptr %addr
+  %fail = call i64 @fn_render(i64 %x)
+  %ok = icmp eq i64 %fail, 0
+  br i1 %ok, label %advance, label %error
+advance:
+  %next = add i64 %i, 1
+  %done = icmp eq i64 %next, {n}
+  br i1 %done, label %success, label %body
+error:
+  ret i32 1
+success:
+  ret i32 0
+}}'''
+                ir, count = re.subn(r'^define i32 @main\(.*?^}',driver,ir,flags=re.M|re.S)
+                changed += count
+            unit = root / file.name
+            unit.write_text(ir)
+            units.append(unit)
+        if changed != 1:
+            raise ValueError('Expected the binary64_stream fixture from the installed checks')
+        program = root/'test'
+        subprocess.run(['clang','-O1',*units,'-o',program],check=True)
+        result = subprocess.run([program],capture_output=True,check=True,timeout=120)
+        actual = result.stdout.decode('ascii').splitlines()
+        if result.stderr or len(actual) != len(values):
+            raise ValueError((result.stderr,len(values),len(actual)))
+        for bits, text in zip(values,actual):
+            want = expected(bits)
+            if want != text:
+                raise ValueError((hex(bits),want,text))
+        print(len(values),'binary64 words matched')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('fixture',type=Path)
+    parser.add_argument('--smoke',action='store_true')
+    args = parser.parse_args()
+    values = list(words())
+    exercise(args.fixture,values[::511] if args.smoke else values)

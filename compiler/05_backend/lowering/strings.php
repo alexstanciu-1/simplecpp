@@ -690,6 +690,18 @@ trait Lowered_String_Output
 	/** Invoke the selected writer for a floating value, a full-width unsigned word or an evaluated null. */
 	private function native_text_output(ast_expression $value, text_output_transport $transport, type_definition $type, ?scalar_place $floating = null): void
 	{
+		if ($transport === text_output_transport::floating && $this->requirements?->provides('binary64-text')) {
+			$this->requirements->need('binary64-text');
+			$this->scoped(function () use ($value, $floating) {
+				$word = $floating === null ? $this->float_operand($value) : $this->function->load($floating);
+				$place = $this->function->place('string');
+				$this->function->instructions[] = new lowered_string_format($place, 'binary64', $word);
+				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
+				++$this->next_guard;
+				$this->function->instructions[] = new lowered_string_echo($place);
+			});
+			return;
+		}
 		$operand = 'value';
 		if ($transport === text_output_transport::null_value) {
 			$this->value($value);

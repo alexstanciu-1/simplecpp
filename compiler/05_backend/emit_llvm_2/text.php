@@ -92,7 +92,7 @@ trait Llvm2_Text
 		return $this->text_call($role, $args, substr($id, 1)) . "  store i64 $id, ptr %{$step->result->name}\n";
 	}
 
-	/** Integer formatting consumes the normalized word produced by ordinary lowering. */
+	/** Scalar formatting consumes the normalized word produced by ordinary lowering. */
 	private function format_word(lowered_string_format $step, string $id): string
 	{
 		$value = self::operand($step->value);
@@ -102,7 +102,8 @@ trait Llvm2_Text
 			return "  $id.truth = icmp ne i64 $value, 0\n  $id = select i1 $id.truth, ptr $yes, ptr $no\n"
 				. $this->fresh_text($step->place, 'append_text', [$id]);
 		}
-		return $this->fresh_text($step->place, 'format_decimal', [$value]);
+		$role = $step->formatter === 'binary64' ? 'format_binary64' : 'format_decimal';
+		return $this->fresh_text($step->place, $role, [$value]);
 	}
 
 	/** Skip empty writes and continue after a short successful write. */

@@ -282,3 +282,159 @@ function replace_all(StringStorage &$out,const StringStorage &$pattern,const Str
     }
     $out->append($input,$start,$n-$start);
 }
+
+// Expand a binary rational as an integer times 10^min(power,0). The common
+// decimal scale lets the value and both rounding boundaries use the same cuts.
+// At most 55 bits times 5^1076 needs 769 decimal digits, or 86 base-1e9 limbs.
+function decimal_expand(buffer<int,88> &$parts,int $value,int $power):void {
+    while ($value>0) {
+        $parts->construct_next($value%1000000000);
+        $value=$value/1000000000;
+    }
+    while ($power!==0) {
+        $factor=1;
+        if ($power>=29) {$factor=536870912;$power-=29;}
+        else if ($power<= -12) {$factor=244140625;$power+=12;}
+        else {
+            while ($power>0) {$factor*=2;--$power;}
+            while ($power<0) {$factor*=5;++$power;}
+        }
+        $carry=0;
+        $i=0;
+        while ($i<$parts->initialized_count()) {
+            $product=$parts->read_initialized($i)*$factor+$carry;
+            $parts->replace_initialized($i,$product%1000000000);
+            $carry=$product/1000000000;
+            ++$i;
+        }
+        if ($carry>0) {$parts->construct_next($carry);}
+    }
+}
+
+function decimal_digit(const buffer<int,88> &$parts,int $place):int {
+    if ($place<0 || $place/9>=$parts->initialized_count()) {return 0;}
+    $word=$parts->read_initialized($place/9);
+    $i=$place%9;
+    while ($i>0) {$word=$word/10;--$i;}
+    return $word%10;
+}
+
+// All three inputs are strictly positive. Record the last nonzero digit
+// so an exact tie can be distinguished from a discarded nonzero suffix.
+function decimal_trailing(const buffer<int,88> &$parts):int {
+    $i=0;
+    while ($parts->read_initialized($i)===0) {++$i;}
+    $n=$i*9;
+    $word=$parts->read_initialized($i);
+    while ($word%10===0) {++$n;$word=$word/10;}
+    return $n;
+}
+
+// Find the first decimal grid point inside the binary64 rounding interval.
+// Include exact midpoints only for even significands. Prefer the nearest
+// decimal, then the even decimal, when both neighbors round back.
+function decimal_shortest(const buffer<int,88> &$exact,int $rank,int $mantissa,int $power,bool $asymmetric):int {
+    $lo buffer<int,88>;
+    $hi buffer<int,88>;
+    $even=($mantissa&1)===0;
+    $delta=2;
+    if ($asymmetric) {$delta=1;}
+    decimal_expand($lo,4*$mantissa-$delta,$power);
+    decimal_expand($hi,4*$mantissa+2,$power);
+    $lt=decimal_trailing($lo);
+    $ht=decimal_trailing($hi);
+    $mt=decimal_trailing($exact);
+    $left=0;
+    $right=decimal_digit($hi,$rank);
+    $mid=0;
+    $place=$rank;
+    $down=false;
+    $up=false;
+    // At most seventeen significant decimal digits are needed for binary64.
+    while (!$down && !$up) {
+        --$place;
+        $left=$left*10+decimal_digit($lo,$place);
+        $right=$right*10+decimal_digit($hi,$place);
+        $mid=$mid*10+decimal_digit($exact,$place);
+        $down=$mid>$left || ($mid===$left && $even && $place<=$lt);
+        $up=$mid+1<$right || ($mid+1===$right && ($even || $place>$ht));
+    }
+    if ($up && $down) {
+        $next=decimal_digit($exact,$place-1);
+        if ($next>5 || ($next===5 && ($place-1>$mt || ($mid&1)!==0))) {return $mid+1;}
+    }
+    if ($down) {return $mid;}
+    return $mid+1;
+}
+
+function decimal_render(StringStorage &$out,const buffer<int,88> &$exact,int $rank,int $exponent,int $digits):void {
+    $text StringStorage;
+    format_decimal($text,$digits);
+    $count=$text->length();
+    // Carry across a power of ten, including the smallest subnormal interval.
+    if ($count>1 && $digits%10===0) {
+        ++$exponent;
+        $count=1;
+    }
+    $fixed=$count+1;
+    if ($exponent<0) {$fixed=$count+1-$exponent;}
+    else if ($exponent+1>=$count) {$fixed=$exponent+1;}
+    $scientific=$count+4;
+    if ($count>1) {++$scientific;}
+    if ($exponent>=100 || $exponent<= -100) {++$scientific;}
+    if ($fixed<=$scientific) {
+        if ($exponent+1>=$count) {
+            // Fixed integers use the exact low digits when that costs no more bytes.
+            $i=0;
+            while ($i<=$exponent) {
+                $out->push((byte)(48+decimal_digit($exact,$rank-1-$i)));
+                ++$i;
+            }
+        } else if ($exponent<0) {
+            $out->push((byte)48);$out->push((byte)46);
+            $i= -1;
+            while ($i>$exponent) {$out->push((byte)48);--$i;}
+            $out->append($text,0,$count);
+        } else {
+            $out->append($text,0,$exponent+1);
+            $out->push((byte)46);
+            $out->append($text,$exponent+1,$count-$exponent-1);
+        }
+        return;
+    }
+    $out->append($text,0,1);
+    if ($count>1) {$out->push((byte)46);$out->append($text,1,$count-1);}
+    $out->push((byte)101);
+    if ($exponent<0) {$out->push((byte)45);$exponent=0-$exponent;}
+    else {$out->push((byte)43);}
+    if ($exponent<10) {$out->push((byte)48);}
+    format_decimal($out,$exponent);
+}
+
+// The caller supplies the normalized bits, preserving negative zero and NaNs.
+function format_binary64(StringStorage &$out,int $bits):void {
+    $biased=($bits>>52)&2047;
+    $fraction=$bits&4503599627370495;
+    if ($biased===2047 && $fraction!==0) {
+        $out->push((byte)110);$out->push((byte)97);$out->push((byte)110);return;
+    }
+    if ($bits<0) {$out->push((byte)45);}
+    if ($biased===2047) {
+        $out->push((byte)105);$out->push((byte)110);$out->push((byte)102);return;
+    }
+    if ($biased===0 && $fraction===0) {$out->push((byte)48);return;}
+    $mantissa=$fraction;
+    $power= -1076;
+    if ($biased>0) {
+        $mantissa+=4503599627370496;
+        $power=$biased-1077;
+    }
+    $exact buffer<int,88>;
+    decimal_expand($exact,4*$mantissa,$power);
+    $rank=$exact->initialized_count()*9;
+    while (decimal_digit($exact,$rank-1)===0) {--$rank;}
+    $digits=decimal_shortest($exact,$rank,$mantissa,$power,$fraction===0 && $biased>1);
+    $exponent=$rank-1;
+    if ($power<0) {$exponent+=$power;}
+    decimal_render($out,$exact,$rank,$exponent,$digits);
+}

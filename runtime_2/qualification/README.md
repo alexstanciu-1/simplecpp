@@ -35,3 +35,15 @@ Run `replay.py run MATRIX SITE DEST --select '^text\.(split|join)$' --fields`
 in a separate output directory to exercise the optional installed source package.
 This uses the frozen sources and expected output. Keep this supplemental result
 separate from ordinary collection-only coverage.
+
+The separate binary64 qualification uses the emitted stream fixture from the
+installed checks. It replaces only the test entry point to supply exact bit
+patterns. The generated writer and its actual provider execute normally.
+Python supplies independent shortest digits. The oracle compares fixed and
+scientific spelling lengths including exact large integral values. The test
+includes exponent transitions, both parities, decimal powers, special values
+and a seeded sample. Use `--smoke` for the focused check.
+
+```bash
+python3 -B "$q/binary64.py" "$work/verification/binary64_stream"
+```
