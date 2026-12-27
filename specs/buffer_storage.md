@@ -320,3 +320,20 @@ suffix. Evaluate the input once, validate the count and remaining capacity,
 and acquire into disjoint spare slots. Roll back only completed acquisitions
 on failure. Publish the new count once on success. A prior successful reserve
 is a separate operation and may have changed capacity.
+
+### Runtime 2 composed physical elements
+
+A physical descriptor is immutable and shared. Its operations receive the
+descriptor as context. Composition describes child storage and offsets outside
+the value. A compact vector remains a 16-byte owner. Use the actual target
+stride and alignment for each element. The 24-byte, alignment-eight bound
+applies only to operations requiring fixed generic scratch. Reject unsupported
+physical paths before execution, independently of semantic Element admission.
+
+Copy dense owners into independent storage. Inline records compose field
+operations in declaration order. Retain exact strong handles and preserve
+object identity. On failure release completed acquisitions in reverse order
+without publishing partial values. Acquire replacements before retiring the
+old value, including aliases. Relocation transfers ownership without releasing
+the transferred resources. Preserve real final strong release. No descriptor
+or field operation may depend on the address of an enclosing value.

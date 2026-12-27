@@ -38,12 +38,12 @@ IR;
 		if (compact_buffer::trivial($slot)) return null;
 		$name = '@element.' . $slot;
 		if (isset($this->globals[$name])) return $name;
-		if ($slot !== 'string') throw new \RuntimeException("Missing lifetime for $slot");
+		if ($slot !== 'string') return $this->physical_descriptor("element_$slot");
 		$ops = $this->text_ops();
 		$copy = $this->byte_copy($ops);
 		$width = (new lowered_element_layout($slot))->stride;
 		$this->globals[$name] = <<<IR
-define internal void $name.retire(ptr %base, i64 %count) {
+define internal void $name.retire(ptr %context, ptr %base, i64 %count) {
 entry:
   br label %test
 test:
@@ -58,7 +58,7 @@ drop:
 done:
   ret void
 }
-define internal i1 $name.acquire(ptr %dst, ptr %src, i64 %count) {
+define internal i1 $name.acquire(ptr %context, ptr %dst, ptr %src, i64 %count) {
 entry:
   br label %test
 test:
@@ -73,12 +73,12 @@ copy:
   %next = add nuw i64 %i, 1
   br i1 %ok, label %test, label %rollback
 rollback:
-  call void $name.retire(ptr %dst, i64 %i)
+  call void $name.retire(ptr %context, ptr %dst, i64 %i)
   ret i1 false
 success:
   ret i1 true
 }
-define internal i1 $name.replace(ptr %dst, ptr %src) {
+define internal i1 $name.replace(ptr %context, ptr %dst, ptr %src) {
   %same = icmp eq ptr %dst, %src
   br i1 %same, label %done, label %copy
 copy:
@@ -98,7 +98,7 @@ IR;
 		$lifetime = $this->element_ops(compact_buffer::child($key));
 		if (!$lifetime) return $this->byte_copy($ops, (new lowered_element_layout(compact_buffer::child($key)))->stride);
 		$name = "$ops.copy";
-		$type = self::buffer_type($key);
+		$type = $this->buffer_type($key);
 		$bytes = compact_buffer::bytes($key);
 		$this->globals[$name] ??= <<<IR
 define internal i1 $name(ptr %dst, ptr %src) {
@@ -112,7 +112,7 @@ copy:
   %d = call {ptr,i64,i64} $ops.view(ptr %tmp)
   %to = extractvalue {ptr,i64,i64} %d, 0
   %from = extractvalue {ptr,i64,i64} %v, 0
-  %ok = call i1 $lifetime.acquire(ptr %to, ptr %from, i64 %n)
+  %ok = call i1 {$this->bound_call($lifetime, 'acquire')}ptr %to, ptr %from, i64 %n)
   br i1 %ok, label %commit, label %fail
 commit:
   call void $ops.publish(ptr %tmp, i64 %n)
@@ -129,12 +129,12 @@ IR;
 	}
 
 	/** @return array{string,string,string,string} Context, prologue and the two lifetime operations. */
-	private static function range_binding(string $life, ?int $width /** uint32 */): array
+	private function range_binding(string $life, ?int $width /** uint32 */): array
 	{
-		if ($width !== null) return ['', '', "$life.acquire", "$life.retire"];
+		if ($width !== null) return ['', '', $this->bound_call($life, 'acquire'), $this->bound_call($life, 'retire')];
 		$load = "  %stride = load i64, ptr %desc\n" . self::callback('desc', '%take', 'acquire')
 			. self::callback('desc', '%release', 'retire');
-		return ['ptr %desc, ', $load, '%take.fn', '%release.fn'];
+		return ['ptr %desc, ', $load, '%take.fn(ptr %desc, ', '%release.fn(ptr %desc, '];
 	}
 
 	/** Acquire the overwritten prefix privately and construct only the extension in fresh slots. */
@@ -144,7 +144,7 @@ IR;
 		$direct = $width === null ? "  %flag = getelementptr %physical, ptr %desc, i32 0, i32 5\n"
 			. "  %trivial = load i1, ptr %flag\n  %direct.copy = or i1 %trivial, %fresh\n" : '';
 		$test = $width === null ? '%direct.copy' : '%fresh';
-		[$ctx, $load, $acquire, $retire] = self::range_binding($life, $width);
+		[$ctx, $load, $acquire, $retire] = $this->range_binding($life, $width);
 		$width ??= '%stride';
 		$allocate = $this->external('allocate');
 		$free = $this->external('release');
@@ -154,7 +154,7 @@ entry:
 {$load}  %fresh = icmp eq i64 %old, 0
 {$direct}  br i1 $test, label %direct, label %scratch
 direct:
-  %ok = call i1 {$acquire}(ptr %dst, ptr %src, i64 %count)
+  %ok = call i1 {$acquire}ptr %dst, ptr %src, i64 %count)
   ret i1 %ok
 scratch:
   %small = alloca [64 x i8], align 8
@@ -170,19 +170,19 @@ fail:
 stage:
   %tmp = phi ptr [%small, %scratch], [%heap, %allocate]
   %block = phi ptr [null, %scratch], [%heap, %allocate]
-  %ready = call i1 {$acquire}(ptr %tmp, ptr %src, i64 %old)
+  %ready = call i1 {$acquire}ptr %tmp, ptr %src, i64 %old)
   br i1 %ready, label %tail, label %finish
 tail:
   %extra = sub nuw i64 %count, %old
   %to = getelementptr i8, ptr %dst, i64 %bytes
   %from = getelementptr i8, ptr %src, i64 %bytes
-  %complete = call i1 {$acquire}(ptr %to, ptr %from, i64 %extra)
+  %complete = call i1 {$acquire}ptr %to, ptr %from, i64 %extra)
   br i1 %complete, label %commit, label %rollback
 rollback:
-  call void {$retire}(ptr %tmp, i64 %old)
+  call void {$retire}ptr %tmp, i64 %old)
   br label %finish
 commit:
-  call void {$retire}(ptr %dst, i64 %old)
+  call void {$retire}ptr %dst, i64 %old)
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 %bytes, i1 false)
   br label %finish
 finish:
@@ -200,7 +200,7 @@ IR;
 	{
 		$name = "$ops.range";
 		$stage = $this->stage_range($life, $width);
-		[$ctx, $load, $acquire, $retire] = self::range_binding($life, $width);
+		[$ctx, $load, $acquire, $retire] = $this->range_binding($life, $width);
 		$width ??= '%stride';
 		$allocate = $this->external('allocate');
 		$free = $this->external('release');
@@ -232,7 +232,7 @@ grow:
   br i1 %failed, label %fail, label %copy
 copy:
   %out = getelementptr i8, ptr %block, i64 %prefix
-  %ok = call i1 {$acquire}(ptr %out, ptr %src, i64 %count)
+  %ok = call i1 {$acquire}ptr %out, ptr %src, i64 %count)
   br i1 %ok, label %relocate, label %rollback
 rollback:
   call $free(ptr %block)
@@ -247,7 +247,7 @@ relocate:
   %to = getelementptr i8, ptr %block, i64 %offset
   %from = getelementptr i8, ptr %data, i64 %offset
   call void @llvm.memcpy.p0.p0.i64(ptr %to, ptr %from, i64 %length, i1 false)
-  call void {$retire}(ptr %dst, i64 %old)
+  call void {$retire}ptr %dst, i64 %old)
   call void $ops.install({$ctx}ptr %owner, ptr %data, ptr %block, i64 %want, i64 %next)
   ret i1 true
 }

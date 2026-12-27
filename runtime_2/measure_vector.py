@@ -28,13 +28,17 @@ def compile_one(label,length,vector,count):
     app=path/'app'
     app.mkdir(parents=True)
     (app/'module.json').write_text(json.dumps(dict(name='app',sources=['main.phs'],general_api=True)))
-    program=source.replace('OWNER','vector' if vector else 'buffer').replace('TYPE','string' if length else 'int')
+    nested=label=='nested'
+    element='vector<int>' if nested else 'string' if length else 'int'
+    program=source.replace('OWNER','vector' if vector else 'buffer').replace('TYPE',element)
     program=program.replace('RESERVE','reserve' if vector else 'grow_to').replace('APPEND','append' if vector else 'construct_next')
     program=program.replace('READ','at' if vector else 'read_initialized').replace('COUNT',str(count))
-    program=program.replace('INIT','$s="'+'a'*length+'";' if length else '').replace('INPUT','$s' if length else '$i')
-    (app/'main.phs').write_text(program.replace('OBSERVE','strlen($x)' if length else '$x'))
+    init='$s vector<int> = [1,2,3];' if nested else '$s="'+'a'*length+'";' if length else ''
+    observe='$x[2]' if nested else 'strlen($x)' if length else '$x'
+    program=program.replace('INIT',init).replace('INPUT','$s' if length else '$i')
+    (app/'main.phs').write_text(program.replace('OBSERVE',observe))
     config=dict(runtime_provider='runtime_2',cxx='clang',flags=['-O1'],cache=str(path/'cache'))
-    if vector:
+    if vector or label=='nested':
         config['runtime_sources']=['collections']
     (path/'config.json').write_text(json.dumps(config))
     timing=[]
@@ -45,6 +49,9 @@ def compile_one(label,length,vector,count):
             path/'config.json','--ir-llvm'],cwd=path))['native']
         timing.append((round(1000*(time.monotonic()-start),1),int((path/f'rss{attempt}').read_text())))
         assert not report['cpp_objects']
+        if not attempt:
+            print(path.name,'cold ms qualification, IR objects, link+publish, total native',
+                  [round(report[k+'_ms'],1) for k in ('qualification','objects','link_and_publish','native')])
         if attempt:
             assert not report['linked'] and not report['compiled']
     exe=Path(report['executable'])
@@ -58,7 +65,7 @@ def compile_one(label,length,vector,count):
           'indirect',sum(c.startswith('*') for c in calls),'shared',[c for c in calls if 'fn_g.' in c])
     return exe
 
-for label,length,count in [('word',0,1000000),('inline',22,150000),('heap',23,150000)]:
+for label,length,count in [('word',0,1000000),('inline',22,150000),('heap',23,150000),('nested',3,100000)]:
     binaries=[(compile_one(label,length,vector,count),[]) for vector in (False,True)]
     for sample in range(12):
         for exe,results in binaries[::1 if sample%2 else -1]:

@@ -1,0 +1,282 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Physical constants belong to the using unit. The value carries no type information. */
+trait Llvm2_Composition
+{
+	/** @var array<string,lowered_layout> */
+	private array $records = [];
+	/** @var array<string,lowered_slot_layout> */
+	private array $dimensions = [];
+	/** @var array<string,true> */
+	private array $visiting = [];
+	/** @var array<string,string> Constant descriptor to statically known range operation family. */
+	private array $operations_by_descriptor = [];
+
+	private function descriptor_types(): void
+	{
+		$this->globals['descriptor'] = "%physical = type {i64,i64,ptr,ptr,ptr,i1,ptr,i64}\n%member = type {i64,ptr,i1}\n";
+	}
+
+	private function supports_slot(string $slot): bool
+	{
+		return $this->requirements->provides(isset($this->records[$slot]) ? 'composed-elements' : "buffer-element:$slot");
+	}
+
+	/** The supported record fields occupy whole machine words. Never use generic scratch as a stride. */
+	private function geometry(string $slot): lowered_slot_layout
+	{
+		if (isset($this->dimensions[$slot])) return $this->dimensions[$slot];
+		$r = $this->records[$slot] ?? null;
+		if (!$r) return new lowered_element_layout($slot);
+		if (!$r->fields || $r->provider || $r->active_cases || $r->optional_payload || $r->union_words || $r->subobject_drops
+			|| $r->has_optional_fields || $r->owned_base || $r->range_source !== null || isset($this->visiting[$slot])) {
+			throw new \RuntimeException("Unsupported composed storage $slot");
+		}
+		$this->visiting[$slot] = true;
+		$bytes = 0;
+		foreach ($r->physical_fields() as $field => [$kind, $mode, $extent]) {
+			if ($mode !== lowered_layout::DIRECT_FIELD) {
+				if ($mode !== 32 || $extent) {
+					throw new \RuntimeException("Unsupported composed buffer $slot.$field");
+				}
+				$bytes += sequence_header::compact->size();
+			} elseif (isset($this->records[$kind])) {
+				$bytes += $this->geometry($kind)->stride;
+			} elseif ($this->requirements->provides("buffer-element:$kind")) {
+				$bytes += $this->geometry($kind)->stride;
+			} else throw new \RuntimeException("Unsupported composed field $slot.$field ($kind)");
+		}
+		unset($this->visiting[$slot]);
+		if ($bytes > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("Composite exceeds frame budget: $slot");
+		$this->record_type($r);
+		return $this->dimensions[$slot] = new lowered_slot_layout($bytes, 8);
+	}
+
+	/** A statically bound operation can pass its constant directly. Leaf bodies ignore context. */
+	private function bound_call(string $life, string $op): string
+	{
+		$stem = $this->operations_by_descriptor[$life] ?? null;
+		if (!$stem) return "$life.$op(ptr null, ";
+		if ($op === 'replace') $stem = '@compound';
+		return "$stem.$op(ptr $life, ";
+	}
+
+	/** One immutable table per layout. Field offsets follow the emitted aggregate. */
+	private function composite(string $slot, lowered_slot_layout $layout): string
+	{
+		$name = "@physical.$slot";
+		if (isset($this->globals[$name])) return $name;
+		$fields = [];
+		$this->descriptor_types();
+		$this->compound_ops();
+		if ($slot === 'shared') {
+			$this->ownership();
+			$this->strong_ops();
+			$life = '@strong';
+		} else {
+			$life = '@compound';
+			$r = $this->records[$slot];
+			$type = $this->record_type($r);
+			$this->globals[$name] = '';
+			foreach ($r->physical_fields() as $field => [$kind, $mode]) {
+				$child = $this->physical_descriptor("element_$kind");
+				$dense = $mode === lowered_layout::DIRECT_FIELD ? 'false' : 'true';
+				$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$r->indices[$field]}) to i64)";
+				$fields[] = "%member { i64 $offset, ptr $child, i1 $dense }";
+			}
+		}
+		$this->operations_by_descriptor[$name] = $life;
+		$count = count($fields);
+		$table = $count ? "$name.fields" : 'null';
+		if ($count) $this->globals[$table] = "$table = private constant [$count x %member] [" . implode(', ', $fields) . "]\n";
+		$this->globals[$name] = "$name = private constant %physical {i64 $layout->stride, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr @compound.replace, i1 false, ptr $table, i64 $count}\n";
+		return $name;
+	}
+
+	/** Roll back only completed fields. Dense children own a separately allocated live prefix. */
+	private function compound_ops(): void
+	{
+		if (isset($this->globals['compound'])) return;
+		$dense = $this->buffer_ops(null);
+		$this->globals['compound'] = <<<IR
+define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count) {
+entry:
+  %tab = getelementptr %physical, ptr %ctx, i32 0, i32 6
+  %fields = load ptr, ptr %tab
+  br label %test
+test:
+  %left = phi i64 [%count, %entry], [%i, %next]
+  %empty = icmp eq i64 %left, 0
+  br i1 %empty, label %done, label %drop
+drop:
+  %i = sub nuw i64 %left, 1
+  %p = getelementptr %member, ptr %fields, i64 %i
+  %field = load %member, ptr %p
+  %off = extractvalue %member %field, 0
+  %child = extractvalue %member %field, 1
+  %dense = extractvalue %member %field, 2
+  %slot = getelementptr i8, ptr %row, i64 %off
+  br i1 %dense, label %owner, label %direct
+owner:
+  call void $dense.drop(ptr %child, ptr %slot)
+  br label %next
+direct:
+  %addr = getelementptr %physical, ptr %child, i32 0, i32 3
+  %fn = load ptr, ptr %addr
+  call void %fn(ptr %child, ptr %slot, i64 1)
+  br label %next
+next:
+  br label %test
+done:
+  ret void
+}
+define internal void @compound.retire(ptr %ctx, ptr %base, i64 %count) {
+entry:
+  %width = load i64, ptr %ctx
+  %np = getelementptr %physical, ptr %ctx, i32 0, i32 7
+  %n = load i64, ptr %np
+  br label %test
+test:
+  %left = phi i64 [%count, %entry], [%i, %drop]
+  %empty = icmp eq i64 %left, 0
+  br i1 %empty, label %done, label %drop
+drop:
+  %i = sub nuw i64 %left, 1
+  %off = mul nuw i64 %i, %width
+  %row = getelementptr i8, ptr %base, i64 %off
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %n)
+  br label %test
+done:
+  ret void
+}
+define internal i1 @compound.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count) {
+entry:
+  %width = load i64, ptr %ctx
+  %np = getelementptr %physical, ptr %ctx, i32 0, i32 7
+  %n = load i64, ptr %np
+  %tab = getelementptr %physical, ptr %ctx, i32 0, i32 6
+  %fields = load ptr, ptr %tab
+  br label %rows
+rows:
+  %i = phi i64 [0, %entry], [%next, %advance]
+  %end = icmp eq i64 %i, %count
+  br i1 %end, label %done, label %begin
+begin:
+  %offset = mul nuw i64 %i, %width
+  %row = getelementptr i8, ptr %dst, i64 %offset
+  %input = getelementptr i8, ptr %src, i64 %offset
+  br label %test
+test:
+  %j = phi i64 [0, %begin], [%after, %more]
+  %full = icmp eq i64 %j, %n
+  br i1 %full, label %advance, label %copy
+copy:
+  %p = getelementptr %member, ptr %fields, i64 %j
+  %field = load %member, ptr %p
+  %off = extractvalue %member %field, 0
+  %child = extractvalue %member %field, 1
+  %dense = extractvalue %member %field, 2
+  %to = getelementptr i8, ptr %row, i64 %off
+  %from = getelementptr i8, ptr %input, i64 %off
+  %addr = getelementptr %physical, ptr %child, i32 0, i32 2
+  %fn = load ptr, ptr %addr
+  br i1 %dense, label %owner, label %direct
+direct:
+  %ok = call i1 %fn(ptr %child, ptr %to, ptr %from, i64 1)
+  br i1 %ok, label %more, label %fail
+owner:
+  call void $dense.init(ptr %child, ptr %to)
+  %v = call {ptr,i64,i64} $dense.view(ptr %child, ptr %from)
+  %len = extractvalue {ptr,i64,i64} %v, 1
+  %room = call i1 $dense.grow(ptr %child, ptr %to, i64 %len)
+  br i1 %room, label %items, label %fail
+items:
+  %out = call {ptr,i64,i64} $dense.view(ptr %child, ptr %to)
+  %data = extractvalue {ptr,i64,i64} %out, 0
+  %source = extractvalue {ptr,i64,i64} %v, 0
+  %ready = call i1 %fn(ptr %child, ptr %data, ptr %source, i64 %len)
+  br i1 %ready, label %publish, label %discard
+publish:
+  call void $dense.publish(ptr %child, ptr %to, i64 %len)
+  br label %more
+discard:
+  call void $dense.drop(ptr %child, ptr %to)
+  br label %fail
+more:
+  %after = add nuw i64 %j, 1
+  br label %test
+advance:
+  %next = add nuw i64 %i, 1
+  br label %rows
+fail:
+  call void @compound.fields(ptr %ctx, ptr %row, i64 %j)
+  call void @compound.retire(ptr %ctx, ptr %dst, i64 %i)
+  ret i1 false
+done:
+  ret i1 true
+}
+define internal i1 @compound.replace(ptr %ctx, ptr %dst, ptr %src) {
+  %width = load i64, ptr %ctx
+  %tmp = alloca i8, i64 %width, align 8
+  %a = getelementptr %physical, ptr %ctx, i32 0, i32 2
+  %copy = load ptr, ptr %a
+  %ok = call i1 %copy(ptr %ctx, ptr %tmp, ptr %src, i64 1)
+  br i1 %ok, label %commit, label %done
+commit:
+  %r = getelementptr %physical, ptr %ctx, i32 0, i32 3
+  %drop = load ptr, ptr %r
+  call void %drop(ptr %ctx, ptr %dst, i64 1)
+  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 %width, i1 false)
+  br label %done
+done:
+  ret i1 %ok
+}
+
+IR;
+	}
+
+	/** Strong slots share the ordinary owner control and final-release operations. */
+	private function strong_ops(): void
+	{
+		$this->globals['strong'] = <<<'IR'
+define internal i1 @strong.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [0, %entry], [%next, %copy]
+  %end = icmp eq i64 %i, %count
+  br i1 %end, label %done, label %copy
+copy:
+  %from = getelementptr ptr, ptr %src, i64 %i
+  %owner = load ptr, ptr %from
+  call void @retain(ptr %owner)
+  %to = getelementptr ptr, ptr %dst, i64 %i
+  store ptr %owner, ptr %to
+  %next = add nuw i64 %i, 1
+  br label %test
+done:
+  ret i1 true
+}
+define internal void @strong.retire(ptr %ctx, ptr %base, i64 %count) {
+entry:
+  br label %test
+test:
+  %left = phi i64 [%count, %entry], [%i, %drop]
+  %end = icmp eq i64 %left, 0
+  br i1 %end, label %done, label %drop
+drop:
+  %i = sub nuw i64 %left, 1
+  %p = getelementptr ptr, ptr %base, i64 %i
+  %owner = load ptr, ptr %p
+  call void @release(ptr %owner)
+  br label %test
+done:
+  ret void
+}
+
+IR;
+	}
+}

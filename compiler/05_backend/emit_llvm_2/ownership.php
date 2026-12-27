@@ -20,9 +20,10 @@ trait Llvm2_Ownership
 				$fields[] = match ($kind) {
 					'i64', 'f64' => 'i64',
 					'shared' => 'ptr',
-					'sequence' => self::buffer_type($layout->buffer_slot($field)),
-					'string' => self::buffer_type($this->text_key()),
-					default => throw new \RuntimeException("runtime_2 missing field storage $name.$field ($kind)"),
+					'sequence' => $this->buffer_type($layout->buffer_slot($field)),
+					'string' => $this->buffer_type($this->text_key()),
+					default => isset($this->records[$kind]) ? $this->record_type($this->records[$kind])
+						: throw new \RuntimeException("runtime_2 missing field storage $name.$field ($kind)"),
 				};
 			}
 			$this->globals[$name] = "$name = type { " . implode(', ', $fields) . " }\n";
@@ -111,6 +112,13 @@ IR;
 				$i = $layout->indices[$field];
 				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
 				$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n  call void $ops.drop(ptr %slot.$i)\n";
+				continue;
+			}
+			if (isset($this->records[$kind])) {
+				$i = $layout->indices[$field];
+				$child = $this->physical_descriptor("element_$kind");
+				$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n"
+					. "  call void @compound.retire(ptr $child, ptr %slot.$i, i64 1)\n";
 				continue;
 			}
 			if ($kind !== 'shared') continue;

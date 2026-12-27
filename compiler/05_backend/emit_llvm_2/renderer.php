@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/composition.php';
 require_once __DIR__ . '/descriptors.php';
 require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/ownership.php';
@@ -23,6 +24,7 @@ final class Llvm2_Renderer
 	use Llvm2_Mutation;
 	use Llvm2_Text;
 	use Llvm2_Descriptors;
+	use Llvm2_Composition;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -43,11 +45,12 @@ final class Llvm2_Renderer
 	{
 		$facts = Llvm2_Target::facts();
 		$this->requirements = $unit->requirements;
+		$this->records = $unit->provider_layouts;
 		if ($unit->record_providers) {
 			throw new \RuntimeException('runtime_2 unsupported record descriptor provider');
 		}
 		if ($unit->operations || $unit->shared_imports || $unit->descriptors) {
-			$this->globals['descriptor'] = "%physical = type {i64,i64,ptr,ptr,ptr,i1}\n";
+			$this->descriptor_types();
 		}
 		$services = array_flip($facts['services']);
 		if ($this->provider) {
@@ -127,6 +130,7 @@ final class Llvm2_Renderer
 	private function body(scalar_function $fn, bool $visible = false): string
 	{
 		$this->function = $fn;
+		$this->records += $fn->layouts;
 		$this->pending = [];
 		$this->entry = $fn->signature->name === '@entry';
 		$this->delivery = Llvm2_Return::layout($fn->signature);
@@ -140,8 +144,8 @@ final class Llvm2_Renderer
 				'shared' => 'ptr',
 				'u8' => 'i8',
 				'element' => "[" . shared_generic_plan::SLOT_BYTES . " x i8]",
-				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : self::buffer_type($place->buffer),
-				'string' => self::buffer_type($this->text_key()),
+				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
+				'string' => $this->buffer_type($this->text_key()),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
@@ -205,12 +209,18 @@ final class Llvm2_Renderer
 				$open = false;
 			} elseif ($step instanceof scalar_store) {
 				$value = self::operand($step->value);
-				if ($step->place->type === 'u8') {
+				if (isset($this->records[$step->place->type])) {
+					$type = $this->record_type($this->records[$step->place->type]);
+					$text .= "  store $type $value, ptr %{$step->place->name}\n";
+				} elseif ($step->place->type === 'u8') {
 					$tmp = '%byte.' . $this->next++;
 					$text .= "  $tmp = trunc i64 $value to i8\n  store i8 $tmp, ptr %{$step->place->name}\n";
 				} else $text .= '  store i64 ' . $value . ", ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_load) {
-				if ($step->place->type === 'u8') {
+				if (isset($this->records[$step->place->type])) {
+					$type = $this->record_type($this->records[$step->place->type]);
+					$text .= "  %$step->result = load $type, ptr %{$step->place->name}\n";
+				} elseif ($step->place->type === 'u8') {
 					$text .= "  %$step->result.raw = load i8, ptr %{$step->place->name}\n  %$step->result = zext i8 %$step->result.raw to i64\n";
 				} else $text .= "  %$step->result = load i64, ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_instruction) {
@@ -399,7 +409,7 @@ final class Llvm2_Renderer
 	private function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out'): string
 	{
 		if ($s->shared) return $this->shared_signature($s, $arguments, $out);
-		foreach ($s->buffers as $key) self::buffer_type($key);
+		foreach ($s->buffers as $key) $this->buffer_type($key);
 		if ($s->name === '@entry') return 'i32 @main()';
 		$layout = Llvm2_Return::layout($s);
 		$type = $layout->type();

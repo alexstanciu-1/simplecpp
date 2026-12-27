@@ -6,9 +6,9 @@ namespace scpp\compiler;
 /** Dense owner operations. Only these projections know the active owner representation. */
 trait Llvm2_Buffers
 {
-	private static function buffer_type(?string $key): string
+	private function buffer_type(?string $key): string
 	{
-		if (!$key || !in_array('buffer-element:' . compact_buffer::child($key), Llvm2_Target::facts()['services'], true)) throw new \RuntimeException("runtime_2 unsupported buffer element $key");
+		if (!$key || !$this->supports_slot(compact_buffer::child($key))) throw new \RuntimeException("runtime_2 unsupported buffer element $key");
 		$words = intdiv(compact_buffer::bytes($key), 8);
 		return "[$words x i64]";
 	}
@@ -16,12 +16,12 @@ trait Llvm2_Buffers
 	/** One private projection and growth implementation per policy in this source. */
 	private function buffer_ops(?string $key, ?scalar_place $projection = null): string
 	{
-		$header = $projection ? ($projection->wide_header ? sequence_header::wide : sequence_header::compact) : sequence_header::owner($key);
-		$n = $projection ? $projection->inline_slots : compact_buffer::extent($key);
-		$name = $projection ? "@dense.$header->name.$n" : "@bytes.$key";
+		$header = $key !== null ? sequence_header::owner($key) : ($projection?->wide_header ? sequence_header::wide : sequence_header::compact);
+		$n = $key !== null ? compact_buffer::extent($key) : ($projection?->inline_slots ?? 0);
+		$name = $key === null ? "@dense.$header->name.$n" : "@bytes.$key";
 		if (isset($this->globals[$name])) return $name;
 		$ctx = $geometry = $load = '';
-		if ($projection) {
+		if ($key === null) {
 			$ctx = 'ptr %desc, ';
 			$load = "  %stride = load i64, ptr %desc\n";
 			$stride = '%stride';
@@ -34,15 +34,15 @@ trait Llvm2_Buffers
 				. "  %bytes.owner = select i1 %small, i64 $minimum, i64 %rounded\n  %last = sub i64 %bytes.owner, 1\n";
 			$tag = '%last';
 			$retire = self::callback('desc', '%release', 'retire')
-				. "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void %release.fn(ptr %data, i64 %live)\n";
+				. "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void %release.fn(ptr %desc, ptr %data, i64 %live)\n";
 		} else {
-			$type = self::buffer_type($key);
-			$element = new lowered_element_layout(compact_buffer::child($key));
+			$type = $this->buffer_type($key);
+			$element = $this->geometry(compact_buffer::child($key));
 			$stride = $element->stride;
 			$layout = $header->layout($stride, $element->alignment, $n);
 			if ($layout['size'] !== compact_buffer::bytes($key)) throw new \LogicException('Buffer layout mismatch');
 			$lifetime = $this->element_ops(compact_buffer::child($key));
-			$retire = !$lifetime ? '' : "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void $lifetime.retire(ptr %data, i64 %live)\n";
+			$retire = !$lifetime ? '' : "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void {$this->bound_call($lifetime, 'retire')}ptr %data, i64 %live)\n";
 			$tag = $layout['tag'];
 		}
 		$count = $header->counter(false);
@@ -167,7 +167,7 @@ IR;
 		$p = $step->container;
 		$ops = $this->buffer_ops($p->buffer);
 		$index = self::operand($step->index);
-		$stride = (new lowered_element_layout(compact_buffer::child($p->buffer)))->stride;
+		$stride = ($this->geometry(compact_buffer::child($p->buffer)))->stride;
 		return match ($step->action) {
 			sequence_action::initialize => "  call void $ops.init(ptr %$p->name)\n",
 			sequence_action::copy => "  call void $ops.init(ptr %$p->name)\n"
@@ -222,10 +222,10 @@ IR;
 		$text .= $this->checked($valid, 'buffer_index_out_of_range');
 		$data = $id;
 		$slot = $d ? null : compact_buffer::child($dst->buffer);
-		$element = $slot ? new lowered_element_layout($slot) : null;
+		$element = $slot ? $this->geometry($slot) : null;
 		$lifetime = $slot ? $this->element_ops($slot) : '@projected';
 		if ($step->minimum !== null) {
-			[$check, $max] = self::maximum($dst, $id, $d);
+			[$check, $max] = $this->maximum($dst, $id, $d);
 			$text .= $check;
 			$min = self::operand($step->minimum);
 			$text .= "  $id.end = add nuw i64 $at, $n\n  $id.larger = icmp ugt i64 $min, $id.end\n"
@@ -302,10 +302,10 @@ IR;
 	}
 
 	/** @return array{string,int|string} */
-	private static function maximum(scalar_place $p, string $id, ?string $projection): array
+	private function maximum(scalar_place $p, string $id, ?string $projection): array
 	{
 		if (!$projection) {
-			$element = new lowered_element_layout(compact_buffer::child($p->buffer));
+			$element = $this->geometry(compact_buffer::child($p->buffer));
 			return ['', sequence_header::owner($p->buffer)->layout($element->stride, $element->alignment)['maximum']];
 		}
 		if (!$p->wide_header) return ['', sequence_header::compact->layout(1, 1)['maximum']];
@@ -326,7 +326,7 @@ IR;
 		$p = $step->receiver;
 		$d = $this->projection($p, $step->buffer, in_array($step->op, ['count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_list'], true));
 		$ctx = $d ? "ptr $d, " : '';
-		$stride = $d ? 0 : (new lowered_element_layout(compact_buffer::child($p->buffer)))->stride;
+		$stride = $d ? 0 : ($this->geometry(compact_buffer::child($p->buffer)))->stride;
 		$bits = $stride * 8;
 		if ($step->window) {
 			$data = '%window.' . $step->window->name . '.data';
@@ -342,7 +342,7 @@ IR;
 			case 'slot':
 				return $v . self::address('%' . $step->slot->name, "$id.data", $i, $d, $stride);
 			case 'buffer_capacity':
-				[$check, $max] = self::maximum($p, $id, $d);
+				[$check, $max] = $this->maximum($p, $id, $d);
 				return $check . "  $id.ok = icmp ule i64 $i, $max\n" . $this->checked($id . '.ok', 'buffer_capacity_out_of_range');
 			case 'compact':
 				$compact = $this->compact_owner($ops, $p->inline_slots, $ctx !== '', $stride);
@@ -351,7 +351,7 @@ IR;
 				$v .= "  $id.valid = icmp ult i64 $i, $id.size\n" . $this->checked("$id.valid", 'buffer_index_out_of_range')
 					. self::address("$id.to", "$id.data", $i, $d, $stride);
 				if ($d) $v .= $this->retire($step->buffer, substr($id, 1) . '.to', $id);
-				elseif ($lifetime) $v .= "  call void $lifetime.retire(ptr $id.to, i64 1)\n";
+				elseif ($lifetime) $v .= "  call void {$this->bound_call($lifetime, 'retire')}ptr $id.to, i64 1)\n";
 				$width = $d ? "$id.to.width" : $stride;
 				$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 				return $v . "  $id.next = sub nuw i64 $id.size, 1\n  $id.tail = sub nuw i64 $id.next, $i\n"
@@ -389,9 +389,9 @@ IR;
 				if ($lifetime || $d) {
 					$op = $step->op === 'append' ? 'acquire' : 'replace';
 					if ($d) $v .= self::callback($step->buffer, $id, $op);
-					$call = $d ? "$id.fn" : "$lifetime.$op";
+					$call = $d ? "$id.fn(ptr $d, " : $this->bound_call($lifetime, $op);
 					$count = $step->op === 'append' ? ', i64 1' : '';
-					return $v . "  $id.copied = call i1 $call(ptr $id.addr, ptr %{$step->input->name}$count)\n"
+					return $v . "  $id.copied = call i1 {$call}ptr $id.addr, ptr %{$step->input->name}$count)\n"
 						. $this->guard("$id.copied", 'allocation_failed') . $after;
 				}
 				return $v . "  $id.item = load i$bits, ptr %{$step->input->name}\n  store i$bits $id.item, ptr $id.addr\n" . $after;
@@ -401,9 +401,9 @@ IR;
 				else $v .= "  $id.ok = icmp ule i64 $i, $id.size\n" . $this->checked("$id.ok", 'buffer_truncate_out_of_range');
 				if ($lifetime || $d) {
 					if ($d) $v .= self::callback($step->buffer, $id, 'retire');
-					$drop = $d ? "$id.fn" : "$lifetime.retire";
+					$drop = $d ? "$id.fn(ptr $d, " : $this->bound_call($lifetime, 'retire');
 					$v .= self::address("$id.tail", "$id.data", $i, $d, $stride)
-						. "  $id.removed = sub nuw i64 $id.size, $i\n  call void $drop(ptr $id.tail, i64 $id.removed)\n";
+						. "  $id.removed = sub nuw i64 $id.size, $i\n  call void {$drop}ptr $id.tail, i64 $id.removed)\n";
 				}
 				return $v . "  call void $ops.publish({$ctx}ptr %$p->name, i64 $i)\n";
 			case 'reset':

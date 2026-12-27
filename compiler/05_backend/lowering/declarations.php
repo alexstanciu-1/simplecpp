@@ -168,6 +168,19 @@ final class lowered_layout
 	{
 		if ($projected) $this->composed_range = true;
 		if (!$this->composed_range || $this->range_fields !== null) return;
+		$this->range_fields = $this->physical_fields();
+		foreach ($this->range_fields as [$child]) {
+			$child = compact_buffer::child($child);
+			if (isset($layouts[$child])) $layouts[$child]->require_range($layouts);
+		}
+	}
+
+	/** Share field projection with statically used layouts that need no published range.
+	 * @return array<string,array{string,int,int}>
+	 */
+	public function physical_fields(): array
+	{
+		if ($this->range_fields !== null) return $this->range_fields;
 		$children = [];
 		foreach ($this->fields as $field => $kind) {
 			$slot = $this->buffer_slot($field);
@@ -178,11 +191,7 @@ final class lowered_layout
 			$children[$field] = $slot === null ? [$kind, self::DIRECT_FIELD, $guard]
 				: [compact_buffer::provider($slot), $this->sparse_field($field) ? self::SPARSE_FIELD : (compact_buffer::wide($slot) ? 64 : 32), compact_buffer::extent($slot)];
 		}
-		$this->range_fields = $children;
-		foreach ($children as [$child]) {
-			$child = compact_buffer::child($child);
-			if (isset($layouts[$child])) $layouts[$child]->require_range($layouts);
-		}
+		return $children;
 	}
 
 	/** A trivial tagged aggregate can travel by value. Initialize even its inactive words. */

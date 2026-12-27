@@ -40,6 +40,7 @@ def vectors(case, verify_ir, inject, work, root, build, check):
     try:
         exercise(case,verify_ir,inject,work,build)
         standard(case,verify_ir,inject,work,build)
+        composition(case,verify_ir,inject,work,build,check)
         edits(check,build,root,work)
     finally:
         config.write_bytes(original)
@@ -168,7 +169,113 @@ def standard(case, verify_ir, inject, work, build):
         ('function f(const vector<int> &$v):void {$v->append(1);}', 'Cannot write through read-only reference'),
         ('$v vector<int> = [1];foreach($v as &$x){$v->clear();}', 'Cannot structurally mutate'),
         ('data struct RuntimeVector<T> {public T $item;} $v vector<int>;', 'Duplicate struct'),
-        ('$v vector<vector<int>>;echo count($v);','buffer-element:r_'),
-        ('struct Row {public string $s;} $v vector<Row>;echo count($v);','buffer-element:r_'),
     ]:
         build(source,reject=error)
+
+def composition(case, verify_ir, inject, work, build, check):
+    case('nested_copy','''
+        $v vector<vector<int>> = [[1,2],[3]];  $v[]=$v[0]; $w=$v; $v[0][0]=7; echo
+        $v[0][0],$w[0][0],$v[2][0]; $v->remove(0);  echo $v[0][0];
+    ''',out='7113')
+    case('nested_resize','''
+        $v vector<vector<string>> = [["abcdefghijklmnopqrstuvwxyz"],["b"]]; $v->reserve(12);
+        $v[1]=$v[0];  $v->resize(4,$v[1]); $v->remove(0); $v->compact(); echo $v[2][0]; $v->clear();
+    ''',out=LONG)
+    case('triple','''
+        $v vector<vector<vector<int>>> = [[[7]]]; echo $v[0][0][0];  foreach($v as $a){foreach($a as
+        $b){echo $b[0]; }}
+    ''',out='77')
+    case('record_vector','''
+        struct Row {public string $s;  public vector<int> $n; }  $v vector<Row>; $x Row;
+        $x->s="abcdefghijklmnopqrstuvwxyz"; $x->n[]=9; $v[]=$x; $y=$v[0]; echo $y->n[0],$y->s;
+    ''',out='9'+LONG)
+    case('nested_forward','''
+        function first<T>(const vector<T> &$v):T {return $v[0]; }  function push<T>(vector<T> &$v,T
+        $x):void {$v[]=$x; }  $v vector<vector<int>>;  $u vector<int> = [4];  push<vector<int>>($v,$u);
+        $w=first<vector<int>>($v);  echo $w[0];  $z vector<vector<string>>;  $x vector<string> =
+        ["abc"]; push<vector<string>>($z,$x);  $y=first<vector<string>>($z); echo $y[0];
+    ''',out='4abc')
+    bodies(work,'nested_forward',4)
+    case('owner_alias','''
+        class Node {public int $n; public function __destruct(){echo $this->n; }}  $n=new Node();
+        $n->n=7; $v vector<Node>; $v[]=$n; $v[]=$v[0]; $v->reserve(12); $v[0]=$n; $v->remove(0);
+        $q=$v[0]; $q->n=9; echo $n->n; $v->clear(); echo 1;
+    ''',out='919')
+    case('owner_buffer','''
+        class Node {public int $n; public function __destruct(){echo $this->n; }}  $n=new Node();
+        $n->n=7; $b buffer<Node>;  $b->grow_to(1); $b->construct_next($n); $n->n=8; $b->clear();
+    ''',out='8')
+    case('owner_record','''
+        class Node {public int $n; public function __destruct(){echo $this->n; }}  struct Pair {public
+        Node $first;  public string $s; }  $n=new Node(); $n->n=7; $r Pair; $r->first=$n; $r->s="abc";
+        $v vector<Pair>; $v[]=$r; $q=$v[0]; echo $q->s;
+    ''',out='abc7')
+    case('inner_record','''
+        struct A {public int $x; }  struct B {public A $a; public string $s; }  $v vector<B>;  $b B;
+        $b->a->x=6; $b->s="abc"; $v[]=$b; $w=$v[0]; echo $w->a->x,$w->s;
+    ''',out='6abc')
+    case('wide_record','''
+        struct Big {public int $a; public int $b; public int $c; public int $d; }  $v vector<Big>;  $x
+        Big; $x->d=76;  $v[]=$x;  $y=$v[0]; echo $y->d;
+    ''',out='76')
+    case('wide_managed','''
+        struct Row {public string $s;  public int $n; }  $v vector<Row>; $x Row;
+        $x->s="abcdefghijklmnopqrstuvwxyz"; $x->n=9; $v[]=$x; $y=$v[0]; echo $y->n,$y->s;
+    ''',out='9'+LONG)
+    case('owner_final','''
+        class Node {public int $n; public function __destruct(){echo $this->n; }}  function
+        put(vector<Node> &$v):void {$n=new Node(); $n->n=7; $v[]=$n; }  $v vector<Node>; put($v);
+        $v->clear(); echo 1;
+    ''',out='71')
+    case('record_buffer','''
+        struct Row {public string $s; }  $b buffer<Row>;  $b->grow_to(1); $r Row; $r->s="abc";
+        $b->construct_next($r); $q=$b->read_initialized(0); echo $q->s;
+    ''',out='abc')
+    case('nested_rhs','''
+        function change(vector<vector<int>> &$v):int {$v->reserve(32); echo 2; return 5; }  $v
+        vector<vector<int>> = [[3]]; $v[0][0]+=change($v); echo $v[0][0];
+    ''',out='28')
+    case('element_identity','''
+        function ident<T>(T $x):T{return $x; }  class Obj {public int $x; }  struct Small {public int
+        $x; }  $a Small; $a->x=42; $b=ident<Small>($a); echo $b->x; $h=new Obj(); $j=ident<Obj>($h);
+        $j->x=8; echo $h->x; $v vector<int> = [4]; $w=ident<vector<int>>($v); echo $w[0];
+    ''',out='4284')
+    bodies(work,'element_identity',3)
+    case('nested_walk','''
+        $v vector<vector<int>> = [[1],[2]]; foreach ($v as &$x){$x=[3]; }echo $v[0][0];
+    ''',out='3')
+    case('record_atomic','''
+        struct Row {public string $a;  public string $b; }  $r Row; $r->a="abcdefghijklmnopqrstuvwxyz";
+        $r->b="ABCDEFGHIJKLMNOPQRSTUVWXYZ";  $v vector<Row>;  $v->reserve(3); try{$v->resize(3,$r);
+        }finally{echo count($v); }
+    ''',out='3')
+    case('nested_atomic','''
+        $v vector<vector<string>> = [["abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ"]];
+        $v->reserve(4);  try{$v->resize(3,$v[0]); }finally{echo count($v),$v[0][0]; }
+    ''',out='3'+LONG)
+    case('nested_replace','''
+        $v vector<vector<string>> = [["abcdefghijklmnopqrstuvwxyz"],["ABCDEFGHIJKLMNOPQRSTUVWXYZ"]];
+        try{$v[0]=$v[1]; }finally{echo $v[0][0]; }
+    ''',out=LONG.upper())
+    build('''
+        struct Row {public int $n; public function __destruct(){echo $this->n;}} $v vector<Row>;$x Row;$x->n=9;$v[]=$x;echo count($v);
+    ''',reject='Unsupported composed storage')
+    build('''
+        struct Row {public int $a;public int $b;public int $c;public int $d;} function foo<T>(T $a,T $b):T{$x=$a;$x=$b;return $x;} $a Row;$b Row;$b->d=76;$c=foo<Row>($a,$b);echo $c->d;
+    ''',reject='unsupported scratch')
+
+    # Fail successive application allocations, including inner string copies.
+    for name,start,end,out in [('record_atomic',1,8,'0'),('nested_atomic',9,20,'1'+LONG),
+                               ('nested_replace',11,16,LONG)]:
+        for n in range(start,end+1):
+            verify_ir(name,1,out,FAILURE,lambda ir:inject(ir,n))
+
+    source='struct Row {public string $s;} $r Row;$r->s="abc";$v vector<Row>;$v[]=$r;$w=$v[0];echo $w->s;'
+    check(source,out='abc',name='composed_edit')
+    source=source.replace('public string','public int $n;public string')
+    check(source,out='abc',name='composed_edit')
+    assert not check(source,out='abc',name='composed_edit')['linked']
+    check(source,out='abc',name='composed_clean')
+    def units(name):
+        return sorted(p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll'))
+    assert units('composed_edit') == units('composed_clean')

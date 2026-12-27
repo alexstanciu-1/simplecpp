@@ -183,7 +183,11 @@ trait Element_Collections
 	private function require_buffer_element(buffer_type_definition $type, ast_node $site): void
 	{
 		if ($this->requirements?->provides('dense-element-contracts')) {
-			$this->requirements->require_at('buffer-element:' . compact_buffer::slot($type->element_type), $site);
+			if ($type->element_type instanceof record_type_definition && $this->requirements->provides('composed-elements')) {
+				$this->declarations->layout($type->element_type, $this->function, true);
+			}
+			$slot = compact_buffer::slot($type->element_type);
+			$this->requirements->require_at(isset($this->function->layouts[$slot]) ? 'composed-elements' : "buffer-element:$slot", $site);
 		}
 	}
 

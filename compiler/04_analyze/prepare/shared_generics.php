@@ -30,6 +30,8 @@ final class shared_generic_plan
 
 	/** PROPERTIES */
 	public private(set) string $link_name;
+	/** Fixed temporary storage in this body or a forwarded body. */
+	public private(set) bool $fixed_scratch;
 
 	/** @var list<int> Required descriptor positions, sorted in declaration order. */
 	public private(set) array $needs = [];
@@ -53,6 +55,7 @@ final class shared_generic_plan
 		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false)
 	{
 		$this->link_name = $name;
+		$this->fixed_scratch = $snapshots > 0;
 		if ($buffer) $this->uses['buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
@@ -134,7 +137,7 @@ final class shared_generic_plan
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks];
+		return [$this->fixed_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks];
 	}
 
 	/** A composed descriptor comes from the actual argument at the corresponding input. */
@@ -148,7 +151,8 @@ final class shared_generic_plan
 	/** Inherit confinement through calls until the graph stabilizes. */
 	public function inherit_contract(self $callee): bool
 	{
-		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection];
+		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->fixed_scratch];
+		$this->fixed_scratch = $this->fixed_scratch || $callee->fixed_scratch;
 		if ($callee->collection || $callee->record) {
 			if ($this->collection === 'header' && $callee->collection === 'vector') $this->collection = 'vector';
 			$this->key_snapshot = $this->key_snapshot || $callee->key_snapshot;
@@ -156,7 +160,7 @@ final class shared_generic_plan
 		}
 		$this->worker_values = $this->worker_values && $callee->worker_values;
 		$this->storage_only = $this->storage_only && $callee->storage_only;
-		return $before !== [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection];
+		return $before !== [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->fixed_scratch];
 	}
 
 	/** Propagate only physical demands through already admitted calls. */

@@ -25,7 +25,7 @@ trait Llvm2_Descriptors
 				throw new \LogicException("Inconsistent shared signature $s->name");
 			}
 			foreach ($s->descriptors as $id) {
-				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id)));
+				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id, $plan->fixed_scratch)));
 			}
 			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
 		}
@@ -34,14 +34,16 @@ trait Llvm2_Descriptors
 	}
 
 	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
-	private function physical_descriptor(string $id): string
+	private function physical_descriptor(string $id, bool $scratch = false): string
 	{
 		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
-		if (!in_array($role, ['element', 'buffer'], true) || !$this->requirements->provides("buffer-element:$slot")) {
+		if (!in_array($role, ['element', 'buffer'], true) || !$this->supports_slot($slot)) {
 			throw new \RuntimeException("runtime_2 unsupported physical projection $id");
 		}
+		$layout = $this->geometry($slot);
+		if ($scratch && $layout->stride > shared_generic_plan::SLOT_BYTES) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+		if (isset($this->records[$slot]) || $slot === 'shared') return $this->composite($slot, $layout);
 		$this->requirements->need("buffer-element:$slot");
-		$layout = new lowered_element_layout($slot);
 		$width = $layout->stride;
 		if ($width > shared_generic_plan::SLOT_BYTES || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 		$life = $this->element_ops($slot);
@@ -51,23 +53,23 @@ trait Llvm2_Descriptors
 			$life = "@trivial.$width";
 			$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 			$this->globals[$life] ??= <<<IR
-define internal void $life.retire(ptr %base, i64 %count) {
+define internal void $life.retire(ptr %context, ptr %base, i64 %count) {
   ret void
 }
-define internal i1 $life.acquire(ptr %dst, ptr %src, i64 %count) {
+define internal i1 $life.acquire(ptr %context, ptr %dst, ptr %src, i64 %count) {
   %bytes = mul nuw i64 %count, $width
   call void @llvm.memmove.p0.p0.i64(ptr %dst, ptr %src, i64 %bytes, i1 false)
   ret i1 true
 }
-define internal i1 $life.replace(ptr %dst, ptr %src) {
-  %ok = call i1 $life.acquire(ptr %dst, ptr %src, i64 1)
+define internal i1 $life.replace(ptr %context, ptr %dst, ptr %src) {
+  %ok = call i1 $life.acquire(ptr %context, ptr %dst, ptr %src, i64 1)
   ret i1 %ok
 }
 
 IR;
 		}
 		$trivial = compact_buffer::trivial($slot) ? 'true' : 'false';
-		$this->globals[$name] = "$name = private constant %physical {i64 $width, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr $life.replace, i1 $trivial}\n";
+		$this->globals[$name] = "$name = private constant %physical {i64 $width, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr $life.replace, i1 $trivial, ptr null, i64 0}\n";
 		return $name;
 	}
 
@@ -84,7 +86,11 @@ IR;
 
 	private function retire(string $descriptor, string $name, string $id): string
 	{
-		return self::callback($descriptor, $id, 'retire') . "  call void $id.fn(ptr %$name, i64 1)\n";
+		if (str_starts_with($descriptor, 'element_')) {
+			$life = $this->element_ops(substr($descriptor, 8));
+			return $life ? "  call void {$this->bound_call($life, 'retire')}ptr %$name, i64 1)\n" : '';
+		}
+		return self::callback($descriptor, $id, 'retire') . "  call void $id.fn(ptr %$descriptor, ptr %$name, i64 1)\n";
 	}
 
 	/** Fresh acquisition and assignment have different rollback obligations. */
@@ -111,7 +117,7 @@ IR;
 			default => throw new \RuntimeException("runtime_2 unsupported element action {$step->action->name}"),
 		};
 		$count = $op === 'acquire' ? ', i64 1' : '';
-		return self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr $to, ptr $from$count)\n"
+		return self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr %$d, ptr $to, ptr $from$count)\n"
 			. $this->guard("$id.ok", 'allocation_failed');
 	}
 }

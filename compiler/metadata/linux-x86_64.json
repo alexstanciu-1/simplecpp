@@ -87,6 +87,8 @@
     "storage:u8",
     "buffer-ranges",
     "dense-element-contracts",
+    "composed-elements",
+    "buffer-element:shared",
     "storage:element",
     "generic-storage",
     "buffer-element:u8",

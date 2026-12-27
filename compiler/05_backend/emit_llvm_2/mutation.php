@@ -61,10 +61,10 @@ IR;
 		$load = $projected ? "  %width = load i64, ptr %desc\n" . self::callback('desc', '%take', 'acquire')
 			. self::callback('desc', '%drop', 'retire') : '';
 		if ($projected || $life) {
-			$copy = $projected ? '%take.fn' : "$life.acquire";
-			$drop = $projected ? '%drop.fn' : "$life.retire";
-			$body = "  %ok = call i1 $copy(ptr %dst, ptr %src, i64 1)\n  br i1 %ok, label %advance, label %fail\n"
-				. "fail:\n  call void $drop(ptr %start, i64 %i)\n  ret i1 false\n";
+			$copy = $projected ? '%take.fn(ptr %desc, ' : $this->bound_call($life, 'acquire');
+			$drop = $projected ? '%drop.fn(ptr %desc, ' : $this->bound_call($life, 'retire');
+			$body = "  %ok = call i1 {$copy}ptr %dst, ptr %src, i64 1)\n  br i1 %ok, label %advance, label %fail\n"
+				. "fail:\n  call void {$drop}ptr %start, i64 %i)\n  ret i1 false\n";
 		} else {
 			$body = "  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $width, i1 false)\n  br label %advance\n";
 		}

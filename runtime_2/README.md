@@ -128,8 +128,11 @@ grant application code access to repeated construction or catalog failures.
 The compiler tracks the installed source in the ordinary build graph. The
 implementation spelling RuntimeVector<T> denotes the same application as
 vector<T>. Both use shared source methods. The package supports int, byte,
-bool, float and string elements. Recursive record descriptors remain outside
-this scope. No hash provider is selected.
+bool, float and string elements. It also composes qualified inline records,
+exact strong handles and nested compact vectors. Copies own independent
+dense storage and retain shared identity. Fixed generic snapshots still
+require an element of at most 24 bytes with alignment at most eight.
+No hash provider is selected.
 
 Run `python3 check.py verification --sanitize` inside a disposable staged
 installation. The suite temporarily edits the installed source to verify

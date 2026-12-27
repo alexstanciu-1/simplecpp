@@ -88,7 +88,8 @@ final class Runtime_Requirements
 			$this->need('compact-buffers', $origin);
 			$element = compact_buffer::child($buffer);
 			if ($this->provides('dense-element-contracts')) {
-				$this->need("buffer-element:$element", $origin);
+				if (!isset($layouts[$element])) $this->need("buffer-element:$element", $origin);
+				else $this->need('composed-elements', $origin);
 				if (!compact_buffer::trivial($element)) $this->storage($element, $layouts, null, $field);
 				return;
 			}
