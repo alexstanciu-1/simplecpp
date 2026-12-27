@@ -104,3 +104,50 @@ function truth(const StringStorage &$s):int {
     if ($length===1 && read_at($s,0)===48) {return 0;}
     return 1;
 }
+
+// Accumulate in the negative domain to include the most negative signed word.
+function decimal_value(const StringStorage &$s):int {
+    $end=size_of($s);
+    if ($end===0) {throw new Exception("invalid_decimal_text");}
+    $head=read_at($s,0);
+    $i=0;
+    $last=7;
+    if ($head===45) {$i=1;$last=8;}
+    if ($head===43) {$i=1;}
+    if ($i===$end) {throw new Exception("invalid_decimal_text");}
+    $n=0;
+    $overflow=false;
+    while ($i<$end) {
+        $digit=read_at($s,$i)-48;
+        if ($digit<0 || $digit>9) {throw new Exception("invalid_decimal_text");}
+        // A malformed suffix takes precedence over overflow, as in the checked parser.
+        if ($n< -922337203685477580 || ($n=== -922337203685477580 && $digit>$last)) {
+            $overflow=true;
+        }
+        if (!$overflow) {$n=$n*10-$digit;}
+        ++$i;
+    }
+    if ($overflow) {throw new Exception("text_number_out_of_range");}
+    if ($head===45) {return $n;}
+    return 0-$n;
+}
+
+function format_decimal(StringStorage &$out,int $word):void {
+    if ($word<0) {$out->push((byte)45);}
+    if ($word>0) {$word=0-$word;}
+    $start=$out->length();
+    while (true) {
+        $out->push((byte)(48-($word%10)));
+        $word=$word/10;
+        if ($word===0) {break;}
+    }
+    $end=$out->length()-1;
+    while ($start<$end) {
+        $a=read_at($out,$start);
+        $b=read_at($out,$end);
+        $out->put($start,(byte)$b);
+        $out->put($end,(byte)$a);
+        ++$start;
+        --$end;
+    }
+}

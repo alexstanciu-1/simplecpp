@@ -374,7 +374,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@method@' => var_export($contract['method'] ?? null, true),
         '@source@' => var_export($contract === null ? null : "interface {$contract['interface']} { {$contract['result']} {$contract['method']}(); };", true),
     ]);
-    $conversions = compilerConversionPlan($metadata, $definitions, $types, $facts, $runtime['explicit_formatters'] ?? []);
+    $conversions = compilerConversionPlan($metadata, $definitions, $types, $facts, $textBindings['explicit_formatters'] ?? []);
     $conditions = compilerConditionPlan($compiler, $definitions);
     $comparisons = compilerComparisonPlan($compiler, $definitions, names(at(at($metadata, 'string'), 'operations')));
     $binary = compilerBinaryPlan($compiler, $definitions, $comparisons, $types, names(at(at($metadata, 'string'), 'operations')));

@@ -31,6 +31,7 @@ def binding(root, build, check):
 
 def strings(case, verify_ir, inject):
     byte_writes(case)
+    decimals(case)
     long = 'abcdefghijklmnopqrstuvwxyz'
     case('text_spill', '$s="old";try{$s.="'+long+'";}finally{echo $s;}',out='old'+long)
     verify_ir('text_spill',1,'old','allocation_failed\n',lambda ir:inject(ir,1),provider=True)
@@ -83,3 +84,18 @@ def byte_writes(case):
     case('text_write_bounds','''
         $s="abc";try{$s[-1]=(byte)97;}finally{echo $s;}
     ''',1,'abc','string_index_out_of_range\n')
+
+
+def decimals(case):
+    case('text_decimal',r'''
+        function parsed(string $s):string{return (string)(int)$s;}
+        echo parsed("-9223372036854775808"),parsed("+9223372036854775807");
+        echo parsed("-0"),parsed("000000000000000000000000000000000009");
+        $n=-18;echo "[$n]",(string)(byte)255,(string)true,(string)false,(string)null;
+    ''',out='-9223372036854775808922337203685477580709[-18]255truefalsenull')
+    for n,value in enumerate(['9223372036854775808','-9223372036854775809','9223372036854775808x',
+                              '+-1','+',r'1\0',' 3','']):
+        case('parse_fail_'+str(n),'''
+            function parse(string $s):int{echo 1;return (int)$s;}
+            $a=7;try{$a=parse("'''+value+'''");}finally{echo $a;}
+        ''',1,'17',('text_number_out_of_range' if n<2 else 'invalid_decimal_text')+'\n')

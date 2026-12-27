@@ -64,6 +64,29 @@ trait Llvm2_Text
 			. $rollback . $this->propagate($layout->state($id)) . "$label.ok:\n" . $layout->read($id, $result);
 	}
 
+	/** Initialize a private result and retire any partial contents on failure.
+	 * @param list<string> $args */
+	private function fresh_text(scalar_place $place, string $role, array $args): string
+	{
+		$ops = $this->text_ops();
+		$out = self::operand($place);
+		return "  call void $ops.init(ptr $out)\n"
+			. $this->text_call($role, [$out, ...$args], rollback: "  call void $ops.drop(ptr $out)\n");
+	}
+
+	/** Integer formatting consumes the normalized word produced by ordinary lowering. */
+	private function format_word(lowered_string_format $step, string $id): string
+	{
+		$value = self::operand($step->value);
+		if ($step->formatter === 'bool') {
+			$yes = $this->text_input('true');
+			$no = $this->text_input('false');
+			return "  $id.truth = icmp ne i64 $value, 0\n  $id = select i1 $id.truth, ptr $yes, ptr $no\n"
+				. $this->fresh_text($step->place, 'append_text', [$id]);
+		}
+		return $this->fresh_text($step->place, 'format_decimal', [$value]);
+	}
+
 	/** Skip empty writes and continue after a short successful write. */
 	private function output_bytes(string $data, string $n, string $id, bool $cleanup = false): string
 	{

@@ -194,10 +194,16 @@
     "power_negative_exponent": 25,
     "power_overflow": 26,
     "unordered_comparison": 27,
-    "Invalid value for enum helper": 28
+    "Invalid value for enum helper": 28,
+    "invalid_decimal_text": 29,
+    "text_number_out_of_range": 30
   },
   "text": {
     "record": "StringStorage",
+    "failures": [
+      "string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range",
+      "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range"
+    ],
     "field": "bytes",
     "inline": 23,
     "counter_bits": 64,
@@ -209,6 +215,8 @@
         "view",
         "value"
       ],
+      "decimal_value": ["view"],
+      "format_decimal": ["place", "value"],
       "write_at": ["place", "value", "value"],
       "compare_bytes": [
         "view",
@@ -224,6 +232,12 @@
     },
     "binding": {
       "key_policies": {"string": "bytes"},
+      "explicit_formatters": {
+        "int64": {"symbol":"r2.format_decimal","header":""},
+        "uint8": {"symbol":"r2.format_decimal","header":""},
+        "bool_t": {"symbol":"r2.format_boolean","header":""},
+        "null_t": {"symbol":"r2.format_null","header":""}
+      },
       "string_functions": {
         "strlen": {
           "implementation": "byte_length",

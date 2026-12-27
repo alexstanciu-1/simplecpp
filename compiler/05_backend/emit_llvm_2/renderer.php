@@ -211,7 +211,7 @@ final class Llvm2_Renderer
 				continue;
 			}
 			if ($step instanceof lowered_throw && ($this->provider || $step->catalog_failure)) {
-				if (($this->provider && !str_starts_with($step->message, 'string_')) || !isset(Llvm2_Target::facts()['diagnostics'][$step->message])) {
+				if (($this->provider && !in_array($step->message, Llvm2_Target::facts()['text']['failures'], true)) || !isset(Llvm2_Target::facts()['diagnostics'][$step->message])) {
 					throw new \RuntimeException('Unknown provider failure');
 				}
 				$text .= $this->checked('false', $step->message) . "  unreachable\n";
@@ -489,6 +489,15 @@ IR;
 		}
 		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->provider, $id);
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
+		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'from_string') {
+			$arg = self::operand($step->arguments[0]->value);
+			return $this->text_call('decimal_value', [$arg], substr($id, 1))
+				. "  store i64 $id, ptr %{$step->result->name}\n";
+		}
+		if ($step instanceof lowered_runtime_call && $step->operation === 'convert_text' && !$step->arguments) {
+			return $this->fresh_text($step->result, 'append_text', [$this->text_input('null')]);
+		}
 		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);
 		if ($step instanceof lowered_element) return $this->element($step, $id);
 		if ($step instanceof collection_word_result) return "  store i64 " . self::operand($step->word) . ", ptr %out\n";
