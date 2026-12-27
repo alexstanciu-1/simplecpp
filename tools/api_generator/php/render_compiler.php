@@ -584,8 +584,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             $methods .= "\n" . compilerIndexRead('String', 'type_' . $definitions[$read['key']]['class'],
                 'type_' . $definitions[$read['result']]['class'], $read['name']);
         }
-        if ($identity === 'string' && isset($runtime['string_index_write'])) {
-            $write = $runtime['string_index_write'];
+        if ($identity === 'string' && isset($textBindings['string_index_write'])) {
+            $write = $textBindings['string_index_write'];
             requireThat(isset($definitions[$write['key']], $definitions[$write['value']]), 'Compiler string store requires key and byte types');
             $indexInterface .= $indexInterface === '' ? ' implements index_replace_type' : ', index_replace_type';
             $methods .= "\n" . strtr(readFile(__DIR__ . '/../templates/strings/string_index_write.php.tpl'), [

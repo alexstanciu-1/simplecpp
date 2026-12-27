@@ -89,6 +89,9 @@ function size_of(const StringStorage &$s):int {
 function read_at(const StringStorage &$s,int $index):int {
     return StringStorage::read_at($s,$index);
 }
+function write_at(StringStorage &$s,int $index,int $value):void {
+    $s->put($index,(byte)$value);
+}
 function compare_bytes(const StringStorage &$a,const StringStorage &$b):int {
     return StringStorage::compare_bytes($a,$b);
 }

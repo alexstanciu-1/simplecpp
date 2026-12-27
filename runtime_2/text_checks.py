@@ -30,6 +30,7 @@ def binding(root, build, check):
     build('echo size_of(3);',reject='size_of')
 
 def strings(case, verify_ir, inject):
+    byte_writes(case)
     long = 'abcdefghijklmnopqrstuvwxyz'
     case('text_spill', '$s="old";try{$s.="'+long+'";}finally{echo $s;}',out='old'+long)
     verify_ir('text_spill',1,'old','allocation_failed\n',lambda ir:inject(ir,1),provider=True)
@@ -64,3 +65,21 @@ def libraries(check, build, save, work, module):
     clean = check(client,out='abcdefghijklmnopqrstuvwxyz?',name='text_clean')
     assert Path(edited['executable']).read_bytes() == Path(clean['executable']).read_bytes()
     module.pop('dependencies')
+
+
+def byte_writes(case):
+    case('text_write',r'''
+        function write(string &$s):void{$s[1]=(byte)0;}
+        struct S{public string $v;}
+        $r S;$r->v="abcdefghijklmnopqrstuvwxyz";$s=$r->v;
+        $r->v[0]=(byte)120;write($s);
+        echo (int)$s[1],strlen($s),$r->v;
+    ''',out='026xbcdefghijklmnopqrstuvwxyz')
+    case('text_write_order','''
+        function key():int{echo 1;return 1;}
+        function val(string &$s):byte{echo 2;$s="z";return (byte)120;}
+        $s="abc";try{$s[key()]=val($s);}finally{echo $s;}
+    ''',1,'12z','string_index_out_of_range\n')
+    case('text_write_bounds','''
+        $s="abc";try{$s[-1]=(byte)97;}finally{echo $s;}
+    ''',1,'abc','string_index_out_of_range\n')

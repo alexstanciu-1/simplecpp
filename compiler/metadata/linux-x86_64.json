@@ -209,6 +209,7 @@
         "view",
         "value"
       ],
+      "write_at": ["place", "value", "value"],
       "compare_bytes": [
         "view",
         "view"
@@ -235,6 +236,7 @@
           "header": ""
         }
       },
+      "string_index_write": {"key": "int64", "value": "uint8", "name": "set_byte"},
       "string_index_read": {
         "key": "int64",
         "result": "uint8",

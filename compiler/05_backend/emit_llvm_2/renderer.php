@@ -309,6 +309,8 @@ final class Llvm2_Renderer
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {
+			case scalar_opcode::string_set:
+				return $this->text_call('write_at', [$a, $b, self::operand($args[2])]);
 			case scalar_opcode::string_at:
 				return $this->text_call('read_at', [$a, $b], $step->result);
 			case scalar_opcode::string_compare:
