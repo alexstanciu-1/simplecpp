@@ -310,23 +310,28 @@ final class lowered_record_reset implements lowered_operation
 }
 
 /** Throw a new root exception with its prepared literal message and authored construction origin. */
-final readonly class lowered_throw implements lowered_operation
+final class lowered_throw implements lowered_operation
 {
-	public string $message;
-	public string $file;
-	public int $line /** uint32 */;
+	/** PROPERTIES */
+	public private(set) bool $catalog_failure;
+	public private(set) string $message;
+	public private(set) string $file;
+	public private(set) int $line /** uint32 */;
 
+	/** CONSTRUCTOR */
 	/** Preserve the exception construction site even when the throw spans multiple lines. */
 	public function __construct(ast_throw_statement $s)
 	{
 		$e = $s->operation->operand;
 		if (!$e instanceof ast_new_expression || $e->type_def() !== type_registry::exception() || count($e->arguments) !== 1
 			|| !$e->arguments[0] instanceof ast_string_expression) Scalar_Lowering::unsupported($s);
+		$this->catalog_failure = $e->lexical_root()->type_availability->catalog_failures;
 		$this->message = $e->arguments[0]->bytes();
 		$this->file = $e->source()->logical_path ?? $e->source()->path;
 		$this->line = $e->source()->location($e->byte_start())->line;
 	}
 
+	/** METHODS */
 	public function may_throw(): bool
 	{
 		return true;

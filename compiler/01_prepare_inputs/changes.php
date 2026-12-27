@@ -123,7 +123,7 @@ final class Project_Changes
 				self::scan($module->root, $files, $excluded, $visited, false, $dependency_roots);
 			}
 			$sources = [];
-			foreach ($module === $session->entry ? $module->sources : [] as $unit) {
+			foreach (($module === $session->entry || $session->runtime_2) ? $module->sources : [] as $unit) {
 				$path = $module->root . '/' . $unit->path;
 				self::file($path, $files);
 				$sources[$unit->path] = new project_source_stamp($unit->flavor, $files[$path], null);

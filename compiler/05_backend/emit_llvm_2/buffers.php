@@ -116,6 +116,12 @@ define internal i1 $name.grow({$ctx}ptr %p, i64 %want) {
   %fits = icmp ule i64 %want, %cap
   br i1 %fits, label %done, label %spill
 spill:
+  %ok = call i1 $name.resize({$ctx}ptr %p, {ptr,i64,i64} %v, i64 %want)
+  ret i1 %ok
+done:
+  ret i1 true
+}
+define internal i1 $name.resize({$ctx}ptr %p, {ptr,i64,i64} %v, i64 %want) {
 {$load}  %bytes = mul nuw i64 %want, $stride
   %block = call $allocate(i64 %bytes)
   %failed = icmp eq ptr %block, null
@@ -128,8 +134,6 @@ transfer:
   %live.bytes = mul nuw i64 %size, $stride
   call void @llvm.memcpy.p0.p0.i64(ptr %block, ptr %data, i64 %live.bytes, i1 false)
   call void $name.install({$ctx}ptr %p, ptr %data, ptr %block, i64 %want, i64 %size)
-  br label %done
-done:
   ret i1 true
 }
 define internal void $name.install({$ctx}ptr %p, ptr %data, ptr %block, i64 %want, i64 %size) {
@@ -340,6 +344,27 @@ IR;
 			case 'buffer_capacity':
 				[$check, $max] = self::maximum($p, $id, $d);
 				return $check . "  $id.ok = icmp ule i64 $i, $max\n" . $this->checked($id . '.ok', 'buffer_capacity_out_of_range');
+			case 'compact':
+				$compact = $this->compact_owner($ops, $p->inline_slots, $ctx !== '', $stride);
+				return "  $id.ok = call i1 $compact({$ctx}ptr %$p->name, i64 $i)\n" . $this->guard("$id.ok", 'allocation_failed');
+			case 'erase':
+				$v .= "  $id.valid = icmp ult i64 $i, $id.size\n" . $this->checked("$id.valid", 'buffer_index_out_of_range')
+					. self::address("$id.to", "$id.data", $i, $d, $stride);
+				if ($d) $v .= $this->retire($step->buffer, substr($id, 1) . '.to', $id);
+				elseif ($lifetime) $v .= "  call void $lifetime.retire(ptr $id.to, i64 1)\n";
+				$width = $d ? "$id.to.width" : $stride;
+				$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+				return $v . "  $id.next = sub nuw i64 $id.size, 1\n  $id.tail = sub nuw i64 $id.next, $i\n"
+					. "  $id.bytes = mul nuw i64 $id.tail, $width\n  $id.from = getelementptr i8, ptr $id.to, i64 $width\n"
+					. "  call void @llvm.memmove.p0.p0.i64(ptr $id.to, ptr $id.from, i64 $id.bytes, i1 false)\n"
+					. "  call void $ops.publish({$ctx}ptr %$p->name, i64 $id.next)\n";
+			case 'construct_repeated':
+				$repeat = $this->repeat_suffix($ops, $d !== null, $lifetime, $stride);
+				return $v . "  $id.room = sub nuw i64 $id.cap, $id.size\n  $id.valid = icmp ule i64 $i, $id.room\n"
+					. $this->checked("$id.valid", 'buffer_full') . self::address("$id.start", "$id.data", "$id.size", $d, $stride)
+					. "  $id.ok = call i1 $repeat({$ctx}ptr $id.start, i64 $i, ptr %{$step->input->name})\n"
+					. $this->guard("$id.ok", 'allocation_failed') . "  $id.end = add nuw i64 $id.size, $i\n"
+					. "  call void $ops.publish({$ctx}ptr %$p->name, i64 $id.end)\n";
 			case 'reserve':
 				return "  $id.ok = call i1 $ops.grow({$ctx}ptr %$p->name, i64 $i)\n" . $this->guard("$id.ok", 'allocation_failed');
 			case 'count':

@@ -163,7 +163,11 @@
     "string_index_out_of_range": 13,
     "string_range_out_of_range": 14,
     "string_length_out_of_range": 15,
-    "output_failed": 16
+    "output_failed": 16,
+    "negative_vector_capacity": 17,
+    "vector_too_large": 18,
+    "negative_vector_size": 19,
+    "sequence_index_out_of_range": 20
   },
   "text": {
     "record": "StringStorage",

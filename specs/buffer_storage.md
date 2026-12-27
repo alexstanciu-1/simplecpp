@@ -294,7 +294,7 @@ values and allocation on failed range acquisition, including overlapping
 self-copy. Retire completed internal acquisitions on rollback. Destroy retired
 elements on truncation and clear, retain capacity, and release storage on
 reset and final cleanup. Preserve the source and capacity rules for whole
-owner moves. This qualification excludes erase, compact, repeated construction,
+owner moves. The initial static qualification excluded erase, compact, repeated construction,
 sparse storage and general descriptor forwarding.
 
 ### Runtime 2 shared dense storage
@@ -308,3 +308,15 @@ storage depends on the element. Keep counter width and inline count attached
 to the owner policy. Apply the same range, aliasing, rollback, cleanup and
 capacity rules as for statically bound operations. Retain the local frame
 bound and require proof of sufficient space for any shared scratch.
+
+### Runtime 2 dense mutation
+
+Static and projected dense owners share checked erase and compaction. Retire
+the erased value exactly once. Relocate its successors without copying or
+retiring moved resources a second time. Compaction may return to inline
+storage. Allocate before relinquishing the old block and preserve the original
+owner on failure. Only the trusted runtime unit may construct a repeated
+suffix. Evaluate the input once, validate the count and remaining capacity,
+and acquire into disjoint spare slots. Roll back only completed acquisitions
+on failure. Publish the new count once on success. A prior successful reserve
+is a separate operation and may have changed capacity.

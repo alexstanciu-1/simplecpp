@@ -112,6 +112,20 @@ final class compilation_session
 		$this->value_abi = $fingerprint;
 	}
 
+	/** Add only installed sources. Keep host grants attached to the original source objects. */
+	public function attach_collections(): void
+	{
+		$name = 'r2_collections';
+		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
+		$module = new module($name, dirname(__DIR__, 2) . '/runtime_2/collections');
+		$unit = new source_unit($module, 'vector.phs', flavor::php, true);
+		if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
+		$module->sources[$unit->path] = $unit;
+		$this->entry->dependencies[$name] = $module;
+		$this->modules[$name] = $module;
+		$this->runtime_buffers[$unit->key] = $unit;
+	}
+
 	public function select_scalar_target(): void
 	{
 		$this->runtime_2 = true;
@@ -167,7 +181,7 @@ final class compilation_session
 	public function availability_for(source_unit $unit): type_availability
 	{
 		$types = $this->type_availability;
-		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations();
+		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2);
 		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) $types = $types->with_byte_operations();
 		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $types->with_native($this->native_abi);
 		return $types;

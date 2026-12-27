@@ -93,6 +93,12 @@ IR;
 		$to = '%' . $step->to->name;
 		$from = '%' . $step->from->name;
 		$d = $step->descriptor;
+		if ($step->action === element_action::word) {
+			return "  $id.word = load i64, ptr $from, align 1\n  store i64 $id.word, ptr $to\n";
+		}
+		if ($step->action === element_action::flag) {
+			return "  $id.byte = load i8, ptr $from\n  $id.flag = zext i8 $id.byte to i64\n  store i64 $id.flag, ptr $to\n";
+		}
 		if ($step->action === element_action::commit) {
 			// Lowering has acquired a disjoint, unpublished temporary. Consume it once.
 			$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";

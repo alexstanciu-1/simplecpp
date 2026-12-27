@@ -9,6 +9,7 @@ final class type_availability
 	/** PROPERTIES */
 	public private(set) bool $byte_operations = false;
 	public private(set) bool $buffer_operations = false;
+	public private(set) bool $catalog_failures = false;
 	/** @var array<string,true>|null Private product spellings, only in a reconstructed record header. */
 	public private(set) ?array $layout_products = null;
 
@@ -125,10 +126,11 @@ final class type_availability
 	}
 
 	/** Authorize checked suffix construction only in the selected runtime unit. */
-	public function with_buffer_operations(): self
+	public function with_buffer_operations(bool $catalog_failures = false): self
 	{
 		$copy = clone $this;
 		$copy->buffer_operations = true;
+		$copy->catalog_failures = $catalog_failures;
 		return $copy;
 	}
 
@@ -285,7 +287,8 @@ final class type_availability
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	public function same_as(self $other): bool
 	{
-		return $this->layout_products === $other->layout_products && $this->buffer_operations === $other->buffer_operations
+		return $this->catalog_failures === $other->catalog_failures
+			&& $this->layout_products === $other->layout_products && $this->buffer_operations === $other->buffer_operations
 			&& $this->byte_operations === $other->byte_operations && $this->interface_digest === $other->interface_digest && $this->native?->fingerprint === $other->native?->fingerprint && $this->general_api === $other->general_api && $this->modules === $other->modules;
 	}
 }

@@ -402,3 +402,20 @@ does not transfer ownership. Distinguish normalized scalar words from physical
 slot widths. Reject unavailable physical contracts before linking. Qualifying
 internal sharing does not authorize installed generic exports or arbitrary
 record elements. Count concrete implementations separately from shared bodies.
+
+### Runtime 2 private authored collections
+
+A compiler-selected runtime source can participate in ordinary module preparation
+and shared method lowering. Its source identity and content participate in
+incremental invalidation. Only the host-selected unit receives trusted storage
+permissions. A matching name, copied declaration, user manifest or call into
+the unit does not confer those permissions on application code.
+
+The first private record is RuntimeVector<T>. Its methods own growth, bounds
+policy and resize decisions. They consume the same physical operations as other
+qualified bodies. Use fixed scalar transport for integer indexes and boolean
+results independently of the payload descriptor. Preserve the existing tagged
+failure word, cleanup edges and exact catalog diagnostics for trusted literal
+throws. Do not grant general exception construction to the application. This
+internal source interface does not publish an open generic archive or change
+the default provider selection.

@@ -20,6 +20,7 @@ final class native_toolchain_configuration
 	public private(set) ?string $llvm_executor_path = null;
 	public private(set) bool $llvm_independent = false;
 	public private(set) bool $runtime_2 = false;
+	public private(set) bool $runtime_collections = false;
 	public private(set) bool $bootstrap = false;
 	public private(set) ?string $llvm_imports;
 	public private(set) ?string $sdk = null;
@@ -56,7 +57,9 @@ final class native_toolchain_configuration
 	public static function scalar_target(array $config): self
 	{
 		require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
-		unset($config['runtime_provider']);
+		$sources = $config['runtime_sources'] ?? [];
+		if ($sources !== [] && $sources !== ['collections']) throw new \RuntimeException('Unknown runtime_2 source package');
+		unset($config['runtime_provider'], $config['runtime_sources']);
 		if (array_diff(array_keys($config), ['cxx', 'flags', 'cache', 'jobs', 'ninja'])) {
 			throw new \RuntimeException('Unexpected runtime_2 build inputs');
 		}
@@ -67,6 +70,7 @@ final class native_toolchain_configuration
 		}
 		$result->llvm_independent = true;
 		$result->runtime_2 = true;
+		$result->runtime_collections = $sources !== [];
 		return $result;
 	}
 

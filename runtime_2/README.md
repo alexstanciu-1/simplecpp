@@ -105,3 +105,31 @@ For the optional matched benchmark only, prepare a separate reference
 `python3 measure_managed.py STAGED_R2 REFERENCE_BOOTSTRAP_SDK NEW_OUTPUT`
 from this directory on dev002, pinned to an available CPU. The measurement
 driver builds independent executables. The reference SDK uses libc++.
+
+## R2-7 private authored collections
+
+The staged compiler includes the trusted source in
+[collections/vector.phs](collections/vector.phs). To include it in a Runtime 2
+application, add the source package to the internal build configuration.
+
+```json
+{"runtime_provider":"runtime_2","runtime_sources":["collections"],"cxx":"clang","flags":["-O1"]}
+```
+
+```php
+$v RuntimeVector<string>;
+$v->append("first");
+$v->resize(3, $v->at(0));
+$v->remove(1);
+echo $v->size();
+```
+
+The example prints 2. Source selection accepts a fixed package name. It cannot
+grant application code access to repeated construction or catalog failures.
+The compiler tracks the installed source in the ordinary build graph. The
+private name is for qualification ahead of standard collection binding.
+
+Run `python3 check.py verification --sanitize` inside a disposable staged
+installation. The suite temporarily edits the installed source to verify
+invalidation and recovery. Run `python3 measure_vector.py measurements` there
+afterward for the matched reserved append and read benchmark.

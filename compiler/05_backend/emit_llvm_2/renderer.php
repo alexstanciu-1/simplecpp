@@ -8,6 +8,7 @@ require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/ownership.php';
 require_once __DIR__ . '/managed.php';
 require_once __DIR__ . '/buffers.php';
+require_once __DIR__ . '/mutation.php';
 require_once __DIR__ . '/text.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
@@ -19,6 +20,7 @@ final class Llvm2_Renderer
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
 	use Llvm2_Buffers;
+	use Llvm2_Mutation;
 	use Llvm2_Text;
 	use Llvm2_Descriptors;
 
@@ -152,8 +154,8 @@ final class Llvm2_Renderer
 				if ($step->enter) $this->pending[$step->handler->name] = $step->pending;
 				continue;
 			}
-			if ($step instanceof lowered_throw && $this->provider) {
-				if (!str_starts_with($step->message, 'string_') || !isset(Llvm2_Target::facts()['diagnostics'][$step->message])) {
+			if ($step instanceof lowered_throw && ($this->provider || $step->catalog_failure)) {
+				if (($this->provider && !str_starts_with($step->message, 'string_')) || !isset(Llvm2_Target::facts()['diagnostics'][$step->message])) {
 					throw new \RuntimeException('Unknown provider failure');
 				}
 				$text .= $this->checked('false', $step->message) . "  unreachable\n";
