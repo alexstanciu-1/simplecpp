@@ -216,9 +216,9 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($type === type_vector_int64::instance() || Lowered_Declarations::managed_record($type)) {
+		if ($type instanceof type_vector_int64 || Lowered_Declarations::managed_record($type)) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
-				if ($type === type_vector_int64::instance()) {
+				if ($type instanceof type_vector_int64) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $statement->value);
 					$this->function->define(scalar_opcode::collection_assign, [$destination(), $value]);
@@ -228,7 +228,7 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($type instanceof type_nullable_string || in_array($type, [type_string::instance(), type_vector_string::instance()], true)) {
+		if ($type instanceof type_nullable_string || $type === type_string::instance() || $type instanceof type_vector_string) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
 				if ($type instanceof type_nullable_string) {
 					$value = $this->native_value_slot('nullable_string');

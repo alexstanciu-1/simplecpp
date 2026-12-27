@@ -36,6 +36,7 @@ final class Llvm2_Target
 		}
 		return hash('sha256', self::abi() . $stamp
 			. hash_file('sha256', __DIR__ . '/ownership.php')
+			. hash_file('sha256', __DIR__ . '/buffers.php')
 			. hash_file('sha256', __DIR__ . '/returns.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
 			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));

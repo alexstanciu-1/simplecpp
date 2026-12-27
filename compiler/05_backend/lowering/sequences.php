@@ -903,7 +903,9 @@ trait Lowered_Sequences
 	/** Bind a produced sequence directly or make an owned snapshot for the local. */
 	private function sequence_local(ast_local_declaration $local): void
 	{
-		$this->locals[spl_object_id($local)] = $this->owned_sequence_value($local->type_def(), $local->initializer);
+		$type = $local->type_def();
+		if ($type instanceof buffer_type_definition) $this->require_buffer_element($type, $local);
+		$this->locals[spl_object_id($local)] = $this->owned_sequence_value($type, $local->initializer);
 	}
 
 	/** A live empty destination can receive a transfer or be dropped on any intervening exit. */

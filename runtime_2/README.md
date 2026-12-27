@@ -65,3 +65,16 @@ a physical provider into the test IR only.
 
 See the [physical contract](../specs/native_abi.md#runtime-2-synchronous-returns-r2-2)
 and [R2-2 evidence](../specs/planning/v0.2_release/runtime_2_r22_results.md).
+
+## R2-3 dense byte storage
+
+The same runner exercises heap and inline byte owners, field and return
+lifetimes, range access, failure injection and a scalar library that uses
+private buffer storage. The standalone catalog contains no vector provider.
+The owner layout comes from sequence_header. LLVM uses the target allocation
+pair, memory intrinsics and a private comparison binding. No terminator or
+growth policy is implicit. Checked intrinsic failures carry an owned
+diagnostic across source units and installed archives.
+
+See the [qualified subset](../specs/buffer_storage.md#runtime-2-dense-byte-qualification)
+and [verification notes](../specs/planning/v0.2_release/runtime_2_r23_results.md).

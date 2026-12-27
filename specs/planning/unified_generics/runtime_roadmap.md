@@ -15,7 +15,8 @@ The active migration follows the [Runtime 2 architecture checklist](../../author
 | R2-0 and R2-0B | Audited | [Bootstrap boundary](../v0.2_release/runtime_2_r20_audit.md) and [renderer inventory](../v0.2_release/runtime_2_r20b_audit.md). |
 | R2-1 | Verified at `a62267cb7` | [Independent scalar compiler and libraries](../v0.2_release/runtime_2_r21_results.md), including two checkpoints and dependency inspection. |
 | R2-2 | [Verified](../v0.2_release/runtime_2_r22_results.md) | Four-tag returns, managed rollback and protected exits. Track [performance debt](../runtime_optimizations/README.md#o9-runtime-2-synchronous-returns) separately. |
-| Subsequent work | Order subject to review | Qualify allocation and dense byte storage, canonical strings, descriptor-based collections and wider ownership and carrier composition. Revisit deferred services and parity before promotion. |
+| R2-3 | [Verified](../v0.2_release/runtime_2_r23_results.md) | Allocation, dense byte storage, record delivery, owned intrinsic errors and checked ranges. |
+| Subsequent work | Order subject to review | Qualify canonical strings, descriptor-based collections and wider ownership and carrier composition. Revisit deferred services and parity before promotion. |
 
 For each milestone, record applicable checklist items, implementation evidence and deferrals. Use small focused WSL checks during development and dev002 for final verification. Compare with the reference where useful. Keep target builds independent of the reference. Optimization work follows semantic qualification.
 

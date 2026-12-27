@@ -59,7 +59,7 @@ $p=new Pair(0);
          .replace('public int $n;','public Child $first; public int $n;'),1,'12',div)
 
     # Inject a null allocation at each acquisition, including the second child.
-    def inject(text):
+    def inject(text, limit):
         return text.replace('call ptr @malloc(', 'call ptr @acquire(') + '''
 @calls = private global i64 0
 define internal ptr @acquire(i64 %bytes) {
@@ -76,13 +76,13 @@ yes:
 }
 '''.replace('LIMIT',str(limit))
     for limit in (1,2,3):
-        verify_ir('complete',1,'1' if limit==3 else '','allocation_failed\n',inject)
+        verify_ir('complete',1,'1' if limit==3 else '','allocation_failed\n',lambda ir: inject(ir,limit))
 
     make = guard+'function make(int $d): Guard { $g = new Guard(); $g->id=8/$d; return $g; } '
     case('replace',make+'$g=make(2); $g=make(0); echo 9;',1,'04',div)
     case('alias',make+'$g=make(2);$a=$g;$g=make(1);echo 7;',0,'748')
     limit=2
-    verify_ir('replace',1,'4','allocation_failed\n',inject)
+    verify_ir('replace',1,'4','allocation_failed\n',lambda ir: inject(ir,limit))
 
     tags = guard+'''function make(int $n): Guard {$m=new Guard();$m->id=$n;return $m;}
 function gate(int $v):int{return $v;}
@@ -111,3 +111,6 @@ echo relay(3);'''
     case('loops','function f(int $x):int {while($x>0){try{$x--; if($x==1){continue;} break;}finally{echo $x;}}return $x;} echo f(2);',0,'100')
     case('early',guard+'function f():int {$g=new Guard();$g->id=3;try{return 7;}finally{echo 5;}}echo f();',0,'537')
     case('fatal','class C {public int $i; public function __destruct(){echo 3; echo 1/$this->i;}} $g=new C(); echo 4;',1,'43')
+
+    from buffer_checks import buffers
+    buffers(case, build, verify_ir, inject)

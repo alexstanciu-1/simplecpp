@@ -9,7 +9,7 @@ trait Llvm2_Ownership
 	private scalar_function $function;
 	private ?lowered_cleanup_edge $edge = null;
 
-	/** The target currently qualifies only uniform word fields and strong slots. */
+	/** The target currently qualifies word fields, strong slots and dense byte owners. */
 	private function record_type(lowered_layout $layout): string
 	{
 		$name = "%$layout->name";
@@ -20,6 +20,7 @@ trait Llvm2_Ownership
 				$fields[] = match ($kind) {
 					'i64', 'f64' => 'i64',
 					'shared' => 'ptr',
+					'sequence' => self::buffer_type($layout->buffer_slot($field)),
 					default => throw new \RuntimeException("runtime_2 missing field storage $name.$field ($kind)"),
 				};
 			}
@@ -105,6 +106,12 @@ IR;
 		}
 		$text .= "fields:\n";
 		foreach (array_reverse($layout?->fields ?? [], true) as $field => $kind) {
+			if ($kind === 'sequence') {
+				$i = $layout->indices[$field];
+				$ops = $this->buffer_ops($layout->buffer_slot($field));
+				$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n  call void $ops.drop(ptr %slot.$i)\n";
+				continue;
+			}
 			if ($kind !== 'shared') continue;
 			$i = $layout->indices[$field];
 			$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n"
@@ -131,10 +138,16 @@ IR;
 		if ($layout) {
 			$text .= "  $id.payload = getelementptr %control, ptr $id, i32 1\n";
 			if ($initial) {
-				if (in_array('shared', $layout->fields, true)) throw new \RuntimeException('runtime_2 requires memberwise transfer');
+				if (array_intersect(['shared', 'sequence'], $layout->fields)) throw new \RuntimeException('runtime_2 requires memberwise transfer');
 				$text .= "  $id.value = load $type, ptr %$initial->name\n  store $type $id.value, ptr $id.payload\n";
 			} else {
 				$text .= "  store $type zeroinitializer, ptr $id.payload\n";
+				foreach ($layout->fields as $field => $kind) {
+					if ($kind !== 'sequence') continue;
+					$i = $layout->indices[$field];
+					$ops = $this->buffer_ops($layout->buffer_slot($field));
+					$text .= "  $id.slot.$i = getelementptr $type, ptr $id.payload, i32 0, i32 $i\n  call void $ops.init(ptr $id.slot.$i)\n";
+				}
 			}
 		}
 		return $text;
@@ -167,7 +180,10 @@ IR;
 		foreach ($this->edge?->actions($otherwise) ?? [] as $action) {
 			$id = '%drop.' . $this->next++;
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
-			if ($action->destructor === builtin_drop::shared) {
+			if ($action->destructor === builtin_drop::sequence || $action->destructor === inline_member_reset::buffer) {
+				$ops = $this->buffer_ops($action->receiver->buffer);
+				$text .= "  call void $ops.drop(ptr %$action->name)\n";
+			} elseif ($action->destructor === builtin_drop::shared) {
 				$this->ownership();
 				$text .= "  $id = load ptr, ptr %$action->name\n  call void @release(ptr $id)\n";
 			} elseif ($action->destructor === builtin_drop::pending) {

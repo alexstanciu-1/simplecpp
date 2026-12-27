@@ -142,6 +142,8 @@ def inspect(*args):
     return subprocess.check_output(args, text=True)
 from failure_checks import verify
 verify(check,build,work,root,'--sanitize' in sys.argv)
+from buffer_checks import packages
+packages(check, build, save, work, module)
 for path in work.rglob('program'):
     # Sanitizer executables have distinct names and are inspected separately.
     if not path.is_file(): continue
@@ -153,7 +155,7 @@ for path in objects:
     for line in inspect('nm','-u',path).splitlines():
         if line.strip().startswith('U '):
             symbol=line.split()[-1]
-            assert symbol in ('dprintf','write','_Exit','malloc','free') or symbol.startswith('fn_'), (path, symbol)
+            assert symbol in ('dprintf','write','_Exit','malloc','free','memcmp','memmove','memcpy','memset','bcmp') or symbol.startswith('fn_'), (path, symbol)
             imports.add(symbol)
 assert not any(f.suffix in ('.cpp','.cc','.cxx','.hpp') for f in work.rglob('*'))
 assert {'dprintf','write','fn_compute'} <= imports, imports

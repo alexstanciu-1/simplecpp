@@ -1207,8 +1207,8 @@ final class Lowered_Declarations
 	public static function dispatch_result(type_definition $type): bool
 	{
 		$type = Type_Resolution::published_collection($type) ?? $type;
-		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(),
-			type_vector_int64::instance(), type_vector_string::instance()], true)
+		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance()], true)
+			|| $type instanceof type_vector_int64 || $type instanceof type_vector_string
 			|| Scalar_Function_Lowering::stored_native_handle($type) || Scalar_Function_Lowering::native_module_carrier($type)
 			|| ($type instanceof dense_storage_type && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type, true))
 			|| Scalar_Function_Lowering::string_hash($type) || Scalar_Function_Lowering::application_hash_result($type) !== null

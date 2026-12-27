@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/ownership.php';
+require_once __DIR__ . '/buffers.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -13,6 +14,7 @@ final class Llvm2_Renderer
 {
 	use Llvm2_Failures;
 	use Llvm2_Ownership;
+	use Llvm2_Buffers;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -74,6 +76,9 @@ final class Llvm2_Renderer
 	{
 		$v = self::operand($value);
 		$id = '%exit.' . $this->next++;
+		if ($value instanceof scalar_place && $value->buffer && ($kind === scalar_return::sequence_transfer || $kind === scalar_return::result)) {
+			return $this->transfer($value, '%out', $kind === scalar_return::sequence_transfer, $id) . $this->drops() . $this->delivery->send('0');
+		}
 		if ($kind === scalar_return::owner) return $this->deliver_owner($v);
 		$prefix = $kind === scalar_return::checked ? $this->bounds($v) : '';
 		return $prefix . $this->drops() . match ($kind) {
@@ -101,6 +106,8 @@ final class Llvm2_Renderer
 			$type = match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
 				'shared' => 'ptr',
+				'u8' => 'i8',
+				'sequence' => self::buffer_type($place->buffer),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
@@ -155,9 +162,15 @@ final class Llvm2_Renderer
 				$text .= "  br i1 $id, label %$yes, label %$no\n" . $after;
 				$open = false;
 			} elseif ($step instanceof scalar_store) {
-				$text .= '  store i64 ' . self::operand($step->value) . ", ptr %{$step->place->name}\n";
+				$value = self::operand($step->value);
+				if ($step->place->type === 'u8') {
+					$tmp = '%byte.' . $this->next++;
+					$text .= "  $tmp = trunc i64 $value to i8\n  store i8 $tmp, ptr %{$step->place->name}\n";
+				} else $text .= '  store i64 ' . $value . ", ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_load) {
-				$text .= "  %$step->result = load i64, ptr %{$step->place->name}\n";
+				if ($step->place->type === 'u8') {
+					$text .= "  %$step->result.raw = load i8, ptr %{$step->place->name}\n  %$step->result = zext i8 %$step->result.raw to i64\n";
+				} else $text .= "  %$step->result = load i64, ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_instruction) {
 				$text .= $this->instruction($step);
 				if ($step->op === scalar_opcode::pending_rethrow) $open = false;
@@ -273,6 +286,16 @@ final class Llvm2_Renderer
 	private function operation(object $step): string
 	{
 		$id = '%op.' . $this->next++;
+		if ($step instanceof lowered_record_begin) return '';
+		if ($step instanceof lowered_member_init && $step->element !== null) {
+			$ops = $this->buffer_ops($step->element);
+			return "  call void $ops.init(ptr %{$step->slot->name})\n";
+		}
+		if ($step instanceof lowered_sequence_assignment) return $this->transfer($step->source, self::operand($step->destination), $step->mode === sequence_assignment::move, $id);
+		if ($step instanceof lowered_buffer_range) return $this->byte_range($step, $id);
+		if ($step instanceof append_window) return $this->append_window($step);
+		if ($step instanceof collection_leaf) return $this->leaf($step, $id);
+		if ($step instanceof lowered_sequence_op) return $this->sequence($step, $id);
 		if ($step instanceof lowered_projection) {
 			$type = $this->record_type($step->layout);
 			return "  %{$step->result->name} = getelementptr $type, ptr %{$step->base->name}, i32 0, i32 $step->index\n";
@@ -310,15 +333,18 @@ final class Llvm2_Renderer
 	 */
 	private static function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out'): string
 	{
+		foreach ($s->buffers as $key) self::buffer_type($key);
 		if ($s->name === '@entry') return 'i32 @main()';
 		$layout = Llvm2_Return::layout($s);
 		$type = $layout->type();
-		if ($layout->indirect && (!$s->owner_result() || $out === '')) throw new \RuntimeException('runtime_2 missing indirect storage');
+		if ($s->record_result && $arguments === null) $out = 'result';
+		if ($layout->indirect && $out === '') throw new \RuntimeException('runtime_2 missing indirect storage');
 		$args = $layout->indirect ? ["ptr %$out"] : [];
 		foreach ($s->inputs as $i => $kind) {
 			$transport = match ($kind) {
 				'value' => 'i64',
 				'place' => 'ptr',
+				'snapshot', 'view' => isset($s->buffers[$i]) ? 'ptr' : throw new \RuntimeException("runtime_2 missing transport $kind"),
 				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),
 			};
 			$args[] = $transport . ' ' . ($arguments === null ? "%p$i" : self::operand($arguments[$i]));

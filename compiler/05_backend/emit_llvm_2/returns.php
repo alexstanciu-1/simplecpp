@@ -79,7 +79,7 @@ final class Llvm2_Return
 	public static function layout(scalar_signature $s): self
 	{
 		if ($s->return_origin !== null) return new self('ptr');
-		if ($s->owner_result() || $s->record_result) return new self(null, true);
+		if ($s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
 		return new self($s->void ? null : 'i64');
 	}
 }
@@ -98,6 +98,41 @@ trait Llvm2_Failures
 	{
 		$code = Llvm2_Target::facts()['diagnostics'][$message] ?? throw new \LogicException($message);
 		return (string)(($code << 2) | 3);
+	}
+
+	/** A distinct link-time identity lets the entry decode errors from other units. */
+	private function builtin_identity(): void
+	{
+		$this->ownership();
+		$this->globals['builtin.finish'] = "define linkonce_odr hidden void @builtin.finish(ptr %self, i1 %armed) { ret void }\n";
+	}
+
+	/** Allocate an exception only on a failing edge. A failed acquisition needs no storage. */
+	private function checked(string $valid, string $message): string
+	{
+		$this->builtin_identity();
+		$allocate = $this->external('allocate');
+		$fallback = self::diagnostic('allocation_failed');
+		$tag = self::pack_owner('%state', '%owner', true);
+		$this->globals['builtin.error'] = <<<IR
+define internal i64 @builtin.error(i64 %code) {
+  %owner = call $allocate(i64 24)
+  %failed = icmp eq ptr %owner, null
+  br i1 %failed, label %fail, label %publish
+fail:
+  ret i64 $fallback
+publish:
+  store %control {i32 1, i32 1, ptr @builtin.finish}, ptr %owner
+  %payload = getelementptr %control, ptr %owner, i32 1
+  store i64 %code, ptr %payload
+{$tag}  ret i64 %state
+}
+
+IR;
+		$id = 'builtin.' . $this->next++;
+		$code = Llvm2_Target::facts()['diagnostics'][$message];
+		return "  br i1 $valid, label %$id.ok, label %$id.fail\n$id.fail:\n"
+			. "  %$id = call i64 @builtin.error(i64 $code)\n" . $this->propagate("%$id") . "$id.ok:\n";
 	}
 
 	private function guard(string $valid, string $message): string
@@ -150,16 +185,41 @@ trait Llvm2_Failures
 	{
 		if (!$this->unhandled) return '';
 		$write = $this->external('write');
-		$text = "report:\n  %failure = phi i64 " . implode(', ', $this->unhandled)
-			. "\n  switch i64 %failure, label %unknown [\n";
+		$this->builtin_identity();
+		$incoming = implode(', ', $this->unhandled);
+		$text = <<<IR
+report:
+  %failure = phi i64 $incoming
+  %bits = and i64 %failure, 3
+  %owned = icmp eq i64 %bits, 1
+  br i1 %owned, label %inspect, label %static
+inspect:
+  %raw = and i64 %failure, -4
+  %owner = inttoptr i64 %raw to ptr
+  %where = getelementptr %control, ptr %owner, i32 0, i32 2
+  %finish = load ptr, ptr %where
+  %builtin = icmp eq ptr %finish, @builtin.finish
+  br i1 %builtin, label %decode, label %unknown
+decode:
+  %address = getelementptr %control, ptr %owner, i32 1
+  %code = load i64, ptr %address
+  br label %dispatch
+static:
+  %number = lshr i64 %failure, 2
+  br label %dispatch
+dispatch:
+  %diagnostic = phi i64 [%code, %decode], [%number, %static]
+  switch i64 %diagnostic, label %unknown [
+
+IR;
 		$blocks = '';
 		foreach (Llvm2_Target::facts()['diagnostics'] + ['Unhandled exception' => 0] as $message => $code) {
 			$label = $code ? "diagnostic.$code" : 'unknown';
 			$n = strlen($message) + 1;
 			$this->globals[$label] = "@$label = private constant [$n x i8] c\"$message\\0A\"\n";
-			if ($code) $text .= '    i64 ' . self::diagnostic($message) . ", label %$label\n";
-			$blocks .= "$label:\n" . ($code ? '' : $this->discard('%failure')) . "  call $write(i32 2, ptr @$label, i64 $n)\n  ret i32 1\n";
+			if ($code) $text .= '    i64 ' . $code . ", label %$label\n";
+			$blocks .= "$label:\n" . "  call $write(i32 2, ptr @$label, i64 $n)\n  br label %reported\n";
 		}
-		return $text . "  ]\n" . $blocks;
+		return $text . "  ]\n" . $blocks . "reported:\n" . $this->discard('%failure') . "  ret i32 1\n";
 	}
 }

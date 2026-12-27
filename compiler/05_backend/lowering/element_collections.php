@@ -179,6 +179,14 @@ trait Element_Collections
 		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
 	}
 
+	/** A reduced provider can qualify dense byte storage without publishing general elements. */
+	private function require_buffer_element(buffer_type_definition $type, ast_node $site): void
+	{
+		if ($this->requirements?->provides('buffer-element:u8')) {
+			$this->requirements->require_at($type->byte_storage() ? 'buffer-element:u8' : 'general-buffer-elements', $site);
+		}
+	}
+
 	/** Evaluate once in source order. The physical receiver can be an ordinary place or a projected address. */
 	private function buffer_operation(ast_call_expression $call, ?scalar_place $destination): int|string|scalar_place
 	{
@@ -186,6 +194,7 @@ trait Element_Collections
 		$base = $shared ? $this->reference($call->receiver) : $this->sequence_source($call->receiver);
 		$type = $call->receiver->type_def();
 		$element = $type->element_type;
+		$this->require_buffer_element($type, $call);
 		$base->bind_policy($type->wide, $type->inline);
 		$compare = $call->name === 'compare_range';
 		if ($compare) {

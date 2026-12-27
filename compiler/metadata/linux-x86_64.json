@@ -82,7 +82,11 @@
     "storage:shared",
     "storage:pending",
     "protected-exits",
-    "managed-storage"
+    "managed-storage",
+    "compact-buffers",
+    "storage:u8",
+    "buffer-ranges",
+    "buffer-element:u8"
   ],
   "external": {
     "write": [
@@ -123,6 +127,15 @@
       [
         "ptr"
       ]
+    ],
+    "compare": [
+      "memcmp",
+      "i32",
+      [
+        "ptr",
+        "ptr",
+        "i64"
+      ]
     ]
   },
   "return_abi": "tagged-word-v1",
@@ -133,6 +146,10 @@
     "modulo_by_zero": 4,
     "division_by_zero": 5,
     "allocation_failed": 6,
-    "empty_owner": 7
+    "empty_owner": 7,
+    "buffer_index_out_of_range": 8,
+    "buffer_full": 9,
+    "buffer_capacity_out_of_range": 10,
+    "buffer_truncate_out_of_range": 11
   }
 }

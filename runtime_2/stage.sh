@@ -7,7 +7,7 @@ mkdir "$dest"
 rsync -a --include='/05_backend/emit_llvm/program.php' --include='/05_backend/emit_llvm/bundle.php' \
   --include='/05_backend/emit_llvm/structured.php' --exclude='/05_backend/emit_llvm/*' \
   --exclude=/generated/ --exclude=/tests/ --exclude=/docs/ --include='*/' --include='*.php' --include='*.json' --exclude='*' compiler/ "$dest/compiler/"
-cp runtime_2/check.py runtime_2/failure_checks.py runtime_2/owned_probe.php "$dest/"
+cp runtime_2/check.py runtime_2/failure_checks.py runtime_2/buffer_checks.py runtime_2/owned_probe.php "$dest/"
 mkdir -p "$dest/tools/api_generator"
 cp -r tools/api_generator/php "$dest/tools/api_generator/"
 mkdir "$dest/tools/api_generator/templates"
