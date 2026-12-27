@@ -133,8 +133,9 @@ def incremental(check,build,work,module,app):
     check('echo 3;',out='3',name='shared_cross')
     assert '@fn_g.' not in bodies(work,'shared_cross',0)
     helper.write_text('function unused():void {}')
-    build('function ident<T>(T $x):T {return $x;} $b buffer<string>; $c=ident<buffer<string>>($b);echo $c->capacity();',
-          reject='unsupported physical projection element_compact_string')
+    check('function ident<T>(T $x):T {return $x;} $b buffer<string>; $c=ident<buffer<string>>($b);echo $c->capacity();',
+          out='0',name='compact_empty')
+    bodies(work,'compact_empty',1)
     module.pop('entry')
     module['sources']=['main.phs']
 

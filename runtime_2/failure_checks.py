@@ -85,6 +85,8 @@ yes:
 '''.replace('LIMIT',str(limit))
     from record_checks import verify as records
     records(case, verify_ir, inject)
+    from composition_checks import projections as composed
+    composed(case, verify_ir, inject, work)
     for limit in (1,2,3):
         verify_ir('complete',1,'1' if limit==3 else '','allocation_failed\n',lambda ir: inject(ir,limit))
 

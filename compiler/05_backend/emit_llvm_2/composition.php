@@ -22,6 +22,10 @@ trait Llvm2_Composition
 
 	private function supports_slot(string $slot): bool
 	{
+		while (($child = compact_buffer::dense_child($slot)) !== null) {
+			if (!$this->requirements->provides('composed-elements')) return false;
+			$slot = $child;
+		}
 		return $this->requirements->provides(isset($this->records[$slot]) ? 'composed-elements' : "buffer-element:$slot");
 	}
 
@@ -78,6 +82,10 @@ trait Llvm2_Composition
 			$this->ownership();
 			$this->strong_ops();
 			$life = '@strong';
+		} elseif (($element = compact_buffer::dense_child($slot)) !== null) {
+			$life = '@compound';
+			$child = $this->physical_descriptor("element_$element");
+			$fields[] = "%member { i64 0, ptr $child, i1 true }";
 		} else {
 			$life = '@compound';
 			$r = $this->records[$slot];

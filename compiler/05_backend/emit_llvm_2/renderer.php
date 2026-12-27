@@ -170,13 +170,18 @@ final class Llvm2_Renderer
 		$record = $fn->signature->shared?->record;
 		$reserved = 0;
 		foreach ($fn->places as $place) {
+			if ($layout = $fn->projected_storage[$place->name] ?? null) {
+				$type = $this->record_type($fn->layouts[$layout]);
+				$text .= "  %$place->name = alloca $type, align 8\n";
+				continue;
+			}
 			if ($place->type === 'element') {
 				$id = $fn->forwarded_storage[$place->name] ?? null;
 				$slot = $record?->providers[$id][0] ?? null;
-				$limit = $record?->limits[$slot] ?? shared_generic_plan::SLOT_BYTES;
+				$limit = $record?->limits[$slot] ?? Generic_Capabilities::SLOT_BYTES;
 				$reserved += $limit;
-				if ($record && $reserved > shared_generic_plan::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
-				if ($limit > shared_generic_plan::SLOT_BYTES) {
+				if ($record && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
+				if ($limit > Generic_Capabilities::SLOT_BYTES) {
 					// Caller qualification bounds the physical stride. Reserve once outside any source loop.
 					$text .= "  %$place->name.width = load i64, ptr %$id, align 8\n";
 					$text .= "  %$place->name = alloca i8, i64 %$place->name.width, align 8\n";
@@ -189,7 +194,7 @@ final class Llvm2_Renderer
 			$type = self::narrow($place->type) ?? match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
 				'shared' => 'ptr',
-				'element' => "[" . shared_generic_plan::SLOT_BYTES . " x i8]",
+				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
@@ -479,6 +484,7 @@ IR;
 			}
 			return $text . "  call void @llvm.memset.p0.i64(ptr %$empty, i8 0, i64 $width, i1 false)\n";
 		}
+		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->provider, $id);
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
 		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);
 		if ($step instanceof lowered_element) return $this->element($step, $id);

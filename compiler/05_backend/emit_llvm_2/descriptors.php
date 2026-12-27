@@ -57,11 +57,13 @@ trait Llvm2_Descriptors
 			throw new \RuntimeException("runtime_2 unsupported physical projection $id");
 		}
 		$layout = $this->geometry($slot);
-		if ($scratch && $layout->stride > shared_generic_plan::SLOT_BYTES) throw new \RuntimeException("runtime_2 unsupported scratch $id");
-		if (isset($this->records[$slot]) || $slot === 'shared') return $this->composite($slot, $layout);
+		if ($scratch && $layout->stride > Generic_Capabilities::SLOT_BYTES) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+		if (isset($this->records[$slot]) || $slot === 'shared' || compact_buffer::dense_child($slot) !== null) {
+			return $this->composite($slot, $layout);
+		}
 		$this->requirements->need("buffer-element:$slot");
 		$width = $layout->stride;
-		if ($width > shared_generic_plan::SLOT_BYTES || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+		if ($width > Generic_Capabilities::SLOT_BYTES || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 		$life = $this->element_ops($slot);
 		$name = $life ? "@physical.$slot" : "@physical.trivial.$width.$layout->alignment";
 		if (isset($this->globals[$name])) return $name;
@@ -109,6 +111,27 @@ IR;
 		return self::callback($descriptor, $id, 'retire') . "  call void $id.fn(ptr %$descriptor, ptr %$name, i64 1)\n";
 	}
 
+	/** A disjoint, fully acquired temporary changes owners once without another fallible copy. */
+	private function commit_element(scalar_place $target, scalar_place $source, string $descriptor, string $id): string
+	{
+		$to = self::operand($target);
+		$from = self::operand($source);
+		$provider = "%$descriptor";
+		if (str_starts_with($descriptor, 'element_')) {
+			$provider = $this->physical_descriptor($descriptor);
+			$slot = substr($descriptor, 8);
+			// A projected flag occupies one byte in scratch and a normalized word in a record.
+			if ($target->type === 'i64' && ($width = self::narrow($slot)) !== null) {
+				$extend = $slot[0] === 'i' ? 'sext' : 'zext';
+				return "  $id.raw = load $width, ptr $from\n  $id.value = $extend $width $id.raw to i64\n"
+					. "  store i64 $id.value, ptr $to\n";
+			}
+		}
+		$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+		return $this->retire($descriptor, $target->name, $id) . "  $id.width = load i64, ptr $provider\n"
+			. "  call void @llvm.memcpy.p0.p0.i64(ptr $to, ptr $from, i64 $id.width, i1 false)\n";
+	}
+
 	/** Fresh acquisition and assignment have different rollback obligations. */
 	private function element(lowered_element $step, string $id): string
 	{
@@ -121,12 +144,7 @@ IR;
 		if ($step->action === element_action::flag) {
 			return "  $id.byte = load i8, ptr $from\n  $id.flag = zext i8 $id.byte to i64\n  store i64 $id.flag, ptr $to\n";
 		}
-		if ($step->action === element_action::commit) {
-			// Lowering has acquired a disjoint, unpublished temporary. Consume it once.
-			$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
-			return $this->retire($d, $step->to->name, $id) . "  $id.width = load i64, ptr %$d\n"
-				. "  call void @llvm.memcpy.p0.p0.i64(ptr $to, ptr $from, i64 $id.width, i1 false)\n";
-		}
+		if ($step->action === element_action::commit) return $this->commit_element($step->to, $step->from, $d, $id);
 		$op = match ($step->action) {
 			element_action::copy => 'acquire',
 			element_action::replace => 'replace',

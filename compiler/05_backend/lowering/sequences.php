@@ -78,6 +78,14 @@ final class compact_buffer
 			?? throw new \LogicException("Missing physical provider for $type->name");
 	}
 
+	/** A compact 32-bit owner already has the descriptor shape of a single dense field at offset zero. */
+	public static function dense_child(string $slot): ?string
+	{
+		if (!str_starts_with($slot, 'compact_')) return null;
+		$key = substr($slot, 8);
+		return self::wide($key) || self::extent($key) ? null : self::child($key);
+	}
+
 	public static function trivial(string $slot): bool
 	{
 		return in_array($slot, lowered_layout::DIRECT_WORDS, true);
@@ -296,6 +304,9 @@ trait Lowered_Sequences
 			$bound = $container->buffer;
 			$owner = compact_buffer::owner($type);
 			if ($bound !== 'forward_' . $owner) $container->bind_buffer($owner);
+			if ($action === sequence_action::select && $type->element_type instanceof buffer_type_definition) {
+				$item->bind_buffer(compact_buffer::owner($type->element_type));
+			}
 		}
 		$element = $this->sequence_type($type);
 		$drop = $type->element_type instanceof record_type_definition ? ($this->declarations->destructors[$type->element_type->declaration->name()] ?? null) : null;
