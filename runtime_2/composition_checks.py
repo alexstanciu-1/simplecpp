@@ -90,3 +90,58 @@ def map_factories(case, verify_ir, inject, work):
     ''',out=LONG)
     for n in (1,2):
         verify_ir('map_factory_rollback',1,'old',FAILURE,lambda ir:inject(ir,n))
+
+
+def selected_destinations(case):
+    """Pin selected object receivers. Re-select interior collection paths at write-back."""
+    keys = '''
+        function outer_index():int{echo 1;return 0;}
+        function inner_index():int{echo 2;return 0;}
+    '''
+    case('selected_vector_owner',keys+'''
+        class Node{
+            public vector<int> $v;
+            public function __destruct(){if(count($this->v)){echo $this->v[0];}else{echo 0;}}
+        }
+        function change(vector<Node> &$v):int{echo 3;$v[0]=new Node();return 7;}
+        $v vector<Node>=[new Node()];$v[0]->v[]=5;
+        $v[outer_index()]->v[inner_index()]+=change($v);
+    ''',out='123120')
+    case('selected_map_owner',keys+'''
+        class Node{
+            public hash<int,int> $v;
+            public function __destruct(){echo $this->v[0]??0;}
+        }
+        function change(hash<Node,int> &$v):int{echo 3;$v->remove(0);$v[0]=new Node();return 7;}
+        $v hash<Node,int>=[0=>new Node()];$v[0]->v[0]=5;
+        $v[outer_index()]->v[inner_index()]+=change($v);
+    ''',out='123120')
+    case('missing_map_owner',keys+'''
+        class Node{public vector<int> $v;}
+        function change():int{echo 3;return 7;}
+        $v hash<Node,int>;$v[outer_index()]->v[inner_index()]=change();
+    ''',1,'1','hash_missing_key\n')
+    case('recursive_children','''
+        class Node{
+            public int $id;public vector<Node> $children;
+            public function __destruct(){echo $this->id;}
+        }
+        function child(int $i):Node{$c=new Node();$c->id=$i;return $c;}
+        $n=child(1);$n->children[]=child(2);$n->children[0]=child(3);$n->children[]=child(4);
+    ''',out='2143')
+    text = keys+'''
+        function change(hash<vector<string>,int> &$v):string{
+            echo 3;$v->remove(0);$n vector<string>=["hello"];$v[0]=$n;return "Z";
+        }
+        $n vector<string>=["abcdefghijklmnopqrstuvwxyz"];$v hash<vector<string>,int>=[0=>$n];
+        $v[outer_index()][inner_index()].=change($v);echo $v[0][0];
+    '''
+    case('selected_inner_text',text,out='123'+LONG+'Z')
+    case('missing_inner_text',text.replace('$v[0]=$n;return', 'return'),1,'123','hash_missing_key\n')
+    case('nested_append_current',keys+'''
+        function change(hash<hash<int,int>,int> &$v):int{
+            echo 3;$v->remove(0);$n hash<int,int>=[20=>21];$v[0]=$n;return 7;
+        }
+        $n hash<int,int>=[0=>5];$v hash<hash<int,int>,int>=[0=>$n];
+        $v[outer_index()][]=change($v);echo $v[0][20],$v[0][21];
+    ''',out='13217')

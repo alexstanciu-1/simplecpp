@@ -41,6 +41,8 @@ def vectors(case, verify_ir, inject, work, root, build, check):
         exercise(case,verify_ir,inject,work,build)
         standard(case,verify_ir,inject,work,build)
         composition(case,verify_ir,inject,work,build,check)
+        from composition_checks import selected_destinations
+        selected_destinations(case)
         from factory_checks import factories,chains
         factories(case,verify_ir,inject,work,check)
         chains(case,check,build,work)
