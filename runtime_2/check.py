@@ -154,6 +154,9 @@ packages(check, build, save, work, module)
 libraries(check, build, save, work, module)
 from managed_checks import packages as managed_packages
 managed_packages(check, build, save, work, module)
+import rehearsal_checks
+rehearsal_checks.libraries(work,app,module,check,build,save)
+rehearsal_checks.provider(work,root,check,build)
 for path in work.rglob('program'):
     # Sanitizer executables have distinct names and are inspected separately.
     if not path.is_file(): continue
