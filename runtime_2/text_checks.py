@@ -195,3 +195,29 @@ def binary64(case, verify_ir, inject):
         try{echo extreme();}finally{echo 2;}
     ''',out='1-1.7976931348623157e+3082')
     verify_ir('binary64_failure',1,'12','allocation_failed\n',lambda text:inject(text,1),provider=True)
+
+
+def enum_lookup(case, work):
+    labels = r'''
+        enum Label:string{case E="";case B="a\0b";case C="a\0c";case L="abcdefghijklmnopqrstuvwxyz";}
+        function find(string $s):?Label{return enum_try_from_value(Label::class,$s);}
+    '''
+    case('enum_search',labels+r'''
+        enum Other:string{case Name="a\0c";}
+        $s string;
+        echo enum_name(enum_from_value(Label::class,$s));
+        echo enum_name(enum_from_value(Label::class,"a\0c"));
+        echo enum_name(find("abcdefghijklmnopqrstuvwxyz")??Label::B);
+        $hit=find("a\0b");$miss=find("a");
+        echo isset($hit),isset($miss),enum_name($miss??Label::C);
+        echo enum_name(enum_from_value(Other::class,"a\0c"));
+    ''',out='ECLtruefalseCName')
+    ir = ''.join(p.read_text() for p in (work/'enum_search'/'gen').glob('llvm-*.ll'))
+    assert ir.count('define internal i64 @enum.lookup(')==1
+    assert ir.count('@enum.keys.Label = private constant')==1
+    case('enum_search_fail',labels+r'''
+        function read_once():string{echo 1;return "a\0b\0";}
+        $l=Label::E;
+        try{$l=enum_from_value(Label::class,read_once());}
+        finally{echo enum_name($l),2;}
+    ''',1,'1E2','Invalid value for enum helper\n')

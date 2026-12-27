@@ -68,7 +68,7 @@ trait Lowered_Native_Values
 		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance()) $element = $type->value_type;
 		elseif ($type instanceof vector_type_definition) $element = $type->element_type;
 		else return false;
-		if ($element instanceof vector_type_definition) return $element === type_vector_string::instance() || self::flagged_capture($element->element_type);
+		if ($element instanceof vector_type_definition) return $element instanceof type_vector_string || self::flagged_capture($element->element_type);
 		if ($type instanceof vector_type_definition && $element instanceof hash_type_definition && $element->key_type === type_string::instance()) {
 			return $element->value_type === type_string::instance() || self::flagged_capture($element->value_type);
 		}
@@ -96,7 +96,7 @@ trait Lowered_Native_Values
 	/** Published, owning result types whose by-value call arguments need independent storage. */
 	public static function text_result(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && ($type->payload_type === type_vector_string::instance()
+		return $type instanceof carrier_type_definition && ($type->payload_type instanceof type_vector_string
 			|| ($type->result_protocol() !== null && $type->payload_type === type_string::instance()));
 	}
 
@@ -121,14 +121,14 @@ trait Lowered_Native_Values
 
 	private static function falseable_string_vector(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && $type->family === 'result_or_false' && $type->payload_type === type_vector_string::instance();
+		return $type instanceof carrier_type_definition && $type->family === 'result_or_false' && $type->payload_type instanceof type_vector_string;
 	}
 
 	/** These result-or-false carriers use the published native constructors and payload accessors. */
 	private static function opaque_falseable(type_definition $type): bool
 	{
 		return $type instanceof carrier_type_definition && $type->family === 'result_or_false'
-			&& ($type->payload_type instanceof type_mixed || in_array($type->payload_type, [type_string::instance(), type_vector_string::instance()], true) || self::native_handle($type->payload_type));
+			&& ($type->payload_type instanceof type_mixed || $type->payload_type === type_string::instance() || $type->payload_type instanceof type_vector_string || self::native_handle($type->payload_type));
 	}
 
 	/** Published wrappers use their provider's native slot for forwarding, wrapping and extraction.

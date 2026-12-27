@@ -138,14 +138,58 @@ IR;
 			. '  call ' . $this->external('terminate') . "(i32 1)\n  unreachable\n$label.ok:\n";
 	}
 
+	/** Both lookup modes search the same immutable bytes with the ordinary physical text equality. */
+	private function enum_lookup(lowered_runtime_call $step, string $id): string
+	{
+		$plan = $step->enum_cases;
+		$table = '@enum.keys.' . Lowered_Declarations::symbol($plan->name);
+		if (!isset($this->globals[$table])) {
+			$keys = [];
+			foreach ($plan->cases as $case) {
+				$bytes = $this->text_input($case->backing_bytes);
+				$keys[] = "{ptr, i64} {ptr $bytes, i64 $case->value}";
+			}
+			$this->globals[$table] = "$table = private constant [" . count($keys) . " x {ptr, i64}] [" . implode(', ', $keys) . "]\n";
+		}
+		$equal = $this->key_operation('equal_text');
+		$this->globals['enum.lookup'] ??= <<<IR
+define internal i64 @enum.lookup(ptr %input, ptr %keys, i64 %count) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [0, %entry], [%next, %read]
+  %end = icmp eq i64 %i, %count
+  br i1 %end, label %miss, label %read
+read:
+  %addr = getelementptr {ptr, i64}, ptr %keys, i64 %i
+  %row = load {ptr, i64}, ptr %addr
+  %bytes = extractvalue {ptr, i64} %row, 0
+  %same = call i64 $equal(ptr %input, ptr %bytes)
+  %match = icmp ne i64 %same, 0
+  %next = add nuw i64 %i, 1
+  br i1 %match, label %hit, label %test
+hit:
+  %value = extractvalue {ptr, i64} %row, 1
+  ret i64 %value
+miss:
+  ret i64 -1
+}
+
+IR;
+		$input = self::operand($step->arguments[0]->value);
+		$text = "  $id = call i64 @enum.lookup(ptr $input, ptr $table, i64 " . count($plan->cases) . ")\n";
+		if ($plan->use === enum_case_use::lookup) {
+			$text .= "  $id.valid = icmp ne i64 $id, -1\n" . $this->guard("$id.valid", 'Invalid value for enum helper');
+		}
+		return $text . "  store i64 $id, ptr " . self::operand($step->result) . "\n";
+	}
+
 	/** Compare full backing words before any narrowing. Only the chosen text is materialized. */
 	private function enum_projection(lowered_runtime_call $step, string $id): string
 	{
 		$plan = $step->enum_cases;
 		$membership = $plan->use === enum_case_use::membership;
-		if (!$membership && !in_array($plan->use, [enum_case_use::name, enum_case_use::value], true)) {
-			throw new \RuntimeException("runtime_2 unsupported enum projection {$plan->use->name}");
-		}
+		if (in_array($plan->use, [enum_case_use::lookup, enum_case_use::try_lookup], true)) return $this->enum_lookup($step, $id);
 		$name = '@enum.' . $plan->use->name . '.' . Lowered_Declarations::symbol($plan->name);
 		$type = $membership ? 'i1' : 'ptr';
 		if (!isset($this->globals[$name])) {
