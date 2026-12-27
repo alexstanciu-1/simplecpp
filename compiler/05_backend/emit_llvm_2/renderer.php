@@ -309,6 +309,11 @@ final class Llvm2_Renderer
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {
+			case scalar_opcode::owner_present:
+				return "  $id.handle = load ptr, ptr $a\n  $id.live = icmp ne ptr $id.handle, null\n  $id = zext i1 $id.live to i64\n";
+			case scalar_opcode::owner_same:
+				return "  $id.left = load ptr, ptr $a\n  $id.right = load ptr, ptr $b\n"
+					. "  $id.equal = icmp eq ptr $id.left, $id.right\n  $id = zext i1 $id.equal to i64\n";
 			case scalar_opcode::string_set:
 				return $this->text_call('write_at', [$a, $b, self::operand($args[2])]);
 			case scalar_opcode::string_at:
@@ -561,7 +566,11 @@ IR;
 		foreach ($s->inputs as $i => $kind) {
 			$slot = $s->parameter_types[$i] ?? 'i64';
 			$transport = match ($kind) {
-				'value' => isset($this->records[$slot]) ? $this->record_type($this->records[$slot]) : ($slot === 'string' ? 'ptr' : 'i64'),
+				'value' => match (true) {
+					isset($s->owner_payloads[$i]), $slot === 'string' => 'ptr',
+					isset($this->records[$slot]) => $this->record_type($this->records[$slot]),
+					default => 'i64',
+				},
 				// Lowering owns acquisition and cleanup of a snapshot before transport.
 				'place', 'view', 'snapshot' => 'ptr',
 				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),

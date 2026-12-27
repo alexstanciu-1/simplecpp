@@ -55,3 +55,9 @@ A second rehearsal changed an authored case-conversion body at identical length 
 ## Additional width qualification
 
 The existing integer provider already retained signedness and physical width through descriptors. Five missing target entries were sufficient for signed 8/16/32-bit and unsigned 16/32-bit elements. A focused client combining all five types used exactly four shared implementations (first, append, at and size) with no concrete generic bodies. Adjacent reads, overflow before write-back, narrow record fields, hash updates and inline unsigned storage passed. Three local address/leak probes also passed. The optional numeric module remains necessary for the corresponding source names.
+
+## Additional ownership qualification
+
+Nested strong releases remained interleaved with sibling destructors for both inline and allocated parents. Failed construction released acquired descendants without running the incomplete parent's destructor. A failed owner replacement preserved the previous owner. A failing finally block canceled and retired the pending managed record result.
+
+Two existing shared-owner observations lacked rendering. Identity compares the two stable snapshots. Presence compares the selected handle to null. The supplied by-value snapshot also needed pointer transport in the common signature used by calls, definitions and declarations. The earlier mismatch generated invalid IR in a two-argument call. Four focused owner programs and three cross-unit builds passed, including RHS replacement, explicit moves, argument cleanup after failure and byte-identical clean versus incremental executables after a provider edit. Weak and unique providers remain unavailable.

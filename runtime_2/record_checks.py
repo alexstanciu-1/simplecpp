@@ -92,6 +92,39 @@ def verify(case, verify_ir, inject):
         $p=make(0);
     ''',1,'FA','division_by_zero\n')
 
+    case('owner_identity','''
+        class Node{public int $x=1;}
+        function re(Node &$a):Node{$a=new Node();return $a;}
+        function same(Node $a,Node $b):bool{return $a===$b;}
+        $a=new Node();$b=$a;$c=new Node();
+        echo $a===$b,$a!=$c,$a===re($a),same($a,re($a));
+    ''',out='truetruefalsefalse')
+    case('owner_presence','''
+        struct Entry{public int $n=7;}
+        function present(shared<Entry> $p):bool{return isset($p);}
+        $a shared<Entry>=null;$b shared<Entry>=null;
+        echo $a===$b,present($a),null===$b;
+        $b=new Entry();$x=$a??$b;
+        echo $x->n,$x===$b;
+        if($x){echo 1;}if(!$a){echo 2;}
+    ''',out='truefalsetrue7true12')
+    case('owner_transfer','''
+        struct Entry{public int $x=7;public function __destruct(){echo $this->x;}}
+        function change(shared<Entry> $p):shared<Entry>{
+            echo $p->x;$p=new Entry();$p->x=8;return $p;
+        }
+        $x shared<Entry>=new Entry();$y=change($x);
+    ''',out='787')
+    case('owner_input_failure','''
+        class Node{public int $n=1;public function __destruct(){echo $this->n;}}
+        function pass(Node $n):Node{return move($n);}
+        function fail(Node $n,int $div):int{
+            $n=new Node();$n->n=9;return 1/$div;
+        }
+        $a=new Node();$b=pass(move($a));$b->n=2;
+        try{echo fail($b,0);}finally{echo $b->n;}
+    ''',1,'922','division_by_zero\n')
+
 
 def cross_unit(check, helper):
     helper.write_text('struct Entry {public int $a=1;public int $b=2;}'
@@ -109,4 +142,15 @@ def cross_unit(check, helper):
     updated = check(client,out='ZY',name='record_cross')
     fresh = check(client,out='ZY',name='record_clean')
     from pathlib import Path
+    assert Path(updated['executable']).read_bytes() == Path(fresh['executable']).read_bytes()
+    helper.write_text('''
+        class Item{public int $n=1;public function __destruct(){echo $this->n;}}
+        function relay(Item $x):Item{return $x;}
+        function is_same(Item $a,Item $b):bool{return $a===$b;}
+    ''')
+    client = '$a=new Item();$b=relay($a);echo is_same($a,$b);$b->n=9;'
+    check(client, out='true9', name='owner_cross')
+    helper.write_text(helper.read_text().replace('return $x;', 'return new Item();'))
+    updated = check(client,out='false91',name='owner_cross')
+    fresh = check(client,out='false91',name='owner_clean')
     assert Path(updated['executable']).read_bytes() == Path(fresh['executable']).read_bytes()
