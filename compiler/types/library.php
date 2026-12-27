@@ -299,7 +299,7 @@ final class library_package
 
 	public static function target(?string $abi = null): string
 	{
-		if ($abi !== null && str_starts_with($abi, 'runtime_2-')) return 'Linux-x86_64-lp64-scalar-v1';
+		if ($abi !== null && str_starts_with($abi, 'runtime_2-')) return 'Linux-x86_64-lp64-tagged-v1';
 		// The SDK, its optimization index and every linked archive must agree on owner access and final release.
 		return PHP_OS_FAMILY . '-' . php_uname('m') . '-lp64-c-i64-v1-owner2';
 	}

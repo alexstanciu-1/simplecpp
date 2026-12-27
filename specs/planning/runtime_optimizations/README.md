@@ -20,6 +20,23 @@ at a time unless experiments are independent.
 | O6 | Open | Profile compile wall time, peak memory, emitted bytes and optimization work. Separate frontend, native, SDK and incremental costs. |
 | O7 | Review first | Compare allocation sizes, rounding, reuse, fragmentation and peak resident memory. Coordinate any allocator or ABI decision with RT6. |
 | O8 | Review first | Evaluate pointer-only unique storage with observable payload addresses, moves, exceptional cleanup, final release and erased boundaries. Coordinate with RT7. |
+| O9 | Open | Profile [R2-2 synchronous returns](#o9-runtime-2-synchronous-returns) with unchanged tags and ownership. |
+
+## O9 Runtime 2 synchronous returns
+
+[Results](../v0.2_release/runtime_2_r22_results.md) · [Raw summary](../benchmarks/runtime_2_returns/r22.csv).
+The standalone dev002 LLVM models compare the earlier high-bit pair against
+the four-tag layout with a zero test for single-success signatures. No-failure
+medians in ns per iteration changed from 7.51 to 8.16 for a split eight-call
+chain, 1.33 to 1.55 for split cleanup and 1.40 to 1.53 for split generic
+delivery. Visible result and nullable-result probes changed from 0.76 to
+0.94 and 0.78 to 0.99. These include synthetic packing and checksum work.
+
+Reproduce with emitted programs as each surface qualifies. Separate placement,
+register pressure and residual calls from alternative encoding and decoding.
+Measure success, rare and frequent failures, IR, assembly, text size and build
+cost. Retain the recovered visible chain (~0.46 ns), exact release and ordinary
+failed-result behavior. Keep ABI changes subject to review.
 
 ## O3 weak retention
 

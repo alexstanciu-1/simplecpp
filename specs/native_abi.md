@@ -124,3 +124,28 @@ and termination may use declared libc operations. Preserve restricted source
 visibility. An external symbol, a project manifest or a copied source file does
 not authorize a native call. Validate trusted bindings and target identity
 before use. Keep the compiler host toolchain separate from target dependencies.
+
+### Runtime 2 physical services
+
+Apply the [Runtime 2 architecture checklist](authored_libraries.md#runtime-2-architecture-checklist). Earlier approval of C++ primitives for a different SDK does not transfer to this target. Record the provenance of any linked support or imported IR. Compiling a C++ implementation to bitcode does not change its origin.
+
+A system C function can be consumed directly through a qualified ABI declaration. The scalar pilot binds `write`, `_Exit` and a private fixed-format use of `dprintf` on Linux x86-64. This grants no general variadic binding or source-level access. Keep the platform signature unchanged. Map native failure conventions at the owning boundary. Compiler-selected physical operations may use direct LLVM instructions, shared LLVM routines or authored support under the same observable contract.
+
+For separately compiled authored calls, publish the physical failure convention as part of compatibility. A scalar-only provider that may terminate on an ordinary guard failure cannot serve a caller that must unwind live storage or run a finalizer. Reject incompatible packages before linking. Preserve allocation-independent bootstrap diagnostics. The transport encoding remains a separate decision.
+
+#### Runtime 2 synchronous returns (R2-2)
+
+The Linux x86-64 authored ABI uses a target-owned return description shared by definitions, imports, calls and exits. Preparation specifies semantic alternatives and lowering supplies transfers and cleanup edges. Only the physical ABI implementation encodes tags and packs results. Changing the encoding invalidates provider and consumer artifacts together, including R2-1 terminal providers. Native functions retain their own signatures.
+
+Direct returns carry the ordinary payload and one 64-bit state word. Void and indirect delivery return only the state. An indirect callee constructs into fresh caller storage, rolls back completed acquisitions on failure and publishes an active payload only for an alternative that contains one. Callers test propagation before consuming a payload, publishing a replacement or performing the next source effect. Direct inactive payloads use defined placeholders. Merge components before packing at the return boundary. Transport need not match persistent storage.
+
+| Low bits | Meaning |
+|---|---|
+| 00 | Normal return, zero by default. Upper bits may encode ordinary alternatives. |
+| 01 | Propagating owned exception |
+| 10 | Ordinary failed result carrying an owned exception |
+| 11 | Propagating allocation-independent diagnostic with catalog ID in the upper bits |
+
+Only bit zero requests propagation. A layout whose sole normal state is zero may test the full word for nonzero. Compact alternatives require the bit test. Both pointer tags require a non-null ownership address with at least four-byte alignment and a qualified integral pointer round trip. Each carries one strong reference. Forwarding and moving to pending storage transfer it unchanged. Taking consumes it. Discard releases it once. Non-consuming observations preserve the original owner. Retagging a consumed failed result as a throw transfers that same reference. Static diagnostics own no resources and bypass typed catches. Reserving tags grants no new source permissions.
+
+A pending exit survives cleanup and normally completing finalizers. A superseding exit discards the old owned state or pending return. Propagate even through frames with no local actions. A failure escaping destruction terminates. Only the outer entry reports unhandled ordinary failures after cleanup, preserving failure status if diagnostic output fails. No language failure crosses a foreign frame. Typed matching, general exception construction, suspension and worker transport require separate qualification.

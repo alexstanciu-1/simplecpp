@@ -837,7 +837,7 @@ final class Lowered_Declarations
 				continue;
 			}
 			if ($t === type_string::instance()
-				|| $t === type_vector_int64::instance() || $t === type_vector_string::instance()) {
+				|| $t instanceof type_vector_int64 || $t instanceof type_vector_string) {
 				if ($t instanceof dense_storage_type && $field->initializer !== null && !$field->initializer instanceof ast_collection_expression) {
 					Scalar_Lowering::unsupported($field);
 				}

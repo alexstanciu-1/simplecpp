@@ -78,7 +78,11 @@
     "checked-word",
     "integer-output",
     "checked-shifts",
-    "checked-byte"
+    "checked-byte",
+    "storage:shared",
+    "storage:pending",
+    "protected-exits",
+    "managed-storage"
   ],
   "external": {
     "write": [
@@ -105,6 +109,30 @@
         "ptr",
         "..."
       ]
+    ],
+    "allocate": [
+      "malloc",
+      "ptr",
+      [
+        "i64"
+      ]
+    ],
+    "release": [
+      "free",
+      "void",
+      [
+        "ptr"
+      ]
     ]
+  },
+  "return_abi": "tagged-word-v1",
+  "diagnostics": {
+    "Entry return is outside native int range": 1,
+    "integer_cast_out_of_range": 2,
+    "shift_count_out_of_range": 3,
+    "modulo_by_zero": 4,
+    "division_by_zero": 5,
+    "allocation_failed": 6,
+    "empty_owner": 7
   }
 }

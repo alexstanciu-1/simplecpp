@@ -196,7 +196,8 @@ trait Lowered_Handlers
 	/** Lower the catch dispatch and its enclosing cleanup boundaries. */
 	private function handlers(ast_try_statement $s): void
 	{
-		$this->requirements?->need('exceptions');
+		$role = !$s->handlers && $this->requirements?->provides('protected-exits') ? 'protected-exits' : 'exceptions';
+		$this->requirements?->require_at($role, $s);
 		if (!$s->handlers) {
 			$this->scoped(fn() => $this->block_statements($s->body));
 			return;

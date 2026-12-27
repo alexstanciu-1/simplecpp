@@ -93,6 +93,7 @@ trait Lowered_Errors
 	/** Materialize the selected exception or result in an addressable slot. */
 	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity): scalar_place
 	{
+		if ($type === 'exception') $this->requirements?->require_at('exceptions', $e);
 		$e = $this->awaited_operand($e);
 		$source = $e->type_def();
 		if ($type === 'exception' && $conversion === value_conversion::require_owner) {

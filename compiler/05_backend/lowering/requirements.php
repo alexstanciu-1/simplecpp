@@ -6,14 +6,17 @@ namespace scpp\compiler;
 /** One emitted source owns its uses. Origins are diagnostic only and never enter an archive identity. */
 final class Runtime_Requirements
 {
+	/** PROPERTIES */
 	/** @var array<string,string> */
 	private array $uses = [];
 
+	/** CONSTRUCTOR */
 	/** @param array<string,string>|null $available Verified service map shared by the generation. */
 	public function __construct(private ?array $available = null)
 	{
 	}
 
+	/** METHODS */
 	/** Only select a direct instruction when the target explicitly publishes it. */
 	public function provides(string $role): bool
 	{
@@ -33,6 +36,16 @@ final class Runtime_Requirements
 		$this->uses[$role] ??= $origin;
 	}
 
+	/** Refuse an unavailable service before requesting dependent storage from a reduced catalog. */
+	public function require_at(string $role, ast_node $site): void
+	{
+		if ($this->available !== null && !$this->provides($role)) {
+			throw new diagnostic($site->source(), $site->byte_start(), "Unavailable runtime service: $role");
+		}
+		$this->need($role);
+	}
+
+	/** Gather requirements even for storage without an explicit read. */
 	public function body(scalar_function $body): void
 	{
 		$this->layouts($body->layouts);
@@ -62,7 +75,7 @@ final class Runtime_Requirements
 		}
 	}
 
-	/** Check the physical slot, including member-only operations with no explicit load. */
+	/** Check the physical slot, including member-only operations with no explicit load. @param array<string,lowered_layout> $layouts */
 	private function storage(string $kind, array $layouts, ?string $buffer, string $field = ''): void
 	{
 		$origin = $field === '' ? 'physical storage' : "managed record fields ($field requires $kind)";
@@ -75,7 +88,7 @@ final class Runtime_Requirements
 		}
 	}
 
-	/** An unused parameter can still require an unavailable header or physical ABI. */
+	/** An unused parameter can still require an unavailable header or physical ABI. @param array<string,lowered_layout> $layouts */
 	private function signature(scalar_signature $signature, array $layouts): void
 	{
 		$this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);

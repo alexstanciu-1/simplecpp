@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** The pilot has one compiler-owned physical contract. A project cannot supply its own bindings. */
 final class Llvm2_Target
 {
+	/** Validate the selected target against the compiler catalog. @return array<string,mixed> */
 	public static function facts(?string $path = null): array
 	{
 		static $facts;
@@ -22,6 +23,7 @@ final class Llvm2_Target
 		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
 	}
 
+	/** Invalidate incremental output after ABI, catalog or renderer changes. */
 	public static function identity(): string
 	{
 		$root = dirname(__DIR__, 2);
@@ -33,6 +35,8 @@ final class Llvm2_Target
 			throw new \RuntimeException('Republish the standalone runtime_2 compiler catalog');
 		}
 		return hash('sha256', self::abi() . $stamp
+			. hash_file('sha256', __DIR__ . '/ownership.php')
+			. hash_file('sha256', __DIR__ . '/returns.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
 			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));
 	}

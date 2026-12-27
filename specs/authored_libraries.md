@@ -673,3 +673,32 @@ evaluation order and control flow. A computed process exit must fit signed
 32-bit int. The bootstrap may report a static diagnostic and terminate with
 status 1 only for unhandled failures with no outstanding cleanup. Reject
 handlers and managed lifetimes until a failure transport is qualified.
+
+### Runtime 2 architecture checklist
+
+These requirements govern `runtime_2` and `emit_llvm_2`. They take precedence for this target over earlier migration permissions for native providers. They describe the architecture as coverage expands. They grant no new source permissions and make no claim of current feature parity.
+
+1. **C++ independence.** Require no C++ frontend, generated C++ units, C++ standard library, C++ exception machinery or C++-derived helper bodies. Require explicit agreement on each exception, its origin and scope. None is approved. [System C ABI services](native_abi.md#runtime-2-physical-services) remain available.
+2. **LLVM first.** Qualify the LLVM target directly for applications and libraries. Source flavor does not select a backend.
+3. **One compiler pipeline.** Use ordinary preparation, common lowering and lifetime planning for applications, libraries, runtime code and generic bodies. Trusted runtime permissions change which operations are available.
+4. **Compiler-owned types.** The compiler owns fundamental types and the semantics of `shared<T>`, `unique<T>`, `weak<T>`, `value<T>`, `nullable<T>` and the `result*` family. Generic syntax for these constructors does not require authored generic instantiation. Preserve the [carrier rules](type_use_modifiers.md#carrier-capability-responsibilities).
+5. **Composable layouts.** Derive size, alignment, state, payload placement and required lifetime operations recursively through one physical layout service. Keep concrete type identity, physical layout and executable implementation distinct.
+6. **Capability-driven operations.** Use prepared permissions and effects. Derive initialization, copy, move, relocation, replacement, reset, destruction, rollback and ownership transfer where supported. Delegate payload operations only after satisfying the enclosing contract.
+7. **No handwritten combinations.** Adding an eligible composition must not require a new type-pair dispatch case or an implementation named for that nesting. Concrete structural layouts and ABI declarations are allowed.
+8. **Authored algorithms.** Implement runtime algorithms in Simple C++. This includes canonical string behavior, builders, vector growth, hash probing and traversal policy.
+9. **Safe physical storage.** Keep `buffer<T>` and `sparse_buffer<T>` as checked intrinsics. Preserve bounds, initialized ranges or slot liveness, alias safety, publication order and rollback.
+10. **External ABI.** Trusted metadata describes external operations, target facts, signatures, permissions, lifetimes and error conventions. Do not expose private symbols to user code.
+11. **Derived interfaces.** Authored source owns authored functionality. Generate installed interfaces from prepared explicit exports and their validated physical contracts. Do not duplicate authored declarations by hand.
+12. **Shared generics.** Share eligible generic implementations using descriptors for runtime physical information. Keep descriptors outside individual values where the call or enclosing context supplies them. A known layout alone does not require specialization.
+13. **Failure and cleanup.** Preserve ordered effects, reverse cleanup of live values, partial construction rollback, transfer exclusions and nonthrowing destructor boundaries. Propagate recoverable failures to the responsible boundary. Preserve the distinction between runtime failures, thrown language exceptions and ordinary result values.
+14. **Independent bootstrap.** Start from compiler-owned fundamentals and qualified target facts without either legacy runtime, an installed SDK or copied generated catalogs.
+15. **Separate and incremental builds.** Validate physical ABI, services and artifact identity across compilation units and packages. Invalidate affected consumers, retain unaffected work and preserve the last successful publication on failure.
+16. **Optimization freedom.** Permit proven local representation changes, inlining and later specialization while preserving semantic identity, observable behavior and every published ABI. Correctness must hold without optimization.
+17. **Explicit unsupported cases.** Diagnose the missing operation or capability with source context before linking. Never retry through a legacy renderer, implicit SDK or placeholder implementation.
+18. **Reference preservation.** Keep previous runtimes and emitters available for behavioral comparison during development. Their presence must have no effect on a Runtime 2 build.
+
+### Representation and ownership operations
+
+Metadata defines physical policies, target facts and primitive contracts. Canonical types retain semantic identity. Preparation selects permissions, conversions, evaluation order and ownership effects. Common lowering queries the shared layout service before planning storage, projections, transfers and cleanup. Emission materializes that plan. It must not infer ownership semantics from a concrete LLVM type or independently recalculate offsets.
+
+For example, lowering requests a retain, release, weak observation, lock or disposal at the required point. A validated implementation can emit instructions inline, call a shared LLVM routine or call authored Simple C++ support. The choice must preserve aliasing, final release, reentrancy, confinement, failure behavior and publication order. The compiler owns the obligation independently of which implementation performs it. Apply the same separation to other physical services. No particular control block, weak pool, inline threshold or runtime descriptor per value is mandated.

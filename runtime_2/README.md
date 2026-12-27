@@ -17,7 +17,7 @@ references for language behavior.
 - Identify the origin of linked support code. Compiling a C++ helper to LLVM
   or storing it outside this folder does not make it an LLVM-authored primitive.
 
-## R2-1 scalar pilot
+## R2-2 synchronous failure transport
 
 The internal build profile uses the ordinary module loader, preparation,
 lowering, LLVM bundle and native object graph. The staged installation omits
@@ -30,7 +30,7 @@ stage=$(mktemp -d)/standalone
 bash runtime_2/stage.sh "$stage"
 cd "$stage"
 php8.5 compiler/metadata/publish.php "$PWD/compiler/generated"
-PHP=php8.5 python3 check.py verification
+PHP=php8.5 python3 check.py verification --sanitize
 ```
 
 For an ordinary module or scalar library, use a toolchain JSON file containing
@@ -45,10 +45,23 @@ php8.5 compiler/main.php build /path/to/module compiler/metadata/linux-x86_64.js
 
 Publish only into the isolated installation. The compiler fundamentals and
 the reference SDK use different generated catalogs. Ordinary library exports
-are derived from prepared source. The scalar package has its own target and
+are derived from prepared source. The tagged return package has its own target and
 contract fingerprint. The profile does not install a runtime module.
 
 The pilot covers synchronous scalar functions, variables, ordinary direct
 calls, branch and loop control, integer operations, selected binary64
-operations, checked conversions and integer output. There is no handler or
-managed cleanup transport. See the [verification record](../specs/planning/v0.2_release/runtime_2_r21_results.md).
+operations, checked conversions and integer output. Synchronous guard failures
+propagate through ordinary calls, including indirect shared returns, and run
+the cleanup actions and finalizers selected by lowering. The managed pilot
+supports thread-confined strong references, word fields and strong member
+slots. Full authored exception objects, typed catches and general record
+delivery are still outside this profile.
+
+For repeated focused checks keep a staged compiler and reuse its build
+directories. Use a fresh verification directory for the integrated runner.
+The optional sanitizer pass rebuilds individual emitted IR fixtures with
+Clang ASan instrumentation and leak detection. The owned tag probes inject
+a physical provider into the test IR only.
+
+See the [physical contract](../specs/native_abi.md#runtime-2-synchronous-returns-r2-2)
+and [R2-2 evidence](../specs/planning/v0.2_release/runtime_2_r22_results.md).

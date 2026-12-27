@@ -3,16 +3,27 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/returns.php';
+require_once __DIR__ . '/ownership.php';
+
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
 /** One renderer per lowered source. No native adapter or fallback renderer. */
 final class Llvm2_Renderer
 {
-	private int $next = 0;
+	use Llvm2_Failures;
+	use Llvm2_Ownership;
+
+	/** PROPERTIES */
+	private int $next /** uint32 */ = 0;
+	/** @var array<string,string> */
 	private array $globals = [];
+	/** @var array<string,scalar_signature> */
 	private array $imports = [];
 	private Runtime_Requirements $requirements;
 
+	/** METHODS */
+	/** Emit one verified unit and declare only foreign references. */
 	public function render(structured_unit $unit): string
 	{
 		$facts = Llvm2_Target::facts();
@@ -24,6 +35,7 @@ final class Llvm2_Renderer
 		$text = '';
 		$defined = [];
 		foreach ($unit->symbols as $symbol) {
+			if ($symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol) continue;
 			if (!$symbol instanceof structured_function_symbol || $symbol->abstract) {
 				throw new \RuntimeException('runtime_2 unsupported symbol ' . $symbol::class);
 			}
@@ -38,28 +50,6 @@ final class Llvm2_Renderer
 			. implode('', $this->globals) . $text;
 	}
 
-	private static function signature(scalar_signature $s, ?array $arguments = null): string
-	{
-		if ($s->name === '@entry') return 'i32 @main()';
-		$type = $s->void ? 'void' : ($s->return_origin !== null ? 'ptr' : 'i64');
-		$args = [];
-		foreach ($s->inputs as $i => $kind) {
-			$transport = match ($kind) {
-				'value' => 'i64',
-				'place' => 'ptr',
-				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),
-			};
-			$args[] = $transport . ' ' . ($arguments === null ? "%p$i" : self::operand($arguments[$i]));
-		}
-		return "$type @fn_$s->name(" . implode(', ', $args) . ')';
-	}
-
-	private static function operand(int|string|scalar_place $value): string
-	{
-		if ($value instanceof scalar_place) return '%' . $value->name;
-		return is_int($value) ? (string)$value : '%' . $value;
-	}
-
 	private function external(string $role): string
 	{
 		[$name, $result, $types] = Llvm2_Target::facts()['external'][$role];
@@ -68,19 +58,8 @@ final class Llvm2_Renderer
 		return $result . (in_array('...', $types, true) ? " $args" : '') . " @$name";
 	}
 
-	private function guard(string $valid, string $message): string
-	{
-		$id = 'check.' . $this->next++;
-		$name = 'error.' . str_replace(' ', '.', $message);
-		$n = strlen($message) + 1;
-		$this->globals[$name] = "@$name = private constant [$n x i8] c\"$message\\0A\"\n";
-		$write = $this->external('write');
-		$exit = $this->external('terminate');
-		return "  br i1 $valid, label %$id.ok, label %$id.fail\n$id.fail:\n"
-			. "  call $write(i32 2, ptr @$name, i64 $n)\n  call $exit(i32 1)\n  unreachable\n$id.ok:\n";
-	}
-
-	private function bounds(string $word, int $bits = 32, bool $signed = true, bool $entry = true): string
+	/** Apply the prepared integer width before narrowing. */
+	private function bounds(string $word, int $bits /** uint8 */ = 32, bool $signed = true, bool $entry = true): string
 	{
 		[$lo, $hi] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
 		$id = '%bounds.' . $this->next++;
@@ -90,45 +69,67 @@ final class Llvm2_Renderer
 			. $this->guard($id, $entry ? 'Entry return is outside native int range' : 'integer_cast_out_of_range');
 	}
 
+	/** Observe the selected result before cleanup and commit only after successful checks. */
 	private function leave(scalar_return $kind, int|string|scalar_place $value): string
 	{
 		$v = self::operand($value);
 		$id = '%exit.' . $this->next++;
-		return match ($kind) {
-			scalar_return::absent => "  ret void\n",
-			scalar_return::integer => "  ret i64 $v\n",
-			scalar_return::reference => "  ret ptr $v\n",
+		if ($kind === scalar_return::owner) return $this->deliver_owner($v);
+		$prefix = $kind === scalar_return::checked ? $this->bounds($v) : '';
+		return $prefix . $this->drops() . match ($kind) {
+			scalar_return::absent => $this->delivery->send('0'),
+			scalar_return::integer => $this->delivery->send('0', $v),
+			scalar_return::reference => $this->delivery->send('0', $v),
 			scalar_return::unreachable => "  unreachable\n",
-			scalar_return::proven, scalar_return::checked => ($kind === scalar_return::checked ? $this->bounds($v) : '')
-				. "  $id = trunc i64 $v to i32\n  ret i32 $id\n",
+			scalar_return::proven, scalar_return::checked => "  $id = trunc i64 $v to i32\n  ret i32 $id\n",
 			default => throw new \RuntimeException("runtime_2 missing return transport $kind->name"),
 		};
 	}
 
+	/** Consume the structured control flow and its precomputed cleanup edges. */
 	private function body(scalar_function $fn): string
 	{
+		$this->function = $fn;
+		$this->pending = [];
+		$this->entry = $fn->signature->name === '@entry';
+		$this->delivery = Llvm2_Return::layout($fn->signature);
 		$text = 'define ' . self::signature($fn->signature) . " {\nentry:\n";
 		foreach ($fn->places as $place) {
-			if (!in_array($place->type, ['i64', 'f64'], true) || $place->global || $place->aggregate) {
+			if ($place->global || $place->aggregate) {
 				throw new \RuntimeException("runtime_2 unsupported storage $place->type");
 			}
-			$text .= "  %$place->name = alloca i64, align 8\n";
+			$type = match ($place->type) {
+				'i64', 'f64', 'pending' => 'i64',
+				'shared' => 'ptr',
+				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
+			};
+			$text .= "  %$place->name = alloca $type, align 8\n";
 		}
 		$open = true;
 		foreach (Llvm_Structured::instructions($fn->instructions) as $step) {
+			$this->edge = $step instanceof lowered_cleanup_edge ? $step : null;
+			$step = $this->edge?->step ?? $step;
+			if ($step instanceof lowered_protection) {
+				if ($step->enter) $this->pending[$step->handler->name] = $step->pending;
+				continue;
+			}
 			if ($step instanceof lowered_label) {
 				if ($open) $text .= "  br label %$step->name\n";
 				$text .= "$step->name:\n";
 				$open = true;
 				continue;
 			}
-			if (!$open || $step instanceof lowered_scope || $step instanceof lowered_region) continue;
+			if (!$open || $step instanceof lowered_cleanup_local || $step instanceof lowered_region) continue;
+			if ($step === lowered_scope::leave) {
+				$text .= $this->drops();
+				continue;
+			}
 			if ($step instanceof lowered_exit) {
 				$text .= $this->leave($step->kind, $step->value);
 				$open = false;
 			} elseif ($step instanceof lowered_jump || $step instanceof structured_continue) {
 				$target = $step instanceof lowered_jump ? $step->target : $step->update;
-				$text .= "  br label %$target->name\n";
+				$text .= $this->drops() . "  br label %$target->name\n";
 				$open = false;
 			} elseif ($step instanceof lowered_branch) {
 				$id = '%test.' . $this->next++;
@@ -140,7 +141,18 @@ final class Llvm2_Renderer
 				} else {
 					$text .= "  $id = icmp $step->predicate i64 $a, $b\n";
 				}
-				$text .= "  br i1 $id, label %{$step->yes->name}, label %{$step->no->name}\n";
+				$yes = $step->yes->name;
+				$no = $step->no->name;
+				$after = '';
+				foreach ([false, true] as $other) {
+					if (($cleanup = $this->drops($other)) === '') continue;
+					$label = 'cleanup.' . $this->next++;
+					$target = $other ? $no : $yes;
+					$after .= "$label:\n" . $cleanup . "  br label %$target\n";
+					if ($other) $no = $label;
+					else $yes = $label;
+				}
+				$text .= "  br i1 $id, label %$yes, label %$no\n" . $after;
 				$open = false;
 			} elseif ($step instanceof scalar_store) {
 				$text .= '  store i64 ' . self::operand($step->value) . ", ptr %{$step->place->name}\n";
@@ -148,14 +160,17 @@ final class Llvm2_Renderer
 				$text .= "  %$step->result = load i64, ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_instruction) {
 				$text .= $this->instruction($step);
+				if ($step->op === scalar_opcode::pending_rethrow) $open = false;
 			} else {
 				$text .= $this->operation($step);
 			}
 		}
+		$this->edge = null;
 		if ($open) $text .= $this->leave($fn->return_kind, $fn->return_value ?? 0);
-		return $text . "}\n";
+		return $text . ($this->entry ? $this->reporter() : $this->delivery->finish()) . "}\n";
 	}
 
+	/** Split fallible calls before exposing their ordinary result. */
 	private function instruction(scalar_instruction $step): string
 	{
 		$id = '%' . $step->result;
@@ -163,7 +178,12 @@ final class Llvm2_Renderer
 		if ($step->op === scalar_opcode::call && !$step->indirect) {
 			$s = $step->callee;
 			$this->imports[$s->name] = $s;
-			return '  ' . ($step->result === '' ? '' : "$id = ") . 'call ' . self::signature($s, $args) . "\n";
+			$layout = Llvm2_Return::layout($s);
+			$label = 'call.' . $this->next++;
+			$call = "%$label";
+			return "  $call = call " . self::signature($s, $args, $step->result) . "\n" . $layout->check($call)
+				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
+				. $this->propagate($layout->state($call)) . "$label.ok:\n" . $layout->read($call, $step->result);
 		}
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
@@ -202,9 +222,12 @@ final class Llvm2_Renderer
 			case scalar_opcode::exit_check:
 				return $this->bounds($a) . "  $id = add i64 $a, 0\n";
 			case scalar_opcode::echo_int:
-				$this->requirements->need('integer-output');
-				$this->globals['decimal'] = "@decimal = private constant [4 x i8] c\"%ld\\00\"\n";
-				return '  call ' . $this->external('decimal') . "(i32 1, ptr @decimal, i64 $a)\n";
+				return $this->print_word($a);
+			case scalar_opcode::error_init:
+				return "  store i64 0, ptr $a\n";
+			case scalar_opcode::pending_rethrow:
+				$state = '%resume.' . $this->next++;
+				return "  $state = load i64, ptr $a\n  store i64 0, ptr $a\n" . $this->propagate($state);
 			case scalar_opcode::is_zero:
 				return "  $id.test = icmp eq i64 $a, 0\n  $id = zext i1 $id.test to i64\n";
 			case scalar_opcode::sign:
@@ -239,9 +262,34 @@ final class Llvm2_Renderer
 		throw new \RuntimeException("runtime_2 unsupported instruction {$step->op->name}");
 	}
 
+	private function print_word(string $a): string
+	{
+		$this->requirements->need('integer-output');
+		$this->globals['decimal'] = "@decimal = private constant [4 x i8] c\"%ld\\00\"\n";
+		return '  call ' . $this->external('decimal') . "(i32 1, ptr @decimal, i64 $a)\n";
+	}
+
+	/** Emit owner operations and checked arithmetic with the current cleanup edge. */
 	private function operation(object $step): string
 	{
 		$id = '%op.' . $this->next++;
+		if ($step instanceof lowered_projection) {
+			$type = $this->record_type($step->layout);
+			return "  %{$step->result->name} = getelementptr $type, ptr %{$step->base->name}, i32 0, i32 $step->index\n";
+		}
+		if ($step instanceof lowered_empty_field) return "  store ptr null, ptr %{$step->field->name}\n";
+		if ($step instanceof lowered_owner_write) return $this->write_owner($step, $id);
+		if ($step instanceof lowered_owner_require) {
+			$this->ownership();
+			return "  $id = load ptr, ptr %{$step->owner->name}\n  $id.ok = icmp ne ptr $id, null\n"
+				. $this->guard("$id.ok", 'empty_owner')
+				. ($step->result ? "  %{$step->result->name} = getelementptr %control, ptr $id, i32 1\n" : '');
+		}
+		if ($step instanceof lowered_owner_constructed) {
+			$this->ownership();
+			return "  $id = load ptr, ptr %{$step->owner->name}\n"
+				. "  $id.flag = getelementptr %control, ptr $id, i32 0, i32 1\n  store i32 1, ptr $id.flag\n";
+		}
 		if ($step instanceof integer_quotient) {
 			$this->requirements->need('checked-word');
 			$a = self::operand($step->left);
@@ -254,5 +302,33 @@ final class Llvm2_Renderer
 				. "  $id = $op i64 $a, $id.divisor\n  store i64 $id, ptr %{$step->out->name}\n";
 		}
 		throw new \RuntimeException('runtime_2 unsupported operation ' . $step::class);
+	}
+
+	/** STATIC METHODS */
+	/** Share one ABI between declarations, definitions and calls.
+	 * @param list<int|string|scalar_place>|null $arguments
+	 */
+	private static function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out'): string
+	{
+		if ($s->name === '@entry') return 'i32 @main()';
+		$layout = Llvm2_Return::layout($s);
+		$type = $layout->type();
+		if ($layout->indirect && (!$s->owner_result() || $out === '')) throw new \RuntimeException('runtime_2 missing indirect storage');
+		$args = $layout->indirect ? ["ptr %$out"] : [];
+		foreach ($s->inputs as $i => $kind) {
+			$transport = match ($kind) {
+				'value' => 'i64',
+				'place' => 'ptr',
+				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),
+			};
+			$args[] = $transport . ' ' . ($arguments === null ? "%p$i" : self::operand($arguments[$i]));
+		}
+		return "$type @fn_$s->name(" . implode(', ', $args) . ')';
+	}
+
+	private static function operand(int|string|scalar_place $value): string
+	{
+		if ($value instanceof scalar_place) return '%' . $value->name;
+		return is_int($value) ? (string)$value : '%' . $value;
 	}
 }

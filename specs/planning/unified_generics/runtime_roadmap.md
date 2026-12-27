@@ -8,7 +8,22 @@ The library work supporting Goal C proceeds through [private native declarations
 
 ## Direction
 
-**Active plan from RT7A, `87fa5d372`.** Target B, a runtime authored in Simple C++ using compiler intrinsics and external ABI services. Allow A, a small handwritten native bootstrap, during migration. Record its responsibilities, callers and retirement conditions. The C++ emitter remains useful for verification. A C++ implementation of the compiler host, toolchain or an external library is outside the runtime rewrite.
+The active migration follows the [Runtime 2 architecture checklist](../../authored_libraries.md#runtime-2-architecture-checklist) and [physical services contract](../../native_abi.md#runtime-2-physical-services). LLVM is the implementation target. Keep the previous runtime, SDK and emitters as references. No C++ exception has been approved for Runtime 2. Production selection remains unchanged.
+
+| Milestone | State | Exit evidence |
+|---|---|---|
+| R2-0 and R2-0B | Audited | [Bootstrap boundary](../v0.2_release/runtime_2_r20_audit.md) and [renderer inventory](../v0.2_release/runtime_2_r20b_audit.md). |
+| R2-1 | Verified at `a62267cb7` | [Independent scalar compiler and libraries](../v0.2_release/runtime_2_r21_results.md), including two checkpoints and dependency inspection. |
+| R2-2 | [Verified](../v0.2_release/runtime_2_r22_results.md) | Four-tag returns, managed rollback and protected exits. Track [performance debt](../runtime_optimizations/README.md#o9-runtime-2-synchronous-returns) separately. |
+| Subsequent work | Order subject to review | Qualify allocation and dense byte storage, canonical strings, descriptor-based collections and wider ownership and carrier composition. Revisit deferred services and parity before promotion. |
+
+For each milestone, record applicable checklist items, implementation evidence and deferrals. Use small focused WSL checks during development and dev002 for final verification. Compare with the reference where useful. Keep target builds independent of the reference. Optimization work follows semantic qualification.
+
+## Previous RT-R migration and evidence
+
+The following RT-R plan records the earlier target and its permissions. It supplies reference evidence only for Runtime 2. RT-R2 and R2-2 are distinct milestones.
+
+**Previous plan from RT7A, `87fa5d372`.** Target B, a runtime authored in Simple C++ using compiler intrinsics and external ABI services. Allow A, a small handwritten native bootstrap, during migration. Record its responsibilities, callers and retirement conditions. The C++ emitter remains useful for verification. A C++ implementation of the compiler host, toolchain or an external library is outside the runtime rewrite.
 
 Authored source owns algorithms. Generate its interface from prepared declarations. Metadata owns external contracts and intrinsics. Common lowering chooses when ownership effects occur and how to realize physical operations. RT-R2 permits a private C++-authored physical provider for ownership. Keep application-specific lifecycle callbacks in the compiler. Measure substitution or specialization later. Keep the existing compiler pipeline.
 
@@ -37,7 +52,7 @@ The following IDs remain cross-references. RT-R0–RT-R7 supersede their executi
 | RT2B · Compact ownership representation | [Qualified results](../v0.2_release/rt2b_results.md). One allocation with an 8-byte exact or 16-byte dynamic header. Ordinary handles stay one pointer wide. | Track long-lived weak retention and remaining opaque release calls. |
 | RT3 · Standard algorithms | [Six stages](../v0.2_release/rt3_audit.md) through [builders and repeat](../v0.2_release/rt3_6_results.md), then [checked byte transfers](../v0.2_release/rt3_7_results.md). | Review remaining result transfers and parts snapshots separately. Keep boxed policy with RT5. |
 | RT6 · Allocation and physical primitives | [Allocation audit and two checkpoints](../v0.2_release/rt6_audit.md). Consolidate aligned storage and matching release under trusted ABI metadata. Qualify the minimum primitives for RT7. | [Results](../v0.2_release/rt6_results.md) cover provider pairing, failure rollback, optimizer imports and the isolated RT7 projection witness. |
-| RT7 · Compact ownership with a weak observation pool | [Integration audit](../v0.2_release/rt7_audit.md). [Preferred indexed pool candidate and O3 comparison](../runtime_optimizations/o3_weak_pool.md). Reuse [RT7B lowering evidence](../v0.2_release/rt7b_audit.md) for physical operations under RT-R2. Keep pool algorithms in Simple C++. | Verify construction, copy and transfer, weak expiry, last release, unwind and independent installed clients. Review representation separately. |
+| RT7 · Compact ownership with a weak observation pool | [Integration audit](../v0.2_release/rt7_audit.md). [Preferred indexed pool candidate and O3 comparison](../runtime_optimizations/o3_weak_pool.md). Reuse [RT7B lowering evidence](../v0.2_release/rt7b_audit.md) for physical operations under RT-R2. Review pool implementation language with the physical provider. | Verify construction, copy and transfer, weak expiry, last release, unwind and independent installed clients. Review representation separately. |
 | RT4 · JSON | Author reader, writer and structural algorithms using existing encode/decode contracts. | Verify grammar, number fidelity, field traversal, error positions, cleanup and round trips. |
 | RT5 · Modules | Author wrappers and remaining language policies over trusted ABI services. Review boxed algorithms and native exceptions. | Account for every retained native dependency by responsibility and evidence. |
 | RT8 · Carrier composition | Consolidate generated nullable and result layouts around state and payload capabilities. Verify inline value storage throughout. | Compare inactive storage, success and failure, borrowing, consumption and rollback. Count remaining named physical adapters separately. |
@@ -101,7 +116,7 @@ The compiler owns safe physical storage primitives and their lifetime rules. Ord
 | F | Implement insertion-ordered hash with Element values and HashKey keys. | Nested vectors and hashes in both directions, key equality, missing entries, erase and reinsert, order and lifetime. |
 | G | Complete runtime migration and retire superseded publication paths. | Rebuild every module, validate consuming APIs and old diagnostics, inventory remaining concrete adapters and demonstrate no delivered generic depends on imported specialization lists. |
 
-## Current priority — language surface
+## Earlier language surface work
 
 [Goal D audit](goal_d_audit.md) and [results](goal_d_results.md). See the [E and F audit](collections_ef_audit.md) and [integrated results](collections_ef_results.md) before the standard-name switch.
 
@@ -174,7 +189,7 @@ Keep the direct comparison with `std::string` as a separate final benchmark.
 - Use the existing compiler pipeline for ordinary and generic functions. Preserve single evaluation and observable failure order. Keep explicit physical parameters out of source syntax.
 - Track module consumers from A onward. Migrate each caller with its provider where possible. Retain the old route as a comparison until its replacement is qualified.
 - Decide inline storage, maximum size and counter width independently. Compare zero inline capacity by default with an optional inline policy against string-owned inline bytes and a compact external buffer. Defer a public wide-count family until justified.
-- Check every stage on C++ and LLVM, including incremental recovery and sanitizer runs where relevant. Reserve compilation, memory, optimized IR, binary size, execution and allocation comparisons for performance work. Keep sustained work under the dev002 account's home directory and source control in WSL.
+- For the earlier dual-backend milestones, check every stage on C++ and LLVM, including incremental recovery and sanitizer runs where relevant. Reserve compilation, memory, optimized IR, binary size, execution and allocation comparisons for performance work. Keep sustained work under the dev002 account's home directory and source control in WSL.
 - In a by-value append such as `$v[] = $v[0];`, preserve the element’s copy semantics. The compiler may choose where to construct the copy when it proves the same evaluation order, lifetime, alias behavior and failure outcome. A shared handle retains its referent. A string value remains independent after replacement. Never borrow an address across invalidating growth.
 - This roadmap changes no contracts. [Goal A](goal_a_results.md) is committed in `1621e2b06`. [Goal B](goal_b_results.md) has been implemented and measured against the [audit](goal_b_audit.md). [B2](goal_b2_results.md) qualifies an opt-in 16-byte buffer. [B2.5](goal_b25_results.md) consolidates physical providers and forwarding. [B2.6](goal_b26_results.md) measures numeric lowering and private headers. [B2.7](goal_b27_results.md) measures checked integer visibility and shared scratch. [B3](goal_b3_results.md) qualifies an authored zero-inline string. [B4](goal_b4_results.md) qualifies checked range transfer, including managed elements. [B5](goal_b5_results.md) qualifies atomic growth and managed replacement without changing allocation sizes. [C1](string_provider_results.md) binds the current native string ABI. [C2](string_c2_results.md) qualifies the isolated compact provider. [C9–C11](string_c9_c11_results.md) replace production ownership with the authored inline buffer. Growth, allocator sensitivity and short copies remain performance follow-ups.
 

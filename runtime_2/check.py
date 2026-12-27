@@ -82,12 +82,37 @@ for location in ['../library','../provider/bin']:
     check('echo widen(17); return widen(256);',1,'17','integer_cast_out_of_range\n',name='consumer')
 metadata = json.loads(Path(package['interface']).read_text())
 assert len(metadata['archives']) == 1 and 'checked-byte' in metadata['services']
-assert metadata['target']=='Linux-x86_64-lp64-scalar-v1'
+assert metadata['target']=='Linux-x86_64-lp64-tagged-v1'
 client = 'echo widen(17); return widen(256);'
+# Re-seal stale interfaces so rejection tests the ABI check, independently of digest validation.
+import hashlib, shutil
+original = Path(package['interface'])
+for key, override, reason in [('target','Linux-x86_64-lp64-scalar-v1','Incompatible library'),
+                              ('value_abis',{'scalar':'runtime_2-old'},'Incompatible canonical value ABI')]:
+    stale = work/('stale-'+key)
+    data = json.dumps(dict(metadata, **{key:override})).encode()
+    digest = hashlib.sha256(data).hexdigest()
+    shutil.copytree(original.parent, stale/digest)
+    (stale/digest/'interface.json').write_bytes(data)
+    save(stale/'module.json',dict(name='rangecheck',kind='archive',publication=digest))
+    module['dependencies']['rangecheck']['path'] = '../'+stale.name
+    build(client, 'consumer', reject=reason)
+module['dependencies']['rangecheck']['path'] = '../provider/bin'
+check(client,1,'17','integer_cast_out_of_range\n',name='consumer')
 body.write_text(narrow + 'export function widen(int $value): int {return (int)narrow($value + 1);}')
 module['dependencies']['rangecheck']['path'] = '../library'
 changed = check(client,1,'18','integer_cast_out_of_range\n',name='consumer')
 assert changed['linked']
+published = Path(changed['executable'])
+previous = published.read_bytes()
+valid = body.read_text()
+body.write_text('export function removed(int $x): int {return $x;}')
+build(client, 'consumer', reject='widen')
+assert published.read_bytes()==previous
+body.write_text(valid)
+recovered = check(client,1,'18','integer_cast_out_of_range\n',name='consumer')
+fresh = check(client,1,'18','integer_cast_out_of_range\n',name='fresh_consumer')
+assert Path(fresh['executable']).read_bytes()==Path(recovered['executable']).read_bytes()
 module.pop('dependencies')
 check('function put(int &$a): void {$a = 3;} $n=9; put($n); return $n;',3)
 check('function f(float $n): int {return (int)$n;} return f(1e40);',1,'','integer_cast_out_of_range\n')
@@ -98,10 +123,12 @@ good = 'echo 42; return 0;'
 binary = Path(check(good,out='42')['executable'])
 image = binary.read_bytes()
 build('function unused(string $x): int {return 1;} return 0;',reject='canonical-string')
-build('try {return 1;} finally {echo 5;}',reject='exceptions')
+check('try {return 1;} finally {echo 5;}',1,'5',name='finally')
 bad = work/'bad.json'
 save(bad,dict(json.loads(facts.read_text()),pointer_bytes=4))
 build(good,reject='Incompatible runtime_2 target',target=bad)
+build('try {echo 7;} catch(Exception $e){echo 8;}',reject='main.phs:1:1: Unavailable runtime service: exceptions')
+build('throw new Exception("deferred");',reject='main.phs:1:1: Unavailable runtime service: exceptions')
 assert binary.read_bytes()==image
 check(good,out='42')
 clean = check(good,out='42',name='clean')
@@ -113,7 +140,10 @@ assert check(good,out='42',name='clean')['compiled']
 assert binary.read_bytes()==image
 def inspect(*args):
     return subprocess.check_output(args, text=True)
+from failure_checks import verify
+verify(check,build,work,root,'--sanitize' in sys.argv)
 for path in work.rglob('program'):
+    # Sanitizer executables have distinct names and are inspected separately.
     if not path.is_file(): continue
     deps=[l for l in inspect('readelf','-d',path).splitlines() if 'NEEDED' in l]
     assert len(deps)==1 and '[libc.so.6]' in deps[0], deps
@@ -123,9 +153,9 @@ for path in objects:
     for line in inspect('nm','-u',path).splitlines():
         if line.strip().startswith('U '):
             symbol=line.split()[-1]
-            assert symbol in ('dprintf','write','_Exit') or symbol.startswith('fn_'), (path, symbol)
+            assert symbol in ('dprintf','write','_Exit','malloc','free') or symbol.startswith('fn_'), (path, symbol)
             imports.add(symbol)
 assert not any(f.suffix in ('.cpp','.cc','.cxx','.hpp') for f in work.rglob('*'))
-assert {'dprintf','write','_Exit','fn_compute'} <= imports, imports
+assert {'dprintf','write','fn_compute'} <= imports, imports
 print(counts)
-print('Checkpoint 2 passed',len(objects),'object/archive paths',sorted(imports))
+print('Integrated checks passed',len(objects),'object/archive paths',sorted(imports))

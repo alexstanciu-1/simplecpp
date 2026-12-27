@@ -1,0 +1,113 @@
+"""Focused R2-2 oracles, also exercised by the isolated integration runner."""
+def verify(check, build, work, root, sanitized=False):
+    import os, subprocess
+    div = 'division_by_zero\n'
+    def verify_ir(name, code, out, err, transform=lambda text:text):
+        directory = work/name
+        source, = (directory/'gen').glob('llvm-*.ll')
+        ir = transform(source.read_text())
+        assert not any(token in ir for token in ('landingpad', 'personality', 'invoke ', '__cxa_', 'swifterror'))
+        test = directory/'fixture.ll'
+        test.write_text(ir)
+        flags = ['-O1', '-fsanitize=address,undefined', '-fno-omit-frame-pointer'] if sanitized else ['-O0']
+        # Existing IR needs the function attribute for the ASan instrumentation pass.
+        if sanitized:
+            import re
+            test.write_text(re.sub(r'^(define .+\)) \{$', r'\1 sanitize_address {', ir, flags=re.M))
+        exe = directory/'checked'
+        subprocess.run(['clang', *flags, test, '-o', exe],check=True)
+        run = subprocess.run([exe], capture_output=True, text=True, timeout=5,
+                             env=dict(os.environ,ASAN_OPTIONS='detect_leaks=1:halt_on_error=1'))
+        assert (run.returncode,run.stdout,run.stderr)==(code,out,err), (name,run)
+
+    def case(name, text, code=0, out='', err=''):
+        check(text,code,out,err,name=name)
+        if sanitized:
+            verify_ir(name,code,out,err)
+
+    divide = 'function divide(int $n): int {return 8/$n;} '
+    guard = 'class Guard {public int $id; public function __destruct(){echo $this->id;}} '
+    case('relay',divide+'function relay(int $d): int {return divide($d);} echo relay(2); echo relay(0); echo 9;',1,'4',div)
+    chain = 'function g0(int $n):int{return 8/$n;}'
+    chain += ''.join(f'function g{i}(int $n):int{{return g{i-1}($n)+{i};}}' for i in range(1,8))
+    case('chain',chain+'echo g7(2); echo g7(0); echo 9;',1,'32',div)
+    case('void','function f(int $d):void {echo 5/$d;} f(0); echo 4;',1,'',div)
+    case('guard',guard+divide+'$g=new Guard(); $g->id=7; echo divide(0);',1,'7',div)
+    pair = '''
+class Child {
+    public int $id;
+    public function __construct(int $i){ $this->id=$i; }
+    public function __destruct(){echo $this->id;}
+}
+class Pair {
+    public Child $first;
+    public Child $second;
+    public int $n;
+    public function __construct(int $d){
+        $this->first=new Child(1);
+        $this->second=new Child(2);
+        $this->n=8/$d;
+    }
+    public function __destruct(){echo 9;}
+}
+$p=new Pair(0);
+'''
+    case('first',pair.replace('new Child(2)','new Child(2/$d)'),1,'1',div)
+    case('second',pair,1,'21',div)
+    case('complete',pair.replace('Pair(0)','Pair(1)'),0,'921')
+    case('reorder',pair.replace('public Child $first;', 'public float $fraction;')
+         .replace('public int $n;','public Child $first; public int $n;'),1,'12',div)
+
+    # Inject a null allocation at each acquisition, including the second child.
+    def inject(text):
+        return text.replace('call ptr @malloc(', 'call ptr @acquire(') + '''
+@calls = private global i64 0
+define internal ptr @acquire(i64 %bytes) {
+  %n = load i64, ptr @calls
+  %next = add i64 %n, 1
+  store i64 %next, ptr @calls
+  %fail = icmp eq i64 %next, LIMIT
+  br i1 %fail, label %no, label %yes
+no:
+  ret ptr null
+yes:
+  %p = call ptr @malloc(i64 %bytes)
+  ret ptr %p
+}
+'''.replace('LIMIT',str(limit))
+    for limit in (1,2,3):
+        verify_ir('complete',1,'1' if limit==3 else '','allocation_failed\n',inject)
+
+    make = guard+'function make(int $d): Guard { $g = new Guard(); $g->id=8/$d; return $g; } '
+    case('replace',make+'$g=make(2); $g=make(0); echo 9;',1,'04',div)
+    case('alias',make+'$g=make(2);$a=$g;$g=make(1);echo 7;',0,'748')
+    limit=2
+    verify_ir('replace',1,'4','allocation_failed\n',inject)
+
+    tags = guard+'''function make(int $n): Guard {$m=new Guard();$m->id=$n;return $m;}
+function gate(int $v):int{return $v;}
+function relay(int $v):int {try{return gate($v);}finally{echo 8;}}
+echo relay(3);'''
+    case('tags',tags,0,'83')
+    def substitute(text):
+        helper = subprocess.check_output([os.getenv('PHP','php'),root/'owned_probe.php',mode],text=True)
+        assert text.count('call { i64, i64 } @fn_gate(')==1
+        return text.replace('call { i64, i64 } @fn_gate(', 'call { i64, i64 } @probe(')+helper
+    for mode in ('throw','consume','discard'):
+        if mode=='discard':
+            verify_ir('tags',0,'380','',substitute)
+        else:
+            verify_ir('tags',1,'83','Unhandled exception\n',substitute)
+    print('Managed checkpoint passed, including injected acquisition failures and owned tags',flush=True)
+
+    case('cancel',guard+'''function make(int $n): Guard {
+        try {$v = new Guard();$v->id=7;return $v;}finally{echo 8;echo 1/$n;}
+    } $v=make(0);''',1,'87',div)
+    case('nested','function f(int $d):int {try {try {return 1/$d;} finally {echo 7;}} finally {echo 8;}} echo f(0);',1,'78',div)
+    case('supersede','function f(int $d):int {try {return 1/$d;}finally {echo 7; echo 1%$d;}} echo f(0);',1,'7','modulo_by_zero\n')
+    case('discard_pending',tags.replace('echo 8;', 'echo 8; echo 1%($v-3);'),1,'8','modulo_by_zero\n')
+    mode='throw'
+    verify_ir('discard_pending',1,'83','modulo_by_zero\n',substitute)
+    case('loops','function f(int $x):int {while($x>0){try{$x--; if($x==1){continue;} break;}finally{echo $x;}}return $x;} echo f(2);',0,'100')
+    case('early',guard+'function f():int {$g=new Guard();$g->id=3;try{return 7;}finally{echo 5;}}echo f();',0,'537')
+    case('fatal','class C {public int $i; public function __destruct(){echo 3; echo 1/$this->i;}} $g=new C(); echo 4;',1,'43')
