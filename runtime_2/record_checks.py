@@ -182,3 +182,35 @@ def cross_unit(check, helper):
     updated = check(client,out='false91',name='owner_cross')
     fresh = check(client,out='false91',name='owner_clean')
     assert Path(updated['executable']).read_bytes() == Path(fresh['executable']).read_bytes()
+
+
+def references(case, module, app):
+    # The three source flavors share the same writable record across units.
+    provider, cpp, js = files = [app/name for name in ('records.phs','bump.cpp','bump.js')]
+    provider.write_text('''
+        struct Row {public int $n=7;public string $s="x";}
+        class Holder {public Row $data;public function __destruct(){echo "H";}}
+        function aliases(Row &$a,Row &$b,Row $old):void {
+            $a->s.="y";$a->n++;echo $b->n,$b->s,$old->n,$old->s;
+            $b=new Row();echo $a->n,$a->s;
+        }
+        function change(Row &$row,int $n):void {$row->n+=$n;echo $row->n;}
+        function replace_holder(Holder &$p):int {$p=new Holder();echo "B";return 2;}
+        function &slot(int $tag,Row &$row):Row {$alias =& $row;return $alias;}
+        function &forward(Row &$row):Row {return slot(row:$row,tag:1);}
+    ''')
+    cpp.write_text('void cpp_bump(Row &item) { item->n += 1; }')
+    js.write_text('function js_bump(&item: Row): void { item.s += "z"; }')
+    old = module.copy()
+    try:
+        for index, paths in enumerate([files,files[::-1]]):
+            module.update(entry='main.phs',sources=['main.phs',*(x.name for x in paths)])
+            case('reference_units_'+str(index),'''
+                $row Row;aliases($row,$row,$row);
+                $alias =& forward($row);cpp_bump($alias);js_bump($alias);
+                echo $row->n,$row->s;
+                $p=new Holder();change($p->data,replace_holder($p));echo $p->data->n;
+            ''',out='8xy7x7x8xzB9H7H')
+    finally:
+        module.clear()
+        module.update(old)
