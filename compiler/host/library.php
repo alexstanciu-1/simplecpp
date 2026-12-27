@@ -27,9 +27,16 @@ final class Library_Build
 	public function session(string $path, string $output): compilation_session
 	{
 		$sdk = $this->config->sdk;
-		$abi = $sdk === null ? null : Installed_Sdk::value_abi($sdk);
+		$abi = $this->config->runtime_2 ? Llvm2_Target::abi() : ($sdk === null ? null : Installed_Sdk::value_abi($sdk));
 		$standard = $this->config->collections;
-		$session = (new Module_Loader($sdk, $this->dependency(...), $abi, $standard))->load($path, $output);
+		$session = (new Module_Loader($sdk, $this->dependency(...), $abi, $standard, !$this->config->runtime_2))->load($path, $output);
+		if ($this->config->runtime_2) {
+			if ($session->native_abi || $session->entry->artifacts || array_diff_key($session->modules,
+				[$session->entry->name=>true] + $session->library_providers)) {
+				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
+			}
+			$session->select_scalar_target();
+		}
 		if ($sdk !== null) {
 			$application = $session->type_availability->library === null;
 			$allowed = [$session->entry->name=>true] + $session->library_providers;
@@ -43,16 +50,16 @@ final class Library_Build
 			}
 			$session->bind_value_abi($abi, $this->llvm ? $this->config->optimization : [], $standard['fixed'] ?? [], basename($sdk),
 				$this->config->bootstrap ? Bootstrap_Sdk::primitives($sdk) : null, Installed_Sdk::services($sdk));
-			if ($session->services !== null) {
-				foreach ($session->library_services as $name => $uses) {
-					if ($uses === null) throw new \RuntimeException("Republish $name with physical service requirements");
-					$required = new Runtime_Requirements();
-					foreach ($uses as $role) $required->need($role);
-					$required->validate($session->services, "library $name");
-				}
-			}
 			if ($this->config->llvm_independent) {
 				$session->select_independent_llvm($this->config->bootstrap ? Bootstrap_Sdk::SERVICES : ($standard['independent'] ?? []));
+			}
+		}
+		if ($session->services !== null) {
+			foreach ($session->library_services as $name => $uses) {
+				if ($uses === null) throw new \RuntimeException("Republish $name with physical service requirements");
+				$required = new Runtime_Requirements();
+				foreach ($uses as $role) $required->need($role);
+				$required->validate($session->services, "library $name");
 			}
 		}
 		return $session;
@@ -79,7 +86,8 @@ final class Library_Build
 			throw new \RuntimeException('Expected an independent LLVM library consumer');
 		}
 		require_once __DIR__ . '/../05_backend/lowering/scalars.php';
-		if ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
+		if ($session->runtime_2) require_once __DIR__ . '/../05_backend/emit_llvm_2/renderer.php';
+		elseif ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
 		else require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
 		library_package::check_target($this->facts);
 		$root = self::directory($output);
@@ -112,6 +120,7 @@ final class Library_Build
 			foreach ($session->library_services as $uses) {
 				foreach ($uses ?? [] as $role) $requirements[$role] = true;
 			}
+			if ($records && $session->runtime_2) throw new \RuntimeException('runtime_2 requires record support');
 			$needs_support = $this->llvm && $records;
 			$failure = null;
 			if ($runtime_guards) {
@@ -130,22 +139,26 @@ final class Library_Build
 				// Only the trusted publisher can select a checked native failure for this unit.
 				$throw = $path === $value_errors?->key ? 'scpp_sdk_value_error' : null;
 				$exception = $throw === null ? null : 'scpp_sdk_exception_value_error';
-				$emitter = $this->llvm
-					? new Scalar_Llvm(true, $throw ?? ($runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw'),
-						$session->fixed_operations, $this->config->llvm_independent, $exception)
-					: new Scalar_Cpp(true, literal_failure: $throw ?? $failure, exception_failure: $exception);
-				$emitter->unit($unit);
+				if ($session->runtime_2) {
+					$contents = (new Llvm2_Renderer())->render($unit);
+				} else {
+					$emitter = $this->llvm
+						? new Scalar_Llvm(true, $throw ?? ($runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw'),
+							$session->fixed_operations, $this->config->llvm_independent, $exception)
+						: new Scalar_Cpp(true, literal_failure: $throw ?? $failure, exception_failure: $exception);
+					$emitter->unit($unit);
+					$contents = $this->llvm ? $emitter->finish($session->optimization) : $emitter->finish();
+					if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');
+				}
 				$base = hash('sha256', $path);
 				$source = $base . ($this->llvm ? '.ll' : '.cpp');
-				$contents = $this->llvm ? $emitter->finish($session->optimization) : $emitter->finish();
 				$bytes_emitted += strlen($contents);
 				self::write("$dir/$source", $contents);
-				if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');
 				$objects["$base.o"] = $source;
 				$unit->requirements->validate($session->services, $path);
 				$requirements += $unit->requirements->all();
 			}
-			if ($this->llvm) {
+			if ($this->llvm && !$session->runtime_2) {
 				foreach ($requirements as $role => $_) {
 					if (($session->services[$role] ?? null) === 'independent.a' || $role === 'checked-word') {
 						$needs_support = true;
@@ -160,7 +173,7 @@ final class Library_Build
 			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
 			// A C++ consumer also needs the native operations referenced by an LLVM provider.
 			if ($needs_support && !$this->config->bootstrap) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
-			if ($this->llvm && $session->independent_llvm && ($needs_support || $this->config->sdk === null)) {
+			if (!$session->runtime_2 && $this->llvm && $session->independent_llvm && ($needs_support || $this->config->sdk === null)) {
 				$files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/independent.a';
 			}
 			$archives = [];
@@ -169,7 +182,7 @@ final class Library_Build
 				$archives[hash_file('sha256', $file)] = $file;
 			}
 			$name = $session->entry->name;
-			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target(),
+			$bytes = json_encode(['schema'=>1, 'module'=>$name, 'target'=>library_package::target($session->value_abi()),
 				'services'=>$services, 'value_abis'=>library_package::value_contract($session->value_abi()), 'functions'=>$exports, 'records'=>$records, 'requires'=>(object)$session->library_providers, 'archives'=>array_keys($archives)], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 			$digest = hash('sha256', $bytes);
 			$generation = self::directory("$root/$digest");

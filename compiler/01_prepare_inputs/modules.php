@@ -44,6 +44,7 @@ final class compilation_session
 	public private(set) array $optimization = [];
 	/** @var array<string,array> Private fixed operations of the selected SDK archive. */
 	public private(set) array $fixed_operations = [];
+	public private(set) bool $runtime_2 = false;
 	public private(set) bool $independent_llvm = false;
 
 	public private(set) ?string $sdk_generation = null;
@@ -109,6 +110,14 @@ final class compilation_session
 		$this->fixed_operations = $fixed;
 		$this->optimization = $optimization;
 		$this->value_abi = $fingerprint;
+	}
+
+	public function select_scalar_target(): void
+	{
+		$this->runtime_2 = true;
+		$this->independent_llvm = true;
+		$this->bind_value_abi(Llvm2_Target::abi(), generation: Llvm2_Target::identity(),
+			services: array_fill_keys(Llvm2_Target::facts()['services'], 'llvm'));
 	}
 
 	/** @param array<string,array> $operations Verified prebuilt support for IR consumers. */

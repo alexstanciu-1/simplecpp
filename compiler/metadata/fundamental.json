@@ -1,0 +1,1466 @@
+{
+  "types": {
+    "int8": {
+      "signed": true,
+      "bits": 8
+    },
+    "int16": {
+      "signed": true,
+      "bits": 16
+    },
+    "int32": {
+      "signed": true,
+      "bits": 32
+    },
+    "int64": {
+      "signed": true,
+      "bits": 64
+    },
+    "uint8": {
+      "signed": false,
+      "bits": 8
+    },
+    "uint16": {
+      "signed": false,
+      "bits": 16
+    },
+    "uint32": {
+      "signed": false,
+      "bits": 32
+    },
+    "uint64": {
+      "signed": false,
+      "bits": 64
+    }
+  },
+  "representation": {
+    "binding": "fixed_width_integer",
+    "default_initialization": "zero"
+  },
+  "construction": {
+    "public_integer_inputs": "checked",
+    "native_integer_inputs": [
+      "int",
+      "unsigned int",
+      "long",
+      "unsigned long",
+      "long long",
+      "unsigned long long"
+    ],
+    "native_conversion": "checked",
+    "explicit": true
+  },
+  "values": {
+    "null_t": {
+      "kind": "null",
+      "representation": "native_nullptr",
+      "construction": "default",
+      "operations": [
+        "equal",
+        "not_equal"
+      ]
+    },
+    "bool_t": {
+      "kind": "boolean",
+      "representation": "native_bool",
+      "construction": "explicit",
+      "condition": "explicit_native_bool",
+      "operations": [
+        "not",
+        "equal",
+        "not_equal"
+      ]
+    }
+  },
+  "source_types": {
+    "int": "int64",
+    "bool": "bool_t",
+    "null": "null_t",
+    "float": "float64"
+  },
+  "floating": {
+    "type": "float64",
+    "representation": "ieee_binary64"
+  },
+  "string": {
+    "lifetime": {
+      "destruction": "native_destructor",
+      "llvm_drop_binding": "scpp_string_drop"
+    },
+    "transfer_assignment": "private_value_nothrow",
+    "private_observation": "elide_copy",
+    "provider": "core.string",
+    "type": "string",
+    "source_type": "string",
+    "count_type": "int64",
+    "construction": "explicit",
+    "operations": [
+      "add",
+      "add_assign",
+      "equal",
+      "not_equal",
+      "less",
+      "less_equal",
+      "greater",
+      "greater_equal"
+    ]
+  },
+  "compiler": {
+    "capability_flags": {
+      "constraints": [
+        "Copyable",
+        "Equatable",
+        "DefaultConstructible",
+        "Movable",
+        "Element",
+        "Integer",
+        "HashKey"
+      ],
+      "observations": [
+        "Countable",
+        "Iterable",
+        "KeyIterable",
+        "Collection",
+        "List",
+        "Map",
+        "Appendable",
+        "IndexReplaceable",
+        "IndexInsertable",
+        "WritableIteration",
+        "ElementAccess"
+      ],
+      "implications": {
+        "Element": [
+          "Copyable"
+        ],
+        "Integer": [
+          "HashKey",
+          "Movable",
+          "DefaultConstructible",
+          "Equatable"
+        ],
+        "HashKey": [
+          "Element"
+        ],
+        "KeyIterable": [
+          "Iterable"
+        ],
+        "Collection": [
+          "Countable",
+          "Iterable"
+        ],
+        "List": [
+          "Collection",
+          "KeyIterable"
+        ],
+        "Map": [
+          "Collection",
+          "KeyIterable"
+        ],
+        "WritableIteration": [
+          "Iterable"
+        ]
+      }
+    },
+    "positional_subset_family": "hash",
+    "published_transport_types": {
+      "uint64": "runtime-numeric"
+    },
+    "generic_syntax": {
+      "fixed_array": [
+        "type",
+        "integer_extent"
+      ]
+    },
+    "exception": {
+      "name": "Exception",
+      "header": "scpp/exception.hpp",
+      "handle": "scpp::exception",
+      "make": "::scpp::make_exception",
+      "get_message": "get_message"
+    },
+    "interfaces": {
+      "iterator": {
+        "name": "Iterator",
+        "type_parameters": 1,
+        "optional_key_parameter": {
+          "type_argument": 1,
+          "mode": "reference"
+        },
+        "method": "next",
+        "result": "bool_t",
+        "parameter": {
+          "type_argument": 0,
+          "mode": "reference"
+        },
+        "visibility": "public",
+        "receiver": "mutable_reference"
+      }
+    },
+    "modules": {
+      "default-runtime": {
+        "always_available": true,
+        "types": [
+          "int64",
+          "null_t",
+          "bool_t",
+          "uint8",
+          "float64",
+          "string"
+        ]
+      },
+      "runtime-numeric": {
+        "always_available": false,
+        "types": [
+          "int8",
+          "int16",
+          "int32",
+          "uint16",
+          "uint32"
+        ]
+      }
+    },
+    "integer_literals": {
+      "radix": 10,
+      "prefixes": {
+        "0x": 16,
+        "0o": 8
+      },
+      "overflow": "reject",
+      "cpp_suffix": "LL"
+    },
+    "value_types": {
+      "int64": {
+        "default_reset": true,
+        "class": "int64",
+        "constant_dispatch": "integer_switch",
+        "literal_family": "integer",
+        "declarations": {
+          "enum_payload": true,
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [
+          "int64"
+        ]
+      },
+      "null_t": {
+        "class": "null",
+        "literal_family": "keyword",
+        "declarations": {
+          "inferred_local": false,
+          "global_storage": true,
+          "instance_field": false
+        },
+        "copy_semantics": "trivial",
+        "source_names": [],
+        "cpp_type": "decltype(nullptr)",
+        "literals": {
+          "null": null
+        }
+      },
+      "bool_t": {
+        "default_reset": true,
+        "class": "bool",
+        "literal_family": "keyword",
+        "declarations": {
+          "enum_payload": true,
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [],
+        "cpp_type": "bool",
+        "literals": {
+          "true": true,
+          "false": false
+        }
+      },
+      "uint8": {
+        "default_reset": true,
+        "class": "uint8",
+        "constant_dispatch": "integer_switch",
+        "literal_family": null,
+        "declarations": {
+          "enum_payload": true,
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [
+          "uint8"
+        ]
+      },
+      "float64": {
+        "default_reset": true,
+        "class": "float64",
+        "literal_family": "floating",
+        "declarations": {
+          "enum_payload": true,
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [
+          "float64"
+        ],
+        "cpp_type": "double"
+      },
+      "string": {
+        "default_reset": true,
+        "class": "string",
+        "constant_dispatch": "byte_equality",
+        "literal_family": "string",
+        "declarations": {
+          "enum_payload": true,
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "nontrivial",
+        "source_names": [
+          "string"
+        ],
+        "storage_binding": "string_storage",
+        "member_visibility": {
+          "data": "compiler_internal"
+        }
+      },
+      "int8": {
+        "default_reset": true,
+        "class": "int8",
+        "constant_dispatch": "integer_switch",
+        "literal_family": null,
+        "declarations": {
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [
+          "int8"
+        ]
+      },
+      "int16": {
+        "default_reset": true,
+        "class": "int16",
+        "constant_dispatch": "integer_switch",
+        "literal_family": null,
+        "declarations": {
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [
+          "int16"
+        ]
+      },
+      "int32": {
+        "default_reset": true,
+        "class": "int32",
+        "constant_dispatch": "integer_switch",
+        "literal_family": null,
+        "declarations": {
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [
+          "int32"
+        ]
+      },
+      "uint16": {
+        "default_reset": true,
+        "class": "uint16",
+        "constant_dispatch": "integer_switch",
+        "literal_family": null,
+        "declarations": {
+          "enum_payload": true,
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [
+          "uint16"
+        ]
+      },
+      "uint32": {
+        "default_reset": true,
+        "class": "uint32",
+        "constant_dispatch": "integer_switch",
+        "literal_family": null,
+        "declarations": {
+          "inferred_local": true,
+          "global_storage": true,
+          "instance_field": true
+        },
+        "copy_semantics": "trivial",
+        "source_names": [
+          "uint32"
+        ]
+      }
+    },
+    "conversion_families": {
+      "integer:integer": {
+        "operation": "integer_range",
+        "contexts": [
+          "explicit_cast",
+          "typed_destination",
+          "compound_write_back"
+        ]
+      },
+      "boolean:integer": {
+        "operation": "boolean_integer",
+        "contexts": [
+          "explicit_cast",
+          "typed_destination"
+        ]
+      },
+      "integer:boolean": {
+        "operation": "integer_boolean",
+        "contexts": [
+          "explicit_cast",
+          "typed_destination"
+        ]
+      },
+      "integer:floating": {
+        "operation": "numeric_floating",
+        "contexts": [
+          "explicit_cast",
+          "typed_destination"
+        ]
+      },
+      "boolean:floating": {
+        "operation": "numeric_floating",
+        "contexts": [
+          "explicit_cast",
+          "typed_destination"
+        ]
+      },
+      "floating:integer": {
+        "operation": "floating_integer",
+        "contexts": [
+          "explicit_cast",
+          "typed_destination"
+        ]
+      },
+      "floating:boolean": {
+        "operation": "floating_boolean",
+        "contexts": [
+          "explicit_cast",
+          "typed_destination"
+        ]
+      }
+    },
+    "floating_literals": {
+      "radix": 10,
+      "overflow": "reject",
+      "underflow": "gradual_signed_zero",
+      "rounding": "nearest_ties_even"
+    },
+    "unary": {
+      "float64": {
+        "result": "float64",
+        "overflow": "native",
+        "lowering": "native",
+        "operators": [
+          "positive",
+          "negative"
+        ]
+      }
+    },
+    "updates": {
+      "float64": {
+        "operators": [
+          "increment",
+          "decrement"
+        ],
+        "overflow": "native",
+        "lowering": "native"
+      }
+    },
+    "lowering_strategies": {
+      "native": {
+        "reorderable": true
+      },
+      "checked_power": {
+        "reorderable": false
+      },
+      "checked_floor_divide": {
+        "reorderable": false
+      },
+      "checked_floor_remainder": {
+        "reorderable": false
+      },
+      "native_three_way": {
+        "reorderable": false
+      },
+      "checked_three_way": {
+        "reorderable": false
+      },
+      "string_three_way": {
+        "reorderable": false
+      },
+      "canonical_identity": {
+        "reorderable": false
+      },
+      "runtime_concat": {
+        "reorderable": false
+      },
+      "runtime_compare": {
+        "reorderable": false
+      },
+      "zero_checked_divide": {
+        "reorderable": false
+      },
+      "zero_checked_remainder": {
+        "reorderable": false
+      },
+      "checked_shift": {
+        "reorderable": false
+      }
+    },
+    "from_string": {
+      "int64": {
+        "flavors": [
+          "php"
+        ],
+        "contexts": [
+          "explicit_cast",
+          "written_declaration"
+        ],
+        "binding": "php_decimal_int64"
+      }
+    },
+    "php_scalar_output": {
+      "int8": "echo_int",
+      "int16": "echo_int",
+      "int32": "echo_int",
+      "uint8": "echo_int",
+      "uint16": "echo_int",
+      "uint32": "echo_int",
+      "uint64": "echo_uint",
+      "float64": "echo_float",
+      "bool_t": "echo_php_bool",
+      "null_t": "echo_null"
+    },
+    "output": {
+      "int64": {
+        "strategy": "integer",
+        "binding": "echo_int"
+      },
+      "string": {
+        "strategy": "string",
+        "binding": "echo_string",
+        "literal_binding": "echo_bytes"
+      }
+    },
+    "entry": {
+      "checked_binding": "entry_exit_checked"
+    },
+    "runtime_bindings": {
+      "php_decimal_int64": {
+        "operand": "string",
+        "result": "int64",
+        "strategy": "signed_int64_decimal",
+        "symbol": "scpp::php::parse_decimal_int64",
+        "header": "scpp/php/parse_decimal_int64.hpp"
+      },
+      "entry_exit_checked": {
+        "operand": "int64",
+        "result": "native_int",
+        "symbol": "scpp::entry_exit_checked",
+        "header": "scpp/entry.hpp"
+      },
+      "echo_int": {
+        "operand": "int64",
+        "strategy": "integer",
+        "symbol": "scpp::echo_int",
+        "declaration_group": "output"
+      },
+      "echo_string": {
+        "operand": "string",
+        "strategy": "string",
+        "symbol": "scpp::echo_string",
+        "declaration_group": "output"
+      },
+      "echo_bytes": {
+        "operand": "string",
+        "strategy": "bytes",
+        "symbol": "scpp::echo_bytes",
+        "declaration_group": "output"
+      },
+      "int64_divide": {
+        "operand": "int64",
+        "result": "int64",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::int64_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int64_remainder": {
+        "operand": "int64",
+        "result": "int64",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::int64_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int64_true_divide": {
+        "operand": "int64",
+        "result": "float64",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::int64_true_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int64_floor_divide": {
+        "operand": "int64",
+        "result": "int64",
+        "strategy": "checked_floor_divide",
+        "symbol": "scpp::int64_floor_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int64_floor_remainder": {
+        "operand": "int64",
+        "result": "int64",
+        "strategy": "checked_floor_remainder",
+        "symbol": "scpp::int64_floor_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int64_power": {
+        "operand": "int64",
+        "result": "int64",
+        "strategy": "checked_power",
+        "symbol": "scpp::int64_power",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_compare": {
+        "operand": "float64",
+        "result": "int64",
+        "strategy": "checked_three_way",
+        "symbol": "scpp::float64_compare",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_remainder": {
+        "operand": "float64",
+        "result": "float64",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::float64_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_floor_remainder": {
+        "operand": "float64",
+        "result": "float64",
+        "strategy": "checked_floor_remainder",
+        "symbol": "scpp::float64_floor_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_integer_power": {
+        "operand": "float64",
+        "count": "int64",
+        "result": "float64",
+        "strategy": "checked_power",
+        "symbol": "scpp::float64_integer_power",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_power": {
+        "operand": "float64",
+        "result": "float64",
+        "strategy": "checked_power",
+        "symbol": "scpp::float64_power",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "float64_divide": {
+        "operand": "float64",
+        "result": "float64",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::float64_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "scalar_bool": {
+        "kind": "type",
+        "identity": "bool_t",
+        "type_export": "bool_t",
+        "extract": null
+      },
+      "string_storage": {
+        "kind": "type",
+        "identity": "string",
+        "type_export": "string"
+      },
+      "uint8_divide": {
+        "operand": "uint8",
+        "result": "uint8",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::uint8_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint8_remainder": {
+        "operand": "uint8",
+        "result": "uint8",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::uint8_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int64_shift_left": {
+        "operand": "int64",
+        "count": "int64",
+        "result": "int64",
+        "strategy": "checked_shift",
+        "symbol": "scpp::int64_shift_left",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int64_shift_right": {
+        "operand": "int64",
+        "count": "int64",
+        "result": "int64",
+        "strategy": "checked_shift",
+        "symbol": "scpp::int64_shift_right",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint8_shift_left": {
+        "operand": "uint8",
+        "count": "int64",
+        "result": "uint8",
+        "strategy": "checked_shift",
+        "symbol": "scpp::uint8_shift_left",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint8_shift_right": {
+        "operand": "uint8",
+        "count": "int64",
+        "result": "uint8",
+        "strategy": "checked_shift",
+        "symbol": "scpp::uint8_shift_right",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int8_divide": {
+        "operand": "int8",
+        "result": "int8",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::int8_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int8_remainder": {
+        "operand": "int8",
+        "result": "int8",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::int8_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int8_shift_left": {
+        "operand": "int8",
+        "count": "int64",
+        "result": "int8",
+        "strategy": "checked_shift",
+        "symbol": "scpp::int8_shift_left",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int8_shift_right": {
+        "operand": "int8",
+        "count": "int64",
+        "result": "int8",
+        "strategy": "checked_shift",
+        "symbol": "scpp::int8_shift_right",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int16_divide": {
+        "operand": "int16",
+        "result": "int16",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::int16_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int16_remainder": {
+        "operand": "int16",
+        "result": "int16",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::int16_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int16_shift_left": {
+        "operand": "int16",
+        "count": "int64",
+        "result": "int16",
+        "strategy": "checked_shift",
+        "symbol": "scpp::int16_shift_left",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int16_shift_right": {
+        "operand": "int16",
+        "count": "int64",
+        "result": "int16",
+        "strategy": "checked_shift",
+        "symbol": "scpp::int16_shift_right",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int32_divide": {
+        "operand": "int32",
+        "result": "int32",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::int32_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int32_remainder": {
+        "operand": "int32",
+        "result": "int32",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::int32_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int32_shift_left": {
+        "operand": "int32",
+        "count": "int64",
+        "result": "int32",
+        "strategy": "checked_shift",
+        "symbol": "scpp::int32_shift_left",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "int32_shift_right": {
+        "operand": "int32",
+        "count": "int64",
+        "result": "int32",
+        "strategy": "checked_shift",
+        "symbol": "scpp::int32_shift_right",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint16_divide": {
+        "operand": "uint16",
+        "result": "uint16",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::uint16_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint16_remainder": {
+        "operand": "uint16",
+        "result": "uint16",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::uint16_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint16_shift_left": {
+        "operand": "uint16",
+        "count": "int64",
+        "result": "uint16",
+        "strategy": "checked_shift",
+        "symbol": "scpp::uint16_shift_left",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint16_shift_right": {
+        "operand": "uint16",
+        "count": "int64",
+        "result": "uint16",
+        "strategy": "checked_shift",
+        "symbol": "scpp::uint16_shift_right",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint32_divide": {
+        "operand": "uint32",
+        "result": "uint32",
+        "strategy": "zero_checked_divide",
+        "symbol": "scpp::uint32_divide",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint32_remainder": {
+        "operand": "uint32",
+        "result": "uint32",
+        "strategy": "zero_checked_remainder",
+        "symbol": "scpp::uint32_remainder",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint32_shift_left": {
+        "operand": "uint32",
+        "count": "int64",
+        "result": "uint32",
+        "strategy": "checked_shift",
+        "symbol": "scpp::uint32_shift_left",
+        "header": "scpp/arithmetic.hpp"
+      },
+      "uint32_shift_right": {
+        "operand": "uint32",
+        "count": "int64",
+        "result": "uint32",
+        "strategy": "checked_shift",
+        "symbol": "scpp::uint32_shift_right",
+        "header": "scpp/arithmetic.hpp"
+      }
+    },
+    "integer_operators": {
+      "promotion": "integer_domain_maximum",
+      "arithmetic": [
+        "add",
+        "subtract",
+        "multiply",
+        "divide",
+        "remainder"
+      ],
+      "comparisons": [
+        "equal",
+        "not_equal",
+        "less",
+        "less_equal",
+        "greater",
+        "greater_equal"
+      ],
+      "compounds": {
+        "types": [
+          "int64",
+          "uint8",
+          "int8",
+          "int16",
+          "int32",
+          "uint16",
+          "uint32"
+        ],
+        "write_back": "checked"
+      },
+      "bindings": {
+        "int64": {
+          "divide": "int64_divide",
+          "remainder": "int64_remainder"
+        },
+        "uint8": {
+          "divide": "uint8_divide",
+          "remainder": "uint8_remainder"
+        },
+        "int8": {
+          "divide": "int8_divide",
+          "remainder": "int8_remainder"
+        },
+        "int16": {
+          "divide": "int16_divide",
+          "remainder": "int16_remainder"
+        },
+        "int32": {
+          "divide": "int32_divide",
+          "remainder": "int32_remainder"
+        },
+        "uint16": {
+          "divide": "uint16_divide",
+          "remainder": "uint16_remainder"
+        },
+        "uint32": {
+          "divide": "uint32_divide",
+          "remainder": "uint32_remainder"
+        }
+      },
+      "unary": [
+        "positive",
+        "negative",
+        "bit_not"
+      ],
+      "updates": [
+        "increment",
+        "decrement"
+      ],
+      "condition": "nonzero_integer",
+      "bitwise": [
+        "bit_and",
+        "bit_or",
+        "bit_xor"
+      ],
+      "shifts": {
+        "operators": [
+          "shift_left",
+          "shift_right"
+        ],
+        "count_type": "int64",
+        "bindings": {
+          "int64": {
+            "shift_left": "int64_shift_left",
+            "shift_right": "int64_shift_right"
+          },
+          "uint8": {
+            "shift_left": "uint8_shift_left",
+            "shift_right": "uint8_shift_right"
+          },
+          "int8": {
+            "shift_left": "int8_shift_left",
+            "shift_right": "int8_shift_right"
+          },
+          "int16": {
+            "shift_left": "int16_shift_left",
+            "shift_right": "int16_shift_right"
+          },
+          "int32": {
+            "shift_left": "int32_shift_left",
+            "shift_right": "int32_shift_right"
+          },
+          "uint16": {
+            "shift_left": "uint16_shift_left",
+            "shift_right": "uint16_shift_right"
+          },
+          "uint32": {
+            "shift_left": "uint32_shift_left",
+            "shift_right": "uint32_shift_right"
+          }
+        }
+      }
+    },
+    "arithmetic": {
+      "float64": {
+        "operand": "same_type",
+        "result": "float64",
+        "overflow": "native",
+        "operators": {
+          "add": "native",
+          "subtract": "native",
+          "multiply": "native",
+          "divide": "zero_checked_divide",
+          "remainder": "zero_checked_remainder"
+        },
+        "compound": true,
+        "bindings": {
+          "divide": "float64_divide",
+          "remainder": "float64_remainder"
+        }
+      }
+    },
+    "division": {
+      "int64": {
+        "true_divide": "int64_true_divide",
+        "floor_divide": "int64_floor_divide",
+        "floor_remainder": "int64_floor_remainder"
+      },
+      "float64": {
+        "true_divide": "float64_divide",
+        "floor_remainder": "float64_floor_remainder"
+      }
+    },
+    "mixed_numeric_operators": {
+      "promotion": "floating_operand",
+      "arithmetic": [
+        "add",
+        "subtract",
+        "multiply",
+        "divide",
+        "remainder"
+      ],
+      "comparisons": [
+        "equal",
+        "not_equal",
+        "less",
+        "less_equal",
+        "greater",
+        "greater_equal"
+      ],
+      "compound_operators": [
+        "add",
+        "subtract",
+        "multiply",
+        "divide",
+        "remainder"
+      ]
+    },
+    "concatenation": {
+      "operand": "string",
+      "result": "string",
+      "lowering": "runtime_concat",
+      "compound": true,
+      "operators": {
+        "concatenate": [
+          "php"
+        ],
+        "add": [
+          "cpp",
+          "js"
+        ]
+      }
+    },
+    "power": {
+      "operand": "int64",
+      "result": "int64",
+      "compound": true,
+      "lowering": "checked_power",
+      "binding": "int64_power",
+      "integer_promotion": "checked_int64_domain",
+      "floating": {
+        "operand": "float64",
+        "binding": "float64_power",
+        "integer_exponent": "float64_integer_power"
+      }
+    },
+    "three_way": {
+      "result": "int64",
+      "integer_promotion": "integer_domain_maximum",
+      "mixed_promotion": "floating_operand",
+      "types": {
+        "int64": {
+          "lowering": "native_three_way"
+        },
+        "int8": {
+          "lowering": "native_three_way"
+        },
+        "int16": {
+          "lowering": "native_three_way"
+        },
+        "int32": {
+          "lowering": "native_three_way"
+        },
+        "uint16": {
+          "lowering": "native_three_way"
+        },
+        "uint32": {
+          "lowering": "native_three_way"
+        },
+        "uint8": {
+          "lowering": "native_three_way"
+        },
+        "float64": {
+          "lowering": "checked_three_way",
+          "binding": "float64_compare"
+        },
+        "string": {
+          "lowering": "string_three_way",
+          "result_binding": "scalar_bool"
+        }
+      }
+    },
+    "strict_identity": {
+      "types": [
+        "null_t",
+        "bool_t",
+        "int64",
+        "uint8",
+        "float64",
+        "string",
+        "int8",
+        "int16",
+        "int32",
+        "uint16",
+        "uint32"
+      ],
+      "same_type": "value_equality",
+      "different_type": "unequal",
+      "result_binding": "scalar_bool"
+    },
+    "comparisons": {
+      "null_t": {
+        "operand": "same_type",
+        "result": "bool_t",
+        "lowering": "native",
+        "operators": [
+          "equal",
+          "not_equal"
+        ]
+      },
+      "string": {
+        "operand": "same_type",
+        "result": "bool_t",
+        "lowering": "runtime_compare",
+        "operators": [
+          "equal",
+          "not_equal",
+          "less",
+          "less_equal",
+          "greater",
+          "greater_equal"
+        ],
+        "result_binding": "scalar_bool"
+      },
+      "float64": {
+        "operand": "same_type",
+        "result": "bool_t",
+        "lowering": "native",
+        "operators": [
+          "equal",
+          "not_equal",
+          "less",
+          "less_equal",
+          "greater",
+          "greater_equal"
+        ]
+      },
+      "bool_t": {
+        "operand": "same_type",
+        "result": "bool_t",
+        "lowering": "native",
+        "operators": [
+          "equal",
+          "not_equal"
+        ]
+      }
+    },
+    "conditions": {
+      "bool_t": "identity",
+      "float64": "nonzero_float",
+      "string": "nonempty_except_zero"
+    }
+  },
+  "integer_aliases": {
+    "byte": "uint8"
+  },
+  "core_integers": [
+    "int64",
+    "uint8"
+  ],
+  "deferred_text_casts": [
+    "uint8"
+  ],
+  "output": {
+    "provider": "core.output"
+  },
+  "scalar_providers": {
+    "core": "core.scalars",
+    "numeric": "numeric.scalars"
+  },
+  "submodules": {
+    "core.string": {
+      "value_abi": {
+        "identity": "string",
+        "profile": "inline_terminated_bytes_v2",
+        "size": 24,
+        "alignment": 8,
+        "inline_capacity": 22,
+        "empty_state": "inline",
+        "lifecycle": "owned_copy_noexcept_move"
+      },
+      "module": "core",
+      "header": "scpp/string/type.hpp",
+      "requires": [],
+      "requires_exports": [
+        "int64",
+        "float64",
+        "bool_t"
+      ]
+    },
+    "core.output": {
+      "module": "core",
+      "header": "scpp/output.hpp",
+      "requires": []
+    },
+    "core.scalars": {
+      "module": "core",
+      "header": "scpp/core/scalars.hpp",
+      "requires": []
+    },
+    "numeric.scalars": {
+      "module": "numeric",
+      "header": "scpp/numeric/scalars.hpp",
+      "requires": []
+    },
+    "core.conversions": {
+      "module": "core",
+      "header": "scpp/conversions.hpp",
+      "requires": []
+    }
+  },
+  "type_exports": [
+    {
+      "identity": "int8",
+      "name": "int8",
+      "declaration_group": "scalar_numeric"
+    },
+    {
+      "identity": "int16",
+      "name": "int16",
+      "declaration_group": "scalar_numeric"
+    },
+    {
+      "identity": "int32",
+      "name": "int32",
+      "declaration_group": "scalar_numeric"
+    },
+    {
+      "identity": "int64",
+      "name": "int64",
+      "declaration_group": "scalar_core"
+    },
+    {
+      "identity": "uint8",
+      "name": "uint8",
+      "declaration_group": "scalar_core"
+    },
+    {
+      "identity": "uint16",
+      "name": "uint16",
+      "declaration_group": "scalar_numeric"
+    },
+    {
+      "identity": "uint32",
+      "name": "uint32",
+      "declaration_group": "scalar_numeric"
+    },
+    {
+      "identity": "uint64",
+      "name": "uint64",
+      "declaration_group": "scalar_numeric"
+    },
+    {
+      "identity": "null_t",
+      "name": "null_t",
+      "declaration_group": "scalar_core"
+    },
+    {
+      "identity": "bool_t",
+      "name": "bool_t",
+      "declaration_group": "scalar_core"
+    },
+    {
+      "identity": "float64",
+      "name": "float64",
+      "declaration_group": "scalar_core"
+    },
+    {
+      "identity": "string",
+      "name": "string",
+      "declaration_group": "string"
+    }
+  ],
+  "promotion_policies": {
+    "integer_domain_maximum": {
+      "same_type": "preserve",
+      "different_signed": "int64",
+      "different_unsigned": "uint64",
+      "signed_and_unsigned_below_64_bits": "int64",
+      "signed_and_uint64": "reject"
+    }
+  },
+  "operations": {
+    "add": {
+      "promotion": "integer_domain_maximum"
+    },
+    "subtract": {
+      "promotion": "integer_domain_maximum"
+    },
+    "multiply": {
+      "promotion": "integer_domain_maximum"
+    },
+    "divide": {
+      "promotion": "integer_domain_maximum"
+    },
+    "remainder": {
+      "promotion": "integer_domain_maximum"
+    },
+    "bit_and": {
+      "promotion": "integer_domain_maximum"
+    },
+    "bit_or": {
+      "promotion": "integer_domain_maximum"
+    },
+    "bit_xor": {
+      "promotion": "integer_domain_maximum"
+    },
+    "equal": {
+      "promotion": "exact_integer_comparison"
+    },
+    "not_equal": {
+      "promotion": "exact_integer_comparison"
+    },
+    "less": {
+      "promotion": "exact_integer_comparison"
+    },
+    "less_equal": {
+      "promotion": "exact_integer_comparison"
+    },
+    "greater": {
+      "promotion": "exact_integer_comparison"
+    },
+    "greater_equal": {
+      "promotion": "exact_integer_comparison"
+    },
+    "positive": {
+      "promotion": "preserve_operand"
+    },
+    "negate": {
+      "promotion": "preserve_operand"
+    },
+    "bit_not": {
+      "promotion": "preserve_operand"
+    },
+    "shift_left": {
+      "promotion": "left_with_checked_count"
+    },
+    "shift_right": {
+      "promotion": "left_with_checked_count"
+    },
+    "add_assign": {
+      "promotion": "integer_domain_maximum"
+    },
+    "subtract_assign": {
+      "promotion": "integer_domain_maximum"
+    },
+    "multiply_assign": {
+      "promotion": "integer_domain_maximum"
+    },
+    "divide_assign": {
+      "promotion": "integer_domain_maximum"
+    },
+    "remainder_assign": {
+      "promotion": "integer_domain_maximum"
+    },
+    "bit_and_assign": {
+      "promotion": "integer_domain_maximum"
+    },
+    "bit_or_assign": {
+      "promotion": "integer_domain_maximum"
+    },
+    "bit_xor_assign": {
+      "promotion": "integer_domain_maximum"
+    },
+    "prefix_increment": {
+      "promotion": "preserve_operand"
+    },
+    "postfix_increment": {
+      "promotion": "preserve_operand"
+    },
+    "prefix_decrement": {
+      "promotion": "preserve_operand"
+    },
+    "postfix_decrement": {
+      "promotion": "preserve_operand"
+    },
+    "shift_left_assign": {
+      "promotion": "left_with_checked_count"
+    },
+    "shift_right_assign": {
+      "promotion": "left_with_checked_count"
+    }
+  },
+  "scalar_casts": [
+    "integer_to_floating_rounding",
+    "floating_to_integer_truncate_checked",
+    "numeric_to_boolean_nonzero",
+    "boolean_to_numeric_01"
+  ],
+  "checked_conversions": {
+    "provider": "core.conversions",
+    "symbol_prefix": "checked_"
+  },
+  "value_kinds": [
+    {
+      "name": "null",
+      "category": "scalar"
+    },
+    {
+      "name": "boolean",
+      "category": "scalar"
+    },
+    {
+      "name": "integer",
+      "category": "scalar"
+    },
+    {
+      "name": "floating",
+      "category": "scalar"
+    },
+    {
+      "name": "string",
+      "category": "scalar"
+    },
+    {
+      "name": "container",
+      "category": "collection"
+    },
+    {
+      "name": "tuple",
+      "category": "collection"
+    }
+  ]
+}

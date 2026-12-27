@@ -9,6 +9,25 @@ final class Runtime_Requirements
 	/** @var array<string,string> */
 	private array $uses = [];
 
+	/** @param array<string,string>|null $available Verified service map shared by the generation. */
+	public function __construct(private ?array $available = null)
+	{
+	}
+
+	/** Only select a direct instruction when the target explicitly publishes it. */
+	public function provides(string $role): bool
+	{
+		return isset($this->available[$role]);
+	}
+
+	/** An optional lowering may use the ordinary operation when a service is absent. */
+	public function optional(string $role, string $origin): bool
+	{
+		if ($this->available !== null && !isset($this->available[$role])) return false;
+		$this->need($role, $origin);
+		return true;
+	}
+
 	public function need(string $role, string $origin = ''): void
 	{
 		$this->uses[$role] ??= $origin;

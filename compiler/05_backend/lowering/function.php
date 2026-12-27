@@ -393,7 +393,7 @@ final class Scalar_Function_Lowering
 				$this->function->define(scalar_opcode::box_null, [$slot]);
 				$this->function->instructions[] = new lowered_cleanup_local($box, $slot);
 				++$this->next_guard;
-			} elseif ($binding->type_def() === type_vector_string::instance()) $slot = $this->string_vector_slot();
+			} elseif ($binding->type_def() instanceof type_vector_string) $slot = $this->string_vector_slot();
 			elseif ($binding->type_def() === type_string::instance()) $slot = $this->string_literal_slot('');
 			elseif ($binding->type_def() === type_float64::instance()) $slot = $this->function->place('f64');
 			else {
@@ -621,12 +621,12 @@ final class Scalar_Function_Lowering
 				$row = $statement instanceof ast_index_update || $statement instanceof ast_index_compound ? $statement->target->receiver : $statement->receiver;
 				$leaf = $row->type_def();
 				if (($statement instanceof ast_index_compound && $statement->string_append
-						&& ($leaf === type_vector_string::instance() || self::string_hash($leaf)))
+						&& ($leaf instanceof type_vector_string || self::string_hash($leaf)))
 					|| ($statement instanceof ast_index_compound && $statement->operator === binary_operator::coalesce
 						&& $leaf instanceof vector_type_definition && $leaf->element_type instanceof shared_record_type_definition)
 					|| (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement) && self::nested_sequence($leaf))
 					|| ($statement instanceof ast_index_assignment && (self::integer_vector_hash($row->type_def())
-					|| self::owner_hash_kind($row->type_def()) === builtin_drop::hash_callable)) || $row->type_def() === type_vector_int64::instance() || (self::native_integer_hash($row->type_def()) === builtin_drop::hash_string && !$statement instanceof ast_append_statement) || self::native_integer_hash($row->type_def()) === builtin_drop::hash_int64) {
+					|| self::owner_hash_kind($row->type_def()) === builtin_drop::hash_callable)) || $row->type_def() instanceof type_vector_int64 || (self::native_integer_hash($row->type_def()) === builtin_drop::hash_string && !$statement instanceof ast_append_statement) || self::native_integer_hash($row->type_def()) === builtin_drop::hash_int64) {
 					$this->scoped(fn() => $this->nested_collection_mutation($statement, $row));
 					continue;
 				}
@@ -790,7 +790,7 @@ final class Scalar_Function_Lowering
 				$place = $this->function->place($storage);
 				$this->initialize_string($place, $statement->initializer, $statement->initialization());
 				$this->locals[spl_object_id($statement)] = $place;
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_segment_range::instance()) {
+			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof type_segment_range) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->function->place($this->range_layout());
 				$this->function->store($slot, $this->value($statement->initializer));
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof record_type_definition) {
@@ -816,28 +816,28 @@ final class Scalar_Function_Lowering
 				});
 			} elseif ($statement instanceof ast_field_assignment) {
 				$this->assign_field($statement);
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()
+			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof type_vector_string
 				&& ($statement->initializer->type_def() instanceof type_result_vector_string
 				|| ($statement->initializer instanceof ast_index_expression && (self::native_collection($statement->initializer->receiver->type_def())
 				|| self::nested_sequence($statement->initializer->receiver->type_def()) || self::application_hash_field($statement->initializer->receiver->type_def()) === 'hash_string_vector_string')) || $statement->initializer instanceof ast_collection_expression || self::falseable_string_vector($statement->initializer->type_def()) || self::optional_text_vector($statement->initializer->type_def()))) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->string_vector_slot();
 				$this->scoped(fn() => $this->write_string_vector($slot, $statement->initializer, $statement->initialization()));
-			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() === type_vector_string::instance() && $statement->operator === null) {
+			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof type_vector_string && $statement->operator === null) {
 				$slot = $this->locals[spl_object_id($statement->local_def())];
 				$this->scoped(fn() => $this->write_string_vector($slot, $statement->value, $statement->conversion()));
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()
+			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof type_vector_string
 				&& $statement->initializer instanceof ast_field_expression && self::published_field($statement->initializer)) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->string_vector_slot();
 				$this->function->instructions[] = $this->native_field($statement->initializer, $slot);
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()
+			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof type_vector_string
 				&& $statement->initializer instanceof ast_call_expression && ($fn = $this->runtime_binding($statement->initializer, $statement->type_def())) !== null) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->string_vector_slot();
 				$this->scoped(function () use ($fn, $statement, $slot) {
 					$this->function->instructions[] = $this->runtime_call($fn, $statement->initializer, $slot);
 				});
-			} elseif ($plain_local && $statement->type_def() === type_vector_int64::instance()) {
+			} elseif ($plain_local && $statement->type_def() instanceof type_vector_int64) {
 				$this->vector_local($statement);
-			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()) {
+			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof type_vector_string) {
 				$this->locals[spl_object_id($statement)] = $this->string_vector_operand($statement->initializer, true);
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof dense_storage_type) {
 				$this->sequence_local($statement);

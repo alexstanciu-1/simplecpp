@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** The pilot has one compiler-owned physical contract. A project cannot supply its own bindings. */
+final class Llvm2_Target
+{
+	public static function facts(?string $path = null): array
+	{
+		static $facts;
+		$facts ??= json_decode(file_get_contents(__DIR__ . '/../../metadata/linux-x86_64.json'), true, flags: JSON_THROW_ON_ERROR);
+		if (PHP_OS_FAMILY !== 'Linux' || php_uname('m') !== 'x86_64'
+			|| ($path !== null && json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR) !== $facts)) {
+			throw new \RuntimeException('Incompatible runtime_2 target facts');
+		}
+		return $facts;
+	}
+
+	public static function abi(): string
+	{
+		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
+	}
+
+	public static function identity(): string
+	{
+		$root = dirname(__DIR__, 2);
+		$stamp = @file_get_contents($root . '/generated/fundamentals.json');
+		if (!$stamp || json_decode($stamp, true) !== [
+			'catalog' => hash_file('sha256', $root . '/metadata/fundamental.json'),
+			'target' => hash_file('sha256', $root . '/metadata/linux-x86_64.json'),
+		]) {
+			throw new \RuntimeException('Republish the standalone runtime_2 compiler catalog');
+		}
+		return hash('sha256', self::abi() . $stamp
+			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
+			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));
+	}
+}

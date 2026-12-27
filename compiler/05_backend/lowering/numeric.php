@@ -386,6 +386,18 @@ trait Lowered_Numeric
 			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
 			return $this->function->quotient($left, $right, $op === binary_operator::remainder);
 		}
+		if ($this->requirements?->provides('binary64-arithmetic') && $result->scalar_kind() === value_kind::floating
+			&& $left instanceof lowered_runtime_argument && $left->kind === 'float64_bits'
+			&& $right instanceof lowered_runtime_argument && $right->kind === 'float64_bits') {
+			$opcode = match ($op) {
+				binary_operator::add => scalar_opcode::float_add,
+				binary_operator::subtract => scalar_opcode::float_subtract,
+				binary_operator::multiply => scalar_opcode::float_multiply,
+				default => throw new \RuntimeException("Missing binary64 operation $op->name"),
+			};
+			$this->requirements->need('binary64-arithmetic', $op->name);
+			return $this->function->define($opcode, [$left->value, $right->value]);
+		}
 		$body = match (true) {
 			$site instanceof ast_assignment_statement => $execution->lower_prepared_compound($site, 'left', 'right'),
 			$site instanceof ast_binary_expression => $execution->lower_prepared_binary($site, 'left', 'right'),

@@ -50,6 +50,10 @@ final class Native_Build
 	public static function consumer(mixed $config, bool $llvm = true): native_toolchain_configuration
 	{
 		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
+		if (($config['runtime_provider'] ?? null) === 'runtime_2') {
+			if (!$llvm) throw new \RuntimeException('runtime_2 requires LLVM');
+			return native_toolchain_configuration::scalar_target($config);
+		}
 		if (array_key_exists('runtime_provider', $config)) {
 			if ($config['runtime_provider'] !== 'native-reference' || array_key_exists('sdk', $config)) {
 				throw new \RuntimeException('Expected native-reference without an SDK override');

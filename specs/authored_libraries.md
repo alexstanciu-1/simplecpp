@@ -650,3 +650,26 @@ Stringable snapshots and existing source restrictions. Publish the cached
 length only after a successful part insertion. Failed snapshot construction
 leaves the builder intact, including on take. Shared scalar formatting
 determines the bytes appended by both builders.
+
+## Runtime 2 independent LLVM target
+
+The experimental runtime_2 target compiles ordinary source modules and scalar
+libraries with the same preparation, lowering and lifetime planning as other
+targets. Select one renderer before emission. Unsupported instructions,
+services or signatures must fail explicitly. Never fall back to a reference
+renderer or generate C++ adapters. The production SDK selection is unchanged.
+
+Compiler-owned fundamental type and operation metadata and target facts must
+suffice without an installed runtime. Neither legacy runtime tree nor its
+archives, headers or prebuilt SDK publications are required. Derive library
+exports from authored declarations and validate provider identities on reuse.
+Keep renderer, target, external contracts and inputs in incremental identities.
+Reject incompatible artifacts before linking. No C++ runtime implementation,
+including generated code and imported C++ helper bodies, is approved for this target.
+
+The initial scope is synchronous scalar code on Linux x86-64. Preserve the
+ordinary signed word and floating bit transports, checked conversions,
+evaluation order and control flow. A computed process exit must fit signed
+32-bit int. The bootstrap may report a static diagnostic and terminate with
+status 1 only for unhandled failures with no outstanding cleanup. Reject
+handlers and managed lifetimes until a failure transport is qualified.

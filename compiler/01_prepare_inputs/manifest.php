@@ -66,7 +66,7 @@ final class Module_Loader
 	/** CONSTRUCTOR */
 	/** @param array<string,mixed> $standard_collections */
 	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
-		private array $standard_collections = [])
+		private array $standard_collections = [], private bool $implicit_runtime = true)
 	{
 		$this->runtime = $runtime ?? dirname(__DIR__, 2) . '/runtime';
 	}
@@ -88,8 +88,8 @@ final class Module_Loader
 		$entry = $this->register($manifest, $app);
 		$library = ($app['kind'] ?? '') === 'library';
 		if ($library && (isset($app['entry']) || isset($app['generator']))) throw new \RuntimeException('A library has no executable entry or source generator');
-		$runtime = $library ? null : $this->manifest_path($this->runtime);
-		if (!$library && $this->read($runtime) !== 'runtime') {
+		$runtime = $library || !$this->implicit_runtime ? null : $this->manifest_path($this->runtime);
+		if ($runtime !== null && $this->read($runtime) !== 'runtime') {
 			throw new \RuntimeException('Built-in runtime manifest must be named runtime');
 		}
 		$this->activate($manifest, $runtime);
@@ -111,7 +111,7 @@ final class Module_Loader
 				if (!in_array('runtime-fields', $this->definitions[$entry]->dependencies, true)) $this->definitions[$entry]->dependencies[] = 'runtime-fields';
 			}
 		}
-		if (!$library) $this->definitions[$entry]->dependencies[] = 'runtime';
+		if ($runtime !== null) $this->definitions[$entry]->dependencies[] = 'runtime';
 		foreach ($this->definitions as $name => $input) {
 			if ($name !== $entry) {
 				$this->dependency_roots[$input->root] = true;
@@ -380,7 +380,7 @@ final class Module_Loader
 						$location = $this->relative(dirname($path), $options['path']);
 					}
 					else {
-						$location = $dependency === 'runtime' ? $this->runtime
+						$location = $this->implicit_runtime && $dependency === 'runtime' ? $this->runtime
 							: throw new \RuntimeException('Dependency requires path: ' . $dependency);
 					}
 					$target = $this->manifest_path($location);

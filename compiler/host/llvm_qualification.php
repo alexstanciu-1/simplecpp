@@ -32,6 +32,13 @@ final class Llvm_Qualification
 			|| !str_contains($jobs[1][2], '"elf_x86_64"')) {
 			throw new \RuntimeException('Expected Linux x86-64 Clang IR and linker jobs');
 		}
+		if (str_starts_with($abi, 'runtime_2-')) {
+			$facts = Llvm2_Target::facts();
+			if ($target[1] !== $facts['triple'] || self::LAYOUT !== $facts['layout']
+				|| preg_match('/"-l(?:stdc\+\+|c\+\+|c\+\+abi)"/', $jobs[1][2])) {
+				throw new \RuntimeException('Expected runtime_2 target with system C startup');
+			}
+		}
 		// Clang chooses a new temporary object name on every dry run.
 		if (!preg_match('/"-o" "([^"]+\.o)"/', $jobs[0][2], $output)) {
 			throw new \RuntimeException('Missing Clang IR object output');

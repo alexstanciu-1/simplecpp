@@ -1,0 +1,520 @@
+category,name,lowering_definition_or_use,route,llvm_references_or_plan,proposal,review_area
+nullable_string_write,clear,carriers.php:11,family or plan,function.php:881,adapt,plan or ABI
+nullable_string_write,wrap,carriers.php:12,family or plan,function.php:881,adapt,plan or ABI
+nullable_string_write,assign,carriers.php:13,family or plan,function.php:881,adapt,plan or ABI
+carrier_storage,split,carriers.php:44,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+carrier_storage,nullable_text,carriers.php:45,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+carrier_storage,aggregate,carriers.php:46,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+carrier_storage,native_scalar,carriers.php:47,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+carrier_storage,opaque,carriers.php:49,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+carrier_storage,result_integer,carriers.php:50,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+carrier_storage,result_text,carriers.php:51,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+carrier_storage,owner,carriers.php:52,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+carrier_storage,exception,carriers.php:53,family or plan,lowering/carriers.php:42,adapt,plan or ABI
+builtin_drop,result_or_bool_string,cleanup.php:93,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_string,cleanup.php:94,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,job_batch,cleanup.php:95,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_string,cleanup.php:96,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_dynamic,cleanup.php:97,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_vector_nullable_string,cleanup.php:98,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_hash_nullable_string_string,cleanup.php:99,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_vector_regex_offset_capture,cleanup.php:100,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_hash_regex_offset_capture_string,cleanup.php:101,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_vector_regex_nullable_offset_capture,cleanup.php:102,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_hash_regex_nullable_offset_capture_string,cleanup.php:103,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_vector_nullable_string_string,cleanup.php:104,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_vector_regex_offset_capture_string,cleanup.php:105,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_vector_regex_nullable_offset_capture_string,cleanup.php:106,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_nullable_string,cleanup.php:107,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_regex_nullable_offset_capture,cleanup.php:108,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_nullable_string_string,cleanup.php:109,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_regex_nullable_offset_capture_string,cleanup.php:110,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_regex_offset_capture_string,cleanup.php:111,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_mysqli_stmt_string,cleanup.php:112,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_regex_offset_capture,cleanup.php:113,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_vector_regex_offset_capture,cleanup.php:114,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_mixed,cleanup.php:115,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_mixed,cleanup.php:116,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_vector_string,cleanup.php:117,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_vector_string,cleanup.php:118,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_hash_string_string,cleanup.php:119,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_vector_string_string,cleanup.php:120,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_vector_vector_string,cleanup.php:121,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_vector_hash_string_string,cleanup.php:122,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_int64,cleanup.php:123,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_string,cleanup.php:124,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_hash_string_int64,cleanup.php:125,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_hash_string_string,cleanup.php:126,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_vector_string,cleanup.php:127,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,nullable_process_channel,cleanup.php:128,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_process_handle,cleanup.php:129,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_process_output,cleanup.php:130,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_bool_mysqli_result,cleanup.php:131,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_mysqli_result,cleanup.php:132,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_mysqli_stmt,cleanup.php:133,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_mysqli_cursor,cleanup.php:134,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_bool_t,cleanup.php:135,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector_float64,cleanup.php:136,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_mysqli,cleanup.php:137,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_ui_app,cleanup.php:138,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_ui_window,cleanup.php:139,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_webview,cleanup.php:140,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,nullable_ui_window,cleanup.php:141,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,nullable_ui_event,cleanup.php:142,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,nullable_webview,cleanup.php:143,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,nullable_fcgi_exchange,cleanup.php:144,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_curl_handle,cleanup.php:145,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_curl_handle,cleanup.php:146,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_curl_response,cleanup.php:147,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_file_stream,cleanup.php:148,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,text_builder,cleanup.php:149,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,string_parts_builder,cleanup.php:150,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_file_stamp,cleanup.php:151,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_file_pin_handle,cleanup.php:152,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_file_lock_handle,cleanup.php:153,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_json_document,cleanup.php:154,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_json_node,cleanup.php:155,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,nullable_json_parse_error,cleanup.php:156,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_bool_t,cleanup.php:157,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_float64,cleanup.php:158,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_false_float64,cleanup.php:159,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,optional_sequence,cleanup.php:160,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,optional_owner_hash,cleanup.php:161,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,nullable_string,cleanup.php:162,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_or_bool_vector_string,cleanup.php:163,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_string,cleanup.php:164,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,result_int64,cleanup.php:165,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,exception,cleanup.php:166,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,pending,cleanup.php:167,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,mixed,cleanup.php:168,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,dynamic,cleanup.php:169,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,vector,cleanup.php:170,named,cleanup.php:70,replace,derive lifetime from descriptors and scope actions
+builtin_drop,sequence,cleanup.php:171,named,cleanup.php:28 cleanup.php:69,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_vector_string,cleanup.php:172,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_vector,cleanup.php:173,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_integer_sequence,cleanup.php:174,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_sequence,cleanup.php:175,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_nested_string,cleanup.php:176,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_nested_integer,cleanup.php:177,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_integer_table_map,cleanup.php:178,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_text_table,cleanup.php:179,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_optional_text,cleanup.php:180,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_integer_optional_text,cleanup.php:181,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_integer_optional_vector,cleanup.php:182,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_optional_vector,cleanup.php:183,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_optional_word,cleanup.php:184,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_optional_word,cleanup.php:185,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_optional_text_table,cleanup.php:186,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_observer_table,cleanup.php:187,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_integer_owner_table,cleanup.php:188,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_integer_observer_table,cleanup.php:189,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_integer_grouped_owner_table,cleanup.php:190,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_integer_name_owner_table,cleanup.php:191,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_integer_flag_table,cleanup.php:192,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_identity_cursor,cleanup.php:193,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,weak_identity_flags,cleanup.php:194,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,weak_identity_owners,cleanup.php:195,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_owner_table,cleanup.php:196,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string_vector_table,cleanup.php:197,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_nested,cleanup.php:198,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_weak_owner,cleanup.php:199,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_live_weak_owner,cleanup.php:200,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_weak_string,cleanup.php:201,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_weak_integer,cleanup.php:202,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_live_weak_string,cleanup.php:203,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_live_weak_integer,cleanup.php:204,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_identity_owner,cleanup.php:205,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_integer_owner,cleanup.php:206,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_callable,cleanup.php:207,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_owner,cleanup.php:208,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_record_string,cleanup.php:209,named,cleanup.php:66 record_tables.php:22,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_record,cleanup.php:210,named,cleanup.php:66,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_vector,cleanup.php:211,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_string,cleanup.php:212,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_byte,cleanup.php:213,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,hash_int64,cleanup.php:214,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,weak,cleanup.php:215,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,shared,cleanup.php:216,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+builtin_drop,file_invocation,cleanup.php:217,named,cleanup.php:67 function.php:646,replace,derive lifetime from descriptors and scope actions
+builtin_drop,file_attempt,cleanup.php:218,named,cleanup.php:67 function.php:646,replace,derive lifetime from descriptors and scope actions
+builtin_drop,construction,cleanup.php:219,named,cleanup.php:68 function.php:650,replace,derive lifetime from descriptors and scope actions
+builtin_drop,unique,cleanup.php:220,family or plan,cleanup.php:26,replace,derive lifetime from descriptors and scope actions
+inline_member_reset,text,cleanup.php:231,family or plan,cleanup.php:53,adapt,plan or ABI
+inline_member_reset,vector,cleanup.php:232,family or plan,cleanup.php:53,adapt,plan or ABI
+inline_member_reset,shared,cleanup.php:233,family or plan,cleanup.php:53,adapt,plan or ABI
+inline_member_reset,weak,cleanup.php:234,family or plan,cleanup.php:53,adapt,plan or ABI
+inline_member_reset,slot,cleanup.php:235,named,cleanup.php:49 control.php:135 function.php:668,adapt,plan or ABI
+inline_member_reset,buffer,cleanup.php:236,named,cleanup.php:28 function.php:671,adapt,plan or ABI
+lowered_scope,leave,control_ir.php:47,named,control.php:196,adapt,plan or ABI
+payload_enum_operand,word,declarations.php:483,family or plan,lowering/declarations.php:481,adapt,plan or ABI
+payload_enum_operand,text,declarations.php:484,family or plan,lowering/declarations.php:481,adapt,plan or ABI
+payload_enum_operand,text_snapshot,declarations.php:485,family or plan,lowering/declarations.php:481,adapt,plan or ABI
+payload_enum_operand,owner,declarations.php:486,family or plan,lowering/declarations.php:481,adapt,plan or ABI
+element_action,copy,elements.php:102,named,function.php:599 function.php:621,adapt,plan or ABI
+element_action,bytes,elements.php:103,named,function.php:614,adapt,plan or ABI
+element_action,replace,elements.php:104,named,function.php:601 function.php:622,adapt,plan or ABI
+element_action,commit,elements.php:105,named,function.php:600 function.php:623,adapt,plan or ABI
+element_action,flag,elements.php:106,named,function.php:624,adapt,plan or ABI
+element_action,word,elements.php:107,named,function.php:625,adapt,plan or ABI
+element_action,widen,elements.php:108,named,function.php:626,adapt,plan or ABI
+element_action,checked,elements.php:109,named,function.php:627,adapt,plan or ABI
+element_action,truncate,elements.php:110,named,function.php:609,adapt,plan or ABI
+generator_exit,complete,generator_control.php:45,named,generators.php:399,defer,resume protocol
+generator_scalar_step,capture,generators.php:328,named,generators.php:568,defer,resume protocol
+generator_vector_step,start,generators.php:334,named,generators.php:545,defer,resume protocol
+generator_vector_step,yield_current,generators.php:335,named,generators.php:479 generators.php:571,defer,resume protocol
+generator_vector_step,current_key,generators.php:336,named,generators.php:475 generators.php:477,defer,resume protocol
+generator_vector_step,temporary_hash_key,generators.php:337,named,generators.php:473 generators.php:553,defer,resume protocol
+generator_vector_step,clear_capture,generators.php:338,named,generators.php:541,defer,resume protocol
+lowered_nullable_hash_key,integer,hashes.php:78,named,hashes.php:33,leave,legacy table selection
+lowered_nullable_hash_key,text,hashes.php:79,named,hashes.php:21,leave,legacy table selection
+lowered_hash_storage,integer_vectors,hashes.php:106,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_integer_tables,hashes.php:107,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_string_tables,hashes.php:108,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_vectors,hashes.php:109,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,word_sequences,hashes.php:110,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_sequences,hashes.php:111,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_text_vectors,hashes.php:112,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_integer_table_maps,hashes.php:113,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_text_tables,hashes.php:114,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,optional_text,hashes.php:115,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,integer_optional_text,hashes.php:116,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,integer_optional_vector,hashes.php:117,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_optional_vector,hashes.php:118,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,optional_text_tables,hashes.php:119,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_observer_tables,hashes.php:120,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,integer_owner_tables,hashes.php:121,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,word_observer_tables,hashes.php:122,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,grouped_owner_tables,hashes.php:123,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,word_owner_tables,hashes.php:124,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,word_flag_tables,hashes.php:125,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_owner_tables,hashes.php:126,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_vector_tables,hashes.php:127,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,string_owners,hashes.php:128,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,identity_owners,hashes.php:129,family or plan,hashes.php:66,leave,legacy table selection
+lowered_hash_storage,integer_owners,hashes.php:130,family or plan,hashes.php:66,leave,legacy table selection
+lowered_optional_word_table,integer,hashes.php:202,family or plan,lowering/hashes.php:200,leave,legacy table selection
+lowered_optional_word_table,text,hashes.php:203,family or plan,lowering/hashes.php:200,leave,legacy table selection
+owner_opcode,empty,owners.php:9,named,owners.php:56,adapt,plan or ABI
+owner_opcode,allocate,owners.php:10,named,owners.php:83,adapt,plan or ABI
+owner_opcode,retain,owners.php:11,named,owners.php:64,adapt,plan or ABI
+owner_opcode,take,owners.php:12,named,owners.php:58,adapt,plan or ABI
+owner_opcode,observe,owners.php:13,named,owners.php:65,adapt,plan or ABI
+owner_opcode,lock,owners.php:14,family or plan,owners.php:66,adapt,plan or ABI
+field_lifetime,reserve,record_values.php:22,named,control.php:164 fields.php:98 fields.php:101,adapt,plan or ABI
+field_lifetime,start,record_values.php:23,named,fields.php:108,adapt,plan or ABI
+field_lifetime,copy,record_values.php:24,named,fields.php:90 fields.php:92 fields.php:106,adapt,plan or ABI
+field_lifetime,move,record_values.php:25,named,fields.php:90 fields.php:93 fields.php:106,adapt,plan or ABI
+field_lifetime,copy_new,record_values.php:26,named,fields.php:92 fields.php:109,adapt,plan or ABI
+field_lifetime,move_new,record_values.php:27,named,fields.php:92 fields.php:110,adapt,plan or ABI
+field_lifetime,replace,record_values.php:28,named,fields.php:93 fields.php:97,adapt,plan or ABI
+field_lifetime,finish,record_values.php:29,named,control.php:165 fields.php:98,adapt,plan or ABI
+native_access,function_call,runtime_calls.php:28,family or plan,function.php:919,adapt,plan or ABI
+native_access,method,runtime_calls.php:29,family or plan,function.php:919,adapt,plan or ABI
+native_access,construct,runtime_calls.php:30,named,fixed.php:22 fixed.php:36 fixed.php:74 function.php:960 function.php:968 generators.php:403 hashes.php:56 unit.php:745 unit.php:886 unit.php:996,adapt,plan or ABI
+native_access,field,runtime_calls.php:31,family or plan,function.php:919,adapt,plan or ABI
+native_access,borrow,runtime_calls.php:32,named,fixed.php:34 function.php:972 unit.php:889,adapt,plan or ABI
+native_access,output_slot,runtime_calls.php:34,named,function.php:957 function.php:979 function.php:1012,adapt,plan or ABI
+enum_case_use,membership,runtime_calls.php:86,named,enum_cases.php:17 enum_cases.php:26,adapt,plan or ABI
+enum_case_use,lookup,runtime_calls.php:87,named,enum_cases.php:28,adapt,plan or ABI
+enum_case_use,try_lookup,runtime_calls.php:88,named,enum_cases.php:28 enum_cases.php:29,adapt,plan or ABI
+enum_case_use,name,runtime_calls.php:89,named,enum_cases.php:17 enum_cases.php:27,adapt,plan or ABI
+enum_case_use,value,runtime_calls.php:90,named,enum_cases.php:27,adapt,plan or ABI
+scalar_opcode,file_enter,scalar_ir.php:11,named,function.php:631,defer,service or suspension
+scalar_opcode,file_try,scalar_ir.php:12,named,function.php:631 function.php:633,defer,service or suspension
+scalar_opcode,file_finish,scalar_ir.php:13,named,function.php:631,defer,service or suspension
+scalar_opcode,integer_to_float,scalar_ir.php:14,named,function.php:1620,mine,scalar IR
+scalar_opcode,float_to_integer,scalar_ir.php:15,named,function.php:41 function.php:1574,adapt,checked edge
+scalar_opcode,truncate_integer,scalar_ir.php:16,named,function.php:36 function.php:1574,mine,scalar IR
+scalar_opcode,shift_left,scalar_ir.php:17,named,function.php:54 function.php:1575,adapt,checked edge
+scalar_opcode,shift_right,scalar_ir.php:18,named,function.php:1575,adapt,checked edge
+scalar_opcode,is_zero,scalar_ir.php:19,named,function.php:1625,mine,scalar IR
+scalar_opcode,sign,scalar_ir.php:20,named,function.php:1630,mine,scalar IR
+scalar_opcode,each_bound,scalar_ir.php:21,named,function.php:1333,defer,service or suspension
+scalar_opcode,worker_limit,scalar_ir.php:22,named,function.php:1339,defer,service or suspension
+scalar_opcode,segment_next,scalar_ir.php:23,named,function.php:1351 function.php:1353,defer,service or suspension
+scalar_opcode,segment_string_key,scalar_ir.php:24,named,function.php:1345,defer,service or suspension
+scalar_opcode,segment_key,scalar_ir.php:25,named,function.php:1351,defer,service or suspension
+scalar_opcode,segment_value,scalar_ir.php:26,named,function.php:1351,defer,service or suspension
+scalar_opcode,segment_size,scalar_ir.php:27,named,function.php:1359,defer,service or suspension
+scalar_opcode,segment_read,scalar_ir.php:28,named,function.php:1364,defer,service or suspension
+scalar_opcode,segment_write,scalar_ir.php:29,named,function.php:1364 function.php:1365,defer,service or suspension
+scalar_opcode,pending_matches,scalar_ir.php:30,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,pending_rethrow,scalar_ir.php:31,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,exit_check,scalar_ir.php:32,named,function.php:1326,adapt,checked edge
+scalar_opcode,error_init,scalar_ir.php:33,named,function.php:1380 function.php:1392,defer,service or suspension
+scalar_opcode,error_assign,scalar_ir.php:34,named,function.php:1381,defer,service or suspension
+scalar_opcode,error_make,scalar_ir.php:35,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,error_same,scalar_ir.php:36,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,error_owner_same,scalar_ir.php:37,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,error_throw,scalar_ir.php:38,named,function.php:1384,defer,service or suspension
+scalar_opcode,error_file,scalar_ir.php:39,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,error_line,scalar_ir.php:40,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,error_present,scalar_ir.php:41,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,error_observe,scalar_ir.php:42,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,error_lock,scalar_ir.php:43,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,error_message,scalar_ir.php:44,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,result_success,scalar_ir.php:45,named,function.php:1375,defer,service or suspension
+scalar_opcode,result_failure,scalar_ir.php:46,named,function.php:1375,defer,service or suspension
+scalar_opcode,result_present,scalar_ir.php:47,named,function.php:1376,defer,service or suspension
+scalar_opcode,optional_collection_payload,scalar_ir.php:48,named,function.php:1377 function.php:1385,leave,legacy collection ABI
+scalar_opcode,result_copy_payload,scalar_ir.php:49,named,function.php:1378,defer,service or suspension
+scalar_opcode,result_payload,scalar_ir.php:50,family or plan,function.php:1372,defer,service or suspension
+scalar_opcode,result_error,scalar_ir.php:51,named,function.php:1379,defer,service or suspension
+scalar_opcode,carrier_checked,scalar_ir.php:52,named,function.php:1406,adapt,carrier and owner representation
+scalar_opcode,union_require,scalar_ir.php:53,named,function.php:1400,adapt,carrier and owner representation
+scalar_opcode,coalesce_checked,scalar_ir.php:54,named,function.php:1406,adapt,carrier and owner representation
+scalar_opcode,box_append,scalar_ir.php:55,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_size,scalar_ir.php:56,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_has_index,scalar_ir.php:57,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_floating,scalar_ir.php:58,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_lookup,scalar_ir.php:59,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_lookup_index,scalar_ir.php:60,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_to_string,scalar_ir.php:61,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_boolean,scalar_ir.php:62,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_null,scalar_ir.php:63,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_string,scalar_ir.php:64,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_assign,scalar_ir.php:65,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_set_index,scalar_ir.php:66,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_read_index,scalar_ir.php:67,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_container,scalar_ir.php:68,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_integer,scalar_ir.php:69,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_copy,scalar_ir.php:70,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_read,scalar_ir.php:71,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_set,scalar_ir.php:72,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,box_extract,scalar_ir.php:73,family or plan,function.php:1396 boxed.php:16,defer,service or suspension
+scalar_opcode,owner_present,scalar_ir.php:74,named,function.php:1469,adapt,carrier and owner representation
+scalar_opcode,owner_same,scalar_ir.php:75,named,function.php:1460,adapt,carrier and owner representation
+scalar_opcode,echo_int,scalar_ir.php:76,named,function.php:1453 function.php:1454,replace,authored or platform binding
+scalar_opcode,echo_php_bool,scalar_ir.php:77,named,function.php:1453,replace,authored or platform binding
+scalar_opcode,byte_push,scalar_ir.php:78,named,function.php:1476 function.php:1477,replace,authored or platform binding
+scalar_opcode,byte_append,scalar_ir.php:79,named,function.php:1476,replace,authored or platform binding
+scalar_opcode,view_find,scalar_ir.php:80,named,function.php:1486 function.php:1496,adapt,checked projection and storage
+scalar_opcode,view_matches,scalar_ir.php:81,named,function.php:1486,adapt,checked projection and storage
+scalar_opcode,view_slice,scalar_ir.php:82,named,function.php:1517,adapt,checked projection and storage
+scalar_opcode,buffer_view,scalar_ir.php:83,named,function.php:1532,adapt,checked projection and storage
+scalar_opcode,append_bytes,scalar_ir.php:84,named,function.php:1539,adapt,checked projection and storage
+scalar_opcode,view_string,scalar_ir.php:85,named,function.php:1543,adapt,checked projection and storage
+scalar_opcode,byte_view,scalar_ir.php:86,named,function.php:1550,adapt,checked projection and storage
+scalar_opcode,view_size,scalar_ir.php:87,named,function.php:1554,adapt,checked projection and storage
+scalar_opcode,view_at,scalar_ir.php:88,named,function.php:1559,adapt,checked projection and storage
+scalar_opcode,string_at,scalar_ir.php:89,named,function.php:1589 function.php:1592 function.php:1596 function.php:1600,replace,authored or platform binding
+scalar_opcode,string_set,scalar_ir.php:90,named,function.php:1589 function.php:1593 function.php:1597,replace,authored or platform binding
+scalar_opcode,checked_integer,scalar_ir.php:92,named,function.php:1579,adapt,checked edge
+scalar_opcode,string_size,scalar_ir.php:93,named,function.php:1605,replace,authored or platform binding
+scalar_opcode,string_compare,scalar_ir.php:94,named,function.php:1605 function.php:1607,replace,authored or platform binding
+scalar_opcode,bytes_zero,scalar_ir.php:95,named,function.php:1321 packs.php:95,adapt,checked projection and storage
+scalar_opcode,bytes_copy,scalar_ir.php:96,named,function.php:1321 packs.php:99,adapt,checked projection and storage
+scalar_opcode,bytes_contains,scalar_ir.php:97,named,function.php:1321 packs.php:80,adapt,checked projection and storage
+scalar_opcode,bytes_index,scalar_ir.php:98,named,function.php:1321,adapt,checked projection and storage
+scalar_opcode,byte_store,scalar_ir.php:99,named,function.php:1321 packs.php:91,adapt,checked projection and storage
+scalar_opcode,byte_load,scalar_ir.php:100,named,function.php:1321 packs.php:90,adapt,checked projection and storage
+scalar_opcode,hash_init,scalar_ir.php:101,named,hashes.php:69,leave,legacy collection ABI
+scalar_opcode,hash_copy,scalar_ir.php:102,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_read,scalar_ir.php:103,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_probe,scalar_ir.php:104,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_append,scalar_ir.php:105,named,hashes.php:90,leave,legacy collection ABI
+scalar_opcode,hash_remove,scalar_ir.php:106,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_lock,scalar_ir.php:107,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_begin_live,scalar_ir.php:108,named,hashes.php:81,leave,legacy collection ABI
+scalar_opcode,hash_next_live,scalar_ir.php:109,named,hashes.php:82,leave,legacy collection ABI
+scalar_opcode,hash_prune,scalar_ir.php:110,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_size,scalar_ir.php:111,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_has,scalar_ir.php:112,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_has_value,scalar_ir.php:113,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_at,scalar_ir.php:114,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_insert_record,scalar_ir.php:115,named,hashes.php:95,leave,legacy collection ABI
+scalar_opcode,hash_reserve,scalar_ir.php:116,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_take,scalar_ir.php:117,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_select,scalar_ir.php:118,named,hashes.php:86,leave,legacy collection ABI
+scalar_opcode,hash_absent,scalar_ir.php:119,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_set,scalar_ir.php:120,named,hashes.php:95,leave,legacy collection ABI
+scalar_opcode,hash_limit,scalar_ir.php:121,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_next_value,scalar_ir.php:122,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,hash_next,scalar_ir.php:123,family or plan,function.php:1444 hashes.php:73,leave,legacy collection ABI
+scalar_opcode,vector_init,scalar_ir.php:124,named,function.php:1448 packs.php:133,leave,legacy collection ABI
+scalar_opcode,vector_append,scalar_ir.php:125,named,function.php:1448 packs.php:133,leave,legacy collection ABI
+scalar_opcode,vector_read_string,scalar_ir.php:126,named,function.php:1448 packs.php:133,leave,legacy collection ABI
+scalar_opcode,vector_at,scalar_ir.php:127,named,function.php:1448 packs.php:134,leave,legacy collection ABI
+scalar_opcode,vector_set,scalar_ir.php:128,named,function.php:1448 packs.php:134,leave,legacy collection ABI
+scalar_opcode,collection_assign,scalar_ir.php:129,named,function.php:1413,leave,legacy collection ABI
+scalar_opcode,collection_move_replace,scalar_ir.php:131,named,function.php:1420,leave,legacy collection ABI
+scalar_opcode,sequence_size,scalar_ir.php:132,named,function.php:1427,leave,legacy collection ABI
+scalar_opcode,sequence_has,scalar_ir.php:133,named,function.php:1427 function.php:1430 function.php:1432,leave,legacy collection ABI
+scalar_opcode,sequence_capacity,scalar_ir.php:134,named,function.php:1427 function.php:1431,leave,legacy collection ABI
+scalar_opcode,sequence_remove,scalar_ir.php:135,named,function.php:1438,leave,legacy collection ABI
+scalar_opcode,vector_size,scalar_ir.php:136,named,function.php:1448 packs.php:134,leave,legacy collection ABI
+scalar_opcode,vector_next,scalar_ir.php:137,named,function.php:1448 packs.php:135,leave,legacy collection ABI
+scalar_opcode,vector_copy,scalar_ir.php:138,named,function.php:1448 packs.php:120 packs.php:133,leave,legacy collection ABI
+scalar_opcode,vector_pack,scalar_ir.php:139,named,function.php:1448 packs.php:113,leave,legacy collection ABI
+scalar_opcode,pack,scalar_ir.php:140,named,function.php:1448,adapt,checked projection and storage
+scalar_opcode,pack_copy,scalar_ir.php:141,named,function.php:1448 packs.php:155,adapt,checked projection and storage
+scalar_opcode,pack_size,scalar_ir.php:142,named,function.php:1448 packs.php:148,adapt,checked projection and storage
+scalar_opcode,pack_at,scalar_ir.php:143,named,function.php:1448 packs.php:149,adapt,checked projection and storage
+scalar_opcode,pack_set,scalar_ir.php:144,named,function.php:1448 packs.php:149 packs.php:153,adapt,checked projection and storage
+scalar_opcode,wrapping_add,scalar_ir.php:145,named,function.php:1704,mine,scalar IR
+scalar_opcode,wrapping_subtract,scalar_ir.php:146,named,function.php:1706,mine,scalar IR
+scalar_opcode,wrapping_multiply,scalar_ir.php:147,named,function.php:1711,mine,scalar IR
+scalar_opcode,add,scalar_ir.php:148,named,function.php:1705 generators.php:109 structured.php:57,mine,scalar IR
+scalar_opcode,subtract,scalar_ir.php:149,named,function.php:1707 generators.php:109,mine,scalar IR
+scalar_opcode,multiply,scalar_ir.php:150,named,function.php:1712 generators.php:109,mine,scalar IR
+scalar_opcode,bit_and,scalar_ir.php:151,named,function.php:1709,mine,scalar IR
+scalar_opcode,bit_or,scalar_ir.php:152,named,function.php:1710,mine,scalar IR
+scalar_opcode,bit_xor,scalar_ir.php:153,named,function.php:1708,mine,scalar IR
+scalar_opcode,call,scalar_ir.php:154,named,control.php:143 function.php:1698 function.php:1700 function.php:1644,adapt,direct and shared signatures
+scalar_opcode,await_child,scalar_ir.php:155,named,function.php:1640 tasks.php:100,defer,service or suspension
+scalar_opcode,wait_child,scalar_ir.php:156,named,function.php:1640 tasks.php:94,defer,service or suspension
+scalar_opcode,timer,scalar_ir.php:157,named,function.php:1640 tasks.php:88,defer,service or suspension
+scalar_opcode,argument_count,scalar_ir.php:158,named,function.php:1698 function.php:1699,replace,authored or platform binding
+scalar_return,record_transfer,scalar_ir.php:312,named,function.php:1149,adapt,delivery or checked entry
+scalar_return,record_transfer_out,scalar_ir.php:313,named,function.php:1144,adapt,delivery or checked entry
+scalar_return,unreachable,scalar_ir.php:314,named,function.php:1743,mine,ordinary synchronous exit
+scalar_return,absent,scalar_ir.php:315,named,function.php:1742,mine,ordinary synchronous exit
+scalar_return,result,scalar_ir.php:316,named,function.php:1167 function.php:1183,adapt,delivery or checked entry
+scalar_return,sequence_transfer,scalar_ir.php:317,named,function.php:1167 function.php:1170 function.php:1176,adapt,delivery or checked entry
+scalar_return,string,scalar_ir.php:318,named,function.php:1208,adapt,delivery or checked entry
+scalar_return,string_transfer,scalar_ir.php:319,named,function.php:1199,adapt,delivery or checked entry
+scalar_return,owner,scalar_ir.php:320,named,function.php:1156,adapt,delivery or checked entry
+scalar_return,integer,scalar_ir.php:321,named,function.php:1738 function.php:1745,mine,ordinary synchronous exit
+scalar_return,reference,scalar_ir.php:322,named,function.php:1744,mine,ordinary synchronous exit
+scalar_return,checked,scalar_ir.php:323,named,function.php:1216 function.php:1737 function.php:1747,adapt,delivery or checked entry
+scalar_return,proven,scalar_ir.php:324,named,function.php:1746,mine,ordinary synchronous exit
+sequence_action,initialize,sequences.php:90,named,sequences.php:693 sequences.php:737 sequences.php:777,adapt,plan or ABI
+sequence_action,copy,sequences.php:91,named,sequences.php:694 sequences.php:791,adapt,plan or ABI
+sequence_action,clear,sequences.php:92,named,sequences.php:719,adapt,plan or ABI
+sequence_action,select,sequences.php:93,named,sequences.php:695 sequences.php:705 sequences.php:712 sequences.php:715 sequences.php:738 sequences.php:757 sequences.php:761 sequences.php:794 sequences.php:811 sequences.php:814,adapt,plan or ABI
+sequence_action,append,sequences.php:94,named,sequences.php:705 sequences.php:708 sequences.php:743 sequences.php:753 sequences.php:799,adapt,plan or ABI
+sequence_action,reserve,sequences.php:95,named,sequences.php:728,adapt,plan or ABI
+sequence_action,compact,sequences.php:96,named,sequences.php:728,adapt,plan or ABI
+sequence_action,resize,sequences.php:97,named,sequences.php:723 sequences.php:728 sequences.php:731,adapt,plan or ABI
+sequence_action,set,sequences.php:98,named,sequences.php:705 sequences.php:743 sequences.php:745 sequences.php:757 sequences.php:800 sequences.php:803 sequences.php:806,adapt,plan or ABI
+sequence_assignment,copy,sequences.php:104,named,sequences.php:678,adapt,plan or ABI
+sequence_assignment,move,sequences.php:105,named,sequences.php:674 sequences.php:681,adapt,plan or ABI
+string_transfer,copy,strings.php:80,family or plan,function.php:1117,adapt,plan or ABI
+string_transfer,replace,strings.php:81,family or plan,function.php:1117,adapt,plan or ABI
+string_transfer,move,strings.php:82,family or plan,function.php:1117,adapt,plan or ABI
+string_transfer,append,strings.php:83,family or plan,function.php:1117,adapt,plan or ABI
+lowered_weak_hash,string_observers,weak_hashes.php:9,family or plan,lowering/weak_hashes.php:7,leave,legacy table selection
+lowered_weak_hash,integer_observers,weak_hashes.php:10,family or plan,lowering/weak_hashes.php:7,leave,legacy table selection
+lowered_weak_hash,owner_observers,weak_hashes.php:11,family or plan,lowering/weak_hashes.php:7,leave,legacy table selection
+lowered_weak_hash,owner_cache,weak_hashes.php:12,family or plan,lowering/weak_hashes.php:7,leave,legacy table selection
+lowered_weak_hash,string_cache,weak_hashes.php:13,family or plan,lowering/weak_hashes.php:7,leave,legacy table selection
+lowered_weak_hash,integer_cache,weak_hashes.php:14,family or plan,lowering/weak_hashes.php:7,leave,legacy table selection
+operation,append_window,structured.php:162,instanceof,function.php:551,adapt,separate physical storage from algorithms
+operation,collection_leaf,element_collections.php:46,instanceof,function.php:561 function.php:570 function.php:82,adapt,separate physical storage from algorithms
+operation,collection_word_result,element_collections.php:7,instanceof,function.php:523 function.php:529,adapt,separate physical storage from algorithms
+operation,element_comparison,elements.php:185,instanceof,function.php:518,adapt,"layouts, calls and lifetime"
+operation,element_key_hash,elements.php:171,instanceof,function.php:513,adapt,"layouts, calls and lifetime"
+step test,generator_advance,generators.php:165,instanceof,generators.php:515 generators.php:523 generators.php:546,defer,suspension or workers
+step test,generator_backedge,generators.php:342,instanceof,generators.php:550,defer,suspension or workers
+step test,generator_call_statement,generator_words.php:73,instanceof,generators.php:427,defer,suspension or workers
+step test,generator_capture_replace,generators.php:242,instanceof,generators.php:416,defer,suspension or workers
+step test,generator_collection_temporary,generators.php:225,instanceof,generators.php:498,defer,suspension or workers
+step test,generator_field_end,generators.php:259,instanceof,generators.php:513,defer,suspension or workers
+step test,generator_finalizer,generator_control.php:35,instanceof,generators.php:389,defer,suspension or workers
+step test,generator_handle_slot,generators.php:310,instanceof,generators.php:400,defer,suspension or workers
+step test,generator_inline_capture_field,generators.php:175,instanceof,generators.php:562,defer,suspension or workers
+step test,generator_iteration_write,generators.php:289,instanceof,generators.php:423,defer,suspension or workers
+step test,generator_jump,generator_control.php:17,instanceof,generators.php:392,defer,suspension or workers
+step test,generator_key,generators.php:152,instanceof,generators.php:463,defer,suspension or workers
+step test,generator_operation,generators.php:90,instanceof,generators.php:429,defer,suspension or workers
+step test,generator_owner_write,generators.php:136,instanceof,generators.php:435 generators.php:436,defer,suspension or workers
+step test,generator_owner_yield,generators.php:105,instanceof,generators.php:435,defer,suspension or workers
+step test,generator_record_temporary,generators.php:250,instanceof,generators.php:369 generators.php:490,defer,suspension or workers
+step test,generator_string_value,generators.php:267,instanceof,generators.php:556,defer,suspension or workers
+step test,generator_test,generator_control.php:26,instanceof,generators.php:395,defer,suspension or workers
+step test,generator_text_write,generators.php:319,instanceof,generators.php:409,defer,suspension or workers
+step test,generator_word,generator_words.php:7,instanceof,generators.php:561,defer,suspension or workers
+step test,generator_word_write,generator_words.php:81,instanceof,generators.php:431,defer,suspension or workers
+operation,integer_quotient,elements.php:143,instanceof,function.php:473,adapt,scalar reuse with target and effect boundaries
+operation,lowered_batch_create,parallel.php:68,instanceof,function.php:690 function.php:692,defer,suspension or workers
+operation,lowered_batch_entry,parallel.php:81,instanceof,function.php:690 function.php:695,defer,suspension or workers
+operation,lowered_batch_finish,parallel.php:94,instanceof,function.php:690,defer,suspension or workers
+step test,lowered_branch,control_ir.php:25,instanceof,control.php:125 control.php:252 function.php:468,mine,direct control or bit operations
+operation,lowered_buffer_range,element_collections.php:30,instanceof,function.php:547,adapt,separate physical storage from algorithms
+operation,lowered_callback_invoke,elements.php:73,instanceof,function.php:584,adapt,"layouts, calls and lifetime"
+operation,lowered_callback_view,callables.php:146,instanceof,function.php:804,adapt,"layouts, calls and lifetime"
+step test,lowered_cleanup_edge,cleanup.php:344,instanceof,function.php:458,adapt,"layouts, calls and lifetime"
+step test,lowered_cleanup_local,cleanup.php:254,instanceof,control.php:135 control.php:139 function.php:646 function.php:650 function.php:655 function.php:659 function.php:675 function.php:677,adapt,"layouts, calls and lifetime"
+operation,lowered_cursor_move,generators.php:1059,instanceof,function.php:751,defer,suspension or workers
+operation,lowered_cursor_open,generators.php:1031,instanceof,function.php:760,defer,suspension or workers
+operation,lowered_destination_append,sequences.php:140,instanceof,function.php:743,adapt,separate physical storage from algorithms
+step test,lowered_destructor,cleanup.php:15,instanceof,generators.php:462,adapt,"layouts, calls and lifetime"
+operation,lowered_dump,dump.php:46,instanceof,function.php:1034,defer,optional services
+operation,lowered_element,elements.php:114,instanceof,function.php:597,adapt,"layouts, calls and lifetime"
+operation,lowered_empty_field,declarations.php:423,instanceof,function.php:832,adapt,"layouts, calls and lifetime"
+operation,lowered_exception_fields,errors.php:7,instanceof,function.php:851,defer,unwinding and exception ABI
+operation,lowered_exit,control_ir.php:62,instanceof,control.php:140 function.php:1142,adapt,scalar reuse with target and effect boundaries
+operation,lowered_field_commit,elements.php:129,instanceof,function.php:578,adapt,"layouts, calls and lifetime"
+operation,lowered_field_exception,errors.php:20,instanceof,function.php:836,defer,unwinding and exception ABI
+operation,lowered_field_lifetime,record_values.php:38,instanceof,control.php:139 function.php:1238,adapt,"layouts, calls and lifetime"
+operation,lowered_hash_binding,hashes.php:239,instanceof,function.php:737,leave,legacy collection ABI
+operation,lowered_hash_slot,hashes.php:226,instanceof,function.php:730,leave,legacy collection ABI
+operation,lowered_interface_lookup,object_access.php:29,instanceof,function.php:814,adapt,"layouts, calls and lifetime"
+operation,lowered_json_record_decode,record_decoder.php:7,instanceof,function.php:900,defer,optional services
+step test,lowered_jump,control_ir.php:17,instanceof,control.php:125 control.php:215 control.php:253 function.php:468,mine,direct control or bit operations
+step test,lowered_label,control_ir.php:9,instanceof,control.php:81 control.php:106 control.php:201 function.php:468,mine,direct control or bit operations
+operation,lowered_layout_query,declarations.php:9,instanceof,function.php:888,adapt,"layouts, calls and lifetime"
+operation,lowered_literal_comparison,strings.php:10,instanceof,function.php:1078,adapt,"layouts, calls and lifetime"
+operation,lowered_member_init,record_values.php:58,instanceof,control.php:141 function.php:1243,adapt,"layouts, calls and lifetime"
+operation,lowered_method_binding,declarations.php:365,instanceof,function.php:828,adapt,"layouts, calls and lifetime"
+operation,lowered_nullable_string_write,carriers.php:17,instanceof,function.php:879,adapt,authored string and output ABI
+operation,lowered_object_access,object_access.php:7,instanceof,function.php:818,adapt,ownership primitives
+operation,lowered_output,strings.php:24,instanceof,function.php:1127 generators.php:457,adapt,authored string and output ABI
+operation,lowered_owner_construct,elements.php:87,instanceof,function.php:592,adapt,ownership primitives
+operation,lowered_owner_constructed,owners.php:41,instanceof,function.php:856,adapt,ownership primitives
+operation,lowered_owner_member,field_places.php:7,instanceof,function.php:574,adapt,ownership primitives
+operation,lowered_owner_require,owners.php:55,instanceof,function.php:865,adapt,ownership primitives
+operation,lowered_owner_write,owners.php:18,instanceof,function.php:875,adapt,ownership primitives
+operation,lowered_parallel_join,parallel.php:33,instanceof,function.php:704,defer,suspension or workers
+operation,lowered_position_index,position_index.php:7,instanceof,function.php:1047,leave,legacy collection ABI
+operation,lowered_position_lookup,position_index.php:21,instanceof,function.php:1056,leave,legacy collection ABI
+operation,lowered_projection,declarations.php:397,instanceof,control.php:119 function.php:1296,adapt,"layouts, calls and lifetime"
+operation,lowered_protection,handlers.php:7,instanceof,control.php:82 function.php:462,defer,unwinding and exception ABI
+operation,lowered_record_begin,record_values.php:7,instanceof,control.php:115 function.php:1233,adapt,"layouts, calls and lifetime"
+operation,lowered_record_reset,cleanup.php:296,instanceof,function.php:667 function.php:1234,adapt,"layouts, calls and lifetime"
+step test,lowered_region,control_ir.php:39,instanceof,control.php:140 control.php:188 function.php:468,adapt,"layouts, calls and lifetime"
+operation,lowered_runtime_call,runtime_calls.php:137,instanceof,function.php:919 native_abi.php:98 function.php:933,replace,retain typed call and discard C++ recipes
+step test,lowered_scope,control_ir.php:45,instanceof,control.php:140 function.php:468,adapt,"layouts, calls and lifetime"
+operation,lowered_segment_slot,parallel.php:7,instanceof,function.php:684,defer,suspension or workers
+operation,lowered_segment_value_slot,parallel.php:20,instanceof,function.php:678,defer,suspension or workers
+operation,lowered_sequence_assignment,sequences.php:111,instanceof,function.php:747,adapt,separate physical storage from algorithms
+operation,lowered_sequence_op,sequences.php:125,instanceof,function.php:747,adapt,separate physical storage from algorithms
+operation,lowered_slot_input,element_collections.php:74,instanceof,function.php:533,adapt,separate physical storage from algorithms
+operation,lowered_source_path,strings.php:50,instanceof,function.php:1062,defer,optional services
+operation,lowered_string_bytes,strings.php:63,instanceof,function.php:1096,adapt,authored string and output ABI
+operation,lowered_string_echo,strings.php:126,instanceof,function.php:1121,adapt,authored string and output ABI
+operation,lowered_string_format,strings.php:100,instanceof,function.php:1090,adapt,authored string and output ABI
+operation,lowered_string_init,strings.php:37,instanceof,function.php:1082,adapt,authored string and output ABI
+operation,lowered_string_result,strings.php:113,instanceof,function.php:677,adapt,authored string and output ABI
+operation,lowered_string_transfer,strings.php:87,instanceof,function.php:1113,adapt,authored string and output ABI
+operation,lowered_structural_export,dump.php:7,instanceof,function.php:1023,defer,optional services
+operation,lowered_throw,cleanup.php:312,instanceof,function.php:1133,defer,unwinding and exception ABI
+operation,lowered_union_init,declarations.php:410,instanceof,function.php:1229,adapt,"layouts, calls and lifetime"
+operation,lowered_vector_binding,collections.php:7,instanceof,function.php:708,leave,legacy collection ABI
+operation,lowered_view_invoke,callables.php:159,instanceof,function.php:808,adapt,"layouts, calls and lifetime"
+operation,runtime_word_operation,elements.php:157,instanceof,function.php:489,mine,direct control or bit operations
+operation,scalar_instruction,scalar_ir.php:189,instanceof,control.php:143 function.php:631,adapt,scalar reuse with target and effect boundaries
+operation,scalar_load,scalar_ir.php:274,instanceof,control.php:141 function.php:1310,adapt,scalar reuse with target and effect boundaries
+operation,scalar_store,scalar_ir.php:292,instanceof,control.php:142 function.php:1300,adapt,scalar reuse with target and effect boundaries
+operation,sparse_mutation,sparse.php:22,instanceof,function.php:485 function.php:371,adapt,separate physical storage from algorithms
+step test,structured_continue,structured.php:278,instanceof,control.php:125 control.php:208 control.php:254 function.php:468,mine,direct control or bit operations
+step test,structured_for,structured.php:246,instanceof,structured.php:30,mine,direct control or bit operations
+step test,structured_if,structured.php:269,instanceof,structured.php:23,mine,direct control or bit operations
+step test,structured_logical,structured.php:259,instanceof,structured.php:17,mine,direct control or bit operations
+step test,structured_region,structured.php:287,instanceof,structured.php:13,mine,direct control or bit operations
+generator operand,generator_record_word,generator_records.php:35,unsupported enclosing path,generators.php:252 generators.php:254,defer,resume protocol
+generator operand,generator_vector_read,generator_words.php:11,word,generators.php:55,defer,resume protocol
+generator operand,generator_box_integer,generator_words.php:19,word,generators.php:89,defer,resume protocol
+generator operand,generator_word_slot,generator_words.php:27,word,generators.php:102 generators.php:156,defer,resume protocol
+generator operand,generator_integer_division,generator_words.php:47,word,generators.php:43,defer,resume protocol
+generator operand,generator_word_binary,generator_words.php:56,default after slot,generators.php:106,defer,resume protocol
+generator operand,generator_word_call,generator_words.php:64,word,generators.php:101,defer,resume protocol
+prepass,lowered_scope_publish_record,control_ir.php:51,consumed,lowering/cleanup.php:463,adapt,cleanup planner only
+generator operand,integer literal,generators.php:929,immediate,generators.php:40 generators.php:561,defer,resume protocol
+runtime bit op,__runtime_first64,elements.php:157,named,function.php:493,mine,direct LLVM
+runtime bit op,__runtime_rest64,elements.php:157,named,function.php:496,mine,direct LLVM
+runtime bit op,__runtime_first32,elements.php:157,named,function.php:498,mine,direct LLVM
+runtime bit op,__runtime_rest32,elements.php:157,named,function.php:501,mine,direct LLVM
+runtime bit op,__runtime_bits,elements.php:157,named,function.php:503,mine,direct LLVM
+runtime bit op,__runtime_set_byte,elements.php:157,named,function.php:505,mine,direct LLVM

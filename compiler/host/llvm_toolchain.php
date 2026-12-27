@@ -22,12 +22,17 @@ final class llvm_toolchain
 
 	/** CONSTRUCTOR */
 	/** Resolve relative options in the native directory. The SDK and project must agree on layout. */
-	public function __construct(native_toolchain_configuration $config, string $facts, string $sdk)
+	public function __construct(native_toolchain_configuration $config, string $facts, ?string $sdk)
 	{
-		$this->support = $sdk . '/libscpp_llvm_support.a';
-		if (!is_file($this->support)) throw new \RuntimeException('Build the scpp_llvm_support SDK target first');
-		$layout = self::layout($sdk . '/native-layout/facts.json');
-		if (self::layout($facts) != $layout) throw new \RuntimeException('LLVM project and SDK ABI mismatch');
+		if ($config->runtime_2) {
+			$this->support = '';
+			$layout = Llvm2_Target::facts($facts);
+		} else {
+			$this->support = $sdk . '/libscpp_llvm_support.a';
+			if (!is_file($this->support)) throw new \RuntimeException('Build the scpp_llvm_support SDK target first');
+			$layout = self::layout($sdk . '/native-layout/facts.json');
+			if (self::layout($facts) != $layout) throw new \RuntimeException('LLVM project and SDK ABI mismatch');
+		}
 		$this->driver = Native_Build::executable($config->cxx);
 		$this->flags = $config->flags;
 		$this->link = $config->link_flags;
@@ -52,14 +57,14 @@ final class llvm_toolchain
 			$this->link[] = '--ld-path=' . $linker;
 		}
 		$this->link_files[] = $linker;
-		$this->validate_flags();
+		if (!$config->runtime_2) $this->validate_flags();
 		$cache = $config->cache ?? 'qualification';
 		if ($config->llvm_independent)
 		{
 			require_once __DIR__ . '/llvm_qualification.php';
 			require_once __DIR__ . '/llvm_store.php';
 			array_unshift($this->flags, '--no-default-config');
-			$abi = self::key([$layout, $config->bootstrap ? Installed_Sdk::value_abi($config->sdk) : Installed_Sdk::fingerprint()]);
+			$abi = $config->runtime_2 ? Llvm2_Target::abi() : self::key([$layout, $config->bootstrap ? Installed_Sdk::value_abi($config->sdk) : Installed_Sdk::fingerprint()]);
 			[$this->qualification, $this->cached, $this->codegen, $context] =
 				Llvm_Qualification::qualify($this, $cache, $abi, $linker, $config->jobs);
 		}

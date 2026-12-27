@@ -113,3 +113,14 @@ that actually respects the bound and initializes every reported byte.
 A qualified binary64 input maps to C double without numeric conversion.
 Private decimal providers produce bounded fixed shortest, exact terminating
 or precision-controlled general digits. Presentation belongs to the caller.
+
+## Runtime 2 scalar bootstrap
+
+The independent LLVM target uses the Linux x86-64 system startup and C ABI.
+Qualify the target triple, data layout and integer widths independently of a
+C++ standard library. The compiler supplies process entry, checked scalar
+failure edges and declarations for services actually used. Diagnostic output
+and termination may use declared libc operations. Preserve restricted source
+visibility. An external symbol, a project manifest or a copied source file does
+not authorize a native call. Validate trusted bindings and target identity
+before use. Keep the compiler host toolchain separate from target dependencies.

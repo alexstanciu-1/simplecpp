@@ -27,9 +27,9 @@ final class Llvm_Build
 		if ($config->llvm_independent) {
 			$sdk = $config->sdk;
 		}
-		$sdk = realpath($sdk ?? dirname(__DIR__, 2) . '/build/clang');
+		$sdk = $config->runtime_2 ? null : realpath($sdk ?? dirname(__DIR__, 2) . '/build/clang');
 		$cwd = getcwd();
-		if (!$bundle || !$sdk || !$facts || !$cwd || is_link($directory)
+		if (!$bundle || (!$config->runtime_2 && !$sdk) || !$facts || !$cwd || is_link($directory)
 			|| (!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory))
 			|| realpath($directory) === $bundle || !chdir($directory)) {
 			throw new \RuntimeException('Expected layout facts, SDK and separate LLVM build directory');
@@ -56,8 +56,8 @@ final class Llvm_Build
 				$compiled = hrtime(true);
 				$cpp = $config->llvm_independent ? [] : Llvm_Objects::cpp($store, $tools, $config, $native, $displacement);
 				$objects = [...array_values($plan->planned), ...$cpp];
-				$libraries = [$tools->support];
-				if ($config->llvm_independent) {
+				$libraries = $config->runtime_2 ? [] : [$tools->support];
+				if ($config->llvm_independent && !$config->runtime_2) {
 					$libraries[] = $sdk . '/independent.a';
 				}
 				array_push($libraries, ...$manifest['link_inputs']);

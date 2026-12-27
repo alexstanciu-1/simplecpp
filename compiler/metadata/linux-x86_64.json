@@ -1,0 +1,110 @@
+{
+  "fixed_integers": {
+    "int8": {
+      "signed": true,
+      "digits": 7,
+      "native_name": "signed char"
+    },
+    "int16": {
+      "signed": true,
+      "digits": 15,
+      "native_name": "short"
+    },
+    "int32": {
+      "signed": true,
+      "digits": 31,
+      "native_name": "int"
+    },
+    "int64": {
+      "signed": true,
+      "digits": 63,
+      "native_name": "long"
+    },
+    "uint8": {
+      "signed": false,
+      "digits": 8,
+      "native_name": "unsigned char"
+    },
+    "uint16": {
+      "signed": false,
+      "digits": 16,
+      "native_name": "unsigned short"
+    },
+    "uint32": {
+      "signed": false,
+      "digits": 32,
+      "native_name": "unsigned int"
+    },
+    "uint64": {
+      "signed": false,
+      "digits": 64,
+      "native_name": "unsigned long"
+    }
+  },
+  "native_integers": {
+    "long long": {
+      "signed": true,
+      "digits": 63
+    },
+    "int": {
+      "size": 4,
+      "alignment": 4,
+      "signed": true,
+      "digits": 31
+    },
+    "long": {
+      "size": 8,
+      "alignment": 8,
+      "signed": true,
+      "digits": 63
+    }
+  },
+  "double": {
+    "digits": 53,
+    "radix": 2,
+    "max_exponent": 1024,
+    "iec559": true
+  },
+  "schema": 1,
+  "triple": "x86_64-pc-linux-gnu",
+  "layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+  "char_bits": 8,
+  "pointer_bytes": 8,
+  "services": [
+    "storage:i64",
+    "storage:f64",
+    "binary64-arithmetic",
+    "entry",
+    "checked-word",
+    "integer-output",
+    "checked-shifts",
+    "checked-byte"
+  ],
+  "external": {
+    "write": [
+      "write",
+      "i64",
+      [
+        "i32",
+        "ptr",
+        "i64"
+      ]
+    ],
+    "terminate": [
+      "_Exit",
+      "void",
+      [
+        "i32"
+      ]
+    ],
+    "decimal": [
+      "dprintf",
+      "i32",
+      [
+        "i32",
+        "ptr",
+        "..."
+      ]
+    ]
+  }
+}

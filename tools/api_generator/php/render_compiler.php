@@ -297,8 +297,9 @@ function compilerDefaultResetInterface(?object $provider, string $prefix = ', ')
 }
 
 /** Generate the supported core scalar definitions; module membership determines availability. */
-function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): array {
-    // A null plan is the scalar-only generator test surface; production always supplies a validated runtime plan.
+function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?array $kinds = null): array {
+    $kinds ??= valueKinds();
+    // A null plan publishes fundamental compiler types without installing runtime functions or collections.
     $providers = $runtime['submodules'] ?? submodulePlan($metadata);
     $metadata = compilerProviderMetadata($metadata, $providers);
     $types = registry($metadata, $facts);
@@ -466,7 +467,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                 . "const_reference_mask: $borrow, $mode, retains_receiver: false, exact_arguments: true);\n\t}\n";
         }
         $kind = isset($types[$identity]) ? 'integer' : $definition['strategy'];
-        if ((valueKinds()[$kind] ?? null) === 'scalar') {
+        if (($kinds[$kind] ?? null) === 'scalar') {
             $methods .= "\n\tpublic function scalar_kind(): ?value_kind { return value_kind::$kind; }\n";
         }
         if (isset($types[$identity])) {
@@ -1019,8 +1020,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@generic_implications@' => var_export($implications, true),
         '@native_destructors@' => implode("\n", $nativeDestructors),
         '@value_kinds@' => implode("\n\t", array_map(static fn(string $kind, int $index): string =>
-            "case $kind = " . (1 << $index) . ";", array_keys(valueKinds()), array_keys(array_keys(valueKinds())))),
-        '@all_kinds@' => (1 << count(valueKinds())) - 1,
+            "case $kind = " . (1 << $index) . ";", array_keys($kinds), array_keys(array_keys($kinds)))),
+        '@all_kinds@' => (1 << count($kinds)) - 1,
         '@record_result_header@' => isset($runtime['structural_decoder'])
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,

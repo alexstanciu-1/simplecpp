@@ -77,9 +77,9 @@ final class structured_unit
 	public private(set) array $shared_imports = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(public private(set) ?generic_visibility $visibility = null, public private(set) ?array $primitives = null)
+	public function __construct(public private(set) ?generic_visibility $visibility = null, public private(set) ?array $primitives = null, ?array $services = null)
 	{
-		$this->requirements = new Runtime_Requirements();
+		$this->requirements = new Runtime_Requirements($services);
 	}
 
 	/** METHODS */

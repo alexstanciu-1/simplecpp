@@ -230,7 +230,7 @@ final class Project_Compiler
 		// The shared input scan covers compiler PHP. LLVM also embeds IR and support header text.
 		$backend = __DIR__ . '/../05_backend';
 		$digests = [array_column($session->optimization, 'digest'), Project_Changes::digest($facts),
-			$session->primitives !== null ? $session->sdk_generation : Project_Changes::digest($backend . '/emit_llvm/owner_fast_paths.json')];
+			($session->runtime_2 || $session->primitives !== null) ? $session->sdk_generation : Project_Changes::digest($backend . '/emit_llvm/owner_fast_paths.json')];
 		if ($session->independent_llvm) {
 			$digests[] = ['installed-ir-only-v1', $session->fixed_operations];
 		}

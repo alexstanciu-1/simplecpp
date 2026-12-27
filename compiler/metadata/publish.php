@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Scpp\Api;
+
+$generator = dirname(__DIR__, 2) . '/tools/api_generator/php';
+foreach (['input', 'publication', 'scalars', 'families', 'render', 'render_compiler', 'render_sequences', 'render_modules'] as $module) {
+	require_once "$generator/$module.php";
+}
+
+try {
+	requireThat(PHP_VERSION_ID >= 80500 && PHP_INT_SIZE === 8, 'The compiler requires 64-bit PHP 8.5 or later');
+	requireThat($argc === 2 && str_starts_with($argv[1], '/') && basename($argv[1]) === 'generated',
+		'Usage: php publish.php /absolute/output/compiler/generated');
+	requireThat(!is_link($argv[1]) && (!is_dir($argv[1]) || is_file($argv[1] . '/fundamentals.json')
+		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
+	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
+	$facts = json_decode(readFile(__DIR__ . '/linux-x86_64.json'), true, flags: JSON_THROW_ON_ERROR);
+	// Kind order determines the bit positions used by ordinary preparation.
+	$kinds = [];
+	foreach (listValue(at($metadata, 'value_kinds')) as $row) {
+		fields($row, ['name', 'category']);
+		$name = textValue(at($row, 'name'));
+		$category = textValue(at($row, 'category'));
+		requireThat(preg_match('/^[a-z]+$/D', $name) === 1 && !isset($kinds[$name])
+			&& in_array($category, ['scalar', 'collection'], true), 'Invalid or duplicate compiler value kind');
+		$kinds[$name] = $category;
+	}
+	$files = renderCompiler($metadata, $facts, kinds: $kinds);
+	$files['fundamentals.json'] = json_encode([
+		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
+		'target' => hash_file('sha256', __DIR__ . '/linux-x86_64.json'),
+	], JSON_THROW_ON_ERROR);
+	publish($files, $argv[1], false, ['php', 'json']);
+} catch (\Throwable $error) {
+	fwrite(STDERR, $error->getMessage() . "\n");
+	exit(1);
+}

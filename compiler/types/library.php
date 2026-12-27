@@ -293,11 +293,13 @@ final class library_package
 	/** @return array<string,string> */
 	public static function value_contract(string $abi): array
 	{
+		if (str_starts_with($abi, 'runtime_2-')) return ['scalar'=>$abi];
 		return $abi === self::NO_STRING ? [] : ['string'=>$abi];
 	}
 
-	public static function target(): string
+	public static function target(?string $abi = null): string
 	{
+		if ($abi !== null && str_starts_with($abi, 'runtime_2-')) return 'Linux-x86_64-lp64-scalar-v1';
 		// The SDK, its optimization index and every linked archive must agree on owner access and final release.
 		return PHP_OS_FAMILY . '-' . php_uname('m') . '-lp64-c-i64-v1-owner2';
 	}
@@ -336,8 +338,8 @@ final class library_package
 			throw new \RuntimeException("Stale library interface: $name (interface.json $reason)");
 		}
 		$meta = json_decode($bytes, true);
-		if (($meta['target'] ?? null) !== self::target()) {
-			throw new \RuntimeException("Incompatible library: $name. Expected target " . self::target());
+		if (($meta['target'] ?? null) !== self::target($string_abi)) {
+			throw new \RuntimeException("Incompatible library: $name. Expected target " . self::target($string_abi));
 		}
 		if (($meta['schema'] ?? null) !== 1 || ($meta['module'] ?? null) !== $name
 			|| empty($meta['archives']) || !is_array($meta['archives']) || !array_is_list($meta['archives'])

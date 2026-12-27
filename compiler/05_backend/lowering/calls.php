@@ -136,12 +136,12 @@ trait Scalar_Calls
 		$closure = $local === null ? null : ($this->locals[spl_object_id($local)] ?? null);
 		if (($closure instanceof lowered_closure && $closure->contract->owner_payloads)
 			|| ($signature !== null && ($signature->shared || $signature->owner_payloads || $signature->indirect_result() || $signature->output === 'string' || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
-			|| self::box_kind($site->type_def()) !== null || Lowered_Declarations::managed_record($site->type_def()) || in_array($site->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::error_type($site->type_def()) !== null || ($signature === null && $site->type_def()->scalar_kind() === value_kind::string) || $site->type_def() instanceof record_handle_definition) {
+			|| self::box_kind($site->type_def()) !== null || Lowered_Declarations::managed_record($site->type_def()) || ($site->type_def() instanceof type_vector_string || $site->type_def() instanceof type_vector_int64) || self::error_type($site->type_def()) !== null || ($signature === null && $site->type_def()->scalar_kind() === value_kind::string) || $site->type_def() instanceof record_handle_definition) {
 			$this->scoped(fn() => $this->call($site));
 			return;
 		}
 		foreach ($site->runtime_binding() !== null ? $site->runtime_operands() : $site->arguments as $arg) {
-			if ($arg instanceof ast_field_expression || Lowered_Declarations::managed_record($arg->type_def()) || in_array($arg->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::native_handle($arg->type_def()) || self::error_type($arg->type_def()) !== null || $arg->type_def()->scalar_kind() === value_kind::string || Lowered_Declarations::handle($arg->type_def())) {
+			if ($arg instanceof ast_field_expression || Lowered_Declarations::managed_record($arg->type_def()) || ($arg->type_def() instanceof type_vector_string || $arg->type_def() instanceof type_vector_int64) || self::native_handle($arg->type_def()) || self::error_type($arg->type_def()) !== null || $arg->type_def()->scalar_kind() === value_kind::string || Lowered_Declarations::handle($arg->type_def())) {
 				$this->scoped(fn() => $this->call($site));
 				return;
 			}

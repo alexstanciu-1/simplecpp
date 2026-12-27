@@ -19,6 +19,7 @@ final class native_toolchain_configuration
 	public private(set) string $llvm_executor;
 	public private(set) ?string $llvm_executor_path = null;
 	public private(set) bool $llvm_independent = false;
+	public private(set) bool $runtime_2 = false;
 	public private(set) bool $bootstrap = false;
 	public private(set) ?string $llvm_imports;
 	public private(set) ?string $sdk = null;
@@ -52,6 +53,23 @@ final class native_toolchain_configuration
 	}
 
 	/** METHODS */
+	public static function scalar_target(array $config): self
+	{
+		require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
+		unset($config['runtime_provider']);
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'cache', 'jobs', 'ninja'])) {
+			throw new \RuntimeException('Unexpected runtime_2 build inputs');
+		}
+		$result = self::from_fields($config);
+		if (!preg_match('/^clang(-[0-9]+)?$/D', basename($result->cxx))
+			|| array_diff($result->flags, ['-O0','-O1','-O2','-O3','-Os','-Oz','-g','-g0'])) {
+			throw new \RuntimeException('Expected a plain Clang IR driver and optimization or debug flags');
+		}
+		$result->llvm_independent = true;
+		$result->runtime_2 = true;
+		return $result;
+	}
+
 	/** One physical convention for the entire dependency walk, including failed builds. */
 	public function with_storage(\Closure $compile): mixed
 	{
@@ -66,6 +84,7 @@ final class native_toolchain_configuration
 	/** Verify the target before staging headers for consumers that can run the native frontend. */
 	public function bind_sdk(string $facts, string $directory): void
 	{
+		if ($this->runtime_2) Llvm2_Target::facts($facts);
 		if ($this->sdk === null) return;
 		Installed_Sdk::check_layout($this->sdk, $facts);
 		if ($this->llvm_independent) {
