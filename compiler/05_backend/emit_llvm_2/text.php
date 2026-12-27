@@ -92,6 +92,37 @@ IR;
 		return "  $id.written = call i1 @output(ptr $data, i64 $n)\n" . $this->guard("$id.written", 'output_failed');
 	}
 
+	/** Compare full backing words before any narrowing. Only the chosen text is materialized. */
+	private function enum_projection(lowered_runtime_call $step, string $id): string
+	{
+		$plan = $step->enum_cases;
+		$membership = $plan->use === enum_case_use::membership;
+		if (!$membership && !in_array($plan->use, [enum_case_use::name, enum_case_use::value], true)) {
+			throw new \RuntimeException("runtime_2 unsupported enum projection {$plan->use->name}");
+		}
+		$name = '@enum.' . $plan->use->name . '.' . Lowered_Declarations::symbol($plan->name);
+		$type = $membership ? 'i1' : 'ptr';
+		if (!isset($this->globals[$name])) {
+			$labels = $cases = '';
+			foreach ($plan->cases as $key => $case) {
+				$label = 'case.' . $case->value;
+				$labels .= "    i64 $case->value, label %$label\n";
+				$value = $membership ? 'true' : $this->text_input($plan->use === enum_case_use::value ? $case->backing_bytes : $key);
+				$cases .= "$label:\n  ret $type $value\n";
+			}
+			$this->globals[$name] = "define internal $type $name(i64 %tag) {\n  switch i64 %tag, label %invalid [\n$labels  ]\n"
+				. $cases . "invalid:\n  ret $type zeroinitializer\n}\n";
+		}
+		$word = self::operand($step->arguments[0]->value);
+		$out = self::operand($step->result);
+		$text = "  $id.selected = call $type $name(i64 $word)\n";
+		if (!$membership) $text .= "  $id.valid = icmp ne ptr $id.selected, null\n";
+		$text .= $this->guard($membership ? "$id.selected" : "$id.valid", 'Invalid value for enum helper');
+		if ($membership) return $text . "  store i64 $word, ptr $out\n";
+		return $text . '  call void ' . $this->text_ops() . ".init(ptr $out)\n"
+			. $this->text_call('append_text', [$out, "$id.selected"]);
+	}
+
 	/** The caller owns a reserved slot. Publish only after successful acquisition. */
 	private function text_operation(object $step, string $id): string
 	{

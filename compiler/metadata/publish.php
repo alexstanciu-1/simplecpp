@@ -27,7 +27,7 @@ try {
 			&& in_array($category, ['scalar', 'collection'], true), 'Invalid or duplicate compiler value kind');
 		$kinds[$name] = $category;
 	}
-	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: $facts['text']['binding']);
+	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: ['cli_helpers' => $facts['cli_helpers']] + $facts['text']['binding']);
 	$files['fundamentals.json'] = json_encode([
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),
 		'target' => hash_file('sha256', __DIR__ . '/linux-x86_64.json'),

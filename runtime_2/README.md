@@ -47,11 +47,16 @@ php8.5 compiler/main.php build /path/to/module compiler/metadata/linux-x86_64.js
 Publish only into the isolated installation. The compiler fundamentals and
 the reference SDK use different generated catalogs. Ordinary library exports
 are derived from prepared source. The tagged return package has its own target and
-contract fingerprint. The profile does not install a runtime module.
+contract fingerprint. The standalone catalog exposes the numeric width declarations only when a module
+requests `"dependencies":{"runtime":{"modules":["numeric"]}}`. This is a
+declaration-only dependency. It neither links an archive nor activates legacy services.
 
 The pilot covers synchronous scalar functions, variables, ordinary direct
 calls, branch and loop control, integer operations, selected binary64
-operations, checked conversions and integer output. Synchronous guard failures
+operations, checked conversions, checked integral powers and integer output.
+Static word globals use the existing lowered initial bits. Managed globals
+remain unavailable. Both argument-count spellings read the startup count,
+including slot zero. Enum membership uses the full input word before narrowing. Synchronous guard failures
 propagate through ordinary calls, including indirect shared returns, and run
 the cleanup actions and finalizers selected by lowering. The managed pilot
 supports thread-confined strong references, word fields and strong member

@@ -240,9 +240,9 @@ final class Lowering_Publication
 					}
 					$unit->symbols[$decl->symbol_key()] = $symbol;
 				} elseif ($decl instanceof ast_global_declaration) {
-					$unit->requirements->need('globals');
 					$key = $decl->symbol_key();
 					$global = $unit->symbols[$key] = Lowered_Declarations::storage($decl, $this->layouts);
+					$unit->requirements->global_storage($global->type);
 					if ($global->initializer !== null) $this->initializers[$path][$key] = $decl->initializer->record_call;
 				} elseif ($decl instanceof ast_member_table_constant) {
 					$unit->requirements->need('constant-table');

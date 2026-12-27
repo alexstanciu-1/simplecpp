@@ -910,7 +910,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             . implode(', ', $parameters) . "], type_$result::instance(), '{$binding['symbol']}', '{$binding['header']}'$policy),";
     }
     foreach (compilerBuilderCases($runtime['text_builders'] ?? [], $runtimeTypes) as $case) $runtimeCases[] = $case;
-    foreach (compilerCliCases($runtime ?? [], $runtimeTypes) as $case) $runtimeCases[] = $case;
+    foreach (compilerCliCases($runtime ?? $intrinsics, $runtimeTypes) as $case) $runtimeCases[] = $case;
     foreach ($runtime['text_helpers'] ?? [] as $name => $binding) {
         $resultModule = $definitions[$binding['result']]['required_module'] ?? null;
         $call = compilerTextBinding($name, $binding, $runtimeTypes, $resultModule);

@@ -17,18 +17,39 @@ trait Llvm2_Ownership
 			$fields = [];
 			foreach ($layout->fields as $field => $kind) {
 				if ($layout->indices[$field] !== count($fields)) throw new \RuntimeException("runtime_2 unsupported field layout $name");
-				$fields[] = match ($kind) {
-					'i64', 'f64' => 'i64',
-					'shared' => 'ptr',
-					'sequence' => $this->buffer_type($layout->buffer_slot($field)),
-					'string' => $this->buffer_type($this->text_key()),
-					default => isset($this->records[$kind]) ? $this->record_type($this->records[$kind])
-						: throw new \RuntimeException("runtime_2 missing field storage $name.$field ($kind)"),
-				};
+				$fields[] = $this->member_type($layout, $field);
 			}
 			$this->globals[$name] = "$name = type { " . implode(', ', $fields) . " }\n";
 		}
 		return $name;
+	}
+
+	/** Size queries and field access must agree on the exact in-memory width. */
+	private function member_type(lowered_layout $layout, string $field): string
+	{
+		$kind = $layout->fields[$field];
+		return self::narrow($kind) ?? match ($kind) {
+			'i64', 'f64' => 'i64',
+			'shared' => 'ptr',
+			'sequence' => $this->buffer_type($layout->buffer_slot($field)),
+			'string' => $this->buffer_type($this->text_key()),
+			default => isset($this->records[$kind]) ? $this->record_type($this->records[$kind])
+				: throw new \RuntimeException("runtime_2 missing field storage $layout->name.$field ($kind)"),
+		};
+	}
+
+	/** LLVM computes padding and alignment from the same structural definition used for access. */
+	private function layout_query(lowered_layout_query $step): string
+	{
+		$layout = $step->layout;
+		$record = $this->record_type($layout);
+		$offset = match ($step->query) {
+			layout_query::size => "$record, ptr null, i32 1",
+			layout_query::alignment => "{ i8, $record }, ptr null, i32 0, i32 1",
+			layout_query::offset => "$record, ptr null, i32 0, i32 " . $layout->indices[$step->field],
+			layout_query::field_size => $this->member_type($layout, $step->field) . ', ptr null, i32 1',
+		};
+		return "  store i64 ptrtoint (ptr getelementptr ($offset) to i64), ptr " . self::operand($step->result) . "\n";
 	}
 
 	private function ownership(): void

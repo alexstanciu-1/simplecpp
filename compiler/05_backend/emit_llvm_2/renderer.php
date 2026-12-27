@@ -70,7 +70,14 @@ final class Llvm2_Renderer
 			$text .= $this->body($body, !isset($unit->algorithms[$name]));
 		}
 		foreach ($unit->symbols as $symbol) {
-			if ($symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol) continue;
+			if ($symbol instanceof lowered_global) {
+				if (!is_int($symbol->initial) || $symbol->initializer !== null || !in_array($symbol->type, ['i64', 'f64'], true)) {
+					throw new \RuntimeException("runtime_2 unsupported global $symbol->name");
+				}
+				$this->globals[$symbol->name] = "@r2.$symbol->name = hidden global i64 $symbol->initial, align 8\n";
+				continue;
+			}
+			if ($symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant) continue;
 			if (!$symbol instanceof structured_function_symbol || $symbol->abstract) {
 				throw new \RuntimeException('runtime_2 unsupported symbol ' . $symbol::class);
 			}
@@ -139,6 +146,15 @@ final class Llvm2_Renderer
 		$this->entry = $fn->signature->name === '@entry';
 		$this->delivery = Llvm2_Return::layout($fn->signature);
 		$text = ($visible ? 'define available_externally ' : 'define ') . $this->signature($fn->signature) . " {\nentry:\n";
+		if ($this->entry) {
+			$this->globals['argc'] = "@r2.argc = hidden global i32 0, align 4\n";
+			$text .= "  store i32 %argc, ptr @r2.argc, align 4\n";
+		}
+		foreach ($fn->globals as $name => $place) {
+			$this->globals[$name] ??= "@r2.$name = external hidden global i64\n";
+			// Bind the global once so ordinary reads and writes share the same place.
+			$text .= "  %$name = getelementptr i64, ptr @r2.$name, i64 0\n";
+		}
 		$record = $fn->signature->shared?->record;
 		$reserved = 0;
 		foreach ($fn->places as $place) {
@@ -158,10 +174,9 @@ final class Llvm2_Renderer
 			if ($place->global || $place->aggregate) {
 				throw new \RuntimeException("runtime_2 unsupported storage $place->type");
 			}
-			$type = match ($place->type) {
+			$type = self::narrow($place->type) ?? match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
 				'shared' => 'ptr',
-				'u8' => 'i8',
 				'element' => "[" . shared_generic_plan::SLOT_BYTES . " x i8]",
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
@@ -231,16 +246,17 @@ final class Llvm2_Renderer
 				if (isset($this->records[$step->place->type])) {
 					$type = $this->record_type($this->records[$step->place->type]);
 					$text .= "  store $type $value, ptr %{$step->place->name}\n";
-				} elseif ($step->place->type === 'u8') {
+				} elseif (($width = self::narrow($step->place->type)) !== null) {
 					$tmp = '%byte.' . $this->next++;
-					$text .= "  $tmp = trunc i64 $value to i8\n  store i8 $tmp, ptr %{$step->place->name}\n";
+					$text .= "  $tmp = trunc i64 $value to $width\n  store $width $tmp, ptr %{$step->place->name}\n";
 				} else $text .= '  store i64 ' . $value . ", ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_load) {
 				if (isset($this->records[$step->place->type])) {
 					$type = $this->record_type($this->records[$step->place->type]);
 					$text .= "  %$step->result = load $type, ptr %{$step->place->name}\n";
-				} elseif ($step->place->type === 'u8') {
-					$text .= "  %$step->result.raw = load i8, ptr %{$step->place->name}\n  %$step->result = zext i8 %$step->result.raw to i64\n";
+				} elseif (($width = self::narrow($step->place->type)) !== null) {
+					$extend = $step->place->type[0] === 'i' ? 'sext' : 'zext';
+					$text .= "  %$step->result.raw = load $width, ptr %{$step->place->name}\n  %$step->result = $extend $width %$step->result.raw to i64\n";
 				} else $text .= "  %$step->result = load i64, ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_instruction) {
 				$text .= $this->instruction($step);
@@ -331,9 +347,21 @@ final class Llvm2_Renderer
 				return "  $state = load i64, ptr $a\n  store i64 0, ptr $a\n" . $this->propagate($state);
 			case scalar_opcode::is_zero:
 				return "  $id.test = icmp eq i64 $a, 0\n  $id = zext i1 $id.test to i64\n";
+			case scalar_opcode::argument_count:
+				$this->requirements->need('entry');
+				$this->globals['argc'] ??= "@r2.argc = external hidden global i32\n";
+				return "  $id.argc = load i32, ptr @r2.argc, align 4\n  $id = sext i32 $id.argc to i64\n";
 			case scalar_opcode::sign:
 				return "  $id.pos = icmp sgt i64 $a, $b\n  $id.neg = icmp slt i64 $a, $b\n"
 					. "  $id.base = select i1 $id.pos, i64 1, i64 0\n  $id = select i1 $id.neg, i64 -1, i64 $id.base\n";
+			case scalar_opcode::integer_power:
+				return $this->integer_power($id, $a, $b);
+			case scalar_opcode::float_compare:
+				return "  $id.a = bitcast i64 $a to double\n  $id.b = bitcast i64 $b to double\n"
+					. "  $id.ordered = fcmp ord double $id.a, $id.b\n" . $this->guard("$id.ordered", 'unordered_comparison')
+					. "  $id.gt = fcmp ogt double $id.a, $id.b\n  $id.lt = fcmp olt double $id.a, $id.b\n"
+					. "  $id.pos = zext i1 $id.gt to i64\n  $id.neg = zext i1 $id.lt to i64\n  $id = sub i64 $id.pos, $id.neg\n";
+			case scalar_opcode::float_divide:
 			case scalar_opcode::float_add:
 			case scalar_opcode::float_subtract:
 			case scalar_opcode::float_multiply:
@@ -341,8 +369,12 @@ final class Llvm2_Renderer
 					scalar_opcode::float_add => 'fadd',
 					scalar_opcode::float_subtract => 'fsub',
 					scalar_opcode::float_multiply => 'fmul',
+					scalar_opcode::float_divide => 'fdiv',
 				};
-				return "  $id.a = bitcast i64 $a to double\n  $id.b = bitcast i64 $b to double\n"
+				// Both signed zeros fail. An unordered comparison permits a NaN divisor.
+				$check = $step->op === scalar_opcode::float_divide
+					? "  $id.valid = fcmp une double $id.b, 0.0\n" . $this->guard("$id.valid", 'division_by_zero') : '';
+				return "  $id.a = bitcast i64 $a to double\n  $id.b = bitcast i64 $b to double\n" . $check
 					. "  $id.fp = $op double $id.a, $id.b\n  $id = bitcast double $id.fp to i64\n";
 			case scalar_opcode::integer_to_float:
 				return "  $id.fp = sitofp i64 $a to double\n  $id = bitcast double $id.fp to i64\n";
@@ -361,6 +393,47 @@ final class Llvm2_Renderer
 		};
 		if ($op !== null) return "  $id = $op i64 $a, $b\n";
 		throw new \RuntimeException("runtime_2 unsupported instruction {$step->op->name}");
+	}
+
+	/** Square only while another bit remains. An unused final square can overflow a valid power. */
+	private function integer_power(string $id, string $a, string $b): string
+	{
+		$this->globals['integer.power'] ??= <<<'IR'
+declare {i64,i1} @llvm.smul.with.overflow.i64(i64,i64)
+define internal {i64,i1} @integer.power(i64 %base, i64 %exponent) {
+entry:
+  br label %step
+step:
+  %n = phi i64 [%exponent, %entry], [%rest, %next]
+  %x = phi i64 [%base, %entry], [%squared, %next]
+  %acc = phi i64 [1, %entry], [%product, %next]
+  %odd = trunc i64 %n to i1
+  %factor = select i1 %odd, i64 %x, i64 1
+  %pair = call {i64,i1} @llvm.smul.with.overflow.i64(i64 %acc, i64 %factor)
+  %product = extractvalue {i64,i1} %pair, 0
+  %overflow = extractvalue {i64,i1} %pair, 1
+  %rest = lshr i64 %n, 1
+  %last = icmp eq i64 %rest, 0
+  %stop = or i1 %last, %overflow
+  br i1 %stop, label %done, label %next
+done:
+  ret {i64,i1} %pair
+next:
+  %square = call {i64,i1} @llvm.smul.with.overflow.i64(i64 %x, i64 %x)
+  %squared = extractvalue {i64,i1} %square, 0
+  %failed = extractvalue {i64,i1} %square, 1
+  br i1 %failed, label %fail, label %step
+fail:
+  ret {i64,i1} %square
+}
+
+IR;
+		return "  $id.nonnegative = icmp sge i64 $b, 0\n"
+			. $this->guard("$id.nonnegative", 'power_negative_exponent')
+			. "  $id.pair = call {i64,i1} @integer.power(i64 $a, i64 $b)\n"
+			. "  $id.failed = extractvalue {i64,i1} $id.pair, 1\n  $id.ok = xor i1 $id.failed, true\n"
+			. $this->guard("$id.ok", 'power_overflow')
+			. "  $id = extractvalue {i64,i1} $id.pair, 0\n";
 	}
 
 	private function print_word(string $a): string
@@ -394,6 +467,8 @@ final class Llvm2_Renderer
 			}
 			return $text . "  call void @llvm.memset.p0.i64(ptr %$empty, i8 0, i64 $width, i1 false)\n";
 		}
+		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
+		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);
 		if ($step instanceof lowered_element) return $this->element($step, $id);
 		if ($step instanceof collection_word_result) return "  store i64 " . self::operand($step->word) . ", ptr %out\n";
 		if ($step instanceof lowered_slot_input) return "  %{$step->address->name} = getelementptr i8, ptr %{$step->source->name}, i64 0\n";
@@ -454,7 +529,7 @@ final class Llvm2_Renderer
 	{
 		if ($s->shared) return $this->shared_signature($s, $arguments, $out);
 		foreach ($s->buffers as $key) $this->buffer_type($key);
-		if ($s->name === '@entry') return 'i32 @main()';
+		if ($s->name === '@entry') return 'i32 @main(i32 %argc, ptr %argv)';
 		$layout = Llvm2_Return::layout($s);
 		$type = $layout->type();
 		if ($s->record_result && $arguments === null) $out = 'result';
@@ -474,6 +549,12 @@ final class Llvm2_Renderer
 	}
 
 	/** STATIC METHODS */
+	/** Narrow integers occupy their declared width only in memory. */
+	private static function narrow(string $slot): ?string
+	{
+		return in_array($slot, lowered_layout::NARROW_WORDS, true) ? 'i' . substr($slot, 1) : null;
+	}
+
 	private static function operand(int|string|scalar_place $value): string
 	{
 		if ($value instanceof scalar_place) return '%' . $value->name;

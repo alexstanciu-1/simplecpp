@@ -45,6 +45,12 @@ final class Runtime_Requirements
 		$this->need($role);
 	}
 
+	/** A statically initialized word needs no managed initialization or teardown. */
+	public function global_storage(string $slot): void
+	{
+		$this->need($this->provides('scalar-globals') && in_array($slot, ['i64', 'f64'], true) ? 'scalar-globals' : 'globals');
+	}
+
 	/** Gather requirements even for storage without an explicit read. */
 	public function body(scalar_function $body): void
 	{
@@ -52,7 +58,7 @@ final class Runtime_Requirements
 		$this->signature($body->signature, $body->layouts);
 		foreach ($body->signatures as $callee) $this->signature($callee, $body->layouts);
 		if ($body->closures) $this->need('closures');
-		if ($body->globals) $this->need('globals');
+		foreach ($body->globals as $global) $this->global_storage($global->type);
 		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
 		foreach ($body->places as $place) {
 			if ($place->sparse) $this->need('sparse-storage');

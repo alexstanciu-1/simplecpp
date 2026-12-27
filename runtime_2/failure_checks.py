@@ -31,6 +31,8 @@ def verify(check, build, work, root, sanitized=False):
         if sanitized:
             verify_ir(name,code,out,err)
 
+    from scalar_checks import verify as scalar_checks
+    scalar_checks(case)
     divide = 'function divide(int $n): int {return 8/$n;} '
     guard = 'class Guard {public int $id; public function __destruct(){echo $this->id;}} '
     case('relay',divide+'function relay(int $d): int {return divide($d);} echo relay(2); echo relay(0); echo 9;',1,'4',div)

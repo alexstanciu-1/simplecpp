@@ -25,7 +25,7 @@ trait Llvm2_Composition
 		return $this->requirements->provides(isset($this->records[$slot]) ? 'composed-elements' : "buffer-element:$slot");
 	}
 
-	/** The supported record fields occupy whole machine words. Never use generic scratch as a stride. */
+	/** Match natural LLVM struct padding, including narrow fields and final array stride. */
 	private function geometry(string $slot): lowered_slot_layout
 	{
 		if (isset($this->dimensions[$slot])) return $this->dimensions[$slot];
@@ -37,22 +37,24 @@ trait Llvm2_Composition
 		}
 		$this->visiting[$slot] = true;
 		$bytes = 0;
+		$alignment = 1;
 		foreach ($r->physical_fields() as $field => [$kind, $mode, $extent]) {
 			if ($mode !== lowered_layout::DIRECT_FIELD) {
 				if ($mode !== 32 || $extent) {
 					throw new \RuntimeException("Unsupported composed buffer $slot.$field");
 				}
-				$bytes += sequence_header::compact->size();
-			} elseif (isset($this->records[$kind])) {
-				$bytes += $this->geometry($kind)->stride;
-			} elseif ($this->requirements->provides("buffer-element:$kind")) {
-				$bytes += $this->geometry($kind)->stride;
+				$member = new lowered_slot_layout(sequence_header::compact->size(), 8);
+			} elseif ($this->supports_slot($kind)) {
+				$member = $this->geometry($kind);
 			} else throw new \RuntimeException("Unsupported composed field $slot.$field ($kind)");
+			$alignment = max($alignment, $member->alignment);
+			$bytes = (($bytes + $member->alignment - 1) & -$member->alignment) + $member->stride;
 		}
+		$bytes = ($bytes + $alignment - 1) & -$alignment;
 		unset($this->visiting[$slot]);
 		if ($bytes > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("Composite exceeds frame budget: $slot");
 		$this->record_type($r);
-		return $this->dimensions[$slot] = new lowered_slot_layout($bytes, 8);
+		return $this->dimensions[$slot] = new lowered_slot_layout($bytes, $alignment);
 	}
 
 	/** A statically bound operation can pass its constant directly. Leaf bodies ignore context. */

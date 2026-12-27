@@ -55,7 +55,7 @@ final class Module_Loader
 	private array $paths /** array<string,string> */ = [];
 	/** @var module_definition[] */
 	private array $definitions /** array<string,module_definition> */ = [];
-	private string $runtime;
+	private ?string $runtime;
 	private string $entry_manifest;
 	/** @var array<string,library_package> */
 	private array $packages = [];
@@ -68,7 +68,8 @@ final class Module_Loader
 	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
 		private array $standard_collections = [], private bool $implicit_runtime = true)
 	{
-		$this->runtime = $runtime ?? dirname(__DIR__, 2) . '/runtime';
+		// An explicit module request may use the target's catalog even without automatic activation.
+		$this->runtime = $runtime ?? ($implicit_runtime ? dirname(__DIR__, 2) . '/runtime' : null);
 	}
 
 	/** METHODS */
@@ -380,7 +381,7 @@ final class Module_Loader
 						$location = $this->relative(dirname($path), $options['path']);
 					}
 					else {
-						$location = $this->implicit_runtime && $dependency === 'runtime' ? $this->runtime
+						$location = $dependency === 'runtime' && $this->runtime !== null ? $this->runtime
 							: throw new \RuntimeException('Dependency requires path: ' . $dependency);
 					}
 					$target = $this->manifest_path($location);

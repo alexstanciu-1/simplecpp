@@ -70,12 +70,23 @@
   "layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
   "char_bits": 8,
   "pointer_bytes": 8,
+  "cli_helpers": {
+    "argument_count": {
+      "result": "int64",
+      "parameters": [],
+      "keys": ["php:func:cli_argc", "general:func:cli_argument_count"],
+      "symbol": "entry.argument_count",
+      "header": ""
+    }
+  },
   "services": [
     "storage:i64",
     "storage:f64",
     "binary64-arithmetic",
     "entry",
+    "scalar-globals",
     "checked-word",
+    "checked-power",
     "integer-output",
     "checked-shifts",
     "checked-byte",
@@ -84,7 +95,12 @@
     "protected-exits",
     "managed-storage",
     "compact-buffers",
+    "storage:i8",
     "storage:u8",
+    "storage:i16",
+    "storage:u16",
+    "storage:i32",
+    "storage:u32",
     "buffer-ranges",
     "dense-element-contracts",
     "composed-elements",
@@ -173,7 +189,11 @@
     "hash_missing_key": 21,
     "hash_reserve_size_limit": 22,
     "duplicate_initializer_key": 23,
-    "hash_append_key_overflow": 24
+    "hash_append_key_overflow": 24,
+    "power_negative_exponent": 25,
+    "power_overflow": 26,
+    "unordered_comparison": 27,
+    "Invalid value for enum helper": 28
   },
   "text": {
     "record": "StringStorage",

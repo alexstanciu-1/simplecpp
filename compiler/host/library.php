@@ -29,10 +29,16 @@ final class Library_Build
 		$sdk = $this->config->sdk;
 		$abi = $this->config->runtime_2 ? Llvm2_Target::abi() : ($sdk === null ? null : Installed_Sdk::value_abi($sdk));
 		$standard = $this->config->collections;
-		$session = (new Module_Loader($sdk, $this->dependency(...), $abi, $standard, !$this->config->runtime_2))->load($path, $output);
+		$catalog = $this->config->runtime_2 ? dirname(__DIR__, 2) . '/runtime_2' : $sdk;
+		$session = (new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2))->load($path, $output);
 		if ($this->config->runtime_2) {
-			if ($session->native_abi || $session->entry->artifacts || array_diff_key($session->modules,
-				[$session->entry->name=>true] + $session->library_providers)) {
+			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);
+			foreach ($remaining as $name => $module) {
+				if (!$module->sources && !$module->artifacts && $module->manifest && dirname($module->manifest) === $catalog) {
+					unset($remaining[$name]);
+				}
+			}
+			if ($session->native_abi || $session->entry->artifacts || $remaining) {
 				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
 			}
 			$session->select_scalar_target();

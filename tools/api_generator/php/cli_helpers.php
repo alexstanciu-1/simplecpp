@@ -44,10 +44,11 @@ function compilerCliCases(array $runtime, array $types): array {
     $cases = [];
     foreach ($runtime['cli_helpers'] ?? [] as $name => $op) {
         $inputs = array_map(static fn($t) => "type_{$types[$t]}::instance()", $op['parameters']);
+        $symbol = $op['symbol'] ?? "::scpp::cli::$name";
         foreach ($op['keys'] as $key) {
             $alias = substr($key, strrpos($key, ':') + 1);
             $cases[] = "\t\t\t'$key' => \$bindings[\$key] ??= new runtime_function('$alias', [" . implode(', ', $inputs)
-                . "], type_{$types[$op['result']]}::instance(), '::scpp::cli::$name', '{$op['header']}', const_reference_mask: "
+                . "], type_{$types[$op['result']]}::instance(), '$symbol', '{$op['header']}', const_reference_mask: "
                 . ((1 << count($inputs)) - 1) . ', exact_arguments: true),';
         }
     }

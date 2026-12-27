@@ -57,6 +57,8 @@ helper.write_text('function compute(int $a, int $b): int {return $a * $b;}')
 edit = check(main,120,name='cross')
 assert len(edit['compiled'])==1 and edit['reused']==1
 check('return compute(2147483647,2);',1,'','Entry return is outside native int range\n')
+from scalar_checks import modules
+modules(check, build, module, helper)
 module.pop('entry')
 module['sources'] = ['main.phs']
 check('$x = 0; for ($i = 0; $i < 10; $i++) { if ($i == 5) {continue;} $x += $i; } return $x;',40)

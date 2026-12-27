@@ -852,7 +852,7 @@ final class Lowered_Declarations
 				}
 				$fields[$field->short_name] = match (true) {
 					$t === type_string::instance() => 'string',
-					$t === type_vector_int64::instance() => 'vector',
+					$t instanceof type_vector_int64 => 'vector',
 					default => 'vector_string',
 				};
 				continue;
@@ -1387,7 +1387,7 @@ final class Lowered_Declarations
 			$initialize = $global->initializer?->record_call?->initializers ? new scalar_signature('Q_initialize_' . $name, [], null, true) : null;
 			return new lowered_global($name, null, $kind, layouts: $layouts->required_layouts[$kind], initializer: $initialize);
 		}
-		if ($global->parent instanceof ast_record_declaration && $type === type_vector_int64::instance()
+		if ($global->parent instanceof ast_record_declaration && $type instanceof type_vector_int64
 			&& ($global->initializer === null || $global->initializer instanceof ast_collection_expression)) {
 			$words = [];
 			foreach ($global->initializer?->elements ?? [] as $i => $element) {

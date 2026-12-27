@@ -381,19 +381,28 @@ trait Lowered_Numeric
 		if ($op === binary_operator::power && $execution->scalar_kind() === value_kind::floating
 			&& $right_type->integer_fits_int64()) $right_type = type_registry::integer();
 		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
+		if ($op === binary_operator::power && $this->requirements?->provides('checked-power')
+			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
+			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
+			$this->requirements->need('checked-power');
+			return $this->function->define(scalar_opcode::integer_power, [$left, $right]);
+		}
 		// Prepared signed words share the checked quotient used by descriptor calculations.
 		if (($op === binary_operator::divide || $op === binary_operator::remainder)
 			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
 			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
 			return $this->function->quotient($left, $right, $op === binary_operator::remainder);
 		}
-		if ($this->requirements?->provides('binary64-arithmetic') && $result->scalar_kind() === value_kind::floating
+		if ($this->requirements?->provides('binary64-arithmetic')
+			&& ($op === binary_operator::compare || $result->scalar_kind() === value_kind::floating)
 			&& $left instanceof lowered_runtime_argument && $left->kind === 'float64_bits'
 			&& $right instanceof lowered_runtime_argument && $right->kind === 'float64_bits') {
 			$opcode = match ($op) {
 				binary_operator::add => scalar_opcode::float_add,
 				binary_operator::subtract => scalar_opcode::float_subtract,
 				binary_operator::multiply => scalar_opcode::float_multiply,
+				binary_operator::divide => scalar_opcode::float_divide,
+				binary_operator::compare => scalar_opcode::float_compare,
 				default => throw new \RuntimeException("Missing binary64 operation $op->name"),
 			};
 			$this->requirements->need('binary64-arithmetic', $op->name);

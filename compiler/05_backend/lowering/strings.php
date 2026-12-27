@@ -693,6 +693,10 @@ trait Lowered_String_Output
 		$operand = 'value';
 		if ($transport === text_output_transport::null_value) {
 			$this->value($value);
+			if ($this->requirements?->provides('canonical-string')) {
+				$this->function->instructions[] = new lowered_output('null');
+				return;
+			}
 			$parameters = $arguments = [];
 			$operand = 'nullptr';
 		} else {

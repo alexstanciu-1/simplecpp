@@ -512,7 +512,7 @@ trait Scalar_Calls
 			});
 			return $this->function->load($result);
 		}
-		if ($callee instanceof runtime_function && $callee->name() === 'cli_argc' && !$site->arguments) {
+		if ($callee instanceof runtime_function && ($callee->symbol === 'entry.argument_count' || $callee->name() === 'cli_argc') && !$site->arguments) {
 			return $this->function->define(scalar_opcode::argument_count, []);
 		}
 		if (($site->type_def() instanceof type_uint64 || in_array($site->type_def(), [type_bool::instance(), type_int64::instance()], true))
