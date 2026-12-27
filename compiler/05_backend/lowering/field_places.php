@@ -49,7 +49,7 @@ trait Lowered_Field_Places
 	}
 
 	/** Arm the private owner before any of its prepared initializer calls can fail. */
-	private function fresh_owner(type_definition $type, ast_expression $initializer): scalar_place
+	private function fresh_owner(type_definition $type, ?ast_expression $initializer): scalar_place
 	{
 		$slot = $this->function->place('element');
 		$d = $this->descriptor_for($type);
@@ -229,7 +229,7 @@ trait Lowered_Field_Places
 				else $policy = $this->function->signature->shared->record->tables[$slot];
 				$providers[] = $kind === generic_projection::table ? $policy : "entry_$policy";
 			} elseif ($kind === generic_projection::initialize) {
-				$providers[] = 'init';
+				$providers[] = $types[$slot] === ($this->binders['result'] ?? null) ? 'init' : $this->descriptor_for($types[$slot]);
 			} elseif ($kind === generic_projection::delivery && is_int($slot)) {
 				$index = record_projection::position($types[$slot], $this->binders);
 				$providers[] = (is_int($index) ? 'read' : 'd') . $index;

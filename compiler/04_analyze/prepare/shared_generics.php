@@ -137,7 +137,8 @@ final class shared_generic_plan
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->fixed_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks];
+		return [$this->fixed_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
+			$this->record?->limits, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
 	}
 
 	/** A composed descriptor comes from the actual argument at the corresponding input. */
@@ -221,7 +222,8 @@ final class Shared_Generics
 
 	/** METHODS */
 	/** Keep the specialized reference for declarations outside the measured address convention. */
-	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration|null $binding): ?shared_generic_plan
+	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration|null $binding,
+		?Dependency_Watches $dependencies = null): ?shared_generic_plan
 	{
 		$pending = $owners = $active = [];
 		$root_name = $origin->generic_summary?->name ?? $origin->name();
@@ -265,6 +267,8 @@ final class Shared_Generics
 			foreach (array_reverse($pending) as $plan) {
 				foreach ($plan->edges as $edge) {
 					$child = $pending[$edge->target] ?? $this->plans[$edge->target];
+					if ($child->record?->temporaries && (!$plan->record
+						|| array_diff_key($child->record->temporaries, $edge->arguments))) return null;
 					if ($plan->record) {
 						$before = $plan->record->demand_count();
 						if (!$plan->record->forwards($child, $edge)) return null;
@@ -295,7 +299,10 @@ final class Shared_Generics
 			}
 		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
-		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record && Collection_Roles::mask($origin->return_type_def()))) {
+		if ($root->record?->temporaries && (!$binding instanceof generic_call_binding || !$dependencies
+			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return null;
+		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record
+			&& ($root->record->temporaries || Collection_Roles::mask($origin->return_type_def())))) {
 			if (!$root->record?->supplies($binding, $root->uses)) return null;
 		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return null;
 		$this->plans += $pending;

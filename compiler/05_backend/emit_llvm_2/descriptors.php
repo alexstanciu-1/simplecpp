@@ -16,7 +16,8 @@ trait Llvm2_Descriptors
 	{
 		$plan = $s->shared;
 		$args = [];
-		$providers = array_keys($plan->projections());
+		$projections = $plan->projections();
+		$providers = array_keys($projections);
 		if ($arguments === null) {
 			foreach ($providers as $id) $args[] = "ptr %$id";
 			foreach ($plan->inputs as $i => $_) $args[] = "ptr %p$i";
@@ -24,7 +25,14 @@ trait Llvm2_Descriptors
 			if (count($providers) !== count($s->descriptors) || count($arguments) !== count($plan->inputs)) {
 				throw new \LogicException("Inconsistent shared signature $s->name");
 			}
-			foreach ($s->descriptors as $id) {
+			foreach ($s->descriptors as $i => $id) {
+				[$slot, $kind] = $projections[$providers[$i]];
+				$limit = $plan->record?->limits[$slot] ?? null;
+				if ($limit && !$s->forwarded && $kind === generic_projection::element) {
+					[, $key] = explode('_', $id, 2);
+					$layout = $this->geometry($key);
+					if ($layout->stride > $limit || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+				}
 				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id, $plan->fixed_scratch)));
 			}
 			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);

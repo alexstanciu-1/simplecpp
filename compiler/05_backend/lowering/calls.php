@@ -162,6 +162,7 @@ trait Scalar_Calls
 		}
 		if ($target instanceof generic_call_binding) {
 			$owner = $target->generic_family->declaration();
+			foreach ($target->temporary_types as $temporary) $this->declarations->layout($temporary, $this->function);
 			if ($target->receiver || $target->shared_plan?->record) return $this->function->signature->shared ? null : $this->declarations->bound_method($target);
 			$plan = $target->shared_plan ?? $owner->shared_plan ?? $owner->generic_summary;
 			$inputs = $types = [];

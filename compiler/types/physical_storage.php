@@ -134,10 +134,10 @@ final class Physical_Storage
 	}
 
 	/** Only a materialized snapshot must fit the shared temporary, never the pointee of a borrow. */
-	public static function fits_snapshot(type_definition $type): bool
+	public static function fits_snapshot(type_definition $type, int $limit /** uint32 */ = Generic_Capabilities::SLOT_BYTES): bool
 	{
 		$layout = (new self())->element($type);
-		return $layout && $layout[0] <= Generic_Capabilities::SLOT_BYTES && $layout[1] <= 8;
+		return $layout && $layout[0] <= $limit && $layout[1] <= 8;
 	}
 
 	/** Charge each independently aligned temporary against the shared activation budget. */

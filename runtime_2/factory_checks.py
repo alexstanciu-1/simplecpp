@@ -110,12 +110,72 @@ def factories(case,verify_ir,inject,work,check):
         for index in range(first,last+1):
             verify_ir(name,1,'old',FAILURE,lambda ir:inject(ir,index))
 
-    # These bodies retain ordinary typed delivery while the shared ABI has fixed snapshots.
-    case('factory_wide',WRAP+'''
+    consumers=WRAP+'''
+        function first<T>(T $x):T{return wrap<T>($x)[0];}
+        function relay<T>(T $x):T{return first<T>($x);}
+        function method<T>(T $x):T{return wrap<T>($x)->at(0);}
+        function literal<T>(T $x):T{$a vector<T> = [$x];return $a[0];}
+        function choose<A,B>(A $x,B $y):B{$a=wrap<A>($x);$b=wrap<B>($y);return $b[0];}
+        echo relay<int>(7),relay<string>("abcdefghijklmnopqrstuvwxyz");
+        echo method<int>(8),method<string>("ok"),literal<int>(4),literal<string>("s");
+        echo choose<int,string>(3,"yes"),choose<string,int>("hi",9);
+    '''
+    ir=shared('factory_consumers',consumers,'7'+LONG+'8ok4syes9')
+    for symbol in ('first','relay','wrap','method','literal','choose'):
+        assert ir.count('define i64 @fn_g.'+symbol+'(')==1
+    case('factory_bounds',WRAP+'''
+        function pick<T>(T $x):T{return wrap<T>($x)[3];}
+        echo pick<string>("abcdefghijklmnopqrstuvwxyz");
+    ''',1,'','sequence_index_out_of_range\n')
+    bodies(work,'factory_bounds',4)
+    shared('factory_nested_finally',WRAP+'''
+        function saved<T>(T $x):vector<T>{
+            $v vector<T> = [$x];
+            try{try{return $v;}finally{$v->clear();}}finally{$v[]=$x;}
+        }
+        function direct<T>(T $x):vector<T>{try{return wrap<T>($x);}finally{}}
+        function after<T>(T $x):vector<T>{$v vector<T> = [$x];try{$v[]=$x;}finally{}return $v;}
+        $w=saved<string>("abcdefghijklmnopqrstuvwxyz");echo count($w),$w[0],direct<int>(7)[0],count(after<int>(5));
+    ''','1'+LONG+'72')
+    case('factory_release','''
+        class Node {public int $n;public function __destruct(){echo $this->n;}}
+        function saved<T>(T $x):vector<T>{$v vector<T> = [$x];try{return $v;}finally{echo 1/0;}}
+        $n=new Node();$n->n=7;$v=saved<Node>($n);
+    ''',1,'7','division_by_zero\n')
+    bodies(work,'factory_release',2)
+    shared('factory_protected_copy','''
+        function saved<T>(T $x):vector<T>{
+            $v vector<T> = [$x,$x];try{return $v;}finally{$v->clear();}
+        }
+        $a vector<string> = ["old"];
+        try{$a=saved<string>("abcdefghijklmnopqrstuvwxyz");}finally{echo $a[0];}
+    ''',LONG)
+    for index in range(1,8):
+        verify_ir('factory_protected_copy',1,'old',FAILURE,lambda ir:inject(ir,index))
+
+    # Two simultaneous snapshots plus the owner's fixed 24-byte slot.
+    for fields,expected in [(123,0),(124,1)]:
+        name='factory_limit'+str(fields)
+        source='struct Row {public string $s;'+''.join('public int $a'+str(i)+';' for i in range(fields))+'''}
+            function twice<T>(T $x):vector<T>{return [$x,$x];}
+            $r Row;$r->s="abc";$w=twice<Row>($r);$q=$w[1];echo $q->s;
+        '''
+        case(name,source,out='abc')
+        ir=''.join(p.read_text() for p in (work/name/'gen').glob('llvm-*.ll'))
+        assert len(re.findall(r'^define [^@\n]+@fn_(?!g\.)([^ (]+)',ir,re.M))==expected
+    shared('factory_wider',WRAP+'''
+        struct Row {public string $s;public int $a;public int $b;public int $c;}
+        function pick<T>(T $x):T{return wrap<T>($x)[0];}
+        function copy_local<T>(T $x):T{$a=wrap<T>($x);$y=$a[0];$y=$x;return $y;}
+        $r Row;$r->s="abcdefghijklmnopqrstuvwxyz";$r->c=6;
+        $r=pick<Row>($r);$r=copy_local<Row>($r);echo $r->s,$r->c;
+    ''',LONG+'6')
+
+    shared('factory_wide',WRAP+'''
         struct Row {public string $s;public int $n;}
         $r Row;$r->s="abc";$r->n=9;$w=wrap<Row>($r);$q=$w[0];echo $q->s,$q->n;
     ''',out='abc9')
-    case('factory_pending','''
+    shared('factory_pending','''
         function make<T>(T $x):vector<T>{
             $a vector<T>;$a[]=$x;try{return $a;}finally{$a->clear();}
         }
@@ -129,6 +189,7 @@ def factories(case,verify_ir,inject,work,check):
         try{$v=make<string>("abcdefghijklmnopqrstuvwxyz");}finally{echo $v[0];}
     ''',1,'old','division_by_zero\n')
 
+    bodies(work,'factory_unwind',3)
     source=WRAP+'$v=wrap<int>(4);echo count($v);'
     check(source,out='1',name='factory_edit')
     source=source.replace('return $v;', '$v[]=$x;return $v;')
@@ -147,3 +208,14 @@ def factories(case,verify_ir,inject,work,check):
     assert not re.search(rb'call i64 @fn_g.wrap\(.*\) alwaysinline',ir)
     check(source,out='2',name='factory_edit')
     assert units('factory_edit')==units('factory_clean')
+
+    # Add and remove an internal owner without changing the externally visible signature.
+    original=WRAP+'function pick<T>(T $x):T{return $x;} echo pick<int>(7);'
+    edited=original.replace('return $x;', 'return wrap<T>($x)[0];')
+    check(original,out='7',name='consumer_edit')
+    check(edited,out='7',name='consumer_edit')
+    check(edited,out='7',name='consumer_clean')
+    assert units('consumer_edit')==units('consumer_clean')
+    check(original,out='7',name='consumer_edit')
+    check(original,out='7',name='consumer_original')
+    assert units('consumer_edit')==units('consumer_original')

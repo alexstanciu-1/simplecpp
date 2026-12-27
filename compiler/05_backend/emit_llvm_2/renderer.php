@@ -137,7 +137,22 @@ final class Llvm2_Renderer
 		$this->entry = $fn->signature->name === '@entry';
 		$this->delivery = Llvm2_Return::layout($fn->signature);
 		$text = ($visible ? 'define available_externally ' : 'define ') . $this->signature($fn->signature) . " {\nentry:\n";
+		$record = $fn->signature->shared?->record;
+		$reserved = 0;
 		foreach ($fn->places as $place) {
+			if ($place->type === 'element') {
+				$id = $fn->forwarded_storage[$place->name] ?? null;
+				$slot = $record?->providers[$id][0] ?? null;
+				$limit = $record?->limits[$slot] ?? shared_generic_plan::SLOT_BYTES;
+				$reserved += $limit;
+				if ($record && $reserved > shared_generic_plan::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
+				if ($limit > shared_generic_plan::SLOT_BYTES) {
+					// Caller qualification bounds the physical stride. Reserve once outside any source loop.
+					$text .= "  %$place->name.width = load i64, ptr %$id, align 8\n";
+					$text .= "  %$place->name = alloca i8, i64 %$place->name.width, align 8\n";
+					continue;
+				}
+			}
 			if ($place->global || $place->aggregate) {
 				throw new \RuntimeException("runtime_2 unsupported storage $place->type");
 			}
@@ -363,7 +378,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_owner_member) {
 			return "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
 		}
-		if ($step instanceof lowered_owner_construct && isset($this->function->signature->shared?->record->providers['init'])) {
+		if ($step instanceof lowered_owner_construct && ($step->width !== null || isset($this->function->signature->shared?->record->providers['init']))) {
 			// Only compact dense owners have a zero empty state and bytewise consuming transfer.
 			$this->globals['memset'] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n";
 			$width = $step->width ?? "$id.width";

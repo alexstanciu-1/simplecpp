@@ -23,8 +23,12 @@ final class record_projection
 	private array $sparse = [];
 	/** @var array<int|string,true> Physical element positions reachable through a private owner. */
 	private array $owned_slots = [];
-	/** @var array<int|string,true> Binders copied into physical argument temporaries. */
+	/** @var array<int|string,int> Copies reserved in this activation only. */
 	private array $snapshots = [];
+	/** @var array<int|string,int> Tightest stride accepted across all forwarding paths. */
+	public private(set) array $limits = [];
+	/** @var array<string,record_type_definition> Canonical open owners requested inside this body. */
+	public private(set) array $temporaries = [];
 	public private(set) bool $mutates_receiver = false;
 
 	/** METHODS */
@@ -104,12 +108,26 @@ final class record_projection
 
 	public function snapshot(int|string $slot): void
 	{
-		$this->snapshots[$slot] = true;
+		$this->snapshots[$slot] = ($this->snapshots[$slot] ?? 0) + 1;
+	}
+
+	/** Divide the remaining frame budget between independent copies. A child has its own frame. */
+	public function reserve_snapshots(int $places /** uint32 */): void
+	{
+		if (!$this->snapshots) return;
+		if (!Generic_Policy::projected_locals()) {
+			if (isset($this->providers['init'])) $this->limits = array_fill_keys(array_keys($this->snapshots), Generic_Capabilities::SLOT_BYTES);
+			return;
+		}
+		$count = array_sum($this->snapshots);
+		$fixed = max(0, $places - $count) * Generic_Capabilities::SLOT_BYTES;
+		$limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
+		foreach ($this->snapshots as $slot => $_) $this->limits[$slot] = $limit;
 	}
 
 	public function demand_count(): int
 	{
-		$count = count($this->providers) + count($this->snapshots) + count($this->exact) + (int)$this->mutates_receiver;
+		$count = count($this->providers) + array_sum($this->limits) + count($this->exact) + (int)$this->mutates_receiver;
 		foreach ($this->sparse as $demands) $count += count($demands);
 		return $count;
 	}
@@ -197,12 +215,23 @@ final class record_projection
 		return true;
 	}
 
+	/** Register an applied owner independently of the function result.
+	 * @param array<int|string,type_definition> $binders */
+	public function temporary(record_type_definition $type, array &$binders): void
+	{
+		if (self::position($type, $binders) !== null) return;
+		$key = 'temp' . count($this->temporaries);
+		$this->temporaries[$key] = $binders[$key] = $type;
+	}
+
 	/** The concrete caller supplies the same physical constructor for empty and transferred storage.
 	 * @param array<int|string,type_definition> $binders */
 	public function construct_owner(type_definition $type, array $binders): bool
 	{
-		if (($binders['result'] ?? null) !== $type || self::position($type, $binders) !== 'result'
-			|| !$this->owner($type, $binders)) return false;
+		$slot = self::position($type, $binders);
+		if ($slot !== 'result' && !isset($this->temporaries[$slot])) return false;
+		if (!$this->owner($type, $binders)) return false;
+		if ($slot !== 'result') return true;
 		$this->providers['init'] = ['result', generic_projection::initialize];
 		return true;
 	}
@@ -293,8 +322,10 @@ final class record_projection
 	public function forwards(shared_generic_plan $child, generic_call_edge $edge): bool
 	{
 		if ($edge->same_receiver && $child->record?->mutates_receiver) $this->write_receiver();
-		foreach ($child->record?->snapshots ?? [] as $slot => $_) {
-			if (isset($edge->arguments[$slot]) && !isset($edge->unbound[$slot])) $this->snapshot($edge->arguments[$slot]);
+		foreach ($child->record?->limits ?? [] as $slot => $limit) {
+			if (isset($edge->unbound[$slot]) || !isset($edge->arguments[$slot])) return false;
+			$parent = $edge->arguments[$slot];
+			$this->limits[$parent] = min($this->limits[$parent] ?? $limit, $limit);
 		}
 		foreach ($child->record?->exact ?? [] as $slot => $_) {
 			$parent = $edge->arguments[$slot] ?? null;
@@ -311,7 +342,8 @@ final class record_projection
 				continue;
 			}
 			if ($kind === generic_projection::initialize) {
-				if (!isset($this->providers['init']) || ($edge->arguments[$slot] ?? null) !== 'result') return false;
+				$parent = $edge->arguments[$slot] ?? null;
+				if ($parent === 'result' ? !isset($this->providers['init']) : !isset($this->temporaries[$parent])) return false;
 				continue;
 			}
 			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
@@ -348,8 +380,8 @@ final class record_projection
 	/** Check concrete provider availability before publishing any part of the call graph. @param array<string,true> $uses */
 	public function supplies(ast_function_declaration|generic_call_binding $header, array $uses): bool
 	{
-		if (isset($this->providers['init'])) foreach ($this->snapshots as $slot => $_) {
-			if (!Physical_Storage::fits_snapshot(self::provider_type($header, $slot, generic_projection::element))) return false;
+		foreach ($this->limits as $slot => $limit) {
+			if (!Physical_Storage::fits_snapshot(self::provider_type($header, $slot, generic_projection::element), $limit)) return false;
 		}
 		foreach ($this->exact as $slot => $_) {
 			$type = self::binders($header)[$slot];
@@ -449,7 +481,7 @@ final class record_projection
 			}
 		}
 		if (Collection_Roles::mask($fn->return_type_def())) $types['result'] = $fn->return_type_def();
-		return $types;
+		return $types + ($fn instanceof generic_call_binding ? $fn->temporary_types : ($fn->generic_summary?->record?->temporaries ?? []));
 	}
 
 	/** Preserve declaration order even when two children have the same concrete type.

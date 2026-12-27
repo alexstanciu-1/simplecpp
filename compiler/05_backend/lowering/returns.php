@@ -37,7 +37,12 @@ trait Lowered_Returns
 			if (isset($this->function->signature->shared?->record->providers['init'])) {
 				$out = new scalar_place('out', 'element');
 				$value = $statement->value;
-				if ($value instanceof ast_call_expression || ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration)) {
+				if ($frame = end($this->finalizers)) {
+					// The finalizer can still observe the original local or cancel this return.
+					$source = $value instanceof ast_collection_expression
+						? $this->fresh_owner($value->type_def(), $value) : $this->element_acquire($value);
+					$this->function->instructions[] = new lowered_owner_construct($frame->saved, $source, $value->type_def());
+				} elseif ($value instanceof ast_call_expression || ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration)) {
 					$this->construct_leaf($out, $value);
 				} else {
 					$source = $value instanceof ast_collection_expression

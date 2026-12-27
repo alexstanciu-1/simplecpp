@@ -128,6 +128,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** @var list<type_definition> Bound canonical input types, including repeated nested applications. */
 	private array $parameters = [];
 	private type_definition $output;
+	/** @var array<string,record_type_definition> Physical owners local to the bound algorithm. */
+	public private(set) array $temporary_types = [];
 
 	/** CONSTRUCTOR */
 	/** @param list<type_definition> $generic_arguments */
@@ -156,6 +158,20 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function return_type_def(): type_definition
 	{
 		return $this->output;
+	}
+
+	/** Rebind only demanded owner applications after the symbolic body has settled. */
+	public function bind_temporaries(record_projection $record, scope $symbols, Dependency_Watches $dependencies): bool
+	{
+		$binders = record_projection::binders($this->generic_family->declaration());
+		$types = [];
+		foreach ($record->temporaries as $key => $type) {
+			$bound = $this->substitute($binders, $type, $symbols, $dependencies);
+			if (!$bound instanceof record_type_definition || !Physical_Storage::owner_offsets($bound)) return false;
+			$types[$key] = $bound;
+		}
+		$this->temporary_types = $types;
+		return true;
 	}
 
 	/** Rebuild open applications with the same canonical factory used for explicit source types.
@@ -538,7 +554,7 @@ final class Generic_Functions
 		foreach ($this->bindings[$id] ?? [] as $binding) {
 			$family = $binding->generic_family;
 			$origin = $family->declaration();
-			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding);
+			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding, $dependencies);
 			$fallback = null;
 			if ($plan === null) {
 				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
@@ -1089,7 +1105,7 @@ final class Generic_Record_Methods
 			$binding = $item->binding;
 			$abstract = $origin->shared_body;
 			if ($graph && $binding && $abstract?->generic_summary?->record
-				&& ($plan = $graph->demand($abstract, $symbols, $item->record->definition->dependency_source_key(), $binding))) {
+				&& ($plan = $graph->demand($abstract, $symbols, $item->record->definition->dependency_source_key(), $binding, $dependencies))) {
 				if ($binding->publish($plan, null)) $work?->change_source($item->record->definition->dependency_source_key());
 				if ($old = $item->target?->declaration()) {
 					$this->retire($old, $dependencies);

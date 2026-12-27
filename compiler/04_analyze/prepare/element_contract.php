@@ -65,6 +65,18 @@ final class Element_Contract
 	}
 
 	/** METHODS */
+	/** Observe applied values during ordinary preparation, before their consuming statement. */
+	public function owner_use(type_definition $type): void
+	{
+		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition
+			|| !Physical_Storage::owner_offsets($type) || record_projection::position($type, $this->binders) !== null) return;
+		if (!$this->record && ($this->collection || $this->edges || $this->vector_output)) return;
+		$this->whole = false;
+		$this->record ??= new record_projection();
+		$this->record->temporary($type, $this->binders);
+		$this->record->owner($type, $this->binders);
+	}
+
 	/** Track storage obligations on canonical binders and composed parameter types. */
 	private function storage(ast_expression $value): bool
 	{
@@ -219,6 +231,7 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if ($s::class === ast_local_declaration::class) $this->owner_use($s->type_def());
 		if ($s::class === ast_local_declaration::class && $s->type_def() instanceof buffer_type_definition
 			&& Generic_Policy::projected_locals() && !$this->record && !$this->whole) {
 			$type = $s->type_def();
@@ -372,7 +385,18 @@ final class Element_Contract
 		// Prepared loop transfers and fixed scalar locals use the ordinary control-flow and storage paths.
 		if ($s instanceof ast_loop_transfer) return true;
 		// Nested statements were checked individually by ordinary preparation.
-		if ($this->record && $s instanceof ast_try_statement && !$s->handlers) return !isset($this->binders['result']);
+		if ($this->record && $s instanceof ast_try_statement && !$s->handlers) {
+			if ($s->protected_completion & statement_completion::returns) {
+				if ($this->record->temporaries && !isset($this->binders['result'])) return false;
+				if (isset($this->binders['result'])) $this->slots += 2;
+			}
+			return !isset($this->binders['result']) || (Generic_Policy::projected_locals()
+				&& (!($s->protected_completion & statement_completion::returns) || isset($this->record->providers['init'])));
+		}
+		if ($this->record && Generic_Policy::projected_locals() && $s instanceof ast_echo_statement) {
+			foreach ($s->values as $value) if ($value->type_def() !== type_registry::integer() || !$this->expression($value)) return false;
+			return true;
+		}
 		if ($this->record && ($s::class === ast_local_declaration::class || $s::class === ast_assignment_statement::class)) {
 			$local = $s instanceof ast_local_declaration ? $s : $s->local_def();
 			if ($local instanceof ast_local_declaration && in_array($local->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
@@ -410,6 +434,9 @@ final class Element_Contract
 				return $s->initializer && $this->expression($s->initializer);
 			}
 			if ($this->record && $s->type_def() instanceof generic_parameter_type) {
+				$slot = record_projection::position($s->type_def(), $this->binders);
+				if ($slot === null) return false;
+				$this->record->snapshot($slot);
 				++$this->slots;
 				return $s->initializer && $this->record->require_type($s->type_def(), $this->binders) && $this->delivery($s->initializer);
 			}
@@ -421,6 +448,11 @@ final class Element_Contract
 				if (Collection_Roles::mask($type)) return false;
 				if ($s->conversion() !== value_conversion::identity || ($s->local_def() instanceof ast_parameter_declaration && !$type instanceof generic_parameter_type)) return false;
 				if (!$type instanceof record_type_definition && !$type instanceof generic_parameter_type) return false;
+				if ($type instanceof generic_parameter_type && !$s->value instanceof ast_name_expression) {
+					$slot = record_projection::position($type, $this->binders);
+					if ($slot === null) return false;
+					$this->record->snapshot($slot);
+				}
 				$this->slots += $type instanceof record_type_definition ? count($type->declaration->fields) : 1;
 				return $this->delivery($s->value);
 			}
@@ -725,8 +757,17 @@ final class Element_Contract
 			if ($this->key_snapshot) foreach ($this->iteration_keys as $type) {
 				if (!$this->record->require_type($type, $this->binders)) return null;
 			}
+			foreach ($writes as $i => $_) {
+				$type = $fn->parameters[$i]->type_def();
+				if (!$type instanceof generic_parameter_type) continue;
+				$slot = record_projection::position($type, $this->binders);
+				if ($slot === null) return null;
+				$this->record->snapshot($slot);
+				++$this->slots;
+			}
 			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($this->slots)
 				|| !$this->record->finish($fn, $this->binders, $this->entries)) return null;
+			$this->record->reserve_snapshots($this->slots);
 			$index = array_search($fn->return_type_def(), $this->binders, true);
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
 				is_int($index) ? $index : null, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
