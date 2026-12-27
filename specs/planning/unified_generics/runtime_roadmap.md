@@ -28,6 +28,7 @@ The active migration follows the [Runtime 2 architecture checklist](../../author
 | R2-13 | [Results](../v0.2_release/runtime_2_r213_results.md) | Settle generic relays independently of declaration order and expose bounded chains to LLVM. |
 | R2-14 | [Results](../v0.2_release/runtime_2_r214_results.md) | Ordered map methods, projected HashKey operations and checked control groups. |
 | R2-15 | [Results](../v0.2_release/runtime_2_r215_results.md) | Ordered map syntax, checked writable places, traversal, recursive storage and immediate lookup coalescing. |
+| R2-16–R2-22 | [Proposed six-hour run](../v0.2_release/runtime_2_switch_preparation.md) | Close established implementation gaps and rehearse standalone selection before a separate switch review. |
 | Subsequent work | Order subject to review | Qualify descriptor-based collections and wider ownership and carrier composition. Revisit deferred services and parity before promotion. |
 
 For each milestone, record applicable checklist items, implementation evidence and deferrals. Use small focused WSL checks during development and dev002 for final verification. Compare with the reference where useful. Keep target builds independent of the reference. Optimization work follows semantic qualification.
