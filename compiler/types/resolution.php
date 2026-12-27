@@ -435,7 +435,7 @@ final class Type_Resolution
 		if ($provider !== null) {
 			$family_symbol = $symbols->entry($selection->collection_symbol($family));
 			$dependencies?->watch($family_symbol, $watcher);
-			$record_family = self::installed_collection($family_symbol);
+			$record_family = self::collection_origin($family_symbol, $family);
 			$arity = count($record_family->generic_parameters);
 		} elseif ($arity === null && $child !== null && !$child->next_sibling instanceof ast_extent_reference
 			&& $symbols !== null && $watcher !== null && $syntax->source()->flavor === flavor::php) {
@@ -580,11 +580,11 @@ final class Type_Resolution
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $source);
 	}
 
-	private static function installed_collection(symbol_entry $entry): ast_generic_record_declaration
+	private static function collection_origin(symbol_entry $entry, string $family): ast_generic_record_declaration
 	{
 		$origin = $entry->declaration();
-		if (!$origin instanceof ast_generic_record_declaration || !$origin->installed) {
-			throw new \RuntimeException('Missing installed collection declaration');
+		if (!$origin instanceof ast_generic_record_declaration || $origin->standard_family !== $family) {
+			throw new \RuntimeException('Missing standard collection declaration');
 		}
 		return $origin;
 	}
@@ -597,7 +597,7 @@ final class Type_Resolution
 		if (!isset($selection->standard_collections[$family])) return null;
 		$entry = $symbols->entry($selection->collection_symbol($family));
 		$dependencies?->watch($entry, $watcher);
-		$origin = self::installed_collection($entry);
+		$origin = self::collection_origin($entry, $family);
 		$arguments = $key === null ? [$element] : [$element, $key];
 		foreach (array_values($origin->generic_parameters) as $position => $flags) {
 			Generic_Capabilities::require_argument($arguments[$position], $site, $flags, 'Generic record argument', $origin->source()->flavor);

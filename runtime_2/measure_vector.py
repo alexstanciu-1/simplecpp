@@ -28,7 +28,7 @@ def compile_one(label,length,vector,count):
     app=path/'app'
     app.mkdir(parents=True)
     (app/'module.json').write_text(json.dumps(dict(name='app',sources=['main.phs'],general_api=True)))
-    program=source.replace('OWNER','RuntimeVector' if vector else 'buffer').replace('TYPE','string' if length else 'int')
+    program=source.replace('OWNER','vector' if vector else 'buffer').replace('TYPE','string' if length else 'int')
     program=program.replace('RESERVE','reserve' if vector else 'grow_to').replace('APPEND','append' if vector else 'construct_next')
     program=program.replace('READ','at' if vector else 'read_initialized').replace('COUNT',str(count))
     program=program.replace('INIT','$s="'+'a'*length+'";' if length else '').replace('INPUT','$s' if length else '$i')

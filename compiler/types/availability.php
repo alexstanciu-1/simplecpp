@@ -9,6 +9,8 @@ final class type_availability
 	/** PROPERTIES */
 	public private(set) bool $byte_operations = false;
 	public private(set) bool $buffer_operations = false;
+	/** Only the selected trusted source receives its family identity. */
+	public private(set) ?string $source_collection = null;
 	public private(set) bool $catalog_failures = false;
 	/** @var array<string,true>|null Private product spellings, only in a reconstructed record header. */
 	public private(set) ?array $layout_products = null;
@@ -37,7 +39,7 @@ final class type_availability
 	public private(set) array $collection_fields = [];
 	/** @var array<string,array<string,list<string|int>>> Source-visible operations from the selected profile. */
 	public private(set) array $collection_methods = [];
-	/** @var array<string,array<string,string>> */
+	/** @var array<string,array<string,string|bool|list<string>>> */
 	public private(set) array $collection_projections = [];
 	/** @var array<string,int> Internal grants validated by the active SDK. */
 	public private(set) array $collection_access = [];
@@ -100,6 +102,20 @@ final class type_availability
 			}
 		}
 		$this->missing_headers = $profile['missing_headers'] ?? [];
+		$this->bind_collection_roles($profile, $explicit);
+	}
+
+	/** Source providers share the collection contract without publishing native entry points. @param array<string,mixed> $profile */
+	public function bind_source_collections(array $profile): void
+	{
+		if ($this->standard_collections) throw new \LogicException('Expected one standard collection provider');
+		$this->bind_collection_roles($profile, true);
+	}
+
+	/** Bind the selected families and fingerprint their shared access contracts. @param array<string,mixed> $profile */
+	private function bind_collection_roles(array $profile, bool $explicit): void
+	{
+		$bindings = $profile['bindings'];
 		foreach ($profile['requirements'] as $family => $contract) {
 			$this->collection_methods[$family] = $contract['operations'];
 			$this->collection_projections[$family] = $contract['projection'];
@@ -126,11 +142,12 @@ final class type_availability
 	}
 
 	/** Authorize checked suffix construction only in the selected runtime unit. */
-	public function with_buffer_operations(bool $catalog_failures = false): self
+	public function with_buffer_operations(bool $catalog_failures = false, ?string $family = null): self
 	{
 		$copy = clone $this;
 		$copy->buffer_operations = true;
 		$copy->catalog_failures = $catalog_failures;
+		$copy->source_collection = $family;
 		return $copy;
 	}
 

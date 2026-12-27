@@ -1043,6 +1043,10 @@ final class Generic_Record_Methods
 				$work?->change_source($method->dependency_source_key());
 				++$prepared;
 			}
+			if (Collection_Roles::source_observation($method->parent->generic_origin, $method->short_name)
+				&& ($method->generic_summary?->record?->mutates_receiver ?? true)) {
+				throw new diagnostic($method->source(), $method->byte_start(), 'Expected a read-only collection operation');
+			}
 			$method->generic_method_origin->bind_shared_body($method);
 		}
 		return $prepared;

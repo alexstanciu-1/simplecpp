@@ -419,3 +419,20 @@ failure word, cleanup edges and exact catalog diagnostics for trusted literal
 throws. Do not grant general exception construction to the application. This
 internal source interface does not publish an open generic archive or change
 the default provider selection.
+
+### Runtime 2 source collection identity
+
+When the collections source package is selected, vector<T> and RuntimeVector<T>
+denote one application of the trusted source declaration. Standard identity
+is independent of installed method plans. Prepare source bodies normally.
+Only the selected unit may supply the checked private buffer projection and
+its element access and iteration permissions. Reject conflicting declarations
+and incompatible storage. Watch the provider for incremental invalidation.
+
+Apply the existing vector, indexing and traversal contracts to this identity.
+By-value arguments own independent snapshots. Preserve evaluation order,
+cleanup on failure and the original owner's lifetime through checked access.
+For non-optional payloads the selected source list may publish a presence
+test through its checked has method. Indexed isset then evaluates the owner
+and index once and returns false for every index outside the live prefix.
+Require independently qualified physical descriptors for nested elements.

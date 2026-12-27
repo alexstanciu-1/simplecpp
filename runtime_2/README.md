@@ -106,7 +106,7 @@ For the optional matched benchmark only, prepare a separate reference
 from this directory on dev002, pinned to an available CPU. The measurement
 driver builds independent executables. The reference SDK uses libc++.
 
-## R2-7 private authored collections
+## R2-8 opt-in standard vector
 
 The staged compiler includes the trusted source in
 [collections/vector.phs](collections/vector.phs). To include it in a Runtime 2
@@ -117,8 +117,7 @@ application, add the source package to the internal build configuration.
 ```
 
 ```php
-$v RuntimeVector<string>;
-$v->append("first");
+$v vector<string> = ["first"];
 $v->resize(3, $v->at(0));
 $v->remove(1);
 echo $v->size();
@@ -127,7 +126,10 @@ echo $v->size();
 The example prints 2. Source selection accepts a fixed package name. It cannot
 grant application code access to repeated construction or catalog failures.
 The compiler tracks the installed source in the ordinary build graph. The
-private name is for qualification ahead of standard collection binding.
+implementation spelling RuntimeVector<T> denotes the same application as
+vector<T>. Both use shared source methods. The package supports int, byte,
+bool, float and string elements. Recursive record descriptors remain outside
+this scope. No hash provider is selected.
 
 Run `python3 check.py verification --sanitize` inside a disposable staged
 installation. The suite temporarily edits the installed source to verify

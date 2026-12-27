@@ -2795,6 +2795,10 @@ final class Preparation
 					$view->settle_runtime($lookup);
 					$syntax->select_collection_call($view);
 					$syntax->settle_element($lookup->return_type_def());
+				} elseif ($isset && ($presence = $syntax->root()->type_availability->collection_projections[$type->application?->origin->standard_family]['presence'] ?? null)
+					&& !Resolved_Value::allows_absence($type->application->arguments[0])) {
+					$this->collection_call($syntax, $syntax->receiver, $presence, [$syntax->index], $initializing);
+					$syntax->settle_element($type->application->arguments[0]);
 				} elseif (($roles & Generic_Capabilities::MAP) && $isset) {
 					$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
 					$syntax->settle_element($type->declaration->generic_arguments[Collection_Roles::of($type)['Map'][0]]);
@@ -4448,7 +4452,7 @@ final class Preparation
 					if ($call->source()->flavor === flavor::cpp && $call->member_separator === token_kind::dot) {
 						throw new diagnostic($call->source(), $call->byte_start(), 'Struct methods use -> in the C++ flavor');
 					}
-					$inferred = null;
+					$inferred = $family = null;
 					if ($record instanceof record_type_definition) {
 						$family = $record->declaration->generic_origin;
 						if ($family?->standard_family !== null && !$call instanceof ast_collection_call) {
@@ -4524,9 +4528,10 @@ final class Preparation
 					if (!$static) {
 						$this->retain_member_place($receiver);
 						$projection = $record instanceof record_type_definition ? ($record->declaration->generic_origin->installed[$name]->record ?? null) : null;
-						if (!$projection || $projection->mutates_receiver) {
+						$observes = $projection ? !$projection->mutates_receiver : ($family && Collection_Roles::source_observation($family, $name));
+						if (!$observes) {
 							Readonly_Access::write($receiver, true);
-							if ($projection && !$call instanceof ast_collection_call && $receiver instanceof ast_name_expression) {
+							if (($projection || $family?->standard_family) && !$call instanceof ast_collection_call && $receiver instanceof ast_name_expression) {
 								$this->require_collection_available($call, $receiver->local_binding());
 							}
 						}

@@ -324,7 +324,7 @@ IR;
 	private function leaf(collection_leaf $step, string $id): string
 	{
 		$p = $step->receiver;
-		$d = $this->projection($p, $step->buffer, in_array($step->op, ['count', 'capacity', 'buffer_spare', 'buffer_index'], true));
+		$d = $this->projection($p, $step->buffer, in_array($step->op, ['count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_list'], true));
 		$ctx = $d ? "ptr $d, " : '';
 		$stride = $d ? 0 : (new lowered_element_layout(compact_buffer::child($p->buffer)))->stride;
 		$bits = $stride * 8;
@@ -373,8 +373,10 @@ IR;
 				return $v . "  store i64 $value, ptr %{$step->output->name}\n";
 			case 'buffer_spare':
 				return $v . "  $id.ok = icmp ult i64 $id.size, $id.cap\n" . $this->checked("$id.ok", 'buffer_full');
+			case 'buffer_list':
 			case 'buffer_index':
-				return $v . "  $id.ok = icmp ult i64 $i, $id.size\n" . $this->checked("$id.ok", 'buffer_index_out_of_range');
+				$failure = $step->op === 'buffer_list' ? 'sequence_index_out_of_range' : 'buffer_index_out_of_range';
+				return $v . "  $id.ok = icmp ult i64 $i, $id.size\n" . $this->checked("$id.ok", $failure);
 			case 'append':
 			case 'replace':
 				$after = '';

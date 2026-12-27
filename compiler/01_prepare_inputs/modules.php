@@ -38,6 +38,8 @@ final class compilation_session
 	private array $runtime_bytes /** array<string,source_unit> */ = [];
 	/** @var array<string,source_unit> */
 	private array $runtime_buffers = [];
+	/** @var array<string,string> Source roles belong only to the corresponding trusted unit. */
+	private array $source_collections = [];
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
 	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
@@ -118,12 +120,24 @@ final class compilation_session
 		$name = 'r2_collections';
 		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
 		$module = new module($name, dirname(__DIR__, 2) . '/runtime_2/collections');
+		$this->type_availability->bind_source_collections([
+			'bindings'=>['vector'=>'RuntimeVector'],
+			'requirements'=>['vector'=>[
+				'element_access'=>true, 'writable_iteration'=>true,
+				'projection'=>['values'=>'items', 'position'=>'index', 'fresh_append'=>true, 'presence'=>'has', 'observe'=>['has', 'capacity']],
+				'operations'=>[
+					'compact'=>['void', 'int'], 'capacity'=>['int'], 'has'=>['bool', 'int'],
+					'reserve'=>['void', 'int'], 'clear'=>['void'], 'resize'=>['void', 'int', 0], 'remove'=>['bool', 'int'],
+				],
+			]],
+		]);
 		$unit = new source_unit($module, 'vector.phs', flavor::php, true);
 		if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
 		$module->sources[$unit->path] = $unit;
 		$this->entry->dependencies[$name] = $module;
 		$this->modules[$name] = $module;
 		$this->runtime_buffers[$unit->key] = $unit;
+		$this->source_collections[$unit->key] = 'vector';
 	}
 
 	public function select_scalar_target(): void
@@ -181,7 +195,7 @@ final class compilation_session
 	public function availability_for(source_unit $unit): type_availability
 	{
 		$types = $this->type_availability;
-		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2);
+		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);
 		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) $types = $types->with_byte_operations();
 		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $types->with_native($this->native_abi);
 		return $types;

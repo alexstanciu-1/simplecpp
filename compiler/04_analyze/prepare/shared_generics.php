@@ -283,6 +283,13 @@ final class Shared_Generics
 				}
 			}
 		} while ($changed);
+		// Forwarding a mutating operation must not weaken a source provider's observation promise.
+		foreach ($owners as $name => $owner) {
+			if ($pending[$name]->record?->mutates_receiver && $owner->generic_method_origin
+				&& Collection_Roles::source_observation($owner->parent->generic_origin, $owner->short_name)) {
+				throw new diagnostic($owner->source(), $owner->byte_start(), 'Expected a read-only collection operation');
+			}
+		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
 		if ($binding instanceof ast_function_declaration || $binding?->receiver) {
 			if (!$root->record?->supplies($binding, $root->uses)) return null;

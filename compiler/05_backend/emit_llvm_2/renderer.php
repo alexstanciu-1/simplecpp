@@ -284,6 +284,12 @@ final class Llvm2_Renderer
 				return $text . "  $id = $extend i$bits $id.raw to i64\n";
 			case scalar_opcode::exit_check:
 				return $this->bounds($a) . "  $id = add i64 $a, 0\n";
+			case scalar_opcode::echo_php_bool:
+				$id = '%bool.' . $this->next++;
+				$yes = $this->literal('true');
+				$no = $this->literal('false');
+				return "  $id.truth = icmp ne i64 $a, 0\n  $id.data = select i1 $id.truth, ptr $yes, ptr $no\n"
+					. "  $id.length = select i1 $id.truth, i64 4, i64 5\n" . $this->output_bytes("$id.data", "$id.length", $id);
 			case scalar_opcode::echo_int:
 				return $this->print_word($a);
 			case scalar_opcode::error_init:
@@ -403,9 +409,8 @@ final class Llvm2_Renderer
 		foreach ($s->inputs as $i => $kind) {
 			$transport = match ($kind) {
 				'value' => ($s->parameter_types[$i] ?? null) === 'string' ? 'ptr' : 'i64',
-				'place' => 'ptr',
-				'view' => 'ptr',
-				'snapshot' => isset($s->buffers[$i]) || ($s->parameter_types[$i] ?? null) === 'string' ? 'ptr' : throw new \RuntimeException("runtime_2 missing transport $kind"),
+				// Lowering owns acquisition and cleanup of a snapshot before transport.
+				'place', 'view', 'snapshot' => 'ptr',
 				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),
 			};
 			$args[] = $transport . ' ' . ($arguments === null ? "%p$i" : self::operand($arguments[$i]));

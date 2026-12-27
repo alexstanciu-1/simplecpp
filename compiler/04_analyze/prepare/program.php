@@ -129,6 +129,7 @@ final class Program_Preparation
 					if (!$record instanceof ast_generic_record_declaration) $layouts[] = $record->definition;
 					else {
 						if ($record->adoptions) Collection_Roles::bind($record, $record->adoptions, $record->source(), $record->byte_start());
+						if ($file->type_availability->source_collection !== null) Collection_Roles::bind_source($record);
 						$method_families[] = $record;
 					}
 				}

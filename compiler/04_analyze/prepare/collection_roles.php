@@ -41,17 +41,57 @@ final class Collection_Roles
 				throw new diagnostic($source, $offset, 'Conflicting collection capabilities');
 			}
 			foreach (self::ROLES[$name][1] as $method => $signature) {
-				$target = $family->method($method);
-				$actual = [$target?->return_type_reference?->spelling()];
-				foreach ($target?->parameters ?? [] as $parameter) {
-					$actual[] = $parameter->mode === passing_mode::reference || $parameter->default_value ? null : $parameter->type_reference->spelling();
-				}
-				if (!$target || $target->generic_parameters || $actual !== array_map(static fn($t) => is_int($t) ? $args[$t] : $t, $signature))
-					throw new diagnostic($source, $offset, "Invalid or missing $name method: $method");
+				self::require_method($family, $name, $method, $args, $signature);
 			}
 			$roles[$name] = $args;
 		}
 		$family->adopt($roles);
+	}
+
+	/** @param list<string> $args @param list<int|string> $signature */
+	private static function require_method(ast_generic_record_declaration $family, string $name, string $method, array $args, array $signature): void
+	{
+		$target = $family->method($method);
+		$actual = [$target?->return_type_reference?->spelling()];
+		foreach ($target?->parameters ?? [] as $parameter) {
+			$actual[] = $parameter->mode === passing_mode::reference || $parameter->default_value ? null : $parameter->type_reference->spelling();
+		}
+		if (!$target || $target->generic_parameters || $actual !== array_map(static fn($t) => is_int($t) ? $args[$t] : $t, $signature))
+			throw new diagnostic($family->source(), $family->byte_start(), "Invalid or missing $name method: $method");
+	}
+
+	/** Validate the selected source before granting direct access to private storage. */
+	public static function bind_source(ast_generic_record_declaration $family): void
+	{
+		$types = $family->root()->type_availability;
+		$name = $types->source_collection;
+		$args = array_keys($family->generic_parameters);
+		$field = $family->fields[$types->collection_projections[$name]['values']] ?? null;
+		if ($family->name() !== $types->standard_collections[$name] || count($args) !== 1
+			|| Generic_Capabilities::closure($family->generic_parameters[$args[0]]) !== Generic_Capabilities::closure(Generic_Capabilities::ELEMENT)
+			|| count($family->fields) !== 1 || !$field?->is_private || $field->type_reference->spelling() !== "buffer<$args[0]>"
+			|| ($family->roles['List'] ?? null) !== $args || ($family->roles['Appendable'] ?? null) !== $args
+			|| ($family->roles['IndexReplaceable'] ?? null) !== [$args[0], 'int']) {
+			throw new diagnostic($family->source(), $family->byte_start(), "Invalid source collection contract: $name");
+		}
+		foreach ($family->methods as $method) {
+			if ($method->is_static || $method->is_private || $method->returns_reference || $method->is_async) {
+				throw new diagnostic($method->source(), $method->byte_start(), 'Expected public synchronous value method');
+			}
+			foreach ($method->parameters as $parameter) {
+				if ($parameter->mode !== passing_mode::value) throw new diagnostic($method->source(), $method->byte_start(), 'Expected value parameter');
+			}
+		}
+		foreach ($types->collection_methods[$name] as $method => $signature) self::require_method($family, $name, $method, $args, $signature);
+		$family->bind_collection($name, $types->collection_access[$name]);
+	}
+
+	/** Validate promised effects again once the abstract body has been prepared. */
+	public static function source_observation(ast_generic_record_declaration $family, string $name): bool
+	{
+		if (!$family->standard_family || $family->installed) return false;
+		foreach ($family->roles as $role => $_) if (self::observation($role, $name)) return true;
+		return in_array($name, $family->root()->type_availability->collection_projections[$family->standard_family]['observe'] ?? [], true);
 	}
 
 	/** Only explicit adoptions dispatch through authored methods. */

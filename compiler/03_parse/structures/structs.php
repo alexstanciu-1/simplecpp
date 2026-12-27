@@ -331,6 +331,11 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	public function install(array $plans, ?string $standard_family = null, int $grants = 0): void
 	{
 		$this->installed = $plans;
+		$this->bind_collection($standard_family, $grants);
+	}
+
+	public function bind_collection(?string $standard_family, int $grants): void
+	{
 		$this->standard_family = $standard_family;
 		$this->role_mask |= $grants;
 	}
