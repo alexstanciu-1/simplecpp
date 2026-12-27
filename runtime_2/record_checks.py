@@ -3,6 +3,7 @@ LONG = 'abcdefghijklmnopqrstuvwxyz'
 
 
 def verify(case, verify_ir, inject):
+    alternatives(case, verify_ir, inject)
     case('record_direct','''
         struct Entry {public int $a=1;public int $b=2;}
         function make(Entry $v, int $n):Entry{$v->a=8/$n;return $v;}
@@ -214,3 +215,45 @@ def references(case, module, app):
     finally:
         module.clear()
         module.update(old)
+
+
+def alternatives(case, verify_ir, inject):
+    pair = '''
+        enum Choice {case Pair(string,string);case Single(string);}
+        function label(const Choice &$m):string {
+            return match($m){Choice::Pair($s,$t)=>$s.$t,Choice::Single($b)=>$b,};
+        }
+    '''
+    case('enum_replace',pair+'''
+        $x=Choice::Single("old");
+        $y=Choice::Pair("abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        try{$x=$y;}finally{echo label($x);}
+    ''',out='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ')
+    # The first two copies construct the source. The other two replace a live choice.
+    for count in (1,2,3,4):
+        verify_ir('enum_replace',1,'' if count<=2 else 'old','allocation_failed\n',lambda text:inject(text,count))
+    case('enum_release','''
+        class Node {public int $id;public function __destruct(){echo $this->id;}}
+        enum Option {case Some(Node);case Empty;}
+        function make(int $id):Option {$n=new Node();$n->id=$id;return Option::Some($n);}
+        $x=make(3);$y=$x;$x=Option::Empty;echo 1;
+        $y=$y;$z=make(4);$y=$z;echo 2;
+        $y=Option::Empty;$z=Option::Empty;echo 5;
+    ''',out='13245')
+    case('nested_replace','''
+        struct Contents {public int $before;public string $a;public string $b;}
+        struct Outer {public int $id;public Contents $inner;}
+        $x Outer;$x->id=1;$x->inner->before=2;$x->inner->a="A";$x->inner->b="B";
+        $y Outer;$y->id=3;$y->inner->before=4;
+        $y->inner->a="abcdefghijklmnopqrstuvwxyz";$y->inner->b="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        try{$x=$y;}finally{echo $x->id,$x->inner->before,$x->inner->a,$x->inner->b;}
+    ''',out='34abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ')
+    for count in (1,2):
+        verify_ir('nested_replace',1,'12AB','allocation_failed\n',lambda text:inject(text,count))
+    case('buffer_replace','''
+        struct Contents {public int $id;public buffer<int> $data;}
+        $x Contents;$x->id=1;$x->data->grow_to(1);$x->data->construct_next(2);
+        $y Contents;$y->id=3;$y->data->grow_to(1);$y->data->construct_next(4);
+        try{$x=$y;}finally{echo $x->id,$x->data->read_initialized(0);}
+    ''',out='34')
+    verify_ir('buffer_replace',1,'12','allocation_failed\n',lambda text:inject(text,3))

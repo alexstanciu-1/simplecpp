@@ -77,3 +77,9 @@ String-backed enum lookup consumes prepared case bytes and the same physical equ
 The direct destructor output shortcut now requires the prepared integer transport. Boolean fields use canonical formatting in inline and shared destruction. Failed derived construction retires completed bases only. Focused constructor and destructor probes passed.
 
 Thirteen additional existing PHP bindings cover first and low bytes, reversal, ROT13, hex encoding, chop, word capitalization, slash escaping and both URL policies. The provider reuses the established byte algorithms and explicit text roles. No new target service is needed. Three grouped programs passed locally, including round trips over all 256 bytes, malformed escapes and both allocations failing separately while replacing the input. The original matrix denominator stays fixed.
+
+## Additional record and alternative coverage
+
+Writable row forwarding, alias snapshots, same-origin reference returns and replacing a held receiver passed with PHP, C++ and JS syntax in both provider orders. The full historical fixture still requests typed catches. The standalone tests use the shared preparation path for all three flavors and emit only LLVM.
+
+An inactive alternative now runs its existing reset action through the ordinary cleanup renderer. Injecting failure during the second string copy exposed a separate partial assignment. The old tag survived with the first field of the new alternative. The [replacement contract](../../metaprogramming_contract.md#replacement-of-writable-values) and existing staging rule already protect fallible acquisitions. Lowering now includes the allocating string and sequence copies in its recursive fallibility query. Four focused programs and seven injected failures passed for string pairs, shared alternatives, nested string fields and an owned buffer. The descriptor route for a collection of alternatives remains separately gated.

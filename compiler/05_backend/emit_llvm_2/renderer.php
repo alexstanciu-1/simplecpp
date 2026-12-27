@@ -505,6 +505,7 @@ IR;
 			|| $step instanceof lowered_literal_comparison || ($step instanceof lowered_member_init && $step->slot->type === 'string'))
 			return $this->text_operation($step, $id);
 		if ($step instanceof lowered_record_begin) return '';
+		if ($step instanceof lowered_record_reset) return $this->cleanup_actions([$step->cleanup]);
 		if ($step instanceof lowered_member_init && $step->element !== null) {
 			$ops = $this->buffer_ops($step->element);
 			return "  call void $ops.init(ptr %{$step->slot->name})\n";

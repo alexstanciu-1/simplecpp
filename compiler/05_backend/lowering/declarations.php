@@ -290,7 +290,8 @@ final class lowered_layout
 	public function has_fallible_copy(array $layouts): bool
 	{
 		foreach ($this->fields as $kind) {
-			if (type_registry::NATIVE_STORAGE[$kind]['fallible_copy'] ?? false) return true;
+			// Both lowered_string_transfer and lowered_sequence_assignment allocate on copy.
+			if ($kind === 'string' || $kind === 'sequence' || (type_registry::NATIVE_STORAGE[$kind]['fallible_copy'] ?? false)) return true;
 			if (($layouts[$kind]->managed_value ?? false) && $layouts[$kind]->has_fallible_copy($layouts)) return true;
 		}
 		return false;

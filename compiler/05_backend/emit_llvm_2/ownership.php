@@ -274,8 +274,16 @@ IR;
 	/** Execute exactly the cleanup range selected for this edge. */
 	private function drops(bool $otherwise = false): string
 	{
+		return $this->cleanup_actions($this->edge?->actions($otherwise) ?? []);
+	}
+
+	/** Inactive members of a replaced alternative use the same resets as scope cleanup.
+	 * @param iterable<lowered_cleanup_local> $actions
+	 */
+	private function cleanup_actions(iterable $actions): string
+	{
 		$text = '';
-		foreach ($this->edge?->actions($otherwise) ?? [] as $action) {
+		foreach ($actions as $action) {
 			$id = '%drop.' . $this->next++;
 			if ($action->destructor instanceof lowered_destructor) {
 				$text .= $this->inline_drop($action, $id);
