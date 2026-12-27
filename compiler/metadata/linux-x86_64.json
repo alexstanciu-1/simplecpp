@@ -86,7 +86,9 @@
     "compact-buffers",
     "storage:u8",
     "buffer-ranges",
+    "dense-element-contracts",
     "buffer-element:u8",
+    "buffer-element:string",
     "text-truth",
     "canonical-string"
   ],

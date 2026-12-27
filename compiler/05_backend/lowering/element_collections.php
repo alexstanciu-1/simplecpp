@@ -179,11 +179,11 @@ trait Element_Collections
 		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
 	}
 
-	/** A reduced provider can qualify dense byte storage without publishing general elements. */
+	/** A reduced provider publishes independent permissions for physical element slots. */
 	private function require_buffer_element(buffer_type_definition $type, ast_node $site): void
 	{
-		if ($this->requirements?->provides('buffer-element:u8')) {
-			$this->requirements->require_at($type->byte_storage() ? 'buffer-element:u8' : 'general-buffer-elements', $site);
+		if ($this->requirements?->provides('dense-element-contracts')) {
+			$this->requirements->require_at('buffer-element:' . compact_buffer::slot($type->element_type), $site);
 		}
 	}
 

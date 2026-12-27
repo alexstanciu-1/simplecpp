@@ -82,6 +82,11 @@ final class Runtime_Requirements
 		if ($buffer !== null) {
 			$this->need('compact-buffers', $origin);
 			$element = compact_buffer::child($buffer);
+			if ($this->provides('dense-element-contracts')) {
+				$this->need("buffer-element:$element", $origin);
+				if (!compact_buffer::trivial($element)) $this->storage($element, $layouts, null, $field);
+				return;
+			}
 			if (!compact_buffer::trivial($element) && !isset($layouts[$element])) $this->need("element:$element", $origin);
 		} elseif (!isset($layouts[$kind])) {
 			$this->need($kind === 'string' ? 'canonical-string' : "storage:$kind", $origin);

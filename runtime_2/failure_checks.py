@@ -122,3 +122,7 @@ echo relay(3);'''
     buffers(case, build, verify_ir, inject)
     from text_checks import strings
     strings(case, verify_ir, inject)
+    from managed_checks import qualify, values, ranges
+    qualify(build, root)
+    values(case, verify_ir, inject)
+    ranges(case, verify_ir, inject)

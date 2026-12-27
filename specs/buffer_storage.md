@@ -276,3 +276,23 @@ The standalone target qualifies dense unsigned byte owners with either counter w
 The physical owner uses the descriptor-free layout above. Keep the live count independent of capacity and of any string terminator. For a small inline extent the trailing byte holds the inline discriminator and count. Larger extents store the full counter immediately before that discriminator. The wide heap representation may share the discriminator with the high capacity bit because the signed address limit excludes that bit. Compact counters retain all 32 bits. No inline owner contains an interior pointer. A move preserves the selected capacity. Borrowed slots refer to the authoritative owner, including across failure and finalization.
 
 Checked bounds, full storage and unsupported capacity produce owned built-in exceptions under the [synchronous return protocol](native_abi.md#runtime-2-synchronous-returns-r2-2). Preserve the stable diagnostic identity independently of language string construction. Use the native diagnostic origin when no authored origin is supplied. Materializing a message and matching typed catches require the corresponding language services. Allocation failure, including failure to acquire the exception itself, remains an allocation-independent diagnostic. No write or partial allocation becomes visible on failure. Keep the original owner live until all alias-sensitive reads complete.
+
+## Runtime 2 dense managed qualification
+
+The standalone target admits dense byte and canonical string elements through
+the same physical element evidence. Check each element dependency even for
+unused fields and signatures. Keep the descriptor outside the owner. Statically
+known operations use the resolved stride, alignment, copy, nonthrowing
+relocation and retirement requirements. A string element requires the
+verified canonical text provider. An independent copy owns its contents.
+Relocation transfers ownership without allocating a new text payload.
+
+Qualify the R2-3 operations for managed storage except byte-only comparisons.
+Use element counts for bounds and checked byte sizes for allocations and
+addressing. Never publish an incomplete copy. Preserve the original live
+values and allocation on failed range acquisition, including overlapping
+self-copy. Retire completed internal acquisitions on rollback. Destroy retired
+elements on truncation and clear, retain capacity, and release storage on
+reset and final cleanup. Preserve the source and capacity rules for whole
+owner moves. This qualification excludes erase, compact, repeated construction,
+sparse storage and general descriptor forwarding.

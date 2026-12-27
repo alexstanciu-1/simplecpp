@@ -146,6 +146,8 @@ verify(check,build,work,root,'--sanitize' in sys.argv)
 from buffer_checks import packages
 packages(check, build, save, work, module)
 libraries(check, build, save, work, module)
+from managed_checks import packages as managed_packages
+managed_packages(check, build, save, work, module)
 for path in work.rglob('program'):
     # Sanitizer executables have distinct names and are inspected separately.
     if not path.is_file(): continue

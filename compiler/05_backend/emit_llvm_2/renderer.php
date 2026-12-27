@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/ownership.php';
+require_once __DIR__ . '/managed.php';
 require_once __DIR__ . '/buffers.php';
 require_once __DIR__ . '/text.php';
 
@@ -15,6 +16,7 @@ final class Llvm2_Renderer
 {
 	use Llvm2_Failures;
 	use Llvm2_Ownership;
+	use Llvm2_Managed;
 	use Llvm2_Buffers;
 	use Llvm2_Text;
 
@@ -332,7 +334,7 @@ final class Llvm2_Renderer
 			return "  call void $ops.init(ptr %{$step->slot->name})\n";
 		}
 		if ($step instanceof lowered_sequence_assignment) return $this->transfer($step->source, self::operand($step->destination), $step->mode === sequence_assignment::move, $id);
-		if ($step instanceof lowered_buffer_range) return $this->byte_range($step, $id);
+		if ($step instanceof lowered_buffer_range) return $this->dense_range($step, $id);
 		if ($step instanceof append_window) return $this->append_window($step);
 		if ($step instanceof collection_leaf) return $this->leaf($step, $id);
 		if ($step instanceof lowered_sequence_op) return $this->sequence($step, $id);

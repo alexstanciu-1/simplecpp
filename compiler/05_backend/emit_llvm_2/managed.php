@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Statically resolved dense element operations. Slots never carry a descriptor. */
+trait Llvm2_Managed
+{
+	/** A fallible byte-owner copy acquires capacity before modifying an existing value. */
+	private function byte_copy(string $ops): string
+	{
+		$name = "$ops.copy";
+		$this->globals[$name] ??= <<<IR
+define internal i1 $name(ptr %dst, ptr %src) {
+  %v = call {ptr,i64,i64} $ops.view(ptr %src)
+  %n = extractvalue {ptr,i64,i64} %v, 1
+  %ok = call i1 $ops.grow(ptr %dst, i64 %n)
+  br i1 %ok, label %commit, label %fail
+commit:
+  %d = call {ptr,i64,i64} $ops.view(ptr %dst)
+  %to = extractvalue {ptr,i64,i64} %d, 0
+  %from = extractvalue {ptr,i64,i64} %v, 0
+  call void @llvm.memcpy.p0.p0.i64(ptr %to, ptr %from, i64 %n, i1 false)
+  call void $ops.publish(ptr %dst, i64 %n)
+  ret i1 true
+fail:
+  ret i1 false
+}
+
+IR;
+		return $name;
+	}
+
+	/** One range lifetime per physical child, independent of the enclosing header policy. */
+	private function element_ops(string $slot): ?string
+	{
+		if (compact_buffer::trivial($slot)) return null;
+		$name = '@element.' . $slot;
+		if (isset($this->globals[$name])) return $name;
+		if ($slot !== 'string') throw new \RuntimeException("Missing lifetime for $slot");
+		$ops = $this->text_ops();
+		$copy = $this->byte_copy($ops);
+		$width = (new lowered_element_layout($slot))->stride;
+		$this->globals[$name] = <<<IR
+define internal void $name.retire(ptr %base, i64 %count) {
+entry:
+  br label %test
+test:
+  %left = phi i64 [%count, %entry], [%i, %drop]
+  %empty = icmp eq i64 %left, 0
+  br i1 %empty, label %done, label %drop
+drop:
+  %i = sub nuw i64 %left, 1
+  %slot = getelementptr [$width x i8], ptr %base, i64 %i
+  call void $ops.drop(ptr %slot)
+  br label %test
+done:
+  ret void
+}
+define internal i1 $name.acquire(ptr %dst, ptr %src, i64 %count) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [0, %entry], [%next, %copy]
+  %done = icmp eq i64 %i, %count
+  br i1 %done, label %success, label %copy
+copy:
+  %to = getelementptr [$width x i8], ptr %dst, i64 %i
+  %from = getelementptr [$width x i8], ptr %src, i64 %i
+  call void $ops.init(ptr %to)
+  %ok = call i1 $copy(ptr %to, ptr %from)
+  %next = add nuw i64 %i, 1
+  br i1 %ok, label %test, label %rollback
+rollback:
+  call void $name.retire(ptr %dst, i64 %i)
+  ret i1 false
+success:
+  ret i1 true
+}
+define internal i1 $name.replace(ptr %dst, ptr %src) {
+  %same = icmp eq ptr %dst, %src
+  br i1 %same, label %done, label %copy
+copy:
+  %ok = call i1 $copy(ptr %dst, ptr %src)
+  ret i1 %ok
+done:
+  ret i1 true
+}
+
+IR;
+		return $name;
+	}
+
+	/** Copy a complete owner into separate storage before retiring the old destination. */
+	private function owner_copy(string $key, string $ops): string
+	{
+		$lifetime = $this->element_ops(compact_buffer::child($key));
+		if (!$lifetime) return $this->byte_copy($ops);
+		$name = "$ops.copy";
+		$type = self::buffer_type($key);
+		$bytes = compact_buffer::bytes($key);
+		$this->globals[$name] ??= <<<IR
+define internal i1 $name(ptr %dst, ptr %src) {
+  %tmp = alloca $type, align 8
+  call void $ops.init(ptr %tmp)
+  %v = call {ptr,i64,i64} $ops.view(ptr %src)
+  %n = extractvalue {ptr,i64,i64} %v, 1
+  %room = call i1 $ops.grow(ptr %tmp, i64 %n)
+  br i1 %room, label %copy, label %fail
+copy:
+  %d = call {ptr,i64,i64} $ops.view(ptr %tmp)
+  %to = extractvalue {ptr,i64,i64} %d, 0
+  %from = extractvalue {ptr,i64,i64} %v, 0
+  %ok = call i1 $lifetime.acquire(ptr %to, ptr %from, i64 %n)
+  br i1 %ok, label %commit, label %fail
+commit:
+  call void $ops.publish(ptr %tmp, i64 %n)
+  call void $ops.drop(ptr %dst)
+  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 $bytes, i1 false)
+  ret i1 true
+fail:
+  call void $ops.drop(ptr %tmp)
+  ret i1 false
+}
+
+IR;
+		return $name;
+	}
+
+	/** Acquire the overwritten prefix privately and construct only the extension in fresh slots. */
+	private function stage_range(string $life, int $width /** uint32 */): string
+	{
+		$name = "$life.stage";
+		$allocate = $this->external('allocate');
+		$free = $this->external('release');
+		$this->globals[$name] ??= <<<IR
+define internal i1 $name(ptr %dst, ptr %src, i64 %count, i64 %old) {
+entry:
+  %fresh = icmp eq i64 %old, 0
+  br i1 %fresh, label %direct, label %scratch
+direct:
+  %ok = call i1 $life.acquire(ptr %dst, ptr %src, i64 %count)
+  ret i1 %ok
+scratch:
+  %small = alloca [64 x i8], align 8
+  %bytes = mul nuw i64 %old, $width
+  %fits = icmp ule i64 %bytes, 64
+  br i1 %fits, label %stage, label %allocate
+allocate:
+  %heap = call $allocate(i64 %bytes)
+  %failed = icmp eq ptr %heap, null
+  br i1 %failed, label %fail, label %stage
+fail:
+  ret i1 false
+stage:
+  %tmp = phi ptr [%small, %scratch], [%heap, %allocate]
+  %block = phi ptr [null, %scratch], [%heap, %allocate]
+  %ready = call i1 $life.acquire(ptr %tmp, ptr %src, i64 %old)
+  br i1 %ready, label %tail, label %finish
+tail:
+  %extra = sub nuw i64 %count, %old
+  %to = getelementptr i8, ptr %dst, i64 %bytes
+  %from = getelementptr i8, ptr %src, i64 %bytes
+  %complete = call i1 $life.acquire(ptr %to, ptr %from, i64 %extra)
+  br i1 %complete, label %commit, label %rollback
+rollback:
+  call void $life.retire(ptr %tmp, i64 %old)
+  br label %finish
+commit:
+  call void $life.retire(ptr %dst, i64 %old)
+  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 %bytes, i1 false)
+  br label %finish
+finish:
+  %done = phi i1 [false, %stage], [false, %rollback], [true, %commit]
+  call $free(ptr %block)
+  ret i1 %done
+}
+
+IR;
+		return $name;
+	}
+
+	/** On growth keep every input live until all throwing copies have succeeded. */
+	private function managed_range(string $ops, string $life, int $width /** uint32 */): string
+	{
+		$name = "$ops.range";
+		$stage = $this->stage_range($life, $width);
+		$allocate = $this->external('allocate');
+		$free = $this->external('release');
+		$this->globals[$name] ??= <<<IR
+define internal i1 $name(ptr %owner, i64 %at, ptr %src, i64 %count, i64 %want) {
+  %view = call {ptr,i64,i64} $ops.view(ptr %owner)
+  %data = extractvalue {ptr,i64,i64} %view, 0
+  %live = extractvalue {ptr,i64,i64} %view, 1
+  %capacity = extractvalue {ptr,i64,i64} %view, 2
+  %end = add nuw i64 %at, %count
+  %extends = icmp ugt i64 %end, %live
+  %next = select i1 %extends, i64 %end, i64 %live
+  %stop = select i1 %extends, i64 %live, i64 %end
+  %old = sub nuw i64 %stop, %at
+  %prefix = mul nuw i64 %at, $width
+  %dst = getelementptr i8, ptr %data, i64 %prefix
+  %fits = icmp ule i64 %want, %capacity
+  br i1 %fits, label %same, label %grow
+same:
+  %ready = call i1 $stage(ptr %dst, ptr %src, i64 %count, i64 %old)
+  br i1 %ready, label %commit, label %fail
+commit:
+  call void $ops.publish(ptr %owner, i64 %next)
+  ret i1 true
+grow:
+  %bytes = mul nuw i64 %want, $width
+  %block = call $allocate(i64 %bytes)
+  %failed = icmp eq ptr %block, null
+  br i1 %failed, label %fail, label %copy
+copy:
+  %out = getelementptr i8, ptr %block, i64 %prefix
+  %ok = call i1 $life.acquire(ptr %out, ptr %src, i64 %count)
+  br i1 %ok, label %relocate, label %rollback
+rollback:
+  call $free(ptr %block)
+  br label %fail
+fail:
+  ret i1 false
+relocate:
+  call void @llvm.memcpy.p0.p0.i64(ptr %block, ptr %data, i64 %prefix, i1 false)
+  %offset = mul nuw i64 %stop, $width
+  %tail = sub nuw i64 %live, %stop
+  %length = mul nuw i64 %tail, $width
+  %to = getelementptr i8, ptr %block, i64 %offset
+  %from = getelementptr i8, ptr %data, i64 %offset
+  call void @llvm.memcpy.p0.p0.i64(ptr %to, ptr %from, i64 %length, i1 false)
+  call void $life.retire(ptr %dst, i64 %old)
+  call void $ops.install(ptr %owner, ptr %data, ptr %block, i64 %want, i64 %next)
+  ret i1 true
+}
+
+IR;
+		return $name;
+	}
+}

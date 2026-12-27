@@ -91,3 +91,17 @@ The digest detects damage, assuming a trusted compiler installation.
 The supported surface includes string ownership, calls, fields, output,
 length, checked byte reads, truth, comparisons, concatenation and append.
 General exceptions, formatting and managed container elements remain separate.
+
+## R2-5 managed dense elements
+
+The same installation and verification commands cover string buffers, including
+heap and inline storage, both counter widths, field and return lifetimes,
+injected acquisition failures, overlapping ranges and installed libraries.
+See the [qualification boundary](../specs/buffer_storage.md#runtime-2-dense-managed-qualification).
+
+For the optional matched benchmark only, prepare a separate reference
+`scpp_bootstrap_strings` build with the string-element support described in
+[RT-R3.2](../specs/planning/v0.2_release/rt_r32_results.md). Run
+`python3 measure_managed.py STAGED_R2 REFERENCE_BOOTSTRAP_SDK NEW_OUTPUT`
+from this directory on dev002, pinned to an available CPU. The measurement
+driver builds independent executables. The reference SDK uses libc++.
