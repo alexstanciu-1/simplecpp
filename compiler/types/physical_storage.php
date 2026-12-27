@@ -104,7 +104,7 @@ final class Physical_Storage
 	/** STATIC METHODS */
 	/** A standard collection of independent compact headers has a closed layout even with open elements.
 	 * @return array<string,int>|null */
-	public static function owner_offsets(type_definition $type): ?array
+	public static function owner_offsets(type_definition $type, ?int &$width = null): ?array
 	{
 		if (!Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
 			|| !$type->application?->origin->standard_family || !Collection_Roles::mask($type)) return null;
@@ -114,7 +114,9 @@ final class Physical_Storage
 		}
 		$offsets = [];
 		$layout = (new self())->record($type, $offsets);
-		return $layout && $layout[0] <= Generic_Capabilities::FRAME_BYTES ? $offsets : null;
+		if (!$layout || $layout[0] > Generic_Capabilities::FRAME_BYTES) return null;
+		$width = $layout[0];
+		return $offsets;
 	}
 
 	public static function owner(buffer_type_definition $type): int

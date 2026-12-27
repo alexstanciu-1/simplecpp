@@ -86,8 +86,15 @@ final class lowered_callback_invoke implements lowered_operation
 /** Construct empty storage or transfer an independent owner into an inactive destination. */
 final class lowered_owner_construct implements lowered_operation
 {
-	public function __construct(public private(set) scalar_place $to, public private(set) ?scalar_place $source = null)
+	public private(set) ?int $width;
+
+	/** Compact headers have fixed geometry even with an abstract element. */
+	public function __construct(public private(set) scalar_place $to, public private(set) ?scalar_place $source = null,
+		?type_definition $owner = null, public private(set) bool $terminal = false)
 	{
+		$width = null;
+		if ($owner) Physical_Storage::owner_offsets($owner, $width);
+		$this->width = $width;
 	}
 
 	public function may_throw(): bool

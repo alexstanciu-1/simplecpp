@@ -33,6 +33,7 @@ final class Llvm2_Renderer
 	/** @var array<string,scalar_signature> */
 	private array $imports = [];
 	private Runtime_Requirements $requirements;
+	private ?generic_visibility $visibility;
 
 	/** CONSTRUCTOR */
 	public function __construct(private bool $provider = false)
@@ -61,6 +62,7 @@ final class Llvm2_Renderer
 		if (isset($unit->requirements->all()['canonical-string'])) Llvm2_Target::text();
 		$text = '';
 		$defined = [];
+		$this->visibility = $unit->visibility;
 		foreach ($unit->operations as $name => $body) {
 			$defined[$this->identity($body->signature)] = true;
 			$text .= $this->body($body, !isset($unit->algorithms[$name]));
@@ -117,7 +119,7 @@ final class Llvm2_Renderer
 		if ($kind === scalar_return::owner) return $this->deliver_owner($v);
 		$prefix = $kind === scalar_return::checked ? $this->bounds($v) : '';
 		return $prefix . $this->drops() . match ($kind) {
-			scalar_return::absent => $this->delivery->send('0'),
+			scalar_return::absent, scalar_return::record_transfer_out => $this->delivery->send('0'),
 			scalar_return::integer => $this->delivery->send('0', $v),
 			scalar_return::reference => $this->delivery->send('0', $v),
 			scalar_return::unreachable => "  unreachable\n",
@@ -246,7 +248,10 @@ final class Llvm2_Renderer
 			$layout = Llvm2_Return::layout($s);
 			$label = 'call.' . $this->next++;
 			$call = "%$label";
-			return "  $call = call " . $this->signature($s, $args, $step->result) . "\n" . $layout->check($call)
+			// Only concrete roots expose constant descriptors. LLVM can then erase trivial snapshots.
+			$inline = !$s->forwarded && isset($s->shared->record->providers['init']) && $this->visibility?->inline($s->shared)
+				? ' alwaysinline' : '';
+			return "  $call = call " . $this->signature($s, $args, $step->result) . "$inline\n" . $layout->check($call)
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 				. $this->propagate($layout->state($call)) . "$label.ok:\n" . $layout->read($call, $step->result);
 		}
@@ -361,14 +366,16 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_owner_construct && isset($this->function->signature->shared?->record->providers['init'])) {
 			// Only compact dense owners have a zero empty state and bytewise consuming transfer.
 			$this->globals['memset'] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n";
-			$text = "  $id.width = load i64, ptr %init\n";
+			$width = $step->width ?? "$id.width";
+			$text = $step->width === null ? "  $width = load i64, ptr %init\n" : '';
 			$empty = $step->to->name;
 			if ($step->source) {
 				$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 				$empty = $step->source->name;
-				$text .= "  call void @llvm.memcpy.p0.p0.i64(ptr %{$step->to->name}, ptr %$empty, i64 $id.width, i1 false)\n";
+				$text .= "  call void @llvm.memcpy.p0.p0.i64(ptr %{$step->to->name}, ptr %$empty, i64 $width, i1 false)\n";
+				if ($step->terminal && $step->width !== null) return $text;
 			}
-			return $text . "  call void @llvm.memset.p0.i64(ptr %$empty, i8 0, i64 $id.width, i1 false)\n";
+			return $text . "  call void @llvm.memset.p0.i64(ptr %$empty, i8 0, i64 $width, i1 false)\n";
 		}
 		if ($step instanceof lowered_element) return $this->element($step, $id);
 		if ($step instanceof collection_word_result) return "  store i64 " . self::operand($step->word) . ", ptr %out\n";

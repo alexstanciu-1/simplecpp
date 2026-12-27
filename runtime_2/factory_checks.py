@@ -29,7 +29,22 @@ def factories(case,verify_ir,inject,work,check):
     for name,init in [('factory_default',''),('factory_explicit',' = []')]:
         ir=shared(name,group.replace('$v vector<T>;', '$v vector<T>'+init+';'),'4'+LONG+'abc99')
         assert ir.count('define i64 @fn_g.wrap(')==1
+        body=ir.split('define i64 @fn_g.wrap(',1)[1].split('\n}',1)[0]
+        assert 'load i64, ptr %init' not in body
+        assert body.count('call void @llvm.memset.')==1
+        assert re.search(r'call void @llvm.memcpy.*ptr %out, ptr %\w+, i64 16,',body)
+        assert 'call void %drop.' not in body.split('call void @llvm.memcpy',1)[1]
+        assert re.search(r'call i64 @fn_g.wrap\(.*\) alwaysinline',ir)
         bodies(work,name,5)
+    case('factory_callers',WRAP+'''
+        function first(int $x):int {$a=wrap<int>($x);return $a[0];}
+        function second(int $x):int {$b=wrap<int>($x);return $b[0]+1;}
+        function text(string $s):string {$c=wrap<string>($s);return $c[0];}
+        echo first(4),second(6),text("abcdefghijklmnopqrstuvwxyz");
+    ''',out='47'+LONG)
+    callers=''.join(p.read_text() for p in (work/'factory_callers/gen').glob('llvm-*.ll'))
+    assert callers.count('define i64 @fn_g.wrap(')==1
+    assert len(re.findall(r'call i64 @fn_g.wrap\(.*\) alwaysinline',callers))==3
     shared('factory_method','''
         data struct Factory<T> {
             public T $item;
@@ -122,4 +137,13 @@ def factories(case,verify_ir,inject,work,check):
     check(source,out='2',name='factory_clean')
     def units(name):
         return sorted(p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll'))
+    assert units('factory_edit')==units('factory_clean')
+
+    # The same factory signature can exceed the compiler's small-body budget.
+    large=WRAP.replace('$v[]=$x;', '$v[]=$x;'*6)+'$v=wrap<int>(5);echo count($v);'
+    check(large,out='6',name='factory_edit')
+    ir=b''.join(units('factory_edit'))
+    assert b'define i64 @fn_g.wrap(' in ir
+    assert not re.search(rb'call i64 @fn_g.wrap\(.*\) alwaysinline',ir)
+    check(source,out='2',name='factory_edit')
     assert units('factory_edit')==units('factory_clean')

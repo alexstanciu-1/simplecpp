@@ -55,7 +55,7 @@ trait Lowered_Field_Places
 		$d = $this->descriptor_for($type);
 		$this->function->forwarded_storage[$slot->name] = $d;
 		if ($initializer instanceof ast_call_expression) $this->construct_leaf($slot, $initializer);
-		else $this->function->instructions[] = new lowered_owner_construct($slot);
+		else $this->function->instructions[] = new lowered_owner_construct($slot, owner: $type);
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
 		++$this->next_guard;
 		if ($initializer instanceof ast_collection_expression && $initializer->record_call->initializers) {

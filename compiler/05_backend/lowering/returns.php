@@ -37,14 +37,19 @@ trait Lowered_Returns
 			if (isset($this->function->signature->shared?->record->providers['init'])) {
 				$out = new scalar_place('out', 'element');
 				$value = $statement->value;
-				if ($value instanceof ast_collection_expression) {
-					$source = $this->fresh_owner($value->type_def(), $value);
-					$this->function->instructions[] = new lowered_owner_construct($out, $source);
-				} elseif ($value instanceof ast_call_expression || $value->local_binding() instanceof ast_parameter_declaration) {
+				if ($value instanceof ast_call_expression || ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration)) {
 					$this->construct_leaf($out, $value);
 				} else {
-					$source = $this->locals[spl_object_id($value->local_binding())];
-					$this->function->instructions[] = new lowered_owner_construct($out, $source);
+					$source = $value instanceof ast_collection_expression
+						? $this->fresh_owner($value->type_def(), $value) : $this->locals[spl_object_id($value->local_binding())];
+					$move = new lowered_owner_construct($out, $source, $value->type_def(), terminal: true);
+					$this->function->instructions[] = $move;
+					if ($move->width !== null) {
+						// The output now owns the headers. Earlier failure edges still own the local.
+						$this->function->return_kind = scalar_return::record_transfer_out;
+						$this->function->return_value = $source;
+						return;
+					}
 				}
 			} elseif ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
 				$this->deliver_fields($statement->value, $this->field_places['out']);
