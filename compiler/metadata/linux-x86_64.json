@@ -247,6 +247,125 @@
         }
       },
       "string_functions": {
+        "ord": {
+          "implementation": "first_byte",
+          "parameters": ["string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "ord", "symbol": "r2.first_byte", "header": ""}
+          },
+          "roles": ["first_byte"]
+        },
+        "chr": {
+          "implementation": "low_byte",
+          "parameters": ["int64"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "chr", "symbol": "r2.low_byte", "header": ""}
+          },
+          "roles": ["low_byte"]
+        },
+        "strrev": {
+          "implementation": "reverse_bytes",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "strrev", "symbol": "r2.reverse_bytes", "header": ""}
+          },
+          "roles": ["reverse_bytes"]
+        },
+        "str_rot13": {
+          "implementation": "rotate_ascii",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_rot13", "symbol": "r2.rotate_ascii", "header": ""}
+          },
+          "roles": ["rotate_ascii"]
+        },
+        "bin2hex": {
+          "implementation": "hex_encode",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "bin2hex", "symbol": "r2.hex_encode", "header": ""}
+          },
+          "roles": ["hex_encode"]
+        },
+        "chop": {
+          "implementation": "chop",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "chop", "symbol": "r2.chop", "header": ""}
+          },
+          "roles": ["trim_right", "trim_right_mask"],
+          "required_parameters": 1
+        },
+        "ucwords": {
+          "implementation": "capitalize_words",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "ucwords", "symbol": "r2.capitalize_words", "header": "", "parameter_names": ["string", "separators"]}
+          },
+          "roles": ["capitalize_words", "capitalize_separated"],
+          "required_parameters": 1
+        },
+        "addslashes": {
+          "implementation": "add_slashes",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "addslashes", "symbol": "r2.add_slashes", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["add_slashes"]
+        },
+        "stripslashes": {
+          "implementation": "strip_slashes",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "stripslashes", "symbol": "r2.strip_slashes", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["strip_slashes"]
+        },
+        "urlencode": {
+          "implementation": "encode_form",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "urlencode", "symbol": "r2.encode_form", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["encode_form"]
+        },
+        "rawurlencode": {
+          "implementation": "encode_raw",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "rawurlencode", "symbol": "r2.encode_raw", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["encode_raw"]
+        },
+        "urldecode": {
+          "implementation": "decode_form",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "urldecode", "symbol": "r2.decode_form", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["decode_form"]
+        },
+        "rawurldecode": {
+          "implementation": "decode_raw",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "rawurldecode", "symbol": "r2.decode_raw", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["decode_raw"]
+        },
         "substr": {
           "implementation": "slice_tail",
           "parameters": ["string", "int64", "int64"],

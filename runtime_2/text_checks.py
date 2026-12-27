@@ -31,6 +31,7 @@ def binding(root, build, check):
 
 def strings(case, verify_ir, inject):
     byte_writes(case)
+    byte_algorithms(case,verify_ir,inject)
     decimals(case)
     binary64(case,verify_ir,inject)
     algorithms(case,verify_ir,inject)
@@ -221,3 +222,29 @@ def enum_lookup(case, work):
         try{$l=enum_from_value(Label::class,read_once());}
         finally{echo enum_name($l),2;}
     ''',1,'1E2','Invalid value for enum helper\n')
+
+
+def byte_algorithms(case, verify_ir, inject):
+    # Round-trip the entire byte domain through both URL policies. Output stays ASCII.
+    case('text_url', r'''
+        $all="";
+        for ($i=0;$i<256;++$i) {$all.=chr($i);}
+        echo urlencode(string:"a b+~!\0"),rawurlencode("a b+~!\0");
+        echo urldecode("%2b++%g%41%%Z%"),rawurldecode("++%41%");
+        echo bin2hex(urldecode(urlencode($all))),bin2hex(rawurldecode(rawurlencode($all)));
+        echo bin2hex(stripslashes(addslashes($all)));
+    ''',out='a+b%2B%7E%21%00a%20b%2B~%21%00+  %gA%%Z%++A%'+bytes(range(256)).hex()*3)
+    case('text_transforms',r'''
+        echo ord(""),ord(chr(-1)),bin2hex(chr(256).chr(15).chr(255));
+        echo bin2hex(strrev("a\0".chr(-1))),str_rot13("AaNnZm0!");
+        echo chop("abb","b"),chop(" b  "),ucwords(string:"a b");
+        echo ucwords(separators:"a",string:"aaaa");
+        echo bin2hex(ucwords("a".chr(12)."b\0c"));
+        echo bin2hex(addslashes(string:"A\"\\\0'")),stripslashes("ab\\");
+    ''',out='0255000fff' 'ff0061NnAaMz0!a bA BAaAa410c420063415c225c5c5c305c27ab')
+    case('text_url_rollback',r'''
+        $s="??????????????????????";
+        try {$s=urlencode($s);} finally {echo strlen($s);}
+    ''',out='66')
+    for count in (1,2):
+        verify_ir('text_url_rollback',1,'22','allocation_failed\n',lambda text:inject(text,count),provider=True)
