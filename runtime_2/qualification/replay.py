@@ -1,0 +1,147 @@
+"""Freeze independent source oracles and replay against either standalone installation."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+FIXTURES = HERE.parents[1]/'compiler/tests/compiler_capabilities'
+
+
+def release_cases():
+    """Preserve each grouped fixture's sources, dependencies and successful exit oracle."""
+    reference = runpy.run_path(str(FIXTURES/'run.py'))
+    for name in reference['FIXTURE_NAMES']:
+        with tempfile.TemporaryDirectory() as work:
+            manifest = reference['stage_fixture'](name, Path(work))
+            module = json.loads(manifest.read_text())
+            files = {f:(Path(work)/f).read_text() for f in module['sources']}
+        yield dict(id='release.'+name, module=module, files=files,
+                   out=reference['SUCCESS_OUTPUT'].get(name,b'').decode(), requires='full SDK')
+    release = FIXTURES/'release'
+    yield dict(id='release.arity', module=dict(name='app', entry='main.phs',sources=['records.phs','main.phs']),
+               files={'main.phs': (release/'arity.phs').read_text(), 'records.phs':(release/'arity_records.phs').read_text()},
+               out='last|payload|false|7|fifth|last', requires='generic-storage')
+
+
+def freeze(path):
+    from cases import cases
+    rows = list(cases()) + list(release_cases())
+    assert len({r['id'] for r in rows}) == len(rows)
+    with path.open('x') as out:
+        for row in rows:
+            print(json.dumps(row, sort_keys=True), file=out)
+    print(len(rows), 'cases', hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def outcome(row, site, directory):
+    app = directory/'app'
+    app.mkdir(parents=True)
+    for name, source in row['files'].items():
+        (app/name).write_text(source)
+    (app/'module.json').write_text(json.dumps(row['module']))
+    config = directory/'config.json'
+    options = dict(runtime_provider='runtime_2', cxx='clang', flags=['-O1'], cache=str(directory/'cache'))
+    if row.get('collections', False):
+        options['runtime_sources'] = ['collections']
+    config.write_text(json.dumps(options))
+    cmd = [os.getenv('PHP','php'),site/'compiler/main.php','build',app,site/'compiler/metadata/linux-x86_64.json',
+           directory/'gen',directory/'bin',config,'--ir-llvm']
+    run = subprocess.run(cmd, cwd=site, capture_output=True, timeout=60)
+    if run.returncode:
+        reason = run.stderr.decode(errors='replace').replace(str(directory),'<case>').replace(str(site),'<site>')
+        if run.returncode < 0 or re.search('Fatal error|Uncaught |Stack trace:|PHP Warning|PHP Notice', reason):
+            return 'compiler-crash',reason
+        if 'Clang failed' in reason or 'linker command failed' in reason:
+            return 'native-build',reason
+        if row.get('reject') and row['reject'] in reason:
+            return 'expected-rejection',reason
+        if re.search('Unavailable runtime service|Unavailable in the scalar bootstrap|unavailable in runtime_2',reason,re.I):
+            return 'service-denied',reason
+        if re.search('Missing binary64 operation|unsupported|lowering|runtime_2|LLVM',reason,re.I):
+            return 'implementation-gap',reason
+        if re.search('module|dependency|provider|SDK|catalog|Unknown function:',reason,re.I):
+            return 'publication',reason
+        return 'source-diagnostic',reason
+    if row.get('reject'):
+        return 'unexpected-admission',''
+    report = json.loads(run.stdout)['native']
+    if report['cpp_objects']:
+        return 'native-dependency',str(report['cpp_objects'])
+    exe = Path(report['executable'])
+    deps = subprocess.check_output(['readelf','-d',exe],text=True)
+    needed = re.findall(r'\(NEEDED\).*?\[(.*?)\]',deps)
+    if needed != ['libc.so.6']:
+        return 'native-dependency',str(needed)
+    result = subprocess.run([exe], cwd=app, capture_output=True, timeout=5)
+    got = result.returncode, result.stdout, result.stderr
+    expected = row.get('code',0), row['out'].encode(), row.get('err','').encode()
+    if got != expected:
+        return 'runtime-crash' if result.returncode < 0 else 'wrong-result',repr((got,expected))
+    return 'passed',''
+
+
+def replay(args):
+    site = args.site.resolve()
+    rows = [json.loads(line) for line in args.matrix.read_text().splitlines()]
+    selected = [r for r in rows if re.search(args.select,r['id'])]
+    if not selected:
+        sys.exit('No matching case')
+    root = args.dest.resolve()
+    root.mkdir(parents=True)
+    counts = Counter()
+    (root/'matrix.sha256').write_text(hashlib.sha256(args.matrix.read_bytes()).hexdigest())
+    with (root/'report.jsonl').open('x') as out:
+        for row in selected:
+            name = row['id']
+            try:
+                status,reason = outcome(row,site,root/name)
+            except subprocess.TimeoutExpired as e:
+                status,reason = 'timeout',str(e)
+            counts[status] += 1
+            print(json.dumps(dict(id=name,status=status,reason=reason,requires=row['requires'])),file=out,flush=True)
+            print(name,status,reason[:180].strip(),flush=True)
+    print(counts)
+
+
+def compare(paths):
+    assert len({(p.parent/'matrix.sha256').read_text() for p in paths}) == 1, 'Different expectations'
+    reports = []
+    for path in paths:
+        reports.append({r['id']:r['status'] for r in map(json.loads,path.read_text().splitlines())})
+    before, after = reports
+    assert before.keys() == after.keys()
+    good = {'passed','expected-rejection'}
+    for key in before:
+        if before[key] != after[key]:
+            print(key,before[key],'->',after[key])
+    print('Baseline', Counter(before.values()), 'candidate',Counter(after.values()))
+    if any((before[k] in good and after[k] != before[k]) or after[k] in
+           {'compiler-crash','native-build','unexpected-admission','native-dependency','runtime-crash','wrong-result','timeout'}
+           for k in after):
+        sys.exit('Review required')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest='mode',required=True)
+    modes.add_parser('freeze').add_argument('matrix',type=Path)
+    run = modes.add_parser('run')
+    for argument in ('matrix','site','dest'):
+        run.add_argument(argument,type=Path)
+    run.add_argument('--select',default='.')
+    modes.add_parser('compare').add_argument('paths',nargs=2,type=Path)
+    args = parser.parse_args()
+    if args.mode == 'freeze':
+        freeze(args.matrix)
+    elif args.mode == 'run':
+        replay(args)
+    else:
+        compare(args.paths)
