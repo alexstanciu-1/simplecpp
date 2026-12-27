@@ -40,6 +40,8 @@ function scan_bits(int $x):void {
         unit.write_bytes(before)
 
 def maps(case,verify_ir,inject,work,root,build,check):
+    from composition_checks import map_factories
+    map_factories(case,verify_ir,inject,work)
     build('$h hash<int,float>;',reject='must satisfy HashKey')
     case('map_shared','''
         $h hash<string,string>;$h->put("a","b");$h->put("c","d");$h->remove("a");$h->put("a","e");

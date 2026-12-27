@@ -25,6 +25,8 @@ final class record_projection
 	private array $owned_slots = [];
 	/** @var array<int|string,int> Copies reserved in this activation only. */
 	private array $snapshots = [];
+	/** @var array<int|string,int> Fixed local widths independent of downstream snapshot limits. */
+	private array $fixed_widths = [];
 	/** @var array<int|string,int> Tightest stride accepted across all forwarding paths. */
 	public private(set) array $limits = [];
 	/** Local reservations for the visibility cost model. Transitive demands have separate frames. */
@@ -128,6 +130,12 @@ final class record_projection
 		foreach ($this->snapshots as $slot => $_) $this->limits[$slot] = $limit;
 	}
 
+	public function local_limit(int|string $slot): int
+	{
+		if (self::fixed_provider($slot)) return Generic_Capabilities::SLOT_BYTES;
+		return $this->fixed_widths[$slot] ?? $this->limits[$slot] ?? Generic_Capabilities::SLOT_BYTES;
+	}
+
 	public function demand_count(): int
 	{
 		$count = count($this->providers) + array_sum($this->limits) + count($this->exact) + (int)$this->mutates_receiver;
@@ -209,7 +217,8 @@ final class record_projection
 	 * @param array<int|string,type_definition> $binders */
 	public function owner(type_definition $type, array $binders): bool
 	{
-		if (!Physical_Storage::owner_offsets($type) || !$this->require_type($type, $binders)) return false;
+		if (!Physical_Storage::owner_offsets($type, $width) || !$this->require_type($type, $binders)) return false;
+		$this->fixed_widths[self::position($type, $binders)] = $width;
 		foreach ($type->declaration->fields as $field) {
 			$slot = self::position($field->type_def()->element_type, $binders);
 			if ($slot === null) return false;
@@ -328,6 +337,10 @@ final class record_projection
 		foreach ($child->record?->limits ?? [] as $slot => $limit) {
 			if (isset($edge->unbound[$slot]) || !isset($edge->arguments[$slot])) return false;
 			$parent = $edge->arguments[$slot];
+			if ($fixed = self::fixed_provider($parent)) {
+				if (!Physical_Storage::fits_snapshot($fixed, $limit)) return false;
+				continue;
+			}
 			$this->limits[$parent] = min($this->limits[$parent] ?? $limit, $limit);
 		}
 		foreach ($child->record?->exact ?? [] as $slot => $_) {
@@ -524,12 +537,18 @@ final class record_projection
 	public static function provider_type(ast_function_declaration|generic_call_binding $header, int|string $slot, generic_projection $kind): type_definition
 	{
 		if ($kind === generic_projection::table || $kind === generic_projection::entry) return self::input($header, $slot);
-		$type = match ($slot) {
+		$type = self::fixed_provider($slot) ?? (is_int($slot) ? self::binders($header)[$slot] : self::body_binders($header)[$slot]);
+		return $type instanceof sparse_buffer_type_definition ? $type->element_type : $type;
+	}
+
+	/** These providers have a fixed slot even when a callee accepts a wider snapshot. */
+	private static function fixed_provider(int|string $slot): ?type_definition
+	{
+		return match ($slot) {
 			'word' => type_registry::integer(),
 			'text' => type_string::instance(),
 			'bool' => type_bool::instance(),
-			default => is_int($slot) ? self::binders($header)[$slot] : self::body_binders($header)[$slot],
+			default => null,
 		};
-		return $type instanceof sparse_buffer_type_definition ? $type->element_type : $type;
 	}
 }

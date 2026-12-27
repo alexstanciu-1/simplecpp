@@ -223,6 +223,9 @@ trait Lowered_Field_Places
 		$types = record_projection::body_binders($fn);
 		$providers = [];
 		foreach ($plan->value_projections() as [$slot, $kind]) {
+			if ($kind === generic_projection::hashing || $kind === generic_projection::equality || $kind === generic_projection::transfer) {
+				$types[$slot] ??= record_projection::provider_type($fn, $slot, $kind);
+			}
 			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
 				if (!$plan->record) $policy = $this->table_policy($site->arguments[0]);
 				elseif (is_int($slot)) $policy = $this->table_policy($site->arguments[$slot]);

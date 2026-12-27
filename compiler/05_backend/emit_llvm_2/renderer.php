@@ -178,7 +178,8 @@ final class Llvm2_Renderer
 			if ($place->type === 'element') {
 				$id = $fn->forwarded_storage[$place->name] ?? null;
 				$slot = $record?->providers[$id][0] ?? null;
-				$limit = $record?->limits[$slot] ?? Generic_Capabilities::SLOT_BYTES;
+				$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
+				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
 				$reserved += $limit;
 				if ($record && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
 				if ($limit > Generic_Capabilities::SLOT_BYTES) {

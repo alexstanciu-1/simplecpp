@@ -52,3 +52,41 @@ def projections(case, verify_ir, inject, work):
         echo (int)$y->first,$y->second,$y->third;
     ''',out='false1last255'+LONG+'7')
     bodies(work,'projected_fields',1)
+
+
+def map_factories(case, verify_ir, inject, work):
+    # The returned owner spans four compact buffers. Each frame owns its snapshots.
+    make = '''
+        function make<T>(T $x):hash<T,int>{
+            $h hash<T,int>;$h[1]=$x;return $h;
+        }
+    '''
+    case('map_factory_forward',make+'''
+        function relay<T>(T $x):hash<T,int>{return make<T>($x);}
+        $v=relay<string>("abcdefghijklmnopqrstuvwxyz");
+        $w=relay<int>(7);echo $v[1],$w[1];
+    ''',out=LONG+'7')
+    ir=bodies(work,'map_factory_forward',8)
+    assert 'load i64, ptr %dresult' in ir and 'ptr %hashword' in ir
+    case('map_factory_temp',make+'''
+        function project<T>(T $x):T{$h=make<T>($x);return $h[1];}
+        $v vector<string> = ["abcdefghijklmnopqrstuvwxyz"];
+        $w=project<vector<string>>($v);$v[0]="changed";echo $w[0];
+    ''',out=LONG)
+    bodies(work,'map_factory_temp',11)
+    case('map_factory_reorder','''
+        function entry<V,K>(V $v,K $k):hash<V,K> where K:HashKey {
+            $m hash<V,K>;$m[$k]=$v;return $m;
+        }
+        function flip<K,V>(K $k,V $v):hash<V,K> where K:HashKey {
+            return entry<V,K>($v,$k);
+        }
+        $a=flip<string,int>("k",7);$b=flip<int,string>(3,"ok");echo $a["k"],$b[3];
+    ''',out='7ok')
+    bodies(work,'map_factory_reorder',8)
+    case('map_factory_rollback',make+'''
+        $v hash<string,int> = [2=>"old"];
+        try{$v=make<string>("abcdefghijklmnopqrstuvwxyz");}finally{echo $v[1]??$v[2];}
+    ''',out=LONG)
+    for n in (1,2):
+        verify_ir('map_factory_rollback',1,'old',FAILURE,lambda ir:inject(ir,n))

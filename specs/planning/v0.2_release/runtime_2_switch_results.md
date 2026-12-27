@@ -31,3 +31,9 @@ Remaining gates are visible in the matrix. `owner.unique` and `owner.weak` requi
 The six-parameter release client and focused nested collection projections now run. A selected initialized slot had lost its owner layout, causing a nested buffer to be read as a string. Lowering now preserves the selected slot and emission requires its physical descriptor. Compact nested buffers reuse the dense member descriptor at offset zero. Non-default nested inline and wide layouts remain negative controls.
 
 Two nested alias/copy probes passed local address and leak checks. Three injected failures during append kept the destination empty and the source at two live entries. Projected physical writes now acquire before retiring the destination. The independent generic hash factory frame rejection remains under investigation.
+
+## R2-19 · factory and forwarding checkpoint
+
+A generic map factory incorrectly charged a downstream snapshot allowance to an integer key while reserving only 24 bytes for a 64-byte owner. Preparation now records the validated owner width, settles fixed providers locally and forwards only the remaining constraints. LLVM sizes the local from its supplied descriptor. No change to the frame budget or descriptor ABI.
+
+Four grouped programs and two injected failures passed. A forwarded fixed-key factory and a reordered two-binder factory each emitted eight shared definitions including the six hash operations. A temporary map holding a vector used eleven including three vector operations. There were zero concrete generic bodies in those three checks. The ordinary next-index function is excluded. Both previous 123/124-field frame boundary checks passed, retaining the existing concrete fallback above the limit. Two independent map probes passed local address and leak checks.

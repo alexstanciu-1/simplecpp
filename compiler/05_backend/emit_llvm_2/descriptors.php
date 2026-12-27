@@ -50,7 +50,8 @@ trait Llvm2_Descriptors
 			foreach ($this->records[$slot]->physical_fields() as [, $mode, $extent]) {
 				if ($mode !== 32 || $extent) throw new \RuntimeException("Unsupported compact owner $slot");
 			}
-			$scratch = true;
+			// Prepared owner offsets account for the entire compact record in the local frame.
+			$scratch = false;
 			$role = 'element';
 		}
 		if (!in_array($role, ['element', 'buffer'], true) || !$this->supports_slot($slot)) {
