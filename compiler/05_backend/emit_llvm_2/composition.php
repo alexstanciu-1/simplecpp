@@ -35,7 +35,7 @@ trait Llvm2_Composition
 		if (isset($this->dimensions[$slot])) return $this->dimensions[$slot];
 		$r = $this->records[$slot] ?? null;
 		if (!$r) return new lowered_element_layout($slot);
-		if (!$r->fields || $r->provider || $r->active_cases || $r->optional_payload || $r->union_words || $r->subobject_drops
+		if (!$r->fields || $r->provider || ($r->active_cases && !$r->inert_words()) || $r->optional_payload || $r->union_words || $r->subobject_drops
 			|| $r->has_optional_fields || $r->owned_base || $r->range_source !== null || isset($this->visiting[$slot])) {
 			throw new \RuntimeException("Unsupported composed storage $slot");
 		}

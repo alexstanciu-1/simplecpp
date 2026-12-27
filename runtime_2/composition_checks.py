@@ -145,3 +145,26 @@ def selected_destinations(case):
         $n hash<int,int>=[0=>5];$v hash<hash<int,int>,int>=[0=>$n];
         $v[outer_index()][]=change($v);echo $v[0][20],$v[0][21];
     ''',out='13217')
+
+
+def enum_storage(case,work,build):
+    # Inert alternatives have fully initialized scalar lanes, even when the tag changes.
+    case('enum_storage','''
+        enum Data{case Pair(int,byte);case Other(bool);case Empty;}
+        function pass_value<T>(T $x):T{return $x;}
+        $p=Data::Pair(7,(byte)255);
+        $q=Data::Other(true);
+        $b buffer<Data>;
+        $b->grow_to(1);
+        $b->construct_next(pass_value<Data>($p));
+        $v vector<Data>=[$b->read_initialized(0),$q,Data::Empty];
+        $m hash<Data,int>=[1=>$v[0],2=>$v[1],3=>$v[2]];
+        $v[0]=Data::Empty;
+        $m[1]=pass_value<Data>($m[1]);$v[1]=$p;
+        foreach($m as $k=>$x){echo $k,match($x){Data::Pair($a,$c)=>$a+(int)$c,Data::Other($b0)=>$b0?8:9,Data::Empty=>0,};}
+    ''',out='12622830')
+    bodies(work,'enum_storage',15)
+    build('''
+        enum Data{case Pair(string);case Empty;}
+        $v vector<Data>=[Data::Pair("owned")];
+    ''',reject='Unsupported composed storage')
