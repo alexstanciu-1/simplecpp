@@ -51,6 +51,47 @@ def verify(case, verify_ir, inject):
         public function __destruct(){echo "P";}
     } $p=new Pair(0);''',1,'B'+LONG,'division_by_zero\n')
 
+    # Last releases must stay interleaved with each owning subobject's destructor.
+    family = '''
+        class Leaf{public int $n;public function __destruct(){echo $this->n;}}
+        struct Branch{
+            public Leaf $a; public string $v;
+            public function __destruct(){echo $this->v;}
+        }
+    '''
+    for heap in (False,True):
+        kind = 'class' if heap else 'struct'
+        new = '$p=new Root();' if heap else '$p Root;'
+        case('record_siblings_'+kind,family+kind+''' Root{public Branch $x;public Branch $y;}'''+new+'''
+            $p->x->a=new Leaf();$p->x->a->n=1;$p->x->v="A";
+            $p->y->a=new Leaf();$p->y->a->n=2;$p->y->v="B";
+        ''',out='B2A1')
+        case('record_unpublished_'+kind,family+kind+''' Root{
+            public Branch $x;
+            public function __construct(int $d){
+                $this->x->a=new Leaf();$this->x->a->n=1;$this->x->v="A";echo 1/$d;
+            }
+            public function __destruct(){echo "unpublished";}
+        }''' + ('$p=new Root(0);' if heap else '$p Root=new Root(0);'),1,'A1','division_by_zero\n')
+    case('record_replacement_failure','''
+        class Node{
+            public string $v="A";
+            public function __construct(int $d){echo 1/$d;}
+            public function __destruct(){echo $this->v;}
+        }
+        class Holder{public Node $n;public function __construct(){$this->n=new Node(1);}}
+        $h=new Holder();
+        try{$h->n=new Node(0);}finally{echo $h->n->v;}
+    ''',1,'1AA','division_by_zero\n')
+    case('record_cancel_result','''
+        class Leaf{public function __destruct(){echo "A";}}
+        struct Envelope{public Leaf $a;}
+        function make(int $d):Envelope{
+            $c Envelope;$c->a=new Leaf();try{return $c;}finally{echo "F";echo 1/$d;}
+        }
+        $p=make(0);
+    ''',1,'FA','division_by_zero\n')
+
 
 def cross_unit(check, helper):
     helper.write_text('struct Entry {public int $a=1;public int $b=2;}'
