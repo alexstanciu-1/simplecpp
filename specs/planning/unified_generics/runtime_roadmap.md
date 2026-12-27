@@ -18,6 +18,7 @@ The active migration follows the [Runtime 2 architecture checklist](../../author
 | R2-3 | [Verified](../v0.2_release/runtime_2_r23_results.md) | Allocation, dense byte storage, record delivery, owned intrinsic errors and checked ranges. |
 | R2-4 | [Verified](../v0.2_release/runtime_2_r24_results.md) | Private authored canonical strings, managed delivery, byte operations and installed library calls. |
 | R2-5 | [Verified](../v0.2_release/runtime_2_r25_results.md) | Static managed element lifetimes, string buffers, atomic range delivery and failure recovery. |
+| R2-6 | [Verified](../v0.2_release/runtime_2_r26_results.md) | Private Element calls, scalar and string slots, projected dense buffers, bounded locals and record method forwarding. |
 | Subsequent work | Order subject to review | Qualify descriptor-based collections and wider ownership and carrier composition. Revisit deferred services and parity before promotion. |
 
 For each milestone, record applicable checklist items, implementation evidence and deferrals. Use small focused WSL checks during development and dev002 for final verification. Compare with the reference where useful. Keep target builds independent of the reference. Optimization work follows semantic qualification.

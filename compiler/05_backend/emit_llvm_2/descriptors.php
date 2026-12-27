@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Private physical projections for the ordinary structured renderer. */
+trait Llvm2_Descriptors
+{
+	private function identity(scalar_signature $s): string
+	{
+		return $s->shared ? 'g.' . Lowered_Declarations::symbol($s->shared->link_name) : $s->name;
+	}
+
+	/** @param list<int|string|scalar_place>|null $arguments */
+	private function shared_signature(scalar_signature $s, ?array $arguments, string $out): string
+	{
+		$plan = $s->shared;
+		$args = [];
+		$providers = array_keys($plan->projections());
+		if ($arguments === null) {
+			foreach ($providers as $id) $args[] = "ptr %$id";
+			foreach ($plan->inputs as $i => $_) $args[] = "ptr %p$i";
+		} else {
+			if (count($providers) !== count($s->descriptors) || count($arguments) !== count($plan->inputs)) {
+				throw new \LogicException("Inconsistent shared signature $s->name");
+			}
+			foreach ($s->descriptors as $id) {
+				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id)));
+			}
+			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
+		}
+		$args[] = $out === '' ? 'ptr null' : "ptr %$out";
+		return 'i64 @fn_' . $this->identity($s) . '(' . implode(', ', $args) . ')';
+	}
+
+	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
+	private function physical_descriptor(string $id): string
+	{
+		[$role, $slot] = array_pad(explode('_', $id, 2), 2, '');
+		if (!in_array($role, ['element', 'buffer'], true) || !$this->requirements->provides("buffer-element:$slot")) {
+			throw new \RuntimeException("runtime_2 unsupported physical projection $id");
+		}
+		$this->requirements->need("buffer-element:$slot");
+		$layout = new lowered_element_layout($slot);
+		$width = $layout->stride;
+		if ($width > shared_generic_plan::SLOT_BYTES || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+		$life = $this->element_ops($slot);
+		$name = $life ? "@physical.$slot" : "@physical.trivial.$width.$layout->alignment";
+		if (isset($this->globals[$name])) return $name;
+		if (!$life) {
+			$life = "@trivial.$width";
+			$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+			$this->globals[$life] ??= <<<IR
+define internal void $life.retire(ptr %base, i64 %count) {
+  ret void
+}
+define internal i1 $life.acquire(ptr %dst, ptr %src, i64 %count) {
+  %bytes = mul nuw i64 %count, $width
+  call void @llvm.memmove.p0.p0.i64(ptr %dst, ptr %src, i64 %bytes, i1 false)
+  ret i1 true
+}
+define internal i1 $life.replace(ptr %dst, ptr %src) {
+  %ok = call i1 $life.acquire(ptr %dst, ptr %src, i64 1)
+  ret i1 %ok
+}
+
+IR;
+		}
+		$trivial = compact_buffer::trivial($slot) ? 'true' : 'false';
+		$this->globals[$name] = "$name = private constant %physical {i64 $width, i64 $layout->alignment, ptr $life.acquire, ptr $life.retire, ptr $life.replace, i1 $trivial}\n";
+		return $name;
+	}
+
+	/** Load only the operation requested at this use. */
+	private static function callback(string $descriptor, string $id, string $op): string
+	{
+		$index = match ($op) {
+			'acquire' => 2,
+			'retire' => 3,
+			'replace' => 4,
+		};
+		return "  $id.field = getelementptr %physical, ptr %$descriptor, i32 0, i32 $index\n  $id.fn = load ptr, ptr $id.field\n";
+	}
+
+	private function retire(string $descriptor, string $name, string $id): string
+	{
+		return self::callback($descriptor, $id, 'retire') . "  call void $id.fn(ptr %$name, i64 1)\n";
+	}
+
+	/** Fresh acquisition and assignment have different rollback obligations. */
+	private function element(lowered_element $step, string $id): string
+	{
+		$to = '%' . $step->to->name;
+		$from = '%' . $step->from->name;
+		$d = $step->descriptor;
+		if ($step->action === element_action::commit) {
+			// Lowering has acquired a disjoint, unpublished temporary. Consume it once.
+			$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+			return $this->retire($d, $step->to->name, $id) . "  $id.width = load i64, ptr %$d\n"
+				. "  call void @llvm.memcpy.p0.p0.i64(ptr $to, ptr $from, i64 $id.width, i1 false)\n";
+		}
+		$op = match ($step->action) {
+			element_action::copy => 'acquire',
+			element_action::replace => 'replace',
+			default => throw new \RuntimeException("runtime_2 unsupported element action {$step->action->name}"),
+		};
+		$count = $op === 'acquire' ? ', i64 1' : '';
+		return self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr $to, ptr $from$count)\n"
+			. $this->guard("$id.ok", 'allocation_failed');
+	}
+}

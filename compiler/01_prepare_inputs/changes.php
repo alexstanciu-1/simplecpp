@@ -8,9 +8,22 @@ final class Generic_Policy
 {
 	/** One build invocation may select the required SDK storage convention. */
 	private static ?bool $compact = null;
+	private static bool $projected_locals = false;
 
 	/** Internal qualification controls. Independent of source permissions. */
 	private static int $sparse = 7;
+
+	public static function projected_locals(): bool
+	{
+		return self::$projected_locals;
+	}
+
+	public static function select_projected_locals(bool $enabled): bool
+	{
+		$previous = self::$projected_locals;
+		self::$projected_locals = $enabled;
+		return $previous;
+	}
 
 	public static function select_compact(?bool $required): ?bool
 	{

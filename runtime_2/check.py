@@ -141,6 +141,8 @@ assert check(good,out='42',name='clean')['compiled']
 assert binary.read_bytes()==image
 def inspect(*args):
     return subprocess.check_output(args, text=True)
+from generic_checks import incremental
+incremental(check,build,work,module,app)
 from failure_checks import verify
 verify(check,build,work,root,'--sanitize' in sys.argv)
 from buffer_checks import packages

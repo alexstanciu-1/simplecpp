@@ -181,10 +181,16 @@ IR;
 		foreach ($this->edge?->actions($otherwise) ?? [] as $action) {
 			$id = '%drop.' . $this->next++;
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
-			if ($action->destructor === builtin_drop::text || $action->destructor === inline_member_reset::text) {
+			if ($action->destructor instanceof lowered_descriptor_drop) {
+				$text .= $this->retire($action->destructor->descriptor, $action->name, $id);
+			} elseif ($action->destructor === builtin_drop::text || $action->destructor === inline_member_reset::text) {
 				$ops = $this->text_ops();
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor === builtin_drop::sequence || $action->destructor === inline_member_reset::buffer) {
+				if (isset($this->function->forwarded_storage[$action->name])) {
+					$text .= $this->local_buffer($action->receiver, 'drop');
+					continue;
+				}
 				$ops = $this->buffer_ops($action->receiver->buffer);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor === builtin_drop::shared) {

@@ -296,3 +296,15 @@ elements on truncation and clear, retain capacity, and release storage on
 reset and final cleanup. Preserve the source and capacity rules for whole
 owner moves. This qualification excludes erase, compact, repeated construction,
 sparse storage and general descriptor forwarding.
+
+### Runtime 2 shared dense storage
+
+Qualify the published basic scalar representations and canonical string for
+dense storage through the same physical layout evidence. An unsigned
+eight-bit slot uses a single byte. Preserve normalized value transport at
+calls and exact slot width in storage. A symbolic buffer receives the physical
+operations needed by its prepared body, including owner geometry when inline
+storage depends on the element. Keep counter width and inline count attached
+to the owner policy. Apply the same range, aliasing, rollback, cleanup and
+capacity rules as for statically bound operations. Retain the local frame
+bound and require proof of sufficient space for any shared scratch.

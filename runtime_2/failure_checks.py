@@ -126,3 +126,6 @@ echo relay(3);'''
     qualify(build, root)
     values(case, verify_ir, inject)
     ranges(case, verify_ir, inject)
+    from generic_checks import projections, dense
+    projections(case, verify_ir, inject, work)
+    dense(case,verify_ir,inject,work,root)

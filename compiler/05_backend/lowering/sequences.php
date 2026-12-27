@@ -904,6 +904,15 @@ trait Lowered_Sequences
 	private function sequence_local(ast_local_declaration $local): void
 	{
 		$type = $local->type_def();
+		if ($type instanceof buffer_type_definition && $this->function->signature->shared) {
+			$slot = $this->locals[spl_object_id($local)] = $this->function->place('sequence');
+			$slot->bind_policy($type->wide, $type->inline);
+			$this->function->forwarded_storage[$slot->name] = $this->buffer_layout($type->element_type);
+			$this->function->instructions[] = new lowered_owner_construct($slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			return;
+		}
 		if ($type instanceof buffer_type_definition) $this->require_buffer_element($type, $local);
 		$this->locals[spl_object_id($local)] = $this->owned_sequence_value($type, $local->initializer);
 	}

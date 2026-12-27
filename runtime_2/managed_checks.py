@@ -15,7 +15,7 @@ def qualify(build, root):
             build(source, reject='Missing or damaged canonical-string')
     finally:
         package.write_bytes(data)
-    build('struct B {public buffer<int> $items;} $v B;echo 42;',reject='buffer-element:i64')
+    build('struct B {public buffer<buffer<byte>> $items;} $v B;echo 42;',reject='buffer-element:compact_u8')
 
 def values(case, verify_ir, inject):
     case('managed_empty','''

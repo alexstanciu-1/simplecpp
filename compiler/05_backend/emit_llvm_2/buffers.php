@@ -14,20 +14,37 @@ trait Llvm2_Buffers
 	}
 
 	/** One private projection and growth implementation per policy in this source. */
-	private function buffer_ops(string $key): string
+	private function buffer_ops(?string $key, ?scalar_place $projection = null): string
 	{
-		$name = "@bytes.$key";
+		$header = $projection ? ($projection->wide_header ? sequence_header::wide : sequence_header::compact) : sequence_header::owner($key);
+		$n = $projection ? $projection->inline_slots : compact_buffer::extent($key);
+		$name = $projection ? "@dense.$header->name.$n" : "@bytes.$key";
 		if (isset($this->globals[$name])) return $name;
-		$type = self::buffer_type($key);
-		$header = sequence_header::owner($key);
-		$n = compact_buffer::extent($key);
-		$element = new lowered_element_layout(compact_buffer::child($key));
-		$stride = $element->stride;
-		$layout = $header->layout($stride, $element->alignment, $n);
-		if ($layout['size'] !== compact_buffer::bytes($key)) throw new \LogicException('Buffer layout mismatch');
-		$lifetime = $this->element_ops(compact_buffer::child($key));
-		$retire = !$lifetime ? '' : "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void $lifetime.retire(ptr %data, i64 %live)\n";
-		$tag = $layout['tag'];
+		$ctx = $geometry = $load = '';
+		if ($projection) {
+			$ctx = 'ptr %desc, ';
+			$load = "  %stride = load i64, ptr %desc\n";
+			$stride = '%stride';
+			$type = '[' . $header->size() . ' x i8]';
+			[$floor, $extra] = $header->inline_geometry($n);
+			$minimum = ($floor + 7) & -8;
+			$rounded = $extra + 7;
+			$geometry = $load . "  %payload = mul nuw i64 %stride, $n\n  %end = add nuw i64 %payload, $rounded\n"
+				. "  %rounded = and i64 %end, -8\n  %small = icmp ult i64 %rounded, $floor\n"
+				. "  %bytes.owner = select i1 %small, i64 $minimum, i64 %rounded\n  %last = sub i64 %bytes.owner, 1\n";
+			$tag = '%last';
+			$retire = self::callback('desc', '%release', 'retire')
+				. "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void %release.fn(ptr %data, i64 %live)\n";
+		} else {
+			$type = self::buffer_type($key);
+			$element = new lowered_element_layout(compact_buffer::child($key));
+			$stride = $element->stride;
+			$layout = $header->layout($stride, $element->alignment, $n);
+			if ($layout['size'] !== compact_buffer::bytes($key)) throw new \LogicException('Buffer layout mismatch');
+			$lifetime = $this->element_ops(compact_buffer::child($key));
+			$retire = !$lifetime ? '' : "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void $lifetime.retire(ptr %data, i64 %live)\n";
+			$tag = $layout['tag'];
+		}
 		$count = $header->counter(false);
 		$capacity = $header->counter(true);
 		$wide = $header === sequence_header::wide;
@@ -37,7 +54,7 @@ trait Llvm2_Buffers
 		$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 		$init = $test = $inline = $publish = $reset = '';
 		if ($n) {
-			$addr = "  %tag = getelementptr i8, ptr %p, i64 $tag\n";
+			$addr = $geometry . "  %tag = getelementptr i8, ptr %p, i64 $tag\n";
 			$init = $addr . "  store i8 -128, ptr %tag\n";
 			$test = $addr . "  %flag = load i8, ptr %tag\n  %local = icmp slt i8 %flag, 0\n"
 				. "  br i1 %local, label %inline, label %heap\ninline:\n";
@@ -45,8 +62,9 @@ trait Llvm2_Buffers
 				$inline = "  %masked = and i8 %flag, 127\n  %used = zext i8 %masked to i64\n";
 				$publish = "  %byte = trunc i64 %len to i8\n  %marked = or i8 %byte, -128\n  store i8 %marked, ptr %tag\n";
 			} else {
-				$offset = $tag - ($wide ? 8 : 4);
-				$spare = "  %spare = getelementptr i8, ptr %p, i64 $offset\n";
+				$offset = $wide ? -8 : -4;
+				$spare = "  %spare = getelementptr i8, ptr %tag, i64 $offset\n";
+				$init .= $spare . "  store $word 0, ptr %spare, align 1\n";
 				$inline = $spare . "  %stored = load $word, ptr %spare, align 1\n  %used = zext i32 %stored to i64\n";
 				if ($wide) $inline = $spare . "  %used = load i64, ptr %spare, align 1\n";
 				$publish = $spare . "  store $word %value, ptr %spare, align 1\n";
@@ -62,11 +80,11 @@ trait Llvm2_Buffers
 		$narrow = $wide ? 'add i64 %len, 0' : 'trunc i64 %len to i32';
 		$limit = $wide ? 'add i64 %want, 0' : 'trunc i64 %want to i32';
 		$this->globals[$name] = <<<IR
-define internal void $name.init(ptr %p) {
+define internal void $name.init({$ctx}ptr %p) {
   store $type zeroinitializer, ptr %p
 {$init}  ret void
 }
-define internal {ptr,i64,i64} $name.view(ptr %p) {
+define internal {ptr,i64,i64} $name.view({$ctx}ptr %p) {
 {$inline}  %data = load ptr, ptr %p
   %s = getelementptr i8, ptr %p, i64 $count
   %k = getelementptr i8, ptr %p, i64 $capacity
@@ -77,28 +95,28 @@ define internal {ptr,i64,i64} $name.view(ptr %p) {
   %three = insertvalue {ptr,i64,i64} %two, i64 %cap, 2
   ret {ptr,i64,i64} %three
 }
-define internal void $name.publish(ptr %p, i64 %len) {
+define internal void $name.publish({$ctx}ptr %p, i64 %len) {
   %value = $narrow
 {$publish}  %s = getelementptr i8, ptr %p, i64 $count
   store $word %value, ptr %s
   ret void
 }
-define internal void $name.drop(ptr %p) {
-  %v = call {ptr,i64,i64} $name.view(ptr %p)
+define internal void $name.drop({$ctx}ptr %p) {
+  %v = call {ptr,i64,i64} $name.view({$ctx}ptr %p)
   %data = extractvalue {ptr,i64,i64} %v, 0
 {$retire}  %local = icmp eq ptr %data, %p
   %heap = select i1 %local, ptr null, ptr %data
   call $free(ptr %heap)
-  call void $name.init(ptr %p)
+  call void $name.init({$ctx}ptr %p)
   ret void
 }
-define internal i1 $name.grow(ptr %p, i64 %want) {
-  %v = call {ptr,i64,i64} $name.view(ptr %p)
+define internal i1 $name.grow({$ctx}ptr %p, i64 %want) {
+  %v = call {ptr,i64,i64} $name.view({$ctx}ptr %p)
   %cap = extractvalue {ptr,i64,i64} %v, 2
   %fits = icmp ule i64 %want, %cap
   br i1 %fits, label %done, label %spill
 spill:
-  %bytes = mul nuw i64 %want, $stride
+{$load}  %bytes = mul nuw i64 %want, $stride
   %block = call $allocate(i64 %bytes)
   %failed = icmp eq ptr %block, null
   br i1 %failed, label %fail, label %transfer
@@ -109,12 +127,12 @@ transfer:
   %size = extractvalue {ptr,i64,i64} %v, 1
   %live.bytes = mul nuw i64 %size, $stride
   call void @llvm.memcpy.p0.p0.i64(ptr %block, ptr %data, i64 %live.bytes, i1 false)
-  call void $name.install(ptr %p, ptr %data, ptr %block, i64 %want, i64 %size)
+  call void $name.install({$ctx}ptr %p, ptr %data, ptr %block, i64 %want, i64 %size)
   br label %done
 done:
   ret i1 true
 }
-define internal void $name.install(ptr %p, ptr %data, ptr %block, i64 %want, i64 %size) {
+define internal void $name.install({$ctx}ptr %p, ptr %data, ptr %block, i64 %want, i64 %size) {
   %local = icmp eq ptr %data, %p
   %heap = select i1 %local, ptr null, ptr %data
   call $free(ptr %heap)
@@ -122,7 +140,7 @@ define internal void $name.install(ptr %p, ptr %data, ptr %block, i64 %want, i64
   %k = getelementptr i8, ptr %p, i64 $capacity
   %limit = $limit
   store $word %limit, ptr %k
-  call void $name.publish(ptr %p, i64 %size)
+  call void $name.publish({$ctx}ptr %p, i64 %size)
   ret void
 }
 
@@ -130,10 +148,11 @@ IR;
 		return $name;
 	}
 
-	private function view(scalar_place $place, string $id): string
+	private function view(scalar_place $place, string $id, ?string $descriptor = null): string
 	{
-		$ops = $this->buffer_ops($place->buffer ?? $this->text_key());
-		return "  $id.v = call {ptr,i64,i64} $ops.view(ptr %$place->name)\n"
+		$ops = $descriptor ? $this->buffer_ops(null, $place) : $this->buffer_ops($place->buffer ?? $this->text_key());
+		$ctx = $descriptor ? "ptr $descriptor, " : '';
+		return "  $id.v = call {ptr,i64,i64} $ops.view({$ctx}ptr %$place->name)\n"
 			. "  $id.data = extractvalue {ptr,i64,i64} $id.v, 0\n  $id.size = extractvalue {ptr,i64,i64} $id.v, 1\n"
 			. "  $id.cap = extractvalue {ptr,i64,i64} $id.v, 2\n";
 	}
@@ -178,13 +197,15 @@ IR;
 	{
 		$dst = $step->destination;
 		$src = $step->source;
-		$ops = $this->buffer_ops($dst->buffer);
+		$d = $this->projection($dst, $step->layout);
+		$ctx = $d ? "ptr $d, " : '';
+		$ops = $this->buffer_ops($dst->buffer, $d ? $dst : null);
 		if ($src->buffer !== $dst->buffer) throw new \LogicException('Inconsistent range policies');
 		$at = self::operand($step->at);
 		$start = self::operand($step->start);
 		$n = self::operand($step->count);
 		$compare = $step->comparison !== null;
-		$text = $this->view($dst, "$id.dst") . $this->view($src, "$id.src")
+		$text = $this->view($dst, "$id.dst", $d) . $this->view($src, "$id.src", $d)
 			. "  $id.a = icmp ule i64 $at, $id.dst.size\n  $id.b = icmp ule i64 $start, $id.src.size\n"
 			. "  $id.positions = and i1 $id.a, $id.b\n  $id.left = sub i64 $id.src.size, $start\n"
 			. "  $id.fits = icmp ule i64 $n, $id.left\n  $id.valid = and i1 $id.positions, $id.fits\n";
@@ -196,11 +217,12 @@ IR;
 		}
 		$text .= $this->checked($valid, 'buffer_index_out_of_range');
 		$data = $id;
-		$slot = compact_buffer::child($dst->buffer);
-		$element = new lowered_element_layout($slot);
-		$lifetime = $this->element_ops($slot);
+		$slot = $d ? null : compact_buffer::child($dst->buffer);
+		$element = $slot ? new lowered_element_layout($slot) : null;
+		$lifetime = $slot ? $this->element_ops($slot) : '@projected';
 		if ($step->minimum !== null) {
-			$max = sequence_header::owner($dst->buffer)->layout($element->stride, $element->alignment)['maximum'];
+			[$check, $max] = self::maximum($dst, $id, $d);
+			$text .= $check;
 			$min = self::operand($step->minimum);
 			$text .= "  $id.end = add nuw i64 $at, $n\n  $id.larger = icmp ugt i64 $min, $id.end\n"
 				. "  $id.want = select i1 $id.larger, i64 $min, i64 $id.end\n  $id.limit = icmp ule i64 $id.want, $max\n"
@@ -211,11 +233,11 @@ IR;
 		}
 		if ($lifetime) {
 			if ($compare) throw new \LogicException('Managed byte comparison');
-			$width = $element->stride;
+			$width = $element?->stride;
 			$range = $this->managed_range($ops, $lifetime, $width);
 			$want = $step->minimum === null ? "$id.end" : "$id.want";
-			return $text . "  $id.from = getelementptr [$width x i8], ptr $id.src.data, i64 $start\n"
-				. "  $id.ok = call i1 $range(ptr %$dst->name, i64 $at, ptr $id.from, i64 $n, i64 $want)\n"
+			return $text . self::address("$id.from", "$id.src.data", $start, $d, $width ?? 0)
+				. "  $id.ok = call i1 $range({$ctx}ptr %$dst->name, i64 $at, ptr $id.from, i64 $n, i64 $want)\n"
 				. $this->guard("$id.ok", 'allocation_failed');
 		}
 		if ($step->minimum !== null) {
@@ -224,23 +246,24 @@ IR;
 			$data = "$id.new";
 			$text .= $this->view($dst, "$data.dst") . $this->view($src, "$data.src");
 		}
+		$width = $element->stride;
 		$label = substr($id, 1);
 		$text .= "  $id.empty = icmp eq i64 $n, 0\n  br i1 $id.empty, label %$label.zero, label %$label.work\n"
 			. "$label.zero:\n  br label %$label.done\n$label.work:\n"
-			. "  $id.to = getelementptr i8, ptr $data.dst.data, i64 $at\n  $id.from = getelementptr i8, ptr $data.src.data, i64 $start\n";
+			. "  $id.to = getelementptr [$width x i8], ptr $data.dst.data, i64 $at\n  $id.from = getelementptr [$width x i8], ptr $data.src.data, i64 $start\n";
 		if ($compare) {
 			$cmp = $this->external('compare');
 			return $text . "  $id.raw = call $cmp(ptr $id.to, ptr $id.from, i64 $n)\n  $id.cmp = sext i32 $id.raw to i64\n"
 				. "  br label %$label.done\n$label.done:\n  %$step->comparison = phi i64 [0, %$label.zero], [$id.cmp, %$label.work]\n";
 		}
 		$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
-		return $text . "  call void @llvm.memmove.p0.p0.i64(ptr $id.to, ptr $id.from, i64 $n, i1 false)\n"
+		return $text . "  $id.bytes = mul nuw i64 $n, $width\n  call void @llvm.memmove.p0.p0.i64(ptr $id.to, ptr $id.from, i64 $id.bytes, i1 false)\n"
 			. "  $id.extend = icmp ugt i64 $id.end, $id.dst.size\n"
 			. "  $id.next = select i1 $id.extend, i64 $id.end, i64 $id.dst.size\n"
 			. "  call void $ops.publish(ptr %$dst->name, i64 $id.next)\n  br label %$label.done\n$label.done:\n";
 	}
 
-	/** Lowering proved that every iteration constructs one byte without invalidating the owner. */
+	/** Lowering proved that every iteration constructs one trivial element without invalidating the owner. */
 	private function append_window(append_window $step): string
 	{
 		$id = '%window.' . $step->index->name;
@@ -250,28 +273,75 @@ IR;
 			. "  call void $ops.publish(ptr %{$step->owner->name}, i64 $id.total)\n";
 	}
 
+	private static function local_storage(scalar_place $place): string
+	{
+		$header = $place->wide_header ? sequence_header::wide : sequence_header::compact;
+		return '[' . $header->shared_bound($place->inline_slots) . ' x i8]';
+	}
+
+	private function local_buffer(scalar_place $place, string $action): string
+	{
+		$d = $this->projection($place, $this->function->forwarded_storage[$place->name]);
+		$ops = $this->buffer_ops(null, $place);
+		return "  call void $ops.$action(ptr $d, ptr %$place->name)\n";
+	}
+
+	/** A header-only operation on a non-inline owner has no physical argument. */
+	private function projection(scalar_place $place, ?string $name, bool $header_only = false): ?string
+	{
+		if ($place->buffer !== null) return null;
+		if ($header_only && !$place->inline_slots) return 'null';
+		if (!$name || !isset($this->function->signature->shared?->projections()[$name])) {
+			throw new \RuntimeException("runtime_2 missing physical buffer projection $name");
+		}
+		return "%$name";
+	}
+
+	/** @return array{string,int|string} */
+	private static function maximum(scalar_place $p, string $id, ?string $projection): array
+	{
+		if (!$projection) {
+			$element = new lowered_element_layout(compact_buffer::child($p->buffer));
+			return ['', sequence_header::owner($p->buffer)->layout($element->stride, $element->alignment)['maximum']];
+		}
+		if (!$p->wide_header) return ['', sequence_header::compact->layout(1, 1)['maximum']];
+		return ["  $id.width = load i64, ptr $projection\n  $id.max = udiv i64 " . PHP_INT_MAX . ", $id.width\n", "$id.max"];
+	}
+
+	/** Compute addresses only after the ordered live or spare check. */
+	private static function address(string $result, string $data, string $index, ?string $descriptor, int $stride /** uint32 */): string
+	{
+		if (!$descriptor) return "  $result = getelementptr [$stride x i8], ptr $data, i64 $index\n";
+		return "  $result.width = load i64, ptr $descriptor\n  $result.offset = mul nuw i64 $index, $result.width\n"
+			. "  $result = getelementptr i8, ptr $data, i64 $result.offset\n";
+	}
+
 	/** Consume the ordered capacity and live-slot checks chosen by ordinary lowering. */
 	private function leaf(collection_leaf $step, string $id): string
 	{
+		$p = $step->receiver;
+		$d = $this->projection($p, $step->buffer, in_array($step->op, ['count', 'capacity', 'buffer_spare', 'buffer_index'], true));
+		$ctx = $d ? "ptr $d, " : '';
+		$stride = $d ? 0 : (new lowered_element_layout(compact_buffer::child($p->buffer)))->stride;
+		$bits = $stride * 8;
 		if ($step->window) {
 			$data = '%window.' . $step->window->name . '.data';
 			return "  $id.index = load i64, ptr %{$step->window->name}\n"
-				. "  $id.addr = getelementptr i8, ptr $data, i64 $id.index\n"
-				. "  $id.byte = load i8, ptr %{$step->input->name}\n  store i8 $id.byte, ptr $id.addr\n";
+				. "  $id.addr = getelementptr [$stride x i8], ptr $data, i64 $id.index\n"
+				. "  $id.item = load i$bits, ptr %{$step->input->name}\n  store i$bits $id.item, ptr $id.addr\n";
 		}
-		$p = $step->receiver;
-		$ops = $this->buffer_ops($p->buffer);
-		$v = $this->view($p, $id);
+		$ops = $this->buffer_ops($p->buffer, $d ? $p : null);
+		$v = $this->view($p, $id, $d);
 		$i = self::operand($step->index);
-		$element = new lowered_element_layout(compact_buffer::child($p->buffer));
-		$lifetime = $this->element_ops(compact_buffer::child($p->buffer));
-		$stride = $element->stride;
-		$max = sequence_header::owner($p->buffer)->layout($element->stride, $element->alignment)['maximum'];
+		$lifetime = $d ? null : $this->element_ops(compact_buffer::child($p->buffer));
 		switch ($step->op) {
+			case 'slot':
+				return $v . self::address('%' . $step->slot->name, "$id.data", $i, $d, $stride);
 			case 'buffer_capacity':
-				return "  $id.ok = icmp ule i64 $i, $max\n" . $this->checked($id . '.ok', 'buffer_capacity_out_of_range');
+				[$check, $max] = self::maximum($p, $id, $d);
+				return $check . "  $id.ok = icmp ule i64 $i, $max\n" . $this->checked($id . '.ok', 'buffer_capacity_out_of_range');
 			case 'reserve':
-				return "  $id.ok = call i1 $ops.grow(ptr %$p->name, i64 $i)\n" . $this->guard("$id.ok", 'allocation_failed');
+				return "  $id.ok = call i1 $ops.grow({$ctx}ptr %$p->name, i64 $i)\n" . $this->guard("$id.ok", 'allocation_failed');
 			case 'count':
 			case 'capacity':
 				$value = $step->op === 'count' ? "$id.size" : "$id.cap";
@@ -286,27 +356,31 @@ IR;
 				if ($step->op === 'append') {
 					$i = "$id.size";
 					if ($p->inline_slots) $v .= "  $id.ok = icmp ult i64 $i, $id.cap\n" . $this->checked("$id.ok", 'buffer_full');
-					$after = "  $id.next = add nuw i64 $i, 1\n  call void $ops.publish(ptr %$p->name, i64 $id.next)\n";
+					$after = "  $id.next = add nuw i64 $i, 1\n  call void $ops.publish({$ctx}ptr %$p->name, i64 $id.next)\n";
 				}
-				if ($lifetime) {
-					$call = $step->op === 'append' ? "$lifetime.acquire" : "$lifetime.replace";
+				$v .= self::address("$id.addr", "$id.data", $i, $d, $stride);
+				if ($lifetime || $d) {
+					$op = $step->op === 'append' ? 'acquire' : 'replace';
+					if ($d) $v .= self::callback($step->buffer, $id, $op);
+					$call = $d ? "$id.fn" : "$lifetime.$op";
 					$count = $step->op === 'append' ? ', i64 1' : '';
-					return $v . "  $id.addr = getelementptr [$stride x i8], ptr $id.data, i64 $i\n"
-						. "  $id.copied = call i1 $call(ptr $id.addr, ptr %{$step->input->name}$count)\n"
+					return $v . "  $id.copied = call i1 $call(ptr $id.addr, ptr %{$step->input->name}$count)\n"
 						. $this->guard("$id.copied", 'allocation_failed') . $after;
 				}
-				return $v . "  $id.addr = getelementptr i8, ptr $id.data, i64 $i\n"
-					. "  $id.byte = load i8, ptr %{$step->input->name}\n  store i8 $id.byte, ptr $id.addr\n" . $after;
+				return $v . "  $id.item = load i$bits, ptr %{$step->input->name}\n  store i$bits $id.item, ptr $id.addr\n" . $after;
 			case 'truncate':
-				return $v . "  $id.ok = icmp ule i64 $i, $id.size\n" . $this->checked("$id.ok", 'buffer_truncate_out_of_range')
-					. (!$lifetime ? '' : "  $id.tail = getelementptr [$stride x i8], ptr $id.data, i64 $i\n"
-						. "  $id.removed = sub nuw i64 $id.size, $i\n  call void $lifetime.retire(ptr $id.tail, i64 $id.removed)\n")
-					. "  call void $ops.publish(ptr %$p->name, i64 $i)\n";
 			case 'clear':
-				return (!$lifetime ? '' : $v . "  call void $lifetime.retire(ptr $id.data, i64 $id.size)\n")
-					. "  call void $ops.publish(ptr %$p->name, i64 0)\n";
+				if ($step->op === 'clear') $i = '0';
+				else $v .= "  $id.ok = icmp ule i64 $i, $id.size\n" . $this->checked("$id.ok", 'buffer_truncate_out_of_range');
+				if ($lifetime || $d) {
+					if ($d) $v .= self::callback($step->buffer, $id, 'retire');
+					$drop = $d ? "$id.fn" : "$lifetime.retire";
+					$v .= self::address("$id.tail", "$id.data", $i, $d, $stride)
+						. "  $id.removed = sub nuw i64 $id.size, $i\n  call void $drop(ptr $id.tail, i64 $id.removed)\n";
+				}
+				return $v . "  call void $ops.publish({$ctx}ptr %$p->name, i64 $i)\n";
 			case 'reset':
-				return "  call void $ops.drop(ptr %$p->name)\n";
+				return "  call void $ops.drop({$ctx}ptr %$p->name)\n";
 		}
 		throw new \RuntimeException("runtime_2 unsupported dense operation $step->op");
 	}

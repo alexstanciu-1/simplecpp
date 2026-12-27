@@ -383,3 +383,22 @@ diagnosed before emission. Never infer trivial copying from size or an
 infallible constructor from pointer-shaped storage.
 
 For [authored library exports](authored_libraries.md#descriptor-based-free-functions), the declaration itself roots the shared algorithm and its private callees. The local concrete fallback is unavailable across the public binary boundary. A caller supplies the published physical requirements after checking the semantic constraints.
+
+## Runtime 2 shared Element qualification
+
+For the isolated LLVM target, use the existing prepared generic plans, ordered
+physical projections and lowered operations. Within a compilation, share
+eligible Element bodies across direct calls, forwarding permutations and
+record methods. Pass only requested projections, in plan order, before
+the value addresses. A caller may use the same immutable provider for several
+roles. Never infer binder identity from a coincidentally equal representation.
+A header-only operation may omit the element provider when the header has
+fixed offsets. Keep physical evidence outside each value.
+
+Use independent storage for snapshots, checked active lifetimes for scratch
+and inactive output for fresh results. Publish the output only on success.
+Use the ordinary Runtime 2 tagged failure word and cleanup edges. A borrow
+does not transfer ownership. Distinguish normalized scalar words from physical
+slot widths. Reject unavailable physical contracts before linking. Qualifying
+internal sharing does not authorize installed generic exports or arbitrary
+record elements. Count concrete implementations separately from shared bodies.

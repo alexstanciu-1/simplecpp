@@ -243,7 +243,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			if ($plan->collection === 'rows') return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
-				if (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === 'vector')) return false;
+				if (Generic_Policy::projected_locals() && isset($plan->uses['buffer']) && !in_array(count($this->generic_arguments), $plan->inputs, true)) {
+					if (!Element_Provider::range($this->generic_arguments[$plan->result])) return false;
+				} elseif (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
 			}
 			// A whole-value replacement can stage one acquisition alongside the body's private copies.

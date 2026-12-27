@@ -56,6 +56,11 @@ final class Runtime_Requirements
 		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
 		foreach ($body->places as $place) {
 			if ($place->sparse) $this->need('sparse-storage');
+			if ($place->type === 'sequence' && isset($body->forwarded_storage[$place->name])) {
+				$this->need('compact-buffers');
+				$this->need('generic-storage');
+				continue;
+			}
 			$this->storage($place->type, $body->layouts, $place->buffer);
 		}
 	}
@@ -101,7 +106,7 @@ final class Runtime_Requirements
 			$this->storage($storage, $layouts, $signature->buffers[$index] ?? null);
 		}
 		if ($signature->async || $signature->callbacks || $signature->native_headers
-			|| $signature->variadic !== null || $signature->shared) $this->need('extended-signature', $signature->name);
+			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
 	}
 
 	/** @return array<string,string> */

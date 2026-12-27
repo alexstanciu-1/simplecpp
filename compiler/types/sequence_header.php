@@ -28,6 +28,19 @@ enum sequence_header
 		return $this === self::compact ? 16 : 24;
 	}
 
+	/** @return array{int,int} Minimum owner bytes and trailing inline metadata bytes. */
+	public function inline_geometry(int $inline): array
+	{
+		// Wide capacity has a spare high bit. A compact heap needs an independent tag.
+		return [$this->size() + ($this === self::wide ? 0 : 1), $inline <= 127 ? 1 : ($this === self::wide ? 9 : 5)];
+	}
+
+	/** Worst admissible slot geometry in one bounded shared activation. */
+	public function shared_bound(int $inline): int
+	{
+		return $this->layout(Generic_Capabilities::SLOT_BYTES, 8, $inline)['size'];
+	}
+
 	/** Qualified little-endian LP64 layout for a heap or inline owner.
 	 * Small counts use the trailing discriminator byte. Larger counts need a full counter plus tag.
 	 * @return array{size:int,alignment:int,tag:?int,maximum:int} */
@@ -40,9 +53,7 @@ enum sequence_header
 		if ($inline < 0 || $inline > $maximum || $this === self::retained)
 			throw new \InvalidArgumentException('Invalid inline buffer capacity');
 		$alignment = max(8, $alignment);
-		$extra = $inline <= 127 ? 1 : ($this === self::wide ? 9 : 5);
-		// Wide capacity has a spare high bit. A compact heap needs an independent tag.
-		$floor = $this->size() + ($this === self::wide ? 0 : 1);
+		[$floor, $extra] = $this->inline_geometry($inline);
 		if ($inline > intdiv(PHP_INT_MAX - $extra - ($alignment - 1), $stride))
 			throw new \OverflowException('Inline buffer layout exceeds target size');
 		$size = (max($floor, $stride * $inline + $extra) + $alignment - 1) & -$alignment;

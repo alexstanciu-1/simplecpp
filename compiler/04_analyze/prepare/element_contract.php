@@ -124,6 +124,8 @@ final class Element_Contract
 	/** Only direct receiver parameters and exact typed slots use the erased convention. */
 	private function receiver_name(ast_expression $e): bool
 	{
+		if ($e instanceof ast_name_expression && $e->local_binding() instanceof ast_local_declaration
+			&& $this->collection instanceof buffer_type_definition && $e->type_def() === $this->collection) return true;
 		if (!$e instanceof ast_name_expression || !$e->local_binding() instanceof ast_parameter_declaration) return $this->projected_collection($e);
 		return $e->type_def() === $this->collection
 			|| ($this->record && ($e->type_def() instanceof hash_type_definition || $e->type_def() instanceof dense_storage_type));
@@ -217,6 +219,17 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if ($s::class === ast_local_declaration::class && $s->type_def() instanceof buffer_type_definition
+			&& Generic_Policy::projected_locals() && !$this->record && !$this->whole) {
+			$type = $s->type_def();
+			if ($type->element_type !== $this->element || ($this->collection && $type !== $this->collection)
+				|| !$s->initializer instanceof ast_collection_expression || $s->initializer->elements) return false;
+			$this->collection = $type;
+			$this->buffer_layout = true;
+			$header = $type->wide ? sequence_header::wide : sequence_header::compact;
+			$this->slots += intdiv($header->shared_bound($type->inline) + Generic_Capabilities::SLOT_BYTES - 1, Generic_Capabilities::SLOT_BYTES);
+			return shared_generic_plan::fits($this->slots);
+		}
 		if ($s instanceof ast_throw_statement) {
 			$operand = $s->operation->operand;
 			return $operand instanceof ast_new_expression && $operand->type_def() === type_registry::exception()

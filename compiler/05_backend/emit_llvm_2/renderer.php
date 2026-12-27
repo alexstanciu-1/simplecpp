@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/descriptors.php';
 require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/ownership.php';
 require_once __DIR__ . '/managed.php';
@@ -19,6 +20,7 @@ final class Llvm2_Renderer
 	use Llvm2_Managed;
 	use Llvm2_Buffers;
 	use Llvm2_Text;
+	use Llvm2_Descriptors;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -39,8 +41,11 @@ final class Llvm2_Renderer
 	{
 		$facts = Llvm2_Target::facts();
 		$this->requirements = $unit->requirements;
-		if ($unit->algorithms || $unit->shared_imports || $unit->operations || $unit->descriptors || $unit->record_providers) {
-			throw new \RuntimeException('runtime_2 requires generic storage support');
+		if ($unit->record_providers) {
+			throw new \RuntimeException('runtime_2 unsupported record descriptor provider');
+		}
+		if ($unit->operations || $unit->shared_imports || $unit->descriptors) {
+			$this->globals['descriptor'] = "%physical = type {i64,i64,ptr,ptr,ptr,i1}\n";
 		}
 		$services = array_flip($facts['services']);
 		if ($this->provider) {
@@ -51,6 +56,10 @@ final class Llvm2_Renderer
 		if (isset($unit->requirements->all()['canonical-string'])) Llvm2_Target::text();
 		$text = '';
 		$defined = [];
+		foreach ($unit->operations as $name => $body) {
+			$defined[$this->identity($body->signature)] = true;
+			$text .= $this->body($body, !isset($unit->algorithms[$name]));
+		}
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol) continue;
 			if (!$symbol instanceof structured_function_symbol || $symbol->abstract) {
@@ -113,13 +122,13 @@ final class Llvm2_Renderer
 	}
 
 	/** Consume the structured control flow and its precomputed cleanup edges. */
-	private function body(scalar_function $fn): string
+	private function body(scalar_function $fn, bool $visible = false): string
 	{
 		$this->function = $fn;
 		$this->pending = [];
 		$this->entry = $fn->signature->name === '@entry';
 		$this->delivery = Llvm2_Return::layout($fn->signature);
-		$text = 'define ' . $this->signature($fn->signature) . " {\nentry:\n";
+		$text = ($visible ? 'define available_externally ' : 'define ') . $this->signature($fn->signature) . " {\nentry:\n";
 		foreach ($fn->places as $place) {
 			if ($place->global || $place->aggregate) {
 				throw new \RuntimeException("runtime_2 unsupported storage $place->type");
@@ -128,7 +137,8 @@ final class Llvm2_Renderer
 				'i64', 'f64', 'pending' => 'i64',
 				'shared' => 'ptr',
 				'u8' => 'i8',
-				'sequence' => self::buffer_type($place->buffer),
+				'element' => "[" . shared_generic_plan::SLOT_BYTES . " x i8]",
+				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : self::buffer_type($place->buffer),
 				'string' => self::buffer_type($this->text_key()),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
 			};
@@ -220,7 +230,7 @@ final class Llvm2_Renderer
 		$args = $step->arguments;
 		if ($step->op === scalar_opcode::call && !$step->indirect) {
 			$s = $step->callee;
-			$this->imports[$s->name] = $s;
+			$this->imports[$this->identity($s)] = $s;
 			$layout = Llvm2_Return::layout($s);
 			$label = 'call.' . $this->next++;
 			$call = "%$label";
@@ -324,6 +334,12 @@ final class Llvm2_Renderer
 	private function operation(object $step): string
 	{
 		$id = '%op.' . $this->next++;
+		if ($step instanceof lowered_owner_construct && !$step->source && $step->to->type === 'sequence') {
+			return $this->local_buffer($step->to, 'init');
+		}
+		if ($step instanceof lowered_element) return $this->element($step, $id);
+		if ($step instanceof collection_word_result) return "  store i64 " . self::operand($step->word) . ", ptr %out\n";
+		if ($step instanceof lowered_slot_input) return "  %{$step->address->name} = getelementptr i8, ptr %{$step->source->name}, i64 0\n";
 		if ($step instanceof lowered_output || $step instanceof lowered_string_init || $step instanceof lowered_string_echo
 			|| $step instanceof lowered_string_result || $step instanceof lowered_string_transfer || $step instanceof lowered_string_bytes
 			|| $step instanceof lowered_literal_comparison || ($step instanceof lowered_member_init && $step->slot->type === 'string'))
@@ -374,6 +390,7 @@ final class Llvm2_Renderer
 	 */
 	private function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out'): string
 	{
+		if ($s->shared) return $this->shared_signature($s, $arguments, $out);
 		foreach ($s->buffers as $key) self::buffer_type($key);
 		if ($s->name === '@entry') return 'i32 @main()';
 		$layout = Llvm2_Return::layout($s);

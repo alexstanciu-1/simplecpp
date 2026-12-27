@@ -83,6 +83,7 @@ final class Llvm2_Return
 
 	public static function layout(scalar_signature $s): self
 	{
+		if ($s->shared) return self::direct(true);
 		if ($s->return_origin !== null) return new self('ptr');
 		if ($s->string_result() || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
 		return self::direct($s->void);

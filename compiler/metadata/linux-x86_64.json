@@ -87,7 +87,11 @@
     "storage:u8",
     "buffer-ranges",
     "dense-element-contracts",
+    "storage:element",
+    "generic-storage",
     "buffer-element:u8",
+    "buffer-element:i64",
+    "buffer-element:f64",
     "buffer-element:string",
     "text-truth",
     "canonical-string"

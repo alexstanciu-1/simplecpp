@@ -102,7 +102,7 @@ final class Library_Build
 			$program = (new Program_Frontend())->prepare($session, Native_Target::load($this->facts));
 			require_once __DIR__ . '/../types/library_record.php';
 			$records = Library_Record::headers($program);
-			$exports = self::declarations($program, $provider !== null || $records !== []);
+			$exports = self::declarations($program, $provider !== null || $records !== [], $session->runtime_2);
 			$units = (new Lowering_Publication($program))->finish();
 			// Only the SDK build tool supplies a binding. No manifest can request private publication.
 			if ($provider !== null) {
@@ -274,13 +274,14 @@ final class Library_Build
 	}
 
 	/** @return array<string,mixed> */
-	private static function declarations(prepared_program $program, bool $private): array
+	private static function declarations(prepared_program $program, bool $private, bool $standalone): array
 	{
 		$exports = [];
 		foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
 			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
 			$name = $fn->name();
 			if ($fn->generic_parameters) {
+				if ($standalone) throw new \RuntimeException("runtime_2 generic exports require an installed descriptor ABI");
 				require_once __DIR__ . '/../types/library_generic.php';
 				$exports[$name] = library_generic::header($fn);
 				continue;
