@@ -6,7 +6,7 @@ def bodies(work, name, count):
     ir = ''.join(p.read_text() for p in (work/name/'gen').glob('llvm-*.ll'))
     definitions = re.findall(r'^define i64 @fn_g\.([^ (]+)', ir, re.M)
     assert len(definitions) == len(set(definitions)) == count, definitions
-    concrete = re.findall(r'^define [^@\n]+@fn_(?!g\.)([^ (]+)', ir, re.M)
+    concrete = re.findall(r'^define [^@\n]+@fn_(?!g\.|runtime_hash_next_index\()([^ (]+)', ir, re.M)
     assert not concrete, concrete
     return ir
 

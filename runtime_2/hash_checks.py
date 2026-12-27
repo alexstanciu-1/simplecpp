@@ -51,6 +51,20 @@ def maps(case,verify_ir,inject,work,root,build,check):
         $a hash<vector<int>,string>;$v vector<int> = [1,2,3];$a->put("v",$v);$v->clear();echo $a->at("v")[1];
     ''',out='cae0911b422')
     bodies(work,'map_shared',14)
+    case('map_rollback','''
+        $h hash<string,string> = ["abcdefghijklmnopqrstuvwxyz"=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+        $v vector<hash<string,string>>; $v->reserve(2);
+        try{$v[]=$h;}finally{echo count($v),count($h);}
+    ''',out='11')
+    for n in range(8,20):
+        verify_ir('map_rollback',1,'01',FAILURE,lambda ir:inject(ir,n))
+    # A failed owned read is not a missing entry. The fallback must stay silent.
+    case('hit_copy','''
+        function fallback():string{echo 9;return "fallback";}
+        $h hash<string,int> = [0=>"abcdefghijklmnopqrstuvwxyz"];
+        try{$s=$h[0]??fallback();echo $s;}finally{echo count($h);}
+    ''',out='abcdefghijklmnopqrstuvwxyz1')
+    verify_ir('hit_copy',1,'1',FAILURE,lambda ir:inject(ir,3))
     case('map_growth','''
         $h hash<int,int>;for($i=0;$i<500;$i++){$h->put($i,$i+3);}
         for($i=0;$i<500;$i+=2){$h->remove($i);}
@@ -109,3 +123,110 @@ def maps(case,verify_ir,inject,work,root,build,check):
     def units(name):
         return sorted(p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll'))
     assert units('map_clean')==units('map_edit')
+
+def places(case,work,root,build,check):
+    case('map_append','''
+        function change(hash<int,int> &$h):int{$h[12]=2;echo 8;return 5;}
+        $h hash<int,int> = [-3=>1];$h[]=4;echo $h[0];$h[]=change($h);echo $h[13];
+        $h->remove(13);$h[]=6;echo $h[13];$h->clear();$h[]=9;echo $h[0];
+        $s hash<string,int>;$s[]="abcdefghijklmnopqrstuvwxyz";echo $s[0];
+    ''',out='48569abcdefghijklmnopqrstuvwxyz')
+    case('map_overflow','''
+        $h hash<int,int> = [9223372036854775807=>1];
+        try{$h[]=5;}finally{echo count($h),$h[9223372036854775807];}
+    ''',1,'11','hash_append_key_overflow\n')
+    case('map_literal_order','''
+        function value(int $i):int{echo $i;return $i;}
+        $h hash<int,string> = ["x"=>value(1),"x"=>value(2),"y"=>value(3)];
+    ''',1,'123','duplicate_initializer_key\n')
+    case('map_places','''
+        function key(int &$n):string{$n++;return "a";}
+        function value():int{echo 9;return 3;}
+        $h hash<int,string> = ["a"=>2];$i=0;$h[key($i)]??=value();echo $i,$h["a"];
+        $h["z"]??=value();echo $h["z"],isset($h["a"]),isset($h["y"]);
+        $h["a"]+=3;$h["a"]++;echo $h["a"];
+        $s hash<string,string> = ["a"=>"x"];$s["a"].="y";echo $s["a"];
+    ''',out='1293truefalse6xy')
+    case('map_nested_writes','''
+        $h hash<int,string> = ["x"=>2];$v vector<hash<int,string>> = [$h];$v[0]["x"]+=3;
+        $a hash<hash<int,string>,int> = [1=>$h];$a[1]["x"]+=4;
+        $b hash<vector<int>,string>;$w vector<int> = [2];$b["x"]=$w;$b["x"][0]+=5;
+        echo $v[0]["x"],$a[1]["x"],$b["x"][0],$h["x"],$w[0];
+    ''',out='56722')
+    case('map_reselect','''
+        function change(hash<int,string> &$h):int{$h->remove("a");return 3;}
+        $h hash<int,string> = ["a"=>2,"b"=>5];try{$h["a"]+=change($h);}finally{echo $h["b"];}
+    ''',1,'5','hash_missing_key\n')
+    build('$b buffer<int>;echo runtime_hash_next_index($b);',reject='Private collection operation')
+    build('$h hash<int,string>;$h[]=1;',reject='Append requires an appendable collection')
+    path=root/'runtime_2/collections/hash.phs'
+    original=path.read_text()
+    import os
+    stamp=path.stat().st_mtime_ns
+    source='$h hash<int,int>;$h[]=4;echo $h->key_at(0);'
+    try:
+        check(source,out='0',name='ordinal_edit')
+        path.write_text(original.replace('$next = 0;', '$next = 7;'))
+        os.utime(path,ns=(stamp,stamp))
+        check(source,out='7',name='ordinal_edit')
+        path.write_text(original.replace('function runtime_hash_next_index','function renamed_index'))
+        build(source,name='ordinal_edit',reject='Invalid source map append provider')
+    finally:
+        path.write_text(original)
+    os.utime(path,ns=(stamp,stamp))
+    check(source,out='0',name='ordinal_edit')
+    check(source,out='0',name='ordinal_clean')
+    def units(name):
+        return sorted(p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll'))
+    assert units('ordinal_edit')==units('ordinal_clean')
+
+def walks(case,work,root,build,check):
+    case('map_walk','''
+        $h hash<int,string> = ["x"=>2,"y"=>3];
+        foreach($h as $k=>$v){echo $k,$v;$h->put("z",5);}
+        foreach($h as $k=>&$v){$v++;if($k==="x"){continue;}break;}
+        echo $h["x"],$h["y"],$h["z"];
+        $a hash<string,string> = ["a"=>"first","b"=>"second"];
+        foreach($a as $k=>&$v){$v.=$k;}echo $a["a"],$a["b"];
+    ''',out='x2y3345firstasecondb')
+    case('map_break','''
+        $h hash<int,int> = [2=>4,3=>6];
+        try{foreach($h as &$v){$v=9;echo 1/0;}}finally{echo $h[2],$h[3];}
+    ''',1,'96','division_by_zero\n')
+    case('map_delivery','''
+        function make():hash<int,string>{$h hash<int,string> = ["x"=>2];return $h;}
+        function take_map(hash<int,string> $h):int{$h["x"]++;return $h["x"];}
+        $h=make();$a=$h;$h->clear();echo take_map($a),$a["x"];
+    ''',out='32')
+    case('map_recursive','''
+        function ident<T>(T $x):T{return $x;}
+        $h hash<string,string> = ["abcdefghijklmnopqrstuvwxyz"=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+        $a=ident<hash<string,string>>($h);
+        $v vector<hash<string,string>> = [$h];$m hash<hash<string,string>,int> = [1=>$h];
+        $h->clear();$k="abcdefghijklmnopqrstuvwxyz";
+        echo $a[$k],$v[0][$k],$m[1][$k];
+    ''',out='ABCDEFGHIJKLMNOPQRSTUVWXYZ'*3)
+    bodies(work,'map_recursive',12)
+    for op in ('$h->clear();','$h->remove(1);','$h[2]=3;'):
+        build('$h hash<int,int> = [1=>5];foreach($h as &$x){'+op+'}',reject='Cannot structurally mutate')
+
+def reads(case,work,root,build,check):
+    case('map_fallback','''
+        function key(int $i):int{echo $i;return $i;}
+        function fallback():int{echo 9;return 7;}
+        $h hash<int,int> = [1=>0];echo $h[key(1)]??fallback(),$h[key(2)]??fallback();
+        $a hash<bool,int> = [0=>false];if($a[0]??true){echo 0;}echo $a[1]??true;
+        $b hash<float,int> = [0=>1.5];echo (int)($b[0]??2.5),(int)($b[1]??2.5);
+        $c hash<int,string> = ["a"=>0];echo $c["a"]??9,$c["b"]??8;
+    ''',out='10297true1208')
+    case('map_fallback_storage','''
+        struct P{public int $x=3;}
+        $a P;$p hash<P,int>;$p[1]=$a;$copy=$p[1]??$a;echo $copy->x;
+        $h hash<string,int> = [0=>"abcdefghijklmnopqrstuvwxyz",1=>""];
+        $s="ABCDEFGHIJKLMNOPQRSTUVWXY";$s=$h[0]??"bad";echo $h[1]??"bad";
+        $h->clear();echo $s,$h[0]??"ok";
+        $v vector<int> = [7];$m hash<vector<int>,int>;$m[1]=$v;
+        $r vector<int> = [2];$r=$m[1]??$v;$m->clear();$v[0]=8;
+        $other=$m[1]??$v;$v->clear();echo $r[0],$other[0];
+    ''',out='3abcdefghijklmnopqrstuvwxyzok78')
+    build('$h hash<int,int>;echo $h[0]??"bad";',reject='Indexed coalescing fallback requires')

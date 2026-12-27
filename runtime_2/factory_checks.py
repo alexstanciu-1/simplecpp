@@ -162,7 +162,7 @@ def factories(case,verify_ir,inject,work,check):
         '''
         case(name,source,out='abc')
         ir=''.join(p.read_text() for p in (work/name/'gen').glob('llvm-*.ll'))
-        assert len(re.findall(r'^define [^@\n]+@fn_(?!g\.)([^ (]+)',ir,re.M))==expected
+        assert len(re.findall(r'^define [^@\n]+@fn_(?!g\.|runtime_hash_next_index\()([^ (]+)',ir,re.M))==expected
     shared('factory_wider',WRAP+'''
         struct Row {public string $s;public int $a;public int $b;public int $c;}
         function pick<T>(T $x):T{return wrap<T>($x)[0];}

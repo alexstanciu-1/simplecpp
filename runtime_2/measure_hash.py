@@ -37,7 +37,7 @@ def compile_one(label,source,operations,expected):
     ir=''.join(p.read_text() for p in (path/'gen').glob('llvm-*.ll'))
     shared=re.findall(r'^define i64 @fn_g\.([^ (]+)',ir,re.M)
     assert shared and len(shared)==len(set(shared))
-    assert not re.findall(r'^define [^@\n]+@fn_(?!g\.)',ir,re.M)
+    assert not re.findall(r'^define [^@\n]+@fn_(?!g\.|runtime_hash_next_index\()',ir,re.M)
     print(label,'phases',phases,'cold/warm',wall,'exe',exe.stat().st_size,'IR',len(ir),
           'shared',len(shared),'visible',ir.count('define available_externally'),flush=True)
     programs[label]=(exe,operations,str(expected).encode(),[])

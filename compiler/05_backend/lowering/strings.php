@@ -337,7 +337,8 @@ trait Lowered_String_Output
 			$this->format_string($place, $expr->receiver, $expr->runtime_binding());
 			return;
 		}
-		if (($expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def() === type_string::instance()) {
+		$lookup = prepared_map_lookup::immediate_for($expr);
+		if (($lookup || $expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def() === type_string::instance()) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 			++$this->next_guard;
@@ -353,7 +354,9 @@ trait Lowered_String_Output
 				}
 				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $source);
 			};
-			if ($expr instanceof ast_ternary_expression && $expr->when_true === null) {
+			if ($lookup) {
+				$this->map_read($lookup, $place, fallback: fn() => $write($expr->right, $expr->right_conversion));
+			} elseif ($expr instanceof ast_ternary_expression && $expr->when_true === null) {
 				$this->short_string($place, $expr, $write);
 			} else $this->write_conditional($expr, $write);
 			return;

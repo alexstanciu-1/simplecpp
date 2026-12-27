@@ -131,8 +131,8 @@ final class compilation_session
 					'reserve'=>['void', 'int'], 'clear'=>['void'], 'resize'=>['void', 'int', 0], 'remove'=>['bool', 'int'],
 				],
 			], 'hash'=>[
-				'element_access'=>true, 'writable_iteration'=>false,
-				'projection'=>['values'=>'values', 'keys'=>'keys', 'position'=>'position', 'observe'=>['position']],
+				'element_access'=>true, 'writable_iteration'=>true,
+				'projection'=>['values'=>'values', 'keys'=>'keys', 'direct_coalesce'=>true, 'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position']],
 				'operations'=>[
 					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],
 					'position'=>['int', 1], 'insert_initial'=>['void', 1, 0],

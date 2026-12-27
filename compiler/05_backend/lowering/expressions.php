@@ -131,6 +131,7 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($lookup = prepared_map_lookup::immediate_for($value)) return $this->map_word($value, $lookup);
 		if (($value instanceof ast_probe_word) && in_array($value->op, ['__runtime_group_masks', '__runtime_sparse_masks'], true)) {
 			[$base, $offset, $tag] = $value->args;
 			$owner = $this->reference($base);

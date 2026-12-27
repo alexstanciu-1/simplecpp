@@ -324,7 +324,7 @@ IR;
 	private function leaf(collection_leaf $step, string $id): string
 	{
 		$p = $step->receiver;
-		$d = $this->projection($p, $step->buffer, in_array($step->op, ['group_masks', 'count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_list'], true));
+		$d = $this->projection($p, $step->buffer, in_array($step->op, ['group_masks', 'count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_map', 'buffer_list'], true));
 		$ctx = $d ? "ptr $d, " : '';
 		$stride = $d ? 0 : ($this->geometry(compact_buffer::child($p->buffer)))->stride;
 		$bits = $stride * 8;
@@ -375,9 +375,14 @@ IR;
 				return $v . "  store i64 $value, ptr %{$step->output->name}\n";
 			case 'buffer_spare':
 				return $v . "  $id.ok = icmp ult i64 $id.size, $id.cap\n" . $this->checked("$id.ok", 'buffer_full');
+			case 'buffer_map':
 			case 'buffer_list':
 			case 'buffer_index':
-				$failure = $step->op === 'buffer_list' ? 'sequence_index_out_of_range' : 'buffer_index_out_of_range';
+				$failure = match ($step->op) {
+					'buffer_map' => 'hash_missing_key',
+					'buffer_list' => 'sequence_index_out_of_range',
+					default => 'buffer_index_out_of_range',
+				};
 				return $v . "  $id.ok = icmp ult i64 $i, $id.size\n" . $this->checked("$id.ok", $failure);
 			case 'append':
 			case 'replace':

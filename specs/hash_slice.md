@@ -160,3 +160,27 @@ position, removal preserves survivor order and reinsertion appends. Clear
 releases storage. Apply the ordinary duplicate and missing-key rules.
 This qualification covers methods. It does not extend language syntax,
 whole-map descriptor or traversal permissions.
+
+### Runtime 2 source operations
+
+For installed ordered maps apply the standard [collection rules](authored_libraries.md#L532)
+to literals, count, indexed reads and writes, presence, coalescing, updates,
+iteration and integer-key append. Retain all literal operands in source order
+before insertion. Select append storage before evaluating the value. Compute
+the next live integer key after the value succeeds using a validated authored
+operation. Overflow reports hash_append_key_overflow without inserting.
+
+A projected map position is one-based. Zero means absent. Check the current
+dense extent before accessing a value and report hash_missing_key for an
+invalid required position. Re-resolve by key after potentially mutating
+effects. For immediate PHP coalescing of a value that cannot be absent,
+the probe can branch directly to owned delivery or the lazy fallback without
+publishing an intermediate nullable type. Evaluate the receiver and key once.
+A failed copy never selects the fallback. Preserve ordinary optional payload
+rules and require a supported representation for any escaping optional value.
+
+Dense traversal captures the initial size and reloads the current extent at
+each step. Writable traversal borrows the value slot only. Preserve key
+immutability and structural mutation restrictions. Copying an eligible map
+or storing it in another eligible collection follows ordinary independent
+record ownership, including partial acquisition rollback.

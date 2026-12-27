@@ -276,10 +276,10 @@ trait Lowered_Hashes
 	}
 
 	/** Use the prepared copied lookup once. An absent key leaves the returned carrier empty. */
-	private function map_read(prepared_map_lookup $lookup, scalar_place $out, bool $presence = false): void
+	private function map_read(prepared_map_lookup $lookup, scalar_place $out, bool $presence = false, ?\Closure $fallback = null): void
 	{
 		$this->begin_flow();
-		$this->scoped(function () use ($lookup, $out, $presence) {
+		$this->scoped(function () use ($lookup, $out, $presence, $fallback) {
 			$receiver = $lookup->probe->receiver;
 			$checked = $lookup->probe->receiver_access === record_access::checked_inline;
 			$this->declarations->require_generic_layout($receiver->member_type());
@@ -296,7 +296,8 @@ trait Lowered_Hashes
 			$done = $this->label('lookup_done');
 			$this->function->instructions[] = new lowered_branch('eq', $position, 0, $miss, $hit);
 			$this->function->instructions[] = $miss;
-			if ($presence) $this->function->store($out, 0);
+			if ($fallback) $this->scoped($fallback);
+			elseif ($presence) $this->function->store($out, 0);
 			elseif (self::record_carrier($lookup->return_type_def())) {
 				$this->scoped(fn() => $this->function->store($this->function->field($out, 'present'), 0));
 			}
@@ -321,7 +322,11 @@ trait Lowered_Hashes
 				$id = spl_object_id($read->arguments[0]);
 				$this->locals[$id] = $index;
 				$signature = $this->published_direct_signature($read);
-				if ($read->type_def() instanceof nullable_type_definition || $out->type === 'shared') {
+				if ($lookup->immediate) {
+					if ($read->type_def() instanceof record_type_definition || $out->type === 'string') {
+						$this->bound_call($read, $signature, $out, $owner);
+					} else $this->function->store($out, $this->bound_call($read, $signature, null, $owner));
+				} elseif ($read->type_def() instanceof nullable_type_definition || $out->type === 'shared') {
 					$this->bound_call($read, $signature, $out, $owner);
 				} elseif ($read->type_def() instanceof record_type_definition) {
 					$this->bound_call($read, $signature, $this->function->field($out, 'payload'), $owner);
@@ -343,6 +348,17 @@ trait Lowered_Hashes
 			$this->jump($done);
 			$this->function->instructions[] = $done;
 		});
+	}
+
+	/** Deliver one scalar word from the selected entry or its lazy fallback. */
+	private function map_word(ast_binary_expression $source, prepared_map_lookup $lookup): string
+	{
+		$out = $this->function->place();
+		$this->map_read($lookup, $out, fallback: function () use ($source, $out) {
+			if ($source->right instanceof ast_throw_expression) $this->write_selected_value($out, $source->right);
+			else $this->function->store($out, $this->word_operand($source->type_def(), $source->right, $source->right_conversion));
+		});
+		return $this->function->load($out);
 	}
 
 	private function copied_hash_binding(ast_call_expression $call): ?runtime_function

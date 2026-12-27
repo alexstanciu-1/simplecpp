@@ -135,7 +135,7 @@ dense storage and retain shared identity. Generic relays use the settled
 owner projections and bounded scratch described in the
 [R2-13 measurements](../specs/planning/v0.2_release/runtime_2_r213_results.md).
 
-### Ordered map methods
+### Ordered maps
 
 ```php
 $h hash<int,string>;
@@ -147,9 +147,21 @@ echo $h->at("first"),$h->key_at(1);
 
 This prints `9second`. The Simple C++ provider keeps keys and values in
 insertion order. Use `has` to test presence and `remove` to erase a key.
-Reinsertion appends. Qualification covers method calls, including a vector
-as a mapped value. Full indexed syntax, traversal and recursive whole-map
-storage remain separate work. The private key hash is not a stable identifier.
+Reinsertion appends. The private key hash is not a stable identifier.
+
+```php
+$items hash<int,int> = [4=>10];
+$items[]=20;
+foreach($items as &$value){$value++;}
+echo $items[5]??0;
+```
+
+This prints `21`. Integer append scans live keys after evaluating the value.
+Writable traversal permits updating the selected value and rejects structural
+changes. A direct `??` on a non-optional value probes once and copies only a
+hit. The fallback runs only for a missing key. Eligible maps can be stored in
+vectors and other maps. See the [map checks](hash_checks.py) and
+[R2-15 qualification](../specs/planning/v0.2_release/runtime_2_r215_results.md).
 
 Run `python3 measure_hash.py hash_measurements` in the staged installation
 on dev002 for checked integer and string map workloads.

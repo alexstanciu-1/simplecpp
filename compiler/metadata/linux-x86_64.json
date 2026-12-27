@@ -172,7 +172,8 @@
     "sequence_index_out_of_range": 20,
     "hash_missing_key": 21,
     "hash_reserve_size_limit": 22,
-    "duplicate_initializer_key": 23
+    "duplicate_initializer_key": 23,
+    "hash_append_key_overflow": 24
   },
   "text": {
     "record": "StringStorage",

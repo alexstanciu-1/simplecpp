@@ -386,9 +386,19 @@ interface inferred_runtime_factory
 final class prepared_map_lookup extends runtime_function
 {
 	public function __construct(type_definition $result, public private(set) ast_collection_call $probe,
-		public private(set) ast_collection_call $read, public private(set) ast_instance_field $values)
+		public private(set) ast_collection_call $read, public private(set) ast_instance_field $values,
+		public private(set) bool $immediate = false)
 	{
 		parent::__construct('map_lookup', [$probe->receiver->type_def(), $probe->arguments[0]->type_def()], $result, '', '');
+	}
+
+	/** The parent consumes presence directly, without publishing an optional value. */
+	public static function immediate_for(ast_expression $expression): ?self
+	{
+		if (!$expression instanceof ast_binary_expression || $expression->operator !== binary_operator::coalesce
+			|| !$expression->left instanceof ast_index_expression) return null;
+		$plan = $expression->left->collection_call?->runtime_binding();
+		return $plan instanceof self && $plan->immediate ? $plan : null;
 	}
 }
 

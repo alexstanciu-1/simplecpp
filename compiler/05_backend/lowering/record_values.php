@@ -293,6 +293,10 @@ trait Lowered_Record_Values
 			return;
 		}
 		$source = $this->awaited_operand($source);
+		if ($lookup = prepared_map_lookup::immediate_for($source)) {
+			$this->map_read($lookup, $slot, fallback: fn() => $this->initialize_record_value($slot, $source->right, $fresh));
+			return;
+		}
 		if ($this->initialize_from_optional_record($slot, $source)) return;
 		if (($source instanceof ast_call_expression || $source instanceof ast_name_expression) && $source->payload_case !== null) {
 			$this->payload_enum_value($source->payload_case, $source instanceof ast_call_expression ? $source : null, $slot);
@@ -337,7 +341,7 @@ trait Lowered_Record_Values
 	/** Selection yields an owned value even when an arm names an existing place. */
 	private static function selects_record_value(ast_expression $source): bool
 	{
-		return $source instanceof ast_ternary_expression || $source instanceof ast_match_expression
+		return prepared_map_lookup::immediate_for($source) !== null || $source instanceof ast_ternary_expression || $source instanceof ast_match_expression
 			|| ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
 				&& $source->left->type_def() instanceof nullable_record_type_definition);
 	}

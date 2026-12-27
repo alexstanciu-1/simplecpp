@@ -239,7 +239,7 @@ final class Project_Compiler
 				$digests[$header] = Project_Changes::digest($header);
 			}
 		}
-		foreach ($session->entry->sources as $unit) $digests[] = Project_Changes::digest($unit->disk_path);
+		foreach ($session->units() as $unit) $digests[] = Project_Changes::digest($unit->disk_path);
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) $digests[] = Project_Changes::digest($module->manifest);
 		}

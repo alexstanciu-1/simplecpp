@@ -1086,6 +1086,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function require_access(ast_node $context, ast_node $site, ?record_type_definition $receiver = null,
 		?dependency_watcher $watcher = null): void
 	{
+		if ($this->parent instanceof ast_file_node && ($family = $this->parent->type_availability->source_collection) !== null
+			&& ($this->parent->type_availability->collection_projections[$family]['ordinal'] ?? null) === $this->short_name
+			&& $site->lexical_root() !== $this->parent) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Private collection operation');
+		}
 		if ($this->is_protected && !$this->parent->definition->permits_protected_access($context,
 			($this->is_constructor() || $this->is_static) ? null : $receiver, $watcher)) {
 			$kind = $this->is_constructor() ? 'constructor' : 'method';

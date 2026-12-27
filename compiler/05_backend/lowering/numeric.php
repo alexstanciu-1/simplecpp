@@ -169,6 +169,7 @@ trait Lowered_Numeric
 	/** Transport binary64 by its exact bits until a native parameter consumes it. */
 	private function float_operand(ast_expression $source): int|string
 	{
+		if ($lookup = prepared_map_lookup::immediate_for($source)) return $this->map_word($source, $lookup);
 		if (($moved = self::moved_source($source)) !== null)
 			return $this->float_operand($moved);
 		if (!$source->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($source)) !== null) {

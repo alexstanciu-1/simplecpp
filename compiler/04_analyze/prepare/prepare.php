@@ -503,8 +503,9 @@ final class Preparation
 					self::prepare_fresh_append($statement, $type);
 				} elseif ($type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
 					&& $type->application->arguments[1] === type_registry::integer()) {
-					$key = new ast_collection_position($statement->start, $statement->end,
-						$statement->root()->type_availability->collection_projections['hash']);
+					$projection = $statement->root()->type_availability->collection_projections['hash'];
+					$ordinal = isset($projection['ordinal']) ? $this->append_ordinal($statement, $type, $projection) : null;
+					$key = new ast_collection_position($statement->start, $statement->end, $projection, ordinal: $ordinal);
 					$key->attach($statement);
 					$this->collection_call($statement, $statement->receiver, 'put', [$key, $statement->value]);
 				} else {
@@ -1496,6 +1497,30 @@ final class Preparation
 				$this->iterated_collections[$peer->storage_id()] = true;
 			}
 		}
+	}
+
+	/** Resolve the authored key scan in the provider's scope. Its operand is the selected key buffer.
+	 * @param array<string,mixed> $projection */
+	private function append_ordinal(ast_append_statement $site, record_type_definition $type, array $projection): ast_collection_call
+	{
+		$source = $type->application->origin->root();
+		$name = $projection['ordinal'];
+		$symbol = $this->symbols->entry($source->function_key($name));
+		$this->dependencies?->watch_call($symbol, $this->owner);
+		$fn = $symbol->declaration();
+		$keys = $type->declaration->fields[$projection['keys']]->type_def();
+		if (!$fn instanceof ast_function_declaration || $fn->root() !== $source || $fn->is_async || $fn->returns_reference
+			|| $fn->is_generic_template() || count($fn->parameters) !== 1 || $fn->parameters[0]->mode !== passing_mode::readonly_reference
+			|| $fn->parameters[0]->type_def() !== $keys || $fn->return_type_def() !== type_registry::integer()) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Invalid source map append provider');
+		}
+		$operand = new ast_collection_position($site->start, $site->end, saved_type: $keys);
+		$call = new ast_collection_call($site->start, $site->end, $name, null, [$operand]);
+		$call->attach($site);
+		$operand->attach($call);
+		$operand->prepare_position();
+		$call->settle_function($symbol, [value_conversion::identity]);
+		return $call;
 	}
 
 	/** A previously converted input to an internal call, with no second visit to its source. */
@@ -2789,7 +2814,9 @@ final class Preparation
 				$coalesce = $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
 				if ($type->application?->origin->standard_family === 'hash' && $syntax->source()->flavor === flavor::php
 					&& ($coalesce || ($isset && Resolved_Value::allows_absence($type->application->arguments[0])))) {
-					$lookup = $this->map_lookup($syntax, $syntax->receiver, $syntax->index, $initializing);
+					$direct = $coalesce && ($syntax->root()->type_availability->collection_projections['hash']['direct_coalesce'] ?? false)
+						&& !Resolved_Value::allows_absence($type->application->arguments[0]);
+					$lookup = $this->map_lookup($syntax, $syntax->receiver, $syntax->index, $initializing, $direct);
 					$view = new ast_collection_call($syntax->start, $syntax->end, 'map_lookup', null, [$syntax->receiver, $syntax->index]);
 					$view->attach($syntax);
 					$view->settle_runtime($lookup);
@@ -3069,7 +3096,7 @@ final class Preparation
 					&& $entry->collection_call?->runtime_binding() instanceof prepared_map_lookup)) && $left instanceof shared_record_type_definition
 					&& $right === type_null::instance()) {
 					$result = $left->payload->shared;
-				} elseif ($provider instanceof coalescing_index_read_type) {
+				} elseif ($provider instanceof coalescing_index_read_type || prepared_map_lookup::immediate_for($syntax)) {
 					if ($right !== null && $right !== $left && !($left instanceof shared_record_type_definition
 						&& $right instanceof shared_record_type_definition && $right->payload === $left->payload && !$left->required)) {
 						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Indexed coalescing fallback requires the entry value type');
@@ -4301,11 +4328,15 @@ final class Preparation
 	}
 
 	/** One search, followed by an owned read only on the hit edge. */
-	private function map_lookup(ast_node $site, ast_expression $receiver, ast_expression $key, ?string $initializing): prepared_map_lookup
+	private function map_lookup(ast_node $site, ast_expression $receiver, ast_expression $key, ?string $initializing, bool $immediate = false): prepared_map_lookup
 	{
 		$value = $receiver->member_type()->application->arguments[0];
-		$result = $value instanceof shared_record_type_definition ? $value->payload->shared
-			: ($value instanceof nullable_type_definition ? $value : Type_Resolution::nullable_value($value));
+		$result = match (true) {
+			$immediate => $value,
+			$value instanceof shared_record_type_definition => $value->payload->shared,
+			$value instanceof nullable_type_definition => $value,
+			default => Type_Resolution::nullable_value($value),
+		};
 		if (!$result) throw new diagnostic($site->source(), $site->byte_start(), 'No optional lookup for ' . $value->diagnostic_name());
 		$probe = new ast_collection_call($site->start, $site->end, 'position', token_kind::member, [$key], $receiver);
 		$probe->attach($site);
@@ -4316,7 +4347,7 @@ final class Preparation
 		$read->attach($site);
 		$this->call($read, $initializing);
 		$values = $site->root()->type_availability->collection_projections['hash']['values'];
-		return new prepared_map_lookup($result, $probe, $read, $receiver->member_type()->declaration->fields[$values]);
+		return new prepared_map_lookup($result, $probe, $read, $receiver->member_type()->declaration->fields[$values], $immediate);
 	}
 
 	/** Reuse the prepared receiver and bind the original operands in written order.

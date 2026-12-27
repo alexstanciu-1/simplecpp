@@ -784,11 +784,15 @@ trait Scalar_Calls
 		$first = $site->arguments[0] ?? null;
 		if ($first instanceof ast_collection_position && $first->append) {
 			// A value expression may mutate the map. Observe the live keys only afterwards.
-			$key = $this->function->place();
 			$keys = $this->function->field($receiver, $first->append['keys']);
-			$this->function->instructions[] = new lowered_runtime_call($first->append['next_index'], '',
-				[new lowered_runtime_argument('sequence', $keys)], $key, native_access::output_slot);
-			$ordered[0] = $this->function->load($key);
+			if ($scan = $first->ordinal) {
+				$ordered[0] = $this->emit_bound_call($scan, $this->published_direct_signature($scan), null, null, null, null, [$keys]);
+			} else {
+				$key = $this->function->place();
+				$this->function->instructions[] = new lowered_runtime_call($first->append['next_index'], '',
+					[new lowered_runtime_argument('sequence', $keys)], $key, native_access::output_slot);
+				$ordered[0] = $this->function->load($key);
+			}
 		}
 		if ($physical = $signature->projected) {
 			if ($physical->shared->destinations) $physical = $physical->for_destinations($ordered);
