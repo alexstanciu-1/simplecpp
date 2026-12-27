@@ -104,6 +104,35 @@ done:
 IR;
 	}
 
+	/** Both inline guards and the last strong release invoke the same nonthrowing body. */
+	private function authored_drop(lowered_destructor $drop): string
+	{
+		$name = "@destroy.$drop->record";
+		if (isset($this->globals[$name])) return $name;
+		$text = "define internal void $name(ptr %self) {\n";
+		if ($drop->callable) {
+			$s = $drop->callable;
+			$this->imports[$s->name] = $s;
+			$exit = $this->external('terminate');
+			$text .= '  %status = call ' . $this->signature($s, ['self']) . "\n"
+				. Llvm2_Return::layout($s)->check('%status')
+				. "  br i1 %status.failed, label %fatal, label %done\nfatal:\n  call $exit(i32 1)\n  unreachable\n";
+		} else {
+			foreach ($drop->outputs ?? [] as $i => $output) {
+				if (is_string($output)) {
+					$text .= $this->output_bytes($this->literal($output), (string)strlen($output), "%echo.$i", true);
+					continue;
+				}
+				$type = $this->record_type($drop->receiver_layouts[$drop->record]);
+				$text .= "  %addr.$i = getelementptr $type, ptr %self, i32 0, i32 $output->index\n"
+					. "  %word.$i = load i64, ptr %addr.$i\n" . $this->print_word("%word.$i");
+			}
+			$text .= "  br label %done\n";
+		}
+		$this->globals[$name] = $text . "done:\n  ret void\n}\n";
+		return $name;
+	}
+
 	/** Run the armed destructor before releasing member references in reverse order. */
 	private function final_release(?lowered_layout $layout, ?lowered_destructor $drop): string
 	{
@@ -112,43 +141,51 @@ IR;
 		$type = $layout ? $this->record_type($layout) : '';
 		$text = "define internal void $name(ptr %self, i1 %armed) {\n"
 			. "  br i1 %armed, label %authored, label %fields\nauthored:\n";
-		if ($drop?->callable) {
-			$s = $drop->callable;
-			$this->imports[$s->name] = $s;
-			$exit = $this->external('terminate');
-			$text .= '  %status = call ' . $this->signature($s, ['self']) . "\n"
-				. Llvm2_Return::layout($s)->check('%status')
-				. "  br i1 %status.failed, label %fatal, label %fields\nfatal:\n  call $exit(i32 1)\n  unreachable\n";
-		} else {
-			foreach ($drop?->outputs ?? [] as $i => $output) {
-				if (!$output instanceof lowered_drop_field) throw new \RuntimeException('runtime_2 requires text output');
-				$text .= "  %addr.$i = getelementptr $type, ptr %self, i32 0, i32 $output->index\n"
-					. "  %word.$i = load i64, ptr %addr.$i\n" . $this->print_word("%word.$i");
-			}
-			$text .= "  br label %fields\n";
-		}
-		$text .= "fields:\n";
-		foreach (array_reverse($layout?->fields ?? [], true) as $field => $kind) {
-			if ($kind === 'sequence' || $kind === 'string') {
-				$i = $layout->indices[$field];
-				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
-				$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n  call void $ops.drop(ptr %slot.$i)\n";
-				continue;
-			}
-			if (isset($this->records[$kind])) {
-				$i = $layout->indices[$field];
-				$child = $this->physical_descriptor("element_$kind");
-				$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n"
-					. "  call void @compound.retire(ptr $child, ptr %slot.$i, i64 1)\n";
-				continue;
-			}
-			if ($kind !== 'shared') continue;
+		if ($drop) $text .= '  call void ' . $this->authored_drop($drop) . "(ptr %self)\n";
+		$text .= "  br label %fields\nfields:\n";
+		foreach ($layout?->release_fields($this->records) ?? [] as $field => $kind) {
 			$i = $layout->indices[$field];
-			$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n"
-				. "  %child.$i = load ptr, ptr %slot.$i\n  call void @release(ptr %child.$i)\n";
+			$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n";
+			if ($kind === 'sequence' || $kind === 'string') {
+				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
+				$text .= "  call void $ops.drop(ptr %slot.$i)\n";
+			} elseif ($kind === 'shared') {
+				$text .= $this->reset_owner("%slot.$i", "%child.$i");
+			} elseif (isset($this->records[$kind])) {
+				$flag = $layout->owned_subobjects[$field] ?? null;
+				$member = $this->function->destructors[$kind] ?? null;
+				$armed = 'false';
+				if ($member && $flag !== null) {
+					$index = $layout->indices[$flag];
+					$text .= "  %flag.$i = getelementptr $type, ptr %self, i32 0, i32 $index\n"
+						. "  %rank.$i = load i64, ptr %flag.$i\n  %live.$i = icmp ne i64 %rank.$i, 0\n";
+					$armed = "%live.$i";
+				}
+				$child = $this->final_release($this->records[$kind], $member);
+				$text .= "  call void $child(ptr %slot.$i, i1 $armed)\n";
+			} else throw new \RuntimeException("runtime_2 unsupported member release $kind");
 		}
 		$this->globals[$name] = $text . "  ret void\n}\n";
 		return $name;
+	}
+
+	/** All leaves must be safe to retire even when an earlier initializer fails. */
+	private function empty_members(lowered_layout $layout, string $address): string
+	{
+		$type = $this->record_type($layout);
+		$text = '';
+		foreach ($layout->fields as $field => $kind) {
+			$i = $layout->indices[$field];
+			$slot = "$address.$i";
+			if ($kind === 'sequence' || $kind === 'string') {
+				$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
+				$init = "  call void $ops.init(ptr $slot)\n";
+			} elseif (isset($this->records[$kind])) {
+				$init = $this->empty_members($this->records[$kind], $slot);
+			} else continue;
+			if ($init !== '') $text .= "  $slot = getelementptr $type, ptr $address, i32 0, i32 $i\n" . $init;
+		}
+		return $text;
 	}
 
 	/** Allocate inactive storage and publish only after allocation succeeds. */
@@ -172,12 +209,7 @@ IR;
 				$text .= "  $id.value = load $type, ptr %$initial->name\n  store $type $id.value, ptr $id.payload\n";
 			} else {
 				$text .= "  store $type zeroinitializer, ptr $id.payload\n";
-				foreach ($layout->fields as $field => $kind) {
-					if ($kind !== 'sequence' && $kind !== 'string') continue;
-					$i = $layout->indices[$field];
-					$ops = $this->buffer_ops($layout->buffer_slot($field) ?? $this->text_key());
-					$text .= "  $id.slot.$i = getelementptr $type, ptr $id.payload, i32 0, i32 $i\n  call void $ops.init(ptr $id.slot.$i)\n";
-				}
+				$text .= $this->empty_members($layout, "$id.payload");
 			}
 		}
 		return $text;
@@ -203,12 +235,52 @@ IR;
 		return $text;
 	}
 
+	/** Empty a slot before invoking the last release so parent guards can safely revisit it. */
+	private function reset_owner(string $address, string $id): string
+	{
+		$this->ownership();
+		return "  $id = load ptr, ptr $address\n  store ptr null, ptr $address\n  call void @release(ptr $id)\n";
+	}
+
+	/** A completed subobject may own a reverse-order member list in the enclosing plan. */
+	private function inline_drop(lowered_cleanup_local $action, string $id): string
+	{
+		$drop = $action->destructor;
+		$receiver = $drop->needs_receiver() ? "%$action->name" : 'null';
+		$text = '  call void ' . $this->authored_drop($drop) . "(ptr $receiver)\n";
+		if ($action->finish_members) {
+			$outer = $this->function->layouts[$action->receiver->aggregate->type];
+			$layout = $this->function->layouts[$action->receiver->type];
+			$type = $this->record_type($layout);
+			foreach ($outer->completed_members[$layout->name] as $field => $kind) {
+				$i = $layout->indices[$field];
+				$text .= "  $id.$i = getelementptr $type, ptr $receiver, i32 0, i32 $i\n";
+				$text .= match ($kind) {
+					'shared' => $this->reset_owner("$id.$i", "$id.child.$i"),
+					'string' => '  call void ' . $this->text_ops() . ".drop(ptr $id.$i)\n",
+					default => throw new \RuntimeException("runtime_2 unsupported completed member $kind"),
+				};
+			}
+		}
+		if (!$action->present) return $text;
+		$flag = self::operand($action->present);
+		$label = substr($id, 1);
+		return "  $id.flag = load i64, ptr $flag\n  $id.live = icmp ne i64 $id.flag, 0\n"
+			. "  br i1 $id.live, label %$label.run, label %$label.done\n$label.run:\n"
+			. ($action->clear_presence ? "  store i64 0, ptr $flag\n" : '')
+			. $text . "  br label %$label.done\n$label.done:\n";
+	}
+
 	/** Execute exactly the cleanup range selected for this edge. */
 	private function drops(bool $otherwise = false): string
 	{
 		$text = '';
 		foreach ($this->edge?->actions($otherwise) ?? [] as $action) {
 			$id = '%drop.' . $this->next++;
+			if ($action->destructor instanceof lowered_destructor) {
+				$text .= $this->inline_drop($action, $id);
+				continue;
+			}
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
 			if ($action->destructor instanceof lowered_descriptor_drop) {
 				$text .= $this->retire($action->destructor->descriptor, $action->name, $id);
@@ -222,6 +294,8 @@ IR;
 				}
 				$ops = $this->buffer_ops($action->receiver->buffer);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
+			} elseif ($action->destructor === inline_member_reset::shared) {
+				$text .= $this->reset_owner("%$action->name", $id);
 			} elseif ($action->destructor === builtin_drop::shared) {
 				$this->ownership();
 				$text .= "  $id = load ptr, ptr %$action->name\n  call void @release(ptr $id)\n";

@@ -111,6 +111,14 @@ final class Llvm2_Renderer
 			. $this->guard($id, $entry ? 'Entry return is outside native int range' : 'integer_cast_out_of_range');
 	}
 
+	/** Direct inline records carry their actual LLVM type beside the ordinary failure word. */
+	private function result_layout(scalar_signature $s): Llvm2_Return
+	{
+		$layout = $this->records[$s->output] ?? null;
+		$direct = $layout && !$s->record_result && !$s->shared && $s->return_origin === null;
+		return Llvm2_Return::layout($s, $direct ? $this->record_type($layout) : null);
+	}
+
 	/** Observe the selected result before cleanup and commit only after successful checks. */
 	private function leave(scalar_return $kind, int|string|scalar_place $value): string
 	{
@@ -124,6 +132,10 @@ final class Llvm2_Renderer
 		}
 		if ($value instanceof scalar_place && $value->buffer && ($kind === scalar_return::sequence_transfer || $kind === scalar_return::result)) {
 			return $this->transfer($value, '%out', $kind === scalar_return::sequence_transfer, $id) . $this->drops() . $this->delivery->send('0');
+		}
+		if ($kind === scalar_return::record_transfer) {
+			$type = $this->delivery->payload ?? throw new \LogicException('Expected direct record return');
+			return "  $id = load $type, ptr $v\n" . $this->drops() . $this->delivery->send('0', $id);
 		}
 		if ($kind === scalar_return::owner) return $this->deliver_owner($v);
 		$prefix = $kind === scalar_return::checked ? $this->bounds($v) : '';
@@ -144,7 +156,7 @@ final class Llvm2_Renderer
 		$this->records += $fn->layouts;
 		$this->pending = [];
 		$this->entry = $fn->signature->name === '@entry';
-		$this->delivery = Llvm2_Return::layout($fn->signature);
+		$this->delivery = $this->result_layout($fn->signature);
 		$text = ($visible ? 'define available_externally ' : 'define ') . $this->signature($fn->signature) . " {\nentry:\n";
 		if ($this->entry) {
 			$this->globals['argc'] = "@r2.argc = hidden global i32 0, align 4\n";
@@ -278,7 +290,7 @@ final class Llvm2_Renderer
 		if ($step->op === scalar_opcode::call && !$step->indirect) {
 			$s = $step->callee;
 			$this->imports[$this->identity($s)] = $s;
-			$layout = Llvm2_Return::layout($s);
+			$layout = $this->result_layout($s);
 			$label = 'call.' . $this->next++;
 			$call = "%$label";
 			// The consumer's bounded chain carries constants through forwarded operations.
@@ -530,14 +542,15 @@ IR;
 		if ($s->shared) return $this->shared_signature($s, $arguments, $out);
 		foreach ($s->buffers as $key) $this->buffer_type($key);
 		if ($s->name === '@entry') return 'i32 @main(i32 %argc, ptr %argv)';
-		$layout = Llvm2_Return::layout($s);
+		$layout = $this->result_layout($s);
 		$type = $layout->type();
 		if ($s->record_result && $arguments === null) $out = 'result';
 		if ($layout->indirect && $out === '') throw new \RuntimeException('runtime_2 missing indirect storage');
 		$args = $layout->indirect ? ["ptr %$out"] : [];
 		foreach ($s->inputs as $i => $kind) {
+			$slot = $s->parameter_types[$i] ?? 'i64';
 			$transport = match ($kind) {
-				'value' => ($s->parameter_types[$i] ?? null) === 'string' ? 'ptr' : 'i64',
+				'value' => isset($this->records[$slot]) ? $this->record_type($this->records[$slot]) : ($slot === 'string' ? 'ptr' : 'i64'),
 				// Lowering owns acquisition and cleanup of a snapshot before transport.
 				'place', 'view', 'snapshot' => 'ptr',
 				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),

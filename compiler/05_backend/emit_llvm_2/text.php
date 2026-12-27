@@ -65,7 +65,7 @@ trait Llvm2_Text
 	}
 
 	/** Skip empty writes and continue after a short successful write. */
-	private function output_bytes(string $data, string $n, string $id): string
+	private function output_bytes(string $data, string $n, string $id, bool $cleanup = false): string
 	{
 		$write = $this->external('write');
 		$this->globals['output'] = <<<IR
@@ -89,7 +89,11 @@ done:
 }
 
 IR;
-		return "  $id.written = call i1 @output(ptr $data, i64 $n)\n" . $this->guard("$id.written", 'output_failed');
+		$text = "  $id.written = call i1 @output(ptr $data, i64 $n)\n";
+		if (!$cleanup) return $text . $this->guard("$id.written", 'output_failed');
+		$label = substr($id, 1);
+		return $text . "  br i1 $id.written, label %$label.ok, label %$label.fail\n$label.fail:\n"
+			. '  call ' . $this->external('terminate') . "(i32 1)\n  unreachable\n$label.ok:\n";
 	}
 
 	/** Compare full backing words before any narrowing. Only the chosen text is materialized. */
