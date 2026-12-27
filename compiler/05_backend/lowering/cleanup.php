@@ -48,9 +48,10 @@ final readonly class lowered_destructor
 				$this->use_method_body($method, $layouts);
 				return;
 			}
-			foreach ($s->values as $v) {
+			foreach ($s->values as $i => $v) {
 				if ($v instanceof ast_string_expression) $outputs[] = $v->bytes();
 				elseif ($v instanceof ast_field_expression && $v->receiver instanceof ast_this_expression
+					&& $s->text_formats[$i]->output === text_output_transport::integer
 					&& ($layout->fields[$v->field] ?? null) === 'i64') {
 					$outputs[] = new lowered_drop_field($v->field, $layout->indices[$v->field]);
 					$reads_receiver = true;

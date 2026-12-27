@@ -125,6 +125,34 @@ def verify(case, verify_ir, inject):
         try{echo fail($b,0);}finally{echo $b->n;}
     ''',1,'922','division_by_zero\n')
 
+    case('drop_boolean','''
+        struct Flag{public bool $b; public function __destruct(){echo "inline:",$this->b;}}
+        class SwitchFlag{public bool $b=true; public function __destruct(){echo "owner:",$this->b;}}
+        $s Flag; $q=new SwitchFlag();
+    ''',out='owner:trueinline:false')
+    base = '''
+        class Leaf{
+            public int $id;
+            public function __construct(int $i){$this->id=$i;}
+            public function __destruct(){echo $this->id;}
+        }
+        class Base{
+            public Leaf $x;
+            public function __construct(int $d){$this->x=new Leaf(1);$this->x->id=1/$d;}
+            public function __destruct(){echo "B";}
+        }
+        class Derived extends Base{
+            public Leaf $y;
+            public function __construct(int $first,int $second){
+                parent::__construct($first);$this->y=new Leaf(2);$this->y->id=2/$second;
+            }
+            public function __destruct(){echo "D";}
+        }
+    '''
+    case('base_complete',base+'$c=new Derived(1,1);',out='D2B1')
+    case('base_failed',base+'$c=new Derived(0,1);',1,'1','division_by_zero\n')
+    case('derived_failed',base+'$c=new Derived(1,0);',1,'2B1','division_by_zero\n')
+
 
 def cross_unit(check, helper):
     helper.write_text('struct Entry {public int $a=1;public int $b=2;}'
