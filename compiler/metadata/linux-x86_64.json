@@ -198,7 +198,8 @@
     "invalid_decimal_text": 29,
     "text_number_out_of_range": 30,
     "negative_string_repeat": 31,
-    "string_repeat_too_large": 32
+    "string_repeat_too_large": 32,
+    "Split requires a nonempty separator": 33
   },
   "text": {
     "record": "StringStorage",

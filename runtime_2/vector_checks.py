@@ -45,6 +45,8 @@ def vectors(case, verify_ir, inject, work, root, build, check):
         factories(case,verify_ir,inject,work,check)
         chains(case,check,build,work)
         edits(check,build,root,work)
+        from text_checks import fields
+        fields(case,verify_ir,inject,work,check,build)
         from hash_checks import keys,maps,places,walks,reads
         keys(case,work,root,build)
         maps(case,verify_ir,inject,work,root,build,check)

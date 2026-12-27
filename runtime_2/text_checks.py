@@ -133,3 +133,49 @@ def algorithms(case,verify_ir,inject):
         verify_ir('text_growth',1,'3','allocation_failed\n',lambda ir:inject(ir,index),provider=True)
     for count,error in [('-1','negative_string_repeat'),('9223372036854775807','string_repeat_too_large')]:
         case(error,'$s="old";try{$s=str_repeat("aa",'+count+');}finally{echo $s;}',1,'old',error+'\n')
+
+
+def fields(case,verify_ir,inject,work,check,build):
+    import json
+    import re
+    config=work/'config.json'
+    original=config.read_bytes()
+    options=json.loads(original)
+    assert options['runtime_sources']==['collections']
+    build('echo explode(",","a,b");',reject='Unknown function: explode')
+    options['runtime_sources'].append('fields')
+    config.write_text(json.dumps(options))
+    try:
+        case('field_split',r'''
+            $v=explode(",","a,,b,");echo count($v),$v[2];
+            $a=explode("::","a::::b::c",-1);echo count($a),implode("|",$a);
+            $b=explode(":","a:b:c",0);echo count($b),$b[0];
+            $c=explode(":","a:b:c",2);echo count($c),$c[0],$c[1];
+            $d=explode(":","a:b:c",-9223372036854775807-1);echo count($d);
+            $e=explode("\0","a\0b\0");echo count($e),implode("",$e);
+        ''',out='4b3a||b1a:b:c2ab:c03ab')
+        ir=''.join(p.read_text() for p in (work/'field_split/gen').glob('llvm-*.ll'))
+        names=re.findall(r'^define [^@\n]+@fn_(?!g\.)([^ (]+)',ir,re.M)
+        assert sorted(names)==['explode','implode','runtime_hash_next_index'],names
+        case('field_join','''
+            $values vector<string> = ["a","","b"];echo implode(",",$values);
+            $s="abcdefghijklmnopqrstuvwxyz";$x=explode("|",$s."|".$s);
+            $s="new";echo implode("",$x);
+        ''',out='a,,b'+'abcdefghijklmnopqrstuvwxyz'*2)
+        case('field_invalid','''
+            try{$x=explode("","abc");}finally{echo 1;}
+        ''',1,'1','Split requires a nonempty separator\n')
+        case('field_rollback','''
+            $v vector<string> = ["old"];
+            try{$v=explode(",","abcdefghijklmnopqrstuvwxyz,abcdefghijklmnopqrstuvwxyz");}
+            finally{echo count($v);}
+        ''',out='2')
+        def fail_split(ir):
+            return inject(ir,1) if 'define i64 @fn_explode(' in ir else ir
+        verify_ir('field_rollback',1,'1','allocation_failed\n',fail_split,provider=True)
+        client='echo implode("-",explode(",","x,y"));'
+        check(client,out='x-y',name='fields_edit')
+        assert not check(client,out='x-y',name='fields_edit')['linked']
+    finally:
+        config.write_bytes(original)
+    build(client,name='fields_edit',reject='Unknown function:')

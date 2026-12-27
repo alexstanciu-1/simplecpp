@@ -40,6 +40,8 @@ final class compilation_session
 	private array $runtime_buffers = [];
 	/** @var array<string,string> Source roles belong only to the corresponding trusted unit. */
 	private array $source_collections = [];
+	/** Optional ordinary algorithms need catalogued failures alone. */
+	private ?source_unit $field_functions = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
 	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
@@ -115,7 +117,7 @@ final class compilation_session
 	}
 
 	/** Add only installed sources. Keep host grants attached to the original source objects. */
-	public function attach_collections(): void
+	public function attach_collections(bool $fields = false): void
 	{
 		$name = 'r2_collections';
 		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
@@ -146,6 +148,11 @@ final class compilation_session
 			$this->runtime_buffers[$unit->key] = $unit;
 			$this->source_collections[$unit->key] = $family;
 		}
+		if ($fields) {
+			$unit = new source_unit($module, 'fields.phs', flavor::php, true);
+			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
+			$module->sources[$unit->path] = $this->field_functions = $unit;
+		}
 		$this->entry->dependencies[$name] = $module;
 		$this->modules[$name] = $module;
 	}
@@ -175,6 +182,7 @@ final class compilation_session
 	{
 		$api = $this->type_availability->interface_digest;
 		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
+			. ($this->field_functions ? "\0runtime-fields:" . $this->field_functions->key : '')
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-buffer:" . $unit->key, $this->runtime_buffers))
 			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-bytes:" . $unit->key, $this->runtime_bytes));
 	}
@@ -202,9 +210,11 @@ final class compilation_session
 		$this->native_abi = $package;
 	}
 
+	/** Limit private services to the installed source object authorized by this session. */
 	public function availability_for(source_unit $unit): type_availability
 	{
 		$types = $this->type_availability;
+		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
 		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);
 		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) $types = $types->with_byte_operations();
 		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $types->with_native($this->native_abi);

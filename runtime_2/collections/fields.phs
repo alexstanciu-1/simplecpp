@@ -1,0 +1,51 @@
+// Optional source-level integration probes. These functions use only ordinary storage and calls.
+function explode(string $separator,string $string,int $limit=9223372036854775807):vector<string> {
+    $width=strlen($separator);
+    if ($width===0) {throw new Exception("Split requires a nonempty separator");}
+    if ($limit===0) {$limit=1;}
+    $fields vector<string>;
+    $size=strlen($string);
+    $counting=$limit<0;
+    $remainder=true;
+    $start=0;
+    while ($counting || $limit>0) {
+        $at=$size;
+        if ($counting || !$remainder || $limit>1) {
+            $at=$start;
+            while ($at<=$size-$width) {
+                $i=0;
+                while ($i<$width && $string[$at+$i]===$separator[$i]) {++$i;}
+                if ($i===$width) {break;}
+                ++$at;
+            }
+            if ($at>$size-$width) {$at=$size;}
+        }
+        // Count fields to keep without ever negating the minimum signed limit.
+        if ($counting) {
+            ++$limit;
+            if ($at===$size) {
+                $counting=false;
+                $remainder=false;
+                $start=0;
+                continue;
+            }
+        } else {
+            $fields[]=substr($string,$start,$at-$start);
+            if ($at===$size) {break;}
+            --$limit;
+        }
+        $start=$at+$width;
+    }
+    return move($fields);
+}
+
+function implode(string $separator,vector<string> $array):string {
+    $out string = "";
+    $first=true;
+    foreach ($array as $value) {
+        if (!$first) {$out.=$separator;}
+        $out.=$value;
+        $first=false;
+    }
+    return move($out);
+}

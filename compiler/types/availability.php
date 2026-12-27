@@ -141,6 +141,14 @@ final class type_availability
 		return $copy;
 	}
 
+	/** Allow catalogued failures without granting access to private storage operations. */
+	public function with_catalog_failures(): self
+	{
+		$copy = clone $this;
+		$copy->catalog_failures = true;
+		return $copy;
+	}
+
 	/** Authorize checked suffix construction only in the selected runtime unit. */
 	public function with_buffer_operations(bool $catalog_failures = false, ?string $family = null): self
 	{

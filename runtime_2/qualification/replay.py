@@ -41,7 +41,7 @@ def freeze(path):
     print(len(rows), 'cases', hashlib.sha256(path.read_bytes()).hexdigest())
 
 
-def outcome(row, site, directory):
+def outcome(row, site, directory, fields=False):
     app = directory/'app'
     app.mkdir(parents=True)
     for name, source in row['files'].items():
@@ -50,7 +50,7 @@ def outcome(row, site, directory):
     config = directory/'config.json'
     options = dict(runtime_provider='runtime_2', cxx='clang', flags=['-O1'], cache=str(directory/'cache'))
     if row.get('collections', False):
-        options['runtime_sources'] = ['collections']
+        options['runtime_sources'] = ['collections','fields'] if fields else ['collections']
     config.write_text(json.dumps(options))
     cmd = [os.getenv('PHP','php'),site/'compiler/main.php','build',app,site/'compiler/metadata/linux-x86_64.json',
            directory/'gen',directory/'bin',config,'--ir-llvm']
@@ -97,12 +97,13 @@ def replay(args):
     root = args.dest.resolve()
     root.mkdir(parents=True)
     counts = Counter()
+    (root/'profile').write_text('fields' if args.fields else 'default')
     (root/'matrix.sha256').write_text(hashlib.sha256(args.matrix.read_bytes()).hexdigest())
     with (root/'report.jsonl').open('x') as out:
         for row in selected:
             name = row['id']
             try:
-                status,reason = outcome(row,site,root/name)
+                status,reason = outcome(row,site,root/name,args.fields)
             except subprocess.TimeoutExpired as e:
                 status,reason = 'timeout',str(e)
             counts[status] += 1
@@ -113,6 +114,7 @@ def replay(args):
 
 def compare(paths):
     assert len({(p.parent/'matrix.sha256').read_text() for p in paths}) == 1, 'Different expectations'
+    assert len({(p.parent/'profile').read_text() for p in paths}) == 1, 'Different runtime source selections'
     reports = []
     for path in paths:
         reports.append({r['id']:r['status'] for r in map(json.loads,path.read_text().splitlines())})
@@ -137,6 +139,7 @@ if __name__ == '__main__':
     for argument in ('matrix','site','dest'):
         run.add_argument(argument,type=Path)
     run.add_argument('--select',default='.')
+    run.add_argument('--fields',action='store_true',help='Separate supplemental profile for collection text functions')
     modes.add_parser('compare').add_argument('paths',nargs=2,type=Path)
     args = parser.parse_args()
     if args.mode == 'freeze':

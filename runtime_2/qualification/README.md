@@ -30,3 +30,8 @@ body untested. Focused witnesses exercise smaller independent contracts. Expecte
 rejections never count as successful executions. Inventory references include
 guards and annotations. Missing explicit mentions can still use a shared path.
 Use the separate integrated runner for sanitizers, libraries and incremental tests.
+
+Run `replay.py run MATRIX SITE DEST --select '^text\.(split|join)$' --fields`
+in a separate output directory to exercise the optional installed source package.
+This uses the frozen sources and expected output. Keep this supplemental result
+separate from ordinary collection-only coverage.

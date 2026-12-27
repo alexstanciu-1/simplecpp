@@ -179,3 +179,13 @@ afterward for the matched reserved append and read benchmark.
 Use `python3 measure_vector.py factory_measurements --factories` in the
 same installation for fresh and replacement factory results. Each timing
 includes constructing a one-element vector and checking its element.
+
+### Optional text and collection composition
+
+The internal configuration accepts `"runtime_sources":["collections","fields"]`.
+It adds [ordinary source functions](collections/fields.phs) for PHP separator-first
+`explode` and two-argument `implode` with a string vector. This keeps the text
+dependency and these ordinary function definitions out of collection-only
+clients. The extra source can raise catalogued failures. It has no private
+buffer grant. The ordered pair is required. Automatic publication, overloaded
+map joins, and the complete PHP surface remain separate work.

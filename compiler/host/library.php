@@ -42,7 +42,9 @@ final class Library_Build
 				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
 			}
 			$session->select_scalar_target();
-			if ($this->config->runtime_collections && $session->type_availability->library === null) $session->attach_collections();
+			if ($this->config->runtime_sources && $session->type_availability->library === null) {
+				$session->attach_collections(in_array('fields', $this->config->runtime_sources, true));
+			}
 		}
 		if ($sdk !== null) {
 			$application = $session->type_availability->library === null;
