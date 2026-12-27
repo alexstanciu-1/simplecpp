@@ -32,6 +32,7 @@ def binding(root, build, check):
 def strings(case, verify_ir, inject):
     byte_writes(case)
     decimals(case)
+    algorithms(case,verify_ir,inject)
     long = 'abcdefghijklmnopqrstuvwxyz'
     case('text_spill', '$s="old";try{$s.="'+long+'";}finally{echo $s;}',out='old'+long)
     verify_ir('text_spill',1,'old','allocation_failed\n',lambda ir:inject(ir,1),provider=True)
@@ -99,3 +100,36 @@ def decimals(case):
             function parse(string $s):int{echo 1;return (int)$s;}
             $a=7;try{$a=parse("'''+value+'''");}finally{echo $a;}
         ''',1,'17',('text_number_out_of_range' if n<2 else 'invalid_decimal_text')+'\n')
+
+
+def algorithms(case,verify_ir,inject):
+    case('text_ranges',r'''
+        $s="a\0bc";
+        echo strlen(substr($s,1)),(int)substr($s,1,1)[0],substr($s,-2);
+        echo substr("abcd",1,-1),substr("abcd",3,-2);
+        echo substr("ok",-9223372036854775807-1,9223372036854775807);
+        echo str_repeat(times:2,string:"abc"),strlen(str_repeat("",9223372036854775807));
+    ''',out='30bcbcokabcabc0')
+    case('text_fold',r'''
+        echo strtoupper("aBc"),strtolower("aBC"),ucfirst("abc"),lcfirst("ABC");
+        echo trim("\0\t A\r\n"),trim("xxyzzxx","x"),ltrim("  abc"),rtrim("xaxtt","t");
+        echo strlen(trim("  ","")),strlen(trim("  "));
+    ''',out='ABCabcAbcaBCAyzzabcxax20')
+    case('text_match',r'''
+        echo str_contains("a\0b","\0b"),str_starts_with("ab","abc"),str_ends_with("ab","b");
+        echo str_contains("",""),str_starts_with("a",""),str_ends_with("","");
+        echo str_replace("aa","b","aaaaa"),str_replace("","b","abc");
+        echo str_replace(subject:"axc",search:"x",replace:"b"),str_replace("\0","-","a\0b");
+    ''',out='truefalsetruetruetruetruebbaabcabca-b')
+    case('text_late_change','''
+        function change(string &$s):int{$s="xy";return 2;}
+        $s="A";echo str_repeat($s,change($s)),$s;
+    ''',out='AAxy')
+    case('text_growth','''
+        $s="old";try{$s=str_replace("a","123456789012345678901234","aaaa");}
+        finally{echo strlen($s);}
+    ''',out='96')
+    for index in (2,3):
+        verify_ir('text_growth',1,'3','allocation_failed\n',lambda ir:inject(ir,index),provider=True)
+    for count,error in [('-1','negative_string_repeat'),('9223372036854775807','string_repeat_too_large')]:
+        case(error,'$s="old";try{$s=str_repeat("aa",'+count+');}finally{echo $s;}',1,'old',error+'\n')

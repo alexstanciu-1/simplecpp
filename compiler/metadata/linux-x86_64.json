@@ -196,61 +196,194 @@
     "unordered_comparison": 27,
     "Invalid value for enum helper": 28,
     "invalid_decimal_text": 29,
-    "text_number_out_of_range": 30
+    "text_number_out_of_range": 30,
+    "negative_string_repeat": 31,
+    "string_repeat_too_large": 32
   },
   "text": {
     "record": "StringStorage",
-    "failures": [
-      "string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range",
-      "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range"
-    ],
+    "failures": ["string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range", "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range", "negative_string_repeat", "string_repeat_too_large"],
     "field": "bytes",
     "inline": 23,
     "counter_bits": 64,
     "roles": {
-      "size_of": [
-        "view"
-      ],
-      "read_at": [
-        "view",
-        "value"
-      ],
+      "size_of": ["view"],
+      "read_at": ["view", "value"],
       "decimal_value": ["view"],
       "format_decimal": ["place", "value"],
       "write_at": ["place", "value", "value"],
-      "compare_bytes": [
-        "view",
-        "view"
-      ],
-      "append_text": [
-        "place",
-        "view"
-      ],
-      "truth": [
-        "view"
-      ]
+      "compare_bytes": ["view", "view"],
+      "append_text": ["place", "view"],
+      "truth": ["view"]
     },
     "binding": {
-      "key_policies": {"string": "bytes"},
+      "key_policies": {
+        "string": "bytes"
+      },
       "explicit_formatters": {
-        "int64": {"symbol":"r2.format_decimal","header":""},
-        "uint8": {"symbol":"r2.format_decimal","header":""},
-        "bool_t": {"symbol":"r2.format_boolean","header":""},
-        "null_t": {"symbol":"r2.format_null","header":""}
+        "int64": {
+          "symbol": "r2.format_decimal",
+          "header": ""
+        },
+        "uint8": {
+          "symbol": "r2.format_decimal",
+          "header": ""
+        },
+        "bool_t": {
+          "symbol": "r2.format_boolean",
+          "header": ""
+        },
+        "null_t": {
+          "symbol": "r2.format_null",
+          "header": ""
+        }
       },
       "string_functions": {
+        "substr": {
+          "implementation": "slice_tail",
+          "parameters": ["string", "int64", "int64"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "substr", "symbol": "r2.slice_tail", "header": ""}
+          },
+          "roles": ["slice_tail", "slice_length"],
+          "required_parameters": 2
+        },
+        "str_repeat": {
+          "implementation": "repeat_bytes",
+          "parameters": ["string", "int64"],
+          "result": "string",
+          "adapters": {
+            "php": {
+              "name": "str_repeat",
+              "symbol": "r2.repeat_bytes",
+              "header": "",
+              "parameter_names": ["string", "times"]
+            }
+          },
+          "roles": ["repeat_bytes"]
+        },
+        "strtolower": {
+          "implementation": "lower_ascii",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "strtolower", "symbol": "r2.lower_ascii", "header": ""}
+          },
+          "roles": ["lower_ascii"]
+        },
+        "strtoupper": {
+          "implementation": "upper_ascii",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "strtoupper", "symbol": "r2.upper_ascii", "header": ""}
+          },
+          "roles": ["upper_ascii"]
+        },
+        "ucfirst": {
+          "implementation": "upper_initial",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "ucfirst", "symbol": "r2.upper_initial", "header": ""}
+          },
+          "roles": ["upper_initial"]
+        },
+        "lcfirst": {
+          "implementation": "lower_initial",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "lcfirst", "symbol": "r2.lower_initial", "header": ""}
+          },
+          "roles": ["lower_initial"]
+        },
+        "trim": {
+          "implementation": "trim_both",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "trim", "symbol": "r2.trim_both", "header": ""}
+          },
+          "roles": ["trim_both", "trim_both_mask"],
+          "required_parameters": 1
+        },
+        "ltrim": {
+          "implementation": "trim_left",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "ltrim", "symbol": "r2.trim_left", "header": ""}
+          },
+          "roles": ["trim_left", "trim_left_mask"],
+          "required_parameters": 1
+        },
+        "rtrim": {
+          "implementation": "trim_right",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "rtrim", "symbol": "r2.trim_right", "header": ""}
+          },
+          "roles": ["trim_right", "trim_right_mask"],
+          "required_parameters": 1
+        },
+        "str_starts_with": {
+          "implementation": "starts_with",
+          "parameters": ["string", "string"],
+          "result": "bool_t",
+          "adapters": {
+            "php": {"name": "str_starts_with", "symbol": "r2.starts_with", "header": ""}
+          },
+          "roles": ["starts_with"]
+        },
+        "str_ends_with": {
+          "implementation": "ends_with",
+          "parameters": ["string", "string"],
+          "result": "bool_t",
+          "adapters": {
+            "php": {"name": "str_ends_with", "symbol": "r2.ends_with", "header": ""}
+          },
+          "roles": ["ends_with"]
+        },
+        "str_contains": {
+          "implementation": "contains",
+          "parameters": ["string", "string"],
+          "result": "bool_t",
+          "adapters": {
+            "php": {"name": "str_contains", "symbol": "r2.contains", "header": ""}
+          },
+          "roles": ["contains"]
+        },
+        "str_replace": {
+          "implementation": "replace_all",
+          "parameters": ["string", "string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {
+              "name": "str_replace",
+              "symbol": "r2.replace_all",
+              "header": "",
+              "parameter_names": ["search", "replace", "subject"]
+            }
+          },
+          "roles": ["replace_all"]
+        },
         "strlen": {
           "implementation": "byte_length",
-          "parameters": [
-            "string"
-          ],
+          "parameters": ["string"],
           "result": "int64",
           "members": {},
           "symbol": "r2.size_of",
           "header": ""
         }
       },
-      "string_index_write": {"key": "int64", "value": "uint8", "name": "set_byte"},
+      "string_index_write": {
+        "key": "int64",
+        "value": "uint8",
+        "name": "set_byte"
+      },
       "string_index_read": {
         "key": "int64",
         "result": "uint8",

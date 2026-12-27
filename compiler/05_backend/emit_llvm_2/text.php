@@ -48,6 +48,7 @@ trait Llvm2_Text
 	{
 		$this->text_key();
 		$s = Llvm2_Target::text()['roles'][$role];
+		if (count($args) !== count($s['inputs']) || $s['void'] !== ($result === '')) throw new \LogicException("Invalid text arguments for $role");
 		$layout = Llvm2_Return::direct($s['void']);
 		$types = $values = [];
 		foreach ($s['inputs'] as $i => $mode) {
@@ -72,6 +73,23 @@ trait Llvm2_Text
 		$out = self::operand($place);
 		return "  call void $ops.init(ptr $out)\n"
 			. $this->text_call($role, [$out, ...$args], rollback: "  call void $ops.drop(ptr $out)\n");
+	}
+
+	/** Resolve only installed text signatures. Prepared arguments already preserve source evaluation order. */
+	private function published_text(lowered_runtime_call $step, string $id): ?string
+	{
+		if ($this->provider || !$step->result) return null;
+		if ($step->operation === 'convert_text' && !$step->arguments) {
+			return $this->fresh_text($step->result, 'append_text', [$this->text_input('null')]);
+		}
+		if ($step->operation === 'from_string') $role = 'decimal_value';
+		elseif ($step->header === '' && ($step->declaration[0] ?? null) === $step->operation) {
+			$role = Llvm2_Target::text()['calls'][$step->operation][count($step->arguments)] ?? null;
+		} else return null;
+		if ($role === null) return null;
+		$args = array_map(static fn($arg) => self::operand($arg->value), $step->arguments);
+		if ($step->result->type === 'string') return $this->fresh_text($step->result, $role, $args);
+		return $this->text_call($role, $args, substr($id, 1)) . "  store i64 $id, ptr %{$step->result->name}\n";
 	}
 
 	/** Integer formatting consumes the normalized word produced by ordinary lowering. */

@@ -73,6 +73,13 @@ struct StringStorage {
         if ($index<0 || $index>=StringStorage::size_of($s)) {throw new Exception("string_index_out_of_range");}
         return (int)$s->bytes->read_initialized($index);
     }
+    public static function match_at(const StringStorage &$input,const StringStorage &$pattern,int $start):int {
+        $width=StringStorage::size_of($pattern);
+        if ($start<0 || $start>StringStorage::size_of($input)-$width) {return 0;}
+        if ($width===0) {return 1;}
+        if ($input->bytes->compare_range($start,$pattern->bytes,0,$width)===0) {return 1;}
+        return 0;
+    }
     public static function compare_bytes(const StringStorage &$a,const StringStorage &$b):int {
         $n=StringStorage::size_of($a);
         $m=StringStorage::size_of($b);
@@ -150,4 +157,128 @@ function format_decimal(StringStorage &$out,int $word):void {
         ++$start;
         --$end;
     }
+}
+
+// Clamp without negating the caller's offset, which may be INT64_MIN.
+function range_position(int $size,int $offset):int {
+    if ($offset<0) {
+        if ($offset<0-$size) {return 0;}
+        return $size+$offset;
+    }
+    if ($offset>$size) {return $size;}
+    return $offset;
+}
+function slice_tail(StringStorage &$out,const StringStorage &$s,int $offset):void {
+    $n=size_of($s);
+    $start=range_position($n,$offset);
+    $out->append($s,$start,$n-$start);
+}
+function slice_length(StringStorage &$out,const StringStorage &$s,int $offset,int $count):void {
+    $n=size_of($s);
+    $start=range_position($n,$offset);
+    if ($count<0) {$count=range_position($n,$count)-$start;}
+    if ($count<=0) {return;}
+    if ($count>$n-$start) {$count=$n-$start;}
+    $out->append($s,$start,$count);
+}
+function repeat_bytes(StringStorage &$out,const StringStorage &$s,int $times):void {
+    if ($times<0) {throw new Exception("negative_string_repeat");}
+    $n=size_of($s);
+    if ($n===0 || $times===0) {return;}
+    if ($times>9223372036854775806/$n) {throw new Exception("string_repeat_too_large");}
+    $out->reserve($times*$n);
+    for ($i=0;$i<$times;++$i) {$out->append($s,0,$n);}
+}
+function convert_case(StringStorage &$out,const StringStorage &$s,int $base,bool $initial):void {
+    $n=size_of($s);
+    $out->append($s,0,$n);
+    if ($initial && $n>1) {$n=1;}
+    for ($i=0;$i<$n;++$i) {
+        $b=read_at($s,$i);
+        if ($b>=$base && $b<$base+26) {$out->put($i,(byte)($b^32));}
+    }
+}
+function lower_ascii(StringStorage &$out,const StringStorage &$s):void {
+    convert_case($out,$s,65,false);
+}
+function upper_ascii(StringStorage &$out,const StringStorage &$s):void {
+    convert_case($out,$s,97,false);
+}
+function lower_initial(StringStorage &$out,const StringStorage &$s):void {
+    convert_case($out,$s,65,true);
+}
+function upper_initial(StringStorage &$out,const StringStorage &$s):void {
+    convert_case($out,$s,97,true);
+}
+
+// PHP whitespace includes NUL and vertical tab, but excludes form feed.
+function trim_member(int $b,const StringStorage &$mask,bool $custom):bool {
+    if (!$custom) {
+        return $b===32 || $b===0 || $b===9 || $b===10 || $b===11 || $b===13;
+    }
+    $n=size_of($mask);
+    for ($i=0;$i<$n;++$i) {
+        if (read_at($mask,$i)===$b) {return true;}
+    }
+    return false;
+}
+function trim_edges(StringStorage &$out,const StringStorage &$s,const StringStorage &$mask,
+                    bool $custom,bool $left,bool $right):void {
+    $start=0;
+    $end=size_of($s);
+    if ($left) {
+        while ($start<$end && trim_member(read_at($s,$start),$mask,$custom)) {++$start;}
+    }
+    if ($right) {
+        while ($end>$start && trim_member(read_at($s,$end-1),$mask,$custom)) {--$end;}
+    }
+    $out->append($s,$start,$end-$start);
+}
+function trim_both(StringStorage &$out,const StringStorage &$s):void {
+    trim_edges($out,$s,$s,false,true,true);
+}
+function trim_left(StringStorage &$out,const StringStorage &$s):void {
+    trim_edges($out,$s,$s,false,true,false);
+}
+function trim_right(StringStorage &$out,const StringStorage &$s):void {
+    trim_edges($out,$s,$s,false,false,true);
+}
+function trim_both_mask(StringStorage &$out,const StringStorage &$s,const StringStorage &$mask):void {
+    trim_edges($out,$s,$mask,true,true,true);
+}
+function trim_left_mask(StringStorage &$out,const StringStorage &$s,const StringStorage &$mask):void {
+    trim_edges($out,$s,$mask,true,true,false);
+}
+function trim_right_mask(StringStorage &$out,const StringStorage &$s,const StringStorage &$mask):void {
+    trim_edges($out,$s,$mask,true,false,true);
+}
+
+function starts_with(const StringStorage &$input,const StringStorage &$pattern):int {
+    return StringStorage::match_at($input,$pattern,0);
+}
+function ends_with(const StringStorage &$input,const StringStorage &$pattern):int {
+    return StringStorage::match_at($input,$pattern,size_of($input)-size_of($pattern));
+}
+function contains(const StringStorage &$input,const StringStorage &$pattern):int {
+    $last=size_of($input)-size_of($pattern);
+    for ($i=0;$i<=$last;++$i) {
+        if (StringStorage::match_at($input,$pattern,$i)===1) {return 1;}
+    }
+    return 0;
+}
+function replace_all(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
+                     const StringStorage &$input):void {
+    $n=size_of($input);
+    $width=size_of($pattern);
+    $at=0;
+    $start=0;
+    while ($width>0 && $at<=$n-$width) {
+        if (StringStorage::match_at($input,$pattern,$at)===1) {
+            $out->append($input,$start,$at-$start);
+            $out->append_all($replacement);
+            $at=$at+$width;
+            $start=$at;
+        } else {++$at;}
+    }
+    $out->append($input,$start,$n-$start);
 }

@@ -43,8 +43,30 @@ $functions = [];
 foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
     if ($fn instanceof ast_function_declaration) $functions[$fn->name()] = $fn;
 }
+$signatures = $contract['roles'];
+$calls = [];
+foreach ($contract['binding']['string_functions'] as $binding) {
+    if (!isset($binding['roles'])) continue;
+    $arity = count($binding['parameters']);
+    $required = $binding['required_parameters'] ?? $arity;
+    if (count($binding['roles']) !== $arity - $required + 1) throw new \RuntimeException('Incomplete text call');
+    foreach ($binding['roles'] as $offset => $role) {
+        $count = $required + $offset;
+        $expected = match ($binding['result']) {'string'=>['place'], 'bool_t','int64'=>[]};
+        foreach (array_slice($binding['parameters'], 0, $count) as $param) {
+            $expected[] = match ($param) {'string'=>'view', 'int64'=>'value'};
+        }
+        if (isset($signatures[$role]) && $signatures[$role] !== $expected) throw new \RuntimeException("Conflicting role $role");
+        $signatures[$role] = $expected;
+        foreach ($binding['adapters'] as $adapter) {
+            $service = $adapter['symbol'];
+            if (isset($calls[$service][$count])) throw new \RuntimeException("Duplicate text call $service/$count");
+            $calls[$service][$count] = $role;
+        }
+    }
+}
 $roles = [];
-foreach ($contract['roles'] as $name=>$inputs) {
+foreach ($signatures as $name=>$inputs) {
     $fn = $functions[$name] ?? throw new \RuntimeException("Missing text role $name");
     $s = $unit->symbols["func:$name"]->contract;
     if ($fn->is_async || count($fn->parameters) !== count($inputs)
@@ -65,7 +87,7 @@ foreach ($contract['roles'] as $name=>$inputs) {
 }
 $ir = (new Llvm2_Renderer(true))->render($unit);
 if (isset($unit->requirements->all()['canonical-string'])) throw new \RuntimeException('Recursive string dependency');
-$package = json_encode(['abi'=>Llvm2_Target::abi(), 'key'=>$key, 'roles'=>$roles, 'ir'=>$ir], JSON_THROW_ON_ERROR);
+$package = json_encode(['abi'=>Llvm2_Target::abi(), 'key'=>$key, 'roles'=>$roles, 'calls'=>$calls, 'ir'=>$ir], JSON_THROW_ON_ERROR);
 $file = "$root/generated/text.json";
 file_put_contents("$file.tmp", $package);
 rename("$file.tmp", $file);

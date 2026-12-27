@@ -869,6 +869,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                 if ($flavor === 'php') $required .= compilerPhpAdmission($phpAdmission, $name, count($types), $adapter['reference_parameters'] ?? []);
                 $symbol = $adapter['symbol'];
                 $header = $adapter['header'];
+                if (isset($binding['roles'])) $required .= ', service_name: ' . var_export($symbol, true);
                 $adapterFlavor = ", '$flavor'";
                 if (isset($binding['direct_header'])) {
                     if (isset($adapter['search_offset']) && !isset($adapter['body'])) {
