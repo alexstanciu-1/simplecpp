@@ -1,0 +1,30 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[2]);
+$stmt mysqli_stmt = $db->prepare("SELECT CAST(? AS SIGNED), CAST(? AS DOUBLE), ?");
+$n int = 1;
+$f float = 1.25;
+$s string = "prior";
+$other int = 100;
+$alternate float = 100.0;
+$replacement string = "wrong";
+$layout = new mysqli_layout("ids");
+if (!$stmt->bind_param("ids", $n, $f, $s) || !$stmt->execute()) { return 41; }
+$n = 2;
+$f = 2.5;
+$s = "new";
+try {
+    if ($cli[1] === "stage") { $stmt->bind_param("ids", $other, $alternate, $replacement); }
+    else { $stmt->execute(); }
+    echo "completed";
+} finally {
+    $old mysqli_cursor = $stmt->open_typed_cursor($layout);
+    if ($old->advance() === 1 && $old->get_int(0) === 1 && $old->get_string(2) === "prior" && $old->close()) {
+        echo "prior-row|";
+        if ($stmt->execute()) {
+            $fresh mysqli_cursor = $stmt->open_typed_cursor($layout);
+            if ($fresh->advance() === 1 && $fresh->get_int(0) === 2 && $fresh->get_float(1) === 2.5
+                && $fresh->get_string(2) === "new" && $fresh->close()) { echo "retry"; }
+        }
+    }
+    $db->close();
+}

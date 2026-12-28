@@ -882,6 +882,9 @@ final class Llvm2_Renderer
 			return $this->regex_repeat($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'cooperative.resume_frame') return $this->cooperative_resume_frame($step, $id);
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === mysqli_retained_binding::SERVICE) {
+			return $this->mysqli_retained_slots($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::MYSQLI_CURSOR) {
 			return $this->mysqli_cursor_check($step, $id);
 		}

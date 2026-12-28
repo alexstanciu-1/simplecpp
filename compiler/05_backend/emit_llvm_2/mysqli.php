@@ -18,13 +18,70 @@ trait Llvm2_MySqli
 		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", $message, $code);
 	}
 
+	/** The transient table only carries already-proven source slots to the verified authored entry. */
+	private function mysqli_retained_slots(lowered_runtime_call $step, string $id): string
+	{
+		$bridge = library_function::identity('runtime-mysqli', mysqli_retained_binding::BRIDGE);
+		[$receiver, $codes] = $step->arguments;
+		$slots = array_slice($step->arguments, 2);
+		if ($step->operation !== $bridge || $receiver->kind !== 'mysqli_stmt' || $codes->kind !== 'string' || !$slots) {
+			throw new \LogicException('Invalid retained-slot bridge call');
+		}
+		$text_view = '@r2.mysqli.retained.text_view';
+		if (!isset($this->globals[$text_view])) {
+			$view = $this->view(new scalar_place('slot', 'string'), '%retained');
+			$empty = $this->literal('');
+			$this->globals[$text_view] = "define internal void $text_view(ptr %slot, ptr %data_out, ptr %length_out) {\n" . $view
+				. "  %empty = icmp eq i64 %retained.size, 0\n  %data = select i1 %empty, ptr $empty, ptr %retained.data\n"
+				. "  %used = sub i64 %retained.size, 1\n  %length = select i1 %empty, i64 0, i64 %used\n"
+				. "  store ptr %data, ptr %data_out\n  store i64 %length, ptr %length_out\n  ret void\n}\n";
+		}
+		$this->globals['llvm.stacksave.p0'] = "declare ptr @llvm.stacksave.p0()\n";
+		$this->globals['llvm.stackrestore.p0'] = "declare void @llvm.stackrestore.p0(ptr)\n";
+		$shape = '{i64, ptr}';
+		$count = count($slots);
+		$text = "  $id.stack = call ptr @llvm.stacksave.p0()\n  $id.slots = alloca [$count x $shape], align 8\n";
+		foreach ($slots as $i => $slot) {
+			[$code, $allowed] = match ($slot->kind) {
+				'int_ref' => [105, ['i64']],
+				'float_ref' => [100, ['i64', 'f64']],
+				'string_ref' => [115, ['string']],
+				default => throw new \LogicException('Unexpected retained slot mode'),
+			};
+			if (!$slot->value instanceof scalar_place || !in_array($slot->value->type, $allowed, true)) {
+				throw new \LogicException('Invalid retained slot storage');
+			}
+			$address = self::operand($slot->value);
+			$text .= "  $id.kind.$i = getelementptr $shape, ptr $id.slots, i64 $i, i32 0\n"
+				. "  $id.address.$i = getelementptr $shape, ptr $id.slots, i64 $i, i32 1\n"
+				. "  store i64 $code, ptr $id.kind.$i\n  store ptr $address, ptr $id.address.$i\n";
+		}
+		$name = '@fn_' . $bridge;
+		$this->globals[$name] = "declare { i64, i64 } $name(ptr, ptr, i64, i64, i64)\n";
+		$owner = self::operand($receiver->value);
+		$types = self::operand($codes->value);
+		$layout = Llvm2_Return::direct(false);
+		$call = "$id.bound";
+		$label = 'bind.retained.' . $this->next++;
+		$text .= "  $id.pack = ptrtoint ptr $id.slots to i64\n"
+			. "  $call = call { i64, i64 } $name(ptr $owner, ptr $types, i64 $id.pack, i64 $count, i64 ptrtoint (ptr $text_view to i64))\n"
+			. "  call void @llvm.stackrestore.p0(ptr $id.stack)\n"
+			. $layout->check($call) . "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
+			. $this->propagate($layout->state($call)) . "$label.ok:\n";
+		if ($step->result !== null) {
+			$text .= "  $id.value = extractvalue { i64, i64 } $call, 0\n  store i64 $id.value, ptr " . self::operand($step->result) . "\n";
+		}
+		return $text;
+	}
+
+
 	private function mysqli_connector(lowered_runtime_call $step, string $id): string
 	{
 		[$inputs, $result] = match ($step->operation) {
 			'mysqli.init' => [[], 'i64'],
 			'mysqli.connect' => [['int', 'string', 'string', 'string', 'string', 'int', 'string'], 'i64'],
 			'mysqli.close', 'mysqli.free_result', 'mysqli.stmt_close', 'mysqli.stmt_free_result',
-			'mysqli.stmt_reader_close', 'mysqli.direct_dispose' => [['int'], null],
+			'mysqli.stmt_reader_close', 'mysqli.direct_dispose', 'mysqli.retained_drop' => [['int'], null],
 			'mysqli.errno', 'mysqli.insert_id', 'mysqli.affected_rows', 'mysqli.num_rows',
 			'mysqli.begin_transaction', 'mysqli.commit', 'mysqli.rollback', 'mysqli.transaction_status',
 			'mysqli.stmt_init', 'mysqli.stmt_param_count', 'mysqli.stmt_execute', 'mysqli.stmt_errno',
@@ -32,12 +89,13 @@ trait Llvm2_MySqli
 			'mysqli.stmt_reader_width', 'mysqli.stmt_reader_next', 'mysqli.stmt_typed_next', 'mysqli.stmt_free_checked',
 			'mysqli.stmt_more_results', 'mysqli.stmt_next_result',
 			'mysqli.direct_reader', 'mysqli.direct_fields', 'mysqli.direct_more', 'mysqli.direct_next_result',
-			'mysqli.direct_clear' => [['int'], 'i64'],
+			'mysqli.direct_clear', 'mysqli.retained_capture' => [['int'], 'i64'],
 			'mysqli.stmt_reader_type', 'mysqli.stmt_reader_null', 'mysqli.stmt_reader_real_bits' => [['int', 'int'], 'i64'],
 			'mysqli.stmt_reader' => [['int', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader_name', 'mysqli.stmt_typed_string', 'mysqli.direct_string' => [['int', 'int'], 'string'],
-			'mysqli.stmt_typed_int', 'mysqli.direct_use', 'mysqli.direct_null', 'mysqli.direct_int' => [['int', 'int'], 'i64'],
+			'mysqli.stmt_typed_int', 'mysqli.direct_use', 'mysqli.direct_null', 'mysqli.direct_int', 'mysqli.retained_execute' => [['int', 'int'], 'i64'],
 			'mysqli.stmt_typed_float', 'mysqli.direct_float' => [['int', 'int'], 'double'],
+			'mysqli.retained_stage' => [['string', 'int', 'int', 'int'], 'i64'],
 			'mysqli.direct_next' => [['int', 'string', 'int'], 'i64'],
 			'mysqli.stmt_typed_reader' => [['int', 'string', 'int', 'int_ref'], 'i64'],
 			'mysqli.stmt_reader_bytes' => [['int', 'int', 'int_ref'], 'string'],
@@ -111,7 +169,7 @@ trait Llvm2_MySqli
 			$text .= "  $id.allocated = icmp ne i64 $id.result, -3\n"
 				. $this->guard("$id.allocated", 'allocation_failed');
 		}
-		if ($step->operation === 'mysqli.direct_reader') {
+		if (in_array($step->operation, ['mysqli.direct_reader', 'mysqli.retained_stage', 'mysqli.retained_capture'], true)) {
 			$text .= "  $id.allocated = icmp ne i64 $id.result, 0\n"
 				. $this->guard("$id.allocated", 'allocation_failed');
 		}

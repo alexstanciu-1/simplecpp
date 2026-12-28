@@ -25,7 +25,9 @@ final class Bound_Slots
 		$local = $receiver instanceof ast_name_expression ? $receiver->local_binding() : null;
 		$origin = $local instanceof ast_local_declaration ? self::extraction($local) ?? $local : null;
 		if ($origin === null || $origin::class !== ast_local_declaration::class || !($origin->parent instanceof ast_statement_block)
-			|| !($origin->initializer instanceof ast_call_expression) || !$origin->initializer->runtime_binding()?->fresh_owner) {
+			|| !($origin->initializer instanceof ast_call_expression)
+			|| (!$origin->initializer->runtime_binding()?->fresh_owner
+				&& !$origin->root()->type_availability->mysqli_retained_origin($origin->initializer))) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Retaining call requires a fresh local owner');
 		}
 		foreach ($slots as $value) {
@@ -112,8 +114,13 @@ final class Bound_Slots
 	/** A prepared observation consumes the state or reads an independent runtime value. */
 	private static function observes(ast_node $use, ast_name_expression $read): bool
 	{
-		if ($use instanceof ast_call_expression) return $use->receiver === $read && $use->runtime_binding()?->retains_receiver === false;
-		if ($use instanceof ast_field_expression && $use->receiver === $read && $read->member_type() instanceof runtime_field_type) {
+		if ($use instanceof ast_call_expression) return $use->receiver === $read
+			&& ($use->runtime_binding()?->retains_receiver === false
+				|| $use->root()->type_availability->mysqli_retained_observation($use, $use->name, 'method'));
+		if ($use instanceof ast_field_expression && $use->receiver === $read
+			&& ($read->member_type() instanceof runtime_field_type
+				|| ($use->archive_read !== null
+					&& $use->root()->type_availability->mysqli_retained_observation($use->archive_read, $use->field, 'field')))) {
 			$type = $use->type_def();
 			return $type === type_string::instance() || $type === type_bool::instance() || type_registry::is_numeric_scalar($type);
 		}

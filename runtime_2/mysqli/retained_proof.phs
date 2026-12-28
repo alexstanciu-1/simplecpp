@@ -1,0 +1,5 @@
+// This bridge is bound only to the compiler's prepared retained-slot call.
+export function db_retained_slot_bridge(const mysqli_stmt &$stmt, const string &$types, int $slots, int $count, int $text_view): bool {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner !== null && $owner->bind_slots($types, $slots, $count, $text_view);
+}

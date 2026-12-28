@@ -4040,7 +4040,8 @@ final class Preparation
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
 				if ($runtime->is_reference($slot)) Readonly_Access::write($argument, true);
-				if ($alias !== null && in_array($runtime->required_module, ['runtime-process', 'runtime-mysqli'], true) && $runtime->receiver_method) {
+				if (($alias !== null && in_array($runtime->required_module, ['runtime-process', 'runtime-mysqli'], true) && $runtime->receiver_method)
+					|| ($runtime instanceof borrowed_slot_function && $runtime->binding instanceof mysqli_retained_binding)) {
 					if ($conversions === []) $conversions = array_fill(0, count($operands), value_conversion::identity);
 					$conversions[$index] = value_conversion::EXTRACT | value_conversion::identity;
 				}

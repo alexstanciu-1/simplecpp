@@ -26,9 +26,14 @@ data struct mysqli_transaction_state {
     public readonly bool $in_transaction;
 }
 
+data struct MySqliStatementRegistration {
+    public readonly int $token;
+    public readonly weak<MySqliStatement> $owner;
+}
+
 class MySqliConnection {
     private int $token = 0;
-    private vector<int> $statements = [];
+    private vector<MySqliStatementRegistration> $statements = [];
     private weak<MySqliTypedCursor> $typed_cursor;
     private bool $status_reported = false;
     public private(set) int $connect_errno = 0;
@@ -151,7 +156,7 @@ class MySqliConnection {
         }
     }
 
-    public function prepare_token(const string &$sql): int {
+    public function prepare_token(const string &$sql, weak<MySqliStatement> $owner): int {
         $token = db_native_stmt_init($this->token);
         if ($token === 0) {
             $this->host_failure();
@@ -165,7 +170,8 @@ class MySqliConnection {
                 $this->failure($error, move($message));
                 return 0;
             }
-            $this->statements[] = $token;
+            $registered MySqliStatementRegistration = ["token"=>$token, "owner"=>move($owner)];
+            $this->statements[] = $registered;
             $handle = $token;
             $token = 0;
             $this->failure(0, "");
@@ -204,7 +210,7 @@ class MySqliConnection {
         if ($cursor !== null && $cursor->selects_statement($token)) { $cursor->invalidate(); }
         $length = count($this->statements);
         for ($i = 0; $i < $length; ++$i) {
-            if ($this->statements[$i] === $token) {
+            if ($this->statements[$i]->token === $token) {
                 $this->statements->remove($i);
                 db_native_stmt_close($token);
                 return;
@@ -227,7 +233,11 @@ class MySqliConnection {
         if ($this->token === 0) { return; }
         $cursor = $this->current_cursor();
         if ($cursor !== null) { $cursor->invalidate(); }
-        foreach ($this->statements as $statement) { db_native_stmt_close($statement); }
+        foreach ($this->statements as $statement) {
+            db_native_stmt_close($statement->token);
+            $owner = lock($statement->owner);
+            if ($owner !== null) { $owner->invalidate_connection(); }
+        }
         $this->statements->clear();
         db_native_close($this->token);
         $this->token = 0;

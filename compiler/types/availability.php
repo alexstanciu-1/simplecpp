@@ -741,6 +741,10 @@ final class type_availability
 			'direct_int'=>[[$word, $word], $word, 0, 0],
 			'direct_float'=>[[$word, $word], type_float64::instance(), 0, 0],
 			'direct_string'=>[[$word, $word], $text, 0, 0],
+			'retained_stage'=>[[$text, $word, $word, $word], $word, 1, 0],
+			'retained_drop'=>[[$word], type_void::instance(), 0, 0],
+			'retained_capture'=>[[$word], $word, 0, 0],
+			'retained_execute'=>[[$word, $word], $word, 0, 0],
 		];
 		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
 			$name = 'db_native_' . $operation;
@@ -781,6 +785,10 @@ final class type_availability
 	public function mysqli_member(type_definition $type, string $name, flavor $flavor, string $surface): ?runtime_function
 	{
 		if ($flavor !== flavor::php) return null;
+		if ($surface === 'method' && $name === 'bind_param') {
+			$binding = $this->runtime_mysqli['@retained-probe'][0] ?? null;
+			return ($binding?->parameters[0] ?? null) === $type ? $binding : null;
+		}
 		$operation = $type->name === 'mysqli_stmt' ? match ($surface) {
 			'method' => match ($name) {
 				'execute', 'close', 'get_result', 'open_typed_cursor' => 'db_statement_' . $name,
@@ -822,6 +830,24 @@ final class type_availability
 		$source = $operation === null ? null : ($this->runtime_mysqli[$operation][0] ?? null);
 		$owner = $surface === 'new' ? $source?->return_type_def() : ($source?->parameters[0] ?? null);
 		return $owner === $type ? $source : null;
+	}
+
+	/** Observe freshness only on the verified prepare alias of the private proof. */
+	public function mysqli_retained_origin(ast_call_expression $call): bool
+	{
+		return isset($this->runtime_mysqli['@retained-probe']) && $call->library_alias
+			&& ($this->runtime_mysqli['db_prepare'][1][2] ?? null) === $call->runtime_binding();
+	}
+
+	/** Installed readonly diagnostic reads and nonescaping statement methods are confined observations. */
+	public function mysqli_retained_observation(ast_call_expression $call, string $name, string $surface): bool
+	{
+		if (!isset($this->runtime_mysqli['@retained-probe']) || !$call->library_alias || $call->receiver === null) return false;
+		$type = $call->receiver->member_type();
+		if ($type !== $this->runtime_mysqli['@retained-probe'][0]->parameters[0]) return false;
+		$source = $this->mysqli_member($type, $name, $call->source()->flavor, $surface);
+		return $source !== null && !$source->retains_receiver
+			&& $this->authored_export($source, count($call->arguments) + 1) === $call->runtime_binding();
 	}
 
 	/** Publish verified curl lifecycle roles from the selected ordinary archive. */
@@ -1509,7 +1535,9 @@ final class type_availability
 	/** Resolve authored names before unqualified builtins. */
 	public function imported(string $key): library_function|library_generic|null
 	{
-		return $this->imports[$key] ?? null;
+		$value = $this->imports[$key] ?? null;
+		return $key === 'func:' . mysqli_retained_binding::BRIDGE && $value instanceof library_function
+			&& $value->symbol === library_function::identity('runtime-mysqli', mysqli_retained_binding::BRIDGE) ? null : $value;
 	}
 
 	/** Supply a prepared PHP variant only for its public source binding and exact output. */

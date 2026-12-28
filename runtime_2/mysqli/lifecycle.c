@@ -458,3 +458,70 @@ const char *scpp_mysqli_direct_string(int64_t token, int64_t index, int64_t *len
     *length = (int64_t)reader->lengths[index];
     return reader->row[index];
 }
+
+/* The compiler supplies addresses of prepared caller slots, never addresses of text payloads. */
+struct scpp_mysqli_slot {
+    uint64_t kind;
+    const void *address;
+};
+typedef void (*scpp_mysqli_text_view)(const void *slot, const char **data, unsigned long *size);
+
+struct scpp_mysqli_retained {
+    size_t count;
+    scpp_mysqli_text_view text_view;
+    struct scpp_mysqli_slot slots[];
+};
+
+_Static_assert(sizeof(struct scpp_mysqli_slot) == 16 && offsetof(struct scpp_mysqli_slot, address) == 8,
+    "mysqli private retained slot description");
+_Static_assert(sizeof(MYSQL_BIND) % _Alignof(uint64_t) == 0, "mysqli bind scratch alignment");
+
+int64_t scpp_mysqli_retained_stage(const char *types, int64_t pack, int64_t count, int64_t text_view) {
+    const struct scpp_mysqli_slot *slots = (const struct scpp_mysqli_slot *)(uintptr_t)pack;
+    for (int64_t i = 0; i < count; ++i) {
+        const unsigned char code = types[i];
+        if ((code != 'i' && code != 'd' && code != 's' && code != 'b')
+            || slots[i].kind != (uint64_t)(code == 'b' ? 's' : code)) return -1;
+    }
+    if ((uint64_t)count > (SIZE_MAX - sizeof(struct scpp_mysqli_retained)) / sizeof(*slots)) return 0;
+    struct scpp_mysqli_retained *retained = malloc(sizeof(*retained) + (size_t)count * sizeof(*slots));
+    if (!retained) return 0;
+    retained->count = (size_t)count;
+    retained->text_view = (scpp_mysqli_text_view)(uintptr_t)text_view;
+    for (size_t i = 0; i < retained->count; ++i) {
+        retained->slots[i].kind = (unsigned char)types[i];
+        retained->slots[i].address = slots[i].address;
+    }
+    return (int64_t)(uintptr_t)retained;
+}
+
+void scpp_mysqli_retained_drop(int64_t token) { free((void *)(uintptr_t)token); }
+
+int64_t scpp_mysqli_retained_capture(int64_t token) {
+    const struct scpp_mysqli_retained *retained = (const struct scpp_mysqli_retained *)(uintptr_t)token;
+    const size_t count = retained->count;
+    if (count > SIZE_MAX / (sizeof(MYSQL_BIND) + sizeof(uint64_t))) return 0;
+    MYSQL_BIND *bindings = calloc(count, sizeof(*bindings) + sizeof(uint64_t));
+    if (!bindings) return 0;
+    uint64_t *bits = (uint64_t *)(bindings + count);
+    for (size_t i = 0; i < count; ++i) {
+        const struct scpp_mysqli_slot *slot = &retained->slots[i];
+        MYSQL_BIND *bind = &bindings[i];
+        if (slot->kind == 'i' || slot->kind == 'd') {
+            memcpy(&bits[i], slot->address, sizeof(bits[i]));
+            bind->buffer = &bits[i];
+            bind->buffer_type = slot->kind == 'i' ? MYSQL_TYPE_LONGLONG : MYSQL_TYPE_DOUBLE;
+        } else {
+            const char *data;
+            retained->text_view(slot->address, &data, &bind->buffer_length);
+            bind->buffer = (void *)data;
+            bind->buffer_type = slot->kind == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
+        }
+    }
+    return (int64_t)(uintptr_t)bindings;
+}
+
+int64_t scpp_mysqli_retained_execute(int64_t token, int64_t capture) {
+    MYSQL_STMT *stmt = statement(token);
+    return mysql_stmt_bind_param(stmt, (MYSQL_BIND *)(uintptr_t)capture) == 0 && mysql_stmt_execute(stmt) == 0;
+}

@@ -1,15 +1,16 @@
 class MySqliStatement {
     private ?MySqliConnection $connection;
     private int $token = 0;
+    private int $retained_slots = 0;
     private bool $pending_rows = false;
     public private(set) int $errno = 0;
     public private(set) string $error = "";
     public private(set) int $insert_id = 0;
     public private(set) int $affected_rows = 0;
 
-    public function prepare(MySqliConnection $connection, const string &$sql): bool {
+    public function prepare(MySqliConnection $connection, const string &$sql, weak<MySqliStatement> $owner): bool {
         $this->connection = $connection;
-        $this->token = $connection->prepare_token($sql);
+        $this->token = $connection->prepare_token($sql, move($owner));
         return $this->token !== 0;
     }
 
@@ -48,20 +49,42 @@ class MySqliStatement {
 
     public function cursor_failure(int $number, const string &$message): void { $this->fail($number, $message); }
 
+    public function bind_slots(const string &$types, int $slots, int $count, int $text_view): bool {
+        if (!$this->ready()) { return false; }
+        if ($count !== strlen($types) || $count !== db_native_stmt_param_count($this->token)) {
+            return $this->fail(1, "invalid binding count");
+        }
+        $replacement = db_native_retained_stage($types, $slots, $count, $text_view);
+        if ($replacement < 0) { return $this->fail(1, "invalid binding type"); }
+        $previous = $this->retained_slots;
+        $this->retained_slots = $replacement;
+        db_native_retained_drop($previous);
+        $this->fail(0, "");
+        return true;
+    }
+
     public function execute(): bool {
         $connection = $this->connection;
         if (!$this->ready() || $connection === null) { return false; }
-        // Connector/C must release unread rows even when the new arguments are invalid.
-        $this->pending_rows = false;
-        db_native_stmt_free_result($this->token);
-        if (db_native_stmt_param_count($this->token) !== 0) {
-            return $this->fail(1, "bound argument count mismatch");
-        }
-        if (db_native_stmt_execute($this->token) === 0) {
-            $connection->statement_failed();
-            $error = db_native_stmt_errno($this->token);
-            $message = db_native_stmt_error($this->token);
-            return $this->fail($error, move($message));
+        $retained = $this->retained_slots;
+        $capture = $retained === 0 ? 0 : db_native_retained_capture($retained);
+        try {
+            // Discard the prior response after the new arguments have been captured.
+            $this->pending_rows = false;
+            db_native_stmt_free_result($this->token);
+            if ($retained === 0 && db_native_stmt_param_count($this->token) !== 0) {
+                return $this->fail(1, "bound argument count mismatch");
+            }
+            $executed = $capture === 0 ? db_native_stmt_execute($this->token)
+                : db_native_retained_execute($this->token, $capture);
+            if ($executed === 0) {
+                $connection->statement_failed();
+                $error = db_native_stmt_errno($this->token);
+                $message = db_native_stmt_error($this->token);
+                return $this->fail($error, move($message));
+            }
+        } finally {
+            db_native_retained_drop($capture);
         }
 
         $this->errno = 0;
@@ -117,13 +140,18 @@ class MySqliStatement {
         return move($result);
     }
 
+    public function invalidate_connection(): void {
+        $this->token = 0;
+        db_native_retained_drop($this->retained_slots);
+        $this->retained_slots = 0;
+    }
+
     public function close(): void {
-        if ($this->token === 0) { return; }
         $connection = $this->connection;
-        if ($connection !== null && $connection->connected()) {
+        if ($this->token !== 0 && $connection !== null && $connection->connected()) {
             $connection->release_statement($this->token);
         }
-        $this->token = 0;
+        $this->invalidate_connection();
     }
 
     public function __destruct() { $this->close(); }
@@ -140,7 +168,7 @@ export function db_prepare(const mysqli &$db, const string &$sql): result_or_fal
     $connection = mysqli::owner($db);
     if ($connection === null || !$connection->live()) { return false_sentinel; }
     $owner = new MySqliStatement();
-    if (!$owner->prepare($connection, $sql)) { return false_sentinel; }
+    if (!$owner->prepare($connection, $sql, weak($owner))) { return false_sentinel; }
     $statement mysqli_stmt;
     $statement->adopt($owner);
     return move($statement);

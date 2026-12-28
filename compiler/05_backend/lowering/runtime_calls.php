@@ -277,6 +277,7 @@ trait Lowered_Runtime_Calls
 			$fn = $site->runtime_binding();
 		}
 		if ($fn instanceof library_function || $fn instanceof runtime_byte_operation || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
+		if ($fn instanceof borrowed_slot_function && $fn->binding instanceof mysqli_retained_binding) return $fn;
 		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
 		if ($fn->type_qualified) $receiver = null;
@@ -355,6 +356,27 @@ trait Lowered_Runtime_Calls
 		return $fn;
 	}
 
+	private function mysqli_retained_call(borrowed_slot_function $binding, ast_call_expression $site,
+		?scalar_place $destination): lowered_runtime_call
+	{
+		$this->requirements?->require_at(mysqli_retained_binding::SERVICE, $site);
+		$source = $site->receiver ?? throw new \LogicException('Retained call requires prepared receiver');
+		$receiver = ($site->conversion(0) & value_conversion::EXTRACT) ? $this->checked_record_payload($source)
+			: $this->record_source($source);
+		$types = $this->string_operand($site->arguments[0], $site->conversion(1));
+		$arguments = [new lowered_runtime_argument('mysqli_stmt', $receiver), new lowered_runtime_argument('string', $types)];
+		foreach (array_slice($site->arguments, 1) as $argument) {
+			$kind = match ($argument->type_def()) {
+				type_int64::instance() => 'int_ref',
+				type_float64::instance() => 'float_ref',
+				type_string::instance() => 'string_ref',
+				default => throw new \LogicException('Unexpected prepared retained slot'),
+			};
+			$arguments[] = new lowered_runtime_argument($kind, $this->reference($argument));
+		}
+		return new lowered_runtime_call($binding->symbol, '', $arguments, $destination, binding: $binding);
+	}
+
 	/** SDK publication and application calls must agree on writable physical arguments. */
 	public static function native_parameter_kind(type_definition $type, runtime_function $fn, int $slot, string $storage): string
 	{
@@ -381,6 +403,10 @@ trait Lowered_Runtime_Calls
 		}
 		if ($fn instanceof result_error_function && $site instanceof ast_call_expression) {
 			return $this->checked_result_error($site->receiver, $destination);
+		}
+		if ($fn instanceof borrowed_slot_function && $fn->binding instanceof mysqli_retained_binding
+			&& $site instanceof ast_call_expression) {
+			return $this->mysqli_retained_call($fn, $site, $destination);
 		}
 		$args = [];
 		$operands = $site instanceof ast_call_expression ? $site->runtime_operands($fn) : $site->arguments;
@@ -625,6 +651,7 @@ trait Lowered_Runtime_Calls
 		if (in_array($fn->service_name, ['datetime-strtotime-companion', 'curl-lifecycle-companion', 'mysqli-connector-companion', Runtime_Requirements::MYSQLI_CURSOR], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
+		if ($fn->symbol === 'mysqli.retained_stage') $this->requirements?->require_at(mysqli_retained_binding::SERVICE, $site);
 		if ($fn->service_name === 'datetime-clock') $this->requirements?->require_at('datetime-clock', $site);
 		if (in_array($fn->service_name, ['datetime-utc-calendar', 'datetime-local-calendar'], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
