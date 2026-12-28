@@ -493,10 +493,14 @@
             "query_floats_mode"
         ]
     },
-    "runtime-2-json-string": {
-        "php:func:json_encode": [
-            "json\\encode_string"
-        ]
+    "runtime-2-json-scalars": {
+        "php:func:json_encode": {
+            "string": "json\\encode_string",
+            "int64": "json\\encode_int64",
+            "bool": "json\\encode_bool",
+            "nullable<int64>": "json\\encode_nullable_int64",
+            "nullable<string>": "json\\encode_nullable_string"
+        }
     },
     "builders-v5": {
         "php:func:str_repeat": [

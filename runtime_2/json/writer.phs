@@ -21,3 +21,22 @@ export function encode_string(const string &$value): result<string> {
     if ($begin < $length) { $out .= substr($value, $begin, $length - $begin); }
     return $out . chr(34);
 }
+
+export function encode_int64(int $value): result<string> {
+    return (string)$value;
+}
+
+export function encode_bool(bool $value): result<string> {
+    return $value ? "true" : "false";
+}
+
+export function encode_nullable_int64(const ?int &$value): result<string> {
+    if (!isset($value)) { return "null"; }
+    return encode_int64((int)$value);
+}
+
+export function encode_nullable_string(const ?string &$value): result<string> {
+    if (!isset($value)) { return "null"; }
+    $text string = $value ?? "";
+    return encode_string($text);
+}

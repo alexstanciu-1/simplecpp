@@ -1219,6 +1219,13 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($alias && $parameter_type instanceof carrier_type_definition) {
+				// A single exact readonly operand has no later argument effects. Borrow its existing carrier or the one expression temporary.
+				$storage = carrier_storage::of($parameter_type);
+				if (count($operands) === 1 && $target->is_const_reference($slot) && $conversion === value_conversion::identity
+					&& $operand->type_def() === $parameter_type && ($storage === carrier_storage::nullable_text || $storage === carrier_storage::split)) {
+					$args[$slot] = $this->evaluate_carrier($operand, $storage)->place();
+					continue;
+				}
 				// Builtin inputs are values. Materialize the converted value before later argument effects.
 				$out = $type === 'nullable_string' ? $this->native_value_slot($type) : $this->function->place($type);
 				$this->write_direct_carrier($out, $operand, $conversion);

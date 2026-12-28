@@ -37,24 +37,30 @@ final class Authored_Roles
 		return $roles;
 	}
 
-	/** The installation supplies the existing PHP string role through one verified archive export.
-	 * @return array{runtime_function,library_function}
+	/** Select only the installed ordinary exports for the admitted PHP JSON overloads.
+	 * @return list<array{runtime_function,library_function}>
 	 */
 	public static function runtime_json(library_package $package): array
 	{
 		$roles = json_decode(file_get_contents(__DIR__ . '/../../types/sdk_roles.json'), true, flags: JSON_THROW_ON_ERROR);
-		$exports = $roles['runtime-2-json-string']['php:func:json_encode'];
-		$export = $package->exports['func:' . $exports[0]] ?? null;
-		$string = type_string::instance();
-		$result = type_registry::specialize('result', $string);
-		if (count($package->exports) !== 1 || $package->records || $result === null || !($export instanceof library_function)
-			|| $export->parameters !== [$string] || !$export->is_const_reference(0) || $export->return_type_def() !== $result
-			|| array_diff(['authored-result-string', 'canonical-string'], $package->services ?? [])) {
-			throw new \RuntimeException('Incompatible Runtime 2 JSON string export');
+		$exports = $roles['runtime-2-json-scalars']['php:func:json_encode'];
+		$result = type_registry::specialize('result', type_string::instance());
+		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON scalar exports');
+		if (count($package->exports) !== count($exports) || $package->records || $result === null
+			|| array_diff(['authored-result-string', 'canonical-string'], $package->services ?? [])) throw $invalid;
+		$bindings = [];
+		foreach ($exports as $identity => $name) {
+			$value = library_value::from($identity);
+			$type = $value->canonical();
+			$readonly = !$value->admits(passing_mode::value);
+			$export = $package->exports['func:' . $name] ?? null;
+			if (!($export instanceof library_function) || $export->parameters !== [$type] || $export->is_reference(0)
+				|| $export->is_const_reference(0) !== $readonly || $export->return_type_def() !== $result) throw $invalid;
+			$source = new runtime_function('json_encode', [$type], $result, $export->symbol, '',
+				const_reference_mask: (int)$readonly, required_module: 'runtime-json', php_exact_inputs: 1, synchronous_reader: true);
+			$bindings[] = [$source, $export];
 		}
-		$source = new runtime_function('json_encode', [$string], $result, $export->symbol, '',
-			const_reference_mask: 1, required_module: 'runtime-json', php_exact_inputs: 1, synchronous_reader: true);
-		return [$source, $export];
+		return $bindings;
 	}
 
 	/** Only the authorized module operation may project its trailing arguments into a formatter. */

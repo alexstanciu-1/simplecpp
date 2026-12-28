@@ -1,4 +1,4 @@
-"""Qualify the installed Runtime 2 JSON string role from a disposable stage."""
+"""Qualify the installed Runtime 2 JSON scalar role from a disposable stage."""
 
 import hashlib
 import json
@@ -74,7 +74,13 @@ finally:
     (stage/'json-detached').rename(source)
 build('private-export', grant, r'echo json\encode_string("value");', 'Unknown function: json\\encode_string')
 build('decode-unavailable', grant, 'echo json_decode("null");', 'Unknown function: json_decode')
-build('nonnull-text-only', grant, 'echo json_encode(42);', 'json_encode requires string')
+for name, text, reject in [
+    ('pending-float', 'echo json_encode(0.5);', 'Unsupported first argument type for json_encode'),
+    ('pending-nullable-bool', '$b ?bool=false; echo json_encode($b);', 'Unsupported first argument type for json_encode'),
+    ('pending-nullable-float', '$v ?float=1.25; echo json_encode($v);', 'Unsupported first argument type for json_encode'),
+    ('unlisted-narrow', 'echo json_encode((byte)42);', 'Unsupported first argument type for json_encode'),
+]:
+    build(name, grant, text, reject)
 build('ordinary-role-absent', ordinary, preview, 'Unknown function: json_encode')
 build('ordinary-literal', ordinary, r'echo json\encode_string("value");', 'Reference argument requires stable variable storage')
 program = build('ordinary-local', ordinary, r'$input string = "value"; echo json\encode_string($input);',
@@ -86,6 +92,30 @@ catalog = work/'project-runtime'
 catalog.mkdir()
 save(catalog/'module.json', dict(name='runtime', modules={'json': str(package)}))
 build('project-runtime', {'runtime': {'path': str(catalog), 'modules': ['json']}}, preview, 'runtime_2 supports ordinary scalar libraries only')
+
+# Keep the admitted statements and expected spellings from the preview witness.
+scalars = r'''$x ?int=null; $none string=json_encode($x); $x=0; $zero string=json_encode($x);
+$t ?string=""; $text string=json_encode($t);
+if($none!=="null" || $zero!=="0" || $text!=="\"\""){return 6;}
+$i string=json_encode(3); $u string=json_encode(true); $q string=json_encode("a\0b");
+if($i!=="3" || $u!=="true" || $q!=="\"a\\u0000b\""){return 7;}
+return 0;'''
+program = build('preview-scalars-available', grant, scalars, expected_archives=[archive])
+observe(program, b'')
+
+boundaries = r'''function choose(bool $present): ?string {
+    if (!$present) {return null;}
+    return "a heap-sized input with \" and /";
+}
+function word(): ?int {return -9223372036854775807-1;}
+echo json_encode(-9223372036854775807-1), "|", json_encode(9223372036854775807), "|";
+echo json_encode(false), "|", json_encode(choose(false)), "|", json_encode(word()), "|";
+$t ?string="a heap-sized input with \" and /";
+echo json_encode($t), "|", ($t ?? "lost"), "|", json_encode(choose(true));
+return 0;'''
+program = build('scalar-boundaries', grant, boundaries, expected_archives=[archive])
+observe(program, b'-9223372036854775808|9223372036854775807|false|null|-9223372036854775808'
+                 rb'|"a heap-sized input with \" and /"|a heap-sized input with " and /|"a heap-sized input with \" and /"')
 
 byte_case = r'''$bytes string = "";
 for ($i=0; $i<256; ++$i) { $bytes .= chr($i); }
@@ -109,6 +139,11 @@ try {
 return 0;'''
 program = build('allocation', grant, allocation_case, expected_archives=[archive])
 observe(program, br'"length to allocate and quote A\u0000B\\C"')
+
+nullable_allocation = allocation_case.replace('$input string', '$input ?string').replace(
+    'finally { echo $output; }', 'finally { echo isset($input), $output; }')
+program = build('nullable-allocation', grant, nullable_allocation, expected_archives=[archive])
+observe(program, br'true"length to allocate and quote A\u0000B\\C"')
 
 # A trusted grant inside a published library carries the archive after relocation.
 wrapper = work/'source-library'
@@ -138,7 +173,7 @@ finally:
 
 # A valid ordinary interface and digest still require the exact role signature.
 wrong = json.loads((generation/'interface.json').read_text())
-only, = wrong['functions'].values()
+only = wrong['functions'][r'json\encode_string']
 only['parameters'][0]['type'] = 'nullable<string>'
 wrong_bytes = json.dumps(wrong).encode()
 wrong_digest = hashlib.sha256(wrong_bytes).hexdigest()
@@ -147,7 +182,7 @@ shutil.copytree(generation, wrong_generation)
 (wrong_generation/'interface.json').write_bytes(wrong_bytes)
 try:
     save(package/'module.json', dict(name='runtime-json', kind='archive', publication=wrong_digest))
-    build('inexact-signature', grant, preview, 'Incompatible Runtime 2 JSON string export')
+    build('inexact-signature', grant, preview, 'Incompatible Runtime 2 JSON scalar exports')
 finally:
     (package/'module.json').write_bytes(pin)
     shutil.rmtree(wrong_generation)
@@ -165,4 +200,4 @@ finally:
 recovered = build('preview', grant, preview, expected_archives=[archive])
 assert recovered.read_bytes() == image
 observe(recovered, b'"value"')
-print('Runtime 2 installed JSON string role passed', flush=True)
+print('Runtime 2 installed JSON scalar role passed', flush=True)
