@@ -1,0 +1,20 @@
+function render_numbered(vector<string> $row): string {
+    $out = "";
+    foreach ($row as $cell) {$out .= "[" . $cell . "]";}
+    return $out;
+}
+
+$value = "prior";
+take($value, $ok) = regex_replace_callback("/(?<lead>a)?(b)(c)?/", render_numbered(...), "b abc");
+if (!$ok || $value !== "[b][][b] [abc][a][b][c]") {return 1;}
+take($value, $ok) = regex_replace_callback("/(*UTF)/", fn($row) => "[" . $row[0] . "]", "é𝄞");
+if (!$ok || $value !== "[]é[]𝄞[]") {return 2;}
+take($value, $ok) = regex_replace_callback("/(a)/", fn(vector<string> $row): string => '$1', "aa", 1);
+if (!$ok || $value !== '$1a') {return 3;}
+take($value, $ok) = regex_replace_callback("/[/", render_numbered(...), "a", 0);
+if ($ok || $value !== '$1a') {return 4;}
+take($value, $ok) = regex_replace_callback("/a/", render_numbered(...), "miss", 0);
+if (!$ok || $value !== "miss") {return 5;}
+
+echo "verified";
+return 0;

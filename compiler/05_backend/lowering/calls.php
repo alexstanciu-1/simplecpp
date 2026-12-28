@@ -1062,6 +1062,10 @@ trait Scalar_Calls
 				$args[$slot] = $this->collection_place($operand);
 				continue;
 			}
+			if ($target instanceof library_function && $parameter_type instanceof owned_callable_type) {
+				$args[$slot] = $this->owner_snapshot(builtin_drop::shared, $operand, $conversion);
+				continue;
+			}
 			// Flavor aliases pass values to a synchronous reader. Preserve each value before later effects.
 			if ($alias && $signature->inputs[$slot] !== 'place' && !$parameter_type instanceof carrier_type_definition) {
 				$input = $parameter_type;
@@ -1376,6 +1380,11 @@ trait Scalar_Calls
 		}
 		if ($staged_records) $this->move_staged_arguments($staged_records, $args);
 		if ($rule_readers !== null) $this->ordered_rule_arguments($args, $rule_readers, $target);
+		if ($target instanceof library_function && ($target->parameters[1] ?? null) instanceof owned_callable_type) {
+			$args[3] ??= -1;
+			$args[4] ??= $this->unused_integer_output();
+			$args[5] ??= 0;
+		}
 		if ($tail !== null && !isset($args[$tail])) $args[$tail] = $this->function->define(scalar_opcode::pack, $elements);
 		$default_source = $callable instanceof lambda_type_definition ? $site->callable_binding()->initializer : $target;
 		$ordered = [];
@@ -1408,14 +1417,19 @@ trait Scalar_Calls
 		return $ordered;
 	}
 
+	/** Supply private storage for a source call that omits its count. */
+	private function unused_integer_output(): scalar_place
+	{
+		$slot = $this->function->place();
+		$this->function->store($slot, 0);
+		return $slot;
+	}
+
 	/** Normalize owned rule operands after source evaluation, using the verified archive readers. */
 	private function ordered_rule_arguments(array &$args, array $readers, library_function $writer): void
 	{
 		$args[3] ??= -1;
-		if (!isset($args[4])) {
-			$args[4] = $this->function->place();
-			$this->function->store($args[4], 0);
-		}
+		$args[4] ??= $this->unused_integer_output();
 		foreach ([0, 1] as $slot) {
 			$reader = $readers[$slot] ?? null;
 			if ($reader === null) continue;

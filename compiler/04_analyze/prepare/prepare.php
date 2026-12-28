@@ -3827,6 +3827,20 @@ final class Preparation
 				$runtime = $availability->preg_output_variant($runtime, $collection) ?? $runtime;
 			}
 		}
+		if ($runtime instanceof runtime_function && $availability->is_php_regex_callback($runtime)
+			&& count($operands) >= 3 && count($operands) <= 6) {
+			$subject = $operands[$slots === null ? 2 : array_search(2, $slots, true)];
+			$callback = $operands[$slots === null ? 1 : array_search(1, $slots, true)];
+			if ($callback instanceof ast_lambda_expression && ($callback->parameters[0]->type_reference ?? null) === null) {
+				throw new diagnostic($callback->source(), $callback->byte_start(), 'Mixed regex callback rows are unavailable');
+			}
+			$context = $subject instanceof ast_collection_expression && !$subject instanceof ast_keyed_collection_expression
+				? $this->runtime_collection(library_collection::for_identity('vector<string>'), $subject) : null;
+			$this->value($subject, destination: $context);
+			$prepared = $subject;
+			$runtime = $availability->php_regex_callback_subject($runtime, $subject->type_def())
+				?? throw new diagnostic($subject->source(), $subject->byte_start(), 'Unsupported subject type for preg_replace_callback');
+		}
 		$prepared ??= $call->receiver;
 		$php = $call->source()->flavor === flavor::php;
 		$rule_group = $runtime instanceof rewrite_rule_overloads ? $runtime : null;

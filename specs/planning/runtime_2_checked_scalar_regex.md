@@ -184,6 +184,23 @@ failed rule and drops the staged result. Filter retains an entry when any
 replacement occurred, including when a later rule restores its original text.
 An empty subject collection still validates the patterns.
 
+The installed single-pattern callback rows borrow an exact owned
+`function<string(vector<string>)>` through the selected collections
+generation. They use the existing synchronous callable entry and tagged call
+result. General `regex_replace_callback` has the scalar text profile. PHP
+`preg_replace_callback` also accepts typed vectors and integer- or
+string-keyed hashes of subjects, with plain numbered rows and zero flags.
+A fresh owned capture row contains the full match and numbered groups
+through the last participating capture. Callback text is inserted literally.
+
+The provider visits subjects in encounter order and snapshots the input
+collection before invoking user code. The running invocation count stays
+private until return or a throwing callback. False returns and throwing
+invocations publish the preview count, and a failed call retires staged
+output and PCRE2 handles. The focused archive profile admits named function
+references and capture-free typed callable values through the existing
+synchronous capability.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -209,11 +226,10 @@ between a miss and an empty match.
 
 | Area | Remaining work |
 | --- | --- |
-| Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
-| Collections | Boxed PHP grep, filter and replace. |
-| Replacement | Typed and boxed callback rows and callback tables. Preserve count and failure ordering. |
+| Collections | Boxed PHP grep and filter, including ordered filter rules. |
+| Replacement | Named, nullable, offset and boxed callback rows, ordered callback patterns, callback tables, and captured callable profiles beyond the existing synchronous capability. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

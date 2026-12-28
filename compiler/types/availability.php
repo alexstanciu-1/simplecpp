@@ -487,6 +487,8 @@ final class type_availability
 				type_void::instance(), 'regex.require_filter_pattern', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_filter_match' => new runtime_function('regex_require_filter_match', [type_bool::instance()],
 				type_void::instance(), 'regex.require_filter_match', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_numbered_callback_flags' => new runtime_function('regex_require_numbered_callback_flags', [type_bool::instance()],
+				type_void::instance(), 'regex.require_numbered_callback_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_split_flags' => new runtime_function('regex_require_split_flags', [type_bool::instance()],
 				type_void::instance(), 'regex.require_split_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_pcre2_jit_available' => new runtime_function('regex_pcre2_jit_available', [],
@@ -1244,6 +1246,25 @@ final class type_availability
 		return $variants === null ? null : [$variants, $readers];
 	}
 
+	private const array REGEX_CALLBACK_SUBJECTS = [
+		'vector<string>' => 'preg_replace_callback_vector',
+		'hash<string,int64>' => 'preg_replace_callback_int_keys',
+		'hash<string,string>' => 'preg_replace_callback_string_keys',
+	];
+
+	public function is_php_regex_callback(runtime_function $source): bool
+	{
+		return $source === ($this->runtime_regex['preg_replace_callback'][0] ?? null);
+	}
+
+	public function php_regex_callback_subject(runtime_function $source, type_definition $subject): ?runtime_function
+	{
+		$payload = Resolved_Value::implicit_nullable_payload($subject) ?? $subject;
+		if ($payload === type_string::instance()) return $source;
+		$role = self::REGEX_CALLBACK_SUBJECTS[library_collection::authored($payload)?->name ?? ''] ?? '';
+		return $this->runtime_regex[$role][0] ?? null;
+	}
+
 	/** Return the selected authored target without exposing its private name through ordinary lookup. */
 	public function authored_export(runtime_function $source, int $arity): ?library_function
 	{
@@ -1275,6 +1296,7 @@ final class type_availability
 		$variants = match ($source->name()) {
 			'preg_filter' => self::REGEX_PREG_FILTER_VARIANTS,
 			'preg_replace' => self::REGEX_PREG_REPLACE_VARIANTS,
+			'preg_replace_callback' => self::REGEX_CALLBACK_SUBJECTS,
 			default => self::REGEX_PREG_VARIANTS,
 		};
 		if (($role = $variants[$subject?->name ?? ''] ?? null) !== null) {
@@ -1390,10 +1412,11 @@ final class type_availability
 			if ($name === 'preg_filter') return $flavor === flavor::php ? $this->runtime_preg_filter : null;
 			if ($name === 'preg_replace') return $flavor === flavor::php ? $this->runtime_preg_replace : null;
 			$visible = match ($name) {
-				'preg_match', 'preg_match_all', 'preg_split_offsets' => $flavor === flavor::php,
+				'preg_match', 'preg_match_all', 'preg_split_offsets', 'preg_replace_callback' => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
-				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys' => false,
+				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys',
+				'preg_replace_callback_vector', 'preg_replace_callback_int_keys', 'preg_replace_callback_string_keys' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];

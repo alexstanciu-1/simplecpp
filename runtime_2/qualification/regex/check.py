@@ -414,6 +414,45 @@ def verify(stage, work):
                 failure = invoke(Path(result.stdout.decode().strip()))
                 assert (failure.returncode, failure.stdout, failure.stderr) == (1, expected_output, expected_error), failure
 
+    callback_rows = {}
+    for family, result_type in (
+        ('scalar', 'result_or_false<string>'), ('vector', 'result_or_false<vector<string>>'),
+        ('int_keys', 'result_or_false<hash<string,int64>>'), ('string_keys', 'result_or_false<hash<string,string>>'),
+    ):
+        row = metadata['functions']['regex\\callback_' + family]
+        assert row['abi'] == 'ordinary-v2' and row['result'] == result_type, row
+        assert row['parameters'][1] == {
+            'name': 'callback', 'mode': 'readonly_reference', 'type': 'function<string(vector<string>)>',
+        }, row
+        callback_rows[family] = row['symbol']
+    with replaced(stage / 'regex/callbacks.phs', b'# Detached archive build'):
+        for name, general, symbols in (
+            ('callback_numbered', True, [callback_rows['scalar']]),
+            ('preg_callback_numbered', False, list(callback_rows.values())),
+        ):
+            callback_app = work / name
+            callback_app.mkdir()
+            (callback_app / 'module.json').write_text(json.dumps(dict(config, general_api=general)))
+            (callback_app / 'main.phs').write_bytes((HERE / f'{name}.phs').read_bytes())
+            for profile in ('debug', 'release'):
+                build(stage, callback_app, profile, pin, symbols)
+
+        callback_source = (HERE / 'callback_numbered_failure.phs').read_bytes()
+        for name, source, error in (
+            ('callback_bad_flags', callback_source, b'capture flags do not match callback row\n'),
+            ('callback_bad_limit', callback_source.replace(b', $count, 256)', b', $count, 0)'),
+             b'regex limit must be -1 or nonnegative\n'),
+        ):
+            callback_error = work / name
+            callback_error.mkdir()
+            (callback_error / 'module.json').write_text(json.dumps(preg_config))
+            (callback_error / 'main.phs').write_bytes(source)
+            for failure_flags in ([], ['--release']):
+                result = invoke(stage / 'scpp', 'build', callback_error, *failure_flags)
+                assert result.returncode == 0, result.stderr
+                failure = invoke(Path(result.stdout.decode().strip()))
+                assert (failure.returncode, failure.stdout, failure.stderr) == (1, b'prior:97', error), failure
+
     unqualified = work / 'unqualified_optional_text'
     unqualified.mkdir()
     (unqualified / 'main.phs').write_text('namespace regex; export function filter_scalar(): ?string {return null;}\n')
@@ -423,6 +462,12 @@ def verify(stage, work):
         }))
         denied = invoke(stage / 'scpp', 'build', unqualified)
         assert denied.returncode == 1 and b'Unsupported export' in denied.stderr, denied
+
+    (unqualified / 'main.phs').write_text(
+        'namespace regex; export function callback_scalar(const string &$pattern, '
+        'const function<string(vector<string>)> &$callback): string {return ""; }\n')
+    denied = invoke(stage / 'scpp', 'build', unqualified)
+    assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
 
     option_source = (HERE / 'split_option_failure.phs').read_bytes()
     for name, source, error in (
@@ -552,6 +597,15 @@ def verify(stage, work):
         (b'$rules vector<string>; $count = 0; filter_scalar_rule_literal($rules, "b", "a", -1, $count); return 0;',
          b'filter_scalar_rule_literal'),
         (b'$rules hash<string,int>; rule_values_int($rules, -1, -1); return 0;', b'rule_values_int'),
+        (b'preg_replace_callback("/a/", fn($row) => "x", "a"); return 0;', b'Mixed regex callback rows are unavailable'),
+        (b'preg_replace_callback("/a/", fn(hash<string,string> $row) => "x", "a"); return 0;', b'Lambda requires supported'),
+        (b'$patterns vector<string> = ["/a/"]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
+         b'preg_replace_callback'),
+        (b'preg_replace_callback("/a/", fn(vector<string> $row) => "x", "a", -1, 0); return 0;', b'Reference argument'),
+        (b'$suffix = "x"; preg_replace_callback("/a/", fn(vector<string> $row) => $row[0].$suffix, "a"); return 0;',
+         b'Unavailable runtime service: closures'),
+        (b'preg_replace_callback_array([],"a"); return 0;', b'preg_replace_callback_array'),
+        (b'regex_require_numbered_callback_flags(true); return 0;', b'regex_require_numbered_callback_flags'),
     ):
         with replaced(main, source):
             reject(expected)

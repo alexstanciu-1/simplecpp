@@ -93,6 +93,7 @@ final class Llvm2_Target
 			'regex_split offset captures are unsupported'=>276,
 			'preg_filter: invalid pattern'=>277,
 			'preg_filter: matching failed'=>278,
+			'capture flags do not match callback row'=>279,
 		];
 		$target = self::facts()['diagnostics'];
 		if (array_intersect($codes, $target) || array_intersect_key($codes, $target)) {
