@@ -41,7 +41,8 @@ trait Llvm2_Composition
 		}
 		// Copying inactive bytes is safe only when no payload operation
 		// needs to inspect them. Children still pass the ordinary lifetime checks.
-		$guarded = $r->optional_payload !== null && !($this->records[$r->fields['payload']] ?? null)?->scalar_fields_only($this->records);
+		$guarded = $r->optional_payload !== null && !$r->nullable_inline_element
+			&& !($this->records[$r->fields['payload']] ?? null)?->scalar_fields_only($this->records);
 		if (!$r->fields || $r->provider || ($r->active_cases && !$r->inert_words()) || $guarded || $r->union_words || $r->subobject_drops
 			|| $r->owned_base || $r->range_source !== null || isset($this->visiting[$slot])) {
 			throw new \RuntimeException("Unsupported composed storage $slot");

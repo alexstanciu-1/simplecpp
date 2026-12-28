@@ -30,6 +30,7 @@ trait Llvm2_Nullable
 		$name = "@nullable.$slot";
 		if (isset($this->globals[$name])) return $name;
 		$record = $this->records[$slot] ?? null;
+		if ($record?->nullable_inline_element) return $this->nullable_inline_ops($record, $name);
 		$compound = null;
 		if (($profile = $record?->reserved_owner) !== null) {
 			$layout = type_registry::NULLABLE_STORAGE[$profile];
@@ -177,6 +178,63 @@ copy:
 clear:
   call void $name.drop(ptr %dst)
   ret i1 true
+}
+
+IR;
+		return $name;
+	}
+
+	/** Only acquire or retire payload fields after checking their existing presence word. */
+	private function nullable_inline_ops(lowered_layout $record, string $name): string
+	{
+		$payload = $record->fields['payload'] ?? null;
+		if ($payload === null || $record->fields !== ['present' => 'i64', 'payload' => $payload]
+			|| $record->indices !== ['present' => 0, 'payload' => 1]) {
+			throw new \LogicException('Unqualified inline nullable descriptor');
+		}
+		$type = $this->record_type($record);
+		$descriptor = $this->physical_descriptor("element_$payload");
+		$this->globals[$name] = <<<IR
+define internal void $name.init(ptr %slot) {
+  store i64 0, ptr %slot
+  ret void
+}
+define internal void $name.drop(ptr %slot) {
+  %state = load i64, ptr %slot
+  %present = icmp ne i64 %state, 0
+  br i1 %present, label %retire, label %done
+retire:
+  store i64 0, ptr %slot
+  %payload = getelementptr $type, ptr %slot, i32 0, i32 1
+  call void @compound.retire(ptr $descriptor, ptr %payload, i64 1)
+  br label %done
+done:
+  ret void
+}
+define internal i1 $name.assign(ptr %dst, ptr %src) {
+  %source.state = load i64, ptr %src
+  %source.live = icmp ne i64 %source.state, 0
+  br i1 %source.live, label %select, label %clear
+clear:
+  call void $name.drop(ptr %dst)
+  ret i1 true
+select:
+  %from = getelementptr $type, ptr %src, i32 0, i32 1
+  %to = getelementptr $type, ptr %dst, i32 0, i32 1
+  %target.state = load i64, ptr %dst
+  %target.live = icmp ne i64 %target.state, 0
+  br i1 %target.live, label %replace, label %acquire
+replace:
+  %replaced = call i1 @compound.replace(ptr $descriptor, ptr %to, ptr %from)
+  ret i1 %replaced
+acquire:
+  %acquired = call i1 @compound.acquire(ptr $descriptor, ptr %to, ptr %from, i64 1)
+  br i1 %acquired, label %publish, label %fail
+publish:
+  store i64 1, ptr %dst
+  ret i1 true
+fail:
+  ret i1 false
 }
 
 IR;

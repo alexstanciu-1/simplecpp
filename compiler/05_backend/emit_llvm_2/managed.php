@@ -38,7 +38,7 @@ IR;
 		if (compact_buffer::trivial($slot)) return null;
 		$name = '@element.' . $slot;
 		if (isset($this->globals[$name])) return $name;
-		if ($slot === 'nullable_string' || ($this->records[$slot]->nullable_vector_element ?? false)) {
+		if ($slot === 'nullable_string' || ($this->records[$slot] ?? null)?->nullable_element()) {
 			$ops = $this->nullable_ops($slot);
 			$copy = "$ops.assign";
 			$width = $this->geometry($slot)->stride;

@@ -64,13 +64,14 @@ trait Llvm2_Descriptors
 		if ($scratch !== null && $layout->stride > $scratch) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 		$owner = compact_buffer::nested_owner($slot);
 		$record = $this->records[$slot] ?? null;
-		if (($record && !$record->nullable_vector_element) || $slot === 'shared' || ($owner !== null && compact_buffer::erased_owner($owner))) {
+		if (($record && !$record->nullable_element()) || $slot === 'shared' || ($owner !== null && compact_buffer::erased_owner($owner))) {
 			return $this->composite($slot, $layout);
 		}
 		$this->requirements->need($owner === null && !$record ? "buffer-element:$slot" : 'composed-elements');
 		$width = $layout->stride;
 		$limit = $owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::FRAME_BYTES;
-		if ($width > $limit || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
+		// A record descriptor carries its full stride. Each caller already checks its private scratch budget.
+		if ((!$record && $width > $limit) || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 		$life = $this->element_ops($slot);
 		$integer = $slot === 'i64' || self::narrow($slot) !== null;
 		if ($integer && (!$layout instanceof lowered_element_layout || !in_array($width, self::INTEGER_STRIDES, true))) {

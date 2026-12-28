@@ -546,8 +546,25 @@ def installed_preview_forwarding(check, build, work, module):
         $managed=text_builder_create();
         echo "|",text_builder_to_string($managed),"|",$snapshot,"|",text_builder_to_string($copied);
     '''
+    hotel = re.search(r'^struct Hotel .*$', legacy, re.M)[0]
+    optional_start = legacy.index('$x ?Hotel = $a;')
+    optional_end = legacy.index('return 6; }', optional_start) + len('return 6; }')
+    source += '\n' + hotel + '\n$a Hotel = new Hotel();\n' + legacy[optional_start:optional_end]
+    source += r'''
+        struct HotelSlots {public ?Hotel $first; public ?Hotel $second;}
+        $managed_hotel Hotel;
+        $managed_hotel->name="a managed hotel name longer than inline";
+        $managed_hotel->address="a separate managed address with embedded\0byte";
+        $source ?Hotel=$managed_hotel;
+        $retained=Values\borrowed<?Hotel>($source);
+        $hotel_copy=Values\relay<?Hotel,bool,int>($retained,false,7);
+        $source=null; $retained=null; $managed_hotel->name="changed";
+        echo "|",layout_field_sizeof(HotelSlots,first),"|",layout_alignof(HotelSlots),"|",
+            layout_offsetof(HotelSlots,second),"|",isset($source),"|",$hotel_copy->name,"|",$hotel_copy->address;
+    '''
     out = ('2048/8|4120/8|first managed payload longer than inline|original tail longer than inline|42'
-           '|start|start!||a managed prefix\0longer than an inline string|a managed prefix\0longer than an inline string!')
+           '|start|start!||a managed prefix\0longer than an inline string|a managed prefix\0longer than an inline string!'
+           '|64|8|64|false|a managed hotel name longer than inline|a separate managed address with embedded\0byte')
     saved = module.copy()
     try:
         module['dependencies'] = {'pick': {'path': f'../{leaf.name}'}, 'relay': {'path': f'../{relay.name}'}}
@@ -556,6 +573,7 @@ def installed_preview_forwarding(check, build, work, module):
         ir = bodies(work, name, 0)
         assert f'call i64 @{symbol}(' in ir
         assert '@physical.text_builder = private constant %physical {i64 24, i64 8' in ir
+        assert '@physical.ir_optional_record_Hotel = private constant %physical {i64 64, i64 8' in ir
         assert not check(source, out=out, name=name)['linked']
         installed_nullable_vector(check, work, leaf_metadata, relay_metadata)
     finally:

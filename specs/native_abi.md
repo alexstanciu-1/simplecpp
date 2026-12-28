@@ -207,6 +207,14 @@ normal encoding. Publication verifies that the metadata agrees with the
 canonical text geometry and selects an unused tag. Target fingerprints
 cover the nullable layout.
 
+Runtime 2 also supports a shared `Element` call whose argument is an
+optional inline struct with canonical scalar and string fields and no
+authored destructor. The application supplies a descriptor for the existing
+presence word and inline payload layout. Acquisition constructs a payload
+only for a present source. It publishes presence after field acquisition
+succeeds and retires a present destination only after successful replacement
+acquisition.
+
 The Linux x86-64 Runtime 2 compact vector pilot uses the authorized
 standard authored `vector<T>` application. Its sole owned member `items`
 occupies bytes 0 through 15 with alignment eight. The absent header has a

@@ -26,6 +26,22 @@ final class Element_Provider
 			&& (nullable_record_type_definition::reserved_owner($type->payload_type)['payload'] ?? null) === 'vector';
 	}
 
+	/** Managed inline optionals can use the payload descriptor when retirement has no authored effects. */
+	public static function nullable_inline_element(type_definition $type): bool
+	{
+		if (!Generic_Policy::projected_locals() || !$type instanceof nullable_record_type_definition) return false;
+		$payload = $type->payload_type;
+		$fields = $payload->declaration->fields;
+		return $payload->declaration->kind === record_kind::structure && !$payload->declaration->method('__destruct')
+			&& self::composed_record($payload)
+			&& array_any($fields, static fn(ast_instance_field $field): bool => $field->type_def() === type_string::instance())
+			&& array_all($fields,
+				static function (ast_instance_field $field): bool {
+					$type = $field->type_def();
+					return $type === type_string::instance() || $type === type_bool::instance() || type_registry::is_numeric_scalar($type);
+				});
+	}
+
 	public static function value(type_definition $type, bool $addressable): bool
 	{
 		return self::fixed_slot($type) || ($addressable && self::extended($type));
