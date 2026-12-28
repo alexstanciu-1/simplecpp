@@ -141,6 +141,7 @@ final class Lowering_Publication
 				if ($decl instanceof ast_function_declaration) {
 					if ($decl->is_destructor()) continue;
 					if (generator_type_definition::produces($decl)) {
+						$unit->requirements->require_at('generator', $decl);
 						$type = $decl->return_type_def();
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
@@ -164,7 +165,7 @@ final class Lowering_Publication
 								&& $scalar === null && $input !== type_string::instance() && $owner === null)) Scalar_Lowering::unsupported($p);
 							$captures[] = match (true) {
 								$record_collection !== null => 'record_collection',
-								$input === type_vector_int64::instance() => 'vector',
+								$input instanceof type_vector_int64 => 'vector',
 								Scalar_Function_Lowering::native_integer_hash($input) === builtin_drop::hash_string => 'hash',
 								$scalar !== null => $scalar,
 								$input === type_string::instance() => 'string',
@@ -343,7 +344,6 @@ final class Lowering_Publication
 				}
 			}
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
-				$unit->requirements->need('generator');
 				$next_expression = 0;
 				$constructors = [];
 				$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,

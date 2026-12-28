@@ -367,3 +367,13 @@ fixtures, 40 raw words at each of three precisions, five grouped builds,
 a failed output reservation, incorrect arity and argument denials were
 checked locally. The provider needs no native formatter. Boxed selection
 remains unavailable.
+
+### Early capture requirements
+
+Two unchanged release clients crashed when publication queried a native
+vector declaration while describing generator captures. Requiring the
+already declared generator service at its source declaration avoids
+lowering a provider the target cannot supply. Both now diagnose the
+missing service. The focused denial/recovery group passed 15 builds
+including ten expected rejections and four executions. Generator and
+closure support remain open.
