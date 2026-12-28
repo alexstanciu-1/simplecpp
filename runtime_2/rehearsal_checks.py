@@ -467,3 +467,120 @@ finally {echo $kept;}''', 1, 'keep', 'missing entry\n', name='vector_installed_r
         config.write_bytes(original)
         module.clear()
         module.update(saved)
+
+
+def readonly_collection_archive(work, root, module, check, build, save):
+    """Import the exact standard readonly hash and vector from a detached ordinary archive."""
+    import hashlib
+
+    name = 'collection_reader'
+    provider = work/'readonly collection source'
+    provider.mkdir()
+    save(provider/'module.json', dict(name=name, kind='library', sources=['read.phs'], general_api=True))
+    (provider/'read.phs').write_text('''export function borrowed_total(const hash<string,int> &$labels, const vector<int> &$numbers):int {
+    return strlen($labels[7]) + $numbers[1];
+}
+''')
+    setup = '''$labels hash<string,int> = [7=>"an entry longer than inline storage"];
+$numbers vector<int> = [2,3];
+'''
+    client = setup+'''$sum=borrowed_total(numbers:$numbers,labels:$labels);
+if ($sum !== strlen($labels[7]) + 3) {return 51;}
+echo $sum,"|",$numbers[1];'''
+    config = work/'config.json'
+    original = config.read_bytes()
+    options = dict(json.loads(original), runtime_sources=['collections'])
+    saved = module.copy()
+    try:
+        save(config, options)
+        module['dependencies'] = {name: {'path': '../'+provider.name}}
+        check(client, out='38|3', name='readonly_collection_source')
+        report = build('', 'readonly_collection_package', provider)
+        interface = Path(report['interface'])
+        package = json.loads(interface.read_text())
+        row = package['functions']['borrowed_total']
+        assert row['result'] == 'int64' and row['abi'] == 'ordinary-v2'
+        assert row['parameters'] == [
+            dict(name='labels', mode='readonly_reference', type='hash<string,int64>'),
+            dict(name='numbers', mode='readonly_reference', type='vector<int64>')]
+        assert list(package['requires']) == ['collections'] and len(package['requires']['collections']) == 64
+
+        relocated = work/'relocated readonly collections'
+        interface.parent.parent.rename(relocated)
+        provider.rename(work/'detached readonly collections')
+        assert {file.suffix for file in relocated.rglob('*') if file.is_file()} == {'.a', '.json'}
+        module['dependencies'][name]['path'] = '../'+relocated.name
+
+        case = 'readonly_collection_installed'
+        cold = check(client, out='38|3', name=case)
+        warm = check(client, out='38|3', name=case)
+        assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
+        product = Path(warm['executable'])
+        initial = product.read_bytes()
+        generation = relocated/interface.parent.name
+        [owned] = generation.glob('*.a')
+        manifest = json.loads((work/case/'gen/llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(owned)]
+        definitions = ''.join(path.read_text() for path in (work/'readonly_collection_package/gen/library-llvm').glob('*.ll'))
+        imports = ''.join(path.read_text() for path in (work/case/'gen').glob('llvm-*.ll'))
+        signature = '{ i64, i64 } @'+row['symbol']+'(ptr %p0, ptr %p1)'
+        assert 'define '+signature in definitions and 'declare '+signature in imports
+        assert 'call { i64, i64 } @'+row['symbol']+'(ptr ' in imports
+        common = set(definitions.splitlines()) & set(imports.splitlines())
+        assert any(line.startswith('%r_') and '_vector_' in line and line.endswith(' = type { [2 x i64] }') for line in common)
+        assert any(line.startswith('%r_') and '_hash_' in line
+                   and line.endswith(' = type { [2 x i64], [2 x i64], [2 x i64], [2 x i64] }') for line in common)
+
+        bytes_ = owned.read_bytes()
+        try:
+            owned.write_bytes(bytes_[:-1]+bytes([bytes_[-1] ^ 1]))
+            build(client, case, reject='Missing or stale archive for '+name)
+            assert product.read_bytes() == initial
+        finally:
+            owned.write_bytes(bytes_)
+
+        hash_source = root/'runtime_2/collections/hash.phs'
+        contents = hash_source.read_bytes()
+        try:
+            hash_source.write_bytes(contents+b'\n')
+            build(client, case, reject='Incompatible Runtime 2 collections generation for '+name)
+            assert product.read_bytes() == initial
+        finally:
+            hash_source.write_bytes(contents)
+
+        cases = [
+            ('missing_pin', dict(package, requires={}), 'Missing standard collections provider'),
+            ('writable_hash', dict(package, functions={'borrowed_total': dict(row, parameters=[
+                dict(row['parameters'][0], mode='reference'), row['parameters'][1]])}), 'Invalid parameter in borrowed_total'),
+            ('other_vector', dict(package, functions={'borrowed_total': dict(row, parameters=[
+                row['parameters'][0], dict(row['parameters'][1], type='vector<bool_t>')])}), 'Invalid parameter in borrowed_total'),
+        ]
+        for label, bad, reason in cases:
+            stale = work/('readonly collection '+label)
+            data = json.dumps(bad).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            shutil.copytree(generation, stale/digest)
+            (stale/digest/'interface.json').write_bytes(data)
+            save(stale/'module.json', dict(name=name, kind='archive', publication=digest))
+            module['dependencies'][name]['path'] = '../'+stale.name
+            build(client, case, reject=reason)
+            assert product.read_bytes() == initial
+
+        module['dependencies'][name]['path'] = '../'+relocated.name
+        config.write_bytes(original)
+        build(client, case, reject='Unavailable Runtime 2 collections provider for '+name)
+        save(config, options)
+        wrong_input = client.replace('$numbers vector<int> = [2,3];', '$numbers vector<bool> = [true,false];')
+        build(wrong_input, case, reject='Reference argument requires exact storage type vector<int64>')
+        recovered = check(client, out='38|3', name=case)
+        assert product.read_bytes() == initial and not recovered['linked']
+
+        symbol = row['symbol'].encode()
+        cached = next(path for path in (product.parent/'llvm-objects').glob('*.o') if symbol in path.read_bytes())
+        cached.write_bytes(b'broken')
+        assert check(client, out='38|3', name=case)['compiled']
+        assert product.read_bytes() == initial
+    finally:
+        config.write_bytes(original)
+        module.clear()
+        module.update(saved)

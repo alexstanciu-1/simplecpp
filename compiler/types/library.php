@@ -19,33 +19,48 @@ final class Link_Identity
 	}
 }
 
-/** Archive declaration placeholder resolved before ordinary argument preparation. */
-final class library_vector_string extends type_definition
+/** Archive declaration placeholder resolved against the consuming collection generation. */
+final class library_collection extends type_definition
 {
-	private static ?self $instance = null;
+	/** @var array<string,array{string,class-string<type_definition>,?class-string<type_definition>}> */
+	private const array SHAPES = [
+		'vector<string>' => ['vector', type_string::class, null],
+		'vector<int64>' => ['vector', type_int64::class, null],
+		'hash<string,int64>' => ['hash', type_string::class, type_int64::class],
+	];
 
-	private function __construct()
+	private function __construct(string $identity, public private(set) string $family,
+		public private(set) type_definition $element, public private(set) ?type_definition $key)
 	{
-		parent::__construct('vector<string>');
+		parent::__construct($identity);
 	}
 
-	public static function instance(): self
+	public static function for_identity(string $identity): ?self
 	{
-		return self::$instance ??= new self();
+		static $instances = [];
+		$shape = self::SHAPES[$identity] ?? null;
+		if ($shape === null) return null;
+		[$family, $element, $key] = $shape;
+		return $instances[$identity] ??= new self($identity, $family, $element::instance(), $key === null ? null : $key::instance());
 	}
 
 	public function cpp_type(): string
 	{
-		throw new \LogicException('Unresolved standard vector archive slot');
+		throw new \LogicException('Unresolved standard collection archive slot');
 	}
 
-	/** Match the compiler-selected source origin and exact canonical argument. */
-	public static function authored(type_definition $type): bool
+	/** Match the compiler-selected source origin and exact canonical arguments. */
+	public static function authored(type_definition $type): ?self
 	{
-		if (!$type instanceof record_type_definition || $type->application === null) return false;
-		$origin = $type->application->origin;
-		return $origin->standard_family === 'vector' && $origin->root()->type_availability->source_collection === 'vector'
-			&& $type->application->arguments === [type_string::instance()];
+		if (!$type instanceof record_type_definition || ($application = $type->application) === null) return null;
+		$origin = $application->origin;
+		$family = $origin->standard_family;
+		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
+		$identity = $family . '<' . implode(',', array_map(static fn(type_definition $argument) => $argument->name, $application->arguments)) . '>';
+		$collection = self::for_identity($identity);
+		if ($collection === null) return null;
+		$arguments = $collection->key === null ? [$collection->element] : [$collection->element, $collection->key];
+		return $application->arguments === $arguments ? $collection : null;
 	}
 }
 
@@ -126,10 +141,10 @@ enum library_value: string
 	public static function prepared(type_definition $type, bool $runtime_2 = false): ?self
 	{
 		if ($type instanceof record_type_definition) {
-			if ($runtime_2) return library_vector_string::authored($type) ? self::strings : self::provider($type);
+			if ($runtime_2) return library_collection::authored($type)?->name === self::strings->value ? self::strings : self::provider($type);
 			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : self::provider($type);
 		}
-		if ($type instanceof library_vector_string) return $runtime_2 ? self::strings : null;
+		if ($type instanceof library_collection) return $runtime_2 ? self::tryFrom($type->name) : null;
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
 		if (!$runtime_2 && in_array($value, [self::text_result, self::word_result, self::optional_bool, self::optional_float], true)) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
@@ -140,7 +155,7 @@ enum library_value: string
 	{
 		if ($type instanceof record_type_definition) {
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
-			if ($runtime_2) return library_vector_string::authored($type) && self::strings->admits($mode) ? self::strings->value : null;
+			if ($runtime_2) return $mode === passing_mode::readonly_reference ? library_collection::authored($type)?->name : null;
 			$published = Type_Resolution::published_collection($type);
 			return $published && self::parameter($published->name, $mode) === $published ? $published->name : null;
 		}
@@ -156,8 +171,9 @@ enum library_value: string
 			if (!$runtime_2 && ($value === self::optional_bool || $value === self::optional_float)) return null;
 			return $value->admits($mode) ? $value->canonical($runtime_2) : null;
 		}
-		if ($runtime_2 || $mode !== passing_mode::readonly_reference
-			|| !preg_match('/^([a-z_]+)<([a-z0-9_]+)(?:,([a-z0-9_]+))?>$/D', $identity, $parts)) return null;
+		if ($mode !== passing_mode::readonly_reference) return null;
+		if ($runtime_2) return library_collection::for_identity($identity);
+		if (!preg_match('/^([a-z_]+)<([a-z0-9_]+)(?:,([a-z0-9_]+))?>$/D', $identity, $parts)) return null;
 		$element = type_registry::resolve(type_registry::scalar_source_spelling($parts[2]));
 		$key = isset($parts[3]) ? type_registry::resolve(type_registry::scalar_source_spelling($parts[3])) : null;
 		if (!$element || (isset($parts[3]) && !$key)) return null;
@@ -186,7 +202,7 @@ enum library_value: string
 				?? throw new \LogicException('Missing canonical string result'),
 			self::boolean => type_bool::instance(),
 			self::text => type_string::instance(),
-			self::strings => $runtime_2 ? library_vector_string::instance() : type_vector_string::instance(),
+			self::strings => $runtime_2 ? library_collection::for_identity($this->value) : type_vector_string::instance(),
 		};
 	}
 }
@@ -205,8 +221,9 @@ final class library_function extends runtime_function
 	private function __construct(string $name, string $symbol, array $parameters /** list<type_definition> */,
 		type_definition $result, array $labels /** list<string> */, private array $modes /** list<passing_mode> */)
 	{
+		$collection = $result instanceof library_collection ? $result : library_collection::authored($result);
 		parent::__construct($name, $parameters, $result, $symbol, '', parameter_names: $labels,
-			fresh_owner: $result instanceof library_vector_string || library_vector_string::authored($result) || library_value::prepared($result)?->fresh(),
+			fresh_owner: $collection?->name === library_value::strings->value || library_value::prepared($result)?->fresh(),
 			synchronous_reader: !in_array(passing_mode::reference, $modes, true));
 	}
 
@@ -231,8 +248,13 @@ final class library_function extends runtime_function
 	public function supports_collections(array $bindings /** array<string,string> */): bool
 	{
 		foreach ([...$this->parameters, $this->return_type_def()] as $type) {
-			if (($type instanceof vector_type_definition || $type instanceof library_vector_string) && !isset($bindings['vector'])) return false;
-			if ($type instanceof hash_type_definition && !isset($bindings['hash'])) return false;
+			$family = match (true) {
+				$type instanceof library_collection => $type->family,
+				$type instanceof vector_type_definition => 'vector',
+				$type instanceof hash_type_definition => 'hash',
+				default => null,
+			};
+			if ($family !== null && !isset($bindings[$family])) return false;
 		}
 		return true;
 	}
@@ -241,10 +263,10 @@ final class library_function extends runtime_function
 	public function with_collections(callable $resolve): self
 	{
 		$apply = static function(type_definition $type) use ($resolve): type_definition {
-			if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition && !$type instanceof library_vector_string) return $type;
+			if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition && !$type instanceof library_collection) return $type;
 			$record = $resolve($type);
-			$matches = $type instanceof library_vector_string
-				? library_vector_string::authored($record)
+			$matches = $type instanceof library_collection
+				? library_collection::authored($record) === $type
 				: Type_Resolution::published_collection($record) === $type;
 			if (!$matches) throw new \LogicException('Mismatched standard collection application');
 			return $record;

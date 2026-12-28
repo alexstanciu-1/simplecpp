@@ -17,7 +17,7 @@ final class compilation_session
 	/** CONSTANTS */
 	public const string REFLECTION_DISABLED = 'Generated reflection is disabled';
 
-	private const array RUNTIME_COLLECTIONS = ['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'];
+	public const array RUNTIME_COLLECTIONS = ['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'];
 
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */

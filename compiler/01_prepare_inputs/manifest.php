@@ -172,7 +172,7 @@ final class Module_Loader
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection, $library);
 		if ($library || $this->packages) {
 			$imports = $records = [];
-			$collection_bindings = $this->runtime_collections_generation !== null ? ['vector'=>'RuntimeVector'] : ($this->standard_collections['bindings'] ?? []);
+			$collection_bindings = $this->runtime_collections_generation !== null ? compilation_session::RUNTIME_COLLECTIONS : ($this->standard_collections['bindings'] ?? []);
 			foreach ($session->entry->dependencies as $name => $dependency) {
 				foreach ($this->packages[$name]->records ?? [] as $key => $row) {
 					if (isset($records[$key])) throw new \RuntimeException("Conflicting library record: $key");
