@@ -41,17 +41,17 @@ final class lowered_constant_table
 	public private(set) string $name;
 	/** @var int[]|string[] Ordered backing words or exact string bytes. */
 	public private(set) array $values /** list<int>|list<string> */;
-	public private(set) lowered_native_adapter $reader;
+	public private(set) ?lowered_native_adapter $reader;
 	private string $body;
 
 	/** CONSTRUCTOR */
 	/** @param int[]|string[] $values */
-	private function __construct(string $name, array $values /** list<int>|list<string> */, cpp_inline_adapter $reader)
+	private function __construct(string $name, array $values /** list<int>|list<string> */, ?cpp_inline_adapter $reader)
 	{
 		$this->name = $name;
 		$this->values = $values;
-		$this->reader = new lowered_native_adapter($reader);
-		$this->body = $reader->body;
+		$this->reader = $reader ? new lowered_native_adapter($reader) : null;
+		$this->body = $reader?->body ?? $name . ' ' . hash('sha256', serialize($values));
 	}
 
 	/** METHODS */
@@ -62,22 +62,23 @@ final class lowered_constant_table
 
 	/** STATIC METHODS */
 	/** Publish a fixed table reader with the prepared backing values in declaration order. */
-	public static function from(ast_member_table_constant $decl): self
+	public static function from(ast_member_table_constant $decl, bool $physical): self
 	{
 		$text = $decl->type_def()->element === type_string::instance();
 		$entries = $values = [];
 		foreach ($decl->initializer->elements as $item) {
 			if ($text) {
 				$values[] = $bytes = $item->bytes();
-				$entries[] = 'std::string_view{' . Cpp_String_Literals::bytes($bytes) . ', ' . strlen($bytes) . '}';
+				if (!$physical) $entries[] = 'std::string_view{' . Cpp_String_Literals::bytes($bytes) . ', ' . strlen($bytes) . '}';
 			} else {
 				$case = lowered_constant::enum_case($item->declaration());
 				$values[] = $case->value;
-				$entries[] = $case->cpp_word();
+				if (!$physical) $entries[] = $case->cpp_word();
 			}
 		}
 		$count = count($entries);
 		$name = 'scpp_table_' . Lowered_Declarations::symbol(substr($decl->symbol_key(), strlen('const:')));
+		if ($physical) return new self($name, $values, null);
 		$storage = $text ? 'std::string_view' : 'scpp::int64';
 		$body = "static constexpr std::array<$storage, $count> $name = {" . implode(', ', $entries) . "}; ";
 		$read = $name . "[scpp::fixed_array_index(index, $count)]";
@@ -248,7 +249,8 @@ final class Lowering_Publication
 				} elseif ($decl instanceof ast_member_table_constant) {
 					$unit->requirements->need('constant-table');
 					$key = $decl->symbol_key();
-					$unit->symbols[$key] = $this->layouts->constant_tables[$key] = lowered_constant_table::from($decl);
+					$unit->symbols[$key] = $this->layouts->constant_tables[$key] = lowered_constant_table::from(
+						$decl, $unit->requirements->provides('constant-table'));
 				} elseif ($decl instanceof ast_constant_declaration) {
 					if ($decl->type_def() === type_string::instance()) $unit->requirements->need('string-constant');
 					$key = $decl->symbol_key();

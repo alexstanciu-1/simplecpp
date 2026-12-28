@@ -79,7 +79,7 @@ final class Llvm2_Renderer
 				$this->globals[$symbol->name] = "@r2.$symbol->name = hidden global i64 $symbol->initial, align 8\n";
 				continue;
 			}
-			if ($symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant) continue;
+			if ($symbol instanceof lowered_constant_table || $symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant) continue;
 			if (!$symbol instanceof structured_function_symbol || $symbol->abstract) {
 				throw new \RuntimeException('runtime_2 unsupported symbol ' . $symbol::class);
 			}
@@ -507,6 +507,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->provider, $id);
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_text($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);
 		if ($step instanceof lowered_element) return $this->element($step, $id);

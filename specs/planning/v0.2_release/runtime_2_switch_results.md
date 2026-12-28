@@ -410,3 +410,15 @@ slots, clean and incremental equivalence, a warm build, repeated aliases,
 argument and body retries through finally, recursive rejection and ordinary
 value-returning require. A separate IR driver invoked the same compiled
 entry twice, with a fresh table each time.
+
+### Immutable declarations and table reads
+
+Ordinary constants use the existing literal route. Each consumer emits
+one private table per referenced declaration with checked word or view
+selection. A view is copied into fresh owned storage. The standalone
+publication skips C++ inline adapter construction and fingerprints the
+ordered lowered values. The actual eleven-entry compiler port environment
+table passed against its PHP reference. Five grouped runs covered embedded
+zeros, enum traversal, same-size same-mtime edits, negative indices and
+rollback on a failed long-string copy. The fault injector now ignores
+non-allocating units and still requires an actual edit for every trial.

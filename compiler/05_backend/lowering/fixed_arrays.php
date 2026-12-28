@@ -18,7 +18,7 @@ trait Lowered_Fixed_Arrays
 
 	private function constant_table_read(lowered_constant_table $table, int|string $index, scalar_place $out): lowered_runtime_call
 	{
-		return new lowered_runtime_call('constant_table_read', $table->reader->headers[0], [new lowered_runtime_argument('int', $index)], $out,
+		return new lowered_runtime_call('constant_table_read', $table->reader?->headers[0] ?? '', [new lowered_runtime_argument('int', $index)], $out,
 			adapter: $table->reader, constant_table: $table);
 	}
 

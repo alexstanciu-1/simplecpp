@@ -149,3 +149,43 @@ define i32 @main(i32 %argc, ptr %argv) {
     (library/'src.phs').write_text("export function prepare():int {require_once 'init.phs';return 1;}")
     (library/'init.phs').write_text('include as ():void;echo "L";')
     build('', 'private_file_package',library,reject='Unsupported library initialization')
+
+
+def tables(case,verify_ir,inject,work,module,check):
+    before=module.copy()
+    source=work/'app'/'catalog.phs'
+    module.update(entry='main.phs',sources=['main.phs',source.name])
+    catalog=r'''
+        const string ENV="constant";
+        enum Marker:int {case Open=1;case Close=69;}
+        class Catalog {
+            public const string Label="label";
+            public const fixed_array<Marker,3> Picks=[Marker::Close,Marker::Open,Marker::Close];
+            public const fixed_array<string,3> Names=["long text to retain after traversal","","a\0b"];
+        }
+    '''
+    body='''
+        $sum=0;foreach(Catalog::Picks as $i=>$entry){$sum+=$i+enum_value($entry);}
+        $s="";foreach(Catalog::Names as $k=>$name){if($k===0){$s=$name;}}
+        echo $sum,ENV,Catalog::Label,$s,strlen(Catalog::Names[1]),bin2hex(Catalog::Names[2]);
+    '''
+    expected='142constantlabellong text to retain after traversal0610062'
+    try:
+        source.write_text(catalog)
+        case('constant_rows',body,out=expected)
+        ir=b''.join(units(work,'constant_rows').values())
+        assert sum(b'@scpp_table_' in s and b'private constant' in s for s in ir.splitlines())==2
+        stamp=source.stat()
+        source.write_text(catalog.replace('a\\0b','a\\0c'))
+        os.utime(source,ns=(stamp.st_atime_ns,stamp.st_mtime_ns))
+        for name in ('constant_rows','constant_clean'):
+            check(body,out=expected[:-1]+'3',name=name)
+        assert units(work,'constant_rows')==units(work,'constant_clean')
+        case('constant_missing','echo Catalog::Names[cli_argc()-2];',1,'','sequence_index_out_of_range\n')
+        case('constant_cancel','''$s="old";try{$s=Catalog::Names[0];}finally{echo $s;}''',
+             out='long text to retain after traversal')
+        verify_ir('constant_cancel',1,'old','allocation_failed\n',lambda text:inject(text,1),provider=True)
+    finally:
+        module.clear()
+        module.update(before)
+        source.unlink()

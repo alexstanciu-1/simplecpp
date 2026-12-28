@@ -83,6 +83,8 @@
     "storage:i64",
     "storage:fixed-bytes",
     "storage:file_link",
+    "constant-table",
+    "string-constant",
     "restricted-union",
     "storage:f64",
     "binary64-arithmetic",

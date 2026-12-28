@@ -90,6 +90,8 @@ $p=new Pair(0);
 
     # Inject a null allocation at each acquisition, including the second child.
     def inject(text, limit):
+        if 'call ptr @malloc(' not in text:
+            return text
         return text.replace('call ptr @malloc(', 'call ptr @acquire(') + '''
 @calls = private global i64 0
 define internal ptr @acquire(i64 %bytes) {
@@ -105,6 +107,8 @@ yes:
   ret ptr %p
 }
 '''.replace('LIMIT',str(limit))
+    from rehearsal_checks import tables
+    tables(case,verify_ir,inject,work,module,check)
     from record_checks import verify as records
     records(case, verify_ir, inject)
     from record_checks import references, owner_units

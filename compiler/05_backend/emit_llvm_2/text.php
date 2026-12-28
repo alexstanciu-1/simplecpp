@@ -82,6 +82,27 @@ trait Llvm2_Text
 			. $this->text_call($role, [$out, ...$args], rollback: "  call void $ops.drop(ptr $out)\n");
 	}
 
+	/** Tables contain immutable views or backing words. Copy the selected view into fresh storage. */
+	private function constant_read(lowered_runtime_call $step, string $id): string
+	{
+		$table = $step->constant_table;
+		$name = '@' . $table->name;
+		$count = count($table->values);
+		$text = $step->result->type === 'string';
+		$kind = $text ? 'ptr' : 'i64';
+		$type = "[$count x $kind]";
+		if (!isset($this->globals[$name])) {
+			$rows = [];
+			foreach ($table->values as $v) $rows[] = $text ? 'ptr ' . $this->text_input($v) : "i64 $v";
+			$this->globals[$name] = "$name = private constant $type [" . implode(', ', $rows) . "]\n";
+		}
+		$index = self::operand($step->arguments[0]->value);
+		$read = "  $id.valid = icmp ult i64 $index, $count\n" . $this->checked("$id.valid", 'sequence_index_out_of_range')
+			. "  $id.slot = getelementptr $type, ptr $name, i64 0, i64 $index\n  $id = load $kind, ptr $id.slot\n";
+		return $read . ($text ? $this->fresh_text($step->result, 'append_text', [$id])
+			: "  store i64 $id, ptr %{$step->result->name}\n");
+	}
+
 	/** Resolve only installed text signatures. Prepared arguments already preserve source evaluation order. */
 	private function published_text(lowered_runtime_call $step, string $id): ?string
 	{
