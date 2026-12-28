@@ -3748,10 +3748,11 @@ final class Preparation
 		}
 		$slots = null;
 		if ($call instanceof ast_named_call) {
-			if (!($runtime instanceof runtime_function) || $runtime->parameter_names === null || $call->receiver !== null) {
+			$named_binding = $runtime instanceof runtime_archive_collection_overloads ? $runtime->named_binding : $runtime;
+			if (!($named_binding instanceof runtime_function) || $named_binding->parameter_names === null || $call->receiver !== null) {
 				throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 			}
-			$call->named->bind_slots($call, $runtime);
+			$call->named->bind_slots($call, $named_binding);
 			$slots = $call->named->slots;
 		}
 		$operands = $call->runtime_operands($runtime instanceof runtime_function ? $runtime : null);
@@ -3808,9 +3809,15 @@ final class Preparation
 				$runtime = $runtime->fixed[$arity] ?? throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
 			} else {
 				$selection_index = $runtime->argument_index;
-				$selected = $operands[$selection_index];
+				$selector_operand = $slots === null ? $selection_index : array_search($selection_index, $slots, true);
+				if ($selector_operand === false) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'Missing required argument for function: ' . $call->name);
+				}
+				$selected = $operands[$selector_operand];
 				$unsupported = ($selection_index === 0 ? 'Unsupported first argument type for ' : 'Unsupported argument type for ') . $call->name;
-				if ($runtime instanceof runtime_archive_collection_overloads && $selected instanceof ast_keyed_collection_expression) {
+				if ($runtime instanceof runtime_archive_collection_overloads
+					&& ($selected instanceof ast_keyed_collection_expression
+						|| ($runtime->list_context === null && $selected instanceof ast_collection_expression))) {
 					throw new diagnostic($selected->source(), $selected->byte_start(), $unsupported);
 				}
 				if ($selected !== $prepared) {

@@ -35,6 +35,9 @@ final class Llvm2_Target
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {
 			$services['authored-sentinel-hash-string'] = 'llvm';
 		}
+		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS[library_value::false_indexed_strings->value])) {
+			$services['authored-sentinel-hash-int-string'] = 'llvm';
+		}
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<vector<vector<string>>>'])) {
 			$services['authored-sentinel-vector-string-rows'] = 'llvm';
 		}

@@ -721,6 +721,7 @@ final class Lowered_Declarations
 				else $sentinel_result_service = match (library_collection::authored($type)->name) {
 					'vector<string>' => 'authored-sentinel-vector-string',
 					'hash<string,string>' => 'authored-sentinel-hash-string',
+					'hash<string,int64>' => 'authored-sentinel-hash-int-string',
 					'vector<vector<string>>' => 'authored-sentinel-vector-string-rows',
 					'vector<hash<string,string>>' => 'authored-sentinel-vector-named-rows',
 					Library_Regex_Offset::VECTOR => Library_Regex_Offset::SERVICE,

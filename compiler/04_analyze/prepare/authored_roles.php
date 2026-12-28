@@ -632,8 +632,8 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
-		$records = $count === 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36], true)
+		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -694,12 +694,18 @@ final class Authored_Roles
 			$expected['regex_split'] = [[2=>'split', 3=>'split_limit', 4=>'split_flags'], [$text, $text, $word, $word],
 				library_value::false_strings->canonical(true), ['pattern', 'subject', 'limit', 'flags']];
 		}
-		if ($count === 36) {
+		if ($count >= 36) {
 			$offset_result = Library_Regex_Offset::installed_result(Library_Regex_Offset::OWNER, 'regex\\split_offsets', $package->nominal_headers);
 			if ($offset_result === null) throw $invalid;
 			$expected['preg_split_offsets'] = [[2=>'split_offsets', 3=>'split_offsets_limit', 4=>'split_offsets_flags'],
 				[$text, $text, $word, $word], $offset_result, ['pattern', 'subject', 'limit', 'flags']];
 			$services[] = Library_Regex_Offset::SERVICE;
+		}
+		if ($count >= 38) {
+			$strings = library_collection::for_identity('vector<string>');
+			$expected['regex_grep'] = [[2=>'grep'], [$text, $strings], library_value::false_strings->canonical(true), ['pattern', 'input']];
+			$expected['preg_grep'] = [[2=>'preg_grep'], [$text, $strings], library_value::false_indexed_strings->canonical(true), ['pattern', 'input']];
+			$services[] = 'authored-sentinel-hash-int-string';
 		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
@@ -709,6 +715,10 @@ final class Authored_Roles
 				'preg_match', 'preg_match_all', 'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns' => 4,
 				default => 0,
 			};
+			$readonly = 0;
+			foreach ($parameters as $i => $type) {
+				if ($type === $text || ($type instanceof library_collection && !($writable & (1 << $i)))) $readonly |= 1 << $i;
+			}
 			$targets = [];
 			foreach ($operations as $arity => $operation) {
 				$export = $package->exports['func:regex\\' . $operation] ?? null;
@@ -716,7 +726,7 @@ final class Authored_Roles
 					|| $export->return_type_def() !== $result || $export->parameter_names !== array_slice($names, 0, $arity)) throw $invalid;
 				foreach ($export->parameters as $i => $type) {
 					if ($export->is_reference($i) !== (bool)($writable & (1 << $i))
-						|| $export->is_const_reference($i) !== ($type === $text)) throw $invalid;
+						|| $export->is_const_reference($i) !== (bool)($readonly & (1 << $i))) throw $invalid;
 				}
 				$targets[$arity] = $export;
 			}
@@ -727,7 +737,7 @@ final class Authored_Roles
 			};
 			$source = new runtime_function($public_name, $parameters, $result, end($targets)->symbol, '',
 				required_parameters: array_key_first($operations),
-				reference_mask: $writable, const_reference_mask: 3, required_module: 'runtime-regex',
+				reference_mask: $writable, const_reference_mask: $readonly, required_module: 'runtime-regex',
 				parameter_names: $names, synchronous_reader: true);
 			$bindings[$name] = [$source, $targets];
 		}

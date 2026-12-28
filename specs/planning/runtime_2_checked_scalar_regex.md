@@ -130,6 +130,16 @@ binding the ordinary vector carrier. The existing managed Element handles
 the 32-byte, 8-byte-aligned cell and retires staged cells when matching fails.
 The preview publishes this spelling on the PHP surface.
 
+General `regex_grep` returns the selected whole strings in a packed vector.
+PHP `preg_grep` accepts the canonical string vector and keeps its selected
+original integer indices in insertion order. The exact falseable integer-keyed
+hash uses the same canonical managed collection carrier convention as the
+string-keyed hash. Both compile a pattern once and use a private PCRE2-8
+match-status call without copying capture offsets. A miss returns a successful
+empty collection. A later engine failure drops the accumulated collection and
+closes both PCRE2 handles before returning false. The PHP bare literal and
+boxed profiles still require the mixed overload.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -158,7 +168,7 @@ between a miss and an empty match.
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
-| Collections | General and PHP grep and filter with the exact keyed, packed, boxed and scalar result forms. |
+| Collections | Boxed PHP grep, and filter with the exact keyed, packed, boxed and scalar result forms. |
 | Replacement | Text expansion, PHP collection and count overloads, and typed or boxed callback rows and callback tables. Preserve count and failure ordering. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.

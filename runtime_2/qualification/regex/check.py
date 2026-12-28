@@ -286,6 +286,21 @@ def verify(stage, work):
         build(stage, offsets, 'release', pin, offset_exports)
     split_checks.append((offsets, offset_debug, offset_program, offset_prior))
 
+    assert 'authored-sentinel-hash-int-string' in metadata['services'], metadata
+    with replaced(stage / 'regex/grep.phs', b'# Detached archive build'):
+        for name, result_type, general in (
+            ('grep', 'result_or_false<vector<string>>', True),
+            ('preg_grep', 'result_or_false<hash<string,int64>>', False),
+        ):
+            row = metadata['functions']['regex\\' + name]
+            assert row['result'] == result_type and row['abi'] == 'ordinary-v2', row
+            grep_app = work / name
+            grep_app.mkdir()
+            (grep_app / 'module.json').write_text(json.dumps(dict(config, general_api=general)))
+            (grep_app / 'main.phs').write_bytes((HERE / f'{name}.phs').read_bytes())
+            for profile in ('debug', 'release'):
+                build(stage, grep_app, profile, pin, [row['symbol']])
+
     option_source = (HERE / 'split_option_failure.phs').read_bytes()
     for name, source, error in (
         ('split_bad_limit', option_source, b'regex limit must be -1 or nonnegative\n'),
@@ -357,7 +372,7 @@ def verify(stage, work):
         reject(b'regex_pcre2_numbered')
     with replaced(main, b'$status = 0; $bytes = 0; $stride = 0; regex_pcre2_named("/a/", "a", 1, 0, 0, $status, $bytes, $stride); return 0;\n'):
         reject(b'regex_pcre2_named')
-    with replaced(main, b'$row result_or_false<hash<string,int>>; return 0;\n'):
+    with replaced(main, b'$row result_or_false<hash<int,int>>; return 0;\n'):
         reject(b'Unavailable runtime specialization')
     with replaced(main, b'$row result_or_false<vector<vector<int>>>; return 0;\n'):
         reject(b'Unavailable runtime specialization')

@@ -1,0 +1,29 @@
+function trace_grep(const hash<string,int> &$values): string {
+    $trace = "";
+    foreach ($values as $key => $value) {$trace .= (string)$key . ":[" . $value . "]";}
+    return $trace;
+}
+
+$input vector<string> = ["aba", "x", "aa", "", "ba"];
+$out hash<string,int> = [9 => "prior"];
+take($out, $ok) = preg_grep("/a/", $input);
+if (!$ok || trace_grep($out) !== "0:[aba]2:[aa]4:[ba]") {return 1;}
+take($out, $ok) = preg_grep(input: $input, pattern: "/^$/");
+if (!$ok || trace_grep($out) !== "3:[]") {return 2;}
+take($out, $ok) = preg_grep("/z/", $input);
+if (!$ok || count($out) !== 0) {return 3;}
+
+$invalid = "a";
+$invalid[0] = (byte)255;
+$tail vector<string> = ["hit", $invalid];
+$out = [9 => "prior"];
+take($out, $ok) = preg_grep("/./u", $tail);
+if ($ok || trace_grep($out) !== "9:[prior]") {return 4;}
+$empty vector<string> = [];
+take($out, $ok) = preg_grep("/[/", $empty);
+if ($ok || trace_grep($out) !== "9:[prior]") {return 5;}
+take($out, $ok) = preg_grep("/./", $tail);
+if (!$ok || count($out) !== 2 || $out[1] !== $invalid) {return 6;}
+
+echo "verified";
+return 0;

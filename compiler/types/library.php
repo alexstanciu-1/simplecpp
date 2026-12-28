@@ -120,6 +120,7 @@ enum library_value: string
 	case strings = 'vector<string>';
 	case checked_strings = 'result<vector<string>>';
 	case false_strings = 'result_or_false<vector<string>>';
+	case false_indexed_strings = 'result_or_false<hash<string,int64>>';
 	case false_string_hash = 'result_or_false<hash<string,string>>';
 	case false_string_rows = 'result_or_false<vector<vector<string>>>';
 	case false_named_rows = 'result_or_false<vector<hash<string,string>>>';
@@ -133,7 +134,7 @@ enum library_value: string
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating, self::dynamic_box => $mode === passing_mode::value,
 			self::mixed_box => $mode === passing_mode::value || $mode === passing_mode::reference,
-			self::mixed_result, self::dynamic_result, self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => false,
+			self::mixed_result, self::dynamic_result, self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_indexed_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => false,
 			self::optional_word, self::optional_bool, self::optional_float, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
@@ -215,7 +216,7 @@ enum library_value: string
 	{
 		return match ($this) {
 			self::checked_strings => 'result',
-			self::false_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => 'result_or_false',
+			self::false_strings, self::false_indexed_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => 'result_or_false',
 			default => null,
 		};
 	}
@@ -324,6 +325,8 @@ enum library_value: string
 			self::text => type_string::instance(),
 			self::checked_strings, self::false_strings => aggregate_result_type_definition::of($this->collection_result_family(),
 				library_collection::for_identity(self::strings->value)),
+			self::false_indexed_strings => aggregate_result_type_definition::of($this->collection_result_family(),
+				library_collection::for_identity('hash<string,int64>')),
 			self::false_string_hash => aggregate_result_type_definition::of($this->collection_result_family(),
 				library_collection::for_identity('hash<string,string>')),
 			self::false_string_rows => aggregate_result_type_definition::of($this->collection_result_family(),

@@ -253,6 +253,13 @@ class runtime_overloads implements published_runtime_call
 /** Select only canonical authored archive collections by their exact arguments. */
 final class runtime_archive_collection_overloads extends runtime_overloads
 {
+	/** @param array<int,array<string,runtime_function>> $by_arity */
+	public function __construct(array $by_arity, int $argument_index, ?type_definition $list_context = null,
+		public private(set) ?runtime_function $named_binding = null)
+	{
+		parent::__construct($by_arity, $argument_index, list_context: $list_context);
+	}
+
 	/** @param array<string,runtime_function> $variants */
 	public function variant(type_definition $source, array $variants): ?runtime_function
 	{

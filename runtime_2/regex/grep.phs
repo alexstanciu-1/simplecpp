@@ -1,0 +1,37 @@
+namespace regex;
+
+function collect_grep(const string &$pattern, const vector<string> &$input,
+                      vector<string> &$packed, hash<string,int> &$indexed, bool $keep_keys): bool {
+    $offset = 0;
+    $code = 0;
+    $data = 0;
+    if (open_repeated($pattern, 0, $offset, $code, $data) < 0) {return false;}
+    try {
+        $size = count($input);
+        for ($index = 0; $index < $size; ++$index) {
+            $value = $input[$index];
+            $status = \regex_pcre2_repeat_test($value, $code, $data);
+            if ($status === -1) {continue;}
+            if ($status < 0) {return false;}
+            if ($keep_keys) {$indexed[$index] = $value;}
+            else {$packed[] = $value;}
+        }
+        return true;
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+export function grep(const string &$pattern, const vector<string> &$input): result_or_false<vector<string>> {
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!collect_grep($pattern, $input, $packed, $indexed, false)) {return false_sentinel;}
+    return move($packed);
+}
+
+export function preg_grep(const string &$pattern, const vector<string> &$input): result_or_false<hash<string,int>> {
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!collect_grep($pattern, $input, $packed, $indexed, true)) {return false_sentinel;}
+    return move($indexed);
+}

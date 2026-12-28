@@ -56,6 +56,7 @@ final class type_availability
 	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
 	private array $runtime_regex = [];
+	private ?runtime_archive_collection_overloads $runtime_preg_grep = null;
 	private const array REGEX_PHP_ALIASES = [
 		'preg_quote' => 'regex_quote',
 		'preg_jit_available' => 'regex_jit_available',
@@ -385,6 +386,8 @@ final class type_availability
 				$text, 'regex.pcre2_named', '', reference_mask: 224, const_reference_mask: 3, fresh_owner: true, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_repeat_open' => new runtime_function('regex_pcre2_repeat_open', [$text, $word, $word, $word, $word],
 				$word, 'regex.pcre2_repeat_open', '', reference_mask: 24, const_reference_mask: 1, service_name: 'regex-pcre2'),
+			'func:regex_pcre2_repeat_test' => new runtime_function('regex_pcre2_repeat_test', [$text, $word, $word],
+				$word, 'regex.pcre2_repeat_test', '', const_reference_mask: 1, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_repeat_next' => new runtime_function('regex_pcre2_repeat_next', [$text, $word, $word, $word, $word, $word],
 				$text, 'regex.pcre2_repeat_next', '', reference_mask: 32, const_reference_mask: 1, fresh_owner: true, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_repeat_names' => new runtime_function('regex_pcre2_repeat_names', [$word, $word, $word],
@@ -462,6 +465,10 @@ final class type_availability
 		}
 		$this->bind_nominal_headers('runtime-regex', $package);
 		$this->runtime_regex = $bindings;
+		$grep = $bindings['preg_grep'][0] ?? null;
+		if ($grep !== null) {
+			$this->runtime_preg_grep = new runtime_archive_collection_overloads([2=>['vector<string>'=>$grep]], 1, named_binding: $grep);
+		}
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
@@ -1203,6 +1210,7 @@ final class type_availability
 			if ($flavor === flavor::php && isset(self::REGEX_PHP_ALIASES[$name])) {
 				return $this->runtime_regex[self::REGEX_PHP_ALIASES[$name]][0] ?? null;
 			}
+			if ($name === 'preg_grep') return $flavor === flavor::php ? $this->runtime_preg_grep : null;
 			$visible = match ($name) {
 				'preg_match', 'preg_match_all', 'preg_split_offsets' => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns' => false,

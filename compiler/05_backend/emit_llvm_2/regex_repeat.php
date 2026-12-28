@@ -10,6 +10,7 @@ trait Llvm2_Regex_Repeat
 	{
 		$shape = match ($step->operation) {
 			'regex.pcre2_repeat_open' => [5, 'i64'],
+			'regex.pcre2_repeat_test' => [3, 'i64'],
 			'regex.pcre2_repeat_next' => [6, 'string'],
 			'regex.pcre2_repeat_names' => [3, 'string'],
 			'regex.pcre2_repeat_capture_count' => [1, 'i64'],
@@ -29,6 +30,13 @@ trait Llvm2_Regex_Repeat
 		if ($step->operation === 'regex.pcre2_repeat_capture_count') {
 			$count = $this->regex_repeat_capture_count_helper();
 			return "  $id = call i64 $count(i64 $args[0])\n  store i64 $id, ptr %{$step->result->name}\n";
+		}
+		if ($step->operation === 'regex.pcre2_repeat_test') {
+			[$subject, $code, $data] = $args;
+			$match = $this->regex_repeat_match_helper();
+			return "  $id.status = call i32 $match(ptr $subject, i64 $code, i64 $data, i64 0, i64 0)\n"
+				. "  $id = sext i32 $id.status to i64\n"
+				. "  store i64 $id, ptr %{$step->result->name}\n";
 		}
 		if ($shape[1] === 'i64') {
 			[$pattern, $length, $flags, $code, $data] = $args;
@@ -102,23 +110,17 @@ IR;
 	}
 
 	/** Borrow the existing compiled pattern and snapshot only the reported offset pairs. */
-	private function regex_repeat_next_helper(): string
+	/** Match against canonical bytes using handles owned by the authored caller. */
+	private function regex_repeat_match_helper(): string
 	{
-		$name = '@regex.pcre2.repeat.next';
+		$name = '@regex.pcre2.repeat.match';
 		if (isset($this->globals[$name])) return $name;
-		$captures = Llvm2_Target::regex_pcre2_captures();
 		$match = $this->external('regex_match');
-		$bounds = $this->external('regex_match_bounds');
-		$count = $this->external('regex_match_count', $captures);
-		$ops = $this->text_ops();
-		$oom = self::diagnostic('allocation_failed');
 		$this->globals['regex-empty'] = "@regex.empty = private constant i8 0\n";
-		$this->globals[$name] = "define internal i64 $name(ptr %out, ptr %subject, i64 %code.word, i64 %data.word, i64 %offset, i64 %flags, ptr %status) {\nentry:\n"
+		$this->globals[$name] = "define internal i32 $name(ptr %subject, i64 %code.word, i64 %data.word, i64 %offset, i64 %flags) {\nentry:\n"
 			. $this->key_view('subject') . <<<IR
-  call void $ops.init(ptr %out)
-  store i64 0, ptr %status
   %offset.valid = icmp ule i64 %offset, %subject.n
-  br i1 %offset.valid, label %match, label %failed
+  br i1 %offset.valid, label %match, label %invalid
 match:
   %has.bytes = icmp ne ptr %subject.data, null
   %bytes = select i1 %has.bytes, ptr %subject.data, ptr @regex.empty
@@ -126,6 +128,32 @@ match:
   %data = inttoptr i64 %data.word to ptr
   %options = trunc i64 %flags to i32
   %rc = call $match(ptr %code, ptr %bytes, i64 %subject.n, i64 %offset, i32 %options, ptr %data, ptr null)
+  ret i32 %rc
+invalid:
+  ret i32 -2
+}
+
+IR;
+		return $name;
+	}
+
+	private function regex_repeat_next_helper(): string
+	{
+		$name = '@regex.pcre2.repeat.next';
+		if (isset($this->globals[$name])) return $name;
+		$captures = Llvm2_Target::regex_pcre2_captures();
+		$match = $this->regex_repeat_match_helper();
+		$bounds = $this->external('regex_match_bounds');
+		$count = $this->external('regex_match_count', $captures);
+		$ops = $this->text_ops();
+		$oom = self::diagnostic('allocation_failed');
+		$this->globals[$name] = <<<IR
+define internal i64 $name(ptr %out, ptr %subject, i64 %code.word, i64 %data.word, i64 %offset, i64 %flags, ptr %status) {
+entry:
+  call void $ops.init(ptr %out)
+  store i64 0, ptr %status
+  %data = inttoptr i64 %data.word to ptr
+  %rc = call i32 $match(ptr %subject, i64 %code.word, i64 %data.word, i64 %offset, i64 %flags)
   %hit = icmp sgt i32 %rc, 0
   br i1 %hit, label %shape, label %nomatch
 nomatch:
