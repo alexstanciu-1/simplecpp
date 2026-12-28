@@ -1,0 +1,6 @@
+function step(segment<int> $cell): int {
+    $next = $cell[0] + 1;
+    $cell[0] = $next;
+    if ($next > 0) {return $cell[1];}
+    return $next;
+}

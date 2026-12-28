@@ -149,3 +149,36 @@ admitted, and the post-join result pass still consumes every tagged state
 before any result allocation. The oversized bound control
 `9223372036854775807` reports `allocation_failed` after the first capture,
 preserves the prior destination, and never reaches wait mode selection.
+
+## Installed after-join error and allocation proof
+
+The joined compiler at `1d05c572d` builds an ordinary three-job fixed
+`parallel (workers: 3)` across two source units. Each failing worker
+mutates a disjoint segment and then fails an index check. The ordinary
+fixture reaches the noncatchable owned built-in diagnostic with the
+updated input and prior result `2:3:4|1:99`. Replacing the index check
+with an authored worker throw is rejected by MT safety.
+
+The private qualifier copies and verifies the emitted application IR
+and the selected provider archive's member inventory. It adds
+observations to the application thunks, the existing LLVM bridge's
+command release store and the caller's existing delivery/grow edges.
+The counted test observes background completion publication in order
+2 then 1, then releases the submitting job to finish last. The
+ordinary compiler selection takes the original tagged owner from job
+0. Losing owners 1 and 2 are each freed before selection. The selected
+owner is freed once after reporting `Segment index`.
+
+The successful jobs commit `-9:-19:-29`. Normal delivery publishes
+three results. The observer separately fails the existing 24-byte
+result-vector allocation after all three completion observations,
+preserving the prior one-element destination `[99]` and all three
+committed writes. The ordinary package contains no observer, and
+the launched binary's only dynamic library is libc.
+
+Run `python3 runtime_2/qualification/workers_threaded/check_join_delivery.py "$stage"`
+after creating and publishing the standalone compiler catalog.
+The ordinary and private copied-IR cases pass both wait modes.
+`--sanitize` reruns the private cases with ASan and UBSan.
+Set `ASAN_OPTIONS=halt_on_error=1:detect_leaks=1` outside ptrace to
+also qualify leak detection.
