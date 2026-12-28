@@ -31,6 +31,8 @@ final class record_projection
 	public private(set) array $limits = [];
 	/** Local reservations for the visibility cost model. Transitive demands have separate frames. */
 	public private(set) int $scratch_places = 0;
+	/** Owned row results and the sink call's two private by-value copies. */
+	public private(set) bool $staged_iteration = false;
 	/** @var array<string,record_type_definition> Canonical open owners requested inside this body. */
 	public private(set) array $temporaries = [];
 	public private(set) bool $mutates_receiver = false;
@@ -116,10 +118,11 @@ final class record_projection
 	}
 
 	/** Divide the remaining frame budget between independent copies. A child has its own frame. */
-	public function reserve_snapshots(int $places /** uint32 */): void
+	public function reserve_snapshots(int $places /** uint32 */, bool $staged_iteration = false): void
 	{
 		$this->scratch_places = $places;
-		if (!$this->snapshots) return;
+		$this->staged_iteration = $staged_iteration;
+		if (!$this->snapshots || $staged_iteration) return;
 		if (!Generic_Policy::projected_locals()) {
 			if (isset($this->providers['init'])) $this->limits = array_fill_keys(array_keys($this->snapshots), Generic_Capabilities::SLOT_BYTES);
 			return;

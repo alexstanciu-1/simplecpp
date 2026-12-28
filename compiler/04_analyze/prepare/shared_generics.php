@@ -208,7 +208,7 @@ final class shared_generic_plan
 	public function convention(): array
 	{
 		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
-			$this->record?->limits, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
+			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
 	}
 
 	/** A composed descriptor comes from the actual argument at the corresponding input. */

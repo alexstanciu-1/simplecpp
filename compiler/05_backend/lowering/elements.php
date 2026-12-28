@@ -315,7 +315,7 @@ trait Lowered_Elements
 
 	/** Arm managed cleanup only after acquisition succeeds. */
 	private function element_acquire(ast_expression $value, string $descriptor = 'd0', ?type_definition $target = null,
-		bool $vector_slot = false, ?scalar_place &$staged_word = null, bool $forwarding = false): scalar_place
+		bool $vector_slot = false, ?scalar_place &$staged_word = null, bool $forwarding = false, bool $staged_iteration = false): scalar_place
 	{
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
@@ -343,8 +343,10 @@ trait Lowered_Elements
 		if ($this->integer_element && ($plan->record ? $target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER) : $descriptor === 'd0')) return $slot;
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
 		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
-		if ($plan->staged_scratch) {
-			if (!isset($plan->projections()[$descriptor]) || !in_array($value::class, [ast_name_expression::class, ast_call_expression::class], true)) {
+		if ($plan->staged_scratch || $staged_iteration) {
+			if (($plan->projections()[$descriptor][1] ?? null) !== generic_projection::element
+				|| !($value::class === ast_name_expression::class || $value::class === ast_call_expression::class
+				|| ($staged_iteration && $value instanceof ast_collection_call))) {
 				throw new \LogicException('Unqualified shared scratch acquisition');
 			}
 			$this->function->staged_storage[$slot->name] = true;

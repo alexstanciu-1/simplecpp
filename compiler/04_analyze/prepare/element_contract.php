@@ -850,7 +850,7 @@ final class Element_Contract
 			}
 			if ($fn->is_async || $fn->returns_reference || !shared_generic_plan::fits($this->slots)
 				|| !$this->record->finish($fn, $this->binders, $this->entries)) return null;
-			$this->record->reserve_snapshots($this->slots);
+			$this->record->reserve_snapshots($this->slots, $this->can_stage_owned_map_row($fn));
 			$index = array_search($fn->return_type_def(), $this->binders, true);
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
 				is_int($index) ? $index : null, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
@@ -953,6 +953,42 @@ final class Element_Contract
 			});
 		$this->prepare_named_staging($fn, $plan);
 		return $plan;
+	}
+
+	/** A selected row has two owned results and two identity snapshots inside the sink call. */
+	private function can_stage_owned_map_row(ast_function_declaration $fn): bool
+	{
+		if (!Generic_Policy::projected_locals() || $fn->return_type_def() !== type_void::instance()) return false;
+		$statements = $fn->body()->statements;
+		$loop = $statements[0] ?? null;
+		if (count($statements) !== 1 || !$loop instanceof ast_foreach_statement || $loop->mode !== iteration_delivery::owned
+			|| $loop->keys_only || $loop->delivery || $loop->destination !== $loop->value
+			|| $loop->conversion !== value_conversion::identity || !$loop->key || !$loop->item_call || !$loop->key_call) return false;
+		$statements = $loop->body->statements;
+		$write = $statements[0] ?? null;
+		if (count($statements) !== 1 || !$write instanceof ast_index_assignment || !($sink = $write->collection_call)
+			|| $sink->type_def() !== type_void::instance() || !$sink->has_direct_signature()
+			|| !($call = $sink->implementation()) instanceof generic_call_binding) return false;
+		$source = $loop->source_value;
+		$target = $sink->receiver;
+		if (!$source instanceof ast_name_expression || !$source->local_binding() instanceof ast_parameter_declaration
+			|| !$target instanceof ast_name_expression || !$target->local_binding() instanceof ast_parameter_declaration
+			|| $target->local_binding()->mode !== passing_mode::reference || $target->type_def() !== $source->type_def()) return false;
+		$roles = Collection_Roles::of($source->type_def());
+		if (!isset($roles['Map'], $roles['IndexInsertable'])) return false;
+		$parameters = $call->generic_family->declaration()->parameters;
+		if (count($parameters) !== 2 || count($sink->arguments) !== 2) return false;
+		foreach ([[$loop->key, $loop->key_call], [$loop->value, $loop->item_call]] as $i => [$binding, $read]) {
+			$operand = $sink->arguments[$i];
+			$type = $binding->type_def();
+			if (!$type instanceof generic_parameter_type || !$this->staged_binder($type) || !$read->has_direct_signature()
+				|| !$read->implementation() instanceof generic_call_binding || $read->type_def() !== $type
+				|| $read->receiver !== $source || count($read->arguments) !== 1 || !$read->arguments[0] instanceof ast_collection_position
+				|| !$operand instanceof ast_name_expression || $operand->local_binding() !== $binding
+				|| $parameters[$i]->mode !== passing_mode::value || $call->parameter_type($i) !== $type
+				|| $sink->conversion($i) !== value_conversion::identity) return false;
+		}
+		return true;
 	}
 
 	/** Straight-line binder values have one cleanup for each independently reached acquisition. */

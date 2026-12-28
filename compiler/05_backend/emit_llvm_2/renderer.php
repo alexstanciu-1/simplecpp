@@ -201,6 +201,13 @@ final class Llvm2_Renderer
 		$plan = $fn->signature->shared;
 		$record = $plan?->record;
 		$reserved = 0;
+		$iteration_limit = null;
+		if ($record?->staged_iteration) {
+			$count = count($fn->staged_storage);
+			if ($count !== 4 || $count > $record->scratch_places) throw new \LogicException('Unqualified shared iteration scratch');
+			$fixed = ($record->scratch_places - $count) * Generic_Capabilities::SLOT_BYTES;
+			$iteration_limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
+		}
 		foreach ($fn->places as $place) {
 			if ($layout = $fn->projected_storage[$place->name] ?? null) {
 				$type = $this->record_type($fn->layouts[$layout]);
@@ -212,10 +219,12 @@ final class Llvm2_Renderer
 				$slot = $record?->providers[$id][0] ?? null;
 				$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
 				if (!$record && $id !== null && $plan?->scratch_limit !== null) $limit = $plan->scratch_limit;
+				$staged = isset($fn->staged_storage[$place->name]);
+				if ($staged && $iteration_limit !== null) $limit = $iteration_limit;
 				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
 				$reserved += $limit;
 				if ($plan && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
-				if (isset($fn->staged_storage[$place->name])) {
+				if ($staged) {
 					$slot = "%$place->name";
 					$text .= "  $slot.width = load i64, ptr %$id, align 8\n"
 						. "  $slot.stack = icmp ule i64 $slot.width, $limit\n"

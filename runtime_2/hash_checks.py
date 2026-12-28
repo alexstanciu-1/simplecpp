@@ -1,4 +1,6 @@
 """Private checks on an isolated installation, including trusted-only physical operations."""
+import re
+
 from generic_checks import bodies
 from managed_checks import FAILURE
 
@@ -39,11 +41,70 @@ function scan_bits(int $x):void {
     finally:
         unit.write_bytes(before)
 
+def owned_row_staging(case, verify_ir, work):
+    name = 'map_owned_row_staging'
+    source = '''
+        function merge_table<V,K>(const hash<V,K> &$src,hash<V,K> &$dst):void where K:HashKey {
+            foreach ($src as $k => $v) {$dst[$k]=$v;}
+        }
+        struct Large {
+            public buffer<string,85> $left;
+            public string $tail;
+            public buffer<string,85> $right;
+        }
+        $old Large; $old->tail="prior";
+        $first Large; $first->left->construct_next("first incoming value longer than inline"); $first->tail="first";
+        $second Large; $second->right->construct_next("second incoming value longer than inline"); $second->tail="second";
+        $src hash<Large,int> = [];
+        $dst hash<Large,int> = [];
+        $dst[1]=$old;
+        merge_table<Large,int>($src,$dst);
+        $empty=$dst[1]; echo $empty->tail,"|";
+        $src[1]=$first; $src[2]=$second;
+        try { echo "A"; merge_table<Large,int>($src,$dst); echo "B"; }
+        finally { $current=$dst[1]; echo "F|",count($dst),"|",count($src),"|",$current->tail; }
+        merge_table<Large,int>($dst,$dst);
+        $src->clear();
+        $left=$dst[1]; $right=$dst[2];
+        echo "|",$left->left->read_initialized(0),"|",$right->right->read_initialized(0),"|",$right->tail;
+    '''
+    case(name,source,out=('prior|ABF|2|2|first|first incoming value longer than inline|'
+                          'second incoming value longer than inline|second'))
+    shared_row = re.compile(r'^define i64 @fn_g\.merge_table\([^\n]*\{\n(.*?)^\}', re.M | re.S)
+    ir = ''.join(path.read_text() for path in (work/name/'gen').glob('llvm-*.ll'))
+    body, = shared_row.findall(ir)
+    _, visits = body.split('\nnext', 1)
+    assert body.count('.backing = alloca i8') == 4
+    assert 'alloca ' not in visits
+    assert visits.count('call ptr @element.scratch(') == 4
+    assert 'private constant %physical {i64 4120, i64 8' in ir
+
+    def fail_stage(ir, stage):
+        match = shared_row.search(ir)
+        if not match:
+            return ir
+        body = match[1]
+        calls = list(re.finditer(r'call ptr @element\.scratch\(', body))
+        start = match.start(1) + calls[stage].start()
+        end = match.start(1) + calls[stage].end()
+        return ir[:start] + 'call ptr @deny_scratch(' + ir[end:] + '''
+    define internal ptr @deny_scratch(ptr %backing, i64 %width, i1 %stack) {
+      ret ptr null
+    }
+    '''
+
+    # Fail the selected value's backing and then the write argument's backing.
+    # The unvisited empty source uses neither acquisition, even under injection.
+    for stage in (1, 3):
+        verify_ir(name,1,'prior|AF|1|2|prior',FAILURE,lambda ir: fail_stage(ir,stage))
+
+
 def maps(case,verify_ir,inject,work,root,build,check):
     from composition_checks import map_factories, enum_storage, optional_storage
     enum_storage(case,work,build)
     optional_storage(case,work,build)
     map_factories(case,verify_ir,inject,work)
+    owned_row_staging(case,verify_ir,work)
     build('$h hash<int,float>;',reject='must satisfy HashKey')
     case('map_shared','''
         $h hash<string,string>;$h->put("a","b");$h->put("c","d");$h->remove("a");$h->put("a","e");

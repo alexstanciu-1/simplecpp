@@ -1362,7 +1362,10 @@ trait Lowered_Collections
 	{
 		$type = $binding->type_def();
 		$id = spl_object_id($binding);
-		if ($this->function->signature->shared?->record && $type !== type_registry::integer()) $this->locals[$id] = $this->element_acquire($call);
+		$record = $this->function->signature->shared?->record;
+		if ($record && $type !== type_registry::integer()) {
+			$this->locals[$id] = $this->element_acquire($call, staged_iteration: $record->staged_iteration);
+		}
 		elseif ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
 		elseif (($owner = Lowered_Declarations::sequence_handle($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
 		elseif ($type instanceof native_snapshot_value || $type instanceof buffer_type_definition || Element_Provider::managed_slot($type)) {

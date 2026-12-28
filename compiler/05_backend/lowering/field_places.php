@@ -263,7 +263,12 @@ trait Lowered_Field_Places
 				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
 			}
 			if ($argument->type_def() instanceof record_type_definition) $ordered[$slot] = $borrow ? $this->field_source($argument) : $this->acquire_fields($argument);
-			else $ordered[$slot] = $borrow ? $this->reference($argument) : $this->element_acquire($argument, forwarding: true);
+			else {
+				$staged = $this->function->signature->shared?->record?->staged_iteration && $site instanceof ast_collection_call && $to === null
+					&& $argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_produced_binding;
+				$ordered[$slot] = $borrow ? $this->reference($argument)
+					: $this->element_acquire($argument, forwarding: true, staged_iteration: $staged);
+			}
 		}
 		if ($plan->record) {
 			$ordered['out'] = $out;
