@@ -18,10 +18,10 @@ its own approval and qualification.
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Four required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered outputs. Other PHP capture profiles and the remaining general regex operations are open. |
+| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Other PHP capture profiles and the remaining general regex operations are open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. Normal `runtime::io` now selects the detached nominal open and close rows with both PHP and general aliases. Byte and line reads, byte writes, position lookup, seek, rewind, flush, EOF and error state are installed. CSV writing, standard stream wrappers and Unix endpoint I/O remain open. |
-| Wide curl | Explicit installed lifecycle, typed options and shared diagnostics | Detached debug and release applications passed local lifecycle, alias mutation, input failure and recovery. No transfer was executed. |
+| Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer and boxed operations are open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -237,6 +237,23 @@ A joined debug and release client ran `fgets`, `fread` and named
 `preg_match` on binary input after the provider sources were detached. Its
 link manifests selected the exact I/O archive and both regex archives,
 with no application C++ or fallback.
+
+On `5816a8a11` and `88bad6023`, PHP named `preg_match_all` added set-order
+rows and pattern-order columns. The detached qualifier exercised duplicate
+names, declared unmatched columns, output preservation on invalid flags,
+failure clearing and the prior package generations. The combined regex
+publication is
+`f11b8c94696617eee495123d796d70985e8fef9a78535381129ed812d481b3c8`.
+
+On `4c55edb61`, general `curl_request_exec` delivered a checked result
+with all nine readonly response fields. The joined detached qualifier
+passed file transfers, allocation rollback and metadata rejection in
+debug and release. The isolated provider also matched native preview for
+loopback HTTP redirects, a 418 response, and binary transfers. Its
+sanitized replay passed. The transfer publication is
+`420bb956b1f77378ebd19cd78e20df260762c71329f59fc83769a53c159ca316`
+and its archive is
+`36ff28ce0f430fcf8375ba271b69efb1f9b85bb2d9403d248bde3277ca51a2a8`.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
