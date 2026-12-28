@@ -102,8 +102,9 @@ yes:
 '''.replace('LIMIT',str(limit))
     from record_checks import verify as records
     records(case, verify_ir, inject)
-    from record_checks import references
+    from record_checks import references, owner_units
     references(case,module,work/"app")
+    owner_units(case,module,work/"app",verify_ir,inject)
     from composition_checks import projections as composed
     composed(case, verify_ir, inject, work)
     for limit in (1,2,3):

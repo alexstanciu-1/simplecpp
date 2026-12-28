@@ -260,3 +260,50 @@ def alternatives(case, verify_ir, inject):
         try{$x=$y;}finally{echo $x->id,$x->data->read_initialized(0);}
     ''',out='34')
     verify_ir('buffer_replace',1,'12','allocation_failed\n',lambda text:inject(text,3))
+
+
+def owner_units(case, module, app, verify_ir, inject):
+    """The producer and consumer must agree about ownership on either exit."""
+    provider = app/'ownership.phs'
+    provider.write_text('''
+        class Node {public int $n;public function __destruct(){echo $this->n;}}
+        struct Envelope {public Node $n; public string $text;}
+        function make(int $i):Node{$n=new Node();$n->n=$i;return $n;}
+        function wrap(Node $n):Envelope{
+            $r Envelope;$r->n=$n;$r->text="abcdefghijklmnopqrstuvwxyz";return $r;
+        }
+        function change(Node &$next,int $d):int{$next=make(2);return 3/$d;}
+        function sum(Node $a,Node $b,int $x):int{return $a->n+$b->n+$x;}
+        function deliver(Envelope $x,int $d):Envelope{
+            echo $x->n->n;
+            try{return $x;}finally{echo "F",1/$d;}
+        }
+        function replace(Envelope &$current,Envelope $next):Envelope{
+            $old=$current;$current=$next;return $old;
+        }
+    ''')
+    old = module.copy()
+    try:
+        for index,paths in enumerate((['main.phs',provider.name],[provider.name,'main.phs'])):
+            module.update(entry='main.phs',sources=paths)
+            case('owner_order_'+str(index),'''
+                $a=wrap(make(1));$b=replace($a,wrap(make(2)));$c=replace($a,wrap(make(3)));
+                echo $a->n->n,$b->n->n,$c->n->n,strlen($c->text);
+            ''',out='31226213')
+        case('owner_delivery','''
+            $a=deliver(wrap(make(3)),1);echo $a->n->n,strlen($a->text);
+        ''',out='3F13263')
+        case('owner_delivery_cancel','$a=deliver(wrap(make(3)),0);',1,'3F3','division_by_zero\n')
+        case('owner_input_cancel','''
+            $x=make(2);$d=0;try{echo sum(make(1),$x,1/$d);}finally{echo "F";}
+        ''',1,'1F2','division_by_zero\n')
+        case('owner_receiver_cancel','''
+            $x=make(3);try{$x->n+=change($x,0);}finally{echo "F";}
+        ''',1,'3F2','division_by_zero\n')
+        for limit, output in [(1,''),(2,'3')]:
+            verify_ir('owner_delivery',1,output,'allocation_failed\n',
+                      lambda ir: inject(ir,limit),provider=True)
+    finally:
+        module.clear()
+        module.update(old)
+        provider.unlink()

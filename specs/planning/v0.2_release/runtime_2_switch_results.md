@@ -158,3 +158,13 @@ decoding share hexadecimal escape validation. Six local cases passed,
 including the 256-byte round trip, exact CRLF bytes at a soft line break,
 embedded NULs, malformed escapes and three error paths. Dynamic diagnostics
 for decrement and operations returning sentinel results remain separate.
+
+### Cross-unit lifetime stress
+
+Six consumer builds passed with a separate provider. Reordered units agreed
+about the displaced record, retained a selected receiver through a failing
+replacement and released argument temporaries when a later argument failed.
+A failed finally cancelled an indirect managed return. Injecting failure in
+the provider at owner allocation and the subsequent long string construction
+produced zero and one final release respectively. These cases are part of
+the integrated sanitizer run.
