@@ -211,6 +211,7 @@
     "caller-vector-segment",
     "lexical-owner-closures",
     "synchronous-named-callables",
+    "synchronous-named-callbacks",
     "storage:cursor_frame",
     "managed-storage",
     "compact-buffers",

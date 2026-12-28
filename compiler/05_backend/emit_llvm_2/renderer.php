@@ -449,7 +449,7 @@ final class Llvm2_Renderer
 			|| ($step->op === scalar_opcode::collection_assign && $args[0]->type === 'string_parts_builder')) {
 			return $this->transfer($args[1], self::operand($args[0]), $step->op === scalar_opcode::collection_move_replace, '%builder.' . $this->next++);
 		}
-		if ($step->op === scalar_opcode::call && (!$step->indirect || $step->indirect->type === 'method')) {
+		if ($step->op === scalar_opcode::call) {
 			$s = $step->callee;
 			if (!$step->indirect) $this->imports[$this->identity($s)] = $s;
 			$layout = $this->result_layout($s);
@@ -458,9 +458,13 @@ final class Llvm2_Renderer
 			$load = '';
 			$target = null;
 			if ($step->indirect) {
-				if ($s->shared) throw new \RuntimeException('runtime_2 shared indirect method');
-				$target = "$call.target";
-				$load = "  $target = load ptr, ptr %{$step->indirect->name}\n";
+				if ($s->shared) throw new \RuntimeException('runtime_2 shared indirect call');
+				if ($step->indirect->type === 'method') {
+					$target = "$call.target";
+					$load = "  $target = load ptr, ptr %{$step->indirect->name}\n";
+				} elseif ($step->indirect->type === 'callback' && $s->synchronous_named_callback) {
+					$target = self::operand($step->indirect);
+				} else throw new \RuntimeException('runtime_2 unsupported indirect call');
 			}
 			// The consumer's bounded chain carries constants through forwarded operations.
 			$inline = $s->shared && $this->visibility?->inline_call($s->forwarded ? $this->function->signature->shared : null, $s->shared)
@@ -824,7 +828,7 @@ final class Llvm2_Renderer
 			$slot = $s->parameter_types[$i] ?? 'i64';
 			$transport = match ($kind) {
 				'value' => match (true) {
-					isset($s->owner_payloads[$i]), $slot === 'string', $s->caller_vector_segment && $slot === 'segment' => 'ptr',
+					isset($s->callbacks[$i]), isset($s->owner_payloads[$i]), $slot === 'string', $s->caller_vector_segment && $slot === 'segment' => 'ptr',
 					isset($this->records[$slot]) => $this->record_type($this->records[$slot]),
 					default => 'i64',
 				},
@@ -832,7 +836,13 @@ final class Llvm2_Renderer
 				'place', 'view', 'snapshot' => 'ptr',
 				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),
 			};
-			$args[] = $transport . ' ' . ($arguments === null ? "%p$i" : self::operand($arguments[$i]));
+			$value = $arguments === null ? null : $arguments[$i];
+			if (isset($s->callbacks[$i]) && $value instanceof scalar_place && $value->type === 'function') {
+				$entry = $this->function->signatures[$value->name];
+				$this->imports[$this->identity($entry)] = $entry;
+				$operand = $this->function_address($entry);
+			} else $operand = $value === null ? "%p$i" : self::operand($value);
+			$args[] = $transport . ' ' . $operand;
 		}
 		$target ??= $this->function_address($s);
 		return "$type $target(" . implode(', ', $args) . ')';

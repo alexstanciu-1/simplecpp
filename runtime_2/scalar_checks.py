@@ -19,6 +19,7 @@ def modules(check, build, module, helper):
     nullable_word_globals(check, build, helper)
     nullable_shared_owner_globals(check, build, helper)
     synchronous_named_callables(check, build, helper)
+    synchronous_named_callbacks(check, build, helper)
     unsigned_word_fingerprint(check, build, module, helper)
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
@@ -245,6 +246,85 @@ def synchronous_named_callables(check, build, helper):
         ''', 'nested_owned_capture_denied', reject='Unavailable in runtime_2: closures')
         build('$observer function<bool()>;echo $observer();', 'owned_bool_invoke_denied',
               reject=r'Unsupported scalar lowering: scpp\compiler\ast_call_expression')
+    finally:
+        helper.write_text(original)
+
+
+def synchronous_named_callbacks(check, build, helper):
+    """Borrow a named pointer across a source unit and preserve the ordinary owner edges."""
+    original = helper.read_text()
+    try:
+        helper.write_text("""
+            struct CallbackOwner {
+                public int $n=7;
+                public function __destruct() {echo "D";}
+            }
+            struct CallbackScope {public function __destruct() {echo "S";}}
+            function callback_consume(unique<CallbackOwner> $owner, int $later):int {echo "C";return $later;}
+            function callback_throw(unique<CallbackOwner> $owner, int $later):int {
+                echo "T";
+                throw new Exception("target failure");
+            }
+            function callback_fail_later():int {echo "F";throw new Exception("later argument failed");}
+            function callback_relay(callback<int,unique<CallbackOwner>,int> $op,
+                unique<CallbackOwner> $owner, int $later):int {
+                return $op(move($owner),$later);
+            }
+            function callback_forward(callback<int,unique<CallbackOwner>,int> $op,
+                unique<CallbackOwner> $owner, int $later):int {
+                return callback_relay($op,move($owner),$later);
+            }
+            function callback_failed_argument(callback<int,unique<CallbackOwner>,int> $op):int {
+                $scope CallbackScope;
+                $owner unique<CallbackOwner>=new CallbackOwner();
+                return $op(move($owner),callback_fail_later());
+            }
+            function callback_move(unique<CallbackOwner> $owner):unique<CallbackOwner> {return move($owner);}
+            function callback_pass(callback<unique<CallbackOwner>,unique<CallbackOwner>> $op,
+                unique<CallbackOwner> $owner):unique<CallbackOwner> {return $op(move($owner));}
+            function callback_observe(weak<CallbackOwner> $view):weak<CallbackOwner> {return $view;}
+            function callback_weak_relay(callback<weak<CallbackOwner>,weak<CallbackOwner>> $op,
+                weak<CallbackOwner> $view):weak<CallbackOwner> {return $op($view);}
+            function callback_print(int $n):void {echo "V",$n;}
+            function callback_void(callback<void,int> $op):void {$op(4);}
+            function callback_word(callback<int,int> $op):int {return $op(4);}
+        """)
+        source = """
+            if (cli_argc() === 2) {return callback_failed_argument(callback_consume(...));}
+            $owner unique<CallbackOwner>=new CallbackOwner();
+            if (cli_argc() === 3) {
+                try {return callback_forward(callback_throw(...),move($owner),7);}
+                finally {if ($owner===null) echo "Z";}
+            }
+            echo callback_forward(callback_consume(...),move($owner),7);
+            if ($owner!==null) return 2;
+            $owner=new CallbackOwner();
+            $received=callback_pass(callback_move(...),move($owner));
+            if ($owner!==null || $received->n!==7) return 3;
+            $strong shared<CallbackOwner>=new CallbackOwner();
+            $view=callback_weak_relay(callback_observe(...),weak($strong));
+            if (lock($view)!==$strong) return 4;
+            $strong=null;
+            if ($view->is_empty() || lock($view)!==null) return 5;
+            callback_void(callback_print(...));
+        """
+        report = check(source, out='CD7DV4D', name='synchronous_named_callbacks')
+        for args, output, failure in [
+            (['argument'], b'FDS', b'later argument failed\n'),
+            (['target', 'throw'], b'TDZ', b'target failure\n'),
+        ]:
+            run = subprocess.run([report['executable'], *args], capture_output=True, timeout=5)
+            assert (run.returncode, run.stdout, run.stderr) == (1, output, failure), run
+        folder = helper.parent.parent/'synchronous_named_callbacks/gen'
+        ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
+        assert 'call { i64, i64 } @fn_callback_forward(ptr @fn_callback_consume, ptr ' in ir
+        assert 'call { i64, i64 } @fn_callback_relay(ptr %p0, ptr ' in ir
+        assert 'call { i64, i64 } %p0(ptr ' in ir
+        assert 'call i64 %p0(ptr %' in ir
+        build('echo callback_word(fn(int $n):int=>$n);', 'typed_callback_lambda_denied',
+              reject='Runtime 2 typed callbacks require a named synchronous target')
+        build('function &relay_slot(callback<int&,int&> $cb,int &$n):int {return $cb($n);}',
+              'typed_callback_reference_denied', reject='extended-signature (relay_slot)')
     finally:
         helper.write_text(original)
 

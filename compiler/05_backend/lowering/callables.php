@@ -7,6 +7,7 @@ namespace scpp\compiler;
 final class Lowered_Callables
 {
 	public const string SYNCHRONOUS_NAMED = 'synchronous-named-callables';
+	public const string SYNCHRONOUS_CALLBACK = 'synchronous-named-callbacks';
 
 	/** Named adapters may use the ordinary synchronous word and record-owner transport. */
 	public static function synchronous_named(callback_type_definition $type): bool
@@ -148,7 +149,8 @@ final class Lowered_Callables
 			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? $type->result->payload->name : null,
 			native_headers: array_unique($native_headers), default_symbols: $symbols,
 			native_result_storage: $native_output ? $type->result : null,
-			record_result: $record_output && Lowered_Declarations::managed_record($type->result));
+			record_result: $record_output && Lowered_Declarations::managed_record($type->result),
+			synchronous_named_callback: !$closure && self::synchronous_named($type));
 	}
 }
 

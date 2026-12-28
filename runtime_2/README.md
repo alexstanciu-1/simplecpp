@@ -273,6 +273,19 @@ Absent callables evaluate arguments, release completed temporaries and run
 its libc++ `std::bad_function_call`. This stderr difference remains an Alpha
 review item. The original `owner_formation` oracle records the preview output.
 
+## Synchronous named callbacks
+
+A fixed-arity `callback<Result, Inputs...>` parameter can borrow a named
+synchronous function for the current call. The Runtime 2
+`synchronous-named-callbacks` service covers by-value `int` and record-owner
+inputs and `void`, `int` and record-owner results. Forwarding preserves the
+function pointer. Invocation uses the same tagged delivery and owner transfer
+as a direct call, including cleanup of arguments staged before a later
+argument fails.
+
+Reference callback parameters and results, closure arguments, and variadic
+callbacks have separate qualification boundaries.
+
 ## Shared Integer conversions
 
 A shared `Integer` function can widen its argument to `int` with

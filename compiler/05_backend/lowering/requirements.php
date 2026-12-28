@@ -180,7 +180,13 @@ final class Runtime_Requirements
 			if ($storage === 'segment' && $signature->caller_vector_segment) $this->need('caller-vector-segment');
 			else $this->storage($storage, $layouts, $signature->buffers[$index] ?? null);
 		}
-		if ($signature->async || $signature->callbacks || $signature->native_headers
+		foreach ($signature->callbacks as $callback) {
+			if ($callback->synchronous_named_callback && $this->provides(Lowered_Callables::SYNCHRONOUS_CALLBACK)) {
+				$this->need(Lowered_Callables::SYNCHRONOUS_CALLBACK, $signature->name);
+				$this->signature($callback, $layouts);
+			} else $this->need('extended-signature', $signature->name);
+		}
+		if ($signature->async || $signature->native_headers
 			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
 	}
 

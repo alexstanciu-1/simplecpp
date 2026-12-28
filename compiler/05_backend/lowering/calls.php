@@ -1339,7 +1339,7 @@ trait Scalar_Calls
 			} elseif ($tail !== null && $slot >= $tail) {
 				$elements[] = $this->value($operand);
 			} elseif (isset($signature->callbacks[$slot])) {
-				$args[$slot] = $this->callback_operand($operand);
+				$args[$slot] = $this->callback_operand($operand, $signature->callbacks[$slot]);
 			} elseif (isset($signature->owner_payloads[$slot]) || $type === 'segment') {
 				$args[$slot] = $this->reference($operand);
 			} else {
@@ -1460,13 +1460,16 @@ trait Scalar_Calls
 	}
 
 	/** Resolve a callable argument to the entry or slot used for invocation. */
-	private function callback_operand(ast_expression $operand): scalar_place
+	private function callback_operand(ast_expression $operand, ?scalar_signature $contract = null): scalar_place
 	{
 		if ($operand instanceof ast_callable_reference) {
 			$target = $this->signatures[spl_object_id($operand->implementation())] ?? Scalar_Lowering::unsupported($operand);
 			$this->function->signatures[$target->name] = $target;
 			return new scalar_place($target->name, 'function');
 		} elseif ($operand instanceof ast_lambda_expression || $operand->type_def() instanceof lambda_type_definition && $operand instanceof ast_name_expression) {
+			if ($contract?->synchronous_named_callback && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_CALLBACK)) {
+				throw new diagnostic($operand->source(), $operand->byte_start(), 'Runtime 2 typed callbacks require a named synchronous target');
+			}
 			$closure = $operand instanceof ast_lambda_expression ? $this->closure($operand) : $this->locals[spl_object_id($operand->local_binding())];
 			if (!$closure instanceof lowered_closure || $closure->captures) Scalar_Lowering::unsupported($operand);
 			return new scalar_place($closure->entry->name, 'function');
