@@ -125,6 +125,10 @@ try {
 	requireThat($builder['storage'] === [
 		'size' => 24, 'alignment' => 8, 'inert_default' => true, 'fallible_default' => false, 'fallible_copy' => true,
 	], 'Invalid canonical text builder storage');
+	$parts_builder = $facts['text']['parts_builder'];
+	requireThat($parts_builder['storage'] === [
+		'size' => 32, 'alignment' => 8, 'inert_default' => true, 'fallible_default' => false, 'fallible_copy' => true,
+	], 'Invalid canonical parts builder storage');
 	$authored_results = [];
 	foreach (['result' => 'authored-result-nullable-int', 'result_or_bool' => 'authored-result-or-bool-nullable-int'] as $family => $service) {
 		if (in_array($service, $facts['services'], true)) $authored_results[$family . '<nullable<int64>>'] = true;
@@ -134,9 +138,12 @@ try {
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 		'nullable_storage' => $nullable_storage,
 		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),
-		'text_builders' => ['text_builder' => ['header' => '', 'operations' => $builder['operations']]],
-		'native_storage' => ['text_builder' => $builder['storage']],
-		'copyable' => ['text_builder' => true],
+		'text_builders' => [
+			'text_builder' => ['header' => '', 'operations' => $builder['operations']],
+			'string_parts_builder' => ['header' => '', 'operations' => $parts_builder['operations']],
+		],
+		'native_storage' => ['text_builder' => $builder['storage'], 'string_parts_builder' => $parts_builder['storage']],
+		'copyable' => ['text_builder' => true, 'string_parts_builder' => true],
 	] + $facts['text']['binding']);
 	$files['fundamentals.json'] = json_encode([
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),

@@ -94,7 +94,7 @@ final class Llvm2_Return
 		if (lowered_word_result::tryFrom($s->output) !== null) return self::compact_word();
 		if ($s->output === 'result_string') return self::text_result();
 		if ($s->root_exception_result) return new self(null, true);
-		if ($s->string_result() || $s->output === 'text_builder' || isset(type_registry::NULLABLE_STORAGE[$s->output]) || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
+		if ($s->string_result() || in_array($s->output, ['text_builder', 'string_parts_builder'], true) || isset(type_registry::NULLABLE_STORAGE[$s->output]) || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
 		return self::direct($s->void, $direct_record ?? 'i64');
 	}
 }

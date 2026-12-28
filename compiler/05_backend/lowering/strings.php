@@ -158,6 +158,9 @@ trait Lowered_String_Output
 			// Decimal formatting consumes the normalized word regardless of the stored integer width.
 			$word = $this->numeric_operand_word($input, $input->operand_conversion(), $input->operand_type());
 			$this->function->instructions[] = new lowered_string_format($place, 'int64', $word);
+		} elseif ($formatter instanceof runtime_function && $type instanceof text_builder_type && $formatter->header === '') {
+			$this->function->instructions[] = new lowered_runtime_call($formatter->symbol, '',
+				[$this->native_formatter_input($input)], $place, native_access::method, binding: $formatter);
 		} elseif ($formatter instanceof runtime_function && $formatter->header === '') {
 			$this->function->instructions[] = match ($type->scalar_kind()) {
 				value_kind::string => new lowered_string_transfer(string_transfer::copy, $place, $this->string_operand($input)),

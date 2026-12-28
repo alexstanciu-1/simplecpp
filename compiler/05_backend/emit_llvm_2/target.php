@@ -108,7 +108,8 @@ final class Llvm2_Target
 			throw new \RuntimeException('Missing or damaged canonical-string provider');
 		}
 		$data = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
-		if ($data['abi'] !== self::abi() || ($data['builder_key'] ?? null) !== library_value::bytes_builder->fields()['bytes']) {
+		if ($data['abi'] !== self::abi() || ($data['builder_key'] ?? null) !== library_value::bytes_builder->fields()['bytes']
+			|| ($data['parts_builder_key'] ?? null) !== library_value::parts_builder->fields()['parts']) {
 			throw new \RuntimeException('Incompatible canonical-string provider');
 		}
 		return $provider = $data;

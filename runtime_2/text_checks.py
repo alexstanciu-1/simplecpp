@@ -385,6 +385,76 @@ def builders(case, verify_ir, inject, build):
     build('text_builder_append_string(text_builder_create(),"x");',reject='Reference argument requires stable')
 
 
+
+def parts_builders(case, verify_ir, inject, build, module):
+    case('parts_builder', r'''
+        struct Holder {
+            public string_parts_builder $parts;
+            public int $n=7;
+            public function append():void {string_parts_builder_append_string($this->parts,"A\0é");}
+            public function clear():void {string_parts_builder_clear($this->parts);}
+        }
+        function extend(string_parts_builder $parts):string_parts_builder {
+            string_parts_builder_append_bool($parts,false);
+            return $parts;
+        }
+        $parts=string_parts_builder_create();
+        if (layout_sizeof(Holder)!==40 || layout_alignof(Holder)!==8 || string_parts_builder_capacity($parts)!==0) {return 1;}
+        for ($i=0;$i<6;++$i) {
+            string_parts_builder_append_string($parts,"");
+            echo string_parts_builder_capacity($parts),"|";
+        }
+        string_parts_builder_reserve($parts,17);
+        string_parts_builder_reserve($parts,9);
+        string_parts_builder_append_int($parts,-9223372036854775807-1);
+        $copy=extend($parts);
+        if (string_parts_builder_count($parts)!==7 || string_parts_builder_count($copy)!==8
+            || string_parts_builder_byte_len($copy)!==25 || string_parts_builder_capacity($parts)!==17) {return 2;}
+        $holder Holder;
+        $holder->append();
+        $saved=$holder;
+        $holder->clear();
+        if (string_parts_builder_count($holder->parts)!==0 || string_parts_builder_count($saved->parts)!==1 || $saved->n!==7) {return 3;}
+        function preserve<T>(T $value):T {return $value;}
+        $field=preserve($saved->parts);
+        $slots buffer<string_parts_builder>;
+        $slots->grow_to(1);
+        $slots->construct_next($field);
+        string_parts_builder_clear($field);
+        $field=$slots->read_initialized(0);
+        string_parts_builder_clear($parts);
+        if (string_parts_builder_capacity($parts)!==17 || string_parts_builder_byte_len($parts)!==0
+            || string_parts_builder_count($parts)!==0) {return 4;}
+        echo $field->to_string(),"|","$copy";
+    ''', out='1|2|4|4|8|8|A\0é|-9223372036854775808false')
+    reserve = '''
+        $parts string_parts_builder;
+        string_parts_builder_append_string($parts,"old");
+        try {string_parts_builder_reserve($parts,COUNT);}
+        catch (Exception $failure) {echo "caught";}
+        finally {echo string_parts_builder_capacity($parts),"|",string_parts_builder_count($parts),"|",
+            string_parts_builder_byte_len($parts),"|",string_parts_builder_to_string($parts);}
+    '''
+    case('parts_negative_reserve', reserve.replace('COUNT','-1'), 1, '1|1|3|old', 'negative string parts reserve\n')
+    case('parts_oversize_reserve', reserve.replace('COUNT','9223372036854775807'), 1, '1|1|3|old', 'vector\n')
+    case('parts_unallocatable_reserve', reserve.replace('COUNT','384307168202282326'), 1, '1|1|3|old', 'allocation_failed\n')
+    case('parts_append_rollback', reserve.replace('string_parts_builder_reserve($parts,COUNT);',
+        'string_parts_builder_append_string($parts,"a heap-owned suffix beyond inline capacity");'),
+        out='2|2|45|olda heap-owned suffix beyond inline capacity')
+    verify_ir('parts_append_rollback', 1, '1|1|3|old', 'allocation_failed\n', lambda ir:inject(ir,4), provider=True)
+    build('$p=string_parts_builder_create();echo $p->parts;', reject='Member reads are not supported')
+    build('string_parts_builder_clear(string_parts_builder_create());', reject='Reference argument requires stable')
+    general = module.get('general_api')
+    try:
+        module['general_api'] = False
+        build('string_parts_builder_create();', reject='Unknown function: string_parts_builder_create')
+    finally:
+        if general is None:
+            module.pop('general_api')
+        else:
+            module['general_api'] = general
+
+
 def member_calls(case, build, module, app):
     """Match the scalar subset of the original runtime_module member clients."""
     cpp, js = app/'member.cpp', app/'member.js'

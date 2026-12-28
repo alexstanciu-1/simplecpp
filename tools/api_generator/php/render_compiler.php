@@ -478,13 +478,18 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                 $header = '';
             }
             $mode = $builder ? 'receiver_method: true' : 'free_receiver: true';
+            $service = '';
+            if ($builder && $runtime === null) {
+                $symbol = $identity . '_to_string';
+                $service = ", service_name: '$symbol'";
+            }
             $borrow = $builder || $identity === 'string' ? 1 : 0;
             // Existing scalar conversions retain their constant facts and direct lowering.
             $existing = isset($textBindings['explicit_formatters'][$identity]) || $identity === 'string';
             $methods .= "\n\tpublic function native_string_formatter(bool \$fallback = false): ?runtime_function\n\t{\n"
                 . ($existing ? "\t\tif (\$fallback) return null;\n" : '')
                 . "\t\tstatic \$binding = null;\n\t\treturn \$binding ??= new runtime_function('{$contract['method']}', [\$this], type_string::instance(), '$symbol', '$header', "
-                . "const_reference_mask: $borrow, $mode, retains_receiver: false, exact_arguments: true);\n\t}\n";
+                . "const_reference_mask: $borrow, $mode, retains_receiver: false, exact_arguments: true$service);\n\t}\n";
         }
         $kind = isset($types[$identity]) ? 'integer' : $definition['strategy'];
         if (($kinds[$kind] ?? null) === 'scalar') {
