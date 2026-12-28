@@ -24,12 +24,12 @@ only the installed filesystem archive and declared no C++ sources,
 adapters, helper calls or fallback inputs. The provider rebuilt through
 the qualified Linux C ABI probe.
 
-Changing the authored function to export the real `result<file_stamp>`
-is rejected during ordinary signature admission as
+At the initial checkpoint, changing the authored function to export the real
+`result<file_stamp>` was rejected during ordinary signature admission as
 `Unsupported export: filesystem_stamp`. The checkpoint leaves the
 normal filesystem source inventory alone pending the nominal interface.
 
-The next qualification needs a versioned nominal declaration with
+The subsequent nominal return implementation uses a versioned declaration with
 provider identity and the ordered published fields from
 [`filesystem_publication.json`](../../../runtime/metadata/filesystem_publication.json).
 Preparation must resolve the installed signature and source type spelling
@@ -39,3 +39,11 @@ successful typed record, retain its prior record on failed extraction,
 and reject stale or mismatched nominal metadata before using the archive.
 A separate `file_stream` case will exercise the owned nominal payload
 under the same declaration and delivery boundary.
+
+The normal `runtime::filesystem` installation now exports the typed row
+at `a145ea413`. Debug and release clients with two source units passed
+across the detached archive. The warm filesystem qualifier rejected
+reordered field metadata, then recovered after restoring the generation.
+A joined client composed the stamp, `regex_match_named` and `dt_parse`.
+Opaque `file_stream` publication still needs a managed declaration and
+lifetime policy under the same general SDK boundary.
