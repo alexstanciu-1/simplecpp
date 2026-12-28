@@ -75,7 +75,7 @@ final class Scalar_Function_Lowering
 	/** CONSTRUCTOR */
 	/** @param array<int,scalar_signature> $signatures @param array<int,int> $file_slots */
 	public function __construct(array $signatures, private readonly Lowered_Declarations $declarations, private readonly array $file_slots = [],
-		private ?Runtime_Requirements $requirements = null)
+		private ?Runtime_Requirements $requirements = null, private ?Runtime_Requirements $shared_throw_requirements = null)
 	{
 		$this->signatures = $signatures;
 	}
@@ -728,22 +728,26 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement instanceof ast_throw_statement) {
 				$operand = $statement->operation->operand;
-				if ($this->requirements?->provides('authored-root-throw') && $this->requirements->provides('canonical-string')
+				// Shared storage still uses binder descriptors. A literal root error has no binder-dependent acquisition.
+				$requirements = $this->requirements ?? $this->shared_throw_requirements;
+				if ($requirements?->provides('authored-root-throw') && $requirements->provides('canonical-string')
 					&& $operand instanceof ast_new_expression
-					&& $operand->type_def() === type_registry::exception() && !$operand->lexical_root()->type_availability->catalog_failures) {
-					$this->requirements->need('authored-root-throw');
-					$this->scoped(function () use ($operand) {
-						$this->function->instructions[] = new lowered_root_throw($this->error_value($operand, 'exception'));
+					&& $operand->type_def() === type_registry::exception() && !$operand->lexical_root()->type_availability->catalog_failures
+					&& ($this->shared_throw_requirements === null || !$operand->arguments || $operand->arguments[0] instanceof ast_string_expression)) {
+					$requirements->need('authored-root-throw');
+					$requirements->need('canonical-string');
+					$this->scoped(function () use ($operand, $requirements) {
+						$this->function->instructions[] = new lowered_root_throw($this->error_value($operand, 'exception', requirements: $requirements));
 					});
 					continue;
 				}
 				if (!$operand instanceof ast_new_expression || $operand->type_def() !== type_registry::exception() || !($operand->arguments[0] ?? null) instanceof ast_string_expression) {
-					$this->requirements?->require_at('exceptions', $statement);
+					$requirements?->require_at('exceptions', $statement);
 					$this->scoped(fn() => $this->function->define(scalar_opcode::error_throw, [$this->error_value($operand, 'exception')]));
 					continue;
 				}
 				$throw = new lowered_throw($statement);
-				if (!$throw->catalog_failure) $this->requirements?->require_at('exceptions', $statement);
+				if (!$throw->catalog_failure) $requirements?->require_at('exceptions', $statement);
 				$this->function->instructions[] = $throw;
 				continue;
 			}

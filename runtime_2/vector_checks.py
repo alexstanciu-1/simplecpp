@@ -49,6 +49,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
         caller_segments(case,verify_ir,inject,work,build)
+        shared_root_throw(case,verify_ir,work,module)
         collection_names(case,work,build,check,module)
         composition(case,verify_ir,inject,work,build,check)
         from composition_checks import selected_destinations, owner_policies, mutation_trace
@@ -202,6 +203,49 @@ def caller_segments(case, verify_ir, inject, work, build):
           reject='requires one inline job with one read-only vector segment')
     build(owner+'$out = parallel {'+job.replace('return $s[0];', 'echo $s[0]; return 1;')+'};',
           reject='MT safety:')
+
+
+def shared_root_throw(case, verify_ir, work, module):
+    helper=work/'app'/'map_ops.phs'
+    helper.write_text('''
+        function map_or_fail<V,K>(K $key,V $value,bool $fail):hash<V,K> where K:HashKey {
+            $out hash<V,K> = [];
+            $out[$key]=$value;
+            if ($fail) {throw new Exception("rollback");}
+            return $out;
+        }
+    ''')
+    main='''
+        $map=map_or_fail<string,int>(8,"the old value stays independently owned",false);
+        try {
+            $map=map_or_fail<string,int>(8,"new data",true);
+            echo "unexpected";
+        } catch (Exception $error) {
+            echo $error->get_message(),"|";
+        } finally {
+            echo $map[8];
+        }
+    '''
+    previous_sources=module['sources']
+    module['sources']=['main.phs',helper.name]
+    try:
+        case('shared_root_throw',main,out='rollback|the old value stays independently owned')
+        ir='\n'.join(path.read_text() for path in (work/'shared_root_throw'/'gen').glob('llvm-*.ll'))
+        assert sum(line.startswith('define i64 @fn_g.map_or_fail(') for line in ir.splitlines())==1
+        assert 'call ptr @root.error.make(' in ir and '.state.raw = ptrtoint ptr %root.throw.' in ir
+        assert not any(token in ir for token in ('@__cxa_', 'personality', 'invoke '))
+
+        def fail_root_acquisition(text):
+            start, separator, body=text.partition('define internal ptr @root.error.make(')
+            if not separator:
+                return text
+            return start+separator+body.replace('%owner = call ptr @malloc(i64 %size)',
+                                                 '%owner = inttoptr i64 0 to ptr',1)
+
+        verify_ir('shared_root_throw',1,'the old value stays independently owned',FAILURE,fail_root_acquisition)
+    finally:
+        module['sources']=previous_sources
+        helper.unlink()
 
 
 def standard(case, verify_ir, inject, work, build):

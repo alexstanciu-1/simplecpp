@@ -102,12 +102,14 @@ trait Lowered_Errors
 	}
 
 	/** Materialize the selected exception or result in an addressable slot. */
-	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity): scalar_place
+	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity,
+		?Runtime_Requirements $requirements = null): scalar_place
 	{
 		$e = $this->awaited_operand($e);
 		$source = $e->type_def();
-		$exact = $this->authored_text_result() && ($source instanceof type_exception || $source === type_null::instance());
-		if ($type === 'exception' && !$exact) $this->requirements?->require_at('exceptions', $e);
+		$requirements ??= $this->requirements;
+		$exact = $requirements?->provides('authored-result-string') && ($source instanceof type_exception || $source === type_null::instance());
+		if ($type === 'exception' && !$exact) $requirements?->require_at('exceptions', $e);
 		if ($type === 'exception' && $conversion === value_conversion::require_owner) {
 			$slot = $this->error_value($e, $type);
 			if ($exact) $this->function->define(scalar_opcode::error_require, [$slot]);

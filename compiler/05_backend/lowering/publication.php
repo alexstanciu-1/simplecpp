@@ -337,14 +337,23 @@ final class Lowering_Publication
 			}
 		}
 		$units = $selected === null ? $this->units : array_intersect_key($this->units, $selected);
-		// Lower each requested owner once, then share only its immutable instructions with visible callers.
+		// Reuse a shared body's instructions and service uses in every unit that emits it.
 		$lowered_bodies = [];
+		$body_requirements = [];
+		$session = $this->prepared instanceof prepared_program ? $this->prepared->session : null;
+		$shared_services = $session?->runtime_2 ? $session->services : null;
 		foreach ($units as $unit) {
 			// A resident preparation can discover the same methods in a different edit order.
 			if (count($unit->algorithms) > 1) ksort($unit->algorithms, SORT_STRING);
 			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {
-				$unit->operations[$name] = $lowered_bodies[$name] ??= (new Scalar_Function_Lowering($this->signatures, $this->layouts))
-					->element_body($this->shared[$name], $this->shared);
+				if (!isset($lowered_bodies[$name])) {
+					$requirements = $shared_services === null ? null : new Runtime_Requirements($shared_services);
+					$lowered_bodies[$name] = (new Scalar_Function_Lowering($this->signatures, $this->layouts, shared_throw_requirements: $requirements))
+						->element_body($this->shared[$name], $this->shared);
+					$body_requirements[$name] = $requirements?->all() ?? [];
+				}
+				$unit->operations[$name] = $lowered_bodies[$name];
+				foreach ($body_requirements[$name] as $role => $origin) $unit->requirements->need($role, $origin);
 				$unit->collect_shared($unit->operations[$name]);
 				if (isset($unit->algorithms[$name]) && ($bindings = Sparse_Provider_Loop::bindings($plan, $unit->operations[$name]))) {
 					$unit->provider_loops[$name] = $bindings;
