@@ -231,3 +231,21 @@ dependency and these ordinary function definitions out of collection-only
 clients. The extra source can raise catalogued failures. It has no private
 buffer grant. The ordered pair is required. Automatic publication, overloaded
 map joins, and the complete PHP surface remain separate work.
+
+## Public launcher proof
+
+A staged Runtime 2 installation can provide its own `scpp` launcher.
+After publishing the compiler catalog and canonical text, return to the
+source checkout and install the launcher in the stage root.
+
+```bash
+install -m 755 runtime_2/scpp "$stage/scpp"
+"$stage/scpp" check /path/to/module
+"$stage/scpp" run /path/to/module
+```
+
+The installation entry selects the existing Runtime 2 build profile.
+Commands and application manifests have the same arguments and authority
+as the standard launcher. The staged launcher uses the compiler's
+target facts and the existing sealed provider. It does not publish an
+SDK distribution or change the checkout's standard launcher.

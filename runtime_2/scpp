@@ -1,0 +1,9 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/compiler/boot.php';
+require_once __DIR__ . '/compiler/host/developer.php';
+
+exit(\scpp\compiler\Developer_Command::run(array_slice($argv, 1), runtime_2: true));

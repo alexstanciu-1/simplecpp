@@ -24,15 +24,16 @@ Simple C++ developer commands
 PROJECT defaults to the nearest module.json. Use --diagnostics=json for structured errors.
 HELP;
 
-	/** @param string[] $args */
-	public static function run(array $args /** list<string> */): int /** int32 */
+	/** The trusted installation entry selects the runtime before command processing. @param string[] $args */
+	public static function run(array $args /** list<string> */, bool $runtime_2 = false): int /** int32 */
 	{
 		if (!$args || $args === ['--help'] || $args === ['help']) {
 			echo self::HELP, "\n";
 			return 0;
 		}
 		if ($args === ['--version'] || $args === ['version']) {
-			echo "Simple C++ 0.2.0-dev\nTarget x86_64-linux\nBackend LLVM\n";
+			$backend = $runtime_2 ? 'LLVM 2' : 'LLVM';
+			echo "Simple C++ 0.2.0-dev\nTarget x86_64-linux\nBackend $backend\n";
 			return 0;
 		}
 		$split = array_search('--', $args, true);
@@ -59,7 +60,7 @@ HELP;
 				self::starter($path);
 				return 0;
 			}
-			return self::invoke($command, $path, $release ? 'release' : 'debug', array_slice($tail, 1));
+			return self::invoke($command, $path, $release ? 'release' : 'debug', array_slice($tail, 1), $runtime_2);
 		}
 		catch (\RuntimeException|\JsonException $error) {
 			Compiler_Cli::report_failure($error instanceof \RuntimeException ? $error : new \RuntimeException($error->getMessage()), $json);
@@ -70,7 +71,7 @@ HELP;
 	/** Dispose standalone projects after execution or failure.
 	 * @param string[] $arguments
 	 */
-	private static function invoke(string $command, ?string $path, string $profile, array $arguments /** list<string> */): int /** int32 */
+	private static function invoke(string $command, ?string $path, string $profile, array $arguments /** list<string> */, bool $runtime_2): int /** int32 */
 	{
 		$scratch = null;
 		try {
@@ -98,7 +99,7 @@ HELP;
 				if (!is_file("$root/tests/module.json")) throw new \RuntimeException("Missing test project $root/tests/module.json");
 				$root = self::project("$root/tests");
 			}
-			$product = self::compile($root, $profile, $command === 'check');
+			$product = self::compile($root, $profile, $command === 'check', $runtime_2);
 			if ($command === 'run' || $command === 'test') return self::execute($product, $arguments, $scratch === null);
 			if ($product !== null) echo $product, "\n";
 			return 0;
@@ -206,11 +207,16 @@ HELP;
 	}
 
 	/** Bind the installed target, isolate profile state and expose the successful native generation. */
-	private static function compile(string $root, string $profile, bool $check): ?string
+	private static function compile(string $root, string $profile, bool $check, bool $runtime_2): ?string
 	{
-		$flags = ['-std=c++23', '-stdlib=libc++', ...($profile === 'debug' ? ['-O0', '-g'] : ['-O2'])];
-		$config = Native_Build::consumer(['cxx'=>'clang++', 'flags'=>$flags]);
-		$facts = $config->sdk . '/native-layout/facts.json';
+		$flags = $profile === 'debug' ? ['-O0', '-g'] : ['-O2'];
+		if ($runtime_2) {
+			$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>'clang', 'flags'=>$flags]);
+			$facts = dirname(__DIR__) . '/metadata/linux-x86_64.json';
+		} else {
+			$config = Native_Build::consumer(['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++', ...$flags]]);
+			$facts = $config->sdk . '/native-layout/facts.json';
+		}
 		$cache = "$root/.scpp/$profile";
 		self::directory("$root/.scpp");
 		self::directory($cache);
