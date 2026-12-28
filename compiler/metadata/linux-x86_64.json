@@ -146,6 +146,8 @@
     "authored-result-bool",
     "authored-result-float",
     "authored-result-nullable-int",
+    "authored-result-nullable-bool",
+    "authored-result-nullable-float",
     "authored-result-nullable-string",
     "authored-result-record",
     "authored-result-or-bool-nullable-int",

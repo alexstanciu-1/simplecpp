@@ -83,6 +83,16 @@ function relay_maybe_result_item(int $mode, int $divisor):result<nullable<Result
     try {return maybe_result_item($mode);}
     finally {echo "F",8/$divisor;}
 }
+function authored_nullable_float(int $mode):result<?float> {
+    if ($mode === 0) return null;
+    if ($mode === 1) return -17.5;
+    return new Exception("candidate failed");
+}
+function authored_nullable_bool(int $mode):result<?bool> {
+    if ($mode === 0) return null;
+    if ($mode === 1) return false;
+    return new Exception("candidate failed");
+}
 '''
 
 ERROR = 'long authored diagnostic containing a raw\0byte'
@@ -209,6 +219,17 @@ echo "N",isset($item);
 try {take($item,$err,$ok)=relay_maybe_result_item(7,0);}
 finally {echo "X",isset($item);}
 ''', code=1, out='D7FD7Xfalse', err='division_by_zero\n')
+        for scalar, value in (('float', '-17.5'), ('bool', 'false')):
+            case('authored_nullable_'+scalar, f'''$kept ?{scalar}=null;
+take($kept,$reason,$ok)=authored_nullable_{scalar}(1);
+if (!$ok || $reason || $kept !== {value}) return 1;
+take($kept,$reason,$ok)=authored_nullable_{scalar}(2);
+if ($ok || !$reason || $kept !== {value}) return 2;
+echo $reason->get_message(),"|";
+take($kept,$reason,$ok)=authored_nullable_{scalar}(0);
+if (!$ok || $reason || $kept !== null) return 3;
+echo "ok";
+''', out='candidate failed|ok')
         producer = [path.read_text() for path in (work/'authored_text_result'/'gen').glob('llvm-*.ll')]
         joined = '\n'.join(producer)
         assert 'define i64 @fn_authored_text(ptr %out, i64 %p0)' in joined
@@ -930,7 +951,6 @@ finally {echo $kept ?? 0;}
         for label, rejected, reason in (
             ('parameter', 'function no(result<?int> $r):void {}', 'Result parameters are unavailable'),
             ('field', 'struct R {public result<?int> $member;}', 'Result protocols cannot be stored'),
-            ('other', 'function no():result<?bool>{return null;}', 'Unavailable runtime specialization'),
             ('descendant', 'class Child extends Exception{} function no():result<?int>{return new Child();}',
              'Unavailable runtime service: exceptions'),
         ):

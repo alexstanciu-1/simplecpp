@@ -693,6 +693,8 @@ final class Lowered_Declarations
 			if (Generic_Policy::projected_locals() && isset($fields['error']) && $type instanceof nullable_type_definition) {
 				$checked_result_service = match ($type->resolved_payload()) {
 					type_int64::instance() => 'authored-result-nullable-int',
+					type_bool::instance() => 'authored-result-nullable-bool',
+					type_float64::instance() => 'authored-result-nullable-float',
 					type_string::instance() => 'authored-result-nullable-string',
 					default => null,
 				};
