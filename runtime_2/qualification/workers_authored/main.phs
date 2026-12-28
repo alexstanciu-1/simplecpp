@@ -1,0 +1,44 @@
+function append_grant(buffer<runtime_workers\Grant> &$grants, int $backing,
+    int $offset, int $length, int $size, bool $read): void {
+    $grant runtime_workers\Grant;
+    $grant->backing = $backing;
+    $grant->offset = $offset;
+    $grant->length = $length;
+    $grant->size = $size;
+    $grant->read_only = $read;
+    $grants->construct_next($grant);
+}
+$grants buffer<runtime_workers\Grant>;
+echo runtime_workers\admission_failure($grants), "|";
+$grants->grow_to(8);
+append_grant($grants, 17, 0, 4, 8, false);
+append_grant($grants, 17, 4, 4, 8, false);
+append_grant($grants, 17, 3, 0, 8, false);
+append_grant($grants, 87, 0, 8, 8, false);
+echo runtime_workers\admission_failure($grants), "|";
+append_grant($grants, 17, 0, 1, 8, true);
+append_grant($grants, 17, -1, 2, 8, true);
+echo runtime_workers\admission_failure($grants), "|";
+$grants->truncate(4);
+append_grant($grants, 17, 3, 2, 8, false);
+echo runtime_workers\admission_failure($grants), "|";
+$grants->truncate(4);
+append_grant($grants, 17, 9223372036854775807, 1, 9223372036854775807, true);
+echo runtime_workers\admission_failure($grants);
+function append_entry(buffer<runtime_workers\Entry> &$entries, int $jobs, int $limit): void {
+    $entry runtime_workers\Entry;
+    $entry->jobs = $jobs;
+    $entry->limit = $limit;
+    $entries->construct_next($entry);
+}
+$entries buffer<runtime_workers\Entry>;
+$entries->grow_to(3);
+append_entry($entries, 12, 3);
+append_entry($entries, 1, 1);
+append_entry($entries, 1, 1);
+$units = runtime_workers\scheduler_units($entries, 5);
+echo "|", $units;
+for ($unit = 0; $unit <= $units; $unit++) {
+    echo ":", runtime_workers\job_boundary($entries, $unit, 5);
+}
+echo "|", runtime_workers\partition(9223372036854775807, 3, 3);

@@ -1,0 +1,42 @@
+namespace runtime_workers;
+
+data struct Entry {
+    public int $jobs;
+    public int $limit;
+}
+
+function smaller(int $left, int $right): int {
+    return $left < $right ? $left : $right;
+}
+
+// The remainder is distributed over the first slices, preserving source order.
+function partition(int $count, int $parts, int $boundary): int {
+    return $boundary * ($count / $parts) + smaller($boundary, $count % $parts);
+}
+
+function entry_chunks(Entry $entry, int $limit): int {
+    return smaller($entry->jobs, smaller($entry->limit, $limit));
+}
+
+// Entries include only nonempty groups. All inputs are prepared before leasing.
+function scheduler_units(const buffer<Entry> &$entries, int $limit): int {
+    $count = $entries->initialized_count();
+    $units = 0;
+    for ($i = 0; $i < $count; $i++) {
+        $units += entry_chunks($entries->read_initialized($i), $limit);
+    }
+    return $units;
+}
+
+function job_boundary(const buffer<Entry> &$entries, int $unit, int $limit): int {
+    $count = $entries->initialized_count();
+    $start = 0;
+    for ($i = 0; $i < $count; $i++) {
+        $entry = $entries->read_initialized($i);
+        $chunks = entry_chunks($entry, $limit);
+        if ($unit <= $chunks) {return $start + partition($entry->jobs, $chunks, $unit);}
+        $unit -= $chunks;
+        $start += $entry->jobs;
+    }
+    return $start;
+}
