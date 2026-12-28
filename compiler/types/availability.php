@@ -26,8 +26,10 @@ final class type_availability
 	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
 	private array $runtime_filesystem = [];
 	private ?runtime_function $runtime_filesystem_read = null;
-	/** @var array<string,array{runtime_function,array<int,library_function>}> Installed PHP fields roles by source spelling. */
+	/** @var array<string,runtime_function> Installed fields source roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
+	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified targets by source role symbol. */
+	private array $runtime_field_exports = [];
 	/** @var array<string,array<int,true>> Missing provider roles by supplied arity. -1 covers a complete binding. */
 	private array $unavailable_roles = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
@@ -175,12 +177,17 @@ final class type_availability
 			throw new \RuntimeException('Conflicting Runtime 2 fields provider');
 		}
 		$bindings = Authored_Roles::runtime_fields($package);
-		$signatures = [];
-		foreach ($bindings as $name => [$source, $targets]) {
-			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 fields provider');
-			$signatures[] = [$source->physical_signature(), array_map(static fn($target) => $target->physical_signature(), $targets)];
+		$sources = $exports = $signatures = [];
+		foreach ($bindings as $key => [$source, $targets]) {
+			if (str_starts_with($key, 'php:func:') && isset($this->imports['func:' . $source->name()])) {
+				throw new \RuntimeException('Conflicting Runtime 2 fields provider');
+			}
+			$sources[$key] = $source;
+			$exports[$source->symbol] = [$source, $targets];
+			$signatures[$key] = [$source->physical_signature(), array_map(static fn($target) => $target->physical_signature(), $targets)];
 		}
-		$this->runtime_fields = $bindings;
+		$this->runtime_fields = $sources;
+		$this->runtime_field_exports = $exports;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
@@ -402,7 +409,7 @@ final class type_availability
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
 		$lexical = $this->runtime_filesystem[$source->name()] ?? null;
 		if ($lexical !== null && $arity === 1 && $source === $lexical[0]) return $lexical[1];
-		$fields = $this->runtime_fields[$source->name()] ?? null;
+		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
 		if ($fields !== null && $source === $fields[0]) return $fields[1][$arity] ?? null;
 		$alias = $this->authored_aliases[$source->role_key()][$arity] ?? null;
 		return $alias === null ? null : $this->imports[$alias];
@@ -433,13 +440,17 @@ final class type_availability
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
 		}
-		if ($flavor === flavor::php && $this->runtime_fields && str_starts_with($key, 'func:')) {
-			$fields = $this->runtime_fields[substr($key, 5)] ?? null;
-			if ($fields !== null) return $fields[0];
-		}
+		$fields = $this->runtime_fields[$flavor->name . ':' . $key] ?? null;
+		if ($fields !== null) return $fields;
 		$call = runtime_functions::free($key, $flavor);
 		if ($call !== null || !($this->general_api || $flavor === flavor::cpp)) return $call;
 		return $this->fill_factories[$key] ?? runtime_functions::resolve('general:' . $key);
+	}
+
+	/** Resolve installed fields members only at a prepared member site. */
+	public function runtime_field_member(string $key): ?runtime_function
+	{
+		return $this->runtime_fields[$key] ?? null;
 	}
 
 	public function runtime_constant(string $key, flavor $flavor): ?runtime_integer_constant

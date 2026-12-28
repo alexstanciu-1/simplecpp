@@ -1,12 +1,16 @@
 // Optional source-level integration probes. These functions use only ordinary storage and calls.
 function explode(string $separator,string $string,int $limit=9223372036854775807):vector<string> {
+    return runtime_fields_split($separator,$string,$limit,true);
+}
+
+function runtime_fields_split(string $separator,string $string,int $limit,bool $remainder):vector<string> {
     $width=strlen($separator);
     if ($width===0) {throw new Exception("Split requires a nonempty separator");}
-    if ($limit===0) {$limit=1;}
+    if (!$remainder && $limit<0) {throw new Exception("Split limit must be nonnegative");}
+    if ($remainder && $limit===0) {$limit=1;}
     $fields vector<string>;
     $size=strlen($string);
     $counting=$limit<0;
-    $remainder=true;
     $start=0;
     while ($counting || $limit>0) {
         $at=$size;

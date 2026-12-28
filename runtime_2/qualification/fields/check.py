@@ -1,4 +1,4 @@
-"""Qualify the optional Runtime 2 PHP fields archive in a fresh stage."""
+"""Qualify the optional Runtime 2 string fields archive in a fresh stage."""
 
 import argparse
 import hashlib
@@ -34,12 +34,13 @@ def call(*args, expected=b'', code=0, diagnostic=None, stderr=b''):
         print(result.stderr.decode().strip(), flush=True)
     return result.stdout
 
-def create(name, program, dependencies=None, *, general_api=False):
+def create(name, program, dependencies=None, *, general_api=False, suffix='phs'):
     project = work/name
     project.mkdir()
-    manifest = dict(name='app', sources=['main.phs'], dependencies=dependencies or {}, general_api=general_api)
+    main = f'main.{suffix}'
+    manifest = dict(name='app', sources=[main], dependencies=dependencies or {}, general_api=general_api)
     (project/'module.json').write_text(json.dumps(manifest))
-    (project/'main.phs').write_text(program)
+    (project/main).write_text(program)
     return project
 
 def launch(project, *args, **expected):
@@ -57,6 +58,7 @@ def inspect_archive():
     assert set(metadata['functions']) == {
         r'fields\split_php', r'fields\split_php_limit', r'fields\implode_strings',
         r'fields\csv', r'fields\csv_separator', r'fields\csv_enclosure', r'fields\csv_fields',
+        r'fields\split', r'fields\split_limit', r'fields\split_js', r'fields\join_strings',
     }
     assert 'collections' in metadata['requires']
     archive, = [interface.parent/(digest+'.a') for digest in metadata['archives']]
@@ -116,6 +118,45 @@ def verify_csv():
     print('All four installed CSV arities, exact byte cases and ordered control failures passed', flush=True)
 
 
+def verify_members(archive):
+    expected = b'a|b||c|;a|b:0;4:a\x00\x00b\x00;1:;a|b:123;old|rest:new;one|two:changed'
+    cases = [
+        ('cpp-fields', 'cpp', (here/'members.cpp').read_text(), 0, expected, b''),
+        ('js-fields', 'js', (here/'members.js').read_text(), 0, expected+b';a|b:0:a|b|c:0', b''),
+        ('cpp-empty-separator', 'cpp', (here/'member_error.cpp').read_text(),
+         1, b'123:old\n', b'Split requires a nonempty separator\n'),
+        ('js-empty-separator', 'js', (here/'member_error.js').read_text(),
+         1, b'123:old\n', b'Split requires a nonempty separator\n'),
+        ('cpp-negative-cap', 'cpp', (here/'member_error.cpp').read_text().replace('return "";', 'return ",";'),
+         1, b'123:old\n', b'Split limit must be nonnegative\n'),
+    ]
+    for name, suffix, program, status, out, err in cases:
+        project = create(name, program, suffix=suffix)
+        launch(project, code=status, expected=out, stderr=err)
+        if status == 0:
+            manifest = project/'.scpp/debug/compiler/generated/llvm-manifest.json'
+            links = json.loads(manifest.read_text())
+            assert links['link_inputs'] == [str(archive)]
+            assert not any(links[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+        if options.preview is not None:
+            oracle = create('preview-'+name, program, suffix=suffix)
+            call(options.preview, 'run', oracle, code=status, expected=out, stderr=err)
+
+    denials = [
+        ('cpp-vector-member-join', 'cpp', 'echo "a,b".split(",").join("|"); return 0;', 'Struct methods use -> in the C++ flavor'),
+        ('js-free-join', 'js', 'echo join("a,b".split(","), "|"); return 0;', 'Unknown function: join'),
+        ('js-join-word-vector', 'js', 'let xs: vector<int> = [1,2]; echo xs.join("|"); return 0;', 'Unknown method'),
+        ('js-no-join-separator', 'js', 'echo "a,b".split(",").join(); return 0;', 'Argument count mismatch for function: join'),
+        ('cpp-no-split-separator', 'cpp', 'echo count("a,b".split()); return 0;', 'Argument count mismatch for function: split'),
+    ]
+    for name, suffix, program, diagnostic in denials:
+        launch(create(name, program, suffix=suffix), code=1, diagnostic=diagnostic)
+        if options.preview is not None:
+            oracle = create('preview-'+name, program, suffix=suffix)
+            call(options.preview, 'run', oracle, code=1, diagnostic=diagnostic.partition(' for function:')[0])
+    print('C++ and JS fields passed bytes, cap policies, ordered effects and source-form denials', flush=True)
+
+
 def verify_queue(archive):
     queue = work/'queue'
     shutil.copytree(repo/'examples/queue-report', queue)
@@ -136,6 +177,9 @@ frozen_split = create('frozen-split', '$v=explode(",","a,,b,");echo count($v),$v
 frozen_join = create('frozen-join', '$v vector<string> = ["a","","b"];echo implode(",",$v);')
 launch(frozen_split, code=1, diagnostic='Unknown function: explode')
 deny('csv-unselected', 'str_getcsv("a,b");', 'Unknown function: str_getcsv')
+for suffix in ('cpp', 'js'):
+    project = create('unselected-split-'+suffix, 'echo count("a,b".split(",")); return 0;', suffix=suffix)
+    launch(project, code=1, diagnostic='Member calls: unknown method split')
 error = create('value-error', (here/'value_error.phs').read_text())
 
 try:
@@ -174,6 +218,7 @@ try:
         deny('split-arity', 'explode(",");', 'Argument count mismatch for function: explode')
         deny('private-export', r'fields\split_php(",", "a,b");', r'Unknown function: fields\split_php')
         verify_csv()
+        verify_members(archive)
 
         archive_bytes = archive.read_bytes()
         try:
@@ -196,7 +241,7 @@ try:
         pin = package_manifest.read_bytes()
         package_manifest.write_text(json.dumps(dict(json.loads(pin), publication=digest)))
         try:
-            launch(frozen_split, code=1, diagnostic='Incompatible Runtime 2 PHP fields exports')
+            launch(frozen_split, code=1, diagnostic='Incompatible Runtime 2 fields exports')
         finally:
             package_manifest.write_bytes(pin)
         launch(frozen_split, expected=b'4b')
@@ -219,4 +264,4 @@ try:
 finally:
     catalog.write_bytes(original_catalog)
 
-print('Runtime 2 installed PHP fields slice passed', flush=True)
+print('Runtime 2 installed string fields slice passed', flush=True)

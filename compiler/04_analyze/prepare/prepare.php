@@ -4610,11 +4610,16 @@ final class Preparation
 						$call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0);
 					$method = $symbol?->declaration();
 					if ($method === null && !$static && $record instanceof record_type_definition && $call->member_separator === token_kind::dot
-						&& $record->application?->origin->standard_family === 'vector' && $record->application->arguments === [type_string::instance()]
-						&& ($binding = runtime_functions::resolve($call->source()->flavor->name . ':vector<string>:' . $name)) instanceof runtime_function
-						&& Collection_IO::published($binding, $call->root()->type_availability)) {
-						$this->runtime_call($call, $binding, $receiver);
-						return;
+						&& $record->application?->origin->standard_family === 'vector' && $record->application->arguments === [type_string::instance()]) {
+						$availability = $call->root()->type_availability;
+						$key = $call->source()->flavor->name . ':vector<string>:' . $name;
+						$installed = $record->application->origin->root()->type_availability->source_collection === 'vector'
+							? $availability->runtime_field_member($key) : null;
+						$binding = $installed ?? runtime_functions::resolve($key);
+						if ($binding instanceof runtime_function && ($installed !== null || Collection_IO::published($binding, $availability))) {
+							$this->runtime_call($call, $binding, $receiver);
+							return;
+						}
 					}
 					if ($method === null && !$static && $record instanceof record_type_definition && $record->exception_descendant()) {
 						$binding = type_registry::exception()->runtime_method($name);
@@ -4660,7 +4665,8 @@ final class Preparation
 					&& !$call->lexical_root()->type_availability->buffer_operations) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Unknown buffer method construct_repeated');
 				}
-				$runtime = $receiver->member_type()->runtime_method($name) ?? runtime_functions::resolve($key);
+				$runtime = $receiver->member_type()->runtime_method($name)
+					?? $call->root()->type_availability->runtime_field_member($key) ?? runtime_functions::resolve($key);
 				if ($runtime === null) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Member calls: unknown method ' . $name . ' on ' . $receiver->type_def()->name);
 				}

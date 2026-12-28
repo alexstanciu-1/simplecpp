@@ -97,7 +97,7 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Select the fixed arities of the installed PHP vector fields roles.
+	/** Select the fixed arities of the installed vector fields roles.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */
 	public static function runtime_fields(library_package $package): array
@@ -112,18 +112,30 @@ final class Authored_Roles
 			const_reference_mask: 3, synchronous_reader: true);
 		$csv = new runtime_function('str_getcsv', [$text, $text, $text, $text], $list, 'fields.str_getcsv', '',
 			required_parameters: 1, const_reference_mask: 15, synchronous_reader: true);
+		$split_cpp = new runtime_function('split', [$text, $text, $word], $list, 'fields.split_cpp', '',
+			required_parameters: 2, const_reference_mask: 3, synchronous_reader: true);
+		$split_js = new runtime_function('split', [$text, $text, $word], $list, 'fields.split_js', '',
+			required_parameters: 2, const_reference_mask: 3, synchronous_reader: true);
+		$join_cpp = new runtime_function('join', [$list, $text], $text, 'fields.join_cpp', '',
+			const_reference_mask: 3, synchronous_reader: true);
+		$join_js = new runtime_function('join', [$list, $text], $text, 'fields.join_js', '',
+			const_reference_mask: 3, synchronous_reader: true);
 		$operations = [
-			[$split, $roles['php:func:explode']],
-			[$join, $roles['overload:2:vector<string>:php:func:implode']],
-			[$csv, $roles['php:func:str_getcsv']],
+			'php:func:explode' => [$split, $roles['php:func:explode']],
+			'php:func:implode' => [$join, $roles['overload:2:vector<string>:php:func:implode']],
+			'php:func:str_getcsv' => [$csv, $roles['php:func:str_getcsv']],
+			'cpp:string:split' => [$split_cpp, $roles['cpp:string:split']],
+			'js:string:split' => [$split_js, $roles['js:string:split']],
+			'cpp:func:join' => [$join_cpp, $roles['cpp:func:join']],
+			'js:vector<string>:join' => [$join_js, $roles['js:vector<string>:join']],
 		];
-		$export_count = array_sum(array_map(static fn(array $operation): int => count($operation[1]), $operations));
-		$invalid = new \RuntimeException('Incompatible Runtime 2 PHP fields exports');
+		$exports = array_unique(array_merge(...array_column($operations, 1)));
+		$invalid = new \RuntimeException('Incompatible Runtime 2 fields exports');
 		$services = $package->services ?? [];
-		if ($package->records || count($package->exports) !== $export_count || !isset($package->providers['collections'])
+		if ($package->records || count($package->exports) !== count($exports) || !isset($package->providers['collections'])
 			|| !in_array('canonical-string', $services, true) || in_array('authored-root-throw', $services, true)) throw $invalid;
 		$bindings = [];
-		foreach ($operations as [$source, $names]) {
+		foreach ($operations as $key => [$source, $names]) {
 			$targets = [];
 			foreach ($names as $offset => $name) {
 				$arity = $source->required_parameters + $offset;
@@ -137,7 +149,7 @@ final class Authored_Roles
 				}
 				$targets[$arity] = $target;
 			}
-			$bindings[$source->name()] = [$source, $targets];
+			$bindings[$key] = [$source, $targets];
 		}
 		return $bindings;
 	}

@@ -190,7 +190,7 @@ def fields(case,verify_ir,inject,work,check,build):
         ''',out='4b3a||b1a:b:c2ab:c03ab')
         ir=''.join(p.read_text() for p in (work/'field_split/gen').glob('llvm-*.ll'))
         names=re.findall(r'^define [^@\n]+@fn_(?!g\.)([^ (]+)',ir,re.M)
-        assert sorted(names)==['explode','implode','runtime_hash_next_index','str_getcsv'],names
+        assert sorted(names)==['explode','implode','runtime_fields_split','runtime_hash_next_index','str_getcsv'],names
         csv_fields(case,verify_ir,inject)
         case('field_join','''
             $values vector<string> = ["a","","b"];echo implode(",",$values);

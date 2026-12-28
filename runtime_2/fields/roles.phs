@@ -12,6 +12,22 @@ export function implode_strings(const string &$separator, const vector<string> &
     return \implode($separator, $array);
 }
 
+export function split(const string &$input, const string &$separator): vector<string> {
+    return \runtime_fields_split($separator, $input, 9223372036854775807, false);
+}
+
+export function split_limit(const string &$input, const string &$separator, int $limit): vector<string> {
+    return \runtime_fields_split($separator, $input, $limit, false);
+}
+
+export function split_js(const string &$input, const string &$separator, int $limit): vector<string> {
+    return \runtime_fields_split($separator, $input, $limit & 4294967295, false);
+}
+
+export function join_strings(const vector<string> &$values, const string &$separator): string {
+    return \implode($separator, $values);
+}
+
 export function csv(const string &$input): vector<string> {
     return \str_getcsv($input);
 }

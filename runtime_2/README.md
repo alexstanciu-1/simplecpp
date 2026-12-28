@@ -187,11 +187,12 @@ The packaged read uses the existing tagged text result and qualified Linux
 libc signatures. See the [planning note](../specs/planning/v0.2_release/runtime_2_filesystem_lexical.md#general-file-read)
 for the current physical and source boundaries.
 
-## Opt-in installed PHP fields
+## Opt-in installed string fields
 
 In a disposable stage with canonical text, run `php8.5 publish_fields.php`
-to install PHP `explode`, vector `implode`, and `str_getcsv` under the
-launcher's canonical collection profile. The publisher preserves other selected stage
+to install PHP `explode`, vector `implode`, and `str_getcsv`, C++ `text.split`
+and `join`, and JS `text.split` and vector `parts.join` under the launcher's
+canonical collection profile. The publisher preserves other selected stage
 modules, including the optional filesystem archive. The unchanged PHP
 queue-report exercises both archives through the launcher.
 
