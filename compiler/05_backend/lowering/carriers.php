@@ -576,7 +576,7 @@ trait Lowered_Carriers
 	/** Some published wrappers provide their observation through a native recipe. */
 	private static function native_observation(type_definition $type, bool $success): bool
 	{
-		return self::text_result($type) || ($type instanceof carrier_type_definition && ($success || $type->family === 'result')
+		return self::text_result($type) || self::reserved_text_sentinel($type) || ($type instanceof carrier_type_definition && ($success || $type->family === 'result')
 			&& (self::native_handle($type->payload_type) || self::boxed_carrier($type)));
 	}
 
@@ -703,6 +703,9 @@ trait Lowered_Carriers
 	private function native_carrier_presence(ast_expression $source, ?scalar_place $slot = null, bool $success = false): string
 	{
 		$type = $source->type_def();
+		if (self::reserved_text_sentinel($type)) {
+			return $this->function->define(scalar_opcode::result_present, [$slot ?? $this->runtime_carrier_operand($source)]);
+		}
 		if (carrier_storage::of($type) === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
 			return $this->function->define(scalar_opcode::result_present, [$slot ?? $this->nullable_string_operand($source)]);
 		}

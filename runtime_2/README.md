@@ -61,7 +61,11 @@ remain unavailable. Both argument-count spellings read the startup count,
 including slot zero. With the canonical collection provider, the general
 `cli_arguments()` operation copies the C startup slots into a fresh
 `vector<string>`. It preserves raw argument bytes and leaves the destination
-unchanged if acquisition fails. Enum membership uses the full input word before narrowing. Synchronous guard failures
+unchanged if acquisition fails. `env_get` and PHP `getenv` read the current
+process environment. Each success owns a copy, and a present empty value is
+distinct from the false sentinel. A name with an embedded NUL fails before
+lookup. Typed `ValueError` matching remains part of exception qualification.
+Enum membership uses the full input word before narrowing. Synchronous guard failures
 propagate through ordinary calls, including indirect shared returns, and run
 the cleanup actions and finalizers selected by lowering. The managed pilot
 supports thread-confined strong references, word fields and strong member

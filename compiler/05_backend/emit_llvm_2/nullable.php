@@ -215,7 +215,7 @@ IR;
 				return "  $tmp.live = call i1 $ops.present(ptr $b)\n"
 					. $this->guard("$tmp.live", 'carrier_no_value') . $this->transfer($payload, $a, false, $tmp);
 			case scalar_opcode::error_assign:
-				if (($this->records[$slot->type]->reserved_owner ?? null) === null) return null;
+				if ($slot->type !== 'nullable_string' && ($this->records[$slot->type]->reserved_owner ?? null) === null) return null;
 				$id = '%nullable.copy.' . $this->next++;
 				$ops = $this->nullable_ops($slot->type);
 				return "  $id.ok = call i1 $ops.assign(ptr $a, ptr $b)\n" . $this->guard("$id.ok", 'allocation_failed');

@@ -76,6 +76,47 @@ def launcher_arguments(work, command, save):
     assert not list(app.rglob('*.cpp'))
 
 
+def launcher_environment(work, command, save):
+    app = work/'launcher environment'
+    app.mkdir()
+    save(app/'module.json', dict(name='environment', general_api=True, sources=['main.phs']))
+    source = app/'main.phs'
+    source.write_text('''
+        $held string = "keep";
+        $first = getenv("SCPP_RUNTIME_2_TEST_ENV");
+        $second = env_get("SCPP_RUNTIME_2_TEST_ENV");
+        if (is_success($first) !== is_success($second)) {return 1;}
+        $explicit = (string)$second;
+        if (take($held, $found) = $first) {
+            if ($explicit !== $held) {return 2;}
+            echo "present|", $second;
+        }
+        else {
+            if ($explicit !== "" || $second !== false) {return 3;}
+            echo "absent|", $held, $second;
+        }
+    ''')
+    env = dict(os.environ)
+    env.pop('SCPP_RUNTIME_2_TEST_ENV', None)
+
+    def invoke(chosen):
+        return subprocess.run([*command, 'run', app], env=chosen, capture_output=True, timeout=30)
+
+    absent = invoke(env)
+    assert (absent.returncode, absent.stdout, absent.stderr) == (0, b'absent|keep', b''), absent
+    for value in (b'', b'a long environment value with a raw byte \xff'):
+        present = invoke(dict(env, SCPP_RUNTIME_2_TEST_ENV=value))
+        assert (present.returncode, present.stdout, present.stderr) == (0, b'present|' + value, b''), present
+
+    source.write_text(r'''
+        $held string = "keep";
+        try {take($held) = getenv("SCPP_RUNTIME_2_TEST_ENV\0suffix");}
+        finally {echo $held;}
+    ''')
+    invalid = invoke(dict(env, SCPP_RUNTIME_2_TEST_ENV='valid prefix'))
+    assert (invalid.returncode, invalid.stdout, invalid.stderr) == (1, b'keep', b'environment name must not contain NUL\n'), invalid
+
+
 def units(work, name):
     return {p.name:p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll')}
 

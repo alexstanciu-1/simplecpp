@@ -335,6 +335,18 @@ trait Lowered_String_Output
 			return;
 		}
 		$expr = $this->awaited_operand($expr);
+		if ($conversion === value_conversion::identity && $expr instanceof ast_cast_expression
+			&& $expr->type_def() === type_string::instance() && $expr->alternative_conversion !== null
+			&& self::reserved_text_sentinel($expr->operand->type_def())) {
+			$this->function->instructions[] = new lowered_string_init($place, '');
+			$this->guard_native_slot($place);
+			$this->scoped(function () use ($place, $expr) {
+				$source = $this->runtime_carrier_operand($expr->operand);
+				$present = $this->function->define(scalar_opcode::result_present, [$source]);
+				$this->on_success($present, fn() => $this->function->define(scalar_opcode::result_copy_payload, [$place, $source]));
+			});
+			return;
+		}
 		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
 			if ($expr->operand->has_projected_sentinel() && $expr->alternative_conversion !== null) {
 				$this->function->instructions[] = new lowered_string_init($place, '');
@@ -786,6 +798,13 @@ trait Lowered_String_Output
 			return;
 		}
 		$slot = $payload_slot ?? ($type instanceof boxed_type_definition ? $this->box_operand($value) : $this->native_payload_operand($value));
+		if (self::reserved_text_sentinel($type)) {
+			$this->begin_flow();
+			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+			$this->on_success($present,
+				fn() => $this->function->instructions[] = new lowered_string_echo(new scalar_place($slot->name, 'string')));
+			return;
+		}
 		if (($slot->type === 'result_string' && $this->authored_text_result())
 			|| ($slot->type === 'result_int64' && $this->authored_word_result())) {
 			$this->begin_flow();

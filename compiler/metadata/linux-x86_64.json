@@ -93,6 +93,13 @@
       "keys": ["general:func:cli_arguments"],
       "symbol": "entry.arguments",
       "header": ""
+    },
+    "environment": {
+      "result": "result_or_false_string",
+      "parameters": ["string"],
+      "keys": ["general:func:env_get", "php:func:getenv"],
+      "symbol": "entry.environment",
+      "header": ""
     }
   },
   "services": [
@@ -111,6 +118,7 @@
     "binary64-text",
     "entry",
     "entry-arguments",
+    "entry-environment",
     "scalar-globals",
     "checked-word",
     "checked-floor",
@@ -162,6 +170,8 @@
   ],
   "external": {
     "c_string_length": ["strlen", "i64", ["ptr"]],
+    "find_byte": ["memchr", "ptr", ["ptr", "i32", "i64"]],
+    "environment": ["getenv", "ptr", ["ptr"]],
     "write": [
       "write",
       "i64",
@@ -273,7 +283,8 @@
     "ownership_empty_access": 58,
     "result_no_error": 59,
     "result_requires_real_error": 60,
-    "text builder byte length overflow": 61
+    "text builder byte length overflow": 61,
+    "environment name must not contain NUL": 62
   },
   "nullable_storage": {
     "nullable_string": {

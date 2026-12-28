@@ -108,6 +108,15 @@ try {
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 		'checked_payload_operators' => true,
 	];
+	if (in_array('entry-environment', $facts['services'], true)) {
+		$families['result_or_false'] = CARRIER_FAMILIES['result_or_false'];
+		$carriers[] = $families['result_or_false'] + [
+			'family' => 'result_or_false', 'name' => 'result_or_false_string', 'payload' => 'string', 'header' => '',
+			'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
+			'lifecycle' => 'owned_copy_move_resets_source_to_default',
+			'extraction' => 'implicit_checked_one_layer_value_copy', 'homogeneous_coalescing' => true,
+		];
+	}
 	$builder = $facts['text']['builder'];
 	requireThat($builder['storage'] === [
 		'size' => 24, 'alignment' => 8, 'inert_default' => true, 'fallible_default' => false, 'fallible_copy' => true,

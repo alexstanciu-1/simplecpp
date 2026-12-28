@@ -22,8 +22,16 @@ trait Lowered_Native_Values
 	/** Spelling of a published storage type in the lowered ABI. */
 	public static function native_value_name(type_definition $type): string
 	{
+		if (self::reserved_text_sentinel($type)) return 'nullable_string';
 		if ($type instanceof published_collection_optional) return $type->storage;
 		return substr(ltrim(self::native_storage_type($type)->cpp_type(), ':'), strlen('scpp::'));
+	}
+
+	/** The false-only protocol keeps its source identity and reuses the reserved text state privately. */
+	private static function reserved_text_sentinel(type_definition $type): bool
+	{
+		return carrier_storage::reserved_layout('nullable_string') !== null && $type instanceof carrier_type_definition
+			&& $type->family === 'result_or_false' && $type->payload_type === type_string::instance();
 	}
 
 	/** Published carriers use their native hash payload at the carrier boundary. */
@@ -273,6 +281,11 @@ trait Lowered_Native_Values
 	/** Initialize an opaque native value before registering its cleanup. */
 	private function opaque_slot(type_definition $type, ?scalar_place $copy = null): scalar_place
 	{
+		if (self::reserved_text_sentinel($type)) {
+			$place = $this->native_value_slot('nullable_string');
+			if ($copy !== null) $this->function->instructions[] = new lowered_nullable_string_write($place, $copy);
+			return $place;
+		}
 		$type = self::native_storage_type($type);
 		$name = self::native_value_name($type);
 		$place = $this->function->place($name);
