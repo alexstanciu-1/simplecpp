@@ -74,8 +74,8 @@ respective modules selected.
 | `datetime` | UTC and common local parse, UTC and local format, current local format, clocks, sleep, PHP `date`, `time`, `microtime` | PHP `strtotime` and review of current local format failure transport. |
 | `json` | PHP `json_encode` for exact scalar and nullable scalar inputs | Boxed encoders and decoders, structural codecs, the document/node API and pull reader. |
 | `process` | PHP `memory_get_usage` and `memory_get_peak_usage` | Child start through close, PHP `shell_exec`, channel and fragment APIs. |
-| `regex` | Explicit selection installs `regex_test`, `regex_find_span` and both arities of `regex_match` and `regex_match_named` through the PCRE2-8 archive. | Repeated captures, quoting, JIT capability, grep, filter, split, replacements, callbacks and PHP `preg_*`. |
-| `io` | Alias absent | File streams and handle operations, including `fopen`, `fclose` and `fputcsv`. |
+| `regex` | Explicit selection installs `regex_test`, `regex_find_span` and both arities of `regex_match`, `regex_match_named` and `regex_match_all` through the PCRE2-8 archive. | Repeated named captures and pattern-order results, quoting, JIT capability, grep, filter, split, replacements, callbacks and PHP `preg_*`. |
+| `io` | Detached opaque `file_stream` return and readonly close borrow verified in the private target. | Public module selection, stream operations including `fopen`, `fclose` and `fputcsv`, and standard stream wrappers. |
 | `curl` | Alias absent | Transfer handles, configuration, execution, information and cleanup. |
 | `mysqli` | Alias absent | Connections, statements, result sets, transactions and batch APIs. |
 | `ui` | Alias absent | Application and window handles, event and control APIs. |
