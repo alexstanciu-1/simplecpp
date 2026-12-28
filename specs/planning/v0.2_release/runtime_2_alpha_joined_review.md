@@ -525,6 +525,27 @@ and listener cleanup. The current validation path throws `Exception` with
 the preview messages. Preview typed `ValueError` remains a qualification
 gap. See the [FastCGI evidence](runtime_2_fcgi.md).
 
+On `177ba3d61`, the joined mysqli lifecycle and buffered query gate
+matched native preview against a private MariaDB socket. Installed debug and
+release covered all connection arities, tagged query results, prior result
+preservation, alias closure and retirement after allocation failure. On
+`c1d9619f5`, the typed transaction gate confirmed rollback and commit through
+a second connection. The server observed zero commands across sixteen status
+reads. The older lifecycle archive still served its original client and the
+new detached archive passed while provider sources were unavailable.
+
+The joined lifecycle publication is
+`c6577a61d0c2c6e017ff2cc3bc86a0d3edcc07371738f9cd636c2b6ac0a1075b`
+and the transaction publication is
+`f46a75a72117609cf19e09ab74f9002effe3ffe320d3a37fa9b0bd3db5539cef`.
+The FastCGI and process fragment gates also passed on `c1d9619f5`.
+A single debug and release consumer selected all three modules and exercised
+an idle FastCGI listener, a rejected database connection and a successful
+fragment round trip. The emitted manifest selected all three archives and
+only the two required system companions, with no application C++ or fallback.
+See the [lifecycle](runtime_2_mysqli_lifecycle.md) and
+[transaction](runtime_2_mysqli_transactions.md) evidence.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
