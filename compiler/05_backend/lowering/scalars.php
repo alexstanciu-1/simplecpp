@@ -319,6 +319,10 @@ final class Scalar_Lowering
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported,
 			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result);
+		foreach ($fn->parameters as $i => $p) if ($p->type_def() instanceof generator_type_definition) {
+			$signature->bind_cursor_input($i, Lowered_Declarations::symbol($p->type_def()->producer()->name()));
+		}
+		if ($cursor_result) $signature->bind_cursor_output(Lowered_Declarations::symbol($result->producer()->name()));
 		if ($fn->exported && !$fn->generic_parameters && $library !== null && $signature != self::library_signature($fn)) {
 			throw new \LogicException("Physical signature does not match the library interface for $name");
 		}

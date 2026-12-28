@@ -17,6 +17,8 @@ final class llvm_source_output
 	public private(set) array $helper_calls;
 	/** @var array<string,true> */
 	public private(set) array $provider_calls;
+	/** @var array<string,true> Cursor frame and cleanup contracts used by this source. */
+	public private(set) array $cursor_uses = [];
 	/** @var array<string,array{array<string,string>,string,array<string,bool>}> */
 	public private(set) array $parts;
 
@@ -28,7 +30,9 @@ final class llvm_source_output
 		if ($runtime_2) {
 			require_once __DIR__ . '/../emit_llvm_2/renderer.php';
 			$this->requirements = $unit->requirements;
-			$this->text = (new Llvm2_Renderer())->render($unit, $source);
+			$emitter = new Llvm2_Renderer();
+			$this->text = $emitter->render($unit, $source);
+			$this->cursor_uses = $emitter->cursor_uses;
 			$this->parts = $this->provider_calls = $this->helper_calls = [];
 			$this->source_path = false;
 			return;
@@ -69,6 +73,8 @@ final class llvm_program_output
 	/** @var array<string,array> Provider changes invalidate the retained adapter partition. */
 	private array $fixed;
 	private bool $independent;
+	/** @var array<string,lowered_cursor_frame_plan> */
+	private array $cursor_plans = [];
 	public private(set) bool $source_path = false;
 	public private(set) ?string $bindings = null;
 
@@ -98,7 +104,18 @@ final class llvm_program_output
 			if (!$old || isset($changed[$path]) || array_intersect_key($previous->optimization, $old->provider_calls)
 				!== array_intersect_key($this->optimization, $old->provider_calls)) $selected[$path] = true;
 		}
-		$units = $selected ? (new Lowering_Publication($program, $plans))->finish($selected) : [];
+		$publication = $selected ? new Lowering_Publication($program, $plans) : null;
+		if ($program->session?->runtime_2) {
+			$retained = $previous?->cursor_plans ?? [];
+			$this->cursor_plans = $publication === null ? $retained : $publication->cursor_plans($selected, $retained);
+			foreach ($program->files as $path => $_) {
+				$uses = $previous->sources[$path]->cursor_uses ?? [];
+				if (array_intersect_key($retained, $uses) != array_intersect_key($this->cursor_plans, $uses)) {
+					$selected[$path] = true;
+				}
+			}
+		}
+		$units = $publication?->finish($selected) ?? [];
 		$this->emitted_sources = array_keys($units);
 		foreach ($program->files as $path => $_) {
 			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [], $this->fixed, $this->independent, $program->session?->runtime_2 ?? false, $path) : $previous->sources[$path];

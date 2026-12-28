@@ -249,6 +249,23 @@ echo relay(3);'''
         echo "R";
         foreach ($cursor as $v) {echo $v;}
     ''',out='1DF12XDF23DF39O1DF1O|1RDF12XDF23DF39O')
+    case('scalar_cursor_two_slots', '''
+        function values():Iterator<int> {
+            $first int=1;
+            $second int=2;
+            try {
+                yield $first;
+                $second+=$first;
+                yield $second;
+            } finally {echo "F", $second;}
+        }
+        function forward(cursor<values> $cursor):cursor<values> {return move($cursor);}
+        $initial=values();
+        foreach ($initial as $value) {echo $value;break;}
+        $moved=forward(move($initial));
+        foreach ($moved as $value) {echo $value;}
+        foreach ($initial as $value) {echo "unexpected";}
+    ''',out='13F3')
     case('scalar_cursor_lexical_guard_failed_yield','''
         struct Outer {public function __destruct(){echo "O";}}
         struct Inner {public function __destruct(){echo "I";}}

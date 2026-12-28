@@ -77,6 +77,7 @@ final class Llvm2_Renderer
 		$facts = Llvm2_Target::facts();
 		$this->requirements = $unit->requirements;
 		$this->records = $unit->provider_layouts;
+		$this->cursor_plans = $unit->cursor_plans;
 		if ($unit->record_providers) {
 			throw new \RuntimeException('runtime_2 unsupported record descriptor provider');
 		}
@@ -334,6 +335,12 @@ final class Llvm2_Renderer
 			if ($place->global || $place->aggregate) {
 				throw new \RuntimeException("runtime_2 unsupported storage $place->type");
 			}
+			if ($place->type === 'cursor_frame') {
+				$type = $this->cursor_frame($place->cursor_producer);
+				$alignment = $this->cursor_plan($place->cursor_producer)->alignment;
+				$text .= "  %$place->name = alloca $type, align $alignment\n";
+				continue;
+			}
 			if ($nullable = type_registry::NULLABLE_STORAGE[$place->type] ?? null) {
 				$type = $this->nullable_type($place->type);
 				$text .= "  %$place->name = alloca $type, align {$nullable['alignment']}\n";
@@ -345,7 +352,6 @@ final class Llvm2_Renderer
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
 				'result_string' => $this->text_result_type(),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
-				'cursor_frame' => $this->cursor_frame(),
 				'text_builder' => $this->buffer_type($this->builder_key()),
 				'string_parts_builder' => $this->parts_builder_type(),
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
@@ -685,7 +691,8 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_parallel_join) return $this->caller_vector_join($step);
 		if ($step instanceof lowered_cursor_open) {
 			if ($step->arguments || !in_array($step->contract->capture_types, [[], ['i64']], true)) throw new \LogicException('Unsupported scalar cursor capture');
-			$type = $this->cursor_frame();
+			if ($step->frame->cursor_producer !== $step->contract->name) throw new \LogicException('Mismatched cursor open plan');
+			$type = $this->cursor_frame($step->frame->cursor_producer);
 			$frame = self::operand($step->frame);
 			$open = "  store $type zeroinitializer, ptr $frame\n";
 			if ($step->capture === null) return $open;
@@ -694,10 +701,15 @@ final class Llvm2_Renderer
 			return $open . "  $id = getelementptr $type, ptr $frame, i32 0, i32 2\n  store i64 $value, ptr $id\n";
 		}
 		if ($step instanceof lowered_cursor_move) {
-			$type = $this->cursor_frame();
+			if ($step->source->cursor_producer !== $step->destination->cursor_producer) throw new \LogicException('Mismatched cursor move plan');
+			$type = $this->cursor_frame($step->source->cursor_producer);
+			$closed = array_column($this->cursor_plan($step->source->cursor_producer)->slots, 'kind');
+			foreach ($closed as $index => &$kind) $kind .= $index === 0 ? ' -1' : ' 0';
+			unset($kind);
+			$closed = implode(', ', $closed);
 			$id = '%cursor.move.' . $this->next++;
 			return "  $id = load $type, ptr %{$step->source->name}\n  store $type $id, ptr %{$step->destination->name}\n"
-				. "  store $type {i32 -1, i32 0, i64 0}, ptr %{$step->source->name}\n";
+				. "  store $type { $closed }, ptr %{$step->source->name}\n";
 		}
 		$id = '%op.' . $this->next++;
 		if ($step instanceof lowered_owner_construct && !$step->source && $step->to->type === 'sequence') {
@@ -834,6 +846,7 @@ final class Llvm2_Renderer
 		if ($s->shared) return $this->shared_signature($s, $arguments, $out);
 		foreach ($s->buffers as $key) $this->buffer_type($key);
 		if ($s->name === '@entry') return 'i32 @main(i32 %argc, ptr %argv)';
+		if ($s->output === 'cursor_frame') $this->cursor_frame($s->cursor_output);
 		$layout = $this->result_layout($s);
 		$type = $layout->type();
 		if ($s->record_result && $arguments === null) $out = 'result';
@@ -852,6 +865,13 @@ final class Llvm2_Renderer
 				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),
 			};
 			$value = $arguments === null ? null : $arguments[$i];
+			if ($slot === 'cursor_frame') {
+				$producer = $s->cursor_inputs[$i] ?? null;
+				$this->cursor_frame($producer);
+				if ($arguments !== null && (!$value instanceof scalar_place || $value->cursor_producer !== $producer)) {
+					throw new \LogicException('Mismatched cursor input plan');
+				}
+			}
 			if (isset($s->callbacks[$i]) && $value instanceof scalar_place && $value->type === 'function') {
 				$entry = $this->function->signatures[$value->name];
 				$this->imports[$this->identity($entry)] = $entry;

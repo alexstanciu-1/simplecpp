@@ -68,6 +68,41 @@ final class lowered_cursor_contract
 	}
 }
 
+/** Stable frame geometry and the lifetime interface consumed across source units. */
+final class lowered_cursor_frame_plan
+{
+	public private(set) int $size /** uint32 */;
+	public private(set) int $alignment /** uint32 */;
+	/** @var list<array{kind:string,offset:int,role:string}> */
+	public private(set) array $slots;
+	/** @var list<array{parent:int,kind:string,target:string,fields:list<int>}> */
+	public private(set) array $cleanup;
+
+	/** Publish the qualified scalar frame layout without retaining lowered bodies or AST bindings. */
+	public function __construct(lowered_generator $producer)
+	{
+		$this->alignment = 8;
+		$this->slots = [
+			['kind' => 'i32', 'offset' => 0, 'role' => 'resume'],
+			['kind' => 'i32', 'offset' => 4, 'role' => 'active_cleanup'],
+		];
+		$words = max(1, count($producer->contract->capture_types), $producer->word_count());
+		$role = $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
+		for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => 8 + $i * 8, 'role' => $role];
+		$this->size = 8 + $words * 8;
+		$this->cleanup = [];
+		foreach ($producer->locals as $slot => $local) {
+			$operation = $local instanceof generator_finalizer ? $local->operation : null;
+			$this->cleanup[] = [
+				'parent' => $producer->parents[$slot],
+				'kind' => $operation === null ? 'destructor' : 'finally',
+				'target' => $operation?->signature->name ?? $local->record,
+				'fields' => array_map(static fn(generator_word_slot $value): int => 2 + $value->index, $operation?->arguments ?? []),
+			];
+		}
+	}
+}
+
 /** Select a frame handle independently of the retain policy used for publication. */
 final class generator_owner_value
 {
@@ -1031,7 +1066,7 @@ final class lowered_generator
 	public function fits_scalar_frame(): bool
 	{
 		$captures = $this->contract->capture_types;
-		$local_word = !$captures && $this->word_count() === 1 && !$this->owner_count()
+		$local_word = !$captures && in_array($this->word_count(), [1, 2], true) && !$this->owner_count()
 			&& !$this->text_count() && !$this->has_handles();
 		if (($captures !== [] && $captures !== ['i64']) || $this->contract->key_type !== null
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || ($this->word_count() && !$local_word)
@@ -1066,7 +1101,7 @@ final class lowered_generator
 
 	private static function scalar_local_slot(mixed $value): bool
 	{
-		return $value instanceof generator_word_slot && !$value->parameter && $value->index === 0 && $value->storage === 'i64';
+		return $value instanceof generator_word_slot && !$value->parameter && in_array($value->index, [0, 1], true) && $value->storage === 'i64';
 	}
 
 	private static function scalar_local_word(mixed $value): bool
@@ -1133,6 +1168,7 @@ trait Lowered_Cursors
 		if (!$operand instanceof ast_ownership_expression || $operand->operation !== 'move') Scalar_Lowering::unsupported($operand);
 		$source = $this->reference($operand->operand);
 		$frame = $this->function->place('cursor_frame');
+		$frame->bind_cursor($this->cursor_contract($parameter->type_def())->name);
 		$this->function->instructions[] = new lowered_cursor_move($frame, $source);
 		$this->function->instructions[] = new lowered_cleanup_local($this->cursor_contract($parameter->type_def()), $frame);
 		++$this->next_guard;
@@ -1160,6 +1196,7 @@ trait Lowered_Cursors
 		if (!$call instanceof ast_call_expression || !$call->implementation() instanceof ast_function_declaration) Scalar_Lowering::unsupported($call);
 		$contract = $this->cursor_contract($call->type_def());
 		$frame = $this->function->place('cursor_frame');
+		$frame->bind_cursor($contract->name);
 		if (!generator_type_definition::produces($call->implementation())) {
 			$this->scoped(fn() => $this->call($call, $frame));
 			$this->function->instructions[] = new lowered_cleanup_local($contract, $frame);
@@ -1334,6 +1371,7 @@ trait Lowered_Cursors
 		}
 		$this->function->instructions[] = $test;
 		$signature = new scalar_signature('Q_cursor_next_' . $contract->name, $modes, null, false, $types);
+		$signature->bind_cursor_input(0, $contract->name);
 		$ready = $this->function->define(scalar_opcode::call, $arguments, $signature);
 		$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $end);
 		$this->function->instructions[] = $body;

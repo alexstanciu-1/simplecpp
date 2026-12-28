@@ -9,18 +9,41 @@ trait Llvm2_Generators
 	/** @var array<string,bool> Referenced cursor close entries and their local definitions. */
 	private array $cursor_closes = [];
 
-	private function cursor_frame(): string
+	/** @var array<string,lowered_cursor_frame_plan> */
+	private array $cursor_plans = [];
+	/** @var array<string,true> */
+	public private(set) array $cursor_uses = [];
+
+	private function cursor_plan(?string $producer): lowered_cursor_frame_plan
 	{
+		$plan = $this->cursor_plans[$producer] ?? throw new \LogicException('Missing producer frame plan');
+		$this->cursor_uses[$producer] = true;
+		return $plan;
+	}
+
+	private function cursor_frame(?string $producer): string
+	{
+		$plan = $this->cursor_plan($producer);
 		if ((Llvm2_Target::facts()['scalar_cursor'] ?? null) !== [
 			'size' => 16, 'alignment' => 8, 'resume_offset' => 0, 'finalizer_offset' => 4, 'integer_capture_offset' => 8,
-		]) throw new \LogicException('Unqualified scalar cursor layout');
-		$this->globals['cursor-frame'] = "%r2.cursor.frame = type {i32, i32, i64}\n";
-		return '%r2.cursor.frame';
+		] || $plan->alignment !== 8 || $plan->size !== (count($plan->slots) - 1) * 8) {
+			throw new \LogicException('Unqualified scalar cursor layout');
+		}
+		foreach ($plan->slots as $index => $slot) {
+			$kind = $index < 2 ? 'i32' : 'i64';
+			$offset = $index < 2 ? $index * 4 : ($index - 1) * 8;
+			if ($slot['kind'] !== $kind || $slot['offset'] !== $offset) throw new \LogicException('Invalid scalar cursor slot');
+		}
+		$kinds = implode(', ', array_column($plan->slots, 'kind'));
+		$name = '%r2.cursor.frame.' . $producer;
+		$this->globals['cursor-frame:' . $producer] = "$name = type { $kinds }\n";
+		return $name;
 	}
 
 	private function close_cursor(lowered_cursor_contract $contract, string $slot): string
 	{
 		$name = $contract->name;
+		$this->cursor_plan($name);
 		$this->cursor_closes[$name] ??= false;
 		return "  call void @cursor_close_$name(ptr %$slot)\n";
 	}
@@ -58,7 +81,8 @@ IR;
 		$cleanups = '';
 		foreach ($generator->locals as $slot => $local) {
 			$index = $slot + 1;
-			$parent = $generator->parents[$slot];
+			$cleanup = $this->cursor_plan($name)->cleanup[$slot];
+			$parent = $cleanup['parent'];
 			$text .= "\n    i32 $index, label %cleanup.$index";
 			$cleanups .= "cleanup.$index:\n  store i32 $parent, ptr %active\n";
 			$failure = '0';
@@ -72,7 +96,8 @@ IR;
 				$failure = "%failure.$index";
 				$arguments = '';
 				if ($local->operation->arguments) {
-					$cleanups .= "  %local.$index = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
+					$field = $cleanup['fields'][0];
+					$cleanups .= "  %local.$index = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
 					$arguments = "ptr %local.$index";
 				}
 				$cleanups .= "  $failure = call i64 $target($arguments)\n";
@@ -107,14 +132,17 @@ IR;
 		if (!$generator->fits_scalar_frame()) throw new \LogicException('Invalid scalar cursor frame');
 		$name = $generator->contract->name;
 		$this->cursor_closes[$name] = true;
-		$frame = $this->cursor_frame();
+		$frame = $this->cursor_frame($name);
 		$text = $this->cursor_drain($generator, $name, $frame);
 		$text .= "define {i64, i64} @fn_Q_cursor_next_$name(ptr %frame, ptr %out) {\nentry:\n"
 			. "  %active = getelementptr $frame, ptr %frame, i32 0, i32 1\n";
 		if ($generator->contract->capture_type !== null) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n  %capture = load i64, ptr %input\n";
 		} elseif ($generator->word_count()) {
-			$text .= "  %local.word = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
+			for ($slot = 0; $slot < $generator->word_count(); ++$slot) {
+				$field = $slot + 2;
+				$text .= "  %local.word.$slot = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
+			}
 		}
 		$text .= "  %resume = load i32, ptr %frame\n  switch i32 %resume, label %closed [\n";
 		foreach ($generator->states as $i => $state) $text .= "    i32 $i, label %resume.$i\n";
@@ -138,7 +166,7 @@ IR;
 				}
 				if ($step instanceof generator_word_write) {
 					$value = $this->cursor_local_word($step->value, "write.$id", $text);
-					$text .= "  store i64 $value, ptr %local.word\n";
+					$text .= "  store i64 $value, ptr %local.word.{$step->slot->index}\n";
 					continue;
 				}
 				if ($step instanceof generator_jump) {
@@ -194,7 +222,7 @@ IR;
 	{
 		if (is_int($value)) return (string)$value;
 		if ($value instanceof generator_word_slot) {
-			$text .= "  %word.$id = load i64, ptr %local.word\n";
+			$text .= "  %word.$id = load i64, ptr %local.word.{$value->index}\n";
 		} else {
 			$left = $this->cursor_local_word($value->left, "left.$id", $text);
 			$right = $this->cursor_local_word($value->right, "right.$id", $text);

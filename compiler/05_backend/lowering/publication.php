@@ -111,6 +111,7 @@ final class Lowering_Publication
 	private Lowered_Declarations $layouts;
 	/** @var array<string,ast_function_declaration> */
 	private array $generators = [];
+	private bool $cursor_plans_ready = false;
 
 	/** @var array<string,array<string,Destination_Plan>> */
 	private readonly array $destination_plans;
@@ -315,13 +316,8 @@ final class Lowering_Publication
 		return $symbol->body;
 	}
 
-	/** Materialize the selected units against one verified generation; destructors publish shared contracts first.
-	 * @param array<string,bool>|null $selected
-	 * @return array<string,structured_unit>
-	 */
-	public function finish(?array $selected = null): array
+	private function prepare_destructors(): void
 	{
-		$this->prepared->require_prepared();
 		foreach ($this->destructors as $name => [$path, $method]) {
 			$drop = $this->layouts->destructors[$name];
 			if (isset($drop->outputs)) continue;
@@ -335,6 +331,78 @@ final class Lowering_Publication
 				$this->units[$path]->symbols[$key] = new structured_function_symbol($drop->callable, false);
 				$this->pending[$path][$key] = $method;
 			}
+		}
+	}
+
+	/** Publish producer facts before selecting affected caller units.
+	 * @param array<string,bool> $selected
+	 * @param array<string,lowered_cursor_frame_plan> $retained
+	 * @return array<string,lowered_cursor_frame_plan>
+	 */
+	public function cursor_plans(array $selected, array $retained): array
+	{
+		$this->prepared->require_prepared();
+		$this->prepare_destructors();
+		$plans = [];
+		foreach ($this->units as $path => $unit) foreach ($unit->symbols as $key => $symbol) {
+			if (!$symbol instanceof lowered_generator) continue;
+			$name = $symbol->contract->name;
+			if (!isset($selected[$path]) && isset($retained[$name])) {
+				$plans[$name] = $retained[$name];
+				continue;
+			}
+			if (!$symbol->states) $this->lower_cursor($unit, $key, $symbol);
+			if ($symbol->fits_scalar_frame()) $plans[$name] = new lowered_cursor_frame_plan($symbol);
+		}
+		ksort($plans, SORT_STRING);
+		foreach ($this->units as $unit) $unit->cursor_plans = $plans;
+		$this->cursor_plans_ready = true;
+		return $plans;
+	}
+
+	private function lower_cursor(structured_unit $unit, string $key, lowered_generator $symbol): void
+	{
+		$next_expression = 0;
+		$constructors = [];
+		$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,
+			array $types /** array<uint64,string> */, ?type_definition $destination, bool $condition,
+			array $snapshots /** array<uint64,type_definition> */) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
+			$payload = $kind === null ? null : ($destination ?? Resolved_Value::record_owner($source->type_def())?->payload
+				?? Scalar_Lowering::unsupported($source))->name;
+			$constructor = $kind !== null && $source instanceof ast_new_expression && !$source->arguments ? "$kind->value:$payload:$conversion" : null;
+			if ($constructor !== null && isset($constructors[$constructor])) return $constructors[$constructor];
+			$name = 'Q_cursor_operation_' . $symbol->contract->name . '_' . $next_expression++;
+			$parameters = array_values($types);
+			$text_result = $source instanceof ast_foreach_statement ? $destination === type_string::instance()
+				: !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
+			// The cursor already owns initialized output storage for a string copy or move.
+			if ($text_result) array_unshift($parameters, 'string');
+			$signature = new scalar_signature($name, array_fill(0, count($parameters), 'place'), null,
+				$text_result || ($source instanceof ast_statement && !$source instanceof ast_foreach_statement), $parameters, $kind?->value ?? 'i64', owner_result_payload: $payload);
+			$helper = new structured_function_symbol($signature);
+			$requirements = $unit->requirements->provides('scalar-generator') ? $unit->requirements : null;
+			$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $requirements))
+				->cursor_operation($signature, $source, $conversion, $types, $destination, $condition, $snapshots);
+			$unit->collect_shared($helper->body);
+			$unit->symbols[$name] = $helper;
+			if ($constructor !== null) $constructors[$constructor] = $signature;
+			return $signature;
+		});
+		if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame()) {
+			$unit->requirements->require_at('generator', $this->generators[$key]);
+		}
+	}
+
+	/** Materialize the selected units against one verified generation; destructors publish shared contracts first.
+	 * @param array<string,bool>|null $selected
+	 * @return array<string,structured_unit>
+	 */
+	public function finish(?array $selected = null): array
+	{
+		$this->prepared->require_prepared();
+		$this->prepare_destructors();
+		if (!$this->cursor_plans_ready && $this->prepared instanceof prepared_program && $this->prepared->session?->runtime_2) {
+			$this->cursor_plans($selected ?? array_fill_keys(array_keys($this->units), true), []);
 		}
 		$units = $selected === null ? $this->units : array_intersect_key($this->units, $selected);
 		// Reuse a shared body's instructions and service uses in every unit that emits it.
@@ -359,36 +427,8 @@ final class Lowering_Publication
 					$unit->provider_loops[$name] = $bindings;
 				}
 			}
-			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
-				$next_expression = 0;
-				$constructors = [];
-				$symbol->lower($this->generators[$key], $this->layouts, function (ast_expression|ast_statement $source, int $conversion /** uint16 */, ?builtin_drop $kind,
-					array $types /** array<uint64,string> */, ?type_definition $destination, bool $condition,
-					array $snapshots /** array<uint64,type_definition> */) use ($unit, &$next_expression, &$constructors, $symbol): scalar_signature {
-					$payload = $kind === null ? null : ($destination ?? Resolved_Value::record_owner($source->type_def())?->payload
-						?? Scalar_Lowering::unsupported($source))->name;
-					$constructor = $kind !== null && $source instanceof ast_new_expression && !$source->arguments ? "$kind->value:$payload:$conversion" : null;
-					if ($constructor !== null && isset($constructors[$constructor])) return $constructors[$constructor];
-					$name = 'Q_cursor_operation_' . $symbol->contract->name . '_' . $next_expression++;
-					$parameters = array_values($types);
-					$text_result = $source instanceof ast_foreach_statement ? $destination === type_string::instance()
-						: !$condition && $destination === null && $source instanceof ast_expression && $source->type_def() === type_string::instance();
-					// The cursor already owns initialized output storage for a string copy or move.
-					if ($text_result) array_unshift($parameters, 'string');
-					$signature = new scalar_signature($name, array_fill(0, count($parameters), 'place'), null,
-						$text_result || ($source instanceof ast_statement && !$source instanceof ast_foreach_statement), $parameters, $kind?->value ?? 'i64', owner_result_payload: $payload);
-					$helper = new structured_function_symbol($signature);
-					$requirements = $unit->requirements->provides('scalar-generator') ? $unit->requirements : null;
-					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $requirements))
-						->cursor_operation($signature, $source, $conversion, $types, $destination, $condition, $snapshots);
-					$unit->collect_shared($helper->body);
-					$unit->symbols[$name] = $helper;
-					if ($constructor !== null) $constructors[$constructor] = $signature;
-					return $signature;
-				});
-				if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame()) {
-					$unit->requirements->require_at('generator', $this->generators[$key]);
-				}
+			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator && !$symbol->states) {
+				$this->lower_cursor($unit, $key, $symbol);
 			}
 		}
 		foreach ($units as $path => $_unit) {

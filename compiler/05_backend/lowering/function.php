@@ -196,7 +196,8 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if ($p->type_def() instanceof generator_type_definition) {
-				$this->locals[spl_object_id($p)] = new scalar_place("p$i", 'cursor_frame');
+				$place = $this->locals[spl_object_id($p)] = new scalar_place("p$i", 'cursor_frame');
+				$place->bind_cursor($this->function->signature->cursor_inputs[$i]);
 				continue;
 			}
 			if (self::record_carrier($p->type_def())) {

@@ -244,6 +244,7 @@ final class scalar_place
 	/** PROPERTIES */
 	public private(set) string $name;
 	public private(set) ?string $buffer = null;
+	public private(set) ?string $cursor_producer = null;
 	public private(set) bool $sparse = false;
 	public private(set) ?exact_owner $exact_owner = null;
 	private ?buffer_policy $policy = null;
@@ -262,6 +263,14 @@ final class scalar_place
 	}
 
 	/** METHODS */
+	public function bind_cursor(string $producer): void
+	{
+		if ($this->type !== 'cursor_frame' || $this->cursor_producer !== null) {
+			throw new \LogicException('Cursor storage already bound or invalid');
+		}
+		$this->cursor_producer = $producer;
+	}
+
 	public function bind_exact_owner(exact_owner $contract): void
 	{
 		if ($this->exact_owner) throw new \LogicException('Owner contract already settled');
@@ -344,6 +353,9 @@ enum scalar_return: string
 /** The callee and its users share the same lowered positional signature. */
 final class scalar_signature
 {
+	/** @var array<int,string> Producer identities for cursor parameters by position. */
+	public private(set) array $cursor_inputs = [];
+	public private(set) ?string $cursor_output = null;
 	/** PROPERTIES */
 	public private(set) string $name;
 	/** @var list<string> Value, writable place, readonly place, caller-owned native snapshot, or pack. */
@@ -499,6 +511,22 @@ final class scalar_signature
 		}
 		if ($plan->callbacks || $plan->vector_output) $this->result_slot = $binding->return_type_def() === type_bool::instance() ? 'u8' : 'i64';
 		if ($plan->fixed_result) $this->result_slot = 'i64';
+	}
+
+	public function bind_cursor_input(int $index /** uint32 */, string $producer): void
+	{
+		if (($this->parameter_types[$index] ?? null) !== 'cursor_frame' || isset($this->cursor_inputs[$index])) {
+			throw new \LogicException('Invalid cursor parameter binding');
+		}
+		$this->cursor_inputs[$index] = $producer;
+	}
+
+	public function bind_cursor_output(string $producer): void
+	{
+		if ($this->output !== 'cursor_frame' || $this->cursor_output !== null) {
+			throw new \LogicException('Invalid cursor result binding');
+		}
+		$this->cursor_output = $producer;
 	}
 
 	/** A normalized local and a compact field can both be bound to the same writable parameter.
@@ -730,6 +758,10 @@ final class scalar_function
 	/** @param list<int|string|scalar_place> $arguments */
 	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
 	{
+		if ($op === scalar_opcode::call && $callee?->cursor_output !== null
+			&& ($destination === null || $destination->cursor_producer !== $callee->cursor_output)) {
+			throw new \LogicException('Mismatched cursor call result plan');
+		}
 		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::byte_push, scalar_opcode::byte_append, scalar_opcode::append_bytes, scalar_opcode::view_string, scalar_opcode::file_enter, scalar_opcode::file_finish, scalar_opcode::segment_string_key, scalar_opcode::vector_read_string, scalar_opcode::result_copy_payload, scalar_opcode::segment_write, scalar_opcode::error_file, scalar_opcode::pending_rethrow, scalar_opcode::error_init, scalar_opcode::union_require, scalar_opcode::error_assign, scalar_opcode::error_require, scalar_opcode::error_observe, scalar_opcode::error_lock, scalar_opcode::error_make, scalar_opcode::error_throw, scalar_opcode::error_message, scalar_opcode::result_success, scalar_opcode::result_failure, scalar_opcode::result_error, scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_lookup, scalar_opcode::box_lookup_index, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::collection_move_replace, scalar_opcode::hash_begin_live, scalar_opcode::hash_lock, scalar_opcode::hash_read, scalar_opcode::hash_append, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_uint, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
 		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
