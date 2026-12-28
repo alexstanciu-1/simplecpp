@@ -53,3 +53,22 @@ The pending integration must merge website observations with UI window events,
 qualify one installed shared owner path and preserve the existing public
 application-page and message contracts. The private website owner does not
 publish those APIs.
+
+## App-owned inline HTML
+
+A real WebKitGTK fixture under Xvfb received an inline page's command and
+verified the typed JSON reply. App-owned HTML uses a fresh ephemeral context,
+fixed app origin and document policy. A loopback control saw no request when
+app-owned HTML attempted to navigate to its ordinary website. JSON-GLib
+retains the preview distinction between raw bridge messages and normalized
+payloads when escaped text contains an embedded NUL.
+
+The authored owner issues monotonic tickets, consumes each ticket on one
+reply, clears pending tickets on navigation, replacement or close, and gates
+evaluation on the current app page. A deterministic LLVM 2 debug and release
+fixture checked retry after invalid JSON, success and error replies, duplicate
+reply rejection, and invalidation on a transition to a website. It checked the
+exact retirement of four page handles and eleven captured observations.
+
+The real toolkit checks and authored-state checks are separate. UI event
+handoff, app directory and asset serving, and installed publication are open.
