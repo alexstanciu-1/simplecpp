@@ -13,10 +13,10 @@ site, work = map(lambda value: Path(value).resolve(), sys.argv[1:])
 work.mkdir()
 staged = work / "staged"
 shutil.copytree(site, staged)
-launcher = staged / "scpp"
 catalog = staged / "runtime_2/module.json"
 environment = dict(os.environ, XDEBUG_MODE="off")
 php = os.getenv("PHP", "php8.5")
+launcher = (php, staged / "scpp")
 
 
 def run(*args, expected=0, diagnostic=b"", preload=False):
@@ -63,16 +63,16 @@ echo memory_get_usage(flag_once(true)), "|";
 memory_get_usage(flag_once(false));
 ''', ("process",))
 original_catalog = catalog.read_bytes()
-run(launcher, "check", current_client, expected=1, diagnostic=b"Unknown submodule: runtime::process")
+run(*launcher, "check", current_client, expected=1, diagnostic=b"Unknown submodule: runtime::process")
 publisher = staged / "publish_process_peak_rss.php"
 standalone = work / "ordinary"
 standalone_generation = run(php, publisher, standalone).strip().decode()
 assert catalog.read_bytes() == original_catalog
 ordinary = app("ordinary-only", "echo memory_get_peak_usage();",
                dependencies={"runtime-process": {"path": "../ordinary"}})
-run(launcher, "check", ordinary, expected=1, diagnostic=b"Unknown function: memory_get_peak_usage")
+run(*launcher, "check", ordinary, expected=1, diagnostic=b"Unknown function: memory_get_peak_usage")
 (ordinary / "main.phs").write_text("echo memory_get_usage();")
-run(launcher, "check", ordinary, expected=1, diagnostic=b"Unknown function: memory_get_usage")
+run(*launcher, "check", ordinary, expected=1, diagnostic=b"Unknown function: memory_get_usage")
 generation = run(php, publisher, "--activate").strip().decode()
 assert generation == standalone_generation
 activated = json.loads(catalog.read_bytes())
@@ -95,7 +95,7 @@ for name, text, modules, diagnostic, extension in (
     ("child", 'process_start("unused", [], "", 0);', ("process",), b"Unknown function: process_start", "phs"),
     ("cpp", "return memory_get_peak_usage();", ("process",), b"Unknown function: memory_get_peak_usage", "cpp"),
 ):
-    run(launcher, "check", app(name, text, modules, extension=extension), expected=1, diagnostic=diagnostic)
+    run(*launcher, "check", app(name, text, modules, extension=extension), expected=1, diagnostic=diagnostic)
 
 package = staged / "runtime_2/process"
 interface = package / generation / "interface.json"
@@ -124,7 +124,7 @@ expected_effects = {
 }
 def build_rss(application, profile, wanted, unwanted):
     arguments = ["--release"] if profile == "release" else []
-    executable = Path(os.fsdecode(run(launcher, "build", application, *arguments).strip()))
+    executable = Path(os.fsdecode(run(*launcher, "build", application, *arguments).strip()))
     manifest = json.loads((application / f".scpp/{profile}/compiler/generated/llvm-manifest.json").read_text())
     assert manifest["link_inputs"] == [str(archive)], manifest
     assert not any(manifest[key] for key in ("native_sources", "support_sources", "helper_calls", "bindings"))
@@ -135,7 +135,7 @@ def build_rss(application, profile, wanted, unwanted):
     assert all(symbol in undefined for symbol in wanted), undefined
     assert all(symbol not in undefined for symbol in unwanted), undefined
     initial = executable.stat()
-    run(launcher, "build", application, *arguments)
+    run(*launcher, "build", application, *arguments)
     warm = executable.stat()
     assert (initial.st_ino, initial.st_mtime_ns) == (warm.st_ino, warm.st_mtime_ns)
     return executable
@@ -197,11 +197,11 @@ function failing_flag(): bool { echo "F"; throw new Exception("flag failure"); }
 try { memory_get_peak_usage(failing_flag()); }
 catch (Exception $expected) { echo "|", $expected->get_message(); }
 ''', ("process",))
-flag_program = Path(os.fsdecode(run(launcher, "build", failing_flag).strip()))
+flag_program = Path(os.fsdecode(run(*launcher, "build", failing_flag).strip()))
 assert run(flag_program, preload="mixed") == b"F|flag failure"
 current_flag = (failing_flag / "main.phs").read_text().replace("memory_get_peak_usage", "memory_get_usage")
 (failing_flag / "main.phs").write_text(current_flag)
-flag_program = Path(os.fsdecode(run(launcher, "build", failing_flag).strip()))
+flag_program = Path(os.fsdecode(run(*launcher, "build", failing_flag).strip()))
 flag_result = subprocess.run([flag_program], capture_output=True, timeout=5,
                              env=dict(environment, LD_PRELOAD=str(work / "current_trace.so")))
 assert (flag_result.returncode, flag_result.stdout, flag_result.stderr) == (0, b"F|flag failure", b""), flag_result
@@ -211,7 +211,7 @@ both_program = build_rss(both, "debug", (*current_symbols, *peak_symbols), ())
 samples = run(both_program).split(b"|")
 assert len(samples) == 2 and all(sample.isdigit() for sample in samples), samples
 
-single = Path(os.fsdecode(run(launcher, "build", app("single", "echo 7;")).strip()))
+single = Path(os.fsdecode(run(*launcher, "build", app("single", "echo 7;")).strip()))
 assert run(single, preload="mixed") == b"7"
 single_symbols = run("nm", "-u", single)
 assert all(symbol not in single_symbols for symbol in (*peak_symbols, *current_symbols))
@@ -221,20 +221,20 @@ saved_archive = archive.with_suffix(".missing")
 try:
     archive.rename(saved_archive)
     for application in (client, current_client):
-        run(launcher, "check", application, expected=1, diagnostic=b"Missing or stale archive for runtime-process")
+        run(*launcher, "check", application, expected=1, diagnostic=b"Missing or stale archive for runtime-process")
 finally:
     saved_archive.rename(archive)
 archive_bytes = archive.read_bytes()
 try:
     archive.write_bytes(b"malformed archive")
     for application in (client, current_client):
-        run(launcher, "check", application, expected=1, diagnostic=b"Missing or stale archive for runtime-process")
+        run(*launcher, "check", application, expected=1, diagnostic=b"Missing or stale archive for runtime-process")
 finally:
     archive.write_bytes(archive_bytes)
 try:
     interface.write_bytes(b"{broken")
     for application in (client, current_client):
-        run(launcher, "check", application, expected=1, diagnostic=b"Stale library interface: runtime-process")
+        run(*launcher, "check", application, expected=1, diagnostic=b"Stale library interface: runtime-process")
 finally:
     interface.write_bytes(interface_bytes)
 
@@ -257,14 +257,14 @@ for label, change, reason in (
     try:
         pack_manifest.write_text(json.dumps(updated))
         for application in (client, current_client):
-            run(launcher, "check", application, expected=1, diagnostic=reason)
+            run(*launcher, "check", application, expected=1, diagnostic=reason)
     finally:
         pack_manifest.write_bytes(pack_bytes)
     print(label, "rejected")
 
-final = Path(os.fsdecode(run(launcher, "build", client).strip()))
+final = Path(os.fsdecode(run(*launcher, "build", client).strip()))
 assert run(final, preload="recover") == expected_effects["recover"]
-observe_current(Path(os.fsdecode(run(launcher, "build", current_client).strip())))
+observe_current(Path(os.fsdecode(run(*launcher, "build", current_client).strip())))
 facts_path = staged / "compiler/metadata/linux-x86_64.json"
 facts_bytes = facts_path.read_bytes()
 facts = json.loads(facts_bytes)
