@@ -18,7 +18,7 @@ def metadata(root,work):
     for key, value in [('offset',16),('size',48),('alignment',4),('member','values'),
                        ('members',{'keys':None,'values':None,'buckets':'i64','hashes':'i64'}),
                        ('members',{'keys':None,'values':None,'hashes':'i32','buckets':'i64'}),
-                       ('null',[None,0,0])]:
+                       ('null',[None,0,0]),('shared_value','true')]:
         facts['nullable_storage']['nullable_hash'] = dict(original,**{key:value})
         target.write_text(json.dumps(facts))
         run = subprocess.run([os.getenv('PHP','php'),metadata_dir/'publish.php',install/'compiler/generated'],
@@ -114,10 +114,26 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
                   'allocation_failed\n',lambda ir:fail_copy(ir,ordinal))
     build('$v vector<?hash<int,byte>>;echo $v->size();',reject='Unavailable experimental buffer layout')
     build('$v ?hash<?string,string> = null;echo isset($v);',reject='Nullable hash element lifetime is outside the compact pilot')
-    build('class Item{public function __destruct(){echo "D";}} $v ?hash<Item,int> = null;',
+    build('class Item{} $v ?hash<weak<Item>,int> = null;',
           reject='Nullable hash element lifetime is outside the compact pilot')
     build('function f(const ?hash<int,byte> &$v):bool {return isset($v);}',
           reject='Nullable records require a synchronous by-value parameter')
+    case('nullable_hash_shared_values', '''
+        class Tracked {
+            public int $id;
+            public function __construct(int $id){$this->id=$id;}
+            public function __destruct(){echo "D",$this->id;}
+        }
+        function touch_key(int &$n):string{$n++;return "full";}
+        $item ?Tracked=new Tracked(9);$watch=weak($item);
+        $source hash<Tracked,string>=["full"=>$item];
+        $a ?hash<Tracked,string>=$source;
+        $b ?hash<Tracked,string>=$a;
+        $item=null;$source=[];$a=null;
+        echo "A",lock($watch)!==null,$b["full"]->id;
+        $b=null;echo "B",lock($watch)===null;
+        $reads=0;echo isset($b[touch_key($reads)]),$reads;
+    ''',out='Atrue9D9Btruefalse0')
 
     saved = module.copy()
     helper = work/'app/nullable_hash_provider.phs'

@@ -183,10 +183,24 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     ''',1,'false|F','carrier_no_value\n')
     build('$v vector<?vector<int>>;echo $v->size();',reject='Unavailable experimental buffer layout')
     build('$v ?vector<?int> =null;echo isset($v);',reject='Nullable vector element lifetime is outside the compact pilot')
-    build('class Item{public function __destruct(){echo "D";}} $v ?vector<Item> =null;',
+    build('class Item{} $v ?vector<weak<Item>> =null;',
           reject='Nullable vector element lifetime is outside the compact pilot')
     build('function f(const ?vector<int> &$v):bool {return isset($v);}',
           reject='Nullable records require a synchronous by-value parameter')
+    case('nullable_vector_shared_values', '''
+        class Tracked {
+            public int $id;
+            public function __construct(int $id){$this->id=$id;}
+            public function __destruct(){echo "D",$this->id;}
+        }
+        $item ?Tracked=new Tracked(9);$watch=weak($item);
+        $source vector<Tracked>=[$item];
+        $a ?vector<Tracked>=$source;
+        $b ?vector<Tracked>=$a;
+        $item=null;$source=[];$a=null;
+        echo "A",lock($watch)!==null,$b[0]->id;
+        $b=null;echo "B",lock($watch)===null;
+    ''',out='Atrue9D9Btrue')
 
     saved = module.copy()
     helper = work/'app/nullable_vector_provider.phs'

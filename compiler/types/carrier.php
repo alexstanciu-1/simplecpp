@@ -640,11 +640,17 @@ final class nullable_record_type_definition extends application_optional_type im
 		return ($layout['payload'] ?? null) === $family ? $layout : null;
 	}
 
-	/** Every authored argument must have a retirement path without source callbacks. */
+	/** Check that the selected compact layout supports each argument's cleanup. */
 	public static function supports_reserved_owner(record_type_definition $type): bool
 	{
 		$arguments = $type->application?->arguments;
-		return $arguments !== null && array_all($arguments, self::reserved_owner_child(...));
+		if ($arguments === null) return false;
+		$layout = self::authored_reserved_owner($type);
+		// In both canonical collections the first argument is the stored value.
+		if (($layout['shared_value'] ?? false) && ($arguments[0] ?? null) instanceof shared_record_type_definition) {
+			$arguments = array_slice($arguments, 1);
+		}
+		return array_all($arguments, self::reserved_owner_child(...));
 	}
 
 	/** Select physical storage after the element lifetime has been qualified. @return array<string,mixed>|null */

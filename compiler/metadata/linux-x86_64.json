@@ -404,6 +404,7 @@
       "alignment": 8,
       "offset": 0,
       "counter_bits": 32,
+      "shared_value": true,
       "null": [null, 1, 0]
     },
     "nullable_hash": {
@@ -415,6 +416,7 @@
       "alignment": 8,
       "offset": 0,
       "counter_bits": 32,
+      "shared_value": true,
       "null": [null, 1, 0]
     }
   },
