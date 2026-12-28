@@ -29,6 +29,8 @@ final class type_availability
 	private array $runtime_datetime = [];
 	/** @var array<string,runtime_function> Private checked clock endpoints and error constructor. */
 	private array $runtime_datetime_clock = [];
+	/** @var array{runtime_function,array<int,library_function>}|null */
+	private ?array $runtime_datetime_date = null;
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
@@ -197,6 +199,16 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
+	/** Bind the staged PHP date alias and its separately published arities. */
+	public function bind_runtime_datetime_date(library_package $package): void
+	{
+		if (!$this->allows('runtime-datetime-date') || $this->runtime_datetime_date !== null || isset($this->imports['func:date'])) {
+			throw new \RuntimeException('Conflicting Runtime 2 PHP date provider');
+		}
+		$this->runtime_datetime_date = Authored_Roles::runtime_datetime_date($package);
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
 	/** Only the installation publisher supplies the private Linux filesystem adapters. */
 	public function bind_runtime_filesystem_access(): void
 	{
@@ -273,6 +285,24 @@ final class type_availability
 			'datetime.sleep_chunk', '', service_name: 'datetime-sleep');
 		$this->runtime_datetime_clock = $bindings;
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-clock');
+	}
+
+	/** Grant only the authored date publisher access to the private calendar and clock boundary. */
+	public function bind_runtime_datetime_date_provider(): void
+	{
+		if ($this->library !== 'runtime-datetime-date' || $this->runtime_datetime_clock) {
+			throw new \LogicException('Expected an unbound Runtime 2 PHP date publisher');
+		}
+		$word = type_int64::instance();
+		$this->runtime_datetime_clock = [
+			'func:datetime_realtime_parts' => new runtime_function('datetime_realtime_parts', [$word, $word],
+				$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock'),
+			'func:datetime_date_failure' => new runtime_function('datetime_date_failure', [type_string::instance()],
+				type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true),
+			'func:datetime_date_calendar' => new runtime_function('datetime_date_calendar', array_fill(0, 13, $word),
+				type_void::instance(), 'datetime.date_calendar', '', reference_mask: 0x1ffe, service_name: 'datetime-date-companion'),
+		];
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-date');
 	}
 
 	/** Bind the installed fields archive only after selecting its pinned collection family. */
@@ -518,6 +548,9 @@ final class type_availability
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
 		$filesystem = $this->runtime_filesystem[$source->name()] ?? null;
 		if ($filesystem !== null && $arity === count($source->parameters) && $source === $filesystem[0]) return $filesystem[1];
+		if ($this->runtime_datetime_date !== null && $source === $this->runtime_datetime_date[0]) {
+			return $this->runtime_datetime_date[1][$arity] ?? null;
+		}
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
@@ -570,6 +603,9 @@ final class type_availability
 				default => null,
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
+		}
+		if ($flavor === flavor::php && $key === 'func:date' && $this->runtime_datetime_date !== null) {
+			return $this->runtime_datetime_date[0];
 		}
 		if ($flavor === flavor::php && $key === 'func:time' && isset($this->runtime_datetime['dt_now'])) {
 			return $this->runtime_datetime['dt_now'][0];

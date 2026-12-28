@@ -421,6 +421,7 @@ final class Module_Loader
 						$installed = $this->documents[$target]->modules;
 						if (in_array('datetime', $modules, true) && isset($installed['datetime'])) {
 							$modules[] = 'numeric';
+							if (isset($installed['datetime-date'])) $modules[] = 'datetime-date';
 							if (isset($installed['datetime-clock'])) $modules[] = 'datetime-clock';
 						}
 					}
@@ -466,6 +467,15 @@ final class Module_Loader
 		$catalog = $this->manifest_path($this->runtime);
 		return isset($this->documents[$catalog]->modules['datetime-clock'])
 			? $this->installed_runtime_package('datetime-clock', 'datetime clock') : null;
+	}
+
+	/** PHP date extends an explicitly selected trusted datetime installation. */
+	public function runtime_datetime_date_package(): ?library_package
+	{
+		if (!in_array('datetime', $this->runtime_requested, true)) return null;
+		$catalog = $this->manifest_path($this->runtime);
+		return isset($this->documents[$catalog]->modules['datetime-date'])
+			? $this->installed_runtime_package('datetime-date', 'PHP date') : null;
 	}
 
 	public function runtime_fields_package(): ?library_package

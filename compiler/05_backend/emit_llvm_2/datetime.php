@@ -61,6 +61,30 @@ failure:
 IR;
 	}
 
+	/** Materialize the C calendar projection into the authored integer slots. */
+	private function datetime_date_calendar(lowered_runtime_call $step, string $id): string
+	{
+		if (count($step->arguments) !== 13 || $step->result !== null
+			|| ($step->declaration[0] ?? null) !== 'datetime-date-companion' || $step->arguments[0]->kind !== 'int') {
+			throw new \LogicException('Unqualified Runtime 2 date calendar call');
+		}
+		$this->globals['scpp_datetime_date_calendar'] = "declare void @scpp_datetime_date_calendar(i64, ptr)\n";
+		$seconds = self::operand($step->arguments[0]->value);
+		$text = "  $id = alloca [12 x i64], align 8\n"
+			. "  call void @scpp_datetime_date_calendar(i64 $seconds, ptr $id)\n";
+		foreach (array_slice($step->arguments, 1) as $slot => $argument) {
+			$place = $argument->value;
+			if ($argument->kind !== 'int_ref' || !$place instanceof scalar_place || $place->type !== 'i64') {
+				throw new \LogicException('Unqualified Runtime 2 date calendar component');
+			}
+			$out = self::operand($place);
+			$text .= "  $id.field.$slot = getelementptr inbounds [12 x i64], ptr $id, i64 0, i64 $slot\n"
+				. "  $id.word.$slot = load i64, ptr $id.field.$slot, align 8\n"
+				. "  store i64 $id.word.$slot, ptr $out\n";
+		}
+		return $text;
+	}
+
 	/** Return a single realtime reading to the authored string formatter. */
 	private function datetime_realtime_parts(lowered_runtime_call $step, string $id): string
 	{

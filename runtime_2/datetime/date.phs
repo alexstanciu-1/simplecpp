@@ -1,0 +1,150 @@
+namespace datetime;
+
+function date_number(int $value, int $width): string {
+	$text = (string)$value;
+	$length = strlen($text);
+	if ($length >= $width) {return $text;}
+	$zeroes = substr("0000", 0, $width - $length);
+	if ($value < 0) {return "-" . $zeroes . substr($text, 1, $length - 1);}
+	return $zeroes . $text;
+}
+
+function date_weekday(int $day): string {
+	switch ($day) {
+	case 0: return "Sunday";
+	case 1: return "Monday";
+	case 2: return "Tuesday";
+	case 3: return "Wednesday";
+	case 4: return "Thursday";
+	case 5: return "Friday";
+	default: return "Saturday";
+	}
+}
+
+function date_month(int $month): string {
+	switch ($month) {
+	case 1: return "January";
+	case 2: return "February";
+	case 3: return "March";
+	case 4: return "April";
+	case 5: return "May";
+	case 6: return "June";
+	case 7: return "July";
+	case 8: return "August";
+	case 9: return "September";
+	case 10: return "October";
+	case 11: return "November";
+	default: return "December";
+	}
+}
+
+function date_ordinal(int $day): string {
+	if ($day < 11 || $day > 13) {
+		switch ($day % 10) {
+		case 1: return "st";
+		case 2: return "nd";
+		case 3: return "rd";
+		}
+	}
+	return "th";
+}
+
+function date_utc_text(const string &$format, int $seconds): string {
+	$year = 0;
+	$month = 0;
+	$day = 0;
+	$hour = 0;
+	$minute = 0;
+	$second = 0;
+	$weekday = 0;
+	$year_day = 0;
+	$week = 0;
+	$week_year = 0;
+	$days_in_month = 0;
+	$leap = 0;
+	\datetime_date_calendar($seconds, $year, $month, $day, $hour, $minute, $second, $weekday,
+		$year_day, $week, $week_year, $days_in_month, $leap);
+	$text string = "";
+	$length = strlen($format);
+	for ($i = 0; $i < $length; ++$i) {
+		$token = substr($format, $i, 1);
+		switch ($token) {
+		case "d": $text .= date_number($day, 2); break;
+		case "D": $text .= substr(date_weekday($weekday), 0, 3); break;
+		case "j": $text .= (string)$day; break;
+		case "l": $text .= date_weekday($weekday); break;
+		case "N": $text .= (string)($weekday === 0 ? 7 : $weekday); break;
+		case "S": $text .= date_ordinal($day); break;
+		case "w": $text .= (string)$weekday; break;
+		case "z": $text .= (string)$year_day; break;
+		case "W": $text .= date_number($week, 2); break;
+		case "F": $text .= date_month($month); break;
+		case "m": $text .= date_number($month, 2); break;
+		case "M": $text .= substr(date_month($month), 0, 3); break;
+		case "n": $text .= (string)$month; break;
+		case "t": $text .= (string)$days_in_month; break;
+		case "L": $text .= (string)$leap; break;
+		case "o": $text .= (string)$week_year; break;
+		case "Y":
+		case "x":
+		case "X":
+			if ($year < 0) {$text .= "-";}
+			elseif ($token === "X" || ($token === "x" && $year >= 10000)) {$text .= "+";}
+			$text .= date_number($year < 0 ? 0 - $year : $year, 4);
+			break;
+		case "y": $text .= date_number($year % 100, 2); break;
+		case "a": $text .= $hour < 12 ? "am" : "pm"; break;
+		case "A": $text .= $hour < 12 ? "AM" : "PM"; break;
+		case "B": $text .= date_number((($seconds % 86400 + 90000) % 86400) * 10 / 864, 3); break;
+		case "g": $text .= (string)(($hour + 11) % 12 + 1); break;
+		case "G": $text .= (string)$hour; break;
+		case "h": $text .= date_number(($hour + 11) % 12 + 1, 2); break;
+		case "H": $text .= date_number($hour, 2); break;
+		case "i": $text .= date_number($minute, 2); break;
+		case "s": $text .= date_number($second, 2); break;
+		case "u": $text .= "000000"; break;
+		case "v": $text .= "000"; break;
+		case "e":
+		case "T": $text .= "UTC"; break;
+		case "I":
+		case "Z": $text .= "0"; break;
+		case "O": $text .= "+0000"; break;
+		case "P": $text .= "+00:00"; break;
+		case "p": $text .= "Z"; break;
+		case "c":
+			$text .= date_number($year, 4) . "-" . date_number($month, 2) . "-" . date_number($day, 2)
+				. "T" . date_number($hour, 2) . ":" . date_number($minute, 2) . ":" . date_number($second, 2) . "+00:00";
+			break;
+		case "r":
+			$text .= substr(date_weekday($weekday), 0, 3) . ", " . date_number($day, 2)
+				. " " . substr(date_month($month), 0, 3) . " " . date_number($year, 4)
+				. " " . date_number($hour, 2) . ":" . date_number($minute, 2) . ":" . date_number($second, 2) . " +0000";
+			break;
+		case "U": $text .= (string)$seconds; break;
+		case "\\":
+			++$i;
+			$text .= $i < $length ? substr($format, $i, 1) : "\0";
+			break;
+		default:
+			$text .= $token;
+		}
+	}
+	return $text;
+}
+
+function date_realtime_seconds(): int {
+	$seconds = 0;
+	$nanos = 0;
+	$status = \datetime_realtime_parts($seconds, $nanos);
+	if ($status === 1) {throw \datetime_date_failure("datetime host clock read failed");}
+	if ($status !== 0) {throw \datetime_date_failure("datetime host clock sample is invalid");}
+	return $seconds;
+}
+
+export function date_current(const string &$format): string {
+	return date_utc_text($format, date_realtime_seconds());
+}
+
+export function date_at(const string &$format, const ?int &$timestamp): string {
+	return date_utc_text($format, $timestamp ?? date_realtime_seconds());
+}

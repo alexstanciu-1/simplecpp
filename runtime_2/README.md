@@ -433,6 +433,24 @@ and the microsecond fraction. The output is `0.ffffff00 seconds`.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/microtime_check.py" microtime-verification
 ```
 
+## Staged PHP date
+
+After activating UTC, run `php8.5 publish_datetime_date.php --activate`.
+Projects selecting `datetime` gain PHP `date(string, ?int = null): string`
+without a `general_api` grant. A present timestamp, including zero and
+negative values, selects that UTC instant. Omission or null samples the
+realtime clock once.
+
+The private publisher compiles the bundled timelib UTC calendar and weekday
+units as C. Authored code formats PHP tokens and preserves arbitrary bytes,
+including NUL and the final unpaired escape. The date archive is independent
+of the optional clock archive, and the calendar is linked only when a date
+export is used.
+
+```bash
+python3 -B "$repo/runtime_2/qualification/datetime_utc/date_check.py" date-verification
+```
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler

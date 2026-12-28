@@ -64,6 +64,10 @@ final class Library_Build
 					$session->entry->dependencies['runtime-datetime-clock'] = $session->modules['runtime-datetime-clock'];
 				}
 			}
+			if (($date = $loader->runtime_datetime_date_package()) !== null) {
+				$session->type_availability->bind_runtime_datetime_date($date);
+				$session->entry->dependencies['runtime-datetime-date'] = $session->modules['runtime-datetime-date'];
+			}
 			if ($collections !== null) {
 				$fields = $session->type_availability->library === null && in_array('fields', $this->config->runtime_sources, true);
 				$session->attach_collections($fields, $explicit);
@@ -118,10 +122,18 @@ final class Library_Build
 		return $this->built[$path];
 	}
 
-	/** @return array<string,mixed> */
+	/** @param array<string,string> $date_ir Private C units compiled to LLVM by the date publisher.
+	 * @return array<string,mixed>
+	 */
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,
-		?source_unit $value_errors = null): array
+		?source_unit $value_errors = null, array $date_ir = []): array
 	{
+		$date_provider = $session->runtime_2 && $session->entry->name === 'runtime-datetime-date'
+			&& $session->type_availability->runtime_function('func:datetime_date_calendar', flavor::php) !== null;
+		if (($date_ir !== []) !== $date_provider
+			|| ($date_provider && ($provider !== null || array_keys($date_ir) !== ['utc', 'dow', 'projection']))) {
+			throw new \RuntimeException('Expected private Runtime 2 date support');
+		}
 		if ($this->config->llvm_independent && (!$session->independent_llvm || ($provider !== null) || $runtime_guards)) {
 			throw new \RuntimeException('Expected an independent LLVM library consumer');
 		}
@@ -204,6 +216,12 @@ final class Library_Build
 						break;
 					}
 				}
+			}
+			foreach ($date_ir as $name => $contents) {
+				$base = hash('sha256', "private-runtime-2-date:$name");
+				self::write("$dir/$base.ll", $contents);
+				$objects["$base.o"] = "$base.ll";
+				$bytes_emitted += strlen($contents);
 			}
 			$services = array_keys($requirements);
 			sort($services, SORT_STRING);
