@@ -135,6 +135,7 @@ bad = work/'bad.json'
 save(bad,dict(json.loads(facts.read_text()),pointer_bytes=4))
 build(good,reject='Incompatible runtime_2 target',target=bad)
 build('class N{} $p=new N();$w=weak($p);',reject='Unavailable in runtime_2: storage:weak (physical storage) in main.phs')
+build('class A{public virtual function f():int{return 1;}} class B extends A{} function test(A $x):bool{return $x instanceof B;} echo test(new B());',reject='Unavailable runtime service: object-identity')
 build('function seq(int $n):Iterator<int>{yield $n;} foreach(seq(4) as $v){echo $v;}',reject='Unavailable runtime service: generator')
 build('$n=2;$g=fn(int $x):int=>$n+$x;echo $g(1);',reject='Unavailable in runtime_2: closures')
 build('struct N{public int $x;} $u unique<N>=new N();',reject='Unavailable in runtime_2: storage:unique (physical storage) in main.phs')

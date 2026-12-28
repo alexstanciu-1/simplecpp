@@ -3,6 +3,7 @@ LONG = 'abcdefghijklmnopqrstuvwxyz'
 
 
 def verify(case, verify_ir, inject):
+    static_casts(case)
     alternatives(case, verify_ir, inject)
     optional_records(case, verify_ir, inject)
     case('record_direct','''
@@ -378,3 +379,22 @@ def optional_records(case, verify_ir, inject):
         struct R{public string $n="abcdefghijklmnopqrstuvwxyz";}
         function some():?R{$r R;return $r;}$v=some();echo $v->n;
     ''',out=LONG)
+
+
+def static_casts(case):
+    classes='''
+        class ParentRecord{public int $n=4;}
+        class ChildRecord extends ParentRecord{public function __destruct(){echo "D";}}
+        function selected(?ChildRecord $x):?ChildRecord {echo "S";return $x;}
+        function require_parent(?ChildRecord $x):ParentRecord {
+            return object_cast(selected($x),ParentRecord::class);
+        }
+    '''
+    case('owner_known_cast',classes+'''
+        $a=new ChildRecord(); $b=require_parent($a); $b->n=9;
+        echo $a->n,selected($a) instanceof ParentRecord,selected(null) instanceof ParentRecord;
+    ''',out='S9StrueSfalseD')
+    case('owner_failed_cast',classes+'''
+        $b=require_parent(new ChildRecord());
+        try{$b=require_parent(null);}finally{echo $b->n;}
+    ''',1,'SS4D','invalid_object_cast\n')

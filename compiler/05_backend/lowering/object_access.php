@@ -106,6 +106,7 @@ trait Lowered_Object_Views
 	/** Use the settled relationship to decide whether this check needs an allocation identity. */
 	private function object_access(ast_object_access_expression $e, scalar_place $owner, ?scalar_place $result): void
 	{
+		if ($e->dynamic_check()) $this->requirements?->require_at('object-identity', $e);
 		$target = $e->dynamic_check() ? $this->runtime_identity($e->target_type()->payload) : null;
 		if ($target === null && $result !== null) {
 			$this->function->store($result, $this->function->define(scalar_opcode::owner_present, [$owner]));

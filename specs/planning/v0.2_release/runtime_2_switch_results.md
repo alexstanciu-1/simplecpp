@@ -377,3 +377,15 @@ lowering a provider the target cannot supply. Both now diagnose the
 missing service. The focused denial/recovery group passed 15 builds
 including ten expected rejections and four executions. Generator and
 closure support remain open.
+
+### Static owner access
+
+Checked same-type and ancestor casts reuse the prepared presence-only
+test on a selected strong owner. Two grouped programs passed for single
+evaluation, shared mutation, absence, failed replacement through finally
+and final release. A dynamic `$base instanceof Derived` still requires
+allocation identity. The current final-release callback is not a nominal
+type identifier across units. Keep the explicit service denial pending a
+choice of identity and interface lookup mechanism. Bodyless abstract
+slots during base construction likewise need a safe invocation rule
+before lifting the abstract-method restriction.
