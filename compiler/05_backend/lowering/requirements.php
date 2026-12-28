@@ -46,10 +46,10 @@ final class Runtime_Requirements
 	}
 
 	/** Program-lifetime storage uses the capability for the prepared value family. */
-	public function global_storage(string $slot, bool $nullable_shared_owner = false): void
+	public function global_storage(string $slot, ?string $owner_service = null): void
 	{
-		if ($nullable_shared_owner && $this->provides('nullable-shared-owner-globals')) {
-			$this->need('nullable-shared-owner-globals');
+		if ($owner_service !== null && $this->provides($owner_service)) {
+			$this->need($owner_service);
 			$this->need('storage:shared');
 			return;
 		}
@@ -72,10 +72,13 @@ final class Runtime_Requirements
 			if ($closure->signature->lexical_owner_closure) {
 				$this->need('lexical-owner-closures');
 				$this->body($closure);
+			} elseif ($closure->signature->synchronous_named_callable) {
+				$this->need(Lowered_Callables::SYNCHRONOUS_NAMED);
+				$this->body($closure);
 			} elseif ($closure->signature->caller_vector_segment) $this->body($closure);
 			else $this->need('closures');
 		}
-		foreach ($body->globals as $global) $this->global_storage($global->type, $global->nullable_shared_owner_global);
+		foreach ($body->globals as $global) $this->global_storage($global->type, $global->owner_global_service);
 		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
 		foreach ($body->places as $place) {
 			if ($place->sparse) $this->need('sparse-storage');

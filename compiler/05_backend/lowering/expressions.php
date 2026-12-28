@@ -58,7 +58,7 @@ trait Scalar_Expressions
 			if ($place === null) {
 				$storage = Lowered_Declarations::storage($global, $this->declarations);
 				$place = $this->function->globals[$name] = new scalar_place($name, $storage->type, global: true,
-					nullable_shared_owner_global: $storage->nullable_shared_owner);
+					owner_global_service: $storage->owner_global_service);
 			}
 			if (lowered_layout::carrier_layout_name($place->type)) $this->carrier_layout($place->type);
 			return $place;

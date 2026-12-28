@@ -98,7 +98,7 @@ final class Llvm2_Renderer
 			}
 			if ($symbol instanceof lowered_global) {
 				$this->globals[$symbol->name] = $this->global_definition($symbol);
-				if ($symbol->nullable_shared_owner || lowered_layout::owned_text_global_name($symbol->type)) {
+				if ($symbol->owner_global_service !== null || lowered_layout::owned_text_global_name($symbol->type)) {
 					$owned_globals[] = $symbol;
 				}
 				continue;
@@ -126,7 +126,8 @@ final class Llvm2_Renderer
 	{
 		$text = '';
 		foreach ($fn->closures as $closure) {
-			if (!$closure->signature->caller_vector_segment && !$closure->signature->lexical_owner_closure) continue;
+			if (!$closure->signature->caller_vector_segment && !$closure->signature->lexical_owner_closure
+				&& !$closure->signature->synchronous_named_callable) continue;
 			$defined[$closure->signature->name] = true;
 			$text .= $this->body($closure, internal: true) . $this->closure_bodies($closure, $defined);
 		}
@@ -136,7 +137,7 @@ final class Llvm2_Renderer
 	/** Emit prepared startup values without a runtime constructor. */
 	private function global_definition(lowered_global $global): string
 	{
-		if ($global->nullable_shared_owner) return "@r2.$global->name = hidden global ptr null, align 8\n";
+		if ($global->owner_global_service !== null) return "@r2.$global->name = hidden global ptr null, align 8\n";
 		if (lowered_layout::owned_text_global_name($global->type)) return $this->global_text_definition($global);
 		if ($global->initializer === null && !is_string($global->initial)) {
 			if (lowered_layout::nullable_word_name($global->type)) {
@@ -274,7 +275,7 @@ final class Llvm2_Renderer
 			$type = match (true) {
 				lowered_layout::nullable_word_name($place->type) => $this->record_type(lowered_layout::scalar_carrier($place->type)),
 				lowered_layout::owned_text_global_name($place->type) => $this->global_text_type($place->type),
-				$place->nullable_shared_owner_global => 'ptr',
+				$place->owner_global_service !== null => 'ptr',
 				default => 'i64',
 			};
 			$this->globals[$name] ??= "@r2.$name = external hidden global $type\n";

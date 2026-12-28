@@ -256,6 +256,23 @@ The qualification covers ordinary typed locals, fields and synchronous
 function boundaries. Weak collection descriptors, weak hashes, unqualified
 erased views and concurrent access need separate qualification.
 
+## Synchronous named callables
+
+A fixed-arity owned callable can use a named synchronous target with by-value
+`int` or record-owner inputs and a `void`, `int` or record-owner result.
+An instance field or class static can retain the target. An invocation retains
+its selected target before arguments run. A later assignment affects
+subsequent invocations. Shared inputs retain their original identity, unique
+inputs consume their staged values, and weak results use the ordinary tagged
+owner delivery. Closure literals, reference parameters and returns, and variadic
+adapter transport need separate qualification.
+
+Absent callables evaluate arguments, release completed temporaries and run
+`finally` while bypassing source `catch (Exception)`. Runtime 2 reports
+`empty_owner`. The frozen Linux preview oracle reports `std::exception` from
+its libc++ `std::bad_function_call`. This stderr difference remains an Alpha
+review item. The original `owner_formation` oracle records the preview output.
+
 ## Shared Integer conversions
 
 A shared `Integer` function can widen its argument to `int` with

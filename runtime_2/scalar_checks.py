@@ -18,6 +18,7 @@ def modules(check, build, module, helper):
     ''',out='-127-32768-99655354294967295',name='width_text')
     nullable_word_globals(check, build, helper)
     nullable_shared_owner_globals(check, build, helper)
+    synchronous_named_callables(check, build, helper)
     unsigned_word_fingerprint(check, build, module, helper)
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
@@ -147,11 +148,87 @@ def nullable_shared_owner_globals(check, build, helper):
             assert ir.count(f'@r2.{slot} = hidden global ptr null, align 8') == 1, slot
             assert ir.count(f'@r2.{slot} = external hidden global ptr\n') == 1, slot
         assert '%control = type { i32, i32, i32, ptr }' in ir
-        helper.write_text('class Callables {public static function<int(int)> $slot;}')
+        helper.write_text('class Callables {public static function<string(int)> $slot;}')
         build('return 0;', 'callable_static_denied', reject='Unavailable in runtime_2: globals')
         helper.write_text(original)
         build('class Payload {} global $owner ?Payload = null;', 'namespace_owner_denied',
               reject='Unknown or unsupported type: Payload')
+    finally:
+        helper.write_text(original)
+
+
+
+def synchronous_named_callables(check, build, helper):
+    """Retain the selected named target and deliver owners through the ordinary call ABI."""
+    original = helper.read_text()
+    try:
+        helper.write_text("""
+            struct Payload {
+                public int $n = 9;
+                public function __destruct() {echo "D";}
+            }
+            class Targets {
+                public function<weak<Payload>(shared<Payload>,unique<Payload>)> $field;
+                public static function<weak<Payload>(shared<Payload>,unique<Payload>)> $installed;
+            }
+            function first(shared<Payload> $s, unique<Payload> $u):weak<Payload> {echo "C",$u->n;return weak($s);}
+            function next(shared<Payload> $s, unique<Payload> $u):weak<Payload> {echo "R",$u->n;return weak($s);}
+            function fail(shared<Payload> $s, unique<Payload> $u):weak<Payload> {
+                echo "T",$u->n;
+                throw new Exception("target failure");
+            }
+            function argument():unique<Payload> {echo "A";return new Payload();}
+            function replace_target(Targets $targets, unique<Payload> $u):unique<Payload> {
+                $targets->field = next(...);
+                return move($u);
+            }
+        """)
+        source = """
+            $owner shared<Payload> = new Payload();
+            if (cli_argc() === 2 || cli_argc() === 3) {
+                $missing ?Targets;
+                try {
+                    if (cli_argc() === 2) {(Targets::$installed)($owner,argument());}
+                    else {($missing?->field)($owner,argument());}
+                } catch (Exception $failure) {echo "unexpected catch";}
+                finally {echo "F";}
+                return 1;
+            }
+            if (cli_argc() === 4) {
+                $previous = weak($owner);
+                Targets::$installed = fail(...);
+                try {$previous = (Targets::$installed)($owner,argument());}
+                finally {if (lock($previous) === $owner) {echo "F";}}
+            }
+            $targets = new Targets();
+            $targets->field = first(...);
+            Targets::$installed = first(...);
+            $moved unique<Payload> = new Payload();
+            $first = ($targets->field)($owner,replace_target($targets,move($moved)));
+            $next = ($targets->field)($owner,new Payload());
+            $installed = (Targets::$installed)($owner,new Payload());
+            if ($moved !== null || lock($first) !== $owner || lock($next) !== $owner || lock($installed) !== $owner) {return 2;}
+            $owner = null;
+            if ($first->is_empty() || $installed->is_empty() || lock($first) !== null || lock($installed) !== null) {return 3;}
+        """
+        report = check(source, out='C9DR9DC9DD', name='synchronous_named_callables')
+        for args, output, failure in [
+            (['absent'], b'ADFD', b'empty_owner\n'),
+            (['absent','receiver'], b'ADFD', b'empty_owner\n'),
+            (['throw','inside','target'], b'AT9DFD', b'target failure\n'),
+        ]:
+            run = subprocess.run([report['executable'], *args], capture_output=True, timeout=5)
+            assert (run.returncode, run.stdout, run.stderr) == (1, output, failure), run
+        folder = helper.parent.parent/'synchronous_named_callables/gen'
+        units = [file.read_text() for file in folder.glob('llvm-*.ll')]
+        assert sum(unit.count('@llvm.global_dtors =') for unit in units) == 1
+        ir = '\n'.join(units)
+        assert ir.count('define internal i64 @fn_Q_named_') == 4
+        assert 'call i64 @fn_first(ptr %s0, ptr %p0, ptr %p1)' in ir
+        assert 'call void @retain.weak(' in ir
+        helper.write_text('class Targets {public static function<int(int)> $installed;}')
+        build('Targets::$installed = fn(int $x):int=>$x+1;', 'callable_static_lambda_denied',
+              reject='Unavailable in runtime_2: closures')
     finally:
         helper.write_text(original)
 

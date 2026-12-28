@@ -249,7 +249,7 @@ final class Lowering_Publication
 				} elseif ($decl instanceof ast_global_declaration) {
 					$key = $decl->symbol_key();
 					$global = $unit->symbols[$key] = Lowered_Declarations::storage($decl, $this->layouts);
-					$unit->requirements->global_storage($global->type, $global->nullable_shared_owner);
+					$unit->requirements->global_storage($global->type, $global->owner_global_service);
 					if ($global->initializer !== null) $this->initializers[$path][$key] = $decl->initializer->record_call;
 				} elseif ($decl instanceof ast_member_table_constant) {
 					$unit->requirements->need('constant-table');

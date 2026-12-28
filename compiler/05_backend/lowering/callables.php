@@ -6,6 +6,25 @@ namespace scpp\compiler;
 /** Map a prepared function pointer to its return and positional value or borrow contracts. */
 final class Lowered_Callables
 {
+	public const string SYNCHRONOUS_NAMED = 'synchronous-named-callables';
+
+	/** Named adapters may use the ordinary synchronous word and record-owner transport. */
+	public static function synchronous_named(callback_type_definition $type): bool
+	{
+		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
+		foreach ($type->inputs as $i => $input) {
+			if ($type->input_mode($i) !== passing_mode::value || !self::synchronous_value($input)) return false;
+		}
+		return $type->result === type_void::instance() || self::synchronous_value($type->result);
+	}
+
+	/** Reference modes and dedicated carriers use different call contracts. */
+	private static function synchronous_value(type_definition $type): bool
+	{
+		return $type === type_int64::instance()
+			|| ($type instanceof record_handle_definition && Lowered_Declarations::signature_owner($type) !== null);
+	}
+
 	/** Published regex capture rows are passed through caller-owned storage. */
 	public static function capture_row(?string $type): bool
 	{
@@ -313,7 +332,9 @@ trait Lowered_Closures
 		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $target->return_origin, $target->void,
 			$target->parameter_types + [count($target->inputs) => $header->name], $target->output,
 			owner_payloads: $target->owner_payloads, owner_result_payload: $target->owner_result_payload, record_result: $collection_result,
-			native_headers: $target->native_headers, native_result_storage: $target->native_result_storage);
+			native_headers: $target->native_headers, native_result_storage: $target->native_result_storage,
+			synchronous_named_callable: $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
+				&& Lowered_Callables::synchronous_named($reference->type_def()));
 		$adapter = new scalar_function($entry);
 		$adapter->layouts[$header->name] = $header;
 		$args = [];
@@ -442,7 +463,12 @@ trait Lowered_Closures
 	/** Keep the originally selected environment live while evaluating arguments and invoking user code. */
 	private function invoke_owned(ast_call_expression $site, ast_local_binding|ast_expression $binding, ?scalar_place $destination): string|scalar_place
 	{
-		$contract = Lowered_Callables::signature($binding->type_def()->signature, $site, closure: true);
+		$type = $binding->type_def()->signature;
+		if ($this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)) {
+			if (!Lowered_Callables::synchronous_named($type)) Scalar_Lowering::unsupported($site);
+			$this->requirements->need(Lowered_Callables::SYNCHRONOUS_NAMED);
+		}
+		$contract = Lowered_Callables::signature($type, $site, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($site->type_def())
 			&& !in_array($site->type_def(), [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);

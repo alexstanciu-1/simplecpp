@@ -200,6 +200,7 @@
     "scalar-generator",
     "caller-vector-segment",
     "lexical-owner-closures",
+    "synchronous-named-callables",
     "storage:cursor_frame",
     "managed-storage",
     "compact-buffers",

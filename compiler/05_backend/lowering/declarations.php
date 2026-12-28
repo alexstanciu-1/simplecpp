@@ -417,7 +417,7 @@ final class lowered_global
 	public function __construct(public private(set) string $name, public private(set) int|string|null $initial,
 		public private(set) string $type = 'i64', public private(set) array $words = [],
 		public private(set) array $layouts = [], public private(set) ?scalar_signature $initializer = null,
-		public private(set) bool $nullable_shared_owner = false)
+		public private(set) ?string $owner_global_service = null)
 	{
 	}
 
@@ -1476,10 +1476,11 @@ final class Lowered_Declarations
 		if ($global->parent instanceof ast_record_declaration) {
 			if ($type instanceof shared_record_type_definition && !$type->required
 				&& ($global->initializer === null || $global->initializer->type_def() === type_null::instance())) {
-				return new lowered_global('g_' . self::symbol($global->name()), null, 'shared', nullable_shared_owner: true);
+				return new lowered_global('g_' . self::symbol($global->name()), null, 'shared', owner_global_service: 'nullable-shared-owner-globals');
 			}
 			if ($type instanceof owned_callable_type && $global->initializer === null) {
-				return new lowered_global('g_' . self::symbol($global->name()), null, 'shared');
+				$service = Lowered_Callables::synchronous_named($type->signature) ? Lowered_Callables::SYNCHRONOUS_NAMED : null;
+				return new lowered_global('g_' . self::symbol($global->name()), null, 'shared', owner_global_service: $service);
 			}
 		}
 		if ($global->initializer !== null && $type === type_float64::instance()) {

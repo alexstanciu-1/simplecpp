@@ -256,7 +256,7 @@ final class scalar_place
 
 	/** CONSTRUCTOR */
 	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
-		public private(set) ?lowered_union_selection $union_selection = null, public private(set) bool $nullable_shared_owner_global = false)
+		public private(set) ?lowered_union_selection $union_selection = null, public private(set) ?string $owner_global_service = null)
 	{
 		$this->name = $name;
 	}
@@ -402,7 +402,7 @@ final class scalar_signature
 	 */
 	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], ?string $owner_result_payload = null, bool $async = false, array $callbacks = [], array $native_headers = [], bool $record_result = false, array $default_symbols = [], ?string $sequence_element = null, ?lowered_record_table $record_table = null, bool $native_task_carrier = false, bool $noreturn = false, bool $static_method = false, ?type_definition $native_result_storage = null, bool $task_slot = false, public private(set) array $buffers = [], public private(set) bool $c_linkage = false,
 		public private(set) bool $caller_vector_segment = false, public private(set) bool $root_exception_result = false,
-		public private(set) bool $lexical_owner_closure = false)
+		public private(set) bool $lexical_owner_closure = false, public private(set) bool $synchronous_named_callable = false)
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
