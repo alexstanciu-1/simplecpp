@@ -200,6 +200,14 @@ final class Llvm2_Renderer
 				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
 				$reserved += $limit;
 				if ($plan && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
+				if (isset($fn->staged_storage[$place->name])) {
+					$slot = "%$place->name";
+					$text .= "  $slot.width = load i64, ptr %$id, align 8\n"
+						. "  $slot.stack = icmp ule i64 $slot.width, $limit\n"
+						. "  $slot.stackwidth = select i1 $slot.stack, i64 $slot.width, i64 0\n"
+						. "  $slot.backing = alloca i8, i64 $slot.stackwidth, align 8\n";
+					continue;
+				}
 				if ($limit > Generic_Capabilities::SLOT_BYTES) {
 					// Caller qualification bounds the physical stride. Reserve once outside any source loop.
 					$text .= "  %$place->name.width = load i64, ptr %$id, align 8\n";

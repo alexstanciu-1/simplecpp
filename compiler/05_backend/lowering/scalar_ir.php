@@ -665,6 +665,8 @@ final class scalar_function
 	public array $places = [];
 	/** @var array<string,string> Forwarding storage with size and alignment supplied by the caller. */
 	public array $forwarded_storage = [];
+	/** @var array<string,true> Independently acquired descriptor slots eligible for private overflow storage. */
+	public array $staged_storage = [];
 	/** @var array<string,string> Inactive projected outputs sized and aligned by their applied record layout. */
 	public private(set) array $projected_storage = [];
 	/** @var list<lowered_element|lowered_slot_input|lowered_buffer_range|append_window|collection_leaf|integer_quotient|element_comparison|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */

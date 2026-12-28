@@ -58,7 +58,7 @@ trait Llvm2_Composition
 		}
 		$bytes = ($bytes + $alignment - 1) & -$alignment;
 		unset($this->visiting[$slot]);
-		if ($bytes > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("Composite exceeds frame budget: $slot");
+		if ($alignment > 8) throw new \RuntimeException("Unsupported composite alignment: $slot");
 		$this->record_type($r);
 		return $this->dimensions[$slot] = new lowered_slot_layout($bytes, $alignment);
 	}
@@ -111,11 +111,46 @@ trait Llvm2_Composition
 		return $name;
 	}
 
+	/** Allocate only when the reached acquisition cannot use its reserved stack slot. */
+	private function scratch_storage(): string
+	{
+		$name = '@element.scratch';
+		if (isset($this->globals[$name])) return $name;
+		$allocate = $this->external('allocate');
+		$release = $this->external('release');
+		$this->globals[$name] = <<<IR
+define internal ptr $name(ptr %backing, i64 %width, i1 %stack) {
+entry:
+  br i1 %stack, label %local, label %heap
+local:
+  ret ptr %backing
+heap:
+  %storage = call $allocate(i64 %width)
+  ret ptr %storage
+}
+define internal void $name.release(ptr %storage, i1 %stack) {
+entry:
+  %empty = icmp eq ptr %storage, null
+  %borrowed = or i1 %stack, %empty
+  br i1 %borrowed, label %done, label %heap
+heap:
+  call $release(ptr %storage)
+  br label %done
+done:
+  ret void
+}
+
+IR;
+		return $name;
+	}
+
 	/** Roll back only completed fields. Dense children own a separately allocated live prefix. */
 	private function compound_ops(): void
 	{
 		if (isset($this->globals['compound'])) return;
 		$dense = $this->buffer_ops(null);
+		$scratch = $this->scratch_storage();
+		$limit = Generic_Capabilities::FRAME_BYTES;
 		$this->globals['compound'] = <<<IR
 define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count) {
 entry:
@@ -235,7 +270,15 @@ done:
 }
 define internal i1 @compound.replace(ptr %ctx, ptr %dst, ptr %src) {
   %width = load i64, ptr %ctx
-  %tmp = alloca i8, i64 %width, align 8
+  %stack = icmp ule i64 %width, $limit
+  %stackwidth = select i1 %stack, i64 %width, i64 0
+  %backing = alloca i8, i64 %stackwidth, align 8
+  %tmp = call ptr $scratch(ptr %backing, i64 %width, i1 %stack)
+  %ready = icmp ne ptr %tmp, null
+  br i1 %ready, label %acquire, label %fail
+fail:
+  ret i1 false
+acquire:
   %a = getelementptr %physical, ptr %ctx, i32 0, i32 2
   %copy = load ptr, ptr %a
   %ok = call i1 %copy(ptr %ctx, ptr %tmp, ptr %src, i64 1)
@@ -247,6 +290,7 @@ commit:
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 %width, i1 false)
   br label %done
 done:
+  call void $scratch.release(ptr %tmp, i1 %stack)
   ret i1 %ok
 }
 

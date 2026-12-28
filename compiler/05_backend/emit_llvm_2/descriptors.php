@@ -36,7 +36,7 @@ trait Llvm2_Descriptors
 					$layout = $this->geometry($key);
 					if ($layout->stride > $limit || $layout->alignment > 8) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 				}
-				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id, $plan->scratch_limit)));
+				$args[] = 'ptr ' . ($id === null ? 'null' : ($s->forwarded ? "%$id" : $this->physical_descriptor($id, $plan->staged_scratch ? null : $plan->scratch_limit)));
 			}
 			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
 		}
@@ -232,7 +232,15 @@ IR;
 			default => throw new \RuntimeException("runtime_2 unsupported element action {$step->action->name}"),
 		};
 		$count = $op === 'acquire' ? ', i64 1' : '';
-		return self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr %$d, ptr $to, ptr $from$count)\n"
-			. $this->guard("$id.ok", 'allocation_failed');
+		$before = $after = '';
+		if ($op === 'acquire' && isset($this->function->staged_storage[$step->to->name])) {
+			$stage = $this->scratch_storage();
+			$before = "  $to = call ptr $stage(ptr $to.backing, i64 $to.width, i1 $to.stack)\n"
+				. "  $to.ready = icmp ne ptr $to, null\n" . $this->guard("$to.ready", 'allocation_failed');
+			$after = "  $id.failed = select i1 $id.ok, ptr null, ptr $to\n"
+				. "  call void $stage.release(ptr $id.failed, i1 $to.stack)\n";
+		}
+		return $before . self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr %$d, ptr $to, ptr $from$count)\n"
+			. $after . $this->guard("$id.ok", 'allocation_failed');
 	}
 }

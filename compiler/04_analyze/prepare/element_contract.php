@@ -937,7 +937,7 @@ final class Element_Contract
 		$optional = $fn->return_type_def() instanceof type_nullable_int64;
 		if ($this->collection && !$optional && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
-		return new shared_generic_plan($fn->name(), $inputs, $result, $worker, [],
+		$plan = new shared_generic_plan($fn->name(), $inputs, $result, $worker, [],
 			relay_slots: $this->relay_slots, snapshots: $this->collection ? 0 : $this->slots, edges: $this->edges, cost: $this->cost,
 			buffer: $this->buffer_layout, stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
 			equality: $this->equality, optional: $optional, table_only: $this->collection instanceof hash_type_definition && $observation && !$this->edges,
@@ -949,6 +949,36 @@ final class Element_Contract
 				$this->collection instanceof dense_storage_type => $this->collection->element_type === $type ? 'vector' : 'rows',
 				default => null,
 			});
+		if ($plan->scratch_limit !== null && !$this->collection && !$this->writes && !$this->replacement
+			&& $this->can_stage_named_copies($fn)) $plan->allow_staged_scratch();
+		return $plan;
+	}
+
+	/** Only straight-line same-binder copies have one cleanup for each independently reached acquisition. */
+	private function can_stage_named_copies(ast_function_declaration $fn): bool
+	{
+		$type = $this->element;
+		if (!Generic_Policy::projected_locals() || count($this->binders) !== 1 || !$type instanceof generic_parameter_type
+			|| !$type->promises(Generic_Capabilities::ELEMENT) || $type->promises(Generic_Capabilities::INTEGER)
+			|| $fn->return_type_def() !== $type || count($fn->parameters) !== 1 || $fn->parameters[0]->type_def() !== $type) return false;
+		$statements = $fn->body()->statements;
+		$tail = array_pop($statements);
+		if (!$tail instanceof ast_return_statement || $tail->value?->type_def() !== $type
+			|| $tail->conversion() !== value_conversion::identity) return false;
+		foreach ($statements as $local) {
+			if ($local::class !== ast_local_declaration::class || $local->type_def() !== $type
+				|| $local->initialization() !== value_conversion::identity || $local->initializer::class !== ast_name_expression::class
+				|| $local->initializer->type_def() !== $type || !$local->initializer->local_binding() instanceof ast_local_binding) return false;
+		}
+		$result = $tail->value;
+		if ($result::class === ast_name_expression::class) return $result->local_binding() instanceof ast_local_binding;
+		if ($result::class !== ast_call_expression::class || $result->receiver || !$result->has_direct_signature()
+			|| count($result->arguments) !== 1 || $result->conversion(0) !== value_conversion::identity
+			|| !($call = $result->implementation()) instanceof generic_call_binding) return false;
+		$input = $result->arguments[0];
+		return count($call->generic_arguments) === 1 && $call->parameter_type(0) === $type
+			&& $call->generic_family->declaration()->parameters[0]->mode !== passing_mode::reference
+			&& $input::class === ast_name_expression::class && $input->local_binding() instanceof ast_local_binding;
 	}
 
 	/** STATIC METHODS */

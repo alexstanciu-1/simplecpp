@@ -87,8 +87,8 @@ final class library_generic extends ast_function_declaration
 		$error = new \RuntimeException('Unsupported generic export: ' . $fn->name());
 		if (!$plan || $plan->shapes || $plan->uses || $plan->callbacks || $plan->collection || $plan->record
 			|| $plan->writes || $plan->destinations || $plan->equality || $plan->optional || $plan->fixed_result || $plan->vector_output) throw $error;
-		// Tagged generic exports publish no private scratch requirements.
-		if ($standalone && $plan->scratch_limit !== null) throw $error;
+		// Private backing can spill, but publication cannot limit the Element domain.
+		if ($standalone && $plan->scratch_limit !== null && !$plan->staged_scratch) throw $error;
 		$binders = $params = $projections = [];
 		foreach ($fn->generic_parameters as $name => $flags) {
 			$constraint = match ($flags) {

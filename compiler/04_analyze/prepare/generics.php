@@ -250,7 +250,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		// One shared activation can own several simultaneous snapshots. If their
 		// maximum charge exceeds the shared frame, retain ordinary typed delivery.
-		if ($plan->snapshots) foreach ($this->generic_arguments as $argument) {
+		if ($plan->snapshots && !$plan->staged_scratch) foreach ($this->generic_arguments as $argument) {
 			if ($argument instanceof buffer_type_definition && $argument->inline
 				&& $argument->storage_bound() + 7 > intdiv(Generic_Capabilities::FRAME_BYTES, $plan->snapshots)) return false;
 		}

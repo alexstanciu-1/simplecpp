@@ -32,6 +32,8 @@ final class shared_generic_plan
 	public private(set) string $link_name;
 	/** Largest aligned element stride admitted by every private frame in this call chain. */
 	public private(set) ?int $scratch_limit = null;
+	/** Independent named copies can spill without constraining the caller's Element representation. */
+	public private(set) bool $staged_scratch = false;
 
 	/** @var list<int> Required descriptor positions, sorted in declaration order. */
 	public private(set) array $needs = [];
@@ -78,6 +80,11 @@ final class shared_generic_plan
 	public function tagged_link_name(): string
 	{
 		return 'g.' . Link_Identity::symbol($this->link_name);
+	}
+
+	public function allow_staged_scratch(): void
+	{
+		$this->staged_scratch = true;
 	}
 
 	public function observe_call(self $child): void
@@ -200,7 +207,7 @@ final class shared_generic_plan
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->scratch_limit, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
+		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
 			$this->record?->limits, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
 	}
 
@@ -216,7 +223,7 @@ final class shared_generic_plan
 	public function inherit_contract(self $callee): bool
 	{
 		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit];
-		if ($callee->scratch_limit !== null) {
+		if (!$callee->staged_scratch && $callee->scratch_limit !== null) {
 			$this->scratch_limit = min($this->scratch_limit ?? self::FRAME_BYTES, $callee->scratch_limit);
 		}
 		if ($callee->collection || $callee->record) {
@@ -371,6 +378,7 @@ final class Shared_Generics
 			foreach (array_reverse($pending) as $plan) {
 				foreach ($plan->edges as $edge) {
 					$child = $pending[$edge->target] ?? $this->plans[$edge->target];
+					if ($plan->staged_scratch && !$child->staged_scratch && $child->scratch_limit !== null) return null;
 					if ($child->record?->temporaries && (!$plan->record
 						|| array_diff_key($child->record->temporaries, $edge->arguments))) return null;
 					if ($plan->record) {

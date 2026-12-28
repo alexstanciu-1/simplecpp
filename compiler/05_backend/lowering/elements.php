@@ -343,6 +343,12 @@ trait Lowered_Elements
 		if ($this->integer_element && ($plan->record ? $target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER) : $descriptor === 'd0')) return $slot;
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
 		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
+		if ($plan->staged_scratch) {
+			if ($value::class !== ast_name_expression::class || $descriptor !== 'd0') {
+				throw new \LogicException('Unqualified shared scratch acquisition');
+			}
+			$this->function->staged_storage[$slot->name] = true;
+		}
 		// Forwarding a private argument is an acquisition, not a new source local.
 		$range = null;
 		if ($forwarding && $plan->record && $target instanceof generic_parameter_type) {

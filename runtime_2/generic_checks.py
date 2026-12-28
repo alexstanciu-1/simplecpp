@@ -148,6 +148,7 @@ def incremental(check,build,work,module,app):
     installed_element(check, build, work, module)
     installed_integer(check, build, work, module)
     installed_readonly_relay(check, build, work, module)
+    installed_heap_staging(check, build, work, module)
 
 
 def installed_element(check, build, work, module):
@@ -339,7 +340,7 @@ def installed_readonly_relay(check, build, work, module):
                                                     general_api=True,dependencies=dependencies)))
     source = relay/'ops.phs'
     for body in [
-            r'export function relay<T>(T $value):T {return RelayLeaf\owned<T>($value);}',
+            r'export function relay<T>(T $value,T $other):T {return RelayLeaf\owned<T>($value);}',
             r'export function relay<T>(const T &$value):T {$hold T=$value;return RelayLeaf\select<T,T>($hold,$hold);}',
     ]:
         source.write_text(body)
@@ -407,6 +408,77 @@ def installed_readonly_relay(check, build, work, module):
         clean = check(source, out=out, name='clean_installed_relay')
         assert bodies(work, 'clean_installed_relay', 0) == bodies(work, name, 0)
         assert Path(recovered['executable']).read_bytes() == Path(clean['executable']).read_bytes() == original
+    finally:
+        module.clear()
+        module.update(saved)
+
+
+def installed_heap_staging(check, build, work, module):
+    folder = work/'staged_element_provider'
+    folder.mkdir()
+    (folder/'module.json').write_text('{"name":"staged","kind":"library","sources":["ops.phs"],"general_api":true}')
+    (folder/'ops.phs').write_text('''
+        export function keep<T>(T $x):T {return $x;}
+        export function deep_copy<T>(T $x):T { $a T=$x; $b T=$a; return keep<T>($b); }
+        export function owned_tail<T>(T $x):T {return keep<T>($x);}
+    ''')
+    published = build('', 'staged_element_archive', folder)
+    interface = Path(published['interface'])
+    archive = Path(published['archive'])
+    metadata = json.loads(interface.read_text())
+    symbols = {name:row['abi']['symbol'] for name,row in metadata['functions'].items()}
+    assert set(symbols) == {'keep','deep_copy','owned_tail'}
+    producer, = (work/'staged_element_archive/gen/library-llvm').glob('*.ll')
+    ir = producer.read_text()
+    for name in ('deep_copy','owned_tail'):
+        symbol = re.escape(symbols[name])
+        body, = re.findall(rf'^define i64 @{symbol}[^\n]*\n(.*?)^\}}',ir,re.M|re.S)
+        assert body.count('call ptr @element.scratch(') == (3 if name == 'deep_copy' else 1)
+        assert f'call i64 @{symbols["keep"]}(' in body
+    archive_symbols = subprocess.check_output(['nm', '--defined-only', archive], text=True)
+    assert sorted(re.findall(r'^[0-9a-f]+ T (fn_g\..+)$',archive_symbols,re.M)) == sorted(symbols.values())
+    installed = work/'relocated_staged_elements'
+    shutil.move(work/'staged_element_archive/bin', installed)
+    shutil.rmtree(folder)
+    source = '''
+        struct Large {
+            public buffer<string,85> $left;
+            public string $tail;
+            public buffer<string,85> $right;
+        }
+        $small int = 17;
+        echo deep_copy<int>($small),"|";
+        $slots buffer<string,85>;
+        $slots->construct_next("first managed string longer than inline");
+        $left = deep_copy<buffer<string,85>>($slots);
+        $slots->clear();
+        echo $left->read_initialized(0),"|";
+        $value Large;
+        $value->left->construct_next("left managed payload that outlives the source");
+        $value->right->construct_next("right managed payload that outlives the source");
+        $value->tail="right between the two large inline arrays";
+        $copy=keep<Large>($value);
+        $temporary=owned_tail<Large>($copy);
+        $result=deep_copy<Large>($temporary);
+        $value->left->clear();$value->right->clear();$value->tail="";
+        $copy->left->clear();$copy->right->clear();$copy->tail="";
+        $temporary->left->clear();$temporary->right->clear();$temporary->tail="";
+        echo $result->left->read_initialized(0),"|",$result->tail,"|",$result->right->read_initialized(0);
+    '''
+    out = ('17|first managed string longer than inline|left managed payload that outlives the source|'
+           'right between the two large inline arrays|right managed payload that outlives the source')
+    name = 'installed_heap_staging'
+    saved = module.copy()
+    try:
+        module['dependencies'] = {'staged':{'path':'../relocated_staged_elements'}}
+        check(source, out=out, name=name)
+        ir = bodies(work, name, 0)
+        assert 'private constant %physical {i64 4120, i64 8' in ir
+        for symbol in symbols.values():
+            assert f'call i64 @{symbol}(' in ir
+        manifest = json.loads((work/name/'gen/llvm-manifest.json').read_text())
+        assert str(installed/interface.parent.name/archive.name) in manifest['link_inputs']
+        assert not check(source, out=out, name=name)['linked']
     finally:
         module.clear()
         module.update(saved)
