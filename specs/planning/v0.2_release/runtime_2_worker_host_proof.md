@@ -182,3 +182,25 @@ The ordinary and private copied-IR cases pass both wait modes.
 `--sanitize` reruns the private cases with ASan and UBSan.
 Set `ASAN_OPTIONS=halt_on_error=1:detect_leaks=1` outside ptrace to
 also qualify leak detection.
+
+## Canonical vector grants with a range value
+
+The installed worker selection now exposes the existing `segment_range`
+value and `balanced_range(length, parts, part)`. The emitter reuses the
+ordinary two-word `ir_segment_range` and the authored partition helper in
+the pinned worker archive. It checks the source domains before calling
+the helper. The resulting offset and length use the same staged grant
+path as separately written coordinates, with the live backing resolved
+only at admission. Range values contain no backing storage or owner.
+
+Run `python3 runtime_2/qualification/workers_threaded/check_range.py "$stage"`
+with a standalone compiler catalog. Qualification covers a range returned
+from another source unit, a copied range used by a named job, and repeated
+range expressions in authored jobs. Each named operand is evaluated once
+in written order. Under both installed wait policies the successful
+case matches native preview with two starts and matching joins. Late
+invalid coordinates or valid coordinates beyond the live vector leave
+both the input and the prior result intact, with no worker start.
+An all-zero entry, backing growth from a later grant expression, readonly
+range fields, trailing empty partitions and the signed maximum bounds
+also pass. The scope remains canonical integer-vector grants.

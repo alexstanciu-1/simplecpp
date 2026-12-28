@@ -459,6 +459,7 @@ final class Type_Resolution
 	public static function registered_builtin(string $name, ?type_availability $availability = null): bool
 	{
 		return isset($availability->standard_collections[$name])
+			|| ($name === 'segment_range' && $availability?->runtime_worker_batch)
 			|| type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null;
 	}
 
@@ -510,6 +511,9 @@ final class Type_Resolution
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type does not accept arguments: ' . $family);
 			}
 			$type = ($allow_void && $family === 'void') ? type_void::instance() : type_registry::resolve($family);
+			if ($type === null && $family === 'segment_range' && $selection?->runtime_worker_batch) {
+				$type = type_segment_range::instance();
+			}
 			if ($type === null) {
 				$function = $watcher instanceof ast_function_body ? $watcher->parent : $watcher;
 				if ($function instanceof ast_function_declaration && isset($function->generic_arguments[$syntax->name])) {

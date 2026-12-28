@@ -124,9 +124,13 @@ final class Mt_Provisioning
 				|| $owner->local_binding() === null || ast_writable_element::origin($owner->local_binding()) !== null) {
 				self::reject($owner, 'Caller job requires a segment of a local vector<int>');
 			}
-			if (count($range->arguments) !== 3) self::reject($range, 'Caller job requires explicit segment offset and length');
+			$has_coordinates = count($range->arguments) === 2;
+			if ($has_coordinates && !$range->root()->type_availability->runtime_worker_batch) {
+				self::reject($range, 'Caller job requires explicit segment offset and length');
+			}
 			if (!$read_only) Readonly_Access::write($owner);
-			self::bounds($range, $prepare);
+			if ($has_coordinates) self::coordinates($range, $prepare);
+			else self::bounds($range, $prepare);
 			$type = $expected ?? new segment_type(type_int64::instance(), $read_only);
 			$range->settle_mt('segment', $type);
 			return $type;
@@ -151,16 +155,20 @@ final class Mt_Provisioning
 		} elseif (!($expected instanceof segment_type) || $expected->element !== $element || $expected->key !== $key)
 			self::reject($range, 'Segment requires a matching local vector or hash');
 		if (!$expected->read_only) Readonly_Access::write($owner);
-		if (count($range->arguments) === 2) {
-			$coordinates = $range->arguments[1];
-			$prepare($coordinates);
-			if (!($coordinates->type_def() instanceof type_segment_range)) self::reject($coordinates, 'Expected a segment_range value');
-			if ($range->suspending_operands) self::reject($coordinates, 'Await the range before binding it to a segment');
-		} else self::bounds($range, $prepare);
+		if (count($range->arguments) === 2) self::coordinates($range, $prepare);
+		else self::bounds($range, $prepare);
 		$borrow = $read_only ? $container->read_segment_borrow() : $container->write_segment_borrow();
 		if ($installed && $key === null) $borrow = '::scpp::mt::job::borrow_storage';
 		$range->settle_mt('segment', $expected, $borrow);
 		return $expected;
+	}
+
+	private static function coordinates(ast_call_expression $range, \Closure $prepare): void
+	{
+		$coordinates = $range->arguments[1];
+		$prepare($coordinates);
+		if (!$coordinates->type_def() instanceof type_segment_range) self::reject($coordinates, 'Expected a segment_range value');
+		if ($range->suspending_operands) self::reject($coordinates, 'Await the range before binding it to a segment');
 	}
 
 	private static function bounds(ast_call_expression $range, \Closure $prepare): void

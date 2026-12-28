@@ -349,12 +349,11 @@ IR;
 	private function each_batch_plan(): void
 	{
 		$chunks = '@' . Llvm2_Worker_Binding::schedule_symbol('chunk_count');
-		$partition = '@' . Llvm2_Worker_Binding::schedule_symbol('partition');
+		$partition = $this->worker_partition();
 		$shape = Llvm2_Worker_Binding::JOB;
 		$pair = '{ i64, i64 }';
 		$this->globals['r2.each.plan'] = <<<IR
 declare $pair $chunks(i64, i64, i64)
-declare $pair $partition(i64, i64, i64)
 declare i64 @r2.worker.online_count()
 
 define internal ptr @r2.each.advance(ptr %first, i64 %count) {

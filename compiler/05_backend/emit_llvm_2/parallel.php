@@ -10,6 +10,39 @@ trait Llvm2_Parallel
 {
 	private const string CALLER_SEGMENT = '{ptr, i64}';
 
+	/** Check the published domains before invoking the authored partition helper. */
+	private function balanced_segment_range(lowered_runtime_call $step): string
+	{
+		if ($step->result?->type !== 'ir_segment_range' || count($step->arguments) !== 3) {
+			throw new \LogicException('Expected an owned segment_range value');
+		}
+		$this->requirements->need('worker-batch-dispatch');
+		$partition = $this->worker_partition();
+		$pair = '{ i64, i64 }';
+		[$length, $parts, $part] = array_map(static fn(lowered_runtime_argument $arg): string => self::operand($arg->value), $step->arguments);
+		$id = '%balanced.range.' . $this->next++;
+		$slot = self::operand($step->result);
+		$type = $this->record_type($this->records[$step->result->type]);
+		return "  $id.length = icmp sge i64 $length, 0\n  $id.parts = icmp sgt i64 $parts, 0\n"
+			. "  $id.part = icmp ult i64 $part, $parts\n  $id.width = and i1 $id.length, $id.parts\n"
+			. "  $id.valid = and i1 $id.width, $id.part\n"
+			. $this->checked("$id.valid", 'balanced_range requires length >= 0, parts > 0 and 0 <= part < parts')
+			. "  $id.next = add nuw i64 $part, 1\n"
+			. "  $id.first = call $pair $partition(i64 $length, i64 $parts, i64 $part)\n"
+			. "  $id.last = call $pair $partition(i64 $length, i64 $parts, i64 $id.next)\n"
+			. "  $id.offset = extractvalue $pair $id.first, 0\n  $id.end = extractvalue $pair $id.last, 0\n"
+			. "  $id.size = sub nuw i64 $id.end, $id.offset\n"
+			. "  $id.a = insertvalue $type poison, i64 $id.offset, 0\n  $id.b = insertvalue $type $id.a, i64 $id.size, 1\n"
+			. "  store $type $id.b, ptr $slot, align 8\n";
+	}
+
+	private function worker_partition(): string
+	{
+		$partition = '@' . Llvm2_Worker_Binding::schedule_symbol('partition');
+		$this->globals[$partition] = "declare { i64, i64 } $partition(i64, i64, i64)\n";
+		return $partition;
+	}
+
 	private function caller_segment_access(scalar_instruction $step, string $id): string
 	{
 		$view = self::CALLER_SEGMENT;

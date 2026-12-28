@@ -65,6 +65,7 @@ final class type_availability
 	/** The installed vector can grant a read segment for one caller-executed job. */
 	public private(set) bool $caller_vector_segment = false;
 	public private(set) bool $runtime_worker_batch = false;
+	private ?runtime_function $runtime_balanced_range = null;
 	/** @var array<string,array<int,string>> Qualified output-slot symbols by binding and arity. */
 	public private(set) array $collection_io = [];
 	/** @var array<string,array<int,string>> Ordinary export keys by generated binding and supplied arity. */
@@ -438,6 +439,10 @@ final class type_availability
 			throw new \RuntimeException('Incompatible Runtime 2 worker archive');
 		}
 		$this->runtime_worker_batch = true;
+		$word = type_int64::instance();
+		$this->runtime_balanced_range = new runtime_function('balanced_range', [$word, $word, $word],
+			type_segment_range::instance(), 'worker.balanced_range', '', parameter_names: ['length', 'parts', 'part'],
+			service_name: 'worker-batch-dispatch');
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
@@ -671,6 +676,7 @@ final class type_availability
 	/** Select a published free name under this project's source-surface policy. */
 	public function runtime_function(string $key, flavor $flavor): published_runtime_call|inferred_runtime_factory|null
 	{
+		if ($key === 'func:balanced_range' && $this->runtime_balanced_range !== null) return $this->runtime_balanced_range;
 		if ($this->byte_operations && $flavor === flavor::php && str_starts_with($key, 'func:__scpp_')) return runtime_byte_operation::resolve($key);
 		if (str_starts_with($key, 'func:scpp\\native\\')) return $this->native?->resolve($key);
 		if ($flavor === flavor::php && isset($this->modules['compiler-private-frontend']) && str_starts_with($key, 'func:host_')) {

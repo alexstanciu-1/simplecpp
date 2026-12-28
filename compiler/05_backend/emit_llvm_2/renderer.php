@@ -747,6 +747,9 @@ final class Llvm2_Renderer
 	private function operation(object $step): string
 	{
 		if ($step instanceof lowered_root_result_error) return $this->root_result_error($step);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'worker.balanced_range') {
+			return $this->balanced_segment_range($step);
+		}
 		if ($step instanceof lowered_batch_create) return $this->each_batch_create($step);
 		if ($step instanceof lowered_batch_entry) return $this->each_batch_entry($step);
 		if ($step instanceof lowered_batch_finish) return $this->each_batch_finish($step);
