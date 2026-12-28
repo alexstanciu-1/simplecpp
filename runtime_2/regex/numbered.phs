@@ -10,6 +10,13 @@ function capture_offset(const string &$offsets, int $at): int {
     return $value;
 }
 
+function capture_text(const string &$offsets, const string &$subject, int $at): string {
+    $start = capture_offset($offsets, $at);
+    if ($start < 0) {return "";}
+    $end = capture_offset($offsets, $at + 8);
+    return substr($subject, $start, $end - $start);
+}
+
 export function numbered_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<string>> {
     $length = 0;
     $options = pattern_body($pattern, $length);
@@ -25,12 +32,7 @@ export function numbered_from(const string &$pattern, const string &$subject, in
     $row vector<string> = [];
     $bytes = strlen($offsets);
     for ($at = 0; $at < $bytes; $at += 16) {
-        $start = capture_offset($offsets, $at);
-        if ($start < 0) {$row[] = "";}
-        else {
-            $end = capture_offset($offsets, $at + 8);
-            $row[] = substr($subject, $start, $end - $start);
-        }
+        $row[] = capture_text($offsets, $subject, $at);
     }
     return move($row);
 }

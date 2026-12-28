@@ -836,7 +836,9 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'process.current_rss_pages') return $this->process_current_rss_pages($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'process.peak_rss_kib') return $this->process_peak_rss_kib($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'regex.pcre2_search') return $this->regex_search($step, $id);
-		if ($step instanceof lowered_runtime_call && $step->operation === 'regex.pcre2_numbered') return $this->regex_numbered($step, $id);
+		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['regex.pcre2_numbered', 'regex.pcre2_named'], true)) {
+			return $this->regex_captures($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'cooperative.resume_frame') return $this->cooperative_resume_frame($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.sleep_chunk') return $this->datetime_sleep_chunk($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.date_calendar') return $this->datetime_date_calendar($step, $id);

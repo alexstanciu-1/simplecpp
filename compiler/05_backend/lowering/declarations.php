@@ -718,7 +718,10 @@ final class Lowered_Declarations
 			$sentinel_result_service = null;
 			if (Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_collection($optional->family, $type)) {
 				if ($optional->has_error_alternative()) $checked_result_service = 'authored-result-vector-string';
-				else $sentinel_result_service = 'authored-sentinel-vector-string';
+				else $sentinel_result_service = match (library_collection::authored($type)->name) {
+					'vector<string>' => 'authored-sentinel-vector-string',
+					'hash<string,string>' => 'authored-sentinel-hash-string',
+				};
 			}
 			if (Generic_Policy::projected_locals()) {
 				$sentinel_result_service ??= aggregate_result_type_definition::authored_inline_record_sentinel($optional->family, $type);

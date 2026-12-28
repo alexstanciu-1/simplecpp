@@ -150,6 +150,10 @@ try {
 	] as $family => $service) {
 		if (in_array($service, $facts['services'], true)) $authored_results[$family] = true;
 	}
+	// The same aggregate sentinel convention encloses a qualified managed hash.
+	if (isset($authored_results['result_or_false<vector<string>>']) && isset($nullable_storage['nullable_hash'])) {
+		$authored_results['result_or_false<hash<string,string>>'] = true;
+	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cooperative_word_frames' => $cooperative_words,
 		'authored_string_cardinality' => in_array('canonical-string', $facts['services'], true),

@@ -16,6 +16,7 @@ try {
 	if (($runtime['name'] ?? null) !== 'runtime' || !is_array($runtime['modules'] ?? null)
 		|| ($runtime['modules']['regex'] ?? 'regex') !== 'regex') throw new \RuntimeException('Expected an available staged regex catalog entry');
 	Llvm2_Target::regex_pcre2_captures();
+	Llvm2_Target::regex_pcre2_names();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$found = Native_Build::execute([$clang, "--target=$target", '-print-file-name=libpcre2-8.a'], __DIR__);

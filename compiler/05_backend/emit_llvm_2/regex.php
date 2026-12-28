@@ -101,25 +101,28 @@ IR;
 		return $name;
 	}
 
-	/** Snapshot native offsets before disposing of the match data. */
-	private function regex_numbered(lowered_runtime_call $step, string $id): string
+	/** Snapshot native metadata while the producing PCRE2 handles are live. */
+	private function regex_captures(lowered_runtime_call $step, string $id): string
 	{
-		if ($step->header !== '' || count($step->arguments) !== 6 || $step->result?->type !== 'string'
-			|| ($step->declaration[0] ?? null) !== 'regex-pcre2') throw new \LogicException('Invalid PCRE2 numbered binding');
-		[$pattern, $subject, $length, $flags, $offset, $status] = array_map(self::operand(...), array_column($step->arguments, 'value'));
-		$helper = $this->regex_numbered_helper();
+		$named = $step->operation === 'regex.pcre2_named';
+		if ($step->header !== '' || count($step->arguments) !== ($named ? 8 : 6) || $step->result?->type !== 'string'
+			|| ($step->declaration[0] ?? null) !== 'regex-pcre2') throw new \LogicException('Invalid PCRE2 captures binding');
+		$args = array_map(self::operand(...), array_column($step->arguments, 'value'));
+		[$pattern, $subject, $length, $flags, $offset, $status] = $args;
+		$metadata = $named ? ", ptr $args[6], ptr $args[7]" : '';
+		$helper = $this->regex_captures_helper($named);
 		$out = self::operand($step->result);
 		$ops = $this->text_ops();
 		$label = substr($id, 1);
-		return "  $id = call i64 $helper(ptr $out, ptr $pattern, ptr $subject, i64 $length, i64 $flags, i64 $offset, ptr $status)\n"
+		return "  $id = call i64 $helper(ptr $out, ptr $pattern, ptr $subject, i64 $length, i64 $flags, i64 $offset, ptr $status$metadata)\n"
 			. "  $id.failed = icmp ne i64 $id, 0\n  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 			. "  call void $ops.drop(ptr $out)\n" . $this->propagate($id) . "$label.ok:\n";
 	}
 
-	/** Copy only the reported 16-byte pairs into owned text, including the unset marker. */
-	private function regex_numbered_helper(): string
+	/** Copy the reported offset pairs followed by the optional engine name table. */
+	private function regex_captures_helper(bool $named): string
 	{
-		$name = '@regex.pcre2.numbered';
+		$name = $named ? '@regex.pcre2.named' : '@regex.pcre2.numbered';
 		if (isset($this->globals[$name])) return $name;
 		$captures = Llvm2_Target::regex_pcre2_captures();
 		$this->requirements->need('regex-pcre2');
@@ -133,7 +136,19 @@ IR;
 		$ops = $this->text_ops();
 		$oom = self::diagnostic('allocation_failed');
 		$this->globals['regex-empty'] = "@regex.empty = private constant i8 0\n";
-		$this->globals[$name] = "define internal i64 $name(ptr %out, ptr %pattern, ptr %subject, i64 %length, i64 %flags, i64 %offset, ptr %status) {\nentry:\n"
+		$extra = $named ? ', ptr %capture.bytes, ptr %name.stride' : '';
+		$shape = $named ? $this->regex_name_shape() : '';
+		$next = $named ? '%name.shape' : '%reserve';
+		$span = $named ? '%span' : '%width';
+		$named_span = $named ? "  %span = add nuw i64 %width, %names.width\n" : '';
+		$metadata = $named ? <<<IR
+  store i64 %width, ptr %capture.bytes
+  store i64 %stride, ptr %name.stride
+  %names.target = getelementptr i8, ptr %target, i64 %width
+  call void @llvm.memcpy.p0.p0.i64(ptr %names.target, ptr %names.source, i64 %names.width, i1 false)
+
+IR : '';
+		$this->globals[$name] = "define internal i64 $name(ptr %out, ptr %pattern, ptr %subject, i64 %length, i64 %flags, i64 %offset, ptr %status$extra) {\nentry:\n"
 			. $this->key_view('pattern') . $this->key_view('subject') . <<<IR
   call void $ops.init(ptr %out)
   store i64 0, ptr %status
@@ -170,14 +185,14 @@ no.capture:
 shape:
   %capacity = call $count(ptr %data)
   %fits = icmp ule i32 %rc, %capacity
-  br i1 %fits, label %reserve, label %invalid.capture
+  br i1 %fits, label $next, label %invalid.capture
 invalid.capture:
   store i64 1, ptr %status
   br label %done
-reserve:
+{$shape}reserve:
   %pairs = zext i32 %rc to i64
   %width = mul nuw i64 %pairs, 16
-  %used = add nuw i64 %width, 1
+{$named_span}  %used = add nuw i64 $span, 1
   %reserved = call i1 $ops.grow(ptr %out, i64 %used)
   br i1 %reserved, label %copy, label %oom
 copy:
@@ -185,7 +200,7 @@ copy:
   %view = call {ptr,i64,i64} $ops.view(ptr %out)
   %target = extractvalue {ptr,i64,i64} %view, 0
   call void @llvm.memcpy.p0.p0.i64(ptr %target, ptr %source, i64 %width, i1 false)
-  %terminal = getelementptr i8, ptr %target, i64 %width
+{$metadata}  %terminal = getelementptr i8, ptr %target, i64 $span
   store i8 0, ptr %terminal
   call void $ops.publish(ptr %out, i64 %used)
   br label %done
@@ -201,4 +216,50 @@ done:
 IR;
 		return $name;
 	}
+
+	/** Validate the native name table span before including it in the owned snapshot. */
+	private function regex_name_shape(): string
+	{
+		$facts = Llvm2_Target::regex_pcre2_names();
+		$info = $this->external('regex_pattern_info', $facts['external']);
+		['count'=>$count, 'stride'=>$stride, 'table'=>$table, 'group_bytes'=>$group] = $facts;
+		$minimum = $group + 1;
+		$maximum = PHP_INT_MAX - 0x7fffffff * 16 - 1;
+		return <<<IR
+name.shape:
+  %name.count.slot = alloca i32, align 4
+  %stride.slot = alloca i32, align 4
+  %table.slot = alloca ptr, align 8
+  %count.rc = call $info(ptr %compiled, i32 $count, ptr %name.count.slot)
+  %count.ok = icmp eq i32 %count.rc, 0
+  br i1 %count.ok, label %name.count, label %invalid.capture
+name.count:
+  %name.count.raw = load i32, ptr %name.count.slot
+  %unnamed = icmp eq i32 %name.count.raw, 0
+  br i1 %unnamed, label %name.span, label %name.info
+name.info:
+  %stride.rc = call $info(ptr %compiled, i32 $stride, ptr %stride.slot)
+  %table.rc = call $info(ptr %compiled, i32 $table, ptr %table.slot)
+  %status.words = or i32 %stride.rc, %table.rc
+  %info.ok = icmp eq i32 %status.words, 0
+  br i1 %info.ok, label %name.geometry, label %invalid.capture
+name.geometry:
+  %stride.raw = load i32, ptr %stride.slot
+  %table.ptr = load ptr, ptr %table.slot
+  %table.ok = icmp ne ptr %table.ptr, null
+  %stride.ok = icmp uge i32 %stride.raw, $minimum
+  %geometry.ok = and i1 %table.ok, %stride.ok
+  br i1 %geometry.ok, label %name.span, label %invalid.capture
+name.span:
+  %table.stride = phi i32 [0, %name.count], [%stride.raw, %name.geometry]
+  %names.source = phi ptr [@regex.empty, %name.count], [%table.ptr, %name.geometry]
+  %name.count.wide = zext i32 %name.count.raw to i64
+  %stride = zext i32 %table.stride to i64
+  %names.width = mul nuw i64 %name.count.wide, %stride
+  %name.width.ok = icmp ule i64 %names.width, $maximum
+  br i1 %name.width.ok, label %reserve, label %invalid.capture
+
+IR;
+	}
+
 }

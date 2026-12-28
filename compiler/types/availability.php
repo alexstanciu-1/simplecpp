@@ -287,6 +287,8 @@ final class type_availability
 				$word, 'regex.pcre2_search', '', reference_mask: 96, const_reference_mask: 3, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_numbered' => new runtime_function('regex_pcre2_numbered', [$text, $text, $word, $word, $word, $word],
 				$text, 'regex.pcre2_numbered', '', reference_mask: 32, const_reference_mask: 3, fresh_owner: true, service_name: 'regex-pcre2'),
+			'func:regex_pcre2_named' => new runtime_function('regex_pcre2_named', [$text, $text, $word, $word, $word, $word, $word, $word],
+				$text, 'regex.pcre2_named', '', reference_mask: 224, const_reference_mask: 3, fresh_owner: true, service_name: 'regex-pcre2'),
 		];
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-regex-pcre2');
 	}

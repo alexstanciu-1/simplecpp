@@ -92,6 +92,7 @@ enum library_value: string
 	case strings = 'vector<string>';
 	case checked_strings = 'result<vector<string>>';
 	case false_strings = 'result_or_false<vector<string>>';
+	case false_string_hash = 'result_or_false<hash<string,string>>';
 
 	/** Input and output admission are independent properties of an ordinary signature. */
 	public function admits(passing_mode $mode): bool
@@ -102,7 +103,7 @@ enum library_value: string
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating, self::dynamic_box => $mode === passing_mode::value,
 			self::mixed_box => $mode === passing_mode::value || $mode === passing_mode::reference,
-			self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings => false,
+			self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_string_hash => false,
 			self::optional_word, self::optional_bool, self::optional_float, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
@@ -164,12 +165,12 @@ enum library_value: string
 		};
 	}
 
-	/** Qualified ordinary carrier identities for the canonical string vector. */
-	public function vector_result_family(): ?string
+	/** Qualified ordinary carrier identities for canonical collections. */
+	public function collection_result_family(): ?string
 	{
 		return match ($this) {
 			self::checked_strings => 'result',
-			self::false_strings => 'result_or_false',
+			self::false_strings, self::false_string_hash => 'result_or_false',
 			default => null,
 		};
 	}
@@ -177,7 +178,7 @@ enum library_value: string
 	/** Determine the collection dependency from the installed signature identity. */
 	public static function requires_collections(string $identity): bool
 	{
-		return library_collection::for_identity($identity) !== null || self::tryFrom($identity)?->vector_result_family() !== null;
+		return library_collection::for_identity($identity) !== null || self::tryFrom($identity)?->collection_result_family() !== null;
 	}
 
 	/** An ordinary result retains its closed set of qualified delivery conventions. */
@@ -188,9 +189,9 @@ enum library_value: string
 			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : self::provider($type);
 		}
 		if ($runtime_2 && $type instanceof aggregate_result_type_definition
-			&& library_collection::authored($type->payload_type)?->name === self::strings->value
+			&& ($collection = library_collection::authored($type->payload_type)) !== null
 			&& aggregate_result_type_definition::authored_collection($type->family, $type->payload_type)) {
-			return self::tryFrom($type->family . '<' . self::strings->value . '>');
+			return self::tryFrom($type->family . '<' . $collection->name . '>');
 		}
 		if ($type instanceof library_collection) return $runtime_2 ? self::tryFrom($type->name) : null;
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
@@ -257,8 +258,10 @@ enum library_value: string
 				?? throw new \LogicException('Missing canonical string result'),
 			self::boolean => type_bool::instance(),
 			self::text => type_string::instance(),
-			self::checked_strings, self::false_strings => aggregate_result_type_definition::of($this->vector_result_family(),
+			self::checked_strings, self::false_strings => aggregate_result_type_definition::of($this->collection_result_family(),
 				library_collection::for_identity(self::strings->value)),
+			self::false_string_hash => aggregate_result_type_definition::of($this->collection_result_family(),
+				library_collection::for_identity('hash<string,string>')),
 			self::strings => $runtime_2 ? library_collection::for_identity($this->value) : type_vector_string::instance(),
 		};
 	}
@@ -373,7 +376,7 @@ final class library_function extends runtime_function
 			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
 			library_value::word_result, library_value::boolean_result], true))
 			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
-		if ($result->vector_result_family() !== null && (!$runtime_2
+		if ($result->collection_result_family() !== null && (!$runtime_2
 			|| !isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$result->value]))) throw $invalid;
 		$labels = $parameters = $modes = [];
 		foreach ($row['parameters'] as $slot) {

@@ -1,0 +1,10 @@
+{
+  "count": 17,
+  "stride": 18,
+  "table": 19,
+  "group_bytes": 2,
+  "group_byte_order": "big",
+  "external": {
+    "regex_pattern_info": ["pcre2_pattern_info_8", "i32", ["ptr", "i32", "ptr"]]
+  }
+}

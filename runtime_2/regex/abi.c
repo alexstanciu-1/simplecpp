@@ -1,6 +1,7 @@
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
 #include <stdio.h>
+#include <string.h>
 
 typedef pcre2_code *(*compile_fn)(PCRE2_SPTR, PCRE2_SIZE, uint32_t, int *, PCRE2_SIZE *, pcre2_compile_context *);
 typedef pcre2_match_data *(*new_data_fn)(uint32_t, pcre2_general_context *);
@@ -8,6 +9,7 @@ typedef pcre2_match_data *(*new_capture_data_fn)(const pcre2_code *, pcre2_gener
 typedef int (*match_fn)(const pcre2_code *, PCRE2_SPTR, PCRE2_SIZE, PCRE2_SIZE, uint32_t, pcre2_match_data *, pcre2_match_context *);
 typedef PCRE2_SIZE *(*bounds_fn)(pcre2_match_data *);
 typedef uint32_t (*count_fn)(pcre2_match_data *);
+typedef int (*info_fn)(const pcre2_code *, uint32_t, void *);
 typedef void (*free_data_fn)(pcre2_match_data *);
 typedef void (*free_code_fn)(pcre2_code *);
 
@@ -18,9 +20,11 @@ REQUIRE(pcre2_match_data_create_from_pattern, new_capture_data_fn);
 REQUIRE(pcre2_match, match_fn);
 REQUIRE(pcre2_get_ovector_pointer, bounds_fn);
 REQUIRE(pcre2_get_ovector_count, count_fn);
+REQUIRE(pcre2_pattern_info, info_fn);
 REQUIRE(pcre2_match_data_free, free_data_fn);
 REQUIRE(pcre2_code_free, free_code_fn);
 
+_Static_assert(PCRE2_INFO_NAMECOUNT == 17 && PCRE2_INFO_NAMEENTRYSIZE == 18 && PCRE2_INFO_NAMETABLE == 19, "PCRE2 name table selectors");
 _Static_assert(sizeof(PCRE2_UCHAR) == 1 && sizeof(PCRE2_SIZE) == 8 && _Alignof(PCRE2_SIZE) == 8, "PCRE2 bytes and offsets");
 _Static_assert(PCRE2_UNSET == SIZE_MAX && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "PCRE2 capture-pair representation");
 _Static_assert(sizeof(int) == 4 && sizeof(uint32_t) == 4 && PCRE2_ERROR_NOMATCH == -1, "PCRE2 status words");
@@ -37,7 +41,7 @@ int main(void) {
         || sscanf(version, "%d.%d", &major, &minor) != 2 || major != PCRE2_MAJOR || minor != PCRE2_MINOR) return 1;
     int error;
     PCRE2_SIZE error_offset;
-    const PCRE2_UCHAR pattern[] = "(?<name>a)(b)";
+    const PCRE2_UCHAR pattern[] = "(?<z>a)(?<beta>b)";
     const PCRE2_UCHAR hit[] = {'_', 'a', 'b', 0};
     pcre2_code *code = pcre2_compile(pattern, sizeof(pattern) - 1, 0, &error, &error_offset, NULL);
     if (!code) return 2;
@@ -65,6 +69,13 @@ int main(void) {
     matches = rc == 3 && pcre2_get_ovector_count(data) == 3
         && pair[0] == 1 && pair[1] == 3 && pair[2] == 1 && pair[3] == 2 && pair[4] == 2 && pair[5] == 3;
     pcre2_match_data_free(data);
+    uint32_t names, stride;
+    PCRE2_SPTR table;
+    const PCRE2_UCHAR expected[] = {0, 2, 'b', 'e', 't', 'a', 0, 0, 1, 'z', 0};
+    int table_ok = pcre2_pattern_info(code, PCRE2_INFO_NAMECOUNT, &names) == 0 && names == 2
+        && pcre2_pattern_info(code, PCRE2_INFO_NAMEENTRYSIZE, &stride) == 0 && stride == 7
+        && pcre2_pattern_info(code, PCRE2_INFO_NAMETABLE, &table) == 0 && table != NULL
+        && memcmp(table, expected, sizeof expected) == 0;
     pcre2_code_free(code);
-    return matches ? 0 : 6;
+    return matches && table_ok ? 0 : 6;
 }

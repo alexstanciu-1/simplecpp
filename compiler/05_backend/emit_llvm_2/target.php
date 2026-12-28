@@ -27,6 +27,9 @@ final class Llvm2_Target
 	public static function services(): array
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
+		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {
+			$services['authored-sentinel-hash-string'] = 'llvm';
+		}
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$services['inline-boxed-scalars'] = 'llvm';
 			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
@@ -91,6 +94,19 @@ final class Llvm2_Target
 			throw new \RuntimeException('Incompatible Runtime 2 PCRE2 capture facts');
 		}
 		return $external;
+	}
+
+	/** Validate the separately qualified name table without changing the existing regex ABI.
+	 * @return array{count:int,stride:int,table:int,group_bytes:int,group_byte_order:string,external:array<string,array{string,string,list<string>}>} */
+	public static function regex_pcre2_names(): array
+	{
+		$source = dirname(__DIR__, 2) . '/metadata/regex_pcre2_names.json';
+		$facts = json_decode((string)@file_get_contents($source), true);
+		if ($facts !== [
+			'count'=>17, 'stride'=>18, 'table'=>19, 'group_bytes'=>2, 'group_byte_order'=>'big',
+			'external'=>['regex_pattern_info'=>['pcre2_pattern_info_8', 'i32', ['ptr', 'i32', 'ptr']]],
+		]) throw new \RuntimeException('Incompatible Runtime 2 PCRE2 name table facts');
+		return $facts;
 	}
 
 	/** Match the emitted LLVM control layout to the versioned target contract. */

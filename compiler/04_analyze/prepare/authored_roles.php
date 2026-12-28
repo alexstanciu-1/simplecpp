@@ -299,7 +299,7 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Verify the checked scalar rows and the optional numbered capture carrier.
+	/** Verify the checked scalar rows and optional capture carriers.
 	 * @return array<string,array{runtime_function,array<int,library_function>}> */
 	public static function runtime_regex(library_package $package): array
 	{
@@ -313,11 +313,16 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
-		if (!in_array($count, [2, 4], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
-		if ($count === 4) {
+		if (!in_array($count, [2, 4, 6], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
+		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
 				library_value::false_strings->canonical(true), ['pattern', 'subject', 'offset']];
 			$services[] = 'authored-sentinel-vector-string';
+		}
+		if ($count === 6) {
+			$expected['regex_match_named'] = [[2=>'named', 3=>'named_from'], [$text, $text, $word],
+				library_value::false_string_hash->canonical(true), ['pattern', 'subject', 'offset']];
+			$services[] = 'authored-sentinel-hash-string';
 		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];

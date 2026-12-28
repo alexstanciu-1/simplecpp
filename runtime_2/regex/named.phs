@@ -1,0 +1,38 @@
+namespace regex;
+
+export function named_from(const string &$pattern, const string &$subject, int $offset): result_or_false<hash<string,string>> {
+    $length = 0;
+    $options = pattern_body($pattern, $length);
+    if ($options < 0) {return false_sentinel;}
+    if ($offset < 0) {
+        $offset += strlen($subject);
+        if ($offset < 0) {$offset = 0;}
+    }
+
+    $status = 0;
+    $capture_bytes = 0;
+    $stride = 0;
+    $snapshot = \regex_pcre2_named($pattern, $subject, $length, $options, $offset, $status, $capture_bytes, $stride);
+    if ($status !== 0) {return false_sentinel;}
+
+    $row hash<string,string> = [];
+    for ($at = 0; $at < $capture_bytes; $at += 16) {
+        $row[(string)($at >> 4)] = capture_text($snapshot, $subject, $at);
+    }
+    // PCRE2 lists names in table order. An alias for any unmatched group is empty.
+    $bytes = strlen($snapshot);
+    for ($at = $capture_bytes; $at < $bytes; $at += $stride) {
+        $group = (int)$snapshot[$at] * 256 + (int)$snapshot[$at + 1];
+        $first = $at + 2;
+        $last = $first;
+        while ($last < $at + $stride && $snapshot[$last] !== (byte)0) {++$last;}
+        $key = substr($snapshot, $first, $last - $first);
+        $capture = $group * 16;
+        $row[$key] = $capture < $capture_bytes ? capture_text($snapshot, $subject, $capture) : "";
+    }
+    return move($row);
+}
+
+export function named(const string &$pattern, const string &$subject): result_or_false<hash<string,string>> {
+    return named_from($pattern, $subject, 0);
+}
