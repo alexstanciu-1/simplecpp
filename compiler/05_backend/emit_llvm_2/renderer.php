@@ -555,6 +555,7 @@ final class Llvm2_Renderer
 			case scalar_opcode::owner_present:
 				return "  $id.handle = load ptr, ptr $a\n  $id.live = icmp ne ptr $id.handle, null\n  $id = zext i1 $id.live to i64\n";
 			case scalar_opcode::owner_same:
+			case scalar_opcode::error_owner_same:
 				return "  $id.left = load ptr, ptr $a\n  $id.right = load ptr, ptr $b\n"
 					. "  $id.equal = icmp eq ptr $id.left, $id.right\n  $id = zext i1 $id.equal to i64\n";
 			case scalar_opcode::string_set:
@@ -712,6 +713,8 @@ final class Llvm2_Renderer
 				. "  store $type { $closed }, ptr %{$step->source->name}\n";
 		}
 		$id = '%op.' . $this->next++;
+		if ($step instanceof lowered_derived_exception) return $this->allocate_derived_error($step, $id);
+		if ($step instanceof lowered_exception_fields) return $this->derived_error_fields($step, $id);
 		if ($step instanceof lowered_owner_construct && !$step->source && $step->to->type === 'sequence') {
 			return $this->local_buffer($step->to, 'init');
 		}

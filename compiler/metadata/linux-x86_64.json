@@ -194,6 +194,7 @@
     "authored-result-or-bool-nullable-string",
     "authored-root-throw",
     "authored-root-catch",
+    "authored-derived-exception",
     "authored-root-fields",
     "authored-root-result",
     "storage:i64",

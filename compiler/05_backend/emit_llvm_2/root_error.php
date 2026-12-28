@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The exact-root error is immutable and shares the ordinary strong owner lifetime. */
+/** Language errors share an immutable root prefix and the ordinary strong owner lifetime. */
 trait Llvm2_Root_Error
 {
 	private function root_error_type(): string
@@ -44,15 +44,29 @@ define internal ptr @root.error.make(ptr %message, ptr %file, i64 %line) {
 prepare:
   store %control { i32 1, i32 1, i32 0, ptr @root.error.descriptor }, ptr %owner
   %payload = getelementptr %control, ptr %owner, i32 1
+  %initialized = call i1 @root.error.initialize(ptr %payload, ptr %message, ptr %file, i64 %line)
+  br i1 %initialized, label %publish, label %rollback
+publish:
+  %complete = getelementptr %control, ptr %owner, i32 0, i32 2
+  store i32 1, ptr %complete
+  ret ptr %owner
+rollback:
+  call void @release(ptr %owner)
+  br label %fail
+fail:
+  ret ptr null
+}
+
+define internal i1 @root.error.initialize(ptr %payload, ptr %message, ptr %file, i64 %line) {
   %message.out = getelementptr $type, ptr %payload, i32 0, i32 1
   %file.out = getelementptr $type, ptr %payload, i32 0, i32 2
   call void $ops.init(ptr %message.out)
   call void $ops.init(ptr %file.out)
   %message.ok = call i1 $copy(ptr %message.out, ptr %message)
-  br i1 %message.ok, label %site, label %rollback
+  br i1 %message.ok, label %site, label %failed
 site:
   %file.ok = call i1 $copy(ptr %file.out, ptr %file)
-  br i1 %file.ok, label %publish, label %rollback
+  br i1 %file.ok, label %publish, label %failed
 publish:
   %line.out = getelementptr $type, ptr %payload, i32 0, i32 3
   store i64 %line, ptr %line.out
@@ -65,14 +79,9 @@ publish:
   %head = insertvalue { ptr, i64 } poison, ptr %data, 0
   %report = insertvalue { ptr, i64 } %head, i64 %length, 1
   store { ptr, i64 } %report, ptr %payload
-  %complete = getelementptr %control, ptr %owner, i32 0, i32 2
-  store i32 1, ptr %complete
-  ret ptr %owner
-rollback:
-  call void @release(ptr %owner)
-  br label %fail
-fail:
-  ret ptr null
+  ret i1 true
+failed:
+  ret i1 false
 }
 
 IR;
@@ -116,11 +125,11 @@ IR;
 	/** The reporter can inspect the immutable view without an installed canonical text provider. */
 	private function report_root_error(string $write): string
 	{
-		$this->root_error_declaration();
+		$this->language_error_membership();
 		$this->globals['root.error.newline'] = "@root.error.newline = private constant i8 10\n";
 		return <<<IR
 inspect.root:
-  %root = icmp eq ptr %finish, @root.error.finish
+  %root = call i1 @root.error.is_language(ptr %owner)
   br i1 %root, label %report.root, label %unknown
 report.root:
   %root.address = getelementptr %control, ptr %owner, i32 1
@@ -132,6 +141,89 @@ report.root:
   br label %reported
 
 IR;
+	}
+
+	/** The first field of every published language-error payload has the existing root geometry. */
+	private function derived_error_type(lowered_layout $layout): string
+	{
+		return '{ ' . $this->root_error_type() . ', ' . $this->record_type($layout) . ' }';
+	}
+
+	private function derived_error_fields(lowered_exception_fields $step, string $id): string
+	{
+		$this->ownership();
+		$layout = $this->function->layouts[$step->result->type] ?? throw new \LogicException('Missing exception field layout');
+		$type = $this->derived_error_type($layout);
+		$slot = self::operand($step->exception);
+		return "  $id.owner = load ptr, ptr $slot\n  $id.present = icmp ne ptr $id.owner, null\n"
+			. $this->guard("$id.present", 'ownership_empty_access')
+			. "  $id.payload = getelementptr %control, ptr $id.owner, i32 1\n"
+			. "  %{$step->result->name} = getelementptr $type, ptr $id.payload, i32 0, i32 1\n";
+	}
+
+	/** Drop completed authored lifetime, initialized leaf fields and then the root text. */
+	private function derived_error_descriptor(lowered_derived_exception $step): string
+	{
+		$layout = $step->layout;
+		$descriptor = "@derived.error.descriptor.$layout->name";
+		if (isset($this->globals[$descriptor])) return $descriptor;
+		$finish = "@derived.error.finish.$layout->name";
+		$members = "@derived.error.members.$layout->name";
+		$keys = ['ptr ' . $this->owner_key('exception', 'prefix')];
+		foreach ($step->ancestry as $type) $keys[] = 'ptr ' . $this->owner_key('type', $type);
+		$keys[] = 'ptr null';
+		$this->globals[$members] = "$members = private constant [" . count($keys) . ' x ptr] [' . implode(', ', $keys) . "]\n";
+		$this->globals[$descriptor] = "$descriptor = private constant %owner_descriptor {ptr $finish, ptr $members, ptr null}\n";
+		$type = $this->derived_error_type($layout);
+		$drop = '';
+		if ($step->drop !== null) {
+			$destroy = $this->authored_drop($step->drop);
+			$receiver = '%fields';
+			$drop = "  br i1 %armed, label %authored, label %retire\nauthored:\n";
+			if ($step->drop->callable !== null) {
+				$drop .= "  %owner = getelementptr %control, ptr %self, i32 -1\n"
+					. "  %receiver = alloca ptr, align 8\n  store ptr %owner, ptr %receiver\n";
+				$receiver = '%receiver';
+			}
+			$drop .= "  call void $destroy(ptr $receiver)\n  br label %retire\nretire:\n";
+		}
+		$release = $this->final_release($layout, null);
+		$this->globals[$finish] = <<<IR
+define internal void $finish(ptr %self, i1 %armed) {
+  %fields = getelementptr $type, ptr %self, i32 0, i32 1
+{$drop}  call void $release(ptr %fields, i1 false)
+  call void @root.error.finish(ptr %self, i1 false)
+  ret void
+}
+
+IR;
+		return $descriptor;
+	}
+
+	private function allocate_derived_error(lowered_derived_exception $step, string $id): string
+	{
+		$this->root_error_ops();
+		$descriptor = $this->derived_error_descriptor($step);
+		$layout = $this->record_type($step->layout);
+		$type = $this->derived_error_type($step->layout);
+		$allocate = $this->external('allocate');
+		$label = substr($id, 1);
+		$message = self::operand($step->message);
+		$file = self::operand($step->file);
+		$initialize = $this->empty_members($step->layout, "$id.fields");
+		$store = $this->replace_root_error(self::operand($step->out), "$id.owner", "$id.old", false);
+		return "  $id.end = getelementptr { %control, $type }, ptr null, i32 1\n"
+			. "  $id.size = ptrtoint ptr $id.end to i64\n"
+			. "  $id.owner = call $allocate(i64 $id.size)\n  $id.present = icmp ne ptr $id.owner, null\n"
+			. $this->guard("$id.present", 'allocation_failed')
+			. "  store %control { i32 1, i32 1, i32 0, ptr $descriptor }, ptr $id.owner\n"
+			. "  $id.payload = getelementptr %control, ptr $id.owner, i32 1\n"
+			. "  $id.fields = getelementptr $type, ptr $id.payload, i32 0, i32 1\n"
+			. "  store $layout zeroinitializer, ptr $id.fields\n" . $initialize
+			. "  $id.ready = call i1 @root.error.initialize(ptr $id.payload, ptr $message, ptr $file, i64 {$step->line})\n"
+			. "  br i1 $id.ready, label %$label.publish, label %$label.rollback\n$label.rollback:\n"
+			. "  call void @release(ptr $id.owner)\n" . $this->propagate(self::diagnostic('allocation_failed'))
+			. "$label.publish:\n" . $store;
 	}
 
 	private function replace_root_error(string $dst, string $owner, string $old, bool $retain): string

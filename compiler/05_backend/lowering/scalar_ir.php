@@ -1048,6 +1048,10 @@ final class scalar_function
 				$text .= "  bind.method {$step->slot->name} = {$step->target->name}\n";
 				continue;
 			}
+			if ($step instanceof lowered_derived_exception) {
+				$text .= "  allocate.derived_exception {$step->out->name} {$step->layout->name}\n";
+				continue;
+			}
 			if ($step instanceof lowered_field_exception) {
 				$text .= "  construct.exception {$step->out->name} as {$step->layout->name} line $step->line\n";
 				continue;

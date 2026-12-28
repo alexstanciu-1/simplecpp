@@ -633,7 +633,13 @@ trait Lowered_Owners
 			}
 			if ($op === owner_opcode::observe && self::error_type($operand->type_def()) === 'exception') {
 				if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-				$this->scoped(fn() => $this->function->define(scalar_opcode::error_observe, [$slot, $this->error_value($operand, 'exception')]));
+				$this->scoped(function () use ($slot, $operand) {
+					$source = $this->error_value($operand, 'exception');
+					if ($operand->type_def() instanceof shared_record_type_definition
+						&& $this->requirements?->provides('authored-derived-exception')) {
+						$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::observe, $source, null, false);
+					} else $this->function->define(scalar_opcode::error_observe, [$slot, $source]);
+				});
 				return;
 			}
 			$source = match ($op) {

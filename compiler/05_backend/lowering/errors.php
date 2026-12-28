@@ -35,6 +35,22 @@ final readonly class lowered_field_exception implements lowered_operation
 	}
 }
 
+/** Allocate a source descendant with the language-error prefix and an inactive authored lifetime. */
+final class lowered_derived_exception implements lowered_operation
+{
+	/** @param list<string> $ancestry */
+	public function __construct(public private(set) scalar_place $out, public private(set) lowered_layout $layout,
+		public private(set) scalar_place $message, public private(set) scalar_place $file, public private(set) int $line,
+		public private(set) array $ancestry, public private(set) ?lowered_destructor $drop)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Checks on the exact-root owner stored by a checked aggregate. */
 enum root_result_error_operation
 {
@@ -68,15 +84,16 @@ trait Lowered_Errors
 		return carrier_storage::of($type)?->error_slot($type);
 	}
 
-	/** A selected throw carries the same exact-root owner as a statement throw. */
+	/** Selected expressions and statements use the same tagged language-error owner. */
 	private function write_authored_root_throw(ast_expression $operand): bool
 	{
 		$requirements = $this->requirements ?? $this->shared_throw_requirements;
 		if (!$requirements?->provides('authored-root-throw') || !$requirements->provides('canonical-string')
-			|| !$operand->type_def() instanceof type_exception || $operand->lexical_root()->type_availability->catalog_failures) return false;
+			|| !$this->published_exception($operand->type_def(), $requirements)
+			|| $operand->lexical_root()->type_availability->catalog_failures) return false;
 		// Shared bodies can construct a literal root error independently of their binder.
 		if ($this->shared_throw_requirements !== null
-			&& ((!($operand instanceof ast_new_expression) && self::datetime_utc_error($operand) === null)
+			&& (!$operand->type_def() instanceof type_exception || (!($operand instanceof ast_new_expression) && self::datetime_utc_error($operand) === null)
 				|| ($operand->arguments && !$operand->arguments[0] instanceof ast_string_expression))) return false;
 		$requirements->need('authored-root-throw');
 		$requirements->need('canonical-string');
@@ -104,6 +121,16 @@ trait Lowered_Errors
 	{
 		$kind = $slot === null ? null : lowered_word_result::tryFrom($slot);
 		return $kind !== null && ($this->requirements?->provides($kind->service()) ?? false);
+	}
+
+	/** Runtime 2 admits source descendants through the same addressable owning error slot. */
+	private function published_exception(type_definition $type, ?Runtime_Requirements $requirements): bool
+	{
+		if ($type instanceof type_exception) return $requirements?->provides('authored-result-string') ?? false;
+		if (!$type instanceof shared_record_type_definition || !$type->payload->exception_descendant()
+			|| !$requirements?->provides('authored-derived-exception')) return false;
+		$requirements->need('authored-derived-exception');
+		return true;
 	}
 
 	private function exception_operand(ast_expression $operand): bool
@@ -161,10 +188,12 @@ trait Lowered_Errors
 		$source = $e->type_def();
 		$requirements ??= $this->requirements;
 		$exact = $requirements?->provides('authored-result-string') && ($source instanceof type_exception || $source === type_null::instance());
-		if ($type === 'exception' && !$exact) $requirements?->require_at('exceptions', $e);
+		$derived = $type === 'exception' && (($source instanceof shared_record_type_definition && $this->published_exception($source, $requirements))
+			|| ($e instanceof ast_this_expression && $this->exception_receiver !== null && $requirements?->provides('authored-derived-exception')));
+		if ($type === 'exception' && !$exact && !$derived) $requirements?->require_at('exceptions', $e);
 		if ($type === 'exception' && $conversion === value_conversion::require_owner) {
 			$slot = $this->error_value($e, $type, requirements: $requirements, snapshot: $snapshot);
-			if ($exact) $this->function->define(scalar_opcode::error_require, [$slot]);
+			if ($exact || $derived) $this->function->define(scalar_opcode::error_require, [$slot]);
 			else $this->function->instructions[] = lowered_runtime_call::require_exception($slot);
 			return $slot;
 		}
@@ -173,7 +202,7 @@ trait Lowered_Errors
 		$borrowed = match (true) {
 			$e instanceof ast_this_expression && $type === 'exception' => $this->exception_receiver,
 			$e instanceof ast_name_expression && $same,
-			$type === 'exception' && $source instanceof type_exception && $e instanceof ast_field_expression => $this->reference($e),
+			$type === 'exception' && ($source instanceof type_exception || $derived) && $e instanceof ast_field_expression => $this->reference($e),
 			default => null,
 		};
 		if ($borrowed !== null) {
@@ -190,7 +219,9 @@ trait Lowered_Errors
 		if ($same && self::buffer_read($e)) {
 			$this->buffer_operation($e, $slot);
 		} elseif ($type === 'exception' && $e instanceof ast_ownership_expression && $e->operation === 'lock') {
-			$this->function->define(scalar_opcode::error_lock, [$slot, $this->reference($e->operand)]);
+			$weak = $this->reference($e->operand);
+			if ($derived) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::lock, $weak, null, false);
+			else $this->function->define(scalar_opcode::error_lock, [$slot, $weak]);
 		} elseif (($e instanceof ast_ternary_expression || $e instanceof ast_match_expression) && $same && $conversion === value_conversion::identity) {
 			if ($e instanceof ast_ternary_expression && $e->when_true === null) $this->write_result_elvis($slot, $e);
 			else $this->write_conditional($e, function (ast_expression $arm, int $convert) use ($slot, $type) {
@@ -230,10 +261,14 @@ trait Lowered_Errors
 					if ($t->declaration->fields) Scalar_Lowering::unsupported($e);
 					foreach ($t->declaration->methods as $method) if (!$method->is_abstract) Scalar_Lowering::unsupported($e);
 				}
-				$types[] = $t->declaration->name();
+				$types[] = $derived ? $t->name : $t->declaration->name();
 			}
 			$file = $this->string_literal_slot($e->source()->logical_path ?? $e->source()->path);
 			$line = $e->source()->location($e->byte_start())->line;
+			if ($derived) {
+				$this->construct_derived_exception($e, $record, $slot, $file, $line, $types);
+				return $slot;
+			}
 			$ancestry = $exact ? null : $this->string_literal_slot(implode('|', $types));
 			if ($record !== null && ($record->declaration->methods || $record->declaration->fields)) {
 				$layout = $this->declarations->layout($record, $this->function, true);
@@ -264,6 +299,30 @@ trait Lowered_Errors
 			}
 		} else Scalar_Lowering::unsupported($e);
 		return $slot;
+	}
+
+	/** Stage declared arguments before allocation and arm only after full leaf construction.
+	 * @param list<string> $ancestry Canonical source type identities from leaf to immediate root descendant.
+	 */
+	private function construct_derived_exception(ast_new_expression|ast_call_expression $source, record_type_definition $record,
+		scalar_place $slot, scalar_place $file, int $line, array $ancestry): void
+	{
+		$layout = $this->declarations->layout($record, $this->function, true);
+		$fields = $layout->fields;
+		unset($fields[lowered_layout::BASE]);
+		if (array_diff($fields, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS, 'string', 'shared'])
+			|| $layout->owned_subobjects || $record->interface_requirements()) Scalar_Lowering::unsupported($source);
+		$ctor = $record->constructor();
+		if ($ctor === null && $source->arguments) Scalar_Lowering::unsupported($source);
+		$signature = $ctor === null ? null : ($this->signatures[spl_object_id($ctor)] ?? Scalar_Lowering::unsupported($source));
+		$args = $signature === null ? [] : $this->arguments($source, $signature, true, $ctor);
+		$drop = $this->declarations->destructors[$record->declaration->name()] ?? null;
+		$this->register_owned_layout($layout);
+		$this->function->instructions[] = new lowered_derived_exception($slot, $layout, $this->string_literal_slot('Exception'),
+			$file, $line, array_map(Lowered_Declarations::symbol(...), $ancestry), $drop);
+		if ($signature !== null) $this->function->define(scalar_opcode::call, [...$args, $slot], $signature);
+		else $this->initialize_fields($this->function->require_owner($slot, $layout), $record, []);
+		$this->function->instructions[] = new lowered_owner_constructed($slot, $drop, $layout->name);
 	}
 
 	/** Only a call prepared by the UTC publisher can supply an originless root error. */
