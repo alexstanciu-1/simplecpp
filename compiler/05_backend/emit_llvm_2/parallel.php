@@ -60,6 +60,39 @@ trait Llvm2_Parallel
 			: "  $id = load i64, ptr $id.addr\n");
 	}
 
+	/** Field access projects the existing layout from a checked, borrowed element. */
+	private function caller_segment_slot(lowered_segment_slot $step): string
+	{
+		if (!$this->function->signature->caller_vector_segment) throw new \LogicException('Expected an admitted vector segment');
+		$id = self::operand($step->slot);
+		$view = self::CALLER_SEGMENT;
+		$segment = self::operand($step->segment);
+		$index = self::operand($step->index);
+		$element = $this->caller_segment_record($step->slot->type);
+		return "  $id.length.addr = getelementptr $view, ptr $segment, i32 0, i32 1\n"
+			. "  $id.length = load i64, ptr $id.length.addr\n  $id.valid = icmp ult i64 $index, $id.length\n"
+			. $this->checked("$id.valid", 'Segment index')
+			. "  $id.data = load ptr, ptr $segment\n  $id = getelementptr $element, ptr $id.data, i64 $index\n";
+	}
+
+	private function caller_segment_record(string $name): string
+	{
+		$layout = $this->records[$name] ?? null;
+		if (!$layout || $layout->union_words || $layout->active_cases || !$layout->scalar_fields_only($this->records)) {
+			throw new \LogicException('Expected a segment record with an inline scalar layout');
+		}
+		return $this->record_type($layout);
+	}
+
+	private function caller_grant_element(scalar_place $owner, int|string|null $stride, int $kind): string
+	{
+		if ($kind !== 0 || $owner->buffer === null) throw new \LogicException('Expected canonical vector storage');
+		$element = compact_buffer::child($owner->buffer);
+		if ($stride === 8 && $element === 'i64') return 'i64';
+		if ($stride !== $element) throw new \LogicException('Mismatched vector segment layout');
+		return $this->caller_segment_record($element);
+	}
+
 	/** The grant first borrows the current owner after all offsets and scalar values have been evaluated. */
 	private function caller_vector_join(lowered_parallel_join $step): string
 	{
@@ -71,13 +104,12 @@ trait Llvm2_Parallel
 		if (!$worker->caller_vector_segment || count($grants) !== 1) throw new \LogicException('Expected a prepared caller segment grant');
 		[[$vector, $offset, $length, $read, $stride, $kind]] = $grants;
 		$out = $step->output;
-		if (!$read || $stride !== 8 || $kind !== 0 || $vector->buffer !== 'i64' || $out->buffer !== 'i64') {
-			throw new \LogicException('Expected canonical integer vector storage');
-		}
+		if (!$read || $out->buffer !== 'i64') throw new \LogicException('Expected a read-only vector segment and integer result');
+		$element = $this->caller_grant_element($vector, $stride, $kind);
 		$id = '%segment.' . $this->next++;
 		$offset = self::operand($offset);
 		$length = self::operand($length);
-		$helper = $this->caller_segment_invoke($worker);
+		$helper = $this->caller_segment_invoke($worker, [$element]);
 		$layout = $this->result_layout($worker);
 		$type = $layout->type();
 		$call = "$id.result";
@@ -135,9 +167,9 @@ trait Llvm2_Parallel
 		$prior = $calls = [];
 		foreach ($step->jobs as [$worker, $grants, $values]) {
 			if (!$worker->caller_vector_segment || !$grants) throw new \LogicException('Expected a prepared caller segment job');
-			$args = [];
+			$args = $elements = [];
 			foreach ($grants as [$vector, $offset, $length, $read, $stride, $kind]) {
-				if ($stride !== 8 || $kind !== 0 || $vector->buffer !== 'i64') throw new \LogicException('Expected canonical integer vector storage');
+				$elements[] = $this->caller_grant_element($vector, $stride, $kind);
 				$id = '%segment.admit.' . $this->next++;
 				$offset = self::operand($offset);
 				$length = self::operand($length);
@@ -148,7 +180,7 @@ trait Llvm2_Parallel
 				array_push($args, "ptr $id.data", "i64 $offset", "i64 $length");
 			}
 			foreach ($values as $value) $args[] = 'i64 ' . self::operand($value);
-			$helper = $this->caller_segment_invoke($worker);
+			$helper = $this->caller_segment_invoke($worker, $elements);
 			$calls[] = [$helper, $args];
 		}
 		$id = '%segment.batch.' . $this->next++;
@@ -343,8 +375,10 @@ IR;
 		return $text . "  call void $ops.publish(ptr %$out->name, i64 $count)\n";
 	}
 
-	/** The borrowed view stays within the call even when the join occurs inside a source loop. */
-	private function caller_segment_invoke(scalar_signature $worker): string
+	/** The borrowed view stays within the call even when the join occurs inside a source loop.
+	 * @param list<string> $elements Checked physical base type for each prepared grant.
+	 */
+	private function caller_segment_invoke(scalar_signature $worker, array $elements): string
 	{
 		$helper = '@caller.segment.' . $worker->name;
 		$view = self::CALLER_SEGMENT;
@@ -355,11 +389,11 @@ IR;
 		foreach (array_keys($worker->inputs) as $index) {
 			if (($worker->parameter_types[$index] ?? null) === 'segment') {
 				$suffix = $grant === 0 ? '' : ".$grant";
-				++$grant;
+				$element = $elements[$grant++];
 				array_push($parameters, "ptr %data$suffix", "i64 %offset$suffix", "i64 %length$suffix");
 				$args[] = "ptr %view$suffix";
 				$views .= "  %view$suffix = alloca $view, align 8\n"
-					. "  %start$suffix = getelementptr i64, ptr %data$suffix, i64 %offset$suffix\n"
+					. "  %start$suffix = getelementptr $element, ptr %data$suffix, i64 %offset$suffix\n"
 					. "  store ptr %start$suffix, ptr %view$suffix\n"
 					. "  %length.addr$suffix = getelementptr $view, ptr %view$suffix, i32 0, i32 1\n"
 					. "  store i64 %length$suffix, ptr %length.addr$suffix\n";

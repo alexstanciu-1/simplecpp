@@ -79,8 +79,10 @@ final class Mt_Provisioning
 				self::reject($launch, 'Segment worker requires one or more matching segment arguments and an int result');
 			if ($caller_segment) {
 				$segment = $worker->parameters[0]->type_def();
-				if (count($worker->parameters) !== 1 || !$segment instanceof segment_type || !$segment->is_caller_vector()) {
-					self::reject($launch, 'Named caller job requires one vector segment of int');
+				$record_grants = $batch->root()->type_availability->runtime_worker_batch;
+				if (count($worker->parameters) !== 1 || !$segment instanceof segment_type || !$segment->is_caller_vector($record_grants)) {
+					self::reject($launch, $record_grants ? 'Named caller job requires one vector segment of int or a plain scalar record'
+						: 'Named caller job requires one vector segment of int');
 				}
 				if (!$fixed_caller_batch && !$threaded_batch && !$segment->read_only) {
 					self::reject($launch, 'Writable vector segments require explicit workers: 1');
@@ -119,19 +121,26 @@ final class Mt_Provisioning
 		$prepare($owner, writable_segment: !$read_only);
 		$container = $owner->type_def();
 		if ($caller_segment) {
-			if (!$container instanceof record_type_definition || $container->application?->origin->standard_family !== 'vector'
-				|| $container->application->arguments !== [type_int64::instance()] || $owner::class !== ast_name_expression::class
-				|| $owner->local_binding() === null || ast_writable_element::origin($owner->local_binding()) !== null) {
-				self::reject($owner, 'Caller job requires a segment of a local vector<int>');
+			$record_grants = $range->root()->type_availability->runtime_worker_batch;
+			$element = $container instanceof record_type_definition && $container->application?->origin->standard_family === 'vector'
+				? $container->application->arguments[0] : null;
+			if ($element === null || !segment_type::caller_vector_element($element, $record_grants)
+				|| $owner::class !== ast_name_expression::class || $owner->local_binding() === null
+				|| ast_writable_element::origin($owner->local_binding()) !== null) {
+				self::reject($owner, $record_grants ? 'Caller job requires a segment of a local vector of int or plain scalar record'
+					: 'Caller job requires a segment of a local vector<int>');
+			}
+			if ($expected instanceof segment_type && $expected->element !== $element) {
+				self::reject($owner, 'Segment requires a matching local vector');
 			}
 			$has_coordinates = count($range->arguments) === 2;
-			if ($has_coordinates && !$range->root()->type_availability->runtime_worker_batch) {
+			if ($has_coordinates && !$record_grants) {
 				self::reject($range, 'Caller job requires explicit segment offset and length');
 			}
 			if (!$read_only) Readonly_Access::write($owner);
 			if ($has_coordinates) self::coordinates($range, $prepare);
 			else self::bounds($range, $prepare);
-			$type = $expected ?? new segment_type(type_int64::instance(), $read_only);
+			$type = $expected ?? new segment_type($element, $read_only);
 			$range->settle_mt('segment', $type);
 			return $type;
 		}

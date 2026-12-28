@@ -38,10 +38,29 @@ final class segment_type extends type_definition implements python_index_read_ty
 		return 'scpp::mt::segment';
 	}
 
-	/** The caller-executed vector service borrows exact integer slots. */
-	public function is_caller_vector(): bool
+	/** The staged pool also lends inline records with fully checked scalar fields. */
+	public function is_caller_vector(bool $inline_records = false): bool
 	{
-		return $this->key === null && $this->element === type_int64::instance();
+		return $this->key === null && self::caller_vector_element($this->element, $inline_records);
+	}
+
+	public static function caller_vector_element(type_definition $element, bool $inline_records): bool
+	{
+		return $element === type_int64::instance()
+			|| ($inline_records && $element instanceof record_type_definition && self::caller_record($element));
+	}
+
+	private static function caller_record(record_type_definition $type): bool
+	{
+		$record = $type->declaration;
+		return $record->kind === record_kind::structure && !$record instanceof ast_payload_enum_declaration
+			&& !$record->is_restricted_union && $type->base() === null && $type->supports_inline_layout()
+			&& $record->methods === [] && $record->fields !== []
+			&& array_all($record->fields, static function (ast_instance_field $field): bool {
+				$child = $field->type_def();
+				return $child instanceof record_type_definition ? self::caller_record($child)
+					: $child instanceof type_definition && $child !== type_uint64::instance() && thread_access::transferable($child);
+			});
 	}
 
 	/** @return string[] */

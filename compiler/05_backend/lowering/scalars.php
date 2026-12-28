@@ -324,7 +324,7 @@ final class Scalar_Lowering
 		if ($result instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers['result'] = compact_buffer::owner($result);
 		$segment = ($fn->parameters[0] ?? null)?->type_def();
 		$caller_segment = $fn->root()->type_availability->caller_vector_segment && $parameter_types === ['segment']
-			&& $segment instanceof segment_type && $segment->is_caller_vector();
+			&& $segment instanceof segment_type && $segment->is_caller_vector($fn->root()->type_availability->runtime_worker_batch);
 		$root_exception_result = Generic_Policy::projected_locals() && $result instanceof type_exception && !$fn->is_async
 			&& !$fn->exported && !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters;
 		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,

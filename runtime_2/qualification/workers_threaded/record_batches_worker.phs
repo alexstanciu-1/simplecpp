@@ -1,0 +1,12 @@
+struct Fields {
+    public byte $prefix = 7;
+    public bool $enabled = true;
+    public float $rate = 1.5;
+    public int16 $delta = 2;
+    public int $value = 5;
+}
+function increment(segment<Fields> $rows): int {
+    $rows[0]->value = $rows[0]->value + 2;
+    return $rows[0]->value;
+}
+function observe(read_segment<Fields> $rows): int {return $rows[0]->value;}

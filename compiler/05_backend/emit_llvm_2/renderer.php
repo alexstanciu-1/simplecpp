@@ -750,6 +750,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'worker.balanced_range') {
 			return $this->balanced_segment_range($step);
 		}
+		if ($step instanceof lowered_segment_slot) return $this->caller_segment_slot($step);
 		if ($step instanceof lowered_batch_create) return $this->each_batch_create($step);
 		if ($step instanceof lowered_batch_entry) return $this->each_batch_entry($step);
 		if ($step instanceof lowered_batch_finish) return $this->each_batch_finish($step);

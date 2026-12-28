@@ -12,7 +12,7 @@ trait Llvm2_Parallel_Each
 %r2.each = type { ptr, ptr, ptr, ptr, ptr, i64 }
 %r2.each.entry = type { ptr, i64, i64, ptr, i64 }
 %r2.each.job = type { ptr, ptr, { i64, i64 }, i64, [0 x %r2.each.grant] }
-%r2.each.grant = type { ptr, i64, i64, i1 }
+%r2.each.grant = type { ptr, i64, i64, i1, ptr }
 %r2.each.chunk = type { ptr, ptr }
 
 IR;
@@ -181,10 +181,9 @@ IR;
 		$id = '%each.job.' . $this->next++;
 		$batch = self::operand($step->batch);
 		$thunk = '@r2.' . substr($id, 1);
-		$target = $this->caller_segment_invoke($worker);
 		$pair = '{ i64, i64 }';
 		$thunk_body = '';
-		$args = [];
+		$args = $elements = [];
 		$text = $this->each_batch_job_slot($batch, $id, $layout)
 			. "  $id.thunk = getelementptr %r2.each.job, ptr $id, i32 0, i32 1\n"
 			. "  $id.state = getelementptr %r2.each.job, ptr $id, i32 0, i32 2\n"
@@ -192,9 +191,8 @@ IR;
 			. "  store ptr $thunk, ptr $id.thunk\n"
 			. "  store $pair zeroinitializer, ptr $id.state\n  store i64 $grant_count, ptr $id.grants\n";
 		foreach ($grants as $i => [$owner, $offset, $length, $read, $stride, $kind]) {
-			if ($stride !== 8 || $kind !== 0 || $owner->buffer !== 'i64') {
-				throw new \LogicException('Expected a prepared integer vector segment snapshot');
-			}
+			$elements[] = $this->caller_grant_element($owner, $stride, $kind);
+			$ops = $this->buffer_ops($owner->buffer);
 			$base = "getelementptr $layout, ptr $id, i32 0, i32 1, i32 $i";
 			$source = "getelementptr $layout, ptr %context, i32 0, i32 1, i32 $i";
 			foreach ([
@@ -202,9 +200,10 @@ IR;
 				['i64', self::operand($offset)],
 				['i64', self::operand($length)],
 				['i1', (int)$read],
+				['ptr', "$ops.view"],
 			] as $field => [$type, $value]) {
 				$text .= "  $id.g.$i.$field = $base, i32 $field\n  store $type $value, ptr $id.g.$i.$field\n";
-				if ($field === 3) continue;
+				if ($field >= 3) continue;
 				$thunk_body .= "  %g.address.$i.$field = $source, i32 $field\n"
 					. "  %grant.$i.$field = load $type, ptr %g.address.$i.$field\n";
 				$args[] = "$type %grant.$i.$field";
@@ -219,6 +218,7 @@ IR;
 			$args[] = "i64 %value.$i";
 		}
 		$arguments = implode(', ', $args);
+		$target = $this->caller_segment_invoke($worker, $elements);
 		$this->globals[$thunk] = "define internal void $thunk(ptr %context) {\nentry:\n{$thunk_body}"
 			. "  %result = call $pair $target($arguments)\n"
 			. "  %slot = getelementptr %r2.each.job, ptr %context, i32 0, i32 2\n"
@@ -232,7 +232,6 @@ IR;
 	/** Resolve a grant only after every snapshot. Previously resolved views remain within this batch. */
 	private function each_batch_admission(): void
 	{
-		$ops = $this->buffer_ops('i64');
 		$this->globals['r2.each.admit'] = <<<IR
 define internal i64 @r2.each.overlap(ptr %head, ptr %current.job, i64 %current.index, ptr %data, i64 %offset, i64 %end, i1 %read) {
 entry:
@@ -308,7 +307,9 @@ bounds:
   %length.addr = getelementptr %r2.each.grant, ptr %grant, i32 0, i32 2
   %offset = load i64, ptr %offset.addr
   %length = load i64, ptr %length.addr
-  %view = call {ptr,i64,i64} $ops.view(ptr %owner)
+  %view.addr = getelementptr %r2.each.grant, ptr %grant, i32 0, i32 4
+  %owner.view = load ptr, ptr %view.addr
+  %view = call {ptr,i64,i64} %owner.view(ptr %owner)
   %size = extractvalue {ptr,i64,i64} %view, 1
   %start.valid = icmp ule i64 %offset, %size
   br i1 %start.valid, label %check.length, label %invalid

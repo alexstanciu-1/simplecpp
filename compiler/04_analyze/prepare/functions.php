@@ -381,8 +381,11 @@ final class Function_Preparation
 					if ($hash && $key !== type_int64::instance() && $key !== type_string::instance())
 						throw new diagnostic($key_syntax->source(), $key_syntax->byte_start(), 'Hash segment keys must be int or string');
 					$parameter_type = new segment_type($element, str_starts_with($parameter->type_reference->name, 'read_'), $key);
-					if ($caller_segment && !$parameter_type->is_caller_vector()) {
-						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Caller job requires a vector segment of int');
+					$record_grants = $declaration->root()->type_availability->runtime_worker_batch;
+					if ($caller_segment && !$parameter_type->is_caller_vector($record_grants)) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), $record_grants
+							? 'Caller job requires a vector segment of int or a plain scalar record'
+							: 'Caller job requires a vector segment of int');
 					}
 				} elseif ($parameter->type_reference->name === 'callback_view' && $parameter->type_reference->first_child !== null) {
 					$flag = $declaration->parameters[0];
