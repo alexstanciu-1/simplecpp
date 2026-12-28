@@ -596,6 +596,30 @@ with archive
 `eb7e38b186bf3c0239e3a1f8f105f043aad0f044fbdcffd66f80773c0c516576`.
 See the [prepared result evidence](runtime_2_mysqli_prepared_results.md).
 
+On `9683920d7`, ordinary compact boxed `json_encode` in the opt-in v4
+SDK matched 36 native cases per family and mode with `mixed` and `dynamic`.
+The joined sanitizer checks counted 407 allocation denials with zero live
+blocks. All 215 that reached finally preserved the prior output. JSON
+decode replay and restored archive selection also passed. The publication
+is `6f2b932688f39ccbc91439624c5c281e529a320a2b966e10fc8aa0028680d2fc`.
+Preview can retain object encoding after removal leaves a dense set of
+integer keys. The installed v4 source still rejects that removal surface.
+The tested encoder covers the reachable v4 states. See the [boxed JSON evidence](../runtime_2_boxed_json_proof.md).
+
+The [selected JSON catalog proof](../runtime_2_json_selector_catalog_proof.md)
+retained the preview catalog call and reused the prepared plan for a private
+Runtime 2 decoder. Its native host adapter leaves the ordinary installed
+LLVM 2 application path open.
+
+On `ae05b1968`, the ordinary PHP numbered callback accepts the existing
+prepared `regex_offset_capture` cells with `PREG_OFFSET_CAPTURE`.
+The joined source-detached gate passed the four typed subject shapes,
+UTF byte offsets, the exact flag admission, prior shape selections and
+verified archive restoration. The worker's native and linked retirement
+checks also covered a later engine failure and callback exception.
+The publication is
+`8c495d544ec9843d697f3fdc65160ed9aa007fe5f66005d1863cecda6a1009b5`.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
