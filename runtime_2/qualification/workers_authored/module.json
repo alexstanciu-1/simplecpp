@@ -6,13 +6,7 @@
     "main.phs",
     "admission.phs",
     "schedule.phs",
-    "pool_slots.phs"
-  ],
-  "dependencies": {
-    "runtime": {
-      "modules": [
-        "numeric"
-      ]
-    }
-  }
+    "pool_slots.phs",
+    "delivery.phs"
+  ]
 }

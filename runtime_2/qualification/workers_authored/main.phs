@@ -59,3 +59,24 @@ $pool->release_leases($lease);
 $pool->prepare(1, 2, $other);
 echo ":", $other->initialized_count(), ":", $pool->thread_at($other->read_initialized(0));
 echo ":", $pool->thread_at(1);
+function record_release(int $state): void {echo "r", $state;}
+$statuses buffer<int>;
+$statuses->grow_to(3);
+$statuses->construct_next(0); $statuses->construct_next(0); $statuses->construct_next(0);
+$statuses->replace_initialized(2, 303);
+$statuses->replace_initialized(1, 202);
+$statuses->replace_initialized(0, 101);
+echo "|";
+$winning = runtime_workers\take_first_failure($statuses, record_release(...));
+echo "s", $winning, ":", $statuses->read_initialized(0), $statuses->read_initialized(1), $statuses->read_initialized(2);
+$values buffer<int>;
+$values->grow_to(2);
+$values->construct_next(21);
+$values->construct_next(34);
+$delivered vector<int> = [90];
+try {
+    $delivered = runtime_workers\batch_values($values);
+} finally {
+    echo "|writes:", $values->read_initialized(0), ":", $values->read_initialized(1);
+    echo "|destination:", $delivered[0], ":", count($delivered);
+}
