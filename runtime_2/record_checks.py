@@ -306,6 +306,40 @@ def lexical_owner_closures(case, config):
             }} catch(Exception $failure){echo $failure->get_message(),"|",$values[0]->id;}
             $values[]=$first;echo "|",$values[1]->id;
         ''',out='stop|9|1')
+        case('lexical_weak_capture', '''
+            struct Node {public int $n=9;public function __destruct(){echo "D";}}
+            $owner shared<Node> = new Node();
+            $watch=weak($owner);$empty weak<Node>;
+            $snapshot=fn():bool=>lock($watch)!==null;
+            $borrow=function() use (&$watch):bool {return $watch->is_empty();};
+            $watch=$empty;
+            if (!$snapshot() || !$snapshot() || !$borrow()) {return 1;}
+            $owner=null;
+            if ($snapshot()) {return 2;}
+            echo "W";
+        ''',out='DW')
+        case('lexical_unique_capture', '''
+            struct Node {public int $n=9;public function __destruct(){echo "D";}}
+            function read(const unique<Node> &$owner):int {
+                $read = function() use (&$owner):int {return $owner->n;};
+                return $read();
+            }
+            $owner unique<Node> = new Node();
+            if (read($owner)!==9) {return 1;}
+            $clear=function() use (&$owner):void {$moved=move($owner);throw new Exception("leave");};
+            try {$clear();}
+            catch (Exception $failure) {
+                if ($owner!==null || $failure->get_message()!=="leave") {return 2;}
+                echo "U";
+            }
+        ''',out='DU')
+        case('lexical_owner_defaults', '''
+            struct Node {public function __destruct(){echo "D";}}
+            $empty=function(weak<Node> $watch=null):bool {return $watch->is_empty();};
+            $fill=function(shared<Node> $owner=null):void {$owner=new Node();};
+            if (!$empty()) {return 1;}
+            $fill();echo "A";
+        ''',out='DA')
     finally:
         config.write_bytes(original)
 

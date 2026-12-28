@@ -265,10 +265,8 @@ trait Lowered_Closures
 				$captures[] = $this->value($capture->initializer);
 			}
 		}
-		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures') && !$e->parameters
-			&& ($contract->void || ($contract->output === 'i64' && $contract->return_origin === null))
-			&& !$e->type_def()->borrows_receiver && $captures !== []
-			&& array_all($captures, static fn($capture) => $capture instanceof scalar_place && $capture->type === 'shared');
+		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
+			&& !$e->type_def()->borrows_receiver && self::lexical_owner_slots($contract, $captures);
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
 			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {
@@ -292,6 +290,22 @@ trait Lowered_Closures
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
 		return new lowered_closure($entry, $contract, $captures);
+	}
+
+	/** Runtime 2 borrows lexical capture slots or receives staged by-value owner inputs.
+	 * @param list<int|string|scalar_place> $captures
+	 */
+	private static function lexical_owner_slots(scalar_signature $contract, array $captures): bool
+	{
+		if (!$contract->void && ($contract->output !== 'i64' || $contract->return_origin !== null)) return false;
+		if ($captures !== []) {
+			return $contract->inputs === []
+				&& array_all($captures, static fn($capture) => $capture instanceof scalar_place
+					&& in_array($capture->type, ['shared', 'weak', 'unique'], true));
+		}
+		return $contract->inputs !== [] && $contract->variadic === null
+			&& count($contract->owner_payloads) === count($contract->inputs)
+			&& array_all($contract->inputs, static fn(string $mode) => $mode === 'value');
 	}
 
 	/** The public capture header is shared by every implementation of this callable signature. */
