@@ -268,7 +268,11 @@ The installed filesystem module also publishes `fs_pin_open`, `fs_pin_present`,
 missing path. Live pins retain one close-on-exec Linux descriptor across
 copies and renames. Reads use positioned I/O from byte zero. Identity checks
 compare the current directory entry without following a final symlink.
-Lock tokens remain under development.
+The filesystem archive also publishes `fs_lock_empty`, `fs_lock_try`,
+`fs_lock_wait`, `fs_lock_release`, and `fs_lock_transfer`. The two
+acquisition operations replace the supplied writable handle only after
+the lock is acquired. Transfer preserves the acquisition while
+retiring the old token for every alias.
 
 Run `php8.5 publish_io.php` in the stage to install the file-stream module.
 Select `io` in `dependencies.runtime.modules`. This publication covers

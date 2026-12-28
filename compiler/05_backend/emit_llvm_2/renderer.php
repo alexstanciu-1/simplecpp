@@ -898,6 +898,9 @@ final class Llvm2_Renderer
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.write') return $this->filesystem_write($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-status') return $this->filesystem_status($step, $id);
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::FILE_LOCK) {
+			return $this->filesystem_lock($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::FILE_PIN) {
 			return $this->filesystem_pin($step, $id);
 		}

@@ -1,0 +1,1 @@
+function relay_lock(const file_lock_handle &$handle): result<file_lock_handle> { return fs_lock_transfer($handle); }

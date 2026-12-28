@@ -6,6 +6,57 @@ namespace scpp\compiler;
 /** Qualify descriptor and stat operations. The authored provider owns every acquired descriptor. */
 trait Llvm2_Filesystem_Pin
 {
+	private function filesystem_lock(lowered_runtime_call $step, string $id): string
+	{
+		$role = substr($step->operation, strlen('filesystem.lock_'));
+		$errno = $this->external('filesystem_snapshot_errno');
+		if ($role === 'restore_errno') {
+			$saved = self::operand($step->arguments[0]->value);
+			return "  $id.errno = call $errno()\n  $id.saved = trunc i64 $saved to i32\n"
+				. "  store i32 $id.saved, ptr $id.errno, align 4\n";
+		}
+		if ($step->result?->type !== 'i64') throw new \LogicException('Expected a file lock host result');
+		$out = self::operand($step->result);
+		$external = Llvm2_Target::filesystem_lock_external();
+		if ($role === 'errno') {
+			return "  $id.errno = call $errno()\n  $id.code = load i32, ptr $id.errno, align 4\n"
+				. "  $id.word = zext i32 $id.code to i64\n  store i64 $id.word, ptr $out\n";
+		}
+		if ($role === 'process') {
+			$host = $this->external('lock_getpid', $external);
+			return "  $id.pid = call $host()\n  $id.word = sext i32 $id.pid to i64\n  store i64 $id.word, ptr $out\n";
+		}
+		$first = $step->arguments[0]->value;
+		$label = substr($id, 1);
+		if ($role === 'open') {
+			$host = $this->external('filesystem_snapshot_open');
+			$flags = self::operand($step->arguments[1]->value);
+			$text = $this->view($first, $id) . "  $id.flags = trunc i64 $flags to i32\n"
+				. "  $id.raw = call $host(ptr $id.data, i32 $id.flags, i32 438)\n"
+				. "  $id.value = sext i32 $id.raw to i64\n";
+		} else {
+			$descriptor = self::operand($first);
+			$text = "  $id.fd = trunc i64 $descriptor to i32\n";
+			if ($role === 'apply') {
+				$host = $this->external('lock_flock', $external);
+				$operation = self::operand($step->arguments[1]->value);
+				$text .= "  $id.op = trunc i64 $operation to i32\n  $id.raw = call $host(i32 $id.fd, i32 $id.op)\n";
+			} elseif ($role === 'close') {
+				$host = $this->external('filesystem_snapshot_close');
+				$text .= "  $id.raw = call $host(i32 $id.fd)\n";
+			} else {
+				throw new \LogicException('Unknown file lock host operation');
+			}
+			$text .= "  $id.value = add i64 0, 0\n";
+		}
+		$negative = $role === 'open' ? "  $id.error = sub i64 0, $id.failure\n" : "  $id.error = add i64 $id.failure, 0\n";
+		return $text . "  $id.ok = icmp sge i32 $id.raw, 0\n  br i1 $id.ok, label %$label.valid, label %$label.failed\n"
+			. "$label.valid:\n  store i64 $id.value, ptr $out\n  br label %$label.done\n"
+			. "$label.failed:\n  $id.errno = call $errno()\n  $id.code = load i32, ptr $id.errno, align 4\n"
+			. "  $id.failure = zext i32 $id.code to i64\n" . $negative
+			. "  store i64 $id.error, ptr $out\n  br label %$label.done\n$label.done:\n";
+	}
+
 	private function filesystem_pin(lowered_runtime_call $step, string $id): string
 	{
 		$facts = Llvm2_Target::filesystem_snapshot();

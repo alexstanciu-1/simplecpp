@@ -238,13 +238,29 @@ final class Authored_Roles
 			'fs_pin_read' => ['filesystem_pin_read', [$pin], type_registry::specialize('result', $text), [$pin_service]],
 			'fs_pin_matches' => ['filesystem_pin_matches', [$pin, $text], $bool, [$pin_service]],
 		];
-		$access_count = count($package->exports) - count($operations);
+		$pin_count = count($access);
+		$lock = Library_Opaque_Record::installed_type('file_lock_handle', $package->nominal_headers);
+		$default = $package->exports['func:filesystem_lock_try_default'] ?? null;
+		$lock_service = Runtime_Requirements::FILE_LOCK;
+		$lock_result = type_registry::specialize('result', $bool);
+		if ($lock !== null) $access += [
+			'fs_lock_empty' => ['filesystem_lock_empty', [], $lock, [$lock_service]],
+			'fs_lock_try' => ['filesystem_lock_try', [$lock, $text, $bool], $lock_result, [$lock_service]],
+			'fs_lock_wait' => ['filesystem_lock_wait', [$lock, $text, $bool], $lock_result, [$lock_service]],
+			'fs_lock_release' => ['filesystem_lock_release', [$lock], $lock_result, [$lock_service]],
+			'fs_lock_transfer' => ['filesystem_lock_transfer', [$lock], aggregate_result_type_definition::of('result', $lock), [$lock_service]],
+		];
+		$access_count = count($package->exports) - count($operations) - (int)($default !== null);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, $snapshot_count, $stage_count, $touch_count, $copy_count, $stamp_count, count($access)];
+		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, $snapshot_count, $stage_count, $touch_count, $copy_count, $stamp_count, $pin_count, count($access)];
 		$records = $access_count > $copy_count
 			? ['file_stamp'=>['storage'=>Library_Inline_Record::STORAGE, 'fields'=>['mtime', 'size']]] : [];
 		if ($access_count > $stamp_count) $records['file_pin_handle'] = ['storage'=>Library_Opaque_Record::STORAGE];
+		if ($access_count > $pin_count) $records['file_lock_handle'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		ksort($records);
+		if (($lock !== null) !== ($default !== null)) throw $invalid;
+		if ($default !== null && (!$default instanceof library_function || $default->parameters !== [$lock, $text]
+			|| $default->return_type_def() !== $lock_result || !$default->is_reference(0) || !$default->is_const_reference(1))) throw $invalid;
 		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, $complete_counts, true))
 			|| $package->records !== $records || (($access_count > $stamp_count) !== ($pin !== null))
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
@@ -255,10 +271,10 @@ final class Authored_Roles
 				|| !$export->is_const_reference(0) || $export->return_type_def() !== $text) throw $invalid;
 			$source = new runtime_function('fs_' . $name, [$text], $text, $export->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-filesystem', synchronous_reader: true);
-			$bindings[] = [$source, $export];
+			$bindings[] = [$source, $export, null];
 		}
 		foreach (array_slice($access, 0, $access_count, true) as $name => [$export, $parameters, $result, $services]) {
-			$key = (str_starts_with($name, 'fs_pin_') || $name === 'fs_file_stamp') ? 'func:' . $export : 'func:filesystem\\' . $export;
+			$key = (str_starts_with($name, 'fs_pin_') || str_starts_with($name, 'fs_lock_') || $name === 'fs_file_stamp') ? 'func:' . $export : 'func:filesystem\\' . $export;
 			$target = $package->exports[$key] ?? null;
 			$operation = match ($services[0] ?? null) {
 				null => 'platform',
@@ -270,6 +286,7 @@ final class Authored_Roles
 				'filesystem-snapshot' => 'snapshot read',
 				'filesystem-stage' => 'exclusive reservation',
 				Runtime_Requirements::FILE_PIN => 'file pin',
+				Runtime_Requirements::FILE_LOCK => 'file lock',
 				'authored-result-int' => 'write',
 				default => 'read',
 			};
@@ -278,14 +295,17 @@ final class Authored_Roles
 				|| $target->return_type_def() !== $result || array_diff($services, $package->services ?? [])) throw $invalid;
 			if ($name === 'fs_read_snapshot' && $target->parameter_names !== ['path', 'expected_mtime', 'expected_size']) throw $invalid;
 			$const_reference_mask = 0;
+			$reference_mask = (int)in_array($name, ['fs_lock_try', 'fs_lock_wait'], true);
 			foreach ($parameters as $slot => $parameter) {
-				$borrow = $parameter === $text || $parameter === $pin;
-				if ($target->is_reference($slot) || $target->is_const_reference($slot) !== $borrow) throw $invalid;
+				$writable = (bool)($reference_mask & (1 << $slot));
+				$borrow = !$writable && ($parameter === $text || $parameter === $pin || $parameter === $lock);
+				if ($target->is_reference($slot) !== $writable || $target->is_const_reference($slot) !== $borrow) throw $invalid;
 				if ($borrow) $const_reference_mask |= 1 << $slot;
 			}
 			$source = new runtime_function($name, $parameters, $result, $target->symbol, '',
-				const_reference_mask: $const_reference_mask, required_module: 'runtime-filesystem', synchronous_reader: true);
-			$bindings[] = [$source, $target];
+				required_parameters: $name === 'fs_lock_try' ? 2 : null, reference_mask: $reference_mask,
+				const_reference_mask: $const_reference_mask, required_module: 'runtime-filesystem', synchronous_reader: !$reference_mask);
+			$bindings[] = [$source, $target, $name === 'fs_lock_try' ? $default : null];
 		}
 		return $bindings;
 	}

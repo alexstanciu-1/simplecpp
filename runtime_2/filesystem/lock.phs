@@ -1,0 +1,178 @@
+function filesystem_lock_apply(int $descriptor, int $operation): int {
+    $status = 4;
+    while ($status === 4) {
+        $status = filesystem_lock_host_apply($descriptor, $operation);
+    }
+    return $status;
+}
+
+class FileLockState {
+    private int $descriptor = -1;
+    private int $process = 0;
+    private bool $held = false;
+
+    public function open(const string &$path, int $flags): int {
+        $opened = -4;
+        while ($opened === -4) {
+            $opened = filesystem_lock_host_open($path, $flags);
+        }
+        if ($opened >= 0) { $this->descriptor = $opened; }
+        return $opened;
+    }
+
+    public function bind_process(): void {
+        $this->process = filesystem_lock_host_process();
+    }
+
+    public function mark_held(): void {
+        $this->held = true;
+    }
+
+    public function active(): bool { return $this->descriptor >= 0; }
+
+    public function owned_here(): bool {
+        return $this->process === filesystem_lock_host_process();
+    }
+
+    public function release(): result<bool> {
+        if (!$this->active()) { return true; }
+        if (!$this->owned_here()) { return new Exception("cannot release inherited lock"); }
+
+        $status = filesystem_lock_apply($this->descriptor, 8);
+        if ($status !== 0) {
+            return new Exception("lock release: " . filesystem_pin_host_message($status));
+        }
+
+        $descriptor = $this->descriptor;
+        $this->descriptor = -1;
+        $this->held = false;
+        $status = filesystem_lock_host_close($descriptor);
+        if ($status !== 0) {
+            return new Exception("lock close: " . filesystem_pin_host_message($status));
+        }
+        return true;
+    }
+
+    public function transfer(FileLockState $destination): void {
+        $destination->descriptor = $this->descriptor;
+        $destination->process = $this->process;
+        $destination->held = $this->held;
+        $this->descriptor = -1;
+        $this->held = false;
+    }
+
+    public function __destruct() {
+        if ($this->descriptor < 0) { return; }
+        $saved = filesystem_lock_host_errno();
+        if ($this->held && $this->owned_here()) {
+            filesystem_lock_apply($this->descriptor, 8);
+        }
+        filesystem_pin_host_close($this->descriptor);
+        filesystem_lock_host_restore_errno($saved);
+    }
+}
+
+struct file_lock_handle {
+    private ?FileLockState $state;
+
+    public function allocate(): void {
+        $this->state = new FileLockState();
+    }
+
+    public function acquire(const string &$path, bool $shared, bool $wait): result<bool> {
+        $flags = 524288 | 2048;
+        if ($wait) { $flags |= 131072; }
+        if (!$shared) { $flags |= 2; }
+        if ($wait || !$shared) { $flags |= 64; }
+        $owner = new FileLockState();
+        $opened = $owner->open($path, $flags);
+        if ($opened < 0) {
+            return new Exception("lock open: " . filesystem_pin_host_message(-$opened));
+        }
+
+        $device = 0;
+        $inode = 0;
+        $regular = 0;
+        $status = filesystem_pin_host_fstat($opened, $device, $inode, $regular);
+        if ($status !== 0) {
+            return new Exception("lock stat: " . filesystem_pin_host_message($status));
+        }
+        if ($regular === 0) { return new Exception("lock requires a regular file"); }
+
+        $owner->bind_process();
+        $operation = $shared ? 1 : 2;
+        if (!$wait) { $operation |= 4; }
+        $status = filesystem_lock_apply($opened, $operation);
+        if (!$wait && $status === 11) { return false; }
+        if ($status !== 0) {
+            return new Exception("lock acquisition: " . filesystem_pin_host_message($status));
+        }
+
+        $owner->mark_held();
+        $this->state = move($owner);
+        return true;
+    }
+
+    public static function held(const file_lock_handle &$handle): bool {
+        return $handle->state !== null && $handle->state->active();
+    }
+
+    public static function release(const file_lock_handle &$handle): result<bool> {
+        if ($handle->state === null) { return true; }
+        return $handle->state->release();
+    }
+
+    public static function transfer(const file_lock_handle &$handle): result<file_lock_handle> {
+        if ($handle->state === null || !$handle->state->active()) {
+            return new Exception("transfer requires a held lock");
+        }
+        if (!$handle->state->owned_here()) {
+            return new Exception("cannot transfer inherited lock");
+        }
+
+        $target = new FileLockState();
+        $next file_lock_handle;
+        $next->state = $target;
+        $handle->state->transfer($target);
+        return move($next);
+    }
+}
+
+function filesystem_lock_acquire(file_lock_handle &$out, const string &$path, bool $shared, bool $wait): result<bool> {
+    if (file_lock_handle::held($out)) { return new Exception("lock output already holds a descriptor"); }
+    if (strlen($path) === 0 || str_contains($path, "\0")) {
+        return new Exception("invalid lock path");
+    }
+
+    $next file_lock_handle;
+    take($acquired, $error, $ok) = $next->acquire($path, $shared, $wait);
+    if (!$ok) { return $error; }
+    if ($acquired) { $out = move($next); }
+    return $acquired;
+}
+
+export function filesystem_lock_empty(): file_lock_handle {
+    $handle file_lock_handle;
+    $handle->allocate();
+    return move($handle);
+}
+
+export function filesystem_lock_try_default(file_lock_handle &$out, const string &$path): result<bool> {
+    return filesystem_lock_acquire($out, $path, false, false);
+}
+
+export function filesystem_lock_try(file_lock_handle &$out, const string &$path, bool $shared): result<bool> {
+    return filesystem_lock_acquire($out, $path, $shared, false);
+}
+
+export function filesystem_lock_wait(file_lock_handle &$out, const string &$path, bool $shared): result<bool> {
+    return filesystem_lock_acquire($out, $path, $shared, true);
+}
+
+export function filesystem_lock_release(const file_lock_handle &$handle): result<bool> {
+    return file_lock_handle::release($handle);
+}
+
+export function filesystem_lock_transfer(const file_lock_handle &$handle): result<file_lock_handle> {
+    return file_lock_handle::transfer($handle);
+}

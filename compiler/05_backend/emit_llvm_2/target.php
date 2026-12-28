@@ -29,6 +29,7 @@ final class Llvm2_Target
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
 		$services[Runtime_Requirements::ARCHIVE_STDOUT] = 'llvm';
 		$services[Runtime_Requirements::FILE_PIN] = 'llvm';
+		$services[Runtime_Requirements::FILE_LOCK] = 'llvm';
 		$services[Runtime_Requirements::REGEX_PREG_NUMBERED] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_SHELL] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_CHILD] = 'llvm';
@@ -497,6 +498,12 @@ final class Llvm2_Target
 			'pin_strerror'=>['strerror_r', 'ptr', ['i32', 'ptr', 'i64']],
 			'pin_strlen'=>['strlen', 'i64', ['ptr']],
 		];
+	}
+
+	/** Supplemental Linux signatures checked by the lock publisher. */
+	public static function filesystem_lock_external(): array
+	{
+		return ['lock_flock'=>['flock', 'i32', ['i32', 'i32']], 'lock_getpid'=>['getpid', 'i32', []]];
 	}
 
 	/** Verify the descriptor operations used after copy has compared both physical identities. */

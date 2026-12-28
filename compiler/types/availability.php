@@ -212,7 +212,7 @@ final class type_availability
 			throw new \RuntimeException('Conflicting Runtime 2 filesystem provider');
 		}
 		$bindings = $signatures = [];
-		foreach (Authored_Roles::runtime_filesystem($package) as [$source, $target]) {
+		foreach (Authored_Roles::runtime_filesystem($package) as [$source, $target, $default]) {
 			$name = $source->name();
 			$php = match ($name) {
 				'fs_exists' => 'file_exists',
@@ -222,8 +222,9 @@ final class type_availability
 			if (isset($this->imports['func:' . $name]) || ($php !== null && isset($this->imports['func:' . $php]))) {
 				throw new \RuntimeException('Conflicting Runtime 2 filesystem provider');
 			}
-			$bindings[$name] = [$source, $target];
+			$bindings[$name] = [$source, $target, $default];
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
+			if ($default !== null) $signatures[] = $default->physical_signature();
 		}
 		$this->bind_nominal_headers('runtime-filesystem', $package);
 		$this->runtime_filesystem = $bindings;
@@ -619,6 +620,20 @@ final class type_availability
 			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name,
 				$parameters, $result, 'filesystem.pin_' . $operation, '', reference_mask: $write_mask,
 				const_reference_mask: $borrow_mask, synchronous_reader: true, service_name: $pin);
+		}
+		$lock_roles = [
+			'open'=>[[$text, $word], $word, 1],
+			'apply'=>[[$word, $word], $word, 0],
+			'close'=>[[$word], $word, 0],
+			'process'=>[[], $word, 0],
+			'errno'=>[[], $word, 0],
+			'restore_errno'=>[[$word], $unit, 0],
+		];
+		foreach ($lock_roles as $operation => [$parameters, $result, $borrow_mask]) {
+			$name = 'filesystem_lock_host_' . $operation;
+			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name,
+				$parameters, $result, 'filesystem.lock_' . $operation, '', const_reference_mask: $borrow_mask,
+				synchronous_reader: true, service_name: Runtime_Requirements::FILE_LOCK);
 		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-stage');
 	}
@@ -1103,7 +1118,9 @@ final class type_availability
 		$io = $this->runtime_io[$source->name()] ?? null;
 		if ($io !== null && $source === $io[0]) return $io[1][$arity] ?? null;
 		$filesystem = $this->runtime_filesystem[$source->name()] ?? null;
-		if ($filesystem !== null && $arity === count($source->parameters) && $source === $filesystem[0]) return $filesystem[1];
+		if ($filesystem !== null && $source === $filesystem[0]) {
+			return $arity === count($source->parameters) ? $filesystem[1] : ($arity === 2 ? $filesystem[2] : null);
+		}
 		if ($this->runtime_datetime_date !== null && $source === $this->runtime_datetime_date[0]) {
 			return $this->runtime_datetime_date[1][$arity] ?? null;
 		}
@@ -1212,7 +1229,8 @@ final class type_availability
 					=> $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
 				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link', 'func:fs_size', 'func:fs_mtime',
-				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot', 'func:fs_stage', 'func:fs_touch', 'func:fs_copy', 'func:fs_pin_open', 'func:fs_pin_present', 'func:fs_pin_read', 'func:fs_pin_matches', 'func:fs_file_stamp'
+				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot', 'func:fs_stage', 'func:fs_touch', 'func:fs_copy', 'func:fs_pin_open', 'func:fs_pin_present', 'func:fs_pin_read', 'func:fs_pin_matches', 'func:fs_file_stamp', 'func:fs_lock_empty', 'func:fs_lock_try',
+				'func:fs_lock_wait', 'func:fs_lock_release', 'func:fs_lock_transfer'
 					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};

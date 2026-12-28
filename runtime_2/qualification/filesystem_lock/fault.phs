@@ -1,0 +1,24 @@
+$args = cli_arguments();
+$path string = $args[1];
+$mode string = $args[2];
+$destination = fs_lock_empty();
+$owner = fs_lock_empty();
+$held bool = fs_lock_try($owner, $path);
+if (!$held) { return 1; }
+$alias = $owner;
+if ($mode === "allocation") {
+    try { take($destination,$error,$ok) = fs_lock_transfer($alias); }
+    finally {
+        if (!is_success(fs_lock_transfer($destination)) && !is_success(fs_lock_try($owner,$path))
+            && (bool)fs_lock_release($alias)) { echo "prior"; }
+    }
+    return 5;
+}
+if ($mode === "inherited") {
+    if (is_success(fs_lock_release($alias)) || is_success(fs_lock_transfer($owner))) { return 2; }
+} else {
+    if (is_success(fs_lock_release($alias))) { return 3; }
+    $released bool = fs_lock_release($owner);
+    if (!$released) { return 4; }
+}
+echo "verified";

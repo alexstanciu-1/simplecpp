@@ -346,7 +346,8 @@ final class Library_Exports
 			foreach ($fn->parameters as $index => $p) {
 				$writable = $file->type_availability->publishes_preg_matches()
 					? library_function::regex_preg_matches_slot($file->type_availability->library, $name, $index, $runtime_2) : null;
-				if ($p->type_def() instanceof text_builder_type || library_function::prepared_input($p, $file->type_availability->library, $runtime_2, $writable) === null
+				if ($p->type_def() instanceof text_builder_type || library_function::prepared_input($p, $file->type_availability->library, $runtime_2, $writable,
+						library_function::filesystem_lock_output_slot($file->type_availability->library, $name, $index, $runtime_2)) === null
 					|| $p->effective_default() !== null) {
 					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
 				}

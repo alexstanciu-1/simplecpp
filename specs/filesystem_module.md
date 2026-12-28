@@ -44,7 +44,7 @@ Copies share one pin. Its final release closes the descriptor, including during 
 
 ## Advisory file locks
 
-The four general operations use an opaque `file_lock_handle`. Copies alias the same token. Callers serialize operations on a shared token. Linux supports nonblocking advisory locks on regular files. Participants must use a stable file identity and keep the lock file in place. Release leaves the file and its contents intact.
+The general operations use an opaque `file_lock_handle`. Copies alias the same token. Callers serialize operations on a shared token. Linux supports nonblocking advisory locks on regular files. Participants must use a stable file identity and keep the lock file in place. Release leaves the file and its contents intact.
 
 | General signature | Effect |
 | --- | --- |
@@ -54,6 +54,12 @@ The four general operations use an opaque `file_lock_handle`. Copies alias the s
 | `fs_lock_release(file_lock_handle h): result<bool>` | On Linux, succeeds with true for an empty or released token. Unlocking a held token releases it for all aliases. Unlock failure keeps ownership for retry. If close reports an error after unlock, the token is already released. |
 | `fs_lock_transfer(file_lock_handle h): result<file_lock_handle>` | Moves the descriptor into a fresh token, preserving the lock continuously. The old token and all its aliases become released. Transfer from an empty or released token fails. Failure allocating the destination preserves the acquisition. |
 
-Shared mode opens an existing file read-only and permits other shared readers. Exclusive mode opens read/write and creates a missing file subject to umask. Contending for a lock through a second independent open follows the same rules within or across processes. An empty path, embedded NUL, directory, FIFO or missing parent gives a checked error. Symlinks follow normal open resolution. There is no blocking wait or upgrade operation.
+For `fs_lock_try`, shared mode opens an existing file read-only, exclusive mode
+can create a missing file read/write, and symlinks follow normal open resolution.
+`fs_lock_wait` can create the file in either mode and rejects a final symlink.
+File creation is subject to umask. Contending through a second independent open
+follows the same rules within or across processes. An empty path, embedded NUL,
+directory, FIFO or missing parent gives a checked error. Lock upgrades are
+outside this API.
 
 The final owning token performs nonthrowing cleanup. The descriptor is close-on-exec. After fork, explicit release or transfer of a live inherited token fails in the child. The child's final reference closes only its descriptor. Explicit parent release unlocks even while a child retains a descriptor. On other platforms try, release and transfer return checked unsupported errors.

@@ -428,10 +428,12 @@ final class library_function extends runtime_function
 		return $managed ? self::MANAGED_ABI : null;
 	}
 
-	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, ?string $writable_collection = null): ?string
+	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, ?string $writable_collection = null, bool $lock_output = false): ?string
 	{
 		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_collection);
-		if ($input !== null || $parameter->mode !== passing_mode::readonly_reference) return $input;
+		if ($input !== null) return $input;
+		$writable = $lock_output && $parameter->mode === passing_mode::reference && $parameter->type_def()->name === 'file_lock_handle';
+		if ($parameter->mode !== passing_mode::readonly_reference && !$writable) return null;
 		$record = Library_Opaque_Record::record($parameter->type_def(), $owner, $runtime_2);
 		return $record === null ? null : 'opaque<' . $record->name() . '>';
 	}
@@ -448,7 +450,7 @@ final class library_function extends runtime_function
 		foreach ($fn->parameters as $index => $p) {
 			$writable = $fn->root()->type_availability->publishes_preg_matches()
 				? self::regex_preg_matches_slot($module, $fn->name(), $index, $runtime_2) : null;
-			$type = self::prepared_input($p, $module, $runtime_2, $writable);
+			$type = self::prepared_input($p, $module, $runtime_2, $writable, self::filesystem_lock_output_slot($module, $fn->name(), $index, $runtime_2));
 			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
@@ -514,7 +516,10 @@ final class library_function extends runtime_function
 			};
 			$writable = self::regex_preg_matches_slot($module, $key, $index, $runtime_2);
 			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode, $runtime_2, $writable) : null;
-			if ($type === null && $opaque_abi && $mode === passing_mode::readonly_reference && is_string($slot['type'] ?? null)
+			$lock_output = self::filesystem_lock_output_slot($module, $key, $index, $runtime_2)
+				&& $mode === passing_mode::reference && ($slot['type'] ?? null) === 'opaque<file_lock_handle>';
+			if ($type === null && $opaque_abi && ($mode === passing_mode::readonly_reference || $lock_output)
+				&& is_string($slot['type'] ?? null)
 				&& preg_match('/^opaque<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $slot['type'], $payload)) {
 				$type = Library_Opaque_Record::installed_type($payload[1], $nominal);
 				$has_opaque = $has_opaque || $type !== null;
@@ -544,6 +549,13 @@ final class library_function extends runtime_function
 		$symbol = self::identity($module, $key);
 		if (($row['symbol'] ?? null) !== 'fn_' . $symbol) throw new \RuntimeException("Invalid link symbol for $key");
 		return new self($key, $symbol, $parameters, $nominal_result ?? $offset_result ?? $result->canonical($runtime_2), array_keys($labels), $modes);
+	}
+
+	/** Only the installed filesystem lock endpoints publish a writable opaque record. */
+	public static function filesystem_lock_output_slot(?string $module, string $key, int $slot, bool $runtime_2): bool
+	{
+		return $runtime_2 && $module === 'runtime-filesystem' && $slot === 0
+			&& in_array($key, ['filesystem_lock_try', 'filesystem_lock_try_default', 'filesystem_lock_wait'], true);
 	}
 
 	/** Return the canonical writable slot identity only for qualified PHP capture endpoints. */
