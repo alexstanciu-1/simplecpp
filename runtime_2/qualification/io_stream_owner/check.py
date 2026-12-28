@@ -51,8 +51,8 @@ assert 'authored-false-inline-record' in metadata['services']
 ir = '\n'.join(path.read_text() for path in (build/'library-llvm').glob('*.ll'))
 assert '%r_file_stream = type { ptr }' in ir
 assert re.search(r'%ir_result_record_\w+ = type \{ i64, %r_file_stream, i64 \}', ir)
-local_name = 'open_probe'.encode().hex()
-assert re.search(rf'define i64 @fn_Q_local_[a-f0-9]+_{local_name}\(ptr %result, ptr %p0, ptr %p1\)', ir)
+open_name = 'stream_open'.encode().hex()
+assert re.search(rf'define i64 @fn_Q_export_[a-f0-9]+_{open_name}\(ptr %result, ptr %p0, ptr %p1\)', ir)
 relocated = work/'detached stream archive'
 package.rename(relocated)
 shutil.rmtree(build)

@@ -1,0 +1,52 @@
+function unopened(): result_or_false<file_stream> {
+    $stream file_stream;
+    return move($stream);
+}
+
+function forward_probe(const string &$path, const string &$mode): result_or_false<file_stream> {
+    $result = stream_open($path, $mode);
+    return $result;
+}
+
+export function lifecycle_probe(const string &$existing, const string &$missing, const string &$created): bool {
+    $mode string = "rb";
+    $live = forward_probe($existing, $mode);
+    take($original, $ok) = $live;
+    if (!$ok) { return false; }
+    take($alias, $ok) = $live;
+    if (!$ok) { return false; }
+    take($original, $ok) = forward_probe($missing, $mode);
+    if ($ok || !$original->active()) { return false; }
+    $with_nul = $existing . "\0suffix";
+    take($original, $ok) = forward_probe($with_nul, $mode);
+    if ($ok || !$original->active()) { return false; }
+    if (!$alias->close() || $original->active()) { return false; }
+    take($original, $ok) = unopened();
+    if (!$ok || $original->active()) { return false; }
+
+    $mode = "w+b";
+    take($last, $ok) = forward_probe($created, $mode);
+    if (!$ok) { return false; }
+    return $last->active();
+}
+
+export function alias_close_probe(const string &$path, bool $closed): bool {
+    $stream file_stream;
+    if ($closed) {
+        $mode string = "rb";
+        take($stream, $ok) = forward_probe($path, $mode);
+        if (!$ok) { return false; }
+        $alias = $stream;
+        if (!$alias->close()) { return false; }
+    }
+    return file_stream::close_handle($stream);
+}
+
+export function invalid_mode_probe(const string &$path): bool {
+    $mode string = "x";
+    return is_success(stream_open($path, $mode));
+}
+
+export function stream_unopened(): result_or_false<file_stream> {
+    return unopened();
+}

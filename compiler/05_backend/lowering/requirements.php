@@ -7,6 +7,7 @@ namespace scpp\compiler;
 final class Runtime_Requirements
 {
 	public const string COOPERATIVE_WORDS = 'cooperative-word-frames';
+	public const string IO_STREAM = 'io-stream-owner-v1';
 
 	/** PROPERTIES */
 	/** @var array<string,string> */

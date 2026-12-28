@@ -48,6 +48,8 @@ final class type_availability
 	private array $runtime_io_stdout = [];
 	/** @var array<string,runtime_function> Private filesystem operations for the stream owner proof. */
 	private array $runtime_io_stream_owner = [];
+	/** @var array<string,array{runtime_function,library_function}> Verified public file-stream roles. */
+	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
 	private array $runtime_regex = [];
 	/** @var array<string,runtime_function> Private PCRE2-8 bindings by source key. */
@@ -327,17 +329,20 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
-	/** Only the source-only stream owner experiment admits tokens for its shared payload. */
+	/** Only the trusted stream publisher admits tokens for its shared payload. */
 	public function bind_runtime_io_stream_owner(): void
 	{
-		if ($this->library !== 'runtime-io-stream-owner-proof' || $this->runtime_io_stream_owner
-			|| !isset(Llvm2_Target::services()['io-stream-owner-proof'])) {
+		$service = match ($this->library) {
+			'runtime-io' => Runtime_Requirements::IO_STREAM,
+			'runtime-io-stream-owner-proof' => isset(Llvm2_Target::services()['io-stream-owner-proof']) ? 'io-stream-owner-proof' : null,
+			default => null,
+		};
+		if ($service === null || $this->runtime_io_stream_owner) {
 			throw new \LogicException('Expected an unbound Runtime 2 stream owner publisher');
 		}
 		$text = type_string::instance();
 		$word = type_int64::instance();
 		$truth = type_bool::instance();
-		$service = 'io-stream-owner-proof';
 		$this->runtime_io_stream_owner = [
 			'func:io_host_stream_open' => new runtime_function('io_host_stream_open', [$text, $text],
 				$word, 'io.stream_open', '', const_reference_mask: 3, synchronous_reader: true, service_name: $service),
@@ -346,6 +351,24 @@ final class type_availability
 			'func:io_host_stream_require_mode' => new runtime_function('io_host_stream_require_mode', [$truth],
 				type_void::instance(), 'io.stream_require_mode', '', service_name: $service),
 		];
+	}
+
+	/** Activate the ordinary installed aliases without exposing provider-only functions. */
+	public function bind_runtime_io(library_package $package): void
+	{
+		if (!$this->allows('runtime-io') || $this->runtime_io) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
+		$bindings = Authored_Roles::runtime_io($package);
+		foreach (['io_open', 'io_close', 'fopen', 'fclose'] as $name) {
+			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
+		}
+		$file = $package->nominal_headers['file_stream'];
+		if (isset($this->records['file_stream']) && ($this->nominal_headers['file_stream'] ?? null) !== $file) {
+			throw new \RuntimeException('Conflicting library record: file_stream');
+		}
+		$this->records['file_stream'] = ['runtime-io', $package->records['file_stream']];
+		$this->nominal_headers['file_stream'] = $file;
+		$this->runtime_io = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
 	/** Only the installation publisher supplies the private Linux filesystem adapters. */
@@ -814,6 +837,8 @@ final class type_availability
 	{
 		$json = $this->runtime_json_exports[$source->symbol] ?? null;
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
+		$io = $this->runtime_io[$source->name()] ?? null;
+		if ($io !== null && $arity === count($source->parameters) && $source === $io[0]) return $io[1];
 		$filesystem = $this->runtime_filesystem[$source->name()] ?? null;
 		if ($filesystem !== null && $arity === count($source->parameters) && $source === $filesystem[0]) return $filesystem[1];
 		if ($this->runtime_datetime_date !== null && $source === $this->runtime_datetime_date[0]) {
@@ -872,6 +897,15 @@ final class type_availability
 		}
 		if ($this->runtime_datetime_utc_error !== null && $flavor === flavor::php && $key === 'func:utc_failure') {
 			return $this->runtime_datetime_utc_error;
+		}
+		if ($this->runtime_io) {
+			$name = match ($key) {
+				'func:fopen' => $flavor === flavor::php ? 'io_open' : null,
+				'func:fclose' => $flavor === flavor::php ? 'io_close' : null,
+				'func:io_open', 'func:io_close' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				default => null,
+			};
+			if ($name !== null) return $this->runtime_io[$name][0];
 		}
 		if ($this->runtime_filesystem) {
 			$name = match ($key) {

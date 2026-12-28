@@ -162,11 +162,12 @@ IR;
 			. "  %$id = call i64 @builtin.error(i64 $code)\n" . $this->propagate("%$id") . "$id.ok:\n";
 	}
 
-	private function guard(string $valid, string $message): string
+	private function guard(string $valid, string $message, ?int $extension_code = null): string
 	{
 		$id = 'check.' . $this->next++;
+		$state = $extension_code === null ? self::diagnostic($message) : (string)(($extension_code << 2) | 3);
 		return "  br i1 $valid, label %$id.ok, label %$id.fail\n$id.fail:\n"
-			. $this->propagate(self::diagnostic($message)) . "$id.ok:\n";
+			. $this->propagate($state) . "$id.ok:\n";
 	}
 
 	/** Run planned actions before entering a local handler or forwarding the state. */
@@ -239,7 +240,9 @@ dispatch:
 
 IR;
 		$blocks = '';
-		foreach (Llvm2_Target::facts()['diagnostics'] + ['Unhandled exception' => 0] as $message => $code) {
+		$diagnostics = Llvm2_Target::facts()['diagnostics'];
+		if ($this->requirements->provides(Runtime_Requirements::IO_STREAM)) $diagnostics += Llvm2_Target::io_stream_diagnostics();
+		foreach ($diagnostics + ['Unhandled exception' => 0] as $message => $code) {
 			$label = $code ? "diagnostic.$code" : 'unknown';
 			$n = strlen($message) + 1;
 			$this->globals[$label] = "@$label = private constant [$n x i8] c\"$message\\0A\"\n";

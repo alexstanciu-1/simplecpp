@@ -45,6 +45,19 @@ final class Llvm2_Target
 		return $services;
 	}
 
+	/** Keep the I/O-only tagged errors independent of the Core target and value ABI. */
+	public static function io_stream_diagnostics(): array
+	{
+		$facts = self::facts();
+		$codes = ['unsupported stream mode'=>256, 'stream is closed'=>257];
+		if (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
+			|| ($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
+			|| array_intersect($codes, $facts['diagnostics']) || array_intersect_key($codes, $facts['diagnostics'])) {
+			throw new \RuntimeException('Incompatible Runtime 2 file stream ABI');
+		}
+		return $codes;
+	}
+
 	/** One stdout policy for the whole selected target, including independently published archives. */
 	public static function buffered_stdout(): bool
 	{

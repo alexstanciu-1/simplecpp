@@ -203,6 +203,17 @@ final class compilation_session
 		$this->bind_value_abi(Llvm2_Target::abi(), generation: Llvm2_Target::identity(), services: Llvm2_Target::services());
 	}
 
+	/** The trusted publisher or an installed catalog package selects the file-stream diagnostic extension. */
+	public function bind_io_stream(): void
+	{
+		if (!$this->runtime_2 || !$this->type_availability->allows('runtime-io')
+			|| isset($this->services[Runtime_Requirements::IO_STREAM])) {
+			throw new \LogicException('Expected an unbound Runtime 2 file stream provider');
+		}
+		Llvm2_Target::io_stream_diagnostics();
+		$this->services[Runtime_Requirements::IO_STREAM] = 'llvm';
+	}
+
 	/** Gate only installed applications and pin the selection before preparing declarations. */
 	public function bind_installed_cooperative_words(string $pin): void
 	{

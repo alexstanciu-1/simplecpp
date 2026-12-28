@@ -63,6 +63,11 @@ final class Library_Build
 				$session->type_availability->bind_runtime_filesystem($filesystem);
 				$session->entry->dependencies['runtime-filesystem'] = $session->modules['runtime-filesystem'];
 			}
+			if (($io = $loader->runtime_io_package()) !== null) {
+				$session->bind_io_stream();
+				$session->type_availability->bind_runtime_io($io);
+				$session->entry->dependencies['runtime-io'] = $session->modules['runtime-io'];
+			}
 			if (($regex = $loader->runtime_regex_package()) !== null) {
 				$session->type_availability->bind_runtime_regex($regex);
 				$session->entry->dependencies['runtime-regex'] = $session->modules['runtime-regex'];

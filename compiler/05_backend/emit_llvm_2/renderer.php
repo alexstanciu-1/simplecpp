@@ -102,6 +102,7 @@ final class Llvm2_Renderer
 			$this->descriptor_types();
 		}
 		$services = Llvm2_Target::services();
+		if ($unit->requirements->provides(Runtime_Requirements::IO_STREAM)) $services[Runtime_Requirements::IO_STREAM] = true;
 		if ($unit->requirements->provides(Runtime_Requirements::COOPERATIVE_WORDS)) {
 			$services[Runtime_Requirements::COOPERATIVE_WORDS] = true;
 		}
@@ -858,7 +859,7 @@ final class Llvm2_Renderer
 			return $this->filesystem_text_call($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_write') return $this->io_stdout_write($step, $id);
-		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'io-stream-owner-proof') {
+		if ($step instanceof lowered_runtime_call && in_array($step->declaration[0] ?? null, ['io-stream-owner-proof', Runtime_Requirements::IO_STREAM], true)) {
 			return $this->io_stream_owner($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['io.stdout_flush', 'io.stdout_error'], true)) {

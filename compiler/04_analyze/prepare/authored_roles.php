@@ -63,6 +63,33 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Publish only the validated handle and synchronous stream entry points. */
+	public static function runtime_io(library_package $package): array
+	{
+		$invalid = new \RuntimeException('Incompatible Runtime 2 I/O stream exports');
+		$stream = Library_Opaque_Record::installed_type('file_stream', $package->nominal_headers);
+		if ($stream === null || $package->records !== ['file_stream'=>['storage'=>Library_Opaque_Record::STORAGE]]
+			|| count($package->exports) !== 2 || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
+		$text = type_string::instance();
+		$operations = [
+			'io_open'=>['stream_open', [$text, $text], aggregate_result_type_definition::of('result_or_false', $stream), ['path', 'mode']],
+			'io_close'=>['stream_close', [$stream], type_bool::instance(), ['stream']],
+		];
+		$bindings = [];
+		foreach ($operations as $name => [$export, $parameters, $result, $labels]) {
+			$target = $package->exports['func:' . $export] ?? null;
+			if (!$target instanceof library_function || $target->parameters !== $parameters
+				|| $target->return_type_def() !== $result || $target->parameter_names !== $labels) throw $invalid;
+			foreach ($parameters as $slot => $_) {
+				if (!$target->is_const_reference($slot) || $target->is_reference($slot)) throw $invalid;
+			}
+			$source = new runtime_function($name, $parameters, $result, $target->symbol, '',
+				const_reference_mask: (1 << count($parameters)) - 1, required_module: 'runtime-io', synchronous_reader: true);
+			$bindings[$name] = [$source, $target];
+		}
+		return $bindings;
+	}
+
 	/** Select the installed filesystem exports.
 	 * @return list<array{runtime_function,library_function}>
 	 */

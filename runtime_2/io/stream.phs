@@ -1,0 +1,61 @@
+class StreamState {
+    private int $token = 0;
+
+    public function acquire(const string &$path, const string &$mode): bool {
+        $this->token = io_host_stream_open($path, $mode);
+        return $this->token !== 0;
+    }
+
+    public function __destruct() {
+        if ($this->token !== 0) { $this->close(); }
+    }
+
+    public function active(): bool { return $this->token !== 0; }
+
+    public function close(): bool {
+        $token = $this->token;
+        $this->token = 0;
+        return io_host_stream_close($token);
+    }
+}
+
+struct file_stream {
+    private ?StreamState $state;
+
+    public function acquire(const string &$path, const string &$mode): bool {
+        $owner = new StreamState();
+        if (!$owner->acquire($path, $mode)) { return false; }
+        $this->state = $owner;
+        return true;
+    }
+
+    public function active(): bool {
+        return $this->state !== null && $this->state->active();
+    }
+
+    public function close(): bool {
+        if ($this->state === null) { return io_host_stream_close(0); }
+        return $this->state->close();
+    }
+
+    public static function close_handle(const file_stream &$stream): bool {
+        if ($stream->state === null) { return io_host_stream_close(0); }
+        return $stream->state->close();
+    }
+}
+
+export function stream_open(const string &$path, const string &$mode): result_or_false<file_stream> {
+    $base = str_starts_with($mode, "r") || str_starts_with($mode, "w") || str_starts_with($mode, "a");
+    $suffix = substr($mode, 1);
+    $accept = $base && ($suffix === "" || $suffix === "+" || $suffix === "b" || $suffix === "+b" || $suffix === "b+");
+    io_host_stream_require_mode($accept);
+    if (str_contains($path, "\0")) { return false_sentinel; }
+
+    $stream file_stream;
+    if (!$stream->acquire($path, $mode)) { return false_sentinel; }
+    return move($stream);
+}
+
+export function stream_close(const file_stream &$stream): bool {
+    return file_stream::close_handle($stream);
+}

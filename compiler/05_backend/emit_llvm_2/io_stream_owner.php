@@ -3,14 +3,16 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The stream owner proof keeps libc tokens within the trusted authored provider. */
+/** Keep libc stream tokens within the trusted authored provider. */
 trait Llvm2_Io_Stream_Owner
 {
 	private function io_stream_owner(lowered_runtime_call $step, string $id): string
 	{
+		$diagnostics = ($step->declaration[0] ?? null) === Runtime_Requirements::IO_STREAM
+			? Llvm2_Target::io_stream_diagnostics() : [];
 		if ($step->operation === 'io.stream_require_mode') {
 			$valid = self::operand($step->arguments[0]->value);
-			return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", 'unsupported stream mode');
+			return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", 'unsupported stream mode', $diagnostics['unsupported stream mode'] ?? null);
 		}
 		if ($step->result?->type !== 'i64') throw new \LogicException('Expected a stream owner proof result slot');
 		$result = self::operand($step->result);
@@ -29,7 +31,7 @@ trait Llvm2_Io_Stream_Owner
 		$check = "  $id.valid = icmp ne i64 $word, 0\n";
 		if ($step->operation !== 'io.stream_close') throw new \LogicException('Unknown stream owner proof operation');
 		$close = $this->external('filesystem_close');
-		return $check . $this->guard("$id.valid", 'stream is closed')
+		return $check . $this->guard("$id.valid", 'stream is closed', $diagnostics['stream is closed'] ?? null)
 			. "  $id.file = inttoptr i64 $word to ptr\n  $id.status = call $close(ptr $id.file)\n"
 			. "  $id.ok = icmp eq i32 $id.status, 0\n  $id.word = zext i1 $id.ok to i64\n  store i64 $id.word, ptr $result\n";
 	}

@@ -17,7 +17,7 @@ try {
 	}
 	$clang = Native_Build::executable('clang');
 	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-fsyntax-only', __DIR__ . '/abi.c'], __DIR__);
+		'-fsyntax-only', "$site/io/abi.c"], __DIR__);
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 stdout file-stream ABI\n" . $probe->stderr);
 	}
@@ -26,7 +26,14 @@ try {
 	$config->bind_sdk($facts, $output);
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
-		$session = $libraries->session(__DIR__ . '/provider', $work);
+		$source = "$work/provider-source";
+		if ((!is_dir($source) && !mkdir($source, 0777, true))
+			|| !copy(__DIR__ . '/provider/module.json', "$source/module.json")
+			|| !copy(__DIR__ . '/provider/witness.phs', "$source/witness.phs")
+			|| !copy(__DIR__ . '/../../io/stream.phs', "$source/stream.phs")) {
+			throw new \RuntimeException('Cannot stage the private file stream witness');
+		}
+		$session = $libraries->session($source, $work);
 		$session->type_availability->bind_runtime_io_stream_owner();
 		return $libraries->publish($session, $work, $output);
 	});

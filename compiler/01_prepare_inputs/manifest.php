@@ -470,6 +470,11 @@ final class Module_Loader
 		return in_array('filesystem', $this->runtime_requested, true) ? $this->installed_runtime_package('filesystem', 'filesystem') : null;
 	}
 
+	public function runtime_io_package(): ?library_package
+	{
+		return in_array('io', $this->runtime_requested, true) ? $this->installed_runtime_package('io', 'I/O') : null;
+	}
+
 	public function runtime_regex_package(): ?library_package
 	{
 		return in_array('regex', $this->runtime_requested, true) ? $this->installed_runtime_package('regex', 'regex') : null;

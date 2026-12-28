@@ -1,0 +1,143 @@
+"""Exercise the installed public I/O module using a fresh Runtime 2 SDK."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+here = Path(__file__).resolve().parent
+stage, work = (Path(arg).resolve() for arg in sys.argv[1:])
+work.mkdir()
+launcher = stage/'scpp'
+catalog = stage/'runtime_2/module.json'
+base_catalog = json.loads(catalog.read_bytes())
+facts = stage/'compiler/metadata/linux-x86_64.json'
+base_facts = facts.read_bytes()
+output = stage/'runtime_2/io'
+assert 'io' not in base_catalog['modules'] and not output.exists()
+original, missing, created = (work/name for name in ('original', 'missing', 'created'))
+original.write_bytes(b'unchanged')
+
+
+def run(*command, code=0, stdout=None, error=b'', extra_env=None):
+    seen = subprocess.run(command, cwd=work, capture_output=True, timeout=30, env=os.environ | (extra_env or {}))
+    assert (seen.returncode == code and (stdout is None or seen.stdout == stdout)
+            and error in seen.stderr and (error or not seen.stderr)), (command, seen)
+    return seen.stdout
+
+
+def project(name, program, *, general=False, enabled=True, relay=None):
+    app = work/name
+    app.mkdir()
+    sources = ['main.phs']
+    if relay is not None:
+        sources.append('relay.phs')
+        (app/'relay.phs').write_text(relay)
+    (app/'module.json').write_text(json.dumps({
+        'name':name, 'sources':sources, 'general_api':general,
+        'dependencies': {'runtime': {'modules': ['io']}} if enabled else {},
+    }))
+    (app/'main.phs').write_text(program)
+    return app
+
+
+prestage = project('not-yet-installed', 'fopen("missing", "rb");')
+run(launcher, 'build', prestage, code=1, error=b'Unknown submodule: runtime::io')
+php = os.getenv('PHP', 'php8.5')
+pin = run(php, stage/'publish_io.php').decode().strip()
+interface = output/pin/'interface.json'
+metadata = json.loads(interface.read_bytes())
+[digest] = metadata['archives']
+archive = output/pin/(digest + '.a')
+assert hashlib.sha256(interface.read_bytes()).hexdigest() == pin
+assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
+assert set(metadata['functions']) == {'stream_open', 'stream_close'}
+assert metadata['records'] == {'file_stream': {'storage': 'nullable-shared-owner-v3'}}
+assert 'io-stream-owner-v1' in metadata['services']
+assert facts.read_bytes() == base_facts
+assert json.loads(catalog.read_text())['modules'] == base_catalog['modules'] | {'io': 'io'}
+
+hook = work/'trace.so'
+run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'interpose.c', '-o', hook)
+source = stage/'io'
+source.rename(work/'detached-io')
+checks = []
+for general, open_name, close_name in ((False, 'fopen', 'fclose'), (True, 'io_open', 'io_close')):
+    suffix = 'general' if general else 'php'
+    relay = f'''function relay(const string &$path, const string &$mode): result_or_false<file_stream> {{
+        return {open_name}($path, $mode);
+    }}'''
+    lifecycle = project(f'lifecycle-{suffix}', f'''
+$path string={json.dumps(str(original))};
+$missing string={json.dumps(str(missing))};
+$created string={json.dumps(str(created))};
+$rb string="rb";
+$wb string="w+b";
+$stream file_stream=relay($path,$rb);
+$alias=$stream;
+take($stream,$ok)=relay($missing,$rb);
+if ($ok) {{ return 1; }}
+$nul string=$path . "\\0ignored";
+take($stream,$ok)=relay($nul,$rb);
+if ($ok || !{close_name}($alias)) {{ return 2; }}
+$last file_stream=relay($created,$wb);
+echo "verified";
+''', general=general, relay=relay)
+    closed = project(f'closed-{suffix}', f'''
+$path string={json.dumps(str(original))};
+$rb string="rb";
+$stream file_stream=relay($path,$rb);
+$alias=$stream;
+if (!{close_name}($alias)) {{ return 1; }}
+try {{ {close_name}($stream); }}
+catch (Exception $error) {{ echo "unexpected"; }}
+finally {{ echo "finally"; }}
+''', general=general, relay=relay)
+    invalid_mode = project(f'invalid-mode-{suffix}', f'''
+try {{ {open_name}({json.dumps(str(original))}, "x"); }}
+catch (Exception $error) {{ echo "unexpected"; }}
+finally {{ echo "finally"; }}
+''', general=general)
+    checks.extend([(lifecycle, 0, b'verified', b'', 'lifecycle'),
+                   (closed, 1, b'finally', b'stream is closed\n', 'closed'),
+                   (invalid_mode, 1, b'finally', b'unsupported stream mode\n', 'empty')])
+
+for app, status, expected, error, observer in checks:
+    for mode, flags in [('debug', ()), ('release', ('--release',))]:
+        executable = Path(os.fsdecode(run(launcher, 'build', *flags, app).strip()))
+        emitted = app/'.scpp'/mode/'compiler'/'generated'
+        manifest = json.loads((emitted/'llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(archive)], manifest
+        assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+        dynamic = run('readelf', '-d', executable).splitlines()
+        assert [line.split(b'[')[-1].split(b']')[0] for line in dynamic if b'NEEDED' in line] == [b'libc.so.6']
+        run(executable, code=status, stdout=expected, error=error,
+            extra_env={'LD_PRELOAD':str(hook), 'SCPP_STREAM_TRACE':observer})
+
+assert original.read_bytes() == b'unchanged' and not missing.exists() and created.read_bytes() == b''
+for name, text, diagnostic, options in (
+        ('no-grant', 'fopen("missing", "rb");', b'Unknown function: fopen', {'enabled':False}),
+        ('no-general', 'io_open("missing", "rb");', b'Unknown function: io_open', {}),
+        ('private-host', 'io_host_stream_open("missing", "rb");', b'Unknown function: io_host_stream_open', {}),
+        ('private-provider', 'stream_open("missing", "rb");', b'Unknown function: stream_open', {}),
+):
+    run(launcher, 'build', project(name, text, **options), code=1, error=diagnostic)
+
+core = project('unrelated-core', 'echo "core";', enabled=False)
+run(launcher, 'run', core, stdout=b'core')
+core_ir = '\n'.join(path.read_text() for path in (core/'.scpp'/'debug'/'compiler'/'generated').glob('*.ll'))
+assert 'unsupported stream mode' not in core_ir and 'stream is closed' not in core_ir
+
+first = checks[0][0]
+contents = archive.read_bytes()
+try:
+    archive.unlink()
+    run(launcher, 'build', first, code=1, error=b'Missing or stale archive for runtime-io')
+    archive.write_bytes(contents + b' ')
+    run(launcher, 'build', '--release', first, code=1, error=b'Missing or stale archive for runtime-io')
+finally:
+    archive.write_bytes(contents)
+run(launcher, 'run', first, stdout=b'verified')
+print(f'Installed I/O open and close passed in debug and release, generation {pin}, archive {digest}.')

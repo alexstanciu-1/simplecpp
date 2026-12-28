@@ -617,7 +617,9 @@ trait Lowered_Runtime_Calls
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
 		if ($fn->service_name === 'io-stdout-byte-sink') $this->requirements?->require_at('io-stdout-byte-sink', $site);
-		if ($fn->service_name === 'io-stream-owner-proof') $this->requirements?->require_at('io-stream-owner-proof', $site);
+		if (in_array($fn->service_name, ['io-stream-owner-proof', Runtime_Requirements::IO_STREAM], true)) {
+			$this->requirements?->require_at($fn->service_name, $site);
+		}
 		if ($fn->service_name === 'datetime-sleep') $this->requirements?->require_at('datetime-sleep', $site);
 		if ($fn->service_name === 'datetime-strtotime-companion') $this->requirements?->require_at('datetime-strtotime-companion', $site);
 		if ($fn->service_name === 'datetime-clock') $this->requirements?->require_at('datetime-clock', $site);
