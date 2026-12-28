@@ -796,7 +796,7 @@ trait Scalar_Calls
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $member, $fresh);
 			return $destination->name;
 		}
-		if (Generic_Policy::projected_locals() && $signature->output === 'text_builder'
+		if (Generic_Policy::projected_locals() && in_array($signature->output, ['text_builder', 'string_parts_builder'], true)
 			&& $destination !== null && $signature->fresh_result === null) {
 			$signature = clone $signature;
 			$fresh = $this->function->place($signature->output);

@@ -1516,3 +1516,68 @@ function builder_reserve(TextBuilderStorage &$builder,int $count):void {$builder
 function builder_capacity(const TextBuilderStorage &$builder):int {return TextBuilderStorage::capacity_bytes($builder);}
 function builder_byte_len(const TextBuilderStorage &$builder):int {return TextBuilderStorage::byte_len($builder);}
 function builder_clear(TextBuilderStorage &$builder):void {$builder->clear();}
+
+struct StringPartsStorage {
+    private buffer<StringStorage,0,64> $parts;
+    private int $length=0;
+
+    private function check_capacity(int $count):void {
+        if ($count<0) {throw new Exception("negative string parts reserve");}
+        // The preview permits SIZE_MAX / 24 slots. The wide buffer checks a signed byte extent.
+        if ($count>768614336404564650) {throw new Exception("vector");}
+        if ($count>384307168202282325) {throw new Exception("allocation_failed");}
+    }
+
+    public function reserve(int $count):void {
+        $this->check_capacity($count);
+        if ($count>$this->parts->capacity()) {$this->parts->grow_to($count);}
+    }
+
+    public function append(const StringStorage &$part):void {
+        $size=StringStorage::size_of($part);
+        if ($size>9223372036854775807-$this->length) {throw new Exception("string parts byte length overflow");}
+        $count=$this->parts->initialized_count();
+        $capacity=$this->parts->capacity();
+        if ($count<$capacity) {
+            $this->parts->construct_next($part);
+        } else {
+            $minimum=$capacity===0 ? 1 : $capacity*2;
+            $this->check_capacity($minimum);
+            $incoming buffer<StringStorage,0,64>;
+            $incoming->grow_to(1);
+            $incoming->construct_next($part);
+            $this->parts->grow_and_copy_from($minimum,$count,$incoming,0,1);
+        }
+        $this->length+=$size;
+    }
+
+    public function clear():void {$this->parts->truncate(0);$this->length=0;}
+    public static function capacity(const StringPartsStorage &$builder):int {return $builder->parts->capacity();}
+    public static function count(const StringPartsStorage &$builder):int {return $builder->parts->initialized_count();}
+    public static function byte_len(const StringPartsStorage &$builder):int {return $builder->length;}
+
+    public static function snapshot(StringStorage &$out,const StringPartsStorage &$builder):void {
+        $length=$builder->length;
+        if ($length===0) {return;}
+        if ($length>9223372036854775806) {throw new Exception("string parts byte length overflow");}
+        $out->reserve($length);
+        $count=$builder->parts->initialized_count();
+        for ($i=0;$i<$count;++$i) {
+            $part=$builder->parts->read_initialized($i);
+            $out->append_all($part);
+        }
+    }
+}
+
+function parts_append(StringPartsStorage &$builder,const StringStorage &$part):void {$builder->append($part);}
+function parts_append_int(StringPartsStorage &$builder,int $value):void {
+    $formatted StringStorage;
+    format_decimal($formatted,$value);
+    $builder->append($formatted);
+}
+function parts_snapshot(StringStorage &$out,const StringPartsStorage &$builder):void {StringPartsStorage::snapshot($out,$builder);}
+function parts_reserve(StringPartsStorage &$builder,int $count):void {$builder->reserve($count);}
+function parts_capacity(const StringPartsStorage &$builder):int {return StringPartsStorage::capacity($builder);}
+function parts_count(const StringPartsStorage &$builder):int {return StringPartsStorage::count($builder);}
+function parts_byte_len(const StringPartsStorage &$builder):int {return StringPartsStorage::byte_len($builder);}
+function parts_clear(StringPartsStorage &$builder):void {$builder->clear();}

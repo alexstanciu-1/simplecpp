@@ -36,6 +36,7 @@ trait Llvm2_Ownership
 			'sequence' => $this->buffer_type($layout->buffer_slot($field)),
 			'string' => $this->buffer_type($this->text_key()),
 			'text_builder' => $this->buffer_type($this->builder_key()),
+			'string_parts_builder' => $this->parts_builder_type(),
 			default => isset($this->records[$kind]) ? $this->record_type($this->records[$kind])
 				: throw new \RuntimeException("runtime_2 missing field storage $layout->name.$field ($kind)"),
 		};
@@ -444,8 +445,8 @@ IR;
 					$stage = $this->scratch_storage();
 					$text .= "  call void $stage.release(ptr %$action->name, i1 %$action->name.stack)\n";
 				}
-			} elseif ($action->receiver->type === 'text_builder') {
-				$ops = $this->buffer_ops($this->builder_key());
+			} elseif (in_array($action->receiver->type, ['text_builder', 'string_parts_builder'], true)) {
+				$ops = $this->builder_ops($action->receiver->type);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor === builtin_drop::nullable_owner) {
 				$ops = $this->nullable_ops($action->receiver->type);

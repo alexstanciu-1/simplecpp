@@ -52,7 +52,7 @@ def verify(check, build, work, root, sanitized=False, *, module):
     split_words(case,module,work/"app")
     sentinels(case,build,module,work/"app")
     divisions(case,module,work/"app")
-    from text_checks import builders, member_calls
+    from text_checks import builders, member_calls, parts_builders
     member_calls(case,build,module,work/"app")
     dense_widths(case,module,work)
     divide = 'function divide(int $n): int {return 8/$n;} '
@@ -108,6 +108,7 @@ yes:
 }
 '''.replace('LIMIT',str(limit))
     builders(case, verify_ir, inject, build)
+    parts_builders(case, verify_ir, inject, build, module)
     from result_checks import checked_nullable_int, int32_words, nullable_int_sentinel, scalar_words
     from result_checks import root_members_and_returns, root_value_throws
     from result_checks import verify as authored_results, words as word_results

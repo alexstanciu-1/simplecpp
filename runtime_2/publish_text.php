@@ -49,6 +49,16 @@ if (!$builder_key || $builder_layout->fields !== [$builder['field']=>'sequence']
     || compact_buffer::bytes($builder_key) !== $builder_shape['size']) {
     throw new \RuntimeException('Incompatible canonical text builder layout');
 }
+$parts = $contract['parts_builder'];
+$parts_layout = ($unit->symbols['class:' . $parts['record']] ?? throw new \RuntimeException('Missing private parts builder record'))->layout;
+$parts_key = $parts_layout->buffer_slot($parts['field']);
+$parts_shape = type_registry::NATIVE_STORAGE['string_parts_builder'];
+if (!$parts_key || $parts_layout->fields !== [$parts['field']=>'sequence', 'length'=>'i64']
+    || $parts_layout->indices !== [$parts['field']=>0, 'length'=>1] || $parts_layout->union_words || $parts_layout->has_optional_fields
+    || compact_buffer::child($parts_key) !== $layout->name || compact_buffer::extent($parts_key) !== 0 || !compact_buffer::wide($parts_key)
+    || $parts_shape['alignment'] !== 8 || compact_buffer::bytes($parts_key) + 8 !== $parts_shape['size']) {
+    throw new \RuntimeException('Incompatible canonical parts builder layout');
+}
 $functions = [];
 foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
     if ($fn instanceof ast_function_declaration) $functions[$fn->name()] = $fn;
@@ -58,9 +68,14 @@ $signatures = $contract['roles'] + [
 	'builder_append_int'=>['place', 'value'], 'builder_take'=>['place', 'place'],
 	'builder_reserve'=>['place', 'value'], 'builder_capacity'=>['view'], 'builder_byte_len'=>['view'],
 	'builder_clear'=>['place'],
+	'parts_append'=>['place', 'view'], 'parts_snapshot'=>['place', 'view'],
+	'parts_append_int'=>['place', 'value'], 'parts_reserve'=>['place', 'value'],
+	'parts_capacity'=>['view'], 'parts_count'=>['view'], 'parts_byte_len'=>['view'], 'parts_clear'=>['place'],
 ];
 $builder_inputs = ['builder_append'=>0, 'builder_snapshot'=>1, 'builder_append_int'=>0, 'builder_take'=>1,
 	'builder_reserve'=>0, 'builder_capacity'=>0, 'builder_byte_len'=>0, 'builder_clear'=>0];
+$parts_inputs = ['parts_append'=>0, 'parts_snapshot'=>1, 'parts_append_int'=>0, 'parts_reserve'=>0,
+	'parts_capacity'=>0, 'parts_count'=>0, 'parts_byte_len'=>0, 'parts_clear'=>0];
 $wordReferences = [];
 $viewTypes = [];
 $results = [];
@@ -141,6 +156,7 @@ foreach ($signatures as $name=>$inputs) {
             throw new \RuntimeException("Invalid argument mode or type for $name");
         $view = $viewTypes[$name][$i] ?? null;
         $record_slot = ($builder_inputs[$name] ?? null) === $i ? $builder_layout->name : $layout->name;
+        if (($parts_inputs[$name] ?? null) === $i) $record_slot = $parts_layout->name;
         $slot = $view ? carrier_storage::direct_name($view) : ($word ? 'i64' : $record_slot);
         if (($view && $param->type_def() !== $view) || ($s->parameter_types[$i] ?? 'i64') !== $slot)
             throw new \RuntimeException("Invalid parameter for $name");
@@ -149,7 +165,7 @@ foreach ($signatures as $name=>$inputs) {
 }
 $ir = (new Llvm2_Renderer(true))->render($unit, 'string/storage.phs');
 if (isset($unit->requirements->all()['canonical-string'])) throw new \RuntimeException('Recursive string dependency');
-$package = json_encode(['abi'=>Llvm2_Target::abi(), 'key'=>$key, 'builder_key'=>$builder_key, 'roles'=>$roles, 'calls'=>$calls, 'ir'=>$ir], JSON_THROW_ON_ERROR);
+$package = json_encode(['abi'=>Llvm2_Target::abi(), 'key'=>$key, 'builder_key'=>$builder_key, 'parts_builder_key'=>library_value::parts_builder->fields()['parts'], 'roles'=>$roles, 'calls'=>$calls, 'ir'=>$ir], JSON_THROW_ON_ERROR);
 $file = "$root/generated/text.json";
 file_put_contents("$file.tmp", $package);
 rename("$file.tmp", $file);

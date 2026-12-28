@@ -186,9 +186,8 @@ final class Llvm2_Renderer
 			return "  $id = load ptr, ptr $v\n  store ptr null, ptr $v\n  store ptr $id, ptr %out\n"
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'text_builder') {
-			$ops = $this->buffer_ops($this->builder_key());
-			return "  call void $ops.init(ptr %out)\n" . $this->transfer($value, '%out', true, $id)
+		if ($kind === scalar_return::result && $value instanceof scalar_place && in_array($value->type, ['text_builder', 'string_parts_builder'], true)) {
+			return $this->builder_init($value->type, '%out') . $this->transfer($value, '%out', true, $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
 		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'result_string') {
@@ -309,6 +308,7 @@ final class Llvm2_Renderer
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'cursor_frame' => $this->cursor_frame(),
 				'text_builder' => $this->buffer_type($this->builder_key()),
+				'string_parts_builder' => $this->parts_builder_type(),
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
@@ -413,9 +413,10 @@ final class Llvm2_Renderer
 			&& in_array($step->op, [scalar_opcode::segment_read, scalar_opcode::segment_size, scalar_opcode::segment_write], true)) {
 			return $this->caller_segment_access($step, $id);
 		}
-		if (in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_move_replace], true)
-			&& $args[0]->type === 'text_builder') {
-			return $this->transfer($args[1], self::operand($args[0]), $step->op === scalar_opcode::collection_move_replace, "$id.builder");
+		if ((in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_move_replace], true)
+			&& in_array($args[0]->type, ['text_builder', 'string_parts_builder'], true))
+			|| ($step->op === scalar_opcode::collection_assign && $args[0]->type === 'string_parts_builder')) {
+			return $this->transfer($args[1], self::operand($args[0]), $step->op === scalar_opcode::collection_move_replace, '%builder.' . $this->next++);
 		}
 		if ($step->op === scalar_opcode::call && (!$step->indirect || $step->indirect->type === 'method')) {
 			$s = $step->callee;
@@ -677,9 +678,11 @@ final class Llvm2_Renderer
 			return $text . "  call void @llvm.memset.p0.i64(ptr %$empty, i8 0, i64 $width, i1 false)\n";
 		}
 		if ($step instanceof lowered_nullable_string_write) return $this->nullable_write($step, $id);
-		if ($step instanceof lowered_field_lifetime && $step->slot->type === 'text_builder') return $this->builder_lifetime($step, $id);
-		if ($step instanceof lowered_member_init && $step->slot->type === 'text_builder') {
-			return '  call void ' . $this->buffer_ops($this->builder_key()) . ".init(ptr %{$step->slot->name})\n";
+		if ($step instanceof lowered_field_lifetime && in_array($step->slot->type, ['text_builder', 'string_parts_builder'], true)) {
+			return $this->builder_lifetime($step, $id);
+		}
+		if ($step instanceof lowered_member_init && in_array($step->slot->type, ['text_builder', 'string_parts_builder'], true)) {
+			return $this->builder_init($step->slot->type, "%{$step->slot->name}");
 		}
 		if ($step instanceof lowered_member_init && isset(type_registry::NULLABLE_STORAGE[$step->slot->type])) {
 			return '  call void ' . $this->nullable_ops($step->slot->type) . ".init(ptr %{$step->slot->name})\n";

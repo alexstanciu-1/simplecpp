@@ -182,6 +182,7 @@ IR;
 	{
 		$key = match ($source->type) {
 			'string' => $this->text_key(), 'text_builder' => $this->builder_key(),
+			'string_parts_builder' => $this->parts_builder_key(),
 			default => $source->buffer,
 		};
 		if ($key === null) throw new \RuntimeException("runtime_2 missing transfer layout for $source->type");
@@ -189,13 +190,21 @@ IR;
 		$src = '%' . $source->name;
 		$label = substr($id, 1);
 		$text = "  $id.same = icmp eq ptr $src, $dst\n  br i1 $id.same, label %$label.done, label %$label.transfer\n$label.transfer:\n";
+		$parts = $source->type === 'string_parts_builder';
 		if ($move) {
-			$bytes = compact_buffer::bytes($key);
-			$text .= "  call void $ops.drop(ptr $dst)\n  call void @llvm.memcpy.p0.p0.i64(ptr $dst, ptr $src, i64 $bytes, i1 false)\n"
-				. "  call void $ops.init(ptr $src)\n";
+			$bytes = compact_buffer::bytes($key) + ($parts ? 8 : 0);
+			$text .= "  call void $ops.drop(ptr $dst)\n  call void @llvm.memcpy.p0.p0.i64(ptr $dst, ptr $src, i64 $bytes, i1 false)\n";
+			$text .= $parts ? $this->builder_init($source->type, $src) : "  call void $ops.init(ptr $src)\n";
 		} else {
 			$copy = $this->owner_copy($key, $ops);
 			$text .= "  $id.ok = call i1 $copy(ptr $dst, ptr $src)\n" . $this->guard("$id.ok", 'allocation_failed');
+			if ($parts) {
+				$type = $this->parts_builder_type();
+				$text .= "  $id.src.length = getelementptr $type, ptr $src, i32 0, i32 1\n"
+					. "  $id.length = load i64, ptr $id.src.length\n"
+					. "  $id.dst.length = getelementptr $type, ptr $dst, i32 0, i32 1\n"
+					. "  store i64 $id.length, ptr $id.dst.length\n";
+			}
 		}
 		return $text . "  br label %$label.done\n$label.done:\n";
 	}

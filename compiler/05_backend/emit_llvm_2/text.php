@@ -19,12 +19,43 @@ trait Llvm2_Text
 		return Llvm2_Target::text()['builder_key'];
 	}
 
-	/** The public facade uses the same slot and lifetime as the authored byte buffer. */
+	private function parts_builder_key(): string
+	{
+		$this->text_key();
+		return Llvm2_Target::text()['parts_builder_key'];
+	}
+
+	private function parts_builder_layout(): lowered_layout
+	{
+		return $this->records['string_parts_builder'] ??= new lowered_layout('string_parts_builder',
+			['parts'=>'sequence', 'length'=>'i64'], sequence_elements: ['parts'=>new compact_buffer($this->parts_builder_key())],
+			managed_value: true, composed_range: true);
+	}
+
+	private function parts_builder_type(): string
+	{
+		return $this->record_type($this->parts_builder_layout());
+	}
+
+	private function builder_ops(string $type): string
+	{
+		return $this->buffer_ops($type === 'text_builder' ? $this->builder_key() : $this->parts_builder_key());
+	}
+
+	private function builder_init(string $type, string $to, bool $fresh = true): string
+	{
+		$ops = $this->builder_ops($type);
+		$drop = $fresh ? '' : "  call void $ops.drop(ptr $to)\n";
+		if ($type === 'text_builder') return $fresh ? "  call void $ops.init(ptr $to)\n" : $drop;
+		return $drop . '  store ' . $this->parts_builder_type() . " zeroinitializer, ptr $to\n";
+	}
+
+	/** The public facades use the same slots and lifetime as their authored providers. */
 	private function builder_lifetime(lowered_field_lifetime $step, string $id): string
 	{
-		$ops = $this->buffer_ops($this->builder_key());
+		$ops = $this->builder_ops($step->slot->type);
 		$to = self::operand($step->slot);
-		$init = "  call void $ops.init(ptr $to)\n";
+		$init = $this->builder_init($step->slot->type, $to);
 		return match ($step->operation) {
 			field_lifetime::start => $init,
 			field_lifetime::copy_new, field_lifetime::move_new => $init
@@ -41,9 +72,8 @@ trait Llvm2_Text
 		if ($this->provider || $step->header !== '') return null;
 		$role = $step->declaration[0] ?? null;
 		return match ($role) {
-			'text_builder_create' => '  call void ' . $this->buffer_ops($this->builder_key())
-				. ($step->access === native_access::construct ? '.init(ptr ' : '.drop(ptr ')
-				. self::operand($step->result) . ")\n",
+			'text_builder_create', 'string_parts_builder_create' => $this->builder_init($step->result->type,
+				self::operand($step->result), $step->access === native_access::construct),
 			'text_builder_append_string' => $this->text_call('builder_append', [
 				self::operand($step->arguments[0]->value), self::operand($step->arguments[1]->value),
 			]),
@@ -59,18 +89,30 @@ trait Llvm2_Text
 			'text_builder_to_string' => $this->fresh_text($step->result, 'builder_snapshot', [self::operand($step->arguments[0]->value)]),
 			'text_builder_take_string' => $this->fresh_text($step->result, 'builder_take', [self::operand($step->arguments[0]->value)]),
 			'text_builder_clear' => $this->text_call('builder_clear', [self::operand($step->arguments[0]->value)]),
+			'string_parts_builder_append_string', 'string_parts_builder_append_int', 'string_parts_builder_reserve' => $this->text_call(
+				match ($role) {
+					'string_parts_builder_append_string' => 'parts_append',
+					'string_parts_builder_append_int' => 'parts_append_int',
+					'string_parts_builder_reserve' => 'parts_reserve',
+				}, [self::operand($step->arguments[0]->value), self::operand($step->arguments[1]->value)]),
+			'string_parts_builder_append_bool' => $this->append_builder_bool($step, $id, 'parts_append'),
+			'string_parts_builder_capacity', 'string_parts_builder_count', 'string_parts_builder_byte_len' => $this->text_call(
+				'parts_' . substr($role, strlen('string_parts_builder_')), [self::operand($step->arguments[0]->value)], substr($id, 1) . '.word')
+				. "  store i64 $id.word, ptr %{$step->result->name}\n",
+			'string_parts_builder_to_string' => $this->fresh_text($step->result, 'parts_snapshot', [self::operand($step->arguments[0]->value)]),
+			'string_parts_builder_clear' => $this->text_call('parts_clear', [self::operand($step->arguments[0]->value)]),
 			default => null,
 		};
 	}
 
 	/** Borrow the canonical boolean spelling without allocating a text temporary. */
-	private function append_builder_bool(lowered_runtime_call $step, string $id): string
+	private function append_builder_bool(lowered_runtime_call $step, string $id, string $role = 'builder_append'): string
 	{
 		$value = self::operand($step->arguments[1]->value);
 		$yes = $this->text_input('true');
 		$no = $this->text_input('false');
 		return "  $id.truth = icmp ne i64 $value, 0\n  $id.text = select i1 $id.truth, ptr $yes, ptr $no\n"
-			. $this->text_call('builder_append', [self::operand($step->arguments[0]->value), "$id.text"]);
+			. $this->text_call($role, [self::operand($step->arguments[0]->value), "$id.text"]);
 	}
 
 	private function text_ops(): string

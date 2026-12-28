@@ -26,6 +26,7 @@ trait Llvm2_Composition
 			if (!$this->requirements->provides('composed-elements')) return false;
 			$slot = $child;
 		}
+		if ($slot === 'string_parts_builder') $this->parts_builder_layout();
 		return $this->requirements->provides(isset($this->records[$slot]) ? 'composed-elements' : "buffer-element:$slot");
 	}
 
@@ -33,7 +34,7 @@ trait Llvm2_Composition
 	private function geometry(string $slot): lowered_slot_layout
 	{
 		if (isset($this->dimensions[$slot])) return $this->dimensions[$slot];
-		$r = $this->records[$slot] ?? null;
+		$r = $slot === 'string_parts_builder' ? $this->parts_builder_layout() : ($this->records[$slot] ?? null);
 		if (!$r) return new lowered_element_layout($slot);
 		if ($r->nullable_vector_element) {
 			$this->record_type($r);
