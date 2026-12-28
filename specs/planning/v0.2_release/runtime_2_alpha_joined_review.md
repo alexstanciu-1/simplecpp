@@ -17,7 +17,8 @@ its own approval and qualification.
 | R04 | Qualified POSIX host bridge, authored admission and partitioning, scalable worker frames, and authored result delivery | Installed fixed segment batches dispatch through the authored process pool. A three-job batch built by the installed launcher preserves the prior inputs and result on second-thread startup failure, reuses the already started worker on retry, and joins both workers once at shutdown. The injected-failure probe runs the same built executable with a host observer. Runtime-sized fixed-width vector grants now use ordered, checked snapshots with one stable allocation per nonempty repeated entry. Installed runs passed serial, sleep and active waits, zero jobs and snapshot overflow before dispatch. The isolated slab qualification matched 46 native cases and balanced 144 injected allocation failures. The installed fixed-batch proof with a private observer forced completion 2→1→0 in both wait modes. Errors 1 and 2 were released exactly once before error 0 was selected. Error 0 was released after reporting. A failed result allocation after join preserved the prior result and committed writes. Canonical integer-vector batches now accept published `segment_range` grants. The installed range proof covers checked partitioning, ordered arguments, late backing growth, zero bounds, and both wait policies. Plain inline-record vector grants passed 18 focused outcomes across sleep and active waits. Hash grants, managed fields and mixed-width worker arithmetic remain open. |
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
-| Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Seven required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
+| Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Six required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
+| Wide regex | Explicit scalar `runtime::regex` selection | The installed launcher passed checked hit, miss, failure and archive restoration in the focused regex probe. The remaining preview regex API is open. |
 | Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. The public I/O module and opaque stream handles remain open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
@@ -50,6 +51,16 @@ continues to require all twelve published modules and their preview APIs.
 On `63b631912`, the installed boxed archive and privately selected stdout
 composition checks passed. The filesystem touch slice passed both names and
 preserved content and access time while updating modification time.
+
+On `b28fc4005`, WSL passed the installed scalar regex probe against
+provider `f0b64f1a46bc17e37c8a27dfd54aaf1b36f0e108d8107b122c0ac30686320543`.
+Debug and release built and ran through the installed launcher. Removing the
+module selection or requesting the private engine or an unpublished PHP name
+was rejected. Corrupting the engine archive was rejected before replacing the
+previous product. Restoring the archive recovered the same link inputs.
+The application manifest declared no native sources or fallback inputs.
+The detached boxed archive probe on the same staged compiler also passed,
+including all 15 counted allocation failures and profile rejection and recovery.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and

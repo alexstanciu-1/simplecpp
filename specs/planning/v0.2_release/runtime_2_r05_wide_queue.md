@@ -55,7 +55,7 @@ includes this check.
 
 ## Remaining Wide selection
 
-An additional consumer selected all five available public modules
+At the original five-module checkpoint, an additional consumer selected all five available public modules
 with their existing publishers, including `--activate` for UTC,
 clock, PHP date and process. It composed the fields split, filesystem
 checked read, JSON string encoding, UTC formatting, PHP date and
@@ -74,7 +74,7 @@ respective modules selected.
 | `datetime` | UTC parse and format, explicit local format, clocks, sleep, PHP `date`, `time`, `microtime` | `dt_format_now`, `dt_parse`, and PHP `strtotime`. |
 | `json` | PHP `json_encode` for exact scalar and nullable scalar inputs | Boxed encoders and decoders, structural codecs, the document/node API and pull reader. |
 | `process` | PHP `memory_get_usage` and `memory_get_peak_usage` | Child start through close, PHP `shell_exec`, channel and fragment APIs. |
-| `regex` | Alias absent | `regex_test`, PHP `preg_*`, captures, replacements and callbacks. |
+| `regex` | Explicit selection installs checked `regex_test` and `regex_find_span` through the PCRE2-8 archive. | Captures, quoting, JIT capability, grep, filter, split, replacements, callbacks and PHP `preg_*`. |
 | `io` | Alias absent | File streams and handle operations, including `fopen`, `fclose` and `fputcsv`. |
 | `curl` | Alias absent | Transfer handles, configuration, execution, information and cleanup. |
 | `mysqli` | Alias absent | Connections, statements, result sets, transactions and batch APIs. |
