@@ -130,6 +130,7 @@ trait Llvm2_Sparse
 		$empty = sparse_header::EMPTY;
 		$tombstone = sparse_header::DELETED;
 		$width = 16;
+		$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 		$this->globals['memset'] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n";
 		$this->globals['sparse'] = <<<IR
 define internal void @sparse.clear(ptr %owner) {

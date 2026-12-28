@@ -51,6 +51,16 @@ diagnostics without activating the I/O module.
 python3 -B "$q/csv_row/check.py" "$site" "$work/csv-row"
 ```
 
+Run the isolated sparse storage check with a fresh stage and canonical text
+published. The check prepares the existing `SparseProbe` provider body with
+private linkage, exercises tombstone traversal, reuse, checked reads, copy and
+relocation, and verifies rejection through the ordinary service gate. It also
+verifies that the trusted path requires a qualified physical element layout.
+
+```bash
+python3 -B "$q/sparse/check.py" "$stage" "$work/sparse"
+```
+
 Run the private JSON document reader check from a fresh staged compiler with
 target metadata and canonical text published. The test publishes an ordinary
 proof archive and removes its sources. It checks malformed UTF-8 against

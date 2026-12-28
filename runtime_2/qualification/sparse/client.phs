@@ -30,8 +30,10 @@ if (cli_argc() === 2) {
         echo "|", $before;
     }
 }
+$withHole = $table;
 $table->put($key, 99);
-if ($table->position($key) !== $erase || $table->value_at($erase - 1) !== 99 || $copy->value_at($erase - 1) !== $value) {
+if ($table->position($key) !== $erase || $table->value_at($erase - 1) !== 99 || $copy->value_at($erase - 1) !== $value
+    || $withHole->next_live($first) !== $third || (($withHole->masks($erase - 1, 0) >> 32) & 1) !== 1) {
     return 3;
 }
 echo "|reused";
@@ -39,5 +41,10 @@ $table->reserve(100);
 if ($table->at($key) !== 99 || $table->at($nextKey) !== 10 + $nextKey || $copy->at($key) !== $value) {
     return 4;
 }
+if ($table->replace($key, 199) !== 1 || $table->at($key) !== 199 || $copy->at($key) !== $value) {return 5;}
+if ($table->clear() !== 1 || $table->next_live(0) !== 0 || $table->position($key) !== 0
+    || ($table->masks(0, 0) >> 16) !== 65535) {return 6;}
+$table->put($key, 299);
+if ($table->at($key) !== 299 || $table->reset() !== 1 || $table->position($key) !== 0 || $copy->at($key) !== $value) {return 7;}
 echo "|relocated";
 return 0;
