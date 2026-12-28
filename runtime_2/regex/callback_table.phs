@@ -1,0 +1,408 @@
+namespace regex;
+
+data struct CallbackTableRule {
+    public string $pattern;
+    public CallbackRenderers $renderers;
+}
+
+function apply_callback_table_scalar(const vector<CallbackTableRule> &$rules, const string &$subject,
+                                     int $limit, int &$count, int $flags): result_or_false<string> {
+    $value = $subject;
+    $total = 0;
+    foreach ($rules as $rule) {
+        $pattern = $rule->pattern;
+        $renderers = $rule->renderers;
+        $step = 0;
+        take($value, $ok) = apply_callback_scalar($pattern, $renderers, $value, $limit, $step, $flags);
+        if (!$ok) {return false_sentinel;}
+        $total += $step;
+    }
+    $count = $total;
+    return $value;
+}
+
+function apply_callback_table_vector(const vector<CallbackTableRule> &$rules, const vector<string> &$subject,
+                                     int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $values = $subject;
+    $total = 0;
+    foreach ($rules as $rule) {
+        $pattern = $rule->pattern;
+        $renderers = $rule->renderers;
+        $step = 0;
+        take($values, $ok) = apply_callback_vector($pattern, $renderers, $values, $limit, $step, $flags);
+        if (!$ok) {return false_sentinel;}
+        $total += $step;
+    }
+    $count = $total;
+    return move($values);
+}
+
+function collect_callback_table_hash<K>(const vector<CallbackTableRule> &$rules, const hash<string,K> &$subject,
+                                        int $limit, int &$count, int $flags, hash<string,K> &$output): bool where K:HashKey {
+    $values = $subject;
+    $total = 0;
+    foreach ($rules as $rule) {
+        $pattern = $rule->pattern;
+        $renderers = $rule->renderers;
+        $step = 0;
+        $next hash<string,K> = [];
+        if (!collect_callback_hash<K>($pattern, $renderers, $values, $limit, $step, $flags, $next)) {return false;}
+        $total += $step;
+        $values = move($next);
+    }
+    $count = $total;
+    $output = move($values);
+    return true;
+}
+
+function snapshot_callback_table_numbered(const hash<function<string(vector<string>)>,string> &$pattern,
+                                         int $limit, int $flags): vector<CallbackTableRule> {
+    \regex_require_callback_flags($flags === 0);
+    \regex_require_limit($limit >= -1);
+    $rules vector<CallbackTableRule> = [];
+    foreach ($pattern as $expression => $callback) {
+        $renderers CallbackRenderers;
+        $renderers->numbered = $callback;
+        $renderers->uses_names = false;
+        $renderers->capture_flags = 0;
+        $rule CallbackTableRule = ["pattern" => $expression, "renderers" => $renderers];
+        $rules[] = $rule;
+    }
+    return move($rules);
+}
+
+export function callback_table_scalar(const hash<function<string(vector<string>)>,string> &$pattern, const string &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<string> {
+    $rules = snapshot_callback_table_numbered($pattern, $limit, $flags);
+    return apply_callback_table_scalar($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_vector(const hash<function<string(vector<string>)>,string> &$pattern, const vector<string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $rules = snapshot_callback_table_numbered($pattern, $limit, $flags);
+    return apply_callback_table_vector($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_int_keys(const hash<function<string(vector<string>)>,string> &$pattern, const hash<string,int> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $rules = snapshot_callback_table_numbered($pattern, $limit, $flags);
+    $output hash<string,int> = [];
+    if (!collect_callback_table_hash<int>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_string_keys(const hash<function<string(vector<string>)>,string> &$pattern, const hash<string,string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $rules = snapshot_callback_table_numbered($pattern, $limit, $flags);
+    $output hash<string,string> = [];
+    if (!collect_callback_table_hash<string>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+function snapshot_callback_table_named(const hash<function<string(hash<string,string>)>,string> &$pattern,
+                                         int $limit, int $flags): vector<CallbackTableRule> {
+    \regex_require_callback_flags($flags === 0);
+    \regex_require_limit($limit >= -1);
+    $rules vector<CallbackTableRule> = [];
+    foreach ($pattern as $expression => $callback) {
+        $renderers CallbackRenderers;
+        $renderers->named = $callback;
+        $renderers->uses_names = true;
+        $renderers->capture_flags = 0;
+        $rule CallbackTableRule = ["pattern" => $expression, "renderers" => $renderers];
+        $rules[] = $rule;
+    }
+    return move($rules);
+}
+
+export function callback_table_named_scalar(const hash<function<string(hash<string,string>)>,string> &$pattern, const string &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<string> {
+    $rules = snapshot_callback_table_named($pattern, $limit, $flags);
+    return apply_callback_table_scalar($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_named_vector(const hash<function<string(hash<string,string>)>,string> &$pattern, const vector<string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $rules = snapshot_callback_table_named($pattern, $limit, $flags);
+    return apply_callback_table_vector($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_named_int_keys(const hash<function<string(hash<string,string>)>,string> &$pattern, const hash<string,int> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $rules = snapshot_callback_table_named($pattern, $limit, $flags);
+    $output hash<string,int> = [];
+    if (!collect_callback_table_hash<int>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_named_string_keys(const hash<function<string(hash<string,string>)>,string> &$pattern, const hash<string,string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $rules = snapshot_callback_table_named($pattern, $limit, $flags);
+    $output hash<string,string> = [];
+    if (!collect_callback_table_hash<string>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+function snapshot_callback_table_nullable_numbered(const hash<function<string(vector<?string>)>,string> &$pattern,
+                                         int $limit, int $flags): vector<CallbackTableRule> {
+    \regex_require_callback_flags($flags === 512);
+    \regex_require_limit($limit >= -1);
+    $rules vector<CallbackTableRule> = [];
+    foreach ($pattern as $expression => $callback) {
+        $renderers CallbackRenderers;
+        $renderers->nullable_numbered = $callback;
+        $renderers->uses_names = false;
+        $renderers->capture_flags = 512;
+        $rule CallbackTableRule = ["pattern" => $expression, "renderers" => $renderers];
+        $rules[] = $rule;
+    }
+    return move($rules);
+}
+
+export function callback_table_nullable_scalar(const hash<function<string(vector<?string>)>,string> &$pattern, const string &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<string> {
+    $rules = snapshot_callback_table_nullable_numbered($pattern, $limit, $flags);
+    return apply_callback_table_scalar($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_nullable_vector(const hash<function<string(vector<?string>)>,string> &$pattern, const vector<string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $rules = snapshot_callback_table_nullable_numbered($pattern, $limit, $flags);
+    return apply_callback_table_vector($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_nullable_int_keys(const hash<function<string(vector<?string>)>,string> &$pattern, const hash<string,int> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $rules = snapshot_callback_table_nullable_numbered($pattern, $limit, $flags);
+    $output hash<string,int> = [];
+    if (!collect_callback_table_hash<int>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_nullable_string_keys(const hash<function<string(vector<?string>)>,string> &$pattern, const hash<string,string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $rules = snapshot_callback_table_nullable_numbered($pattern, $limit, $flags);
+    $output hash<string,string> = [];
+    if (!collect_callback_table_hash<string>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+function snapshot_callback_table_nullable_named(const hash<function<string(hash<?string,string>)>,string> &$pattern,
+                                         int $limit, int $flags): vector<CallbackTableRule> {
+    \regex_require_callback_flags($flags === 512);
+    \regex_require_limit($limit >= -1);
+    $rules vector<CallbackTableRule> = [];
+    foreach ($pattern as $expression => $callback) {
+        $renderers CallbackRenderers;
+        $renderers->nullable_named = $callback;
+        $renderers->uses_names = true;
+        $renderers->capture_flags = 512;
+        $rule CallbackTableRule = ["pattern" => $expression, "renderers" => $renderers];
+        $rules[] = $rule;
+    }
+    return move($rules);
+}
+
+export function callback_table_nullable_named_scalar(const hash<function<string(hash<?string,string>)>,string> &$pattern, const string &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<string> {
+    $rules = snapshot_callback_table_nullable_named($pattern, $limit, $flags);
+    return apply_callback_table_scalar($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_nullable_named_vector(const hash<function<string(hash<?string,string>)>,string> &$pattern, const vector<string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $rules = snapshot_callback_table_nullable_named($pattern, $limit, $flags);
+    return apply_callback_table_vector($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_nullable_named_int_keys(const hash<function<string(hash<?string,string>)>,string> &$pattern, const hash<string,int> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $rules = snapshot_callback_table_nullable_named($pattern, $limit, $flags);
+    $output hash<string,int> = [];
+    if (!collect_callback_table_hash<int>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_nullable_named_string_keys(const hash<function<string(hash<?string,string>)>,string> &$pattern, const hash<string,string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $rules = snapshot_callback_table_nullable_named($pattern, $limit, $flags);
+    $output hash<string,string> = [];
+    if (!collect_callback_table_hash<string>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+function snapshot_callback_table_offset_numbered(const hash<function<string(vector<\regex_offset_capture>)>,string> &$pattern,
+                                         int $limit, int $flags): vector<CallbackTableRule> {
+    \regex_require_callback_flags($flags === 256);
+    \regex_require_limit($limit >= -1);
+    $rules vector<CallbackTableRule> = [];
+    foreach ($pattern as $expression => $callback) {
+        $renderers CallbackRenderers;
+        $renderers->offset_numbered = $callback;
+        $renderers->uses_names = false;
+        $renderers->capture_flags = 256;
+        $rule CallbackTableRule = ["pattern" => $expression, "renderers" => $renderers];
+        $rules[] = $rule;
+    }
+    return move($rules);
+}
+
+export function callback_table_offset_scalar(const hash<function<string(vector<\regex_offset_capture>)>,string> &$pattern, const string &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<string> {
+    $rules = snapshot_callback_table_offset_numbered($pattern, $limit, $flags);
+    return apply_callback_table_scalar($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_offset_vector(const hash<function<string(vector<\regex_offset_capture>)>,string> &$pattern, const vector<string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $rules = snapshot_callback_table_offset_numbered($pattern, $limit, $flags);
+    return apply_callback_table_vector($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_offset_int_keys(const hash<function<string(vector<\regex_offset_capture>)>,string> &$pattern, const hash<string,int> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $rules = snapshot_callback_table_offset_numbered($pattern, $limit, $flags);
+    $output hash<string,int> = [];
+    if (!collect_callback_table_hash<int>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_offset_string_keys(const hash<function<string(vector<\regex_offset_capture>)>,string> &$pattern, const hash<string,string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $rules = snapshot_callback_table_offset_numbered($pattern, $limit, $flags);
+    $output hash<string,string> = [];
+    if (!collect_callback_table_hash<string>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+function snapshot_callback_table_offset_named(const hash<function<string(hash<\regex_offset_capture,string>)>,string> &$pattern,
+                                         int $limit, int $flags): vector<CallbackTableRule> {
+    \regex_require_callback_flags($flags === 256);
+    \regex_require_limit($limit >= -1);
+    $rules vector<CallbackTableRule> = [];
+    foreach ($pattern as $expression => $callback) {
+        $renderers CallbackRenderers;
+        $renderers->offset_named = $callback;
+        $renderers->uses_names = true;
+        $renderers->capture_flags = 256;
+        $rule CallbackTableRule = ["pattern" => $expression, "renderers" => $renderers];
+        $rules[] = $rule;
+    }
+    return move($rules);
+}
+
+export function callback_table_offset_named_scalar(const hash<function<string(hash<\regex_offset_capture,string>)>,string> &$pattern, const string &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<string> {
+    $rules = snapshot_callback_table_offset_named($pattern, $limit, $flags);
+    return apply_callback_table_scalar($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_offset_named_vector(const hash<function<string(hash<\regex_offset_capture,string>)>,string> &$pattern, const vector<string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $rules = snapshot_callback_table_offset_named($pattern, $limit, $flags);
+    return apply_callback_table_vector($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_offset_named_int_keys(const hash<function<string(hash<\regex_offset_capture,string>)>,string> &$pattern, const hash<string,int> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $rules = snapshot_callback_table_offset_named($pattern, $limit, $flags);
+    $output hash<string,int> = [];
+    if (!collect_callback_table_hash<int>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_offset_named_string_keys(const hash<function<string(hash<\regex_offset_capture,string>)>,string> &$pattern, const hash<string,string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $rules = snapshot_callback_table_offset_named($pattern, $limit, $flags);
+    $output hash<string,string> = [];
+    if (!collect_callback_table_hash<string>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+function snapshot_callback_table_nullable_offset_numbered(const hash<function<string(vector<\regex_nullable_offset_capture>)>,string> &$pattern,
+                                         int $limit, int $flags): vector<CallbackTableRule> {
+    \regex_require_callback_flags($flags === 768);
+    \regex_require_limit($limit >= -1);
+    $rules vector<CallbackTableRule> = [];
+    foreach ($pattern as $expression => $callback) {
+        $renderers CallbackRenderers;
+        $renderers->nullable_offset_numbered = $callback;
+        $renderers->uses_names = false;
+        $renderers->capture_flags = 768;
+        $rule CallbackTableRule = ["pattern" => $expression, "renderers" => $renderers];
+        $rules[] = $rule;
+    }
+    return move($rules);
+}
+
+export function callback_table_nullable_offset_scalar(const hash<function<string(vector<\regex_nullable_offset_capture>)>,string> &$pattern, const string &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<string> {
+    $rules = snapshot_callback_table_nullable_offset_numbered($pattern, $limit, $flags);
+    return apply_callback_table_scalar($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_nullable_offset_vector(const hash<function<string(vector<\regex_nullable_offset_capture>)>,string> &$pattern, const vector<string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $rules = snapshot_callback_table_nullable_offset_numbered($pattern, $limit, $flags);
+    return apply_callback_table_vector($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_nullable_offset_int_keys(const hash<function<string(vector<\regex_nullable_offset_capture>)>,string> &$pattern, const hash<string,int> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $rules = snapshot_callback_table_nullable_offset_numbered($pattern, $limit, $flags);
+    $output hash<string,int> = [];
+    if (!collect_callback_table_hash<int>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_nullable_offset_string_keys(const hash<function<string(vector<\regex_nullable_offset_capture>)>,string> &$pattern, const hash<string,string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $rules = snapshot_callback_table_nullable_offset_numbered($pattern, $limit, $flags);
+    $output hash<string,string> = [];
+    if (!collect_callback_table_hash<string>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+function snapshot_callback_table_nullable_offset_named(const hash<function<string(hash<\regex_nullable_offset_capture,string>)>,string> &$pattern,
+                                         int $limit, int $flags): vector<CallbackTableRule> {
+    \regex_require_callback_flags($flags === 768);
+    \regex_require_limit($limit >= -1);
+    $rules vector<CallbackTableRule> = [];
+    foreach ($pattern as $expression => $callback) {
+        $renderers CallbackRenderers;
+        $renderers->nullable_offset_named = $callback;
+        $renderers->uses_names = true;
+        $renderers->capture_flags = 768;
+        $rule CallbackTableRule = ["pattern" => $expression, "renderers" => $renderers];
+        $rules[] = $rule;
+    }
+    return move($rules);
+}
+
+export function callback_table_nullable_offset_named_scalar(const hash<function<string(hash<\regex_nullable_offset_capture,string>)>,string> &$pattern, const string &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<string> {
+    $rules = snapshot_callback_table_nullable_offset_named($pattern, $limit, $flags);
+    return apply_callback_table_scalar($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_nullable_offset_named_vector(const hash<function<string(hash<\regex_nullable_offset_capture,string>)>,string> &$pattern, const vector<string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $rules = snapshot_callback_table_nullable_offset_named($pattern, $limit, $flags);
+    return apply_callback_table_vector($rules, $subject, $limit, $count, $flags);
+}
+
+export function callback_table_nullable_offset_named_int_keys(const hash<function<string(hash<\regex_nullable_offset_capture,string>)>,string> &$pattern, const hash<string,int> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $rules = snapshot_callback_table_nullable_offset_named($pattern, $limit, $flags);
+    $output hash<string,int> = [];
+    if (!collect_callback_table_hash<int>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_table_nullable_offset_named_string_keys(const hash<function<string(hash<\regex_nullable_offset_capture,string>)>,string> &$pattern, const hash<string,string> &$subject,
+                                         int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $rules = snapshot_callback_table_nullable_offset_named($pattern, $limit, $flags);
+    $output hash<string,string> = [];
+    if (!collect_callback_table_hash<string>($rules, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}

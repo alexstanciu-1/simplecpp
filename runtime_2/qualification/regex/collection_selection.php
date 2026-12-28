@@ -61,3 +61,14 @@ foreach ([['runtime-foreign', Library_Regex_Offset::NULLABLE_NAME], ['runtime-re
 	}
 	throw new \RuntimeException("Nullable field escaped the exact regex record scope: $owner/$name");
 }
+
+$numbered_table = $package->exports['func:regex\\callback_table_scalar'];
+if (!$numbered_table->needs_collections() || $numbered_table->supports_collections(['hash'=>'Dict'])
+	|| $numbered_table->supports_collections(['vector'=>'List']) || !$numbered_table->supports_collections(['hash'=>'Dict', 'vector'=>'List'])) {
+	throw new \RuntimeException('Expected a string-keyed callback table and its numbered capture vector to bind both collection families');
+}
+$named_table = $package->exports['func:regex\\callback_table_nullable_offset_named_scalar'];
+if (!$named_table->needs_collections() || $named_table->supports_collections(['vector'=>'List'])
+	|| !$named_table->supports_collections(['hash'=>'Dict'])) {
+	throw new \RuntimeException('Expected the named callback table and its capture row to bind the hash family');
+}

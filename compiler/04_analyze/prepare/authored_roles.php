@@ -1058,7 +1058,7 @@ final class Authored_Roles
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146, 178], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1256,6 +1256,22 @@ final class Authored_Roles
 						if ($writer->is_reference($slot) !== ($slot === 4) || $writer->is_const_reference($slot) !== ($slot < 3)) throw $invalid;
 					}
 					$ordered[$source->symbol] = $writer;
+				}
+				if ($count >= 178) {
+					$table = $package->exports['func:regex\\callback_table_' . $prefix . $family] ?? null;
+					$table_type = library_collection::regex_callback_table($parameters[1]);
+					$table_parameters = [$table_type, $subject, $word, $word, $word];
+					$table_labels = ['pattern', 'subject', 'limit', 'count', 'flags'];
+					if (!$table instanceof library_function || $table->parameters !== $table_parameters
+						|| $table->return_type_def() !== $return || $table->parameter_names !== $table_labels) throw $invalid;
+					foreach ($table_parameters as $slot => $_) {
+						if ($table->is_reference($slot) !== ($slot === 3) || $table->is_const_reference($slot) !== ($slot < 2)) throw $invalid;
+					}
+					$table_source = new runtime_function('preg_replace_callback_array', $table_parameters, $return, $table->symbol, '',
+						required_parameters: 2, reference_mask: 8, const_reference_mask: 3, required_module: 'runtime-regex',
+						parameter_names: $table_labels, synchronous_reader: true);
+					$table_key = 'preg_replace_callback_array' . ($prefix === '' && $family === 'scalar' ? '' : '_' . $prefix . $family);
+					$bindings[$table_key] = [$table_source, array_fill(2, 4, $table)];
 				}
 				if ($prefix === '' && $family === 'scalar') {
 					$general = new runtime_function('regex_replace_callback', array_slice($parameters, 0, 4), $return, $export->symbol, '',

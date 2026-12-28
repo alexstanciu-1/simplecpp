@@ -1609,12 +1609,18 @@ final class type_availability
 		'hash<string,string>' => 'string_keys',
 	];
 
-	private static function regex_callback_role(type_definition $subject, string $identity): ?string
+	public function publishes_regex_callback_table(): bool
+	{
+		return $this->publishes_preg_matches() || isset($this->runtime_regex['preg_replace_callback_array']);
+	}
+
+	private static function regex_callback_role(type_definition $subject, string $identity, bool $table = false): ?string
 	{
 		$family = self::REGEX_CALLBACK_SUBJECTS[$subject->name] ?? null;
 		if ($family === null) return null;
 		$prefix = Library_Regex_Callback::prefix($identity);
-		return $prefix === '' && $family === 'scalar' ? 'preg_replace_callback' : 'preg_replace_callback_' . $prefix . $family;
+		$base = $table ? 'preg_replace_callback_array' : 'preg_replace_callback';
+		return $prefix === '' && $family === 'scalar' ? $base : $base . '_' . $prefix . $family;
 	}
 
 	public function is_php_regex_callback(runtime_function $source): bool
@@ -1622,11 +1628,11 @@ final class type_availability
 		return $source === ($this->runtime_regex['preg_replace_callback'][0] ?? null);
 	}
 
-	public function php_regex_callback_subject(type_definition $subject, string $identity): ?runtime_function
+	public function php_regex_callback_subject(type_definition $subject, string $identity, bool $table = false): ?runtime_function
 	{
 		$payload = Resolved_Value::implicit_nullable_payload($subject) ?? $subject;
 		$payload = library_collection::authored($payload) ?? $payload;
-		$role = self::regex_callback_role($payload, $identity);
+		$role = self::regex_callback_role($payload, $identity, $table);
 		return $this->runtime_regex[$role][0] ?? null;
 	}
 
@@ -1674,6 +1680,10 @@ final class type_availability
 		$role = $source->name() === 'preg_replace_callback' && $subject !== null
 			? self::regex_callback_role($subject, $source->parameters[1]->name)
 			: ($variants[$subject?->name ?? ''] ?? null);
+		if ($source->name() === 'preg_replace_callback_array'
+			&& ($identity = Library_Regex_Callback::table_identity($source->parameters[0]->name)) !== null) {
+			$role = self::regex_callback_role($source->parameters[1], $identity, true);
+		}
 		if ($role !== null) {
 			$variant = $this->runtime_regex[$role] ?? null;
 			if ($variant !== null && $source === $variant[0]) return $variant[1][$arity] ?? null;
@@ -1806,8 +1816,8 @@ final class type_availability
 			if ($name === 'preg_grep') return $flavor === flavor::php ? $this->runtime_preg_grep : null;
 			if ($name === 'preg_filter') return $flavor === flavor::php ? $this->runtime_preg_filter : null;
 			if ($name === 'preg_replace') return $flavor === flavor::php ? $this->runtime_preg_replace : null;
-			$visible = match ($name) {
-				'preg_match', 'preg_match_all', 'preg_split_offsets', 'preg_replace_callback' => $flavor === flavor::php,
+			$visible = !str_starts_with($name, 'preg_replace_callback_array_') && match ($name) {
+				'preg_match', 'preg_match_all', 'preg_split_offsets', 'preg_replace_callback', 'preg_replace_callback_array' => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
 				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
 				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys',

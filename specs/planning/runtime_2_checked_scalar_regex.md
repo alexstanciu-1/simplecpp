@@ -225,6 +225,16 @@ for every pattern. One retained preparation per pattern position supplies
 the current capture names and widths. The provider publishes the total
 through a later regex failure or throwing callback and drops staged output.
 
+PHP `preg_replace_callback_array` admits a standard string-keyed hash of
+one exact typed capture callback. The selected collection generation owns
+the hash and the callback's capture row. Each table element uses the existing
+retained callable slot and synchronous entry. The provider snapshots the
+pattern and callable pairs, runs each pattern across every subject before
+the next pattern, and applies the full limit independently to each pair.
+Success publishes the aggregate invocation count. Failure preserves the
+prior destination and leaves the caller's count slot as the last callback
+left it.
+
 The provider visits subjects in encounter order and snapshots the input
 collection before invoking user code. The running invocation count stays
 private until return or a throwing callback. False returns and throwing
@@ -261,7 +271,7 @@ between a miss and an empty match.
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
 | Collections | Boxed PHP grep and filter, including ordered filter rules. |
-| Replacement | Boxed callback rows, callback tables, and captured callable profiles beyond the existing synchronous capability. |
+| Replacement | Boxed callback rows, the General callback-table surface, and captured callable profiles beyond the existing synchronous capability. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

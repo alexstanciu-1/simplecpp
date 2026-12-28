@@ -1,0 +1,114 @@
+class TableTrace {
+    public static string $log = "";
+}
+
+function first_table_step(vector<string> $row): string {
+    $text = $row[0];
+    TableTrace::$log .= $text;
+    return $text === "a" ? "A" : "B";
+}
+
+function second_table_step(vector<string> $row): string {
+    $text = $row[0];
+    TableTrace::$log .= $text;
+    return $text === "A" ? "X" : "Y";
+}
+
+function throw_table_step(vector<string> $row): string {
+    TableTrace::$log .= $row[0];
+    if ($row[0] === "B") {throw new Exception("table callback refused");}
+    return "X";
+}
+
+function render_table_offset(hash<regex_nullable_offset_capture,string> $row): string {
+    $cell = $row["0"];
+    $text = $cell->text;
+    if ((string)$text === "é") {return "αx";}
+    return (string)$cell->byte_offset . (isset($row["tail"]->text) ? "bad" : "none");
+}
+
+function table_subject(): string {
+    TableTrace::$log .= "S";
+    return "a";
+}
+
+function table_pattern(): string {
+    TableTrace::$log .= "P";
+    return "/a/";
+}
+
+function table_limit(): int {
+    TableTrace::$log .= "L";
+    return 1;
+}
+
+$table hash<function<string(vector<string>)>,string> = ["/[ab]/" => first_table_step(...), "/[AB]/" => second_table_step(...)];
+$subjects vector<string> = ["aa", "bb", "q"];
+$packed vector<string> = ["prior"];
+$count = 1;
+take($packed, $ok) = preg_replace_callback_array($table, $subjects, $count, $count);
+if (!$ok || $packed[0] !== "Xa" || $packed[1] !== "Yb" || $packed[2] !== "q"
+    || $count !== 4 || TableTrace::$log !== "abAB") {return 1;}
+
+$ints hash<string,int> = [-3 => "aa", 8 => "bb", 1 => "q"];
+$indexed hash<string,int> = [0 => "prior"];
+take($indexed, $ok) = preg_replace_callback_array($table, $ints, 1, $count);
+$i_trace = "";
+foreach ($indexed as $k => $value) {$i_trace .= (string)$k . $value;}
+if (!$ok || $i_trace !== "-3Xa8Yb1q" || $count !== 4) {return 2;}
+
+$keys hash<string,string> = ["z" => "aa", "a" => "bb", "q" => ""];
+$keyed hash<string,string> = ["prior" => "value"];
+take($keyed, $ok) = preg_replace_callback_array(["/[ab]/" => first_table_step(...), "/[AB]/" => second_table_step(...)],
+                                                $keys, 1, $count);
+$k_trace = "";
+foreach ($keyed as $k => $value) {$k_trace .= $k . $value;}
+if (!$ok || $k_trace !== "zXaaYbq" || $count !== 4) {return 3;}
+
+$out = "prior";
+$offsets hash<function<string(hash<regex_nullable_offset_capture,string>)>,string> = [
+    "/(?<original>é)(?<old_tail>q)?/u" => render_table_offset(...), "/(x)(?<tail>r)?/u" => render_table_offset(...)];
+take($out, $ok) = preg_replace_callback_array($offsets, "πé", -1, $count, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+if (!$ok || $out !== "πα4none" || $count !== 2) {return 4;}
+
+TableTrace::$log = "";
+take($out, $ok) = preg_replace_callback_array(subject: table_subject(), pattern: [table_pattern() => first_table_step(...)],
+                                              limit: table_limit(), count: $count);
+if (!$ok || $out !== "A" || $count !== 1 || TableTrace::$log !== "SPLa") {return 5;}
+
+$count = 97;
+TableTrace::$log = "";
+$invalid hash<function<string(vector<string>)>,string> = ["/[ab]/" => first_table_step(...), "/[/" => second_table_step(...)];
+take($out, $ok) = preg_replace_callback_array($invalid, "ab", -1, $count);
+if ($ok || $out !== "A" || $count !== 97 || TableTrace::$log !== "ab") {return 6;}
+$empty_subject vector<string> = [];
+take($packed, $ok) = preg_replace_callback_array($invalid, $empty_subject, 0, $count);
+if ($ok || $packed[0] !== "Xa" || $count !== 97 || TableTrace::$log !== "ab") {return 7;}
+
+$partial hash<function<string(vector<string>)>,string> = ["/z/" => first_table_step(...), "/(*LIMIT_MATCH=100)(a|(?:b+)+$)/" => second_table_step(...)];
+$late vector<string> = ["a", "0abbbbbbbbbbbbbbbbbbbbbbbbbb!", "unused"];
+take($packed, $ok) = preg_replace_callback_array($partial, $late, -1, $count);
+if ($ok || $packed[0] !== "Xa" || $count !== 97) {return 8;}
+
+TableTrace::$log = "";
+try {
+    take($keyed, $ok) = preg_replace_callback_array(["/[ab]/" => first_table_step(...), "/[AB]/" => throw_table_step(...)],
+                                                    $keys, 1, $count);
+    return 9;
+} catch (Exception $error) {
+    if ($error->get_message() !== "table callback refused" || $count !== 97
+        || $keyed["z"] !== "Xa" || $keyed["a"] !== "Yb" || TableTrace::$log !== "abAB") {return 10;}
+}
+
+$empty hash<function<string(vector<string>)>,string> = [];
+take($out, $ok) = preg_replace_callback_array($empty, "same", -1, $count);
+if (!$ok || $out !== "same" || $count !== 0) {return 11;}
+take($packed, $ok) = preg_replace_callback_array($table, $empty_subject, -1, $count);
+if (!$ok || count($packed) !== 0 || $count !== 0) {return 12;}
+
+take($out, $ok) = preg_replace_callback_array(["/a/" => fn(vector<string> $row): string => "b",
+                                              "/b/" => fn($row): string => ""], "a");
+if (!$ok || $out !== "") {return 13;}
+
+echo "verified";
+return 0;

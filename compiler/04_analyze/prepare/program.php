@@ -352,9 +352,10 @@ final class Library_Exports
 				$writable = $file->type_availability->publishes_preg_matches()
 					? library_function::regex_preg_matches_slot($file->type_availability->library, $name, $index, $runtime_2) : null;
 				$callback = Library_Regex_Callback::slot($trusted_owner, $name, $index, $runtime_2);
+				$table = Library_Regex_Callback::table_slot($trusted_owner, $name, $index, $runtime_2);
 				$lock = library_function::filesystem_lock_output_slot($file->type_availability->library, $name, $index, $runtime_2);
 				if ($p->type_def() instanceof text_builder_type || library_function::prepared_input($p, $file->type_availability->library,
-						$runtime_2, $writable, lock_output: $lock, regex_callback: $callback) === null
+						$runtime_2, $writable, lock_output: $lock, regex_callback: $callback, regex_table: $table) === null
 					|| $p->effective_default() !== null) {
 					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
 				}

@@ -87,6 +87,18 @@ final class library_collection extends type_definition
 		return $row;
 	}
 
+	/** The canonical callback Element and its selected row dependencies travel together. */
+	public static function regex_callback_table(owned_callable_type $callback): self
+	{
+		static $tables;
+		$tables ??= new \WeakMap();
+		$table = ($tables[$callback] ?? null)?->get();
+		if ($table !== null) return $table;
+		$table = new self('hash<' . $callback->name . ',string>', 'hash', $callback, type_string::instance());
+		$tables[$callback] = \WeakReference::create($table);
+		return $table;
+	}
+
 	public function cpp_type(): string
 	{
 		throw new \LogicException('Unresolved standard collection archive slot');
@@ -100,6 +112,10 @@ final class library_collection extends type_definition
 		$family = $origin->standard_family;
 		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
 		$arguments = $application->arguments;
+		if ($family === 'hash' && count($arguments) === 2 && $arguments[1] === type_string::instance()
+			&& $arguments[0] instanceof owned_callable_type) {
+			return Library_Regex_Callback::authored_table($arguments[0]);
+		}
 		if (($family === 'vector' && count($arguments) === 1
 			|| $family === 'hash' && count($arguments) === 2 && $arguments[1] === type_string::instance())
 			&& ($offset = self::regex_offset_row($arguments[0], $family)) !== null) return $offset;
@@ -141,6 +157,17 @@ final class Library_Regex_Callback
 		if (!$runtime_2 || $module !== 'runtime-regex' || $index !== 1 || !str_starts_with($key, 'regex\\callback_')) return null;
 		$operation = substr($key, strlen('regex\\callback_'));
 		if (str_starts_with($operation, 'rules_')) $operation = substr($operation, strlen('rules_'));
+		return self::operation_identity($operation);
+	}
+
+	public static function table_slot(?string $module, string $key, int $index, bool $runtime_2): ?string
+	{
+		if (!$runtime_2 || $module !== 'runtime-regex' || $index !== 0 || !str_starts_with($key, 'regex\\callback_table_')) return null;
+		return self::operation_identity(substr($key, strlen('regex\\callback_table_')));
+	}
+
+	private static function operation_identity(string $operation): ?string
+	{
 		foreach (self::PREFIXES as $identity => $prefix) {
 			if (str_starts_with($operation, $prefix) && in_array(substr($operation, strlen($prefix)), self::SUBJECTS, true)) return $identity;
 		}
@@ -181,6 +208,27 @@ final class Library_Regex_Callback
 		$name = in_array($identity, [self::NULLABLE_OFFSET_NUMBERED, self::NULLABLE_OFFSET_NAMED], true)
 			? Library_Regex_Offset::NULLABLE_NAME : Library_Regex_Offset::NAME;
 		return self::placeholder($identity, Library_Regex_Offset::installed_element($nominal, $name));
+	}
+
+	public static function table_name(string $identity): string
+	{
+		return 'hash<' . $identity . ',string>';
+	}
+
+	public static function table_identity(string $name): ?string
+	{
+		if (!str_starts_with($name, 'hash<') || !str_ends_with($name, ',string>')) return null;
+		$identity = substr($name, 5, -strlen(',string>'));
+		return self::recognizes($identity) ? $identity : null;
+	}
+
+	public static function authored_table(owned_callable_type $callback): ?library_collection
+	{
+		$identity = self::signature_identity($callback->signature);
+		if ($identity === null) return null;
+		$row = library_collection::authored($callback->signature->inputs[0]);
+		$normalized = self::placeholder($identity, $row?->element);
+		return $normalized === null ? null : library_collection::regex_callback_table($normalized);
 	}
 
 	public static function archive_row(type_definition $type): ?library_collection
@@ -364,6 +412,7 @@ enum library_value: string
 	public static function requires_collections(string $identity): bool
 	{
 		return library_collection::for_identity($identity) !== null || ($identity === Library_Regex_Offset::RESULT || Library_Regex_Callback::recognizes($identity))
+			|| Library_Regex_Callback::table_identity($identity) !== null
 			|| self::tryFrom($identity)?->collection_result_family() !== null;
 	}
 
@@ -394,7 +443,7 @@ enum library_value: string
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			if ($runtime_2) {
 				$collection = library_collection::authored($type);
-				if ($collection !== null && Library_Regex_Offset::admits($collection->element)) return null;
+				if ($collection !== null && ($collection->element instanceof owned_callable_type || Library_Regex_Offset::admits($collection->element))) return null;
 				if ($writable_collection !== null && $mode === passing_mode::reference && $collection?->name === $writable_collection) {
 					return $writable_collection;
 				}
@@ -520,8 +569,7 @@ final class library_function extends runtime_function
 	{
 		foreach ([...$this->parameters, $this->return_type_def()] as $type) {
 			if ($type instanceof aggregate_result_type_definition) $type = $type->payload_type;
-			$type = Library_Regex_Callback::archive_row($type) ?? $type;
-			while ($type instanceof library_collection) {
+			while (($type = Library_Regex_Callback::archive_row($type) ?? $type) instanceof library_collection) {
 				if (!isset($bindings[$type->family])) return false;
 				$type = $type->element;
 			}
@@ -572,7 +620,7 @@ final class library_function extends runtime_function
 	}
 
 	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, ?string $writable_collection = null,
-		bool $lock_output = false, ?string $regex_callback = null): ?string
+		bool $lock_output = false, ?string $regex_callback = null, ?string $regex_table = null): ?string
 	{
 		$fn = $parameter->parent;
 		if ($parameter->mode === passing_mode::reference && $fn instanceof ast_function_declaration
@@ -581,6 +629,10 @@ final class library_function extends runtime_function
 			&& Library_Inline_Record::json_parse_diagnostic($parameter->type_def()) !== null) return 'nullable<json_parse_error>';
 		if ($regex_callback !== null && $parameter->mode === passing_mode::readonly_reference
 			&& Library_Regex_Callback::prepared($parameter->type_def(), $regex_callback)) return $regex_callback;
+		if ($regex_table !== null && $parameter->mode === passing_mode::readonly_reference
+			&& library_collection::authored($parameter->type_def())?->name === Library_Regex_Callback::table_name($regex_table)) {
+			return Library_Regex_Callback::table_name($regex_table);
+		}
 		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_collection);
 		if ($input !== null) return $input;
 		$writable = $lock_output && $parameter->mode === passing_mode::reference && $parameter->type_def()->name === 'file_lock_handle';
@@ -639,7 +691,9 @@ final class library_function extends runtime_function
 			$callback = $fn->root()->type_availability->publishes_preg_matches()
 				? Library_Regex_Callback::slot($module, $fn->name(), $index, $runtime_2) : null;
 			$lock = self::filesystem_lock_output_slot($module, $fn->name(), $index, $runtime_2);
-			$type = self::prepared_input($p, $module, $runtime_2, $writable, lock_output: $lock, regex_callback: $callback);
+			$table = $fn->root()->type_availability->publishes_preg_matches()
+				? Library_Regex_Callback::table_slot($module, $fn->name(), $index, $runtime_2) : null;
+			$type = self::prepared_input($p, $module, $runtime_2, $writable, lock_output: $lock, regex_callback: $callback, regex_table: $table);
 			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
@@ -738,6 +792,12 @@ final class library_function extends runtime_function
 				&& Library_Inline_Record::json_parse_output($module, $key, $index, $runtime_2)) {
 				$diagnostic = $nominal[Library_Inline_Record::JSON_PARSE_ERROR] ?? null;
 				if ($diagnostic !== null) $type = $diagnostic->declaration_nodes[0]->definition->nullable_type();
+			}
+			$table = Library_Regex_Callback::table_slot($module, $key, $index, $runtime_2);
+			if ($type === null && $table !== null && $mode === passing_mode::readonly_reference
+				&& ($slot['type'] ?? null) === Library_Regex_Callback::table_name($table)) {
+				$element = Library_Regex_Callback::installed($table, $nominal);
+				if ($element !== null) $type = library_collection::regex_callback_table($element);
 			}
 			$lock_output = self::filesystem_lock_output_slot($module, $key, $index, $runtime_2)
 				&& $mode === passing_mode::reference && ($slot['type'] ?? null) === 'opaque<file_lock_handle>';

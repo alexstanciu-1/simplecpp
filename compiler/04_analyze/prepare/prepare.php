@@ -3669,6 +3669,38 @@ final class Preparation
 		return $this->callback_binding($group, $value, $callback instanceof owned_callable_type ? ($callback->signature->inputs[0] ?? null) : null);
 	}
 
+	/** Resolve a typed literal from its first entry and prepare every entry once. */
+	private function installed_regex_callback_table(ast_expression $argument): ?library_collection
+	{
+		if (!$argument instanceof ast_keyed_collection_expression) {
+			$this->value($argument);
+			return library_collection::authored($argument->type_def());
+		}
+		$first = $argument->entries[0];
+		$this->value($first->key, destination: type_string::instance());
+		$value = $first->value;
+		$prepared = !$value instanceof ast_lambda_expression;
+		if ($prepared) {
+			if ($value instanceof ast_callable_reference) $this->callback_reference($value, null);
+			else $this->value($value);
+			$type = $value->type_def();
+			$signature = $type instanceof owned_callable_type || $type instanceof lambda_type_definition ? $type->signature : $type;
+			$callback = $signature instanceof callback_type_definition ? callable_signature_index::element($signature) : null;
+		} else {
+			$annotation = $value->parameters[0]->type_reference ?? null;
+			$row = $annotation === null ? null : Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent,
+				$this->dependencies, watcher: $this->owner);
+			$callback = $row === null ? null : Library_Regex_Callback::type($row);
+		}
+		$table = $callback === null ? null : Library_Regex_Callback::authored_table($callback);
+		if ($table === null) return null;
+		$record = $this->runtime_collection($table, $argument);
+		self::standard_literal($argument, $record, function ($operand, $type) use ($first, $prepared) {
+			if ($operand !== $first->key && (!$prepared || $operand !== $first->value)) $this->value($operand, destination: $type);
+		}, $this->symbols, $this->owner, $this->dependencies);
+		return $table;
+	}
+
 	/** A callee can replace the slot only after its arguments are evaluated. @param int[] $writes */
 	private function invalidate_references(ast_expression $call, array $writes /** list<uint32> */): void
 	{
@@ -3765,6 +3797,8 @@ final class Preparation
 		$element ??= $type instanceof library_collection ? $type->element : ($map ? $type->value_type : $type->element_type);
 		if ($element instanceof vector_type_definition || $element instanceof hash_type_definition || $element instanceof library_collection) {
 			$element = $this->runtime_collection($element, $site);
+		} elseif (($row = Library_Regex_Callback::archive_row($element)) !== null) {
+			$element = Library_Regex_Callback::type($this->runtime_collection($row, $site));
 		}
 		return Type_Resolution::standard_collection($family, $element, $key, $site, $this->symbols, $this->owner, $this->dependencies);
 	}
@@ -3866,6 +3900,21 @@ final class Preparation
 			$prepared = $subject;
 			$runtime = $availability->php_regex_callback_subject($subject->type_def(), $callback_identity)
 				?? throw new diagnostic($subject->source(), $subject->byte_start(), 'Unsupported subject type for preg_replace_callback');
+		}
+		if ($runtime instanceof runtime_function && $runtime->name() === 'preg_replace_callback_array'
+			&& count($operands) >= 2 && count($operands) <= 5) {
+			$table = $operands[$slots === null ? 0 : array_search(0, $slots, true)];
+			$subject = $operands[$slots === null ? 1 : array_search(1, $slots, true)];
+			$collection = $this->installed_regex_callback_table($table);
+			$identity = $collection === null ? null : Library_Regex_Callback::table_identity($collection->name);
+			if ($identity === null) throw new diagnostic($table->source(), $table->byte_start(), 'Unsupported typed regex callback table');
+			$prepared_php_callback = $table;
+			$context = $subject instanceof ast_collection_expression && !$subject instanceof ast_keyed_collection_expression
+				? $this->runtime_collection(library_collection::for_identity('vector<string>'), $subject) : null;
+			$this->value($subject, destination: $context);
+			$prepared = $subject;
+			$runtime = $availability->php_regex_callback_subject($subject->type_def(), $identity, true)
+				?? throw new diagnostic($subject->source(), $subject->byte_start(), 'Unsupported subject type for preg_replace_callback_array');
 		}
 		$prepared ??= $call->receiver;
 		$php = $call->source()->flavor === flavor::php;

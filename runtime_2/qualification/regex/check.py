@@ -50,8 +50,8 @@ def build(stage, app, profile, pin, exports):
     return manifest, program
 
 
-def ordered_callback_matrix():
-    """Each authored ordered slot consumes the same published capture row as its single-pattern peer."""
+def ordered_callback_matrix(table=False, shape_slice=slice(None)):
+    """Exercise all selections of the published row shape and ordered subject family."""
     shapes = [
         ('', 'vector<string>', '0'),
         ('named_', 'hash<string,string>', '0'),
@@ -76,12 +76,17 @@ def ordered_callback_matrix():
         ('int_keys', '$indexed', '$i', 'count($indexed) !== 2 || $indexed[-3] !== "x" || $indexed[9] !== "y"'),
         ('string_keys', '$keyed', '$s', 'count($keyed) !== 2 || $keyed["z"] !== "x" || $keyed["a"] !== "y"'),
     ]
-    for index, (prefix, row, flags) in enumerate(shapes):
+    for index, (prefix, row, flags) in enumerate(shapes[shape_slice]):
         render = f'render_{index}'
         text.insert(0, f'function {render}({row} $row): string {{return "x";}}')
+        if table:
+            text.append(f'$table{index} hash<function<string({row})>,string> = ["/(a)/" => {render}(...), "/(x)/" => {render}(...)];')
         for family, result, subject, wrong in subjects:
-            operations.append('callback_rules_' + prefix + family)
-            text.append(f'take({result}, $ok) = preg_replace_callback($patterns, {render}(...), {subject}, 1, $count, {flags});')
+            operations.append(('callback_table_' if table else 'callback_rules_') + prefix + family)
+            if table:
+                text.append(f'take({result}, $ok) = preg_replace_callback_array($table{index}, {subject}, 1, $count, {flags});')
+            else:
+                text.append(f'take({result}, $ok) = preg_replace_callback($patterns, {render}(...), {subject}, 1, $count, {flags});')
             text.append(f'if (!$ok || $count !== 2 || {wrong}) {{return {len(operations)};}}')
     return ('\n'.join(text) + '\necho "verified"; return 0;\n').encode(), operations
 
@@ -498,6 +503,7 @@ def verify(stage, work):
             typed_callback_rows[shape].append(row['symbol'])
     with (replaced(stage / 'regex/callbacks.phs', b'# Detached archive build'),
           replaced(stage / 'regex/callback_rules.phs', b'# Detached ordered archive build'),
+          replaced(stage / 'regex/callback_table.phs', b'# Detached callback table archive build'),
           replaced(stage / 'regex/offset_capture.phs', b'# Detached archive declaration')):
         for name, general, symbols in (
             ('callback_numbered', True, [callback_rows['scalar']]),
@@ -535,6 +541,48 @@ def verify(stage, work):
         for profile in ('debug', 'release'):
             build(stage, ordered_app, profile, pin, [metadata['functions']['regex\\callback_rules_scalar']['symbol']])
             build(stage, matrix, profile, pin, ordered_exports)
+
+        table_app = work / 'preg_callback_table'
+        table_app.mkdir()
+        (table_app / 'module.json').write_text(json.dumps(preg_config))
+        (table_app / 'main.phs').write_bytes((HERE / 'preg_callback_table.phs').read_bytes())
+        table_scalar = metadata['functions']['regex\\callback_table_scalar']['symbol']
+        for profile in ('debug', 'release'):
+            build(stage, table_app, profile, pin, [table_scalar])
+        for batch in range(4):
+            table_matrix = work / f'preg_callback_table_matrix_{batch}'
+            table_matrix.mkdir()
+            (table_matrix / 'module.json').write_text(json.dumps(preg_config))
+            matrix_source, table_rows = ordered_callback_matrix(table=True, shape_slice=slice(batch * 2, batch * 2 + 2))
+            (table_matrix / 'main.phs').write_bytes(matrix_source)
+            table_exports = []
+            for operation in table_rows:
+                row = metadata['functions']['regex\\' + operation]
+                single = metadata['functions']['regex\\' + operation.replace('callback_table_', 'callback_', 1)]
+                expected_type = 'hash<' + single['parameters'][1]['type'] + ',string>'
+                assert row['parameters'][0] == {'name': 'pattern', 'mode': 'readonly_reference', 'type': expected_type}, row
+                assert row['parameters'][1:] == single['parameters'][2:] and row['result'] == single['result'], row
+                assert row['abi'] == single['abi'] == 'ordinary-v2', row
+                table_exports.append(row['symbol'])
+            for profile in ('debug', 'release'):
+                build(stage, table_matrix, profile, pin, table_exports)
+
+        for name, flag, error in (
+            ('table_bad_flags', 'PREG_OFFSET_CAPTURE', b'capture flags do not match callback row\n'),
+            ('table_bad_limit', '0', b'regex limit must be -1 or nonnegative\n'),
+        ):
+            case = work / name
+            case.mkdir()
+            (case / 'module.json').write_text(json.dumps(preg_config))
+            (case / 'main.phs').write_text(
+                '$table hash<function<string(vector<string>)>,string> = []; $count = 97; $out = "prior";\n'
+                f'try {{take($out, $ok) = preg_replace_callback_array($table, "a", -2, $count, {flag});}}\n'
+                'finally {echo $out, ":", $count;} return 0;')
+            for profile in ([], ['--release']):
+                compiled = invoke(stage / 'scpp', 'build', case, *profile)
+                assert compiled.returncode == 0, compiled.stderr
+                result = invoke(Path(compiled.stdout.decode().strip()))
+                assert (result.returncode, result.stdout, result.stderr) == (1, b'prior:97', error), result
 
         ordered_failure = (HERE / 'callback_numbered_failure.phs').read_bytes().replace(b'"/[/"', b'["x" => "/[/"]')
         for name, source, error in (
@@ -642,7 +690,8 @@ def verify(stage, work):
         'dependencies': {'runtime': {'modules': ['regex']}},
     }))
     for shape in ('vector<?string>', 'hash<?string,string>', 'hash<regex_offset_capture,string>',
-                  'vector<regex_nullable_offset_capture>', 'hash<regex_nullable_offset_capture,string>'):
+                  'vector<regex_nullable_offset_capture>', 'hash<regex_nullable_offset_capture,string>',
+                  'hash<function<string(vector<string>)>,string>'):
         (cell_library / 'main.phs').write_text(f'export function cells(const {shape} &$row): int {{return count($row);}}')
         denied = invoke(stage / 'scpp', 'build', cell_library)
         assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
@@ -786,7 +835,9 @@ def verify(stage, work):
         (b'preg_replace_callback("/a/", fn(vector<string> $row) => "x", "a", -1, 0); return 0;', b'Reference argument'),
         (b'$suffix = "x"; preg_replace_callback("/a/", fn(vector<string> $row) => $row[0].$suffix, "a"); return 0;',
          b'Unavailable runtime service: closures'),
-        (b'preg_replace_callback_array([],"a"); return 0;', b'preg_replace_callback_array'),
+        (b'preg_replace_callback_array(["/a/" => fn($row) => "x"], "a"); return 0;', b'Unsupported typed regex callback table'),
+        (b'$table hash<function<int(int)>,string>; return 0;', b'Unsupported typed regex callback table'),
+        (b'$table hash<function<string(vector<string>)>,int>; return 0;', b'Unsupported typed regex callback table'),
         (b'regex_require_callback_flags(true); return 0;', b'regex_require_callback_flags'),
     ):
         with replaced(main, source):
@@ -913,6 +964,25 @@ def verify(stage, work):
             rejected = invoke(stage / 'scpp', 'build', nullable_offsets)
             assert rejected.returncode == 1 and error in rejected.stderr, rejected
             assert nullable_offsets_debug.read_bytes() == nullable_offsets_prior
+
+    table_debug = table_app / '.scpp/debug/compiler/generated/llvm-manifest.json'
+    table_prior = table_debug.read_bytes()
+    functions = dict(metadata['functions'])
+    operation = 'regex\\callback_table_scalar'
+    table_row = functions[operation]
+    first = dict(table_row['parameters'][0], type='hash<function<string(hash<string,string>)>,string>')
+    functions[operation] = dict(table_row, parameters=[first, *table_row['parameters'][1:]])
+    wrong_table = json.dumps(dict(metadata, functions=functions)).encode()
+    wrong_table_pin = hashlib.sha256(wrong_table).hexdigest()
+    candidate = package / wrong_table_pin
+    candidate.mkdir()
+    (candidate / 'interface.json').write_bytes(wrong_table)
+    for artifact in (implementation, engine):
+        os.link(artifact, candidate / artifact.name)
+    with replaced(package / 'module.json', json.dumps(dict(json.loads(package_stamp), publication=wrong_table_pin)).encode()):
+        rejected = invoke(stage / 'scpp', 'build', table_app)
+        assert rejected.returncode == 1 and b'Invalid parameter in regex\\callback_table_scalar' in rejected.stderr, rejected
+        assert table_debug.read_bytes() == table_prior
 
     wrong = dict(metadata, requires={'collections': '0' * 64})
     wrong_interface = json.dumps(wrong).encode()

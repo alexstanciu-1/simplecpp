@@ -1384,6 +1384,13 @@ trait Scalar_Calls
 			$args[3] ??= -1;
 			$args[4] ??= $this->unused_integer_output();
 			$args[5] ??= 0;
+		} elseif ($target instanceof library_function && Library_Regex_Callback::table_slot('runtime-regex', $target->name(), 0, true) !== null
+			&& ($input = $target->parameters[0] ?? null) instanceof record_type_definition
+			&& ($table = library_collection::authored($input)) !== null
+			&& Library_Regex_Callback::table_identity($table->name) !== null) {
+			$args[2] ??= -1;
+			$args[3] ??= $this->unused_integer_output();
+			$args[4] ??= 0;
 		}
 		if ($tail !== null && !isset($args[$tail])) $args[$tail] = $this->function->define(scalar_opcode::pack, $elements);
 		$default_source = $callable instanceof lambda_type_definition ? $site->callable_binding()->initializer : $target;

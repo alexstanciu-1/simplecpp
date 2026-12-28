@@ -559,14 +559,20 @@ final class Type_Resolution
 		if ($count !== $arity) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), self::arity_message($family, $arity));
 		}
-		$element = $child->name === 'function' && $child->first_child !== null && $symbols !== null && $watcher !== null
-			&& isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family])
+		$source_callable = $child->name === 'function' && $child->first_child !== null && $symbols !== null && $watcher !== null;
+		$regex_table = $source_callable && $provider !== null && $family === 'hash'
+			&& $selection->publishes_regex_callback_table();
+		$element = $source_callable && (isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family]) || $regex_table)
 			? callable_signature_index::element(self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies))
 			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
 		if ($record_family !== null) {
 			$arguments = [$element];
 			for ($site = $second; $site !== null; $site = $site->next_sibling) {
 				$arguments[] = self::argument($site, $symbols, $namespace, $watcher, $dependencies);
+			}
+			if ($regex_table && !isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family])
+				&& ($arguments[1] !== type_string::instance() || Library_Regex_Callback::signature_identity($element->signature) === null)) {
+				throw new diagnostic($child->source(), $child->byte_start(), 'Unsupported typed regex callback table');
 			}
 			$next = $child;
 			$flavor = $record_family->source()->flavor;
