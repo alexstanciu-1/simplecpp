@@ -234,6 +234,17 @@ digits and reports NaN and infinity as owned checked errors. See the [ordinary J
 Republish the archive when staging this compiler.
 
 
+## Installed JSON documents and nodes
+
+After publishing scalar JSON in a staged SDK, run
+`php8.5 publish_json_document.php`. A project with `runtime::json`
+can parse documents and use the general document and node operations.
+The node keeps the parsed data alive after the document is replaced or
+released. The checked parse updates its nullable diagnostic and leaves
+an existing destination available when extraction fails. See the
+[document contract](../specs/json_module.md#document-and-node-publication).
+
+
 ## Opt-in Linux filesystem
 
 A disposable stage can publish the existing lexical names, general

@@ -673,6 +673,29 @@ detached Debug and Release qualification with a single desktop archive and
 real WebKitGTK. The separate GTK-only replay still links without WebKit.
 See the [desktop publication evidence](runtime_2_webview.md).
 
+On `361bf8fb6`, the installed mysqli selection gained PHP retained
+integer, float and string slots under the existing statement confinement
+rules. The joined private-socket qualifier passed both build profiles,
+two allocation rollback witnesses, direct and prepared cursor replay and
+the prior direct-cursor pin. [Retained slot evidence](runtime_2_mysqli_retained_slots.md)
+
+On `41eec4bd5`, the installed JSON document companion adds checked
+parse and node access to the normal JSON selection. A node retains the
+document plus its inline index. The two-unit witness matched the native
+preview and passed detached Debug and Release. All 114 allocation denials
+released their allocations, including 68 during document replacement that
+preserved the prior owner through `finally`.
+[Document evidence](../runtime_2_json_document_public.md)
+
+On `cfda04ced`, the installed regex provider gained typed PHP callback
+tables in all 32 capture-row and subject combinations. The provider
+reuses the existing callable handle and Element layout. The selected
+publication is
+`93abda58e4ad55d16939d23525983b7d44d4c77803c54d7a9e560c26c535c5d3`.
+Both profiles replayed earlier pins and passed the detached table
+witness with JSON documents also installed.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
