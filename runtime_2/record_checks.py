@@ -243,7 +243,7 @@ def alternatives(case, verify_ir, inject):
         $y=$y;$z=make(4);$y=$z;echo 2;
         $y=Option::Empty;$z=Option::Empty;echo 5;
     ''',out='13245')
-    case('nested_replace','''
+    case('nested_record_replace','''
         struct Contents {public int $before;public string $a;public string $b;}
         struct Outer {public int $id;public Contents $inner;}
         $x Outer;$x->id=1;$x->inner->before=2;$x->inner->a="A";$x->inner->b="B";
@@ -252,7 +252,7 @@ def alternatives(case, verify_ir, inject):
         try{$x=$y;}finally{echo $x->id,$x->inner->before,$x->inner->a,$x->inner->b;}
     ''',out='34abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ')
     for count in (1,2):
-        verify_ir('nested_replace',1,'12AB','allocation_failed\n',lambda text:inject(text,count))
+        verify_ir('nested_record_replace',1,'12AB','allocation_failed\n',lambda text:inject(text,count))
     case('buffer_replace','''
         struct Contents {public int $id;public buffer<int> $data;}
         $x Contents;$x->id=1;$x->data->grow_to(1);$x->data->construct_next(2);

@@ -2,16 +2,19 @@
 def verify(check, build, work, root, sanitized=False, *, module):
     import os, subprocess
     div = 'division_by_zero\n'
-    def verify_ir(name, code, out, err, transform=lambda text:text, provider=False):
+    cases = set()
+    checks = dict(ordinary=0,transformed=0,instrumented=0)
+    def verify_ir(name, code, out, err, transform=None, provider=False):
         directory = work/name
         tests = []
         import re
         matched = False
         for source in (directory/'gen').glob('llvm-*.ll'):
             ir = source.read_text()
-            if ('define i32 @main(' in ir) != provider:
+            if transform and ('define i32 @main(' in ir) != provider:
+                before = ir
                 ir = transform(ir)
-                matched = True
+                matched |= ir != before
             assert not any(token in ir for token in ('landingpad', 'personality', 'invoke ', '__cxa_', 'swifterror'))
             if sanitized:
                 # Include nounwind key helpers, visibility copies and one-line bodies.
@@ -21,7 +24,7 @@ def verify(check, build, work, root, sanitized=False, *, module):
             test = directory/('fixture'+str(len(tests))+'.ll')
             test.write_text(ir)
             tests.append(test)
-        assert matched
+        assert transform is None or matched, name
         flags = ['-O1', '-fsanitize=address,undefined', '-fno-omit-frame-pointer'] if sanitized else ['-O0']
         exe = directory/'checked'
         subprocess.run(['clang', *flags, *tests, '-o', exe],check=True)
@@ -29,7 +32,13 @@ def verify(check, build, work, root, sanitized=False, *, module):
                              env=dict(os.environ,ASAN_OPTIONS='detect_leaks=1:halt_on_error=1'))
         assert (run.returncode,run.stdout,run.stderr)==(code,out,err), (name,run)
 
+        checks['transformed' if transform else 'ordinary'] += 1
+        if sanitized:
+            checks['instrumented'] += 1
+
     def case(name, text, code=0, out='', err=''):
+        assert name not in cases, name
+        cases.add(name)
         check(text,code,out,err,name=name)
         if sanitized:
             verify_ir(name,code,out,err)
@@ -149,3 +158,4 @@ echo relay(3);'''
     from vector_checks import mutations, vectors
     mutations(case,verify_ir,inject)
     vectors(case,verify_ir,inject,work,root,build,check)
+    return dict(cases=len(cases),**checks)
