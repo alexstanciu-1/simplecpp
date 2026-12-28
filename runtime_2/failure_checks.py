@@ -11,7 +11,7 @@ def verify(check, build, work, root, sanitized=False, *, module):
         matched = False
         for source in (directory/'gen').glob('llvm-*.ll'):
             ir = source.read_text()
-            if transform and ('define i32 @main(' in ir) != provider:
+            if transform and (provider is None or ('define i32 @main(' in ir) != provider):
                 before = ir
                 ir = transform(ir)
                 matched |= ir != before

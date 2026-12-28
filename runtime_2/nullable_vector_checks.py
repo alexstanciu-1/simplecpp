@@ -78,7 +78,8 @@ def verify_append_presence(case, verify_ir, inject, work, check, build):
             for ($element=0; $element<1; $element++) {$value[]=$element;}
         } finally {echo isset($value),"|",$value->size();}
     ''', out='true|1')
-    verify_ir('nullable_vector_append_presence_failure',1,'true|0','allocation_failed\n',lambda text:inject(text,1),provider=True)
+    # Optimized callers may inline their visibility copy of the append body.
+    verify_ir('nullable_vector_append_presence_failure',1,'true|0','allocation_failed\n',lambda text:inject(text,1),provider=None)
 
     case('nullable_vector_append_reset_by_rhs', '''
         class Box{public ?vector<int> $slot;}
