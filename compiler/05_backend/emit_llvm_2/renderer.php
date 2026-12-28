@@ -691,7 +691,10 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_root_result_error) return $this->root_result_error($step);
 		if ($step instanceof lowered_parallel_join) return $this->caller_vector_join($step);
 		if ($step instanceof lowered_cursor_open) {
-			if ($step->arguments || !in_array($step->contract->capture_types, [[], ['i64']], true)) throw new \LogicException('Unsupported scalar cursor capture');
+			$vector = $step->contract->private_vector;
+			if ($step->arguments || !in_array($step->contract->capture_types, $vector ? [['shared']] : [[], ['i64']], true)) {
+				throw new \LogicException('Unsupported cursor capture');
+			}
 			if ($step->frame->cursor_producer !== $step->contract->name) throw new \LogicException('Mismatched cursor open plan');
 			$type = $this->cursor_frame($step->frame->cursor_producer);
 			$frame = self::operand($step->frame);
@@ -699,13 +702,16 @@ final class Llvm2_Renderer
 			if ($step->capture === null) return $open;
 			$id = '%capture.' . $this->next++;
 			$value = self::operand($step->capture);
-			return $open . "  $id = getelementptr $type, ptr $frame, i32 0, i32 2\n  store i64 $value, ptr $id\n";
+			$open .= "  $id = getelementptr $type, ptr $frame, i32 0, i32 2\n";
+			if (!$vector) return $open . "  store i64 $value, ptr $id\n";
+			if (!$step->capture instanceof scalar_place || $step->capture->type !== 'shared') throw new \LogicException('Invalid vector snapshot');
+			return $open . "  $id.owner = load ptr, ptr $value\n  store ptr $id.owner, ptr $id\n  store ptr null, ptr $value\n";
 		}
 		if ($step instanceof lowered_cursor_move) {
 			if ($step->source->cursor_producer !== $step->destination->cursor_producer) throw new \LogicException('Mismatched cursor move plan');
 			$type = $this->cursor_frame($step->source->cursor_producer);
 			$closed = array_column($this->cursor_plan($step->source->cursor_producer)->slots, 'kind');
-			foreach ($closed as $index => &$kind) $kind .= $index === 0 ? ' -1' : ' 0';
+			foreach ($closed as $index => &$kind) $kind .= $index === 0 ? ' -1' : ($kind === 'ptr' ? ' null' : ' 0');
 			unset($kind);
 			$closed = implode(', ', $closed);
 			$id = '%cursor.move.' . $this->next++;

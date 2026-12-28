@@ -20,11 +20,13 @@ final class lowered_cursor_contract
 	public private(set) array $capture_offsets = [];
 	public private(set) int $capture_words /** uint32 */ = 0;
 	public private(set) ?generator_record_collection $record_collection;
+	/** The sole parameter owns a canonical integer-vector snapshot in the LLVM frame. */
+	public private(set) bool $private_vector;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
-		?generator_record_collection $record_collection = null)
+		?generator_record_collection $record_collection = null, bool $private_vector = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -36,6 +38,7 @@ final class lowered_cursor_contract
 			$this->capture_words += $kind === 'string' ? lowered_slot_layout::TEXT_WORDS : 1;
 		}
 		$this->record_collection = $record_collection;
+		$this->private_vector = $private_vector;
 	}
 
 	/** METHODS */
@@ -78,7 +81,7 @@ final class lowered_cursor_frame_plan
 	/** @var list<array{parent:int,kind:string,target:string,fields:list<int>}> */
 	public private(set) array $cleanup;
 
-	/** Publish the qualified scalar frame layout without retaining lowered bodies or AST bindings. */
+	/** Publish qualified frame storage without retaining lowered bodies or AST bindings. */
 	public function __construct(lowered_generator $producer)
 	{
 		$this->alignment = 8;
@@ -86,10 +89,12 @@ final class lowered_cursor_frame_plan
 			['kind' => 'i32', 'offset' => 0, 'role' => 'resume'],
 			['kind' => 'i32', 'offset' => 4, 'role' => 'active_cleanup'],
 		];
-		$words = max(1, count($producer->contract->capture_types), $producer->word_count());
-		$role = $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
-		for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => 8 + $i * 8, 'role' => $role];
-		$this->size = 8 + $words * 8;
+		$vector = $producer->contract->private_vector;
+		if ($vector) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
+		$words = $vector ? $producer->word_count() : max(1, count($producer->contract->capture_types), $producer->word_count());
+		$role = !$vector && $producer->contract->capture_type !== null ? 'capture' : ($producer->word_count() ? 'local' : 'reserved');
+		for ($i = 0; $i < $words; ++$i) $this->slots[] = ['kind' => 'i64', 'offset' => ($vector ? 16 : 8) + $i * 8, 'role' => $role];
+		$this->size = (count($this->slots) - 1) * 8;
 		$this->cleanup = [];
 		foreach ($producer->locals as $slot => $local) {
 			$operation = $local instanceof generator_finalizer ? $local->operation : null;
@@ -97,7 +102,8 @@ final class lowered_cursor_frame_plan
 				'parent' => $producer->parents[$slot],
 				'kind' => $operation === null ? 'destructor' : 'finally',
 				'target' => $operation?->signature->name ?? $local->record,
-				'fields' => array_map(static fn(generator_word_slot $value): int => 2 + $value->index, $operation?->arguments ?? []),
+				'fields' => array_map(static fn(?generator_word_slot $value): int => $value === null ? 2 : ($vector ? 3 : 2) + $value->index,
+					$operation?->arguments ?? []),
 			];
 		}
 	}
@@ -1095,6 +1101,56 @@ final class lowered_generator
 			if (!is_int($step) && !$step instanceof lowered_output && !$step instanceof generator_finalizer
 				&& !$step instanceof generator_guard_activation
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
+		}
+		return true;
+	}
+
+	/** Qualify ordinary prepared operations borrowing one owned integer-vector snapshot and word locals. */
+	public function fits_private_vector_frame(): bool
+	{
+		if (!$this->contract->private_vector || $this->contract->capture_types !== ['shared']
+			|| !in_array($this->contract->key_type, [null, 'i64'], true)
+			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || $this->owner_count()
+			|| $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+		foreach ($this->locals as $local) {
+			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void
+				|| !$this->vector_operation($local->operation)) return false;
+		}
+		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step instanceof generator_key && !$step->format_integer && $this->vector_word($step->value)) continue;
+			if ($step instanceof generator_word_write && $this->vector_slot($step->slot) && $this->vector_word($step->value)) continue;
+			if ($step instanceof generator_test && $this->vector_word($step->left) && $this->vector_word($step->right)) continue;
+			if ($this->vector_word($step) || ($step instanceof generator_operation && $this->vector_operation($step))) continue;
+			if (!$step instanceof lowered_output && !$step instanceof generator_finalizer && !$step instanceof generator_guard_activation
+				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
+		}
+		return true;
+	}
+
+	private function vector_slot(mixed $value): bool
+	{
+		return $value instanceof generator_word_slot && !$value->parameter && $value->index < $this->word_count() && $value->storage === 'i64';
+	}
+
+	private function vector_word(mixed $value): bool
+	{
+		return is_int($value) || $this->vector_slot($value)
+			|| ($value instanceof generator_operation && !$value->signature->void && $this->vector_operation($value))
+			|| ($value instanceof generator_word_binary && in_array($value->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
+				&& $this->vector_word($value->left) && $this->vector_word($value->right));
+	}
+
+	/** Only addressable capture and local words may cross into a producer helper. */
+	private function vector_operation(generator_operation $operation): bool
+	{
+		$signature = $operation->signature;
+		if ($signature->inputs !== array_fill(0, count($operation->arguments), 'place')
+			|| $signature->output !== 'i64' || $signature->return_origin !== null || $signature->indirect_result() || $signature->shared) return false;
+		foreach ($operation->arguments as $index => $argument) {
+			$kind = $signature->parameter_types[$index] ?? null;
+			if ($argument === null && $kind === 'shared') continue;
+			if (!$this->vector_slot($argument) || $kind !== 'i64') return false;
 		}
 		return true;
 	}

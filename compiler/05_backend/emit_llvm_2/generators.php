@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Execute the shared lowering plan for an inline scalar cursor. */
+/** Emit LLVM frame storage, tagged advances and lexical cleanup from the published cursor plan. */
 trait Llvm2_Generators
 {
 	/** @var array<string,bool> Referenced cursor close entries and their local definitions. */
@@ -21,6 +21,7 @@ trait Llvm2_Generators
 		return $plan;
 	}
 
+	/** Verify the target geometry before spelling a producer frame in this unit. */
 	private function cursor_frame(?string $producer): string
 	{
 		$plan = $this->cursor_plan($producer);
@@ -30,7 +31,7 @@ trait Llvm2_Generators
 			throw new \LogicException('Unqualified scalar cursor layout');
 		}
 		foreach ($plan->slots as $index => $slot) {
-			$kind = $index < 2 ? 'i32' : 'i64';
+			$kind = $index < 2 ? 'i32' : ($index === 2 && $slot['role'] === 'owned_capture' ? 'ptr' : 'i64');
 			$offset = $index < 2 ? $index * 4 : ($index - 1) * 8;
 			if ($slot['kind'] !== $kind || $slot['offset'] !== $offset) throw new \LogicException('Invalid scalar cursor slot');
 		}
@@ -94,13 +95,13 @@ IR;
 				$this->imports[$signature->name] = $signature;
 				$target = $this->function_address($signature);
 				$failure = "%failure.$index";
-				$arguments = '';
-				if ($local->operation->arguments) {
-					$field = $cleanup['fields'][0];
-					$cleanups .= "  %local.$index = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
-					$arguments = "ptr %local.$index";
+				$arguments = [];
+				foreach ($cleanup['fields'] as $argument => $field) {
+					$place = "%local.$index.$argument";
+					$cleanups .= "  $place = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
+					$arguments[] = "ptr $place";
 				}
-				$cleanups .= "  $failure = call i64 $target($arguments)\n";
+				$cleanups .= "  $failure = call i64 $target(" . implode(', ', $arguments) . ")\n";
 			}
 			$cleanups .= "  br label %merge\n";
 			$incoming[] = "[$failure, %cleanup.$index]";
@@ -127,22 +128,26 @@ invalid:
 IR;
 	}
 
+	/** Emit resume states and retire the frame capture after the last active cleanup. */
 	private function generator(lowered_generator $generator): string
 	{
-		if (!$generator->fits_scalar_frame()) throw new \LogicException('Invalid scalar cursor frame');
+		$vector = $generator->contract->private_vector;
+		if (!$generator->fits_scalar_frame() && !$generator->fits_private_vector_frame()) throw new \LogicException('Invalid cursor frame');
 		$name = $generator->contract->name;
 		$this->cursor_closes[$name] = true;
 		$frame = $this->cursor_frame($name);
+		$key_output = $generator->contract->key_type === null ? '' : ', ptr %key.out';
+		$retire = $this->cursor_capture_release($name);
 		$text = $this->cursor_drain($generator, $name, $frame);
-		$text .= "define {i64, i64} @fn_Q_cursor_next_$name(ptr %frame, ptr %out) {\nentry:\n"
+		$text .= "define {i64, i64} @fn_Q_cursor_next_$name(ptr %frame, ptr %out$key_output) {\nentry:\n"
 			. "  %active = getelementptr $frame, ptr %frame, i32 0, i32 1\n";
 		if ($generator->contract->capture_type !== null) {
-			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n  %capture = load i64, ptr %input\n";
-		} elseif ($generator->word_count()) {
-			for ($slot = 0; $slot < $generator->word_count(); ++$slot) {
-				$field = $slot + 2;
-				$text .= "  %local.word.$slot = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
-			}
+			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
+			if (!$vector) $text .= "  %capture = load i64, ptr %input\n";
+		}
+		for ($slot = 0; $slot < $generator->word_count(); ++$slot) {
+			$field = $slot + ($vector ? 3 : 2);
+			$text .= "  %local.word.$slot = getelementptr $frame, ptr %frame, i32 0, i32 $field\n";
 		}
 		$text .= "  %resume = load i32, ptr %frame\n  switch i32 %resume, label %closed [\n";
 		foreach ($generator->states as $i => $state) $text .= "    i32 $i, label %resume.$i\n";
@@ -150,6 +155,7 @@ IR;
 		foreach ($generator->states as $i => $state) {
 			$text .= "resume.$i:\n";
 			$continues = true;
+			$key = null;
 			foreach ($state as $j => $step) {
 				$id = "$i.$j";
 				if ($step instanceof generator_finalizer || $step instanceof generator_guard_activation) {
@@ -164,27 +170,35 @@ IR;
 					$this->cursor_resume_call($step->call, $name, $text);
 					continue;
 				}
+				if ($step instanceof generator_key) {
+					$key = $this->cursor_local_word($step->value, $name, "key.$id", $text);
+					continue;
+				}
+				if ($step instanceof generator_operation && $step->signature->void) {
+					$text .= $this->cursor_computed_value($step, $name, $id);
+					continue;
+				}
 				if ($step instanceof generator_word_write) {
-					$value = $this->cursor_local_word($step->value, "write.$id", $text);
+					$value = $this->cursor_local_word($step->value, $name, "write.$id", $text);
 					$text .= "  store i64 $value, ptr %local.word.{$step->slot->index}\n";
 					continue;
 				}
 				if ($step instanceof generator_jump) {
 					$text .= $this->cursor_jump($step, $name, $id);
 				} elseif ($step instanceof generator_test) {
-					$left = $this->cursor_local_word($step->left, "left.$id", $text);
-					$right = $this->cursor_local_word($step->right, "right.$id", $text);
+					$left = $this->cursor_local_word($step->left, $name, "left.$id", $text);
+					$right = $this->cursor_local_word($step->right, $name, "right.$id", $text);
 					$text .= "  %test.$id = icmp $step->predicate i64 $left, $right\n"
 						. "  br i1 %test.$id, label %resume.{$step->yes->state}, label %resume.{$step->no->state}\n";
 				} elseif ($step instanceof generator_operation) {
 					$text .= $this->cursor_computed_value($step, $name, $id);
-					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1);
+					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1, $key);
 				} elseif ($step instanceof generator_word_slot || $step instanceof generator_word_binary) {
-					$value = $this->cursor_local_word($step, "yield.$id", $text);
-					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1);
+					$value = $this->cursor_local_word($step, $name, "yield.$id", $text);
+					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1, $key);
 				} elseif (is_int($step) || $step === generator_scalar_step::capture) {
 					$value = is_int($step) ? (string)$step : '%capture';
-					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1);
+					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1, $key);
 				} else $text .= "  br label %complete\n";
 				$continues = false;
 				break;
@@ -197,7 +211,7 @@ IR;
 complete:
   store i32 -1, ptr %frame
   %status = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 0)
-  %done = insertvalue {i64, i64} zeroinitializer, i64 %status, 1
+{$retire}  %done = insertvalue {i64, i64} zeroinitializer, i64 %status, 1
   ret {i64, i64} %done
 closed:
   ret {i64, i64} zeroinitializer
@@ -205,7 +219,7 @@ closed:
 define void @cursor_close_$name(ptr %frame) {
   store i32 -1, ptr %frame
   %status = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 0)
-  %failed = icmp ne i64 %status, 0
+{$retire}  %failed = icmp ne i64 %status, 0
   br i1 %failed, label %terminate, label %done
 terminate:
 {$discard}  call $terminate(i32 1)
@@ -218,14 +232,18 @@ IR;
 	}
 
 	/** Render an already qualified word expression in its prepared evaluation order. */
-	private function cursor_local_word(int|generator_word_slot|generator_word_binary $value, string $id, string &$text): string
+	private function cursor_local_word(int|generator_word_slot|generator_word_binary|generator_operation $value, string $name, string $id, string &$text): string
 	{
 		if (is_int($value)) return (string)$value;
+		if ($value instanceof generator_operation) {
+			$text .= $this->cursor_computed_value($value, $name, $id);
+			return "%value.$id";
+		}
 		if ($value instanceof generator_word_slot) {
 			$text .= "  %word.$id = load i64, ptr %local.word.{$value->index}\n";
 		} else {
-			$left = $this->cursor_local_word($value->left, "left.$id", $text);
-			$right = $this->cursor_local_word($value->right, "right.$id", $text);
+			$left = $this->cursor_local_word($value->left, $name, "left.$id", $text);
+			$right = $this->cursor_local_word($value->right, $name, "right.$id", $text);
 			$op = match ($value->op) {
 				scalar_opcode::add => 'add',
 				scalar_opcode::subtract => 'sub',
@@ -237,7 +255,7 @@ IR;
 	}
 
 	/** The byte check finishes before the yielded output or next resume index is published. */
-	private function cursor_yield(lowered_cursor_contract $contract, string $id, string $value, int $next): string
+	private function cursor_yield(lowered_cursor_contract $contract, string $id, string $value, int $next, ?string $key): string
 	{
 		$text = '';
 		$storage = 'i64';
@@ -246,11 +264,13 @@ IR;
 			$text = "  %valid.$id = icmp ule i64 $value, 255\n"
 				. "  br i1 %valid.$id, label %yield.ok.$id, label %yield.fail.$id\nyield.fail.$id:\n"
 				. "  %status.$id = call i64 @cursor_drain_{$contract->name}(ptr %frame, i32 0, i64 $error)\n"
-				. $this->cursor_advance_failed($id) . "yield.ok.$id:\n"
+				. $this->cursor_advance_failed($contract->name, $id) . "yield.ok.$id:\n"
 				. "  %narrow.$id = trunc i64 $value to i8\n";
 			$value = "%narrow.$id";
 			$storage = 'i8';
 		}
+		if (($key !== null) !== ($contract->key_type !== null)) throw new \LogicException('Invalid cursor key publication');
+		if ($key !== null) $text .= "  store i64 $key, ptr %key.out\n";
 		return $text . "  store $storage $value, ptr %out\n  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
 	}
 
@@ -275,11 +295,12 @@ IR;
 		$text .= "  $call = call " . $this->signature($signature, $args) . "\n" . $layout->check($call)
 			. "  br i1 $call.failed, label %$id.fail, label %$id.ok\n$id.fail:\n"
 			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $status)\n"
-			. $this->cursor_advance_failed($id) . "$id.ok:\n"
+			. $this->cursor_advance_failed($name, $id) . "$id.ok:\n"
 			. $layout->read($call, "value.$id");
 		return "value.$id";
 	}
 
+	/** Execute a prepared helper using only the verified addresses of its frame operands. */
 	private function cursor_computed_value(generator_operation $step, string $name, string $id): string
 	{
 		$signature = $step->signature;
@@ -288,12 +309,15 @@ IR;
 		$layout = $this->result_layout($signature);
 		$call = "%yield.$id";
 		$status = $layout->state($call);
-		return "  $call = call {$layout->type()} $target()\n" . $layout->check($call)
+		$arguments = array_map(static fn(?generator_word_slot $slot): string => $slot === null ? 'ptr %input' : "ptr %local.word.$slot->index",
+			$step->arguments);
+		return "  $call = call {$layout->type()} $target(" . implode(', ', $arguments) . ")\n" . $layout->check($call)
 			. "  br i1 $call.failed, label %computed.fail.$id, label %computed.ok.$id\ncomputed.fail.$id:\n"
 			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $status)\n"
-			. $this->cursor_advance_failed($id) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
+			. $this->cursor_advance_failed($name, $id) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
 	}
 
+	/** Perform a literal write and drain the producer if the write fails. */
 	private function cursor_output(lowered_output $step, string $name, string $id): string
 	{
 		$this->output_helper();
@@ -303,9 +327,10 @@ IR;
 		return "  %written.$id = call i1 @output(ptr $bytes, i64 $length)\n"
 			. "  br i1 %written.$id, label %output.ok.$id, label %output.fail.$id\noutput.fail.$id:\n"
 			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $error)\n"
-			. $this->cursor_advance_failed($id) . "output.ok.$id:\n";
+			. $this->cursor_advance_failed($name, $id) . "output.ok.$id:\n";
 	}
 
+	/** Transfer to the target state after draining every crossed cleanup. */
 	private function cursor_jump(generator_jump $step, string $name, string $id): string
 	{
 		$target = $step->target;
@@ -313,12 +338,34 @@ IR;
 		return "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 {$target->live}, i64 0)\n"
 			. "  %ok.$id = icmp eq i64 %status.$id, 0\n"
 			. "  br i1 %ok.$id, label %resume.{$target->state}, label %jump.fail.$id\njump.fail.$id:\n"
-			. $this->cursor_advance_failed($id);
+			. $this->cursor_advance_failed($name, $id);
 	}
 
-	private function cursor_advance_failed(string $id): string
+	/** Retire the capture after lexical drain. Clearing the slot makes later close harmless. */
+	private function cursor_capture_release(string $name): string
 	{
-		return "  store i32 -1, ptr %frame\n"
+		if ($this->cursor_plan($name)->slots[2]['role'] !== 'owned_capture') return '';
+		$key = "cursor-retire:$name";
+		if (!isset($this->globals[$key])) {
+			$type = $this->cursor_frame($name);
+			$this->ownership();
+			$this->globals[$key] = <<<IR
+define internal void @cursor_retire_$name(ptr %frame) {
+  %slot = getelementptr $type, ptr %frame, i32 0, i32 2
+  %owner = load ptr, ptr %slot
+  store ptr null, ptr %slot
+  call void @release(ptr %owner)
+  ret void
+}
+
+IR;
+		}
+		return "  call void @cursor_retire_$name(ptr %frame)\n";
+	}
+
+	private function cursor_advance_failed(string $name, string $id): string
+	{
+		return "  store i32 -1, ptr %frame\n" . $this->cursor_capture_release($name)
 			. "  %result.$id = insertvalue {i64, i64} zeroinitializer, i64 %status.$id, 1\n"
 			. "  ret {i64, i64} %result.$id\n";
 	}

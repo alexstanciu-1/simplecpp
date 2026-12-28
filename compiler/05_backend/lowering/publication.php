@@ -149,7 +149,14 @@ final class Lowering_Publication
 							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true)
 							&& ($capture === null || (count($decl->parameters) === 1 && $capture->mode === passing_mode::value
 								&& $capture->type_def() === type_int64::instance()));
-						$unit->requirements->require_at($scalar_frame ? 'scalar-generator' : 'generator', $decl);
+						$capture_type = $capture?->type_def();
+						$private_vector = $unit->requirements->provides('scalar-generator')
+							&& $capture_type instanceof record_type_definition && $capture_type->application?->origin->standard_family === 'vector'
+							&& $capture_type->application->arguments === [type_int64::instance()] && count($decl->parameters) === 1
+							&& $capture->mode === passing_mode::value
+							&& in_array($type->iteration_key_type(), [null, type_int64::instance()], true)
+							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true);
+						$unit->requirements->require_at(($scalar_frame || $private_vector) ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
 							$type->iteration_value_type() === type_uint8::instance() => 'u8',
@@ -188,7 +195,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures, $record_collection);
+						}, $value_type, $captures, $record_collection, $private_vector);
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;
@@ -352,7 +359,7 @@ final class Lowering_Publication
 				continue;
 			}
 			if (!$symbol->states) $this->lower_cursor($unit, $key, $symbol);
-			if ($symbol->fits_scalar_frame()) $plans[$name] = new lowered_cursor_frame_plan($symbol);
+			if ($symbol->fits_scalar_frame() || $symbol->fits_private_vector_frame()) $plans[$name] = new lowered_cursor_frame_plan($symbol);
 		}
 		ksort($plans, SORT_STRING);
 		foreach ($this->units as $unit) $unit->cursor_plans = $plans;
@@ -360,6 +367,7 @@ final class Lowering_Publication
 		return $plans;
 	}
 
+	/** Lower a selected producer and register its ordinary frame-borrowing helpers. */
 	private function lower_cursor(structured_unit $unit, string $key, lowered_generator $symbol): void
 	{
 		$next_expression = 0;
@@ -388,7 +396,7 @@ final class Lowering_Publication
 			if ($constructor !== null) $constructors[$constructor] = $signature;
 			return $signature;
 		});
-		if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame()) {
+		if ($unit->requirements->provides('scalar-generator') && !$symbol->fits_scalar_frame() && !$symbol->fits_private_vector_frame()) {
 			$unit->requirements->require_at('generator', $this->generators[$key]);
 		}
 	}
