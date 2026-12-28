@@ -217,3 +217,17 @@ The pilot admits local and instance storage and synchronous by-value
 transport between application units. Element lifetimes that can invoke
 user cleanup callbacks, nullable elements, globals and library exports
 remain outside this qualification.
+
+The compact authored `nullable<hash<V,K>>` uses four 16-byte owners with
+alignment eight. The target metadata selects `keys` at offset zero, followed
+by `values`, `hashes`, and `buckets` at offsets 16, 32, and 48. Absence marks
+only `keys` with `(null, 1, 0)` and leaves all sibling headers zero. Fresh and
+cleared present maps retain the ordinary all-zero representation. A present
+map with reserved capacity keeps its ordinary allocation and counts.
+
+Copy acquires the complete ordered payload in private storage and rolls back
+completed acquisitions in reverse order. A move consumes all four headers.
+Retirement detaches the complete live payload, marks the former slot absent,
+and retires buckets, cached hashes, values, then keys. The first hash slice
+uses the same callback-free element lifetime and synchronous by-value
+transport boundaries as the compact vector.

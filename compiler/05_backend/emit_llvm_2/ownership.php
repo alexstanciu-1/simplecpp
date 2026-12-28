@@ -436,7 +436,7 @@ IR;
 			if ($action->present) throw new \RuntimeException('runtime_2 missing guarded cleanup');
 			if ($action->destructor instanceof lowered_descriptor_drop) {
 				$text .= $this->retire($action->destructor->descriptor, $action->name, $id);
-			} elseif ($action->destructor === builtin_drop::nullable_vector) {
+			} elseif ($action->destructor === builtin_drop::nullable_owner) {
 				$ops = $this->nullable_ops($action->receiver->type);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor instanceof builtin_drop && isset(type_registry::NULLABLE_STORAGE[$action->destructor->value])) {

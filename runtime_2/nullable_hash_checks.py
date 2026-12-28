@@ -1,0 +1,161 @@
+"""Whole compact authored hash storage. The payload retains ordinary map ownership."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+
+def metadata(root,work):
+    install = work/'nullable_hash_catalog'
+    metadata_dir = install/'compiler/metadata'
+    shutil.copytree(root/'compiler/metadata', metadata_dir)
+    (install/'tools').symlink_to(root/'tools', target_is_directory=True)
+    target = metadata_dir/'linux-x86_64.json'
+    facts = json.loads(target.read_text())
+    original = facts['nullable_storage']['nullable_hash']
+    for key, value in [('offset',16),('size',48),('alignment',4),('member','values'),
+                       ('members',{'keys':None,'values':None,'buckets':'i64','hashes':'i64'}),
+                       ('members',{'keys':None,'values':None,'hashes':'i32','buckets':'i64'}),
+                       ('null',[None,0,0])]:
+        facts['nullable_storage']['nullable_hash'] = dict(original,**{key:value})
+        target.write_text(json.dumps(facts))
+        run = subprocess.run([os.getenv('PHP','php'),metadata_dir/'publish.php',install/'compiler/generated'],
+                             capture_output=True,text=True)
+        assert (run.returncode,run.stderr)==(1,'Invalid reserved nullable layout nullable_hash\n'),run
+    assert not (install/'compiler/generated').exists()
+
+
+def verify(case, verify_ir, inject, work, root, module, check, build):
+    metadata(root,work)
+
+    def fail_copy(ir, limit):
+        # Observe allocations only between the begin/finish hooks in the emitted client.
+        injected = inject(ir,limit).replace('@calls = private global i64 0',f'@calls = private global i64 {limit+1}')
+        def reset(match):
+            value = 0 if match[2]=='start' else limit+1
+            return match[1]+f'  store i64 {value}, ptr @calls\n'
+        changed,count = re.subn(r'(  %[^ ]+ = call i64 @fn_(start|finish)_hash_copy\(\)\n)',reset,injected)
+        assert count==2,count
+        return changed
+
+    case('nullable_hash_zero', '''
+        $none ?hash<int,byte> = null;$empty hash<int,byte>;
+        $v ?hash<int,byte> = $empty;$copy ?hash<int,byte> = $v;$moved ?hash<int,byte> = move($copy);
+        $v=$none;echo isset($moved),"|",$moved->size(),"|",isset($v);
+    ''',out='true|0|false')
+    verify_ir('nullable_hash_zero',0,'true|0|false','',lambda ir:inject(ir,1))
+
+    case('nullable_hash_geometry', '''
+        struct Layout {public ?hash<int,byte> $first;public ?hash<int,byte> $next;public byte $tail;}
+        $l Layout; echo layout_sizeof(Layout),"|",layout_alignof(Layout),"|",layout_field_sizeof(Layout,first),"|",
+            layout_offsetof(Layout,next),"|",layout_offsetof(Layout,tail),"|",isset($l->first),isset($l->next);
+    ''',out='136|8|64|64|128|falsefalse')
+    case('nullable_hash_owned_field', '''
+        class Box{public ?hash<string,string> $slot;}
+        $box=new Box();$input hash<string,string>=["key"=>"abcdefghijklmnopqrstuvwxyz"];
+        echo isset($box->slot),"|";$box->slot=move($input);echo $box->slot["key"];
+    ''',out='false|abcdefghijklmnopqrstuvwxyz')
+    case('nullable_hash_move', '''
+        function start_hash_copy():void {}
+        function finish_hash_copy():void {}
+        $plain hash<int,byte>; $plain->reserve(50);
+        $plain->put((byte)9,90);$plain->put((byte)4,40);$plain->put((byte)2,21);
+        start_hash_copy();
+        $v ?hash<int,byte> = move($plain);$taken ?hash<int,byte> = move($v);$taken=move($taken);
+        finish_hash_copy();
+        foreach($taken as $key=>$value){echo (int)$key,"=",$value,";";}
+        $taken->clear();echo "|",isset($taken),"|",$taken->size();
+    ''',out='9=90;4=40;2=21;|true|0')
+    verify_ir('nullable_hash_move',0,'9=90;4=40;2=21;|true|0','',lambda ir:fail_copy(ir,1))
+    case('nullable_hash_extract', '''
+        $v ?hash<int,byte> = null;
+        function key():byte {echo "key";return (byte)0;}
+        echo isset($v[key()]),"|";
+        try {echo $v[key()];} finally {echo "F";}
+    ''',1,'false|F','carrier_no_value\n')
+
+    case('nullable_hash_replace', '''
+        struct Slot {public ?hash<int,byte> $map;}
+        function start_hash_copy():void {}
+        function finish_hash_copy():void {}
+        $old hash<int,byte>;$old->reserve(50);$old->put((byte)1,10);$old->put((byte)2,20);
+        $incoming hash<int,byte>;$incoming->reserve(25);$incoming->put((byte)8,80);$incoming->put((byte)6,60);
+        $left Slot;$left->map=move($old);$right Slot;$right->map=move($incoming);
+        try {start_hash_copy();$left->map=$right->map;finish_hash_copy();}
+        finally {
+            foreach($left->map as $k=>$v){echo (int)$k,"=",$v,";";}
+            echo "|";foreach($right->map as $k=>$v){echo (int)$k,"=",$v,";";}
+        }
+        $left->map->put((byte)8,81);echo "|",$left->map[(byte)8],$right->map[(byte)8];
+    ''',out='8=80;6=60;|8=80;6=60;|8180')
+    for ordinal in range(1,5):
+        verify_ir('nullable_hash_replace',1,'1=10;2=20;|8=80;6=60;','allocation_failed\n',lambda ir:fail_copy(ir,ordinal))
+    verify_ir('nullable_hash_replace',0,'8=80;6=60;|8=80;6=60;|8180','',lambda ir:fail_copy(ir,5))
+
+    case('nullable_hash_nested', '''
+        function start_hash_copy():void {}
+        function finish_hash_copy():void {}
+        $old_child vector<string>=["old value that requires its own heap storage"];
+        $items vector<string>=["managed alpha requires its own heap storage","managed beta requires its own heap storage"];
+        $old hash<vector<string>,string>;$source hash<vector<string>,string>;
+        $old->put("old key that requires heap storage",$old_child);
+        $source->put("first key that requires heap storage",$items);
+        $source->put("second key that requires heap storage",$old_child);
+        $left ?hash<vector<string>,string> = move($old);$right ?hash<vector<string>,string> = move($source);
+        try {start_hash_copy();$left=$right;finish_hash_copy();}
+        finally {
+            echo $left->size(),"|",$left->value_at(0)[0],"|",$right->size(),"|",$right->value_at(0)[0];
+        }
+    ''',out='2|managed alpha requires its own heap storage|2|managed alpha requires its own heap storage')
+    for ordinal in range(1,12):
+        verify_ir('nullable_hash_nested',1,'1|old value that requires its own heap storage|2|managed alpha requires its own heap storage',
+                  'allocation_failed\n',lambda ir:fail_copy(ir,ordinal))
+    build('$v vector<?hash<int,byte>>;echo $v->size();',reject='Unavailable experimental buffer layout')
+    build('$v ?hash<?string,string> = null;echo isset($v);',reject='Nullable hash element lifetime is outside the compact pilot')
+    build('class Item{public function __destruct(){echo "D";}} $v ?hash<Item,int> = null;',
+          reject='Nullable hash element lifetime is outside the compact pilot')
+    build('function f(const ?hash<int,byte> &$v):bool {return isset($v);}',
+          reject='Nullable records require a synchronous by-value parameter')
+
+    saved = module.copy()
+    helper = work/'app/nullable_hash_provider.phs'
+    provider = '''
+        function relay(?hash<int,byte> $v):?hash<int,byte> {
+            if(isset($v)) $v->put((byte)9,90);
+            try {return move($v);} finally {echo "F|";}
+        }
+        function cancel(?hash<int,byte> $v,int $n):?hash<int,byte> {
+            try {return $v;} finally {echo "C|";echo 1/$n;}
+        }
+    '''
+    call = '''
+        $none ?hash<int,byte> = null;$none=relay($none);
+        $plain hash<int,byte>=[(byte)5=>50];$v ?hash<int,byte> = move($plain);$copy=relay($v);
+        echo isset($none),"|",$v->size(),"|",$copy[(byte)9],"|";
+    '''
+    try:
+        module.update(entry='main.phs',sources=['main.phs',helper.name])
+        helper.write_text(provider)
+        case('nullable_hash_delivery',call,out='F|F|false|1|90|')
+        case('nullable_hash_cancel',call+'''
+            try {$v=cancel($copy,0);}finally{echo $v->size(),"|",$v[(byte)5],"|",$copy[(byte)9];}
+        ''',1,'F|F|false|1|90|C|1|50|90','division_by_zero\n')
+        name='nullable_hash_delivery'
+        changed=provider.replace('(byte)9,90','(byte)9,93')
+        helper.write_text(changed)
+        assert check(call,out='F|F|false|1|93|',name=name)['linked']
+        helper.write_text(provider.replace('return move($v);','return $missing;'))
+        build(call,name=name,reject='missing')
+        helper.write_text(changed)
+        recovered=check(call,out='F|F|false|1|93|',name=name)
+        clean=check(call,out='F|F|false|1|93|',name='nullable_hash_clean')
+        paths={label:sorted((work/label/'gen').glob('llvm-*.ll')) for label in (name,'nullable_hash_clean')}
+        assert [p.read_bytes() for p in paths[name]]==[p.read_bytes() for p in paths['nullable_hash_clean']]
+        assert any('define i64 @fn_relay(ptr %result, ptr %p0)' in item.read_text() for item in paths[name])
+        assert Path(recovered['executable']).read_bytes()==Path(clean['executable']).read_bytes()
+    finally:
+        helper.unlink()
+        module.clear()
+        module.update(saved)

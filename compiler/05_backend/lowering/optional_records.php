@@ -110,7 +110,7 @@ trait Lowered_Optional_Records
 	{
 		if ($this->function->layouts[$storage->type]->reserved_owner !== null) {
 			return new lowered_optional_record($storage, $this->function->field($storage, 'payload'), null,
-				[new lowered_cleanup_local(builtin_drop::nullable_vector, $storage)]);
+				[new lowered_cleanup_local(builtin_drop::nullable_owner, $storage)]);
 		}
 		$present = $this->function->field($storage, 'present');
 		$payload = $this->function->field($storage, 'payload');

@@ -30,16 +30,23 @@ trait Llvm2_Nullable
 		$name = "@nullable.$slot";
 		if (isset($this->globals[$name])) return $name;
 		$record = $this->records[$slot] ?? null;
-		if ($record?->reserved_owner !== null) {
-			$layout = type_registry::NULLABLE_STORAGE['nullable_vector'];
-			$key = $record->reserved_owner;
-			if ($layout !== Llvm2_Target::facts()['nullable_storage']['nullable_vector']
-				|| $layout['kind'] !== 'reserved_owner' || $layout['offset'] !== 0 || !compact_buffer::erased_owner($key)
-				|| compact_buffer::bytes($key) !== $layout['size'] || $layout['alignment'] !== 8
-				|| $layout['counter_bits'] !== 32 || $layout['null'] !== [null, 1, 0]) {
+		$compound = null;
+		if (($profile = $record?->reserved_owner) !== null) {
+			$layout = type_registry::NULLABLE_STORAGE[$profile];
+			$payload = $this->records[$record->fields['payload']];
+			$key = $payload->buffer_slot($layout['member']);
+			$physical = $this->geometry($payload->name);
+			if ($layout !== Llvm2_Target::facts()['nullable_storage'][$profile]
+				|| $layout['kind'] !== 'reserved_owner' || $layout['offset'] !== 0 || $key === null
+				|| !compact_buffer::erased_owner($key) || $physical->stride !== $layout['size']
+				|| $physical->alignment !== $layout['alignment'] || $layout['counter_bits'] !== 32 || $layout['null'] !== [null, 1, 0]) {
 				throw new \RuntimeException("Incompatible runtime_2 nullable storage $slot");
 			}
 			$type = $this->buffer_type($key);
+			if (count($layout['members']) > 1) {
+				$type = $this->record_type($payload);
+				$compound = $this->physical_descriptor('element_' . $payload->name);
+			}
 			$align = $layout['alignment'];
 			$size = $layout['size'];
 			[, $live, $cap] = $layout['null'];
@@ -54,6 +61,7 @@ trait Llvm2_Nullable
   store i32 $cap, ptr %cap.at
 IR;
 			$init .= "\n";
+			if ($compound !== null) $init = "  store $type zeroinitializer, ptr %slot\n" . $init;
 			$null_counts = ($cap << 32) | $live;
 			$present = <<<IR
   %ptr = load ptr, ptr %slot
@@ -82,24 +90,35 @@ IR;
   ret i1 %live
 IR;
 		}
-		$ops = $this->buffer_ops($key);
-		$copy = $this->owner_copy($key, $ops);
-		$retire = "  call void $ops.drop(ptr %slot)\n  call void $name.init(ptr %slot)\n";
+		if ($compound === null) {
+			$ops = $this->buffer_ops($key);
+			$copy = $this->owner_copy($key, $ops);
+			$reset_source = "  call void $ops.init(ptr %src)\n";
+			$stage_copy = "  call void $ops.init(ptr %tmp)\n  %ok = call i1 $copy(ptr %tmp, ptr %src)\n";
+			$drop = fn(string $place): string => "  call void $ops.drop(ptr $place)\n";
+			$rollback = $drop('%tmp');
+		} else {
+			$reset_source = "  store $type zeroinitializer, ptr %src\n";
+			$stage_copy = "  %ok = call i1 @compound.acquire(ptr $compound, ptr %tmp, ptr %src, i64 1)\n";
+			$drop = fn(string $place): string => "  call void @compound.retire(ptr $compound, ptr $place, i64 1)\n";
+			// Compound acquisition retires its initialized prefix before returning failure.
+			$rollback = '';
+		}
+		$retire = $drop('%slot') . "  call void $name.init(ptr %slot)\n";
 		$take = '';
-		if ($record?->reserved_owner !== null) {
+		if ($profile !== null) {
+			$drop_old = $drop('%old');
 			$retire = <<<IR
   %old = alloca $type, align $align
   call void @llvm.memcpy.p0.p0.i64(ptr %old, ptr %slot, i64 $size, i1 false)
   call void $name.init(ptr %slot)
-  call void $ops.drop(ptr %old)
+$drop_old
 IR;
-			$retire .= "\n";
 			$take = <<<IR
 define internal void $name.take(ptr %dst, ptr %src) {
   call void $name.drop(ptr %dst)
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $size, i1 false)
-  call void $ops.init(ptr %src)
-  ret void
+{$reset_source}  ret void
 }
 IR;
 			$take .= "\n";
@@ -139,12 +158,9 @@ done:
   br i1 %same, label %done, label %stage
 stage:
   %tmp = alloca $type, align $align
-  call void $ops.init(ptr %tmp)
-  %ok = call i1 $copy(ptr %tmp, ptr %src)
-  br i1 %ok, label %commit, label %rollback
+{$stage_copy}  br i1 %ok, label %commit, label %rollback
 rollback:
-  call void $ops.drop(ptr %tmp)
-  ret i1 false
+{$rollback}  ret i1 false
 commit:
   call void $name.move(ptr %dst, ptr %tmp)
   br label %done

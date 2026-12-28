@@ -124,7 +124,7 @@ final class lowered_layout
 	 * @param ?string $optional_payload Source record identity for presence-guarded destruction.
 	 * @param array<string,list<int>> $active_cases Tags by physical field, ordered by payload position.
 	 * @param bool $has_optional_fields Whether nested field cleanup uses a presence guard.
-	 * @param ?string $reserved_owner Resolved buffer key for a nullable owner at offset zero.
+	 * @param ?string $reserved_owner Target catalog key for a reserved collection layout.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
 		bool $managed_value = false, array $subobject_drops = [], array $completed_members = [], bool $owned_base = false,
@@ -671,15 +671,23 @@ final class Lowered_Declarations
 		$payload = $this->collect_layout($type, $layouts);
 		$reserved = nullable_record_type_definition::reserved_owner($type);
 		if ($reserved !== null) {
-			$member = $reserved['member'];
-			$owner = $payload->buffer_slot($member);
-			if ($payload->fields !== [$member => 'sequence'] || $payload->indices[$member] !== 0 || $owner === null
-				|| !compact_buffer::erased_owner($owner) || compact_buffer::bytes($owner) !== $reserved['size']
+			$family = $reserved['payload'];
+			$width = sequence_header::compact->size();
+			$offset = $payload->indices[$reserved['member']] ?? null;
+			if (array_keys($payload->fields) !== array_keys($reserved['members']) || $offset === null
+				|| $offset * $width !== $reserved['offset'] || count($payload->fields) * $width !== $reserved['size']
 				|| $payload->subobject_drops || $type->declaration->method('__destruct')) {
-				throw new diagnostic($site->source(), $site->byte_start(), 'Nullable vector requires its qualified compact owner');
+				throw new diagnostic($site->source(), $site->byte_start(), "Nullable $family requires its qualified compact owners");
+			}
+			foreach ($reserved['members'] as $member => $fixed) {
+				$owner = $payload->buffer_slot($member);
+				if ($payload->fields[$member] !== 'sequence' || $owner === null || !compact_buffer::erased_owner($owner)
+					|| compact_buffer::bytes($owner) !== $width || ($fixed !== null && $owner !== $fixed) || $payload->sparse_field($member)) {
+					throw new diagnostic($site->source(), $site->byte_start(), "Invalid nullable $family owner: $member");
+				}
 			}
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
-				['payload' => $payload->name], managed_value: true, optional_payload: $type->name, reserved_owner: $owner);
+				['payload' => $payload->name], managed_value: true, optional_payload: $type->name, reserved_owner: 'nullable_' . $family);
 		}
 		$fields = ['present' => 'i64', 'payload' => $payload->name];
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,

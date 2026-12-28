@@ -59,10 +59,16 @@ try {
 	$nullable_storage = $facts['nullable_storage'];
 	foreach ($nullable_storage as $slot => $layout) {
 		if (($layout['kind'] ?? null) === 'reserved_owner') {
-			fields((object) $layout, ['payload', 'kind', 'member', 'size', 'alignment', 'offset', 'counter_bits', 'null']);
-			requireThat($slot === 'nullable_vector' && $layout['payload'] === 'vector' && $layout['member'] === 'items'
-				&& $facts['char_bits'] === 8 && str_starts_with($facts['layout'], 'e-')
-				&& $layout['alignment'] === $facts['pointer_bytes'] && $layout['size'] === $layout['alignment'] + 8
+			fields((object) $layout, ['payload', 'kind', 'member', 'members', 'size', 'alignment', 'offset', 'counter_bits', 'null']);
+			// Null member policies use the resolved generic child. Fixed policies must match the lowered owner.
+			$members = match ($slot) {
+				'nullable_vector' => ['items' => null],
+				'nullable_hash' => ['keys' => null, 'values' => null, 'hashes' => 'i64', 'buckets' => 'i64'],
+				default => [],
+			};
+			requireThat($members !== [] && $layout['members'] === $members && $slot === 'nullable_' . $layout['payload']
+				&& $layout['member'] === array_key_first($members) && $facts['char_bits'] === 8 && str_starts_with($facts['layout'], 'e-')
+				&& $layout['alignment'] === $facts['pointer_bytes'] && $layout['size'] === count($members) * ($layout['alignment'] + 8)
 				&& $layout['offset'] === 0 && $layout['counter_bits'] === 32 && $layout['null'] === [null, 1, 0],
 				"Invalid reserved nullable layout $slot");
 			continue;

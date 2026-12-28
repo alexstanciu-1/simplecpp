@@ -63,6 +63,8 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         from hash_checks import keys,maps,places,walks,reads,copied_text
         keys(case,work,root,build)
         maps(case,verify_ir,inject,work,root,build,check)
+        from nullable_hash_checks import verify as nullable_hashes
+        nullable_hashes(case,verify_ir,inject,work,root,module,check,build)
         copied_text(case,verify_ir,inject,build)
         for group in (places,walks,reads):
             group(case,work,root,build,check)

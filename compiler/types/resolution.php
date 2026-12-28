@@ -299,11 +299,12 @@ final class Type_Resolution
 			$target->require_carrier_storage($syntax);
 			$reserved = nullable_record_type_definition::authored_reserved_owner($target);
 			if ($reserved !== null) {
+				$family = $reserved['payload'];
 				if ($syntax->parent instanceof ast_global_declaration) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Nullable vectors require local or instance storage');
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), "Nullable {$family}s require local or instance storage");
 				}
-				if (!nullable_record_type_definition::reserved_owner_child($target->application->arguments[0])) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Nullable vector element lifetime is outside the compact pilot');
+				if (!nullable_record_type_definition::supports_reserved_owner($target)) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), "Nullable $family element lifetime is outside the compact pilot");
 				}
 			}
 			if ($reserved === null && !self::published_collection_carrier('nullable', $target)) {
