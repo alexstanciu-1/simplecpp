@@ -84,3 +84,44 @@ allocation fault checks covered owned success, late overflow after text
 staging, and short success. All 118 denials left zero live blocks under
 ASan, UBSan, and LSan. The previous enclosing value was visible on all
 81 denied allocations that reached the protected finally.
+
+## Signed integer and string vector fields
+
+The third installed structural export is json_nominal\decode_sequence_fields.
+Only a concrete inline data struct with canonical vector<int> or vector<string>
+fields selects it. A readonly vector field with no initializer is required,
+and an explicitly empty JSON array satisfies that requirement. An omitted
+writable vector defaults to empty. Vector initializers and vector roots remain
+outside the preview-backed slice.
+
+The export keeps the same ordered names, scalar defaults and descriptor
+vectors. Kind 3 selects signed int64 array elements and kind 4 selects string
+array elements. The stage owns a text pool, an int64 pool and a span vector.
+Its text pool starts with the scalar declaration slots. The two span words
+per declaration index denote a starting element and a length. Absent arrays
+use a negative start and zero length. Present empty arrays use a nonnegative
+start and zero length. Parsing validates array and element types, signed
+bounds, UTF-8 and syntax before publishing the stage.
+
+The separately verified companion owns the exact stage declaration. It uses
+ordinary-inline-record-v1 delivery with three existing 16-byte vector owners.
+The checked result occupies 64 bytes at alignment 8. The provider pins the
+same collections generation used by the consumer. The stage and reader names
+are private to the installed selection. Text-only and primitive record
+callers still use their original exports and can use their older companions.
+
+Lowering checks the result before constructing an application record.
+It reserves each final field vector by the validated count and materializes
+it through existing collection operations. Signed elements stay in word
+storage throughout. String elements are copied out of the flat provider
+pool into the caller's independent vector. Record the added memory traffic
+and heap string copies alongside the primitive reparse cost during frozen
+performance qualification.
+
+The installed launcher matched 50 native cases each in debug, release,
+and explicit-companion builds. Cross-unit fault checks denied 77 allocations
+on owned success, 67 on late schema failure, and 25 on explicit empty arrays.
+All 169 denials left zero live blocks under ASan, UBSan and LSan. All 128
+denials that reached finally preserved the previous row, including its owned
+string vector. Earlier companion pins continued serving their supported
+schemas. A vector caller recovered on warm repinning to the current archive.

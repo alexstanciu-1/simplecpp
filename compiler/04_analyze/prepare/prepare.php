@@ -4110,33 +4110,47 @@ final class Preparation
 			throw new diagnostic($call->source(), $call->byte_start(), $contract->nominal_text_error);
 		}
 		$reader = null;
-		$primitive = false;
+		$sequences = false;
 		if ($contract->nominal_text !== null && $record->declaration->data_constructor !== null) {
 			$fields = $record->declaration->data_constructor->parameters;
+			$sequences = array_any($fields, static fn($field): bool => self::nominal_json_vector($field->storage_type()));
 			$primitive = array_any($fields, static fn($field): bool => in_array($field->storage_type(),
 				[type_int64::instance(), type_bool::instance()], true));
-			$target = $primitive ? $contract->nominal_primitives : $contract->nominal_text;
+			$target = match (true) {
+				$sequences => $contract->nominal_sequences,
+				$primitive => $contract->nominal_primitives,
+				default => $contract->nominal_text,
+			};
 			if ($target === null) {
-				throw new diagnostic($type_site->source(), $type_site->byte_start(), 'Installed Runtime 2 JSON structural reader has no primitive schema export');
+				$kind = $sequences ? 'sequence' : 'primitive';
+				throw new diagnostic($type_site->source(), $type_site->byte_start(), "Installed Runtime 2 JSON structural reader has no $kind schema export");
 			}
 			$reader = $this->project_runtime_call($call, $target);
 		}
-		return $this->decode_binding($record->declaration, $contract, $type_site, false, $reader, $primitive);
+		return $this->decode_binding($record->declaration, $contract, $type_site, false, $reader, $sequences);
+	}
+
+	private static function nominal_json_vector(type_definition $type): bool
+	{
+		return in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true);
 	}
 
 	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor,
-		?library_function $nominal_text = null, bool $primitive = false): runtime_function
+		?library_function $nominal_text = null, bool $sequences = false): runtime_function
 	{
 		$records = $lists = [];
 		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records,
 			json: true, lists: $lists, nominal_text: $nominal_text !== null);
-		$leaves = $primitive ? [type_string::instance(), type_bool::instance(), type_int64::instance()] : [type_string::instance()];
-		if ($nominal_text !== null && ($node->kind !== record_kind::structure || $node->definition->base() !== null
-			|| $node->method('__destruct') !== null || array_any($node->data_constructor->parameters,
-				static fn($field): bool => !in_array($field->storage_type(), $leaves, true)))) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON structural reading requires supported scalar data struct inputs');
+		if ($nominal_text !== null) {
+			$leaves = [type_string::instance(), type_bool::instance(), type_int64::instance()];
+			if ($node->kind !== record_kind::structure || $node->definition->base() !== null || $node->method('__destruct') !== null
+				|| array_any($node->data_constructor->parameters, static fn($field): bool => !in_array($field->storage_type(), $leaves, true)
+					&& !($sequences && self::nominal_json_vector($field->storage_type()) && $field->initializer === null))) {
+				$kinds = $sequences ? 'scalar or vector' : 'scalar';
+				throw new diagnostic($site->source(), $site->byte_start(), "Installed Runtime 2 JSON structural reading requires supported $kinds data struct inputs");
+			}
 		}
-		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text);
+		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text, $sequences);
 	}
 
 	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
@@ -6372,8 +6386,13 @@ final class Preparation
 		}
 		foreach ($node->data_constructor->parameters as $field) {
 			$type = $field->storage_type();
-			$leaf = $json ? self::structural_leaf($type, $site, "decoder for $record->name::\$$field->short_name", $lists)
-				: ($type instanceof native_sequence_type ? $type->write_type() : $type);
+			if ($nominal_text && self::nominal_json_vector($type) && ($projection = self::structural_collection($type, $site))) {
+				$lists[$type->name] = $projection;
+				$leaf = $projection->element;
+			} else {
+				$leaf = $json ? self::structural_leaf($type, $site, "decoder for $record->name::\$$field->short_name", $lists)
+					: ($type instanceof native_sequence_type ? $type->write_type() : $type);
+			}
 			$nested = $leaf instanceof shared_record_type_definition && ($leaf->required || ($json && $type === $leaf))
 				? $leaf->payload : $leaf;
 			if ($nested instanceof record_type_definition) {
@@ -6386,7 +6405,7 @@ final class Preparation
 				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json, $lists, $nominal_text);
 			}
 			elseif ($leaf->structural_reader() === null
-				&& !($nominal_text && in_array($type, [type_string::instance(), type_bool::instance(), type_int64::instance()], true))) {
+				&& !($nominal_text && in_array($leaf, [type_string::instance(), type_bool::instance(), type_int64::instance()], true))) {
 				throw new diagnostic($site->source(), $site->byte_start(), ($json ? 'No JSON decoder for ' : 'No structural decoder for ') . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
 			}
 		}

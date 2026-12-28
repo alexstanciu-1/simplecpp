@@ -91,6 +91,97 @@ PRIMITIVE_SHORT = b'{"label":"short","required":0,"flag":false}'
 PRIMITIVE_ROLLBACK = (b'rollback:previous owning envelope before decoding|previous owning nested label before decoding'
                       b'|previous owning nested note before decoding')
 
+VECTOR_ROW = '''data struct Row {
+    public readonly vector<int> $numbers;
+    public readonly vector<string> $words;
+    public vector<int> $ordinary;
+    public vector<string> $notes;
+    public string $label="default";
+    public int $weight=27;
+    public bool $active=true;
+}
+function decoded(const string &$input):result<Row> { return json_decode_as<Row>($input); }
+'''
+VECTOR_ENTRY = r'''$args=cli_arguments();
+$input string=$args[1];
+$dest Row={numbers:[42],words:["previous managed value longer than inline"],label:"previous",weight:-11,active:false};
+$error Exception;
+$ok=false;
+$finished=false;
+try {
+    take($dest,$error,$ok)=decoded($input);
+    $finished=true;
+} finally {
+    if (!$finished) { echo "prior|",$dest->label,"|",$dest->numbers[0],"|",$dest->words[0]; }
+}
+echo "delivered|";
+$input="input replaced after decode";
+if (!$ok) echo $error->get_message(),"|",$error->get_file(),"|",$error->get_line(),"|";
+echo $dest->label,"|",$dest->weight,"|",$dest->active?"true":"false","|";
+foreach ($dest->numbers as $number) { echo $number,","; }
+echo "|";
+foreach ($dest->words as $word) { echo strlen($word),":",$word,","; }
+echo "|";
+foreach ($dest->ordinary as $number) { echo $number,","; }
+echo "|";
+foreach ($dest->notes as $word) { echo strlen($word),":",$word,","; }
+'''
+VECTOR_CASES = [
+    b'{"numbers":[],"words":[]}',
+    b'{"words":["raw","\\u0000","\\uD83D\\uDE00","heap contents long enough to own",""],"numbers":[0,-0,9223372036854775807,-9223372036854775808]}',
+    b'{"notes":["before"],"ordinary":[5,0],"active":false,"label":"parsed","weight":12,"words":[],"numbers":[]}',
+    b'{}',
+    b'{"numbers":[]}',
+    b'{"words":[]}',
+    b'{"numbers":[],"words":[],"unseen": [false]}',
+    b'{"numbers":[],"words":[],"\\u006eumbers" ?}',
+    b'{"numbers":[],"words":[],"number" : 13}',
+    b'{"numbers":[],"words":[]} trailing',
+    b'{"numbers":null,"words":[]}',
+    b'{"numbers":0,"words":[]}',
+    b'{"numbers":?,"words":[]}',
+    b'{"numbers":[1 2],"words":[]}',
+    b'{"numbers":[1,],"words":[]}',
+    b'{"numbers":[1,,2],"words":[]}',
+    b'{"numbers":[1,"two"],"words":[]}',
+    b'{"numbers":[1,true],"words":[]}',
+    b'{"numbers":[1,[]],"words":[]}',
+    b'{"numbers":[1,0e0],"words":[]}',
+    b'{"numbers":[1,0.0],"words":[]}',
+    b'{"numbers":[1,-0.0],"words":[]}',
+    b'{"numbers":[1,01],"words":[]}',
+    b'{"numbers":[1,1e-],"words":[]}',
+    b'{"numbers":[1,1.],"words":[]}',
+    b'{"numbers":[1,9223372036854775808],"words":[]}',
+    b'{"numbers":[1,-9223372036854775809],"words":[]}',
+    b'{"numbers":[1,0z],"words":[]}',
+    b'{"numbers":[1,9223372036854775808x],"words":[]}',
+    b'{"numbers":[1',
+    b'{"numbers":[',
+    b'{"numbers":[1,',
+    b'{"numbers":[1,-',
+    b'{"numbers":[],"words":null}',
+    b'{"numbers":[],"words":false}',
+    b'{"numbers":[],"words":?}',
+    b'{"numbers":[],"words":["a" "b"]}',
+    b'{"numbers":[],"words":["a",]}',
+    b'{"numbers":[],"words":["a",true]}',
+    b'{"numbers":[],"words":["a",[]]}',
+    b'{"numbers":[],"words":["a","\\uD800"]}',
+    b'{"numbers":[],"words":["a","\\q"]}',
+    b'{"numbers":[],"words":["a","unterminated',
+    b'{"numbers":[],"words":["a","\\u000"}',
+    b'{"numbers":[],"words":["a","\\uFFFF","\\uD801\\uDC00"]}',
+    b'{"numbers":[],"words":["a","\xff"]}',
+    b'{"numbers":[],"words":["heap contents long enough to own"],"ordinary":[-1,2],"notes":[true]}',
+    b'{"numbers":[],"words":["", "heap contents long enough to own"],"active":0}',
+]
+
+VECTOR_OWNED = (b'{"numbers":[-9223372036854775808,0,9],"words":["owned field containing \\u0000 and long suffix",'
+                b'"second long text owner new"],"notes":["another long destination payload with Unicode \\ud83d\\ude00"],'
+                b'"ordinary":[7,-11],"label":"a decoded heap label"}')
+VECTOR_ROLLBACK = b'prior|previous|42|previous managed value longer than inline'
+
 
 def run(args, *, check=True, input=None):
     result = subprocess.run(args, input=input, capture_output=True, timeout=30, env={**os.environ, 'XDEBUG_MODE': 'off'})
@@ -173,7 +264,8 @@ def allocations(runtime, project, archive, provider, work, sanitize, *, label='t
             assert failed.returncode == 1 and failed.stderr[:-16] == b'allocation_failed\n', (ordinal, failed)
             attempts, live = struct.unpack('<qq', failed.stderr[-16:])
             assert live == 0 and attempts >= ordinal, (ordinal, attempts, live)
-            assert failed.stdout in (b'', partial_output, previous), (ordinal, failed.stdout)
+            after = partial_output and failed.stdout.startswith(partial_output) and normal.stdout.startswith(failed.stdout)
+            assert failed.stdout in (b'', previous) or after, (ordinal, failed.stdout)
             preserved += failed.stdout == previous
         assert preserved > 0
         print(f'{label}: {total} counted denials, zero live blocks, {preserved} preserved the previous value in finally',
@@ -329,6 +421,69 @@ def verify_primitives(preview, installed, work, package, legacy_selector, archiv
         rejects(installed, app, b'requires supported scalar data struct inputs' if name == 'nested' else b'No JSON decoder for Rejected::$field')
 
 
+def verify_vectors(preview, installed, work, package, prior_selector, archive, provider, sanitize):
+    reference = native(preview, project(work, 'vector-reference', VECTOR_ENTRY, ['json'], VECTOR_ROW), work)
+    app = project(work, 'vector-installed', VECTOR_ENTRY, ['json'], VECTOR_ROW)
+    explicit = project(work, 'vector-explicit', VECTOR_ENTRY, ['json', 'json-structural'], VECTOR_ROW)
+    debug = binary(installed, app)
+    late_failure = VECTOR_OWNED[:-1]+b',"weight":false}'
+    for candidate in (debug, binary(installed, app, 'release'), binary(installed, explicit)):
+        compare(candidate, reference, [*VECTOR_CASES, VECTOR_OWNED, late_failure])
+    print(f'{len(VECTOR_CASES)+2} nominal vectors match in debug, release, and explicit-companion builds', flush=True)
+    allocations(debug, app, archive, provider, work, sanitize, label='vector', partial_output=b'delivered|',
+                cases=[(value, VECTOR_ROLLBACK) for value in (VECTOR_OWNED, late_failure, VECTOR_CASES[0])])
+
+    selector = package/'module.json'
+    current = selector.read_bytes()
+    try:
+        selector.write_bytes(prior_selector)
+        rejects(installed, app, b'no sequence schema export')
+        primitives = project(work, 'prior-primitive-pin', PRIMITIVE_ENTRY, ['json'], PRIMITIVE_ROW)
+        expected = work/'primitive-reference-reference'
+        compare(binary(installed, primitives), expected, [PRIMITIVE_OWNED, PRIMITIVE_OVERFLOW, PRIMITIVE_SHORT])
+    finally:
+        selector.write_bytes(current)
+    compare(binary(installed, app), reference, VECTOR_CASES[:3])
+    print('The previous primitive package still serves scalar records and warm vector builds recover on repin', flush=True)
+
+    for name, row in [
+            ('bool', VECTOR_ROW.replace('vector<int> $ordinary', 'vector<bool> $ordinary')),
+            ('default', VECTOR_ROW.replace('vector<int> $ordinary;', 'vector<int> $ordinary=[];')),
+            ('default-text', VECTOR_ROW.replace('vector<string> $notes;', 'vector<string> $notes=["note"];'))]:
+        denied = project(work, 'denied-vector-'+name, VECTOR_ENTRY, ['json'], row)
+        rejects(installed, denied, b'requires supported scalar or vector data struct inputs')
+    direct = project(work, 'private-stage-name',
+                     'function invalid(scpp_json_nominal_sequence_stage $stage): void {}',
+                     ['json', 'json-structural'])
+    rejects(installed, direct, b'Unknown or unsupported parameter type: scpp_json_nominal_sequence_stage')
+    raw = project(work, 'private-stage-reader', r'$status=json_nominal\decode_sequence_fields("{}");',
+                  ['json', 'json-structural'])
+    rejects(installed, raw, b'Unknown function')
+    fake = work/'ordinary-companion-copy'
+    shutil.copytree(package, fake)
+    ordinary = project(work, 'ordinary-companion-import', '$value=1;', ['json'])
+    manifest_file = ordinary/'module.json'
+    manifest = json.loads(manifest_file.read_text())
+    manifest['dependencies']['runtime-json-structural'] = {'path': str(fake)}
+    manifest_file.write_text(json.dumps(manifest))
+    rejects(installed, ordinary, b'Expected an installed Runtime 2 JSON structural reader')
+
+    # A self-consistent interface hash cannot grant a different stage shape.
+    pin = json.loads(current)['publication']
+    interface = json.loads((package/pin/'interface.json').read_text())
+    interface['records']['scpp_json_nominal_sequence_stage']['fields'].reverse()
+    damaged = (json.dumps(interface)+'\n').encode()
+    changed = hashlib.sha256(damaged).hexdigest()
+    shutil.copytree(package/pin, package/changed)
+    (package/changed/'interface.json').write_bytes(damaged)
+    try:
+        selector.write_text(json.dumps({**json.loads(current), 'publication': changed}))
+        rejects(installed, app, b'Invalid Runtime 2 inline record interface')
+    finally:
+        selector.write_bytes(current)
+    compare(binary(installed, app), reference, VECTOR_CASES[:3])
+
+
 def qualify(preview, work, sanitize):
     sdk = work/'staging'
     run(['bash', REPO/'runtime_2/stage.sh', sdk])
@@ -336,15 +491,21 @@ def qualify(preview, work, sanitize):
     run(['php8.5', sdk/'publish_text.php'])
     run(['php8.5', sdk/'publish_json.php'])
     main_pin_before = (sdk/'runtime_2/json/module.json').read_bytes()
-    # Publish a legitimate old-shape companion without the additional export.
     source = sdk/'json/nominal_text.phs'
     current_source = source.read_text()
-    source.write_text(current_source.replace('export function decode_primitive_fields', 'function decode_primitive_fields'))
+    selectors = []
+    installed_selector = sdk/'runtime_2/json-structural/module.json'
     try:
-        run(['php8.5', sdk/'publish_json_structural.php'])
-        legacy_selector = (sdk/'runtime_2/json-structural/module.json').read_bytes()
+        for hidden in [('primitive', 'sequence'), ('sequence',)]:
+            old_source = current_source
+            for kind in hidden:
+                old_source = old_source.replace(f'export function decode_{kind}_fields', f'function decode_{kind}_fields')
+            source.write_text(old_source)
+            run(['php8.5', sdk/'publish_json_structural.php'])
+            selectors.append(installed_selector.read_bytes())
     finally:
         source.write_text(current_source)
+    legacy_selector, prior_selector = selectors
     run(['php8.5', sdk/'publish_json_structural.php'])
     assert (sdk/'runtime_2/json/module.json').read_bytes() == main_pin_before
     provider_ir = work/'provider-ir'
@@ -360,11 +521,21 @@ def qualify(preview, work, sanitize):
     archive = package/pin/(digest+'.a')
     assert 'collections' in interface['requires']
     functions = interface['functions']
-    assert set(functions) == {'json_nominal\\decode_fields', 'json_nominal\\decode_primitive_fields'}
-    legacy = json.loads((package/json.loads(legacy_selector)['publication']/'interface.json').read_text())
-    assert legacy['functions'] == {'json_nominal\\decode_fields': functions['json_nominal\\decode_fields']}
-    for signature in functions.values():
-        assert signature['abi'] == 'ordinary-v2' and signature['result'] == 'result<vector<string>>'
+    text_export = 'json_nominal\\decode_fields'
+    primitive_export = 'json_nominal\\decode_primitive_fields'
+    sequence_export = 'json_nominal\\decode_sequence_fields'
+    assert set(functions) == {text_export, primitive_export, sequence_export}
+    for selected, rows in [(legacy_selector, [text_export]), (prior_selector, [text_export, primitive_export])]:
+        previous = json.loads((package/json.loads(selected)['publication']/'interface.json').read_text())
+        assert previous['functions'] == {row: functions[row] for row in rows}
+        assert not previous.get('records')
+    assert interface['records'] == {'scpp_json_nominal_sequence_stage': {
+        'storage': 'inline-readonly-managed-v1',
+        'fields': [['text', 'vector<string>'], ['words', 'vector<int64>'], ['spans', 'vector<int64>']]}}
+    for name, signature in functions.items():
+        expected = (('ordinary-inline-record-v1', 'result<scpp_json_nominal_sequence_stage>') if name == sequence_export
+                    else ('ordinary-v2', 'result<vector<string>>'))
+        assert (signature['abi'], signature['result']) == expected
         assert [(parameter['type'], parameter['mode']) for parameter in signature['parameters']] == [
             (kind, 'readonly_reference') for kind in ('string', 'vector<string>', 'vector<string>', 'vector<int64>')]
 
@@ -398,6 +569,7 @@ def qualify(preview, work, sanitize):
             b'No JSON decoder for Row::$note')
     verify_activation(installed, work, package, pin, archive, interface, app, reference)
     verify_primitives(preview, installed, work, package, legacy_selector, archive, provider_ir, sanitize)
+    verify_vectors(preview, installed, work, package, prior_selector, archive, provider_ir, sanitize)
 
 
 if __name__ == '__main__':

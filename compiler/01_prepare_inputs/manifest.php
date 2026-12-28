@@ -188,6 +188,8 @@ final class Module_Loader
 			$imports = $records = $nominal_headers = [];
 			$collection_bindings = $this->runtime_collections_generation !== null ? compilation_session::RUNTIME_COLLECTIONS : ($this->standard_collections['bindings'] ?? []);
 			foreach ($session->entry->dependencies as $name => $dependency) {
+				// The trusted structural selector consumes the staging exports directly.
+				if ($name === 'runtime-json-structural' && isset($this->packages[$name]->records[Library_Inline_Record::JSON_STAGE])) continue;
 				foreach ($this->packages[$name]->records ?? [] as $key => $row) {
 					if (isset($records[$key])) throw new \RuntimeException("Conflicting library record: $key");
 					$records[$key] = [$name, $row];
@@ -365,6 +367,10 @@ final class Module_Loader
 			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '', $this->value_abi)
 				: ($this->source_library ?? throw new \RuntimeException('Use build for source library dependencies'))($path, $name);
 			$this->verify_runtime_collections($name, $package);
+			if ($name === 'runtime-json-structural' && isset($package->records[Library_Inline_Record::JSON_STAGE])
+				&& ($this->runtime === null || $path !== realpath($this->runtime . '/json-structural/module.json'))) {
+				throw new \RuntimeException('Expected an installed Runtime 2 JSON structural reader');
+			}
 			$this->packages[$name] = $package;
 			$artifacts = $package->artifacts;
 			// The package carries its complete link closure. Imports stay private to its provider.

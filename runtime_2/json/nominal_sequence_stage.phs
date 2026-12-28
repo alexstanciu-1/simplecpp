@@ -1,0 +1,5 @@
+data struct scpp_json_nominal_sequence_stage {
+    public readonly vector<string> $text;
+    public readonly vector<int> $words;
+    public readonly vector<int> $spans;
+}

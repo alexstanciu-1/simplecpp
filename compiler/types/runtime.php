@@ -355,26 +355,31 @@ final class record_encode_function extends runtime_function
 final class json_decoder_contract extends runtime_overloads
 {
 	public private(set) ?library_function $nominal_primitives;
+	public private(set) ?library_function $nominal_sequences;
 
 	/** @param array<class-string<type_definition>,string> $sequences */
 	public function __construct(public private(set) string $header, public private(set) array $sequences /** array<class-string<type_definition>,string> */ = [],
 		public private(set) ?library_function $nominal_text = null, public private(set) ?string $nominal_text_error = null,
-		?library_function $nominal_primitives = null)
+		?library_function $nominal_primitives = null, ?library_function $nominal_sequences = null)
 	{
 		parent::__construct([], required_module: 'runtime-json');
 		$this->nominal_primitives = $nominal_primitives;
+		$this->nominal_sequences = $nominal_sequences;
 	}
 }
 
 /** Nominal target used both for source typing and its concrete C++ declaration. */
 final class record_decode_function extends runtime_function
 {
+	public private(set) bool $nominal_sequences;
+
 	/** @param array<string,record_type_definition> $schemas
 	 * @param array<string,structural_collection> $lists */
 	public function __construct(public private(set) record_type_definition $target, public private(set) json_decoder_contract $contract, public private(set) bool $cursor,
 		public private(set) array $schemas, public private(set) array $lists /** array<string,structural_collection> */,
-		public private(set) ?library_function $nominal_text = null)
+		public private(set) ?library_function $nominal_text = null, bool $nominal_sequences = false)
 	{
+		$this->nominal_sequences = $nominal_sequences;
 		$result = $target->record_result();
 		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$cursor ? type_json_pull_reader::instance() : type_string::instance()],
 			$cursor ? $target->default_type() : $result, $result->cpp_type() . ($cursor ? '::from_cursor' : '::from_text'),

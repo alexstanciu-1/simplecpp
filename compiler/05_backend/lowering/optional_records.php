@@ -303,7 +303,8 @@ trait Lowered_Optional_Records
 		$this->requirements?->use_json_structural();
 		$reader = $binding->nominal_text;
 		$type = $binding->target;
-		$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true, contract: $binding->contract);
+		$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true,
+			lists: $binding->lists, contract: $binding->contract);
 		$input = $this->string_operand($source->arguments[0], $source->conversion(0));
 		$names = $this->json_schema_vector($reader->parameters[1], array_column($schema->fields, 'name'));
 		$defaults = $this->json_schema_vector($reader->parameters[2], array_map(static fn($field): string => match ($field->reader) {
@@ -311,21 +312,32 @@ trait Lowered_Optional_Records
 			'read_integer' => (string)($field->default ?? 0),
 			default => $field->default ?? '',
 		}, $schema->fields));
-		// The low bit remains the text-only required flag. Kind bits are used only by the primitive export.
+		// The low bit remains the text-only required flag. Kind bits are confined to the newer exports.
 		$descriptors = $this->json_schema_vector($reader->parameters[3], array_map(static fn($field): int => (int)$field->required
-			+ match ($field->reader) { 'read_boolean' => 2, 'read_integer' => 4, default => 0 }, $schema->fields));
+			+ match ($field->reader) {
+				'read_boolean' => 2,
+				'read_integer' => $field->sequence ? 6 : 4,
+				'read_string' => $field->sequence ? 8 : 0,
+				default => Scalar_Lowering::unsupported($source),
+			}, $schema->fields));
 		$stage = $this->optional_record_storage($reader->return_type_def(), $source);
 		$signature = Scalar_Lowering::library_signature($reader);
 		$this->function->define(scalar_opcode::call, [$input, $names, $defaults, $descriptors], $signature, $stage->storage);
 		$slot = $this->optional_record_parts($result);
 		$this->begin_flow();
-		$this->short_selection($this->optional_record_presence($stage), function () use ($schema, $type, $stage, $slot, $reader) {
-			[$storage, $buffer] = $this->json_vector_items($stage->payload, $reader->return_type_def()->payload_type);
+		$this->short_selection($this->optional_record_presence($stage), function () use ($schema, $type, $stage, $slot, $reader, $binding) {
+			$payload = $reader->return_type_def()->payload_type;
+			$text = $binding->nominal_sequences ? $this->function->field($stage->payload, 'text') : $stage->payload;
+			$text_type = $binding->nominal_sequences ? $payload->declaration->fields['text']->storage_type() : $payload;
+			[$storage, $buffer] = $this->json_vector_items($text, $text_type);
 			$values = [];
 			foreach ($schema->fields as $index => $field) {
-				$element = $this->function->temporary_place('string');
-				$this->function->instructions[] = new collection_leaf('buffer_index', $storage, $index, buffer: $this->buffer_layout(type_string::instance()));
-				$this->sequence_op(sequence_action::select, $buffer, $storage, $element, $index);
+				if ($field->sequence) {
+					$vector = $type->declaration->fields[$field->name]->storage_type();
+					$values[$field->name] = $this->json_nominal_vector($stage->payload, $payload, $vector, $index, $field->reader === 'read_string');
+					continue;
+				}
+				$element = $this->json_vector_element($storage, $buffer, 'string', $index);
 				if ($field->reader === 'read_string') {
 					$values[$field->name] = $element;
 				} else {
@@ -338,6 +350,48 @@ trait Lowered_Optional_Records
 			$this->initialize_fields($record, $type, $values);
 			$this->publish_optional_record($slot, $record);
 		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
+	}
+
+	/** Copy a validated span into an independently owned field vector. */
+	private function json_nominal_vector(scalar_place $stage, record_type_definition $stage_type,
+		record_type_definition $vector, int $field, bool $text): scalar_place
+	{
+		$fields = $stage_type->declaration->fields;
+		[$spans, $span_buffer] = $this->json_vector_items($this->function->field($stage, 'spans'), $fields['spans']->storage_type());
+		$begin = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', 2 * $field));
+		$count = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', 2 * $field + 1));
+		$pool = $text ? 'text' : 'words';
+		$element = $text ? 'string' : 'i64';
+		[$items, $buffer] = $this->json_vector_items($this->function->field($stage, $pool), $fields[$pool]->storage_type());
+		$result = $this->record_slot($vector);
+		[$storage, $destination] = $this->json_vector_items($result, $vector);
+		$layout = $this->buffer_layout($destination->element_type);
+		$this->function->instructions[] = new collection_leaf('reserve', $storage, $count, buffer: $layout);
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		$test = $this->label('json_vector_test');
+		$body = $this->label('json_vector_item');
+		$end = $this->label('json_vector_end');
+		$this->jump($test);
+		$this->function->instructions[] = $test;
+		$index = $this->function->load($position);
+		$this->function->instructions[] = new lowered_branch('slt', $index, $count, $body, $end);
+		$this->function->instructions[] = $body;
+		$source = $this->function->define(scalar_opcode::add, [$begin, $index]);
+		$item = $this->json_vector_element($items, $buffer, $element, $source);
+		$this->function->instructions[] = new collection_leaf('append', $storage, input: $item, buffer: $layout);
+		$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+		$this->jump($test);
+		$this->function->instructions[] = $end;
+		return $result;
+	}
+
+	private function json_vector_element(scalar_place $storage, buffer_type_definition $buffer, string $kind, int|string $index): scalar_place
+	{
+		$slot = $this->function->temporary_place($kind);
+		$this->function->instructions[] = new collection_leaf('buffer_index', $storage, $index, buffer: $this->buffer_layout($buffer->element_type));
+		$this->sequence_op(sequence_action::select, $buffer, $storage, $slot, $index);
+		return $slot;
 	}
 
 	/** Materialize an ordered schema through the same provider-owned buffer as an ordinary vector.

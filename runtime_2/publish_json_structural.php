@@ -20,7 +20,7 @@ try {
 	$work = __DIR__ . '/json-structural-build';
 	$source = "$work/source";
 	if (!is_dir($source) && !mkdir($source, recursive: true)) throw new \RuntimeException('Cannot stage the structural reader source');
-	$files = ['document_lexical.phs', 'document_utf8.phs', 'document_number.phs', 'document_string.phs', 'nominal_text.phs'];
+	$files = ['document_lexical.phs', 'document_utf8.phs', 'document_number.phs', 'document_string.phs', 'nominal_sequence_stage.phs', 'nominal_text.phs'];
 	foreach ($files as $file) Library_Build::write("$source/$file", file_get_contents(__DIR__ . "/json/$file"));
 	Library_Build::write("$source/module.json", json_encode([
 		'name'=>'runtime-json-structural', 'kind'=>'library', 'sources'=>$files,

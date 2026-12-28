@@ -222,10 +222,12 @@ final class type_availability
 		if ($this->runtime_json === null || $this->runtime_json_structural !== null || isset($this->imports['func:json_decode_as'])) {
 			throw new \RuntimeException('Conflicting Runtime 2 JSON structural reader');
 		}
-		[$reader, $primitives] = Authored_Roles::runtime_json_structural($package);
-		$this->runtime_json_structural = new json_decoder_contract('', nominal_text: $reader, nominal_primitives: $primitives);
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest,
-			$package->providers, $reader->physical_signature()], JSON_THROW_ON_ERROR));
+		[$reader, $primitives, $sequences] = Authored_Roles::runtime_json_structural($package);
+		if ($sequences !== null) $this->bind_nominal_headers('runtime-json-structural', $package);
+		$this->runtime_json_structural = new json_decoder_contract('', nominal_text: $reader,
+			nominal_primitives: $primitives, nominal_sequences: $sequences);
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers,
+			$reader->physical_signature(), $primitives?->physical_signature(), $sequences?->physical_signature()], JSON_THROW_ON_ERROR));
 	}
 
 	/** Only a prepared nominal use reports an unavailable optional companion. */
@@ -972,6 +974,12 @@ final class type_availability
 		$this->runtime_json_structural_error = new runtime_function('json_structural_error', [type_string::instance()],
 			type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true);
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-json-structural-text');
+	}
+
+	/** Only the structural companion publisher can export the qualified typed stage. */
+	public function publishes_json_sequence_stage(): bool
+	{
+		return $this->library === 'runtime-json-structural' && $this->runtime_json_structural_error !== null;
 	}
 
 	/** The installation publisher supplies this internal formatter to the JSON archive sources. */

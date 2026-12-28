@@ -82,8 +82,8 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Verify the text export and optional distinct primitive schema row.
-	 * @return array{library_function,?library_function} */
+	/** Verify the scalar exports and the optional package-owned sequence stage.
+	 * @return array{library_function,?library_function,?library_function} */
 	public static function runtime_json_structural(library_package $package): array
 	{
 		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON structural reader');
@@ -92,18 +92,34 @@ final class Authored_Roles
 		$exports = $package->exports;
 		$text = $exports['func:json_nominal\\decode_fields'] ?? throw $invalid;
 		$primitive = $exports['func:json_nominal\\decode_primitive_fields'] ?? null;
-		$rows = $primitive === null ? [$text] : [$text, $primitive];
-		if (!inline_box_type_definition::has_private_json_probe() || count($exports) !== count($rows) || $package->records
+		$sequence = $exports['func:json_nominal\\decode_sequence_fields'] ?? null;
+		$rows = [$text];
+		if ($primitive !== null) $rows[] = $primitive;
+		if ($sequence !== null) $rows[] = $sequence;
+		if (!inline_box_type_definition::has_private_json_probe() || count($exports) !== count($rows)
 			|| !isset($package->providers['collections'])
 			|| !in_array('authored-result-vector-string', $package->services ?? [], true)) throw $invalid;
+		$sequence_result = null;
+		if ($sequence !== null) {
+			$name = Library_Inline_Record::JSON_STAGE;
+			if ($primitive === null || !$sequence instanceof library_function
+				|| $sequence->parameter_names !== ['input', 'names', 'defaults', 'schema']
+				|| $package->records !== [$name=>Library_Inline_Record::JSON_STAGE_HEADER] || count($package->artifacts) !== 1
+				|| array_diff_key($package->providers, ['collections'=>true, 'runtime-json-structural'=>true])
+				|| array_diff(['authored-result-int', 'authored-result-record', 'buffer-element:i64', 'buffer-element:string'], $package->services)) {
+				throw $invalid;
+			}
+			$sequence_result = ($package->nominal_headers[$name] ?? throw $invalid)->declaration_nodes[0]->definition->record_result();
+		} elseif ($package->records) throw $invalid;
 		foreach ($rows as $target) {
+			$result = $target === $sequence ? $sequence_result : library_value::checked_strings->canonical(runtime_2: true);
 			if (!$target instanceof library_function || $target->parameters !== [type_string::instance(), $texts, $texts, $words]
-				|| $target->return_type_def() !== library_value::checked_strings->canonical(runtime_2: true)) throw $invalid;
+				|| $target->return_type_def() !== $result) throw $invalid;
 			foreach (array_keys($target->parameters) as $index) {
 				if (!$target->is_const_reference($index) || $target->is_reference($index)) throw $invalid;
 			}
 		}
-		return [$text, $primitive];
+		return [$text, $primitive, $sequence];
 	}
 
 	/** Publish only the validated handle and synchronous stream entry points. */

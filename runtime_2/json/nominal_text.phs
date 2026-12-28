@@ -1,5 +1,7 @@
 namespace json_nominal;
 
+use scpp_json_nominal_sequence_stage;
+
 function fail(int $offset, string $path, string $detail): Exception {
     $message string=": byte " . (string)$offset . " at $" . $path . ": " . $detail;
     return \json_structural_error($message);
@@ -20,7 +22,7 @@ export function decode_fields(const string &$input, const vector<string> &$names
     foreach ($required as $flag) {
         if ($flag < 0 || $flag > 1) return fail(0,"","invalid text schema");
     }
-    return decode($input,$names,$defaults,$required);
+    return decode_scalar_fields($input,$names,$defaults,$required);
 }
 
 // Kind 0 is text, 1 is bool, and 2 is signed int64. Bit 0 marks a required field.
@@ -29,15 +31,84 @@ export function decode_primitive_fields(const string &$input, const vector<strin
     foreach ($schema as $field) {
         if ($field < 0 || $field > 5) return fail(0,"","invalid primitive schema");
     }
-    return decode($input,$names,$defaults,$schema);
+    return decode_scalar_fields($input,$names,$defaults,$schema);
 }
 
-function decode(const string &$input, const vector<string> &$names, const vector<string> &$defaults,
+function decode_scalar_fields(const string &$input, const vector<string> &$names, const vector<string> &$defaults,
         const vector<int> &$schema): result<vector<string>> {
+    $text vector<string>=$defaults;
+    $words vector<int>=[];
+    $spans vector<int>=[];
+    $status=decode_into($input,$names,$schema,$text,$words,$spans,false);
+    if (!is_success($status)) return $status->error();
+    return move($text);
+}
+
+// Kinds 3 and 4 identify typed arrays. Scalar positions retain the existing default text slots.
+export function decode_sequence_fields(const string &$input, const vector<string> &$names, const vector<string> &$defaults,
+        const vector<int> &$schema): result<\scpp_json_nominal_sequence_stage> {
+    foreach ($schema as $field) {
+        if ($field < 0 || $field > 9) return fail(0,"","invalid sequence schema");
+    }
+    $text vector<string>=$defaults;
+    $words vector<int>=[];
+    $spans vector<int>=[];
+    $status=decode_into($input,$names,$schema,$text,$words,$spans,true);
+    if (!is_success($status)) return $status->error();
+    $stage \scpp_json_nominal_sequence_stage={text:move($text),words:move($words),spans:move($spans)};
+    return move($stage);
+}
+
+// Decode one typed array. The partial pool belongs to the enclosing scan.
+function append_sequence(const string &$input, int $at, string $path, int $kind,
+        vector<string> &$text, vector<int> &$words): result<int> {
+    $length=strlen($input);
+    $byte=byte_at($input,$at,$length);
+    if ($byte !== 91) return fail($at,$path,value_start($byte) ? "expected array" : "unexpected character");
+    ++$at;
+    $index=0;
+    $empty="";
+    while (true) {
+        \json_document_internal\consume_space($input,$at,$length);
+        $byte=byte_at($input,$at,$length);
+        if ($byte === 93) return $at+1;
+        if ($index !== 0) {
+            if ($byte !== 44) return fail($at,$path,"expected comma or container end");
+            ++$at;
+            \json_document_internal\consume_space($input,$at,$length);
+            $byte=byte_at($input,$at,$length);
+        }
+        $itemPath string=$path . "[" . (string)$index . "]";
+        $end=$at;
+        $error=$at;
+        $reason=0;
+        if ($kind === 3) {
+            if ($byte !== 45 && !\json_document_internal\is_digit($byte)) return fail($at,$itemPath,value_start($byte) ? "expected number" : "unexpected character");
+            $reason=\json_document_internal\scan_number($input,$at,$end,$error);
+            if ($reason !== 0) return fail($error,$itemPath,\json_document_internal\document_failure_detail(30+$reason,$empty));
+            if ($end-$at > 20) return fail($at,$itemPath,"expected signed 64-bit integer spelling");
+            $lexeme=substr($input,$at,$end-$at);
+            $value=0;
+            if (\json_document_internal\read_signed_integer($lexeme,$value) !== 0) return fail($at,$itemPath,"expected signed 64-bit integer spelling");
+            $words[]=$value;
+        } else {
+            if ($byte !== 34) return fail($at,$itemPath,value_start($byte) ? "expected string" : "unexpected character");
+            $valueText=\json_document_internal\scan_quoted($input,$at,$end,$error,$reason);
+            if ($reason !== 0) return fail($error,$itemPath,\json_document_internal\document_failure_detail(40+$reason,$empty));
+            $text[]=move($valueText);
+        }
+        ++$index;
+        $at=$end;
+    }
+    return fail($at,$path,"expected comma or container end");
+}
+
+function decode_into(const string &$input, const vector<string> &$names, const vector<int> &$schema,
+        vector<string> &$fields, vector<int> &$words, vector<int> &$spans, bool $sequences): result<int> {
     $empty="";
     $length=strlen($input);
     $n=count($names);
-    if ($n !== count($defaults) || $n !== count($schema)) return fail(0,"","invalid text schema");
+    if ($n !== count($fields) || $n !== count($schema)) return fail(0,"","invalid text schema");
     $failure=\json_document_internal\invalid_utf8_offset($input);
     if ($failure >= 0) return fail($failure,"","invalid UTF-8");
     $at=0;
@@ -47,7 +118,12 @@ function decode(const string &$input, const vector<string> &$names, const vector
 
     $seen vector<int>=[];
     for ($i=0; $i<$n; $i+=64) { $seen[]=0; }
-    $fields vector<string>=$defaults;
+    if ($sequences) {
+        for ($i=0; $i<$n; ++$i) {
+            $spans[]=-1;
+            $spans[]=0;
+        }
+    }
     ++$at;
     \json_document_internal\consume_space($input,$at,$length);
     if (byte_at($input,$at,$length) !== 125) {
@@ -97,7 +173,7 @@ function decode(const string &$input, const vector<string> &$names, const vector
                 if ($length-$at < $width || substr($input,$at,$width) !== $literal) return fail($at,$path,"invalid literal");
                 $end=$at+$width;
                 $value=$byte === 116 ? "1" : "0";
-            } else {
+            } elseif ($kind === 2) {
                 if ($byte !== 45 && !\json_document_internal\is_digit($byte)) return fail($at,$path,value_start($byte) ? "expected number" : "unexpected character");
                 $reason=\json_document_internal\scan_number($input,$at,$end,$error);
                 if ($reason !== 0) return fail($error,$path,\json_document_internal\document_failure_detail(30+$reason,$empty));
@@ -107,8 +183,16 @@ function decode(const string &$input, const vector<string> &$names, const vector
                 $integer=0;
                 if (\json_document_internal\read_signed_integer($value,$integer) !== 0) return fail($at,$path,"expected signed 64-bit integer spelling");
                 if ($integer === 0) $value="0";
+            } else {
+                $base=$kind === 3 ? count($words) : count($fields);
+                $array=append_sequence($input,$at,$path,$kind,$fields,$words);
+                if (!is_success($array)) return $array->error();
+                $end=(int)$array;
+                $last=$kind === 3 ? count($words) : count($fields);
+                $spans[2*$index]=$base;
+                $spans[2*$index+1]=$last-$base;
             }
-            $fields[$index]=$value;
+            if ($kind < 3) $fields[$index]=$value;
 
             $at=$end;
             \json_document_internal\consume_space($input,$at,$length);
@@ -128,5 +212,5 @@ function decode(const string &$input, const vector<string> &$names, const vector
         $bit=$position === 63 ? (-9223372036854775807-1) : 1 << $position;
         if (($schema[$i] & 1) !== 0 && ($seen[$word] & $bit) === 0) return fail($at,"","missing required field: " . $names[$i]);
     }
-    return move($fields);
+    return $at;
 }
