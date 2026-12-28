@@ -140,6 +140,7 @@ final class Library_Regex_Callback
 	{
 		if (!$runtime_2 || $module !== 'runtime-regex' || $index !== 1 || !str_starts_with($key, 'regex\\callback_')) return null;
 		$operation = substr($key, strlen('regex\\callback_'));
+		if (str_starts_with($operation, 'rules_')) $operation = substr($operation, strlen('rules_'));
 		foreach (self::PREFIXES as $identity => $prefix) {
 			if (str_starts_with($operation, $prefix) && in_array(substr($operation, strlen($prefix)), self::SUBJECTS, true)) return $identity;
 		}

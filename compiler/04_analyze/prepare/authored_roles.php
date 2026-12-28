@@ -966,7 +966,7 @@ final class Authored_Roles
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
 		if ($count >= 114) $records = [Library_Regex_Offset::NULLABLE_NAME=>Library_Regex_Offset::NULLABLE_HEADER] + $records;
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102, 106, 114, 146], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1109,8 +1109,13 @@ final class Authored_Roles
 				parameter_names: $names, synchronous_reader: true);
 			$bindings[$name] = [$source, $targets];
 		}
-		if ($count >= 86) $bindings += self::runtime_regex_callbacks($package, $count);
-		return [$bindings, $count >= 82 ? self::runtime_regex_rules($package) : []];
+		$rules = $count >= 82 ? self::runtime_regex_rules($package) : [];
+		if ($count >= 86) {
+			[$callbacks, $ordered_callbacks] = self::runtime_regex_callbacks($package, $count);
+			$bindings += $callbacks;
+			$rules[] = $ordered_callbacks;
+		}
+		return [$bindings, $rules];
 	}
 
 	/** Verify the exact synchronous capture callback transport and expose the supported arities. */
@@ -1126,6 +1131,7 @@ final class Authored_Roles
 		if ($count >= 114) array_push($callback_rows, Library_Regex_Callback::NULLABLE_OFFSET_NUMBERED, Library_Regex_Callback::NULLABLE_OFFSET_NAMED);
 		$labels = ['pattern', 'callback', 'subject', 'limit', 'count', 'flags'];
 		$bindings = [];
+		$ordered = [];
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex callback exports');
 		foreach ([
 			'scalar' => [$text, library_value::sentinel_text],
@@ -1148,6 +1154,17 @@ final class Authored_Roles
 					parameter_names: $labels, synchronous_reader: true);
 				$key = $prefix === '' && $family === 'scalar' ? 'preg_replace_callback' : 'preg_replace_callback_' . $prefix . $family;
 				$bindings[$key] = [$source, array_fill(3, 4, $export)];
+				if ($count >= 146) {
+					$writer = $package->exports['func:regex\\callback_rules_' . $prefix . $family] ?? null;
+					$ordered_parameters = $parameters;
+					$ordered_parameters[0] = library_collection::for_identity('vector<string>');
+					if (!$writer instanceof library_function || $writer->parameters !== $ordered_parameters
+						|| $writer->return_type_def() !== $return || $writer->parameter_names !== $labels) throw $invalid;
+					foreach ($ordered_parameters as $slot => $_) {
+						if ($writer->is_reference($slot) !== ($slot === 4) || $writer->is_const_reference($slot) !== ($slot < 3)) throw $invalid;
+					}
+					$ordered[$source->symbol] = $writer;
+				}
 				if ($prefix === '' && $family === 'scalar') {
 					$general = new runtime_function('regex_replace_callback', array_slice($parameters, 0, 4), $return, $export->symbol, '',
 						required_parameters: 3, const_reference_mask: 7, required_module: 'runtime-regex',
@@ -1156,7 +1173,7 @@ final class Authored_Roles
 				}
 			}
 		}
-		return $bindings;
+		return [$bindings, $ordered];
 	}
 
 	/** Verify the ordered rule entry points and the two canonical hash readers. */

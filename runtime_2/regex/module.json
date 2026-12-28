@@ -2,5 +2,5 @@
     "name": "runtime-regex",
     "kind": "library",
   "general_api": true,
-    "sources": ["scalar.phs", "numbered.phs", "named.phs", "repeated.phs", "repeated_named.phs", "preg_numbered.phs", "preg_named.phs", "preg_named_columns.phs", "utilities.phs", "offset_capture.phs", "split.phs", "grep.phs", "filter.phs", "replacement.phs", "rules.phs", "callbacks.phs"]
+    "sources": ["scalar.phs", "numbered.phs", "named.phs", "repeated.phs", "repeated_named.phs", "preg_numbered.phs", "preg_named.phs", "preg_named_columns.phs", "utilities.phs", "offset_capture.phs", "split.phs", "grep.phs", "filter.phs", "replacement.phs", "rules.phs", "callbacks.phs", "callback_rules.phs"]
 }

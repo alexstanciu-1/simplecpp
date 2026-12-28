@@ -50,6 +50,42 @@ def build(stage, app, profile, pin, exports):
     return manifest, program
 
 
+def ordered_callback_matrix():
+    """Each authored ordered slot consumes the same published capture row as its single-pattern peer."""
+    shapes = [
+        ('', 'vector<string>', '0'),
+        ('named_', 'hash<string,string>', '0'),
+        ('nullable_', 'vector<?string>', 'PREG_UNMATCHED_AS_NULL'),
+        ('nullable_named_', 'hash<?string,string>', 'PREG_UNMATCHED_AS_NULL'),
+        ('offset_', 'vector<regex_offset_capture>', 'PREG_OFFSET_CAPTURE'),
+        ('offset_named_', 'hash<regex_offset_capture,string>', 'PREG_OFFSET_CAPTURE'),
+        ('nullable_offset_', 'vector<regex_nullable_offset_capture>', 'PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL'),
+        ('nullable_offset_named_', 'hash<regex_nullable_offset_capture,string>', 'PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL'),
+    ]
+    text = [
+        '$patterns vector<string> = ["/(a)/", "/(x)/"];',
+        '$v vector<string> = ["a", "y"]; $list vector<string> = [];',
+        '$i hash<string,int> = [-3 => "a", 9 => "y"]; $indexed hash<string,int> = [];',
+        '$s hash<string,string> = ["z" => "a", "a" => "y"]; $keyed hash<string,string> = [];',
+        '$scalar = "prior"; $count = 0;',
+    ]
+    operations = []
+    subjects = [
+        ('scalar', '$scalar', '"a"', '$scalar !== "x"'),
+        ('vector', '$list', '$v', 'count($list) !== 2 || $list[0] !== "x" || $list[1] !== "y"'),
+        ('int_keys', '$indexed', '$i', 'count($indexed) !== 2 || $indexed[-3] !== "x" || $indexed[9] !== "y"'),
+        ('string_keys', '$keyed', '$s', 'count($keyed) !== 2 || $keyed["z"] !== "x" || $keyed["a"] !== "y"'),
+    ]
+    for index, (prefix, row, flags) in enumerate(shapes):
+        render = f'render_{index}'
+        text.insert(0, f'function {render}({row} $row): string {{return "x";}}')
+        for family, result, subject, wrong in subjects:
+            operations.append('callback_rules_' + prefix + family)
+            text.append(f'take({result}, $ok) = preg_replace_callback($patterns, {render}(...), {subject}, 1, $count, {flags});')
+            text.append(f'if (!$ok || $count !== 2 || {wrong}) {{return {len(operations)};}}')
+    return ('\n'.join(text) + '\necho "verified"; return 0;\n').encode(), operations
+
+
 def verify(stage, work):
     app = work / 'app'
     app.mkdir(parents=True)
@@ -461,6 +497,7 @@ def verify(stage, work):
             assert row['parameters'][1] == {'name': 'callback', 'mode': 'readonly_reference', 'type': callback_type}, row
             typed_callback_rows[shape].append(row['symbol'])
     with (replaced(stage / 'regex/callbacks.phs', b'# Detached archive build'),
+          replaced(stage / 'regex/callback_rules.phs', b'# Detached ordered archive build'),
           replaced(stage / 'regex/offset_capture.phs', b'# Detached archive declaration')):
         for name, general, symbols in (
             ('callback_numbered', True, [callback_rows['scalar']]),
@@ -477,6 +514,42 @@ def verify(stage, work):
             (callback_app / 'main.phs').write_bytes((HERE / f'{name}.phs').read_bytes())
             for profile in ('debug', 'release'):
                 build(stage, callback_app, profile, pin, symbols)
+
+        ordered_app = work / 'preg_callback_ordered'
+        ordered_app.mkdir()
+        (ordered_app / 'module.json').write_text(json.dumps(preg_config))
+        (ordered_app / 'main.phs').write_bytes((HERE / 'preg_callback_ordered.phs').read_bytes())
+        matrix = work / 'preg_callback_ordered_matrix'
+        matrix.mkdir()
+        (matrix / 'module.json').write_text(json.dumps(preg_config))
+        matrix_source, ordered_rows = ordered_callback_matrix()
+        (matrix / 'main.phs').write_bytes(matrix_source)
+        ordered_exports = []
+        for operation in ordered_rows:
+            row = metadata['functions']['regex\\' + operation]
+            single = metadata['functions']['regex\\' + operation.replace('callback_rules_', 'callback_', 1)]
+            assert row['parameters'][0] == {'name': 'pattern', 'mode': 'readonly_reference', 'type': 'vector<string>'}, row
+            assert row['parameters'][1:] == single['parameters'][1:] and row['result'] == single['result'], row
+            assert row['abi'] == single['abi'] == 'ordinary-v2', row
+            ordered_exports.append(row['symbol'])
+        for profile in ('debug', 'release'):
+            build(stage, ordered_app, profile, pin, [metadata['functions']['regex\\callback_rules_scalar']['symbol']])
+            build(stage, matrix, profile, pin, ordered_exports)
+
+        ordered_failure = (HERE / 'callback_numbered_failure.phs').read_bytes().replace(b'"/[/"', b'["x" => "/[/"]')
+        for name, source, error in (
+            ('ordered_bad_flags', ordered_failure, b'capture flags do not match callback row\n'),
+            ('ordered_bad_limit', ordered_failure.replace(b'$count, 256)', b'$count, 0)'), b'regex limit must be -1 or nonnegative\n'),
+        ):
+            case = work / name
+            case.mkdir()
+            (case / 'module.json').write_text(json.dumps(preg_config))
+            (case / 'main.phs').write_bytes(source)
+            for profile in ([], ['--release']):
+                compiled = invoke(stage / 'scpp', 'build', case, *profile)
+                assert compiled.returncode == 0, compiled.stderr
+                result = invoke(Path(compiled.stdout.decode().strip()))
+                assert (result.returncode, result.stdout, result.stderr) == (1, b'prior:97', error), result
 
         nullable_offsets = work / 'preg_callback_nullable_offset'
         nullable_offsets_debug = nullable_offsets / '.scpp/debug/compiler/generated/llvm-manifest.json'
@@ -708,7 +781,7 @@ def verify(stage, work):
         (b'$row function<string(hash<regex_nullable_offset_capture,int>)>; return 0;',
          b'Unsupported callback signature component'),
         (b'regex_replace_callback("/a/", fn(hash<string,string> $row) => "x", "a"); return 0;', b'callback'),
-        (b'$patterns vector<string> = ["/a/"]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
+        (b'$patterns vector<int> = [1]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
          b'preg_replace_callback'),
         (b'preg_replace_callback("/a/", fn(vector<string> $row) => "x", "a", -1, 0); return 0;', b'Reference argument'),
         (b'$suffix = "x"; preg_replace_callback("/a/", fn(vector<string> $row) => $row[0].$suffix, "a"); return 0;',

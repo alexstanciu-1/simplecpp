@@ -1502,6 +1502,14 @@ final class type_availability
 		return $variants === null ? null : [$variants, $readers];
 	}
 
+	/** The ordered writer shares the public callback signature and selected hash readers. */
+	public function ordered_regex_callback_export(runtime_function $source): ?array
+	{
+		if ($source->name() !== 'preg_replace_callback') return null;
+		$writer = $this->runtime_regex_rules[2][$source->symbol] ?? null;
+		return $writer === null ? null : [$writer, $this->runtime_regex_rules[1]];
+	}
+
 	/** Additional callable rows require the verified regex publisher or the matching installed role. */
 	public function allows_scoped_regex_callback(?type_definition $row): bool
 	{

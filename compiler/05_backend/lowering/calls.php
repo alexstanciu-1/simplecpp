@@ -1442,7 +1442,9 @@ trait Scalar_Calls
 			}
 			$this->declarations->layout($reader->parameters[0], $this->function, true);
 			$result = $this->empty_collection_record($reader->return_type_def());
-			$this->function->define(scalar_opcode::call, [$args[$slot], $args[3], $stop], Scalar_Lowering::library_signature($reader), $result);
+			// The callback writer validates capture flags before its own limit.
+			$limit = ($writer->parameters[1] ?? null) instanceof owned_callable_type ? -1 : $args[3];
+			$this->function->define(scalar_opcode::call, [$args[$slot], $limit, $stop], Scalar_Lowering::library_signature($reader), $result);
 			$args[$slot] = $result;
 		}
 	}

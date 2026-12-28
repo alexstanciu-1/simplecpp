@@ -3952,7 +3952,18 @@ final class Preparation
 		$source_binding = $runtime instanceof Collection_IO ? $runtime->binding : $runtime;
 		$rule_alias = $rule_readers = null;
 		$rule_inputs = $prepared_rule_operands = [];
-		if (($rule_exports = $availability->ordered_regex_rule_exports($runtime)) !== null) {
+		if (($callback_export = $availability->ordered_regex_callback_export($runtime)) !== null) {
+			[$writer, $readers] = $callback_export;
+			$index = $slots === null ? 0 : array_search(0, $slots, true);
+			$pattern = $this->ordered_regex_rule_operand($operands[$index]);
+			$prepared_rule_operands[$index] = true;
+			if ($pattern !== type_string::instance()) {
+				$rule_alias = $writer;
+				$rule_inputs[0] = $pattern;
+				$collection = library_collection::authored($pattern);
+				if (isset($readers[$collection->name])) $rule_readers = [0 => $this->project_runtime_call($call, $readers[$collection->name])];
+			}
+		} elseif (($rule_exports = $availability->ordered_regex_rule_exports($runtime)) !== null) {
 			[$rule_alias, $rule_readers, $rule_inputs, $prepared_rule_operands] =
 				$this->ordered_regex_rule_call($call, $operands, $slots, $rule_exports);
 		}
