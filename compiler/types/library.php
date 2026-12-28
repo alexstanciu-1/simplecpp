@@ -32,6 +32,7 @@ enum library_value: string
 	case optional_text = 'nullable<string>';
 	case sentinel_word = 'result_or_false<int64>';
 	case sentinel_text = 'result_or_false<string>';
+	case text_result = 'result<string>';
 	case text = 'string';
 	case strings = 'vector<string>';
 
@@ -43,7 +44,7 @@ enum library_value: string
 			self::bytes_builder, self::parts_builder => $mode === passing_mode::reference || $mode === passing_mode::readonly_reference,
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating => $mode === passing_mode::value,
-			self::sentinel_word, self::sentinel_text => false,
+			self::sentinel_word, self::sentinel_text, self::text_result => false,
 			self::optional_word, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
@@ -89,12 +90,13 @@ enum library_value: string
 	}
 
 	/** An ordinary result retains its closed set of qualified delivery conventions. */
-	public static function prepared(type_definition $type): ?self
+	public static function prepared(type_definition $type, bool $runtime_2 = false): ?self
 	{
 		if ($type instanceof record_type_definition) {
 			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : self::provider($type);
 		}
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
+		if ($value === self::text_result && !$runtime_2) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
 	}
 
@@ -137,6 +139,8 @@ enum library_value: string
 			self::optional_text => type_nullable_string::instance(),
 			self::sentinel_word => type_result_or_false_int64::instance(),
 			self::sentinel_text => type_result_or_false_string::instance(),
+			self::text_result => type_registry::specialize('result', type_string::instance())
+				?? throw new \LogicException('Missing canonical string result'),
 			self::boolean => type_bool::instance(),
 			self::text => type_string::instance(),
 			self::strings => type_vector_string::instance(),
@@ -216,10 +220,10 @@ final class library_function extends runtime_function
 	}
 
 	/** @return array<string,mixed> */
-	public static function header(string $module, ast_function_declaration $fn): array
+	public static function header(string $module, ast_function_declaration $fn, bool $runtime_2 = false): array
 	{
 		$parameters = [];
-		$result = library_value::prepared($fn->return_type_def());
+		$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 		foreach ($fn->parameters as $p) {
 			$type = library_value::input($p->type_def(), $p->mode);
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
@@ -230,11 +234,12 @@ final class library_function extends runtime_function
 	}
 
 	/** @param array<string,mixed> $row */
-	public static function installed(string $module, string $key, array $row): self
+	public static function installed(string $module, string $key, array $row, bool $runtime_2 = false): self
 	{
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
-		if (!$result?->output() || !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
+		if (!$result?->output() || ($result === library_value::text_result && !$runtime_2)
+			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
 		$labels = $parameters = $modes = [];
 		foreach ($row['parameters'] as $slot) {
 			$label = $slot['name'] ?? null;
@@ -346,16 +351,17 @@ final class library_package
 			|| (empty($meta['functions']) && empty($meta['records'])) || !is_array($meta['functions'] ?? null)) throw new \RuntimeException("Incompatible library: $name");
 		$required = array_key_exists('value_abis', $meta) ? $meta['value_abis'] : ['string' => self::LEGACY_STRING_ABI];
 		if ($required !== self::value_contract($string_abi ?? self::VALUE_ABIS['string'])) throw new \RuntimeException("Incompatible canonical value ABI: $name");
+		$runtime_2 = str_starts_with($string_abi ?? '', 'runtime_2-');
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
 			if (!is_string($key) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*(?:\\\\[a-zA-Z_$][a-zA-Z_$0-9]*)*$/D', $key)
 				|| str_starts_with($key, 'scpp\\native\\') || !is_array($row)) throw new \RuntimeException("Invalid exported signature in $name");
 			if (isset($row['generic'])) {
 				require_once __DIR__ . '/library_generic.php';
-				$exports["func:$key"] = new library_generic($name, $key, $row, str_starts_with($string_abi ?? '', 'runtime_2-'));
+				$exports["func:$key"] = new library_generic($name, $key, $row, $runtime_2);
 				continue;
 			}
-			$fn = library_function::installed($name, $key, $row);
+			$fn = library_function::installed($name, $key, $row, $runtime_2);
 			if ($fn->needs_collections() && !isset($meta['requires']['collections'])) {
 				throw new \RuntimeException("Missing standard collections provider for $key");
 			}

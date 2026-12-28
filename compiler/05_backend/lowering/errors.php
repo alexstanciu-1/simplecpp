@@ -130,8 +130,11 @@ trait Lowered_Errors
 			if ($exact && self::string_result_carrier($e->receiver->type_def())) {
 				$this->scoped(fn() => $this->function->define(scalar_opcode::result_error, [$slot, $this->runtime_carrier_operand($e->receiver), 1]));
 			} else $this->scoped(fn() => $this->function->instructions[] = $this->runtime_call($binding, $e, $slot));
-		} elseif ($e instanceof ast_call_expression && $e->has_direct_signature() && ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding) && $same) $this->call($e, $slot);
-		elseif (in_array($type, ['result_int64', 'result_string'], true)) {
+		} elseif ($same && $e instanceof ast_call_expression && $e->has_direct_signature()
+			&& ($e->implementation() instanceof ast_function_declaration || $e->implementation() instanceof generic_call_binding
+				|| ($this->authored_text_result() && $type === 'result_string' && $e->implementation() instanceof library_function))) {
+			$this->call($e, $slot);
+		} elseif (in_array($type, ['result_int64', 'result_string'], true)) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {
 				$this->function->instructions[] = $this->runtime_call($binding, $e, $slot);
 			} elseif (self::error_type($source) === 'exception') $this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($e, 'exception')]);

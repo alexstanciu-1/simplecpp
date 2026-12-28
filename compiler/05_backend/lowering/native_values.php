@@ -185,7 +185,10 @@ trait Lowered_Native_Values
 			return $slot;
 		}
 		if (!$source instanceof ast_call_expression) return $this->reference($source);
-		if (self::string_result_carrier($type) && $source->implementation() instanceof ast_function_declaration) return $this->error_value($source, 'result_string');
+		if (self::string_result_carrier($type) && ($source->implementation() instanceof ast_function_declaration
+			|| ($this->authored_text_result() && $source->implementation() instanceof library_function))) {
+			return $this->error_value($source, 'result_string');
+		}
 		if (self::native_value($type) && $source->implementation() instanceof ast_function_declaration) {
 			$slot = $this->opaque_slot($type);
 			$this->call($source, $slot);

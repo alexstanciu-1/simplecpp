@@ -110,7 +110,8 @@ try {
 			if (!str_contains($error->getMessage(), 'Invalid')) throw $error;
 		}
 	}
-	foreach ([['result'=>'bool'], ['abi'=>'unknown'], ['symbol'=>'fn_other'], ['parameters'=>null],
+	foreach ([['result'=>'bool'], ['result'=>'result<string>', 'abi'=>'ordinary-v2'],
+		['abi'=>'unknown'], ['symbol'=>'fn_other'], ['parameters'=>null],
 		['parameters'=>[['mode'=>'value']]], ['parameters'=>[['name'=>'i']]], ['parameters'=>[['type'=>'vector<int>']]],
 		['parameters'=>[1=>['mode'=>'readonly_reference']]], ['parameters'=>[['default'=>1]]]] as $mutation) {
 		try {

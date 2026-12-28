@@ -294,7 +294,7 @@ final class Library_Build
 				$exports[$name] = library_generic::header($fn, $standalone);
 				continue;
 			}
-			$exports[$name] = library_function::header($file->type_availability->library, $fn);
+			$exports[$name] = library_function::header($file->type_availability->library, $fn, $standalone);
 		}
 		if (!$private && !$exports) throw new \RuntimeException('Library requires at least one export');
 		ksort($exports);

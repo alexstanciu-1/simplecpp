@@ -611,7 +611,8 @@ trait Scalar_Calls
 	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
 		?ast_function_declaration $callee): string|scalar_place
 	{
-		if ($this->authored_text_result() && $signature->output === 'result_string' && $destination !== null) {
+		if ($this->authored_text_result() && $signature->output === 'result_string') {
+			if ($destination === null) return $this->error_value($site, 'result_string');
 			$fresh = $this->native_value_slot('result_string');
 			if ($callee?->has_receiver()) $this->method_call($site, $signature, $fresh);
 			else $this->bound_call($site, $signature, $fresh);

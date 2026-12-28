@@ -95,3 +95,112 @@ return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary
         module.clear()
         module.update(original)
         source.unlink()
+
+
+def verify_installed(check, build, work, module):
+    """Use the ordinary package publisher and remove the producer before replay."""
+    import hashlib
+    import json
+    from pathlib import Path
+    import shutil
+
+    producer = work / 'text-result-library'
+    producer.mkdir()
+    (producer/'module.json').write_text(json.dumps(dict(
+        name='library_reply', kind='library', sources=['reply.phs'], general_api=True)))
+    (producer/'reply.phs').write_text(r'''function stored_error():result<string> {
+    return new Exception("long archived diagnostic containing a raw\0byte");
+}
+export function archived_reply(const string &$input):result<string> {
+    if ($input === "miss") { return stored_error(); }
+    if ($input === "guard") { return (string)(1 / (strlen($input) - 5)); }
+    if ($input === "propagate") {
+        try {
+            $text string = stored_error();
+            return $text;
+        } finally { echo "producer"; }
+    }
+    return $input;
+}
+''')
+    error = 'long archived diagnostic containing a raw\0byte'
+    heap = 'heap text across the installed Runtime 2 result archive'
+    client = f'''$kept string = "keep";
+$input string = "miss";
+$result = archived_reply(input: $input);
+take($kept, $error, $ok) = $result;
+if ($ok || $kept !== "keep" || !$error || $error->get_line() !== 2) {{ return 1; }}
+if ($error->get_file() !== "library_reply/reply.phs"
+    || $result->error()->get_message() !== "long archived diagnostic containing a raw\\0byte") {{ return 2; }}
+archived_reply($input);
+$input = "";
+take($kept, $error, $ok) = archived_reply($input);
+if (!$ok || $error || $kept !== "") {{ return 3; }}
+$input = "inline";
+take($kept, $error, $ok) = archived_reply($input);
+if (!$ok || $error || $kept !== "inline") {{ return 4; }}
+$input = "{heap}";
+take($kept, $error, $ok) = archived_reply($input);
+$input = "replaced";
+if (!$ok || $error || $kept !== "{heap}") {{ return 5; }}
+echo $kept;
+return 0;'''
+    saved = module.copy()
+    module['dependencies'] = {'library_reply': {'path': '../text-result-library'}}
+    try:
+        check(client, out=heap, name='source_text_result')
+        report = build('', 'text_result_package', producer)
+        original = Path(report['interface'])
+        metadata = json.loads(original.read_text())
+        row = metadata['functions']['archived_reply']
+        assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
+        assert row['parameters'] == [dict(name='input', mode='readonly_reference', type='string')]
+        assert metadata['target'] == 'Linux-x86_64-lp64-tagged-v1'
+        assert {'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+        archive = work / 'relocated text result'
+        original.parent.parent.rename(archive)
+        producer.rename(work / 'detached-text-result-library')
+        module['dependencies'] = {'library_reply': {'path': '../relocated text result'}}
+
+        cold = check(client, out=heap, name='installed_text_result')
+        warm = check(client, out=heap, name='installed_text_result')
+        assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
+        for mode, out, err in (('guard', 'keep', 'division_by_zero\n'),
+                               ('propagate', 'producerkeep', error + '\n')):
+            check(f'''$input string = "{mode}";
+$kept string = "keep";
+try {{ take($kept) = archived_reply($input); return 99; }}
+finally {{ echo $kept; }}''', 1, out, err, name='installed_text_' + mode)
+
+        generation = archive / original.parent.name
+        [owned] = generation.glob('*.a')
+        manifest = json.loads((work/'installed_text_result/gen/llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(owned)]
+        product = Path(warm['executable'])
+        initial = product.read_bytes()
+        contents = owned.read_bytes()
+        try:
+            owned.write_bytes(contents[:-1] + bytes([contents[-1] ^ 1]))
+            build(client, 'installed_text_result', reject='Missing or stale archive for library_reply')
+            assert product.read_bytes() == initial
+        finally:
+            owned.write_bytes(contents)
+
+        row['abi'] = 'managed-v1'
+        data = json.dumps(metadata).encode()
+        digest = hashlib.sha256(data).hexdigest()
+        stale = work / 'wrong_text_result_abi'
+        shutil.copytree(generation, stale/digest)
+        (stale/digest/'interface.json').write_bytes(data)
+        (stale/'module.json').write_text(json.dumps(dict(
+            name='library_reply', kind='archive', publication=digest)))
+        module['dependencies'] = {'library_reply': {'path': '../wrong_text_result_abi'}}
+        build(client, 'installed_text_result', reject='Invalid exported signature')
+        assert product.read_bytes() == initial
+
+        module['dependencies'] = {'library_reply': {'path': '../relocated text result'}}
+        check(client, out=heap, name='installed_text_result')
+        assert product.read_bytes() == initial
+    finally:
+        module.clear()
+        module.update(saved)

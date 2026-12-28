@@ -132,7 +132,7 @@ final class Runtime_Requirements
 	private function signature(scalar_signature $signature, array $layouts): void
 	{
 		if ($signature->output === 'result_string' && !$signature->async && $signature->return_origin === null
-			&& !$signature->shared && !$signature->c_linkage && $this->provides('authored-result-string')) {
+			&& !$signature->shared && $this->provides('authored-result-string')) {
 			$this->authored_text_result();
 		} else $this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
 		foreach ($signature->parameter_types as $index => $storage) {

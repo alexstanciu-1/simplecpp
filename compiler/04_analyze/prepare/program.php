@@ -73,7 +73,7 @@ final class Program_Preparation
 		Source_Frontend::prepare_core_interfaces($symbols, $files);
 		Literal_Declaration_Preparation::declarations($symbols, $dependencies);
 		$method_families = self::declaration_contracts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
-		$exports = $session?->type_availability->library !== null ? Library_Exports::validate($files) : [];
+		$exports = $session?->type_availability->library !== null ? Library_Exports::validate($files, $session->runtime_2) : [];
 		Import_Preparation::files($files, $symbols);
 		foreach ($files as $file) {
 			$main = $file->main();
@@ -313,7 +313,7 @@ final class Receiver_Ownership
 final class Library_Exports
 {
 	/** @param array<string,ast_file_node> $files @return list<ast_function_declaration> */
-	public static function validate(array $files): array
+	public static function validate(array $files, bool $runtime_2): array
 	{
 		$roots = [];
 		foreach ($files as $file) foreach ($file->declaration_nodes as $fn) {
@@ -337,7 +337,7 @@ final class Library_Exports
 				|| $fn->return_type_def() instanceof text_builder_type
 				|| ($fn->return_type_def() === type_void::instance()
 					&& !array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null))
-				|| !library_value::prepared($fn->return_type_def())?->output()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
+				|| !library_value::prepared($fn->return_type_def(), $runtime_2)?->output()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
 			foreach ($fn->parameters as $p) {
 				if ($p->type_def() instanceof text_builder_type || library_value::input($p->type_def(), $p->mode) === null || $p->effective_default() !== null) {
 					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");

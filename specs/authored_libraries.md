@@ -667,6 +667,16 @@ Keep renderer, target, external contracts and inputs in incremental identities.
 Reject incompatible artifacts before linking. No C++ runtime implementation,
 including generated code and imported C++ helper bodies, is approved for this target.
 
+A synchronous Runtime 2 ordinary export may return `result<string>` using
+the [tagged result transport](native_abi.md#runtime-2-synchronous-returns-r2-2).
+The row records the canonical result as `result<string>` with
+`ordinary-v2` inside the verified Runtime 2 package. Ordinary input modes
+and whole-result restrictions still apply. The readonly text input borrows
+the canonical string for the call. The producer and consumer use the same
+fresh text output and tag, including the owned exact-root failure. Verify
+the target, canonical value ABI and service requirements before importing
+the signature.
+
 The initial scope is synchronous scalar code on Linux x86-64. Preserve the
 ordinary signed word and floating bit transports, checked conversions,
 evaluation order and control flow. A computed process exit must fit signed
