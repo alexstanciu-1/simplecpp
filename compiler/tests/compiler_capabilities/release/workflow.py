@@ -55,7 +55,16 @@ def qualify(work, runtime2_stage=None):
     caller.mkdir()
     temp = work / 'temporary files'
     temp.mkdir()
-    env = dict(ENV, PATH=str(consumer) + os.pathsep + ENV['PATH'], TMPDIR=str(temp),
+    paths = [str(consumer)]
+    interpreter = shutil.which('php' if runtime2_stage is None else os.getenv('PHP', 'php'))
+    if interpreter is None:
+        raise RuntimeError('The selected PHP interpreter was not found')
+    if runtime2_stage is not None:
+        tools = work / 'selected PHP'
+        tools.mkdir()
+        (tools / 'php').symlink_to(interpreter)
+        paths.append(str(tools))
+    env = dict(ENV, PATH=os.pathsep.join([*paths, ENV['PATH']]), TMPDIR=str(temp),
                WORKFLOW_VALUE='from caller')
 
     def cli(*args, cwd=caller, status=0, stdin=''):
@@ -167,7 +176,7 @@ def qualify(work, runtime2_stage=None):
     # Missing tools must not execute a previously published application.
     only = work / 'php only'
     only.mkdir()
-    (only / 'php').symlink_to(shutil.which('php'))
+    (only / 'php').symlink_to(interpreter)
     path = env['PATH']
     env['PATH'] = str(consumer) + os.pathsep + str(only)
     failure = cli('run', app, '--diagnostics=json', status=1)

@@ -76,7 +76,9 @@ The runner relocates the compiler and selected SDK, removes the full C++ applica
 
 For Runtime 2, pass a fresh stage with the intended compiler metadata, text
 provider and catalog already published. Use a separate stage and output
-directory for each profile. The runner verifies that the Runtime 2 stage
+directory for each profile. Set `PHP=php8.5` if the host's default PHP
+is older. The runner makes the selected interpreter available to the
+launcher through its private PATH. It verifies that the Runtime 2 stage
 excludes both application reference emitters and checks rejection and
 recovery after temporarily removing canonical text from the relocated copy.
 
