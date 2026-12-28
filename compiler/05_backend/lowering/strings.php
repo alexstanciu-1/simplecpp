@@ -184,6 +184,9 @@ trait Lowered_String_Output
 			$this->function->instructions[] = new lowered_string_result($place);
 			$this->scoped(function () use ($place, $input, $owner, $formatter) {
 				$selected = $this->owner_snapshot(builtin_drop::shared, $input);
+				// A concrete class can use its existing virtual slot even when
+				// the prepared formatting contract came from an interface.
+				$formatter = self::formatter_slot($owner->payload, $formatter);
 				if ($formatter->parent->kind === record_kind::interface_type) {
 					$signature = $this->interface_contract($formatter);
 					$receiver = $this->function->require_owner($selected, null);
@@ -199,6 +202,17 @@ trait Lowered_String_Output
 		}
 		$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 		++$this->next_guard;
+	}
+
+	/** Preserve erased dispatch when there is no concrete class slot. */
+	private static function formatter_slot(record_type_definition $receiver, ast_function_declaration $contract): ast_function_declaration
+	{
+		if ($contract->parent->kind !== record_kind::interface_type) return $contract;
+		for ($r = $receiver; $r !== null && $r->declaration->kind === record_kind::class_type; $r = $r->base()) {
+			$method = $r->declaration->method($contract->short_name);
+			if ($method !== null) return $method->has_virtual_dispatch() && !$method->is_abstract ? $method : $contract;
+		}
+		return $contract;
 	}
 
 	private function native_formatter_input(ast_expression $input): lowered_runtime_argument

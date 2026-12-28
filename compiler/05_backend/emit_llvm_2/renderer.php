@@ -295,16 +295,23 @@ final class Llvm2_Renderer
 	{
 		$id = '%' . $step->result;
 		$args = $step->arguments;
-		if ($step->op === scalar_opcode::call && !$step->indirect) {
+		if ($step->op === scalar_opcode::call && (!$step->indirect || $step->indirect->type === 'method')) {
 			$s = $step->callee;
-			$this->imports[$this->identity($s)] = $s;
+			if (!$step->indirect) $this->imports[$this->identity($s)] = $s;
 			$layout = $this->result_layout($s);
 			$label = 'call.' . $this->next++;
 			$call = "%$label";
+			$load = '';
+			$target = null;
+			if ($step->indirect) {
+				if ($s->shared) throw new \RuntimeException('runtime_2 shared indirect method');
+				$target = "$call.target";
+				$load = "  $target = load ptr, ptr %{$step->indirect->name}\n";
+			}
 			// The consumer's bounded chain carries constants through forwarded operations.
 			$inline = $s->shared && $this->visibility?->inline_call($s->forwarded ? $this->function->signature->shared : null, $s->shared)
 				? ' alwaysinline' : '';
-			return "  $call = call " . $this->signature($s, $args, $step->result) . "$inline\n" . $layout->check($call)
+			return $load . "  $call = call " . $this->signature($s, $args, $step->result, $target) . "$inline\n" . $layout->check($call)
 				. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 				. $this->propagate($layout->state($call)) . "$label.ok:\n" . $layout->read($call, $step->result);
 		}
@@ -493,6 +500,11 @@ final class Llvm2_Renderer
 			$type = $this->record_type($step->layout);
 			return "  %{$step->result->name} = getelementptr $type, ptr %{$step->base->name}, i32 0, i32 $step->index\n";
 		}
+		if ($step instanceof lowered_method_binding) {
+			$this->imports[$this->identity($step->target)] = $step->target;
+			$target = $this->function_address($step->target);
+			return "  store ptr $target, ptr %{$step->slot->name}\n";
+		}
 		if ($step instanceof lowered_empty_field) return "  store ptr null, ptr %{$step->field->name}\n";
 		if ($step instanceof lowered_owner_write) return $this->write_owner($step, $id);
 		if ($step instanceof lowered_owner_require) {
@@ -516,7 +528,7 @@ final class Llvm2_Renderer
 	/** Share one ABI between declarations, definitions and calls.
 	 * @param list<int|string|scalar_place>|null $arguments
 	 */
-	private function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out'): string
+	private function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out', ?string $target = null): string
 	{
 		if ($s->shared) return $this->shared_signature($s, $arguments, $out);
 		foreach ($s->buffers as $key) $this->buffer_type($key);
@@ -540,8 +552,13 @@ final class Llvm2_Renderer
 			};
 			$args[] = $transport . ' ' . ($arguments === null ? "%p$i" : self::operand($arguments[$i]));
 		}
-		$prefix = $this->provider ? 'r2.' : 'fn_';
-		return "$type @$prefix$s->name(" . implode(', ', $args) . ')';
+		$target ??= $this->function_address($s);
+		return "$type $target(" . implode(', ', $args) . ')';
+	}
+
+	private function function_address(scalar_signature $s): string
+	{
+		return ($this->provider ? '@r2.' : '@fn_') . $s->name;
 	}
 
 	/** STATIC METHODS */

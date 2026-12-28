@@ -30,7 +30,7 @@ trait Llvm2_Ownership
 		$kind = $layout->fields[$field];
 		return self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',
-			'shared' => 'ptr',
+			'shared', 'method' => 'ptr',
 			'sequence' => $this->buffer_type($layout->buffer_slot($field)),
 			'string' => $this->buffer_type($this->text_key()),
 			default => isset($this->records[$kind]) ? $this->record_type($this->records[$kind])

@@ -103,6 +103,8 @@ yes:
     from record_checks import verify as records
     records(case, verify_ir, inject)
     from record_checks import references, owner_units
+    from record_checks import virtual_units
+    virtual_units(case,module,work/"app",verify_ir,inject)
     references(case,module,work/"app")
     owner_units(case,module,work/"app",verify_ir,inject)
     from composition_checks import projections as composed

@@ -307,3 +307,43 @@ def owner_units(case, module, app, verify_ir, inject):
         module.clear()
         module.update(old)
         provider.unlink()
+
+
+def virtual_units(case, module, app, verify_ir, inject):
+    base = app/'base.phs'
+    base.write_text('''
+        class Page implements Stringable {
+            public override function to_string():string{return "A";}
+            public virtual function score(int $n):int{return $n;}
+            public virtual function print_name(string $m):void{echo $m;}
+        }
+        function show(Page $p):string{return (string)$p;}
+        function render(Page $p):void{$p->print_name("m");echo $p->score(2);}
+        function fail(Page $p):int{try{return $p->score(0);}finally{echo "F";}}
+    ''')
+    derived = '''
+        class Article extends Page {
+            public string $text;
+            public override function to_string():string{return $this->text;}
+            public override function score(int $n):int{return 8/$n;}
+            public override function print_name(string $m):void{echo strtoupper($m);}
+            public function __destruct(){echo "D";}
+        }
+    '''
+    old = module.copy()
+    try:
+        for i in range(2):
+            paths = [base.name,'main.phs']
+            module.update(entry='main.phs',sources=paths if i else paths[::-1])
+            case('class_slots_'+str(i),derived+'''
+                $p=new Article();$p->text="B";
+                echo show(new Page()),show($p),$p,"$p",$p->to_string();
+                render(new Page());render($p);echo fail($p);
+            ''',1,'ABBBBm2M4FD','division_by_zero\n')
+        case('slot_delivery',derived+'$p=new Article();$p->text="'+LONG+'";echo show($p);',out=LONG+'D')
+        for limit, provider in [(1,True),(2,False)]:
+            verify_ir('slot_delivery',1,'D','allocation_failed\n',lambda ir: inject(ir,limit),provider=provider)
+    finally:
+        module.clear()
+        module.update(old)
+        base.unlink()

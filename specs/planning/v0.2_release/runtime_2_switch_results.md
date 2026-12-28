@@ -248,3 +248,19 @@ Standalone failures now identify Runtime 2 and the affected source path or
 library. The bootstrap SDK keeps its own diagnostics. Focused controls passed
 for missing ownership and global services, a re-sealed library requesting an
 unavailable service, stale interface and ABI metadata, and a valid rebuild.
+
+### Concrete virtual calls
+
+Existing declared method fields now bind and load function pointers in LLVM 2.
+Indirect calls use the same return layout, error and cleanup edges as direct
+calls. A nominal formatter on a statically known class can use its existing
+virtual slot. Three two-unit builds passed, including both declaration orders,
+inherited formatting, scalar, void and managed returns, final release and
+failure through finally. Failed allocation in the text provider and in the
+overriding method both released the pinned receiver exactly once.
+
+The owner header still has no erased interface table. Passing an object to
+`function show(Stringable $x):string{return (string)$x;}` reaches
+`lowered_interface_lookup` and remains unsupported. Keep the existing
+abstract-method rejection. Review erased lookup separately before expanding
+the exact strong-owner layout.

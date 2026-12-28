@@ -94,6 +94,7 @@
     "checked-shifts",
     "checked-byte",
     "storage:shared",
+    "storage:method",
     "storage:pending",
     "protected-exits",
     "managed-storage",
