@@ -93,3 +93,14 @@ A program containing `echo __FILE__;` or `echo __DIR__;` reaches `lowered_source
 The target now publishes the existing float formatter for explicit casts and interpolation as well as output. All three use the same binary64 role and ordinary conversion facts. Two focused cases passed, including once-only effects, negative zero, nonfinite spellings and allocation failure preserving the earlier string. The canonical rules in [scalar formatting](../../compiler_scalars_v0_2.md) and [explicit conversions](../../string_slice.md#explicit-text-conversions) supersede the outdated nonfinite diagnostic in the core interface overview.
 
 The standalone generator now applies the existing Stringable publication to the scalar catalog. Direct and discarded `to_string()` calls share native receiver recognition. The result is ordinary owned text. A heap snapshot, allocation failure, normalized null, bool, byte, binary64 and five optional integer widths passed focused checks. No system header is required. A class implementing the nominal interface still requires `storage:method`, beyond the qualified exact-owner layout. A same-named ordinary method without the interface works by direct call.
+
+### Additional R2-17 arithmetic checks
+
+The Python source unit now uses the checked signed quotient for floor and
+modulo. True division rounds the exact integer ratio once for inputs beyond
+the exact range of binary64. Truncating and floor floating remainder use exact
+power-of-two reduction to avoid adding a libm dependency. Five grouped programs
+passed locally, including rollback on a failing compound write. The independent
+raw-word smoke test passed 159 integer and 170 floating checks. The complete
+seeded comparison belongs to R2-22. Floating power still needs a qualified
+implementation or a decision on an external math service.

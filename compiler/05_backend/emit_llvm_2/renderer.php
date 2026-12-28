@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/keys.php';
 require_once __DIR__ . '/composition.php';
 require_once __DIR__ . '/descriptors.php';
@@ -24,6 +25,7 @@ final class Llvm2_Renderer
 	use Llvm2_Buffers;
 	use Llvm2_Mutation;
 	use Llvm2_Text;
+	use Llvm2_Numeric;
 	use Llvm2_Keys;
 	use Llvm2_Descriptors;
 	use Llvm2_Composition;
@@ -379,8 +381,16 @@ final class Llvm2_Renderer
 			case scalar_opcode::sign:
 				return "  $id.pos = icmp sgt i64 $a, $b\n  $id.neg = icmp slt i64 $a, $b\n"
 					. "  $id.base = select i1 $id.pos, i64 1, i64 0\n  $id = select i1 $id.neg, i64 -1, i64 $id.base\n";
+			case scalar_opcode::integer_true_divide:
+				return $this->real_quotient($id, $a, $b);
+			case scalar_opcode::integer_floor_divide:
+			case scalar_opcode::integer_floor_remainder:
+				return $this->quotient($id, $a, $b, $step->op === scalar_opcode::integer_floor_remainder, true);
 			case scalar_opcode::integer_power:
 				return $this->integer_power($id, $a, $b);
+			case scalar_opcode::float_remainder:
+			case scalar_opcode::float_floor_remainder:
+				return $this->float_remainder($id, $a, $b, $step->op === scalar_opcode::float_floor_remainder);
 			case scalar_opcode::float_compare:
 				return "  $id.a = bitcast i64 $a to double\n  $id.b = bitcast i64 $b to double\n"
 					. "  $id.ordered = fcmp ord double $id.a, $id.b\n" . $this->guard("$id.ordered", 'unordered_comparison')
@@ -418,47 +428,6 @@ final class Llvm2_Renderer
 		};
 		if ($op !== null) return "  $id = $op i64 $a, $b\n";
 		throw new \RuntimeException("runtime_2 unsupported instruction {$step->op->name}");
-	}
-
-	/** Square only while another bit remains. An unused final square can overflow a valid power. */
-	private function integer_power(string $id, string $a, string $b): string
-	{
-		$this->globals['integer.power'] ??= <<<'IR'
-declare {i64,i1} @llvm.smul.with.overflow.i64(i64,i64)
-define internal {i64,i1} @integer.power(i64 %base, i64 %exponent) {
-entry:
-  br label %step
-step:
-  %n = phi i64 [%exponent, %entry], [%rest, %next]
-  %x = phi i64 [%base, %entry], [%squared, %next]
-  %acc = phi i64 [1, %entry], [%product, %next]
-  %odd = trunc i64 %n to i1
-  %factor = select i1 %odd, i64 %x, i64 1
-  %pair = call {i64,i1} @llvm.smul.with.overflow.i64(i64 %acc, i64 %factor)
-  %product = extractvalue {i64,i1} %pair, 0
-  %overflow = extractvalue {i64,i1} %pair, 1
-  %rest = lshr i64 %n, 1
-  %last = icmp eq i64 %rest, 0
-  %stop = or i1 %last, %overflow
-  br i1 %stop, label %done, label %next
-done:
-  ret {i64,i1} %pair
-next:
-  %square = call {i64,i1} @llvm.smul.with.overflow.i64(i64 %x, i64 %x)
-  %squared = extractvalue {i64,i1} %square, 0
-  %failed = extractvalue {i64,i1} %square, 1
-  br i1 %failed, label %fail, label %step
-fail:
-  ret {i64,i1} %square
-}
-
-IR;
-		return "  $id.nonnegative = icmp sge i64 $b, 0\n"
-			. $this->guard("$id.nonnegative", 'power_negative_exponent')
-			. "  $id.pair = call {i64,i1} @integer.power(i64 $a, i64 $b)\n"
-			. "  $id.failed = extractvalue {i64,i1} $id.pair, 1\n  $id.ok = xor i1 $id.failed, true\n"
-			. $this->guard("$id.ok", 'power_overflow')
-			. "  $id = extractvalue {i64,i1} $id.pair, 0\n";
 	}
 
 	private function print_word(string $a): string
@@ -538,15 +507,8 @@ IR;
 				. "  $id.flag = getelementptr %control, ptr $id, i32 0, i32 1\n  store i32 1, ptr $id.flag\n";
 		}
 		if ($step instanceof integer_quotient) {
-			$this->requirements->need('checked-word');
-			$a = self::operand($step->left);
-			$b = self::operand($step->right);
-			$op = $step->remainder ? 'srem' : 'sdiv';
-			return "  $id.valid = icmp ne i64 $b, 0\n"
-				. $this->guard("$id.valid", $step->remainder ? 'modulo_by_zero' : 'division_by_zero')
-				. "  $id.min = icmp eq i64 $a, -9223372036854775808\n  $id.neg = icmp eq i64 $b, -1\n"
-				. "  $id.wrap = and i1 $id.min, $id.neg\n  $id.divisor = select i1 $id.wrap, i64 1, i64 $b\n"
-				. "  $id = $op i64 $a, $id.divisor\n  store i64 $id, ptr %{$step->out->name}\n";
+			return $this->quotient($id, self::operand($step->left), self::operand($step->right), $step->remainder, false)
+				. "  store i64 $id, ptr %{$step->out->name}\n";
 		}
 		throw new \RuntimeException('runtime_2 unsupported operation ' . $step::class);
 	}

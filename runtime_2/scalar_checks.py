@@ -98,3 +98,42 @@ def dense_widths(case, module, work):
         else:
             module['dependencies'] = previous
         config.write_bytes(old)
+
+
+def divisions(case, module, app):
+    """Cover both remainder policies and exact int/int rounding across a unit boundary."""
+    path = app/'division.py'
+    path.write_text('''
+def ratio(a: int,b: int) -> float:
+    return a / b
+
+def quotient(a: int,b: int) -> int:
+    return a // b
+
+def residue(a: int,b: int) -> int:
+    return a % b
+
+def floor_mod(a: float,b: float) -> float:
+    return a % b
+''')
+    old = module.copy()
+    try:
+        module.update(entry='main.phs',sources=['main.phs',path.name])
+        case('division_words','''
+            function trunc_mod(float $x,float $y):float{return $x%$y;}
+            echo quotient(-7,3),residue(-7,3),quotient(7,-3),residue(7,-3);
+            echo ratio(9007199254740993,3),ratio(0,-1),residue(-9223372036854775808,-1);
+            echo floor_mod(-7.5,3.0),floor_mod(7.5,-3.0),floor_mod(4.0,-2.0);
+            echo trunc_mod(-7.5,3.0),trunc_mod(7.5,-3.0),trunc_mod(-4.0,2.0);
+        ''',out='-32-3-23002399751580331-001.5-1.5-0-1.51.5-0')
+        case('floor_overflow','echo quotient(-9223372036854775808,-1);',1,'','division_overflow\n')
+        case('floor_zero','echo residue(5,0);',1,'','modulo_by_zero\n')
+        case('ratio_zero','echo ratio(5,0);',1,'','division_by_zero\n')
+        case('float_remainder_zero','''
+            function zero():float{echo 9;return -0.0;}
+            $a float=7.5;try{$a%=zero();}finally{echo $a;}
+        ''',1,'97.5','division_by_zero\n')
+    finally:
+        module.clear()
+        module.update(old)
+        path.unlink()

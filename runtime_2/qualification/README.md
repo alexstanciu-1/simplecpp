@@ -47,3 +47,14 @@ and a seeded sample. Use `--smoke` for the focused check.
 ```bash
 python3 -B "$q/binary64.py" "$work/verification/binary64_stream"
 ```
+
+Use the installed mixed-language division fixture for an independent raw-word
+cross-check. This links the emitted units into a disposable shared library
+and calls the actual functions with their normal direct scalar return ABI.
+The oracle covers signed-word floor, modulo, true division, truncating and
+floor floating remainder, exceptional cases and signed zero. Pass `--smoke`
+to run the small set locally.
+
+```bash
+python3 -B "$q/quotients.py" "$work/verification/division_words"
+```

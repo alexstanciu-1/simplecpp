@@ -53,6 +53,7 @@ final class Llvm2_Target
 			. (@hash_file('sha256', "$root/generated/text.json") ?: '')
 			. (@file_get_contents("$root/generated/text.json.sha256") ?: '')
 			. hash_file('sha256', __DIR__ . '/ownership.php')
+			. hash_file('sha256', __DIR__ . '/numeric.php')
 			. hash_file('sha256', __DIR__ . '/text.php')
 			. hash_file('sha256', __DIR__ . '/managed.php')
 			. hash_file('sha256', __DIR__ . '/composition.php')

@@ -387,6 +387,19 @@ trait Lowered_Numeric
 			$this->requirements->need('checked-power');
 			return $this->function->define(scalar_opcode::integer_power, [$left, $right]);
 		}
+		if ($this->requirements?->provides('checked-floor') && !$left instanceof lowered_runtime_argument
+			&& !$right instanceof lowered_runtime_argument && $left_type->integer_fits_int64() && $right_type->integer_fits_int64()) {
+			$opcode = match ($op) {
+				binary_operator::true_divide => scalar_opcode::integer_true_divide,
+				binary_operator::floor_divide => scalar_opcode::integer_floor_divide,
+				binary_operator::floor_remainder => scalar_opcode::integer_floor_remainder,
+				default => null,
+			};
+			if ($opcode !== null) {
+				$this->requirements->need('checked-floor');
+				return $this->function->define($opcode, [$left, $right]);
+			}
+		}
 		// Prepared signed words share the checked quotient used by descriptor calculations.
 		if (($op === binary_operator::divide || $op === binary_operator::remainder)
 			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
@@ -401,7 +414,9 @@ trait Lowered_Numeric
 				binary_operator::add => scalar_opcode::float_add,
 				binary_operator::subtract => scalar_opcode::float_subtract,
 				binary_operator::multiply => scalar_opcode::float_multiply,
-				binary_operator::divide => scalar_opcode::float_divide,
+				binary_operator::divide, binary_operator::true_divide => scalar_opcode::float_divide,
+				binary_operator::remainder => scalar_opcode::float_remainder,
+				binary_operator::floor_remainder => scalar_opcode::float_floor_remainder,
 				binary_operator::compare => scalar_opcode::float_compare,
 				default => throw new \RuntimeException("Missing binary64 operation $op->name"),
 			};
