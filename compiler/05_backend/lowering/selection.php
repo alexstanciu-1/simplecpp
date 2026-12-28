@@ -531,10 +531,14 @@ trait Lowered_Selection
 			}, fn() => $this->function->store($out, 0));
 			return $this->function->load($out);
 		}
-		if ($slot instanceof scalar_place && $slot->type === 'result_string' && $this->authored_text_result()) {
-			$test = function (bool $present) use ($slot): string {
-				$payload = new scalar_place($this->function->define(scalar_opcode::result_payload, [$slot, (int)$present]), 'string');
-				return $this->function->define(scalar_opcode::string_truth, [$payload]);
+		$word = $slot instanceof scalar_place ? lowered_word_result::tryFrom($slot->type) : null;
+		if ($slot instanceof scalar_place && (($slot->type === 'result_string' && $this->authored_text_result())
+			|| ($word !== null && $this->authored_word_result($slot->type)))) {
+			$test = function (bool $present) use ($slot, $word): string {
+				$payload = $this->function->define(scalar_opcode::result_payload, [$slot, (int)$present]);
+				if ($word === null) return $this->function->define(scalar_opcode::string_truth, [new scalar_place($payload, 'string')]);
+				$conversion = $word === lowered_word_result::floating ? value_conversion::floating_boolean : value_conversion::integer_boolean;
+				return $this->convert_word(type_bool::instance(), $word->payload(), $conversion, $payload);
 			};
 			if ($checked) return $test(false);
 			$out = $this->function->place();

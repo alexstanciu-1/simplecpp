@@ -101,12 +101,41 @@ ERROR = 'long authored diagnostic containing a raw\0byte'
 HEAP = 'text occupying heap storage beyond the inline extent'
 
 
+
+def verify_scalar_result_elvis(case):
+    case('authored_word_elvis', r'''
+        function left(float $value):result<float> {echo "L";return $value;}
+        function right():result<float> {echo "R";return 4.5;}
+        function no():result<bool> {echo "B";return false;}
+        function yes():result<bool> {echo "T";return true;}
+        $zero=left(-0.0) ?: right();
+        if (take($float) = $zero) {if ($float !== 4.5) return 1;}
+        else {return 1;}
+        $inf=1e300*1e300;
+        $nan=left($inf-$inf) ?: right();
+        if (take($float) = $nan) {if ($float === $float) return 2;}
+        else {return 2;}
+        $bool=no() ?: yes();
+        if (take($flag) = $bool) {if (!$flag) return 3;}
+        else {return 3;}
+    ''', out='LRLBT')
+    case('authored_failed_word_elvis', r'''
+        function left():result<int> {echo "L";return new Exception("stored error");}
+        function right():result<int> {echo "unexpected";return 7;}
+        function select_word():result<int> {return left() ?: right();}
+        $held=12;
+        try {$held = (int)select_word();}
+        finally {echo "F", $held;}
+    ''', code=1, out='LF12', err='carrier_no_value\n')
+
+
 def verify(case, work, module, build):
     source = work / 'app' / 'result_provider.phs'
     original = module.copy()
     module.update(entry='main.phs', sources=['main.phs', source.name])
     source.write_text(PRODUCER)
     try:
+        verify_scalar_result_elvis(case)
         case('authored_root_throw', 'try {echo throw_authored_text();} finally {echo "F";}',
              code=1, out='EPF', err=ERROR+'\n')
         case('authored_root_catch', '''
