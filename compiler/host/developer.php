@@ -4,8 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/cli.php';
-require_once __DIR__ . '/program.php';
-require_once __DIR__ . '/native_build.php';
+require_once __DIR__ . '/../compiler/flavor.php';
 
 /** Public developer commands select host defaults before entering the ordinary module pipeline. */
 final class Developer_Command
@@ -209,6 +208,14 @@ HELP;
 	/** Bind the installed target, isolate profile state and expose the successful native generation. */
 	private static function compile(string $root, string $profile, bool $check, bool $runtime_2): ?string
 	{
+		$compiler = dirname(__DIR__);
+		if ($runtime_2 && (!is_readable("$compiler/generated/types/registry.php")
+			|| !is_readable("$compiler/generated/bindings/entry.php"))) {
+			throw new \RuntimeException('Republish the standalone runtime_2 compiler catalog');
+		}
+		require_once "$compiler/boot.php";
+		require_once __DIR__ . '/program.php';
+		require_once __DIR__ . '/native_build.php';
 		$flags = $profile === 'debug' ? ['-O0', '-g'] : ['-O2'];
 		if ($runtime_2) {
 			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>$flags], default_collections: true);

@@ -193,6 +193,21 @@ def qualify(work, runtime2_stage=None):
     (work / 'saved-selection.json').rename(selection)
     assert cli('run', app, *ARGS, status=17).stdout == EXPECTED
 
+    if runtime2_stage is not None:
+        registry = consumer / 'compiler/generated/types/registry.php'
+        saved_registry = work / 'saved-registry.php'
+        registry.rename(saved_registry)
+        try:
+            assert cli('--version').stdout == version
+            assert 'scpp' in cli('--help').stdout.lower()
+            cli('build', '--unknown', status=2)
+            failed = cli('run', app, '--diagnostics=json', *ARGS, status=1)
+            assert not failed.stdout
+            assert 'republish' in json.loads(failed.stderr)['diagnostics'][0]['message'].lower()
+        finally:
+            saved_registry.rename(registry)
+        assert cli('run', app, *ARGS, status=17).stdout == EXPECTED
+
     keep = [app / 'build/debug/user.txt', app / 'build/notes', app / 'unrelated']
     for path in keep:
         path.write_text('keep')
