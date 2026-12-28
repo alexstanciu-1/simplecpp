@@ -493,6 +493,11 @@
             "query_floats_mode"
         ]
     },
+    "runtime-2-json-string": {
+        "php:func:json_encode": [
+            "json\\encode_string"
+        ]
+    },
     "builders-v5": {
         "php:func:str_repeat": [
             "repeat_bytes"

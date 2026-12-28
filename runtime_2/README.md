@@ -102,6 +102,24 @@ substring operations, byte transforms, counted replacement and comparison
 windows. General exceptions and result-bearing string operations still require
 separate qualification. See the [switch rehearsal](qualification/README.md).
 
+## Installed JSON string encoding
+
+After publishing canonical text in a disposable stage, install and check the
+Runtime 2 JSON string encoder.
+
+```bash
+php8.5 publish_json.php
+PHP=php8.5 python3 json_checks.py json-verification
+```
+
+A project requests `"dependencies":{"runtime":{"modules":["json"]}}` to
+call PHP `json_encode(string): result<string>`. The trusted installation
+catalog selects one checked Runtime 2 archive. The operation reads the text
+synchronously and accepts temporaries. It escapes JSON string controls and
+preserves the input's other bytes according to the
+[ordinary string encoding contract](../specs/json_module.md#source-bindings).
+The Runtime 2 package covers this string overload.
+
 ## R2-5 managed dense elements
 
 The same installation and verification commands cover string buffers, including

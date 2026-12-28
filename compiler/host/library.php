@@ -30,7 +30,8 @@ final class Library_Build
 		$abi = $this->config->runtime_2 ? Llvm2_Target::abi() : ($sdk === null ? null : Installed_Sdk::value_abi($sdk));
 		$standard = $this->config->collections;
 		$catalog = $this->config->runtime_2 ? dirname(__DIR__, 2) . '/runtime_2' : $sdk;
-		$session = (new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2))->load($path, $output);
+		$loader = new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2);
+		$session = $loader->load($path, $output);
 		if ($this->config->runtime_2) {
 			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);
 			foreach ($remaining as $name => $module) {
@@ -42,6 +43,11 @@ final class Library_Build
 				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
 			}
 			$session->select_scalar_target();
+			if (($json = $loader->runtime_json_package()) !== null) {
+				$session->type_availability->bind_runtime_json($json);
+				// Include the verified role's archive when publishing a library that uses it.
+				$session->entry->dependencies['runtime-json'] = $session->modules['runtime-json'];
+			}
 			if ($this->config->runtime_sources && $session->type_availability->library === null) {
 				$session->attach_collections(in_array('fields', $this->config->runtime_sources, true));
 			}

@@ -1,0 +1,23 @@
+namespace json;
+
+export function encode_string(const string &$value): result<string> {
+    $out string = chr(34);
+    $hex string = "0123456789ABCDEF";
+    $begin = 0;
+    $length = strlen($value);
+    for ($i = 0; $i < $length; ++$i) {
+        $code = (int)$value[$i];
+        $escape = match ($code) {
+            34 => 34, 92 => 92, 8 => 98, 9 => 116, 10 => 110, 12 => 102, 13 => 114,
+            default => 0
+        };
+        if ($code >= 32 && $escape === 0) { continue; }
+        if ($i > $begin) { $out .= substr($value, $begin, $i - $begin); }
+        $out .= chr(92);
+        if ($escape !== 0) { $out .= chr($escape); }
+        else { $out .= "u00" . substr($hex, $code >> 4, 1) . substr($hex, $code & 15, 1); }
+        $begin = $i + 1;
+    }
+    if ($begin < $length) { $out .= substr($value, $begin, $length - $begin); }
+    return $out . chr(34);
+}

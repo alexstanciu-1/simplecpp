@@ -3768,9 +3768,9 @@ final class Preparation
 		}
 		// Check the generated value-call contract before settling the selected ordinary implementation.
 		$source_binding = $runtime instanceof Collection_IO ? $runtime->binding : $runtime;
-		$alias = $availability->authored_aliases[$runtime->role_key()][count($operands)] ?? null;
+		$alias = $availability->authored_export($runtime, count($operands));
 		if ($alias !== null) {
-			$target = $this->project_runtime_call($call, $availability->imported($alias));
+			$target = $this->project_runtime_call($call, $alias);
 			$sink = Authored_Roles::sink($runtime);
 			$inputs = $sink ? [$runtime->parameters[0], ...$target->parameters] : $target->parameters;
 			$runtime = $runtime->with_inputs($inputs, $runtime->header);

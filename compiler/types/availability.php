@@ -19,6 +19,8 @@ final class type_availability
 	public private(set) ?string $library = null;
 	/** @var array<string,library_function|library_generic> */
 	private array $imports = [];
+	private ?runtime_function $runtime_json = null;
+	private ?library_function $runtime_json_export = null;
 	/** @var array<string,array<int,true>> Missing provider roles by supplied arity. -1 covers a complete binding. */
 	private array $unavailable_roles = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
@@ -107,6 +109,17 @@ final class type_availability
 		}
 		$this->missing_headers = $profile['missing_headers'] ?? [];
 		$this->bind_collection_roles($profile, $explicit);
+	}
+
+	/** Bind one PHP role selected by the installed Runtime 2 catalog. */
+	public function bind_runtime_json(library_package $package): void
+	{
+		if (!$this->allows('runtime-json') || $this->runtime_json !== null || isset($this->imports['func:json_encode'])) {
+			throw new \RuntimeException('Conflicting Runtime 2 JSON string provider');
+		}
+		[$this->runtime_json, $this->runtime_json_export] = Authored_Roles::runtime_json($package);
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers,
+			$this->runtime_json->physical_signature(), $this->runtime_json_export->physical_signature()], JSON_THROW_ON_ERROR));
 	}
 
 	/** Source providers share the collection contract without publishing native entry points. @param array<string,mixed> $profile */
@@ -306,6 +319,14 @@ final class type_availability
 		return $this->imports[$key] ?? null;
 	}
 
+	/** Return the selected authored target without exposing its private name through ordinary lookup. */
+	public function authored_export(runtime_function $source, int $arity): ?library_function
+	{
+		if ($source === $this->runtime_json && $arity === 1) return $this->runtime_json_export;
+		$alias = $this->authored_aliases[$source->role_key()][$arity] ?? null;
+		return $alias === null ? null : $this->imports[$alias];
+	}
+
 	/** Select a published free name under this project's source-surface policy. */
 	public function runtime_function(string $key, flavor $flavor): published_runtime_call|inferred_runtime_factory|null
 	{
@@ -316,6 +337,7 @@ final class type_availability
 			$binding = private_frontend_binding($key);
 			if ($binding !== null) return $binding;
 		}
+		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
 		$call = runtime_functions::free($key, $flavor);
 		if ($call !== null || !($this->general_api || $flavor === flavor::cpp)) return $call;
 		return $this->fill_factories[$key] ?? runtime_functions::resolve('general:' . $key);

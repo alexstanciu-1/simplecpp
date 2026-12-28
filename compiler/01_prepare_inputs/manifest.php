@@ -62,6 +62,8 @@ final class Module_Loader
 	/** @var bool[] */
 	private array $dependency_roots /** array<string,bool> */ = [];
 	private ?string $output_directory = null;
+	/** The entry directly requested JSON from the trusted Runtime 2 catalog. */
+	private bool $runtime_json_requested = false;
 
 	/** CONSTRUCTOR */
 	/** @param array<string,mixed> $standard_collections */
@@ -85,6 +87,7 @@ final class Module_Loader
 		$manifest = $this->manifest_path($path);
 		$this->entry_manifest = $manifest;
 		$this->dependency_roots = [];
+		$this->runtime_json_requested = false;
 		$app = $this->document($manifest);
 		$entry = $this->register($manifest, $app);
 		$library = ($app['kind'] ?? '') === 'library';
@@ -390,8 +393,12 @@ final class Module_Loader
 							. $dependency);
 					}
 					$this->definitions[$name]->dependencies[] = $dependency;
-					$modules = array_key_exists('modules', $options) ? $options['modules'] : [];
-					$queue[] = new module_activation_request($target, $this->strings($modules, 'modules'));
+					$modules = $this->strings(array_key_exists('modules', $options) ? $options['modules'] : [], 'modules');
+					if ($dependency === 'runtime' && $path === $this->entry_manifest && $this->runtime !== null
+						&& str_starts_with($this->value_abi ?? '', 'runtime_2-') && $target === realpath($this->runtime . '/module.json')) {
+						$this->runtime_json_requested = in_array('json', $modules, true);
+					}
+					$queue[] = new module_activation_request($target, $modules);
 				}
 			}
 			foreach (array_unique($requested) as $alias)
@@ -408,6 +415,19 @@ final class Module_Loader
 				}
 			}
 		}
+	}
+
+	/** A project path or an ordinary dependency cannot select an installation role. */
+	public function runtime_json_package(): ?library_package
+	{
+		if (!$this->runtime_json_requested) return null;
+		$catalog = $this->manifest_path($this->runtime);
+		$path = dirname($catalog) . '/json/module.json';
+		if (($this->documents[$catalog]->modules['json'] ?? null) !== 'json'
+			|| ($this->paths['runtime-json'] ?? null) !== $path || !isset($this->packages['runtime-json'])) {
+			throw new \RuntimeException('Expected an installed Runtime 2 JSON archive');
+		}
+		return $this->packages['runtime-json'];
 	}
 
 	private function relative(string $root, string $path): string

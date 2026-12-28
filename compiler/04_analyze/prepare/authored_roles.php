@@ -37,6 +37,26 @@ final class Authored_Roles
 		return $roles;
 	}
 
+	/** The installation supplies the existing PHP string role through one verified archive export.
+	 * @return array{runtime_function,library_function}
+	 */
+	public static function runtime_json(library_package $package): array
+	{
+		$roles = json_decode(file_get_contents(__DIR__ . '/../../types/sdk_roles.json'), true, flags: JSON_THROW_ON_ERROR);
+		$exports = $roles['runtime-2-json-string']['php:func:json_encode'];
+		$export = $package->exports['func:' . $exports[0]] ?? null;
+		$string = type_string::instance();
+		$result = type_registry::specialize('result', $string);
+		if (count($package->exports) !== 1 || $package->records || $result === null || !($export instanceof library_function)
+			|| $export->parameters !== [$string] || !$export->is_const_reference(0) || $export->return_type_def() !== $result
+			|| array_diff(['authored-result-string', 'canonical-string'], $package->services ?? [])) {
+			throw new \RuntimeException('Incompatible Runtime 2 JSON string export');
+		}
+		$source = new runtime_function('json_encode', [$string], $result, $export->symbol, '',
+			const_reference_mask: 1, required_module: 'runtime-json', php_exact_inputs: 1, synchronous_reader: true);
+		return [$source, $export];
+	}
+
 	/** Only the authorized module operation may project its trailing arguments into a formatter. */
 	public static function sink(runtime_function $source): ?runtime_function
 	{
