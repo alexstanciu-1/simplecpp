@@ -4,7 +4,7 @@ Doc Status: normative
 
 Selecting `filesystem` in the root manifest's `dependencies.runtime.modules` enables filesystem calls. PHP source has the PHP names below. C++ source has the general names by default. Setting the root manifest boolean `general_api` to `true` additionally enables general filesystem names in PHP, JS and Python source throughout the project. The default is `false`. The same visibility applies to calls, qualified lookups and function imports. JS and Python have no native filesystem aliases in this publication.
 
-Each path and byte buffer below is a `string`. Each offset, size and timestamp is an `int`. For a general return type `result<T>`, the corresponding PHP return type is `result_or_false<T>`. Check presence with `isset` to distinguish a successful empty string, zero or empty vector from failure. Other return types are identical on both surfaces.
+Each path and byte buffer below is a `string`. Each offset, size and timestamp is an `int`. For a general return type `result<T>`, the corresponding PHP return type is `result_or_false<T>`. Use the result protocol's `is_success` guard to distinguish a successful empty string, zero or empty vector from failure. Other return types are identical on both surfaces.
 
 | General operation | PHP spelling | General result and contract |
 | --- | --- | --- |
