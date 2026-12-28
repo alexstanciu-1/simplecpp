@@ -44,6 +44,29 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         $absent=pass_text();$empty=pass_text("");$present=pass_text("abcdefghijklmnopqrstuvwxyz");
         echo isset($absent),"|",isset($empty),"|",strlen($empty??"missing"),"|",$present??"missing";
     ''',out='false|true|0|abcdefghijklmnopqrstuvwxyz')
+    compound = '''
+        struct Text {public ?string $value;}
+        class Holder {public Text $text;}
+        function suffix(Holder &$slot,bool $ok):result<string> {
+            echo "R";$slot->text->value="rhs";$slot=new Holder();
+            if($ok){return "!";}
+            return new Exception("failed result");
+        }
+        $prior=new Holder();$slot=$prior;
+    '''
+    case('nullable_text_checked_append', compound + '''
+        $prior->text->value="original";$slot->text->value .= suffix($slot,true);
+        echo "|",(string)$prior->text->value,"|",isset($slot->text->value);
+    ''',out='R|original!|false')
+    case('nullable_text_checked_append_absent', compound + '''
+        try {$slot->text->value .= suffix($slot,true);}
+        finally {echo "F|",isset($prior->text->value);}
+    ''',1,'F|false','carrier_no_value\n')
+    case('nullable_text_checked_append_failure', compound + '''
+        $prior->text->value="original";
+        try {$slot->text->value .= suffix($slot,false);}
+        finally {echo "F|",(string)$prior->text->value,"|",isset($slot->text->value);}
+    ''',1,'RF|rhs|false','carrier_no_value\n')
     case('nullable_text_move', '''
         $a ?string="abcdefghijklmnopqrstuvwxyz";$b ?string=move($a);
         $a="reused";echo isset($b),"|",$a??"missing";

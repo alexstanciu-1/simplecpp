@@ -612,7 +612,10 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		$left_payload = $storage->update_operand($flavor, $direct);
 		if ($checked_rhs) {
 			$right = $this->value->project_result_payload();
-			$right_payload = $right->operator_operand($this->value);
+			if ($this->operator === binary_operator::concatenate && $right instanceof type_result_string) {
+				$right->require_extraction($this->value, conversion_context::assignment);
+				$right_payload = $right->operand_payload();
+			} else $right_payload = $right->operator_operand($this->value);
 		} else $right_payload = $right->update_operand($flavor, $direct);
 		if ($left_payload === null || $right_payload === null || $storage instanceof boxed_type_definition
 			|| ($left_payload !== $storage && $this instanceof ast_index_compound)) {

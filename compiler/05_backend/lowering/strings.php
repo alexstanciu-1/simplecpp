@@ -294,6 +294,10 @@ trait Lowered_String_Output
 			return;
 		}
 		$conversion = $format->conversion ?? throw new \LogicException('Expected an owned text formatter');
+		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $value->value_type() === type_string::instance()) {
+			$this->initialize_string($place, $value, $conversion);
+			return;
+		}
 		if ($conversion & value_conversion::EXTRACT) {
 			$this->write_carrier_conversion($place, type_string::instance(), $value, $conversion);
 		} elseif ($conversion === value_conversion::identity && !$value instanceof ast_interpolation_name) {
@@ -616,7 +620,14 @@ trait Lowered_String_Output
 			if ($bytes !== '') $this->function->instructions[] = new lowered_string_bytes($target, $bytes);
 			return;
 		}
-		$source = $this->string_operand($input, $conversion);
+		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity)
+			&& $input->type_def() instanceof type_result_string && $this->authored_text_result()) {
+			$carrier = $this->native_payload_operand($input);
+			$present = $this->function->define(scalar_opcode::result_present, [$carrier]);
+			$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
+			$payload = $this->function->define(scalar_opcode::result_payload, [$carrier, 1]);
+			$source = new scalar_place($payload, 'string');
+		} else $source = $this->string_operand($input, $conversion);
 		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $source);
 	}
 
