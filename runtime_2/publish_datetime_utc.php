@@ -10,9 +10,20 @@ require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
 
 try {
-	$output = $argv[1] ?? '';
-	if ($argc !== 2 || !str_starts_with($output, '/')) {
-		throw new \RuntimeException('Usage: publish_datetime_utc.php /absolute/archive/directory');
+	$argument = $argv[1] ?? '';
+	$activate = $argument === '--activate';
+	if ($argc !== 2 || (!$activate && !str_starts_with($argument, '/'))) {
+		throw new \RuntimeException('Usage: publish_datetime_utc.php --activate | /absolute/archive/directory');
+	}
+	$manifest = __DIR__ . '/runtime_2/module.json';
+	$output = $argument;
+	if ($activate) {
+		$runtime = json_decode(file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
+		if (($runtime['name'] ?? null) !== 'runtime' || !is_array($runtime['modules'] ?? null)
+			|| ($runtime['modules']['numeric'] ?? null) !== 'numeric.module.json') {
+			throw new \RuntimeException('Expected the staged Runtime 2 catalog with numeric support');
+		}
+		$output = __DIR__ . '/runtime_2/datetime';
 	}
 	Llvm2_Target::datetime_utc();
 	$target = Llvm2_Target::facts()['triple'];
@@ -33,7 +44,14 @@ try {
 		$session->type_availability->bind_runtime_datetime_utc_error();
 		return $libraries->publish($session, $work, $output);
 	});
-	echo basename(dirname($report['interface'])), "\n";
+	$generation = basename(dirname($report['interface']));
+	$package = library_package::load($output, 'runtime-datetime-utc', $generation, Llvm2_Target::abi());
+	Authored_Roles::runtime_datetime($package);
+	if ($activate) {
+		$runtime['modules']['datetime'] = 'datetime';
+		Library_Build::write($manifest, json_encode($runtime, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
+	}
+	echo $generation, "\n";
 } catch (\RuntimeException|\JsonException $error) {
 	fwrite(STDERR, $error->getMessage() . "\n");
 	exit(1);

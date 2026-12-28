@@ -25,6 +25,8 @@ final class type_availability
 	private array $runtime_json_exports = [];
 	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
 	private array $runtime_filesystem = [];
+	/** @var array<string,array{runtime_function,library_function}> Verified UTC functions by general spelling. */
+	private array $runtime_datetime = [];
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_datetime_utc_error = null;
@@ -157,6 +159,25 @@ final class type_availability
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
 		}
 		$this->runtime_filesystem = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	/** Bind the two public UTC roles selected by the installed Runtime 2 catalog. */
+	public function bind_runtime_datetime(library_package $package): void
+	{
+		if (!$this->allows('runtime-datetime-utc') || !$this->allows('runtime-numeric') || $this->runtime_datetime) {
+			throw new \RuntimeException('Conflicting Runtime 2 UTC datetime provider');
+		}
+		$bindings = $signatures = [];
+		foreach (Authored_Roles::runtime_datetime($package) as [$source, $target]) {
+			$name = $source->name();
+			if (isset($this->imports['func:' . $name])) {
+				throw new \RuntimeException('Conflicting Runtime 2 UTC datetime provider');
+			}
+			$bindings[$name] = [$source, $target];
+			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
+		}
+		$this->runtime_datetime = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
@@ -438,6 +459,8 @@ final class type_availability
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
 		$lexical = $this->runtime_filesystem[$source->name()] ?? null;
 		if ($lexical !== null && $arity === 1 && $source === $lexical[0]) return $lexical[1];
+		$utc = $this->runtime_datetime[$source->name()] ?? null;
+		if ($utc !== null && $arity === 1 && $source === $utc[0]) return $utc[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
 		if ($fields !== null && $source === $fields[0]) return $fields[1][$arity] ?? null;
 		$alias = $this->authored_aliases[$source->role_key()][$arity] ?? null;
@@ -474,6 +497,10 @@ final class type_availability
 				default => null,
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
+		}
+		if ($this->runtime_datetime && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
+			$utc = $this->runtime_datetime[substr($key, 5)] ?? null;
+			if ($utc !== null) return $utc[0];
 		}
 		$fields = $this->runtime_fields[$flavor->name . ':' . $key] ?? null;
 		if ($fields !== null) return $fields;

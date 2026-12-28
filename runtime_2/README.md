@@ -339,7 +339,7 @@ clients. The extra source can raise catalogued failures. It has no private
 buffer grant. The ordered pair is required. Automatic publication, overloaded
 map joins, and the complete PHP surface remain separate work.
 
-## Authored UTC parser archive
+## Authored UTC datetime
 
 The [UTC parser](datetime/utc.phs) is a private ordinary archive provider.
 It uses canonical text and the tagged `result<int>` return. A focused
@@ -355,10 +355,6 @@ php8.5 publish_text.php
 python3 -B "$repo/runtime_2/qualification/datetime_utc/check.py" utc-verification
 ```
 
-The check covers the four-digit UTC parser and ordinary archive transport.
-The datetime catalog still needs its numeric dependency, the public parse
-binding, native-compatible error origin and the remaining module operations.
-
 The private [UTC formatter](datetime/format.phs) uses the Linux
 `gmtime_r` ABI for host calendar conversion and authored code for domain
 checks and fixed ASCII output. The publisher checks the target C headers
@@ -370,7 +366,21 @@ php8.5 publish_datetime_utc.php "$PWD/datetime-archive"
 python3 -B "$repo/runtime_2/qualification/datetime_utc/format_check.py" format-verification
 ```
 
-The staged datetime archive does not activate the default runtime catalog.
+On an existing stage, run `php8.5 publish_datetime_utc.php --activate` to
+publish the verified UTC archive and add its optional catalog entry. An
+application selects it with `"dependencies":{"runtime":{"modules":["datetime"]}}`.
+Datetime selection also enables numeric types. The stage exposes
+`dt_parse_iso_utc` and `dt_format_iso_utc` in C++ flavor. PHP, JavaScript and
+Python flavors require `general_api`. The catalog qualification starts
+with a fresh stage and exercises these rules, native-compatible error
+origin, and archive recovery.
+
+```bash
+python3 -B "$repo/runtime_2/qualification/datetime_utc/catalog_check.py" catalog-verification
+```
+
+The shipping catalog still has no datetime entry. Clocks, sleep, local-time
+operations and timelib remain open Runtime 2 work.
 
 ## Public launcher proof
 

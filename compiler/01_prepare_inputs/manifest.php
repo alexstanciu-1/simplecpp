@@ -418,6 +418,9 @@ final class Module_Loader
 					if ($dependency === 'runtime' && $path === $this->entry_manifest && $this->runtime !== null
 						&& str_starts_with($this->value_abi ?? '', 'runtime_2-') && $target === realpath($this->runtime . '/module.json')) {
 						$this->runtime_requested = $modules;
+						if (in_array('datetime', $modules, true) && isset($this->documents[$target]->modules['datetime'])) {
+							$modules[] = 'numeric';
+						}
 					}
 					$queue[] = new module_activation_request($target, $modules);
 				}
@@ -448,16 +451,22 @@ final class Module_Loader
 		return in_array('filesystem', $this->runtime_requested, true) ? $this->installed_runtime_package('filesystem', 'filesystem') : null;
 	}
 
+	public function runtime_datetime_package(): ?library_package
+	{
+		return in_array('datetime', $this->runtime_requested, true)
+			? $this->installed_runtime_package('datetime', 'UTC datetime', 'runtime-datetime-utc') : null;
+	}
+
 	public function runtime_fields_package(): ?library_package
 	{
 		return $this->runtime_fields_selected ? $this->installed_runtime_package('fields', 'fields') : null;
 	}
 
 	/** A project path or an ordinary dependency cannot select an installation role. */
-	private function installed_runtime_package(string $alias, string $label): library_package
+	private function installed_runtime_package(string $alias, string $label, ?string $name = null): library_package
 	{
 		$catalog = $this->manifest_path($this->runtime);
-		$name = 'runtime-' . $alias;
+		$name ??= 'runtime-' . $alias;
 		$path = dirname($catalog) . '/' . $alias . '/module.json';
 		if (($this->documents[$catalog]->modules[$alias] ?? null) !== $alias
 			|| ($this->paths[$name] ?? null) !== $path || !isset($this->packages[$name])) {

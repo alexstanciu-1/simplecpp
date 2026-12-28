@@ -97,6 +97,35 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Verify the two fixed UTC targets and their exact ordinary signatures.
+	 * @return list<array{runtime_function,library_function}>
+	 */
+	public static function runtime_datetime(library_package $package): array
+	{
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$parsed = type_registry::specialize('result', $word);
+		$invalid = new \RuntimeException('Incompatible Runtime 2 UTC datetime exports');
+		$services = ['authored-result-int', 'authored-result-string', 'authored-root-throw', 'canonical-string', 'datetime-utc-calendar'];
+		if (count($package->exports) !== 2 || $package->records || $parsed === null
+			|| array_diff($services, $package->services ?? [])) throw $invalid;
+		$operations = [
+			'parse_iso_utc' => [$text, $parsed, true, 'text'],
+			'format_iso_utc' => [$word, $text, false, 'seconds'],
+		];
+		$bindings = [];
+		foreach ($operations as $operation => [$input, $result, $readonly, $parameter]) {
+			$export = $package->exports['func:datetime\\' . $operation] ?? null;
+			if (!$export instanceof library_function || $export->parameters !== [$input] || $export->is_reference(0)
+				|| $export->is_const_reference(0) !== $readonly || $export->return_type_def() !== $result
+				|| $export->parameter_names !== [$parameter]) throw $invalid;
+			$source = new runtime_function('dt_' . $operation, [$input], $result, $export->symbol, '',
+				const_reference_mask: (int)$readonly, required_module: 'runtime-datetime-utc', synchronous_reader: true);
+			$bindings[] = [$source, $export];
+		}
+		return $bindings;
+	}
+
 	/** Select the fixed arities of the installed fields roles.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */
