@@ -14,7 +14,7 @@ function append_split_field(vector<string> &$fields, vector<\regex_offset_captur
 
 function collect_split(const string &$pattern, const string &$subject, int $limit, int $flags, bool $with_offsets,
                        vector<string> &$fields, vector<\regex_offset_capture> &$offsets): bool {
-    \regex_require_split_limit($limit >= -1);
+    \regex_require_limit($limit >= -1);
     if (!$with_offsets) {\regex_require_split_flags(($flags & 4) === 0);}
 
     $size = strlen($subject);

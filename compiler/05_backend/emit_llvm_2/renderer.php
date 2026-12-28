@@ -859,7 +859,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call
 			&& in_array($step->operation, [
 				'regex.require_plain_match_flags', 'regex.require_named_rows_order', 'regex.require_named_columns_order',
-				'regex.require_split_limit', 'regex.require_split_flags',
+				'regex.require_limit', 'regex.require_split_flags',
 			], true)) {
 			return $this->regex_validate_option($step, $id);
 		}

@@ -140,6 +140,19 @@ empty collection. A later engine failure drops the accumulated collection and
 closes both PCRE2 handles before returning false. The PHP bare literal and
 boxed profiles still require the mixed overload.
 
+General `regex_filter` returns the rewritten survivors as a packed string
+vector. PHP `preg_filter` selects from the typed vector, integer-keyed hash or
+string-keyed hash subject. The corresponding falseable hash keeps the original
+keys and encounter order. The authored provider shares the repeated matching
+loop, including anchored retry and UTF advancement after an empty match. It
+expands positional replacement references and retains rows when a replacement
+occurred, including identity and empty-output replacements. Limit validation
+precedes resetting the optional fifth writable count. The limit applies per
+subject. On a matching failure, the count includes completed replacements
+through the failed row. The provider retires its partial output and PCRE2
+handles before returning false. These rows use a single string pattern and a
+single string replacement with the selected canonical collections generation.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -168,7 +181,7 @@ between a miss and an empty match.
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
-| Collections | Boxed PHP grep, and filter with the exact keyed, packed, boxed and scalar result forms. |
+| Collections | Boxed PHP grep, scalar and boxed PHP filter, and ordered pattern and replacement collections. |
 | Replacement | Text expansion, PHP collection and count overloads, and typed or boxed callback rows and callback tables. Preserve count and failure ordering. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.

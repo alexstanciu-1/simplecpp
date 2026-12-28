@@ -633,7 +633,7 @@ final class Authored_Roles
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -707,12 +707,28 @@ final class Authored_Roles
 			$expected['preg_grep'] = [[2=>'preg_grep'], [$text, $strings], library_value::false_indexed_strings->canonical(true), ['pattern', 'input']];
 			$services[] = 'authored-sentinel-hash-int-string';
 		}
+		if ($count >= 49) {
+			$strings = library_collection::for_identity('vector<string>');
+			$names = ['pattern', 'replacement', 'subject', 'limit', 'count'];
+			$expected['regex_filter'] = [[3=>'filter', 4=>'filter_limit'], [$text, $text, $strings, $word],
+				library_value::false_strings->canonical(true), array_slice($names, 0, 4)];
+			foreach ([
+				'indexed' => [$strings, library_value::false_indexed_strings],
+				'int_keys' => [library_collection::for_identity('hash<string,int64>'), library_value::false_indexed_strings],
+				'string_keys' => [library_collection::for_identity('hash<string,string>'), library_value::false_string_hash],
+			] as $variant => [$subject, $result]) {
+				$base = 'filter_' . $variant;
+				$expected['preg_' . $base] = [[3=>$base, 4=>$base . '_limit', 5=>$base . '_count'],
+					[$text, $text, $subject, $word, $word], $result->canonical(true), $names];
+			}
+		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($expected as $name => [$operations, $parameters, $result, $names]) {
 			$writable = match ($name) {
 				'regex_find_span' => 8,
 				'preg_match', 'preg_match_all', 'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns' => 4,
+				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys' => 16,
 				default => 0,
 			};
 			$readonly = 0;
@@ -733,6 +749,7 @@ final class Authored_Roles
 			$public_name = match ($name) {
 				'preg_match_named' => 'preg_match',
 				'preg_match_all_named_rows', 'preg_match_all_named_columns' => 'preg_match_all',
+				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys' => 'preg_filter',
 				default => $name,
 			};
 			$source = new runtime_function($public_name, $parameters, $result, end($targets)->symbol, '',

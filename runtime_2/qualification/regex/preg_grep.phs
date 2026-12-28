@@ -25,5 +25,9 @@ if ($ok || trace_grep($out) !== "9:[prior]") {return 5;}
 take($out, $ok) = preg_grep("/./", $tail);
 if (!$ok || count($out) !== 2 || $out[1] !== $invalid) {return 6;}
 
+$nullable ?vector<string> = ["aba", "aa"];
+take($out, $ok) = preg_grep("/b/", $nullable);
+if (!$ok || trace_grep($out) !== "0:[aba]") {return 7;}
+
 echo "verified";
 return 0;

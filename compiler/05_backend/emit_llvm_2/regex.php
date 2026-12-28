@@ -18,7 +18,7 @@ trait Llvm2_Regex
 			'regex.require_plain_match_flags' => 'unsupported match flags',
 			'regex.require_named_rows_order' => 'preg_match_all named rows require PREG_SET_ORDER',
 			'regex.require_named_columns_order' => 'preg_match_all named columns require PREG_PATTERN_ORDER',
-			'regex.require_split_limit' => 'regex limit must be -1 or nonnegative',
+			'regex.require_limit' => 'regex limit must be -1 or nonnegative',
 			'regex.require_split_flags' => 'regex_split offset captures are unsupported',
 		};
 		$code = Llvm2_Target::regex_preg_diagnostics()[$message];

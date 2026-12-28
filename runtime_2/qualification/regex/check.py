@@ -1,4 +1,4 @@
-"""Verify the explicitly installed Runtime 2 scalar and capture regex roles."""
+"""Verify the explicitly installed Runtime 2 regex roles."""
 from contextlib import contextmanager
 import hashlib
 import json
@@ -301,6 +301,28 @@ def verify(stage, work):
             for profile in ('debug', 'release'):
                 build(stage, grep_app, profile, pin, [row['symbol']])
 
+    with replaced(stage / 'regex/filter.phs', b'# Detached archive build'):
+        for name, general, roles in (
+            ('filter', True, {'filter': 'vector<string>', 'filter_limit': 'vector<string>'}),
+            ('preg_filter', False, {
+                'filter_indexed': 'hash<string,int64>', 'filter_int_keys': 'hash<string,int64>',
+                'filter_string_keys': 'hash<string,string>',
+            }),
+        ):
+            filter_exports = []
+            for base, payload in roles.items():
+                operations = (base,) if general else (base, base + '_limit', base + '_count')
+                for operation in operations:
+                    row = metadata['functions']['regex\\' + operation]
+                    assert row['result'] == f'result_or_false<{payload}>' and row['abi'] == 'ordinary-v2', row
+                    filter_exports.append(row['symbol'])
+            filter_app = work / name
+            filter_app.mkdir()
+            (filter_app / 'module.json').write_text(json.dumps(dict(config, general_api=general)))
+            (filter_app / 'main.phs').write_bytes((HERE / f'{name}.phs').read_bytes())
+            for profile in ('debug', 'release'):
+                build(stage, filter_app, profile, pin, filter_exports)
+
     option_source = (HERE / 'split_option_failure.phs').read_bytes()
     for name, source, error in (
         ('split_bad_limit', option_source, b'regex limit must be -1 or nonnegative\n'),
@@ -316,6 +338,17 @@ def verify(stage, work):
             assert result.returncode == 0, result.stderr
             failure = invoke(Path(result.stdout.decode().strip()))
             assert (failure.returncode, failure.stdout, failure.stderr) == (1, b'prior:12', error), failure
+
+    filter_limit_app = work / 'filter_bad_limit'
+    filter_limit_app.mkdir()
+    (filter_limit_app / 'module.json').write_text(json.dumps(preg_config))
+    (filter_limit_app / 'main.phs').write_bytes((HERE / 'filter_limit_failure.phs').read_bytes())
+    for filter_flags in ([], ['--release']):
+        result = invoke(stage / 'scpp', 'build', filter_limit_app, *filter_flags)
+        assert result.returncode == 0, result.stderr
+        failure = invoke(Path(result.stdout.decode().strip()))
+        assert (failure.returncode, failure.stdout, failure.stderr) == (
+            1, b'prior:97', b'regex limit must be -1 or nonnegative\n'), failure
 
     plain_flags_error = b'unsupported match flags\n'
     for fixture, output, error in (
@@ -402,6 +435,18 @@ def verify(stage, work):
         reject(b'Reference argument requires exact storage type')
     with replaced(main, b'preg_match_all("/a/", "a"); return 0;\n'):
         reject(b'Argument count mismatch')
+    for source, expected in (
+        (b'$input hash<string,int>; preg_grep("/a/", $input); return 0;', b'preg_grep'),
+        (b'preg_grep("/a/", ["a"]); return 0;', b'preg_grep'),
+        (b'regex_pcre2_repeat_test("a", 0, 0); return 0;', b'regex_pcre2_repeat_test'),
+        (b'preg_filter("/a/", "b", "a"); return 0;', b'preg_filter'),
+        (b'preg_filter("/a/", "b", ["a"]); return 0;', b'preg_filter'),
+        (b'$input vector<string>; $rules vector<string>; preg_filter($rules, "b", $input); return 0;', b'preg_filter'),
+        (b'$input vector<string>; preg_filter("/a/", "b", $input, 1, 0); return 0;', b'Reference argument'),
+        (b'$input vector<string>; preg_filter_indexed("/a/", "b", $input); return 0;', b'preg_filter_indexed'),
+    ):
+        with replaced(main, source):
+            reject(expected)
     with replaced(main, b'regex_pcre2_repeat_capture_count(0); return 0;\n'):
         reject(b'regex_pcre2_repeat_capture_count')
     with replaced(main, b'$order = PREG_SET_ORDER; return $order;\n'):
@@ -411,8 +456,8 @@ def verify(stage, work):
         reject(b'regex_require_plain_match_flags')
     with replaced(main, b'regex_pcre2_jit_available(); return 0;\n'):
         reject(b'regex_pcre2_jit_available')
-    with replaced(main, b'regex_require_split_limit(true); return 0;\n'):
-        reject(b'regex_require_split_limit')
+    with replaced(main, b'regex_require_limit(true); return 0;\n'):
+        reject(b'regex_require_limit')
     with replaced(main, b'regex_split_offsets("/,/", "a,b"); return 0;\n'):
         reject(b'regex_split_offsets')
     with replaced(main, b'$forged regex_offset_capture = ["text" => "x", "byte_offset" => 0]; return 0;\n'):
@@ -536,7 +581,7 @@ def verify(stage, work):
         assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b''), previous
     restored, _ = build(stage, app, 'debug', pin, exports)
     assert json.loads(restored.read_bytes())['artifacts'] == json.loads(prior)['artifacts']
-    print('Installed scalar and capture regex roles passed, including archive restoration')
+    print('Installed regex roles passed, including archive restoration')
 
 
 if __name__ == '__main__':

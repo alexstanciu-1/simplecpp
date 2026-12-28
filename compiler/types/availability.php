@@ -57,6 +57,12 @@ final class type_availability
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
 	private array $runtime_regex = [];
 	private ?runtime_archive_collection_overloads $runtime_preg_grep = null;
+	private ?runtime_archive_collection_overloads $runtime_preg_filter = null;
+	private const array REGEX_PREG_FILTER_VARIANTS = [
+		'vector<string>' => 'preg_filter_indexed',
+		'hash<string,int64>' => 'preg_filter_int_keys',
+		'hash<string,string>' => 'preg_filter_string_keys',
+	];
 	private const array REGEX_PHP_ALIASES = [
 		'preg_quote' => 'regex_quote',
 		'preg_jit_available' => 'regex_jit_available',
@@ -372,8 +378,8 @@ final class type_availability
 				type_void::instance(), 'regex.require_named_rows_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_named_columns_order' => new runtime_function('regex_require_named_columns_order', [type_bool::instance()],
 				type_void::instance(), 'regex.require_named_columns_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
-			'func:regex_require_split_limit' => new runtime_function('regex_require_split_limit', [type_bool::instance()],
-				type_void::instance(), 'regex.require_split_limit', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_limit' => new runtime_function('regex_require_limit', [type_bool::instance()],
+				type_void::instance(), 'regex.require_limit', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_split_flags' => new runtime_function('regex_require_split_flags', [type_bool::instance()],
 				type_void::instance(), 'regex.require_split_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_pcre2_jit_available' => new runtime_function('regex_pcre2_jit_available', [],
@@ -468,6 +474,12 @@ final class type_availability
 		$grep = $bindings['preg_grep'][0] ?? null;
 		if ($grep !== null) {
 			$this->runtime_preg_grep = new runtime_archive_collection_overloads([2=>['vector<string>'=>$grep]], 1, named_binding: $grep);
+		}
+		$filter = $bindings['preg_filter_indexed'][0] ?? null;
+		if ($filter !== null) {
+			$variants = array_map(static fn(string $role) => $bindings[$role][0], self::REGEX_PREG_FILTER_VARIANTS);
+			$this->runtime_preg_filter = new runtime_archive_collection_overloads(
+				[3=>$variants, 4=>$variants, 5=>$variants], 2, named_binding: $filter);
 		}
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
@@ -1108,10 +1120,11 @@ final class type_availability
 		}
 		$regex = $this->runtime_regex[$source->name()] ?? null;
 		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
-		$output = $source->parameters[2] ?? null;
-		if ($output instanceof library_collection && ($role = self::REGEX_PREG_VARIANTS[$output->name] ?? null) !== null) {
-			$named_match = $this->runtime_regex[$role] ?? null;
-			if ($named_match !== null && $source === $named_match[0]) return $named_match[1][$arity] ?? null;
+		$collection = $source->parameters[2] ?? null;
+		$variants = $source->name() === 'preg_filter' ? self::REGEX_PREG_FILTER_VARIANTS : self::REGEX_PREG_VARIANTS;
+		if ($collection instanceof library_collection && ($role = $variants[$collection->name] ?? null) !== null) {
+			$variant = $this->runtime_regex[$role] ?? null;
+			if ($variant !== null && $source === $variant[0]) return $variant[1][$arity] ?? null;
 		}
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
@@ -1211,9 +1224,11 @@ final class type_availability
 				return $this->runtime_regex[self::REGEX_PHP_ALIASES[$name]][0] ?? null;
 			}
 			if ($name === 'preg_grep') return $flavor === flavor::php ? $this->runtime_preg_grep : null;
+			if ($name === 'preg_filter') return $flavor === flavor::php ? $this->runtime_preg_filter : null;
 			$visible = match ($name) {
 				'preg_match', 'preg_match_all', 'preg_split_offsets' => $flavor === flavor::php,
-				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns' => false,
+				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
+				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];
