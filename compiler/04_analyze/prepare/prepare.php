@@ -1492,17 +1492,20 @@ final class Preparation
 			|| !($local = $append->receiver->local_binding()) instanceof ast_local_declaration
 			|| !$this->stable_guard_slot($local)) return;
 		$type = $local->type_def();
-		$application = $type instanceof nullable_record_type_definition ? $type->payload_type->application : null;
+		$payload = $type instanceof nullable_record_type_definition ? $type->payload_type : null;
+		$application = $payload?->application;
 		$call = $append->collection_call;
 		if ($application?->origin->standard_family !== 'vector' || $application->arguments !== [type_registry::integer()]
+			|| nullable_record_type_definition::reserved_owner($payload) === null
 			|| $call === null || $call->receiver !== $append->receiver || $call->name !== 'append' || $call->interface_dispatch
+			|| !self::bound_vector_method($call, $payload)
 			|| !self::append_loop_integer_input($append->value) || $call->conversion(0) !== value_conversion::identity) return;
 		// The guard table records a present successor even if the source test was negated.
 		$guard = $entry_guards[$local->storage_id()] ?? null;
 		$positive = true;
 		$guarded = $guard instanceof ast_expression
 			&& $this->nullable_presence_guard($guard, $positive)?->storage_id() === $local->storage_id();
-		if (!$guarded && !self::reserve_before_append_loop($previous, $loop, $local)) return;
+		if (!$guarded && !self::reserve_before_append_loop($previous, $loop, $local, $payload)) return;
 		foreach ($loop->conditions as $test) {
 			if ($test::class !== ast_binary_expression::class || $test->type_def() !== type_bool::instance()
 				|| !($test->operator->ordering() || in_array($test->operator, [binary_operator::equal, binary_operator::not_equal,
@@ -1522,11 +1525,11 @@ final class Preparation
 
 	/** Only normal completion of an adjacent checked reserve reaches the loop initialization. */
 	private static function reserve_before_append_loop(?ast_statement $previous, ast_for_statement $loop,
-		ast_local_declaration $local): bool
+		ast_local_declaration $local, record_type_definition $payload): bool
 	{
 		$call = $previous instanceof ast_call_statement ? $previous->value : null;
 		if ($call === null || $call->name !== 'reserve' || $call->interface_dispatch
-			|| $call->receiver_access !== record_access::checked_inline
+			|| $call->receiver_access !== record_access::checked_inline || !self::bound_vector_method($call, $payload)
 			|| !$call->receiver instanceof ast_name_expression || !$call->receiver->refers_to($local)
 			|| count($call->arguments) !== 1 || !self::append_loop_integer_input($call->arguments[0])
 			|| $call->conversion(0) !== value_conversion::identity) return false;
@@ -1538,9 +1541,16 @@ final class Preparation
 		return true;
 	}
 
-	/** Reading a canonical integer literal or lexical slot has no effects on owner storage. */
-	private static function append_loop_integer_input(ast_expression $input): bool
+	private static function bound_vector_method(ast_call_expression $call, record_type_definition $payload): bool
 	{
+		return $call->has_direct_signature() && ($method = $call->function_def()) instanceof generic_call_binding
+			&& $method->receiver === $payload && $method->generic_family->declaration()->short_name === $call->name;
+	}
+
+	/** Reading a canonical integer literal or lexical slot has no effects on owner storage. */
+	private static function append_loop_integer_input(?ast_expression $input): bool
+	{
+		if ($input === null) return false;
 		if ($input::class === ast_integer_expression::class) return $input->type_def() === type_registry::integer();
 		return $input::class === ast_name_expression::class
 			&& $input->local_binding()?->type_def() === type_registry::integer();
