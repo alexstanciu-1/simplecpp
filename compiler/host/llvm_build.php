@@ -37,7 +37,9 @@ final class Llvm_Build
 		try {
 			$lock = Llvm_Store::acquire();
 			$store = new Llvm_Store($config->llvm_independent);
-			$tools = new llvm_toolchain($config, $facts, $sdk);
+			$text = $manifest['runtime_text_archive'] ?? null;
+			if ($text !== null && !$config->runtime_text_archive) throw new \RuntimeException('Expected opt-in canonical text archive build');
+			$tools = new llvm_toolchain($config, $facts, $sdk, gc_sections: $text !== null);
 			$qualified = hrtime(true);
 
 			$success = false;
@@ -61,9 +63,13 @@ final class Llvm_Build
 					$libraries[] = $sdk . '/independent.a';
 				}
 				array_push($libraries, ...$manifest['link_inputs']);
+				if ($text !== null) $libraries[] = Llvm2_Text_Archive::path($text);
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
 				$group = $config->link_group($libraries);
 				$inputs = $tools->link_plan($ordered, $libraries, $group);
+				if ($text !== null && $inputs['inputs'][count($libraries) - 1][1] !== $text['sha256']) {
+					throw new \RuntimeException('Canonical text archive changed before link');
+				}
 				$key = llvm_toolchain::key($inputs);
 				$link = !$store->runnable($key);
 				$planned = hrtime(true);

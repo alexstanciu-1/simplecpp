@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** The pilot has one compiler-owned physical contract. A project cannot supply its own bindings. */
 final class Llvm2_Target
 {
+	private static ?string $text_generation = null;
+
 	/** Validate the selected target against the compiler catalog. @return array<string,mixed> */
 	public static function facts(?string $path = null): array
 	{
@@ -201,7 +203,7 @@ final class Llvm2_Target
 		if ($provider !== null) return $provider;
 		$file = dirname(__DIR__, 2) . '/generated/text.json';
 		$bytes = @file_get_contents($file);
-		if (!$bytes || hash('sha256', $bytes) !== @file_get_contents("$file.sha256")) {
+		if (!$bytes || ($generation = hash('sha256', $bytes)) !== @file_get_contents("$file.sha256")) {
 			throw new \RuntimeException('Missing or damaged canonical-string provider');
 		}
 		$data = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
@@ -209,7 +211,15 @@ final class Llvm2_Target
 			|| ($data['parts_builder_key'] ?? null) !== library_value::parts_builder->fields()['parts']) {
 			throw new \RuntimeException('Incompatible canonical-string provider');
 		}
+		self::$text_generation = $generation;
 		return $provider = $data;
+	}
+
+	/** The provider generation verified with its complete sealed package. */
+	public static function text_generation(): string
+	{
+		self::text();
+		return self::$text_generation;
 	}
 
 	/** Invalidate incremental output after ABI, catalog or renderer changes. */

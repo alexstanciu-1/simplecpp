@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../emit_llvm_2/text_archive.php';
+
 /** An exclusive LLVM publication reservation. Readers share the existing project bundle lock. */
 final class Llvm_Bundle
 {
@@ -84,6 +86,7 @@ final class Llvm_Bundle
 		if (!is_array($this->old['helper_calls'] ?? null)) return false;
 		if ($this->independent) {
 			self::require_ir($this->old);
+			if (array_key_exists('runtime_text_archive', $this->old)) Llvm2_Text_Archive::path($this->old['runtime_text_archive']);
 		}
 		elseif (($this->old['support_sources'] ?? []) !== self::support()) {
 			return false;
@@ -96,7 +99,7 @@ final class Llvm_Bundle
 	}
 
 	/** Publish one complete generation. The support list is an archive inventory, separate from application inputs. */
-	public function publish(prepared_program $program, llvm_program_output $output, ?string $key = null): void
+	public function publish(prepared_program $program, llvm_program_output $output, ?string $key = null, ?string $text_archive = null): void
 	{
 		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program, preserve_ordered_duplicates: true);
 		$files = $sources = $adapters = $calls = [];
@@ -107,14 +110,19 @@ final class Llvm_Bundle
 			if ($unit->helper_calls) $calls[$name] = $unit->helper_calls;
 			$adapters[$path] = array_keys($unit->parts);
 		}
+		$archive = null;
 		if ($program->session?->runtime_2 && (array_any($output->sources,
 			static fn(llvm_source_output $unit): bool => isset($unit->requirements->all()['canonical-string']))
 			|| array_any($program->session->library_services, static fn(?array $roles): bool => in_array('canonical-string', $roles ?? [], true)))) {
-			$path = '@runtime_2/text';
-			$name = self::unit($path);
-			$sources[$path] = $name;
-			$files[$name] = Llvm2_Target::text()['ir'];
-			$adapters[$path] = [];
+			if ($text_archive !== null) {
+				$archive = Llvm2_Text_Archive::pin($text_archive);
+			} else {
+				$path = '@runtime_2/text';
+				$name = self::unit($path);
+				$sources[$path] = $name;
+				$files[$name] = Llvm2_Target::text()['ir'];
+				$adapters[$path] = [];
+			}
 		}
 		$bindings = null;
 		if ($output->bindings !== null) {
@@ -141,6 +149,7 @@ final class Llvm_Bundle
 			$data = ['format' => self::FORMAT, 'entry' => $output->entry_path, 'entry_digits' => 31, 'inputs' => $key,
 				'sources' => $sources, 'artifacts' => $artifacts, 'bindings' => $bindings, 'adapters' => $adapters, 'helper_calls' => $calls,
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
+			if ($archive !== null) $data['runtime_text_archive'] = $archive;
 			if ($this->independent) {
 				self::require_ir($data);
 			}
@@ -172,6 +181,7 @@ final class Llvm_Bundle
 		if (!array_key_exists('bindings', $data) || ($data['bindings'] !== null)
 			|| (($data['support_sources'] ?? null) !== []) || (($data['native_sources'] ?? null) !== [])
 			|| !is_array($data['adapters'] ?? null) || !is_array($data['link_inputs'] ?? null)
+			|| (array_key_exists('runtime_text_archive', $data) && isset($data['sources']['@runtime_2/text']))
 			|| !array_is_list($data['link_inputs']) || (array_keys($data['adapters']) !== array_keys($data['sources']))
 			|| array_any($data['adapters'], static fn(mixed $parts): bool => $parts !== [])) {
 			throw new \RuntimeException('Independent LLVM cannot use native sources or C++ adapters');

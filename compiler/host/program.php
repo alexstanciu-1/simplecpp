@@ -66,7 +66,8 @@ final class Program_Command
 			}
 			if ($options->llvm) {
 				require_once __DIR__ . '/llvm_build.php';
-				$report = Project_Compiler::llvm_report($path, $facts, $generated, false, $options->functions, $session);
+				$report = Project_Compiler::llvm_report($path, $facts, $generated, false, $options->functions, $session,
+					$config->runtime_text_archive);
 				$fields = $report->fields(json_changes: true);
 				$fields['native'] = Llvm_Build::run($generated, $native, $config, $facts, $report->llvm_identity, $config->sdk);
 				return $fields;

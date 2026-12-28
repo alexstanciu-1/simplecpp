@@ -22,7 +22,7 @@ final class llvm_toolchain
 
 	/** CONSTRUCTOR */
 	/** Resolve relative options in the native directory. The SDK and project must agree on layout. */
-	public function __construct(native_toolchain_configuration $config, string $facts, ?string $sdk)
+	public function __construct(native_toolchain_configuration $config, string $facts, ?string $sdk, bool $gc_sections = false)
 	{
 		if ($config->runtime_2) {
 			$this->support = '';
@@ -36,6 +36,7 @@ final class llvm_toolchain
 		$this->driver = Native_Build::executable($config->cxx);
 		$this->flags = $config->flags;
 		$this->link = $config->link_flags;
+		if ($gc_sections) $this->link[] = '-Wl,--gc-sections';
 		$linker = null;
 		foreach ($this->link as $i => $option) {
 			if (str_starts_with($option, '--ld-path=')) $name = substr($option, 10);

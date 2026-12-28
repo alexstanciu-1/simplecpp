@@ -20,6 +20,7 @@ final class native_toolchain_configuration
 	public private(set) ?string $llvm_executor_path = null;
 	public private(set) bool $llvm_independent = false;
 	public private(set) bool $runtime_2 = false;
+	public private(set) bool $runtime_text_archive = false;
 	/** @var list<string> Validated, ordered source packages from the compiler installation. */
 	public private(set) array $runtime_sources = [];
 	public private(set) bool $runtime_2_default_collections = false;
@@ -61,7 +62,9 @@ final class native_toolchain_configuration
 		require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
 		$sources = $config['runtime_sources'] ?? [];
 		if (!in_array($sources, [[], ['collections'], ['collections', 'fields']], true)) throw new \RuntimeException('Unknown runtime_2 source package');
-		unset($config['runtime_provider'], $config['runtime_sources']);
+		$text_archive = array_key_exists('runtime_text_archive', $config) ? $config['runtime_text_archive'] : false;
+		if (!is_bool($text_archive)) throw new \RuntimeException('Expected boolean runtime_text_archive');
+		unset($config['runtime_provider'], $config['runtime_sources'], $config['runtime_text_archive']);
 		if (array_diff(array_keys($config), ['cxx', 'flags', 'cache', 'jobs', 'ninja'])) {
 			throw new \RuntimeException('Unexpected runtime_2 build inputs');
 		}
@@ -74,7 +77,16 @@ final class native_toolchain_configuration
 		$result->runtime_2 = true;
 		$result->runtime_sources = $sources;
 		$result->runtime_2_default_collections = $default_collections;
+		$result->runtime_text_archive = $text_archive && $result->flags === ['-O1'];
 		return $result;
+	}
+
+	/** Compile the private authored text provider with one ELF section per function and data item. */
+	public static function runtime_text_publisher(): self
+	{
+		$config = self::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']]);
+		$config->flags = [...$config->flags, '-ffunction-sections', '-fdata-sections'];
+		return $config;
 	}
 
 	/** One physical convention for the entire dependency walk, including failed builds. */
