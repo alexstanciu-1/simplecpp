@@ -168,8 +168,7 @@ echo relay(3);'''
     from generic_checks import projections, dense
     projections(case, verify_ir, inject, work)
     dense(case,verify_ir,inject,work,root)
-    from vector_checks import mutations, vectors, fills
-    fills(case,verify_ir,inject,module,build)
+    from vector_checks import mutations, vectors
     mutations(case,verify_ir,inject)
-    vectors(case,verify_ir,inject,work,root,build,check)
+    vectors(case,verify_ir,inject,work,root,build,check,module)
     return dict(cases=len(cases),**checks)

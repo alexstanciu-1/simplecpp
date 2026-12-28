@@ -30,7 +30,7 @@ def mutations(case, verify_ir, inject):
     ''',out='2529')
     verify_ir('compact_failure',1,'8529',FAILURE,lambda ir:inject(ir,2))
 
-def vectors(case, verify_ir, inject, work, root, build, check):
+def vectors(case, verify_ir, inject, work, root, build, check,module):
     config=work/'config.json'
     original=config.read_bytes()
     build('$v vector<int>;',reject='Type does not accept arguments: vector')
@@ -38,6 +38,9 @@ def vectors(case, verify_ir, inject, work, root, build, check):
     options['runtime_sources']=['collections']
     config.write_text(json.dumps(options))
     try:
+        fills(case,verify_ir,inject,module,build)
+        from composition_checks import acquired_owners
+        acquired_owners(case)
         exercise(case,verify_ir,inject,work,build)
         standard(case,verify_ir,inject,work,build)
         composition(case,verify_ir,inject,work,build,check)

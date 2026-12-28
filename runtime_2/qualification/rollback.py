@@ -103,7 +103,15 @@ def verify(path, smoke=False, sanitize=False):
         assert not expected.stderr and answer == expected.stdout and total>0, path
         trials = sorted({1,total}) if smoke else range(1,total+1)
         for nth in trials:
-            run(exe,nth)
+            _, output = run(exe,nth)
+            # A staged replacement can retire the incoming owner first. Once
+            # published, final strong release must happen exactly once.
+            if path.name == 'keyed_release':
+                assert output in (b'',b'N1',b'NN21'), (nth,output)
+            elif path.name == 'filled_release':
+                assert output == (b'' if nth==1 else b'1'), (nth,output)
+            elif path.name == 'filled_map_delivery':
+                assert output == b'BEGIN', (nth,output)
         print(path.name,total,'acquisitions,',len(trials),'injected, no outstanding blocks',flush=True)
         return len(trials)
 
@@ -117,5 +125,6 @@ if __name__ == '__main__':
     args=parser.parse_args()
     fixtures = args.fixtures or ['owner_delivery','owner_order_0','owner_field','owner_policy_failure',
                                  'nested_record_replace','enum_replace','text_counted_rollback',
-                                 'field_rollback','csv_rollback']
+                                 'field_rollback','csv_rollback','filled_owned','keyed_release',
+                                 'filled_release','filled_map_delivery']
     print('Total injections',sum(verify(args.work/name,args.smoke,args.sanitize) for name in fixtures))

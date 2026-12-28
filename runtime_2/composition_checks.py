@@ -299,3 +299,31 @@ def optional_storage(case,work,build):
     ''',1,'7F','carrier_no_value\n')
     for field in ('public string $v;', 'public int $v;public function __destruct(){echo "D";}'):
         build('struct Row{'+field+'}$x Row;$z ?Row=$x;$v vector<?Row>;$v[]=$z;',reject='Unsupported composed storage')
+
+
+def acquired_owners(case):
+    """The qualification runner also fails each acquisition across unit boundaries."""
+    case('keyed_release','''
+        class Watch {public int $x;public function __destruct(){echo $this->x;}}
+        function make(int $x):Watch{$w=new Watch();$w->x=$x; echo "N";return $w;}
+        $m hash<Watch,string>=[];
+        $m["abcdefghijklmnopqrstuvwxyz"]=make(1);
+        $m["abcdefghijklmnopqrstuvwxyz"]=make(2);
+        echo "A";$m->clear();echo "B";
+    ''',out='NN1A2B')
+    case('filled_release','''
+        class Watch {public int $x=1;public function __destruct(){echo $this->x;}}
+        struct Row{public string $title;public Watch $w;}
+        function make():Row{$r Row;$r->w=new Watch();$r->title="abcdefghijklmnopqrstuvwxyz";return $r;}
+        $v=vector_filled(3,make());$copy=$v;$v->clear();$copy->clear();echo "END";
+    ''',out='1END')
+    case('filled_map_delivery','''
+        function run():void {
+            $v vector<string>=["abcdefghijklmnopqrstuvwxyz"];
+            $m hash<vector<string>,string> = ["abcdefghijklmnopqrstuvwxyz"=>$v];
+            $w=vector_filled(2,$m);$v->clear();$m->clear();
+            $w[1]["abcdefghijklmnopqrstuvwxyz"][]=$w[0]["abcdefghijklmnopqrstuvwxyz"][0];
+            echo $w[1]["abcdefghijklmnopqrstuvwxyz"][1];
+        }
+        echo "BEGIN";run();echo "END";
+    ''',out='BEGIN'+LONG+'END')
