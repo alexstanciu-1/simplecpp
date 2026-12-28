@@ -666,6 +666,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.utc_calendar') return $this->datetime_utc_calendar($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.read') return $this->filesystem_read($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.write') return $this->filesystem_write($step, $id);
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-status') return $this->filesystem_status($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_text($step, $id)) !== null) return $text;

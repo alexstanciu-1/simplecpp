@@ -61,6 +61,23 @@ final class Llvm2_Target
 		return $clock;
 	}
 
+	/** Match the qualified glibc stat object and fstatat call on the Linux x86-64 target.
+	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,current_directory:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
+	 */
+	public static function filesystem_status(): array
+	{
+		$facts = self::facts();
+		$status = $facts['filesystem_status'] ?? null;
+		if ($status !== [
+			'stat_bytes' => 144, 'stat_alignment' => 8, 'mode_offset' => 24, 'mode_bytes' => 4,
+			'current_directory' => -100, 'no_follow' => 256, 'type_mask' => 61440,
+			'regular' => 32768, 'directory' => 16384, 'symbolic_link' => 40960,
+		] || ($facts['external']['filesystem_fstatat'] ?? null) !== ['fstatat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]) {
+			throw new \RuntimeException('Incompatible runtime_2 filesystem status layout');
+		}
+		return $status;
+	}
+
 	public static function abi(): string
 	{
 		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');

@@ -1,3 +1,6 @@
+#define _GNU_SOURCE 1
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <stddef.h>
 
@@ -9,3 +12,10 @@ _Static_assert(__builtin_types_compatible_p(__typeof__(&fread), size_t (*)(void 
 _Static_assert(__builtin_types_compatible_p(__typeof__(&fwrite), size_t (*)(const void *, size_t, size_t, FILE *)), "fwrite type");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&ferror), int (*)(FILE *)), "ferror type");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&fclose), int (*)(FILE *)), "fclose type");
+
+_Static_assert(__builtin_types_compatible_p(__typeof__(&fstatat), int (*)(int, const char *, struct stat *, int)), "fstatat type");
+_Static_assert(sizeof(struct stat) == 144 && _Alignof(struct stat) == 8, "stat buffer geometry");
+_Static_assert(offsetof(struct stat, st_mode) == 24 && sizeof(((struct stat *)0)->st_mode) == 4, "mode geometry");
+_Static_assert(_Alignof(mode_t) == 4, "mode alignment");
+_Static_assert(AT_FDCWD == -100 && AT_SYMLINK_NOFOLLOW == 256, "lookup flags");
+_Static_assert(S_IFMT == 61440 && S_IFREG == 32768 && S_IFDIR == 16384 && S_IFLNK == 40960, "mode values");

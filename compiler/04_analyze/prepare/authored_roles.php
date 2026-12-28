@@ -63,7 +63,7 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Select the installed lexical and byte access exports.
+	/** Select the installed lexical, byte access and predicate exports.
 	 * @return list<array{runtime_function,library_function}>
 	 */
 	public static function runtime_filesystem(library_package $package): array
@@ -80,9 +80,14 @@ final class Authored_Roles
 			'file_put_contents' => ['write_bytes_or_false', [$text, $text],
 				type_registry::specialize('result_or_false', type_int64::instance()), $write_services],
 		];
+		$byte_count = count($access);
+		$bool = type_bool::instance();
+		foreach (['exists', 'is_file', 'is_dir', 'is_link'] as $name) {
+			$access['fs_' . $name] = [$name, [$text], $bool, ['filesystem-status']];
+		}
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		if ($access_count < 0 || $access_count > count($access) || $package->records
+		if ($access_count < 0 || ($access_count > $byte_count && $access_count !== count($access)) || $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name) {
@@ -95,7 +100,11 @@ final class Authored_Roles
 		}
 		foreach (array_slice($access, 0, $access_count, true) as $name => [$export, $parameters, $result, $services]) {
 			$target = $package->exports['func:filesystem\\' . $export] ?? null;
-			$operation = count($parameters) === 2 ? 'write' : 'read';
+			$operation = match ($services[0]) {
+				'filesystem-status' => 'predicate',
+				'authored-result-int' => 'write',
+				default => 'read',
+			};
 			$invalid = new \RuntimeException("Incompatible Runtime 2 filesystem $operation export");
 			if (!($target instanceof library_function) || $result === null || $target->parameters !== $parameters
 				|| $target->return_type_def() !== $result || array_diff($services, $package->services ?? [])) throw $invalid;

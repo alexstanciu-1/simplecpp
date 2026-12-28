@@ -160,7 +160,7 @@ digits and reports NaN and infinity as owned checked errors. See the [ordinary J
 Republish the archive when staging this compiler.
 
 
-## Opt-in Linux filesystem byte access
+## Opt-in Linux filesystem
 
 A disposable stage can publish the existing lexical names, general
 `fs_get(path): result<string>`, PHP `file_get_contents(path): result_or_false<string>` and
@@ -170,10 +170,14 @@ from the same verified archive. Publish canonical text first, then run
 existing `runtime::filesystem` module. PHP, JS and Python also require
 `general_api` to call general names. Use `is_success` or `take` to distinguish a
 successful empty file from ordinary failure. The publisher registers the
-archive in the selected stage's catalog.
+archive in the selected stage's catalog. The same archive provides
+`fs_exists`, `fs_is_file`, `fs_is_dir` and `fs_is_link` with their PHP aliases.
+The predicates borrow their paths and return booleans. On the qualified Linux
+x86-64 glibc profile, the private boundary uses `fstatat` and keeps the status
+buffer in the provider.
 
 To exercise initial module denial, publication, warm archive recovery, the
-unchanged queue fixture with development fields, and sanitizer rollback, run
+preview pathname oracle, the unchanged queue fixture and sanitizer rollback, run
 the qualification instead of invoking the publisher separately.
 
 ```bash

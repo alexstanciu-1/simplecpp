@@ -51,7 +51,8 @@ trait Llvm2_Filesystem
 
 	private function filesystem_write_helper(): void
 	{
-		$this->filesystem_common_helpers();
+		$this->filesystem_path_helper();
+		$this->filesystem_error_helper();
 		$ops = $this->text_ops();
 		$open_file = $this->external('filesystem_open');
 		$write_file = $this->external('filesystem_write');
@@ -100,17 +101,74 @@ $failure$return}
 IR;
 	}
 
-	/** Translate only validated paths and allocate ordinary errors with an unspecified origin. */
-	private function filesystem_common_helpers(): void
+	/** Predicates borrow a validated path and publish only a Boolean. */
+	private function filesystem_status(lowered_runtime_call $step, string $id): string
+	{
+		$path = $step->arguments[0]->value;
+		$result = $step->result;
+		if ($result?->type !== 'i64' || !$path instanceof scalar_place || $path->type !== 'string') {
+			throw new \LogicException('Unqualified Runtime 2 filesystem predicate');
+		}
+		$layout = Llvm2_Target::filesystem_status();
+		$type = match ($step->operation) {
+			'filesystem.exists' => 0,
+			'filesystem.is_file' => $layout['regular'],
+			'filesystem.is_dir' => $layout['directory'],
+			'filesystem.is_link' => $layout['symbolic_link'],
+			default => throw new \LogicException('Unknown Runtime 2 filesystem predicate'),
+		};
+		$flags = $step->operation === 'filesystem.is_link' ? $layout['no_follow'] : 0;
+		if (!isset($this->globals['filesystem.status'])) $this->filesystem_status_helper($layout);
+		$input = self::operand($path);
+		$output = self::operand($result);
+		return "  $id = call i1 @filesystem.status(ptr $input, i32 $flags, i32 $type)\n"
+			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
+	}
+
+	/** Keep the platform stat object in the helper's stack frame. */
+	private function filesystem_status_helper(array $layout): void
+	{
+		$this->filesystem_path_helper();
+		$host = $this->external('filesystem_fstatat');
+		$bytes = $layout['stat_bytes'];
+		$align = $layout['stat_alignment'];
+		$offset = $layout['mode_offset'];
+		$mode_align = $layout['mode_bytes'];
+		$cwd = $layout['current_directory'];
+		$mask = $layout['type_mask'];
+		$this->globals['filesystem.status'] = <<<IR
+define internal i1 @filesystem.status(ptr %owner, i32 %flags, i32 %expected) {
+entry:
+  %status = alloca [$bytes x i8], align $align
+  %path = call ptr @filesystem.path(ptr %owner)
+  %valid = icmp ne ptr %path, null
+  br i1 %valid, label %lookup, label %failed
+lookup:
+  %code = call $host(i32 $cwd, ptr %path, ptr %status, i32 %flags)
+  %ok = icmp eq i32 %code, 0
+  br i1 %ok, label %found, label %failed
+found:
+  %mode.addr = getelementptr inbounds i8, ptr %status, i64 $offset
+  %mode = load i32, ptr %mode.addr, align $mode_align
+  %type = and i32 %mode, $mask
+  %any = icmp eq i32 %expected, 0
+  %match = icmp eq i32 %type, %expected
+  %result = or i1 %any, %match
+  ret i1 %result
+failed:
+  ret i1 false
+}
+
+IR;
+	}
+
+	/** Borrow a C pathname only after rejecting interior NUL. */
+	private function filesystem_path_helper(): void
 	{
 		if (isset($this->globals['filesystem.path'])) return;
 		$ops = $this->text_ops();
-		$this->root_error_ops();
 		$find = $this->external('find_byte');
 		$empty_c = $this->literal('');
-		$empty_text = $this->text_input('');
-		$alloc_failed = self::diagnostic('allocation_failed');
-		$status = self::pack_owner('%error.state', '%owner', false);
 		$this->globals['filesystem.path'] = <<<IR
 define internal ptr @filesystem.path(ptr %owner) {
 entry:
@@ -128,6 +186,19 @@ validate:
   %checked = select i1 %valid, ptr %data, ptr null
   ret ptr %checked
 }
+
+IR;
+	}
+
+	/** Allocate an ordinary filesystem error with an unspecified origin. */
+	private function filesystem_error_helper(): void
+	{
+		if (isset($this->globals['filesystem.error'])) return;
+		$this->root_error_ops();
+		$empty_text = $this->text_input('');
+		$alloc_failed = self::diagnostic('allocation_failed');
+		$status = self::pack_owner('%error.state', '%owner', false);
+		$this->globals['filesystem.error'] = <<<IR
 define internal i64 @filesystem.error(ptr %message) {
 entry:
   %owner = call ptr @root.error.make(ptr %message, ptr $empty_text, i64 0)
@@ -149,7 +220,8 @@ IR;
 		$text = $this->buffer_type($key);
 		$bytes = compact_buffer::bytes($key);
 		$ops = $this->text_ops();
-		$this->filesystem_common_helpers();
+		$this->filesystem_path_helper();
+		$this->filesystem_error_helper();
 		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
 		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
 		$open_file = $this->external('filesystem_open');

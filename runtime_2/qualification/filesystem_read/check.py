@@ -189,6 +189,87 @@ def verify_php_write(inputs, archive, row):
     print('Staged PHP file_put_contents passed successful zero, ordinary false and PHP-only visibility', flush=True)
 
 
+def verify_predicates(inputs, archive):
+    paths = inputs/'predicates'
+    paths.mkdir()
+    (paths/'file').touch()
+    (paths/'dir').mkdir()
+    (paths/'dir/child').touch()
+    (paths/'sealed').mkdir()
+    (paths/'sealed/child').touch()
+    for name, target in (('file-link', 'file'), ('dir-link', 'dir'), ('dangling', 'missing'),
+                         ('chain', 'file-link'), ('loop', 'loop')):
+        (paths/name).symlink_to(target)
+    os.link(paths/'file', paths/'hard-link')
+    os.mkfifo(paths/'fifo')
+    with open(os.fsencode(paths/'raw-') + b'\xff', 'wb'):
+        pass
+
+    # Frozen Linux preview rows in exists, regular, directory, symlink order.
+    cases = [
+        ('file', '1100'), ('dir', '1010'), ('file-link', '1101'), ('dir-link', '1011'),
+        ('dangling', '0001'), ('missing', '0000'), ('', '0000'), ('file\0ignored', '0000'),
+        ('dir/', '1010'), ('dir-link/', '1010'), ('file-link/', '0000'), ('dangling/', '0000'),
+        ('chain', '1101'), ('loop', '0001'), ('dir-link/child', '1100'), ('hard-link', '1100'),
+        ('fifo', '1000'), ('/dev/null', '1000'), ('file/child', '0000'), ('sealed', '1010'),
+        ('sealed/child', '0000'), (None, '1100'),
+    ]
+    php_names = ('file_exists', 'is_file', 'is_dir', 'is_link')
+    general_names = ('fs_exists', 'fs_is_file', 'fs_is_dir', 'fs_is_link')
+    def path_expression(name):
+        prefix = str(paths) + '/'
+        if name is None:
+            return json.dumps(prefix + 'raw-') + ' . chr(255)'
+        if not name or name.startswith('/'):
+            return json.dumps(name)
+        return json.dumps(prefix + name).replace('\\u0000', r'\0')
+
+    (paths/'file').chmod(0)
+    (paths/'sealed').chmod(0)
+    try:
+        # Privileged runners can continue through the unreadable intermediate directory.
+        if os.access(paths/'sealed/child', os.F_OK):
+            cases.remove(('sealed/child', '0000'))
+        for label, names, use_general in (('php', php_names, False), ('general', general_names, True)):
+            app = work/('predicates-'+label)
+            app.mkdir()
+            (app/'module.json').write_text(json.dumps(dict(module, general_api=use_general)))
+            source = [
+                'echo ' + ', '.join(f'({name}({path_expression(case)}) ? "1" : "0")' for name in names) + r', "\n";'
+                for case, _ in cases
+            ]
+            (app/'main.phs').write_text('\n'.join(source))
+            expected = ''.join(bits+'\n' for _, bits in cases).encode()
+            launch(app, stdout=expected)
+            generated = app/'.scpp/debug/compiler/generated'
+            manifest = json.loads((generated/'llvm-manifest.json').read_text())
+            assert manifest['link_inputs'] == [str(archive)] and not any(
+                manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+            native = app/'.scpp/debug/compiler/native/program'
+            dynamic = subprocess.check_output(['readelf', '--dyn-syms', '-W', native], text=True)
+            version = re.search(r'\bfstatat@GLIBC_(\d+)\.(\d+)\s', dynamic)
+            assert version and tuple(map(int, version.groups())) <= (2, 33), dynamic
+            assert not re.search(r'\b(?:stat|lstat|statx)@', dynamic), dynamic
+    finally:
+        (paths/'file').chmod(0o600)
+        (paths/'sealed').chmod(0o700)
+
+    pathname = path_expression('file')
+    check_source('predicate-no-module', f'echo file_exists({pathname});', 'Unknown function: file_exists', dependencies={})
+    check_source('predicate-no-general', f'echo fs_exists({pathname});', 'Unknown function: fs_exists', general_api=False)
+    check_source('predicate-ordinary', f'echo file_exists({pathname});', 'Unknown function: file_exists',
+                 dependencies={'runtime-filesystem': {'path': str(package)}})
+    check_source('predicate-private-intrinsic', f'echo filesystem_path_exists({pathname});',
+                 'Unknown function: filesystem_path_exists')
+    check_source('predicate-private-export', fr'echo filesystem\exists({pathname});',
+                 r'Unknown function: filesystem\exists')
+    for flavor in ('cpp', 'js', 'py'):
+        call = f'file_exists({pathname})'
+        check_source('predicate-php-denied-'+flavor, call if flavor == 'py' else call+';',
+                     'Unknown function: file_exists', suffix=flavor)
+    print(f'{len(cases)} preview pathname rows matched for both general and PHP predicates, with qualified fstatat', flush=True)
+
+
 catalog = stage/'runtime_2/module.json'
 package = stage/'runtime_2/filesystem'
 original_catalog = catalog.read_bytes()
@@ -207,7 +288,7 @@ def verify_installed():
     generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
-    assert len(metadata['functions']) == 6 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert len(metadata['functions']) == 10 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
@@ -221,6 +302,11 @@ def verify_installed():
     put_alias_row = metadata['functions'][r'filesystem\write_bytes_or_false']
     assert put_alias_row['parameters'] == put_row['parameters']
     assert put_alias_row['result'] == 'result_or_false<int64>' and put_alias_row['abi'] == 'ordinary-v2'
+    assert 'filesystem-status' in metadata['services']
+    for name in ('exists', 'is_file', 'is_dir', 'is_link'):
+        predicate = metadata['functions']['filesystem\\' + name]
+        assert predicate['parameters'] == row['parameters']
+        assert predicate['result'] == 'bool' and predicate['abi'] == 'ordinary-v2'
     assert json.loads(catalog.read_bytes()).get('defaults', []) == json.loads(original_catalog).get('defaults', [])
     archive, = [interface.parent/(digest+'.a') for digest in metadata['archives']]
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
@@ -292,6 +378,7 @@ def verify_installed():
 
         verify_write(inputs, archive, put_row)
         verify_php_write(inputs, archive, put_alias_row)
+        verify_predicates(inputs, archive)
 
         generated = program/'.scpp/debug/compiler/generated'
         manifest = json.loads((generated/'llvm-manifest.json').read_text())
@@ -311,6 +398,8 @@ def verify_installed():
         try:
             archive.unlink()
             deny(program, 'Missing or stale archive for runtime-filesystem', binary)
+            check_source('predicate-archive-recovery', 'echo file_exists("");',
+                         'Missing or stale archive for runtime-filesystem', general_api=False)
             archive.write_bytes(archive_bytes[:-1]+bytes([archive_bytes[-1]^1]))
             deny(program, 'Missing or stale archive for runtime-filesystem', binary)
             deny(php_alias, 'Missing or stale archive for runtime-filesystem', binary)
@@ -325,12 +414,13 @@ def verify_installed():
         launch(put, inputs/'output', 'empty', stdout=b'ok:0|done|0')
         assert (inputs/'output').read_bytes() == b''
         launch(put_alias, inputs/'php-output', 'empty', stdout=b'ok:0|done|0')
+        launch(work/'predicate-archive-recovery', stdout=b'false')
 
         invalid = work/'wrong-result'
         shutil.copytree(detached, invalid)
         manifest_path = invalid/'module.json'
         malformed = json.loads(manifest_path.read_text())
-        malformed['sources'].remove('write.phs')
+        malformed['sources'] = ['lexical.phs', 'read.phs']
         manifest_path.write_text(json.dumps(malformed))
         (invalid/'read.phs').write_text('namespace filesystem; export function read_bytes(const string &$path): string {return "";}')
         wrong = work/'wrong-package'
@@ -340,11 +430,24 @@ def verify_installed():
         try:
             shutil.copytree(wrong/'bin', package)
             deny(program, 'Incompatible Runtime 2 filesystem read export', empty)
+            shutil.rmtree(package)
+            wrong_predicate = json.loads((installed/generation/'interface.json').read_text())
+            wrong_dir = wrong_predicate['functions'][r'filesystem\is_dir']
+            wrong_dir.update(result='int64', abi='managed-v1')
+            modified = json.dumps(wrong_predicate).encode()
+            pin = hashlib.sha256(modified).hexdigest()
+            wrong_generation = package/pin
+            wrong_generation.mkdir(parents=True)
+            (wrong_generation/'interface.json').write_bytes(modified)
+            shutil.copyfile(installed/generation/archive.name, wrong_generation/archive.name)
+            (package/'module.json').write_text(json.dumps(dict(name='runtime-filesystem', kind='archive', publication=pin)))
+            deny(work/'predicate-archive-recovery', 'Incompatible Runtime 2 filesystem predicate export')
         finally:
             if package.exists():
                 shutil.rmtree(package)
             installed.rename(package)
         launch(program, empty, stdout=b'ok:0:|done|delivered')
+        launch(work/'predicate-archive-recovery', stdout=b'false')
         verify_queue(inputs)
         if '--sanitize' in sys.argv[2:]:
             for fixture in (program, php_alias, put, put_alias):
@@ -354,7 +457,7 @@ def verify_installed():
         detached.rename(source)
 
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
-    print('Runtime 2 installed general and PHP filesystem reads and writes passed', flush=True)
+    print('Runtime 2 installed filesystem byte access and pathname predicates passed', flush=True)
 
 
 try:

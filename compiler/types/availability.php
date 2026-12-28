@@ -32,6 +32,8 @@ final class type_availability
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
+	/** @var array<string,runtime_function> Private checked pathname predicates. */
+	private array $runtime_filesystem_status = [];
 	private ?runtime_function $runtime_datetime_utc_error = null;
 	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
@@ -154,7 +156,11 @@ final class type_availability
 		$bindings = $signatures = [];
 		foreach (Authored_Roles::runtime_filesystem($package) as [$source, $target]) {
 			$name = $source->name();
-			$php = match ($name) {'fs_basename' => 'basename', 'fs_dirname' => 'dirname', default => null};
+			$php = match ($name) {
+				'fs_exists' => 'file_exists',
+				'fs_basename', 'fs_dirname', 'fs_is_file', 'fs_is_dir', 'fs_is_link' => substr($name, 3),
+				default => null,
+			};
 			if (isset($this->imports['func:' . $name]) || ($php !== null && isset($this->imports['func:' . $php]))) {
 				throw new \RuntimeException('Conflicting Runtime 2 filesystem provider');
 			}
@@ -191,7 +197,7 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
-	/** Only the installation publisher supplies the private Linux byte adapters. */
+	/** Only the installation publisher supplies the private Linux filesystem adapters. */
 	public function bind_runtime_filesystem_access(): void
 	{
 		$text = type_string::instance();
@@ -204,7 +210,12 @@ final class type_availability
 			$read, 'filesystem.read', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-read');
 		$this->runtime_filesystem_write = new runtime_function('filesystem_write_bytes', [$text, $text],
 			$write, 'filesystem.write', '', const_reference_mask: 3, synchronous_reader: true, service_name: 'filesystem-write');
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-access');
+		foreach (['exists', 'is_file', 'is_dir', 'is_link'] as $kind) {
+			$name = 'filesystem_path_' . $kind;
+			$this->runtime_filesystem_status['func:' . $name] = new runtime_function($name, [$text], type_bool::instance(),
+				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-status');
+		}
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-access-and-status');
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */
@@ -534,7 +545,7 @@ final class type_availability
 			$filesystem = match ($key) {
 				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,
 				'func:filesystem_write_bytes' => $this->runtime_filesystem_write,
-				default => null,
+				default => $this->runtime_filesystem_status[$key] ?? null,
 			};
 			if ($filesystem !== null) return $filesystem;
 		}
@@ -543,9 +554,13 @@ final class type_availability
 		}
 		if ($this->runtime_filesystem) {
 			$name = match ($key) {
-				'func:basename', 'func:dirname' => $flavor === flavor::php ? 'fs_' . substr($key, 5) : null,
+				'func:file_exists' => $flavor === flavor::php ? 'fs_exists' : null,
+				'func:basename', 'func:dirname', 'func:is_file', 'func:is_dir', 'func:is_link'
+					=> $flavor === flavor::php ? 'fs_' . substr($key, 5) : null,
 				'func:file_get_contents', 'func:file_put_contents' => $flavor === flavor::php ? substr($key, 5) : null,
-				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
+				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link'
+					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
