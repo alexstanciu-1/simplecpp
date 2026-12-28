@@ -1,6 +1,7 @@
 """Run from a staged compiler, with an empty disposable workspace."""
 import json, os, subprocess, sys
 from pathlib import Path
+from shutil import which
 
 root = Path.cwd()
 assert __debug__, 'Assertions must be enabled'
@@ -54,7 +55,9 @@ launcher_source.write_text('''
     $item=new RuntimeVector();$list vector<RuntimeVector>=[$item];
     $map hash<int,string>=["key"=>9];echo $list[0]->id,"|",$map["key"];
 ''')
-launcher_command = [os.getenv('PHP','php'), root/'scpp']
+launcher_php = which(os.getenv('PHP', 'php'))
+assert launcher_php is not None
+launcher_command = [Path(launcher_php).resolve(), root/'scpp']
 for _ in range(2):
     launched = subprocess.run([*launcher_command,'run',launcher],capture_output=True,timeout=30)
     assert (launched.returncode,launched.stdout,launched.stderr) == (0,b'7|9',b''), launched
@@ -62,6 +65,8 @@ assert not list(launcher.rglob('*.cpp'))
 launcher_source.write_text('$hash hash<int,int>;echo $hash->position(0);')
 hidden = subprocess.run([*launcher_command,'check',launcher],capture_output=True,timeout=10)
 assert hidden.returncode and b'Unknown method' in hidden.stderr, hidden
+from rehearsal_checks import launcher_archive
+launcher_archive(work, launcher_command, save)
 check('return 0;', name='empty')
 module.update(entry='main.phs',sources=['main.phs','helper.phs'])
 helper = app/'helper.phs'

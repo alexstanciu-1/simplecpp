@@ -2,7 +2,58 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
+
+
+def launcher_archive(work, command, save):
+    provider = work/'launcher provider'
+    client = work/'launcher archive client'
+    provider.mkdir()
+    client.mkdir()
+    save(provider/'module.json', dict(name='support', kind='library', sources=['ops.phs']))
+    (provider/'ops.phs').write_text('export function copy_one<T>(T $x):T {return $x;}')
+    (client/'main.phs').write_text('echo copy_one<string>("a text value longer than inline storage");')
+
+    def invoke(*args, environment=None):
+        return subprocess.run([*command, *args], cwd=work, env=environment,
+                              text=True, capture_output=True, timeout=30)
+
+    def use(path):
+        save(client/'module.json', dict(name='client', sources=['main.phs'],
+                                      dependencies={'support': {'path': path}}))
+
+    use('../launcher provider')
+    expected = (0, 'a text value longer than inline storage', '')
+    source = invoke('run', client)
+    assert (source.returncode, source.stdout, source.stderr) == expected, source
+    built = invoke('build', provider)
+    assert built.returncode == 0 and not built.stderr, built
+    archive = work/'launcher relocated archive'
+    shutil.copytree(provider/'build/debug'/provider.name, archive)
+    provider.rename(work/'launcher detached provider')
+    assert {file.suffix for file in archive.rglob('*') if file.is_file()} == {'.a', '.json'}
+    use('../launcher relocated archive')
+    installed = invoke('run', client)
+    assert (installed.returncode, installed.stdout, installed.stderr) == expected, installed
+    [linked] = archive.rglob('*.a')
+    manifest = json.loads((client/'.scpp/debug/compiler/generated/llvm-manifest.json').read_text())
+    assert manifest['link_inputs'] == [str(linked)]
+    assert not any(manifest[key] for key in ('native_sources', 'helper_calls', 'support_sources'))
+
+    executable = client/'build/debug'/client.name
+    previous = executable.stat().st_mtime_ns, executable.read_bytes()
+    warm = invoke('run', client)
+    assert (warm.returncode, warm.stdout, warm.stderr) == expected, warm
+    assert (executable.stat().st_mtime_ns, executable.read_bytes()) == previous
+    assert not list(client.rglob('*.cpp'))
+
+    no_tools = work/'launcher empty PATH'
+    no_tools.mkdir()
+    failed = invoke('run', client, '--diagnostics=json', environment=dict(os.environ, PATH=str(no_tools)))
+    assert failed.returncode == 1 and not failed.stdout, failed
+    assert json.loads(failed.stderr)['diagnostics'][0]['message'] == 'Native executable not found: clang', failed
+    assert (executable.stat().st_mtime_ns, executable.read_bytes()) == previous
 
 
 def units(work, name):
