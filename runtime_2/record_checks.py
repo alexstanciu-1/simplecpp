@@ -40,6 +40,18 @@ def verify(case, verify_ir, inject):
         function change(Child $p):void{$p->v="b";}
         $s Child;change($s);echo $s->v;
     ''',out='baa')
+    case('record_reference_snapshot', '''
+        struct Row {public string $data;}
+        function &slot_ref(Row &$slot):Row {echo "R";return $slot;}
+        $row Row;$row->data="old";
+        $source Row;$source->data="abcdefghijklmnopqrstuvwxyz";
+        $alias =& slot_ref($row);$alias->data="prior";
+        try{$row=slot_ref($source);}
+        finally{echo $alias->data,"|",$source->data;}
+        $alias->data="changed";echo "|",$row->data,"|",$source->data;
+    ''', out='RR'+LONG+'|'+LONG+'|changed|'+LONG)
+    # The source already owns its text at the failed acquisition through the returned reference.
+    verify_ir('record_reference_snapshot',1,'RRprior|'+LONG,'allocation_failed\n',lambda ir:inject(ir,1))
     child = 'struct Child{public string $v="'+LONG+'";public function __destruct(){echo $this->v;}}'
     fields = 'public Child $a;public Child $b;'
     for heap in (False,True):
