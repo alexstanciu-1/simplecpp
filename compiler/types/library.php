@@ -27,6 +27,7 @@ final class library_collection extends type_definition
 		'vector<string>' => ['vector', type_string::class, null],
 		'vector<int64>' => ['vector', type_int64::class, null],
 		'hash<string,int64>' => ['hash', type_string::class, type_int64::class],
+		'hash<string,string>' => ['hash', type_string::class, type_string::class],
 	];
 
 	private function __construct(string $identity, public private(set) string $family,
