@@ -264,6 +264,19 @@ trait Llvm2_Text
 	private function output_helper(): void
 	{
 		if (isset($this->globals['output'])) return;
+		if (Llvm2_Target::buffered_stdout()) {
+			$this->stdout_byte_writer();
+			$load = $this->stdout_stream('%file');
+			$this->globals['output'] = <<<IR
+define internal i1 @output(ptr %base, i64 %n) {
+{$load}  %written = call i64 @stdout.write(ptr %file, ptr %base, i64 %n)
+  %complete = icmp eq i64 %written, %n
+  ret i1 %complete
+}
+
+IR;
+			return;
+		}
 		$write = $this->external('write');
 		$this->globals['output'] = <<<IR
 define internal i1 @output(ptr %base, i64 %n) {
@@ -288,11 +301,16 @@ done:
 IR;
 	}
 
+	private function output_error(): string
+	{
+		return Llvm2_Target::buffered_stdout() ? 'echo: stdout write failed' : 'output_failed';
+	}
+
 	private function output_bytes(string $data, string $n, string $id, bool $cleanup = false): string
 	{
 		$this->output_helper();
 		$text = "  $id.written = call i1 @output(ptr $data, i64 $n)\n";
-		if (!$cleanup) return $text . $this->guard("$id.written", 'output_failed');
+		if (!$cleanup) return $text . $this->guard("$id.written", $this->output_error());
 		$label = substr($id, 1);
 		return $text . "  br i1 $id.written, label %$label.ok, label %$label.fail\n$label.fail:\n"
 			. '  call ' . $this->external('terminate') . "(i32 1)\n  unreachable\n$label.ok:\n";

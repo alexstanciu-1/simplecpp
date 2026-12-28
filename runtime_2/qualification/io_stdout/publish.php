@@ -25,7 +25,7 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/provider', $work);
-		$session->type_availability->bind_runtime_io_stdout_write();
+		$session->type_availability->bind_runtime_io_stdout();
 		return $libraries->publish($session, $work, $output);
 	});
 	echo $report['interface'], "\n";

@@ -34,14 +34,24 @@ final class Llvm2_Target
 		return $services;
 	}
 
-	/** The byte-sink experiment borrows the libc process stream for one synchronous write. */
+	/** One stdout policy for the whole selected target, including independently published archives. */
+	public static function buffered_stdout(): bool
+	{
+		return isset(self::facts()['io_stdout']);
+	}
+
+	/** @return array{string,string,int} Qualified libc stdout declaration. */
 	public static function io_stdout(): array
 	{
 		$facts = self::facts();
 		$stdout = $facts['io_stdout'] ?? null;
 		if ($stdout !== ['stdout', 'ptr', 8]
 			|| ($facts['external']['filesystem_write'] ?? null) !== ['fwrite', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
-			|| ($facts['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]) {
+			|| ($facts['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]
+			|| ($facts['external']['stdout_flush'] ?? null) !== ['fflush', 'i32', ['ptr']]
+			|| ($facts['external']['stdout_format_word'] ?? null) !== ['snprintf', 'i32', ['ptr', 'i64', 'ptr', '...']]
+			|| !in_array('io-stdout-byte-sink', $facts['services'], true)
+			|| !isset($facts['diagnostics']['echo: stdout write failed'])) {
 			throw new \RuntimeException('Incompatible Runtime 2 stdout byte-sink ABI');
 		}
 		return $stdout;

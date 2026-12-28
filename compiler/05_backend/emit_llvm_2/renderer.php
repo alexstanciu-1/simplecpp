@@ -742,6 +742,7 @@ final class Llvm2_Renderer
 		$name = $unsigned ? 'unsigned.decimal' : 'decimal';
 		$format = $unsigned ? '%lu' : '%ld';
 		$this->globals[$name] = "@$name = private constant [4 x i8] c\"$format\\00\"\n";
+		if (Llvm2_Target::buffered_stdout()) return $this->stdout_word($name, $a);
 		return '  call ' . $this->external('decimal') . "(i32 1, ptr @$name, i64 $a)\n";
 	}
 
@@ -840,6 +841,7 @@ final class Llvm2_Renderer
 			return $this->filesystem_text_call($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_write') return $this->io_stdout_write($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_flush') return $this->io_stdout_flush($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.write') return $this->filesystem_write($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-status') return $this->filesystem_status($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);

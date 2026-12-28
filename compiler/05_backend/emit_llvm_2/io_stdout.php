@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Isolated proof of the single ordinary byte write to a known-live writable stream. */
+/** Buffered echo and ordinary stream delivery share the selected libc stdout stream. */
 trait Llvm2_Io_Stdout
 {
 	private function io_stdout_write(lowered_runtime_call $step, string $id): string
@@ -18,26 +18,83 @@ trait Llvm2_Io_Stdout
 			. "  store i64 $id, ptr " . self::operand($step->result) . "\n";
 	}
 
-	private function io_stdout_writer(): void
+	/** Format any signed or unsigned LP64 word with room for its terminating byte. */
+	private function stdout_word(string $format, string $word): string
+	{
+		$this->output_helper();
+		if (!isset($this->globals['stdout.word'])) {
+			$format_word = $this->external('stdout_format_word');
+			$this->globals['stdout.word'] = <<<IR
+define internal i1 @stdout.word(ptr %format, i64 %word) {
+  %buffer = alloca [21 x i8], align 1
+  %count = call $format_word(ptr %buffer, i64 21, ptr %format, i64 %word)
+  %valid = icmp ult i32 %count, 21
+  br i1 %valid, label %write, label %invalid
+write:
+  %size = zext i32 %count to i64
+  %complete = call i1 @output(ptr %buffer, i64 %size)
+  ret i1 %complete
+invalid:
+  ret i1 false
+}
+
+IR;
+		}
+		$id = '%echo.word.' . $this->next++;
+		return "  $id = call i1 @stdout.word(ptr @$format, i64 $word)\n"
+			. $this->guard($id, $this->output_error());
+	}
+
+	private function io_stdout_flush(lowered_runtime_call $step, string $id): string
+	{
+		if ($step->arguments || $step->result?->type !== 'i64' || ($step->declaration[0] ?? null) !== 'io-stdout-byte-sink') {
+			throw new \LogicException('Unqualified Runtime 2 stdout flush');
+		}
+		$load = $this->stdout_stream("$id.file");
+		$flush = $this->external('stdout_flush');
+		return $load . "  $id.code = call $flush(ptr $id.file)\n"
+			. "  $id = icmp eq i32 $id.code, 0\n  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr " . self::operand($step->result) . "\n";
+	}
+
+	private function stdout_stream(string $id): string
 	{
 		[$stdout, $type, $alignment] = Llvm2_Target::io_stdout();
 		$this->globals[$stdout] = "@$stdout = external global $type, align $alignment\n";
-		$ops = $this->text_ops();
+		return "  $id = load $type, ptr @$stdout, align $alignment\n";
+	}
+
+	/** Issue exactly one write, leaving count interpretation and flushing to its caller. */
+	private function stdout_byte_writer(): void
+	{
+		if (isset($this->globals['stdout.write'])) return;
 		$write = $this->external('filesystem_write');
+		$this->globals['stdout.write'] = <<<IR
+define internal i64 @stdout.write(ptr %file, ptr %bytes, i64 %size) {
+  %written = call $write(ptr %bytes, i64 1, i64 %size, ptr %file)
+  ret i64 %written
+}
+
+IR;
+	}
+
+	private function io_stdout_writer(): void
+	{
+		$this->stdout_byte_writer();
+		$load = $this->stdout_stream('%file');
+		$ops = $this->text_ops();
 		$error = $this->external('filesystem_read_error');
 		$empty = $this->literal('');
 		$this->globals['io.stdout_write'] = <<<IR
 define internal i64 @io.stdout_write(ptr %owner) {
 entry:
-  %file = load $type, ptr @$stdout, align $alignment
-  %data = call {ptr,i64,i64} $ops.view(ptr %owner)
+{$load}  %data = call {ptr,i64,i64} $ops.view(ptr %owner)
   %bytes = extractvalue {ptr,i64,i64} %data, 0
   %used = extractvalue {ptr,i64,i64} %data, 1
   %empty = icmp eq i64 %used, 0
   %ptr = select i1 %empty, ptr $empty, ptr %bytes
   %without.sentinel = sub i64 %used, 1
   %size = select i1 %empty, i64 0, i64 %without.sentinel
-  %written = call $write(ptr %ptr, i64 1, i64 %size, ptr %file)
+  %written = call i64 @stdout.write(ptr %file, ptr %ptr, i64 %size)
   %nonempty = icmp ne i64 %size, 0
   %zero = icmp eq i64 %written, 0
   %check.error = and i1 %nonempty, %zero
