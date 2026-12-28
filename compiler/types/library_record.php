@@ -30,12 +30,16 @@ final class Library_Record
 				if ($record !== null) $records[$record->name()] = Library_Inline_Record::header($record);
 				$owner = $file->type_availability->library;
 				$opaque = Library_Opaque_Record::result($family->return_type_def(), $owner, true);
-				if ($opaque !== null) $records[$opaque->name()] = ['storage'=>Library_Opaque_Record::STORAGE];
+				if ($opaque !== null) $records[$opaque->name()] = Library_Opaque_Record::header($owner, $opaque->name());
 				foreach ($family->parameters as $index => $parameter) {
+					if (Library_Inline_Record::json_parse_output($owner, $family->name(), $index, true)) {
+						$diagnostic = Library_Inline_Record::json_parse_diagnostic($parameter->type_def());
+						if ($diagnostic !== null) $records[$diagnostic->name()] = Library_Inline_Record::header($diagnostic);
+					}
 					$capture = Library_Regex_Offset::callback_record($family, $parameter, $index);
 					if ($capture !== null) $records[$capture->name()] = Library_Inline_Record::header($capture);
 					$opaque = Library_Opaque_Record::record($parameter->type_def(), $owner, true);
-					if ($opaque !== null) $records[$opaque->name()] = ['storage'=>Library_Opaque_Record::STORAGE];
+					if ($opaque !== null) $records[$opaque->name()] = Library_Opaque_Record::header($owner, $opaque->name());
 				}
 			}
 			if (!$family instanceof ast_generic_record_declaration || !$family->exported) continue;

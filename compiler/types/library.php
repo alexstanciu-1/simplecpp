@@ -574,6 +574,11 @@ final class library_function extends runtime_function
 	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, ?string $writable_collection = null,
 		bool $lock_output = false, ?string $regex_callback = null): ?string
 	{
+		$fn = $parameter->parent;
+		if ($parameter->mode === passing_mode::reference && $fn instanceof ast_function_declaration
+			&& Library_Inline_Record::json_parse_output($owner, $fn->name(), 1, $runtime_2)
+			&& ($fn->parameters[1] ?? null) === $parameter
+			&& Library_Inline_Record::json_parse_diagnostic($parameter->type_def()) !== null) return 'nullable<json_parse_error>';
 		if ($regex_callback !== null && $parameter->mode === passing_mode::readonly_reference
 			&& Library_Regex_Callback::prepared($parameter->type_def(), $regex_callback)) return $regex_callback;
 		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_collection);
@@ -728,6 +733,11 @@ final class library_function extends runtime_function
 			$callback = Library_Regex_Callback::slot($module, $key, $index, $runtime_2);
 			if ($type === null && $callback !== null && $mode === passing_mode::readonly_reference && ($slot['type'] ?? null) === $callback) {
 				$type = Library_Regex_Callback::installed($callback, $nominal);
+			}
+			if ($type === null && $opaque_abi && $mode === passing_mode::reference && ($slot['type'] ?? null) === 'nullable<json_parse_error>'
+				&& Library_Inline_Record::json_parse_output($module, $key, $index, $runtime_2)) {
+				$diagnostic = $nominal[Library_Inline_Record::JSON_PARSE_ERROR] ?? null;
+				if ($diagnostic !== null) $type = $diagnostic->declaration_nodes[0]->definition->nullable_type();
 			}
 			$lock_output = self::filesystem_lock_output_slot($module, $key, $index, $runtime_2)
 				&& $mode === passing_mode::reference && ($slot['type'] ?? null) === 'opaque<file_lock_handle>';
@@ -992,7 +1002,8 @@ final class library_package
 				if (Library_Inline_Record::requires_collections($record) && !isset($meta['requires']['collections'])) {
 					throw new \RuntimeException("Missing Runtime 2 collection generation for $key");
 				}
-			} elseif (($record['storage'] ?? null) === Library_Opaque_Record::STORAGE) {
+			} elseif (($record['storage'] ?? null) === Library_Opaque_Record::STORAGE
+				|| ($name === 'runtime-json-document' && $key === 'json_node' && $record === Library_Opaque_Record::JSON_NODE_HEADER)) {
 				$nominal[$key] = Library_Opaque_Record::read($name, $key, $record);
 			} else Library_Record::validate_tagged_record($name, $key, $record);
 		}

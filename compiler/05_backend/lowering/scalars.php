@@ -51,7 +51,7 @@ final class Scalar_Lowering
 			$inputs[] = $view ? 'view' : ($write ? 'place' : ($type instanceof inline_box_type_definition ? 'snapshot' : 'value'));
 			if ($type instanceof inline_box_type_definition) $types[$i] = $type->name;
 			if ($type instanceof owned_callable_type) $owners[$i] = $type->name;
-			if ($view || ($write && ($type instanceof record_type_definition || $type instanceof native_snapshot_value))) $types[$i] = self::library_storage($type);
+			if ($view || ($write && ($type instanceof record_type_definition || $type instanceof nullable_record_type_definition || $type instanceof native_snapshot_value))) $types[$i] = self::library_storage($type);
 			if ($type instanceof text_builder_type || carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
 		}
 		$name = $fn instanceof library_function ? $fn->symbol : library_function::identity($fn->root()->type_availability->library, $fn->name());

@@ -14,6 +14,9 @@ final class Library_Inline_Record
 		['ok', 'bool_t'], ['parameters', 'vector<string>'], ['body_start', 'int64'], ['body_end', 'int64'],
 		['resume_offset', 'int64'], ['error_path', 'string'], ['error_offset', 'int64'], ['error_message', 'string'],
 	]];
+	public const string JSON_PARSE_ERROR = 'json_parse_error';
+	public const array JSON_PARSE_ERROR_HEADER = ['storage'=>self::MANAGED_STORAGE,
+		'fields'=>[['category','string'],['byte_offset','int64'],['message','string']]];
 	public const string JSON_STAGE = 'scpp_json_nominal_sequence_stage';
 	public const array JSON_STAGE_HEADER = ['storage'=>self::MANAGED_STORAGE,
 		'fields'=>[['text','vector<string>'],['words','vector<int64>'],['spans','vector<int64>']]];
@@ -144,11 +147,26 @@ final class Library_Inline_Record
 			&& array_any($row['fields'], static fn(array $field): bool => $field[1] === 'vector<string>');
 	}
 
+	/** Verify the designated nullable output slot on both document parse exports. */
+	public static function json_parse_output(?string $module, string $name, int $slot, bool $runtime_2): bool
+	{
+		return $runtime_2 && $module === 'runtime-json-document' && $slot === 1
+			&& in_array($name, ['json_document_parse', 'json_document_parse_default'], true);
+	}
+
+	public static function json_parse_diagnostic(type_definition $type): ?ast_record_declaration
+	{
+		if (!$type instanceof nullable_record_type_definition || $type->resolved_payload()->name !== self::JSON_PARSE_ERROR) return null;
+		$record = self::producer_record($type->resolved_payload(), 'runtime-json-document');
+		return $record !== null && self::header($record) === self::JSON_PARSE_ERROR_HEADER ? $record : null;
+	}
+
 	/** Materialize one type shared by the imported signature and consumer symbol publication. */
 	public static function read(string $module, string $name, array $row): ast_file_node
 	{
 		$invalid = new \RuntimeException("Invalid Runtime 2 inline record interface: $name");
 		$storage = $row['storage'] ?? null;
+		if ($module === 'runtime-json-document' && $name === self::JSON_PARSE_ERROR && $row !== self::JSON_PARSE_ERROR_HEADER) throw $invalid;
 		$sequence = $module === 'runtime-json-structural' && $name === self::JSON_STAGE;
 		if ($sequence && $row !== self::JSON_STAGE_HEADER) throw $invalid;
 		$nullable_offset = $module === Library_Regex_Offset::OWNER && $name === Library_Regex_Offset::NULLABLE_NAME;

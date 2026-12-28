@@ -60,6 +60,8 @@ final class type_availability
 	private array $runtime_fcgi_host = [];
 	/** @var array<string,array{runtime_function,library_function}> Verified public UI roles. */
 	private array $runtime_ui = [];
+	/** @var array<string,array{runtime_function,array<int,library_function>}> */
+	private array $runtime_json_document = [];
 	/** @var array<string,runtime_function> Private operations for authored GTK 3 state. */
 	private array $runtime_ui_host = [];
 	/** @var array<string,runtime_function> Private operations for authored Webview state. */
@@ -226,6 +228,23 @@ final class type_availability
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
 		}
 		$this->runtime_json = new runtime_overloads([1=>$variants], required_module: 'runtime-json');
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	public function bind_runtime_json_document(library_package $package): void
+	{
+		$module = 'runtime-json-document';
+		if ($this->runtime_json === null || !$this->allows($module) || $this->runtime_json_document) {
+			throw new \RuntimeException('Conflicting Runtime 2 JSON document provider');
+		}
+		$bindings = Authored_Roles::runtime_json_document($package);
+		$signatures = [];
+		foreach ($bindings as $name => [$source, $targets]) {
+			if (isset($this->imports['func:' . $name])) throw new \RuntimeException("Conflicting Runtime 2 JSON document export: $name");
+			$signatures[] = [$source->physical_signature(), array_map(static fn($target) => $target->physical_signature(), $targets)];
+		}
+		$this->bind_nominal_headers($module, $package);
+		$this->runtime_json_document = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
@@ -1628,6 +1647,8 @@ final class type_availability
 		if ($this->runtime_datetime_strtotime !== null && $source === $this->runtime_datetime_strtotime[0]) {
 			return $this->runtime_datetime_strtotime[1][$arity] ?? null;
 		}
+		$document = $this->runtime_json_document[$source->name()] ?? null;
+		if ($document !== null && $source === $document[0]) return $document[1][$arity] ?? null;
 		$ui = $this->runtime_ui[$source->name()] ?? null;
 		if ($ui !== null && $source === $ui[0] && count($source->parameters) === $arity) return $ui[1];
 		$fcgi = $this->runtime_fcgi[$source->name()] ?? null;
@@ -1713,6 +1734,10 @@ final class type_availability
 		if ($flavor === flavor::php && $key === 'func:datetime_mktime') return $this->runtime_datetime_mktime;
 		if ($flavor === flavor::php && isset($this->runtime_io_stdout[$key])) return $this->runtime_io_stdout[$key];
 		if ($flavor === flavor::php && isset($this->runtime_io_stream_owner[$key])) return $this->runtime_io_stream_owner[$key];
+		if ($this->runtime_json_document && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
+			$document = $this->runtime_json_document[substr($key, 5)] ?? null;
+			if ($document !== null) return $document[0];
+		}
 		if ($this->runtime_ui && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
 			$ui = $this->runtime_ui[substr($key, 5)] ?? null;
 			if ($ui !== null) return $ui[0];

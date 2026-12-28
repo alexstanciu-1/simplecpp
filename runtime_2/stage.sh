@@ -36,7 +36,7 @@ cp runtime_2/json_checks.py runtime_2/result_checks.py runtime_2/nullable_checks
 mkdir "$dest/runtime_2"
 cp runtime_2/module.json runtime_2/numeric.module.json "$dest/runtime_2/"
 cp -r runtime_2/collections "$dest/runtime_2/"
-cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive.php runtime_2/json runtime_2/publish_json.php runtime_2/publish_json_structural.php runtime_2/filesystem runtime_2/publish_filesystem.php runtime_2/fields runtime_2/publish_fields.php runtime_2/datetime runtime_2/publish_datetime_utc.php runtime_2/publish_datetime_clock.php runtime_2/publish_datetime_date.php runtime_2/publish_datetime_strtotime.php "$dest/"
+cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive.php runtime_2/json runtime_2/publish_json.php runtime_2/publish_json_structural.php runtime_2/publish_json_document.php runtime_2/filesystem runtime_2/publish_filesystem.php runtime_2/fields runtime_2/publish_fields.php runtime_2/datetime runtime_2/publish_datetime_utc.php runtime_2/publish_datetime_clock.php runtime_2/publish_datetime_date.php runtime_2/publish_datetime_strtotime.php "$dest/"
 cp -r runtime_2/process runtime_2/publish_process_peak_rss.php "$dest/"
 cp -r runtime_2/regex runtime_2/publish_regex.php "$dest/"
 cp -r runtime_2/io runtime_2/publish_io.php "$dest/"

@@ -1,0 +1,121 @@
+"""Qualify the installed document and node API in a disposable JSON SDK stage."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess as sp
+import sys
+
+here = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('stage', type=Path)
+parser.add_argument('work', type=Path)
+parser.add_argument('--native', type=Path)
+parser.add_argument('--sanitize', action='store_true')
+args = parser.parse_args()
+stage, work = args.stage.resolve(), args.work.resolve()
+work.mkdir()
+launcher = stage/'scpp'
+
+
+def run(*command, code=0, diagnostic=b''):
+    seen = sp.run(command, cwd=work, capture_output=True, timeout=15)
+    assert seen.returncode == code, (command, seen)
+    assert diagnostic in seen.stderr if diagnostic else not seen.stderr, (command, seen)
+    return seen.stdout
+
+
+app = work/'customer'
+app.mkdir()
+units = {'main.phs': 'document_public_main.phs', 'owner.phs': 'document_public_owner.phs'}
+for target, source in units.items():
+    shutil.copyfile(here/source, app/target)
+(app/'module.json').write_text(json.dumps({
+    'name': 'json_document_check', 'general_api': True, 'sources': list(units),
+    'dependencies': {'runtime': {'modules': ['json']}},
+}))
+catalog = stage/'runtime_2/module.json'
+original = json.loads(catalog.read_bytes())
+assert 'json' in original['modules'] and 'json-document' not in original['modules']
+run(launcher, 'check', app, code=1, diagnostic=b'json_node')
+pin = run('php8.5', stage/'publish_json_document.php').decode().strip()
+assert json.loads(catalog.read_bytes()) == original | {'modules': original['modules'] | {'json-document': 'json-document'}}
+package = stage/'runtime_2/json-document'
+interface = package/pin/'interface.json'
+assert hashlib.sha256(interface.read_bytes()).hexdigest() == pin
+meta = json.loads(interface.read_bytes())
+assert len(meta['functions']) == 13 and set(meta['records']) == {'json_document', 'json_node', 'json_parse_error'}
+assert len(meta['archives']) == 1
+archive = package/pin/(meta['archives'][0] + '.a')
+if args.native:
+    assert run(args.native.resolve()) == b'verified'
+
+
+def build(mode):
+    options = ['--release'] if mode == 'release' else []
+    exe = Path(run(launcher, 'build', *options, app).decode().strip())
+    generated = app/'.scpp'/mode/'compiler/generated'
+    manifest = json.loads((generated/'llvm-manifest.json').read_bytes())
+    assert manifest['format'] == 'scpp-llvm-text-v1', manifest
+    assert not any(manifest.get(k) for k in ('native_sources', 'support_sources', 'helper_calls', 'bindings')), manifest
+    assert str(archive) in manifest['link_inputs'] and len(manifest['link_inputs']) == 2, manifest
+    ir = '\n'.join((generated/name).read_text() for name in manifest['sources'].values())
+    assert '%r_json_document = type { ptr }' in ir and '%r_json_node = type { ptr, i64 }' in ir
+    assert '%r_json_parse_error = type { [3 x i64], i64, [3 x i64] }' in ir
+    assert all('@' + role['symbol'] in ir for role in meta['functions'].values())
+    linked = run('readelf', '-d', exe)
+    assert b'[libc.so.6]' in linked and b'libc++' not in linked and b'libstdc++' not in linked
+    assert run(exe) == b'verified'
+
+
+sources = [stage/'json', stage/'json-document-build/source']
+detached = work/'detached'
+detached.mkdir()
+try:
+    for source in sources:
+        source.rename(detached/source.name)
+    build('debug')
+    build('release')
+    saved = archive.read_bytes()
+    try:
+        archive.write_bytes(b'damaged archive')
+        run(launcher, 'build', app, code=1, diagnostic=b'runtime-json-document')
+    finally:
+        archive.write_bytes(saved)
+    build('debug')
+finally:
+    for source in sources:
+        moved = detached/source.name
+        if moved.exists():
+            moved.rename(source)
+
+if args.sanitize:
+    sys.path.insert(0, str(here.parent))
+    from rollback import compile_probe, run as inject
+
+    subject = work/'rollback'
+    subject.mkdir()
+    shutil.copyfile(here/'document_public_rollback.phs', subject/'main.phs')
+    (subject/'module.json').write_text(json.dumps({
+        'name': 'json_document_rollback', 'general_api': True, 'sources': ['main.phs'],
+        'dependencies': {'runtime': {'modules': ['json']}},
+    }))
+    run(launcher, 'build', subject)
+    shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
+    probe = subject/'probe'
+    probe.mkdir()
+    providers = sorted((stage/'json-document-build/library-llvm').glob('*.ll'))
+    exe = compile_probe(subject, probe, True, providers)
+    calls, success = inject(exe, 0)
+    assert success == b'1|a long replacement key', success
+    preserved = 0
+    for nth in range(1, calls + 1):
+        _, output = inject(exe, nth)
+        assert output in (b'', b'1|retained heap-backed member name'), (nth, output)
+        preserved += bool(output)
+    assert 0 < preserved < calls
+    print(f'{calls} denials, {preserved} preserved the prior document, zero live allocations')
+
+print(f'JSON documents verified, publication {pin}, archive {archive.stem}')

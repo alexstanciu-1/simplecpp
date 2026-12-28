@@ -1,0 +1,117 @@
+use json_document_internal\DocumentDraft;
+use json_document_internal\DocumentParseDetail;
+use json_document_internal\DocumentView;
+
+struct json_document {
+    private ?DocumentDraft $owner;
+
+    public static function adopt(DocumentDraft $owner): json_document {
+        $document json_document;
+        $document->owner = $owner;
+        return move($document);
+    }
+
+    public static function root(const json_document &$document): ?DocumentDraft { return $document->owner; }
+}
+
+struct json_node {
+    private ?DocumentDraft $owner;
+    private int $index;
+
+    public static function adopt(DocumentDraft $owner, int $index): json_node {
+        $node json_node;
+        $node->owner = $owner;
+        $node->index = $index;
+        return move($node);
+    }
+
+    public static function view(const json_node &$node): DocumentView {
+        $view DocumentView;
+        $view->owner = $node->owner;
+        $view->index = $node->index;
+        return move($view);
+    }
+}
+
+data struct json_parse_error {
+    public readonly string $category;
+    public readonly int $byte_offset;
+    public readonly string $message;
+}
+
+export function json_document_parse(const string &$text, ?json_parse_error &$diagnostic, int $depth): result<json_document> {
+    $diagnostic = null;
+    $owner ?DocumentDraft = null;
+    $detail ?DocumentParseDetail = null;
+    $parsed = json_document_internal\read_document_report($text, $depth, $owner, $detail);
+    if (!is_success($parsed)) {
+        if ($detail !== null) {
+            $record json_parse_error = ["category"=>$detail->category, "byte_offset"=>$detail->byte_offset, "message"=>$detail->message];
+            $diagnostic = move($record);
+        }
+        return $parsed->error();
+    }
+    if ($owner === null) { return new Exception("null document"); }
+    return json_document::adopt($owner);
+}
+
+export function json_document_parse_default(const string &$text, ?json_parse_error &$diagnostic): result<json_document> {
+    return json_document_parse($text, $diagnostic, 128);
+}
+
+export function json_document_root(const json_document &$document): result<json_node> {
+    $owner = json_document::root($document);
+    if ($owner === null) { return new Exception("null document"); }
+    return json_node::adopt($owner, 0);
+}
+
+export function json_node_kind(const json_node &$node): result<string> {
+    return json_document_internal\document_view_kind(json_node::view($node));
+}
+
+export function json_node_size(const json_node &$node): result<int> {
+    return json_document_internal\document_view_size(json_node::view($node));
+}
+
+export function json_node_at(const json_node &$node, int $index): result<json_node> {
+    $view = json_node::view($node);
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 5) { return new Exception("json document: expected array"); }
+    $entry = json_document_internal\document_child($owner, $view->index, $index);
+    if ($entry < 0) { return new Exception("json document: array index out of range"); }
+    return json_node::adopt($owner, $entry);
+}
+
+export function json_node_key(const json_node &$node, int $index): result<string> {
+    return json_document_internal\document_view_key(json_node::view($node), $index);
+}
+
+export function json_node_has(const json_node &$node, const string &$key): result<bool> {
+    return json_document_internal\document_view_has(json_node::view($node), $key);
+}
+
+export function json_node_member(const json_node &$node, const string &$key): result<json_node> {
+    $view = json_node::view($node);
+    $output DocumentView;
+    $found = json_document_internal\document_view_member($view, $key, $output);
+    if (!is_success($found)) { return $found->error(); }
+    $owner = $output->owner;
+    if ($owner === null) { return new Exception("json document: null node"); }
+    return json_node::adopt($owner, $output->index);
+}
+
+export function json_node_string(const json_node &$node): result<string> {
+    return json_document_internal\document_view_string(json_node::view($node));
+}
+
+export function json_node_number(const json_node &$node): result<string> {
+    return json_document_internal\document_view_number(json_node::view($node));
+}
+
+export function json_node_int(const json_node &$node): result<int> {
+    return json_document_internal\document_view_integer(json_node::view($node));
+}
+
+export function json_node_boolean(const json_node &$node): result<bool> {
+    return json_document_internal\document_view_boolean(json_node::view($node));
+}

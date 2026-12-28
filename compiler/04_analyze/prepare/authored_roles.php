@@ -84,6 +84,66 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Verify the document handles, diagnostic output and both parse arities. */
+	public static function runtime_json_document(library_package $package): array
+	{
+		$module = 'runtime-json-document';
+		$invalid = new \RuntimeException('Incompatible Runtime 2 JSON document exports');
+		$document = Library_Opaque_Record::installed_type('json_document', $package->nominal_headers);
+		$node = Library_Opaque_Record::installed_type('json_node', $package->nominal_headers);
+		$detail = ($package->nominal_headers[Library_Inline_Record::JSON_PARSE_ERROR] ?? null)?->declaration_nodes[0]->definition;
+		if ($document === null || $node === null || $detail === null || $package->records !== [
+			'json_document'=>Library_Opaque_Record::header($module, 'json_document'),
+			'json_node'=>Library_Opaque_Record::JSON_NODE_HEADER,
+			'json_parse_error'=>Library_Inline_Record::JSON_PARSE_ERROR_HEADER,
+		]) throw $invalid;
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$text_result = type_registry::specialize('result', $text);
+		$int_result = type_registry::specialize('result', $word);
+		$bool_result = type_registry::specialize('result', type_bool::instance());
+		$diag = $detail->nullable_type();
+		$document_result = $document->record_result();
+		$node_result = $node->record_result();
+		$roles = [
+			'json_document_parse'=>[[$text, $diag, $word], ['text', 'diagnostic', 'depth'], $document_result, 1, 2],
+			'json_document_parse_default'=>[[$text, $diag], ['text', 'diagnostic'], $document_result, 1, 2],
+			'json_document_root'=>[[$document], ['document'], $node_result, 1, 0],
+			'json_node_kind'=>[[$node], ['node'], $text_result, 1, 0],
+			'json_node_size'=>[[$node], ['node'], $int_result, 1, 0],
+			'json_node_at'=>[[$node, $word], ['node', 'index'], $node_result, 1, 0],
+			'json_node_key'=>[[$node, $word], ['node', 'index'], $text_result, 1, 0],
+			'json_node_has'=>[[$node, $text], ['node', 'key'], $bool_result, 3, 0],
+			'json_node_member'=>[[$node, $text], ['node', 'key'], $node_result, 3, 0],
+			'json_node_string'=>[[$node], ['node'], $text_result, 1, 0],
+			'json_node_number'=>[[$node], ['node'], $text_result, 1, 0],
+			'json_node_int'=>[[$node], ['node'], $int_result, 1, 0],
+			'json_node_boolean'=>[[$node], ['node'], $bool_result, 1, 0],
+		];
+		if (count($package->exports) !== count($roles)) throw $invalid;
+		$bindings = [];
+		foreach ($roles as $name => [$inputs, $labels, $result, $borrows, $writes]) {
+			$export = $package->exports['func:' . $name] ?? null;
+			if (!$export instanceof library_function || $export->parameters !== $inputs || $export->parameter_names !== $labels
+				|| $export->return_type_def() !== $result) throw $invalid;
+			foreach ($inputs as $slot => $_) {
+				if ($export->is_reference($slot) !== (bool)($writes & (1 << $slot))
+					|| $export->is_const_reference($slot) !== (bool)($borrows & (1 << $slot))) throw $invalid;
+			}
+			if ($name === 'json_document_parse_default') {
+				$bindings['json_document_parse'][1][2] = $export;
+				continue;
+			}
+			$arity = count($inputs);
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
+				required_parameters: $name === 'json_document_parse' ? 2 : $arity, reference_mask: $writes,
+				const_reference_mask: $borrows, required_module: $module, exact_arguments: true,
+				synchronous_reader: !$writes, parameter_names: $labels);
+			$bindings[$name] = [$source, [$arity=>$export]];
+		}
+		return $bindings;
+	}
+
 	/** Verify the scalar exports and the optional package-owned sequence stage.
 	 * @return array{library_function,?library_function,?library_function} */
 	public static function runtime_json_structural(library_package $package): array

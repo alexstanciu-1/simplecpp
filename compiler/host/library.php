@@ -59,6 +59,10 @@ final class Library_Build
 				// Include the verified role's archive when publishing a library that uses it.
 				$session->entry->dependencies['runtime-json'] = $session->modules['runtime-json'];
 			}
+			if (($document = $loader->runtime_json_document_package()) !== null) {
+				$session->type_availability->bind_runtime_json_document($document);
+				$session->entry->dependencies['runtime-json-document'] = $session->modules['runtime-json-document'];
+			}
 			if (($structural = $loader->runtime_json_structural_package()) !== null) {
 				$session->type_availability->bind_runtime_json_structural($structural);
 				$session->entry->dependencies['runtime-json-structural'] = $session->modules['runtime-json-structural'];
