@@ -192,6 +192,7 @@
     "protected-exits",
     "scalar-generator",
     "caller-vector-segment",
+    "lexical-owner-closures",
     "storage:cursor_frame",
     "managed-storage",
     "compact-buffers",

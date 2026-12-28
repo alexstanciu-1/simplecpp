@@ -109,17 +109,25 @@ final class Llvm2_Renderer
 			$fn = $symbol->body;
 			$defined[$fn->signature->name] = true;
 			$text .= $this->body($fn);
-			foreach ($fn->closures as $closure) {
-				if (!$closure->signature->caller_vector_segment) continue;
-				$defined[$closure->signature->name] = true;
-				$text .= $this->body($closure, internal: true);
-			}
+			$text .= $this->closure_bodies($fn, $defined);
 		}
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
 			$text .= 'declare ' . $this->signature($signature) . "\n";
 		}
 		return "target datalayout = \"{$facts['layout']}\"\ntarget triple = \"{$facts['triple']}\"\n"
 			. implode('', $this->globals) . $this->cursor_imports() . $text;
+	}
+
+	/** Lexical captures travel as private call operands in the unit that holds them. @param array<string,true> $defined */
+	private function closure_bodies(scalar_function $fn, array &$defined): string
+	{
+		$text = '';
+		foreach ($fn->closures as $closure) {
+			if (!$closure->signature->caller_vector_segment && !$closure->signature->lexical_owner_closure) continue;
+			$defined[$closure->signature->name] = true;
+			$text .= $this->body($closure, internal: true) . $this->closure_bodies($closure, $defined);
+		}
+		return $text;
 	}
 
 	private function external(string $role): string

@@ -58,7 +58,10 @@ final class Runtime_Requirements
 		$this->signature($body->signature, $body->layouts);
 		foreach ($body->signatures as $callee) $this->signature($callee, $body->layouts);
 		foreach ($body->closures as $closure) {
-			if ($closure->signature->caller_vector_segment) $this->body($closure);
+			if ($closure->signature->lexical_owner_closure) {
+				$this->need('lexical-owner-closures');
+				$this->body($closure);
+			} elseif ($closure->signature->caller_vector_segment) $this->body($closure);
 			else $this->need('closures');
 		}
 		foreach ($body->globals as $global) $this->global_storage($global->type);

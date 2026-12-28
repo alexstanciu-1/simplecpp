@@ -246,7 +246,10 @@ trait Lowered_Closures
 				$captures[] = $this->value($capture->initializer);
 			}
 		}
-		$worker = new self($this->signatures, $this->declarations);
+		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures') && !$e->parameters
+			&& $contract->void && !$e->type_def()->borrows_receiver && $captures !== []
+			&& array_all($captures, static fn($capture) => $capture instanceof scalar_place && $capture->type === 'shared');
+		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
 			&& !$this->exception_receiver && isset($this->declarations->required_layouts[$receiver->type])) {
 			// Borrow the method's selected record and its existing ownership control for synchronous calls.
@@ -264,7 +267,8 @@ trait Lowered_Closures
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output,
 			variadic: $contract->variadic, owner_payloads: $contract->owner_payloads,
-			owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage);
+			owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result,
+			native_result_storage: $contract->native_result_storage, lexical_owner_closure: $lexical_owner_closure);
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
 		return new lowered_closure($entry, $contract, $captures);
