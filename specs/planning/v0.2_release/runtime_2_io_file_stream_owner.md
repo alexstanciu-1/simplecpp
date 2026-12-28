@@ -98,3 +98,18 @@ decision governs detached nominal results for file stamp and JSON, with
 their respective payload lifetimes. Public aliases, module activation,
 nominal declaration reconstruction, general file cursor operations, and
 Unix endpoints remain separate work.
+
+The joined source commit `b0975d79e` repeats the installed proof. Its
+publication is `4c690675d5f393a82b596ae529a96d228071ce5d103431f4254e13d0af3f704c`
+with the same archive SHA-256 as the isolated provider above.
+
+The nominal publication gate must exercise three boundaries in addition to
+this lifecycle proof. The SDK must reconstruct the canonical source
+identity for the exact provider before body preparation, lower the existing
+first-out tagged return using the validated producer layout, and let the
+consumer own and release the returned payload after the provider source is
+removed. Compare with the same-source build. Reject an unknown nominal
+identity, a layout or lifetime contract mismatch, and a stale provider before
+replacing the prior consumer build. Use the same published function signature
+for producer and consumer so a nominal return cannot silently become an
+unqualified pointer or an arbitrary structurally equivalent record.

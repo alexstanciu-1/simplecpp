@@ -19,7 +19,7 @@ its own approval and qualification.
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Six required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
 | Wide regex | Explicit scalar `runtime::regex` selection | The installed launcher passed checked hit, miss, failure and archive restoration in the focused regex probe. The remaining preview regex API is open. |
-| Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. The public I/O module and opaque stream handles remain open. |
+| Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. The joined private file-stream archive also passed in both modes. Normal SDK publication of the nominal stream handle and the public I/O module remain open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -74,6 +74,15 @@ files under umask and overwritten files. A separate injected I/O probe passed
 interrupted reads and writes, short writes and zero-write failure in both
 profiles. The scalar regex probe also passed against the updated target with
 publication `e5cea853547769d58331d838a06ef87d5ca0c0c3e50e2864b3dc7cd87f72a7f7`.
+
+On `b0975d79e`, the private file-stream proof passed in relocated debug and
+release consumers for publication
+`4c690675d5f393a82b596ae529a96d228071ce5d103431f4254e13d0af3f704c`.
+The archive bytes match the isolated worker generation. Carrier geometry,
+successful unopened versus ordinary false, alias invalidation, and exact
+libc open and close counts passed. The ordinary consumer still enters via
+scalar proof functions. The [file-stream report](runtime_2_io_file_stream_owner.md)
+records the missing detached nominal signature support.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
