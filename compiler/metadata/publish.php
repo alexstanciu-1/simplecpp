@@ -46,8 +46,8 @@ try {
 		foreach ($payloads as $payload) {
 			$word = isset($metadata->types->$payload) ? $metadata->types->$payload->signed || $metadata->types->$payload->bits < 64
 				: in_array($payload, ['bool_t', 'float64'], true);
-			$false_float = $family === 'result_or_false' && $payload === 'float64';
-			requireThat($word && ($family === 'nullable' || $payload === 'int64' || $false_float), "Not a split carrier payload $payload");
+			$sentinel_word = in_array($payload, ['int64', 'float64'], true) || ($family === 'result_or_false' && $payload === 'int32');
+			requireThat($word && ($family === 'nullable' || $sentinel_word), "Not a split carrier payload $payload");
 			$carriers[] = $families[$family] + [
 				'family' => $family, 'name' => $family . '_' . $payload, 'payload' => $payload, 'header' => '',
 				'presence' => ['value' => 'has_value', 'true' => 'is_true'], 'payload_access' => 'value', 'instance_field' => $family === 'nullable',

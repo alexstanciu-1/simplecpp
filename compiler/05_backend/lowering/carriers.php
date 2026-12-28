@@ -102,8 +102,9 @@ enum carrier_storage
 		if ($type instanceof record_handle_definition) return self::owner;
 		if (!$type instanceof carrier_type_definition) return null;
 		if (lowered_word_result::of($type) !== null) return self::result_word;
-		if (Generic_Policy::projected_locals() && $type->family === 'result_or_false'
-			&& $type->payload_type === type_float64::instance()) return self::split;
+		if (Generic_Policy::projected_locals() && in_array($type->family, ['result_or_false', 'result_or_bool'], true)
+			&& ($type->payload_type === type_float64::instance()
+				|| ($type->family === 'result_or_false' && $type->payload_type === type_int32::instance()))) return self::split;
 		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
 		/** @var \WeakMap<carrier_type_definition,self|null> $storage */
 		static $storage = new \WeakMap();
@@ -160,7 +161,7 @@ enum carrier_storage
 			return $prefix . match ($payload->scalar_kind()) {
 				value_kind::boolean => 'bool',
 				value_kind::floating => 'float64',
-				default => 'int64',
+				default => $payload === type_int32::instance() ? 'int32' : 'int64',
 			};
 		}
 		if ($payload instanceof enum_type_definition) return 'ir_nullable_int64';

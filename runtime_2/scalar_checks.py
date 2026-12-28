@@ -708,6 +708,46 @@ def sentinels(case, build, module, app):
         module.update(old)
         api.unlink()
 
+    widths = app/'sentinel_width_api.phs'
+    widths.write_text('''
+        function float_state(int $mode):result_or_bool<float> {
+            if ($mode === 0) return false_sentinel;
+            if ($mode === 1) return true_sentinel;
+            return -0.0;
+        }
+        function narrow_state(bool $miss, int32 $value):result_or_false<int32> {
+            if ($miss) return false_sentinel;
+            return $value;
+        }
+    ''')
+    try:
+        module.update(entry='main.phs', sources=['main.phs', widths.name],
+                      dependencies={'runtime': {'modules': ['numeric']}})
+        case('sentinel_float_and_int32_widths', '''
+            function plain_failure():result_or_false<int>{return false_sentinel;}
+            $f=float_state(0); $t=float_state(1); $z=float_state(2);
+            if ($f !== false || $t !== true || $z !== 0.0) return 1;
+            echo $f,"|",$t,"|",$z,"|";
+            $a=narrow_state(false,-2147483648);
+            $b=narrow_state(true,2147483647);
+            if ($b !== plain_failure() || $a === -2147483648 || $a !== (int32)-2147483648) return 2;
+            $kept int32=7;
+            take($kept,$ok)=$b;
+            if ($ok || $kept !== (int32)7) return 3;
+            take($kept,$ok)=$a;
+            if (!$ok) return 4;
+            echo $kept;
+        ''', out='false|true|-0|-2147483648')
+        case('sentinel_int32_argument_range', '''
+            $wide=2147483647+cli_argc();
+            try {echo narrow_state(false,(int32)$wide);}
+            finally {echo "F";}
+        ''', 1, 'F', 'integer_cast_out_of_range\n')
+    finally:
+        module.clear()
+        module.update(old)
+        widths.unlink()
+
 
 def fixed_bytes(case):
     case('fixed_storage', '''
