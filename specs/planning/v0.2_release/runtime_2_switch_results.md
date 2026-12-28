@@ -54,7 +54,7 @@ A second rehearsal changed an authored case-conversion body at identical length 
 
 ## Additional width qualification
 
-The existing integer provider already retained signedness and physical width through descriptors. Five missing target entries were sufficient for signed 8/16/32-bit and unsigned 16/32-bit elements. A focused client combining all five types used exactly four shared implementations (first, append, at and size) with no concrete generic bodies. Adjacent reads, overflow before write-back, narrow record fields, hash updates and inline unsigned storage passed. Three local address/leak probes also passed. The optional numeric module remains necessary for the corresponding source names.
+Lowering retains signedness for concrete reads. The shared storage descriptor retains physical width. Five missing target entries were sufficient for signed 8/16/32-bit and unsigned 16/32-bit elements. A focused client combining all five types used exactly four shared implementations (first, append, at and size) with no concrete generic bodies. Adjacent reads, overflow before write-back, narrow record fields, hash updates and inline unsigned storage passed. Three local address/leak probes also passed. The optional numeric module remains necessary for the corresponding source names.
 
 ## Additional ownership qualification
 
@@ -210,3 +210,21 @@ including those in separate providers. First and last failures passed for
 CSV, managed return and displaced record fixtures. All four managed return
 failure positions passed local ASan and leak checks. The final sweep is
 reserved for dev002.
+
+### Integer binder boundary
+
+A private parameter snapshot uses the prepared trivial byte transfer and the
+descriptor stride. Seven integer representations share one body and four
+physical widths. A cross-unit five-field record also preserved signed and
+unsigned boundaries through a vector and a shared call.
+
+The [Integer contract](../../metaprogramming_contract.md) also requires
+`function widen<T>(T $x):int where T:Integer{return (int)$x;}`.
+Calling this with int8(-1) or byte(255) stops at emission of the widen action.
+Both slots have identical bytes. Ordinary lowering computes the proper
+bounds in lowered_element_layout, but the private LLVM 2 storage constant
+currently deduplicates by width and alignment. The operation cannot infer
+signedness. For review, compare retaining the reference renderer's bounds
+suffix behind the existing descriptor prefix with forwarding a separate
+integer domain projection. Neither was introduced during this run. Preserve
+ordinary arithmetic and avoid counting a concrete call as a shared body.

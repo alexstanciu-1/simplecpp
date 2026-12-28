@@ -141,6 +141,12 @@ IR;
 		$to = '%' . $step->to->name;
 		$from = '%' . $step->from->name;
 		$d = $step->descriptor;
+		// Prepared trivial snapshots have no lifetime callbacks.
+		if ($step->action === element_action::bytes) {
+			$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+			return "  $id.width = load i64, ptr %$d\n"
+				. "  call void @llvm.memmove.p0.p0.i64(ptr $to, ptr $from, i64 $id.width, i1 false)\n";
+		}
 		if ($step->action === element_action::word) {
 			return "  $id.word = load i64, ptr $from, align 1\n  store i64 $id.word, ptr $to\n";
 		}

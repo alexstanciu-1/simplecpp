@@ -81,6 +81,12 @@ def dense_widths(case, module, work):
             expected += (str(low)+str(high))*2
         case('dense_widths',source,out=expected)
         bodies(work,'dense_widths',4)
+        snapshots = 'function give<T>(T $x,T $z):T where T:Integer{$z=$x;return $z;}'
+        for kind,n in [('int8',-128),('byte',255),('int16',-32768),('uint16',65535),
+                       ('int32',-2147483648),('uint32',4294967295),('int',-1)]:
+            snapshots += f'echo (int)give<{kind}>(({kind})({n}),({kind})0);'
+        case('integer_snapshots',snapshots,out='-128255-3276865535-21474836484294967295-1')
+        bodies(work,'integer_snapshots',1)
         case('dense_width_failure','''
             $v vector<int8>;$v[]=(int8)127;$v[]=(int8)-128;
             try{$v[0]+=1;}finally{echo (int)$v[0],(int)$v[1];}
