@@ -17,10 +17,11 @@ its own approval and qualification.
 | R04 | Qualified POSIX host bridge, authored admission and partitioning, scalable worker frames, and authored result delivery | Installed fixed segment batches dispatch through the authored process pool. A three-job batch built by the installed launcher preserves the prior inputs and result on second-thread startup failure, reuses the already started worker on retry, and joins both workers once at shutdown. The injected-failure probe runs the same built executable with a host observer. Runtime-sized fixed-width vector grants now use ordered, checked snapshots with one stable allocation per nonempty repeated entry. Installed runs passed serial, sleep and active waits, zero jobs and snapshot overflow before dispatch. The isolated slab qualification matched 46 native cases and balanced 144 injected allocation failures. The installed fixed-batch proof with a private observer forced completion 2→1→0 in both wait modes. Errors 1 and 2 were released exactly once before error 0 was selected. Error 0 was released after reporting. A failed result allocation after join preserved the prior result and committed writes. Canonical integer-vector batches now accept published `segment_range` grants. The installed range proof covers checked partitioning, ordered arguments, late backing growth, zero bounds, and both wait policies. Plain inline-record vector grants passed 18 focused outcomes across sleep and active waits. Hash grants, managed fields and mixed-width worker arithmetic remain open. |
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
-| Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Five required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. Plain numbered PHP `preg_match` also passes. Other PHP capture profiles and the remaining general regex operations are open. |
+| Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Four required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
+| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. Plain numbered PHP `preg_match` and `preg_match_all` also pass. Other PHP capture profiles and the remaining general regex operations are open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
-| Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. Normal `runtime::io` now selects the detached nominal open and close rows with both PHP and general aliases. Byte writes, position lookup, flush, EOF and error state are now installed. Seek, rewind, byte and line reads, CSV and standard stream wrappers remain open. |
+| Wide stdout | Shared buffered output in a privately selected target | The staged output path matches preview ordering between echo and explicit stream writes, including binary bytes, flush visibility, short echo cleanup and flush failure. The archive exposes write, flush and the error indicator. Normal `runtime::io` now selects the detached nominal open and close rows with both PHP and general aliases. Byte writes, position lookup, seek, rewind, flush, EOF and error state are installed. Byte and line reads, CSV and standard stream wrappers remain open. |
+| Wide curl | Explicit installed lifecycle, typed options and shared diagnostics | Detached debug and release applications passed local lifecycle, alias mutation, input failure and recovery. No transfer was executed. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -194,6 +195,28 @@ A joined debug and release project exercised ordinary byte output and both
 scoped guard diagnostics. Invalid regex flags and read-only stream errors
 preserved the prior capture vector and ran finally. Its link manifests used
 installed archives with no application C++ or fallback.
+
+On `26e5b75aa`, the normal I/O qualifier added both seek arities and
+rewind. It covered SET, CUR and END across aliases, no host call for an
+invalid origin, host failure and an unseekable pipe, and EOF clearing only
+after successful seek. Present zero and null used the existing nullable
+word layout. The selected I/O publication is
+`231547e3674261de34e43e5fad94afd1e3f26bdf86f91bd6e35d0b32be65626b`.
+The numbered `preg_match_all` qualifier on `70b56cb3e` passed both order
+modes, including declared columns on a miss, failure clearing and the
+selected collections pin. The regex publication is
+`ec8e6f788d87161d65167f57d7db1c298f09cb17b3ede507291c0bf2f098830e`.
+
+On `e9bbb1002`, the installed curl lifecycle and options qualifier passed
+after relocation, including init failure replay, diagnostic sharing,
+option rollback and archive recovery. The lifecycle-only package remains
+compatible and denies the new option rows. The cumulative curl publication
+is `6c60e525e7d21b1f04bb942ee21a02ca64d0d6b7385067eff85224b92fc1348c`
+and its archive is `828c5ee97dc0f9ec3f7c42b8d374fd8400aa20439f426edde9be5c2eddcf2597`.
+One joined debug and release client exercised seek and rewind, curl option
+storage without transfer, numbered match-all and `strtotime` with the
+provider sources removed. Only libc and the selected libcurl and libm
+companions linked. Its manifests declared no application C++ or fallback.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
