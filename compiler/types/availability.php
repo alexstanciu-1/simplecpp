@@ -706,19 +706,25 @@ final class type_availability
 		$word = type_int64::instance();
 		$text = type_string::instance();
 		$bool = type_bool::instance();
-		$box = type_mixed::instance();
 		$this->runtime_boxed_json_probe = [
-			'func:json_boxed_mark' => new runtime_function('json_boxed_mark', [$box, $bool], type_void::instance(),
-				'boxed.json.mark', '', reference_mask: 1, service_name: 'boxed-json-proof'),
-			'func:json_boxed_inspect' => new runtime_function('json_boxed_inspect', [$box, $bool], $word,
-				'boxed.json.inspect', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof'),
 			'func:json_boxed_key' => new runtime_function('json_boxed_key', [$text], $word,
 				'boxed.json.key', '', const_reference_mask: 1, service_name: 'boxed-json-proof'),
-			'func:json_boxed_number' => new runtime_function('json_boxed_number', [$text, $box], $bool,
-				'boxed.json.number', '', reference_mask: 2, const_reference_mask: 1, service_name: 'boxed-json-proof'),
 			'func:json_boxed_error' => new runtime_function('json_boxed_error', [$text], type_registry::exception(),
 				'boxed.json.error', '', const_reference_mask: 1, fresh_owner: true, service_name: 'boxed-json-proof'),
 		];
+		foreach (['' => type_mixed::instance(), '_dynamic' => type_dynamic::instance()] as $suffix => $box) {
+			$mark = 'json_boxed_mark' . $suffix;
+			$inspect = 'json_boxed_inspect' . $suffix;
+			$number = 'json_boxed_number' . $suffix;
+			$this->runtime_boxed_json_probe += [
+				"func:$mark" => new runtime_function($mark, [$box, $bool], type_void::instance(),
+					'boxed.json.mark', '', reference_mask: 1, service_name: 'boxed-json-proof'),
+				"func:$inspect" => new runtime_function($inspect, [$box, $bool], $word,
+					'boxed.json.inspect', '', const_reference_mask: 1, borrowed_local: 0, service_name: 'boxed-json-proof'),
+				"func:$number" => new runtime_function($number, [$text, $box], $bool,
+					'boxed.json.number', '', reference_mask: 2, const_reference_mask: 1, service_name: 'boxed-json-proof'),
+			];
+		}
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-boxed-json-proof-v1');
 	}
 

@@ -20,7 +20,7 @@ static void render_string(const string& value)
     std::cout << ';';
 }
 
-static void render(const mixed& value)
+template<class Box> static void render(const Box& value)
 {
     switch (value.kind()) {
         case boxed_kind::null: std::cout << "N;"; return;
@@ -36,7 +36,7 @@ static void render(const mixed& value)
     std::cout << (value.is_json_array() ? "A[" : (value.is_json_object() ? "O[" : "T["));
     int64 cursor{0LL}, index{0LL};
     string key;
-    mixed item;
+    Box item;
     const auto limit = value.iteration_limit();
     while (value.iteration_next(cursor, limit, index, key, item)) {
         if (index >= int64{0LL}) std::cout << 'I' << static_cast<std::int64_t>(index) << ';';
@@ -49,8 +49,14 @@ static void render(const mixed& value)
 int main(int argc, char **argv)
 {
     if (argc < 2) return 2;
+#ifdef QUALIFY_DYNAMIC
+    using Box = dynamic;
+    const auto result = json::decode(string{argv[1]});
+#else
+    using Box = mixed;
     const auto result = json::decode_mixed(string{argv[1]});
-    auto value = mixed::from_string(string{"prior"});
+#endif
+    auto value = Box::from_string(string{"prior"});
     if (result.has_value()) value = result.value();
     else {
         const auto error = result.error();
@@ -61,11 +67,15 @@ int main(int argc, char **argv)
         if (argc > 2) {
             const std::string_view mode = argv[2];
             auto copy = value;
-            const auto update = mixed::from_integer(int64{91LL});
+            const auto update = Box::from_integer(int64{91LL});
             if (mode == "copy") copy.source_set(boxed_key(int64{0LL}), update);
             else if (mode == "text") copy.source_set(boxed_key(string{"0"}), update);
             else if (mode == "sparse") copy.source_set(boxed_key(int64{8LL}), update);
             else if (mode == "wide-text") copy.source_set(boxed_key(string{"4294967295"}), update);
+            else if (mode == "nested") {
+                auto child = copy.source_read(boxed_key(string{"nested"}));
+                child.source_set(boxed_key(int64{0LL}), update);
+            }
             render(copy);
             std::cout << '|';
         }

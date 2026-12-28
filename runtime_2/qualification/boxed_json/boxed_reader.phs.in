@@ -1,4 +1,4 @@
-namespace json_boxed_probe;
+namespace @NAMESPACE@;
 
 class BoxedReader {
     public int $length;
@@ -17,7 +17,7 @@ function byte_at(BoxedReader $reader, const string &$input): int {
     return (int)$input[$reader->offset];
 }
 
-function decode_number(BoxedReader $reader, const string &$input, mixed &$output): bool {
+function decode_number(BoxedReader $reader, const string &$input, @BOXED_FAMILY@ &$output): bool {
     $start=$reader->offset;
     $end=$start;
     $offset=0;
@@ -31,7 +31,7 @@ function decode_number(BoxedReader $reader, const string &$input, mixed &$output
     $word=0;
     if (\json_document_internal\read_signed_integer($token,$word) === 0) {
         $output=$word;
-    } else if (!\json_boxed_number($token,$output)) {
+    } else if (!\json_boxed_number@BOXED_SUFFIX@($token,$output)) {
         $detail="invalid numeric value";
         return fail($reader,$start,$detail);
     }
@@ -55,11 +55,11 @@ function decode_quoted(BoxedReader $reader, const string &$input, string &$outpu
     return true;
 }
 
-function decode_table(BoxedReader $reader, const string &$input, bool $object, mixed &$output): bool {
+function decode_table(BoxedReader $reader, const string &$input, bool $object, @BOXED_FAMILY@ &$output): bool {
     ++$reader->offset;
     \json_document_internal\consume_space($input,$reader->offset,$reader->length);
-    $table mixed=[];
-    \json_boxed_mark($table,$object);
+    $table @BOXED_FAMILY@=[];
+    \json_boxed_mark@BOXED_SUFFIX@($table,$object);
     $close=$object ? 125 : 93;
     $next=byte_at($reader,$input);
     $names hash<int,string>;
@@ -87,7 +87,7 @@ function decode_table(BoxedReader $reader, const string &$input, bool $object, m
             ++$reader->offset;
         }
 
-        $child mixed=null;
+        $child @BOXED_FAMILY@=null;
         if (!decode_value($reader,$input,$child)) return false;
         if ($object) {
             $index=\json_boxed_key($key);
@@ -118,7 +118,7 @@ function decode_table(BoxedReader $reader, const string &$input, bool $object, m
     return true;
 }
 
-function decode_value(BoxedReader $reader, const string &$input, mixed &$output): bool {
+function decode_value(BoxedReader $reader, const string &$input, @BOXED_FAMILY@ &$output): bool {
     \json_document_internal\consume_space($input,$reader->offset,$reader->length);
     $byte=byte_at($reader,$input);
     if ($byte === 123 || $byte === 91) return decode_table($reader,$input,$byte === 123,$output);
@@ -145,15 +145,15 @@ function decode_value(BoxedReader $reader, const string &$input, mixed &$output)
     return true;
 }
 
-export function decode(const string &$input): result<mixed> {
+export function decode(const string &$input): result<@BOXED_FAMILY@> {
     $reader=new BoxedReader();
     $reader->length=strlen($input);
-    $value mixed=null;
+    $value @BOXED_FAMILY@=null;
     $ok=decode_value($reader,$input,$value);
     if ($ok) {
         \json_document_internal\consume_space($input,$reader->offset,$reader->length);
         if ($reader->offset === $reader->length) {
-            return move($value);
+            return $value;
         }
         $reader->detail="trailing non-whitespace after JSON value";
     }
@@ -161,6 +161,6 @@ export function decode(const string &$input): result<mixed> {
     return \json_boxed_error($message);
 }
 
-export function inspect(mixed $value, bool $bits): int {
-    return \json_boxed_inspect($value,$bits);
+export function inspect(@BOXED_FAMILY@ $value, bool $bits): int {
+    return \json_boxed_inspect@BOXED_SUFFIX@($value,$bits);
 }

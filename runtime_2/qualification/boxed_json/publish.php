@@ -18,10 +18,17 @@ try {
 	foreach ($files as $file) {
 		Library_Build::write("$output/source/$file", file_get_contents("$stage/json/$file"));
 	}
-	$reader = 'boxed_reader.phs';
-	Library_Build::write("$output/source/$reader", file_get_contents(__DIR__ . "/$reader"));
+	// Compile the same authored grammar with each family's prepared access and mutation rules.
+	$reader = file_get_contents(__DIR__ . '/boxed_reader.phs.in');
+	foreach (['mixed' => 'json_boxed_probe', 'dynamic' => 'json_dynamic_probe'] as $family => $namespace) {
+		$file = "boxed_reader_$family.phs";
+		Library_Build::write("$output/source/$file", strtr($reader, [
+			'@NAMESPACE@'=>$namespace, '@BOXED_FAMILY@'=>$family, '@BOXED_SUFFIX@'=>$family === 'mixed' ? '' : '_dynamic',
+		]));
+		$files[] = $file;
+	}
 	Library_Build::write("$output/source/module.json", json_encode([
-		'name'=>'boxed-json-proof', 'kind'=>'library', 'general_api'=>true, 'sources'=>[...$files, $reader],
+		'name'=>'boxed-json-proof', 'kind'=>'library', 'general_api'=>true, 'sources'=>$files,
 	], JSON_THROW_ON_ERROR));
 	$clang = Native_Build::executable('clang');
 	$target = Llvm2_Target::facts()['triple'];

@@ -1,11 +1,15 @@
+function render_text(const string &$text): void {
+    echo "S";
+    for ($i=0, $n=strlen($text); $i<$n; ++$i) {echo (int)$text[$i],",";}
+    echo ";";
+}
+
 function render(mixed $value): void {
     $meta=\json_boxed_probe\inspect($value,false);
     $tag=$meta & 255;
     if ($tag === 5) {
-        echo "S";
         $text=(string)$value;
-        for ($i=0, $n=strlen($text); $i<$n; ++$i) {echo (int)$text[$i],",";}
-        echo ";";
+        render_text($text);
     } else if ($tag === 3) {
         echo "F",\json_boxed_probe\inspect($value,true),";";
     } else if ($tag === 2) {
@@ -18,7 +22,12 @@ function render(mixed $value): void {
         $shape=$meta >> 8;
         echo $shape === 1 ? "A[" : ($shape === 2 ? "O[" : "T[");
         foreach ($value as $key=>$child) {
-            render($key);
+            if (is_string($key)) {
+                $text=(string)$key;
+                render_text($text);
+            } else {
+                echo "I",(int)$key,";";
+            }
             render($child);
         }
         echo "]";
@@ -49,6 +58,10 @@ if (count($args) > 2) {
     else if ($mode === "text") $copy["0"]=91;
     else if ($mode === "sparse") $copy[8]=91;
     else if ($mode === "wide-text") $copy["4294967295"]=91;
+    else if ($mode === "nested") {
+        $child=$copy["nested"];
+        $child[0]=91;
+    }
     render($copy);
     echo "|";
 }

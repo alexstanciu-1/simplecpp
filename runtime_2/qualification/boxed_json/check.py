@@ -30,7 +30,7 @@ VALUES = [
     b'{"x":0,}', b'[1,]', b'', b'['*270 + b'0' + b']'*270,
 ]
 MUTATIONS = [(b'[7]', b'copy'), (b'[]', b'copy'), (b'{"0":7}', b'copy'), (b'[7]', b'text'),
-             (b'[7]', b'sparse'), (b'[7]', b'wide-text'), (b'{"0":7}', b'text')]
+             (b'[7]', b'sparse'), (b'[7]', b'wide-text'), (b'{"0":7}', b'text'), (b'{"nested":[1]}', b'nested')]
 OWNED = b'{"retained-value":"more than inline storage\xc3\xa9","nested":[["deep enough owner text"],{"a":1.25}]}'
 PRIOR = b'rollback:S112,114,105,111,114,;'
 
@@ -84,9 +84,10 @@ def run(args, *, check=True, env=None):
     return result
 
 
-def compare(preview, launcher, project, work):
-    native = work/'reference'
-    run(['clang++-18', '-O0', '-std=c++23', '-stdlib=libc++', '-I', preview/'runtime/generated/public',
+def compare(preview, launcher, project, work, family):
+    native = work/f'reference-{family}'
+    flag = ['-DQUALIFY_DYNAMIC'] if family == 'dynamic' else []
+    run(['clang++-18', '-O0', '-std=c++23', '-stdlib=libc++', *flag, '-I', preview/'runtime/generated/public',
          ROOT/'reference.cpp', preview/'build/clang/libscpp_json.a', preview/'build/clang/libscpp_runtime.a',
          '-o', native])
     for args in [(value,) for value in VALUES] + MUTATIONS:
@@ -100,10 +101,10 @@ def compare(preview, launcher, project, work):
         assert (actual.returncode, actual.stdout, actual.stderr) == (
             expected.returncode, expected.stdout, expected.stderr), (args, expected, actual)
 
-    print(f'{len(VALUES)+len(MUTATIONS)} debug and {3+len(MUTATIONS)} release cases match native mixed preview', flush=True)
+    print(f'{len(VALUES)+len(MUTATIONS)} debug and {3+len(MUTATIONS)} release cases match native {family} preview', flush=True)
 
 
-def audit(work, project, archive, provider, sanitize):
+def audit(work, project, archive, provider, sanitize, family):
     generated = project/'.scpp/debug/compiler/generated'
     manifest = json.loads((generated/'llvm-manifest.json').read_text())
     assert manifest['link_inputs'] == [str(archive)], manifest['link_inputs']
@@ -114,12 +115,16 @@ def audit(work, project, archive, provider, sanitize):
     ir = []
     for member in run(['ar', 't', archive]).stdout.decode().splitlines():
         ir.append(provider/(Path(member).stem+'.ll'))
-    probe = work/'audit'
+    probe = work/f'audit-{family}'
     probe.mkdir()
     (probe/'gen').symlink_to(generated)
-    rollback.PROBE = rollback.PROBE.replace('sub i64 %args, 1', 'sub i64 %args, 2').replace(
-        '@subject(i32 1, ptr %argv)', '@subject(i32 2, ptr %argv)')
-    executable = rollback.compile_probe(probe, probe, sanitize, ir)
+    original = rollback.PROBE
+    try:
+        rollback.PROBE = original.replace('sub i64 %args, 1', 'sub i64 %args, 2').replace(
+            '@subject(i32 1, ptr %argv)', '@subject(i32 2, ptr %argv)')
+        executable = rollback.compile_probe(probe, probe, sanitize, ir)
+    finally:
+        rollback.PROBE = original
     env = {'ASAN_OPTIONS': os.environ.get('ASAN_OPTIONS', 'halt_on_error=1:detect_leaks=0')}
     expected = run([project/'.scpp/debug/compiler/native/program', OWNED]).stdout
     complete = run([executable, OWNED], env=env)
@@ -134,17 +139,19 @@ def audit(work, project, archive, provider, sanitize):
         if failed.stdout == PRIOR:
             preserved += 1
     assert preserved > 0, preserved
-    print(f'{total} counted allocation faults leave zero live blocks; {preserved} preserve the decode destination in finally', flush=True)
+    print(f'{family}: {total} counted allocation faults leave zero live blocks; {preserved} preserve the decode destination in finally', flush=True)
 
-def ordinary_result(sdk, work, sanitize):
-    package, archive, interface, provider = boxed_string_keys.publish(sdk, work, 'result_boxes', ORDINARY_PROVIDER)
+def ordinary_result(sdk, work, sanitize, family):
+    module = f'result_{family}_boxes'
+    package, archive, interface, provider = boxed_string_keys.publish(sdk, work, module, ORDINARY_PROVIDER.replace('mixed', family))
     [export] = interface['functions'].values()
-    assert export['abi'] == 'ordinary-v2' and export['result'] == 'result<mixed>', export
-    assert {'boxed-table-archive-v1', 'authored-result-mixed'} <= set(interface['services']), interface
+    assert export['abi'] == 'ordinary-v2' and export['result'] == f'result<{family}>', export
+    assert {'boxed-table-archive-v1', f'authored-result-{family}'} <= set(interface['services']), interface
     assert any(f"define i64 @{export['symbol']}(ptr %out, i64 %p0)" in unit.read_text() for unit in provider)
 
-    project = boxed_string_keys.app(work, 'ordinary-result', ORDINARY_CONSUMER, (package, 'result_boxes'))
-    expected = b'ordinary failure:5|prior|escaping|a heap-backed ordinary result value'
+    project = boxed_string_keys.app(work, f'ordinary-result-{family}', ORDINARY_CONSUMER.replace('mixed', family), (package, module))
+    final = b'changed by caller' if family == 'dynamic' else b'a heap-backed ordinary result value'
+    expected = b'ordinary failure:5|prior|escaping|' + final
     for mode in ([], ['--release']):
         actual = run([sdk/'scpp', 'run', project, *mode])
         assert (actual.stdout, actual.stderr) == (expected, b''), actual
@@ -153,17 +160,17 @@ def ordinary_result(sdk, work, sanitize):
     assert manifest['link_inputs'] == [str(archive)], manifest['link_inputs']
     assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
 
-    guarded = boxed_string_keys.app(work, 'ordinary-guard', r"""
+    guarded = boxed_string_keys.app(work, f'ordinary-guard-{family}', r"""
 $prior mixed="retained";
 try {
     try { $prior=(mixed)box_result(2); }
     finally { echo (string)$prior; }
 } catch (Exception $error) { echo "unexpected catch"; }
-""", (package, 'result_boxes'))
+""".replace('mixed', family), (package, module))
     guard = run([sdk/'scpp', 'run', guarded], check=False)
     assert (guard.returncode, guard.stdout, guard.stderr) == (1, b'retained', b'carrier_no_value\n'), guard
 
-    probe = work/'ordinary-faults'
+    probe = work/f'ordinary-faults-{family}'
     probe.mkdir()
     (probe/'gen').symlink_to(generated)
     binary = rollback.compile_probe(probe, probe, sanitize, provider)
@@ -171,7 +178,7 @@ try {
     assert answer == expected
     for ordinal in range(1, total+1):
         rollback.run(binary, ordinal)
-    print(f'Ordinary detached result matches debug/release and preserves ownership across {total} counted denials', flush=True)
+    print(f'Ordinary detached {family} result matches debug/release and preserves ownership across {total} counted denials', flush=True)
 
 
 def check(preview, work, sanitize):
@@ -182,20 +189,26 @@ def check(preview, work, sanitize):
     module = work/'authored'
     published = Path(run(['php8.5', ROOT/'publish.php', sdk, module]).stdout.decode().strip())
     linked = json.loads(published.read_text())
-    assert [row['abi'] for row in linked['functions'].values()] == ['ordinary-v2']*2
-    assert linked['functions']['json_boxed_probe\\decode']['result'] == 'result<mixed>'
-    assert 'authored-result-mixed' in linked['services']
+    assert [row['abi'] for row in linked['functions'].values()] == ['ordinary-v2']*4
+    for family, namespace in [('mixed', 'json_boxed_probe'), ('dynamic', 'json_dynamic_probe')]:
+        assert linked['functions'][namespace+'\\decode']['result'] == f'result<{family}>'
+        assert f'authored-result-{family}' in linked['services']
     relocated = work/'detached JSON proof'
     shutil.copytree(module/'archive',relocated)
     shutil.rmtree(module/'source')
     generation = json.loads((relocated/'module.json').read_text())['publication']
     archive = relocated/generation/(linked['archives'][0]+'.a')
-    project = work/'client'
-    project.mkdir()
-    (project/'module.json').write_text(json.dumps(dict(name='consumer', entry='main.phs', general_api=True,
-        dependencies={'boxed-json-proof':{'path':str(relocated)}})))
-    shutil.copyfile(ROOT/'client.phs',project/'main.phs')
-    compare(preview, sdk/'scpp', project, work)
+    projects = {}
+    source = (ROOT/'client.phs').read_text()
+    for family in ('mixed', 'dynamic'):
+        project = work/f'client-{family}'
+        project.mkdir()
+        (project/'module.json').write_text(json.dumps(dict(name='consumer', entry='main.phs', general_api=True,
+            dependencies={'boxed-json-proof':{'path':str(relocated)}})))
+        client = source if family == 'mixed' else source.replace('mixed', 'dynamic').replace('json_boxed_probe', 'json_dynamic_probe')
+        (project/'main.phs').write_text(client)
+        compare(preview, sdk/'scpp', project, work, family)
+        projects[family] = project
     sealed = work/'private source denial'
     sealed.mkdir()
     (sealed/'module.json').write_text('{"name":"untrusted","entry":"main.phs"}')
@@ -206,12 +219,12 @@ def check(preview, work, sanitize):
     shutil.copytree(sdk,older,symlinks=True)
     run(['php8.5', older/'compiler/metadata/publish.php', older/'compiler/generated', '--profile=private-boxed-text-v3'])
     run(['php8.5', older/'publish_text.php'])
-    denied = run([older/'scpp','build',project], check=False)
-    assert denied.returncode and b'canonical value ABI' in denied.stderr, denied
-    assert run([sdk/'scpp','run',project,'--','[]']).stdout == b'A[]'
-
-    ordinary_result(sdk, work, sanitize)
-    audit(work, project, archive, module/'work/library-llvm', sanitize)
+    for family, project in projects.items():
+        denied = run([older/'scpp','build',project], check=False)
+        assert denied.returncode and b'canonical value ABI' in denied.stderr, denied
+        assert run([sdk/'scpp','run',project,'--','[]']).stdout == b'A[]'
+        ordinary_result(sdk, work, sanitize, family)
+        audit(work, project, archive, module/'work/library-llvm', sanitize, family)
 
 
 if __name__ == '__main__':
