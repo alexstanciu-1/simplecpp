@@ -43,7 +43,7 @@ without changing the tagged error representation. A source-catchable
 | Source operation | Preview rule | Candidate |
 | --- | --- | --- |
 | PHP `explode(separator, string[, limit])` | Two arguments keep all fields. Zero behaves as one. Positive limits retain the unsplit remainder. Negative limits drop final fields, including at the minimum integer. A multi-byte delimiter is consumed as a nonoverlapping match. Empty separators fail before limit policy. Named arguments are rejected. | Both fixed arities. |
-| PHP `implode(separator, parts)` | Two arguments. Vector and string-valued hash with signed integer or string keys. Preserve iteration order, empties and NUL. Named arguments are rejected. | Canonical vector and contextual list literals. Hash borrowing needs a qualified archive signature for these canonical hash applications. |
+| PHP `implode(separator, parts)` | Two arguments. Vector and string-valued hash with signed integer or string keys. Preserve iteration order, empties and NUL. Named arguments are rejected. | Canonical vector with contextual list literals, plus the exact readonly `hash<string,int64>` and `hash<string,string>` applications. |
 | C++ `text.split(separator[, cap])`, `join(parts, separator)` | Subject first. Optional cap truncates fields without retaining a remainder. Zero yields an empty vector and a negative cap raises `Split limit must be nonnegative`. Empty separator takes precedence. | Both split arities and the free vector join. |
 | JS `text.split(separator[, cap])`, `parts.join(separator)` | Subject first. Explicit cap converts to its low 32 bits and truncates without keeping a remainder. Empty separator is rejected before cap application. | Both split arities and the vector member join. |
 | PHP `str_getcsv(record[, separator, enclosure, escape])` | Four positional arities. Defaults are comma, double quote and backslash. Empty escape disables escaping. Validate separator, enclosure and escape widths in that order. Blank record gives one empty field. Preserve quoted and other empty fields, doubled enclosures, embedded line breaks and NUL. Named arguments are rejected. | All four fixed arities. Reuses the authored reader and trusted catalog-failure behavior. |
@@ -103,3 +103,24 @@ source forms, all three invalid split cases, and five source-form denials.
 The counted JS split and join archive run passed ASan, UBSan and LSan across
 24 allocation failures with zero outstanding blocks. Thirteen failures
 preserved the previous vector and ten preserved the previous string.
+
+
+## PHP hash joins
+
+On composed base `818214085`, both published hash joins borrow the existing
+standard hash application through the ordinary readonly archive interface. The
+string-key row uses the same canonical application projection as the
+integer-key row. Each hash layout still comes from its pinned declaration and
+the standard collection lowering. The qualified archive adds two ordinary
+overloads under PHP `implode`. Bare keyed literals, unrelated map shapes and
+named arguments follow the preview denials. C++ and JS retain their vector
+forms.
+
+The detached-source archive and the matched installed preview agree on raw
+NUL and high bytes, empty values and separators, overwrites, removal and
+reinsertion order, and mutations during earlier arguments. The qualification
+rejects a wrong key signature, a stale collection generation, and damaged or
+missing archive contents, then recovers on the same launcher cache.
+ASan, UBSan and LSan passed all 28 counted allocation injections across
+both key types with zero outstanding blocks. Eight of those failures
+exercised preservation of the map and prior destination through finally.

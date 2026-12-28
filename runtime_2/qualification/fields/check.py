@@ -59,8 +59,14 @@ def inspect_archive():
         r'fields\split_php', r'fields\split_php_limit', r'fields\implode_strings',
         r'fields\csv', r'fields\csv_separator', r'fields\csv_enclosure', r'fields\csv_fields',
         r'fields\split', r'fields\split_limit', r'fields\split_js', r'fields\join_strings',
+        r'fields\implode_integer_keys', r'fields\implode_string_keys',
     }
     assert 'collections' in metadata['requires']
+    for export, parameter in (('implode_integer_keys', 'hash<string,int64>'), ('implode_string_keys', 'hash<string,string>')):
+        row = metadata['functions']['fields\\'+export]
+        assert row['result'] == 'string' and row['abi'] == 'ordinary-v2'
+        assert row['parameters'] == [dict(name='separator', mode='readonly_reference', type='string'),
+                                     dict(name='array', mode='readonly_reference', type=parameter)]
     archive, = [interface.parent/(digest+'.a') for digest in metadata['archives']]
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
     return metadata, archive
@@ -157,6 +163,52 @@ def verify_members(archive):
     print('C++ and JS fields passed bytes, cap policies, ordered effects and source-form denials', flush=True)
 
 
+def verify_hash_join(archive):
+    program = (here/'hash_join.phs').read_text()
+    expected = (b'a\x00||b:x\xff\x00\x00y\x00z\nupdated/b/last:updated/y\x00z/last\n[]:[]\n'
+                b'changed|b|last:12\nchangedblast:updatedy\x00zlast\n')
+    project = create('php-hash-join', program)
+    launch(project, expected=expected)
+    compiled = project/'.scpp/debug/compiler'
+    manifest = json.loads((compiled/'generated/llvm-manifest.json').read_text())
+    assert manifest['link_inputs'] == [str(archive)]
+    assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    if options.preview is not None:
+        oracle = create('preview-php-hash-join', program)
+        call(options.preview, 'run', oracle, expected=expected)
+
+    invalid = 'Unsupported argument type for implode'
+    denials = [
+        ('join-integer-nontext-values', '$h hash<int,int>=[1=>2]; echo implode("|",$h);', invalid),
+        ('join-string-nontext-values', '$h hash<int,string>=["key"=>2]; echo implode("|",$h);', invalid),
+        ('join-untyped-integer-keyed', 'echo implode("|",[9=>"a",2=>"b"]);', invalid),
+        ('join-untyped-string-keyed', 'echo implode("|",["a"=>"b"]);', invalid),
+        ('join-hash-named', '$h hash<string,int>=[8=>"a"]; echo implode(array:$h,separator:"|");',
+         'Named arguments require a direct source function'),
+    ]
+    for name, program, diagnostic in denials:
+        deny(name, program, diagnostic)
+        if options.preview is not None:
+            oracle = create('preview-'+name, program)
+            call(options.preview, 'run', oracle, code=1, diagnostic=diagnostic)
+    print('Both readonly PHP hash joins passed byte order, argument effects and source-form denials', flush=True)
+    return project, expected
+
+def reject_interface(metadata, archive, project, reason):
+    body = json.dumps(metadata).encode()
+    digest = hashlib.sha256(body).hexdigest()
+    generation = package/digest
+    shutil.copytree(archive.parent, generation)
+    (generation/'interface.json').write_bytes(body)
+    package_manifest = package/'module.json'
+    pin = package_manifest.read_bytes()
+    package_manifest.write_text(json.dumps(dict(json.loads(pin), publication=digest)))
+    try:
+        launch(project, code=1, diagnostic=reason)
+    finally:
+        package_manifest.write_bytes(pin)
+
+
 def verify_queue(archive):
     queue = work/'queue'
     shutil.copytree(repo/'examples/queue-report', queue)
@@ -219,32 +271,28 @@ try:
         deny('private-export', r'fields\split_php(",", "a,b");', r'Unknown function: fields\split_php')
         verify_csv()
         verify_members(archive)
+        hash_join, hash_output = verify_hash_join(archive)
 
         archive_bytes = archive.read_bytes()
         try:
             archive.unlink()
-            launch(frozen_split, code=1, diagnostic='Missing or stale archive for runtime-fields')
+            launch(hash_join, code=1, diagnostic='Missing or stale archive for runtime-fields')
             archive.write_bytes(archive_bytes[:-1]+bytes([archive_bytes[-1]^1]))
-            launch(frozen_split, code=1, diagnostic='Missing or stale archive for runtime-fields')
+            launch(hash_join, code=1, diagnostic='Missing or stale archive for runtime-fields')
         finally:
             archive.write_bytes(archive_bytes)
         launch(frozen_split, expected=b'4b')
 
         wrong = json.loads(json.dumps(metadata))
         wrong['functions'][r'fields\csv_fields']['result'] = 'string'
-        body = json.dumps(wrong).encode()
-        digest = hashlib.sha256(body).hexdigest()
-        generation = package/digest
-        shutil.copytree(archive.parent, generation)
-        (generation/'interface.json').write_bytes(body)
-        package_manifest = package/'module.json'
-        pin = package_manifest.read_bytes()
-        package_manifest.write_text(json.dumps(dict(json.loads(pin), publication=digest)))
-        try:
-            launch(frozen_split, code=1, diagnostic='Incompatible Runtime 2 fields exports')
-        finally:
-            package_manifest.write_bytes(pin)
+        reject_interface(wrong, archive, frozen_split, 'Incompatible Runtime 2 fields exports')
+        wrong = json.loads(json.dumps(metadata))
+        wrong['functions'][r'fields\implode_string_keys']['parameters'][1]['type'] = 'hash<string,int64>'
+        reject_interface(wrong, archive, hash_join, 'Incompatible Runtime 2 fields exports')
+        wrong = dict(metadata, requires={'collections': '0'*64})
+        reject_interface(wrong, archive, hash_join, 'Incompatible Runtime 2 collections generation for runtime-fields')
         launch(frozen_split, expected=b'4b')
+        launch(hash_join, expected=hash_output)
 
         configured = catalog.read_bytes()
         try:

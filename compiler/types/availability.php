@@ -27,7 +27,7 @@ final class type_availability
 	private array $runtime_filesystem = [];
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_datetime_utc_error = null;
-	/** @var array<string,runtime_function> Installed fields source roles by flavor-qualified spelling. */
+	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified targets by source role symbol. */
 	private array $runtime_field_exports = [];
@@ -189,15 +189,19 @@ final class type_availability
 			throw new \RuntimeException('Conflicting Runtime 2 fields provider');
 		}
 		$bindings = Authored_Roles::runtime_fields($package);
-		$sources = $exports = $signatures = [];
+		$sources = $exports = $signatures = $joins = [];
 		foreach ($bindings as $key => [$source, $targets]) {
-			if (str_starts_with($key, 'php:func:') && isset($this->imports['func:' . $source->name()])) {
+			$join = str_ends_with($key, ':php:func:implode');
+			if (($join || str_starts_with($key, 'php:func:')) && isset($this->imports['func:' . $source->name()])) {
 				throw new \RuntimeException('Conflicting Runtime 2 fields provider');
 			}
-			$sources[$key] = $source;
+			if ($join) $joins[$source->parameters[1]->name] = $source;
+			else $sources[$key] = $source;
 			$exports[$source->symbol] = [$source, $targets];
 			$signatures[$key] = [$source->physical_signature(), array_map(static fn($target) => $target->physical_signature(), $targets)];
 		}
+		$sources['php:func:implode'] = new runtime_archive_collection_overloads([2=>$joins], argument_index: 1,
+			list_context: library_value::strings->canonical(runtime_2: true));
 		$this->runtime_fields = $sources;
 		$this->runtime_field_exports = $exports;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
@@ -465,7 +469,8 @@ final class type_availability
 	/** Resolve installed fields members only at a prepared member site. */
 	public function runtime_field_member(string $key): ?runtime_function
 	{
-		return $this->runtime_fields[$key] ?? null;
+		$role = $this->runtime_fields[$key] ?? null;
+		return $role instanceof runtime_function ? $role : null;
 	}
 
 	public function runtime_constant(string $key, flavor $flavor): ?runtime_integer_constant

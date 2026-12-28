@@ -178,8 +178,8 @@ final class result_error_function extends runtime_function
 class runtime_overloads implements published_runtime_call
 {
 	/** PROPERTIES */
-	/** @var array<int,array<class-string<type_definition>,runtime_function>> */
-	public private(set) array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */;
+	/** @var array<int,array<string,runtime_function>> */
+	public private(set) array $by_arity /** array<uint32,array<string,runtime_function>> */;
 	/** @var array<int,runtime_function> Arity-only bindings whose selector operand is omitted. */
 	public private(set) array $fixed /** array<uint32,runtime_function> */;
 	/** Operand selecting the overload; receiver methods count the receiver as operand zero. */
@@ -187,8 +187,8 @@ class runtime_overloads implements published_runtime_call
 	public private(set) bool $receiver_method;
 
 	/** CONSTRUCTOR */
-	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity @param array<int,runtime_function> $fixed */
-	public function __construct(array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, public private(set) ?type_definition $list_context = null, public private(set) ?string $required_module = null, public private(set) bool $project_selector = false, array $fixed /** array<uint32,runtime_function> */ = [])
+	/** @param array<int,array<string,runtime_function>> $by_arity @param array<int,runtime_function> $fixed */
+	public function __construct(array $by_arity /** array<uint32,array<string,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, public private(set) ?type_definition $list_context = null, public private(set) ?string $required_module = null, public private(set) bool $project_selector = false, array $fixed /** array<uint32,runtime_function> */ = [])
 	{
 		$this->by_arity = $by_arity;
 		$this->fixed = $fixed;
@@ -197,22 +197,32 @@ class runtime_overloads implements published_runtime_call
 	}
 
 	/** METHODS */
-	/** Rank an exact selector before its published payload projection. @param array<class-string<type_definition>,runtime_function> $variants */
-	public function selector_type(type_definition $source, array $variants /** array<class-string<type_definition>,runtime_function> */, flavor $flavor): type_definition
+	/** Rank an exact selector before its published payload projection. @param array<string,runtime_function> $variants */
+	public function selector_type(type_definition $source, array $variants /** array<string,runtime_function> */, flavor $flavor): type_definition
 	{
-		if (isset($variants[$source::class]) || !$source instanceof carrier_type_definition) return $source;
+		if ($this->variant($source, $variants) !== null || !$source instanceof carrier_type_definition) return $source;
 		if ($flavor !== flavor::php || ($this->project_selector && $source->result_protocol() !== null)) {
 			return $this->project_selector ? $source->payload_type : $source;
 		}
 
 		$payload = $source->result_protocol() === null ? Resolved_Value::implicit_nullable_payload($source) : carrier_operand_payload($source);
 		if ($payload === null) return $source;
-		$selector = Type_Resolution::published_collection($payload) ?? $payload;
-		$candidate = $variants[$selector::class] ?? null;
+		$candidate = $this->variant($this->payload_selector($payload), $variants);
 		if ($candidate?->php_value_input($this->argument_index) || ($candidate === null && $this instanceof json_encoder_overloads)) {
 			return $payload;
 		}
 		return $source;
+	}
+
+	/** Select the final published overload for the prepared type. @param array<string,runtime_function> $variants */
+	public function variant(type_definition $source, array $variants): ?runtime_function
+	{
+		return $variants[$source::class] ?? null;
+	}
+
+	protected function payload_selector(type_definition $payload): type_definition
+	{
+		return Type_Resolution::published_collection($payload) ?? $payload;
 	}
 
 	/** STATIC METHODS */
@@ -237,6 +247,22 @@ class runtime_overloads implements published_runtime_call
 			throw new \RuntimeException('Unknown SDK overload');
 		}
 		return [$binding, (int)$arity];
+	}
+}
+
+/** Select only canonical authored archive collections by their exact arguments. */
+final class runtime_archive_collection_overloads extends runtime_overloads
+{
+	/** @param array<string,runtime_function> $variants */
+	public function variant(type_definition $source, array $variants): ?runtime_function
+	{
+		$collection = library_collection::authored($source);
+		return $collection !== null ? ($variants[$collection->name] ?? null) : null;
+	}
+
+	protected function payload_selector(type_definition $payload): type_definition
+	{
+		return $payload;
 	}
 }
 

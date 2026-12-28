@@ -3743,9 +3743,15 @@ final class Preparation
 			} else {
 				$selection_index = $runtime->argument_index;
 				$selected = $operands[$selection_index];
+				$unsupported = ($selection_index === 0 ? 'Unsupported first argument type for ' : 'Unsupported argument type for ') . $call->name;
+				if ($runtime instanceof runtime_archive_collection_overloads && $selected instanceof ast_keyed_collection_expression) {
+					throw new diagnostic($selected->source(), $selected->byte_start(), $unsupported);
+				}
 				if ($selected !== $prepared) {
 					$context = $selected instanceof ast_collection_expression ? $runtime->list_context : null;
-					if ($availability->collection_io && ($context instanceof vector_type_definition || $context instanceof hash_type_definition)
+					if ($context instanceof library_collection) {
+						$context = $this->runtime_collection($context, $call);
+					} elseif ($availability->collection_io && ($context instanceof vector_type_definition || $context instanceof hash_type_definition)
 						&& isset($variants[$context::class]) && Collection_IO::published($variants[$context::class], $availability, $arity)) {
 						$context = $this->runtime_collection($context, $call);
 					}
@@ -3757,10 +3763,10 @@ final class Preparation
 					? Collection_IO::select($selector, $runtime, $arity, $availability) : null;
 				$runtime = $binding ? (isset($availability->authored_aliases[$binding->role_key()][$arity]) ? $binding
 					: $this->bind_collection_io($call, $binding, $availability->collection_io[$binding->role_key()][$arity]))
-					: $variants[$selector::class] ?? ($runtime instanceof json_encoder_overloads
+					: $runtime->variant($selector, $variants) ?? ($runtime instanceof json_encoder_overloads
 					? $this->record_encoder($runtime, $selector, $selected) : null);
 				if ($runtime === null) {
-					throw new diagnostic($selected->source(), $selected->byte_start(), ($selection_index === 0 ? 'Unsupported first argument type for ' : 'Unsupported argument type for ') . $call->name);
+					throw new diagnostic($selected->source(), $selected->byte_start(), $unsupported);
 				}
 			}
 		}

@@ -44,3 +44,22 @@ export function csv_fields(const string &$input, const string &$separator, const
     const string &$escape): vector<string> {
     return \str_getcsv($input, $separator, $enclosure, $escape);
 }
+
+function implode_hash<K>(const string &$separator, const hash<string,K> &$values): string where K:HashKey {
+    $out string = "";
+    $first = true;
+    foreach ($values as $value) {
+        if (!$first) { $out .= $separator; }
+        $out .= $value;
+        $first = false;
+    }
+    return move($out);
+}
+
+export function implode_integer_keys(const string &$separator, const hash<string,int> &$array): string {
+    return implode_hash<int>($separator, $array);
+}
+
+export function implode_string_keys(const string &$separator, const hash<string,string> &$array): string {
+    return implode_hash<string>($separator, $array);
+}

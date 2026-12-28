@@ -190,9 +190,9 @@ for the current physical and source boundaries.
 ## Opt-in installed string fields
 
 In a disposable stage with canonical text, run `php8.5 publish_fields.php`
-to install PHP `explode`, vector `implode`, and `str_getcsv`, C++ `text.split`
-and `join`, and JS `text.split` and vector `parts.join` under the launcher's
-canonical collection profile. The publisher preserves other selected stage
+to install PHP `explode`, vector and string-valued hash `implode`, and
+`str_getcsv`, C++ `text.split` and `join`, and JS `text.split` and vector
+`parts.join` under the launcher's canonical collection profile. The publisher preserves other selected stage
 modules, including the optional filesystem archive. The unchanged PHP
 queue-report exercises both archives through the launcher.
 

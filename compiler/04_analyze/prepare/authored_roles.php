@@ -97,18 +97,24 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Select the fixed arities of the installed vector fields roles.
+	/** Select the fixed arities of the installed fields roles.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */
 	public static function runtime_fields(library_package $package): array
 	{
-		$roles = self::catalog('managed-v1');
+		$roles = self::catalog('collections-v3');
 		$text = type_string::instance();
 		$list = library_value::strings->canonical(runtime_2: true);
 		$word = type_int64::instance();
+		$integer_keys = library_collection::for_identity('hash<string,int64>');
+		$string_keys = library_collection::for_identity('hash<string,string>');
 		$split = new runtime_function('explode', [$text, $text, $word], $list, 'fields.explode', '',
 			required_parameters: 2, const_reference_mask: 3, synchronous_reader: true);
 		$join = new runtime_function('implode', [$text, $list], $text, 'fields.implode', '',
+			const_reference_mask: 3, synchronous_reader: true);
+		$join_integers = new runtime_function('implode', [$text, $integer_keys], $text, 'fields.implode_integer_keys', '',
+			const_reference_mask: 3, synchronous_reader: true);
+		$join_strings = new runtime_function('implode', [$text, $string_keys], $text, 'fields.implode_string_keys', '',
 			const_reference_mask: 3, synchronous_reader: true);
 		$csv = new runtime_function('str_getcsv', [$text, $text, $text, $text], $list, 'fields.str_getcsv', '',
 			required_parameters: 1, const_reference_mask: 15, synchronous_reader: true);
@@ -122,7 +128,9 @@ final class Authored_Roles
 			const_reference_mask: 3, synchronous_reader: true);
 		$operations = [
 			'php:func:explode' => [$split, $roles['php:func:explode']],
-			'php:func:implode' => [$join, $roles['overload:2:vector<string>:php:func:implode']],
+			'overload:2:vector<string>:php:func:implode' => [$join, $roles['overload:2:vector<string>:php:func:implode']],
+			'overload:2:hash<string,int64>:php:func:implode' => [$join_integers, $roles['overload:2:hash<string,int64>:php:func:implode']],
+			'overload:2:hash<string,string>:php:func:implode' => [$join_strings, $roles['overload:2:hash<string,string>:php:func:implode']],
 			'php:func:str_getcsv' => [$csv, $roles['php:func:str_getcsv']],
 			'cpp:string:split' => [$split_cpp, $roles['cpp:string:split']],
 			'js:string:split' => [$split_js, $roles['js:string:split']],

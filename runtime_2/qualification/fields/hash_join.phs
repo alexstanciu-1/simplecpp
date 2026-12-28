@@ -1,0 +1,29 @@
+function change_integer_values(hash<string,int> &$values, int &$trace): string {
+    $trace = $trace * 10 + 1;
+    $values[9] = "changed";
+    return "|";
+}
+
+function observe_integer_values(const hash<string,int> &$values, int &$trace): hash<string,int> {
+    $trace = $trace * 10 + 2;
+    return $values;
+}
+
+$integers hash<string,int> = [9 => "a\0", 2 => "", -3 => "b"];
+$strings hash<string,string> = ["late" => "x" . chr(255), "early" => "", "raw\0key" => "y\0z"];
+echo implode("|", $integers), ":", implode("\0", $strings), "\n";
+$integers[9] = "updated";
+$strings["late"] = "updated";
+$integers->remove(2);
+$integers[2] = "last";
+$strings->remove("early");
+$strings["early"] = "last";
+echo implode("/", $integers), ":", implode("/", $strings), "\n";
+
+$empty_integer_keys hash<string,int>;
+$empty_string_keys hash<string,string>;
+echo "[", implode("|", $empty_integer_keys), "]:[", implode("|", $empty_string_keys), "]\n";
+
+$trace int = 0;
+echo implode(change_integer_values($integers, $trace), observe_integer_values($integers, $trace)), ":", $trace, "\n";
+echo implode("", $integers), ":", implode("", $strings), "\n";
