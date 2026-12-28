@@ -228,7 +228,23 @@ def synchronous_named_callables(check, build, helper):
         assert 'call void @retain.weak(' in ir
         helper.write_text('class Targets {public static function<int(int)> $installed;}')
         build('Targets::$installed = fn(int $x):int=>$x+1;', 'callable_static_lambda_denied',
-              reject='Unavailable in runtime_2: closures')
+              reject='Unavailable runtime service: closures')
+        helper.write_text(original)
+        build('''
+            function snapshot(float $value):function<int()> {return fn():int => (int)$value;}
+            $stored=snapshot(7.5);echo $stored();
+        ''', 'escaping_scalar_capture_denied', reject='Unavailable runtime service: closures')
+        build('''
+            class Value {public int $n=7;}
+            $outer=function():int {
+                $value=new Value();
+                $stored function<int()> = fn():int => $value->n;
+                return $stored();
+            };
+            echo $outer();
+        ''', 'nested_owned_capture_denied', reject='Unavailable in runtime_2: closures')
+        build('$observer function<bool()>;echo $observer();', 'owned_bool_invoke_denied',
+              reject=r'Unsupported scalar lowering: scpp\compiler\ast_call_expression')
     finally:
         helper.write_text(original)
 

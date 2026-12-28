@@ -409,6 +409,7 @@ trait Lowered_Closures
 	/** Place immutable scalar captures and the entry point together in the returned allocation. */
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize): void
 	{
+		$this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($e->type_def()->signature->result)
@@ -435,7 +436,7 @@ trait Lowered_Closures
 			$fields[$field] = match (true) {
 				in_array($type, [type_int64::instance(), type_bool::instance()], true) => 'i64',
 				$capture->type_def() === type_string::instance() => 'string',
-				$capture->type_def() === type_vector_int64::instance() => 'vector',
+				$type instanceof type_vector_int64 => 'vector',
 				($box = self::box_kind($type)) !== null => $box->value,
 				($owner = Lowered_Declarations::retained_owner($type)) !== null => $owner->value,
 				self::callback_snapshot($capture->type_def()) => self::native_value_name($capture->type_def()),
