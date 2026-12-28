@@ -21,6 +21,8 @@ parser.add_argument('--native', type=Path)
 parser.add_argument('--native-failure', type=Path)
 parser.add_argument('--native-http', type=Path)
 parser.add_argument('--native-php', type=Path)
+parser.add_argument('--native-scalars', type=Path)
+parser.add_argument('--prior-php-exec', type=Path)
 parser.add_argument('--prior-general', type=Path)
 parser.add_argument('--loopback', action='store_true')
 args = parser.parse_args()
@@ -94,6 +96,18 @@ if php_exec:
     assert row['result'] == 'result_or_false<string>' and row['abi'] == 'ordinary-opaque-record-v1'
     assert row['parameters'] == [{'name':'handle', 'mode':'readonly_reference', 'type':'opaque<curl_handle>'}]
     php_fixture = app('php transfer', 'php.phs')
+php_scalars = 'lifecycle_php_reset' in meta['functions']
+if php_scalars:
+    assert meta['functions']['lifecycle_php_reset']['result'] == 'bool'
+    row = meta['functions']['lifecycle_php_strerror']
+    assert row['result'] == 'string' and row['parameters'] == [{'name':'code', 'mode':'value', 'type':'int64'}]
+    scalar_fixture = app('php scalar calls', 'scalars.phs')
+    code_limit = work/'curl_code_limit.c'
+    code_limit.write_text('#include <curl/curl.h>\n#include <stdio.h>\nint main(void) {printf("%u", (unsigned)CURL_LAST);}')
+    limit_probe = work/'curl_code_limit'
+    run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', code_limit, '-o', limit_probe)
+    scalar_args = [files[0], os.fsdecode(run(limit_probe))]
+    expected_scalars = run(args.native_scalars.resolve(), *scalar_args) if args.native_scalars else None
 
 
 class Server(BaseHTTPRequestHandler):
@@ -142,6 +156,15 @@ with away(source, work/'authoring source'), tempfile.TemporaryDirectory(prefix='
     trace = {'LD_PRELOAD':str(hook), 'SCOPED_CURL_CAPTURE_COUNTER':'1'}
     fail_init = trace | {'SCOPED_CURL_EASY_FAIL':'1'}
     fail_text = trace | {'SCOPED_CURL_OUTPUT_FAIL':'1'}
+    if php_scalars:
+        lifecycle_hook = hook.with_name('lifecycle.so')
+        run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared',
+            here.parent/'interpose.c', '-o', lifecycle_hook)
+        standalone = app('PHP strerror without a handle', replacement='echo curl_strerror(0);', config={
+            'name':'curl_php_strerror', 'sources':['main.phs'], 'dependencies':{'runtime':{'modules':['curl']}},
+        })
+        product = build(standalone, archive)
+        assert run(product, extra_env={'LD_PRELOAD':str(lifecycle_hook)}) == b'No error'
     expected = run(args.native.resolve(), *files) if args.native else None
     if args.native_failure:
         assert run(args.native_failure.resolve(), files[0], stderr=b'easy 1/1 capture 0/0\n',
@@ -169,6 +192,13 @@ with away(source, work/'authoring source'), tempfile.TemporaryDirectory(prefix='
             assert php_outcome.endswith(body + b'|empty|false')
             assert run(php_product, *files, 'easy', stderr=b'easy 1/1 capture 2/2\n',
                        extra_env=fail_init) == b'false|prior'
+
+        if php_scalars:
+            scalar_product = build(scalar_fixture, archive, mode)
+            scalar_outcome = run(scalar_product, *scalar_args, stderr=b'easy 2/2 capture 2/2\n', extra_env=trace)
+            if expected_scalars is not None:
+                assert scalar_outcome == expected_scalars, scalar_outcome
+            assert scalar_outcome.endswith(body)
 
     if args.loopback:
         http = app('loopback transport', 'http.phs')
@@ -256,6 +286,19 @@ echo "false";
             interface.write_bytes(selected)
         assert run(launch, 'run', php_fixture, '--', *files, 'file') == php_outcome
 
+    if php_scalars and args.prior_php_exec:
+        prior = args.prior_php_exec.resolve()
+        metadata = (prior/'module.json').read_bytes()
+        pin = json.loads(metadata)['publication']
+        assert pin == 'c15ba2e2aac6628fc68c35c254bda6f714608aed2e24f2451576c2afd5abf9a1'
+        shutil.copytree(prior/pin, pkg/pin)
+        try:
+            interface.write_bytes(metadata)
+            assert run(launch, 'run', php_fixture, '--', *files, 'file') == php_outcome
+            run(launch, 'check', scalar_fixture, code=1, stderr=b'Unknown function: curl_reset')
+        finally:
+            interface.write_bytes(selected)
+
     # A disposable authoring variant reads the private cache after each PHP
     # transfer and keeps the same ordinary export inventory.
     lifecycle = source/'lifecycle.phs'
@@ -277,11 +320,23 @@ echo "false";
     return $response->body;'''
     assert original_transfer.count(old_php) == 1
     try:
-        lifecycle.write_text(original_lifecycle.replace('    private function clear_error()', cache_probe + '    private function clear_error()', 1))
+        instrumented = original_lifecycle.replace('    private function clear_error()', cache_probe + '    private function clear_error()', 1)
+        if php_scalars:
+            reset = '    return $state !== null && is_success($state->reset());'
+            cleared = '''    if ($state === null || !is_success($state->reset())) { return false; }
+    if (!$state->verify_empty_cache()) {
+        throw curl_lifecycle_failure("successful reset retained its cached response");
+    }
+    return true;'''
+            assert instrumented.count(reset) == 1
+            instrumented = instrumented.replace(reset, cleared)
+        lifecycle.write_text(instrumented)
         transfer.write_text(original_transfer.replace(old_php, new_php))
         probe = run(php, stage/'publish_curl.php', '--activate').decode().strip()
         assert probe != generation
         assert run(launch, 'run', php_fixture, '--', *files, 'file') == php_outcome
+        if php_scalars:
+            assert run(launch, 'run', scalar_fixture, '--', *scalar_args) == scalar_outcome
     finally:
         lifecycle.write_text(original_lifecycle)
         transfer.write_text(original_transfer)

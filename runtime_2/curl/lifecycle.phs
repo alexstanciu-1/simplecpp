@@ -99,8 +99,7 @@ class CurlLifecycleState {
         return true;
     }
 
-    public function close(): result<bool> {
-        if ($this->closed) { return $this->invalid("invalid or closed curl handle"); }
+    private function reset_options(): void {
         $this->url = "";
         $this->method = "";
         $this->agent = "simplecpp-curl/1.0";
@@ -113,6 +112,17 @@ class CurlLifecycleState {
         $this->verify_host = 2;
         $this->response = null;
         $this->clear_error();
+    }
+
+    public function reset(): result<bool> {
+        if ($this->closed) { return $this->invalid("invalid or closed curl handle"); }
+        $this->reset_options();
+        return true;
+    }
+
+    public function close(): result<bool> {
+        if ($this->closed) { return $this->invalid("invalid or closed curl handle"); }
+        $this->reset_options();
         $this->closed = true;
         return true;
     }
@@ -205,4 +215,14 @@ export function diagnostic_code(const curl_handle &$handle): int {
 export function diagnostic_text(const curl_handle &$handle): string {
     $state = curl_handle::owner($handle);
     return $state === null ? "" : $state->message;
+}
+
+export function lifecycle_php_reset(const curl_handle &$handle): bool {
+    $state = curl_handle::owner($handle);
+    return $state !== null && is_success($state->reset());
+}
+
+export function lifecycle_php_strerror(int $code): string {
+    if ($code < 0 || $code >= curl_native_code_limit()) { return "Unknown error"; }
+    return curl_native_error($code);
 }

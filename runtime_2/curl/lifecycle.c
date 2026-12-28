@@ -20,3 +20,7 @@ int scpp_curl_lifecycle_global_init(void) {
     pthread_once(&curl_init_once, initialize_curl);
     return curl_init_status;
 }
+
+int scpp_curl_lifecycle_code_limit(void) {
+    return CURL_LAST;
+}

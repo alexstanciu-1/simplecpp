@@ -398,7 +398,7 @@ final class Authored_Roles
 				['request_size', 'int64'], ['redirect_count', 'int64'],
 			]];
 		}
-		if ($handle === null || !in_array($exports, [6, 14, 15, 16], true)
+		if ($handle === null || !in_array($exports, [6, 14, 15, 16, 18], true)
 			|| $package->records !== $records || array_diff($services, $package->services ?? [])) throw $invalid;
 		$text = type_string::instance();
 		$bool = type_bool::instance();
@@ -459,12 +459,23 @@ final class Authored_Roles
 				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
 			$bindings['curl_request_exec'] = [$source, [1=>$export], false];
 		}
-		if ($exports === 16) {
+		if ($exports >= 16) {
 			$body = library_value::sentinel_text->canonical(true);
 			$export = self::curl_export($package, 'lifecycle_php_execute', [$handle], ['handle'], $body, 1, $invalid);
 			$source = new runtime_function('curl_exec', [$handle], $body, $export->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
 			$bindings['curl_exec'] = [$source, [1=>$export], true];
+		}
+		if ($exports === 18) {
+			foreach ([
+				'curl_reset'=>['lifecycle_php_reset', [$handle], ['handle'], $bool, 1],
+				'curl_strerror'=>['lifecycle_php_strerror', [$integer], ['code'], $text, 0],
+			] as $name => [$operation, $inputs, $labels, $result, $mask]) {
+				$export = self::curl_export($package, $operation, $inputs, $labels, $result, $mask, $invalid);
+				$source = new runtime_function($name, $inputs, $result, $export->symbol, '', const_reference_mask: $mask,
+					required_module: 'runtime-curl', synchronous_reader: true, fresh_owner: $result === $text);
+				$bindings[$name] = [$source, [1=>$export], true];
+			}
 		}
 		return $bindings;
 	}

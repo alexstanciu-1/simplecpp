@@ -15,9 +15,10 @@ trait Llvm2_Curl
 		}
 		if (str_starts_with($step->operation, 'curl.capture_')) return $this->curl_capture($step, $id);
 		if ($out === null) throw new \LogicException('Expected Runtime 2 curl lifecycle output');
-		if ($step->operation === 'curl.global_init' && !$step->arguments && $out->type === 'i64') {
-			$this->globals['scpp_curl_lifecycle_global_init'] = "declare i32 @scpp_curl_lifecycle_global_init()\n";
-			return "  $id.status = call i32 @scpp_curl_lifecycle_global_init()\n"
+		if (in_array($step->operation, ['curl.global_init', 'curl.code_limit'], true) && !$step->arguments && $out->type === 'i64') {
+			$operation = 'scpp_curl_lifecycle_' . substr($step->operation, strlen('curl.'));
+			$this->globals[$operation] = "declare i32 @$operation()\n";
+			return "  $id.status = call i32 @$operation()\n"
 				. "  $id = zext i32 $id.status to i64\n  store i64 $id, ptr " . self::operand($out) . "\n";
 		}
 		if ($step->operation !== 'curl.error_text' || count($step->arguments) !== 1

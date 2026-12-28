@@ -364,6 +364,8 @@ final class type_availability
 				service_name: $service),
 			'func:curl_native_error' => new runtime_function('curl_native_error', [$word], $text, 'curl.error_text', '',
 				fresh_owner: true, service_name: $service),
+			'func:curl_native_code_limit' => new runtime_function('curl_native_code_limit', [], $word, 'curl.code_limit', '',
+				service_name: $service),
 			'func:curl_lifecycle_failure' => new runtime_function('curl_lifecycle_failure', [$text],
 				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
 			'func:curl_capture_run' => new runtime_function('curl_capture_run',
