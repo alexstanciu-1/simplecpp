@@ -387,11 +387,17 @@ trait Lowered_Carriers
 		if ($operand->storage === carrier_storage::split) {
 			$input = $type->payload_type;
 			$word = $this->carrier_word($operand, $source->nullable_present);
-			if ($operand->place()->type === 'ir_false_float64') {
+			if ($this->split_sentinel($type)) {
 				$payload_conversion = $conversion & ~value_conversion::EXTRACT;
-				if ($target === type_string::instance() && $payload_conversion === value_conversion::format_float64) {
-					$this->requirements?->need('binary64-text');
-					$this->function->instructions[] = new lowered_string_format($out, 'binary64', $word);
+				$formatter = match ($payload_conversion) {
+					value_conversion::format_bool_t => 'bool',
+					value_conversion::format_int64 => 'int64',
+					value_conversion::format_float64 => 'binary64',
+					default => null,
+				};
+				if ($target === type_string::instance() && $formatter !== null) {
+					if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
+					$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
 					return;
 				}
 				if (in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
@@ -435,12 +441,18 @@ trait Lowered_Carriers
 		return $this->function->load($out);
 	}
 
+	/** Only split carriers with a boolean alternative can format that alternative as text. */
+	private function split_sentinel(type_definition $type): bool
+	{
+		return ($type->result_protocol()?->projection->has_sentinel() ?? false) && $this->carrier_name($type) !== null;
+	}
+
 	/** Apply the explicit conversion of the active boolean alternative. */
 	private function convert_sentinel(scalar_place $out, ast_cast_expression $cast, int|string $word): void
 	{
 		$target = $cast->type_def();
 		if ($cast->alternative_conversion === value_conversion::format_bool_t
-			&& $this->carrier_name($cast->operand->type_def()) === 'ir_false_float64') {
+			&& $this->split_sentinel($cast->operand->type_def())) {
 			$this->function->instructions[] = new lowered_string_format($out, 'bool', $word);
 			return;
 		}
@@ -457,7 +469,7 @@ trait Lowered_Carriers
 		$bool = type_bool::instance();
 		$conversion = $cast->conversion();
 		$alternate = $cast->alternative_conversion;
-		if ($source->has_projected_sentinel() || $this->carrier_name($type) === 'ir_false_float64') {
+		if ($source->has_projected_sentinel() || $this->split_sentinel($type)) {
 			$this->active_result($source, fn() => $this->function->store($out, $this->word_operand($target, $source, $conversion)),
 				fn($word) => $this->function->store($out, $this->convert_word($target, $bool, $alternate, $word)));
 			return;

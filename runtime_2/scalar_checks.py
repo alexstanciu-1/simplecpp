@@ -416,6 +416,13 @@ def sentinels(case, build, module, app):
             if(!flag(2))echo "F";if(flag(1))echo "T";
             try{echo is_success(checked(0));}finally{echo "!";}
         ''',1,'0truefalsetruefalsetruefalseFT!','division_by_zero\n')
+        case('sentinel_integer_casts', '''
+            function mark(int $value):int {echo "M";return $value;}
+            $yes=flag(mark(1));$no=maybe(mark(-1));$zero=flag(mark(0));$seven=maybe(mark(7));
+            echo (bool)$yes,"|",(bool)$no,"|",(bool)$zero,"|",(bool)$seven,"|";
+            echo (string)$yes,"|",(string)$no,"|",(string)$zero,"|",(string)$seven,"|";
+            echo (string)maybe(mark(-1));
+        ''',out='MMMMtrue|false|false|true|true|false|0|7|Mfalse')
         case('sentinel_text_return', '''
             function reply():result_or_false<string>{return "x";}
             $value=reply();echo is_success($value),"|",$value;

@@ -349,7 +349,7 @@ trait Lowered_String_Output
 		}
 		if ($expr instanceof ast_cast_expression && $expr->text_format !== null) {
 			if ($expr->alternative_conversion !== null && ($expr->operand->has_projected_sentinel()
-				|| $this->carrier_name($expr->operand->type_def()) === 'ir_false_float64')) {
+				|| $this->split_sentinel($expr->operand->type_def()))) {
 				$this->function->instructions[] = new lowered_string_init($place, '');
 				$this->function->instructions[] = lowered_cleanup_local::owned_storage($place);
 				++$this->next_guard;
