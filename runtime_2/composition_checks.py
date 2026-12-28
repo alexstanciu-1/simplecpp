@@ -270,3 +270,32 @@ def mutation_trace(case, work):
         }
     ''',out=''.join(trace))
     bodies(work,'nested_mutations',15)
+
+
+def optional_storage(case,work,build):
+    row = 'struct Row{public int $v=7;} $x Row;$p ?Row=$x;$e ?Row=null;'
+    case('split_buffer','''
+        function pass_value<T>(T $x):T{return $x;}
+        $v buffer<?int>;$v->grow_to(2);$x ?int=7;
+        $v->construct_next(pass_value<?int>($x));$x=null;$v->construct_next($x);
+        $a=$v->read_initialized(0);$b=$v->read_initialized(1);echo $a,isset($b);
+        $other buffer<?byte>;$other->grow_to(1);$n ?byte=(byte)255;
+        $other->construct_next(pass_value<?byte>($n));echo $other->read_initialized(0);
+    ''',out='7false255')
+    bodies(work,'split_buffer',1)
+    case('optional_buffer',row+'''
+        $v buffer<?Row>;$v->grow_to(2);$v->construct_next($e);$v->construct_next($p);
+        $a=$v->read_initialized(0);$b=$v->read_initialized(1);echo isset($a),$b->v;
+        $x->v=9;$p=$x;$v->replace_initialized(0,$p);$c=$v->read_initialized(0);echo isset($c),$c->v;
+    ''',out='false7true9')
+    case('optional_in_slot','''
+        struct Row{public int $v=6;}struct Outer {public ?Row $r;}
+        $q Outer;$v vector<Outer>;$v[]=$q;$x Row;$q->r=$x;$v[]=$q;
+        echo $v[0]->r===null,$v[1]->r===null,$v[1]->r->v;
+    ''',out='truefalse6')
+    case('optional_in_map',row+'''
+        $v hash<?Row,string>;$v["x"]=$p;$v["y"]=$e;
+        echo $v["x"]->v;try{echo $v["y"]->v;}finally{echo "F";}
+    ''',1,'7F','carrier_no_value\n')
+    for field in ('public string $v;', 'public int $v;public function __destruct(){echo "D";}'):
+        build('struct Row{'+field+'}$x Row;$z ?Row=$x;$v vector<?Row>;$v[]=$z;',reject='Unsupported composed storage')

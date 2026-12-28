@@ -291,3 +291,16 @@ The numeric module is still required for extended widths. A separate
 focused replay passed `owner.optional` and `release.null_presence`.
 The scalar-field and global-write release clients now reach the independent
 managed nullable string boundary.
+
+### Nullable descriptor propagation
+
+Dense buffer admission now registers the same carrier layout used by
+ordinary sequence operations before checking its required physical service.
+Only nullable record payloads with scalar-only backing can use unconditional
+descriptor transfer. Recursive geometry continues to reject authored
+destruction. Four programs passed for independent buffer slots, presence
+across a map read, vector fields and checked failure. Two negative cases
+confirmed that string-owning and destructible payloads do not silently
+become unconditional. One generic definition served both nullable integer
+and nullable byte. A managed conditional member needs a presence-aware
+physical operation before it can share this route.

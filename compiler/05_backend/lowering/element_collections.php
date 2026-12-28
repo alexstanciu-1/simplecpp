@@ -188,10 +188,14 @@ trait Element_Collections
 				$this->requirements->require_at('composed-elements', $site);
 				$type = $type->element_type;
 			}
-			if ($type->element_type instanceof record_type_definition && $this->requirements->provides('composed-elements')) {
-				$this->declarations->layout($type->element_type, $this->function, true);
-			}
 			$slot = compact_buffer::slot($type->element_type);
+			if ($this->requirements->provides('composed-elements')) {
+				if ($type->element_type instanceof record_type_definition) {
+					$this->declarations->layout($type->element_type, $this->function, true);
+				} elseif ($type->element_type instanceof nullable_record_type_definition || lowered_layout::carrier_layout_name($slot)) {
+					$this->sequence_type($type);
+				}
+			}
 			$this->requirements->require_at(isset($this->function->layouts[$slot]) ? 'composed-elements' : "buffer-element:$slot", $site);
 		}
 	}

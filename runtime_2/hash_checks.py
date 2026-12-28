@@ -40,8 +40,9 @@ function scan_bits(int $x):void {
         unit.write_bytes(before)
 
 def maps(case,verify_ir,inject,work,root,build,check):
-    from composition_checks import map_factories, enum_storage
+    from composition_checks import map_factories, enum_storage, optional_storage
     enum_storage(case,work,build)
+    optional_storage(case,work,build)
     map_factories(case,verify_ir,inject,work)
     build('$h hash<int,float>;',reject='must satisfy HashKey')
     case('map_shared','''
