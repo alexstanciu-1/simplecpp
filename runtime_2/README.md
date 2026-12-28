@@ -264,10 +264,12 @@ A libc lookup failure is ordinary. A failed owned copy propagates
 `allocation_failed` through cleanup.
 
 Run `php8.5 publish_io.php` in the stage to install the file-stream module.
-Select `io` in `dependencies.runtime.modules`. This publication covers PHP
-`fopen` and `fclose`, and `io_open` and `io_close` through the general API.
-The archive publishes the opaque `file_stream` handle and preserves shared
-close state and final release. Other stream operations remain under development.
+Select `io` in `dependencies.runtime.modules`. This publication covers
+`io_open`, `io_close`, `io_write`, `io_tell`, `io_flush`, `io_eof`, and `io_error`.
+PHP names include `fopen`, `fclose`, `fwrite`, `fputs`, `ftell`, `fflush`,
+and `feof`. The archive publishes the opaque `file_stream` handle and
+preserves shared close state and final release. Reads, seek, CSV, and
+standard stream wrappers remain under development.
 
 The same opt-in archive provides `fs_read_snapshot(path, expected_mtime, expected_size): result<string>`.
 It checks one Linux descriptor against the path's identity and metadata, caps

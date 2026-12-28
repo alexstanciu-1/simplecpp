@@ -350,6 +350,20 @@ final class type_availability
 				$truth, 'io.stream_close', '', service_name: $service),
 			'func:io_host_stream_require_mode' => new runtime_function('io_host_stream_require_mode', [$truth],
 				type_void::instance(), 'io.stream_require_mode', '', service_name: $service),
+			'func:io_host_stream_require_open' => new runtime_function('io_host_stream_require_open', [$word],
+				type_void::instance(), 'io.stream_require_open', '', service_name: $service),
+			'func:io_host_stream_require_writable' => new runtime_function('io_host_stream_require_writable', [$truth],
+				type_void::instance(), 'io.stream_require_writable', '', service_name: $service),
+			'func:io_host_stream_write' => new runtime_function('io_host_stream_write', [$word, $text],
+				$word, 'io.stream_write', '', const_reference_mask: 2, synchronous_reader: true, service_name: $service),
+			'func:io_host_stream_tell' => new runtime_function('io_host_stream_tell', [$word],
+				$word, 'io.stream_tell', '', service_name: $service),
+			'func:io_host_stream_flush' => new runtime_function('io_host_stream_flush', [$word],
+				$truth, 'io.stream_flush', '', service_name: $service),
+			'func:io_host_stream_eof' => new runtime_function('io_host_stream_eof', [$word],
+				$truth, 'io.stream_eof', '', service_name: $service),
+			'func:io_host_stream_error' => new runtime_function('io_host_stream_error', [$word],
+				$truth, 'io.stream_error', '', service_name: $service),
 		];
 	}
 
@@ -358,7 +372,8 @@ final class type_availability
 	{
 		if (!$this->allows('runtime-io') || $this->runtime_io) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		$bindings = Authored_Roles::runtime_io($package);
-		foreach (['io_open', 'io_close', 'fopen', 'fclose'] as $name) {
+		foreach (['io_open', 'io_close', 'io_write', 'io_tell', 'io_flush', 'io_eof', 'io_error',
+			'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof'] as $name) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		}
 		$file = $package->nominal_headers['file_stream'];
@@ -902,10 +917,14 @@ final class type_availability
 			$name = match ($key) {
 				'func:fopen' => $flavor === flavor::php ? 'io_open' : null,
 				'func:fclose' => $flavor === flavor::php ? 'io_close' : null,
-				'func:io_open', 'func:io_close' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				'func:fwrite', 'func:fputs' => $flavor === flavor::php ? 'io_write' : null,
+				'func:ftell' => $flavor === flavor::php ? 'io_tell' : null,
+				'func:fflush' => $flavor === flavor::php ? 'io_flush' : null,
+				'func:feof' => $flavor === flavor::php ? 'io_eof' : null,
+				'func:io_open', 'func:io_close', 'func:io_write', 'func:io_tell', 'func:io_flush', 'func:io_eof', 'func:io_error' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};
-			if ($name !== null) return $this->runtime_io[$name][0];
+			if ($name !== null) return $this->runtime_io[$name][0] ?? null;
 		}
 		if ($this->runtime_filesystem) {
 			$name = match ($key) {

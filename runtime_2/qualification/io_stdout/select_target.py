@@ -20,6 +20,7 @@ if sys.argv[2:] == ['--file-stream-proof']:
     facts['services'].append('io-stream-owner-proof')
     facts['diagnostics']['unsupported stream mode'] = max(facts['diagnostics'].values()) + 1
     facts['diagnostics']['stream is closed'] = max(facts['diagnostics'].values()) + 1
+    facts['diagnostics']['stream is not writable'] = max(facts['diagnostics'].values()) + 1
 else:
     assert not sys.argv[2:], sys.argv[2:]
 path.write_text(json.dumps(facts, indent=2) + '\n')

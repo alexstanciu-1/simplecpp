@@ -49,13 +49,25 @@ final class Llvm2_Target
 	public static function io_stream_diagnostics(): array
 	{
 		$facts = self::facts();
-		$codes = ['unsupported stream mode'=>256, 'stream is closed'=>257];
+		$codes = ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258];
 		if (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
 			|| ($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
+			|| ($facts['external']['filesystem_write'] ?? null) !== ['fwrite', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
+			|| ($facts['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]
 			|| array_intersect($codes, $facts['diagnostics']) || array_intersect_key($codes, $facts['diagnostics'])) {
 			throw new \RuntimeException('Incompatible Runtime 2 file stream ABI');
 		}
 		return $codes;
+	}
+
+	/** Additional libc signatures qualified by the file stream publisher's C probe. */
+	public static function io_stream_external(): array
+	{
+		return [
+			'io_tell'=>['ftell', 'i64', ['ptr']],
+			'io_flush'=>['fflush', 'i32', ['ptr']],
+			'io_eof'=>['feof', 'i32', ['ptr']],
+		];
 	}
 
 	/** One stdout policy for the whole selected target, including independently published archives. */

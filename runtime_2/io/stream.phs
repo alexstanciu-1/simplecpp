@@ -1,8 +1,10 @@
 class StreamState {
     private int $token = 0;
+    private bool $writable = false;
 
     public function acquire(const string &$path, const string &$mode): bool {
         $this->token = io_host_stream_open($path, $mode);
+        $this->writable = !str_starts_with($mode, "r") || str_contains($mode, "+");
         return $this->token !== 0;
     }
 
@@ -11,6 +13,20 @@ class StreamState {
     }
 
     public function active(): bool { return $this->token !== 0; }
+
+    public function token(): int {
+        return $this->token;
+    }
+
+    public function write(const string &$bytes): result_or_false<int> {
+        io_host_stream_require_open($this->token);
+        io_host_stream_require_writable($this->writable);
+        $count = io_host_stream_write($this->token, $bytes);
+        if ($count === 0 && strlen($bytes) !== 0 && io_host_stream_error($this->token)) {
+            return false_sentinel;
+        }
+        return $count;
+    }
 
     public function close(): bool {
         $token = $this->token;
@@ -38,6 +54,20 @@ struct file_stream {
         return $this->state->close();
     }
 
+    public static function open_token(const file_stream &$stream): int {
+        $token = $stream->state === null ? 0 : $stream->state->token();
+        io_host_stream_require_open($token);
+        return $token;
+    }
+
+    public static function write_handle(const file_stream &$stream, const string &$bytes): result_or_false<int> {
+        if ($stream->state === null) {
+            io_host_stream_require_open(0);
+            return false_sentinel;
+        }
+        return $stream->state->write($bytes);
+    }
+
     public static function close_handle(const file_stream &$stream): bool {
         if ($stream->state === null) { return io_host_stream_close(0); }
         return $stream->state->close();
@@ -58,4 +88,26 @@ export function stream_open(const string &$path, const string &$mode): result_or
 
 export function stream_close(const file_stream &$stream): bool {
     return file_stream::close_handle($stream);
+}
+
+export function stream_write(const file_stream &$stream, const string &$bytes): result_or_false<int> {
+    return file_stream::write_handle($stream, $bytes);
+}
+
+export function stream_tell(const file_stream &$stream): result_or_false<int> {
+    $position = io_host_stream_tell(file_stream::open_token($stream));
+    if ($position < 0) { return false_sentinel; }
+    return $position;
+}
+
+export function stream_flush(const file_stream &$stream): bool {
+    return io_host_stream_flush(file_stream::open_token($stream));
+}
+
+export function stream_eof(const file_stream &$stream): bool {
+    return io_host_stream_eof(file_stream::open_token($stream));
+}
+
+export function stream_error(const file_stream &$stream): bool {
+    return io_host_stream_error(file_stream::open_token($stream));
 }

@@ -69,14 +69,19 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 I/O stream exports');
 		$stream = Library_Opaque_Record::installed_type('file_stream', $package->nominal_headers);
 		if ($stream === null || $package->records !== ['file_stream'=>['storage'=>Library_Opaque_Record::STORAGE]]
-			|| count($package->exports) !== 2 || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
+			|| !in_array(count($package->exports), [2, 7], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
 		$text = type_string::instance();
 		$operations = [
 			'io_open'=>['stream_open', [$text, $text], aggregate_result_type_definition::of('result_or_false', $stream), ['path', 'mode']],
 			'io_close'=>['stream_close', [$stream], type_bool::instance(), ['stream']],
+			'io_write'=>['stream_write', [$stream, $text], type_result_or_false_int64::instance(), ['stream', 'bytes']],
+			'io_tell'=>['stream_tell', [$stream], type_result_or_false_int64::instance(), ['stream']],
+			'io_flush'=>['stream_flush', [$stream], type_bool::instance(), ['stream']],
+			'io_eof'=>['stream_eof', [$stream], type_bool::instance(), ['stream']],
+			'io_error'=>['stream_error', [$stream], type_bool::instance(), ['stream']],
 		];
 		$bindings = [];
-		foreach ($operations as $name => [$export, $parameters, $result, $labels]) {
+		foreach (array_slice($operations, 0, count($package->exports), true) as $name => [$export, $parameters, $result, $labels]) {
 			$target = $package->exports['func:' . $export] ?? null;
 			if (!$target instanceof library_function || $target->parameters !== $parameters
 				|| $target->return_type_def() !== $result || $target->parameter_names !== $labels) throw $invalid;

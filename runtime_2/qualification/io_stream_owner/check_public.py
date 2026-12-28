@@ -53,7 +53,7 @@ metadata = json.loads(interface.read_bytes())
 archive = output/pin/(digest + '.a')
 assert hashlib.sha256(interface.read_bytes()).hexdigest() == pin
 assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
-assert set(metadata['functions']) == {'stream_open', 'stream_close'}
+assert set(metadata['functions']) == {'stream_open', 'stream_close', 'stream_write', 'stream_tell', 'stream_flush', 'stream_eof', 'stream_error'}
 assert metadata['records'] == {'file_stream': {'storage': 'nullable-shared-owner-v3'}}
 assert 'io-stream-owner-v1' in metadata['services']
 assert facts.read_bytes() == base_facts
@@ -130,6 +130,62 @@ run(launcher, 'run', core, stdout=b'core')
 core_ir = '\n'.join(path.read_text() for path in (core/'.scpp'/'debug'/'compiler'/'generated').glob('*.ll'))
 assert 'unsupported stream mode' not in core_ir and 'stream is closed' not in core_ir
 
+write_hook = work/'write-probe.so'
+run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'write_probe.c', '-o', write_hook)
+written = work/'write-observed'
+writer = project('file-byte-writes', f'''
+$args=cli_arguments();
+$path string={json.dumps(str(written))};
+$stream file_stream=fopen($path,"wb");
+$alias=$stream;
+$text string=$args[1] === "empty" ? "" : "A\\0B";
+$count int=193;
+take($count,$ok)=fwrite($stream,$text);
+$position int=194;
+take($position,$at)=ftell($alias);
+if (!$at) {{ return 3; }}
+echo $ok,":",$count,"|",$position,"|",fflush($alias),"|",feof($stream),"|",io_error($alias);
+if (!fclose($stream)) {{ return 4; }}
+''', general=True)
+for mode, flags in [('debug', ()), ('release', ('--release',))]:
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, writer).strip()))
+    for probe, expected, bytes_on_disk in (
+        ('normal', b'true:3|3|true|false|false', b'A\0B'),
+        ('short', b'true:2|2|true|false|false', b'A\0'),
+        ('zero', b'true:0|0|true|false|false', b''),
+        ('error', b'false:193|0|true|false|true', b''),
+        ('empty', b'true:0|0|true|false|false', b''),
+        ('flush-error', b'true:3|3|false|false|false', b'A\0B'),
+    ):
+        run(executable, probe, stdout=expected, extra_env={'LD_PRELOAD':str(write_hook), 'SCPP_STREAM_WRITE_PROBE':probe})
+        assert written.read_bytes() == bytes_on_disk, (mode, probe)
+
+alias_program = project('byte-aliases', f'''
+$path string={json.dumps(str(work/'alias-output'))};
+$stream file_stream=fopen($path,"w+b");
+$alias=$stream;
+$a int=fputs($alias,"left");
+$b int=io_write($stream,"right");
+if (!io_flush($alias) || io_eof($stream) || io_error($alias)) {{ return 5; }}
+$position int=io_tell($stream);
+if (!io_close($alias)) {{ return 6; }}
+echo $a,"|",$b,"|",$position;
+''', general=True)
+run(launcher, 'run', alias_program, stdout=b'4|5|9')
+assert (work/'alias-output').read_bytes() == b'leftright'
+for closed, diagnostic in [(False, b'stream is not writable\n'), (True, b'stream is closed\n')]:
+    close = 'fclose($stream);' if closed else ''
+    app = project(f'write-read-only-{closed}', f'''
+$path string={json.dumps(str(original))};
+$stream file_stream=fopen($path,"rb");
+{close}
+try {{ fwrite($stream,"x"); }}
+catch (Exception $error) {{ echo "unexpected"; }}
+finally {{ echo "finally"; }}
+''')
+    run(launcher, 'run', app, code=1, stdout=b'finally', error=diagnostic)
+assert original.read_bytes() == b'unchanged'
+
 first = checks[0][0]
 contents = archive.read_bytes()
 try:
@@ -140,4 +196,4 @@ try:
 finally:
     archive.write_bytes(contents)
 run(launcher, 'run', first, stdout=b'verified')
-print(f'Installed I/O open and close passed in debug and release, generation {pin}, archive {digest}.')
+print(f'Installed I/O lifecycle and byte operations passed in debug and release, generation {pin}, archive {digest}.')
