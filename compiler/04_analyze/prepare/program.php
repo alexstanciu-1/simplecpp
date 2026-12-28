@@ -335,8 +335,7 @@ final class Library_Exports
 			}
 			if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
 				|| $fn->return_type_def() instanceof text_builder_type
-				|| ($fn->return_type_def() === type_void::instance()
-					&& !array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null))
+				|| ($fn->return_type_def() === type_void::instance() && !self::allows_void($fn, $runtime_2))
 				|| !library_value::prepared($fn->return_type_def(), $runtime_2)?->output()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
 			foreach ($fn->parameters as $p) {
 				if ($p->type_def() instanceof text_builder_type || library_value::input($p->type_def(), $p->mode, $runtime_2) === null || $p->effective_default() !== null) {
@@ -345,5 +344,14 @@ final class Library_Exports
 			}
 		}
 		return $roots;
+	}
+
+	private static function allows_void(ast_function_declaration $fn, bool $runtime_2): bool
+	{
+		if (array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null)) return true;
+		$parameter = $fn->parameters[0] ?? null;
+		return library_function::datetime_sleep_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2)
+			&& count($fn->parameters) === 1 && $parameter->name() === 'millis'
+			&& $parameter->mode === passing_mode::value && $parameter->type_def() === type_int64::instance();
 	}
 }

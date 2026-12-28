@@ -146,23 +146,23 @@ final class Authored_Roles
 		$word = type_int64::instance();
 		$unsigned = type_uint64::instance();
 		$operations = [
-			'dt_now' => ['now_unix_seconds', $word],
-			'dt_now_ms' => ['now_unix_millis', $word],
-			'dt_monotonic_ms' => ['monotonic_millis', $word],
-			'dt_monotonic_us' => ['monotonic_micros', $unsigned],
-			'dt_monotonic_ns' => ['monotonic_nanos', $unsigned],
+			'dt_now' => ['now_unix_seconds', [], $word],
+			'dt_now_ms' => ['now_unix_millis', [], $word],
+			'dt_monotonic_ms' => ['monotonic_millis', [], $word],
+			'dt_monotonic_us' => ['monotonic_micros', [], $unsigned],
+			'dt_monotonic_ns' => ['monotonic_nanos', [], $unsigned],
+			'dt_sleep_ms' => ['sleep_millis', [$word], type_void::instance()],
 		];
 		$invalid = new \RuntimeException('Incompatible Runtime 2 datetime clock exports');
-		$services = ['datetime-clock', 'authored-root-throw', 'storage:i64', 'storage:u64'];
+		$services = ['datetime-clock', 'datetime-sleep', 'authored-root-throw', 'storage:i64', 'storage:u64'];
 		if (count($package->exports) !== count($operations) || $package->records
 			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
-		foreach ($operations as $name => [$operation, $result]) {
+		foreach ($operations as $name => [$operation, $inputs, $result]) {
 			$export = $package->exports['func:datetime\\' . $operation] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== [] || $export->return_type_def() !== $result) {
-				throw $invalid;
-			}
-			$source = new runtime_function($name, [], $result, $export->symbol, '', required_module: 'runtime-datetime-clock');
+			if (!$export instanceof library_function || $export->parameters !== $inputs || $export->return_type_def() !== $result
+				|| $export->is_reference(0) || $export->is_const_reference(0)) throw $invalid;
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '', required_module: 'runtime-datetime-clock');
 			$bindings[] = [$source, $export];
 		}
 		return $bindings;

@@ -251,6 +251,8 @@ final class type_availability
 			$bindings['func:' . $name] = new runtime_function($name, [$word], $type, 'datetime.clock.' . $operation, '',
 				reference_mask: 1, service_name: 'datetime-clock');
 		}
+		$bindings['func:datetime_sleep_chunk'] = new runtime_function('datetime_sleep_chunk', [$word], type_bool::instance(),
+			'datetime.sleep_chunk', '', service_name: 'datetime-sleep');
 		$this->runtime_datetime_clock = $bindings;
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-clock');
 	}

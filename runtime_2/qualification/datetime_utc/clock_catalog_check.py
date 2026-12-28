@@ -57,6 +57,7 @@ utc_generation = install('utc')
 assert scpp('run', utc_only) == b'1969-12-31T23:59:59Z'
 scpp('check', clock_only, b'Unknown function: dt_now')
 scpp('check', php_time, b'Unknown function: time')
+scpp('check', project('utc-without-sleep', 'dt_sleep_ms(0);'), b'Unknown function: dt_sleep_ms')
 
 generation = install('clock')
 selected = json.loads(catalog.read_text())
@@ -120,7 +121,7 @@ assert execute([exe], env={**os.environ, 'LD_PRELOAD': str(shared)}) == (
     b'8|-1|-2|-1999|1234|18446744073709551615|18446744073709551615|-1'
 )
 
-general_calls = ('dt_now()', 'dt_now_ms()', 'dt_monotonic_ms()', 'dt_monotonic_us()', 'dt_monotonic_ns()')
+general_calls = ('dt_now()', 'dt_now_ms()', 'dt_monotonic_ms()', 'dt_monotonic_us()', 'dt_monotonic_ns()', 'dt_sleep_ms(0)')
 for flavor in ('cpp', 'phs', 'js', 'py'):
     ending = '\n' if flavor == 'py' else ';\n'
     for api in (False, True):
@@ -141,7 +142,7 @@ for index, source in enumerate(('time(1)', 'dt_now(1)', 'dt_monotonic_us(1)')):
 for index, source in enumerate((
         r'\datetime_clock_monotonic_nanos($status)', r'\datetime_clock_failure("failure")',
         r'datetime\now_unix_seconds()', 'microtime()', 'date("Y")', 'strtotime("today")',
-        'dt_sleep_ms(1)', 'dt_format("Y", 0)', 'dt_parse("today")',
+        'dt_format("Y", 0)', 'dt_parse("today")',
 )):
     scpp('check', project(f'closed-{index}', f'$status=0;\n{source};'), b'Unknown function:')
 

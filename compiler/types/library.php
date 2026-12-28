@@ -333,13 +333,21 @@ final class library_function extends runtime_function
 		// The SDK owns the managed record ABI. A public library cannot opt into
 		// the private delivery convention by editing its interface.
 		$has_builder = array_any($parameters, static fn($type) => $type instanceof text_builder_type);
-		if ($result === library_value::unit && !$has_builder) throw $invalid;
+		if ($result === library_value::unit && !$has_builder
+			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
+				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])) throw $invalid;
 		if ($module !== 'runtime-fields' && ($has_builder || $result->canonical($runtime_2) instanceof text_builder_type)) throw $invalid;
 		$abi = self::abi($result, $row['parameters']);
 		if (($row['abi'] ?? null) !== $abi || count($row) !== ($abi === null ? 3 : 4)) throw $invalid;
 		$symbol = self::identity($module, $key);
 		if (($row['symbol'] ?? null) !== 'fn_' . $symbol) throw new \RuntimeException("Invalid link symbol for $key");
 		return new self($key, $symbol, $parameters, $result->canonical($runtime_2), array_keys($labels), $modes);
+	}
+
+	/** The clock archive has one fixed ordinary void endpoint. */
+	public static function datetime_sleep_endpoint(?string $module, string $name, bool $runtime_2): bool
+	{
+		return $runtime_2 && $module === 'runtime-datetime-clock' && $name === 'datetime\\sleep_millis';
 	}
 
 	/** Injective and independent of installation directory or backend. */

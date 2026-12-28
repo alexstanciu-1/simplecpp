@@ -33,12 +33,14 @@ operations = {
     r'datetime\monotonic_millis': 'int64',
     r'datetime\monotonic_micros': 'uint64',
     r'datetime\monotonic_nanos': 'uint64',
+    r'datetime\sleep_millis': 'void',
 }
 assert set(interface['functions']) == set(operations)
 for name, type_name in operations.items():
     header = interface['functions'][name]
-    assert header['parameters'] == [] and header['result'] == type_name
-    assert header.get('abi') == ('ordinary-v2' if type_name == 'uint64' else None)
+    inputs = [dict(name='millis', mode='value', type='int64')] if type_name == 'void' else []
+    assert header['parameters'] == inputs and header['result'] == type_name
+    assert header.get('abi') == ('ordinary-v2' if type_name in ('uint64', 'void') else None)
 assert 'datetime-clock' in interface['services']
 assert {path.suffix for path in archive.rglob('*') if path.is_file()} == {'.a', '.json'}
 archive_file, = (archive/generation).glob('*.a')

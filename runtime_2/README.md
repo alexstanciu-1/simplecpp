@@ -383,8 +383,8 @@ origin, and archive recovery.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/catalog_check.py" catalog-verification
 ```
 
-The shipping catalog still has no datetime entry. Sleep, local-time
-operations and timelib remain open Runtime 2 work.
+The shipping catalog still has no datetime entry. Local-time operations
+and timelib remain open Runtime 2 work.
 
 ## Staged datetime clocks
 
@@ -406,6 +406,16 @@ archive recovery.
 php8.5 publish_datetime_clock.php "$PWD/datetime-clock-archive"
 python3 -B "$repo/runtime_2/qualification/datetime_utc/clock_check.py" clock-verification
 python3 -B "$repo/runtime_2/qualification/datetime_utc/clock_catalog_check.py" clock-catalog-verification
+```
+
+The same activation adds `dt_sleep_ms(int): void`. Nonpositive inputs
+return immediately. Positive inputs use relative monotonic waits in
+chunks of at most one day and resume with the host's remainder after
+EINTR. The host owns timer precision and interruption timing. A permanent
+host error or invalid remainder raises `datetime host sleep failed`.
+
+```bash
+python3 -B "$repo/runtime_2/qualification/datetime_utc/sleep_check.py" sleep-verification
 ```
 
 ## Public launcher proof

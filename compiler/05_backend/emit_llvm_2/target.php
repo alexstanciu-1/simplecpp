@@ -45,7 +45,7 @@ final class Llvm2_Target
 	}
 
 	/** Match the clock ABI probe and the external declaration used by the private clock archive.
-	 * @return array{realtime:int,monotonic:int,timespec_bytes:int,timespec_alignment:int,seconds_offset:int,nanos_offset:int}
+	 * @return array{realtime:int,monotonic:int,timespec_bytes:int,timespec_alignment:int,seconds_offset:int,nanos_offset:int,interrupted:int}
 	 */
 	public static function datetime_clock(): array
 	{
@@ -53,8 +53,9 @@ final class Llvm2_Target
 		$clock = $facts['datetime_clock'] ?? null;
 		if ($clock !== [
 			'realtime' => 0, 'monotonic' => 1, 'timespec_bytes' => 16, 'timespec_alignment' => 8,
-			'seconds_offset' => 0, 'nanos_offset' => 8,
-		] || ($facts['external']['datetime_clock_gettime'] ?? null) !== ['clock_gettime', 'i32', ['i32', 'ptr']]) {
+			'seconds_offset' => 0, 'nanos_offset' => 8, 'interrupted' => 4,
+		] || ($facts['external']['datetime_clock_gettime'] ?? null) !== ['clock_gettime', 'i32', ['i32', 'ptr']]
+			|| ($facts['external']['datetime_clock_nanosleep'] ?? null) !== ['clock_nanosleep', 'i32', ['i32', 'i32', 'ptr', 'ptr']]) {
 			throw new \RuntimeException('Incompatible runtime_2 host clock layout');
 		}
 		return $clock;

@@ -117,7 +117,8 @@
     "timespec_bytes": 16,
     "timespec_alignment": 8,
     "seconds_offset": 0,
-    "nanos_offset": 8
+    "nanos_offset": 8,
+    "interrupted": 4
   },
   "services": [
     "authored-result-string",
@@ -142,6 +143,7 @@
     "entry",
     "entry-arguments",
     "entry-environment",
+    "datetime-sleep",
     "datetime-clock",
     "datetime-utc-calendar",
     "filesystem-read",
@@ -201,6 +203,7 @@
     "c_string_length": ["strlen", "i64", ["ptr"]],
     "find_byte": ["memchr", "ptr", ["ptr", "i32", "i64"]],
     "environment": ["getenv", "ptr", ["ptr"]],
+    "datetime_clock_nanosleep": ["clock_nanosleep", "i32", ["i32", "i32", "ptr", "ptr"]],
     "datetime_clock_gettime": ["clock_gettime", "i32", ["i32", "ptr"]],
     "datetime_gmtime_r": ["gmtime_r", "ptr", ["ptr", "ptr"]],
     "filesystem_open": ["fopen", "ptr", ["ptr", "ptr"]],

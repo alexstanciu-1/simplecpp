@@ -139,4 +139,70 @@ failure:
 
 IR;
 	}
+
+	private function datetime_sleep_chunk(lowered_runtime_call $step, string $id): string
+	{
+		$milliseconds = $step->arguments[0] ?? null;
+		$result = $step->result;
+		if (count($step->arguments) !== 1 || $milliseconds?->kind !== 'int' || $result?->type !== 'i64'
+			|| ($step->declaration[0] ?? null) !== 'datetime-sleep') {
+			throw new \LogicException('Unqualified Runtime 2 sleep call');
+		}
+		if (!isset($this->globals['datetime.sleep_chunk'])) $this->datetime_sleep_helper(Llvm2_Target::datetime_clock());
+		$duration = self::operand($milliseconds->value);
+		$output = self::operand($result);
+		return "  $id = call i1 @datetime.sleep_chunk(i64 $duration)\n"
+			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
+	}
+
+	/** Restart an interrupted relative sleep with the host's validated remainder. */
+	private function datetime_sleep_helper(array $layout): void
+	{
+		$host = $this->external('datetime_clock_nanosleep');
+		$this->globals['datetime.sleep_chunk'] = <<<IR
+define internal i1 @datetime.sleep_chunk(i64 %milliseconds) {
+entry:
+  %prior = sub i64 %milliseconds, 1
+  %bounded = icmp ult i64 %prior, 86400000
+  br i1 %bounded, label %prepare, label %failure
+prepare:
+  %request = alloca [{$layout['timespec_bytes']} x i8], align {$layout['timespec_alignment']}
+  %remaining = alloca [{$layout['timespec_bytes']} x i8], align {$layout['timespec_alignment']}
+  %request.seconds = getelementptr inbounds i8, ptr %request, i64 {$layout['seconds_offset']}
+  %request.nanos = getelementptr inbounds i8, ptr %request, i64 {$layout['nanos_offset']}
+  %seconds = udiv i64 %milliseconds, 1000
+  %partial = urem i64 %milliseconds, 1000
+  %nanos = mul nuw i64 %partial, 1000000
+  br label %sleep
+sleep:
+  %seconds.next = phi i64 [%seconds, %prepare], [%seconds.left, %remainder]
+  %nanos.next = phi i64 [%nanos, %prepare], [%nanos.left, %remainder]
+  store i64 %seconds.next, ptr %request.seconds, align 8
+  store i64 %nanos.next, ptr %request.nanos, align 8
+  %status = call $host(i32 {$layout['monotonic']}, i32 0, ptr %request, ptr %remaining)
+  switch i32 %status, label %failure [
+    i32 0, label %success
+    i32 {$layout['interrupted']}, label %remainder
+  ]
+remainder:
+  %remaining.seconds = getelementptr inbounds i8, ptr %remaining, i64 {$layout['seconds_offset']}
+  %remaining.nanos = getelementptr inbounds i8, ptr %remaining, i64 {$layout['nanos_offset']}
+  %seconds.left = load i64, ptr %remaining.seconds, align 8
+  %nanos.left = load i64, ptr %remaining.nanos, align 8
+  %seconds.within = icmp ult i64 %seconds.left, 86400
+  %nanos.within = icmp ult i64 %nanos.left, 1000000000
+  %short = and i1 %seconds.within, %nanos.within
+  %day.seconds = icmp eq i64 %seconds.left, 86400
+  %day.nanos = icmp eq i64 %nanos.left, 0
+  %day = and i1 %day.seconds, %day.nanos
+  %valid = or i1 %short, %day
+  br i1 %valid, label %sleep, label %failure
+success:
+  ret i1 true
+failure:
+  ret i1 false
+}
+
+IR;
+	}
 }
