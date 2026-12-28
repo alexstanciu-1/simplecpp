@@ -84,22 +84,31 @@ def build(project, output, toolchain=config):
     return json.loads(run([compiler, stage/'compiler/main.php', 'build', project, facts,
                            output/'gen', output/'bin', toolchain, '--ir-llvm']))
 
-def verify_queue(inputs):
+def verify_queue(inputs, archive):
     queue = work/'queue-report'
     shutil.copytree(repo/'examples/queue-report', queue)
     deny(queue, 'Unknown function: explode')
     config_fields = work/'fields.json'
     config_fields.write_text(json.dumps(dict(json.loads(config.read_text()), runtime_sources=['collections', 'fields'])))
-    report = build(queue, work/'queue-development', config_fields)
-    queue_report = Path(report['native']['executable'])
+    development = work/'queue-development'
+    reject([compiler, stage/'compiler/main.php', 'build', queue, facts,
+            development/'gen', development/'bin', config_fields, '--ir-llvm'],
+           'Incompatible Runtime 2 collections generation for runtime-filesystem')
+    run([compiler, stage/'publish_fields.php'])
     for args, code, output in (
         ([queue/'snapshot.txt'], 0, (queue/'expected.txt').read_bytes()),
         ([], 2, b'usage: queue-report SNAPSHOT\n'),
         ([inputs/'absent'], 1, b'unable to read snapshot\n'),
         ([inputs/'empty'], 0, b'waiting 0 running 0 failed 0 invalid 0\n'),
     ):
-        run([queue_report,*args], code=code, stdout=output)
-    print('Unchanged queue-report passed all 4 original CLI cases with development fields', flush=True)
+        launch(queue, *args, code=code, stdout=output)
+    generated = queue/'.scpp/debug/compiler/generated'
+    manifest = json.loads((generated/'llvm-manifest.json').read_text())
+    links = set(map(Path, manifest['link_inputs']))
+    assert archive in links and len(links) == 2, links
+    [fields] = links - {archive}
+    assert fields.is_relative_to(stage/'runtime_2/fields') and fields.is_file(), fields
+    print('Unchanged queue-report passed all 4 original CLI cases with installed fields and filesystem', flush=True)
 
 def verify_write(inputs, archive, row):
     expected_bytes = b'A\0B\xff' * 4000
@@ -622,7 +631,7 @@ def verify_installed():
             installed.rename(package)
         launch(program, empty, stdout=b'ok:0:|done|delivered')
         launch(work/'predicate-archive-recovery', stdout=b'false')
-        verify_queue(inputs)
+        verify_queue(inputs, archive)
         if '--sanitize' in sys.argv[2:]:
             for fixture in (program, php_alias, put, put_alias, *metadata_fixtures):
                 subprocess.run([sys.executable, '-B', here/'ownership.py', work, fixture.name],
