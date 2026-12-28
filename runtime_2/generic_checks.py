@@ -212,6 +212,14 @@ def installed_element(check, build, work, module):
     producer_ir, = (work/'generic_archive/gen/library-llvm').glob('*.ll')
     assert f'define i64 @{symbol}(ptr %d0, ptr %p0, ptr %out)' in producer_ir.read_text()
 
+    default_source = provider.read_text()
+    provider.write_text('export function copy_one<T>(T $x):T where T: Copyable {return $x;}')
+    copyable = build('', 'copyable_archive', folder)
+    copyable_row, = json.loads(Path(copyable['interface']).read_text())['functions'].values()
+    assert copyable_row['generic']['binders'] == [{'name':'T','constraint':'Copyable'}]
+    assert copyable_row['abi'] == abi and Path(copyable['archive']).read_bytes() == archive.read_bytes()
+    provider.write_text(default_source)
+
     source = '''
         $original = "a heap-owned string longer than inline storage";
         $copy = copy_one<string>($original);
@@ -250,6 +258,20 @@ def installed_element(check, build, work, module):
         clean = check(source, out=output, name='clean_installed_element')
         assert bodies(work, 'clean_installed_element', 0) == ir
         assert Path(recovered['executable']).read_bytes() == Path(clean['executable']).read_bytes() == original
+
+        forward = 'function relay<T>(T $x):T where T: Copyable {return copy_one<T>($x);}'
+        forward += source.replace('copy_one<', 'relay<')
+        build(forward, name='copyable_through_element', reject='must satisfy Element: T')
+        shutil.move(work/'copyable_archive/bin', work/'relocated_copyable')
+        module['dependencies']['genericlib']['path'] = '../relocated_copyable'
+        check(forward, out=output, name='installed_copyable')
+        consumer_ir = bodies(work, 'installed_copyable', 1)
+        assert f'call i64 @{symbol}(' in consumer_ir and f'declare i64 @{symbol}(' in consumer_ir
+        build('''
+            struct Row {public int $n;}
+            function test():void { $owner unique<Row> = new Row(); copy_one<unique<Row>>(move($owner)); }
+            test();
+        ''', name='copyable_noncopyable', reject='must satisfy Copyable: unique<Row>')
     finally:
         module.clear()
         module.update(saved)
