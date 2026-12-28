@@ -72,3 +72,20 @@ exact retirement of four page handles and eleven captured observations.
 
 The real toolkit checks and authored-state checks are separate. UI event
 handoff, app directory and asset serving, and installed publication are open.
+
+## App directory assets
+
+App directory mode pins the selected directory with an open descriptor and
+checks for a regular `index.html` before replacing the current page. Asset
+lookup resolves in-directory symlinks, then walks the canonical path from the
+pinned descriptor and checks the final file type. Reopening refuses symlinks
+at every component. Each successful request hands WebKit a descriptor-owned
+stream. Inline HTML still has the same private origin without an asset root.
+
+With real WebKitGTK under Xvfb, the directory fixture loaded `index.html`
+and a script through an in-root symlink. Requests for the linked file outside
+the root and a parent-relative path did not load it. An empty directory failed
+before view attachment. The authored debug and release test substitute also
+checked rejection of an invalid root followed by a successful folder page,
+with the existing replacement and ticket checks. UI event handoff and
+ordinary publication remain open.

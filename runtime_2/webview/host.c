@@ -1,5 +1,12 @@
+#define _GNU_SOURCE 1
+
 #include <webkit2/webkit2.h>
 #include <json-glib/json-glib.h>
+#include <gio/gunixinputstream.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -111,9 +118,67 @@ static gboolean navigation(WebKitWebView *view, WebKitPolicyDecision *decision,
     return TRUE;
 }
 
-/* Inline HTML has a private origin and no asset root. */
-static void no_asset(WebKitURISchemeRequest *request, gpointer data) {
-    (void)data;
+struct scpp_webview_assets {
+    int directory;
+    char *root;
+};
+
+static void release_assets(gpointer data) {
+    struct scpp_webview_assets *assets = data;
+    if (!assets) return;
+    (void)close(assets->directory);
+    g_free(assets->root);
+    g_free(assets);
+}
+
+/* Resolve the preview's in-root symlinks, then reopen the canonical components
+ * from the pinned directory. Each component refuses a symlink during open. */
+static int open_asset(const struct scpp_webview_assets *assets, const char *path, int access) {
+    if (!assets || !path || path[0] != '/') return -1;
+    g_autofree char *location = g_strconcat(assets->root, path, NULL);
+    char *resolved = realpath(location, NULL);
+    if (!resolved) return -1;
+    const size_t size = strlen(assets->root);
+    const char *relative = NULL;
+    if (size == 1 && assets->root[0] == '/') relative = resolved + 1;
+    else if (strncmp(resolved, assets->root, size) == 0 && resolved[size] == '/') relative = resolved + size + 1;
+    g_auto(GStrv) parts = relative && relative[0] ? g_strsplit(relative, "/", -1) : NULL;
+    free(resolved);
+    if (!parts) return -1;
+    int directory = openat(assets->directory, ".", O_PATH | O_DIRECTORY | O_CLOEXEC);
+    if (directory < 0) return -1;
+    for (size_t index = 0; parts[index]; ++index) {
+        const gboolean final = !parts[index + 1];
+        const int flags = O_CLOEXEC | O_NOFOLLOW | (final ? access : (O_PATH | O_DIRECTORY));
+        const int opened = openat(directory, parts[index], flags);
+        (void)close(directory);
+        if (opened < 0) return -1;
+        if (final) {
+            struct stat status;
+            if (fstat(opened, &status) == 0 && S_ISREG(status.st_mode)) return opened;
+            (void)close(opened);
+            return -1;
+        }
+        directory = opened;
+    }
+    (void)close(directory);
+    return -1;
+}
+
+static void asset_request(WebKitURISchemeRequest *request, gpointer data) {
+    const char *uri = webkit_uri_scheme_request_get_uri(request);
+    const char *path = webkit_uri_scheme_request_get_path(request);
+    if (uri && g_str_has_prefix(uri, app_uri) && path) {
+        g_autofree char *decoded = g_uri_unescape_string(path, NULL);
+        const int source = open_asset(data, decoded, O_RDONLY | O_NONBLOCK);
+        if (source >= 0) {
+            g_autoptr(GInputStream) stream = g_unix_input_stream_new(source, TRUE);
+            g_autofree char *type = g_content_type_guess(decoded, NULL, 0, NULL);
+            g_autofree char *mime = g_content_type_get_mime_type(type);
+            webkit_uri_scheme_request_finish(request, stream, -1, mime);
+            return;
+        }
+    }
     g_autoptr(GError) error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "App asset unavailable");
     webkit_uri_scheme_request_finish_error(request, error);
 }
@@ -156,14 +221,17 @@ static void app_message(WebKitUserContentManager *manager, WebKitJavascriptResul
     enqueue(g_object_get_data(G_OBJECT(view), "scpp-webview-signals"), event);
 }
 
-static WebKitWebView *stage_view(gboolean app_page) {
+static WebKitWebView *stage_view(gboolean app_page, struct scpp_webview_assets *assets) {
     g_autoptr(WebKitWebContext) context = webkit_web_context_new_ephemeral();
     g_autoptr(WebKitUserContentManager) manager = webkit_user_content_manager_new();
     struct scpp_webview_signals *signals = g_try_new0(struct scpp_webview_signals, 1);
-    if (!signals) return NULL;
+    if (!signals) {
+        release_assets(assets);
+        return NULL;
+    }
     signals->app_page = app_page;
     if (app_page) {
-        webkit_web_context_register_uri_scheme(context, "scpp-app", no_asset, NULL, NULL);
+        webkit_web_context_register_uri_scheme(context, "scpp-app", asset_request, assets, release_assets);
         webkit_security_manager_register_uri_scheme_as_secure(webkit_web_context_get_security_manager(context), "scpp-app");
         WebKitUserScript *script = webkit_user_script_new(bridge, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
                                                          WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
@@ -194,8 +262,32 @@ static WebKitWebView *stage_view(gboolean app_page) {
     return view;
 }
 
-WebKitWebView *scpp_webview_host_stage_website(void) { return stage_view(FALSE); }
-WebKitWebView *scpp_webview_host_stage_html(void) { return stage_view(TRUE); }
+WebKitWebView *scpp_webview_host_stage_website(void) { return stage_view(FALSE, NULL); }
+WebKitWebView *scpp_webview_host_stage_html(void) { return stage_view(TRUE, NULL); }
+
+WebKitWebView *scpp_webview_host_stage_folder(const char *folder) {
+    const int directory = open(folder, O_PATH | O_DIRECTORY | O_CLOEXEC);
+    if (directory < 0) return NULL;
+    struct scpp_webview_assets *assets = g_try_new0(struct scpp_webview_assets, 1);
+    if (!assets) {
+        (void)close(directory);
+        return NULL;
+    }
+    assets->directory = directory;
+    g_autofree char *proc = g_strdup_printf("/proc/self/fd/%d", directory);
+    assets->root = g_file_read_link(proc, NULL);
+    const int index = assets->root ? open_asset(assets, "/index.html", O_PATH) : -1;
+    if (index < 0) {
+        release_assets(assets);
+        return NULL;
+    }
+    (void)close(index);
+    return stage_view(TRUE, assets);
+}
+
+void scpp_webview_host_load_folder(WebKitWebView *view) {
+    webkit_web_view_load_uri(view, "scpp-app://app/index.html");
+}
 
 int64_t scpp_webview_host_attach(GtkWidget *window, WebKitWebView *view) {
     if (gtk_widget_in_destruction(window) || gtk_bin_get_child(GTK_BIN(window))) return 0;

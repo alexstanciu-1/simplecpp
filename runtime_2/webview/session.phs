@@ -1,3 +1,9 @@
+enum WebviewPage: int {
+    case Website = 0;
+    case Html = 1;
+    case Folder = 2;
+}
+
 data struct WebviewEvent {
     public readonly string $type;
     public readonly string $url;
@@ -46,12 +52,17 @@ class WebviewState {
         if (!$this->active() || !ui_host_title_valid($uri) || !(str_starts_with($uri, "http://") || str_starts_with($uri, "https://"))) {
             return new Exception("expected HTTP or HTTPS URL");
         }
-        return $this->replace($uri, false);
+        return $this->replace($uri, WebviewPage::Website);
     }
 
     public function load_html(const string &$html): result<bool> {
         if (!$this->active() || !ui_host_title_valid($html)) { return new Exception("invalid view or HTML"); }
-        return $this->replace($html, true);
+        return $this->replace($html, WebviewPage::Html);
+    }
+
+    public function load_folder(const string &$folder): result<bool> {
+        if (!$this->active() || !ui_host_title_valid($folder)) { return new Exception("invalid view or app folder"); }
+        return $this->replace($folder, WebviewPage::Folder);
     }
 
     public function evaluate(const string &$script): result<bool> {
@@ -84,20 +95,27 @@ class WebviewState {
         return true;
     }
 
-    private function replace(const string &$source, bool $app_page): result<bool> {
+    private function replace(const string &$source, WebviewPage $page): result<bool> {
         $window = $this->window;
         if ($window === null) { return new Exception("window unavailable"); }
         $this->collect();
-        $next = $app_page ? webview_host_stage_html() : webview_host_stage_website();
-        if ($next === 0) { return new Exception("cannot create webview page"); }
+        $next = match ($page) {
+            WebviewPage::Website => webview_host_stage_website(),
+            WebviewPage::Html => webview_host_stage_html(),
+            WebviewPage::Folder => webview_host_stage_folder($source),
+        };
+        if ($next === 0) {
+            return new Exception($page === WebviewPage::Folder ? "app requires index.html" : "cannot create webview page");
+        }
         $attached = false;
         try {
             $this->detach();
             $attached = webview_host_attach($window->live_host_token(), $next);
             if (!$attached) { return new Exception("window unavailable"); }
             $this->view = $next;
-            $this->app_page = $app_page;
-            if ($app_page) { webview_host_load_html($this->view, $source); }
+            $this->app_page = $page !== WebviewPage::Website;
+            if ($page === WebviewPage::Html) { webview_host_load_html($this->view, $source); }
+            elseif ($page === WebviewPage::Folder) { webview_host_load_folder($this->view); }
             else { webview_host_load_uri($this->view, $source); }
             return true;
         } finally {
