@@ -7,7 +7,8 @@ namespace scpp\compiler;
  * the completed payload moves to a slot with an ordinary destruction obligation. */
 final class exact_owner
 {
-	public function __construct(public private(set) lowered_layout $layout, public private(set) ?string $drop, public private(set) bool $direct)
+	public function __construct(public private(set) lowered_layout $layout, public private(set) ?string $drop,
+		public private(set) bool $direct, public private(set) bool $rollback = false)
 	{
 	}
 }
@@ -32,7 +33,7 @@ final class Exact_Ownership
 	private array $initialized = [];
 
 	/** CONSTRUCTOR */
-	private function __construct(private scalar_function $function)
+	private function __construct(private scalar_function $function, private bool $private_unique)
 	{
 		foreach ($function->places as $place) {
 			if (in_array($place->type, ['shared', 'weak', 'unique'], true)) $this->slots[$place->name] = $place;
@@ -105,6 +106,9 @@ final class Exact_Ownership
 				$this->boundary($step->result);
 				$this->boundary($step->indirect);
 				foreach ($step->arguments as $arg) $this->boundary($arg);
+			} elseif ($step instanceof lowered_protection && $this->private_unique && $step->pending->type === 'pending') {
+				// This marker routes a failure word only. Scan the operations inside the region as usual.
+				continue;
 			} elseif ($step instanceof lowered_exit) $this->boundary($step->value);
 			elseif ($step instanceof structured_region) {
 				if (!$this->scan($step->steps)) return false;
@@ -142,7 +146,7 @@ final class Exact_Ownership
 		$drop = isset($this->function->owned_layouts[$type]) ? 'destroy_' . $type : null;
 		$direct = $this->slots[$start]->type === 'unique';
 		$ordinary = new exact_owner($layout, $completed ? 'destroy_completed_' . $type : $drop, $direct);
-		$rollback = $completed ? new exact_owner($layout, 'destroy_fields_' . $type, $direct) : null;
+		$rollback = $completed ? new exact_owner($layout, 'destroy_fields_' . $type, $direct, rollback: true) : null;
 		foreach ($closed as $id => $_) {
 			$this->slots[$id]->bind_exact_owner(isset($completed[$id]) ? $rollback : $ordinary);
 		}
@@ -150,10 +154,10 @@ final class Exact_Ownership
 
 	/** STATIC METHODS */
 	/** Restrict this proof to closed local lifetimes without suspension or erased transport. */
-	public static function settle(scalar_function $body): void
+	public static function settle(scalar_function $body, bool $private_unique = false): void
 	{
 		if (!$body->type_sets || $body->signature->async || $body->signature->shared) return;
-		$proof = new self($body);
+		$proof = new self($body, $private_unique);
 		if (!$proof->slots || !$proof->scan($body->instructions)) return;
 		$proof->boundary($body->return_value ?? null);
 		foreach ($proof->allocations as $id => $type) {

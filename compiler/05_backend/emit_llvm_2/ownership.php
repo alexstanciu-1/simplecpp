@@ -289,33 +289,72 @@ IR;
 		$initial = $step->initial_value;
 		$layout = $step->default_layout ?? ($initial ? $this->function->layouts[$initial->type] : null);
 		$drop = $step->drop ?? ($layout ? ($this->function->destructors[$layout->name] ?? null) : null);
-		$finish = $this->final_release($layout, $drop);
 		$type = $layout ? $this->record_type($layout) : '{}';
 		$allocate = $this->external('allocate');
-		$complete = $step->constructing || ($drop && ($drop->after_constructor || $step->default_layout !== null)) ? 0 : 1;
-		$text = "  $id.end = getelementptr { %control, $type }, ptr null, i32 1\n"
-			. "  $id.size = ptrtoint ptr $id.end to i64\n  $id = call $allocate(i64 $id.size)\n"
-			. "  $id.ok = icmp ne ptr $id, null\n" . $this->guard("$id.ok", 'allocation_failed')
-			. "  store %control { i32 1, i32 1, i32 $complete, ptr $finish }, ptr $id\n";
+		if ($step->slot->exact_owner?->direct) {
+			if ($layout !== $step->slot->exact_owner->layout) throw new \LogicException('Mismatched private unique payload');
+			// Preserve a distinct allocation even for an empty record.
+			$text = "  $id.end = getelementptr $type, ptr null, i32 1\n"
+				. "  $id.size = ptrtoint ptr $id.end to i64\n  $id.empty = icmp eq i64 $id.size, 0\n"
+				. "  $id.bytes = select i1 $id.empty, i64 1, i64 $id.size\n  $id = call $allocate(i64 $id.bytes)\n"
+				. "  $id.ok = icmp ne ptr $id, null\n" . $this->guard("$id.ok", 'allocation_failed');
+			$payload = $id;
+		} else {
+			$finish = $this->final_release($layout, $drop);
+			$complete = $step->constructing || ($drop && ($drop->after_constructor || $step->default_layout !== null)) ? 0 : 1;
+			$text = "  $id.end = getelementptr { %control, $type }, ptr null, i32 1\n"
+				. "  $id.size = ptrtoint ptr $id.end to i64\n  $id = call $allocate(i64 $id.size)\n"
+				. "  $id.ok = icmp ne ptr $id, null\n" . $this->guard("$id.ok", 'allocation_failed')
+				. "  store %control { i32 1, i32 1, i32 $complete, ptr $finish }, ptr $id\n";
+			$payload = "$id.payload";
+			if ($layout) $text .= "  $payload = getelementptr %control, ptr $id, i32 1\n";
+		}
 		if ($layout) {
-			$text .= "  $id.payload = getelementptr %control, ptr $id, i32 1\n";
 			if ($initial) {
 				if (array_intersect(['shared', 'weak', 'sequence', 'string', ...array_keys(type_registry::NULLABLE_STORAGE)], $layout->fields)) throw new \RuntimeException('runtime_2 requires memberwise transfer');
-				$text .= "  $id.value = load $type, ptr %$initial->name\n  store $type $id.value, ptr $id.payload\n";
+				$text .= "  $id.value = load $type, ptr %$initial->name\n  store $type $id.value, ptr $payload\n";
 			} else {
-				$text .= "  store $type zeroinitializer, ptr $id.payload\n";
-				$text .= $this->empty_members($layout, "$id.payload");
+				$text .= "  store $type zeroinitializer, ptr $payload\n";
+				$text .= $this->empty_members($layout, $payload);
 			}
 		}
 		return $text;
 	}
 
+	/** The closed proof supplies completed or field-only disposal for this payload pointer. */
+	private function unique_disposal(exact_owner $plan): string
+	{
+		$layout = $plan->layout;
+		$phase = $plan->rollback ? 'rollback' : 'complete';
+		$name = "@dispose.unique.$layout->name.$phase";
+		if (isset($this->globals[$name])) return $name;
+		$drop = $this->function->destructors[$layout->name] ?? null;
+		$finish = $this->final_release($layout, $drop);
+		$armed = $plan->rollback ? 'false' : 'true';
+		$release = $this->external('release');
+		$this->globals[$name] = <<<IR
+define internal void $name(ptr %payload) {
+  %empty = icmp eq ptr %payload, null
+  br i1 %empty, label %done, label %dispose
+dispose:
+  call void $finish(ptr %payload, i1 $armed)
+  call $release(ptr %payload)
+  br label %done
+done:
+  ret void
+}
+
+IR;
+		return $name;
+	}
+
 	/** Acquire first so replacement can safely alias the old owner. */
 	private function write_owner(lowered_owner_write $step, string $id): string
 	{
+		$private = $step->slot->exact_owner?->direct ?? false;
 		$weak = $step->slot->type === 'weak';
 		if ($weak || $step->op === owner_opcode::lock) $this->weak_ownership();
-		else $this->ownership();
+		elseif (!$private) $this->ownership();
 		$slot = '%' . $step->slot->name;
 		$source = '%' . ($step->source?->name ?? '');
 		$retain = $weak ? '@retain.weak' : '@retain';
@@ -330,7 +369,10 @@ IR;
 		$value = $step->op === owner_opcode::empty ? 'null' : $id;
 		if (!$step->initialize) $text .= "  $id.old = load ptr, ptr $slot\n";
 		$text .= "  store ptr $value, ptr $slot\n";
-		if (!$step->initialize) $text .= "  call void $release(ptr $id.old)\n";
+		if (!$step->initialize) {
+			$drop = $private ? $this->unique_disposal($step->slot->exact_owner) : $release;
+			$text .= "  call void $drop(ptr $id.old)\n";
+		}
 		return $text;
 	}
 
@@ -414,6 +456,9 @@ IR;
 				$text .= $this->reset_owner("%$action->name", $id);
 			} elseif ($action->destructor === inline_member_reset::weak || $action->destructor === builtin_drop::weak) {
 				$text .= $this->reset_owner("%$action->name", $id, weak: true);
+			} elseif ($action->destructor === builtin_drop::unique && $action->receiver->exact_owner?->direct) {
+				$drop = $this->unique_disposal($action->receiver->exact_owner);
+				$text .= "  $id = load ptr, ptr %$action->name\n  store ptr null, ptr %$action->name\n  call void $drop(ptr $id)\n";
 			} elseif ($action->destructor === builtin_drop::shared) {
 				$this->ownership();
 				$text .= "  $id = load ptr, ptr %$action->name\n  call void @release(ptr $id)\n";

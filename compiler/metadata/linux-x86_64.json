@@ -110,6 +110,7 @@
     "storage:shared",
     "storage:weak",
     "owner-completion-v2",
+    "private-exact-unique",
     "storage:method",
     "optional-records",
     "storage:pending",
@@ -248,7 +249,8 @@
     "invalid_object_cast": 54,
     "inactive_union_member": 55,
     "Recursive require_once": 56,
-    "coalesce_selected_branch_has_no_usable_value_domain": 57
+    "coalesce_selected_branch_has_no_usable_value_domain": 57,
+    "ownership_empty_access": 58
   },
   "nullable_storage": {
     "nullable_string": {

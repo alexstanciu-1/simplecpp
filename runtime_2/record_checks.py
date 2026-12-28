@@ -449,6 +449,67 @@ def virtual_units(case, module, app, verify_ir, inject):
         base.unlink()
 
 
+def private_unique(case, build, module, app):
+    """Qualify private payload borrows and rollback across source units."""
+    case('unique_private_fieldless','''
+        struct Empty {public function __destruct(){echo "D";}}
+        $value unique<Empty>=new Empty();echo "E";
+    ''',out='ED')
+    before = module.copy()
+    provider = app/'private_unique_provider.phs'
+    module.update(entry='main.phs',sources=['main.phs',provider.name])
+    try:
+        provider.write_text('''
+            struct S {
+                public int $x=8;
+                public function __construct(int $x){$this->x=$x;}
+                public function score(int $n):int{return $this->x+$n;}
+                public function __destruct(){echo "D",$this->x;}
+            }
+        ''')
+        case('unique_private_one','$a unique<S>; $a=new S(7);echo 9,10;',out='910D7')
+        case('unique_private_moves','''
+            $a unique<S>; $a=new S(7);echo $a->score(2);
+            $b=move($a);$b=move($b);echo $b->score(3);
+        ''',out='910D7')
+        case('unique_private_default','''
+            function effect():int{echo "E";return 1;}
+            $a unique<S>;if(cli_argc()>1){$a=new S(7);}echo $a->score(effect());
+        ''',1,'','ownership_empty_access\n')
+        case('unique_private_reinitialized','''
+            $a unique<S>=new S(4);$b=move($a);$a=new S(7);echo $a->x,$b->x;
+        ''',out='74D4D7')
+        build('$a unique<S>=new S(7);$b unique<S>=$a;',reject='Cannot copy a local of type unique<S>')
+        build('''
+            function invalidate(unique<S> &$p):int {$v=move($p);return $v->x;}
+            $a unique<S>=new S(8);echo $a->score(invalidate($a));
+        ''',reject='Argument may invalidate the unique method receiver')
+        build('''
+            function consume(unique<S> $p):int{return $p->x;}
+            $a unique<S>=new S(7);echo consume(move($a));
+        ''',reject='storage:unique')
+        build('''
+            function make():unique<S>{return new S(7);}
+            $a=make();echo $a->x;
+        ''',reject='storage:unique')
+        provider.write_text('''
+            struct S {
+                public string $a="abcdefghijklmnopqrstuvwxyz";
+                public string $b="012345678901234567890123456789";
+                public int $x;
+                public function __construct(int $x,int $denominator){$this->x=$x;echo 1/$denominator;}
+                public function __destruct(){echo "D",$this->x;}
+            }
+        ''')
+        program = '$a unique<S>=new S(8,1); try{$a=new S(9,N);}finally{echo "F",$a->x,$a->a;}'
+        case('unique_private_replace',program.replace('N','1'),out='11D8F9'+LONG+'D9')
+        case('unique_private_constructor_failure',program.replace('N','0'),1,'1F8'+LONG+'D8','division_by_zero\n')
+    finally:
+        provider.unlink()
+        module.clear()
+        module.update(before)
+
+
 def optional_records(case, verify_ir, inject):
     item = '''
         struct Item {public string $v="abcdefghijklmnopqrstuvwxyz";public function __destruct(){echo "Z";}}

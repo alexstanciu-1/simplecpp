@@ -138,7 +138,7 @@ build('class N{} $p=new N();$w=weak($p);',reject='Unavailable in runtime_2: stor
 build('class A{public virtual function f():int{return 1;}} class B extends A{} function test(A $x):bool{return $x instanceof B;} echo test(new B());',reject='Unavailable runtime service: object-identity')
 build('function seq(int $n):Iterator<int>{yield $n;} foreach(seq(4) as $v){echo $v;}',reject='Unavailable runtime service: generator')
 build('$n=2;$g=fn(int $x):int=>$n+$x;echo $g(1);',reject='Unavailable in runtime_2: closures')
-build('struct N{public int $x;} $u unique<N>=new N();',reject='Unavailable in runtime_2: storage:unique (physical storage) in main.phs')
+check('struct N{public int $x=8;} $u unique<N>=new N();echo $u->x;',out='8')
 build('global $s string="x";echo $s;',reject='Unavailable in runtime_2: globals in main.phs')
 build('try {echo 7;} catch(Exception $e){echo 8;}',reject='main.phs:1:1: Unavailable runtime service: exceptions')
 build('throw new Exception("deferred");',reject='main.phs:1:1: Unavailable runtime service: exceptions')

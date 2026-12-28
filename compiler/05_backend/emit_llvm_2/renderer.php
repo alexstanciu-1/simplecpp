@@ -209,7 +209,7 @@ final class Llvm2_Renderer
 			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type) ?? match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
-				'shared', 'weak', 'file_link' => 'ptr',
+				'shared', 'weak', 'unique', 'file_link' => 'ptr',
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
@@ -568,6 +568,11 @@ final class Llvm2_Renderer
 		}
 		if ($step instanceof lowered_empty_field) return "  store ptr null, ptr %{$step->field->name}\n";
 		if ($step instanceof lowered_owner_write) return $this->write_owner($step, $id);
+		if ($step instanceof lowered_owner_require && $step->owner->exact_owner?->direct) {
+			return "  $id = load ptr, ptr %{$step->owner->name}\n  $id.ok = icmp ne ptr $id, null\n"
+				. $this->guard("$id.ok", 'ownership_empty_access')
+				. ($step->result ? "  %{$step->result->name} = getelementptr i8, ptr $id, i64 0\n" : '');
+		}
 		if ($step instanceof lowered_owner_require || ($step instanceof lowered_object_access && $step->target === null)) {
 			$this->ownership();
 			$access = $step instanceof lowered_object_access;
@@ -576,6 +581,7 @@ final class Llvm2_Renderer
 				. (!$access && $step->result ? "  %{$step->result->name} = getelementptr %control, ptr $id, i32 1\n" : '');
 		}
 		if ($step instanceof lowered_owner_constructed) {
+			if ($step->owner->exact_owner?->direct) return '';
 			$this->ownership();
 			return "  $id = load ptr, ptr %{$step->owner->name}\n"
 				. "  $id.flag = getelementptr %control, ptr $id, i32 0, i32 2\n  store i32 1, ptr $id.flag\n";

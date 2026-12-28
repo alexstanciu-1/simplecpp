@@ -156,6 +156,22 @@ For R2-3, an intrinsic error owns one strong reference to an aligned control wit
 
 Dense byte storage uses the target allocation pair and no over-aligned provider. Empty owners acquire no block. Checked byte comparison may use the private C memcmp contract after bounds validation. Transfer may use LLVM memory intrinsics with the proven alignment and overlap semantics. Publish compatible service and layout identities for independently compiled callers and providers.
 
+#### Runtime 2 private exact unique payloads
+
+The `private-exact-unique` service is available for closed local groups certified
+by the exact ownership proof. Each slot contains one naturally aligned payload
+pointer with null as the empty value. Use the qualified target allocation pair.
+A fieldless payload still reserves one byte. A nonempty borrow supplies the
+payload address directly, including across a synchronous constructor or method
+call. An empty borrow reports `ownership_empty_access` before argument effects.
+
+The proof records field-only disposal for a factory guard and completed disposal
+for a published owner. The nonthrowing direct transfer clears its source before
+publication. Replacement publishes the completed incoming owner before retiring
+the prior payload. Scope cleanup clears the slot before disposal. The private
+representation is unavailable for owner parameters, owning results and groups
+with escaping or unproved endpoints.
+
 #### Runtime 2 canonical text
 
 Use the verified dense byte owner for private string storage. The authored provider uses the same synchronous tagged return ABI as its callers. A trusted catalog failure uses tag 01 with the allocation-independent fallback from R2-3. Literal storage is immutable and does not escape into an owned value without copying. A fresh indirect text result is live only on success. A readonly reference carries the address of a live owner. Bind private roles through the compiler-owned publication and reject incompatible layout, signature, failure or lifetime facts before use.

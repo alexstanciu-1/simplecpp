@@ -62,6 +62,10 @@ final class Runtime_Requirements
 		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
 		foreach ($body->places as $place) {
 			if ($place->sparse) $this->need('sparse-storage');
+			if ($place->type === 'unique' && $place->exact_owner?->direct && $this->provides('private-exact-unique')) {
+				$this->need('private-exact-unique', 'proven private storage');
+				continue;
+			}
 			if ($place->type === 'sequence' && isset($body->forwarded_storage[$place->name])) {
 				$this->need('compact-buffers');
 				$this->need('generic-storage');

@@ -354,7 +354,7 @@ final class Scalar_Function_Lowering
 			}
 		}
 		if ($this->next_guard > 0) {
-			Exact_Ownership::settle($this->function);
+			Exact_Ownership::settle($this->function, $this->requirements?->provides('private-exact-unique') ?? false);
 			(new Cleanup_Planner())->finish($this->function);
 		}
 		return $this->function;

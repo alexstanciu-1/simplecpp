@@ -101,6 +101,8 @@ def verify(path, smoke=False, sanitize=False):
         total, answer = run(exe,0)
         expected = subprocess.run([path/'bin/program'],capture_output=True,check=True,timeout=10)
         assert not expected.stderr and answer == expected.stdout and total>0, path
+        if path.name in ('unique_private_one','unique_private_moves'):
+            assert total == 1, (path,total)
         trials = sorted({1,total}) if smoke else range(1,total+1)
         for nth in trials:
             _, output = run(exe,nth)
@@ -112,6 +114,11 @@ def verify(path, smoke=False, sanitize=False):
                 assert output == (b'' if nth==1 else b'1'), (nth,output)
             elif path.name == 'filled_map_delivery':
                 assert output == b'BEGIN', (nth,output)
+            elif path.name == 'unique_private_replace':
+                # Both constructors allocate the same fields. Only the second runs in the try.
+                assert total % 2 == 0, total
+                old = b'1F8abcdefghijklmnopqrstuvwxyzD8'
+                assert output == (b'' if nth <= total//2 else old), (nth,output)
         print(path.name,total,'acquisitions,',len(trials),'injected, no outstanding blocks',flush=True)
         return len(trials)
 
@@ -126,5 +133,6 @@ if __name__ == '__main__':
     fixtures = args.fixtures or ['owner_delivery','owner_order_0','owner_field','owner_policy_failure',
                                  'nested_record_replace','enum_replace','text_counted_rollback',
                                  'field_rollback','csv_rollback','filled_owned','keyed_release',
-                                 'filled_release','filled_map_delivery','projected_discard','independent_slots']
+                                 'filled_release','filled_map_delivery','projected_discard','independent_slots',
+                                 'unique_private_one','unique_private_moves','unique_private_replace']
     print('Total injections',sum(verify(args.work/name,args.smoke,args.sanitize) for name in fixtures))
