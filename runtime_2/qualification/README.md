@@ -49,9 +49,9 @@ Run the private JSON document reader check from a fresh staged compiler with
 target metadata and canonical text published. The test publishes an ordinary
 proof archive and removes its sources. It checks malformed UTF-8 against
 Python's strict decoder, and verifies raw number spans, quoted string bytes,
-duplicate decoded keys, diagnostic paths, syntax offsets and nesting limits. The draft witness
-also checks parent indices, source order, retained number spelling and failed
-replacement across the archive boundary. On dev002, use `--sanitize` to
+duplicate decoded keys, diagnostic paths, syntax offsets and nesting limits.
+The draft witness checks parent indices, direct child order, and node views
+that retain the old document across replacement. On dev002, use `--sanitize` to
 inject each draft acquisition failure and verify the prior document stays live.
 
 ```bash

@@ -6,6 +6,9 @@ class DocumentDraft {
     public vector<int> $kinds;
     public vector<string> $keys;
     public vector<string> $values;
+    public vector<int> $child_offsets;
+    public vector<int> $child_counts;
+    public vector<int> $children;
 }
 
 // Store only the failing path. Successful traversal has no path text to retire.
@@ -163,11 +166,74 @@ function scan_document(const string &$input, int $max_depth, int &$error_offset)
     return scan_document_input($input, $max_depth, $error_offset, null, null);
 }
 
+// Pack the direct children of each entry into one contiguous span.
+function index_document_children(DocumentDraft $draft): void {
+    $nodes = count($draft->parents);
+    for ($i = 0; $i < $nodes; ++$i) {
+        $draft->child_counts[] = 0;
+        if ($i > 0) { $draft->children[] = 0; }
+    }
+    for ($i = 1; $i < $nodes; ++$i) {
+        $parent = $draft->parents[$i];
+        ++$draft->child_counts[$parent];
+    }
+    $offset = 0;
+    for ($i = 0; $i < $nodes; ++$i) {
+        $draft->child_offsets[] = $offset;
+        $offset += $draft->child_counts[$i];
+    }
+    $next = $draft->child_offsets;
+    for ($i = 1; $i < $nodes; ++$i) {
+        $parent = $draft->parents[$i];
+        $position = $next[$parent];
+        $draft->children[$position] = $i;
+        ++$next[$parent];
+    }
+}
+
+function document_child(DocumentDraft $draft, int $parent, int $position): int {
+    if ($position < 0 || $position >= $draft->child_counts[$parent]) { return -1; }
+    return $draft->children[$draft->child_offsets[$parent] + $position];
+}
+
+struct DocumentView {
+    public ?DocumentDraft $owner;
+    public int $index;
+}
+
+function document_view_child(DocumentView $parent, int $position, DocumentView &$output): bool {
+    $owner = $parent->owner;
+    if ($owner === null) { return false; }
+    $entry = document_child($owner, $parent->index, $position);
+    if ($entry < 0) { return false; }
+    $output->owner = $owner;
+    $output->index = $entry;
+    return true;
+}
+
+function document_view_number(DocumentView $view): result<string> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 3) { return new Exception("json document: expected number"); }
+    return $owner->values[$view->index];
+}
+
+function document_view_boolean(DocumentView $view): result<bool> {
+    $owner = $view->owner;
+    if ($owner !== null) {
+        $kind = $owner->kinds[$view->index];
+        if ($kind === 1 || $kind === 2) { return $kind === 2; }
+    }
+    return new Exception("json document: expected boolean");
+}
+
 function read_document_draft(const string &$input, int $max_depth, int &$error_offset,
     ?DocumentDraft &$output, ?DocumentDiagnostic $diagnostic): int {
     $draft = new DocumentDraft();
     $status = scan_document_input($input, $max_depth, $error_offset, $draft, $diagnostic);
-    if ($status === 0) { $output = move($draft); }
+    if ($status === 0) {
+        index_document_children($draft);
+        $output = move($draft);
+    }
     return $status;
 }
 

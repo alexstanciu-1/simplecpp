@@ -25,7 +25,7 @@ def run(args):
 provider = work/'source'
 provider.mkdir()
 (provider/'module.json').write_text(json.dumps({
-    'name': 'json-validator-proof', 'kind': 'library',
+    'name': 'json-validator-proof', 'kind': 'library', 'general_api': True,
     'sources': ['validate.phs', 'number.phs', 'quoted.phs', 'structure.phs'],
 }))
 source = (repo/'runtime_2/json/document_utf8.phs').read_text()
@@ -89,6 +89,52 @@ export function diagnostic_witness(const string &$input): string {
     $detail = document_failure_detail($status, $diagnostic->duplicate);
     return document_failure_category($status) . "|" . document_failure_message($offset, $diagnostic->path, $detail);
 }
+
+export function children_witness(const string &$input): string {
+    $draft ?DocumentDraft = null;
+    $error = -20;
+    if (read_document_draft($input, 128, $error, $draft, null) !== 0 || $draft === null) { return "error"; }
+    $output string = "";
+    for ($i = 0; $i < count($draft->kinds); ++$i) {
+        $output .= (string)$i . ":" . (string)document_child($draft, $i, -1) . ":";
+        for ($j = 0; $j < $draft->child_counts[$i]; ++$j) {
+            $output .= (string)document_child($draft, $i, $j) . ",";
+        }
+        $output .= (string)document_child($draft, $i, $draft->child_counts[$i]) . "|";
+    }
+    return move($output);
+}
+
+export function retained_view_witness(const string &$input): string {
+    if (layout_sizeof(DocumentView) !== 16 || layout_alignof(DocumentView) !== 8
+        || layout_offsetof(DocumentView, index) !== 8) { return "view layout error"; }
+    $draft ?DocumentDraft = null;
+    $error = -20;
+    if (read_document_draft($input, 128, $error, $draft, null) !== 0 || $draft === null) { return "parse error"; }
+    $root DocumentView;
+    $root->owner = $draft;
+    $items DocumentView;
+    $number DocumentView;
+    $boolean DocumentView;
+    if (!document_view_child($root, 0, $items) || !document_view_child($items, 0, $number)
+        || !document_view_child($items, 1, $boolean) || document_view_child($items, -1, $number)) { return "access error"; }
+    $root->owner = null;
+    $items->owner = null;
+    $replacement string = '[77,true]';
+    if (read_document_draft($replacement, 128, $error, $draft, null) !== 0 || $draft === null) { return "replace error"; }
+
+    $old string = document_view_number($number);
+    $flag bool = true;
+    $ok = false;
+    take($flag, $failure, $ok) = document_view_boolean($boolean);
+    if (!$ok || $flag || $failure) { return "boolean error"; }
+    take($flag, $failure, $ok) = document_view_boolean($number);
+    if ($ok || $flag || !$failure || $failure->get_message() !== "json document: expected boolean") { return "kind error"; }
+    $root->owner = $draft;
+    if (!document_view_child($root, 0, $items)) { return "replacement access error"; }
+    $new string = document_view_number($items);
+    return $old . "|" . $new;
+}
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
 archive = work/'relocated archive'
@@ -125,6 +171,8 @@ for ($i = 2; $i < count($args); ++$i) {
     else if ($args[1] === "limit") { echo json_document_internal\document_witness($value, 257), "\n"; }
     else if ($args[1] === "draft") { echo json_document_internal\draft_witness($value); }
     else if ($args[1] === "diagnostic") { echo json_document_internal\diagnostic_witness($value), "\n"; }
+    else if ($args[1] === "children") { echo json_document_internal\children_witness($value), "\n"; }
+    else if ($args[1] === "view") { echo json_document_internal\retained_view_witness($value), "\n"; }
     else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
@@ -274,6 +322,13 @@ observations = run([exe, 'diagnostic', *(text for text, _ in errors)]).splitline
 for (text, expected), observed in zip(errors, observations, strict=True):
     assert observed == expected, (text, observed, expected)
 print(f'{len(errors)} complete document diagnostic paths and messages passed')
+
+children = b'0:-1:1,7,8,-1|1:-1:2,3,4,5,-1|2:-1:-1|3:-1:-1|4:-1:-1|5:-1:6,-1|6:-1:-1|7:-1:-1|8:-1:-1|'
+assert run([exe, 'children', replacement]) == children + b'\n'
+assert run([exe, 'children', b'[]', b'{}', b'12e0']).splitlines() == [b'0:-1:-1|']*3
+print('Indexed child spans preserve sibling order and reject both out-of-range positions')
+assert run([exe, 'view', replacement]) == b'1e+009|77\n'
+print('Retained node views preserve the original document after replacement')
 
 
 if '--sanitize' in sys.argv[2:]:
