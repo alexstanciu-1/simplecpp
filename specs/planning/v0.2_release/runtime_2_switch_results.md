@@ -336,3 +336,12 @@ zeros, empty patterns, suffix and negative windows, once-only operand order,
 take, strict comparisons, both invalid offset bounds and an injected failure.
 The mixed-flavor member group and damaged-role checks passed. The focused
 `text.find` replay passed against the original expectation.
+
+### Byte masks and checked construction
+
+The existing readonly split argument adapter supplies the optional length
+for both span functions, without a new borrow or storage policy. A fixed
+inline byte mask covers the complete domain. The ordinary all-flavor binding
+also publishes checked single-byte construction separately from PHP low-byte
+conversion. All three builds passed for 256 values, both endpoint failures,
+embedded zero, absent and negative lengths and signed word extrema.

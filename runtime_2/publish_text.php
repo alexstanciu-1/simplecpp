@@ -45,11 +45,12 @@ foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
 }
 $signatures = $contract['roles'];
 $wordReferences = [];
+$viewTypes = [];
 $results = [];
 $calls = [];
 foreach ($contract['binding']['string_functions'] as $binding) {
     if (!isset($binding['roles'])) continue;
-    foreach ($binding['adapters'] as $adapter) {
+    foreach ($binding['adapters'] ?? [$binding] as $adapter) {
         $parameters = $adapter['parameters'] ?? $binding['parameters'];
         $arity = count($parameters);
         $required = $adapter['required_parameters'] ?? $binding['required_parameters'] ?? $arity;
@@ -69,7 +70,11 @@ foreach ($contract['binding']['string_functions'] as $binding) {
                     $expected[] = 'place';
                     continue;
                 }
-                $expected[] = match ($param) {'string'=>'view', 'int64','bool_t'=>'value'};
+                if ($param === 'nullable<int64>') {
+                    $viewTypes[$role][count($expected)] = type_registry::specialize('nullable', type_registry::integer())
+                        ?? throw new \RuntimeException("Missing nullable parameter $role");
+                }
+                $expected[] = match ($param) {'string','nullable<int64>'=>'view', 'int64','bool_t'=>'value'};
             }
             if (isset($signatures[$role]) && $signatures[$role] !== $expected) throw new \RuntimeException("Conflicting role $role");
             $signatures[$role] = $expected;
@@ -104,7 +109,9 @@ foreach ($signatures as $name=>$inputs) {
         if ($param->mode !== $mode || $param->effective_default() !== null
             || ($word && $param->type_def() !== type_registry::integer()))
             throw new \RuntimeException("Invalid argument mode or type for $name");
-        if (($s->parameter_types[$i] ?? 'i64') !== ($word ? 'i64' : $layout->name))
+        $view = $viewTypes[$name][$i] ?? null;
+        $slot = $view ? carrier_storage::direct_name($view) : ($word ? 'i64' : $layout->name);
+        if (($view && $param->type_def() !== $view) || ($s->parameter_types[$i] ?? 'i64') !== $slot)
             throw new \RuntimeException("Invalid parameter for $name");
     }
     $roles[$name] = ['name'=>'r2.' . $s->name, 'inputs'=>$s->inputs, 'void'=>$s->void, 'output'=>$output];

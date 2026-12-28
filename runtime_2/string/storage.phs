@@ -1160,3 +1160,52 @@ function last_folded_position(const StringStorage &$s,const StringStorage &$patt
 function last_folded_position_from(const StringStorage &$s,const StringStorage &$pattern,int $at):result_or_false<int> {
     return signed_position($s,$pattern,$at,true,true);
 }
+
+function checked_byte(StringStorage &$out,int $word):void {
+    if ($word<0 || $word>255) {throw new Exception("Byte value must be between 0 and 255");}
+    $out->push((byte)$word);
+}
+
+function masked_prefix(const StringStorage &$input,const StringStorage &$mask,int $offset,int $length,bool $complement):int {
+    $size=size_of($input);
+    $start=range_position($size,$offset);
+    $available=$size-$start;
+    if ($length<0) {$length+=$available;}
+    if ($length>$available) {$length=$available;}
+    if ($length<=0) {return 0;}
+    $members buffer<byte,256>;
+    for ($i=0;$i<256;++$i) {$members->construct_next((byte)0);}
+    $n=size_of($mask);
+    for ($i=0;$i<$n;++$i) {$members->replace_initialized(read_at($mask,$i),(byte)1);}
+    $count=0;
+    while ($count<$length) {
+        $key=read_at($input,$start+$count);
+        if (((int)$members->read_initialized($key)===1)===$complement) {break;}
+        ++$count;
+    }
+    return $count;
+}
+
+function span_window(const StringStorage &$input, const StringStorage &$mask, int $offset, const ?int &$length):int {
+    return masked_prefix($input, $mask, $offset, $length ?? size_of($input), false);
+}
+
+function span_from(const StringStorage &$input, const StringStorage &$mask, int $offset):int {
+    return masked_prefix($input, $mask, $offset, size_of($input), false);
+}
+
+function span_prefix(const StringStorage &$input, const StringStorage &$mask):int {
+    return span_from($input, $mask, 0);
+}
+
+function skip_window(const StringStorage &$input, const StringStorage &$mask, int $offset, const ?int &$length):int {
+    return masked_prefix($input, $mask, $offset, $length ?? size_of($input), true);
+}
+
+function skip_from(const StringStorage &$input, const StringStorage &$mask, int $offset):int {
+    return masked_prefix($input, $mask, $offset, size_of($input), true);
+}
+
+function skip_prefix(const StringStorage &$input,const StringStorage &$mask):int {
+    return skip_from($input,$mask,0);
+}

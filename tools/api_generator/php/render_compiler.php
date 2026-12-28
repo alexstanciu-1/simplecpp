@@ -920,6 +920,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         $keys = [$binding['members'] ? "php:func:$name" : "func:$name"];
         foreach ($binding['members'] as $flavor => $member) $keys[] = "$flavor:string:$member";
         $policy = compilerPhpAdmission($phpAdmission, $name, count($parameters));
+        if (isset($binding['roles'])) $policy .= ', service_name: ' . var_export($binding['symbol'], true);
         $labels = implode(', ', array_map(static fn($key) => var_export($key, true), $keys));
         $runtimeCases[] = "\t\t\t$labels => \$bindings['$name'] ??= new runtime_function('$name', ["
             . implode(', ', $parameters) . "], type_$result::instance(), '{$binding['symbol']}', '{$binding['header']}'$policy),";

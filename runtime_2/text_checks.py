@@ -36,6 +36,7 @@ def strings(case, verify_ir, inject):
     byte_algorithms(case,verify_ir,inject)
     comparison_windows(case)
     positions(case,verify_ir,inject)
+    spans(case)
     line_algorithms(case)
     counted_replacement(case,verify_ir,inject)
     decimals(case)
@@ -509,3 +510,20 @@ def positions(case,verify_ir,inject):
     verify_ir('search_live',1,'','allocation_failed\n',lambda ir:inject(ir,1),provider=True)
     for name,value in [('low','-9223372036854775808'),('high','27')]:
         case('search_'+name,source+'bound('+value+');',1,'F','Search offset outside subject\n')
+
+
+def spans(case):
+    case('span_masks',r'''
+        $s="\0a\0b";$empty ?int=null;$end ?int=-1;
+        echo strspn($s,"a\0"),strcspn($s,"b"),strspn($s,"a\0",-3),strcspn($s,"\0",1);
+        echo strspn($s,"\0ab",0,$empty),strcspn($s,"",0,$end),strspn($s,"",4,null);
+        echo strspn($s,"\0ab",-9223372036854775808,9223372036854775807);
+        echo strcspn($s,"a",0,-9223372036854775808);
+        $all="";
+        for($i=0;$i<256;++$i){$all.=string_byte_from_int($i);}
+        echo strspn($all,$all),strcspn($all,string_byte_from_int(255));
+        echo ord(chr(-1)),ord(chr(256));
+    ''',out='3321430402562552550')
+    for name,value in [('low',-1),('high',256)]:
+        case('range_byte_'+name,'try{echo string_byte_from_int('+str(value)+');}finally{echo "F";}',
+             1,'F','Byte value must be between 0 and 255\n')
