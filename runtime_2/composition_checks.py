@@ -327,3 +327,24 @@ def acquired_owners(case):
         }
         echo "BEGIN";run();echo "END";
     ''',out='BEGIN'+LONG+'END')
+    case('projected_discard','''
+        data struct Pair<T,U> {
+            public T $left; public U $right;
+            public function reversed():Pair<U,T>{return pair_of<U,T>($this->right,$this->left);}
+        }
+        function pair_of<T,U>(T $a,U $b):Pair<T,U>{
+            $row Pair<T,U> = {right:$b,left:$a}; $copy=$row;return $copy;
+        }
+        function identity<T>(T $x):T{return $x;}
+        function through<T,U>(T $a,U $b):Pair<U,T>{
+            $row=pair_of<T,U>($a,$b);$keep=identity<T>($a);return $row->reversed();
+        }
+        function clone_map<V,K>(const hash<V,K> &$m):hash<V,K> where K:HashKey{return $m;}
+        function table<V,K>(const hash<V,K> &$input):hash<V,K> where K:HashKey {
+            $copy=clone_map<V,K>($input);return clone_map<V,K>($copy);
+        }
+        $m hash<string,string>=["abcdefghijklmnopqrstuvwxyz"=>"abc"];
+        $p=through<hash<string,string>,string>($m,"longer than twenty two bytes");table<string,string>($m);$m->clear();
+        through<string,hash<string,string>>($p->left,$p->right);
+        echo $p->right["abcdefghijklmnopqrstuvwxyz"];
+    ''',out='abc')

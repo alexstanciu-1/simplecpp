@@ -431,3 +431,12 @@ Freeze a separate 22-program SDK replay with `replay.py freeze FILE --standard` 
 
 - The existing general API gate controls the authored absolute byte helpers (length, read, slice, exact comparison, search) and the existing inferred collection factory. Negative offsets, oversize slices, embedded zeros, sentinel zero versus false and missing API permission are separate checks. The unchanged SDK fresh-append fixture passes, including mutation while evaluating the start offset.
 - Install the fill name with the selected source profile, validate resize availability and use the existing prepared initializer. Confirmed single evaluation for zero and negative count, both compact forms, three independent long copies and five injected failures. No native vector specialization needed. The SDK surface now reaches copied hash lookup, which still requires native publication evidence and, for strings, a managed optional representation. Preserve this failure in the matrix.
+
+### Whole-module generic replay and discarded delivery
+
+The eight supplementary modules from `replay.py freeze FILE --generics` preserve their source order, imports and dependencies (SHA-256 `8630f0fdc46ee47227b52c56e7c1df80f7249df5694c22cf1557559f34b367dc`). These found two independent failures.
+
+- Discarding a projected managed result reached record copy with a null destination. Select the physical result contract before asking ordinary record lowering for a temporary. The unchanged four-file composed client now completes. Its first and last of 122 acquisitions were faulted locally.
+- Preparing a generic record local or staged replacement counted slots but omitted the variable-width member snapshots when dividing the existing 2,048-byte frame. Preparation now includes those fields. No increase to the limit. The unchanged unified record module prints `ra18|4bee|x2|hello7hello|8world`. A separate client combines a 64-byte hash, owned text, reversed arguments and discarded calls. Its six application helpers all used shared definitions.
+
+The acquisition sweep also covers repeated rows containing a final owner, failed replacement of a keyed owner, and nested map copies through a filled vector. Locally injected each of their 117 acquisitions independently, with zero outstanding allocations. The final sweep includes all 143 acquisition points of the projected client as well.

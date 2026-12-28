@@ -607,7 +607,10 @@ trait Scalar_Calls
 	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
 		?ast_function_declaration $callee): string|scalar_place
 	{
-		if (($signature->managed_output || $signature->element_member !== null) && !$signature->shared->fixed_result && $destination === null) return $this->record_source($site);
+		// Even discarded results own storage. A projection carries its physical delivery on the selected body.
+		$physical = $signature->projected ?? $signature;
+		if ($destination === null && ($physical->managed_output || $physical->element_member !== null)
+			&& !$physical->shared->fixed_result) return $this->record_source($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($destination === null && $signature->shared && isset(type_registry::NATIVE_STORAGE[$signature->output]))

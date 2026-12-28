@@ -460,10 +460,7 @@ final class Element_Contract
 					return $this->record->construct_owner($s->type_def(), $this->binders);
 				}
 				if (!$s->type_def()->declaration->is_data || $s->type_def()->declaration->method('__destruct')) return false;
-				foreach ($s->type_def()->declaration->fields as $field) {
-					if (!$this->record->require_type($field->type_def(), $this->binders)) return false;
-					++$this->slots;
-				}
+				if (!$this->reserve_fields($s->type_def())) return false;
 				return $s->initializer && $this->expression($s->initializer);
 			}
 			if ($this->record && $s->type_def() instanceof generic_parameter_type) {
@@ -486,7 +483,9 @@ final class Element_Contract
 					if ($slot === null) return false;
 					$this->record->snapshot($slot);
 				}
-				$this->slots += $type instanceof record_type_definition ? count($type->declaration->fields) : 1;
+				if ($type instanceof record_type_definition) {
+					if (!$this->reserve_fields($type)) return false;
+				} else ++$this->slots;
 				return $this->delivery($s->value);
 			}
 			if ($type === $this->element || ($this->record && $type instanceof generic_parameter_type && $s->operator)) {
@@ -521,6 +520,22 @@ final class Element_Contract
 		if (!$this->record->construct_owner($value->type_def(), $this->binders)) return false;
 		$this->slots += count($value->type_def()->declaration->fields);
 		foreach ($value->record_call->initializers as $call) if (!$this->expression($call)) return false;
+		return true;
+	}
+
+	/** Projected locals and replacement staging need a separate bounded snapshot for each binder field. */
+	private function reserve_fields(record_type_definition $type): bool
+	{
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if (!$this->record->require_type($member, $this->binders)) return false;
+			if ($member instanceof generic_parameter_type) {
+				$slot = record_projection::position($member, $this->binders);
+				if ($slot === null) return false;
+				$this->record->snapshot($slot);
+			}
+			++$this->slots;
+		}
 		return true;
 	}
 

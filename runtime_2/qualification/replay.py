@@ -46,9 +46,21 @@ def ordinary_clients():
         yield example('sdk.'+name,'standard collections',client.read_text(),out,collections=True)
 
 
-def freeze(path, standard=False):
+def generic_clients():
+    """Keep entire generic modules and original manifests, including unavailable dependencies."""
+    for name in ('composed_generics','generic_collections','shared_generics','shared_vectors',
+                 'unified_collections','unified_generics','unified_records','unified_composition'):
+        folder = FIXTURES/name
+        module = json.loads((folder/'module.json').read_text())
+        files = {path:(folder/path).read_text() for path in module['sources']}
+        expected = 'ra18|4bee|x2|hello7hello|8world' if name == 'unified_records' else ''
+        yield dict(id='module.'+name, module=module, files=files, collections=True,
+                   out=expected, requires='generics and collections')
+
+
+def freeze(path, standard=False, generics=False):
     from cases import cases
-    rows = list(ordinary_clients()) if standard else list(cases()) + list(release_cases())
+    rows = list(generic_clients()) if generics else list(ordinary_clients()) if standard else list(cases()) + list(release_cases())
     assert len({r['id'] for r in rows}) == len(rows)
     with path.open('x') as out:
         for row in rows:
@@ -166,7 +178,9 @@ if __name__ == '__main__':
     modes = parser.add_subparsers(dest='mode',required=True)
     capture = modes.add_parser('freeze')
     capture.add_argument('matrix',type=Path)
-    capture.add_argument('--standard',action='store_true',help='Separate unchanged standard collection clients')
+    profiles = capture.add_mutually_exclusive_group()
+    profiles.add_argument('--generics',action='store_true',help='Whole generic modules with original manifests')
+    profiles.add_argument('--standard',action='store_true',help='Separate unchanged standard collection clients')
     run = modes.add_parser('run')
     for argument in ('matrix','site','dest'):
         run.add_argument(argument,type=Path)
@@ -175,7 +189,7 @@ if __name__ == '__main__':
     modes.add_parser('compare').add_argument('paths',nargs=2,type=Path)
     args = parser.parse_args()
     if args.mode == 'freeze':
-        freeze(args.matrix,args.standard)
+        freeze(args.matrix,args.standard,args.generics)
     elif args.mode == 'run':
         replay(args)
     else:
