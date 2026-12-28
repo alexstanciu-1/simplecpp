@@ -368,7 +368,16 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     $files['types/interfaces.php'] = strtr(readFile(__DIR__ . '/../templates/collections/iterator_contract.php.tpl'), [
         '@name@' => var_export($interface?->name, true), '@method@' => var_export($interface?->method, true),
     ]);
-    $contract = $runtime['to_string'] ?? null;
+    $contract = $textBindings['to_string'] ?? null;
+    if ($contract !== null && $runtime === null) {
+        requireThat($contract['integers'] === 'decimal', 'Unsupported integer formatter');
+        $contract['integers'] = [];
+        foreach ($types as $key => $type) {
+            if (!isset($textBindings['explicit_formatters'][$key]) && ($type['signed'] || digits($type) < 64)) {
+                $contract['integers'][$key] = $textBindings['explicit_formatters']['int64']['symbol'];
+            }
+        }
+    }
     $files['types/interfaces.php'] .= strtr(readFile(__DIR__ . '/../templates/core/stringable_contract.php.tpl'), [
         '@name@' => var_export($contract['interface'] ?? null, true),
         '@method@' => var_export($contract['method'] ?? null, true),
@@ -454,16 +463,20 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                 'transport' => $phpOutputTransport[$phpOutput]];
         }
         $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity, $fromString[$identity] ?? null) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? [], $identity, $definitions, $types);
-        if ($contract !== null && (isset($runtime['explicit_formatters'][$identity]) || $identity === 'string'
+        if ($contract !== null && (isset($textBindings['explicit_formatters'][$identity]) || $identity === 'string'
             || isset($contract['integers'][$identity]) || isset($contract['builders'][$identity]))) {
             $builder = isset($contract['builders'][$identity]);
             $header = $builder ? $contract['builders'][$identity] : 'scpp/to_string.hpp';
             if (isset($contract['integers'][$identity])) $header = 'scpp/numeric/to_string.hpp';
             $symbol = $builder ? $contract['method'] : '::scpp::to_string';
+            if ($runtime === null) {
+                $symbol = $textBindings['explicit_formatters'][$identity]['symbol'] ?? $contract['integers'][$identity] ?? $contract['identity'];
+                $header = '';
+            }
             $mode = $builder ? 'receiver_method: true' : 'free_receiver: true';
             $borrow = $builder || $identity === 'string' ? 1 : 0;
             // Existing scalar conversions retain their constant facts and direct lowering.
-            $existing = isset($runtime['explicit_formatters'][$identity]) || $identity === 'string';
+            $existing = isset($textBindings['explicit_formatters'][$identity]) || $identity === 'string';
             $methods .= "\n\tpublic function native_string_formatter(bool \$fallback = false): ?runtime_function\n\t{\n"
                 . ($existing ? "\t\tif (\$fallback) return null;\n" : '')
                 . "\t\tstatic \$binding = null;\n\t\treturn \$binding ??= new runtime_function('{$contract['method']}', [\$this], type_string::instance(), '$symbol', '$header', "

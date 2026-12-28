@@ -35,6 +35,7 @@ def strings(case, verify_ir, inject):
     decimals(case)
     binary64(case,verify_ir,inject)
     formatted(case,verify_ir,inject)
+    formatter_methods(case,verify_ir,inject)
     algorithms(case,verify_ir,inject)
     long = 'abcdefghijklmnopqrstuvwxyz'
     case('text_spill', '$s="old";try{$s.="'+long+'";}finally{echo $s;}',out='old'+long)
@@ -263,3 +264,22 @@ def formatted(case,verify_ir,inject):
         $s="old";try{$s=(string)extreme();}finally{echo $s;}
     ''',out='1-1.7976931348623157e+308')
     verify_ir('text_binary64_replace',1,'1old','allocation_failed\n',lambda text:inject(text,1),provider=True)
+
+
+def formatter_methods(case,verify_ir,inject):
+    case('text_scalar_methods',r'''
+        function absent():null{echo 1;return null;}
+        function produce():float{echo 2;return 3.5;}
+        function binary():string{return "A\0B";}
+        $n=-7;$b=true;$z=-0.0;$c byte=255;
+        echo absent()->to_string(),$n->to_string(),$b->to_string(),$z->to_string(),$c->to_string();
+        echo bin2hex(binary()->to_string());
+        produce()->to_string();echo produce()->to_string();
+    ''',out='1null-7true-0255410042223.5')
+    case('text_method_snapshot','''
+        function extreme():float{echo 1;return -1.7976931348623157e308;}
+        $s="abcdefghijklmnopqrstuvwxyz";$t=$s->to_string();$s="changed";
+        try{extreme()->to_string();}finally{echo $t;}
+    ''',out='1abcdefghijklmnopqrstuvwxyz')
+    verify_ir('text_method_snapshot',1,'1abcdefghijklmnopqrstuvwxyz','allocation_failed\n',
+              lambda text:inject(text,2),provider=True)

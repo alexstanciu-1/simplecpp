@@ -59,7 +59,7 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
-		if ($site->runtime_binding() instanceof runtime_byte_operation) {
+		if ($site->runtime_binding() instanceof runtime_byte_operation || self::formatter_call($site)) {
 			$this->scoped(fn() => $site->type_def() === type_string::instance() ? $this->string_operand($site) : $this->call($site));
 			return;
 		}

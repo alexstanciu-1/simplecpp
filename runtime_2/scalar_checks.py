@@ -12,6 +12,10 @@ def modules(check, build, module, helper):
     source = 'function read(int $v):int16{return (int16)$v;} echo (int)read(-32768);'
     module['dependencies'] = dict(runtime=dict(modules=['numeric']))
     check(source, out='-32768', name='width')
+    check('''
+        $a int8=-127;$b int16=-32768;$c int32=-99;$d uint16=65535;$e uint32=4294967295;
+        echo $a->to_string(),(string)$b,"$c",$d->to_string(),$e->to_string();
+    ''',out='-127-32768-99655354294967295',name='width_text')
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
 

@@ -228,6 +228,13 @@
       "key_policies": {
         "string": "bytes"
       },
+      "to_string": {
+        "interface": "Stringable",
+        "method": "to_string",
+        "result": "string",
+        "identity": "r2.append_text",
+        "integers": "decimal"
+      },
       "explicit_formatters": {
         "float64": {
           "symbol": "r2.format_binary64",

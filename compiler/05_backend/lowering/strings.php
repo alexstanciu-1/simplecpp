@@ -138,6 +138,12 @@ final readonly class lowered_string_echo implements lowered_operation
 /** Lower output operands in written order. */
 trait Lowered_String_Output
 {
+	private static function formatter_call(ast_call_expression $call): bool
+	{
+		return $call->receiver !== null && $call->runtime_binding() !== null
+			&& $call->runtime_binding() === $call->receiver->type_def()->native_string_formatter();
+	}
+
 	/** Use the formatter preparation selected and hold a user receiver through dispatch. */
 	private function format_string(scalar_place $place, ast_expression $input, runtime_function|ast_function_declaration $formatter): void
 	{
@@ -152,6 +158,13 @@ trait Lowered_String_Output
 			// Decimal formatting consumes the normalized word regardless of the stored integer width.
 			$word = $this->numeric_operand_word($input, $input->operand_conversion(), $input->operand_type());
 			$this->function->instructions[] = new lowered_string_format($place, 'int64', $word);
+		} elseif ($formatter instanceof runtime_function && $formatter->header === '') {
+			$this->function->instructions[] = match ($type->scalar_kind()) {
+				value_kind::string => new lowered_string_transfer(string_transfer::copy, $place, $this->string_operand($input)),
+				value_kind::boolean => new lowered_string_format($place, 'bool', $this->value($input)),
+				value_kind::floating => $this->converted_text($place, $input, value_conversion::format_float64),
+				default => Scalar_Lowering::unsupported($input),
+			};
 		} elseif ($formatter instanceof runtime_function) {
 			$payload = $input->operand_type();
 			$conversion = $input->operand_conversion();
@@ -336,8 +349,7 @@ trait Lowered_String_Output
 			$this->initialize_formatted_text($place, $expr instanceof ast_interpolation_expression ? $expr->operand : $expr, $format, interpolation: true);
 			return;
 		}
-		if ($expr instanceof ast_call_expression && $expr->receiver !== null && $expr->runtime_binding() !== null
-			&& $expr->runtime_binding() === $expr->receiver->type_def()->native_string_formatter()) {
+		if ($expr instanceof ast_call_expression && self::formatter_call($expr)) {
 			$this->format_string($place, $expr->receiver, $expr->runtime_binding());
 			return;
 		}
