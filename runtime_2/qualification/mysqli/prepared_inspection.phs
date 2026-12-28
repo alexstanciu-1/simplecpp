@@ -1,0 +1,14 @@
+$cli = cli_arguments();
+$socket string = $cli[1];
+$host string = "localhost";
+$user string = "root";
+$empty string = "";
+$db mysqli = db_connect($host, $user, $empty, $empty, 0, $socket);
+$sql string = "SELECT CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257), 0xff) AS payload, NULL AS absent, CAST(1.25 AS DOUBLE) AS exact_value, -12 AS number";
+$reader mysqli_stmt = db_prepare($db, $sql);
+if (!db_statement_execute($reader)) { return 83; }
+$snapshot mysqli_result = db_statement_get_result($reader);
+if (!db_statement_execute($reader)) { return 84; }
+db_statement_close($reader);
+db_close($db);
+echo inspect_detached_prepared($snapshot);

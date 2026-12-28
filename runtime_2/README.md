@@ -752,7 +752,9 @@ status. Reading that value sends no command and preserves diagnostics.
 The prepared-statement generation adds prepare, zero-argument execute, close
 and scalar statement diagnostics. Aliases share a statement and become
 closed when their connection closes. Executing again releases earlier
-unread rows before the next execution.
+unread rows before the next execution. The prepared-result generation adds
+`get_result()` and `db_statement_get_result`. Buffered row counts remain
+available after statement re-execution and close.
 
 ## Public launcher proof
 

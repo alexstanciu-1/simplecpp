@@ -680,6 +680,15 @@ final class type_availability
 			'stmt_insert_id'=>[[$word], $word, 0, 0],
 			'stmt_affected_rows'=>[[$word], $word, 0, 0],
 			'stmt_field_count'=>[[$word], $word, 0, 0],
+			'stmt_reader'=>[[$word, $word], $word, 0, 2],
+			'stmt_reader_close'=>[[$word], type_void::instance(), 0, 0],
+			'stmt_reader_width'=>[[$word], $word, 0, 0],
+			'stmt_reader_next'=>[[$word], $word, 0, 0],
+			'stmt_reader_type'=>[[$word, $word], $word, 0, 0],
+			'stmt_reader_null'=>[[$word, $word], $word, 0, 0],
+			'stmt_reader_real_bits'=>[[$word, $word], $word, 0, 0],
+			'stmt_reader_name'=>[[$word, $word], $text, 0, 0],
+			'stmt_reader_bytes'=>[[$word, $word, $word], $text, 0, 4],
 		];
 		foreach ($operations as $operation => [$parameters, $result, $reads, $writes]) {
 			$name = 'db_native_' . $operation;
@@ -712,7 +721,7 @@ final class type_availability
 		if ($flavor !== flavor::php) return null;
 		$operation = $type->name === 'mysqli_stmt' ? match ($surface) {
 			'method' => match ($name) {
-				'execute', 'close' => 'db_statement_' . $name,
+				'execute', 'close', 'get_result' => 'db_statement_' . $name,
 				default => null,
 			},
 			'field' => match ($name) {

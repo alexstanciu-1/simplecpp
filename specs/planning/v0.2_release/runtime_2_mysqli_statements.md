@@ -48,10 +48,10 @@ opaque marker and qualified Connector/C companion.
 
 ## Remaining prepared operations
 
-Prepared result materialization needs a separate lifetime proof. Connector/C
-stores prepared rows on `MYSQL_STMT`, and the detached result must own its rows
-before re-execution or close. Typed cursors need their independently owned
-Connector/C output slots, and dynamic fetches need boxed values. PHP
+[The follow-up candidate](runtime_2_mysqli_prepared_results.md) qualifies
+materialized prepared results across re-execution and close. Typed cursors
+need independently owned Connector/C output slots, and dynamic fetches need
+boxed values. PHP
 `bind_param` needs the existing `Bound_Slots` proof plus an installed
 bridge for the retained named slots, including preservation of the fresh
 prepare fact across archive alias binding. `db_execute` needs the packed

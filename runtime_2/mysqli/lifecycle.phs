@@ -1,8 +1,13 @@
 class BufferedMySqliRows {
     private int $token = 0;
+    public private(set) ?PreparedMySqliRows $prepared = null;
 
     public function adopt(int $token): void { $this->token = $token; }
-    public function count(): int { return db_native_num_rows($this->token); }
+    public function adopt_prepared(PreparedMySqliRows $prepared): void { $this->prepared = $prepared; }
+    public function count(): int {
+        $prepared = $this->prepared;
+        return $prepared === null ? db_native_num_rows($this->token) : $prepared->row_count;
+    }
     public function __destruct() {
         if ($this->token !== 0) { db_native_free_result($this->token); }
     }
@@ -184,6 +189,8 @@ class MySqliConnection {
     }
 
     public function statement_failed(): void { $this->status_reported = false; }
+
+    public function statement_rows_consumed(): void { $this->status_reported = true; }
 
     public function close(): void {
         if ($this->token === 0) { return; }

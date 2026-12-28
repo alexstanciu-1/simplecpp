@@ -1,0 +1,29 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$reader mysqli_stmt = $db->prepare("SELECT CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257), 0xff) AS payload, NULL AS absent, CAST(1.25 AS DOUBLE) AS exact_value, -12 AS number");
+$alias = $reader;
+
+$premature = $alias->get_result();
+if (is_success($premature) || $reader->error !== "statement has no pending result") { return 73; }
+if (!$reader->execute()) { return 74; }
+$pending = $db->transaction_status();
+if ($pending->available) { return 75; }
+$first mysqli_result = $alias->get_result();
+$ready = db_transaction_status($db);
+if (!$ready->available || $reader->errno !== 0 || $reader->insert_id !== 0 || $reader->affected_rows !== 0) { return 76; }
+$again = db_statement_get_result($reader);
+if (is_success($again) || $alias->error !== "statement has no pending result") { return 77; }
+if (take($first) = $again) { return 78; }
+
+if (!db_statement_execute($alias)) { return 79; }
+$second mysqli_result = db_statement_get_result($reader);
+$rows mysqli_stmt = $db->prepare("SELECT 1 WHERE FALSE");
+if (!$rows->execute()) { return 80; }
+$empty mysqli_result = $rows->get_result();
+$rows->close();
+$alias->close();
+$db->close();
+if ($first->num_rows !== 1 || $second->num_rows !== 1 || $empty->num_rows !== 0 || db_result_num_rows($first) !== 1) { return 81; }
+$closed = $reader->get_result();
+if (is_success($closed) || $reader->error !== "closed statement") { return 82; }
+echo "detached|once|status";

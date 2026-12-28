@@ -1,6 +1,7 @@
 class MySqliStatement {
     private ?MySqliConnection $connection;
     private int $token = 0;
+    private bool $pending_rows = false;
     public private(set) int $errno = 0;
     public private(set) string $error = "";
     public private(set) int $insert_id = 0;
@@ -26,6 +27,7 @@ class MySqliStatement {
             return $this->fail(1, "closed statement");
         }
         // Connector/C must release unread rows even when the new arguments are invalid.
+        $this->pending_rows = false;
         db_native_stmt_free_result($this->token);
         if (db_native_stmt_param_count($this->token) !== 0) {
             return $this->fail(1, "bound argument count mismatch");
@@ -41,9 +43,56 @@ class MySqliStatement {
         $this->error = "";
         $this->insert_id = db_native_stmt_insert_id($this->token);
         $this->affected_rows = db_native_stmt_affected_rows($this->token);
-        $pending = db_native_stmt_field_count($this->token) !== 0;
-        $connection->statement_completed($this->insert_id, $this->affected_rows, $pending);
+        $this->pending_rows = db_native_stmt_field_count($this->token) !== 0;
+        $connection->statement_completed($this->insert_id, $this->affected_rows, $this->pending_rows);
         return true;
+    }
+
+    public function get_result(): result_or_false<mysqli_result> {
+        $connection = $this->connection;
+        if ($this->token === 0 || $connection === null || !$connection->connected()) {
+            $this->fail(1, "closed statement");
+            return false_sentinel;
+        }
+        if (!$this->pending_rows) {
+            $this->fail(1, "statement has no pending result");
+            return false_sentinel;
+        }
+
+        $this->pending_rows = false;
+        $reader = 0;
+        $complete = false;
+        $result mysqli_result;
+        try {
+            $error = 0;
+            $reader = db_native_stmt_reader($this->token, $error);
+            if ($reader !== 0) {
+                $prepared = new PreparedMySqliRows();
+                if ($prepared->capture($reader)) {
+                    $rows = new BufferedMySqliRows();
+                    $rows->adopt_prepared($prepared);
+                    $result->adopt($rows);
+                    $complete = true;
+                }
+            }
+            if (!$complete) {
+                $connection->statement_failed();
+                $error = db_native_stmt_errno($this->token);
+                $message = db_native_stmt_error($this->token);
+                $this->fail($error, move($message));
+            }
+        } finally {
+            db_native_stmt_free_result($this->token);
+            if ($reader !== 0) { db_native_stmt_reader_close($reader); }
+        }
+        if (!$complete) { return false_sentinel; }
+
+        $this->errno = 0;
+        $this->error = "";
+        $this->insert_id = 0;
+        $this->affected_rows = 0;
+        $connection->statement_rows_consumed();
+        return move($result);
     }
 
     public function close(): void {
@@ -78,6 +127,12 @@ export function db_prepare(const mysqli &$db, const string &$sql): result_or_fal
 export function db_statement_execute(const mysqli_stmt &$stmt): bool {
     $owner = mysqli_stmt::owner($stmt);
     return $owner !== null && $owner->execute();
+}
+
+export function db_statement_get_result(const mysqli_stmt &$stmt): result_or_false<mysqli_result> {
+    $owner = mysqli_stmt::owner($stmt);
+    if ($owner === null) { return false_sentinel; }
+    return $owner->get_result();
 }
 
 export function db_statement_close(const mysqli_stmt &$stmt): void {

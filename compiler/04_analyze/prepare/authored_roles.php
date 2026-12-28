@@ -697,7 +697,7 @@ final class Authored_Roles
 		$count = count($package->exports);
 		if ($count >= 35) $records['mysqli_stmt'] = ['storage'=>Library_Opaque_Record::STORAGE];
 		if ($count >= 28) $records[Library_Inline_Record::MYSQLI_STATUS] = Library_Inline_Record::MYSQLI_STATUS_HEADER;
-		if ($package->records !== $records || !in_array($count, [24, 28, 35], true)
+		if ($package->records !== $records || !in_array($count, [24, 28, 35, 36], true)
 			|| array_diff(['mysqli-connector-companion', 'mysqli-query-result', 'authored-result-record'], $package->services ?? [])) throw $invalid;
 		$db = Library_Opaque_Record::installed_type('mysqli', $package->nominal_headers) ?? throw $invalid;
 		$rows = Library_Opaque_Record::installed_type('mysqli_result', $package->nominal_headers) ?? throw $invalid;
@@ -735,7 +735,7 @@ final class Authored_Roles
 				$operations[$name] = [[$db], ['db'], type_bool::instance(), 1];
 			}
 		}
-		if ($count === 35) {
+		if ($count >= 35) {
 			$stmt = Library_Opaque_Record::installed_type('mysqli_stmt', $package->nominal_headers) ?? throw $invalid;
 			$operations += [
 				'db_prepare'=>[[$db, $text], ['db', 'sql'], aggregate_result_type_definition::of('result_or_false', $stmt), 3],
@@ -746,6 +746,8 @@ final class Authored_Roles
 				'db_stmt_insert_id'=>[[$stmt], ['stmt'], $word, 1],
 				'db_stmt_affected_rows'=>[[$stmt], ['stmt'], $word, 1],
 			];
+			if ($count === 36) $operations['db_statement_get_result'] = [[$stmt], ['stmt'],
+				aggregate_result_type_definition::of('result_or_false', $rows), 1];
 		}
 		foreach ($operations as $name => [$inputs, $labels, $result, $reads]) {
 			$export = self::verified_export($package, $name, $inputs, $labels, $result, $reads, $invalid);

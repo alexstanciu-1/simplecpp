@@ -2,6 +2,7 @@
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <mariadb/mysql.h>
 
 static int defaults, deny_allocation, armed, failures;
@@ -11,12 +12,19 @@ static unsigned statement_opens, statement_closes, successful_prepares;
 static struct { MYSQL *db; MYSQL_STMT *stmt; } live[16];
 
 extern void *__libc_malloc(size_t size);
+extern void *__libc_calloc(size_t count, size_t size);
+static const char *prepared_fault;
+static MYSQL_RES *prepared_meta;
+static MYSQL_STMT *prepared_result;
+static unsigned metadata_opened, metadata_closed, results_stored, results_released;
+
 
 __attribute__((constructor)) static void activate(void) {
     defaults = getenv("SCPP_MYSQLI_DEFAULTS") != NULL;
     deny_allocation = getenv("SCPP_MYSQLI_RESULT_ALLOCATION") != NULL;
     deny_registration = getenv("SCPP_MYSQLI_STATEMENT_ALLOCATION") != NULL;
     statements = deny_registration || getenv("SCPP_MYSQLI_STATEMENTS") != NULL;
+    prepared_fault = getenv("SCPP_MYSQLI_PREPARED_ALLOCATION");
 }
 
 void *malloc(size_t size) {
@@ -26,6 +34,15 @@ void *malloc(size_t size) {
         return NULL;
     }
     return __libc_malloc(size);
+}
+
+void *calloc(size_t count, size_t size) {
+    if (armed) {
+        armed = 0;
+        ++failures;
+        return NULL;
+    }
+    return __libc_calloc(count, size);
 }
 
 MYSQL *mysql_real_connect(MYSQL *db, const char *host, const char *user, const char *password, const char *database,
@@ -74,6 +91,10 @@ MYSQL_RES *mysql_store_result(MYSQL *db) {
 void mysql_free_result(MYSQL_RES *rows) {
     void (*next)(MYSQL_RES *) = dlsym(RTLD_NEXT, "mysql_free_result");
     if (rows) ++freed;
+    if (rows && rows == prepared_meta) {
+        prepared_meta = NULL;
+        ++metadata_closed;
+    }
     next(rows);
 }
 
@@ -111,11 +132,62 @@ my_bool mysql_stmt_close(MYSQL_STMT *stmt) {
     return next(stmt);
 }
 
+MYSQL_RES *mysql_stmt_result_metadata(MYSQL_STMT *stmt) {
+    MYSQL_RES *(*next)(MYSQL_STMT *) = dlsym(RTLD_NEXT, "mysql_stmt_result_metadata");
+    MYSQL_RES *rows = next(stmt);
+    if (prepared_fault && rows) {
+        if (prepared_meta) _Exit(84);
+        prepared_meta = rows;
+        ++metadata_opened;
+    }
+    return rows;
+}
+
+int mysql_stmt_store_result(MYSQL_STMT *stmt) {
+    int (*next)(MYSQL_STMT *) = dlsym(RTLD_NEXT, "mysql_stmt_store_result");
+    const int result = next(stmt);
+    if (prepared_fault && result == 0) {
+        if (prepared_result) _Exit(85);
+        prepared_result = stmt;
+        if (++results_stored == 2 && !strcmp(prepared_fault, "capture")) armed = 1;
+    }
+    return result;
+}
+
+my_bool mysql_stmt_free_result(MYSQL_STMT *stmt) {
+    my_bool (*next)(MYSQL_STMT *) = dlsym(RTLD_NEXT, "mysql_stmt_free_result");
+    if (stmt && stmt == prepared_result) {
+        prepared_result = NULL;
+        ++results_released;
+    }
+    return next(stmt);
+}
+
+int mysql_stmt_fetch_column(MYSQL_STMT *stmt, MYSQL_BIND *bind, unsigned int column, unsigned long offset) {
+    int (*next)(MYSQL_STMT *, MYSQL_BIND *, unsigned int, unsigned long) = dlsym(RTLD_NEXT, "mysql_stmt_fetch_column");
+    const int result = next(stmt, bind, column, offset);
+    if (prepared_fault && !result && results_stored == 2 && !strcmp(prepared_fault, "row")) armed = 1;
+    return result;
+}
+
+int mysql_real_query(MYSQL *db, const char *sql, unsigned long length) {
+    int (*next)(MYSQL *, const char *, unsigned long) = dlsym(RTLD_NEXT, "mysql_real_query");
+    static const char boundary[] = "DO 0 /* scpp_prepared_rollback_boundary */";
+    if (prepared_fault && length == sizeof(boundary) - 1 && !memcmp(sql, boundary, length)) {
+        fprintf(stderr, "%u prepared results released before caller retry\n", results_released);
+    }
+    return next(db, sql, length);
+}
+
 __attribute__((destructor)) static void finish(void) {
     if (statements) {
         fprintf(stderr, "%u statements %u statement closes %u connection closes %d allocation denials\n",
             statement_opens, statement_closes, closes, failures);
         if (statement_opens != statement_closes) _Exit(83);
+    }
+    if (prepared_fault) {
+        fprintf(stderr, "%u/%u metadata %u/%u prepared results %d allocation denials\n",
+            metadata_closed, metadata_opened, results_released, results_stored, failures);
     }
     if (defaults || deny_allocation) {
         fprintf(stderr, "%u connects %u closes %u/%u results %d allocation denials\n", connects, closes, freed, stored, failures);

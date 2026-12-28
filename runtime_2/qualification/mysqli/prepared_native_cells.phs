@@ -1,0 +1,16 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$reader mysqli_stmt = $db->prepare("SELECT CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257), 0xff) AS payload, NULL AS absent, CAST(1.25 AS DOUBLE) AS exact_value, -12 AS number");
+if (!$reader->execute()) { return 83; }
+$snapshot mysqli_result = $reader->get_result();
+if (!$reader->execute()) { return 84; }
+$reader->close();
+$db->close();
+$aliases = $snapshot;
+$row = $aliases->fetch_assoc();
+$text string = $row["payload"];
+$real float = $row["exact_value"];
+$number int = $row["number"];
+if ($text !== "a\0" . str_repeat("x", 257) . chr(255) || $row["absent"] !== null || $real !== 1.25 || $number !== -12) { return 85; }
+if ($snapshot->fetch_row() !== null) { return 86; }
+echo $text, "|null|1.25|-12";
