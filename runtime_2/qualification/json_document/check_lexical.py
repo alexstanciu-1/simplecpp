@@ -154,6 +154,18 @@ export function report_witness(const string &$input): string {
     }
     return $saved->category . "|" . (string)$saved->byte_offset . "|" . $saved->message . "|" . $error;
 }
+
+export function integer_witness(const string &$input): string {
+    $draft ?DocumentDraft = null;
+    $offset = -20;
+    if (read_document_draft($input, 128, $offset, $draft, null) !== 0 || $draft === null) { return "parse error"; }
+    $view DocumentView;
+    $view->owner = $draft;
+    $number int = 456;
+    take($number, $error, $ok) = document_view_integer($view);
+    if ($ok) { return (string)$number; }
+    return (string)$number . "|" . $error->get_message();
+}
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
 archive = work/'relocated archive'
@@ -193,6 +205,7 @@ for ($i = 2; $i < count($args); ++$i) {
     else if ($args[1] === "children") { echo json_document_internal\children_witness($value), "\n"; }
     else if ($args[1] === "view") { echo json_document_internal\retained_view_witness($value), "\n"; }
     else if ($args[1] === "report") { echo json_document_internal\report_witness($value), "\n"; }
+    else if ($args[1] === "integer") { echo json_document_internal\integer_witness($value), "\n"; }
     else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
@@ -354,6 +367,19 @@ category, full = message.split(b'|', 1)
 detail = br'duplicate object key "\u0078"'
 assert run([exe, 'report', text]) == b'|'.join((category, b'19', detail, full)) + b'\n'
 print('Checked parse failure publishes an owned detail and preserves the previous document')
+
+integer_rows = [
+    (b'0', b'0'), (b'-0', b'0'), (b'42', b'42'), (b'-21', b'-21'),
+    (b'9223372036854775807', b'9223372036854775807'), (b'-9223372036854775808', b'-9223372036854775808'),
+    (b'9223372036854775808', b'456|json document: integer out of range'),
+    (b'-9223372036854775809', b'456|json document: integer out of range'),
+    (b'10000000000000000000000000000', b'456|json document: integer out of range'),
+    (b'1e0', b'456|json document: expected integer spelling'),
+    (b'92233720368547758080.0', b'456|json document: expected integer spelling'),
+    (b'false', b'456|json document: expected number'),
+]
+assert run([exe, 'integer', *(value for value, _ in integer_rows)]).splitlines() == [expected for _, expected in integer_rows]
+print(f'{len(integer_rows)} lexical int64 extraction and checked-failure cases passed')
 
 
 if '--sanitize' in sys.argv[2:]:
