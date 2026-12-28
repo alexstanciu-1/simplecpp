@@ -71,10 +71,10 @@ respective modules selected.
 | --- | --- | --- |
 | `numeric` | Stock declaration grant, narrow words and full-width hash fixture | Full preview numeric operation matrix needs its separate replay. |
 | `filesystem` | 28 authored exports covering byte I/O, lexical paths, selected predicates and mutations, scalar metadata, realpath, scan, snapshot, reservation, touch and copy | `fs_file_stamp` and nominal `file_stamp`, and the file pin and lock handle APIs. |
-| `datetime` | UTC parse and format, explicit local format, clocks, sleep, PHP `date`, `time`, `microtime` | `dt_format_now`, `dt_parse`, and PHP `strtotime`. |
+| `datetime` | UTC parse and format, explicit and current local format, clocks, sleep, PHP `date`, `time`, `microtime` | `dt_parse`, PHP `strtotime`, and review of current local format failure transport. |
 | `json` | PHP `json_encode` for exact scalar and nullable scalar inputs | Boxed encoders and decoders, structural codecs, the document/node API and pull reader. |
 | `process` | PHP `memory_get_usage` and `memory_get_peak_usage` | Child start through close, PHP `shell_exec`, channel and fragment APIs. |
-| `regex` | Explicit selection installs checked `regex_test` and `regex_find_span` through the PCRE2-8 archive. | Captures, quoting, JIT capability, grep, filter, split, replacements, callbacks and PHP `preg_*`. |
+| `regex` | Explicit selection installs `regex_test`, `regex_find_span` and both numbered `regex_match` arities through the PCRE2-8 archive. | Named and repeated captures, quoting, JIT capability, grep, filter, split, replacements, callbacks and PHP `preg_*`. |
 | `io` | Alias absent | File streams and handle operations, including `fopen`, `fclose` and `fputcsv`. |
 | `curl` | Alias absent | Transfer handles, configuration, execution, information and cleanup. |
 | `mysqli` | Alias absent | Connections, statements, result sets, transactions and batch APIs. |
