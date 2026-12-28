@@ -46,6 +46,8 @@ EINTR/poll/read/write failures match in output and observed cleanup. The probe
 checks group kill before wait, one reap, and four acquired and released
 descriptors on a normal retirement path. A separate Runtime 2 output allocation
 denial preserves the caller's prior output in `finally` and reaps the child.
+The preview preserves the same destination and cleanup while reporting
+`std::bad_alloc` in place of Runtime 2's `allocation_failed`.
 
 The installed executables use only `libc.so.6`. The new socket symbols
 `socketpair`, `poll`, `recv` and `send` resolve at GLIBC 2.2.5. Clock and

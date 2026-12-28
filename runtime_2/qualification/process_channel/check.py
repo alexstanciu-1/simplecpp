@@ -117,18 +117,23 @@ def compare(exe):
         }) == output, mode
 
 
+def allocation_failure(exe, diagnostic):
+    trace = b'1 sockets 1 pipes 1 forks 1 reaped 1 signals 1 polls 1 reads 0 writes 4/4 descriptors\n'
+    assert run(exe, 'output-allocation', worker, work, code=1, stderr=b'inherited\n' + diagnostic + b'\n' + trace, extra_env={
+        'LD_PRELOAD':str(hook), 'SCPP_CHANNEL_TEST':'output-allocation', 'SCPP_CHANNEL_TEST_EXE':str(exe),
+    }) == b'prior'
+
+
 sources = stage/'process'
 detached_sources = sources.rename(work/'detached authoring source')
 try:
     if args.native:
         compare(args.native.resolve())
+        allocation_failure(args.native.resolve(), b'std::bad_alloc')
     for mode in ('debug', 'release'):
         exe = build(project, archive, mode)
         compare(exe)
-        failure = b'inherited\nallocation_failed\n1 sockets 1 pipes 1 forks 1 reaped 1 signals 1 polls 1 reads 0 writes 4/4 descriptors\n'
-        assert run(exe, 'output-allocation', worker, work, code=1, stderr=failure, extra_env={
-            'LD_PRELOAD':str(hook), 'SCPP_CHANNEL_TEST':'output-allocation', 'SCPP_CHANNEL_TEST_EXE':str(exe),
-        }) == b'prior'
+        allocation_failure(exe, b'allocation_failed')
     assert run(launch, 'run', project, '--', 'duplex', worker, work, stderr=b'inherited\n') == b'duplex|closed'
 finally:
     detached_sources.rename(sources)
@@ -181,6 +186,13 @@ try:
     run(launch, 'check', project, code=1, stderr=b'archive')
 finally:
     archive.write_bytes(archive_bytes)
+
+missing = archive.with_suffix('.withdrawn')
+archive.rename(missing)
+try:
+    run(launch, 'check', project, code=1, stderr=b'archive')
+finally:
+    missing.rename(archive)
 
 for name, source, diagnostic in (
     ('private channel helper', 'process_channel_receive(0);', b'Unknown function: process_channel_receive'),
