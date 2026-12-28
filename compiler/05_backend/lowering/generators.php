@@ -1038,6 +1038,12 @@ final class lowered_generator
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step === generator_scalar_step::capture && $captures === ['i64']) continue;
+			if ($step instanceof generator_operation && !$captures && $this->contract->value_type === 'i64') {
+				$signature = $step->signature;
+				if ($step->arguments || $signature->inputs || $signature->void || $signature->output !== 'i64'
+					|| $signature->return_origin !== null || $signature->indirect_result() || $signature->shared) return false;
+				continue;
+			}
 			if (!is_int($step) && !$step instanceof lowered_output && !$step instanceof generator_finalizer
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}

@@ -219,6 +219,40 @@ echo relay(3);'''
         case('scalar_cursor_byte_' + label, checked_output + f'foreach (checked_output({argument}) as $v) {{echo "unexpected";}}',
              1,'G','integer_cast_out_of_range\n')
 
+    computed = '''
+        function keep<T>(T $value):T {return $value;}
+        function produce(int $n):int {echo "S";return 12/$n;}
+    '''
+    case('scalar_cursor_computed_lifetime', computed + '''
+        function values():Iterator<int> {
+            try {yield keep<int>(produce(2));yield keep<int>(produce(3));} finally {echo "F";}
+        }
+        values();
+        $cursor=values();echo "|";
+        foreach ($cursor as $value) {echo $value;break;}
+        echo "|";
+        foreach ($cursor as $value) {echo $value;}
+        foreach ($cursor as $value) {echo "unexpected";}
+    ''', out='|S6|S4F')
+    case('scalar_cursor_computed_failure', computed + '''
+        function values():Iterator<int> {
+            try {
+                try {yield keep<int>(produce(2));yield keep<int>(produce(0));yield 9;}
+                finally {echo "I";}
+            } finally {echo "O";}
+        }
+        try {foreach (values() as $value) {echo $value;}} finally {echo "C";}
+    ''', 1, 'S6SIOC', div)
+    case('scalar_cursor_computed_supersede', '''
+        function keep<T>(T $value):T {return $value;}
+        function fail():int {echo "S";throw new Exception("producer");}
+        function values():Iterator<int> {
+            try {yield keep<int>(fail());}
+            finally {echo "F";throw new Exception("finalizer");}
+        }
+        try {foreach (values() as $value) {echo "unexpected";}} finally {echo "C";}
+    ''', 1, 'SFC', 'finalizer\n')
+
     from buffer_checks import buffers
     buffers(case, build, verify_ir, inject)
     from text_checks import strings, enum_lookup, general_bytes

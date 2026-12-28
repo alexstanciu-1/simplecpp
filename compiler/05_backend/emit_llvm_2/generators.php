@@ -118,6 +118,9 @@ IR;
 				}
 				if ($step instanceof generator_jump) {
 					$text .= $this->cursor_jump($step, $name, $id);
+				} elseif ($step instanceof generator_operation) {
+					$text .= $this->cursor_computed_value($step, $name, $id);
+					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1);
 				} elseif (is_int($step) || $step === generator_scalar_step::capture) {
 					$value = is_int($step) ? (string)$step : '%capture';
 					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1);
@@ -169,6 +172,20 @@ IR;
 			$storage = 'i8';
 		}
 		return $text . "  store $storage $value, ptr %out\n  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+	}
+
+	private function cursor_computed_value(generator_operation $step, string $name, string $id): string
+	{
+		$signature = $step->signature;
+		$this->imports[$signature->name] = $signature;
+		$target = $this->function_address($signature);
+		$layout = $this->result_layout($signature);
+		$call = "%yield.$id";
+		$status = $layout->state($call);
+		return "  $call = call {$layout->type()} $target()\n" . $layout->check($call)
+			. "  br i1 $call.failed, label %computed.fail.$id, label %computed.ok.$id\ncomputed.fail.$id:\n"
+			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $status)\n"
+			. $this->cursor_advance_failed($id) . "computed.ok.$id:\n" . $layout->read($call, "value.$id");
 	}
 
 	private function cursor_output(lowered_output $step, string $name, string $id): string
