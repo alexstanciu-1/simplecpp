@@ -18,12 +18,12 @@ its own approval and qualification.
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Four required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Quote, JIT capability and plain split passed through both flavors. PHP offset-record split and the typed grep and filter profiles also passed. Scalar and boxed variants, replacements, callbacks and other capture profiles remain open. |
+| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Quote, JIT capability and plain split passed through both flavors. PHP offset-record split and the typed grep and filter profiles also passed. Nullable scalar filter and simple typed replacements pass. Boxed forms, ordered rule collections, callbacks and other capture profiles remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
-| Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Unix endpoint I/O remains open. |
+| Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Linux Unix endpoint I/O also passed the installed gate. |
 | Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer, reset and strerror also passed. Boxed options and information APIs remain open. |
-| Wide process | Installed RSS observations, PHP `shell_exec` and the managed child lifecycle | Binary capture, launch failure versus exit 127, timeout, stop, descriptor cleanup and snapshot rollback passed. Persistent channel and fragment APIs remain open. |
-| Wide JSON | Installed scalar encode and opt-in v4 boxed and nominal text decode | Mixed, dynamic, and nominal text decoders passed through the normal `runtime::json` grant on v4. Normal boxed profile activation, additional nominal field types, boxed and structural encode, and document APIs remain open. |
+| Wide process | Installed RSS observations, PHP `shell_exec` and the managed child lifecycle | Binary capture, launch failure versus exit 127, timeout, stop, descriptor cleanup and snapshot rollback passed. The opt-in persistent channel also passed. Fragment APIs remain open. |
+| Wide JSON | Installed scalar encode and opt-in v4 boxed and nominal primitive decode | Mixed, dynamic, and nominal text, bool and int64 decoders passed through the normal `runtime::json` grant on v4. Normal boxed profile activation, additional nominal field types, boxed and structural encode, and document APIs remain open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -431,6 +431,48 @@ lock, pinned and decoded a file, and applied regex grep to the resulting
 fields. Both profiles linked the selected archives with detached provider
 sources and no application C++ or fallback. Additional nominal field
 types and selector publication remain separate work.
+
+On `42c5c9649`, installed regex added nullable scalar `preg_filter`,
+General scalar `regex_replace`, and PHP replacement for typed scalar,
+vector and keyed subjects. The focused gate checked null versus present
+empty, replacement counts, prior output on failure and prior archive
+generations. The isolated observer also checked cleanup of staged
+results and engine handles. The joined publication is
+`93c5cf217d21eba658ee5c676de16b803cbd46f08a6eaa2f1ca394ad3ac6884b`.
+
+On `e7e8cfccd` and `c399008fa`, the installed process channel passed
+native-matched binary duplex, literal argument and working-directory
+delivery, timeout, alias close, and retirement after failed startup or
+I/O. The isolated allocation failure preserved the prior output and
+reaped the worker in both runtimes. Preview reported `std::bad_alloc`
+and Runtime 2 reported `allocation_failed`. The joined replay also
+covered prior managed-child use and warm recovery after the channel
+archive was removed or corrupted. The publication is
+`fa773eed0d6007d57baff7197629bf021c8b266d8bf907b2dfab9631b6fa1293`
+with archive
+`176d0c8c7f851d17a4aa99f6716e9433bf6d1e52782d3e120b6a5ccd223311a7`.
+
+On `19eaa8d14`, the opt-in v4 structural companion added the preview's
+bool and signed int64 nominal fields under the existing JSON grant.
+The joined gate matched 112 primitive cases in debug, release and the
+explicit companion control. It verified prior text-only companion
+selection, warm repin and rollback on 118 acquisition denials with zero
+live blocks. Inline staging and one consumer reparse per primitive
+field remain part of the frozen performance comparison.
+
+On `205a8e45c`, normal `runtime::io` added the Linux Unix listener and
+connection operations. A detached application passed empty and missing
+reads, binary lines, width limits, aliases, and cleanup when another
+entry replaced the bound pathname. The scoped host observer forced
+interrupted accept, read and send, and a short send. Each acquired
+descriptor closed once. Debug and release passed with no application
+C++ or fallback. The existing stream, CSV and stdout gates also passed
+with the cumulative archive. The earlier stdio package kept its existing
+roles and restoring the new package enabled the added Unix roles.
+The joined publication is
+`41780f95c8b8380f09916536f8647129e54be0b13c1c090280f96e1714033f3d`
+with archive
+`e7d151683646c780f5765ace78f24cad538bd362018a748a3946d8f36725c7d3`.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
