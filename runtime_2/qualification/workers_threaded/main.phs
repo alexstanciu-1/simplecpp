@@ -1,0 +1,58 @@
+function exercise_workers(bool $active, bool $interrupted, bool $abandon, bool $drain): int {
+    $slots runtime_workers\PoolSlots;
+    $node0 runtime_workers\WorkerFrame;
+    $node1 runtime_workers\WorkerFrame;
+    $selection buffer<int>;
+    $other buffer<int>;
+    try {
+        $status = runtime_workers\reserve_workers($slots, $node0, $node1, 2, $active, $selection);
+        if ($interrupted) {
+            if ($status !== 11 || $slots->started_count() !== 1 || $selection->initialized_count() !== 0) { return 1; }
+            if ($abandon) { echo "partial"; return 0; }
+            echo "retry|";
+            $status = runtime_workers\reserve_workers($slots, $node0, $node1, 2, $active, $selection);
+        }
+        if ($status !== 0 || $slots->started_count() !== 2 || $selection->initialized_count() !== 2) { return 2; }
+        $first = $selection->read_initialized(0);
+        $second = $selection->read_initialized(1);
+        $original = $slots->thread_at($first);
+        if (runtime_workers\reserve_workers($slots, $node0, $node1, 2, $active, $other) !== 0
+            || $other->initialized_count() !== 0) { return 3; }
+        if ($drain) {
+            runtime_workers\dispatch_slot($node0, $node1, $first, 45);
+            runtime_workers\dispatch_slot($node0, $node1, $second, 46);
+        } else {
+            for ($round = 0; $round < 4; $round++) {
+                runtime_workers\dispatch_slot($node0, $node1, $first, 10 + $round);
+                runtime_workers\dispatch_slot($node0, $node1, $second, 20 + $round);
+                $left = runtime_workers\collect_slot($node0, $node1, $first);
+                $right = runtime_workers\collect_slot($node0, $node1, $second);
+                if ($left !== 10 + $round || $right !== 20 + $round) { return 4; }
+                echo $left, ":", $right, "|";
+            }
+            $slots->release_leases($selection);
+            if (runtime_workers\reserve_workers($slots, $node0, $node1, 1, $active, $other) !== 0
+                || $other->initialized_count() !== 1 || $slots->started_count() !== 2) { return 5; }
+            $reused = $other->read_initialized(0);
+            if ($slots->thread_at($reused) !== $original) { return 6; }
+            runtime_workers\dispatch_slot($node0, $node1, $reused, 99);
+            $last = runtime_workers\collect_slot($node0, $node1, $reused);
+            if ($last !== 99) { return 7; }
+            $slots->release_leases($other);
+            echo "reuse:", $last, "|";
+        }
+    } finally {
+        runtime_workers\stop_workers($slots, $node0, $node1);
+    }
+    if ($slots->started_count() !== 0) { return 8; }
+    runtime_workers\stop_workers($slots, $node0, $node1);
+    if ($drain) {
+        if ($node0->output !== 45 || $node1->output !== 46) { return 9; }
+        echo "drained|";
+    }
+    echo "stopped";
+    return 0;
+}
+$mode = cli_argc();
+return exercise_workers($mode === 2 || $mode === 4 || $mode === 6 || $mode === 8, $mode >= 3 && $mode <= 6,
+    $mode === 5 || $mode === 6, $mode >= 7);

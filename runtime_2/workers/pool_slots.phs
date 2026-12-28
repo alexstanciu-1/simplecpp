@@ -49,6 +49,11 @@ data struct PoolSlots {
         $this->set_leases($selection, false);
     }
 
+    // The coordinator calls this after every idle worker has stopped and joined.
+    public function retire_started(): void {
+        $this->workers->clear();
+    }
+
     private function set_leases(const buffer<int> &$selection, bool $leased): void {
         for ($i = 0; $i < $selection->initialized_count(); $i++) {
             $slot = $selection->read_initialized($i);

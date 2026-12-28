@@ -1,0 +1,17 @@
+namespace runtime_workers;
+
+// The isolated linker qualifier binds these signatures from a separate unit.
+function host_start(int &$thread, WorkerFrame &$frame): int { return 127; }
+function host_join(int $thread): int { return 127; }
+function host_mutex_init(WorkerFrame &$frame): int { return 127; }
+function host_mutex_destroy(WorkerFrame &$frame): int { return 127; }
+function host_mutex_lock(WorkerFrame &$frame): int { return 127; }
+function host_mutex_unlock(WorkerFrame &$frame): int { return 127; }
+function host_condition_init(WorkerFrame &$frame): int { return 127; }
+function host_condition_destroy(WorkerFrame &$frame): int { return 127; }
+function host_park(WorkerFrame &$frame): int { return 127; }
+function host_wake(WorkerFrame &$frame): int { return 127; }
+function host_load(const WorkerFrame &$frame): int { return $frame->command; }
+function host_store(WorkerFrame &$frame, int $next): void { $frame->command = $next; }
+function host_pause(): void {}
+function host_stop_process(): void {}

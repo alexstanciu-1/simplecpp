@@ -35,3 +35,17 @@ TSAN_OPTIONS=halt_on_error=1 python3 -B runtime_2/qualification/worker_host/chec
 ```
 
 The remaining qualification is the authored worker and callback path, including its real task-context lifecycle, rollback after partial worker acquisition and installed library closure.
+
+## Bounded authored worker integration
+
+The staged qualifier in `runtime_2/qualification/workers_threaded` compiles the authored loop, the earlier `PoolSlots` and an independent two-frame consumer through LLVM 2. A separate qualification link checks the compiled signatures and frame field geometry, binds its private host stubs to the POSIX bridge, and supplies the C-ABI trampoline over a borrowed authored frame. The trampoline has an explicit fatal boundary if the control loop unexpectedly returns a failure. The scheduler policy and control state are in Simple C++. The probe delivers a word and exercises lifecycle without choosing the real job-result storage or status policy.
+
+An active worker waits on the command word with an acquire load and architecture pause. The sleep worker tests the same predicate while holding its mutex and parks through its associated condition. The caller publishes commands and the worker publishes completion with a release store. Allocation of both lease and pool bookkeeping precedes any thread start. A successful individual start adds an idle slot. The selection becomes a lease only after every requested start succeeds. Shutdown waits for running jobs, signals stop, joins each retained thread, disposes initialized host objects, and clears the slot records.
+
+Eight ordinary modes and the same AddressSanitizer and ThreadSanitizer modes cover four dispatch rounds across two workers, reuse of the first worker, second-start failure followed by retry or shutdown, and shutdown with uncollected work. Sleep demonstrably parks and active mode records zero condition waits. Two additional allocation injections fail before the first start. The exact authored loop's C control closure has only libc. The link-time qualification bindings are private to the harness. Staged runtime publication and concurrent caller admission remain separate.
+
+```sh
+python3 -B runtime_2/qualification/workers_threaded/check.py /absolute/stage
+python3 -B runtime_2/qualification/workers_threaded/check.py /absolute/stage --sanitize address
+TSAN_OPTIONS=halt_on_error=1 python3 -B runtime_2/qualification/workers_threaded/check.py /absolute/stage --sanitize thread
+```
