@@ -99,10 +99,7 @@ final class Runtime_Requirements
 				$this->authored_text_result();
 				continue;
 			}
-			if ($place->type === 'result_mixed' && $this->provides(library_value::MIXED_RESULT_SERVICE)) {
-				$this->authored_mixed_result();
-				continue;
-			}
+			if ($this->authored_boxed_result($place->type)) continue;
 			if (($word = lowered_word_result::tryFrom($place->type)) !== null && $this->provides($word->service())) {
 				$this->need($word->service());
 				continue;
@@ -181,15 +178,15 @@ final class Runtime_Requirements
 			&& $signature->return_origin === null
 			&& !$signature->shared && $this->provides('authored-result-string')) {
 			$this->authored_text_result();
-		} elseif ($signature->output === 'result_mixed' && !$signature->async && $signature->return_origin === null
-			&& !$signature->shared && $this->provides(library_value::MIXED_RESULT_SERVICE)) {
-			$this->authored_mixed_result();
 		} elseif (($word = lowered_word_result::tryFrom($signature->output)) !== null
 			&& (!$signature->async || (async_task_binding::cooperative_words() && $signature->direct_task_staging()))
 			&& $signature->return_origin === null
 			&& !$signature->shared && $this->provides($word->service())) {
 			$this->need($word->service());
-		} else $this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
+		} elseif ($signature->async || $signature->return_origin !== null || $signature->shared
+			|| !$this->authored_boxed_result($signature->output)) {
+			$this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
+		}
 		foreach ($signature->parameter_types as $index => $storage) {
 			if ($storage === 'segment' && $signature->caller_vector_segment) $this->need('caller-vector-segment');
 			elseif (isset($signature->derived_exception_inputs[$index])) $this->need('authored-derived-exception', $signature->name);
@@ -206,11 +203,18 @@ final class Runtime_Requirements
 			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);
 	}
 
-	private function authored_mixed_result(): void
+	private function authored_boxed_result(string $slot): bool
 	{
-		$this->need(library_value::MIXED_RESULT_SERVICE);
+		$service = match ($slot) {
+			'result_mixed' => library_value::MIXED_RESULT_SERVICE,
+			'result_dynamic' => library_value::DYNAMIC_RESULT_SERVICE,
+			default => null,
+		};
+		if ($service === null || !$this->provides($service)) return false;
+		$this->need($service);
 		$this->need(library_value::BOXED_SERVICE);
-		$this->need('storage:mixed');
+		$this->need('storage:' . substr($slot, strlen('result_')));
+		return true;
 	}
 
 	private function authored_text_result(): void

@@ -47,6 +47,7 @@ final class Llvm2_Target
 		if (inline_box_type_definition::has_private_json_probe()) {
 			$services['boxed-json-proof'] = 'llvm';
 			$services[library_value::MIXED_RESULT_SERVICE] = 'llvm';
+			$services[library_value::DYNAMIC_RESULT_SERVICE] = 'llvm';
 		}
 		return $services;
 	}

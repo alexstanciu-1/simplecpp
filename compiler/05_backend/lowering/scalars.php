@@ -72,7 +72,7 @@ final class Scalar_Lowering
 		if ($type instanceof record_type_definition) return 'r_' . Lowered_Declarations::symbol($type->name);
 		if (($direct = carrier_storage::direct_name($type)) !== null) return $direct;
 		if (carrier_storage::of($type) === carrier_storage::result_text) return 'result_string';
-		if (Scalar_Function_Lowering::mixed_result_carrier($type)) return 'result_mixed';
+		if (($boxed = Scalar_Function_Lowering::boxed_result_slot($type)) !== null) return $boxed;
 		if (($word = lowered_word_result::of($type)) !== null) return $word->value;
 		if (carrier_storage::of($type) === carrier_storage::native_scalar) return Scalar_Function_Lowering::native_value_name($type);
 		if (Scalar_Function_Lowering::word_scalar($type)) return 'i64';
@@ -274,7 +274,8 @@ final class Scalar_Lowering
 		$output_plan = $layouts->carrier($result);
 		$storage = $output_plan !== null ? $output_plan->storage : carrier_storage::of($result);
 		$optional_record = $storage === carrier_storage::aggregate;
-		$error = Scalar_Function_Lowering::mixed_result_carrier($result) ? 'result_mixed' : $storage?->error_slot($result);
+		$boxed_result = Scalar_Function_Lowering::boxed_result_slot($result);
+		$error = $boxed_result ?? $storage?->error_slot($result);
 		$owner_hash = Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null);
 		$record_hash = Scalar_Function_Lowering::record_hash($result);
@@ -282,7 +283,7 @@ final class Scalar_Lowering
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_word || $storage === carrier_storage::result_text);
 		$native_value_result = ($storage === carrier_storage::native_scalar || ($fn->is_async && Scalar_Function_Lowering::string_hash($result))
 			|| (!$fn->is_async && ($result instanceof type_result_vector_string || vector_storage_kind::of($result)?->scalar_wrapper()))
-			|| (Scalar_Function_Lowering::boxed_carrier($result) && !Scalar_Function_Lowering::mixed_result_carrier($result)) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result)
+			|| (Scalar_Function_Lowering::boxed_carrier($result) && $boxed_result === null) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result)
 				&& !(async_task_binding::cooperative_words() && in_array($storage, [carrier_storage::nullable_text, carrier_storage::result_text], true)))
 			|| $result instanceof native_module_value
 			|| (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::published_text_collection($result)

@@ -521,8 +521,8 @@ final class Scalar_Function_Lowering
 				else Scalar_Lowering::unsupported($statement);
 				continue;
 			}
-			if ($statement instanceof ast_local_declaration && self::mixed_result_carrier($statement->type_def())) {
-				$slot = $this->locals[spl_object_id($statement)] = $this->native_value_slot('result_mixed');
+			if ($statement instanceof ast_local_declaration && ($boxed = self::boxed_result_slot($statement->type_def())) !== null) {
+				$slot = $this->locals[spl_object_id($statement)] = $this->native_value_slot($boxed);
 				$this->scoped(function () use ($statement, $slot) {
 					$value = $this->error_value($statement->initializer, $slot->type, $statement->initialization(), snapshot: true);
 					$this->function->define(scalar_opcode::collection_move_replace, [$slot, $value]);

@@ -1925,7 +1925,7 @@ abstract class type_definition
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
 			if ($context === conversion_context::explicit_cast && $source->family === 'result' && $source->payload_type === $this
-				&& $this instanceof inline_box_type_definition && $this->name === 'mixed' && inline_box_type_definition::has_private_json_probe()) {
+				&& $this instanceof inline_box_type_definition && inline_box_type_definition::has_private_json_probe()) {
 				$source->require_extraction($value, $context);
 				return value_conversion::EXTRACT | value_conversion::identity;
 			}

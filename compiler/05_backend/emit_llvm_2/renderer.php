@@ -276,7 +276,7 @@ final class Llvm2_Renderer
 			return $this->builder_init($value->type, '%out') . $this->transfer($value, '%out', true, $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && in_array($value->type, ['result_string', 'result_mixed'], true)) {
+		if ($kind === scalar_return::result && $value instanceof scalar_place && in_array($value->type, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
 			$ops = $this->indirect_result_ops($value->type);
 			if ($this->function->signature->direct_task_staging()) {
 				return "  call void $ops.move(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
@@ -414,7 +414,7 @@ final class Llvm2_Renderer
 				?? (lowered_word_result::tryFrom($place->type) === null ? null : '{i64, i64}') ?? match ($place->type) {
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
-				'result_string', 'result_mixed' => $this->indirect_result_type($place->type),
+				'result_string', 'result_mixed', 'result_dynamic' => $this->indirect_result_type($place->type),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'text_builder' => $this->buffer_type($this->builder_key()),
 				'string_parts_builder' => $this->parts_builder_type(),
@@ -564,7 +564,7 @@ final class Llvm2_Renderer
 			$out = $step->result;
 			$publish = '';
 			$word_result = lowered_word_result::tryFrom($s->output) !== null;
-			if (in_array($s->output, ['result_string', 'result_mixed'], true)) {
+			if (in_array($s->output, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
 				$out = "$label.payload";
 				$type = $this->indirect_result_type($s->output);
 				$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";

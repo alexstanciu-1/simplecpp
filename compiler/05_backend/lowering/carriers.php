@@ -388,7 +388,7 @@ trait Lowered_Carriers
 		if (!$type instanceof carrier_type_definition || !($conversion & value_conversion::EXTRACT)) Scalar_Lowering::unsupported($source);
 		$operand = $this->evaluate_carrier($source, $read);
 		$payload_conversion = $conversion & ~value_conversion::EXTRACT;
-		if (self::mixed_result_carrier($type) && $target === $type->payload_type && $payload_conversion === value_conversion::identity) {
+		if (self::boxed_result_slot($type) !== null && $target === $type->payload_type && $payload_conversion === value_conversion::identity) {
 			$this->function->define(scalar_opcode::result_copy_payload, [$out, $operand->place()]);
 			return;
 		}
@@ -811,7 +811,7 @@ trait Lowered_Carriers
 		if (carrier_storage::of($type) === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
 			return $this->function->define(scalar_opcode::result_present, [$slot ?? $this->nullable_string_operand($source)]);
 		}
-		if (self::mixed_result_carrier($type) || ($this->authored_text_result() && self::string_result_carrier($type))) {
+		if (self::boxed_result_slot($type) !== null || ($this->authored_text_result() && self::string_result_carrier($type))) {
 			return $this->function->define(scalar_opcode::result_present, [$slot ?? $this->runtime_carrier_operand($source)]);
 		}
 		$out = $this->function->place();

@@ -23,7 +23,10 @@ function compilerCarrierTypes(?array $runtime, array $definitions, ?object $poli
     if (isset($runtime['boxed_dispatch'])) {
         foreach ($runtime['boxed']['families'] as $box) $payloads[$box['name']] = ['class' => 'type_' . $box['name']];
     }
-    if ($runtime['private_boxed_json_probe'] ?? false) $payloads['mixed'] = ['class' => 'type_mixed'];
+    if ($runtime['private_boxed_json_probe'] ?? false) {
+        $payloads['mixed'] = ['class' => 'type_mixed'];
+        $payloads['dynamic'] = ['class' => 'type_dynamic'];
+    }
     foreach ([...($runtime['hash_carriers'] ?? []), ...($runtime['regex_carriers'] ?? [])] as $carrier) {
         $payloads[$carrier['payload']] = ['class' => 'type_' . $carrier['payload']];
     }

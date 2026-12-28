@@ -16,21 +16,24 @@ trait Llvm2_Text_Result
 	private function indirect_result_type(string $slot): string
 	{
 		if ($slot === 'result_string') return $this->text_result_type();
-		$box = $this->inline_box_type('mixed');
-		$this->globals['r2.result.mixed'] = "%r2.result.mixed = type { i64, $box }\n";
-		return '%r2.result.mixed';
+		$family = substr($slot, strlen('result_'));
+		$box = $this->inline_box_type($family);
+		$name = "r2.result.$family";
+		$this->globals[$name] = "%$name = type { i64, $box }\n";
+		return "%$name";
 	}
 
 	private function indirect_result_ops(string $slot): string
 	{
-		$boxed = $slot === 'result_mixed';
-		$name = $boxed ? '@mixed.result' : '@text.result';
+		$family = substr($slot, strlen('result_'));
+		$boxed = $family !== 'string';
+		$name = $boxed ? "@$family.result" : '@text.result';
 		if (isset($this->globals[$name])) return $name;
 		$this->ownership();
 		$type = $this->indirect_result_type($slot);
 		if ($boxed) {
 			$this->private_boxed_tables();
-			$bytes = type_registry::BOXED_STORAGE['mixed']['size'];
+			$bytes = type_registry::BOXED_STORAGE[$family]['size'];
 			$clear = 'store %boxed.value zeroinitializer, ptr %src';
 			$drop = 'call void @boxed.reset(ptr %payload)';
 			$copy = "call void @boxed.copy(ptr %payload, ptr %src)\n  br label %commit";
@@ -134,14 +137,14 @@ IR;
 			scalar_opcode::result_copy_payload, scalar_opcode::result_error => 1,
 			default => 0,
 		}] ?? null;
-		if (!$slot instanceof scalar_place || !in_array($slot->type, ['result_string', 'result_mixed'], true)) return null;
+		if (!$slot instanceof scalar_place || !in_array($slot->type, ['result_string', 'result_mixed', 'result_dynamic'], true)) return null;
 		if ($step->op === scalar_opcode::error_init) return "  store i64 3, ptr %$slot->name\n";
 		$ops = $this->indirect_result_ops($slot->type);
 		$type = $this->indirect_result_type($slot->type);
 		$a = self::operand($args[0]);
 		$b = self::operand($args[1] ?? 0);
 		$flag = ($args[2] ?? 0) === 1;
-		$tmp = ($slot->type === 'result_mixed' ? '%mixed.result.' : '%text.result.') . $this->next++;
+		$tmp = '%' . substr($ops, 1) . '.' . $this->next++;
 		switch ($step->op) {
 			case scalar_opcode::result_present:
 				return "  $id.state = load i64, ptr $a\n  $id.live = icmp eq i64 $id.state, 0\n  $id = zext i1 $id.live to i64\n";
@@ -168,7 +171,7 @@ IR;
 				return (($args[1] ?? 0) === 1 ? '' : $this->check_indirect_result($a, $tmp))
 					. "  $id = getelementptr $type, ptr $a, i32 0, i32 1\n";
 			case scalar_opcode::result_copy_payload:
-				if ($slot->type === 'result_mixed') {
+				if ($slot->type !== 'result_string') {
 					return $this->check_indirect_result($b, $tmp)
 						. "  $tmp.payload = getelementptr $type, ptr $b, i32 0, i32 1\n"
 						. "  call void @boxed.assign(ptr $a, ptr $tmp.payload)\n";

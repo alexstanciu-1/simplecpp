@@ -61,7 +61,7 @@ trait Scalar_Calls
 	{
 		if ($site->runtime_binding() instanceof result_error_function
 			&& (($this->authored_text_result() && self::string_result_carrier($site->receiver->type_def()))
-				|| self::mixed_result_carrier($site->receiver->type_def())
+				|| self::boxed_result_slot($site->receiver->type_def()) !== null
 				|| $this->authored_word_result(self::error_type($site->receiver->type_def())))) {
 			$this->scoped(fn() => $this->error_value($site, 'exception'));
 			return;

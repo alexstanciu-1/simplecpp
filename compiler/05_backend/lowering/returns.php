@@ -151,9 +151,9 @@ trait Lowered_Returns
 			return;
 		}
 		if (lowered_word_result::tryFrom($this->function->signature->output) !== null
-			|| in_array($this->function->signature->output, ['result_string', 'result_mixed', 'exception'], true)) {
+			|| in_array($this->function->signature->output, ['result_string', 'result_mixed', 'result_dynamic', 'exception'], true)) {
 			$value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion(),
-				snapshot: $this->function->signature->root_exception_result || $this->function->signature->output === 'result_mixed');
+				snapshot: $this->function->signature->root_exception_result || in_array($this->function->signature->output, ['result_mixed', 'result_dynamic'], true));
 			if ($this->finalizers && $statement->value instanceof ast_name_expression
 				&& (($value->type === 'result_string' && $this->authored_text_result())
 					|| $this->authored_word_result($value->type))) {
