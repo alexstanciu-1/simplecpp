@@ -651,7 +651,7 @@ trait Lowered_Selection
 	private function write_selected_value(scalar_place $place, ast_expression $value): void
 	{
 		if ($value instanceof ast_throw_expression) {
-			$this->function->define(scalar_opcode::error_throw, [$this->error_value($value->operand, 'exception')]);
+			$this->throw_selected_expression($value);
 			return;
 		}
 		$this->function->store($place, $this->value($value));

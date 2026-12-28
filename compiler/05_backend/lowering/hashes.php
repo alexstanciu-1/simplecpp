@@ -447,7 +447,7 @@ trait Lowered_Hashes
 			$slot = $this->coalescing_hash_lookup($source->left);
 			$this->function->store($out, $this->function->load($this->function->field($slot, 'payload')));
 			$this->write_absent_carrier($slot, function () use ($source, $out) {
-				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
 				else $this->function->store($out, $this->word_operand($source->type_def(), $source->right, $source->right_conversion));
 			});
 		});
@@ -478,7 +478,7 @@ trait Lowered_Hashes
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $done, $fallback);
 			$this->function->instructions[] = $fallback;
 			$this->scoped(function () use ($source, $selected) {
-				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
 				else $this->write_owner($selected, $source->right, false);
 			});
 			$this->jump($done);

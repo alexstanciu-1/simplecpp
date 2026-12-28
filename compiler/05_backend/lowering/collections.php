@@ -1081,7 +1081,7 @@ trait Lowered_Collections
 			$this->jump($end);
 			$this->function->instructions[] = $absent;
 			$this->scoped(function () use ($source, $out) {
-				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
 				else $this->write_string_vector($out, $source->right, value_conversion::identity);
 			});
 			$this->function->instructions[] = $end;

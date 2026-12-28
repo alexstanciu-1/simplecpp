@@ -667,7 +667,7 @@ trait Lowered_Owners
 	private function write_owner_arm(scalar_place $slot, ast_expression $arm, int $conversion /** uint16 */): void
 	{
 		if ($arm instanceof ast_throw_expression) {
-			$this->function->define(scalar_opcode::error_throw, [$this->error_value($arm->operand, 'exception')]);
+			$this->throw_selected_expression($arm);
 		} elseif (self::requires_owner($conversion)) {
 			$acquired = $this->shared_argument($arm, $conversion);
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);

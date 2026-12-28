@@ -70,6 +70,33 @@ trait Lowered_Errors
 		return carrier_storage::of($type)?->error_slot($type);
 	}
 
+	/** A selected throw carries the same exact-root owner as a statement throw. */
+	private function write_authored_root_throw(ast_expression $operand): bool
+	{
+		$requirements = $this->requirements ?? $this->shared_throw_requirements;
+		if (!$requirements?->provides('authored-root-throw') || !$requirements->provides('canonical-string')
+			|| !$operand->type_def() instanceof type_exception || $operand->lexical_root()->type_availability->catalog_failures) return false;
+		// Shared bodies can construct a literal root error independently of their binder.
+		if ($this->shared_throw_requirements !== null
+			&& ((!($operand instanceof ast_new_expression) && self::datetime_utc_error($operand) === null)
+				|| ($operand->arguments && !$operand->arguments[0] instanceof ast_string_expression))) return false;
+		$requirements->need('authored-root-throw');
+		$requirements->need('canonical-string');
+		$this->scoped(function () use ($operand, $requirements) {
+			$owner = $this->error_value($operand, 'exception', requirements: $requirements, snapshot: true);
+			$this->function->instructions[] = new lowered_root_throw($owner);
+		});
+		return true;
+	}
+
+	private function throw_selected_expression(ast_throw_expression $operation): void
+	{
+		$operand = $operation->operand;
+		if (!$this->write_authored_root_throw($operand)) {
+			$this->function->define(scalar_opcode::error_throw, [$this->error_value($operand, 'exception')]);
+		}
+	}
+
 	private function authored_text_result(): bool
 	{
 		return $this->requirements?->provides('authored-result-string') ?? false;

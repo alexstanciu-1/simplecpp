@@ -219,6 +219,21 @@ catch (Exception $error) {
     finally {throw;}
 }
 ''', 1, '', 'first\n')
+        case('root_value_selected_owner', '''
+class MatchProbe {public int $id;public function __destruct(){echo $this->id;}}
+$current ?MatchProbe=new MatchProbe();$current->id=1;
+$old ?MatchProbe=new MatchProbe();$old->id=2;
+$live=weak($current);$selected=weak($old);$old=null;
+try {$selected=match(2){1=>$live,default=>throw new Exception("selection failure")};echo "unexpected";}
+catch(Exception $error){echo $error->get_message(),"|";}
+finally {echo !$selected->is_empty(),"|",lock($selected)===null,"|";}
+''', out='2selection failure|true|true|1')
+        case('root_value_selected_text', '''
+$kept="old";$error=Exception::make("held");
+try {$kept=match(2){1=>"replacement",default=>throw $error};}
+catch(Exception $caught){echo $caught->get_message(),"|";}
+finally {echo $kept,"|",$error->get_message();}
+''', out='held|old|held')
         case('root_value_intrinsic_failure', '''
 union Choice {public int $number; public byte $byte;}
 $value Choice;
