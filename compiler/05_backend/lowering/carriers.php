@@ -452,6 +452,11 @@ trait Lowered_Carriers
 	private function write_nullable_string(scalar_place $destination, ast_expression $source, int $conversion): void
 	{
 		$source = $this->awaited_operand($source);
+		if ($conversion === value_conversion::identity && carrier_storage::reserved_layout($destination->type) !== null
+			&& ($moved = self::moved_source($source)) !== null) {
+			$this->function->define(scalar_opcode::collection_move_replace, [$destination, $this->reference($moved)]);
+			return;
+		}
 		if ($source instanceof ast_call_expression && ($lookup = $source->runtime_binding()) instanceof prepared_map_lookup) {
 			$this->map_read($lookup, $destination);
 			return;

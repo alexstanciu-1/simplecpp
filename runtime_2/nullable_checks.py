@@ -39,6 +39,13 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     case('nullable_text_extract', '''
         $a ?string=null;try{$text string=$a;echo $text;}finally{echo "F";}
     ''',1,'F','carrier_no_value\n')
+    case('nullable_text_move', '''
+        $a ?string="abcdefghijklmnopqrstuvwxyz";$b ?string=move($a);
+        $a="reused";echo isset($b),"|",$a??"missing";
+    ''',out='true|reused')
+    # The initial heap wrap is the only acquisition in the application unit.
+    verify_ir('nullable_text_move',0,'true|reused','',lambda ir: inject(ir,2))
+    build('$a ?string="old";$b ?string=move($a);echo isset($a);',reject='Value may already be moved')
     case('nullable_text_record', '''
         struct Pair{public int $id;public ?string $text;}
         $old Pair;$old->id=1;$old->text="old";
@@ -66,6 +73,7 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
             public function __construct(?string $value){$this->text=$value;}
         }
         function relay(const ?string &$value):?string{return $value;}
+        function returned_move(?string $value):?string{return move($value);}
         function set_text(?string &$slot,?string $value):void{$slot=$value;}
         function cancel_return(?string $value,int $n):?string {
             try {return $value;} finally {echo 1/$n;}
@@ -83,6 +91,13 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         '''
         expected = 'false|true|22|abcdefghijklmnopqrstuvwxyz|absent|false'
         case('nullable_text_delivery',main,out=expected)
+        case('nullable_text_return_move', '''
+            $a ?string="abcdefghijklmnopqrstuvwxyz";$b ?string=returned_move(move($a));
+            $a="reused";echo isset($b),"|",$a??"missing";
+        ''',out='true|reused')
+        verify_ir('nullable_text_return_move',0,'true|reused','',lambda ir: inject(ir,2))
+        verify_ir('nullable_text_return_move',0,'true|reused','',
+                  lambda ir: inject(ir,1) if 'define i64 @fn_returned_move(' in ir else ir,provider=True)
         case('nullable_text_finalizer', '''
             $x ?string="abcdefghijklmnopqrstuvwxyz";$y ?string="012345678901234567890123456789";
             try {$y=cancel_return($x,0);}finally{echo $y??"missing";}
