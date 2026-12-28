@@ -389,3 +389,11 @@ type identifier across units. Keep the explicit service denial pending a
 choice of identity and interface lookup mechanism. Bodyless abstract
 slots during base construction likewise need a safe invocation rule
 before lifting the abstract-method restriction.
+
+### Restricted union storage
+
+The existing physical active word and payload word count define the LLVM
+aggregate. Four grouped probes passed for overlaid addresses, member
+sizes, record copies and returns, inactive nested updates, empty storage
+and preserving the prior member on a failed checked conversion. The
+existing admission gate for a union as a buffer element remains in place.

@@ -14,8 +14,8 @@ trait Llvm2_Ownership
 	{
 		$name = "%$layout->name";
 		if (!isset($this->globals[$name])) {
-			$fields = [];
-			foreach ($layout->fields as $field => $kind) {
+			$fields = $layout->union_words ? ['i64', "[$layout->union_words x i64]"] : [];
+			if (!$layout->union_words) foreach ($layout->fields as $field => $kind) {
 				if ($layout->indices[$field] !== count($fields)) throw new \RuntimeException("runtime_2 unsupported field layout $name");
 				$fields[] = $this->member_type($layout, $field);
 			}

@@ -82,6 +82,7 @@
   "services": [
     "storage:i64",
     "storage:fixed-bytes",
+    "restricted-union",
     "storage:f64",
     "binary64-arithmetic",
     "binary64-text",
@@ -230,7 +231,8 @@
     "Search offset outside subject": 51,
     "Byte value must be between 0 and 255": 52,
     "number_format_too_large": 53,
-    "invalid_object_cast": 54
+    "invalid_object_cast": 54,
+    "inactive_union_member": 55
   },
   "text": {
     "record": "StringStorage",

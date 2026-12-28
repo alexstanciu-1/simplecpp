@@ -318,6 +318,9 @@ final class Llvm2_Renderer
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {
+			case scalar_opcode::union_require:
+				$active = '%active.' . $this->next++;
+				return "  $active = icmp eq i64 $a, $b\n" . $this->checked($active, 'inactive_union_member');
 			case scalar_opcode::bytes_index:
 				// Logical extent is independent of row stride, including the backing byte for an empty row.
 				return "  $id.valid = icmp ult i64 $b, $args[2]\n" . $this->checked("$id.valid", 'sequence_index_out_of_range')
@@ -514,6 +517,10 @@ final class Llvm2_Renderer
 		}
 		if ($step instanceof collection_leaf) return $this->leaf($step, $id);
 		if ($step instanceof lowered_sequence_op) return $this->sequence($step, $id);
+		if ($step instanceof lowered_union_init) {
+			$type = $this->record_type($this->records[$step->slot->type]);
+			return "  store $type zeroinitializer, ptr %{$step->slot->name}\n";
+		}
 		if ($step instanceof lowered_projection) {
 			$type = $this->record_type($step->layout);
 			return "  %{$step->result->name} = getelementptr $type, ptr %{$step->base->name}, i32 0, i32 $step->index\n";

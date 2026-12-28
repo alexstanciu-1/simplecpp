@@ -4,6 +4,7 @@ LONG = 'abcdefghijklmnopqrstuvwxyz'
 
 def verify(case, verify_ir, inject):
     static_casts(case)
+    restricted_unions(case)
     alternatives(case, verify_ir, inject)
     optional_records(case, verify_ir, inject)
     case('record_direct','''
@@ -398,3 +399,22 @@ def static_casts(case):
         $b=require_parent(new ChildRecord());
         try{$b=require_parent(null);}finally{echo $b->n;}
     ''',1,'SS4D','invalid_object_cast\n')
+
+
+def restricted_unions(case):
+    pair='''
+        struct Pair {public int $x=1;public int $y=2;}
+        union Choice {public byte $b; public int $n; public Pair $pair;}
+    '''
+    case('union_layout',pair+'''
+        function relay(Choice $v):Choice {return $v;}
+        $v Choice;$p Pair;$v->pair=$p;$copy=relay($v);$v->b=(byte)255;
+        echo $copy->pair->x,$copy->pair->y,(int)$v->b;
+        echo layout_sizeof(Choice),layout_alignof(Choice),layout_offsetof(Choice,n),
+             layout_offsetof(Choice,pair),layout_field_sizeof(Choice,b),layout_field_sizeof(Choice,pair);
+    ''',out='1225524888116')
+    case('union_empty',pair+'struct Frame{public Choice $v;} $f Frame;echo $f->v->n;',1,'','inactive_union_member\n')
+    case('union_inactive',pair+'$v Choice;$v->n=9;try{$v->pair->x=1;}finally{echo $v->n;}',
+         1,'9','inactive_union_member\n')
+    case('union_rollback',pair+'$v Choice;$v->n=9;$n=255+cli_argc();try{$v->b=(byte)$n;}finally{echo $v->n;}',
+         1,'9','integer_cast_out_of_range\n')

@@ -81,6 +81,8 @@ final class Runtime_Requirements
 			if ($layout->optional_payload !== null && array_keys($layout->fields) === ['present', 'payload']
 				&& $this->provides('optional-records')) {
 				$this->need('optional-records', 'composed layout');
+			} elseif ($layout->union_words && $this->provides('restricted-union')) {
+				$this->need('restricted-union', 'composed layout');
 			} elseif ($layout->provider || $layout->union_words || $layout->optional_payload !== null) {
 				$this->need('storage:' . $layout->name, 'composed layout');
 			}
