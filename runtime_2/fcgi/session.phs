@@ -1,0 +1,246 @@
+data struct fcgi_request {
+    public readonly string $method;
+    public readonly string $path;
+    public readonly string $query_string;
+    public readonly string $body;
+    public readonly vector<string> $header_names;
+    public readonly vector<string> $header_values;
+}
+
+class FcgiListener {
+    private int $descriptor = -1;
+    private string $path = "";
+    private int $device = 0;
+    private int $inode = 0;
+    public private(set) int $limit = 0;
+    public private(set) bool $busy = false;
+
+    public function open(const string &$path, int $limit): void {
+        $length = strlen($path);
+        if ($limit < 0 || $length === 0 || $length >= 108 || (int)$path[0] !== 47 || str_contains($path, "\0")) {
+            throw new Exception("invalid FastCGI socket path or body limit");
+        }
+        $this->path = $path;
+        $this->limit = $limit;
+        $device = 0;
+        $inode = 0;
+        $fd = fcgi_host_listen($this->path, $device, $inode);
+        if ($fd < 0) { throw new Exception("FastCGI listen failed"); }
+        $this->device = $device;
+        $this->inode = $inode;
+        $this->descriptor = $fd;
+    }
+
+    public function wait(int $idle_ms): bool {
+        if ($this->busy || $this->descriptor < 0 || $idle_ms < 0 || $idle_ms > 2147483647) {
+            throw new Exception("invalid FastCGI accept state or timeout");
+        }
+        $ready = fcgi_host_ready($this->descriptor, $idle_ms);
+        if ($ready < 0) { throw new Exception("FastCGI listener unavailable"); }
+        return $ready > 0;
+    }
+
+    public function accept(): int {
+        $request = fcgi_host_accept($this->descriptor);
+        if ($request === 0) { throw new Exception("FastCGI accept failed"); }
+        $this->busy = true;
+        return $request;
+    }
+
+    public function release_exchange(): void { $this->busy = false; }
+
+    public function close(): void {
+        if ($this->busy) { throw new Exception("FastCGI listener has an active exchange"); }
+        $this->close_idle();
+    }
+
+    private function close_idle(): void {
+        if ($this->descriptor < 0) { return; }
+        $fd = $this->descriptor;
+        $this->descriptor = -1;
+        fcgi_host_close($fd, $this->path, $this->device, $this->inode);
+    }
+
+    public function __destruct() { $this->close_idle(); }
+}
+
+class FcgiExchange {
+    private ?FcgiListener $listener;
+    private int $token = 0;
+    private string $method = "";
+    private string $path = "";
+    private string $query_string = "";
+    private string $body = "";
+    private vector<string> $header_names;
+    private vector<string> $header_values;
+    private ?FcgiResponseHeaders $response_headers;
+
+    public function capture(FcgiListener $listener): bool {
+        $this->listener = $listener;
+        $this->response_headers = new FcgiResponseHeaders();
+        $this->token = $listener->accept();
+        $complete = false;
+        try {
+            $this->read_metadata();
+            $oversized = false;
+            $remaining = $listener->limit;
+            while (true) {
+                $size = fcgi_host_read($this->token);
+                if ($size < 0) { throw new Exception("FastCGI request read failed"); }
+                if ($size === 0) { break; }
+                if ($size > $remaining) { $oversized = true; }
+                if (!$oversized) {
+                    $this->body .= fcgi_host_body($this->token, $size);
+                    $remaining -= $size;
+                }
+            }
+            if ($oversized) {
+                $head string = "Status: 413 Payload Too Large\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n";
+                $this->finish_empty($head);
+                return false;
+            }
+            $complete = true;
+            return true;
+        } finally {
+            if (!$complete && $this->token !== 0) { $this->fallback(); }
+        }
+    }
+
+    private function read_metadata(): void {
+        $this->method = fcgi_host_parameter($this->token, "REQUEST_METHOD");
+        if ($this->method === "") { $this->method = "GET"; }
+        $uri = fcgi_host_parameter($this->token, "REQUEST_URI");
+        $this->path = substr($uri, 0, strcspn($uri, "?"));
+        if ($this->path === "") { $this->path = "/"; }
+        $this->query_string = fcgi_host_parameter($this->token, "QUERY_STRING");
+        for ($index = 0; true; ++$index) {
+            $pair = fcgi_host_environment($this->token, $index);
+            if ($pair === "") { break; }
+            $end = strcspn($pair, "=");
+            if ($end === strlen($pair)) { continue; }
+            $name = substr($pair, 0, $end);
+            if (str_starts_with($name, "HTTP_")) { $name = substr($name, 5); }
+            elseif ($name !== "CONTENT_TYPE" && $name !== "CONTENT_LENGTH") { continue; }
+            $this->header_names[] = strtr(strtolower($name), "_", "-");
+            $this->header_values[] = substr($pair, $end + 1);
+        }
+    }
+
+    public function request(): fcgi_request {
+        $this->require_active();
+        $snapshot fcgi_request = ["method"=>$this->method, "path"=>$this->path, "query_string"=>$this->query_string,
+            "body"=>$this->body, "header_names"=>$this->header_names, "header_values"=>$this->header_values];
+        return move($snapshot);
+    }
+
+    public function header(const string &$name, const string &$value): void {
+        $this->require_active();
+        $headers = $this->response_headers;
+        if ($headers !== null) { $headers->append($name, $value); }
+    }
+
+    public function reply(int $status, const string &$body): void {
+        $this->require_active();
+        $headers = $this->response_headers;
+        if ($headers === null) { return; }
+        $head = $headers->render($status, strlen($body));
+        $written = false;
+        try {
+            $written = fcgi_host_write($this->token, $head) && fcgi_host_write($this->token, $body)
+                && fcgi_host_flush($this->token) === 0;
+        } finally {
+            $this->finish();
+        }
+        if (!$written) { throw new Exception("FastCGI response write failed"); }
+    }
+
+    public function abandon(): void {
+        $this->require_active();
+        $this->fallback();
+    }
+
+    private function require_active(): void {
+        if ($this->token === 0) { throw new Exception("FastCGI exchange has finished"); }
+    }
+
+    private function finish(): void {
+        $token = $this->token;
+        $this->token = 0;
+        fcgi_host_finish($token);
+        $listener = $this->listener;
+        if ($listener !== null) { $listener->release_exchange(); }
+        $this->listener = null;
+    }
+
+    private function finish_empty(const string &$head): void {
+        fcgi_host_write($this->token, $head);
+        $this->finish();
+    }
+
+    private function fallback(): void {
+        $head string = "Status: 500 Internal Server Error\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n";
+        $this->finish_empty($head);
+    }
+
+    public function __destruct() {
+        if ($this->token !== 0) { $this->fallback(); }
+    }
+}
+
+struct fcgi_listener {
+    private ?FcgiListener $state;
+
+    public function adopt(FcgiListener $owner): void { $this->state = $owner; }
+    public static function owner(const fcgi_listener &$listener): ?FcgiListener { return $listener->state; }
+}
+
+struct fcgi_exchange {
+    private ?FcgiExchange $state;
+
+    public function adopt(FcgiExchange $owner): void { $this->state = $owner; }
+    public static function owner(const fcgi_exchange &$exchange): FcgiExchange {
+        $owner = $exchange->state;
+        if ($owner === null) { throw new Exception("FastCGI exchange has finished"); }
+        return $owner;
+    }
+}
+
+export function fcgi_listen(const string &$path, int $max_body_bytes): fcgi_listener {
+    $state = new FcgiListener();
+    $state->open($path, $max_body_bytes);
+    $listener fcgi_listener;
+    $listener->adopt($state);
+    return move($listener);
+}
+
+export function fcgi_accept(const fcgi_listener &$listener, int $idle_ms): ?fcgi_exchange {
+    $state = fcgi_listener::owner($listener);
+    if ($state === null) { throw new Exception("invalid FastCGI accept state or timeout"); }
+    if (!$state->wait($idle_ms)) { return null; }
+    $owner = new FcgiExchange();
+    if (!$owner->capture($state)) { return null; }
+    $exchange fcgi_exchange;
+    $exchange->adopt($owner);
+    return move($exchange);
+}
+
+export function fcgi_request_read(const fcgi_exchange &$exchange): fcgi_request {
+    return fcgi_exchange::owner($exchange)->request();
+}
+
+export function fcgi_response_header(const fcgi_exchange &$exchange, const string &$name, const string &$value): void {
+    fcgi_exchange::owner($exchange)->header($name, $value);
+}
+
+export function fcgi_reply(const fcgi_exchange &$exchange, int $status, const string &$body): void {
+    fcgi_exchange::owner($exchange)->reply($status, $body);
+}
+
+export function fcgi_abandon(const fcgi_exchange &$exchange): void {
+    fcgi_exchange::owner($exchange)->abandon();
+}
+
+export function fcgi_close(const fcgi_listener &$listener): void {
+    $owner = fcgi_listener::owner($listener);
+    if ($owner !== null) { $owner->close(); }
+}

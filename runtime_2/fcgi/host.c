@@ -16,6 +16,11 @@
 _Static_assert(sizeof(int) == 4 && sizeof(void *) == 8, "FastCGI host is Linux LP64");
 _Static_assert(sizeof(dev_t) == 8 && sizeof(ino_t) == 8, "FastCGI socket identity words");
 
+struct scpp_fcgi_request {
+    FCGX_Request native;
+    char body_chunk[8192];
+};
+
 static pthread_once_t init_once = PTHREAD_ONCE_INIT;
 static int init_status = -1;
 
@@ -69,48 +74,57 @@ int64_t scpp_fcgi_host_ready(int64_t fd, int64_t idle_ms) {
     return -1;
 }
 
-FCGX_Request *scpp_fcgi_host_accept(int64_t fd) {
-    FCGX_Request *request = malloc(sizeof(*request));
+struct scpp_fcgi_request *scpp_fcgi_host_accept(int64_t fd) {
+    struct scpp_fcgi_request *request = malloc(sizeof(*request));
     if (!request) return NULL;
-    if (FCGX_InitRequest(request, (int)fd, FCGI_FAIL_ACCEPT_ON_INTR) != 0) {
+    if (FCGX_InitRequest(&request->native, (int)fd, FCGI_FAIL_ACCEPT_ON_INTR) != 0) {
         free(request);
         return NULL;
     }
-    if (FCGX_Accept_r(request) != 0) {
-        FCGX_Free(request, 1);
+    if (FCGX_Accept_r(&request->native) != 0) {
+        FCGX_Free(&request->native, 1);
         free(request);
         return NULL;
     }
     return request;
 }
 
-const char *scpp_fcgi_host_parameter(FCGX_Request *request, const char *name) {
-    return FCGX_GetParam(name, request->envp);
+const char *scpp_fcgi_host_parameter(struct scpp_fcgi_request *request, const char *name) {
+    return FCGX_GetParam(name, request->native.envp);
 }
 
 // The caller enumerates from zero and stops at the first null entry.
-const char *scpp_fcgi_host_environment(FCGX_Request *request, uint64_t index) {
-    return request->envp ? request->envp[index] : NULL;
+const char *scpp_fcgi_host_environment(struct scpp_fcgi_request *request, uint64_t index) {
+    return request->native.envp ? request->native.envp[index] : NULL;
 }
 
-int64_t scpp_fcgi_host_read(FCGX_Request *request, char *bytes, uint64_t capacity) {
-    if (capacity > INT_MAX) capacity = INT_MAX;
-    const int size = FCGX_GetStr(bytes, (int)capacity, request->in);
-    if (size <= 0 && FCGX_GetError(request->in)) return -1;
+int64_t scpp_fcgi_host_read(struct scpp_fcgi_request *request) {
+    FCGX_Stream *input = request->native.in;
+    const int size = FCGX_GetStr(request->body_chunk, sizeof(request->body_chunk), input);
+    if (size <= 0 && FCGX_GetError(input)) return -1;
     return size;
 }
 
-int64_t scpp_fcgi_host_write(FCGX_Request *request, const char *bytes, uint64_t size) {
-    if (size > INT_MAX) size = INT_MAX;
-    return FCGX_PutStr(bytes, (int)size, request->out);
+const char *scpp_fcgi_host_body(struct scpp_fcgi_request *request) {
+    return request->body_chunk;
 }
 
-int64_t scpp_fcgi_host_flush(FCGX_Request *request) {
-    return FCGX_FFlush(request->out);
+int64_t scpp_fcgi_host_write(struct scpp_fcgi_request *request, const char *bytes, uint64_t size) {
+    while (size != 0) {
+        const int count = size > INT_MAX ? INT_MAX : (int)size;
+        if (FCGX_PutStr(bytes, count, request->native.out) != count) return 0;
+        bytes += count;
+        size -= (uint64_t)count;
+    }
+    return 1;
 }
 
-void scpp_fcgi_host_finish(FCGX_Request *request) {
-    FCGX_Finish_r(request);
-    FCGX_Free(request, 1);
+int64_t scpp_fcgi_host_flush(struct scpp_fcgi_request *request) {
+    return FCGX_FFlush(request->native.out);
+}
+
+void scpp_fcgi_host_finish(struct scpp_fcgi_request *request) {
+    FCGX_Finish_r(&request->native);
+    FCGX_Free(&request->native, 1);
     free(request);
 }

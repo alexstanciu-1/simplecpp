@@ -4,11 +4,12 @@ Doc Status: planning
 
 The published contract is [Optional Linux FastCGI host](../../fastcgi_module.md).
 The implementation splits the single-threaded listener and exchange policy
-from the Linux socket and libfcgi calls. The authored provider will own the
+from the Linux socket and libfcgi calls. The authored provider owns the
 listener's busy state, exchange lifetime, request snapshot and response staging.
-The host adapter owns the C request object and exposes parameter and stream
-access while that object is live. LLVM lowering will use the existing shared
-owner and readonly managed record layouts for the public handles and snapshot.
+The host adapter owns the C request object and the current transport chunk and
+exposes views while that object is live. Publication will use the existing
+lowered shared owner and readonly managed record layouts for the public handles
+and snapshot.
 
 ## Isolated WSL evidence
 
@@ -26,9 +27,18 @@ rejected invalid names and values and case-insensitive reserved names,
 preserved the previous headers on rejection, and added the default content
 type and byte length. It also checked the status range and a duplicate Content-Type.
 
+The session layer passed debug and release with a deterministic authored host
+substitute through the staged LLVM 2 launcher. The fixture covered idle and
+oversized absence, binary metadata and body delivery, snapshot survival after
+reply, a busy close through an alias, rejection of a retired exchange through
+an alias and a failed reply followed by successful listener close. The fixture
+observed three finishes and three listener closes. It observed no managed
+chunk copy for the oversized body. A separate real libfcgi adapter replay passed
+following the split between reading and copying the body chunk.
+
 The isolated staging throws `Exception` with the preview's messages. The native
-preview throws `ValueError` for validation. A direct `new ValueError` test in
-the installed Runtime 2 profile hit a PHP type error in constructor preparation.
-Typed diagnostic parity needs to be resolved before claiming the FastCGI error
-surface. The installed FastCGI provider and application-facing publication still
-need to be wired and qualified.
+preview throws `ValueError` for validation. The Runtime 2 configuration used
+here has no `ValueError` constructor. The constructor lookup now reports an
+ordinary source diagnostic on that input. Typed diagnostic parity still needs
+qualification. Provider publication and tests against the composed stack through
+the installed launcher are pending.
