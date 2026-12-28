@@ -6,6 +6,7 @@ from shutil import which
 root = Path.cwd()
 assert __debug__, 'Assertions must be enabled'
 assert not (root/'compiler/05_backend/emit_llvm/unit.php').exists()
+assert not (root/'compiler/05_backend/emit_cpp').exists()
 counts = dict(builds=0, runs=0, rejected=0)
 work = Path(sys.argv[1]).resolve()
 work.mkdir()

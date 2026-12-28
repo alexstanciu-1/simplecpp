@@ -21,7 +21,8 @@ references for language behavior.
 
 The internal build profile uses the ordinary module loader, preparation,
 lowering, LLVM bundle and native object graph. The staged installation omits
-the reference LLVM renderer. Use an empty destination outside the checkout.
+the reference LLVM renderer and the C++ application emitter. Use an empty
+destination outside the checkout.
 The test requires Linux x86-64, PHP 8.5, Clang 18, GNU binutils, Ninja,
 Python 3 and rsync.
 
