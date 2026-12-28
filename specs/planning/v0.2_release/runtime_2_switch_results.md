@@ -168,3 +168,12 @@ A failed finally cancelled an indirect managed return. Injecting failure in
 the provider at owner allocation and the subsequent long string construction
 produced zero and one final release respectively. These cases are part of
 the integrated sanitizer run.
+
+### Line break, wrapping and padding controls
+
+Six additional local runs exercise empty and partial chunks, default and
+explicit line endings, long words, embedded zero in a separator, both halves
+of incomplete padding and five failure exits. The publisher rejected an
+ambiguous service alias for padding. PHP checks an empty pattern even when
+the requested width is short. C++ and JS methods retain their original
+behavior. Distinct call bindings share the underlying padding loop.

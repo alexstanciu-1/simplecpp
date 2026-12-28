@@ -33,6 +33,7 @@ def strings(case, verify_ir, inject):
     byte_writes(case)
     byte_algorithms(case,verify_ir,inject)
     comparison_windows(case)
+    line_algorithms(case)
     decimals(case)
     binary64(case,verify_ir,inject)
     formatted(case,verify_ir,inject)
@@ -395,3 +396,23 @@ def comparison_windows(case):
                                ('alphabet','"a_"','be composed only of alphanumeric ASCII characters')]:
         case('text_increment_'+code,'echo str_increment('+source+');',
              1,'','str_increment(): Argument #1 ($string) must '+reason+'\n')
+
+
+def line_algorithms(case):
+    case('text_lines',r'''
+        echo str_pad("X",6,"ab",2),"|",str_pad("X",3,"ab",0),"|",str_pad("X",3,"ab");
+        echo str_pad("Z",3),chunk_split("abcde",2,"|");
+        echo bin2hex(chunk_split("")),bin2hex(chunk_split("Z",4));
+        echo chunk_split("abc",1,""),wordwrap("abcde",2,"|",true);
+        echo wordwrap("ab def   g",4,"!"),bin2hex(wordwrap("one two",3));
+        echo wordwrap("short"),wordwrap("",0,"",true);
+        echo bin2hex(wordwrap("ab\0cdex",2,"\0xy",true));
+    ''',out='abXaba|abX|XabZ  ab|cd|e|0d0a5a0d0aabcab|cd|eab!def ! g6f6e650a74776fshort61620063646578')
+    for index,(text,error) in enumerate([
+        ('str_pad("long",1,"")','str_pad(): Argument #3 ($pad_string) must not be empty'),
+        ('str_pad("x",2,"!",-1)','str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH'),
+        ('chunk_split("",0)','chunk_split(): Argument #2 ($length) must be greater than 0'),
+        ('wordwrap("a",1,"")','wordwrap(): Argument #3 ($break) must not be empty'),
+        ('wordwrap("a",0,"+",true)','wordwrap(): Argument #4 ($cut_long_words) cannot be true when argument #2 ($width) is 0')
+    ]):
+        case('text_line_failure_'+str(index),'try{echo '+text+';}finally{echo "F";}',1,'F',error+'\n')
