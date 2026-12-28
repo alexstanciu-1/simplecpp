@@ -300,6 +300,12 @@ final class type_availability
 				$text, 'regex.pcre2_numbered', '', reference_mask: 32, const_reference_mask: 3, fresh_owner: true, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_named' => new runtime_function('regex_pcre2_named', [$text, $text, $word, $word, $word, $word, $word, $word],
 				$text, 'regex.pcre2_named', '', reference_mask: 224, const_reference_mask: 3, fresh_owner: true, service_name: 'regex-pcre2'),
+			'func:regex_pcre2_repeat_open' => new runtime_function('regex_pcre2_repeat_open', [$text, $word, $word, $word, $word],
+				$word, 'regex.pcre2_repeat_open', '', reference_mask: 24, const_reference_mask: 1, service_name: 'regex-pcre2'),
+			'func:regex_pcre2_repeat_next' => new runtime_function('regex_pcre2_repeat_next', [$text, $word, $word, $word, $word, $word],
+				$text, 'regex.pcre2_repeat_next', '', reference_mask: 32, const_reference_mask: 1, fresh_owner: true, service_name: 'regex-pcre2'),
+			'func:regex_pcre2_repeat_close' => new runtime_function('regex_pcre2_repeat_close', [$word, $word],
+				type_void::instance(), 'regex.pcre2_repeat_close', '', service_name: 'regex-pcre2'),
 		];
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-regex-pcre2');
 	}

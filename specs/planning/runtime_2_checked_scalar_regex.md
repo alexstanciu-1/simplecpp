@@ -1,4 +1,4 @@
-# Runtime 2 checked and single-match regex qualification
+# Runtime 2 scalar and capture regex qualification
 
 Doc Status: planning
 
@@ -8,7 +8,8 @@ The project explicitly requests the installed regex module and selects the
 general names. No default activation is involved. The next installed slice
 adds both arities of the general `regex_match` as
 `result_or_false<vector<string>>` and both arities of `regex_match_named` as
-`result_or_false<hash<string,string>>`.
+`result_or_false<hash<string,string>>`. The repeated numbered slice adds both
+arities of `regex_match_all` as `result_or_false<vector<vector<string>>>`.
 
 The Simple C++ provider owns delimiter pairing, escape and modifier parsing,
 offset validation and checked result publication. A hit commits the
@@ -36,6 +37,14 @@ the last table entry, even when that entry is unmatched. The ordinary archive
 result uses the exact canonical hash identity and pins the same selected
 collections generation as its vector counterpart.
 
+The repeated slice compiles the pattern once per authored call. Private LLVM
+bindings open and close the two handles and copy each checked offset snapshot.
+The authored loop owns the zero-length retry, UTF continuation-byte skipping,
+row assembly, and decision to return false after an engine error. Its
+`finally` closes the handles on success, failure and exception unwinding.
+The ordinary archive carrier admits the exact standard nested string vector
+and resolves both vector applications in the consuming collections generation.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -50,13 +59,16 @@ these capture cases and byte offsets. An independent native preview witness
 also agrees on named keys, their order, and all values in the named cases.
 Installed controls reject incompatible name-table metadata, a private bridge
 call from the application and a mismatched collections generation. The loader
-still accepts the earlier two-export scalar and four-export numbered packages.
+still accepts the earlier scalar, numbered and named packages at their
+original pins. The repeated fixture agrees with the native preview matrix
+implementation, including an engine error after an earlier hit and the
+distinction between a miss and an empty match.
 
 ## Remaining preview rows
 
 | Area | Remaining work |
 | --- | --- |
-| Capture returns | `regex_match_all`, `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
+| Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | `preg_match`, `preg_match_all` and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Quoting and capabilities | `regex_quote`, `preg_quote`, `regex_jit_available`, `preg_jit_available` and the pinned grapheme provider. |
 | Collections | General and PHP split, grep and filter, including split offsets and the exact keyed, packed, boxed and scalar result forms. |

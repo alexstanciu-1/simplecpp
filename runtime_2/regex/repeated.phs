@@ -1,0 +1,55 @@
+namespace regex;
+
+export function repeated_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<vector<string>>> {
+    $length = 0;
+    $options = pattern_body($pattern, $length);
+    if ($options < 0) {return false_sentinel;}
+
+    $size = strlen($subject);
+    if ($offset < 0) {
+        $offset += $size;
+        if ($offset < 0) {$offset = 0;}
+    }
+
+    $rows vector<vector<string>> = [];
+    $code = 0;
+    $data = 0;
+    $effective_options = \regex_pcre2_repeat_open($pattern, $length, $options, $code, $data);
+    if ($effective_options < 0) {return false_sentinel;}
+    $utf = ($effective_options & 524288) !== 0; // PCRE2_UTF includes a pattern's (*UTF).
+    $retry = 2147483648 | 8; // PCRE2_ANCHORED | PCRE2_NOTEMPTY_ATSTART.
+    $flags = 0;
+    try {
+        while ($offset <= $size) {
+            $status = 0;
+            $offsets = \regex_pcre2_repeat_next($subject, $code, $data, $offset, $flags, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $bytes = strlen($offsets);
+            if ($bytes === 0) {
+                if ($flags === 0 || $offset === $size) {break;}
+                ++$offset;
+                while ($utf && $offset < $size && ((int)$subject[$offset] & 192) === 128) {
+                    ++$offset;
+                }
+                $flags = 0;
+                continue;
+            }
+
+            $row vector<string> = [];
+            for ($at = 0; $at < $bytes; $at += 16) {
+                $row[] = capture_text($offsets, $subject, $at);
+            }
+            $rows[] = $row;
+            $start = capture_offset($offsets, 0);
+            $offset = capture_offset($offsets, 8);
+            $flags = $start === $offset ? $retry : 0;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    return move($rows);
+}
+
+export function repeated(const string &$pattern, const string &$subject): result_or_false<vector<vector<string>>> {
+    return repeated_from($pattern, $subject, 0);
+}

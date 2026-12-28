@@ -36,6 +36,7 @@ require_once __DIR__ . '/process_current_rss.php';
 require_once __DIR__ . '/io_stdout.php';
 require_once __DIR__ . '/regex.php';
 require_once __DIR__ . '/io_stream_owner.php';
+require_once __DIR__ . '/regex_repeat.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -70,6 +71,7 @@ final class Llvm2_Renderer
 	use Llvm2_Io_Stdout;
 	use Llvm2_Regex;
 	use Llvm2_Io_Stream_Owner;
+	use Llvm2_Regex_Repeat;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -838,6 +840,9 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'regex.pcre2_search') return $this->regex_search($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['regex.pcre2_numbered', 'regex.pcre2_named'], true)) {
 			return $this->regex_captures($step, $id);
+		}
+		if ($step instanceof lowered_runtime_call && str_starts_with($step->operation, 'regex.pcre2_repeat_')) {
+			return $this->regex_repeat($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'cooperative.resume_frame') return $this->cooperative_resume_frame($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.sleep_chunk') return $this->datetime_sleep_chunk($step, $id);

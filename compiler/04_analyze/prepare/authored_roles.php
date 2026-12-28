@@ -322,16 +322,21 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
-		if (!in_array($count, [2, 4, 6], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
+		if (!in_array($count, [2, 4, 6, 8], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
 				library_value::false_strings->canonical(true), ['pattern', 'subject', 'offset']];
 			$services[] = 'authored-sentinel-vector-string';
 		}
-		if ($count === 6) {
+		if ($count >= 6) {
 			$expected['regex_match_named'] = [[2=>'named', 3=>'named_from'], [$text, $text, $word],
 				library_value::false_string_hash->canonical(true), ['pattern', 'subject', 'offset']];
 			$services[] = 'authored-sentinel-hash-string';
+		}
+		if ($count === 8) {
+			$expected['regex_match_all'] = [[2=>'repeated', 3=>'repeated_from'], [$text, $text, $word],
+				library_value::false_string_rows->canonical(true), ['pattern', 'subject', 'offset']];
+			$services[] = 'authored-sentinel-vector-string-rows';
 		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];

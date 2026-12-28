@@ -25,6 +25,12 @@ beyond the last participating capture. Repeated names keep their first
 insertion position and use the value of the last entry in the name table.
 That value can be empty when its group did not participate.
 
+General `regex_match_all` collects numbered rows in encounter order. Each row
+ends at the last participating capture. After an empty match it retries at the
+same byte, anchored and requiring a nonempty match. When that retry misses, it
+advances one byte, skipping UTF continuation bytes when the compiled pattern
+uses UTF. An engine error discards any rows already collected.
+
 PHP publishes preg_match, preg_match_all, preg_quote, preg_jit_available,
 preg_grep, preg_filter, preg_split, preg_replace, preg_replace_callback and
 preg_replace_callback_array. Match status is a falseable integer. A mutable mixed

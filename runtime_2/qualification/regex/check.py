@@ -1,4 +1,4 @@
-"""Verify the explicitly installed Runtime 2 scalar and single-match regex roles."""
+"""Verify the explicitly installed Runtime 2 scalar and capture regex roles."""
 from contextlib import contextmanager
 import hashlib
 import json
@@ -77,6 +77,7 @@ def verify(stage, work):
     assert 'regex-pcre2' in metadata['services'], metadata
     assert 'authored-sentinel-vector-string' in metadata['services'], metadata
     assert 'authored-sentinel-hash-string' in metadata['services'], metadata
+    assert 'authored-sentinel-vector-string-rows' in metadata['services'], metadata
     assert re.fullmatch('[a-f0-9]{64}', metadata['requires']['collections']), metadata
     assert len(metadata['archives']) == 2
     implementation, engine = [product / f'{digest}.a' for digest in metadata['archives']]
@@ -113,6 +114,18 @@ def verify(stage, work):
     build(stage, named, 'release', pin, named_exports)
     prior_named = named_debug.read_bytes()
 
+    repeated = work / 'repeated'
+    repeated.mkdir()
+    (repeated / 'module.json').write_bytes(manifest.read_bytes())
+    (repeated / 'main.phs').write_bytes((HERE / 'repeated.phs').read_bytes())
+    repeat_exports = []
+    for name in ('repeated', 'repeated_from'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<vector<vector<string>>>' and row['abi'] == 'ordinary-v2', row
+        repeat_exports.append(row['symbol'])
+    build(stage, repeated, 'debug', pin, repeat_exports)
+    build(stage, repeated, 'release', pin, repeat_exports)
+
     without_regex = dict(config, dependencies={'runtime': {'modules': ['numeric']}})
     with replaced(manifest, json.dumps(without_regex).encode()):
         reject(b'regex_test')
@@ -126,6 +139,10 @@ def verify(stage, work):
         reject(b'regex_pcre2_named')
     with replaced(main, b'$row result_or_false<hash<string,int>>; return 0;\n'):
         reject(b'Unavailable runtime specialization')
+    with replaced(main, b'$row result_or_false<vector<vector<int>>>; return 0;\n'):
+        reject(b'Unavailable runtime specialization')
+    with replaced(main, b'$code = 0; $data = 0; regex_pcre2_repeat_open("/a/", 1, 0, $code, $data); return 0;\n'):
+        reject(b'regex_pcre2_repeat_open')
     with replaced(main, b'$captures vector<string>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match')
     capture_facts = stage / 'compiler/metadata/regex_pcre2_captures.json'
@@ -140,6 +157,13 @@ def verify(stage, work):
     with replaced(name_facts, json.dumps(incompatible).encode()):
         refused = invoke('php', stage / 'publish_regex.php')
         assert refused.returncode == 1 and b'Incompatible Runtime 2 PCRE2 name table facts' in refused.stderr, refused
+        assert (package / 'module.json').read_bytes() == package_stamp
+
+    repeat_facts = stage / 'compiler/metadata/regex_pcre2_repeat.json'
+    incompatible = dict(json.loads(repeat_facts.read_bytes()), not_empty_at_start=1)
+    with replaced(repeat_facts, json.dumps(incompatible).encode()):
+        refused = invoke('php', stage / 'publish_regex.php')
+        assert refused.returncode == 1 and b'Incompatible Runtime 2 PCRE2 repeated match facts' in refused.stderr, refused
         assert (package / 'module.json').read_bytes() == package_stamp
 
     wrong = dict(metadata, requires={'collections': '0' * 64})
@@ -163,7 +187,7 @@ def verify(stage, work):
         assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b''), previous
     restored, _ = build(stage, app, 'debug', pin, exports)
     assert json.loads(restored.read_bytes())['artifacts'] == json.loads(prior)['artifacts']
-    print('Installed scalar and single-match regex roles passed, including archive restoration')
+    print('Installed scalar and capture regex roles passed, including archive restoration')
 
 
 if __name__ == '__main__':

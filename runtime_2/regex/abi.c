@@ -32,6 +32,33 @@ _Static_assert(PCRE2_CASELESS == 8 && PCRE2_MULTILINE == 1024 && PCRE2_DOTALL ==
 _Static_assert((PCRE2_UTF | PCRE2_UCP) == 655360 && PCRE2_EXTENDED == 128, "PCRE2 modifiers u, x");
 _Static_assert(PCRE2_ANCHORED == 2147483648u && PCRE2_DOLLAR_ENDONLY == 16 && PCRE2_UNGREEDY == 262144, "PCRE2 modifiers A, D, U");
 
+_Static_assert(sizeof(uintptr_t) == 8, "Private PCRE2 handles use pointer-sized words");
+_Static_assert(PCRE2_INFO_ALLOPTIONS == 0 && PCRE2_UTF == 524288 && PCRE2_NOTEMPTY_ATSTART == 8, "PCRE2 repeat options");
+
+static int check_repeat(void) {
+    const PCRE2_UCHAR pattern[] = "(*UTF)(?=a)|a";
+    const PCRE2_UCHAR subject[] = "a";
+    int error;
+    PCRE2_SIZE error_offset;
+    pcre2_code *code = pcre2_compile(pattern, sizeof(pattern) - 1, 0, &error, &error_offset, NULL);
+    if (!code) return 0;
+    pcre2_match_data *data = pcre2_match_data_create_from_pattern(code, NULL);
+    if (!data) {
+        pcre2_code_free(code);
+        return 0;
+    }
+    uint32_t options;
+    int ok = pcre2_pattern_info(code, PCRE2_INFO_ALLOPTIONS, &options) == 0 && (options & PCRE2_UTF) != 0;
+    int rc = pcre2_match(code, subject, 1, 0, 0, data, NULL);
+    const PCRE2_SIZE *pair = pcre2_get_ovector_pointer(data);
+    ok = ok && rc == 1 && pair[0] == 0 && pair[1] == 0;
+    rc = pcre2_match(code, subject, 1, 0, PCRE2_ANCHORED | PCRE2_NOTEMPTY_ATSTART, data, NULL);
+    ok = ok && rc == 1 && pair[0] == 0 && pair[1] == 1;
+    pcre2_match_data_free(data);
+    pcre2_code_free(code);
+    return ok;
+}
+
 int main(void) {
     char version[64];
     int major, minor;
@@ -77,5 +104,6 @@ int main(void) {
         && pcre2_pattern_info(code, PCRE2_INFO_NAMETABLE, &table) == 0 && table != NULL
         && memcmp(table, expected, sizeof expected) == 0;
     pcre2_code_free(code);
-    return matches && table_ok ? 0 : 6;
+    if (!matches || !table_ok) return 6;
+    return check_repeat() ? 0 : 7;
 }

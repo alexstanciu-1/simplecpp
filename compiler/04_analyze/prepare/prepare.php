@@ -3691,7 +3691,7 @@ final class Preparation
 		$family = $type instanceof library_collection ? $type->family : ($map ? 'hash' : 'vector');
 		$key = $type instanceof library_collection ? $type->key : ($map ? $type->key_type : null);
 		$element ??= $type instanceof library_collection ? $type->element : ($map ? $type->value_type : $type->element_type);
-		if ($element instanceof vector_type_definition || $element instanceof hash_type_definition) {
+		if ($element instanceof vector_type_definition || $element instanceof hash_type_definition || $element instanceof library_collection) {
 			$element = $this->runtime_collection($element, $site);
 		}
 		return Type_Resolution::standard_collection($family, $element, $key, $site, $this->symbols, $this->owner, $this->dependencies);
