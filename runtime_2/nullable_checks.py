@@ -39,6 +39,11 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     case('nullable_text_extract', '''
         $a ?string=null;try{$text string=$a;echo $text;}finally{echo "F";}
     ''',1,'F','carrier_no_value\n')
+    case('nullable_text_default_argument', '''
+        function pass_text(?string $input=null):?string{return $input;}
+        $absent=pass_text();$empty=pass_text("");$present=pass_text("abcdefghijklmnopqrstuvwxyz");
+        echo isset($absent),"|",isset($empty),"|",strlen($empty??"missing"),"|",$present??"missing";
+    ''',out='false|true|0|abcdefghijklmnopqrstuvwxyz')
     case('nullable_text_move', '''
         $a ?string="abcdefghijklmnopqrstuvwxyz";$b ?string=move($a);
         $a="reused";echo isset($b),"|",$a??"missing";

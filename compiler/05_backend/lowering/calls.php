@@ -1347,6 +1347,9 @@ trait Scalar_Calls
 			} elseif (($default_source instanceof ast_function_declaration || $default_source instanceof ast_lambda_expression)
 				&& ($default = ($parameter = $default_source->parameters[$i])->effective_default()) instanceof ast_new_expression) {
 				$ordered[] = $this->shared_argument($default, $parameter->default_conversion());
+			} elseif (($signature->parameter_types[$i] ?? null) === 'nullable_string' && carrier_storage::reserved_layout('nullable_string') !== null
+				&& array_key_exists($i, $signature->defaults) && $signature->defaults[$i] === null) {
+				$ordered[] = $this->native_value_slot('nullable_string');
 			} elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind = $signature->parameter_types[$i] ?? '']) && array_key_exists($i, $signature->defaults) && $signature->defaults[$i] === null) {
 				$ordered[] = $this->native_value_slot($kind);
 			} elseif ($target instanceof ast_function_declaration && (self::native_nullable_handle_signature($target->parameters[$i]->type_def()) || self::nullable_native_vector($target->parameters[$i]->type_def()) || self::nullable_hash($target->parameters[$i]->type_def()) || $target->parameters[$i]->type_def() instanceof type_nullable_string) && array_key_exists($i, $signature->defaults) && $signature->defaults[$i] === null) {
