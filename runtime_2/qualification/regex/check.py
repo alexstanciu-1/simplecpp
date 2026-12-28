@@ -323,6 +323,69 @@ def verify(stage, work):
             for profile in ('debug', 'release'):
                 build(stage, filter_app, profile, pin, filter_exports)
 
+    with replaced(stage / 'regex/replacement.phs', b'# Detached archive build'):
+        for name, general, roles in (
+            ('filter_scalar', False, {
+                'filter_scalar': 'nullable<string>', 'filter_scalar_limit': 'nullable<string>',
+                'filter_scalar_count': 'nullable<string>',
+            }),
+            ('replace', True, {
+                'replace_scalar': 'result_or_false<string>', 'replace_scalar_limit': 'result_or_false<string>',
+            }),
+            ('preg_replace', False, {
+                base + suffix: f'result_or_false<{payload}>'
+                for base, payload in (
+                    ('replace_scalar', 'string'), ('replace_vector', 'vector<string>'),
+                    ('replace_int_keys', 'hash<string,int64>'), ('replace_string_keys', 'hash<string,string>'),
+                )
+                for suffix in ('', '_limit', '_count')
+            }),
+        ):
+            rewrite_exports = []
+            for operation, result_type in roles.items():
+                row = metadata['functions']['regex\\' + operation]
+                assert row['result'] == result_type and row['abi'] == 'ordinary-v2', row
+                rewrite_exports.append(row['symbol'])
+            rewrite_app = work / name
+            rewrite_app.mkdir()
+            (rewrite_app / 'module.json').write_text(json.dumps(dict(config, general_api=general)))
+            (rewrite_app / 'main.phs').write_bytes((HERE / f'{name}.phs').read_bytes())
+            for profile in ('debug', 'release'):
+                build(stage, rewrite_app, profile, pin, rewrite_exports)
+
+        failure_source = (HERE / 'filter_scalar_failure.phs').read_bytes()
+        valid_pattern = b'/(*LIMIT_MATCH=100)(a|(?:b+)+$)/'
+        for name, source, expected_output, expected_error in (
+            ('filter_scalar_engine_error', failure_source, b'prior:1', b'preg_filter: matching failed\n'),
+            ('filter_scalar_pattern_error', failure_source.replace(valid_pattern, b'/[/'), b'prior:0',
+             b'preg_filter: invalid pattern\n'),
+            ('filter_scalar_limit_error', failure_source.replace(valid_pattern, b'/[/').replace(b', -1, $count', b', -2, $count'),
+             b'prior:97', b'regex limit must be -1 or nonnegative\n'),
+            ('replace_scalar_limit_error', failure_source.replace(valid_pattern, b'/[/')
+             .replace(b', -1, $count', b', -2, $count').replace(b'$out = preg_filter(', b'take($out, $ok) = preg_replace(')
+             .replace(b'$out ?string', b'$out string').replace(b'isset($out) && (string)$out', b'$out'),
+             b'prior:97', b'regex limit must be -1 or nonnegative\n'),
+        ):
+            failure_app = work / name
+            failure_app.mkdir()
+            (failure_app / 'module.json').write_text(json.dumps(preg_config))
+            (failure_app / 'main.phs').write_bytes(source)
+            for failure_flags in ([], ['--release']):
+                result = invoke(stage / 'scpp', 'build', failure_app, *failure_flags)
+                assert result.returncode == 0, result.stderr
+                failure = invoke(Path(result.stdout.decode().strip()))
+                assert (failure.returncode, failure.stdout, failure.stderr) == (1, expected_output, expected_error), failure
+
+    unqualified = work / 'unqualified_optional_text'
+    unqualified.mkdir()
+    (unqualified / 'main.phs').write_text('namespace regex; export function filter_scalar(): ?string {return null;}\n')
+    for owner in ('unqualified_optional_text', 'runtime-regex'):
+        (unqualified / 'module.json').write_text(json.dumps({
+            'name': owner, 'kind': 'library', 'sources': ['main.phs'],
+        }))
+        denied = invoke(stage / 'scpp', 'build', unqualified)
+        assert denied.returncode == 1 and b'Unsupported export' in denied.stderr, denied
+
     option_source = (HERE / 'split_option_failure.phs').read_bytes()
     for name, source, error in (
         ('split_bad_limit', option_source, b'regex limit must be -1 or nonnegative\n'),
@@ -439,11 +502,15 @@ def verify(stage, work):
         (b'$input hash<string,int>; preg_grep("/a/", $input); return 0;', b'preg_grep'),
         (b'preg_grep("/a/", ["a"]); return 0;', b'preg_grep'),
         (b'regex_pcre2_repeat_test("a", 0, 0); return 0;', b'regex_pcre2_repeat_test'),
-        (b'preg_filter("/a/", "b", "a"); return 0;', b'preg_filter'),
         (b'preg_filter("/a/", "b", ["a"]); return 0;', b'preg_filter'),
         (b'$input vector<string>; $rules vector<string>; preg_filter($rules, "b", $input); return 0;', b'preg_filter'),
         (b'$input vector<string>; preg_filter("/a/", "b", $input, 1, 0); return 0;', b'Reference argument'),
         (b'$input vector<string>; preg_filter_indexed("/a/", "b", $input); return 0;', b'preg_filter_indexed'),
+        (b'regex_require_filter_pattern(true); return 0;', b'regex_require_filter_pattern'),
+        (b'preg_replace("/a/", "b", ["a"]); return 0;', b'preg_replace'),
+        (b'$rules vector<string>; preg_replace($rules, "b", "a"); return 0;', b'preg_replace'),
+        (b'preg_replace("/a/", "b", "a", 1, 0); return 0;', b'Reference argument'),
+        (b'preg_replace_scalar("/a/", "b", "a"); return 0;', b'preg_replace_scalar'),
     ):
         with replaced(main, source):
             reject(expected)

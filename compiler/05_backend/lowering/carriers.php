@@ -598,7 +598,8 @@ trait Lowered_Carriers
 			}
 			if ($source instanceof ast_call_expression && $source->reference_origin() === null
 				&& ($source->callable_binding() !== null || ($source->has_direct_signature()
-					&& ($source->implementation() instanceof ast_function_declaration || $source->implementation() instanceof generic_call_binding)))) {
+					&& ($source->implementation() instanceof ast_function_declaration || $source->implementation() instanceof generic_call_binding
+						|| $source->implementation() instanceof library_function)))) {
 				$this->call($source, $destination);
 				return;
 			}

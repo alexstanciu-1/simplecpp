@@ -632,7 +632,8 @@ trait Scalar_Calls
 		?ast_function_declaration $callee): string|scalar_place
 	{
 		if ($this->authored_inline_result($signature->output)
-			|| $this->authored_word_result($signature->output)) {
+			|| $this->authored_word_result($signature->output)
+			|| ($signature->c_linkage && $signature->output === 'nullable_string')) {
 			if ($destination === null) return $this->error_value($site, $signature->output);
 			$fresh = $this->native_value_slot($signature->output);
 			if ($callee?->has_receiver()) $this->method_call($site, $signature, $fresh);

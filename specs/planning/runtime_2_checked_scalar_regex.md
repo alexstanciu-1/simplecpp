@@ -153,6 +153,22 @@ through the failed row. The provider retires its partial output and PCRE2
 handles before returning false. These rows use a single string pattern and a
 single string replacement with the selected canonical collections generation.
 
+The PHP scalar `preg_filter` returns the existing ordinary nullable text
+carrier. A miss returns null, and a replacement that deletes the entire
+subject returns a present empty string. The authored provider reports distinct
+non-root errors for an invalid pattern and a matching failure. The archive
+return is staged until success, so a failed assignment preserves the previous
+value. Nullable text export admission is limited to this provider's three
+verified scalar filter entry points.
+
+General `regex_replace` returns a falseable string. PHP `preg_replace` accepts
+a string, string vector or either canonical string hash for a single string
+pattern and replacement. It preserves keys and keeps misses in encounter
+order. Simple replacement and filter share capture expansion and PCRE2 handle
+cleanup. Scalar calls count replacements as they complete, while collection
+calls accumulate each row's count before handing off that row. A failed
+collection return retires completed rows and preserves the prior destination.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -181,8 +197,8 @@ between a miss and an empty match.
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
-| Collections | Boxed PHP grep, scalar and boxed PHP filter, and ordered pattern and replacement collections. |
-| Replacement | Text expansion, PHP collection and count overloads, and typed or boxed callback rows and callback tables. Preserve count and failure ordering. |
+| Collections | Boxed PHP grep, filter and replace, plus ordered pattern and replacement collections. |
+| Replacement | Typed and boxed callback rows and callback tables. Preserve count and failure ordering. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
 See the [preview contract](../regex_module.md) for all return forms.

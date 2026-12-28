@@ -20,6 +20,8 @@ trait Llvm2_Regex
 			'regex.require_named_columns_order' => 'preg_match_all named columns require PREG_PATTERN_ORDER',
 			'regex.require_limit' => 'regex limit must be -1 or nonnegative',
 			'regex.require_split_flags' => 'regex_split offset captures are unsupported',
+			'regex.require_filter_pattern' => 'preg_filter: invalid pattern',
+			'regex.require_filter_match' => 'preg_filter: matching failed',
 		};
 		$code = Llvm2_Target::regex_preg_diagnostics()[$message];
 		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", $message, $code);

@@ -60,7 +60,15 @@ final class type_availability
 	private array $runtime_regex = [];
 	private ?runtime_archive_collection_overloads $runtime_preg_grep = null;
 	private ?runtime_archive_collection_overloads $runtime_preg_filter = null;
+	private ?runtime_archive_collection_overloads $runtime_preg_replace = null;
+	private const array REGEX_PREG_REPLACE_VARIANTS = [
+		'string' => 'preg_replace_scalar',
+		'vector<string>' => 'preg_replace_vector',
+		'hash<string,int64>' => 'preg_replace_int_keys',
+		'hash<string,string>' => 'preg_replace_string_keys',
+	];
 	private const array REGEX_PREG_FILTER_VARIANTS = [
+		'string' => 'preg_filter_scalar',
 		'vector<string>' => 'preg_filter_indexed',
 		'hash<string,int64>' => 'preg_filter_int_keys',
 		'hash<string,string>' => 'preg_filter_string_keys',
@@ -401,6 +409,10 @@ final class type_availability
 				type_void::instance(), 'regex.require_named_columns_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_limit' => new runtime_function('regex_require_limit', [type_bool::instance()],
 				type_void::instance(), 'regex.require_limit', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_filter_pattern' => new runtime_function('regex_require_filter_pattern', [type_bool::instance()],
+				type_void::instance(), 'regex.require_filter_pattern', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_filter_match' => new runtime_function('regex_require_filter_match', [type_bool::instance()],
+				type_void::instance(), 'regex.require_filter_match', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_split_flags' => new runtime_function('regex_require_split_flags', [type_bool::instance()],
 				type_void::instance(), 'regex.require_split_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_pcre2_jit_available' => new runtime_function('regex_pcre2_jit_available', [],
@@ -496,13 +508,20 @@ final class type_availability
 		if ($grep !== null) {
 			$this->runtime_preg_grep = new runtime_archive_collection_overloads([2=>['vector<string>'=>$grep]], 1, named_binding: $grep);
 		}
-		$filter = $bindings['preg_filter_indexed'][0] ?? null;
-		if ($filter !== null) {
-			$variants = array_map(static fn(string $role) => $bindings[$role][0], self::REGEX_PREG_FILTER_VARIANTS);
-			$this->runtime_preg_filter = new runtime_archive_collection_overloads(
-				[3=>$variants, 4=>$variants, 5=>$variants], 2, named_binding: $filter);
-		}
+		$this->runtime_preg_filter = self::regex_subject_overloads($bindings, self::REGEX_PREG_FILTER_VARIANTS);
+		$this->runtime_preg_replace = self::regex_subject_overloads($bindings, self::REGEX_PREG_REPLACE_VARIANTS);
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	/** Bind the admitted exact subjects at each published arity. */
+	private static function regex_subject_overloads(array $bindings, array $roles): ?runtime_archive_collection_overloads
+	{
+		$variants = [];
+		foreach ($roles as $subject => $role) {
+			if (isset($bindings[$role])) $variants[$subject] = $bindings[$role][0];
+		}
+		return $variants === [] ? null : new runtime_archive_collection_overloads(
+			[3=>$variants, 4=>$variants, 5=>$variants], 2, named_binding: reset($variants));
 	}
 
 	/** Only the trusted stream publisher admits tokens for its shared payload. */
@@ -1168,9 +1187,13 @@ final class type_availability
 		}
 		$regex = $this->runtime_regex[$source->name()] ?? null;
 		if ($regex !== null && $source === $regex[0]) return $regex[1][$arity] ?? null;
-		$collection = $source->parameters[2] ?? null;
-		$variants = $source->name() === 'preg_filter' ? self::REGEX_PREG_FILTER_VARIANTS : self::REGEX_PREG_VARIANTS;
-		if ($collection instanceof library_collection && ($role = $variants[$collection->name] ?? null) !== null) {
+		$subject = $source->parameters[2] ?? null;
+		$variants = match ($source->name()) {
+			'preg_filter' => self::REGEX_PREG_FILTER_VARIANTS,
+			'preg_replace' => self::REGEX_PREG_REPLACE_VARIANTS,
+			default => self::REGEX_PREG_VARIANTS,
+		};
+		if (($role = $variants[$subject?->name ?? ''] ?? null) !== null) {
 			$variant = $this->runtime_regex[$role] ?? null;
 			if ($variant !== null && $source === $variant[0]) return $variant[1][$arity] ?? null;
 		}
@@ -1278,10 +1301,12 @@ final class type_availability
 			}
 			if ($name === 'preg_grep') return $flavor === flavor::php ? $this->runtime_preg_grep : null;
 			if ($name === 'preg_filter') return $flavor === flavor::php ? $this->runtime_preg_filter : null;
+			if ($name === 'preg_replace') return $flavor === flavor::php ? $this->runtime_preg_replace : null;
 			$visible = match ($name) {
 				'preg_match', 'preg_match_all', 'preg_split_offsets' => $flavor === flavor::php,
 				'preg_match_named', 'preg_match_all_named_rows', 'preg_match_all_named_columns',
-				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys' => false,
+				'preg_filter_indexed', 'preg_filter_int_keys', 'preg_filter_string_keys', 'preg_filter_scalar',
+				'preg_replace_scalar', 'preg_replace_vector', 'preg_replace_int_keys', 'preg_replace_string_keys' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];

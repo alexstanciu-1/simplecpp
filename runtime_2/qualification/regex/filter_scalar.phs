@@ -1,0 +1,22 @@
+$count = 99;
+$out ?string = "prior";
+$out = preg_filter("/a/", "Z", "x", -1, $count);
+if (isset($out) || $count !== 0) {return 1;}
+$out = preg_filter("/a/", "", "a", -1, $count);
+if (!isset($out) || (string)$out !== "" || $count !== 1) {return 2;}
+$out = preg_filter("/a/", '$0', "aa");
+if (!isset($out) || (string)$out !== "aa") {return 3;}
+$out = preg_filter("/a/", "Z", "aa", 1);
+if (!isset($out) || (string)$out !== "Za") {return 4;}
+$count = 1;
+$out = preg_filter(count: $count, subject: "aa", pattern: "/a/", replacement: "Z", limit: $count);
+if (!isset($out) || (string)$out !== "Za" || $count !== 1) {return 5;}
+$out = preg_filter("/a/", "Z", "a", 0, $count);
+if (isset($out) || $count !== 0) {return 6;}
+
+$long = str_repeat("é", 70);
+$out = preg_filter("/(\\x00)/", '[$1]', $long . "\0", -1, $count);
+if (!isset($out) || (string)$out !== $long . "[\0]" || $count !== 1) {return 7;}
+
+echo "verified";
+return 0;

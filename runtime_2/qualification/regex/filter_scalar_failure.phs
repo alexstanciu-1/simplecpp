@@ -1,0 +1,13 @@
+$prior = str_repeat("prior", 20);
+$out ?string = $prior;
+$count = 97;
+try {
+    try {
+        $out = preg_filter("/(*LIMIT_MATCH=100)(a|(?:b+)+$)/", "X", "0abbbbbbbbbbbbbbbbbbbbbbbbbb!", -1, $count);
+    } catch (Exception $error) {
+        echo "caught";
+    }
+} finally {
+    if (isset($out) && (string)$out === $prior) {echo "prior:", $count;}
+}
+return 0;

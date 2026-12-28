@@ -438,6 +438,15 @@ final class library_function extends runtime_function
 		return $record === null ? null : 'opaque<' . $record->name() . '>';
 	}
 
+	/** Admit the qualified nullable text return only on the scalar PHP filter roles. */
+	public static function admits_result(?library_value $result, ?string $module, string $key, bool $runtime_2): bool
+	{
+		return $result?->output($runtime_2) || ($runtime_2 && $module === 'runtime-regex'
+			&& $result === library_value::optional_text && in_array($key,
+				['regex\\filter_scalar', 'regex\\filter_scalar_limit', 'regex\\filter_scalar_count'], true)
+			&& nullable_type_definition::reserved_layout('nullable_string') !== null);
+	}
+
 	/** @return array<string,mixed> */
 	public static function header(string $module, ast_function_declaration $fn, bool $runtime_2 = false): array
 	{
@@ -498,7 +507,7 @@ final class library_function extends runtime_function
 				$has_opaque = true;
 			}
 		}
-		if (($nominal_result === null && $offset_result === null && !$result?->output($runtime_2)) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
+		if (($nominal_result === null && $offset_result === null && !self::admits_result($result, $module, $key, $runtime_2)) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
 			|| ($result?->boxed_result_service() !== null && !library_value::boxed_result_archive($runtime_2))
 			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
 			library_value::word_result, library_value::boolean_result], true))
