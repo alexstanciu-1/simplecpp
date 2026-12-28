@@ -2,14 +2,20 @@
 
 Doc Status: planning
 
-The private staged compiler qualifies PHS generator traversal of
+The staged LLVM 2 compiler qualifies PHS generator traversal of
 `SparseProbe<int,int>` through a single by-value producer input or its pinned
 shared receiver field. The checked-in probe body uses the existing LP64
 sparse owner and integer-pair product. The qualification source adds one
 capacity observation and uses private linkage.
 
+The installer publishes the provider as a content-addressed source generation.
+An application selects it through the installation's `runtime::sparse-cursor`
+catalog entry. The compiler checks the target ABI, package service and source
+digest. It rechecks the digest on the bytes loaded for preparation and pins
+the compiled source unit in the LLVM build manifest.
+
 The host authorizes the exact provider source separately from the LLVM sparse
-storage service. Ordinary projects and imported records cannot acquire that
+storage service. Application code and imported packages cannot acquire that
 authorization by declaring matching methods. Preparation validates the
 concrete argument types and the checked provider methods. Common lowering
 verifies the physical sparse owner, its integer relocation-plan buffer and
@@ -27,16 +33,20 @@ the live cursor stops without delivering it. Abandonment drains each inner
 guard and finally before outer cleanup. Checked byte delivery rejects 300,
 retires the now-closed producer, and leaves 10 in the caller's prior output.
 
-The staged check records the exact outputs and diagnostics, inspects the
-unoptimized LLVM for both bounds and checked projections, and checks
-rejection and restoration of the staged output. Pinned native preview
+The isolated and ordinary launcher checks record the outputs and diagnostics,
+inspect LLVM for both bounds and checked projections, and verify rejection
+and restoration of the staged output. The launcher check exercises debug
+and release. Damaged, missing and service-incompatible provider inputs
+preserve the prior executable. Republishing changes the pinned generation
+and returning to the original generation restores its emitted artifacts.
+Pinned native preview
 backends provide the independent physical traversal oracle through explicit
 checked provider calls. Both previews agree on the mutation, relocation and
 abandonment traces, and preview LLVM also agrees on checked delivery.
 
-This evidence is limited to the exact private PHS provider, plain integer
-pair and existing scalar producer profile. Exported generic sparse archives,
-ordinary launcher admission, managed or arbitrary element descriptors,
+This evidence is limited to the explicitly selected PHS source provider,
+plain integer pair and existing scalar producer profile. Exported generic
+sparse archives, managed or arbitrary element descriptors,
 runtime-selected layouts, writable traversal, source-level synchronous or
 async sparse `foreach`, arbitrary captures and the other source flavors
 remain open. The ordinary private sparse method check continues to

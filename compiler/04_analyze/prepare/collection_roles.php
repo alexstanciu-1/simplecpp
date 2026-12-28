@@ -105,12 +105,18 @@ final class Collection_Roles
 		return in_array($name, $family->root()->type_availability->collection_projections[$family->standard_family]['observe'] ?? [], true);
 	}
 
+	/** Match the declaration in the exact source unit authorized by the host. */
+	public static function is_sparse_cursor_provider(ast_generic_record_declaration $family): bool
+	{
+		return $family->name() === 'SparseProbe' && $family->root()->type_availability->sparse_cursor;
+	}
+
 	/** Sparse traversal is a checked provider protocol, independent of dense collection roles. */
 	public static function sparse_cursor(record_type_definition $type): bool
 	{
 		$family = $type->application?->origin;
 		$integer = type_int64::instance();
-		if ($family?->name() !== 'SparseProbe' || !$family->root()->type_availability->sparse_cursor
+		if ($family === null || !self::is_sparse_cursor_provider($family)
 			|| $type->application->arguments !== [$integer, $integer]) return false;
 		$fields = $type->declaration->fields;
 		$slots = $fields['slots'] ?? null;

@@ -114,6 +114,27 @@ substring operations, byte transforms, counted replacement and comparison
 windows. General exceptions and result-bearing string operations still require
 separate qualification. See the [switch rehearsal](qualification/README.md).
 
+## Installed checked sparse cursors
+
+Publish the checked integer-pair sparse provider in a disposable staged
+installation after publishing the compiler catalog.
+
+```bash
+php8.5 publish_sparse_cursor.php
+```
+
+An application opts in with
+`"dependencies":{"runtime":{"modules":["sparse-cursor"]}}`. The normal
+`scpp build` launcher verifies the installed provider generation and compiles
+its sealed PHS source in a separate unit. A PHS generator can traverse
+`SparseProbe<int,int>` through a by-value parameter or a field pinned by a
+captured shared receiver. The provider keeps the checked slot reads and both
+traversal bounds. The build manifest pins the emitted provider unit.
+
+The private storage operations belong to the verified provider source.
+General sparse collections, managed element descriptors and archive
+publication remain outside this profile.
+
 ## Caller-executed vector segment
 
 With the canonical collection provider, an unqualified `parallel` block

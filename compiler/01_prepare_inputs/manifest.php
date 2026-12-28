@@ -507,6 +507,22 @@ final class Module_Loader
 		return $this->runtime_workers_selected ? $this->installed_runtime_package('worker-probe', 'worker') : null;
 	}
 
+	/** Resolve a direct source-provider request against the installation's catalog and generation.
+	 * @return array{string,string}|null */
+	public function runtime_sparse_cursor(): ?array
+	{
+		$alias = Llvm2_Sparse_Provider::ALIAS;
+		if (!in_array($alias, $this->runtime_requested, true)) return null;
+		$catalog = $this->manifest_path($this->runtime);
+		$root = dirname($catalog) . '/' . $alias;
+		if (($this->documents[$catalog]->modules[$alias] ?? null) !== $alias
+			|| ($this->paths[Llvm2_Sparse_Provider::MODULE] ?? null) !== "$root/module.json"
+			|| isset($this->packages[Llvm2_Sparse_Provider::MODULE])) {
+			throw new \RuntimeException('Expected an installed Runtime 2 sparse cursor provider');
+		}
+		return Llvm2_Sparse_Provider::verify($root);
+	}
+
 	/** A project path or an ordinary dependency cannot select an installation role. */
 	private function installed_runtime_package(string $alias, string $label, ?string $name = null): library_package
 	{

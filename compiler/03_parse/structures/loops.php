@@ -164,7 +164,7 @@ final class ast_foreach_statement extends ast_repeating_statement
 	public private(set) ?ast_collection_call $item_call = null;
 	/** Prepared fact: keyed traversal only. */
 	public private(set) ?ast_collection_call $key_call = null;
-	/** Prepared checked search returning the next live physical index plus one, or zero. */
+	/** Prepared fact: checked search returning the next live physical index plus one, or zero. */
 	public private(set) ?ast_collection_call $sparse_next = null;
 	/** Prepared fact: ordinary delivery into a pre-existing binding. */
 	public private(set) ?ast_assignment_statement $delivery = null;

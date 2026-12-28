@@ -56,6 +56,7 @@ final class compilation_session
 	/** The installation-selected scheduler is only a dependency when a lowered unit requests it. */
 	public private(set) ?string $cooperative_archive_pin = null;
 	public private(set) ?string $runtime_collections_generation = null;
+	public private(set) ?string $sparse_cursor_generation = null;
 	public private(set) bool $independent_llvm = false;
 
 	public private(set) ?string $sdk_generation = null;
@@ -288,6 +289,26 @@ final class compilation_session
 		$this->runtime_sparse_cursor = $unit;
 	}
 
+	/** Attach only the selected source object and its verified physical service to an application. */
+	public function attach_sparse_cursor(string $pin, string $digest): void
+	{
+		$name = Llvm2_Sparse_Provider::MODULE;
+		$module = $this->modules[$name] ?? null;
+		if (!$this->runtime_2 || $this->type_availability->library !== null || !$module || $module->sources
+			|| $module->dependencies || $module->artifacts || $this->sparse_cursor_generation !== null
+			|| isset($this->services[Llvm2_Sparse_Provider::SERVICE])) {
+			throw new \RuntimeException('Expected an application and the installed Runtime 2 sparse cursor provider');
+		}
+		$unit = new source_unit($module, "$pin/table.phs", flavor::php, true, $digest);
+		$module->sources[$unit->path] = $unit;
+		$this->runtime_buffers[$unit->key] = $unit;
+		$this->authorize_sparse_cursor($unit);
+		$this->entry->dependencies[$name] = $module;
+		$this->sparse_cursor_generation = $pin;
+		$this->services[Llvm2_Sparse_Provider::SERVICE] = 'private-source';
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':sparse-cursor:' . $pin);
+	}
+
 	/** Only the publisher can bind an offline-qualified private provider to its own sources. */
 	public function authorize_native_operations(native_abi_package $package): void
 	{
@@ -424,7 +445,9 @@ final class source_unit
 	 */
 	public ?ast_file_node $ast = null;
 
-	public function __construct(module $module, string $path, flavor $flavor, bool $qualified = false)
+	/** @param ?string $content_digest The host's pin for an installed source. */
+	public function __construct(module $module, string $path, flavor $flavor, bool $qualified = false,
+		public private(set) ?string $content_digest = null)
 	{
 		$this->owner = \WeakReference::create($module);
 		$this->key = $qualified ? $module->name . '/' . $path : $path;

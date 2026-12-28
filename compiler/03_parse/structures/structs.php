@@ -364,6 +364,10 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	public function specialize(array $arguments /** list<type_definition> */, symbol_entry $family,
 		Dependency_Watches $dependencies): record_type_definition
 	{
+		if (Collection_Roles::is_sparse_cursor_provider($this) && $arguments !== [type_int64::instance(), type_int64::instance()]
+			&& !array_any($arguments, static fn(type_definition $type): bool => $type instanceof generic_parameter_type)) {
+			throw new diagnostic($this->source(), $this->byte_start(), 'Sparse cursor provider requires integer key and value');
+		}
 		$type = $this->specializations->resolve($this, $arguments);
 		$type->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
 		return $type;

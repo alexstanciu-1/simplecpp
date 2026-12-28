@@ -37,7 +37,9 @@ final class Library_Build
 			installed_runtime_defaults: $this->config->runtime_2 && !$explicit, installed_library_fields: $this->installed_library_fields);
 		$session = $loader->load($path, $output);
 		if ($this->config->runtime_2) {
+			$sparse = $loader->runtime_sparse_cursor();
 			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);
+			if ($sparse !== null) unset($remaining[Llvm2_Sparse_Provider::MODULE]);
 			foreach ($remaining as $name => $module) {
 				if (!$module->sources && !$module->artifacts && $module->manifest && dirname($module->manifest) === $catalog) {
 					unset($remaining[$name]);
@@ -47,6 +49,7 @@ final class Library_Build
 				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
 			}
 			$session->select_scalar_target();
+			if ($sparse !== null) $session->attach_sparse_cursor(...$sparse);
 			if ($session->type_availability->library === null && async_task_binding::cooperative_words()
 				&& ($pin = Llvm2_Cooperative_Archive::selection()) !== null) {
 				$session->bind_installed_cooperative_words($pin);
@@ -110,11 +113,13 @@ final class Library_Build
 			}
 		}
 		if ($session->services !== null) {
+			$services = $session->services;
+			if ($session->runtime_2) unset($services[Llvm2_Sparse_Provider::SERVICE]);
 			foreach ($session->library_services as $name => $uses) {
 				if ($uses === null) throw new \RuntimeException("Republish $name with physical service requirements");
 				$required = new Runtime_Requirements();
 				foreach ($uses as $role) $required->need($role);
-				$required->validate($session->services, "library $name", $session->runtime_2 ? 'runtime_2' : 'the scalar bootstrap SDK');
+				$required->validate($services, "library $name", $session->runtime_2 ? 'runtime_2' : 'the scalar bootstrap SDK');
 			}
 		}
 		return $session;

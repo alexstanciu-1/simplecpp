@@ -64,10 +64,13 @@ python3 -B "$q/sparse/check.py" "$stage" "$work/sparse"
 Run the sibling check to exercise checked sparse cursor traversal in the same
 staged compiler. It compares a private snapshot with a pinned shared field
 across removal, slot reuse, relocation, abandonment and a failed byte delivery.
-The installed launcher continues to deny the private provider grant.
+The installed launcher check then publishes the source provider in a fresh
+stage, runs those traces through normal debug and release builds, and checks
+receipt, service, source and ownership rejection.
 
 ```bash
 python3 -B "$q/sparse/check_cursor.py" "$stage" "$work/sparse-cursor"
+python3 -B "$q/sparse/check_installed.py" "$stage" "$work/installed-sparse-cursor"
 ```
 
 Run the private JSON document reader check from a fresh staged compiler with

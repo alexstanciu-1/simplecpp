@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/cooperative_archive.php';
+require_once __DIR__ . '/sparse_provider.php';
 
 /** The pilot has one compiler-owned physical contract. A project cannot supply its own bindings. */
 final class Llvm2_Target

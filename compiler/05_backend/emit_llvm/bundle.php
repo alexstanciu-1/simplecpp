@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/../emit_llvm_2/text_archive.php';
+require_once __DIR__ . '/../emit_llvm_2/sparse_provider.php';
 
 /** An exclusive LLVM publication reservation. Readers share the existing project bundle lock. */
 final class Llvm_Bundle
@@ -157,6 +158,7 @@ final class Llvm_Bundle
 				'support_sources' => $support, 'native_sources' => $native, 'link_inputs' => $links];
 			if ($text_pin !== null) $data['runtime_text_archive'] = $text_pin;
 			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
+			if (($pin = $program->session?->sparse_cursor_generation) !== null) $data['private_sparse_cursor_pin'] = $pin;
 			if ($this->independent) {
 				self::require_ir($data);
 			}
@@ -199,6 +201,13 @@ final class Llvm_Bundle
 			[$archive] = Llvm2_Cooperative_Archive::archive($pin);
 			if (!in_array($archive, $data['link_inputs'], true)) {
 				throw new \RuntimeException('Missing private Runtime 2 cooperative link input');
+			}
+		}
+		if (array_key_exists('private_sparse_cursor_pin', $data)) {
+			$pin = $data['private_sparse_cursor_pin'];
+			if (!is_string($pin) || !preg_match('/\A[a-f0-9]{64}\z/', $pin)
+				|| !isset($data['sources'][Llvm2_Sparse_Provider::MODULE . "/$pin/table.phs"])) {
+				throw new \RuntimeException('Missing or invalid Runtime 2 sparse cursor source pin');
 			}
 		}
 		foreach ($data['link_inputs'] as $path) {

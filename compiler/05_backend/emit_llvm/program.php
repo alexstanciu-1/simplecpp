@@ -25,12 +25,13 @@ final class llvm_source_output
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
 	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
 	 */
-	public function __construct(structured_unit $unit, array $optimization = [], array $fixed = [], bool $independent = false, bool $runtime_2 = false, string $source = '')
+	public function __construct(structured_unit $unit, array $optimization = [], array $fixed = [], bool $independent = false,
+		bool $runtime_2 = false, string $source = '', ?llvm2_sparse_scope $sparse = null)
 	{
 		if ($runtime_2) {
 			require_once __DIR__ . '/../emit_llvm_2/renderer.php';
 			$this->requirements = $unit->requirements;
-			$emitter = new Llvm2_Renderer();
+			$emitter = new Llvm2_Renderer(trusted_sparse: isset($this->requirements->all()[Llvm2_Sparse_Provider::SERVICE]) ? $sparse : null);
 			$this->text = $emitter->render($unit, $source);
 			$this->cursor_uses = $emitter->cursor_uses;
 			$this->parts = $this->provider_calls = $this->helper_calls = [];
@@ -75,6 +76,7 @@ final class llvm_program_output
 	private bool $independent;
 	/** @var array<string,lowered_cursor_frame_plan> */
 	private array $cursor_plans = [];
+	private ?string $sparse_generation;
 	public private(set) bool $source_path = false;
 	public private(set) ?string $bindings = null;
 
@@ -97,7 +99,9 @@ final class llvm_program_output
 		foreach ($program->session?->optimization ?? [] as $name => $record) $this->optimization[$name] = $record['digest'];
 		$this->independent = $program->session?->independent_llvm ?? false;
 		$this->fixed = $program->session?->fixed_operations ?? [];
-		if ($previous?->entry_path !== $this->entry_path || $previous->independent !== $this->independent || $previous->fixed !== $this->fixed || $previous->slots !== $this->slots) $previous = null;
+		$this->sparse_generation = $program->session?->sparse_cursor_generation;
+		if ($previous?->entry_path !== $this->entry_path || $previous->independent !== $this->independent || $previous->fixed !== $this->fixed
+			|| $previous->slots !== $this->slots || $previous->sparse_generation !== $this->sparse_generation) $previous = null;
 		$selected = [];
 		foreach ($program->files as $path => $_) {
 			$old = $previous->sources[$path] ?? null;
@@ -116,9 +120,16 @@ final class llvm_program_output
 			}
 		}
 		$units = $publication?->finish($selected) ?? [];
+		$sparse = null;
+		if ($this->sparse_generation !== null && array_any($units, static fn(structured_unit $unit): bool =>
+			isset($unit->requirements->all()[Llvm2_Sparse_Provider::SERVICE]))) {
+			require_once __DIR__ . '/../emit_llvm_2/sparse.php';
+			$sparse = new llvm2_sparse_scope($units);
+		}
 		$this->emitted_sources = array_keys($units);
 		foreach ($program->files as $path => $_) {
-			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [], $this->fixed, $this->independent, $program->session?->runtime_2 ?? false, $path) : $previous->sources[$path];
+			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [],
+				$this->fixed, $this->independent, $program->session?->runtime_2 ?? false, $path, $sparse) : $previous->sources[$path];
 			$this->sources[$path]->requirements->validate($program->session?->services, $path);
 			if ($this->sources[$path]->source_path) $this->source_path = true;
 		}
