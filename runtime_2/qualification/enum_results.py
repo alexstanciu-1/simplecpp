@@ -102,7 +102,7 @@ def observe(stage, project, operation='run', arguments=()):
     return completed.returncode, completed.stdout, completed.stderr
 
 
-def verify(stage, work, control):
+def verify(stage, work, control, frozen_matrix):
     full = fixture(work, 'enum_results', {'main.phs': CONSUMER, 'color.phs': PROVIDER})
     if control:
         status, stdout, stderr = observe(control, full, 'check')
@@ -143,13 +143,18 @@ def verify(stage, work, control):
         status, stdout, stderr = observe(stage, project, 'check')
         assert (status, stdout) == (1, b'') and message in stderr, (name, status, stdout, stderr)
 
-    verify_frozen_excerpt(stage, work)
+    verify_frozen_excerpt(stage, work, frozen_matrix)
     verify_recovery(stage, work)
     print('Enum results passed checked delivery, exact frozen producers, and recovery in all four syntax flavors.')
 
 
-def verify_frozen_excerpt(stage, work):
-    frozen = (Path(__file__).resolve().parents[2] / 'compiler/tests/compiler_capabilities/generalized_results.phs').read_text()
+def verify_frozen_excerpt(stage, work, frozen_matrix):
+    if frozen_matrix is None:
+        frozen = (Path(__file__).resolve().parents[2] / 'compiler/tests/compiler_capabilities/generalized_results.phs').read_text()
+    else:
+        rows = (json.loads(line) for line in frozen_matrix.read_text().splitlines())
+        fixture_row, = (row for row in rows if row['id'] == 'release.generalized_results')
+        frozen = fixture_row['files']['main.phs']
     prefixes = ('enum Color:', 'function color():', 'function maybe_color():')
     producer = ''.join(line for line in frozen.splitlines(keepends=True) if line.startswith(prefixes))
     assert len(producer.splitlines()) == len(prefixes)
@@ -190,6 +195,7 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('stage', type=Path)
     cli.add_argument('--control', type=Path)
+    cli.add_argument('--frozen', type=Path)
     args = cli.parse_args()
     with tempfile.TemporaryDirectory(prefix='scpp-enum-result-check-') as workspace:
-        verify(args.stage, Path(workspace), args.control)
+        verify(args.stage, Path(workspace), args.control, args.frozen)
