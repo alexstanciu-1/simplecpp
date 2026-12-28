@@ -474,6 +474,31 @@ The joined publication is
 with archive
 `e7d151683646c780f5765ace78f24cad538bd362018a748a3946d8f36725c7d3`.
 
+On `c11a3d149`, the installed process selection added all four
+function-fragment operations. The joined gate ran the native reference and
+installed debug and release applications across source units against the
+stock PHP worker. It checked the bounded stderr tail, malformed and partial
+replies, prior destination rollback and worker reaping. The timeout fixture
+observed the 30-second host request and shortened the actual wait. Detached
+archive loading and the prior process-channel pin passed. The publication is
+`e19a6288cffb8081ece3283da599bf5cc5c4c62db3e22a2d291a49cdb4ad1977`
+with archive
+`22ab2f4dc28057f56c5042f4a92d1129298e167420145f3c43232922bd8ee0e3`.
+See the [fragment evidence](runtime_2_process_fragment.md).
+
+On `4e6f61baa`, the joined regex replay added ordered pattern and replacement
+collections for typed PHP `preg_filter` and `preg_replace`. Detached debug
+and release passed all sixteen typed entry points, count and destination
+rollback, and recovery after restoring a damaged archive. The worker's
+native comparison and cleanup observer confirmed the order and one release
+per live PCRE2 handle after late failures. A separate installed Unix endpoint
+replay passed on the same joined commit, exercising the shared nullable text
+export validation. The joined regex publication is
+`6877004b2db0444d1b2d93cde236dbe239c47867c43ae27379a59106e8705d72`
+with archives
+`8c6cbe5392aea5a85e9a2611c87555e7439df6a32e39a6b4669a8667740bb270`
+and `5ed0d1c223f4f367a492fa0b4a2afa105ec9752d44f9575504a6c49ecf048f6a`.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

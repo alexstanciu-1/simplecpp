@@ -158,7 +158,7 @@ carrier. A miss returns null, and a replacement that deletes the entire
 subject returns a present empty string. The authored provider reports distinct
 non-root errors for an invalid pattern and a matching failure. The archive
 return is staged until success, so a failed assignment preserves the previous
-value. Nullable text export admission is limited to this provider's three
+value. Nullable text export admission is limited to this provider's five
 verified scalar filter entry points.
 
 General `regex_replace` returns a falseable string. PHP `preg_replace` accepts
