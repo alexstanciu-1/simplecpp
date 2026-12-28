@@ -182,7 +182,7 @@ final class Runtime_Requirements
 		} else $this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
 		foreach ($signature->parameter_types as $index => $storage) {
 			if ($storage === 'segment' && $signature->caller_vector_segment) $this->need('caller-vector-segment');
-			elseif ($storage === 'exception' && $this->provides('authored-derived-exception')) $this->need('authored-derived-exception', $signature->name);
+			elseif (isset($signature->derived_exception_inputs[$index])) $this->need('authored-derived-exception', $signature->name);
 			else $this->storage($storage, $layouts, $signature->buffers[$index] ?? null);
 		}
 		foreach ($signature->callbacks as $callback) {

@@ -84,6 +84,7 @@ final class Scalar_Lowering
 	{
 		$inputs = [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
+		$derived_exception_inputs = [];
 		$defaults = $default_symbols = [];
 		foreach ($fn->parameters as $i => $p) {
 			$type = $binding?->parameter_type($i) ?? $p->type_def();
@@ -209,7 +210,12 @@ final class Scalar_Lowering
 			elseif ($integer_input === 'u64') $parameter_types[$i] = $integer_input;
 			elseif ($p->mode !== passing_mode::value && ($word = Lowered_Declarations::reference_word($type)) !== null) $parameter_types[$i] = $word;
 			elseif ($type === type_segment_range::instance()) $parameter_types[$i] = 'ir_segment_range';
-			elseif (($error_type = $input_storage?->error_slot($type)) !== null) $parameter_types[$i] = $error_type;
+			elseif (($error_type = $input_storage?->error_slot($type)) !== null) {
+				$parameter_types[$i] = $error_type;
+				if ($error_type === 'exception' && $type instanceof shared_record_type_definition && $p->mode !== passing_mode::value) {
+					$derived_exception_inputs[$i] = true;
+				}
+			}
 			elseif ($type instanceof callback_type_definition) {
 				if ($p->mode !== passing_mode::value) self::unsupported($p);
 				$callbacks[$i] = Lowered_Callables::signature($type, $p);
@@ -237,7 +243,12 @@ final class Scalar_Lowering
 				$parameter_types[count($inputs)] = 'shared';
 				$inputs[] = 'view';
 			}
-			$parameter_types[count($inputs)] = ($binding?->receiver ?? $fn->parent->definition)->exception_descendant() ? 'exception' : 'r_' . Lowered_Declarations::symbol(($binding?->receiver?->name ?? $fn->parent->name()));
+			if (($binding?->receiver ?? $fn->parent->definition)->exception_descendant()) {
+				$derived_exception_inputs[count($inputs)] = true;
+				$parameter_types[count($inputs)] = 'exception';
+			} else {
+				$parameter_types[count($inputs)] = 'r_' . Lowered_Declarations::symbol($binding?->receiver?->name ?? $fn->parent->name());
+			}
 			$inputs[] = 'place';
 		}
 		$name = $fn->name();
@@ -318,7 +329,8 @@ final class Scalar_Lowering
 		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
 			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported,
-			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result);
+			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result,
+			derived_exception_inputs: $derived_exception_inputs);
 		foreach ($fn->parameters as $i => $p) if ($p->type_def() instanceof generator_type_definition) {
 			$signature->bind_cursor_input($i, Lowered_Declarations::symbol($p->type_def()->producer()->name()));
 		}

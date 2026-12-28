@@ -1129,6 +1129,8 @@ finally {echo $job->failure->get_message();}
         assert 'define internal void @finish.r_JobRoot(ptr %self, i1 %armed)' in ir
         build('function unsupported(?Exception $value):?Exception {return $value;} echo unsupported(null) === null;',
               name='deny_root_member_general_parameter', reject='storage:exception')
+        build('function unsupported(?Exception &$value):void {} $value ?Exception=null; unsupported($value);',
+              name='deny_root_member_reference_parameter', reject='storage:exception')
         library = work/'root_exception_archive'
         library.mkdir()
         (library/'module.json').write_text(json.dumps(dict(
