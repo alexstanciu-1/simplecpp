@@ -120,6 +120,41 @@ trait Llvm2_Text
 		return $this->buffer_ops($this->text_key());
 	}
 
+	private function global_text_type(string $slot): string
+	{
+		return $slot === 'nullable_string' ? $this->nullable_type($slot) : $this->buffer_type($this->text_key());
+	}
+
+	/** Inline literals establish the mutable slot before entry without allocation. */
+	private function global_text_definition(lowered_global $global): string
+	{
+		$type = $this->global_text_type($global->type);
+		$extent = compact_buffer::extent($this->text_key());
+		$bytes = $global->initial;
+		if ($global->initializer !== null || ($bytes !== null && (!is_string($bytes) || strlen($bytes) >= $extent))) {
+			throw new \RuntimeException("Unavailable in runtime_2: owned text global startup for $global->name");
+		}
+		$tag = $bytes === null ? type_registry::NULLABLE_STORAGE['nullable_string']['null']
+			: (128 | ($bytes === '' ? 0 : strlen($bytes) + 1));
+		$words = unpack('P*', str_pad($bytes ?? '', $extent, "\0") . chr($tag));
+		$initial = implode(', ', array_map(static fn(int $word) => "i64 $word", $words));
+		return "@r2.$global->name = hidden global $type [$initial], align 8\n";
+	}
+
+	/** The defining unit retires its current values after source entry and unwinding have finished.
+	 * @param list<lowered_global> $globals
+	 */
+	private function global_text_cleanup(array $globals): string
+	{
+		$this->globals['global_text_dtors'] = "@llvm.global_dtors = appending global [1 x {i32, ptr, ptr}] [{i32, ptr, ptr} {i32 65535, ptr @r2.global_text.finish, ptr null}]\n";
+		$text = "define internal void @r2.global_text.finish() {\n";
+		foreach (array_reverse($globals) as $global) {
+			$ops = $global->type === 'string' ? $this->text_ops() : $this->nullable_ops($global->type);
+			$text .= "  call void $ops.drop(ptr @r2.$global->name)\n";
+		}
+		return $text . "  ret void\n}\n";
+	}
+
 	/** Read-only static storage. No writable owner or cleanup ever refers to this address. */
 	private function literal(string $bytes): string
 	{

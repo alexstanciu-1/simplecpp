@@ -84,6 +84,7 @@ final class Llvm2_Renderer
 		if (isset($unit->requirements->all()['canonical-string'])) Llvm2_Target::text();
 		$text = '';
 		$defined = [];
+		$text_globals = [];
 		$this->visibility = $unit->visibility;
 		foreach ($unit->operations as $name => $body) {
 			$defined[$this->identity($body->signature)] = true;
@@ -96,7 +97,10 @@ final class Llvm2_Renderer
 				continue;
 			}
 			if ($symbol instanceof lowered_global) {
-				$this->globals[$symbol->name] = $this->global_definition($symbol);
+				if (lowered_layout::owned_text_global_name($symbol->type)) {
+					$this->globals[$symbol->name] = $this->global_text_definition($symbol);
+					$text_globals[] = $symbol;
+				} else $this->globals[$symbol->name] = $this->global_definition($symbol);
 				continue;
 			}
 			if ($symbol instanceof lowered_constant_table || $symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant) continue;
@@ -109,6 +113,7 @@ final class Llvm2_Renderer
 			$text .= $this->body($fn);
 			$text .= $this->closure_bodies($fn, $defined);
 		}
+		if ($text_globals) $text .= $this->global_text_cleanup($text_globals);
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
 			$text .= 'declare ' . $this->signature($signature) . "\n";
 		}
@@ -246,8 +251,11 @@ final class Llvm2_Renderer
 			$text .= "  store i32 %argc, ptr @r2.argc, align 4\n  store ptr %argv, ptr @r2.argv, align 8\n";
 		}
 		foreach ($fn->globals as $name => $place) {
-			$type = lowered_layout::nullable_word_name($place->type)
-				? $this->record_type(lowered_layout::scalar_carrier($place->type)) : 'i64';
+			$type = match (true) {
+				lowered_layout::nullable_word_name($place->type) => $this->record_type(lowered_layout::scalar_carrier($place->type)),
+				lowered_layout::owned_text_global_name($place->type) => $this->global_text_type($place->type),
+				default => 'i64',
+			};
 			$this->globals[$name] ??= "@r2.$name = external hidden global $type\n";
 			// Bind the global once so ordinary reads and writes share the same place.
 			$text .= "  %$name = getelementptr $type, ptr @r2.$name, i64 0\n";

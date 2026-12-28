@@ -45,9 +45,14 @@ final class Runtime_Requirements
 		$this->need($role);
 	}
 
-	/** A statically initialized word needs no managed initialization or teardown. */
+	/** Program-lifetime words and owned text have separate storage obligations. */
 	public function global_storage(string $slot): void
 	{
+		if (lowered_layout::owned_text_global_name($slot) && $this->provides('owned-text-globals')) {
+			$this->need('owned-text-globals');
+			$this->need('canonical-string');
+			return;
+		}
 		$constant = in_array($slot, ['i64', 'f64'], true) || lowered_layout::nullable_word_name($slot);
 		$this->need($this->provides('scalar-globals') && $constant ? 'scalar-globals' : 'globals');
 	}

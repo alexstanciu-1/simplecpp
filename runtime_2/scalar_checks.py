@@ -68,8 +68,25 @@ def nullable_word_globals(check, build, helper):
         assert 'hidden global %ir_nullable_int64 zeroinitializer' in ir
         assert 'hidden global %ir_nullable_bool_t { i64 1, i64 0 }' in ir
         assert '@llvm.global_ctors' not in ir and '@llvm.global_dtors' not in ir
-        helper.write_text(r'global $prefix ?string = "a\0b";')
-        build('echo (string)$prefix;', 'nullable_text_global', reject='Unavailable in runtime_2: globals')
+        helper.write_text(r'''
+            global $prefix ?string = "a\0b";
+            global $banner string = "ready";
+            function change_globals():void {
+                \$prefix="a heap-owned optional text";
+                \$banner="a heap-owned required text";
+            }
+        ''')
+        source = '''echo (string)$prefix,"|",$banner,"|";change_globals();
+            echo (string)$prefix,"|",$banner;
+            if(cli_argc()>1){throw new Exception("body error");}
+        '''
+        expected = 'a\0b|ready|a heap-owned optional text|a heap-owned required text'
+        report = check(source,out=expected,name='owned_text_globals')
+        run = subprocess.run([report['executable'],'fail'],capture_output=True,timeout=5)
+        assert (run.returncode,run.stdout,run.stderr)==(1,expected.encode(),b'body error\n'), run
+        folder = helper.parent.parent/'owned_text_globals/gen'
+        ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
+        assert '@llvm.global_dtors' in ir and '@llvm.global_ctors' not in ir
     finally:
         helper.write_text(original)
 

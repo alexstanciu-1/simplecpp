@@ -87,8 +87,10 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
             layout_offsetof(Layout,tail),"|",layout_field_sizeof(Layout,text),"|",isset($l->text);
     ''',out='32|8|24|24|false')
     case('nullable_text_buffer_empty','$p buffer<?string>;echo $p->capacity();',out='0')
-    build('class GlobalText{public static ?string $value=null;}echo isset(GlobalText::$value);',
-          reject='Unavailable in runtime_2: globals')
+    case('nullable_text_static_absence','''
+        class GlobalText{public static ?string $value=null;}
+        echo isset(GlobalText::$value),"|";GlobalText::$value??="";echo isset(GlobalText::$value);
+    ''',out='false|true')
 
     old_module = module.copy()
     helper = work/'app/nullable_provider.phs'
