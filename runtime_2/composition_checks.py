@@ -310,8 +310,10 @@ def optional_storage(case,work,build):
         $v[1]=$e;
         echo isset($other[0]),"|",isset($v[1]),"|",$other[1]->v;
     ''',out='false|false|a managed member longer than inline text')
-    build('struct Row{public int $v;public function __destruct(){echo "D";}}'
-          '$x Row;$z ?Row=$x;$v vector<?Row>;$v[]=$z;',reject='Unsupported composed storage')
+    case('optional_record_destructor_vector','''
+        struct Row {public int $v;public function __destruct(){echo "D";}}
+        $x Row;$z ?Row=$x;$v vector<?Row>;$v[]=$z;
+    ''',out='DDD')
 
 
 

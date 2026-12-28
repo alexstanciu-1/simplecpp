@@ -599,9 +599,12 @@ def composition(case, verify_ir, inject, work, build, check):
         $v vector<vector<string>> = [["abcdefghijklmnopqrstuvwxyz"],["ABCDEFGHIJKLMNOPQRSTUVWXYZ"]];
         try{$v[0]=$v[1]; }finally{echo $v[0][0]; }
     ''',out=LONG.upper())
-    build('''
-        struct Row {public int $n; public function __destruct(){echo $this->n;}} $v vector<Row>;$x Row;$x->n=9;$v[]=$x;echo count($v);
-    ''',reject='Unsupported composed storage')
+    case('record_destructor_vector','''
+        struct Row {public int $n; public function __destruct(){echo "D",$this->n;}}
+        $v vector<Row>;$x Row;$x->n=9;$v[]=$x;$x->n=7;
+        echo "S",count($v),$v[0]->n;
+        $v->clear();echo "C",count($v);
+    ''',out='D9S19D9D9C0D7')
     case('wide_row_change','''
         struct Row {public int $a;public int $b;public int $c;public int $d;} function foo<T>(T $a,T $b):T{$x=$a;$x=$b;return $x;} $a Row;$b Row;$b->d=76;$c=foo<Row>($a,$b);echo $c->d;
     ''',out='76')
