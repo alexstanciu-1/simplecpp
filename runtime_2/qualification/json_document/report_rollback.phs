@@ -1,0 +1,14 @@
+$valid string = '["original document with a retained text value"]';
+$first_error string = '{"old":0,"old":1}';
+$replacement_error string = '{"outer":[0,{"x":0,"\\u0078":1}]}';
+$draft ?json_document_internal\DocumentDraft = null;
+$detail ?json_document_internal\DocumentParseDetail = null;
+json_document_internal\read_document_report($valid, 128, $draft, $detail);
+json_document_internal\read_document_report($first_error, 128, $draft, $detail);
+$saved = $detail;
+try { json_document_internal\read_document_report($replacement_error, 128, $draft, $detail); }
+finally {
+    if ($draft !== null && $saved !== null) {
+        echo count($draft->kinds), "|", $saved->byte_offset, "|", $detail === null ? -1 : $detail->byte_offset;
+    }
+}

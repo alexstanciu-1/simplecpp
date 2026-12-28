@@ -51,8 +51,9 @@ proof archive and removes its sources. It checks malformed UTF-8 against
 Python's strict decoder, and verifies raw number spans, quoted string bytes,
 duplicate decoded keys, diagnostic paths, syntax offsets and nesting limits.
 The draft witness checks parent indices, direct child order, and node views
-that retain the old document across replacement. On dev002, use `--sanitize` to
-inject each draft acquisition failure and verify the prior document stays live.
+that retain the old document across replacement. The diagnostic witness checks
+detail replacement, reset and retention. On dev002, use `--sanitize` to inject
+draft and diagnostic acquisition failures and verify the prior document stays live.
 
 ```bash
 cd "$site"

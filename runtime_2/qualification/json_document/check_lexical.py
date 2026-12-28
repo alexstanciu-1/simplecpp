@@ -135,6 +135,25 @@ export function retained_view_witness(const string &$input): string {
     $new string = document_view_number($items);
     return $old . "|" . $new;
 }
+
+export function report_witness(const string &$input): string {
+    $draft ?DocumentDraft = null;
+    $report ?DocumentParseDetail = null;
+    $valid string = '[1e+009]';
+    if (!is_success(read_document_report($valid, 128, $draft, $report)) || $draft === null || $report !== null) {
+        return "initial error";
+    }
+    $prior = $draft;
+    $result = read_document_report($input, 128, $draft, $report);
+    if (is_success($result) || $draft !== $prior || $report === null) { return "failure publication error"; }
+    $error string = $result->error()->get_message();
+    $saved = $report;
+    $next string = '[]';
+    if (!is_success(read_document_report($next, 128, $draft, $report)) || $report !== null || $draft === $prior) {
+        return "reset error";
+    }
+    return $saved->category . "|" . (string)$saved->byte_offset . "|" . $saved->message . "|" . $error;
+}
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
 archive = work/'relocated archive'
@@ -173,6 +192,7 @@ for ($i = 2; $i < count($args); ++$i) {
     else if ($args[1] === "diagnostic") { echo json_document_internal\diagnostic_witness($value), "\n"; }
     else if ($args[1] === "children") { echo json_document_internal\children_witness($value), "\n"; }
     else if ($args[1] === "view") { echo json_document_internal\retained_view_witness($value), "\n"; }
+    else if ($args[1] === "report") { echo json_document_internal\report_witness($value), "\n"; }
     else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
@@ -329,33 +349,44 @@ assert run([exe, 'children', b'[]', b'{}', b'12e0']).splitlines() == [b'0:-1:-1|
 print('Indexed child spans preserve sibling order and reject both out-of-range positions')
 assert run([exe, 'view', replacement]) == b'1e+009|77\n'
 print('Retained node views preserve the original document after replacement')
+text, message = errors[2]
+category, full = message.split(b'|', 1)
+detail = br'duplicate object key "\u0078"'
+assert run([exe, 'report', text]) == b'|'.join((category, b'19', detail, full)) + b'\n'
+print('Checked parse failure publishes an owned detail and preserves the previous document')
 
 
 if '--sanitize' in sys.argv[2:]:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from rollback import compile_probe, run as inject
 
-    subject = work/'draft-rollback'
-    subject.mkdir()
-    sources = [f'document_{name}.phs' for name in ('utf8', 'number', 'string', 'structure')]
-    for source in sources:
-        shutil.copyfile(repo/'runtime_2/json'/source, subject/source)
-    shutil.copyfile(Path(__file__).with_name('draft_rollback.phs'), subject/'main.phs')
-    (subject/'module.json').write_text(json.dumps({
-        'name': 'draft-rollback', 'sources': [*sources, 'main.phs'], 'general_api': True,
-    }))
-    native = Path(os.fsdecode(run([*command, 'build', subject]).strip()))
-    shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
-    probe_dir = subject/'probe'
-    probe_dir.mkdir()
-    probe = compile_probe(subject, probe_dir, True)
-    total, normal = inject(probe, 0)
-    assert normal == run([native]) == b'0|-20|7'
-    preserved = 0
-    for nth in range(1, total+1):
-        _, output = inject(probe, nth)
-        if output:
-            assert output == b'-10|-20|2', (nth, output)
-            preserved += 1
-    assert 0 < preserved < total
-    print(f'{total} JSON draft allocation failures, {preserved} preserved the old draft, zero live allocations')
+    def check_rollback(kind, expected, failure_outputs):
+        subject = work/f'{kind}-rollback'
+        subject.mkdir()
+        sources = [f'document_{name}.phs' for name in ('utf8', 'number', 'string', 'structure')]
+        for source in sources:
+            shutil.copyfile(repo/'runtime_2/json'/source, subject/source)
+        shutil.copyfile(Path(__file__).with_name(f'{kind}_rollback.phs'), subject/'main.phs')
+        (subject/'module.json').write_text(json.dumps({
+            'name': subject.name, 'sources': [*sources, 'main.phs'], 'general_api': True,
+        }))
+        native = Path(os.fsdecode(run([*command, 'build', subject]).strip()))
+        shutil.copytree(subject/'.scpp/debug/compiler/generated', subject/'gen')
+        probe_dir = subject/'probe'
+        probe_dir.mkdir()
+        probe = compile_probe(subject, probe_dir, True)
+        total, normal = inject(probe, 0)
+        assert normal == run([native]) == expected
+        preserved = 0
+        observed = set()
+        for nth in range(1, total+1):
+            _, output = inject(probe, nth)
+            if output:
+                assert output in failure_outputs, (nth, output)
+                observed.add(output)
+                preserved += 1
+        assert observed == failure_outputs and 0 < preserved < total
+        print(f'{total} JSON {kind} allocation failures, {preserved} preserved the old draft, zero live allocations')
+
+    check_rollback('draft', b'0|-20|7', {b'-10|-20|2'})
+    check_rollback('report', b'2|9|19', {b'2|9|-1', b'2|9|19'})

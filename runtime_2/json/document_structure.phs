@@ -262,3 +262,25 @@ function document_failure_detail(int $status, const string &$duplicate): string 
 function document_failure_message(int $offset, const string &$path, const string &$detail): string {
     return "<json>: byte " . (string)$offset . ' at $' . $path . ": " . $detail;
 }
+
+class DocumentParseDetail {
+    public string $category;
+    public int $byte_offset;
+    public string $message;
+}
+
+function read_document_report(const string &$input, int $max_depth, ?DocumentDraft &$output,
+    ?DocumentParseDetail &$detail): result<bool> {
+    $detail = null;
+    $diagnostic = new DocumentDiagnostic();
+    $offset = 0;
+    $status = read_document_draft($input, $max_depth, $offset, $output, $diagnostic);
+    if ($status === 0) { return true; }
+    $next = new DocumentParseDetail();
+    $next->category = document_failure_category($status);
+    $next->byte_offset = $offset;
+    $next->message = document_failure_detail($status, $diagnostic->duplicate);
+    $message string = document_failure_message($offset, $diagnostic->path, $next->message);
+    $detail = move($next);
+    return new Exception(move($message));
+}
