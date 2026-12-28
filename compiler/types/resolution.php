@@ -586,7 +586,9 @@ final class Type_Resolution
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
 		}
 		if ($published !== null) return $published;
-		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true) && type_registry::HAS_AGGREGATE_RESULTS
+		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
+			&& (type_registry::HAS_AGGREGATE_RESULTS || (defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
+				&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $element->name . '>'])))
 			&& $element->result_protocol() === null && aggregate_result_type_definition::eligible($element)
 			&& self::published_collection_carrier($family, $element)) {
 			$record = Resolved_Value::payload($element);

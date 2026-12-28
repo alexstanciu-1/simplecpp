@@ -109,6 +109,7 @@
     "authored-result-int32",
     "authored-result-bool",
     "authored-result-float",
+    "authored-result-or-bool-nullable-int",
     "authored-root-throw",
     "authored-root-catch",
     "storage:i64",

@@ -503,6 +503,87 @@ finally {echo $held;}
         source.unlink()
 
 
+def nullable_int_sentinel(case, work, module, build):
+    source = work/'app/nullable_int_sentinel.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text(r'''
+function maybe_count(bool $miss): result_or_bool<?int> {
+    if ($miss) { return false_sentinel; }
+    return 3;
+}
+function alt_null(): result_or_bool<?int> { return null; }
+function variant(int $i):result_or_bool<nullable<int>> {
+    if ($i === -2) return false_sentinel;
+    if ($i === -1) return true_sentinel;
+    if ($i === 0) return null;
+    if ($i === 1) return 0;
+    return $i;
+}
+function relay(int $i):result_or_bool<?int> {
+    try{return variant($i);}
+    finally{echo "F";}
+}
+function guard_result(int $d):result_or_bool<?int> {
+    try{return 12/$d;}
+    finally{echo "G";}
+}
+function cancel_result(int $d):result_or_bool<?int> {
+    try{return variant(0);}
+    finally{echo "C";echo 12/$d;}
+}
+''')
+    try:
+        # Keep the frozen nullable-integer sentinel peers and their operand order.
+        case('nullable_int_sentinel_peers', '''
+function checked_count():result<int> {return 3;}
+function checked_flag():result<bool> {return false;}
+$a=checked_count();$c=checked_flag();
+if (maybe_count(true) === $a || $a !== maybe_count(false) || maybe_count(false) !== $a) { return 79; }
+if ($c !== maybe_count(true) || maybe_count(false) === $c) { return 80; }
+$no_flag ?bool=null;$flag ?bool=false;
+if ($no_flag !== alt_null() || alt_null() === $flag || maybe_count(true) !== $flag) { return 89; }
+if ($flag !== maybe_count(true) || maybe_count(true) === $no_flag) { return 86; }
+echo "ok";
+''', out='ok')
+        case('nullable_int_sentinel_states', '''
+$held ?int=17;
+$f=relay(-2);$t=relay(-1);$n=relay(0);$z=relay(1);$p=relay(3);
+take($held,$a)=$f; if ($a || $held !== 17 || is_success($f) || $f !== false) return 1;
+take($held,$b)=$t; if ($b || $held !== 17 || is_success($t) || $t !== true) return 2;
+take($held,$c)=$n; if (!$c || $held !== null || !is_success($n) || $n !== null) return 3;
+take($held,$d)=$z; if (!$d || $held !== 0 || !is_success($z) || $z !== 0) return 4;
+take($held,$e)=$p; if (!$e || $held !== 3 || !is_success($p) || $p !== 3) return 5;
+if (!$t || $f || $n || $z || !$p) return 6;
+take($held,$min)=relay(-9223372036854775807 - 1);
+if (!$min || $held !== -9223372036854775807 - 1) return 7;
+take($held,$max)=relay(9223372036854775807);
+if (!$max || $held !== 9223372036854775807) return 8;
+echo "ok";
+''', out='FFFFFFFok')
+        for label, fn, trace in [('guard','guard_result','G'), ('cancel','cancel_result','C')]:
+            case('nullable_int_sentinel_'+label, f'''
+$held ?int=17;
+try {{take($held)={fn}(0);}}
+finally {{echo $held===17;}}
+''', 1, trace+'true', 'division_by_zero\n')
+
+        ir = ''.join(path.read_text() for path in (work/'nullable_int_sentinel_states/gen').glob('llvm-*.ll'))
+        assert '%ir_nullable_int64 = type { i64, i64 }' in ir
+        assert '= type { i64, %ir_nullable_int64, i64 }' in ir
+        signature = 'i64 @fn_relay(ptr %result, i64 %p0)'
+        assert 'define '+signature in ir and 'declare '+signature in ir
+        assert 'call i64 @fn_relay(ptr ' in ir
+        build('function unsupported(result_or_bool<?int> $r):void {}', name='deny_nullable_int_sentinel_param',
+              reject='Result parameters are unavailable')
+        build('function unsupported():result_or_bool<?bool>{return false_sentinel;}', name='deny_nullable_bool_sentinel',
+              reject='Boolean payload overlaps')
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()
+
+
 def verify_installed_words(check, build, work, module):
     """Use a relocated ordinary archive for checked word results."""
     import hashlib

@@ -166,6 +166,14 @@ sentinel, and a separate payload word preserves the exact binary64 bits.
 The absent slot has both words zero. An authored call carries the split
 value and the usual separate propagation status.
 
+The exact authored `result_or_bool<nullable<int64>>` publication uses the
+existing aggregate delivery convention. Its 32-byte slot holds outer
+presence, the ordinary two-word nullable integer, and the boolean alternate
+word in that order. The alternate word is read only when outer presence is
+clear. A successful null sets outer presence and leaves inner presence
+clear. The caller supplies fresh storage and checks the separate i64 status
+before publishing the result.
+
 A pending exit survives cleanup and normally completing finalizers. A superseding exit discards the old owned state or pending return. Propagate even through frames with no local actions. A failure escaping destruction terminates. Only the outer entry reports unhandled ordinary failures after cleanup, preserving failure status if diagnostic output fails. No language failure crosses a foreign frame. Typed matching, general exception construction, suspension and worker transport require separate qualification.
 
 #### Runtime 2 built-in errors and dense allocation

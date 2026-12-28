@@ -41,6 +41,8 @@ final class type_registry
 	public const array NULLABLE_STORAGE = @nullable_storage@;
 
 	public const bool HAS_AGGREGATE_RESULTS = @aggregate_results@;
+	/** @var array<string,true> Exact authored aggregate result identities. */
+	public const array AUTHORED_AGGREGATE_RESULTS = @authored_aggregate_results@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
 

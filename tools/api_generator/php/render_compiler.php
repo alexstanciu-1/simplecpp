@@ -1059,6 +1059,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@all_kinds@' => (1 << count($kinds)) - 1,
         '@nullable_storage@' => var_export($intrinsics['nullable_storage'] ?? [], true),
         '@aggregate_results@' => var_export(!isset($metadata->split_carriers), true),
+        '@authored_aggregate_results@' => var_export($intrinsics['authored_aggregate_results'] ?? [], true),
         '@record_result_header@' => isset($runtime['structural_decoder'])
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,
