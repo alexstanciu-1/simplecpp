@@ -436,11 +436,13 @@ def verify(stage, work):
             'name': 'callback', 'mode': 'readonly_reference', 'type': 'function<string(hash<string,string>)>',
         }, row
         named_callback_rows.append(row['symbol'])
-    nullable_callback_rows = []
+    typed_callback_rows = {}
     for shape, callback_type in (
         ('nullable', 'function<string(vector<nullable<string>>)>'),
         ('nullable_named', 'function<string(hash<nullable<string>,string>)>'),
+        ('offset', 'function<string(vector<regex_offset_capture>)>'),
     ):
+        typed_callback_rows[shape] = []
         for family, result_type in (
             ('scalar', 'result_or_false<string>'), ('vector', 'result_or_false<vector<string>>'),
             ('int_keys', 'result_or_false<hash<string,int64>>'), ('string_keys', 'result_or_false<hash<string,string>>'),
@@ -448,13 +450,15 @@ def verify(stage, work):
             row = metadata['functions'][f'regex\\callback_{shape}_{family}']
             assert row['abi'] == 'ordinary-v2' and row['result'] == result_type, row
             assert row['parameters'][1] == {'name': 'callback', 'mode': 'readonly_reference', 'type': callback_type}, row
-            nullable_callback_rows.append(row['symbol'])
-    with replaced(stage / 'regex/callbacks.phs', b'# Detached archive build'):
+            typed_callback_rows[shape].append(row['symbol'])
+    with (replaced(stage / 'regex/callbacks.phs', b'# Detached archive build'),
+          replaced(stage / 'regex/offset_capture.phs', b'# Detached archive declaration')):
         for name, general, symbols in (
             ('callback_numbered', True, [callback_rows['scalar']]),
             ('preg_callback_numbered', False, list(callback_rows.values())),
             ('preg_callback_named', False, named_callback_rows),
-            ('preg_callback_nullable', False, nullable_callback_rows),
+            ('preg_callback_nullable', False, typed_callback_rows['nullable'] + typed_callback_rows['nullable_named']),
+            ('preg_callback_offset', False, typed_callback_rows['offset']),
         ):
             callback_app = work / name
             callback_app.mkdir()
@@ -465,8 +469,15 @@ def verify(stage, work):
 
         callback_source = (HERE / 'callback_numbered_failure.phs').read_bytes()
         nullable_source = callback_source.replace(b'vector<string>', b'vector<?string>')
+        offset_source = callback_source.replace(b'vector<string>', b'vector<regex_offset_capture>')
         for name, source, error in (
             ('callback_bad_flags', callback_source, b'capture flags do not match callback row\n'),
+            ('offset_callback_wrong_flags', offset_source.replace(b', $count, 256)', b', $count, 768)'),
+             b'capture flags do not match callback row\n'),
+            ('offset_callback_default_flags', offset_source.replace(b', $count, 256)', b', $count)'),
+             b'capture flags do not match callback row\n'),
+            ('offset_callback_bad_limit', offset_source.replace(b', $count, 256)', b', $count, PREG_OFFSET_CAPTURE)'),
+             b'regex limit must be -1 or nonnegative\n'),
             ('nullable_callback_wrong_flags', nullable_source.replace(b', $count, 256)', b', $count, 768)'),
              b'capture flags do not match callback row\n'),
             ('nullable_callback_default_flags', nullable_source.replace(b', $count, 256)', b', $count)'),
@@ -644,7 +655,10 @@ def verify(stage, work):
          b'filter_scalar_rule_literal'),
         (b'$rules hash<string,int>; rule_values_int($rules, -1, -1); return 0;', b'rule_values_int'),
         (b'preg_replace_callback("/a/", fn($row) => "x", "a"); return 0;', b'Mixed regex callback rows are unavailable'),
-        (b'preg_replace_callback("/a/", fn(vector<regex_offset_capture> $row) => "x", "a"); return 0;', b'Lambda requires supported'),
+        (b'$row function<string(hash<regex_offset_capture,string>)>; return 0;',
+         b'Unsupported callback signature component'),
+        (b'$row function<string(vector<regex_nullable_offset_capture>)>; return 0;',
+         b'Unknown or unsupported type: regex_nullable_offset_capture'),
         (b'regex_replace_callback("/a/", fn(hash<string,string> $row) => "x", "a"); return 0;', b'callback'),
         (b'$patterns vector<string> = ["/a/"]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
          b'preg_replace_callback'),
@@ -683,6 +697,9 @@ def verify(stage, work):
     with replaced(main, b'$renderer function<string(vector<?string>)>; return 0;'):
         with replaced(manifest, json.dumps(without_regex).encode()):
             reject(b'Unsupported callback signature component')
+    with replaced(main, b'$flags = PREG_OFFSET_CAPTURE; return 0;'):
+        with replaced(manifest, json.dumps(without_regex).encode()):
+            reject(b'PREG_OFFSET_CAPTURE')
     with replaced(main, b'$flags = PREG_UNMATCHED_AS_NULL; return 0;'):
         with replaced(manifest, json.dumps(without_regex).encode()):
             reject(b'PREG_UNMATCHED_AS_NULL')
@@ -735,7 +752,7 @@ def verify(stage, work):
     for fields, error in (
         ([['byte_offset', 'int64'], ['text', 'string']], b'Incompatible Runtime 2 regex offset record'),
         ([['text', 'int64'], ['byte_offset', 'int64']], b'Incompatible Runtime 2 regex offset record'),
-        (None, b'Invalid exported signature'),
+        (None, b'Invalid parameter in regex\\callback_offset_int_keys'),
     ):
         records = {} if fields is None else {'regex_offset_capture': dict(offset_record, fields=fields)}
         malformed = json.dumps(dict(metadata, records=records)).encode()

@@ -6,11 +6,12 @@ data struct CallbackRenderers {
     public function<string(vector<?string>)> $nullable_numbered;
     public function<string(hash<?string,string>)> $nullable_named;
     public bool $uses_names;
-    public bool $uses_null;
+    public int $capture_flags;
+    public function<string(vector<\regex_offset_capture>)> $offset_numbered;
 }
 
-function open_callback(const string &$pattern, int $limit, int $flags, bool $uses_null, int &$code, int &$data): int {
-    \regex_require_callback_flags($flags === ($uses_null ? 512 : 0));
+function open_callback(const string &$pattern, int $limit, int $flags, int $capture_flags, int &$code, int &$data): int {
+    \regex_require_callback_flags($flags === $capture_flags);
     \regex_require_limit($limit >= -1);
     $offset = 0;
     return open_repeated($pattern, 0, $offset, $code, $data);
@@ -18,7 +19,7 @@ function open_callback(const string &$pattern, int $limit, int $flags, bool $use
 
 function callback_capture_metadata(int $code, const CallbackRenderers &$renderers, hash<string,int> &$aliases,
                                    int &$declared): bool {
-    if ($renderers->uses_null) {
+    if ($renderers->capture_flags === 512) {
         $groups = \regex_pcre2_repeat_capture_count($code);
         if ($groups < 0) {return false;}
         $declared = $groups + 1;
@@ -74,13 +75,22 @@ function callback_row(const string &$subject, const CallbackRenderers &$renderer
         $named_row hash<string,string> = [];
         $nullable_numbered_row vector<?string> = [];
         $nullable_named_row hash<?string,string> = [];
-        if ($renderers->uses_null) {
+        $offset_row vector<\regex_offset_capture> = [];
+        if ($renderers->capture_flags === 512) {
             if ($renderers->uses_names) {
                 $nullable_named_row = callback_nullable_named_row($pairs, $subject, $bytes, $declared, $aliases);
             } else {
                 for ($group = 0; $group < $declared; ++$group) {
                     $nullable_numbered_row[] = callback_nullable_cell($pairs, $subject, $group << 4, $bytes);
                 }
+            }
+        } else if ($renderers->capture_flags === 256) {
+            for ($at = 0; $at < $bytes; $at += 16) {
+                $cell \regex_offset_capture = [
+                    "text" => capture_text($pairs, $subject, $at),
+                    "byte_offset" => capture_offset($pairs, $at),
+                ];
+                $offset_row[] = $cell;
             }
         } else if ($renderers->uses_names) {
             $named_row = make_php_named_row($pairs, $subject, $bytes, $aliases);
@@ -91,7 +101,7 @@ function callback_row(const string &$subject, const CallbackRenderers &$renderer
         $delivered = false;
         try {
             $text = "";
-            if ($renderers->uses_null) {
+            if ($renderers->capture_flags === 512) {
                 if ($renderers->uses_names) {
                     $nullable_named = $renderers->nullable_named;
                     $text = $nullable_named(move($nullable_named_row));
@@ -99,6 +109,9 @@ function callback_row(const string &$subject, const CallbackRenderers &$renderer
                     $nullable_numbered = $renderers->nullable_numbered;
                     $text = $nullable_numbered(move($nullable_numbered_row));
                 }
+            } else if ($renderers->capture_flags === 256) {
+                $offset_numbered = $renderers->offset_numbered;
+                $text = $offset_numbered(move($offset_row));
             } else if ($renderers->uses_names) {
                 $named = $renderers->named;
                 $text = $named(move($named_row));
@@ -125,7 +138,7 @@ function apply_callback_scalar(const string &$pattern, const CallbackRenderers &
                                const string &$subject, int $limit, int &$count, int $flags): result_or_false<string> {
     $code = 0;
     $data = 0;
-    $options = open_callback($pattern, $limit, $flags, $renderers->uses_null, $code, $data);
+    $options = open_callback($pattern, $limit, $flags, $renderers->capture_flags, $code, $data);
     if ($options < 0) {
         $count = 0;
         return false_sentinel;
@@ -152,7 +165,7 @@ function apply_callback_vector(const string &$pattern, const CallbackRenderers &
                                const vector<string> &$subject, int $limit, int &$count, int $flags): result_or_false<vector<string>> {
     $code = 0;
     $data = 0;
-    $options = open_callback($pattern, $limit, $flags, $renderers->uses_null, $code, $data);
+    $options = open_callback($pattern, $limit, $flags, $renderers->capture_flags, $code, $data);
     if ($options < 0) {
         $count = 0;
         return false_sentinel;
@@ -187,7 +200,7 @@ function collect_callback_hash<K>(const string &$pattern, const CallbackRenderer
                                   hash<string,K> &$output): bool where K:HashKey {
     $code = 0;
     $data = 0;
-    $options = open_callback($pattern, $limit, $flags, $renderers->uses_null, $code, $data);
+    $options = open_callback($pattern, $limit, $flags, $renderers->capture_flags, $code, $data);
     if ($options < 0) {
         $count = 0;
         return false;
@@ -221,7 +234,7 @@ export function callback_scalar(const string &$pattern, const function<string(ve
     $renderers CallbackRenderers;
     $renderers->numbered = $callback;
     $renderers->uses_names = false;
-    $renderers->uses_null = false;
+    $renderers->capture_flags = 0;
     return apply_callback_scalar($pattern, $renderers, $subject, $limit, $count, $flags);
 }
 
@@ -230,7 +243,7 @@ export function callback_vector(const string &$pattern, const function<string(ve
     $renderers CallbackRenderers;
     $renderers->numbered = $callback;
     $renderers->uses_names = false;
-    $renderers->uses_null = false;
+    $renderers->capture_flags = 0;
     return apply_callback_vector($pattern, $renderers, $subject, $limit, $count, $flags);
 }
 
@@ -239,7 +252,7 @@ export function callback_int_keys(const string &$pattern, const function<string(
     $renderers CallbackRenderers;
     $renderers->numbered = $callback;
     $renderers->uses_names = false;
-    $renderers->uses_null = false;
+    $renderers->capture_flags = 0;
     $output hash<string,int> = [];
     if (!collect_callback_hash<int>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
@@ -250,7 +263,7 @@ export function callback_string_keys(const string &$pattern, const function<stri
     $renderers CallbackRenderers;
     $renderers->numbered = $callback;
     $renderers->uses_names = false;
-    $renderers->uses_null = false;
+    $renderers->capture_flags = 0;
     $output hash<string,string> = [];
     if (!collect_callback_hash<string>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
@@ -261,7 +274,7 @@ export function callback_named_scalar(const string &$pattern, const function<str
     $renderers CallbackRenderers;
     $renderers->named = $callback;
     $renderers->uses_names = true;
-    $renderers->uses_null = false;
+    $renderers->capture_flags = 0;
     return apply_callback_scalar($pattern, $renderers, $subject, $limit, $count, $flags);
 }
 
@@ -270,7 +283,7 @@ export function callback_named_vector(const string &$pattern, const function<str
     $renderers CallbackRenderers;
     $renderers->named = $callback;
     $renderers->uses_names = true;
-    $renderers->uses_null = false;
+    $renderers->capture_flags = 0;
     return apply_callback_vector($pattern, $renderers, $subject, $limit, $count, $flags);
 }
 
@@ -279,7 +292,7 @@ export function callback_named_int_keys(const string &$pattern, const function<s
     $renderers CallbackRenderers;
     $renderers->named = $callback;
     $renderers->uses_names = true;
-    $renderers->uses_null = false;
+    $renderers->capture_flags = 0;
     $output hash<string,int> = [];
     if (!collect_callback_hash<int>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
@@ -290,7 +303,7 @@ export function callback_named_string_keys(const string &$pattern, const functio
     $renderers CallbackRenderers;
     $renderers->named = $callback;
     $renderers->uses_names = true;
-    $renderers->uses_null = false;
+    $renderers->capture_flags = 0;
     $output hash<string,string> = [];
     if (!collect_callback_hash<string>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
@@ -301,7 +314,7 @@ export function callback_nullable_scalar(const string &$pattern, const function<
     $renderers CallbackRenderers;
     $renderers->nullable_numbered = $callback;
     $renderers->uses_names = false;
-    $renderers->uses_null = true;
+    $renderers->capture_flags = 512;
     return apply_callback_scalar($pattern, $renderers, $subject, $limit, $count, $flags);
 }
 
@@ -310,7 +323,7 @@ export function callback_nullable_vector(const string &$pattern, const function<
     $renderers CallbackRenderers;
     $renderers->nullable_numbered = $callback;
     $renderers->uses_names = false;
-    $renderers->uses_null = true;
+    $renderers->capture_flags = 512;
     return apply_callback_vector($pattern, $renderers, $subject, $limit, $count, $flags);
 }
 
@@ -319,7 +332,7 @@ export function callback_nullable_int_keys(const string &$pattern, const functio
     $renderers CallbackRenderers;
     $renderers->nullable_numbered = $callback;
     $renderers->uses_names = false;
-    $renderers->uses_null = true;
+    $renderers->capture_flags = 512;
     $output hash<string,int> = [];
     if (!collect_callback_hash<int>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
@@ -330,7 +343,7 @@ export function callback_nullable_string_keys(const string &$pattern, const func
     $renderers CallbackRenderers;
     $renderers->nullable_numbered = $callback;
     $renderers->uses_names = false;
-    $renderers->uses_null = true;
+    $renderers->capture_flags = 512;
     $output hash<string,string> = [];
     if (!collect_callback_hash<string>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
@@ -341,7 +354,7 @@ export function callback_nullable_named_scalar(const string &$pattern, const fun
     $renderers CallbackRenderers;
     $renderers->nullable_named = $callback;
     $renderers->uses_names = true;
-    $renderers->uses_null = true;
+    $renderers->capture_flags = 512;
     return apply_callback_scalar($pattern, $renderers, $subject, $limit, $count, $flags);
 }
 
@@ -350,7 +363,7 @@ export function callback_nullable_named_vector(const string &$pattern, const fun
     $renderers CallbackRenderers;
     $renderers->nullable_named = $callback;
     $renderers->uses_names = true;
-    $renderers->uses_null = true;
+    $renderers->capture_flags = 512;
     return apply_callback_vector($pattern, $renderers, $subject, $limit, $count, $flags);
 }
 
@@ -359,7 +372,7 @@ export function callback_nullable_named_int_keys(const string &$pattern, const f
     $renderers CallbackRenderers;
     $renderers->nullable_named = $callback;
     $renderers->uses_names = true;
-    $renderers->uses_null = true;
+    $renderers->capture_flags = 512;
     $output hash<string,int> = [];
     if (!collect_callback_hash<int>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);
@@ -370,7 +383,47 @@ export function callback_nullable_named_string_keys(const string &$pattern, cons
     $renderers CallbackRenderers;
     $renderers->nullable_named = $callback;
     $renderers->uses_names = true;
-    $renderers->uses_null = true;
+    $renderers->capture_flags = 512;
+    $output hash<string,string> = [];
+    if (!collect_callback_hash<string>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_offset_scalar(const string &$pattern, const function<string(vector<\regex_offset_capture>)> &$callback,
+                                         const string &$subject, int $limit, int &$count, int $flags): result_or_false<string> {
+    $renderers CallbackRenderers;
+    $renderers->offset_numbered = $callback;
+    $renderers->uses_names = false;
+    $renderers->capture_flags = 256;
+    return apply_callback_scalar($pattern, $renderers, $subject, $limit, $count, $flags);
+}
+
+export function callback_offset_vector(const string &$pattern, const function<string(vector<\regex_offset_capture>)> &$callback,
+                                         const vector<string> &$subject, int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $renderers CallbackRenderers;
+    $renderers->offset_numbered = $callback;
+    $renderers->uses_names = false;
+    $renderers->capture_flags = 256;
+    return apply_callback_vector($pattern, $renderers, $subject, $limit, $count, $flags);
+}
+
+export function callback_offset_int_keys(const string &$pattern, const function<string(vector<\regex_offset_capture>)> &$callback,
+                                           const hash<string,int> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $renderers CallbackRenderers;
+    $renderers->offset_numbered = $callback;
+    $renderers->uses_names = false;
+    $renderers->capture_flags = 256;
+    $output hash<string,int> = [];
+    if (!collect_callback_hash<int>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_offset_string_keys(const string &$pattern, const function<string(vector<\regex_offset_capture>)> &$callback,
+                                              const hash<string,string> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $renderers CallbackRenderers;
+    $renderers->offset_numbered = $callback;
+    $renderers->uses_names = false;
+    $renderers->capture_flags = 256;
     $output hash<string,string> = [];
     if (!collect_callback_hash<string>($pattern, $renderers, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
     return move($output);

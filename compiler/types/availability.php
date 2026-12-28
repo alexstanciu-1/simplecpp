@@ -1670,7 +1670,9 @@ final class type_availability
 				'preg_replace_callback_nullable_scalar', 'preg_replace_callback_nullable_vector',
 				'preg_replace_callback_nullable_int_keys', 'preg_replace_callback_nullable_string_keys',
 				'preg_replace_callback_nullable_named_scalar', 'preg_replace_callback_nullable_named_vector',
-				'preg_replace_callback_nullable_named_int_keys', 'preg_replace_callback_nullable_named_string_keys' => false,
+				'preg_replace_callback_nullable_named_int_keys', 'preg_replace_callback_nullable_named_string_keys',
+				'preg_replace_callback_offset_scalar', 'preg_replace_callback_offset_vector',
+				'preg_replace_callback_offset_int_keys', 'preg_replace_callback_offset_string_keys' => false,
 				default => $this->general_api || $flavor === flavor::cpp,
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];
@@ -1712,6 +1714,10 @@ final class type_availability
 
 	public function runtime_constant(string $key, flavor $flavor): ?runtime_integer_constant
 	{
+		if ($flavor === flavor::php && $key === 'const:PREG_OFFSET_CAPTURE'
+			&& isset($this->runtime_regex['preg_replace_callback_offset_scalar'])) {
+			return new runtime_integer_constant($key, 256, 'runtime-regex');
+		}
 		if ($flavor === flavor::php && $key === 'const:PREG_UNMATCHED_AS_NULL'
 			&& isset($this->runtime_regex['preg_replace_callback_nullable_scalar'])) {
 			return new runtime_integer_constant($key, 512, 'runtime-regex');

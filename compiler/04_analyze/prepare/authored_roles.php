@@ -938,7 +938,7 @@ final class Authored_Roles
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82, 86, 90, 98, 102], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -1085,7 +1085,7 @@ final class Authored_Roles
 		return [$bindings, $count >= 82 ? self::runtime_regex_rules($package) : []];
 	}
 
-	/** Verify the exact synchronous plain callback transport and expose the supported arities. */
+	/** Verify the exact synchronous capture callback transport and expose the supported arities. */
 	private static function runtime_regex_callbacks(library_package $package, int $count): array
 	{
 		$text = type_string::instance();
@@ -1093,6 +1093,8 @@ final class Authored_Roles
 		$callback_rows = [Library_Regex_Callback::NUMBERED];
 		if ($count >= 90) $callback_rows[] = Library_Regex_Callback::NAMED;
 		if ($count >= 98) array_push($callback_rows, Library_Regex_Callback::NULLABLE_NUMBERED, Library_Regex_Callback::NULLABLE_NAMED);
+		if ($count >= 102) $callback_rows[] = Library_Regex_Callback::OFFSET_NUMBERED;
+		$offset = Library_Regex_Offset::installed_element($package->nominal_headers);
 		$labels = ['pattern', 'callback', 'subject', 'limit', 'count', 'flags'];
 		$bindings = [];
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex callback exports');
@@ -1104,7 +1106,7 @@ final class Authored_Roles
 		] as $family => [$subject, $result]) {
 			foreach ($callback_rows as $identity) {
 				$prefix = Library_Regex_Callback::prefix($identity);
-				$parameters = [$text, Library_Regex_Callback::placeholder($identity), $subject, $word, $word, $word];
+				$parameters = [$text, Library_Regex_Callback::placeholder($identity, $offset), $subject, $word, $word, $word];
 				$return = $result->canonical(true);
 				$export = $package->exports['func:regex\\callback_' . $prefix . $family] ?? null;
 				if (!$export instanceof library_function || $export->parameters !== $parameters
