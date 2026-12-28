@@ -841,7 +841,9 @@ final class Llvm2_Renderer
 			return $this->filesystem_text_call($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_write') return $this->io_stdout_write($step, $id);
-		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_flush') return $this->io_stdout_flush($step, $id);
+		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['io.stdout_flush', 'io.stdout_error'], true)) {
+			return $this->io_stdout_flag($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.write') return $this->filesystem_write($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-status') return $this->filesystem_status($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);

@@ -9,3 +9,7 @@ export function write_stdout(const string &$bytes): result_or_false<int> {
 export function flush_stdout(): bool {
     return \io_host_stdout_flush();
 }
+
+export function error_stdout(): bool {
+    return \io_host_stdout_error();
+}

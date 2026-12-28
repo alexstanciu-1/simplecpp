@@ -263,6 +263,8 @@ final class type_availability
 				service_name: 'io-stdout-byte-sink'),
 			'func:io_host_stdout_flush' => new runtime_function('io_host_stdout_flush', [],
 				type_bool::instance(), 'io.stdout_flush', '', service_name: 'io-stdout-byte-sink'),
+			'func:io_host_stdout_error' => new runtime_function('io_host_stdout_error', [],
+				type_bool::instance(), 'io.stdout_error', '', service_name: 'io-stdout-byte-sink'),
 		];
 	}
 

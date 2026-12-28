@@ -45,15 +45,21 @@ IR;
 			. $this->guard($id, $this->output_error());
 	}
 
-	private function io_stdout_flush(lowered_runtime_call $step, string $id): string
+	/** Flush returns success. The error query reads the existing flag without clearing it. */
+	private function io_stdout_flag(lowered_runtime_call $step, string $id): string
 	{
 		if ($step->arguments || $step->result?->type !== 'i64' || ($step->declaration[0] ?? null) !== 'io-stdout-byte-sink') {
-			throw new \LogicException('Unqualified Runtime 2 stdout flush');
+			throw new \LogicException('Unqualified Runtime 2 stdout operation');
 		}
+		[$role, $predicate] = match ($step->operation) {
+			'io.stdout_flush' => ['stdout_flush', 'eq'],
+			'io.stdout_error' => ['filesystem_read_error', 'ne'],
+		};
 		$load = $this->stdout_stream("$id.file");
-		$flush = $this->external('stdout_flush');
-		return $load . "  $id.code = call $flush(ptr $id.file)\n"
-			. "  $id = icmp eq i32 $id.code, 0\n  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr " . self::operand($step->result) . "\n";
+		$operation = $this->external($role);
+		return $load . "  $id.code = call $operation(ptr $id.file)\n"
+			. "  $id = icmp $predicate i32 $id.code, 0\n"
+			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr " . self::operand($step->result) . "\n";
 	}
 
 	private function stdout_stream(string $id): string

@@ -70,3 +70,24 @@ added language heap allocations on that formatting path. No timing or
 syscall-count claim is made from the focused test. The next performance
 comparison should separate small byte, numeric and flush-heavy output
 with a tty, a pipe and a regular-file destination.
+
+## Standard output error indicator
+
+A separate private export `error_stdout(): bool` qualifies the
+`io_error` observation on known-live stdout. It reads `ferror` once,
+treats every nonzero value as present, and leaves the indicator unchanged.
+The debug and release applications and the corresponding native preview
+`io_error(io_stdout())` read clear before an explicit flush. Both remain
+clear after a successful flush. With stdout redirected to `/dev/full`,
+both observe the indicator set on two successive queries after flush
+returns false. The private sink publication for these three exports is
+`2d17fa97ad32773d5bda2936534f031cb868ae949c2f61bf6d10d542c08eb983` and
+the archive is
+`2d7416d439fe3397295e0c9166550688bed301f95de1e7a46ceffc445b9d712b`.
+
+The scoped stdout operations establish the inner write, flush and error
+observations. General source signatures for those operations still
+require an admitted nominal `file_stream` and its shared state. Owned
+files also require a falseable carrier that can distinguish absent
+from a successful empty handle, with admission, return, copy, and
+cleanup through the real launcher.

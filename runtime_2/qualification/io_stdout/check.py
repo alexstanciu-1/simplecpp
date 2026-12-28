@@ -63,7 +63,7 @@ def verify_links(app, mode, archives):
 
 provider = work/'sink-publication'
 interface, metadata, archive = publish(here/'publish.php', work/'sink-build', provider)
-assert set(metadata['functions']) == {r'io_proof\write_stdout', r'io_proof\flush_stdout'}
+assert set(metadata['functions']) == {r'io_proof\write_stdout', r'io_proof\flush_stdout', r'io_proof\error_stdout'}
 assert metadata['functions'][r'io_proof\write_stdout']['result'] == 'result_or_false<int64>'
 assert 'io-stdout-byte-sink' in metadata['services']
 assert {b'stdout', b'fwrite', b'ferror'} <= set(re.findall(rb' U (\w+)', invoke('nm', '-u', archive)))
@@ -167,7 +167,7 @@ $negative int = -9223372036854775807 - 1;
 $unsigned uint64 = stable_hash_string_u64("abc");
 $truth = $printed === 7;
 echo ":", $negative, ":", $unsigned, ":", $truth, ":";
-if (!io_proof\flush_stdout()) { return 2; }
+if (io_proof\error_stdout() || !io_proof\flush_stdout() || io_proof\error_stdout()) { return 2; }
 echo "second\0";
 $suffix = "last" . chr(128);
 take($printed, $ok) = io_proof\write_stdout($suffix);
@@ -191,7 +191,8 @@ flush_error = project('flush-error', r'''
 $bytes string = "buffered";
 $written int = io_proof\write_stdout($bytes);
 if ($written !== 8) { return 17; }
-if (io_proof\flush_stdout()) { return 18; }
+if (io_proof\error_stdout() || io_proof\flush_stdout()) { return 18; }
+if (!io_proof\error_stdout() || !io_proof\error_stdout()) { return 20; }
 return 19;
 ''', deps)
 
