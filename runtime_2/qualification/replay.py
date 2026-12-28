@@ -88,29 +88,70 @@ def diagnostic(row, code, reason):
     return 'source-diagnostic'
 
 
-def outcome(row, site, directory, fields=False):
-    app = directory/'app'
-    app.mkdir(parents=True)
-    for name, source in row['files'].items():
-        (app/name).write_text(source)
-    (app/'module.json').write_text(json.dumps(row['module']))
+def build_command(row, site, directory, app, fields, launcher):
+    php = os.getenv('PHP', 'php')
+    if launcher:
+        return [php, site/'scpp', 'build', app]
     config = directory/'config.json'
     options = dict(runtime_provider='runtime_2', cxx='clang', flags=['-O1'], cache=str(directory/'cache'))
     if row.get('collections', False):
         options['runtime_sources'] = ['collections','fields'] if fields else ['collections']
     config.write_text(json.dumps(options))
-    cmd = [os.getenv('PHP','php'),site/'compiler/main.php','build',app,site/'compiler/metadata/linux-x86_64.json',
-           directory/'gen',directory/'bin',config,'--ir-llvm']
+    return [php, site/'compiler/main.php', 'build', app, site/'compiler/metadata/linux-x86_64.json',
+            directory/'gen', directory/'bin', config, '--ir-llvm']
+
+
+def launcher_product(app, output):
+    """Verify the public launcher selected only generated Runtime 2 IR."""
+    products = output.decode(errors='replace').splitlines()
+    if len(products) != 1:
+        return None, 'The launcher did not report one executable'
+    executable = Path(products[0])
+    compiler_work = app/'.scpp/debug/compiler'
+    generated = compiler_work/'generated'
+    try:
+        if not executable.is_file() or not executable.resolve().is_relative_to(compiler_work/'native/llvm-generations'):
+            return None, 'The launcher executable is outside the LLVM build generations'
+        manifest = json.loads((generated/'llvm-manifest.json').read_text())
+        if manifest['format'] != 'scpp-llvm-text-v1':
+            return None, 'Unexpected launcher LLVM manifest format'
+        for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'):
+            if manifest[key]:
+                return None, f'The launcher selected {key}'
+        if not manifest['sources']:
+            return None, 'The launcher reported no LLVM sources'
+        for filename in manifest['sources'].values():
+            if Path(filename).name != filename or not filename.endswith('.ll'):
+                return None, f'Unexpected generated source: {filename}'
+            if hashlib.sha256((generated/filename).read_bytes()).hexdigest() != manifest['artifacts'][filename]:
+                return None, f'Generated LLVM digest mismatch: {filename}'
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return None, f'Invalid launcher LLVM manifest: {error}'
+    return executable, ''
+
+
+def outcome(row, site, directory, fields=False, launcher=False):
+    app = directory/'app'
+    app.mkdir(parents=True)
+    for name, source in row['files'].items():
+        (app/name).write_text(source)
+    (app/'module.json').write_text(json.dumps(row['module']))
+    cmd = build_command(row, site, directory, app, fields, launcher)
     run = subprocess.run(cmd, cwd=site, capture_output=True, timeout=60)
     if run.returncode:
         reason = run.stderr.decode(errors='replace').replace(str(directory),'<case>').replace(str(site),'<site>')
         return diagnostic(row, run.returncode, reason), reason
     if row.get('reject'):
         return 'unexpected-admission',''
-    report = json.loads(run.stdout)['native']
-    if report['cpp_objects']:
-        return 'native-dependency',str(report['cpp_objects'])
-    exe = Path(report['executable'])
+    if launcher:
+        exe, reason = launcher_product(app, run.stdout)
+        if exe is None:
+            return 'native-dependency', reason.replace(str(directory), '<case>')
+    else:
+        report = json.loads(run.stdout)['native']
+        if report['cpp_objects']:
+            return 'native-dependency',str(report['cpp_objects'])
+        exe = Path(report['executable'])
     deps = subprocess.check_output(['readelf','-d',exe],text=True)
     needed = re.findall(r'\(NEEDED\).*?\[(.*?)\]',deps)
     if needed != ['libc.so.6']:
@@ -132,14 +173,14 @@ def replay(args):
     root = args.dest.resolve()
     root.mkdir(parents=True)
     counts = Counter()
-    (root/'profile').write_text('fields' if args.fields else 'default')
+    (root/'profile').write_text('launcher' if args.launcher else ('fields' if args.fields else 'default'))
     (root/'matrix.sha256').write_text(hashlib.sha256(args.matrix.read_bytes()).hexdigest())
     (root/'selected.json').write_text(json.dumps([row['id'] for row in selected]))
     with (root/'report.jsonl').open('x') as out:
         for row in selected:
             name = row['id']
             try:
-                status,reason = outcome(row,site,root/name,args.fields)
+                status,reason = outcome(row, site, root/name, args.fields, args.launcher)
             except subprocess.TimeoutExpired as e:
                 status,reason = 'timeout',str(e)
             counts[status] += 1
@@ -185,7 +226,9 @@ if __name__ == '__main__':
     for argument in ('matrix','site','dest'):
         run.add_argument(argument,type=Path)
     run.add_argument('--select',default='.')
-    run.add_argument('--fields',action='store_true',help='Separate supplemental profile for collection text functions')
+    delivery = run.add_mutually_exclusive_group()
+    delivery.add_argument('--fields', action='store_true', help='Separate supplemental profile for collection text functions')
+    delivery.add_argument('--launcher', action='store_true', help='Use the stage’s public launcher and selected catalog')
     modes.add_parser('compare').add_argument('paths',nargs=2,type=Path)
     args = parser.parse_args()
     if args.mode == 'freeze':

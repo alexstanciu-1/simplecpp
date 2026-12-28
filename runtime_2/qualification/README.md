@@ -24,6 +24,12 @@ diagnostics still require review. The harness distinguishes the native build
 from execution and uses observed diagnostic classes to triage earlier failures.
 It cannot determine parser versus preparation ownership from every message.
 
+Run `replay.py run MATRIX SITE DEST --launcher` to exercise the staged public
+`scpp build` command and its installed catalog. This profile verifies the LLVM
+manifest and generated source digests, rejects native source and helper inputs,
+and checks the executable's dynamic dependencies. Compare launcher reports
+against the same profile when measuring changes.
+
 The release group stages the existing capability fixtures with their original
 module requests, plus the arity client. A rejection of a module leaves its entire
 body untested. Focused witnesses exercise smaller independent contracts. Expected
