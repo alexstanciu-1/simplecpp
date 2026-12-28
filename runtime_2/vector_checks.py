@@ -662,6 +662,22 @@ def fixed_caller_batches(case, verify_ir, inject, work, build):
           reject='requires one job with one read-only vector segment')
     build(workers+vector+'parallel (workers: 2) {observe(segment($items,0,1));};',
           reject='requires one job with one read-only vector segment')
+    readonly_batch = '''
+        function examine(const vector<int> &$items):int {
+            $out = parallel (workers: 1) {JOB};
+            return $out[0];
+        }
+        $values vector<int> = [4,8];
+        echo examine($values);
+    '''
+    case('fixed_caller_batch_readonly_source', workers+readonly_batch.replace('JOB',
+         'observe(segment($items,1,1));'),out='8')
+    for label, job in (
+        ('named', 'increment(segment($items,1,1));'),
+        ('inline', 'job (write: $part=segment($items,1,1)) {return count($part);}'),
+    ):
+        build(workers+readonly_batch.replace('JOB',job), name='deny_readonly_segment_'+label,
+              reject='Cannot write through read-only reference: items')
     build(vector+'''
         parallel (workers: 1) {
             job (each: $i in 0 ..< 1, read: $part=segment($items,0,1)) {return $part[0];}

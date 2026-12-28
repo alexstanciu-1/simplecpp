@@ -122,6 +122,7 @@ final class Mt_Provisioning
 				self::reject($owner, 'Caller job requires a segment of a local vector<int>');
 			}
 			if (count($range->arguments) !== 3) self::reject($range, 'Caller job requires explicit segment offset and length');
+			if (!$read_only) Readonly_Access::write($owner);
 			self::bounds($range, $prepare);
 			$type = $expected ?? new segment_type(type_int64::instance(), $read_only);
 			$range->settle_mt('segment', $type);
