@@ -640,6 +640,26 @@ with archive
 `ecc4c7b7388d2c2278c9bc65a410129b7e55376fc2254bdf7ac2c5ab00aad2da`.
 See the [typed cursor evidence](runtime_2_mysqli_typed_cursor.md).
 
+On `7c187ff16`, the joined regex replay added the exact nullable-offset
+callback record for numbered and named PHP captures. The archive's Element
+uses the existing 24-byte nullable text cell and separate `int64` offset.
+The focused installed gate passed both build profiles, prior archive recovery,
+wrong field order, marker and collection denials. Worker parity and retirement
+checks covered null versus present-empty, UTF byte offsets and late failure.
+Publication `fbd5e85b9a769cc874b8a03488609cef969b2e4eb67cf5d9a802fd0985629fbd`.
+
+On `ccfbff879`, the joined mysqli replay passed direct typed streaming in
+native and installed debug and release. Each opened and released 31 direct
+results with zero buffered-query or prepared-result stores. Forced locale
+failure produced the same prior output, diagnostic and retry behavior.
+The installed fixture uses typed extraction because the preview fixture's
+nominal cast is outside the current installed admission. Previous prepared
+cursors and their exact pins also passed. Publication
+`5131bb88d2ec3aa2e7cc1081152825a924dd2ee2d576eccf3666df8cc27afa5d`
+with archive
+`6cd14f327da28a563b594e395a86701def1cb77404574e29408339820b505ea9`.
+See the [direct cursor evidence](runtime_2_mysqli_direct_cursor.md).
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
