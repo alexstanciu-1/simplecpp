@@ -66,7 +66,12 @@ trait Lowered_Returns
 			} elseif ($statement->value && (!$this->result_local || !$statement->value instanceof ast_name_expression
 				|| !$statement->value->refers_to($this->result_local))) {
 				$target = $this->binders[$this->function->signature->shared->result] ?? null;
-				$this->element_construct(new scalar_place('out', 'element'), $statement->value, $target);
+				$source = $statement->value;
+				if ($this->integer_element && !$this->function->signature->shared->record) {
+					// Preparation consumed the binding. The Integer descriptor supplies the trivial byte transfer.
+					$source = self::moved_source($source) ?? $source;
+				}
+				$this->element_construct(new scalar_place('out', 'element'), $source, $target);
 			}
 			$this->function->return_kind = scalar_return::absent;
 			return;

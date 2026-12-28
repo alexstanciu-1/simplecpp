@@ -502,6 +502,12 @@ final class Element_Contract
 		} elseif ($s instanceof ast_return_statement) {
 			if (!$s->value) return true;
 			if ($s->value->type_def() instanceof type_null) return $this->collection !== null;
+			if (Generic_Policy::projected_locals() && !$this->record && !$this->collection && !$this->whole
+				&& $this->element instanceof generic_parameter_type && $this->element->promises(Generic_Capabilities::INTEGER)
+				&& $s->conversion() === value_conversion::identity && $s->value instanceof ast_ownership_expression
+				&& $s->value->transfer === move_postcondition::unavailable && $s->value->type_def() === $this->element) {
+				return $this->delivery($s->value->operand);
+			}
 			if ($this->record && Collection_Roles::mask($s->value->type_def())) {
 				if ($s->value instanceof ast_collection_expression && $s->value->record_call) return $this->owner_literal($s->value);
 				if ($s->value instanceof ast_name_expression && ($parameter = $s->value->local_binding()) instanceof ast_parameter_declaration) {

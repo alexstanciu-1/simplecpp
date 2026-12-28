@@ -293,26 +293,39 @@ def installed_integer(check, build, work, module):
     (folder/'module.json').write_text('{"name":"integerlib","kind":"library","sources":["lib.phs"],"general_api":true}')
     (folder/'lib.phs').write_text('''
         export function checked_next<T>(T $x):T where T:Integer {return (T)((int)$x+1);}
+        export function transfer_word<T>(T $x):T where T:Integer {return move($x);}
     ''')
     published = build('', 'integer_archive', folder)
     interface = Path(published['interface'])
     archive = Path(published['archive'])
     metadata = json.loads(interface.read_text())
-    row, = metadata['functions'].values()
+    row = metadata['functions']['checked_next']
     abi = row['abi']
     symbol = abi['symbol']
     assert abi['version'] == 2 and abi['projections'] == [[0,'element']]
     assert row['generic']['binders'] == [{'name':'T','constraint':'Integer'}]
+    transfer_abi = metadata['functions']['transfer_word']['abi']
+    assert transfer_abi['version'] == 2 and transfer_abi['projections'] == [[0,'element']]
+    transfer = transfer_abi['symbol']
     symbols = subprocess.check_output(['nm', '--defined-only', archive], text=True)
-    assert re.findall(r'^[0-9a-f]+ T (fn_g\..+)$', symbols, re.M) == [symbol]
+    assert sorted(re.findall(r'^[0-9a-f]+ T (fn_g\..+)$', symbols, re.M)) == sorted([symbol, transfer])
     producer_ir, = (work/'integer_archive/gen/library-llvm').glob('*.ll')
     text = producer_ir.read_text()
     assert f'define i64 @{symbol}(ptr %d0, ptr %p0, ptr %out)' in text
     assert 'sext i8' in text and 'zext i8' in text and 'store i8' in text
+    assert f'define i64 @{transfer}(ptr %d0, ptr %p0, ptr %out)' in text
 
     source = '''
         function unsigned_arg():byte {echo 9;return 255;}
         function signed_arg():int8 {echo 9;return 127;}
+        if (cli_argc() === 4) {
+            $signed int8=-1;
+            $unsigned byte=255;
+            $word int=4294967296;
+            echo (int)transfer_word<int8>(move($signed)), "|",
+                (int)transfer_word<byte>(move($unsigned)), "|", transfer_word<int>(move($word));
+            return 0;
+        }
         if (cli_argc() === 2) {
             $old byte = 17; $other byte = 19;
             try {$old=checked_next<byte>(unsigned_arg());}
@@ -347,11 +360,15 @@ def installed_integer(check, build, work, module):
         for args, output in [(['x'], b'981719'), (['x','y'], b'98-1719')]:
             run = subprocess.run([binary, *args], capture_output=True, timeout=5)
             assert (run.returncode, run.stdout, run.stderr) == (1, output, b'integer_cast_out_of_range\n'), run
+        moved = subprocess.run([binary, 'x', 'y', 'z'], capture_output=True, timeout=5)
+        assert (moved.returncode, moved.stdout, moved.stderr) == (0, b'-1|255|4294967296', b''), moved
         ir = bodies(work, name, 0, ordinary=('signed_arg','unsigned_arg'))
         for _, _, width, low, high in domains:
             descriptor = f'@physical.integer.{width}.{width}.{low}.{high}'
             assert ir.count(descriptor + ' = private constant {%physical, i64, i64}') == 1
             assert f'@{symbol}(ptr {descriptor},' in ir
+        for width, low, high in [(1, -128, 127), (1, 0, 255), (8, -9223372036854775808, 9223372036854775807)]:
+            assert f'call i64 @{transfer}(ptr @physical.integer.{width}.{width}.{low}.{high},' in ir
         assert ir.count('define internal i1 @trivial.1.acquire(') == 1
         manifest = json.loads((work/name/'gen/llvm-manifest.json').read_text())
         assert str(archive) in manifest['link_inputs']
