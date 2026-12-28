@@ -1,8 +1,27 @@
 #!/bin/bash
-# Stage just host sources. Catalog publication runs on the destination machine.
+# Stage host sources, optionally publishing a selected cooperative async SDK.
 set -eu
 cd "$(dirname "$0")/.."
 dest=$(realpath -m "${1:?expected a new staging directory}")
+shift
+install_root=
+sdk_profile=()
+if (( $# )); then
+  if [[ "$1" != --cooperative-async || $# -gt 2 || ($# -eq 2 && "$2" != --profile=*) ]]; then
+    echo 'Usage: stage.sh NEW_DIRECTORY [--cooperative-async [--profile=BOXED_PROFILE]]' >&2
+    exit 1
+  fi
+  shift
+  sdk_profile=("$@")
+  if [[ -e "$dest" || -L "$dest" ]]; then
+    echo "Expected a new SDK directory: $dest" >&2
+    exit 1
+  fi
+  install_root=$(mktemp -d -- "$(dirname "$dest")/.scpp-sdk.XXXXXXXX")
+  trap 'rm -rf -- "$install_root"' EXIT
+  install_dest="$dest"
+  dest="$install_root/sdk"
+fi
 mkdir "$dest"
 install -m 755 runtime_2/scpp "$dest/scpp"
 rsync -a --include='/05_backend/emit_llvm/program.php' --include='/05_backend/emit_llvm/bundle.php' \
@@ -39,3 +58,15 @@ cp -r tools/api_generator/php "$dest/tools/api_generator/"
 mkdir "$dest/tools/api_generator/templates"
 cd tools/api_generator/templates
 cp --parents carriers/{peer_equality,carrier_type}.php.tpl collections/{index_read.php.tpl,compiler_iteration.php.tpl,hash.concrete.json,iterator_contract.php.tpl} core/{entry_binding,stringable_contract,type_registry}.php.tpl scalars/{floating_literal_methods,scalar_type,signed_integer}.php.tpl strings/{string_literal_methods,string_index_write,string_cardinality}.php.tpl "$dest/tools/api_generator/templates/"
+
+
+if [[ -n "$install_root" ]]; then
+  php8.5 "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}" --cooperative-async
+  php8.5 "$dest/publish_text.php"
+  php8.5 "$dest/publish_cooperative.php" --activate >/dev/null
+  mv -Tn -- "$dest" "$install_dest"
+  if [[ -e "$dest" ]]; then
+    echo "SDK directory appeared during publication: $install_dest" >&2
+    exit 1
+  fi
+fi

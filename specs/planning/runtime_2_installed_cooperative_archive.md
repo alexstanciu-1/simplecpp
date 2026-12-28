@@ -49,3 +49,21 @@ the wait failure and exits. Injected EINVAL against an ordinarily linked
 executable verified both the root and child/parent retirement traces. Recovery or propagation to the synchronous
 caller's own cleanup remains open before public activation. Neither this
 archive nor its compiler catalog is a default installation.
+
+## Ordinary SDK activation
+
+`bash runtime_2/stage.sh "$stage" --cooperative-async` installs the selected
+catalog, canonical text, and the verified scheduler as one relocatable SDK.
+The opt-in can compose with the existing boxed catalog. Existing async programs
+retain their source and manifests. The [ordinary installed probe](../../runtime_2/qualification/authored_scheduler/check_sdk.py)
+covers the unchanged managed source, text, checked Result, nullable text and
+suspending finalizer fixtures in debug and release. It also checks archive-only
+dependency selection, retirement, and recovery after missing or damaged selection.
+
+A two-source witness wraps a suspended child and parent in a synchronous catch
+and finally. The qualified Linux preview's `nanosleep` observes an injected
+`EINVAL`, resumes the child's finalizer, reports the original error to the catch,
+runs caller finally and exits 0. The installed Runtime 2 path observes `EINVAL`
+from `clock_nanosleep`, retires the child then parent, reports
+`runtime_2 cooperative wait failed` and exits 1 before synchronous finally.
+This remains an Alpha gate.

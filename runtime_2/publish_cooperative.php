@@ -14,7 +14,7 @@ $work = null;
 $status = 0;
 try {
 	if ($argc !== 2 || $argv[1] !== '--activate' || !is_file(__DIR__ . '/scpp') || !async_task_binding::cooperative_words()) {
-		throw new \RuntimeException('Expected an explicit Runtime 2 cooperative installation with --activate and the cooperative-word-v1 catalog');
+		throw new \RuntimeException('Expected an explicit Runtime 2 cooperative installation with --activate and a cooperative catalog');
 	}
 	Llvm2_Target::datetime_clock();
 	$prefix = Llvm2_Cooperative_Archive::root();

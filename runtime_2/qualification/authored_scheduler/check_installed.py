@@ -108,7 +108,7 @@ def check_text_delivery(launcher, work, profile, flags, archive, pin):
         assert (result.stdout, result.stderr) == (output, b''), (profile, mode, result)
 
 
-def check_host_fault(launcher, work):
+def check_host_fault(launcher, work, *, caller_finally=False):
     project = work / 'retirement'
     shutil.copytree(ROOT / 'retirement', project)
     source = work / 'host-fault.c'
@@ -129,6 +129,19 @@ int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, 
     for args, output in [((), b'N2FD2'), (('parent',), b'N1N2FD2D1')]:
         result = run(native, *args, expected=1, env={'LD_PRELOAD': str(fault)})
         assert result.stdout == output and result.stderr == b'runtime_2 cooperative wait failed\n', result
+    if caller_finally:
+        (project / 'main.phs').write_text('''try {
+    try {echo async_wait(parent());}
+    catch (Exception $error) {echo "C[",$error->get_message(),"]";}
+} finally {echo "caller-finally";}
+''')
+        native = installed_build(launcher, project)
+        ordinary = run(native)
+        assert ordinary.stdout == b'N1N2FR2D2D1C[old]caller-finally' and not ordinary.stderr, ordinary
+        # The existing private host wait retires frames before the synchronous finally can run.
+        faulted = run(native, expected=1, env={'LD_PRELOAD': str(fault)})
+        assert (faulted.stdout, faulted.stderr) == (b'N1N2FD2D1', b'runtime_2 cooperative wait failed\n'), faulted
+
 
 
 def qualify(work):

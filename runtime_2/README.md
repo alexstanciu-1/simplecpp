@@ -114,6 +114,27 @@ substring operations, byte transforms, counted replacement and comparison
 windows. General exceptions and result-bearing string operations still require
 separate qualification. See the [switch rehearsal](qualification/README.md).
 
+## Installed cooperative async
+
+Create an opt-in SDK in a new directory, then run an existing async application
+with that SDK's launcher.
+
+```bash
+bash runtime_2/stage.sh "$stage" --cooperative-async
+"$stage/scpp" run /absolute/path/to/application
+```
+
+The installer publishes the compiler catalog, canonical text, and the verified
+authored scheduler before publishing the directory. Existing source and manifests
+use the SDK's async capability without a runtime submodule. Add
+`--profile=private-boxed-string-keys-v2` after `--cooperative-async` to compose that
+catalog in the same SDK. Builds link the scheduler archive only when the lowered
+application requests it.
+
+The [installed qualification](qualification/authored_scheduler/check_sdk.py)
+uses unchanged managed fixtures. Release activation still depends on resolving
+the [permanent host wait failure behavior](../specs/planning/runtime_2_installed_cooperative_archive.md).
+
 ## Installed checked sparse cursors
 
 Publish the checked integer-pair sparse provider in a disposable staged

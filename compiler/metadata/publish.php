@@ -11,15 +11,19 @@ foreach (['input', 'publication', 'scalars', 'families', 'render', 'render_compi
 
 try {
 	requireThat(PHP_VERSION_ID >= 80500 && PHP_INT_SIZE === 8, 'The compiler requires 64-bit PHP 8.5 or later');
-	$profile = $argv[2] ?? '';
-	$cooperative_words = $profile === '--profile=cooperative-word-v1';
+	$selection = array_slice($argv, 2);
+	$installed_async = end($selection) === '--cooperative-async';
+	if ($installed_async) array_pop($selection);
+	$profile = $selection[0] ?? '';
+	$word_probe = $profile === '--profile=cooperative-word-v1';
+	$cooperative_words = $word_probe || $installed_async;
 	$boxed_text = $profile === '--profile=private-boxed-text-v3';
 	$boxed_string_keys = $boxed_text || $profile === '--profile=private-boxed-string-keys-v2';
 	$boxed_tables = $boxed_string_keys || $profile === '--profile=private-boxed-table-v1';
 	$inline_boxes = $boxed_tables || $profile === '--profile=inline-boxed-scalars-v1';
-	requireThat(($argc === 2 || ($argc === 3 && ($cooperative_words || $inline_boxes)))
+	requireThat($argc >= 2 && count($selection) <= 1 && (!$selection || $inline_boxes || ($word_probe && !$installed_async))
 		&& str_starts_with($argv[1], '/') && basename($argv[1]) === 'generated',
-		'Usage: php publish.php /absolute/output/compiler/generated [--profile=cooperative-word-v1|--profile=inline-boxed-scalars-v1|--profile=private-boxed-table-v1|--profile=private-boxed-string-keys-v2|--profile=private-boxed-text-v3]');
+		'Usage: php publish.php /absolute/output/compiler/generated [--profile=cooperative-word-v1|--profile=inline-boxed-scalars-v1|--profile=private-boxed-table-v1|--profile=private-boxed-string-keys-v2|--profile=private-boxed-text-v3] [--cooperative-async]');
 	requireThat(!is_link($argv[1]) && (!is_dir($argv[1]) || is_file($argv[1] . '/fundamentals.json')
 		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
 	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
