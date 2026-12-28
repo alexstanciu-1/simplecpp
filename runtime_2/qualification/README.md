@@ -45,14 +45,14 @@ diagnostics without activating the I/O module.
 python3 -B "$q/csv_row/check.py" "$site" "$work/csv-row"
 ```
 
-Run the private JSON document UTF-8 check from a fresh staged compiler with
+Run the private JSON document lexical check from a fresh staged compiler with
 target metadata and canonical text published. The test publishes an ordinary
-proof archive, removes its sources, and compares the first malformed sequence
-against Python's strict decoder. The shipping JSON module has no new exports.
+proof archive and removes its sources. It checks malformed UTF-8 against
+Python's strict decoder, and verifies raw number spans and syntax offsets.
 
 ```bash
 cd "$site"
-python3 -B "$checkout/runtime_2/qualification/json_document/check_utf8.py" "$work/json-utf8"
+python3 -B "$checkout/runtime_2/qualification/json_document/check_lexical.py" "$work/json-lexical"
 ```
 
 The separate binary64 qualification uses the emitted stream fixture from the

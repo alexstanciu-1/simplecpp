@@ -1,9 +1,10 @@
-"""Check the private document UTF-8 validator in a relocated ordinary archive."""
+"""Check private document lexical operations in a relocated ordinary archive."""
 
 import json
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -24,12 +25,23 @@ def run(args):
 provider = work/'source'
 provider.mkdir()
 (provider/'module.json').write_text(json.dumps({
-    'name': 'json-validator-proof', 'kind': 'library', 'sources': ['validate.phs'],
+    'name': 'json-validator-proof', 'kind': 'library', 'sources': ['validate.phs', 'number.phs'],
 }))
 source = (repo/'runtime_2/json/document_utf8.phs').read_text()
 (provider/'validate.phs').write_text(source + '''
 export function checked_offset(const string &$input): int {
     return invalid_utf8_offset($input);
+}
+''')
+source = (repo/'runtime_2/json/document_number.phs').read_text()
+(provider/'number.phs').write_text(source + '''
+export function number_witness(const string &$input): string {
+    $end = -10;
+    $error = -20;
+    $start = 2;
+    $status = scan_number($input, $start, $end, $error);
+    $spelling = $status === 0 ? substr($input, $start, $end - $start) : "";
+    return (string)$status . "|" . (string)$end . "|" . (string)$error . "|" . $spelling;
 }
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
@@ -53,9 +65,10 @@ if (count($args) === 1) {
          json_document_internal\checked_offset($invalid);
     return 0;
 }
-for ($i = 1; $i < count($args); ++$i) {
+for ($i = 2; $i < count($args); ++$i) {
     $value string = $args[$i];
-    echo json_document_internal\checked_offset($value), "\n";
+    if ($args[1] === "number") { echo json_document_internal\number_witness($value), "\n"; }
+    else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
 exe = Path(os.fsdecode(run([*command, 'build', app]).strip()))
@@ -79,7 +92,7 @@ rng = random.Random(261)
 for _ in range(64):
     cases.append('é'.encode() + bytes(rng.randrange(1, 256) for _ in range(rng.randrange(1, 20))))
 
-observations = run([exe, *cases]).splitlines()
+observations = run([exe, 'utf8', *cases]).splitlines()
 assert len(observations) == len(cases)
 for value, observed in zip(cases, observations, strict=True):
     try:
@@ -90,3 +103,34 @@ for value, observed in zip(cases, observations, strict=True):
     assert observed == str(expected).encode(), (value, observed, expected)
 assert run([exe]) == b'-1|1'
 print(f'{len(cases)} strict UTF-8 byte cases and embedded NUL positions passed through the relocated archive')
+
+tokens = [b'0', b'-0', b'1e0', b'-100.003E-00002', b'9223372036854775808', b'1e9999']
+for _ in range(90):
+    token = str(rng.randint(-10**30, 10**30))
+    if rng.randrange(2):
+        token += f'.{rng.randrange(100_000):05d}'
+    if rng.randrange(2):
+        token += rng.choice('eE') + rng.choice(('', '+', '-')) + str(rng.randrange(900))
+    tokens.append(token.encode())
+pattern = re.compile(rb'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?')
+number_cases = []
+expected = []
+for token in tokens:
+    assert pattern.fullmatch(token)
+    number_cases.append(b'v=' + token + rng.choice((b'', b' ', b',', b'}', b']', b'x')))
+    expected.append(b'0|%d|-20|%s' % (2 + len(token), token))
+
+# Offsets are relative to the complete input, including the two-byte prefix.
+for malformed, status, offset in (
+    (b'', 1, 2), (b'-', 1, 2), (b'?', 1, 2), (b'-?', 1, 3), (b'+1', 1, 2),
+    (b'00', 2, 3), (b'-012', 2, 4), (b'1.', 3, 4), (b'1.e0', 3, 4),
+    (b'1e', 4, 4), (b'1E-', 4, 5), (b'1e+x', 4, 5), (b'1.2e-', 4, 7),
+):
+    number_cases.append(b'v=' + malformed)
+    expected.append(b'%d|-10|%d|' % (status, offset))
+
+observations = run([exe, 'number', *number_cases]).splitlines()
+assert len(observations) == len(expected)
+for value, observed, wanted in zip(number_cases, observations, expected, strict=True):
+    assert observed == wanted, (value, observed, wanted)
+print(f'{len(number_cases)} raw number spellings and syntax offsets passed through the relocated archive')

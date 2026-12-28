@@ -1,0 +1,62 @@
+namespace json_document_internal;
+
+function is_digit(int $byte): bool {
+    return $byte >= 48 && $byte <= 57;
+}
+
+function scan_digit_run(const string &$input, int $offset, int $length): int {
+    while ($offset < $length && is_digit((int)$input[$offset])) {
+        ++$offset;
+    }
+    return $offset;
+}
+
+// A successful scan publishes the end only. A failed scan publishes the error offset only.
+// Failure codes identify invalid number, leading zero, invalid fraction, or invalid exponent.
+function scan_number(const string &$input, int $start, int &$end, int &$error_offset): int {
+    $length = strlen($input);
+    $offset = $start;
+    if ($offset >= 0 && $offset < $length && (int)$input[$offset] === 45) { ++$offset; }
+    if ($offset < 0 || $offset >= $length) {
+        $error_offset = $start;
+        return 1;
+    }
+
+    if ((int)$input[$offset] === 48) {
+        ++$offset;
+        if ($offset < $length && is_digit((int)$input[$offset])) {
+            $error_offset = $offset;
+            return 2;
+        }
+    } else {
+        $digits = scan_digit_run($input, $offset, $length);
+        if ($digits === $offset) {
+            $error_offset = $offset;
+            return 1;
+        }
+        $offset = $digits;
+    }
+
+    if ($offset < $length && (int)$input[$offset] === 46) {
+        ++$offset;
+        $digits = scan_digit_run($input, $offset, $length);
+        if ($digits === $offset) {
+            $error_offset = $offset;
+            return 3;
+        }
+        $offset = $digits;
+    }
+
+    if ($offset < $length && ((int)$input[$offset] === 69 || (int)$input[$offset] === 101)) {
+        ++$offset;
+        if ($offset < $length && ((int)$input[$offset] === 43 || (int)$input[$offset] === 45)) { ++$offset; }
+        $digits = scan_digit_run($input, $offset, $length);
+        if ($digits === $offset) {
+            $error_offset = $offset;
+            return 4;
+        }
+        $offset = $digits;
+    }
+    $end = $offset;
+    return 0;
+}
