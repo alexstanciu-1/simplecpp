@@ -50,7 +50,19 @@ $results = [];
 $calls = [];
 foreach ($contract['binding']['string_functions'] as $binding) {
     if (!isset($binding['roles'])) continue;
-    foreach ($binding['adapters'] ?? [$binding] as $adapter) {
+    $adapters = $binding['adapters'] ?? [$binding];
+    if (isset($binding['overloads'])) {
+        $variants = [];
+        foreach ($adapters as $adapter) foreach ($binding['overloads'] as $arity => $row) {
+            foreach ($row as $input => $types) {
+                if (count($types) !== $arity || $types[0] !== $input) throw new \RuntimeException("Invalid text overload $input");
+                $role = $binding['roles'][$arity][$input] ?? throw new \RuntimeException("Missing text overload $input");
+                $variants[] = ['symbol'=>$adapter['symbol'] . '.' . $role, 'roles'=>[$role], 'parameters'=>$types] + $adapter;
+            }
+        }
+        $adapters = $variants;
+    }
+    foreach ($adapters as $adapter) {
         $parameters = $adapter['parameters'] ?? $binding['parameters'];
         $arity = count($parameters);
         $required = $adapter['required_parameters'] ?? $binding['required_parameters'] ?? $arity;
@@ -74,7 +86,7 @@ foreach ($contract['binding']['string_functions'] as $binding) {
                     $viewTypes[$role][count($expected)] = type_registry::specialize('nullable', type_registry::integer())
                         ?? throw new \RuntimeException("Missing nullable parameter $role");
                 }
-                $expected[] = match ($param) {'string','nullable<int64>'=>'view', 'int64','bool_t'=>'value'};
+                $expected[] = match ($param) {'string','nullable<int64>'=>'view', 'int64','float64','bool_t'=>'value'};
             }
             if (isset($signatures[$role]) && $signatures[$role] !== $expected) throw new \RuntimeException("Conflicting role $role");
             $signatures[$role] = $expected;

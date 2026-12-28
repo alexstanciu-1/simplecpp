@@ -355,3 +355,15 @@ extent and stride drive address formation only after the unsigned check,
 including logically empty rows with a backing byte. Traversal no longer
 calls absent native vector factories while classifying fixed arrays.
 The separate native membership function is still unpublished.
+
+### Numeric formatting
+
+All six ordinary integer and binary64 `number_format` overloads reuse
+the source selector. The prepared service selects a validated word role.
+The authored provider reuses decimal expansion, midpoint selection and
+the reference decimal carry and grouping algorithm. A power-of-ten carry
+must adjust digit position before fractional rounding. The reference
+fixtures, 40 raw words at each of three precisions, five grouped builds,
+a failed output reservation, incorrect arity and argument denials were
+checked locally. The provider needs no native formatter. Boxed selection
+remains unavailable.

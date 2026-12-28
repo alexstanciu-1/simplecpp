@@ -187,6 +187,9 @@
     }
   },
   "compiler": {
+    "php_builtin_admission": {
+      "number_format": [["value", "typed"], ["decimals", "typed"], ["decimal_separator", "typed"], ["thousands_separator", "typed"]]
+    },
     "capability_flags": {
       "constraints": [
         "Copyable",

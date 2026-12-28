@@ -1209,3 +1209,160 @@ function skip_from(const StringStorage &$input, const StringStorage &$mask, int 
 function skip_prefix(const StringStorage &$input,const StringStorage &$mask):int {
     return skip_from($input,$mask,0);
 }
+
+// Retain the requested digits and carry into the whole part if needed.
+// Reject an out-of-range negative precision before adding or negating it.
+function round_digits(buffer<byte,1080> &$digits, int $whole, int $decimals):void {
+    if ($decimals < -$whole) {
+        $digits->truncate(1);
+        $digits->replace_initialized(0, (byte)48);
+        return;
+    }
+    $fraction = $digits->initialized_count() - $whole;
+    if ($decimals >= $fraction) { return; }
+    $keep = $whole + $decimals;
+    $up = (int)$digits->read_initialized($keep) >= 53;
+    $digits->truncate($keep);
+    if ($up) {
+        $i = $keep;
+        while ($i > 0) {
+            --$i;
+            $b = (int)$digits->read_initialized($i);
+            if ($b < 57) {
+                $digits->replace_initialized($i, (byte)($b + 1));
+                return;
+            }
+            $digits->replace_initialized($i, (byte)48);
+        }
+        $digits->construct_next((byte)48);
+        $digits->replace_initialized(0, (byte)49);
+    }
+}
+
+function format_digits(StringStorage &$out,buffer<byte,1080> &$digits, int $whole, bool $negative, int $decimals,
+        const StringStorage &$point, const StringStorage &$group):void {
+    $fraction = $digits->initialized_count() - $whole;
+    round_digits($digits, $whole, $decimals);
+    $n = $digits->initialized_count();
+    $nonzero = false;
+    for ($i = 0; $i < $n; ++$i) {
+        if ((int)$digits->read_initialized($i) !== 48) { $nonzero = true; break; }
+    }
+    $signed = $negative && $nonzero;
+    $precision = $decimals > 0 ? $decimals : 0;
+    if ($fraction > $precision) { $fraction = $precision; }
+    $integral = $n - $fraction;
+    if ($decimals < 0) { $integral = $nonzero ? $n - $decimals : 1; }
+
+    // Account for whole digits, padding, sign and arbitrary separator bytes
+    // before constructing output. Group count is bounded by the input width.
+    $remaining = 9223372036854775806 - $integral - ($signed ? 1 : 0);
+    if ($precision > $remaining) { throw new Exception("number_format_too_large"); }
+    $remaining -= $precision;
+    if ($precision > 0) { $remaining -= size_of($point); }
+    if ($remaining < 0) { throw new Exception("number_format_too_large"); }
+    $width = size_of($group);
+    for ($i = 3; $i < $integral; $i += 3) {
+        if ($width > $remaining) { throw new Exception("number_format_too_large"); }
+        $remaining -= $width;
+    }
+
+    $out->reserve(9223372036854775806-$remaining);
+    if ($signed) { $out->push((byte)45); }
+    for ($i = 0; $i < $integral; ++$i) {
+        if ($i > 0 && ($integral - $i) % 3 === 0) { $out->append_all($group); }
+        if ($i < $n) { $out->push($digits->read_initialized($i)); }
+        else { $out->push((byte)48); }
+    }
+    if ($precision > 0) {
+        $out->append_all($point);
+        for ($i = $integral; $i < $n; ++$i) { $out->push($digits->read_initialized($i)); }
+        for ($i = $fraction; $i < $precision; ++$i) { $out->push((byte)48); }
+    }
+}
+
+
+// Expand into digits without a point. Round visible ties from the shortest
+// fixed spelling. Beyond it use the original binary fraction, never zeros
+// appended to an already rounded significand.
+function format_float_full(StringStorage &$out,int $bits,int $precision,
+                           const StringStorage &$point,const StringStorage &$group):void {
+    $biased=($bits>>52)&2047;
+    $fraction=$bits&4503599627370495;
+    if ($biased===2047) {
+        format_binary64($out,$bits&9223372036854775807);
+        return;
+    }
+    $digits buffer<byte,1080>;
+    $whole=1;
+    if ($biased===0 && $fraction===0) {
+        $digits->construct_next((byte)48);
+    } else {
+        $mantissa=$fraction;
+        $power= -1076;
+        if ($biased>0) {
+            $mantissa+=4503599627370496;
+            $power=$biased-1077;
+        }
+        $exact buffer<int,88>;
+        decimal_expand($exact,4*$mantissa,$power);
+        $rank=$exact->initialized_count()*9;
+        while (decimal_digit($exact,$rank-1)===0) {--$rank;}
+        $scale=$power<0?0-$power:0;
+        $position=$rank-$scale;
+        if ($position>0) {$whole=$position;}
+        $short StringStorage;
+        $places=0;
+        if ($scale>0 && decimal_trailing($exact)<$scale) {
+            $word=decimal_shortest($exact,$rank,$mantissa,$power,$fraction===0 && $biased>1);
+            format_decimal($short,$word);
+            // The nearest short spelling can carry across a power of ten.
+            $count=$short->length();
+            if ($count>1 && $word%10===0) {++$position;$count=1;}
+            $places=$count-$position;
+        }
+        if ($places>0 && $precision<=$places) {
+            for ($i=$position-$whole;$i<$position+$places;++$i) {
+                if ($i<0) {$digits->construct_next((byte)48);}
+                else {$digits->construct_next((byte)read_at($short,$i));}
+            }
+        } else {
+            for ($i=$whole+$scale-1;$i>=0;--$i) {
+                $digits->construct_next((byte)(48+decimal_digit($exact,$i)));
+            }
+        }
+    }
+    format_digits($out,$digits,$whole,$bits<0,$precision,$point,$group);
+}
+
+function format_int_full(StringStorage &$out,int $value,int $precision,
+                         const StringStorage &$point,const StringStorage &$group):void {
+    $text StringStorage;
+    format_decimal($text,$value);
+    $digits buffer<byte,1080>;
+    $start=$value<0?1:0;
+    for ($i=$start;$i<$text->length();++$i) {$digits->construct_next((byte)read_at($text,$i));}
+    format_digits($out,$digits,$text->length()-$start,$value<0,$precision,$point,$group);
+}
+
+function format_int_precision(StringStorage &$out,int $value,int $precision):void {
+    $point StringStorage;
+    $group StringStorage;
+    $point->push((byte)46);
+    $group->push((byte)44);
+    format_int_full($out,$value,$precision,$point,$group);
+}
+function format_int(StringStorage &$out,int $value):void {
+    format_int_precision($out,$value,0);
+}
+
+function format_float_precision(StringStorage &$out,int $value,int $precision):void {
+    $point StringStorage;
+    $group StringStorage;
+    $point->push((byte)46);
+    $group->push((byte)44);
+    format_float_full($out,$value,$precision,$point,$group);
+}
+function format_float(StringStorage &$out,int $value):void {
+    format_float_precision($out,$value,0);
+}

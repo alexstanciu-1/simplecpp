@@ -87,3 +87,7 @@ owned shared definitions. Text bytes are included in total IR.
 python3 -B "$q/artifacts.py" "$work/after" "$work/after-artifacts.jsonl"
 python3 -B "$q/artifacts.py" "$work/verification" "$work/suite-artifacts.jsonl"
 ```
+
+Run `python3 -B binary64.py SITE/verify/precision_stream --grouped` for the
+same words at three precisions. The independent Decimal oracle rounds half
+away from zero using exact digits beyond the shortest fixed decimal.

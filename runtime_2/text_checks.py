@@ -30,6 +30,9 @@ def binding(root, build, check):
     finally:
         package.write_bytes(data)
     build('echo size_of(3);',reject='size_of')
+    build('echo number_format(1,2,".");',reject='Argument count')
+    build('echo number_format(true);',reject='Unsupported first argument type')
+    build('$r result_or_false<int>=1;echo number_format($r);',reject='Use an explicit')
 
 def strings(case, verify_ir, inject):
     byte_writes(case)
@@ -42,6 +45,7 @@ def strings(case, verify_ir, inject):
     decimals(case)
     binary64(case,verify_ir,inject)
     formatted(case,verify_ir,inject)
+    grouped_decimal(case,verify_ir,inject)
     formatter_methods(case,verify_ir,inject)
     algorithms(case,verify_ir,inject)
     long = 'abcdefghijklmnopqrstuvwxyz'
@@ -527,3 +531,30 @@ def spans(case):
     for name,value in [('low',-1),('high',256)]:
         case('range_byte_'+name,'try{echo string_byte_from_int('+str(value)+');}finally{echo "F";}',
              1,'F','Byte value must be between 0 and 255\n')
+
+
+def grouped_decimal(case,verify_ir,inject):
+    case('precision_stream',r'''
+        function render(float $x):void {
+            echo number_format($x,-2),"|",number_format($x,2),"|",number_format($x,20),"\n";
+        }
+        render(-1.005); render(0.1);
+    ''',out='0|-1.01|-1.00499999999999989342\n0|0.10|0.10000000000000000555\n')
+    case('precision_windows',r'''
+        function number():float {echo 1;return 1234567.5;}
+        function point():string {echo 2;return "\0!";}
+        function group():string {echo 3;return "_\0";}
+        echo number_format(number(),2,point(),group()),"|",number_format(999.995,2,",","_"),"|";
+        echo number_format(-9223372036854775808),"|",number_format(9223372036854775807,-19),"|";
+        echo number_format(-49,-2),number_format(50,-2),number_format(-0.0),number_format(-0.05,1),"|";
+        echo number_format(1e-7,7),"|",number_format(1e-6,6),"|",number_format(1e308,-9223372036854775808),"|";
+        $v ?int=1234; echo number_format($v),"|",number_format(1.25,1100,".","");
+    ''',out='1231_\x00234_\x00567\x00!50|1_000,00|-9,223,372,036,854,775,808|10,000,000,000,000,000,000|'
+            '01000-0.1|0.0000001|0.000001|0|1,234|1.25'+'0'*1098)
+    for i,number in enumerate(['1','0.5']):
+        case('precision_size'+str(i),'echo number_format('+number+',9223372036854775807);',
+             1,'','number_format_too_large\n')
+    case('precision_atomic','''
+        $s="old";try{$s=number_format(0.25,30);}finally{echo $s;}
+    ''',out='0.25'+'0'*28)
+    verify_ir('precision_atomic',1,'old','allocation_failed\n',lambda text:inject(text,1),provider=True)

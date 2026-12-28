@@ -1,6 +1,6 @@
 """Exercise the actual compiled output routine on raw words independent of literal parsing."""
 import argparse
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 import math
 from pathlib import Path
 import random
@@ -41,7 +41,25 @@ def words():
         yield rng.getrandbits(64)
 
 
-def exercise(directory, values):
+def grouped(bits):
+    x = struct.unpack('<d',struct.pack('<Q',bits))[0]
+    if not math.isfinite(x):
+        return '|'.join(['nan' if math.isnan(x) else 'inf']*3)
+    # Exact whole digits are used even if scientific display would be shorter.
+    exact = Decimal.from_float(x)
+    shortest = exact if x.is_integer() else Decimal(repr(x))
+    fraction = max(0,-shortest.as_tuple().exponent)
+    answers = []
+    with localcontext() as context:
+        context.prec = 350
+        for places in (-2,2,20):
+            source = exact if places > fraction else shortest
+            number = source.quantize(Decimal(1).scaleb(-places),rounding=ROUND_HALF_UP)
+            answers.append(format(number if number else abs(number),f',.{max(0,places)}f'))
+    return '|'.join(answers)
+
+
+def exercise(directory, values, oracle=expected):
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         units = []
@@ -79,7 +97,7 @@ success:
             unit.write_text(ir)
             units.append(unit)
         if changed != 1:
-            raise ValueError('Expected the binary64_stream fixture from the installed checks')
+            raise ValueError('Expected a binary64 driver fixture from the installed checks')
         program = root/'test'
         subprocess.run(['clang','-O1',*units,'-o',program],check=True)
         result = subprocess.run([program],capture_output=True,check=True,timeout=120)
@@ -87,7 +105,7 @@ success:
         if result.stderr or len(actual) != len(values):
             raise ValueError((result.stderr,len(values),len(actual)))
         for bits, text in zip(values,actual):
-            want = expected(bits)
+            want = oracle(bits)
             if want != text:
                 raise ValueError((hex(bits),want,text))
         print(len(values),'binary64 words matched')
@@ -97,6 +115,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture',type=Path)
     parser.add_argument('--smoke',action='store_true')
+    parser.add_argument('--grouped',action='store_true',help='Use the precision_stream fixture and number_format oracle')
     args = parser.parse_args()
     values = list(words())
-    exercise(args.fixture,values[::511] if args.smoke else values)
+    exercise(args.fixture,values[::511] if args.smoke else values, grouped if args.grouped else expected)

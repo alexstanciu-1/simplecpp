@@ -862,6 +862,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                             if ($boxed) $constRefs |= 1;
                             $overload = $boxed ? 'false' : 'true';
                             $policy = $project ? compilerPhpAdmission($phpAdmission, $name, $argumentCount, allowPrefix: true) : '';
+                            if (isset($binding['roles'])) {
+                                $role = $binding['roles'][$argumentCount][$input] ?? '';
+                                requireThat(preg_match('/^[a-z][a-z0-9_]*$/D', $role) === 1, "Invalid role for $name/$argumentCount/$input");
+                                $symbol .= '.' . $role;
+                                $policy .= ', service_name: ' . var_export($symbol, true);
+                            }
                             $byType[] = 'type_' . $runtimeTypes[$input] . "::class => new runtime_function('$name', ["
                                 . implode(', ', $params) . "], type_$result::instance(), '$symbol', '$header', '$flavor', overloaded_first: $overload, const_reference_mask: $constRefs$policy)";
                         }
