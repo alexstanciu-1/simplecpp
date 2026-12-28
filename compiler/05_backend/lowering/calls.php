@@ -781,6 +781,16 @@ trait Scalar_Calls
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $member, $fresh);
 			return $destination->name;
 		}
+		if (Generic_Policy::projected_locals() && $signature->output === 'text_builder'
+			&& $destination !== null && $signature->fresh_result === null) {
+			$signature = clone $signature;
+			$fresh = $this->function->place($signature->output);
+			$signature->construct_into($fresh);
+			$this->function->define(scalar_opcode::call, $ordered, $signature, $fresh);
+			$this->guard_native_slot($fresh);
+			$this->function->define(scalar_opcode::collection_move_replace, [$destination, $fresh]);
+			return $destination->name;
+		}
 		$out = $destination ?? $this->function->place($signature->result_slot);
 		$this->function->define(scalar_opcode::call, $ordered, $signature, $out);
 		return $destination === null ? $this->function->load($out) : $out->name;

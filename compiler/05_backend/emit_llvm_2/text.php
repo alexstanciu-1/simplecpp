@@ -13,6 +13,45 @@ trait Llvm2_Text
 		return Llvm2_Target::text()['key'];
 	}
 
+	private function builder_key(): string
+	{
+		$this->text_key();
+		return Llvm2_Target::text()['builder_key'];
+	}
+
+	/** The public facade uses the same slot and lifetime as the authored byte buffer. */
+	private function builder_lifetime(lowered_field_lifetime $step, string $id): string
+	{
+		$ops = $this->buffer_ops($this->builder_key());
+		$to = self::operand($step->slot);
+		$init = "  call void $ops.init(ptr $to)\n";
+		return match ($step->operation) {
+			field_lifetime::start => $init,
+			field_lifetime::copy_new, field_lifetime::move_new => $init
+				. $this->transfer($step->source, $to, $step->operation === field_lifetime::move_new, $id),
+			field_lifetime::copy, field_lifetime::move => $this->transfer($step->source, $to, $step->operation === field_lifetime::move, $id),
+			field_lifetime::finish => "  call void $ops.drop(ptr $to)\n",
+			default => throw new \LogicException('Unqualified text builder lifetime'),
+		};
+	}
+
+	/** Resolve the three published builder operations after argument evaluation. */
+	private function published_builder(lowered_runtime_call $step): ?string
+	{
+		if ($this->provider || $step->header !== '') return null;
+		$role = $step->declaration[0] ?? null;
+		return match ($role) {
+			'text_builder_create' => '  call void ' . $this->buffer_ops($this->builder_key())
+				. ($step->access === native_access::construct ? '.init(ptr ' : '.drop(ptr ')
+				. self::operand($step->result) . ")\n",
+			'text_builder_append_string' => $this->text_call('builder_append', [
+				self::operand($step->arguments[0]->value), self::operand($step->arguments[1]->value),
+			]),
+			'text_builder_to_string' => $this->fresh_text($step->result, 'builder_snapshot', [self::operand($step->arguments[0]->value)]),
+			default => null,
+		};
+	}
+
 	private function text_ops(): string
 	{
 		return $this->buffer_ops($this->text_key());

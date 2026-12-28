@@ -180,7 +180,10 @@ IR;
 	/** A fallible copy grows before touching live bytes. A move transfers the entire owner. */
 	private function transfer(scalar_place $source, string $dst, bool $move, string $id): string
 	{
-		$key = $source->type === 'string' ? $this->text_key() : $source->buffer;
+		$key = match ($source->type) {
+			'string' => $this->text_key(), 'text_builder' => $this->builder_key(),
+			default => $source->buffer,
+		};
 		if ($key === null) throw new \RuntimeException("runtime_2 missing transfer layout for $source->type");
 		$ops = $this->buffer_ops($key);
 		$src = '%' . $source->name;

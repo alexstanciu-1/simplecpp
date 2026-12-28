@@ -159,6 +159,7 @@ final class Physical_Storage
 	public static function managed_kind(type_definition $type): ?string
 	{
 		if (type_exception::uses_handle($type)) return 'exception';
+		if (Generic_Policy::projected_locals() && $type instanceof text_builder_type && isset(type_registry::NATIVE_STORAGE[$type->name])) return $type->name;
 		return $type instanceof boxed_type_definition ? $type->name : null;
 	}
 

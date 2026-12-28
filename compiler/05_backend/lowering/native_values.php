@@ -225,6 +225,12 @@ trait Lowered_Native_Values
 			$slot = $this->function->place($name);
 			if ($this->construct_shared_result($source, $slot, type_registry::native_destructor($name))) return $slot;
 		}
+		if (Generic_Policy::projected_locals() && $name === 'text_builder' && $source instanceof ast_call_expression
+			&& ($fn = $source->runtime_binding())?->service_name === 'text_builder_create') {
+			$slot = $this->function->place($name);
+			$this->function->instructions[] = lowered_runtime_call::construct($fn, $slot);
+			return $this->guard_native_slot($slot);
+		}
 		if (!field_lifetime::guarded($name)) return null;
 		if ($source instanceof ast_match_expression || ($source instanceof ast_ternary_expression && $source->when_true !== null)) {
 			$slot = $this->guarded_native_slot($name);

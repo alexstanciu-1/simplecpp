@@ -1456,3 +1456,39 @@ function byte_find_from(const StringStorage &$s,const StringStorage &$pattern,in
     if ($start<0) {throw new Exception("Search offset outside subject");}
     return first_position_from($s,$pattern,$start);
 }
+
+struct TextBuilderStorage {
+    private buffer<byte,0,64> $bytes;
+
+    public function append(const StringStorage &$part):void {
+        $length=StringStorage::size_of($part);
+        if ($length===0) {return;}
+        $current=$this->bytes->initialized_count();
+        if ($length>9223372036854775806-$current) {throw new Exception("text builder byte length overflow");}
+        $minimum=$current+$length;
+        $capacity=$this->bytes->capacity();
+        if ($minimum>$capacity) {
+            $next=$minimum;
+            if ($capacity<=4611686018427387902) {
+                $geometric=$capacity*2+1;
+                if ($geometric>$next) {$next=$geometric;}
+            }
+            $this->bytes->grow_to($next);
+        }
+        for ($i=0;$i<$length;++$i) {$this->bytes->construct_next((byte)StringStorage::read_at($part,$i));}
+    }
+
+    public static function snapshot(StringStorage &$out,const TextBuilderStorage &$builder):void {
+        $count=$builder->bytes->initialized_count();
+        $out->reserve($count);
+        for ($i=0;$i<$count;++$i) {$out->push($builder->bytes->read_initialized($i));}
+    }
+}
+
+function builder_append(TextBuilderStorage &$builder,const StringStorage &$part):void {
+    $builder->append($part);
+}
+
+function builder_snapshot(StringStorage &$out,const TextBuilderStorage &$builder):void {
+    TextBuilderStorage::snapshot($out,$builder);
+}

@@ -304,6 +304,31 @@ def formatter_methods(case,verify_ir,inject):
               lambda text:inject(text,2),provider=True)
 
 
+
+def builders(case, verify_ir, inject, build):
+    case('builder_rollback', '''
+        function suffix():string {echo "S";return "plus!";}
+        function observe(const text_builder &$b):string {return text_builder_to_string($b);}
+        $builder=text_builder_create();
+        text_builder_append_string($builder,"start");
+        try {echo "A";text_builder_append_string($builder,suffix());echo "B";}
+        finally {echo "F|",observe($builder);}
+    ''',out='ASBF|startplus!')
+    verify_ir('builder_rollback',1,'ASF|start','allocation_failed\n',lambda ir: inject(ir,2),provider=True)
+    case('builder_call_copy', '''
+        function extend(text_builder $b):text_builder {
+            text_builder_append_string($b,"!");
+            return $b;
+        }
+        $left text_builder;
+        text_builder_append_string($left,"contents that are longer than an inline string");
+        $right=extend($left);
+        echo text_builder_to_string($left),"|",text_builder_to_string($right);
+    ''',out='contents that are longer than an inline string|contents that are longer than an inline string!')
+    build('$b=text_builder_create();echo $b->bytes;',reject='Member reads are not supported')
+    build('text_builder_append_string(text_builder_create(),"x");',reject='Reference argument requires stable')
+
+
 def member_calls(case, build, module, app):
     """Match the scalar subset of the original runtime_module member clients."""
     cpp, js = app/'member.cpp', app/'member.js'

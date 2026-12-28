@@ -43,7 +43,10 @@ IR;
 			$copy = "$ops.assign";
 			$width = $this->geometry($slot)->stride;
 		} else {
-			$key = $slot === 'string' ? $this->text_key() : compact_buffer::nested_owner($slot);
+			$key = match ($slot) {
+				'string' => $this->text_key(), 'text_builder' => $this->builder_key(),
+				default => compact_buffer::nested_owner($slot),
+			};
 			if ($key === null || compact_buffer::erased_owner($key)) return $this->physical_descriptor("element_$slot");
 			$ops = $this->buffer_ops($key);
 			$copy = $this->owner_copy($key, $ops);

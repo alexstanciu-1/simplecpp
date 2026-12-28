@@ -530,13 +530,32 @@ def installed_preview_forwarding(check, build, work, module):
         echo layout_sizeof(Budget),"/",layout_alignof(Budget),"|",layout_sizeof(Large),"/",layout_alignof(Large),"|";
         echo $copy->left->read_initialized(0),"|",$copy->tail,"|",Values\add_ten<int>($word);
     '''
-    out = '2048/8|4120/8|first managed payload longer than inline|original tail longer than inline|42'
+    # Keep the published builder and Element-copy calls identical to the preview consumer.
+    legacy = re.search(r"^cat >app/main\.phs <<'PHS'\n(.*?)^PHS$", script, re.M | re.S)[1]
+    builder_start = legacy.index('$builder = text_builder_create();')
+    builder_end = legacy.index('return 7; }', builder_start) + len('return 7; }')
+    source = 'use function Values\\identity as keep;\n' + source + legacy[builder_start:builder_end]
+    source += r'''
+        echo "|",text_builder_to_string($builder),"|",text_builder_to_string($next);
+        $managed=text_builder_create();
+        text_builder_append_string($managed,"a managed prefix\0longer than an inline string");
+        $copied=keep($managed);
+        $copied=keep($managed);
+        $snapshot=text_builder_to_string($copied);
+        text_builder_append_string($copied,"!");
+        $managed=text_builder_create();
+        echo "|",text_builder_to_string($managed),"|",$snapshot,"|",text_builder_to_string($copied);
+    '''
+    out = ('2048/8|4120/8|first managed payload longer than inline|original tail longer than inline|42'
+           '|start|start!||a managed prefix\0longer than an inline string|a managed prefix\0longer than an inline string!')
     saved = module.copy()
     try:
         module['dependencies'] = {'pick': {'path': f'../{leaf.name}'}, 'relay': {'path': f'../{relay.name}'}}
         name = 'installed_preview_forwarding'
         check(source, out=out, name=name)
-        assert f'call i64 @{symbol}(' in bodies(work, name, 0)
+        ir = bodies(work, name, 0)
+        assert f'call i64 @{symbol}(' in ir
+        assert '@physical.text_builder = private constant %physical {i64 24, i64 8' in ir
         assert not check(source, out=out, name=name)['linked']
     finally:
         module.clear()

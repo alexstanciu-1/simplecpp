@@ -300,6 +300,9 @@ function compilerDefaultResetInterface(?object $provider, string $prefix = ', ')
 function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?array $kinds = null, array $intrinsics = []): array {
     $kinds ??= valueKinds();
     $textBindings = $runtime ?? $intrinsics;
+    $textBuilders = $textBindings['text_builders'] ?? [];
+    $nativeStorage = $textBindings['native_storage'] ?? [];
+    $copyable = $textBindings['copyable'] ?? [];
     // A null plan publishes fundamental compiler types without installing runtime functions or collections.
     $providers = $runtime['submodules'] ?? submodulePlan($metadata);
     $metadata = compilerProviderMetadata($metadata, $providers);
@@ -423,7 +426,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         $optionalRequires .= "require_once __DIR__ . '/$identity.php';\n";
     }
     $moduleTypes = ($runtime['regex_records'] ?? []) + ($runtime['json_handles'] ?? []) + ($runtime['resource_types'] ?? []);
-    foreach (($runtime['text_builders'] ?? []) + $moduleTypes as $identity => $builder) {
+    foreach ($textBuilders + $moduleTypes as $identity => $builder) {
         $definitions[$identity] = ['class' => $identity, 'cpp' => "::scpp::$identity",
             'cpp_header' => $builder['header'], 'aliases' => [$identity], 'strategy' => $builder['strategy'] ?? 'builder',
             'literal_family' => null, 'literals' => [], 'copy_semantics' => 'owning', 'required_module' => $builder['module'] ?? null,
@@ -454,8 +457,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         }
         if (isset($updates[$identity])) $typeTraits .= "\tuse scalar_update_spelling;\n";
         if ($sequence) $typeTraits .= "\tuse collection_specializations;\n";
-        if (isset($runtime['copyable'][$identity])) $typeTraits .= "\tuse copyable_value_type;\n";
-        if (isset($runtime['native_storage'][$identity])) $typeTraits .= "\tuse managed_value_storage;\n\n";
+        if (isset($copyable[$identity])) $typeTraits .= "\tuse copyable_value_type;\n";
+        if (isset($nativeStorage[$identity])) $typeTraits .= "\tuse managed_value_storage;\n\n";
         $phpOutput = $compiler->php_scalar_output->$identity ?? null;
         if ($phpOutput !== null && isset($output['int64'])) {
             requireThat(isset($phpOutputTransport[$phpOutput]), 'Unknown PHP scalar output');
@@ -508,7 +511,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         if (isset($definition['constant_dispatch'])) {
             $methods .= "\n\tpublic function constant_dispatch(): constant_dispatch { return constant_dispatch::" . $definition['constant_dispatch'] . "; }\n";
         }
-        if (isset($definition['cpp_header'])) {
+        if (($definition['cpp_header'] ?? '') !== '') {
             $header = var_export($definition['cpp_header'], true);
             $methods .= "\n\t/** @return string[] */\n\tpublic function cpp_headers(): array /** list<string> */\n\t{\n\t\treturn [$header];\n\t}\n";
         }
@@ -938,7 +941,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             . "'stable_hash_string_u64', [type_string::instance()], type_uint64::instance(), 'numeric.word_fingerprint', '', "
             . "const_reference_mask: 1, required_module: 'runtime-numeric', service_name: 'numeric.word_fingerprint'),";
     }
-    foreach (compilerBuilderCases($runtime['text_builders'] ?? [], $runtimeTypes) as $case) $runtimeCases[] = $case;
+    foreach (compilerBuilderCases($textBuilders, $runtimeTypes) as $case) $runtimeCases[] = $case;
     foreach (compilerCliCases($runtime ?? $intrinsics, $runtimeTypes) as $case) $runtimeCases[] = $case;
     foreach ($runtime['text_helpers'] ?? [] as $name => $binding) {
         $resultModule = $definitions[$binding['result']]['required_module'] ?? null;
@@ -1064,9 +1067,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@boxed_storage@' => var_export(array_map(static fn(array $family): array =>
             ['size'=>$family['size'], 'alignment'=>$family['alignment']],
             array_column($runtime['boxed']['families'] ?? [], null, 'name')), true),
-        '@native_storage@' => var_export($runtime['native_storage'] ?? [], true),
-        '@builder_operations@' => var_export(array_map(static fn(array $record): array => array_keys($record['operations']), $runtime['text_builders'] ?? []), true),
-        '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $runtime['text_builders'] ?? []), true),
+        '@native_storage@' => var_export($nativeStorage, true),
+        '@builder_operations@' => var_export(array_map(static fn(array $record): array => array_keys($record['operations']), $textBuilders), true),
+        '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $textBuilders), true),
         '@module_value_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $moduleTypes), true),
         '@module_carrier_headers@' => var_export(array_column(array_merge(
             $runtime['resource_carriers'] ?? [], $runtime['json_carriers'] ?? []

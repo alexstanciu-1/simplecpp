@@ -108,10 +108,17 @@ try {
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 		'checked_payload_operators' => true,
 	];
+	$builder = $facts['text']['builder'];
+	requireThat($builder['storage'] === [
+		'size' => 24, 'alignment' => 8, 'inert_default' => true, 'fallible_default' => false, 'fallible_copy' => true,
+	], 'Invalid canonical text builder storage');
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 		'nullable_storage' => $nullable_storage,
 		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),
+		'text_builders' => ['text_builder' => ['header' => '', 'operations' => $builder['operations']]],
+		'native_storage' => ['text_builder' => $builder['storage']],
+		'copyable' => ['text_builder' => true],
 	] + $facts['text']['binding']);
 	$files['fundamentals.json'] = json_encode([
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),

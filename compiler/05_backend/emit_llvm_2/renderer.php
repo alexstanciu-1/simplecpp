@@ -145,6 +145,11 @@ final class Llvm2_Renderer
 			$ops = $this->nullable_ops($value->type);
 			return "  call void $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
 		}
+		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'text_builder') {
+			$ops = $this->buffer_ops($this->builder_key());
+			return "  call void $ops.init(ptr %out)\n" . $this->transfer($value, '%out', true, $id)
+				. $this->drops() . $this->delivery->send('0');
+		}
 		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'result_string') {
 			$ops = $this->text_result_ops();
 			return "  $id = call i64 $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send($id);
@@ -254,6 +259,7 @@ final class Llvm2_Renderer
 				'result_int64' => '{i64, i64}',
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'cursor_frame' => $this->cursor_frame(),
+				'text_builder' => $this->buffer_type($this->builder_key()),
 				'sequence' => isset($fn->forwarded_storage[$place->name]) ? self::local_storage($place) : $this->buffer_type($place->buffer),
 				'string' => $this->buffer_type($this->text_key()),
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
@@ -354,6 +360,10 @@ final class Llvm2_Renderer
 	{
 		$id = '%' . $step->result;
 		$args = $step->arguments;
+		if (in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_move_replace], true)
+			&& $args[0]->type === 'text_builder') {
+			return $this->transfer($args[1], self::operand($args[0]), $step->op === scalar_opcode::collection_move_replace, "$id.builder");
+		}
 		if ($step->op === scalar_opcode::call && (!$step->indirect || $step->indirect->type === 'method')) {
 			$s = $step->callee;
 			if (!$step->indirect) $this->imports[$this->identity($s)] = $s;
@@ -604,6 +614,10 @@ final class Llvm2_Renderer
 			return $text . "  call void @llvm.memset.p0.i64(ptr %$empty, i8 0, i64 $width, i1 false)\n";
 		}
 		if ($step instanceof lowered_nullable_string_write) return $this->nullable_write($step, $id);
+		if ($step instanceof lowered_field_lifetime && $step->slot->type === 'text_builder') return $this->builder_lifetime($step, $id);
+		if ($step instanceof lowered_member_init && $step->slot->type === 'text_builder') {
+			return '  call void ' . $this->buffer_ops($this->builder_key()) . ".init(ptr %{$step->slot->name})\n";
+		}
 		if ($step instanceof lowered_member_init && isset(type_registry::NULLABLE_STORAGE[$step->slot->type])) {
 			return '  call void ' . $this->nullable_ops($step->slot->type) . ".init(ptr %{$step->slot->name})\n";
 		}
@@ -612,6 +626,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
+		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_text($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);
 		if ($step instanceof lowered_element) return $this->element($step, $id);

@@ -39,11 +39,22 @@ if (count($units) !== 1 || !$key || $layout->fields !== [$contract['field']=>'se
     || compact_buffer::bytes($key) !== $shape['size']) {
     throw new \RuntimeException('Incompatible canonical text layout');
 }
+$builder = $contract['builder'];
+$builder_layout = ($unit->symbols['class:' . $builder['record']] ?? throw new \RuntimeException('Missing private builder record'))->layout;
+$builder_key = $builder_layout->buffer_slot($builder['field']);
+$builder_shape = type_registry::NATIVE_STORAGE['text_builder'];
+if (!$builder_key || $builder_layout->fields !== [$builder['field']=>'sequence'] || $builder_layout->indices[$builder['field']] !== 0
+    || $builder_layout->union_words || $builder_layout->has_optional_fields || compact_buffer::child($builder_key) !== 'u8'
+    || compact_buffer::extent($builder_key) !== 0 || !compact_buffer::wide($builder_key) || $builder_shape['alignment'] !== 8
+    || compact_buffer::bytes($builder_key) !== $builder_shape['size']) {
+    throw new \RuntimeException('Incompatible canonical text builder layout');
+}
 $functions = [];
 foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
     if ($fn instanceof ast_function_declaration) $functions[$fn->name()] = $fn;
 }
-$signatures = $contract['roles'];
+$signatures = $contract['roles'] + ['builder_append'=>['place', 'view'], 'builder_snapshot'=>['place', 'view']];
+$builder_inputs = ['builder_append'=>0, 'builder_snapshot'=>1];
 $wordReferences = [];
 $viewTypes = [];
 $results = [];
@@ -123,7 +134,8 @@ foreach ($signatures as $name=>$inputs) {
             || ($word && $param->type_def() !== type_registry::integer()))
             throw new \RuntimeException("Invalid argument mode or type for $name");
         $view = $viewTypes[$name][$i] ?? null;
-        $slot = $view ? carrier_storage::direct_name($view) : ($word ? 'i64' : $layout->name);
+        $record_slot = ($builder_inputs[$name] ?? null) === $i ? $builder_layout->name : $layout->name;
+        $slot = $view ? carrier_storage::direct_name($view) : ($word ? 'i64' : $record_slot);
         if (($view && $param->type_def() !== $view) || ($s->parameter_types[$i] ?? 'i64') !== $slot)
             throw new \RuntimeException("Invalid parameter for $name");
     }
@@ -131,7 +143,7 @@ foreach ($signatures as $name=>$inputs) {
 }
 $ir = (new Llvm2_Renderer(true))->render($unit, 'string/storage.phs');
 if (isset($unit->requirements->all()['canonical-string'])) throw new \RuntimeException('Recursive string dependency');
-$package = json_encode(['abi'=>Llvm2_Target::abi(), 'key'=>$key, 'roles'=>$roles, 'calls'=>$calls, 'ir'=>$ir], JSON_THROW_ON_ERROR);
+$package = json_encode(['abi'=>Llvm2_Target::abi(), 'key'=>$key, 'builder_key'=>$builder_key, 'roles'=>$roles, 'calls'=>$calls, 'ir'=>$ir], JSON_THROW_ON_ERROR);
 $file = "$root/generated/text.json";
 file_put_contents("$file.tmp", $package);
 rename("$file.tmp", $file);

@@ -33,9 +33,10 @@ function compilerBuilderCases(array $builders, array $types): array {
             $write = (int)($op['mode'] === 'write');
             $read = (int)($op['mode'] === 'read') | (in_array('string', $op['parameters'], true) ? 2 : 0);
             $member = $create ? 'false' : 'true';
+            $service = $builder['header'] === '' ? ", service_name: '$name'" : '';
             $cases[] = "\t\t\t'general:func:$name' => \$bindings[\$key] ??= new runtime_function('$name', ["
                 . implode(', ', $args) . "], type_$result::instance(), '$symbol', '{$builder['header']}', reference_mask: $write, "
-                . "const_reference_mask: $read, receiver_method: $member, retains_receiver: false, exact_arguments: true),";
+                . "const_reference_mask: $read, receiver_method: $member, retains_receiver: false, exact_arguments: true$service),";
         }
     }
     return $cases;
