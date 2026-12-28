@@ -59,6 +59,7 @@ final class Incremental_Frontend
 		if (($previous !== null) && (($previous->scope === null) || (!$previous->is_current))) {
 			throw new \LogicException('Previous frontend generation must be complete and current');
 		}
+		if ($previous !== null) $candidate->reuse_nominal_interfaces($previous);
 		$candidate->previous = $previous;
 		$candidate->companions = $previous?->companions ?? [];
 		$candidate->removed_sources = [];

@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/library_inline_record.php';
+
 /** Injective symbol encoding shared by interface validation and emission. */
 final class Link_Identity
 {
@@ -358,25 +360,33 @@ final class library_function extends runtime_function
 	{
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def(), $runtime_2);
+		$nominal = Library_Inline_Record::result($fn->return_type_def(), $module, $runtime_2);
 		foreach ($fn->parameters as $p) {
 			$type = library_value::input($p->type_def(), $p->mode, $runtime_2);
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
-		$row = ['parameters'=>$parameters, 'result'=>$result->value, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
-		if (($abi = self::abi($result, $parameters)) !== null) $row['abi'] = $abi;
+		$result_type = $nominal === null ? $result->value : 'result<' . $nominal->name() . '>';
+		$row = ['parameters'=>$parameters, 'result'=>$result_type, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
+		$abi = $nominal === null ? self::abi($result, $parameters) : Library_Inline_Record::ABI;
+		if ($abi !== null) $row['abi'] = $abi;
 		return $row;
 	}
 
-	/** @param array<string,mixed> $row */
-	public static function installed(string $module, string $key, array $row, bool $runtime_2 = false): self
+	/** @param array<string,mixed> $row @param array<string,ast_file_node> $nominal */
+	public static function installed(string $module, string $key, array $row, bool $runtime_2 = false, array $nominal = []): self
 	{
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
-		if (!$result?->output() || ($result->boxed() && !library_value::boxed_archive($runtime_2))
+		$nominal_result = null;
+		if ($runtime_2 && ($row['abi'] ?? null) === Library_Inline_Record::ABI && is_string($row['result'] ?? null)
+			&& preg_match('/^result<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
+			if (isset($nominal[$payload[1]])) $nominal_result = $nominal[$payload[1]]->declaration_nodes[0]->definition->record_result();
+		}
+		if (($nominal_result === null && !$result?->output()) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
 			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
 			library_value::word_result, library_value::boolean_result], true))
 			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
-		if ($result->collection_result_family() !== null && (!$runtime_2
+		if ($result?->collection_result_family() !== null && (!$runtime_2
 			|| !isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$result->value]))) throw $invalid;
 		$labels = $parameters = $modes = [];
 		foreach ($row['parameters'] as $slot) {
@@ -402,12 +412,12 @@ final class library_function extends runtime_function
 		if ($result === library_value::unit && !$has_builder
 			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
 				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])) throw $invalid;
-		if ($module !== 'runtime-fields' && ($has_builder || $result->canonical($runtime_2) instanceof text_builder_type)) throw $invalid;
-		$abi = self::abi($result, $row['parameters']);
+		if ($module !== 'runtime-fields' && ($has_builder || $result?->canonical($runtime_2) instanceof text_builder_type)) throw $invalid;
+		$abi = $nominal_result === null ? self::abi($result, $row['parameters']) : Library_Inline_Record::ABI;
 		if (($row['abi'] ?? null) !== $abi || count($row) !== ($abi === null ? 3 : 4)) throw $invalid;
 		$symbol = self::identity($module, $key);
 		if (($row['symbol'] ?? null) !== 'fn_' . $symbol) throw new \RuntimeException("Invalid link symbol for $key");
-		return new self($key, $symbol, $parameters, $result->canonical($runtime_2), array_keys($labels), $modes);
+		return new self($key, $symbol, $parameters, $nominal_result ?? $result->canonical($runtime_2), array_keys($labels), $modes);
 	}
 
 	/** The clock archive has one fixed ordinary void endpoint. */
@@ -434,9 +444,10 @@ final class library_package
 	public const string NO_STRING = 'no-string-provider';
 
 	/** CONSTRUCTOR */
-	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers @param array<string,array> $records */
+	/** @param array<string,library_function|library_generic> $exports @param list<string> $artifacts @param array<string,string> $providers @param array<string,array> $records @param array<string,ast_file_node> $nominal_headers */
 	private function __construct(public private(set) array $exports, public private(set) array $artifacts,
-		public private(set) array $providers, public private(set) array $records, public private(set) ?array $services)
+		public private(set) array $providers, public private(set) array $records, public private(set) ?array $services,
+		public private(set) array $nominal_headers)
 	{
 	}
 
@@ -498,6 +509,17 @@ final class library_package
 		$required = array_key_exists('value_abis', $meta) ? $meta['value_abis'] : ['string' => self::LEGACY_STRING_ABI];
 		if ($required !== self::value_contract($string_abi ?? self::VALUE_ABIS['string'])) throw new \RuntimeException("Incompatible canonical value ABI: $name");
 		$runtime_2 = str_starts_with($string_abi ?? '', 'runtime_2-');
+		$records = $meta['records'] ?? [];
+		if (!is_array($records)) throw new \RuntimeException("Invalid record inventory in $name");
+		$nominal = [];
+		if ($records) require_once __DIR__ . '/library_record.php';
+		foreach ($records as $key => $record) {
+			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
+			if (!$runtime_2) continue;
+			if (($record['storage'] ?? null) === Library_Inline_Record::STORAGE) {
+				$nominal[$key] = Library_Inline_Record::read($name, $key, $record);
+			} else Library_Record::validate_tagged_record($name, $key, $record);
+		}
 		$exports = $artifacts = [];
 		foreach ($meta['functions'] as $key => $row) {
 			if (!is_string($key) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*(?:\\\\[a-zA-Z_$][a-zA-Z_$0-9]*)*$/D', $key)
@@ -515,7 +537,7 @@ final class library_package
 				$exports["func:$key"] = new library_generic($name, $key, $row, $runtime_2);
 				continue;
 			}
-			$fn = library_function::installed($name, $key, $row, $runtime_2);
+			$fn = library_function::installed($name, $key, $row, $runtime_2, $nominal);
 			if ($fn->needs_collections() && !isset($meta['requires']['collections'])) {
 				throw new \RuntimeException("Missing standard collections provider for $key");
 			}
@@ -537,15 +559,6 @@ final class library_package
 			}
 			$providers[$owner] = $generation;
 		}
-		$records = $meta['records'] ?? [];
-		if (!is_array($records)) throw new \RuntimeException("Invalid record inventory in $name");
-		foreach ($records as $key => $record) {
-			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
-		}
-		if ($records) {
-			require_once __DIR__ . '/library_record.php';
-			if ($runtime_2) foreach ($records as $key => $record) Library_Record::validate_tagged_record($name, $key, $record);
-		}
 		$services = $meta['services'] ?? null;
 		if (array_key_exists('services', $meta)) {
 			if (!is_array($services) || !array_is_list($services)) throw new \RuntimeException("Invalid service dependencies for $name");
@@ -555,6 +568,6 @@ final class library_package
 				$last = $service;
 			}
 		}
-		return new self($exports, $artifacts, $providers, $records, $services);
+		return new self($exports, $artifacts, $providers, $records, $services, $nominal);
 	}
 }

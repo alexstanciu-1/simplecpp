@@ -23,6 +23,10 @@ final class Library_Record
 	{
 		$records = [];
 		foreach ($program->files as $file) foreach ($file->declaration_nodes as $family) {
+			if ($tagged && $family instanceof ast_function_declaration && $family->exported && !$family->generic_parameters) {
+				$record = Library_Inline_Record::result($family->return_type_def(), $file->type_availability->library, true);
+				if ($record !== null) $records[$record->name()] = Library_Inline_Record::header($record);
+			}
 			if (!$family instanceof ast_generic_record_declaration || !$family->exported) continue;
 			$fields = $methods = $binders = [];
 			foreach ($family->generic_parameters as $name => $flags) {
@@ -266,6 +270,11 @@ final class Library_Record
 	{
 		$files = [];
 		foreach ($session->type_availability->records as $name => [$module,$row]) {
+			if (($file = $session->type_availability->nominal_headers[$name] ?? null) !== null) {
+				if ($sink !== null) foreach ($file->published_declarations() as $declaration) $sink->discovered($declaration);
+				$files[$file->source()->path] = $file;
+				continue;
+			}
 			$physical = ($row['storage'] ?? null) === 'physical32';
 			if (!Generic_Policy::compact_buffers() || (!$physical && ($row['storage'] ?? null) !== 'compact32')) throw new \RuntimeException('Incompatible record storage');
 			if ($session->runtime_2) self::validate_tagged_record($module, $name, $row);

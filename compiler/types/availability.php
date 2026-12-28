@@ -63,6 +63,8 @@ final class type_availability
 	private array $unavailable_roles = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
 	public private(set) array $records = [];
+	/** @var array<string,ast_file_node> Exact declarations used by ordinary nominal return signatures. */
+	public private(set) array $nominal_headers = [];
 	/** @var array<string,string> Canonical family to installed declaration in this source closure. */
 	public private(set) array $standard_collections = [];
 	/** @var array<string,collection_fill_factory> */
@@ -123,12 +125,13 @@ final class type_availability
 
 	/** METHODS */
 	/** @param array<string,library_function|library_generic> $imports @param array<string,array> $records */
-	public function with_library(?string $library, array $imports, array $records = []): self
+	public function with_library(?string $library, array $imports, array $records = [], array $nominal_headers = []): self
 	{
 		$copy = clone $this;
 		$copy->library = $library;
 		$copy->imports = $imports;
 		$copy->records = $records;
+		$copy->nominal_headers = $nominal_headers;
 		$copy->interface_digest = hash('sha256', json_encode([$library, $records, array_map(static fn($fn) => $fn instanceof library_generic
 			? [$fn->semantic_digest, $fn->physical_digest] : [$fn->physical_signature(), $fn->parameter_names], $imports)], JSON_THROW_ON_ERROR));
 		return $copy;
@@ -188,6 +191,13 @@ final class type_availability
 			}
 			$bindings[$name] = [$source, $target];
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
+		}
+		foreach ($package->nominal_headers as $name => $file) {
+			if (isset($this->records[$name]) && ($this->nominal_headers[$name] ?? null) !== $file) {
+				throw new \RuntimeException("Conflicting library record: $name");
+			}
+			$this->records[$name] = ['runtime-filesystem', $package->records[$name]];
+			$this->nominal_headers[$name] = $file;
 		}
 		$this->runtime_filesystem = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
@@ -829,7 +839,7 @@ final class type_availability
 					=> $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
 				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link', 'func:fs_size', 'func:fs_mtime',
-				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot', 'func:fs_stage', 'func:fs_touch', 'func:fs_copy'
+				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot', 'func:fs_stage', 'func:fs_touch', 'func:fs_copy', 'func:fs_file_stamp'
 					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};

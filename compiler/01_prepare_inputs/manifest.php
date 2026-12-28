@@ -185,12 +185,13 @@ final class Module_Loader
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection, $library);
 		if ($library || $this->packages) {
-			$imports = $records = [];
+			$imports = $records = $nominal_headers = [];
 			$collection_bindings = $this->runtime_collections_generation !== null ? compilation_session::RUNTIME_COLLECTIONS : ($this->standard_collections['bindings'] ?? []);
 			foreach ($session->entry->dependencies as $name => $dependency) {
 				foreach ($this->packages[$name]->records ?? [] as $key => $row) {
 					if (isset($records[$key])) throw new \RuntimeException("Conflicting library record: $key");
 					$records[$key] = [$name, $row];
+					if (isset($this->packages[$name]->nominal_headers[$key])) $nominal_headers[$key] = $this->packages[$name]->nominal_headers[$key];
 				}
 				foreach ($this->packages[$name]->exports ?? [] as $key => $function) {
 					if (isset($imports[$key]) || $session->type_availability->runtime_function($key, flavor::php)) throw new \RuntimeException("Conflicting library export: $key");
@@ -210,7 +211,7 @@ final class Module_Loader
 			}
 			ksort($providers);
 			$session->configure_library($library ? $entry : null, $imports, $providers, $records,
-				array_map(static fn(library_package $package) => $package->services, $this->packages));
+				array_map(static fn(library_package $package) => $package->services, $this->packages), $nominal_headers);
 			if ($this->standard_collections) $session->type_availability->bind_standard_collections($this->standard_collections, $explicit);
 		}
 		if (isset($app['generator'])) {

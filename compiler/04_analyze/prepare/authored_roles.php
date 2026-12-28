@@ -124,11 +124,16 @@ final class Authored_Roles
 		$access['fs_touch'] = ['touch', [$text], $bool, ['filesystem-mutation']];
 		$touch_count = count($access);
 		$access['fs_copy'] = ['copy', [$text, $text], $bool, ['filesystem-mutation']];
+		$copy_count = count($access);
+		$file_stamp = ($package->nominal_headers['file_stamp'] ?? null)?->declaration_nodes[0];
+		$stamp_result = $file_stamp?->definition->record_result();
+		$access['fs_file_stamp'] = ['filesystem_stamp', [$text], $stamp_result, ['filesystem-measure']];
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, $snapshot_count, $stage_count, $touch_count, count($access)];
+		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, $snapshot_count, $stage_count, $touch_count, $copy_count, count($access)];
 		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, $complete_counts, true))
-			|| $package->records
+			|| $package->records !== ($access_count > $copy_count
+				? ['file_stamp'=>['storage'=>Library_Inline_Record::STORAGE, 'fields'=>['mtime', 'size']]] : [])
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name) {
@@ -140,7 +145,8 @@ final class Authored_Roles
 			$bindings[] = [$source, $export];
 		}
 		foreach (array_slice($access, 0, $access_count, true) as $name => [$export, $parameters, $result, $services]) {
-			$target = $package->exports['func:filesystem\\' . $export] ?? null;
+			$key = $name === 'fs_file_stamp' ? 'func:' . $export : 'func:filesystem\\' . $export;
+			$target = $package->exports[$key] ?? null;
 			$operation = match ($services[0] ?? null) {
 				null => 'platform',
 				'filesystem-status' => 'predicate',

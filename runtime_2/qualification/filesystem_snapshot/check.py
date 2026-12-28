@@ -194,7 +194,7 @@ def main():
         print("installed archive", archive)
         deny(stage, project(work, "no_grant", simple, dependencies={}), "Unknown function")
         deny(stage, project(work, "no_general", simple, general_api=False), "Unknown function")
-        deny(stage, project(work, "no_stamp", 'fs_file_stamp("path");'), "Unknown function")
+        deny(stage, project(work, "no_stamp", 'fs_file_stamp("path");', general_api=False), "Unknown function")
         deny(stage, project(work, "no_intrinsic", 'filesystem_read_snapshot("path", 1, 0);'), "Unknown function")
         sources = stage/"filesystem"
         detached = work/"detached-filesystem"

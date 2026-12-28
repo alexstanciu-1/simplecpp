@@ -3,7 +3,7 @@ data struct file_stamp {
     public readonly int $size;
 }
 
-function filesystem_stamp(const string &$path): result<file_stamp> {
+export function filesystem_stamp(const string &$path): result<file_stamp> {
     $mtime = 0;
     $size = 0;
     if (!filesystem_path_stat_words($path, $mtime, $size)) {

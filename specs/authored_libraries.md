@@ -47,6 +47,17 @@ empty vectors. Only success constructs that payload. The checked alternative
 owns its error, while the false alternative stores the sentinel. Existing
 tagged failure delivery preserves the caller's prior destination.
 
+The Runtime 2 ordinary inline-record profile publishes `result<T>` when
+`T` is a producer-owned top-level data struct with nonempty readonly public
+`int64` fields in declaration order. The record has no base, interfaces,
+methods, defaults or managed fields. The `ordinary-inline-record-v1`
+signature references a declaration in that same package. The package
+publishes its ordered fields and `inline-readonly-words-v1` storage
+contract. A consumer resolves the source type and function result to the
+same installed declaration. Lowering derives the record layout and uses
+the existing destination-first tagged result convention. An unsuccessful
+result preserves a live destination during checked extraction.
+
 Verify the canonical string ABI and, for collection signatures, the exact pinned standard collections generation. Resolve each collection role against the consumer's validated declaration. A matching name, user-defined list or native checkout vector cannot substitute for that provider. An incompatible or missing provider must fail before use. For example, PHP flavor admits `export function pick(const vector<string> &$values, int $index): string { return $values[$index]; }` with the qualified standard vector.
 
 Generate a versioned public declaration interface from prepared declarations. Bind it to the target, physical call convention, module-qualified symbols, link requirements and matching archive. On the initial LP64 target each published word is a signed 64-bit integer with the platform C calling convention. This is a compiler-owned ABI. Keep implementation bodies out of the public declaration interface. Private helpers remain private even when distributed as specialization inputs. Never transfer native privileges. Internal symbol identities must not collide across providers. Resolve private native bindings only in their authorized SDK units under the [native contract](native_abi.md).

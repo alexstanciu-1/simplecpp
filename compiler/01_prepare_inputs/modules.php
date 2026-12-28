@@ -104,11 +104,19 @@ final class compilation_session
 
 	/** METHODS */
 	/** @param array<string,library_function|library_generic> $imports @param array<string,string> $providers @param array<string,array> $records */
-	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = [], array $services = []): void
+	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = [], array $services = [], array $nominal_headers = []): void
 	{
 		$this->library_providers = $providers;
 		$this->library_services = $services;
-		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records);
+		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records, $nominal_headers);
+	}
+
+	/** Keep reused source trees and installed signatures on the same nominal declaration generation. */
+	public function reuse_nominal_interfaces(self $previous): void
+	{
+		if ($this->type_availability->nominal_headers !== [] && $this->type_availability->same_as($previous->type_availability)) {
+			$this->type_availability = $previous->type_availability;
+		}
 	}
 
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.

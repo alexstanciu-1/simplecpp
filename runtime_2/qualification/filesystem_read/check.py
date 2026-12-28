@@ -406,13 +406,58 @@ def verify_metadata(inputs, archive):
                  dependencies={'runtime-filesystem': {'path': str(package)}})
     check_source('metadata-private', f'echo filesystem_path_mtime({pathname});', 'Unknown function: filesystem_path_mtime')
     check_source('metadata-private-export', fr'echo filesystem\size({pathname});', r'Unknown function: filesystem\size')
-    check_source('metadata-stamp-unbound', f'fs_file_stamp({pathname});', 'Unknown function: fs_file_stamp')
     for flavor in ('cpp', 'js', 'py'):
         call = f'filemtime({pathname})'
         check_source('metadata-php-denied-'+flavor, call if flavor == 'py' else call+';',
                      'Unknown function: filemtime', suffix=flavor)
     print(f'{len(cases)} preview pathname rows matched for general and PHP scalar metadata roles', flush=True)
 
+
+
+def verify_file_stamp(archive):
+    app = work/'file-stamp'
+    app.mkdir()
+    (app/'module.json').write_text(json.dumps(dict(module, sources=['main.phs', 'forward.phs'])))
+    (app/'forward.phs').write_text('''
+function stamp_for(const string &$path): result<file_stamp> {
+    return fs_file_stamp($path);
+}
+''')
+    (app/'main.phs').write_text(r'''
+$args=cli_arguments();
+$path string=$args[1];
+$link string=$args[2];
+$missing string=$args[3];
+$nul string=$path . "\0other";
+$stamp file_stamp=["mtime"=>-99,"size"=>-98];
+take($stamp,$error,$ok)=stamp_for($path);
+if (!$ok) { return 1; }
+echo $stamp->mtime,":",$stamp->size,"|";
+take($stamp,$error,$ok)=stamp_for($link);
+if (!$ok) { return 2; }
+echo $stamp->mtime,":",$stamp->size,"|";
+take($stamp,$error,$ok)=stamp_for($missing);
+if ($ok) { return 3; }
+echo $error->get_message(),":",$stamp->mtime,":",$stamp->size,"|";
+take($stamp,$error,$ok)=stamp_for($nul);
+if ($ok) { return 4; }
+echo $error->get_message(),":",$stamp->mtime,":",$stamp->size;
+''')
+    path, link, missing = (work/name for name in ('stamp-source', 'stamp-link', 'stamp-absent'))
+    path.write_bytes(b'ab\0')
+    os.utime(path, ns=(-5_000_000_000, -4_000_000_000))
+    link.symlink_to(path.name)
+    expected = b'-4:3|-4:3|fs_file_stamp: cannot stat path:-4:3|fs_file_stamp: cannot stat path:-4:3'
+    for profile, flags in (('debug', []), ('release', ['--release'])):
+        run([compiler, stage/'scpp', 'run', *flags, app, '--', path, link, missing], stdout=expected)
+        manifest = json.loads((app/f'.scpp/{profile}/compiler/generated/llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(archive)] and not any(
+            manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    check_source('stamp-no-general', 'fs_file_stamp("no path");', 'Unknown function: fs_file_stamp', general_api=False)
+    check_source('stamp-no-grant', '$stamp file_stamp;', 'Unknown or unsupported type: file_stamp', dependencies={})
+    check_source('stamp-private-stat', '$mtime=0; $size=0; filesystem_path_stat_words("",$mtime,$size);',
+                 'Unknown function: filesystem_path_stat_words')
+    print('Installed nominal file_stamp passed across units in debug and release', flush=True)
 
 
 catalog = stage/'runtime_2/module.json'
@@ -447,6 +492,9 @@ def verify_installed():
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
     assert {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert metadata['records']['file_stamp'] == {'storage': 'inline-readonly-words-v1', 'fields': ['mtime', 'size']}
+    stamp = metadata['functions']['filesystem_stamp']
+    assert (stamp['result'], stamp['abi']) == ('result<file_stamp>', 'ordinary-inline-record-v1')
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
@@ -554,6 +602,7 @@ def verify_installed():
         verify_php_write(inputs, archive, put_alias_row)
         verify_predicates(inputs, archive)
         verify_metadata(inputs, archive)
+        verify_file_stamp(archive)
         verify_platform(archive)
         path_mutation.verify(work, module, archive, launch, check_source)
         path_mutation.verify_touch(work, module, archive, launch)
@@ -635,6 +684,17 @@ def verify_installed():
                 shutil.copyfile(installed/generation/archive.name, wrong_generation/archive.name)
                 (package/'module.json').write_text(json.dumps(dict(name='runtime-filesystem', kind='archive', publication=pin)))
                 deny(work/'predicate-archive-recovery', f'Incompatible Runtime 2 filesystem {operation} export')
+            shutil.rmtree(package)
+            malformed = json.loads((installed/generation/'interface.json').read_text())
+            malformed['records']['file_stamp']['fields'].reverse()
+            modified = json.dumps(malformed).encode()
+            pin = hashlib.sha256(modified).hexdigest()
+            wrong_generation = package/pin
+            wrong_generation.mkdir(parents=True)
+            (wrong_generation/'interface.json').write_bytes(modified)
+            shutil.copyfile(installed/generation/archive.name, wrong_generation/archive.name)
+            (package/'module.json').write_text(json.dumps(dict(name='runtime-filesystem', kind='archive', publication=pin)))
+            deny(work/'file-stamp', 'Incompatible Runtime 2 filesystem lexical exports')
         finally:
             if package.exists():
                 shutil.rmtree(package)
