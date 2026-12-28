@@ -103,9 +103,13 @@ final class Authored_Roles
 		$mutation_count = count($access);
 		$access['fs_remove'] = ['remove', [$text], $bool, ['filesystem-mutation']];
 		$access['unlink'] = ['unlink', [$text], $bool, ['filesystem-mutation']];
+		$removal_count = count($access);
+		$resolve_services = ['filesystem-realpath', 'authored-result-string'];
+		$access['fs_realpath'] = ['resolve_path', [$text], type_registry::specialize('result', $text), $resolve_services];
+		$access['realpath'] = ['resolve_path_or_false', [$text], type_registry::specialize('result_or_false', $text), $resolve_services];
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, [$predicate_count, $measure_count, $mutation_count, count($access)], true))
+		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, [$predicate_count, $measure_count, $mutation_count, $removal_count, count($access)], true))
 			|| $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];
@@ -123,6 +127,7 @@ final class Authored_Roles
 				'filesystem-status' => 'predicate',
 				'filesystem-measure' => 'metadata',
 				'filesystem-mutation' => 'path mutation',
+				'filesystem-realpath' => 'canonical path',
 				'authored-result-int' => 'write',
 				default => 'read',
 			};

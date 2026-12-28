@@ -183,6 +183,11 @@ They delegate entry and directory handling to Linux libc. Mkdir requests 0777
 and leaves initial permissions to the host umask and parent directory policy.
 General `fs_remove` also accepts an empty directory. PHP `unlink` accepts
 non-directory entries. Both preserve Linux symlink and trailing-slash behavior.
+The staged `fs_realpath` and PHP `realpath` resolve existing paths to owned
+canonical absolute text. An empty path resolves the current directory.
+The private provider releases libc's temporary resolution on both copy outcomes.
+A libc lookup failure is ordinary. A failed owned copy propagates
+`allocation_failed` through cleanup.
 
 To exercise initial module denial, publication, warm archive recovery, the
 preview pathname oracle, the unchanged queue fixture and sanitizer rollback, run

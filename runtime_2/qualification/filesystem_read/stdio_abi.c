@@ -3,6 +3,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <stddef.h>
 
 _Static_assert(sizeof(void *) == 8, "platform pointer width");
@@ -36,3 +38,7 @@ _Static_assert((S_IRWXU | S_IRWXG | S_IRWXO) == 0777, "preview directory permiss
 
 _Static_assert(__builtin_types_compatible_p(__typeof__(&remove), int (*)(const char *)), "remove type");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&unlink), int (*)(const char *)), "unlink type");
+
+_Static_assert(__builtin_types_compatible_p(__typeof__(&realpath), char *(*)(const char *, char *)), "realpath type");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&strlen), size_t (*)(const char *)), "strlen type");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&free), void (*)(void *)), "free type");

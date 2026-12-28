@@ -7,22 +7,31 @@ namespace scpp\compiler;
 trait Llvm2_Filesystem
 {
 	/** Deliver only an ordinary text-result alternative to the local result slot. */
-	private function filesystem_read(lowered_runtime_call $step, string $id): string
+	private function filesystem_text_call(lowered_runtime_call $step, string $id): string
 	{
 		$path = $step->arguments[0]->value;
 		$result = $step->result;
+		$service = match ($step->operation) {
+			'filesystem.read' => 'filesystem-read',
+			'filesystem.realpath' => 'filesystem-realpath',
+		};
 		if ($result?->type !== 'result_string' || !$path instanceof scalar_place || $path->type !== 'string'
-			|| ($step->declaration[0] ?? null) !== 'filesystem-read') {
-			throw new \LogicException('Unqualified Runtime 2 filesystem read');
+			|| ($step->declaration[0] ?? null) !== $service) {
+			throw new \LogicException('Unqualified Runtime 2 filesystem text operation');
 		}
-		if (!isset($this->globals['filesystem.read'])) $this->filesystem_read_helper();
+		if (!isset($this->globals[$step->operation])) {
+			match ($step->operation) {
+				'filesystem.read' => $this->filesystem_read_helper(),
+				'filesystem.realpath' => $this->filesystem_realpath_helper(),
+			};
+		}
 		$type = $this->text_result_type();
 		$destination = self::operand($result);
 		$input = self::operand($path);
 		$label = substr($id, 1);
 		$delivery = Llvm2_Return::text_result();
 		return "  $id.payload = getelementptr $type, ptr $destination, i32 0, i32 1\n"
-			. "  $id = call i64 @filesystem.read(ptr $id.payload, ptr $input)\n"
+			. "  $id = call i64 @{$step->operation}(ptr $id.payload, ptr $input)\n"
 			. $delivery->check($id)
 			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 			. $this->propagate($id) . "$label.ok:\n  store i64 $id, ptr $destination\n";
@@ -373,6 +382,70 @@ failed:
 $status  ret i64 %error.state
 allocate.failed:
   ret i64 $alloc_failed
+}
+
+IR;
+	}
+
+	/** Copy a successful libc resolution before releasing it and publishing owned text. */
+	private function filesystem_realpath_helper(): void
+	{
+		$this->filesystem_path_helper();
+		$this->filesystem_error_helper();
+		$key = $this->text_key();
+		$text = $this->buffer_type($key);
+		$bytes = compact_buffer::bytes($key);
+		$ops = $this->text_ops();
+		$resolve = $this->external('filesystem_realpath');
+		$measure = $this->external('c_string_length');
+		$release = $this->external('release');
+		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
+		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
+		$dot = $this->literal('.');
+		$message = $this->text_input('fs_realpath: cannot resolve path');
+		$allocation_failed = self::diagnostic('allocation_failed');
+		$this->globals['filesystem.realpath'] = <<<IR
+define internal i64 @filesystem.realpath(ptr %out, ptr %path.owner) {
+entry:
+  %fresh = alloca $text, align 8
+  %view = alloca {ptr,i64,i64}, align 8
+  %path = call ptr @filesystem.path(ptr %path.owner)
+  %valid = icmp ne ptr %path, null
+  br i1 %valid, label %resolve, label %error
+resolve:
+  %first = load i8, ptr %path, align 1
+  %empty = icmp eq i8 %first, 0
+  %input = select i1 %empty, ptr $dot, ptr %path
+  %resolved = call $resolve(ptr %input, ptr null)
+  %found = icmp ne ptr %resolved, null
+  br i1 %found, label %prepare, label %error
+prepare:
+  call void $ops.init(ptr %fresh)
+  %length = call $measure(ptr %resolved)
+  %fits = icmp ule i64 %length, 9223372036854775806
+  br i1 %fits, label %copy, label %release
+copy:
+  %used = add nuw nsw i64 %length, 1
+  %range.0 = insertvalue {ptr,i64,i64} poison, ptr %resolved, 0
+  %range.1 = insertvalue {ptr,i64,i64} %range.0, i64 %used, 1
+  %range = insertvalue {ptr,i64,i64} %range.1, i64 %used, 2
+  store {ptr,i64,i64} %range, ptr %view, align 8
+  %copied = call i64 $append(ptr %fresh, ptr %view)
+  br label %release
+release:
+  %state = phi i64 [$allocation_failed, %prepare], [%copied, %copy]
+  call $release(ptr %resolved)
+  %ok = icmp eq i64 %state, 0
+  br i1 %ok, label %success, label %failed
+success:
+  call void @llvm.memcpy.p0.p0.i64(ptr %out, ptr %fresh, i64 $bytes, i1 false)
+  ret i64 0
+failed:
+  call void $ops.drop(ptr %fresh)
+  ret i64 %state
+error:
+  %error.state = call i64 @filesystem.error(ptr $message)
+  ret i64 %error.state
 }
 
 IR;

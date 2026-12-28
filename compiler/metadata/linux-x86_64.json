@@ -171,6 +171,7 @@
     "filesystem-status",
     "filesystem-measure",
     "filesystem-mutation",
+    "filesystem-realpath",
     "scalar-globals",
     "checked-word",
     "checked-floor",
@@ -239,6 +240,7 @@
     "filesystem_rmdir": ["rmdir", "i32", ["ptr"]],
     "filesystem_remove": ["remove", "i32", ["ptr"]],
     "filesystem_unlink": ["unlink", "i32", ["ptr"]],
+    "filesystem_realpath": ["realpath", "ptr", ["ptr", "ptr"]],
     "filesystem_close": ["fclose", "i32", ["ptr"]],
     "write": [
       "write",

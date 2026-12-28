@@ -11,6 +11,7 @@ import sys
 
 import deletion
 import path_mutation
+import realpath
 
 here = Path(__file__).resolve().parent
 repo = here.parents[2]
@@ -396,13 +397,17 @@ def verify_installed():
     generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
-    assert len(metadata['functions']) == 19 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert len(metadata['functions']) == 21 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
     php_row = metadata['functions'][r'filesystem\read_bytes_or_false']
     assert php_row['parameters'] == row['parameters']
     assert php_row['result'] == 'result_or_false<string>' and php_row['abi'] == 'ordinary-v2'
+    for export, result in (('resolve_path', 'result<string>'), ('resolve_path_or_false', 'result_or_false<string>')):
+        resolve = metadata['functions']['filesystem\\' + export]
+        assert resolve['parameters'] == row['parameters'] and resolve['abi'] == 'ordinary-v2' and resolve['result'] == result
+    assert 'filesystem-realpath' in metadata['services']
     put_row = metadata['functions'][r'filesystem\write_bytes']
     assert {'filesystem-write', 'authored-result-int'} <= set(metadata['services'])
     assert put_row['result'] == 'result<int64>' and put_row['abi'] == 'ordinary-v2'
@@ -500,6 +505,7 @@ def verify_installed():
         verify_metadata(inputs, archive)
         path_mutation.verify(work, module, archive, launch, check_source)
         deletion.verify(work, module, archive, launch, check_source)
+        realpath.verify(work, module, archive, launch, check_source, '--sanitize' in sys.argv[2:])
         for fixture in metadata_fixtures:
             launch(fixture, empty, 'size', stdout=b'ok:0|done|0')
 
@@ -521,11 +527,13 @@ def verify_installed():
         try:
             archive.unlink()
             deny(program, 'Missing or stale archive for runtime-filesystem', binary)
+            deny(work/'realpath', 'Missing or stale archive for runtime-filesystem', binary)
             check_source('predicate-archive-recovery', 'echo file_exists("");',
                          'Missing or stale archive for runtime-filesystem', general_api=False)
             archive.write_bytes(archive_bytes[:-1]+bytes([archive_bytes[-1]^1]))
             deny(program, 'Missing or stale archive for runtime-filesystem', binary)
             deny(php_alias, 'Missing or stale archive for runtime-filesystem', binary)
+            deny(work/'realpath', 'Missing or stale archive for runtime-filesystem', binary)
             deny(put, 'Missing or stale archive for runtime-filesystem', inputs/'output', 'binary')
             assert (inputs/'output').read_bytes() == b'byte'
             deny(put_alias, 'Missing or stale archive for runtime-filesystem', inputs/'php-output', 'binary')
@@ -534,6 +542,7 @@ def verify_installed():
             archive.write_bytes(archive_bytes)
         launch(program, empty, stdout=b'ok:0:|done|delivered')
         launch(php_alias, empty, stdout=b'ok:0:|done|delivered')
+        launch(work/'realpath', empty, stdout=realpath.success(empty))
         launch(put, inputs/'output', 'empty', stdout=b'ok:0|done|0')
         assert (inputs/'output').read_bytes() == b''
         launch(put_alias, inputs/'php-output', 'empty', stdout=b'ok:0|done|0')
@@ -558,6 +567,7 @@ def verify_installed():
                 (r'filesystem\mtime_or_false', 'result<int64>', 'ordinary-v2', 'metadata'),
                 (r'filesystem\mkdir', 'int64', 'managed-v1', 'path mutation'),
                 (r'filesystem\unlink', 'int64', 'managed-v1', 'path mutation'),
+                (r'filesystem\resolve_path_or_false', 'result<string>', 'ordinary-v2', 'canonical path'),
             ):
                 shutil.rmtree(package)
                 malformed = json.loads((installed/generation/'interface.json').read_text())
