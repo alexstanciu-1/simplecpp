@@ -600,7 +600,8 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	public function possible_kinds(): int /** uint16 */
 	{
-		return type_registry::INLINE_BOXED_SCALARS['domain'];
+		return type_registry::INLINE_BOXED_SCALARS['domain']
+			| (self::has_private_materialized() ? value_kind::container->value : 0);
 	}
 
 	public function prepare_key(ast_expression $key): void

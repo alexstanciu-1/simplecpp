@@ -759,8 +759,17 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     }
     $runtimeCases = array_merge(compilerJsonCases($runtime, $runtimeTypes), compilerResourceCases($runtime, $runtimeTypes));
     if ($inlineBoxes['owned_text'] ?? false) {
-        $runtimeCases[] = "\t\t\t'php:func:is_string' => \$bindings[\$key] ??= new php_kind_predicate(value_kind::string),";
-        $runtimeCases[] = "\t\t\t'php:func:is_int' => \$bindings[\$key] ??= new php_kind_predicate(value_kind::integer),";
+        $allPredicates = $inlineBoxes['private_materialized'] ?? false;
+        foreach (object(at($compiler, 'php_kind_predicates')) as $name => $kind) {
+            requireThat(preg_match('/^is_[a-z]+$/D', $name) === 1 && is_string($kind) && isset($kinds[$kind]),
+                "Invalid PHP kind predicate $name");
+            if (!$allPredicates && !in_array($name, ['is_int', 'is_string'], true)) continue;
+            $runtimeCases[] = "\t\t\t'php:func:$name' => \$bindings[\$key] ??= new php_kind_predicate(value_kind::$kind),";
+            if ($allPredicates) {
+                $function = "new prepared_kind_predicate('$name', type_mixed::instance(), value_kind::$kind, null)";
+                $runtimeCases[] = "\t\t\t'general:func:$name' => \$bindings['mixed:$name'] ??= new runtime_overloads([1 => [type_mixed::class => $function]]),";
+            }
+        }
     }
     if (isset($runtime['structural_encoder'])) {
         $context = isset($runtimeTypes['mixed']) ? 'type_mixed::instance()' : 'null';

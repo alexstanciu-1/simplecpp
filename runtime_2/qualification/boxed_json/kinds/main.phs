@@ -1,0 +1,91 @@
+function mixed_kinds(mixed $value): void {
+    echo (int)is_null($value),(int)is_bool($value),(int)is_int($value),
+        (int)is_float($value),(int)is_string($value),(int)is_array($value),"|";
+}
+
+function dynamic_kinds(dynamic $value): void {
+    echo (int)is_null($value),(int)is_bool($value),(int)is_int($value),
+        (int)is_float($value),(int)is_string($value),(int)is_array($value),"|";
+}
+
+function previous(mixed &$value): mixed {
+    echo "replace|";
+    $snapshot=$value;
+    $value=null;
+    return $snapshot;
+}
+
+function previous_dynamic(dynamic &$value): dynamic {
+    echo "replace|";
+    $snapshot=$value;
+    $value="replacement long enough to own its bytes";
+    return $snapshot;
+}
+
+function scalar_effect(): int {
+    echo "scalar|";
+    return 0;
+}
+
+function numeric_payload(bool $ok): result<int> {
+    echo "result|";
+    if (!$ok) return new Exception("checked fail");
+    return 0;
+}
+
+function mixed_payload(bool $ok): result<mixed> {
+    echo "mixed-result|";
+    if (!$ok) return new Exception("boxed fail");
+    $value mixed=null;
+    return $value;
+}
+
+function text_payload(): result<string> {
+    echo "text-result|";
+    return "a heap-backed result string";
+}
+
+function dynamic_payload(): result<dynamic> {
+    echo "dynamic-result|";
+    $value dynamic=[];
+    return $value;
+}
+
+$mode=cli_argc()-1;
+if ($mode!==0) {
+    $old=true;
+    try {
+        $optional ?int=null;
+        if ($mode===1) $old=is_int((int)$optional);
+        elseif ($mode===2) $old=is_int((int)numeric_payload(false));
+        else $old=is_null((mixed)mixed_payload(false));
+    } finally { echo "prior|",$old; }
+    return 0;
+}
+
+mixed_kinds(null); mixed_kinds(false); mixed_kinds(0); mixed_kinds(0.0);
+mixed_kinds("0"); mixed_kinds([]);
+dynamic_kinds(null); dynamic_kinds(false); dynamic_kinds(0); dynamic_kinds(0.0);
+dynamic_kinds("heap-backed text with embedded\0bytes"); dynamic_kinds([]);
+$original mixed=[];
+$original["k"]=null;
+$copy=$original;
+echo is_array(previous($original)),"|",is_null($original),"|",is_array($copy),"|",is_null($copy["k"]),"|";
+$dynamic dynamic=[];
+$dynamic["k"]=false;
+$alias=$dynamic;
+echo is_bool($alias["k"]),"|",is_array(previous_dynamic($dynamic)),"|",is_string($dynamic),"|",is_array($alias),"|";
+echo is_array((dynamic)json_decode("[1]")),"|",is_array((dynamic)json_decode("{\"a\":2}")),"|";
+echo knows_cpp($copy),"|",knows_js($copy),"|";
+
+echo is_bool(scalar_effect()),"|";
+is_bool(scalar_effect());
+$present ?int=0;
+echo is_int((int)$present),"|",is_int((int)numeric_payload(true)),"|";
+echo is_null((mixed)mixed_payload(true)),"|",is_array((dynamic)dynamic_payload()),"|";
+$optionalBool ?bool=false;
+$optionalFloat ?float=0.0;
+$optionalText ?string="heap-backed nullable value";
+echo is_bool((bool)$optionalBool),"|",is_float((float)$optionalFloat),"|",is_string((string)$optionalText),"|";
+echo is_string((string)text_payload()),"|";
+echo is_null(null),"|",is_string(""),"|",is_array([]),"|",is_float(0.0);

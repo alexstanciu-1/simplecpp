@@ -42,8 +42,9 @@ trait Lowered_Boxes
 				elseif ($type === type_string::instance()) $this->string_operand($source);
 				elseif ($type === type_float64::instance()) $this->float_operand($source);
 				elseif ($type instanceof record_type_definition) $this->record_source($source);
-				elseif ($type === type_vector_string::instance()) $this->string_vector_operand($source, false);
-				elseif ($type === type_vector_int64::instance()) $this->initialize_vector($this->function->place('vector'), $source);
+				elseif ($type instanceof type_vector_string) $this->string_vector_operand($source, false);
+				elseif ($type instanceof type_vector_int64) $this->initialize_vector($this->function->place('vector'), $source);
+				elseif (self::extracted_cast($source)) $this->converted_carrier_word($source);
 				else $this->value($source);
 			});
 			return (int)$predicate->answer;

@@ -396,6 +396,14 @@ IR;
 		if (!$source instanceof scalar_place || !isset(type_registry::BOXED_STORAGE[$source->type])) return null;
 		$slot = self::operand($source);
 		if ($step->operation === 'box_kind' && ($kind = $step->box_plan?->kind) !== null) {
+			if ($kind === value_kind::container && inline_box_type_definition::has_private_materialized()) {
+				$this->private_boxed_tables();
+				$out = self::operand($step->result);
+				return "  $id.value = load %boxed.value, ptr $slot\n"
+					. "  $id.owner = call ptr @boxed.table.owner(%boxed.value $id.value)\n"
+					. "  $id.matches = icmp ne ptr $id.owner, null\n  $id.word = zext i1 $id.matches to i64\n"
+					. "  store i64 $id.word, ptr $out\n";
+			}
 			$identity = match ($kind) {
 				value_kind::null => 'null_t',
 				value_kind::boolean => 'bool_t',
