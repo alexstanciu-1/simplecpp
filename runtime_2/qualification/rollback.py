@@ -101,7 +101,7 @@ def verify(path, smoke=False, sanitize=False):
         total, answer = run(exe,0)
         expected = subprocess.run([path/'bin/program'],capture_output=True,check=True,timeout=10)
         assert not expected.stderr and answer == expected.stdout and total>0, path
-        if path.name in ('unique_private_one','unique_private_moves'):
+        if path.name in ('unique_private_one','unique_private_moves','unique_boundary_return'):
             assert total == 1, (path,total)
         if path.name == 'text_return_loop_copy':
             assert total == 2, (path,total)
@@ -151,5 +151,5 @@ if __name__ == '__main__':
                                  'text_builder_take_rollback','authored_root_catch',
                                  'field_rollback','csv_rollback','filled_owned','keyed_release',
                                  'filled_release','filled_map_delivery','projected_discard','independent_slots',
-                                 'unique_private_one','unique_private_moves','unique_private_replace','nullable_text_map_replace']
+                                 'unique_private_one','unique_private_moves','unique_private_replace','unique_boundary_return','nullable_text_map_replace']
     print('Total injections',sum(verify(args.work/name,args.smoke,args.sanitize) for name in fixtures))

@@ -524,14 +524,25 @@ def private_unique(case, build, module, app):
             function invalidate(unique<S> &$p):int {$v=move($p);return $v->x;}
             $a unique<S>=new S(8);echo $a->score(invalidate($a));
         ''',reject='Argument may invalidate the unique method receiver')
-        build('''
+        case('unique_boundary_consume','''
             function consume(unique<S> $p):int{return $p->x;}
-            $a unique<S>=new S(7);echo consume(move($a));
-        ''',reject='storage:unique')
-        build('''
+            $a unique<S>=new S(7);echo consume(move($a)),"|",isset($a);
+        ''',out='D77|false')
+        case('unique_boundary_return','''
             function make():unique<S>{return new S(7);}
-            $a=make();echo $a->x;
-        ''',reject='storage:unique')
+            function relay(unique<S> $p):unique<S>{try{return move($p);}finally{echo "F";}}
+            $a=make();$b=relay(move($a));echo isset($a),"|",$b->score(2);
+        ''',out='Ffalse|9D7')
+        case('unique_boundary_late_failure','''
+            function consume(unique<S> $p,int $x):int{return $p->x+$x;}
+            function later(int $d):int{echo "L";return 1/$d;}
+            $a unique<S>=new S(4);
+            try {consume(move($a),later(0));} finally {echo "|",isset($a);}
+        ''',1,'LD4|false','division_by_zero\n')
+        case('unique_boundary_cancelled_return','''
+            function cancel():unique<S>{try{return new S(6);}finally{echo "F";throw new Exception("cancel");}}
+            try {$owner=cancel();}catch(Exception $failure){echo "|",$failure->get_message();}
+        ''',out='FD6|cancel')
         provider.write_text('''
             struct S {
                 public string $a="abcdefghijklmnopqrstuvwxyz";

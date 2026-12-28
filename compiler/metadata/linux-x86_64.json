@@ -184,6 +184,7 @@
     "checked-byte",
     "storage:shared",
     "storage:weak",
+    "storage:unique",
     "owner-completion-v2",
     "private-exact-unique",
     "storage:method",

@@ -470,6 +470,8 @@ IR;
 			} elseif ($action->destructor === builtin_drop::unique && $action->receiver->exact_owner?->direct) {
 				$drop = $this->unique_disposal($action->receiver->exact_owner);
 				$text .= "  $id = load ptr, ptr %$action->name\n  store ptr null, ptr %$action->name\n  call void $drop(ptr $id)\n";
+			} elseif ($action->destructor === builtin_drop::unique) {
+				$text .= $this->reset_owner("%$action->name", $id);
 			} elseif ($action->destructor instanceof builtin_drop && lowered_word_result::tryFrom($action->destructor->value) !== null) {
 				$text .= $this->drop_word_result("%$action->name", $id);
 			} elseif ($action->destructor === builtin_drop::result_string) {
@@ -500,7 +502,9 @@ IR;
 		else $this->ownership();
 		$retain = $weak ? '@retain.weak' : '@retain';
 		$id = '%return.' . $this->next++;
-		return "  $id = load ptr, ptr $slot\n  call void $retain(ptr $id)\n"
+		$transfer = $this->function->signature->output === 'unique'
+			? "  store ptr null, ptr $slot\n" : "  call void $retain(ptr $id)\n";
+		return "  $id = load ptr, ptr $slot\n" . $transfer
 			. $this->drops() . "  store ptr $id, ptr %out\n" . $this->delivery->send('0');
 	}
 }
