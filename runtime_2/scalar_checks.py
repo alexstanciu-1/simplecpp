@@ -234,6 +234,14 @@ def verify(case):
         function bad(float $a):int{return order($a*$a-$a*$a);}
         echo null,order(-0.0),order(-1.0),order(1.0),bad(1e300);
     ''',1,'null0-11','unordered_comparison\n')
+    case('float_truth', '''
+        function seen(float $value):float {echo "S";return $value;}
+        function test(float $value):int {if (seen($value)) {return 1;}return 0;}
+        $large=1e300;$infinity=$large*$large;$nan=$infinity-$infinity;
+        echo test(0.0),test(-0.0),test(-2.0),test($infinity),test($nan);
+        if (seen(-0.0) && seen(1.0)) {echo "bad";}
+        if (seen($nan) || seen(1.0)) {echo "Y";}
+    ''',out='S0S0S1S1S1SSY')
     case('byte_neighbors','''
         struct Fields {public byte $a;public byte $b;public int $x;public byte $c;}
         $s Fields; $s->x=777; $s->c=(byte)255; $s->b=(byte)9; $s->a=(byte)1;

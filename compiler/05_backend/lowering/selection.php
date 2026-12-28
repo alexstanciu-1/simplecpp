@@ -503,6 +503,9 @@ trait Lowered_Selection
 	private function native_truth(type_definition $type, lowered_runtime_argument $operand, cpp_adapter_mode $mode, bool $checked = false): string
 	{
 		$slot = $operand->value;
+		if ($type === type_float64::instance() && $operand->kind === 'float64_bits' && !$slot instanceof scalar_place) {
+			return $this->convert_word(type_bool::instance(), $type, value_conversion::floating_boolean, $slot);
+		}
 		if ($slot instanceof scalar_place && carrier_storage::reserved_layout($slot->type) !== null) {
 			$out = $this->function->place();
 			$this->begin_flow();
