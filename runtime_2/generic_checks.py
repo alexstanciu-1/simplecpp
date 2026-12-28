@@ -147,6 +147,7 @@ def incremental(check,build,work,module,app):
 
     installed_element(check, build, work, module)
     installed_integer(check, build, work, module)
+    installed_readonly_relay(check, build, work, module)
 
 
 def installed_element(check, build, work, module):
@@ -305,6 +306,106 @@ def installed_integer(check, build, work, module):
         recovered = check(source, out=out, name=name)
         clean = check(source, out=out, name='clean_installed_integer')
         assert bodies(work, 'clean_installed_integer', 0, ordinary=('signed_arg','unsigned_arg')) == ir
+        assert Path(recovered['executable']).read_bytes() == Path(clean['executable']).read_bytes() == original
+    finally:
+        module.clear()
+        module.update(saved)
+
+
+def installed_readonly_relay(check, build, work, module):
+    leaf = work/'relay_leaf_source'
+    leaf.mkdir()
+    (leaf/'module.json').write_text('{"name":"relayleaf","kind":"library","sources":["ops.phs"],"general_api":true}')
+    provider = leaf/'ops.phs'
+    leaf_code = '''
+        namespace RelayLeaf;
+        export function select<A,B>(const A &$a,const B &$b):B {return $b;}
+        export function owned<T>(T $x):T {return $x;}
+        function generation():int {return 1;}
+    '''
+    provider.write_text(leaf_code)
+    leaf_report = build('', 'relay_leaf_archive', leaf)
+    leaf_interface = Path(leaf_report['interface'])
+    leaf_meta = json.loads(leaf_interface.read_text())
+    target = leaf_meta['functions']['RelayLeaf\\select']['abi']['symbol']
+    leaf_archive = work/'relocated_relay_leaf'
+    shutil.move(work/'relay_leaf_archive/bin', leaf_archive)
+    shutil.rmtree(leaf)
+
+    relay = work/'relay_source'
+    relay.mkdir()
+    dependencies = {'relayleaf':{'path':'../relocated_relay_leaf'}}
+    (relay/'module.json').write_text(json.dumps(dict(name='relay',kind='library',sources=['ops.phs'],
+                                                    general_api=True,dependencies=dependencies)))
+    source = relay/'ops.phs'
+    for body in [
+            r'export function relay<T>(T $value):T {return RelayLeaf\owned<T>($value);}',
+            r'export function relay<T>(const T &$value):T {$hold T=$value;return RelayLeaf\select<T,T>($hold,$hold);}',
+    ]:
+        source.write_text(body)
+        build('', 'relay_archive', relay, reject='Unsupported generic export')
+    source.write_text(r'''
+        namespace Forwarded;
+        function borrow_copy<T>(const T &$value):T {return $value;}
+        export function local<T>(const T &$value):T {return borrow_copy<T>($value);}
+        export function relay<A,B>(const A &$value,const B &$other):A {
+            return \RelayLeaf\select<B,A>($other,$value);
+        }
+    ''')
+    published = build('', 'relay_archive', relay)
+    interface = Path(published['interface'])
+    metadata = json.loads(interface.read_text())
+    assert metadata['requires'] == {'relayleaf':leaf_interface.parent.name}
+    assert metadata['archives'] == [Path(published['archive']).stem, *leaf_meta['archives']]
+    assert set(metadata['functions']) == {'Forwarded\\local','Forwarded\\relay'}
+    abi = metadata['functions']['Forwarded\\relay']['abi']
+    assert abi['version'] == 2 and abi['projections'] == [[0,'element']]
+    symbol = abi['symbol']
+    ir, = (work/'relay_archive/gen/library-llvm').glob('*.ll')
+    text = ir.read_text()
+    assert len(re.findall(r'^define i64 @fn_g\..+?\(', text, re.M)) == 3
+    body, = re.findall(rf'^define i64 @{re.escape(symbol)}[^\n]*\n(.*?)^\}}',text,re.M|re.S)
+    assert 'alloca' not in body
+    assert f'call i64 @{target}(ptr %d0, ptr %p1, ptr %p0, ptr %out)' in body
+    installed = work/'relocated_relay'
+    shutil.move(work/'relay_archive/bin', installed)
+    shutil.rmtree(relay)
+
+    name = 'installed_readonly_relay'
+    source = r'''
+        $word = 37; $flag = true;
+        $first = "a borrowed heap value that survives the archive relay";
+        $second = Forwarded\relay<string,int>($first,$word);
+        $first[0] = (byte)90;
+        echo Forwarded\relay<int,bool>($word,$flag),"|",Forwarded\local<string>($second),"|",$first;
+    '''
+    out = '37|a borrowed heap value that survives the archive relay|Z borrowed heap value that survives the archive relay'
+    saved = module.copy()
+    try:
+        module['dependencies'] = {'relay':{'path':'../relocated_relay'}}
+        initial = check(source, out=out, name=name)
+        binary = Path(initial['executable'])
+        original = binary.read_bytes()
+        manifest = json.loads((work/name/'gen/llvm-manifest.json').read_text())
+        links = [Path(path) for path in manifest['link_inputs'] if Path(path).is_relative_to(installed)]
+        assert [path.stem for path in links] == metadata['archives']
+        assert not check(source, out=out, name=name)['linked']
+        bodies(work, name, 0)
+        build('use function Forwarded\\borrow_copy; echo borrow_copy<int>(37);', name=name, reject='Unknown function import')
+
+        leaf.mkdir()
+        (leaf/'module.json').write_text('{"name":"relayleaf","kind":"library","sources":["ops.phs"],"general_api":true}')
+        provider.write_text(leaf_code.replace('return 1;','return 2;'))
+        alternate = build('', 'relay_leaf_new', leaf)
+        assert Path(alternate['interface']).parent.name != leaf_interface.parent.name
+        assert json.loads(Path(alternate['interface']).read_text())['functions'] == leaf_meta['functions']
+        module['dependencies']['relayleaf'] = {'path':'../relay_leaf_new/bin'}
+        build(source, name=name, reject='Conflicting library generation')
+        assert binary.read_bytes() == original
+        del module['dependencies']['relayleaf']
+        recovered = check(source, out=out, name=name)
+        clean = check(source, out=out, name='clean_installed_relay')
+        assert bodies(work, 'clean_installed_relay', 0) == bodies(work, name, 0)
         assert Path(recovered['executable']).read_bytes() == Path(clean['executable']).read_bytes() == original
     finally:
         module.clear()

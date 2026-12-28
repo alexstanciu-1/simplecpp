@@ -253,6 +253,10 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if ($s instanceof ast_return_statement && $this->readonly_tail_relay($s)) {
+			$this->whole = true;
+			return $this->storage($s->value);
+		}
 		if ($s::class === ast_local_declaration::class) $this->owner_use($s->type_def());
 		if (!$this->record && Generic_Policy::projected_locals()) {
 			$local = match (true) {
@@ -788,6 +792,28 @@ final class Element_Contract
 			++$this->slots;
 		}
 		$this->edges[] = new generic_call_edge($target, $this->binders, $forward);
+		return true;
+	}
+
+	/** The relay passes its existing readonly slots and returns through the caller's fresh result. */
+	private function readonly_tail_relay(ast_return_statement $statement): bool
+	{
+		$body = $statement->parent;
+		$call = $statement->value;
+		if (!Generic_Policy::projected_locals() || $this->record || $this->collection
+			|| !$this->element instanceof generic_parameter_type || !$this->element->promises(Generic_Capabilities::ELEMENT)
+			|| $this->element->promises(Generic_Capabilities::INTEGER)
+			|| !$body instanceof ast_function_body || !$body->parent->exported || count($body->statements) !== 1
+			|| !$call instanceof ast_call_expression || $call->receiver !== null || isset($call->named)
+			|| $statement->conversion() !== value_conversion::identity || !$call->has_direct_signature()
+			|| !($callee = $call->implementation()) instanceof generic_call_binding) return false;
+		$parameters = $callee->generic_family->declaration()->parameters;
+		if (count($call->arguments) !== count($parameters)) return false;
+		foreach ($call->arguments as $i => $argument) {
+			if ($parameters[$i]->mode !== passing_mode::readonly_reference || $argument::class !== ast_name_expression::class
+				|| !($local = $argument->local_binding()) instanceof ast_parameter_declaration
+				|| $local->mode !== passing_mode::readonly_reference) return false;
+		}
 		return true;
 	}
 
