@@ -131,6 +131,36 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Verify the optional clock extension independently of the UTC archive.
+	 * @return list<array{runtime_function,library_function}>
+	 */
+	public static function runtime_datetime_clock(library_package $package): array
+	{
+		$word = type_int64::instance();
+		$unsigned = type_uint64::instance();
+		$operations = [
+			'dt_now' => ['now_unix_seconds', $word],
+			'dt_now_ms' => ['now_unix_millis', $word],
+			'dt_monotonic_ms' => ['monotonic_millis', $word],
+			'dt_monotonic_us' => ['monotonic_micros', $unsigned],
+			'dt_monotonic_ns' => ['monotonic_nanos', $unsigned],
+		];
+		$invalid = new \RuntimeException('Incompatible Runtime 2 datetime clock exports');
+		$services = ['datetime-clock', 'authored-root-throw', 'storage:i64', 'storage:u64'];
+		if (count($package->exports) !== count($operations) || $package->records
+			|| array_diff($services, $package->services ?? [])) throw $invalid;
+		$bindings = [];
+		foreach ($operations as $name => [$operation, $result]) {
+			$export = $package->exports['func:datetime\\' . $operation] ?? null;
+			if (!$export instanceof library_function || $export->parameters !== [] || $export->return_type_def() !== $result) {
+				throw $invalid;
+			}
+			$source = new runtime_function($name, [], $result, $export->symbol, '', required_module: 'runtime-datetime-clock');
+			$bindings[] = [$source, $export];
+		}
+		return $bindings;
+	}
+
 	/** Select the fixed arities of the installed fields roles.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */

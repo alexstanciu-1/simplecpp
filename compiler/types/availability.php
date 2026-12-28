@@ -25,7 +25,7 @@ final class type_availability
 	private array $runtime_json_exports = [];
 	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
 	private array $runtime_filesystem = [];
-	/** @var array<string,array{runtime_function,library_function}> Verified UTC functions by general spelling. */
+	/** @var array<string,array{runtime_function,library_function}> Verified datetime functions by general spelling. */
 	private array $runtime_datetime = [];
 	/** @var array<string,runtime_function> Private checked clock endpoints and error constructor. */
 	private array $runtime_datetime_clock = [];
@@ -164,23 +164,30 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
-	/** Bind the two public UTC roles selected by the installed Runtime 2 catalog. */
-	public function bind_runtime_datetime(library_package $package): void
+	/** Bind the UTC roles and any installed clocks selected by the trusted Runtime 2 catalog. */
+	public function bind_runtime_datetime(library_package $package, ?library_package $clock): void
 	{
+		$conflict = new \RuntimeException($clock === null ? 'Conflicting Runtime 2 UTC datetime provider'
+			: 'Conflicting Runtime 2 datetime provider');
 		if (!$this->allows('runtime-datetime-utc') || !$this->allows('runtime-numeric') || $this->runtime_datetime) {
-			throw new \RuntimeException('Conflicting Runtime 2 UTC datetime provider');
+			throw $conflict;
+		}
+		$roles = Authored_Roles::runtime_datetime($package);
+		$providers = $package->providers;
+		if ($clock !== null) {
+			if (!$this->allows('runtime-datetime-clock') || isset($this->imports['func:time'])) throw $conflict;
+			array_push($roles, ...Authored_Roles::runtime_datetime_clock($clock));
+			$providers += $clock->providers;
 		}
 		$bindings = $signatures = [];
-		foreach (Authored_Roles::runtime_datetime($package) as [$source, $target]) {
+		foreach ($roles as [$source, $target]) {
 			$name = $source->name();
-			if (isset($this->imports['func:' . $name])) {
-				throw new \RuntimeException('Conflicting Runtime 2 UTC datetime provider');
-			}
+			if (isset($this->imports['func:' . $name])) throw $conflict;
 			$bindings[$name] = [$source, $target];
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
 		}
 		$this->runtime_datetime = $bindings;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
 	/** Only the installation publisher supplies the private Linux read adapter. */
@@ -486,8 +493,8 @@ final class type_availability
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
 		$lexical = $this->runtime_filesystem[$source->name()] ?? null;
 		if ($lexical !== null && $arity === 1 && $source === $lexical[0]) return $lexical[1];
-		$utc = $this->runtime_datetime[$source->name()] ?? null;
-		if ($utc !== null && $arity === 1 && $source === $utc[0]) return $utc[1];
+		$datetime = $this->runtime_datetime[$source->name()] ?? null;
+		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
 		if ($fields !== null && $source === $fields[0]) return $fields[1][$arity] ?? null;
 		$alias = $this->authored_aliases[$source->role_key()][$arity] ?? null;
@@ -529,9 +536,12 @@ final class type_availability
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
 		}
+		if ($flavor === flavor::php && $key === 'func:time' && isset($this->runtime_datetime['dt_now'])) {
+			return $this->runtime_datetime['dt_now'][0];
+		}
 		if ($this->runtime_datetime && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
-			$utc = $this->runtime_datetime[substr($key, 5)] ?? null;
-			if ($utc !== null) return $utc[0];
+			$datetime = $this->runtime_datetime[substr($key, 5)] ?? null;
+			if ($datetime !== null) return $datetime[0];
 		}
 		$fields = $this->runtime_fields[$flavor->name . ':' . $key] ?? null;
 		if ($fields !== null) return $fields;

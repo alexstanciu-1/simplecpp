@@ -418,8 +418,10 @@ final class Module_Loader
 					if ($dependency === 'runtime' && $path === $this->entry_manifest && $this->runtime !== null
 						&& str_starts_with($this->value_abi ?? '', 'runtime_2-') && $target === realpath($this->runtime . '/module.json')) {
 						$this->runtime_requested = $modules;
-						if (in_array('datetime', $modules, true) && isset($this->documents[$target]->modules['datetime'])) {
+						$installed = $this->documents[$target]->modules;
+						if (in_array('datetime', $modules, true) && isset($installed['datetime'])) {
 							$modules[] = 'numeric';
+							if (isset($installed['datetime-clock'])) $modules[] = 'datetime-clock';
 						}
 					}
 					$queue[] = new module_activation_request($target, $modules);
@@ -455,6 +457,15 @@ final class Module_Loader
 	{
 		return in_array('datetime', $this->runtime_requested, true)
 			? $this->installed_runtime_package('datetime', 'UTC datetime', 'runtime-datetime-utc') : null;
+	}
+
+	/** The clock archive extends an explicitly selected trusted datetime installation. */
+	public function runtime_datetime_clock_package(): ?library_package
+	{
+		if (!in_array('datetime', $this->runtime_requested, true)) return null;
+		$catalog = $this->manifest_path($this->runtime);
+		return isset($this->documents[$catalog]->modules['datetime-clock'])
+			? $this->installed_runtime_package('datetime-clock', 'datetime clock') : null;
 	}
 
 	public function runtime_fields_package(): ?library_package

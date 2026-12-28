@@ -381,25 +381,30 @@ origin, and archive recovery.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/catalog_check.py" catalog-verification
 ```
 
-The shipping catalog still has no datetime entry. Public clock and sleep
-roles, local-time operations and timelib remain open Runtime 2 work.
+The shipping catalog still has no datetime entry. Sleep, local-time
+operations and timelib remain open Runtime 2 work.
 
-## Private datetime clocks
+## Staged datetime clocks
 
-The private Linux clock archive includes wall seconds, wall milliseconds,
-and monotonic millisecond, microsecond and nanosecond operations. The
-publisher checks the target `clock_gettime` and `timespec` ABI. Each operation
-samples once and checks conversion to the exact signed or unsigned result
-width. It reports a host read error, invalid host sample or duration overflow
-before publishing a value.
+After activating UTC, run `php8.5 publish_datetime_clock.php --activate`.
+Projects selecting `datetime` gain `dt_now`, `dt_now_ms`, and the three
+`dt_monotonic_ms`, `dt_monotonic_us`, and `dt_monotonic_ns` operations.
+The general names follow the UTC roles' flavor policy. PHP's `time()`
+also binds to the same wall-seconds operation without a `general_api` grant.
+
+The publisher checks the target `clock_gettime` and `timespec` ABI. Each
+operation samples once and checks conversion to the exact signed or
+unsigned result width. It reports a host read error, invalid host sample
+or duration overflow before publishing a value. An explicit archive path
+is available for ordinary dependencies. The clock catalog qualification
+starts with a fresh stage and exercises UTC coexistence and independent
+archive recovery.
 
 ```bash
 php8.5 publish_datetime_clock.php "$PWD/datetime-clock-archive"
 python3 -B "$repo/runtime_2/qualification/datetime_utc/clock_check.py" clock-verification
+python3 -B "$repo/runtime_2/qualification/datetime_utc/clock_catalog_check.py" clock-catalog-verification
 ```
-
-These clocks use an explicit ordinary archive dependency. The staged UTC
-activation selects only the two fixed UTC operations.
 
 ## Public launcher proof
 

@@ -57,8 +57,12 @@ final class Library_Build
 				$session->entry->dependencies['runtime-filesystem'] = $session->modules['runtime-filesystem'];
 			}
 			if (($datetime = $loader->runtime_datetime_package()) !== null) {
-				$session->type_availability->bind_runtime_datetime($datetime);
+				$clock = $loader->runtime_datetime_clock_package();
+				$session->type_availability->bind_runtime_datetime($datetime, $clock);
 				$session->entry->dependencies['runtime-datetime-utc'] = $session->modules['runtime-datetime-utc'];
+				if ($clock !== null) {
+					$session->entry->dependencies['runtime-datetime-clock'] = $session->modules['runtime-datetime-clock'];
+				}
 			}
 			if ($collections !== null) {
 				$fields = $session->type_availability->library === null && in_array('fields', $this->config->runtime_sources, true);
