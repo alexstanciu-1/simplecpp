@@ -51,15 +51,21 @@ try {
 		throw new \RuntimeException("Incompatible Runtime 2 shell pipe ABI\n" . $probe->stderr);
 	}
 
-	$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>$clang, 'flags'=>['-O1']]);
+	$child = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+		'-O1', '-fvisibility=hidden', '-S', '-emit-llvm', '-o', '-', __DIR__ . '/process/child.c'], __DIR__);
+	if ($child->exit_code !== 0 || $child->stdout === '') {
+		throw new \RuntimeException("Incompatible Runtime 2 managed child ABI\n" . $child->stderr);
+	}
+
+	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
 	$work = __DIR__ . '/process-rss-build';
 	$config->bind_sdk($facts, $output);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $output, $child) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/process/module.json', $work);
 		$session->type_availability->bind_runtime_process_engine();
-		return $libraries->publish($session, $work, $output);
+		return $libraries->publish($session, $work, $output, process_ir: $child->stdout);
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load($output, 'runtime-process', $generation, Llvm2_Target::abi());

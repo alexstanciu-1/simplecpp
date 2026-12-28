@@ -31,6 +31,7 @@ final class Llvm2_Target
 		$services[Runtime_Requirements::FILE_PIN] = 'llvm';
 		$services[Runtime_Requirements::REGEX_PREG_NUMBERED] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_SHELL] = 'llvm';
+		$services[Runtime_Requirements::PROCESS_CHILD] = 'llvm';
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {
 			$services['authored-sentinel-hash-string'] = 'llvm';
 		}
@@ -630,6 +631,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
 			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
 			. hash_file('sha256', __DIR__ . '/process_shell.php')
+			. hash_file('sha256', __DIR__ . '/process_child.php')
 			. hash_file('sha256', __DIR__ . '/io_stdout.php')
 			. hash_file('sha256', __DIR__ . '/io_stream_owner.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')

@@ -64,12 +64,12 @@ the existing destination-first tagged result convention. An unsuccessful
 result preserves a live destination during checked extraction.
 
 A separate `inline-readonly-managed-v1` descriptor admits readonly public
-fields of `int64`, canonical `string` and canonical `vector<string>` in the
-same producer-owned record shape. Its field list carries each name and
+fields of `int64`, canonical `bool_t`, canonical `string` and canonical
+`vector<string>` in the same producer-owned record shape. Its field list carries each name and
 type in physical order. A vector field pins the exact collections
 generation and resolves its element storage through that provider.
 Imported managed declarations support field reads and copies of values
-constructed by the producer. Lowering copies word fields directly and uses
+constructed by the producer. Lowering copies integer and Boolean words directly and uses
 the existing ownership operations for strings and vectors. The tagged
 result guard releases initialized fields in reverse order when delivery
 fails and preserves a live caller destination until success.

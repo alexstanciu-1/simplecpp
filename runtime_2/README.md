@@ -690,11 +690,23 @@ return false and leave the caller's prior destination in place. The authored
 provider owns each pipe and releases it once, including when output
 allocation fails.
 
-The process package covers RSS observation and blocking shell output. The
-previous RSS-only archive remains selectable for its two operations.
+With the general API selected, the process package exposes
+`process_start(executable, args, input, timeout_ms[, cwd])` and the
+`process_poll`, `process_wait`, `process_stop`, `process_result` and
+`process_close` roles. Launch runs an absolute executable with literal
+arguments and binary input. The Linux adapter uses unlinked files for
+the three streams and a close-on-exec startup report. Child exit 127
+remains distinct from launch failure. The shared handle observes its own
+child, enforces the monotonic timeout and retires the process group before
+reaping the leader. A completed `process_output` owns both streams, with
+readonly exit status, signal and timeout/stop flags. Results survive closing
+an alias. A failed operation preserves an initialized checked destination.
+
+Earlier process archives remain selectable for their published roles.
 Pass an absolute archive output directory instead of `--activate` to publish
-a detached ordinary archive. The focused shell qualifier is
-`runtime_2/qualification/process_shell/check.py`.
+a detached ordinary archive. Focused qualifiers are
+`runtime_2/qualification/process_shell/check.py` and
+`runtime_2/qualification/process_child/check.py`.
 
 ## Public launcher proof
 

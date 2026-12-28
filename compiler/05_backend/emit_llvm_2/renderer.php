@@ -35,6 +35,7 @@ require_once __DIR__ . '/filesystem_stage.php';
 require_once __DIR__ . '/process_peak_rss.php';
 require_once __DIR__ . '/process_current_rss.php';
 require_once __DIR__ . '/process_shell.php';
+require_once __DIR__ . '/process_child.php';
 require_once __DIR__ . '/io_stdout.php';
 require_once __DIR__ . '/regex.php';
 require_once __DIR__ . '/io_stream_owner.php';
@@ -71,7 +72,7 @@ final class Llvm2_Renderer
 	use Llvm2_Filesystem_Scan_Bridge, Llvm2_Filesystem_Copy;
 	use Llvm2_Filesystem_Pin;
 	use Llvm2_Process_Peak_Rss;
-	use Llvm2_Process_Current_Rss, Llvm2_Process_Shell;
+	use Llvm2_Process_Current_Rss, Llvm2_Process_Shell, Llvm2_Process_Child;
 	use Llvm2_Io_Stdout;
 	use Llvm2_Regex;
 	use Llvm2_Io_Stream_Owner;
@@ -848,6 +849,9 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.arguments') return $this->entry_arguments($step->result, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.environment') return $this->entry_environment($step->result, $step->arguments[0]->value, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'process.current_rss_pages') return $this->process_current_rss_pages($step, $id);
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::PROCESS_CHILD) {
+			return $this->process_child($step, $id);
+		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::PROCESS_SHELL) {
 			return $this->process_shell($step, $id);
 		}

@@ -9,7 +9,7 @@ final class Library_Inline_Record
 	public const string ABI = 'ordinary-inline-record-v1';
 	public const string STORAGE = 'inline-readonly-words-v1';
 	public const string MANAGED_STORAGE = 'inline-readonly-managed-v1';
-	private const array FIELD_TYPES = ['int64'=>'int', 'string'=>'string', 'vector<string>'=>'vector<string>'];
+	private const array FIELD_TYPES = ['int64'=>'int', 'bool_t'=>'bool', 'string'=>'string', 'vector<string>'=>'vector<string>'];
 
 	/** Get the producer-owned record whose layout the ordinary result exposes. */
 	public static function result(type_definition $result, ?string $owner, bool $runtime_2): ?ast_record_declaration
@@ -39,6 +39,7 @@ final class Library_Inline_Record
 	private static function field_type(type_definition $type): ?string
 	{
 		if ($type === type_int64::instance()) return 'int64';
+		if ($type === type_bool::instance()) return 'bool_t';
 		if ($type === type_string::instance()) return 'string';
 		return library_collection::authored($type)?->name === 'vector<string>' ? 'vector<string>' : null;
 	}

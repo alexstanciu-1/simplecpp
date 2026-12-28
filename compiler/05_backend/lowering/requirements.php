@@ -12,6 +12,7 @@ final class Runtime_Requirements
 	public const string IO_STDIO = 'io-standard-streams-v1';
 	public const string PROCESS_SHELL = 'process-shell-pipe-v1';
 	public const string ARCHIVE_STDOUT = 'archive-stdout-v1';
+	public const string PROCESS_CHILD = 'process-child-posix-v1';
 	public const string REGEX_PREG_NUMBERED = 'regex-preg-numbered-v1';
 
 	/** PROPERTIES */

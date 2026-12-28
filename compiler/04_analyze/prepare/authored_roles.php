@@ -474,7 +474,7 @@ final class Authored_Roles
 			foreach (['text'=>$text, 'integer'=>$integer, 'boolean'=>$bool] as $suffix => $type) {
 				$inputs = [$handle, $integer, $type];
 				$mask = $type === $text ? 5 : 1;
-				$export = self::curl_export($package, $prefix . $suffix, $inputs, ['handle', 'option', 'value'], $result, $mask, $invalid);
+				$export = self::verified_export($package, $prefix . $suffix, $inputs, ['handle', 'option', 'value'], $result, $mask, $invalid);
 				$source = new runtime_function($name, $inputs, $result, $export->symbol, '', const_reference_mask: $mask,
 					required_module: 'runtime-curl', synchronous_reader: true);
 				$variants[$type::class] = $source;
@@ -483,7 +483,7 @@ final class Authored_Roles
 			$bindings[$name] = [new runtime_overloads([3=>$variants], 2, required_module: 'runtime-curl'), $targets, $php];
 		}
 		foreach (['errno'=>['diagnostic_code', $integer], 'error'=>['diagnostic_text', $text]] as $suffix => [$key, $result]) {
-			$export = self::curl_export($package, $key, [$handle], ['handle'], $result, 1, $invalid);
+			$export = self::verified_export($package, $key, [$handle], ['handle'], $result, 1, $invalid);
 			foreach (['curl_request_'=>false, 'curl_'=>true] as $prefix => $php) {
 				$name = $prefix . $suffix;
 				$source = new runtime_function($name, [$handle], $result, $export->symbol, '', const_reference_mask: 1,
@@ -493,14 +493,14 @@ final class Authored_Roles
 		}
 		if ($exports >= 15) {
 			$response = $package->nominal_headers['curl_response']->declaration_nodes[0]->definition->record_result();
-			$export = self::curl_export($package, 'lifecycle_execute', [$handle], ['handle'], $response, 1, $invalid);
+			$export = self::verified_export($package, 'lifecycle_execute', [$handle], ['handle'], $response, 1, $invalid);
 			$source = new runtime_function('curl_request_exec', [$handle], $response, $export->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
 			$bindings['curl_request_exec'] = [$source, [1=>$export], false];
 		}
 		if ($exports >= 16) {
 			$body = library_value::sentinel_text->canonical(true);
-			$export = self::curl_export($package, 'lifecycle_php_execute', [$handle], ['handle'], $body, 1, $invalid);
+			$export = self::verified_export($package, 'lifecycle_php_execute', [$handle], ['handle'], $body, 1, $invalid);
 			$source = new runtime_function('curl_exec', [$handle], $body, $export->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
 			$bindings['curl_exec'] = [$source, [1=>$export], true];
@@ -510,7 +510,7 @@ final class Authored_Roles
 				'curl_reset'=>['lifecycle_php_reset', [$handle], ['handle'], $bool, 1],
 				'curl_strerror'=>['lifecycle_php_strerror', [$integer], ['code'], $text, 0],
 			] as $name => [$operation, $inputs, $labels, $result, $mask]) {
-				$export = self::curl_export($package, $operation, $inputs, $labels, $result, $mask, $invalid);
+				$export = self::verified_export($package, $operation, $inputs, $labels, $result, $mask, $invalid);
 				$source = new runtime_function($name, $inputs, $result, $export->symbol, '', const_reference_mask: $mask,
 					required_module: 'runtime-curl', synchronous_reader: true, fresh_owner: $result === $text);
 				$bindings[$name] = [$source, [1=>$export], true];
@@ -520,8 +520,8 @@ final class Authored_Roles
 	}
 
 
-	/** Require the exact ordinary operand layout behind each installed curl role. */
-	private static function curl_export(library_package $package, string $key, array $inputs, array $labels, type_definition $result,
+	/** Require the exact ordinary operand layout behind an installed archive role. */
+	private static function verified_export(library_package $package, string $key, array $inputs, array $labels, type_definition $result,
 		int $references, \RuntimeException $invalid): library_function
 	{
 		$export = $package->exports['func:' . $key] ?? null;
@@ -540,12 +540,24 @@ final class Authored_Roles
 	{
 		$integer = type_int64::instance();
 		$bool = type_bool::instance();
-		$invalid = new \RuntimeException('Incompatible Runtime 2 process RSS exports');
+		$exports = count($package->exports);
+		$invalid = new \RuntimeException($exports === 12 ? 'Incompatible Runtime 2 process lifecycle exports'
+			: 'Incompatible Runtime 2 process RSS exports');
 		$operations = ['memory_get_usage' => 'current_rss', 'memory_get_peak_usage' => 'peak_rss'];
 		$services = ['process-current-rss', 'process-peak-rss'];
-		$exports = count($package->exports);
-		if ($exports === 5) array_push($services, Runtime_Requirements::PROCESS_SHELL, 'canonical-string');
-		if (!in_array($exports, [4, 5], true) || $package->records
+		if ($exports >= 5) array_push($services, Runtime_Requirements::PROCESS_SHELL, 'canonical-string');
+		$records = [];
+		if ($exports === 12) {
+			array_push($services, Runtime_Requirements::PROCESS_CHILD, 'authored-result-record');
+			$records = [
+				'process_handle'=>['storage'=>Library_Opaque_Record::STORAGE],
+				'process_output'=>['storage'=>Library_Inline_Record::MANAGED_STORAGE, 'fields'=>[
+					['stdout_text', 'string'], ['stderr_text', 'string'], ['exit_code', 'int64'],
+					['signal', 'int64'], ['timed_out', 'bool_t'], ['stopped', 'bool_t'],
+				]],
+			];
+		}
+		if (!in_array($exports, [4, 5, 12], true) || $package->records !== $records
 			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name => $operation) {
@@ -561,7 +573,7 @@ final class Authored_Roles
 				required_parameters: 0, required_module: 'runtime-process', php_exact_inputs: 1);
 			$bindings[$name] = [$source, [0=>$plain, 1=>$flag]];
 		}
-		if ($exports === 5) {
+		if ($exports >= 5) {
 			$text = type_string::instance();
 			$result = library_value::sentinel_text->canonical(true);
 			$export = $package->exports['func:process\\shell_output'] ?? null;
@@ -571,6 +583,37 @@ final class Authored_Roles
 			$source = new runtime_function('shell_exec', [$text], $result, $export->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-process', synchronous_reader: true);
 			$bindings['shell_exec'] = [$source, [1=>$export]];
+		}
+		if ($exports === 12) {
+			$bindings += self::runtime_managed_process($package, $invalid);
+		}
+		return $bindings;
+	}
+
+
+	/** Apply the established opaque and managed-inline transports to the child roles. */
+	private static function runtime_managed_process(library_package $package, \RuntimeException $invalid): array
+	{
+		$handle = Library_Opaque_Record::installed_type('process_handle', $package->nominal_headers) ?? throw $invalid;
+		$out = $package->nominal_headers['process_output']->declaration_nodes[0]->definition->record_result();
+		$text = type_string::instance();
+		$integer = type_int64::instance();
+		$vector = library_value::strings->canonical(true);
+		$truth = library_value::boolean_result->canonical(true);
+		$inputs = [$text, $vector, $text, $integer, $text];
+		$labels = ['executable', 'args', 'input', 'timeout_ms', 'cwd'];
+		$result = $handle->record_result();
+		$start = self::verified_export($package, 'managed_child_start', array_slice($inputs, 0, 4), array_slice($labels, 0, 4), $result, 7, $invalid);
+		$at = self::verified_export($package, 'managed_child_start_at', $inputs, $labels, $result, 23, $invalid);
+		$source = new runtime_function('process_start', $inputs, $result, $at->symbol, '', required_parameters: 4,
+			const_reference_mask: 23, required_module: 'runtime-process', synchronous_reader: true);
+		$bindings = ['process_start'=>[$source, [4=>$start, 5=>$at], false]];
+		foreach (['poll'=>$truth, 'wait'=>$truth, 'stop'=>$truth, 'result'=>$out, 'close'=>$truth] as $operation => $type) {
+			$export = self::verified_export($package, 'managed_child_' . $operation, [$handle], ['handle'], $type, 1, $invalid);
+			$name = 'process_' . $operation;
+			$source = new runtime_function($name, [$handle], $type, $export->symbol, '', const_reference_mask: 1,
+				required_module: 'runtime-process', synchronous_reader: true);
+			$bindings[$name] = [$source, [1=>$export], false];
 		}
 		return $bindings;
 	}

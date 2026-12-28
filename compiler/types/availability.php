@@ -296,8 +296,33 @@ final class type_availability
 				$truth, 'process.pipe_close', '', service_name: $shell),
 			'func:process_pipe_failure' => new runtime_function('process_pipe_failure', [$text],
 				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
+			'func:process_child_failure' => new runtime_function('process_child_failure', [$text],
+				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
 		];
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-provider');
+		$child = Runtime_Requirements::PROCESS_CHILD;
+		$operations = [
+			'sigchld'=>[[], $word, 0],
+			'owned'=>[[$word], $truth, 0],
+			'observe'=>[[$word, $word], $word, 0],
+			'signal'=>[[$word], $word, 0],
+			'reap'=>[[$word, $word, $word], $word, 6],
+			'elapsed'=>[[$word], $word, 0],
+			'delay'=>[[], type_void::instance(), 0],
+			'close_token'=>[[$word], $word, 0],
+			'drop'=>[[$word], type_void::instance(), 0],
+			'capture'=>[[$word, $word, $word], $text, 4],
+			'error_text'=>[[$word], $text, 0],
+		];
+		foreach ($operations as $operation => [$inputs, $result, $references]) {
+			$name = 'process_child_' . $operation;
+			$host = $operation === 'close_token' ? 'close' : $operation;
+			$this->runtime_process_engine['func:' . $name] = new runtime_function($name, $inputs, $result,
+				'process.child_' . $host, '', reference_mask: $references, fresh_owner: $result === $text, service_name: $child);
+		}
+		$this->runtime_process_engine['func:process_child_launch'] = new runtime_function('process_child_launch',
+			[$text, $text, $text, $word, $text, $word, $word], $word, 'process.child_launch', '',
+			reference_mask: 96, const_reference_mask: 23, synchronous_reader: true, service_name: $child);
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-children');
 	}
 
 	/** Bind the staged PHP process aliases from the verified archive. */
@@ -309,6 +334,7 @@ final class type_availability
 		foreach ($bindings as $name => $_) {
 			if (isset($this->imports['func:' . $name])) throw $conflict;
 		}
+		$this->bind_nominal_headers('runtime-process', $package);
 		$this->runtime_process_usage = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
@@ -1184,9 +1210,11 @@ final class type_availability
 			};
 			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];
 		}
-		if ($this->runtime_process_usage && $flavor === flavor::php && str_starts_with($key, 'func:')) {
+		if ($this->runtime_process_usage && str_starts_with($key, 'func:')) {
 			$process = $this->runtime_process_usage[substr($key, 5)] ?? null;
-			if ($process !== null) return $process[0];
+			if ($process !== null && (($process[2] ?? true) ? $flavor === flavor::php : $this->general_api || $flavor === flavor::cpp)) {
+				return $process[0];
+			}
 		}
 		if ($flavor === flavor::php && $key === 'func:strtotime' && $this->runtime_datetime_strtotime !== null) {
 			return $this->runtime_datetime_strtotime[0];

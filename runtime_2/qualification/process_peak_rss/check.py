@@ -105,6 +105,8 @@ metadata = json.loads(interface_bytes)
 operations = {r"process\peak_rss", r"process\peak_rss_flag", r"process\current_rss", r"process\current_rss_flag"}
 if "process-shell-pipe-v1" in metadata["services"]:
     operations.add(r"process\shell_output")
+if "process-child-posix-v1" in metadata["services"]:
+    operations.update("managed_child_" + name for name in ("start", "start_at", "poll", "wait", "stop", "result", "close"))
 assert set(metadata["functions"]) == operations
 for family in ("peak", "current"):
     assert metadata["functions"][f"process\\{family}_rss"]["parameters"] == []
