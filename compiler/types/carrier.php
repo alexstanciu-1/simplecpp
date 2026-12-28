@@ -816,14 +816,21 @@ final class aggregate_result_type_definition extends result_type_definition
 			&& defined(type_registry::class . '::AUTHORED_UNIQUE_RESULTS') && type_registry::AUTHORED_UNIQUE_RESULTS;
 	}
 
-	/** The staged bool sentinel carries a nullable authored inline struct. */
-	public static function authored_nullable_record_sentinel(string $family, type_definition $payload): bool
+	/** Select the staged sentinel capability for the exact authored inline payload. */
+	public static function authored_inline_record_sentinel(string $family, type_definition $payload): ?string
 	{
-		if ($family !== 'result_or_bool' || !$payload instanceof nullable_record_type_definition
-			|| !defined(type_registry::class . '::AUTHORED_NULLABLE_RECORD_SENTINELS')
-			|| !type_registry::AUTHORED_NULLABLE_RECORD_SENTINELS) return false;
-		$record = $payload->payload_type;
-		return $record->declaration->kind === record_kind::structure && $record->application === null;
+		$record = $payload instanceof nullable_record_type_definition ? $payload->payload_type : $payload;
+		if (!$record instanceof record_type_definition || $record->declaration->kind !== record_kind::structure
+			|| $record->application !== null) return null;
+		if ($family === 'result_or_false' && $record === $payload
+			&& defined(type_registry::class . '::AUTHORED_FALSE_INLINE_RECORDS') && type_registry::AUTHORED_FALSE_INLINE_RECORDS) {
+			return 'authored-false-inline-record';
+		}
+		if ($family === 'result_or_bool' && $payload instanceof nullable_record_type_definition
+			&& defined(type_registry::class . '::AUTHORED_NULLABLE_RECORD_SENTINELS') && type_registry::AUTHORED_NULLABLE_RECORD_SENTINELS) {
+			return 'authored-sentinel-nullable-record';
+		}
+		return null;
 	}
 
 	/** Check the published result shape without replacing the applied collection identity. */

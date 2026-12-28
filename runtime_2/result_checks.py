@@ -797,6 +797,66 @@ finally { echo "K", $dest->part->id; }
         source.unlink()
 
 
+def false_inline_record_sentinels(case, work, module):
+    source = work/'app/false_inline_record_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''struct Guarded { public int $n; public function __destruct() { echo "G", $this->n; } }
+struct GuardPair { public Guarded $one; public Guarded $two; }
+function make_pair(bool $failure, int $first): result_or_false<GuardPair> {
+    echo "S";
+    if ($failure) { return false_sentinel; }
+    $pair GuardPair;
+    $pair->one->n=$first;
+    $pair->two->n=$first+1;
+    return $pair;
+}
+function relay_pair(bool $failure, int $first, int $divisor): result_or_false<GuardPair> {
+    try { return make_pair($failure,$first); }
+    finally { echo "F",8/$divisor; }
+}
+class PairNote { public function __destruct() { echo "N"; } }
+struct MovablePair { public string $text; public ?PairNote $note; }
+function move_pair(): result_or_false<MovablePair> {
+    $source MovablePair;
+    $source->text="owned inline text exceeding small capacity";
+    $source->note=new PairNote();
+    return move($source);
+}
+''')
+    setup = '''$dest GuardPair;
+$dest->one->n=8;
+$dest->two->n=9;
+'''
+    try:
+        case('authored_false_inline_record', setup + '''$failure=relay_pair(true,1,2);
+if (is_success($failure) || $failure !== false) { return 1; }
+if (take($dest)=$failure) { return 2; }
+if ($dest->one->n !== 8) { return 3; }
+$r=relay_pair(false,1,2);
+if (!is_success($r) || $r === false) { return 4; }
+if (!(take($dest)=$r)) { return 5; }
+if ($dest->one->n !== 1 || $dest->two->n !== 2) { return 6; }
+if (!(take($fresh)=move_pair())) { return 7; }
+if ($fresh->text !== "owned inline text exceeding small capacity" || $fresh->note === null) { return 8; }
+echo "K";
+''',
+             out='SF4SG2G1F4KG2G1G2G1N')
+        case('authored_false_inline_record_cancel', setup + '''
+try { take($dest)=relay_pair(false,4,0); }
+finally { echo "K",$dest->one->n; }
+''', 1, 'SG5G4FG5G4K8G9G8', 'division_by_zero\n')
+        case('authored_false_inline_record_checked', setup + '''
+try { $staged GuardPair=relay_pair(true,1,2); $dest=$staged; }
+catch (Exception $failure) { echo "?"; }
+finally { echo "K",$dest->one->n; }
+''', 1, 'SF4K8G9G8', 'carrier_no_value\n')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
+
 def root_value_throws(case, verify_ir, inject, work, module, build):
     source = work/'app/root_value_throw_provider.phs'
     original = module.copy()

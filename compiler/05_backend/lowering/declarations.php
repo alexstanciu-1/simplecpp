@@ -720,8 +720,8 @@ final class Lowered_Declarations
 				if ($optional->has_error_alternative()) $checked_result_service = 'authored-result-vector-string';
 				else $sentinel_result_service = 'authored-sentinel-vector-string';
 			}
-			if (Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_nullable_record_sentinel($optional->family, $type)) {
-				$sentinel_result_service = 'authored-sentinel-nullable-record';
+			if (Generic_Policy::projected_locals()) {
+				$sentinel_result_service ??= aggregate_result_type_definition::authored_inline_record_sentinel($optional->family, $type);
 			}
 			$unique_transport = Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_unique($optional->family, $type)
 				? 'authored-unique-results' : null;
