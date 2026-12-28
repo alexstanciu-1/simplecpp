@@ -71,13 +71,14 @@
   "char_bits": 8,
   "pointer_bytes": 8,
   "owner_control": {
-    "version": 2,
+    "version": 3,
     "size": 24,
     "alignment": 8,
     "strong_count_offset": 0,
     "weak_count_offset": 4,
     "complete_offset": 8,
-    "finish_offset": 16
+    "descriptor_offset": 16,
+    "descriptor": {"size": 24, "alignment": 8, "finish_offset": 0, "types_offset": 8, "methods_offset": 16}
   },
   "scalar_cursor": {"size": 16, "alignment": 8, "resume_offset": 0, "finalizer_offset": 4, "integer_capture_offset": 8},
   "cli_helpers": {
@@ -188,6 +189,8 @@
     "owner-completion-v2",
     "private-exact-unique",
     "storage:method",
+    "abstract-method",
+    "object-identity",
     "optional-records",
     "storage:pending",
     "protected-exits",

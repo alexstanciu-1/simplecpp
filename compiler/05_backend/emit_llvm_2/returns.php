@@ -119,7 +119,7 @@ trait Llvm2_Failures
 	private function builtin_identity(): void
 	{
 		$this->ownership();
-		$this->globals['builtin.finish'] = "define linkonce_odr hidden void @builtin.finish(ptr %self, i1 %armed) { ret void }\n";
+		$this->globals['builtin.finish'] = "define linkonce_odr hidden void @builtin.finish(ptr %self, i1 %armed) { ret void }\n@builtin.descriptor = private constant %owner_descriptor {ptr @builtin.finish,ptr null,ptr null}\n";
 	}
 
 	/** Allocate an exception only on a failing edge. A failed acquisition needs no storage. */
@@ -138,7 +138,7 @@ define internal i64 @builtin.error(i64 %code) {
 fail:
   ret i64 $fallback
 publish:
-  store %control {i32 1, i32 1, i32 1, ptr @builtin.finish}, ptr %owner
+  store %control {i32 1, i32 1, i32 1, ptr @builtin.descriptor}, ptr %owner
   %payload = getelementptr %control, ptr %owner, i32 1
   store i64 %code, ptr %payload
 {$tag}  ret i64 %state
@@ -212,8 +212,7 @@ report:
 inspect:
   %raw = and i64 %failure, -4
   %owner = inttoptr i64 %raw to ptr
-  %where = getelementptr %control, ptr %owner, i32 0, i32 3
-  %finish = load ptr, ptr %where
+  %finish = call ptr @owner.finish(ptr %owner)
   %builtin = icmp eq ptr %finish, @builtin.finish
   br i1 %builtin, label %decode, label %inspect.root
 decode:

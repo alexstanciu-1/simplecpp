@@ -94,6 +94,7 @@ trait Lowered_Methods
 			} else {
 				$handle = $this->record_owner($access ?? Scalar_Lowering::unsupported($receiver), $receiver);
 				if ($method->parent->kind === record_kind::interface_type) {
+					$this->requirements?->require_at('object-identity', $site);
 					$payload = $this->function->require_owner($handle, null);
 					$slot = $this->function->interface_target($handle, $signature);
 					$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $handle);

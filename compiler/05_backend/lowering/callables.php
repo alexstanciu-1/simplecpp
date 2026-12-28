@@ -247,7 +247,8 @@ trait Lowered_Closures
 			}
 		}
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures') && !$e->parameters
-			&& $contract->void && !$e->type_def()->borrows_receiver && $captures !== []
+			&& ($contract->void || ($contract->output === 'i64' && $contract->return_origin === null))
+			&& !$e->type_def()->borrows_receiver && $captures !== []
 			&& array_all($captures, static fn($capture) => $capture instanceof scalar_place && $capture->type === 'shared');
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null

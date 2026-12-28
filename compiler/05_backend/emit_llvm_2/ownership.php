@@ -63,6 +63,13 @@ trait Llvm2_Ownership
 		$exit = $this->external('terminate');
 		$this->globals['control'] = <<<IR
 %control = type { i32, i32, i32, ptr }
+%owner_descriptor = type {ptr,ptr,ptr}
+define internal ptr @owner.finish(ptr %owner) {
+  %slot = getelementptr %control, ptr %owner, i32 0, i32 3
+  %descriptor = load ptr, ptr %slot
+  %finish = load ptr, ptr %descriptor
+  ret ptr %finish
+}
 define internal void @owner.count.retain(ptr %slot) {
   %count = load i32, ptr %slot
   %full = icmp eq i32 %count, -1
@@ -126,8 +133,7 @@ drop:
   %last = call i1 @owner.count.release(ptr %owner)
   br i1 %last, label %destroy, label %done
 destroy:
-  %slot = getelementptr %control, ptr %owner, i32 0, i32 3
-  %finish = load ptr, ptr %slot
+  %finish = call ptr @owner.finish(ptr %owner)
   %flag = getelementptr %control, ptr %owner, i32 0, i32 2
   %armed = load i32, ptr %flag
   %complete = icmp ne i32 %armed, 0
@@ -176,6 +182,121 @@ expired:
 }
 
 IR;
+	}
+
+	/** The allocating unit owns the immutable lifetime, ancestry and method bindings. */
+	private function owner_descriptor(?string $allocation, string $finish): string
+	{
+		$name = $finish . '.descriptor.' . ($allocation ?? 'none');
+		if (isset($this->globals[$name])) return $name;
+		$members = 'null';
+		$methods = 'null';
+		if ($allocation !== null && ($types = $this->function->type_sets[$allocation] ?? []) !== []) {
+			$members = "@owner.members.$allocation";
+			$entries = [];
+			foreach ($types as $type) $entries[] = 'ptr ' . $this->owner_key('type', $type);
+			$entries[] = 'ptr null';
+			$this->globals[$members] = "$members = private constant [" . count($entries) . ' x ptr] [' . implode(', ', $entries) . "]\n";
+		}
+		if ($allocation !== null && ($targets = $this->function->implementations[$allocation] ?? []) !== []) {
+			$methods = "@owner.methods.$allocation";
+			$entries = [];
+			foreach ($targets as $id => $target) {
+				$key = $this->owner_key('slot', $id);
+				$this->imports[$this->identity($target)] = $target;
+				$entries[] = "{ptr,ptr} {ptr $key, ptr " . $this->function_address($target) . '}';
+			}
+			$entries[] = '{ptr,ptr} zeroinitializer';
+			$this->globals[$methods] = "$methods = private constant [" . count($entries) . ' x {ptr,ptr}] [' . implode(', ', $entries) . "]\n";
+		}
+		$this->globals[$name] = "$name = private constant %owner_descriptor {ptr $finish, ptr $members, ptr $methods}\n";
+		return $name;
+	}
+
+	/** Link equivalent prepared identities across units while retaining distinct addresses. */
+	private function owner_key(string $role, string $id): string
+	{
+		$name = '@owner.' . $role . '.' . $id;
+		$this->globals[$name] = "$name = linkonce_odr hidden constant i8 0\n";
+		return $name;
+	}
+
+	private function interface_lookup(lowered_interface_lookup $step, string $id): string
+	{
+		$this->ownership();
+		$this->globals['owner.lookup'] ??= <<<'IR'
+define internal ptr @owner.lookup(ptr %owner, ptr %key) {
+entry:
+  %where = getelementptr %control, ptr %owner, i32 0, i32 3
+  %descriptor = load ptr, ptr %where
+  %field = getelementptr %owner_descriptor, ptr %descriptor, i32 0, i32 2
+  %table = load ptr, ptr %field
+  %empty = icmp eq ptr %table, null
+  br i1 %empty, label %miss, label %scan
+scan:
+  %row = phi ptr [%table, %entry], [%next, %advance]
+  %id = load ptr, ptr %row
+  %end = icmp eq ptr %id, null
+  br i1 %end, label %miss, label %compare
+compare:
+  %match = icmp eq ptr %id, %key
+  br i1 %match, label %found, label %advance
+advance:
+  %next = getelementptr {ptr,ptr}, ptr %row, i64 1
+  br label %scan
+found:
+  %value = getelementptr {ptr,ptr}, ptr %row, i32 0, i32 1
+  ret ptr %value
+miss:
+  ret ptr null
+}
+
+IR;
+		$key = $this->owner_key('slot', $step->contract->name);
+		$owner = self::operand($step->owner);
+		return "  $id.owner = load ptr, ptr $owner\n  $id.target = call ptr @owner.lookup(ptr $id.owner, ptr $key)\n"
+			. "  $id.ok = icmp ne ptr $id.target, null\n" . $this->guard("$id.ok", 'invalid_object_cast')
+			. "  %{$step->result->name} = getelementptr i8, ptr $id.target, i64 0\n";
+	}
+
+	private function typed_owner_access(lowered_object_access $step, string $id): string
+	{
+		$this->ownership();
+		$this->globals['owner.includes'] ??= <<<'IR'
+define internal i1 @owner.includes(ptr %owner, ptr %key) {
+entry:
+  %absent = icmp eq ptr %owner, null
+  br i1 %absent, label %miss, label %read
+read:
+  %where = getelementptr %control, ptr %owner, i32 0, i32 3
+  %descriptor = load ptr, ptr %where
+  %field = getelementptr %owner_descriptor, ptr %descriptor, i32 0, i32 1
+  %table = load ptr, ptr %field
+  %empty = icmp eq ptr %table, null
+  br i1 %empty, label %miss, label %scan
+scan:
+  %row = phi ptr [%table, %read], [%next, %advance]
+  %id = load ptr, ptr %row
+  %end = icmp eq ptr %id, null
+  br i1 %end, label %miss, label %compare
+compare:
+  %match = icmp eq ptr %id, %key
+  br i1 %match, label %found, label %advance
+advance:
+  %next = getelementptr ptr, ptr %row, i64 1
+  br label %scan
+found:
+  ret i1 true
+miss:
+  ret i1 false
+}
+
+IR;
+		$key = $this->owner_key('type', $step->target);
+		$owner = self::operand($step->owner);
+		$text = "  $id.owner = load ptr, ptr $owner\n  $id.match = call i1 @owner.includes(ptr $id.owner, ptr $key)\n";
+		if ($step->test_result === null) return $text . $this->guard("$id.match", 'invalid_object_cast');
+		return $text . "  $id.word = zext i1 $id.match to i64\n  store i64 $id.word, ptr %{$step->test_result->name}\n";
 	}
 
 	/** Both inline guards and the last strong release invoke the same nonthrowing body. */
@@ -303,11 +424,12 @@ IR;
 			$payload = $id;
 		} else {
 			$finish = $this->final_release($layout, $drop);
+			$descriptor = $this->owner_descriptor($step->allocated_type, $finish);
 			$complete = $step->constructing || ($drop && ($drop->after_constructor || $step->default_layout !== null)) ? 0 : 1;
 			$text = "  $id.end = getelementptr { %control, $type }, ptr null, i32 1\n"
 				. "  $id.size = ptrtoint ptr $id.end to i64\n  $id = call $allocate(i64 $id.size)\n"
 				. "  $id.ok = icmp ne ptr $id, null\n" . $this->guard("$id.ok", 'allocation_failed')
-				. "  store %control { i32 1, i32 1, i32 $complete, ptr $finish }, ptr $id\n";
+				. "  store %control { i32 1, i32 1, i32 $complete, ptr $descriptor }, ptr $id\n";
 			$payload = "$id.payload";
 			if ($layout) $text .= "  $payload = getelementptr %control, ptr $id, i32 1\n";
 		}

@@ -105,6 +105,8 @@ def verify(path, smoke=False, sanitize=False):
             assert total == 1, (path,total)
         if path.name == 'text_return_loop_copy':
             assert total == 2, (path,total)
+        if path.name == 'owner_descriptor_dispatch':
+            assert total == 2, (path,total)
         if path.name in ('nested_shared_destruction', 'text_builder_take_rollback'):
             assert total == 3, (path,total)
         trials = sorted({1,total}) if smoke else range(1,total+1)
@@ -125,6 +127,8 @@ def verify(path, smoke=False, sanitize=False):
                 assert output == (b'BA', b'SAFBA', b'SABAFBA')[nth-1], (nth,output)
             elif path.name == 'text_builder_take_rollback':
                 assert output == (b'old|26|true' if nth == 3 else b''), (nth,output)
+            elif path.name == 'owner_descriptor_dispatch':
+                assert output == (b'D5' if nth == 2 else b''), (nth,output)
             elif path.name == 'unique_private_replace':
                 # Both constructors allocate the same fields. Only the second runs in the try.
                 assert total % 2 == 0, total
@@ -146,7 +150,7 @@ if __name__ == '__main__':
     parser.add_argument('--smoke',action='store_true')
     parser.add_argument('--sanitize',action='store_true')
     args=parser.parse_args()
-    fixtures = args.fixtures or ['owner_delivery','owner_order_0','owner_field','owner_policy_failure',
+    fixtures = args.fixtures or ['owner_delivery','owner_order_0','owner_field','owner_policy_failure','owner_descriptor_dispatch',
                                  'nested_record_replace','nested_shared_destruction','enum_replace','text_counted_rollback','text_return_loop_copy',
                                  'text_builder_take_rollback','authored_root_catch',
                                  'field_rollback','csv_rollback','filled_owned','keyed_release',

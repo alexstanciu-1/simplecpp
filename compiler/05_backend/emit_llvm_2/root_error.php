@@ -24,6 +24,7 @@ trait Llvm2_Root_Error
 		$allocate = $this->external('allocate');
 		unset($this->globals['root.error.declaration']);
 		$this->globals['root.error.finish'] = <<<IR
+@root.error.descriptor = private constant %owner_descriptor {ptr @root.error.finish,ptr null,ptr null}
 define linkonce_odr hidden void @root.error.finish(ptr %self, i1 %armed) {
   %message = getelementptr $type, ptr %self, i32 0, i32 1
   %file = getelementptr $type, ptr %self, i32 0, i32 2
@@ -41,7 +42,7 @@ define internal ptr @root.error.make(ptr %message, ptr %file, i64 %line) {
   %failed = icmp eq ptr %owner, null
   br i1 %failed, label %fail, label %prepare
 prepare:
-  store %control { i32 1, i32 1, i32 0, ptr @root.error.finish }, ptr %owner
+  store %control { i32 1, i32 1, i32 0, ptr @root.error.descriptor }, ptr %owner
   %payload = getelementptr %control, ptr %owner, i32 1
   %message.out = getelementptr $type, ptr %payload, i32 0, i32 1
   %file.out = getelementptr $type, ptr %payload, i32 0, i32 2
@@ -160,8 +161,7 @@ IR;
 $label.inspect:
   $id.raw = and i64 $id.state, -4
   $id.owner = inttoptr i64 $id.raw to ptr
-  $id.finish.slot = getelementptr %control, ptr $id.owner, i32 0, i32 3
-  $id.finish = load ptr, ptr $id.finish.slot
+  $id.finish = call ptr @owner.finish(ptr $id.owner)
   $id.root = icmp eq ptr $id.finish, @root.error.finish
   br i1 $id.root, label %$label.bind, label %$label.miss
 $label.bind:

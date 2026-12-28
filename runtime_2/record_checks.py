@@ -561,6 +561,51 @@ def private_unique(case, build, module, app):
         module.update(before)
 
 
+def owner_descriptors(case, module, app):
+    provider = app/'owner_descriptor_types.phs'
+    provider.write_text('''
+        interface Readable {public function read():int;}
+        interface Marked {public function mark():int;}
+        class Base {
+            public int $id=5;
+            public virtual function score():int {return $this->id;}
+            public function __destruct(){echo "D",$this->id;}
+        }
+        class Left extends Base implements Readable, Marked {
+            public override function score():int {return 1;}
+            public override function read():int {return 11;}
+            public override function mark():int {return 21;}
+        }
+        class Right extends Base implements Readable {
+            public override function score():int {return 2;}
+            public override function read():int {return 12;}
+        }
+        function choose(bool $left):Readable {if($left){return new Left();}return new Right();}
+    ''')
+    old = module.copy()
+    try:
+        module.update(entry='main.phs',sources=['main.phs',provider.name])
+        case('owner_descriptor_dispatch','''
+            $left=choose(true);$right=choose(false);$empty ?Readable=null;
+            echo $left->read(),"|",$right->read(),"|",$left instanceof Left,"|",$right instanceof Left,"|",$empty instanceof Left;
+            $mark=object_cast($left,Marked::class);$base=object_cast($left,Base::class);$same=object_cast($mark,Readable::class);
+            echo "|",$mark->mark(),"|",$base->score(),"|",$same===$left;
+        ''',out='11|12|true|false|false|21|1|trueD5D5')
+        case('owner_descriptor_mismatch','''
+            $right=choose(false);
+            try {$wrong=object_cast($right,Marked::class);}finally {echo "F|",$right->read();}
+        ''',1,'F|12D5','invalid_object_cast\n')
+        case('owner_closure_word_result','''
+            $value=choose(true);
+            $read=function() use($value):int{return $value->read();};
+            $value=choose(false);echo $read(),"|",$value->read();
+        ''',out='11|12D5D5')
+    finally:
+        provider.unlink()
+        module.clear()
+        module.update(old)
+
+
 def optional_records(case, verify_ir, inject):
     item = '''
         struct Item {public string $v="abcdefghijklmnopqrstuvwxyz";public function __destruct(){echo "Z";}}

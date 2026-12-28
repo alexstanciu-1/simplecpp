@@ -22,8 +22,9 @@ final class Llvm2_Target
 	public static function owner_control(): void
 	{
 		if ((self::facts()['owner_control'] ?? null) !== [
-			'version' => 2, 'size' => 24, 'alignment' => 8, 'strong_count_offset' => 0,
-			'weak_count_offset' => 4, 'complete_offset' => 8, 'finish_offset' => 16,
+			'version' => 3, 'size' => 24, 'alignment' => 8, 'strong_count_offset' => 0,
+			'weak_count_offset' => 4, 'complete_offset' => 8, 'descriptor_offset' => 16,
+			'descriptor' => ['size'=>24, 'alignment'=>8, 'finish_offset'=>0, 'types_offset'=>8, 'methods_offset'=>16],
 		]) throw new \RuntimeException('Incompatible runtime_2 owner control layout');
 	}
 

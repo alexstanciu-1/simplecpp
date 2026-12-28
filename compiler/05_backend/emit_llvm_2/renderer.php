@@ -100,7 +100,8 @@ final class Llvm2_Renderer
 				continue;
 			}
 			if ($symbol instanceof lowered_constant_table || $symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant) continue;
-			if (!$symbol instanceof structured_function_symbol || $symbol->abstract) {
+			if ($symbol instanceof structured_function_symbol && $symbol->abstract) continue;
+			if (!$symbol instanceof structured_function_symbol) {
 				throw new \RuntimeException('runtime_2 unsupported symbol ' . $symbol::class);
 			}
 			$fn = $symbol->body;
@@ -744,6 +745,8 @@ final class Llvm2_Renderer
 		}
 		if ($step instanceof lowered_empty_field) return "  store ptr null, ptr %{$step->field->name}\n";
 		if ($step instanceof lowered_owner_write) return $this->write_owner($step, $id);
+		if ($step instanceof lowered_interface_lookup) return $this->interface_lookup($step, $id);
+		if ($step instanceof lowered_object_access && $step->target !== null) return $this->typed_owner_access($step, $id);
 		if ($step instanceof lowered_owner_require && $step->owner->exact_owner?->direct) {
 			return "  $id = load ptr, ptr %{$step->owner->name}\n  $id.ok = icmp ne ptr $id, null\n"
 				. $this->guard("$id.ok", 'ownership_empty_access')

@@ -188,6 +188,7 @@ trait Lowered_String_Output
 				// the prepared formatting contract came from an interface.
 				$formatter = self::formatter_slot($owner->payload, $formatter);
 				if ($formatter->parent->kind === record_kind::interface_type) {
+					$this->requirements?->require_at('object-identity', $input);
 					$signature = $this->interface_contract($formatter);
 					$receiver = $this->function->require_owner($selected, null);
 					$target = $this->function->interface_target($selected, $signature);

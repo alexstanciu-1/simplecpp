@@ -817,6 +817,7 @@ trait Scalar_Calls
 		?scalar_place $receiver, ?scalar_place $indirect, ?scalar_place $control, ?array $ordered = null): string|scalar_place
 	{
 		if ($site->interface_dispatch && $site->implementation()->is_static) {
+			$this->requirements?->require_at('object-identity', $site);
 			// Select the original owner before any argument can replace the qualifier.
 			$selected = $this->owner_snapshot(builtin_drop::shared, $site->receiver);
 			$indirect = $this->function->interface_target($selected, $signature);
