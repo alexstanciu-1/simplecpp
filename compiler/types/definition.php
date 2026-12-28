@@ -1922,7 +1922,10 @@ abstract class type_definition
 			$source->require_extraction($value, $context);
 			$transport = value_conversion::EXTRACT;
 			if ($source instanceof aggregate_result_type_definition && $source->payload_type === $this) return $transport | value_conversion::identity;
-			if ($value->source()->flavor === flavor::php && $context !== conversion_context::inference) {
+			if ($source instanceof type_result_string && $context === conversion_context::explicit_cast
+				&& $this->from_string_policy($value->source()->flavor, $context) !== null) {
+				$source = $source->operand_payload();
+			} elseif ($value->source()->flavor === flavor::php && $context !== conversion_context::inference) {
 				$source = carrier_operand_payload($source)
 					?? throw new diagnostic($value->source(), $value->byte_start(), 'Carrier does not participate in payload conversion');
 				if ($source === $this) return $transport | value_conversion::identity;

@@ -435,6 +435,9 @@ trait Lowered_Carriers
 	/** Extract a checked scalar payload or apply the prepared cast recipe. */
 	private function converted_carrier_word(ast_cast_expression $cast): string
 	{
+		if (($cast->conversion() & value_conversion::OPERATION_MASK) === value_conversion::decimal_text) {
+			return $this->from_string($cast->type_def(), $cast->operand, $cast->conversion());
+		}
 		if ($cast->alternative_conversion === null) return $this->word_operand($cast->type_def(), $cast->operand, $cast->conversion());
 		// Split integer results store the active integer or the sentinel's normalized 0/1 word.
 		$conversion = $cast->conversion();

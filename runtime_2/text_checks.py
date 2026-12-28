@@ -148,6 +148,23 @@ def decimals(case):
         echo parsed("-0"),parsed("000000000000000000000000000000000009");
         $n=-18;echo "[$n]",(string)(byte)255,(string)true,(string)false,(string)null;
     ''',out='-9223372036854775808922337203685477580709[-18]255truefalsenull')
+    result_text = '''
+        function source(string $text,bool $ok,int &$calls):result<string> {
+            ++$calls;if($ok){return $text;}return new Exception("result failed");
+        }
+        $calls=0;
+    '''
+    case('text_decimal_result',result_text + '''
+        echo (int)source("+12",true,$calls),"|",(int)source("-9223372036854775808",true,$calls),"|";
+        try { echo (int)source("bad",false,$calls); }
+        catch(Exception $failure){echo $failure->get_message(),"|";}
+        echo $calls;
+    ''',out='12|-9223372036854775808|result failed|3')
+    case('text_decimal_result_invalid',result_text + '''
+        $destination=7;
+        try {$destination=(int)source("bad",true,$calls);}
+        finally {echo $destination,"|",$calls;}
+    ''',1,'7|1','invalid_decimal_text\n')
     for n,value in enumerate(['9223372036854775808','-9223372036854775809','9223372036854775808x',
                               '+-1','+',r'1\0',' 3','']):
         case('parse_fail_'+str(n),'''
