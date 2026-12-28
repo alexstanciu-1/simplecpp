@@ -30,6 +30,7 @@ final class library_generic extends ast_function_declaration
 			$flags[$name] = match ($binder['constraint'] ?? null) {
 				'Integer' => Generic_Capabilities::INTEGER,
 				'Element' => Generic_Capabilities::ELEMENT,
+				'Copyable' => $standalone ? Generic_Capabilities::COPY : throw $invalid,
 				default => throw $invalid,
 			};
 		}
@@ -94,6 +95,7 @@ final class library_generic extends ast_function_declaration
 			$constraint = match ($flags) {
 				Generic_Capabilities::INTEGER => 'Integer',
 				Generic_Capabilities::IMPLICIT_ELEMENT, Generic_Capabilities::ELEMENT => 'Element',
+				Generic_Capabilities::COPY => $standalone ? 'Copyable' : throw $error,
 				default => throw $error,
 			};
 			$binders[] = ['name'=>$name, 'constraint'=>$constraint];
