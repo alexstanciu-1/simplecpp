@@ -22,7 +22,7 @@ its own approval and qualification.
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Unix endpoint I/O remains open. |
 | Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer, reset and strerror also passed. Boxed options and information APIs remain open. |
-| Wide process | Installed RSS observations and PHP `shell_exec` | Binary capture, nonzero exit, inherited stderr and pipe rollback passed. Managed child, channel and fragment APIs remain open. |
+| Wide process | Installed RSS observations, PHP `shell_exec` and the managed child lifecycle | Binary capture, launch failure versus exit 127, timeout, stop, descriptor cleanup and snapshot rollback passed. Persistent channel and fragment APIs remain open. |
 | Wide JSON | Installed scalar encode and opt-in v4 boxed decode | Mixed and dynamic decoders passed through the normal `runtime::json` grant on v4. Normal boxed profile activation, boxed encode, structural codecs and document APIs remain open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
@@ -362,6 +362,35 @@ publication
 The client verified UTF byte offsets and retained a copy after clearing
 the original vector. Both profiles linked the exact module archives
 with no application C++ or fallback.
+
+On `0ea63c22f`, the installed filesystem archive published the four
+read-only file-pin operations. A detached application qualified live
+and empty handles across source units, binary reads over multiple chunks,
+rename identity, in-place changes, final symlink and FIFO rejection, and
+preservation of the prior pin on failure. Injected EINTR at open and read
+was retried. A late read error preserved the prior string, and the final
+alias closed the close-on-exec descriptor once. The earlier filesystem
+package still delivered its file stamp in both modes. The new
+publication is
+`b04b569270f86bf0a8aca3f27d23e7e9158ddf7437e689e4708ec869c56abb58`
+with archive
+`93732d167d4e81ea9424f53ebcdf5d3d104b7a9f98369cbf7c4103107c574e5a`.
+The advisory lock family remains open.
+
+On `8892f11d2` and `e03d2514e`, the installed process archive added the
+managed child lifecycle. Native-matched debug and release checks covered
+literal arguments, binary pipes, timeout versus stop, prior destination
+preservation, and descriptor cleanup and reaping on injected startup and
+capture failures. Boolean fields remained readable after closing the
+last live handle. The Linux clock-read error is checked; the native
+comparison covered ordinary clock operation. The exact publication is
+`b7d2cee423728993979efcba4dc426e996327bff98476e09a20c29f63a179aba`
+with archive
+`3e54324ebd6150d296170de6e3d62b475dda04cb3d45117050b3caec265d7dab`. A joined client
+read binary input from a pin and supplied those bytes to a managed child.
+The retained output matched after closing the child. Both profiles linked
+only the selected filesystem and process archives with no application C++
+or fallback.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
