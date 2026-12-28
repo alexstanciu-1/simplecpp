@@ -25,6 +25,8 @@ final class type_availability
 	public private(set) array $records = [];
 	/** @var array<string,string> Canonical family to installed declaration in this source closure. */
 	public private(set) array $standard_collections = [];
+	/** @var array<string,collection_fill_factory> */
+	private array $fill_factories = [];
 	/** @var array<string,bool> Available key representations under the active vector provider. */
 	public private(set) array $position_index_keys = type_registry::POSITION_INDEX_KEYS;
 	/** The provider supplies the job bridge and owns the joined list result. */
@@ -122,9 +124,13 @@ final class type_availability
 			$this->collection_access[$family] = ($contract['element_access'] ? Generic_Capabilities::ELEMENT_ACCESS : 0)
 				| ($contract['writable_iteration'] ? Generic_Capabilities::WRITABLE_ITERATION : 0);
 		}
+		foreach ($profile['fill_factories'] ?? [] as $name => $family) {
+			if (!isset($this->collection_methods[$family]['resize'])) throw new \LogicException('Expected resize for collection fill');
+			$this->fill_factories['func:' . $name] = new collection_fill_factory($name, $family);
+		}
 		$this->standard_collections = $bindings;
 		$this->explicit_collections = $explicit;
-		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->authored_aliases, $this->unavailable_roles, $this->missing_headers, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $profile['fill_factories'] ?? [], $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->authored_aliases, $this->unavailable_roles, $this->missing_headers, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */
@@ -297,8 +303,9 @@ final class type_availability
 			$binding = private_frontend_binding($key);
 			if ($binding !== null) return $binding;
 		}
-		return runtime_functions::free($key, $flavor)
-			?? (($this->general_api || $flavor === flavor::cpp) ? runtime_functions::resolve('general:' . $key) : null);
+		$call = runtime_functions::free($key, $flavor);
+		if ($call !== null || !($this->general_api || $flavor === flavor::cpp)) return $call;
+		return $this->fill_factories[$key] ?? runtime_functions::resolve('general:' . $key);
 	}
 
 	public function runtime_constant(string $key, flavor $flavor): ?runtime_integer_constant

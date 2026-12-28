@@ -431,7 +431,7 @@ final class prepared_collection_factory extends runtime_function
 /** Publication selects the result family. The resolved provider supplies its count and fill signature. */
 final class collection_fill_factory implements inferred_runtime_factory
 {
-	public function __construct(public private(set) string $name, private string $family)
+	public function __construct(public private(set) string $name, public private(set) string $family)
 	{
 	}
 

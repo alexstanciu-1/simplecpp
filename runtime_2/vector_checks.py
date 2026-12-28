@@ -293,3 +293,32 @@ def composition(case, verify_ir, inject, work, build, check):
     def units(name):
         return sorted(p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll'))
     assert units('composed_edit') == units('composed_clean')
+
+
+def fills(case, verify_ir, inject, module, build):
+    case('filled_order','''
+        function mark(int $n):int {echo $n;return $n;}
+        $empty vector<int> = vector_filled(mark(0),mark(5));
+        $filled=vector_filled(3,"abc");echo count($empty),$filled[2];
+        $filled->reserve(30);$filled->compact(7);echo $filled->capacity();
+        $filled->compact();echo $filled->capacity();
+    ''',out='050abc73')
+    case('filled_owned','''
+        try {
+            $s="abcdefghijklmnopqrstuvwxyz";
+            $v=vector_filled(3,$s);
+            $s="";$v[0]="";
+            echo count($v),$v[1],$v[2];
+        } finally {echo "F";}
+    ''',out='3'+LONG*2+'F')
+    for n in range(1,6):
+        verify_ir('filled_owned',1,'F',FAILURE,lambda ir:inject(ir,n))
+    case('filled_error','''
+        function observe():int {echo "V";return 4;}
+        try {$v=vector_filled(-1,observe());}finally{echo "F";}
+    ''',1,'VF','negative_vector_size\n')
+    module['general_api']=False
+    try:
+        build('$v=vector_filled(2,1);',reject='Unknown function: vector_filled')
+    finally:
+        module['general_api']=True

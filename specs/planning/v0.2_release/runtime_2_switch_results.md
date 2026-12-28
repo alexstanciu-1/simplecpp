@@ -426,3 +426,8 @@ non-allocating units and still requires an actual edit for every trial.
 ### Standard collection clients
 
 Freeze a separate 22-program SDK replay with `replay.py freeze FILE --standard` (SHA-256 `b8fc4df1d1d985c5624b138d33f426b6f3abdd20202232b20840698d0d49ce1c`). The 127-case matrix remains byte-identical. Recognize selected authored collection families during PHP root-name and import resolution even when the concrete native registry omits those names. The original main nesting fixture, namespace aliases, grouped growth and traversal run unchanged locally. Explicit source installation still makes provider implementation names visible, unlike a private installed SDK. Keep that collision visible in the replay.
+
+### General API and fill delivery
+
+- The existing general API gate controls the authored absolute byte helpers (length, read, slice, exact comparison, search) and the existing inferred collection factory. Negative offsets, oversize slices, embedded zeros, sentinel zero versus false and missing API permission are separate checks. The unchanged SDK fresh-append fixture passes, including mutation while evaluating the start offset.
+- Install the fill name with the selected source profile, validate resize availability and use the existing prepared initializer. Confirmed single evaluation for zero and negative count, both compact forms, three independent long copies and five injected failures. No native vector specialization needed. The SDK surface now reaches copied hash lookup, which still requires native publication evidence and, for strings, a managed optional representation. Preserve this failure in the matrix.

@@ -4645,7 +4645,7 @@ final class Preparation
 					if (count($call->arguments) !== 2) throw new diagnostic($call->source(), $call->byte_start(), $runtime->name . ' requires a count and fill value');
 					$fill = $call->arguments[1];
 					$this->value($fill, $initializing);
-					if ($runtime->name === 'vector_filled' && ($vector = Type_Resolution::standard_collection('vector', $fill->type_def(), null,
+					if (($vector = Type_Resolution::standard_collection($runtime->family, $fill->type_def(), null,
 						$call, $this->symbols, $this->owner, $this->dependencies))) {
 						$this->value($call->arguments[0], $initializing);
 						$literal = new ast_collection_expression($call->start, $call->end);

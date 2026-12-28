@@ -125,6 +125,7 @@ final class compilation_session
 		$bindings = ['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'];
 		$this->type_availability->bind_source_collections([
 			'bindings'=>$bindings,
+			'fill_factories'=>['vector_filled'=>'vector'],
 			'requirements'=>['vector'=>[
 				'element_access'=>true, 'writable_iteration'=>true,
 				'projection'=>['values'=>'items', 'position'=>'index', 'fresh_append'=>true, 'presence'=>'has', 'observe'=>['has', 'capacity']],
