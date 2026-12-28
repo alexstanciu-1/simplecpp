@@ -28,6 +28,120 @@ trait Llvm2_Filesystem
 			. $this->propagate($id) . "$label.ok:\n  store i64 $id, ptr $destination\n";
 	}
 
+	/** A complete write publishes the existing compact word result after checking propagation. */
+	private function filesystem_write(lowered_runtime_call $step, string $id): string
+	{
+		$path = $step->arguments[0]->value;
+		$data = $step->arguments[1]->value;
+		$result = $step->result;
+		if ($result?->type !== 'result_int64' || !$path instanceof scalar_place || $path->type !== 'string'
+			|| !$data instanceof scalar_place || $data->type !== 'string'
+			|| ($step->declaration[0] ?? null) !== 'filesystem-write') {
+			throw new \LogicException('Unqualified Runtime 2 filesystem write');
+		}
+		if (!isset($this->globals['filesystem.write'])) $this->filesystem_write_helper();
+		$delivery = Llvm2_Return::compact_word();
+		$type = $delivery->type();
+		$label = substr($id, 1);
+		return "  $id = call $type @filesystem.write(ptr " . self::operand($path) . ", ptr " . self::operand($data) . ")\n"
+			. $delivery->check($id)
+			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
+			. $this->propagate($delivery->state($id)) . "$label.ok:\n  store $type $id, ptr " . self::operand($result) . "\n";
+	}
+
+	private function filesystem_write_helper(): void
+	{
+		$this->filesystem_common_helpers();
+		$ops = $this->text_ops();
+		$open_file = $this->external('filesystem_open');
+		$write_file = $this->external('filesystem_write');
+		$close_file = $this->external('filesystem_close');
+		$mode = $this->literal('wb');
+		$empty = $this->literal('');
+		$nul = $this->text_input('fs_put: path contains a NUL byte');
+		$open = $this->text_input('fs_put: cannot open file');
+		$write = $this->text_input('fs_put: cannot write complete file');
+		$delivery = Llvm2_Return::compact_word();
+		$type = $delivery->type();
+		$success = $delivery->send('0', '%written');
+		$failure = $delivery->send('%error.state', '0');
+		$return = $delivery->finish();
+		$this->globals['filesystem.write'] = <<<IR
+define internal $type @filesystem.write(ptr %path.owner, ptr %data.owner) {
+entry:
+  %path = call ptr @filesystem.path(ptr %path.owner)
+  %valid = icmp ne ptr %path, null
+  br i1 %valid, label %open, label %error
+open:
+  %file = call $open_file(ptr %path, ptr $mode)
+  %opened = icmp ne ptr %file, null
+  br i1 %opened, label %write, label %error
+write:
+  %data = call {ptr,i64,i64} $ops.view(ptr %data.owner)
+  %data.ptr = extractvalue {ptr,i64,i64} %data, 0
+  %data.used = extractvalue {ptr,i64,i64} %data, 1
+  %data.empty = icmp eq i64 %data.used, 0
+  %data.bytes = select i1 %data.empty, ptr $empty, ptr %data.ptr
+  %data.without.sentinel = sub i64 %data.used, 1
+  %data.size = select i1 %data.empty, i64 0, i64 %data.without.sentinel
+  %written = call $write_file(ptr %data.bytes, i64 1, i64 %data.size, ptr %file)
+  %closed = call $close_file(ptr %file)
+  %written.all = icmp eq i64 %written, %data.size
+  %closed.ok = icmp eq i32 %closed, 0
+  %complete.write = and i1 %written.all, %closed.ok
+  br i1 %complete.write, label %success, label %error
+success:
+$success
+error:
+  %message = phi ptr [$nul, %entry], [$open, %open], [$write, %write]
+  %error.state = call i64 @filesystem.error(ptr %message)
+$failure$return}
+
+IR;
+	}
+
+	/** Translate only validated paths and allocate ordinary errors with an unspecified origin. */
+	private function filesystem_common_helpers(): void
+	{
+		if (isset($this->globals['filesystem.path'])) return;
+		$ops = $this->text_ops();
+		$this->root_error_ops();
+		$find = $this->external('find_byte');
+		$empty_c = $this->literal('');
+		$empty_text = $this->text_input('');
+		$alloc_failed = self::diagnostic('allocation_failed');
+		$status = self::pack_owner('%error.state', '%owner', false);
+		$this->globals['filesystem.path'] = <<<IR
+define internal ptr @filesystem.path(ptr %owner) {
+entry:
+  %path = call {ptr,i64,i64} $ops.view(ptr %owner)
+  %size = extractvalue {ptr,i64,i64} %path, 1
+  %empty = icmp eq i64 %size, 0
+  br i1 %empty, label %empty.path, label %validate
+empty.path:
+  ret ptr $empty_c
+validate:
+  %data = extractvalue {ptr,i64,i64} %path, 0
+  %length = sub nuw i64 %size, 1
+  %nul = call $find(ptr %data, i32 0, i64 %length)
+  %valid = icmp eq ptr %nul, null
+  %checked = select i1 %valid, ptr %data, ptr null
+  ret ptr %checked
+}
+define internal i64 @filesystem.error(ptr %message) {
+entry:
+  %owner = call ptr @root.error.make(ptr %message, ptr $empty_text, i64 0)
+  %allocated = icmp ne ptr %owner, null
+  br i1 %allocated, label %failed, label %allocate.failed
+failed:
+$status  ret i64 %error.state
+allocate.failed:
+  ret i64 $alloc_failed
+}
+
+IR;
+	}
+
 	/** Keep the opaque stream and initialized byte span within the physical boundary. */
 	private function filesystem_read_helper(): void
 	{
@@ -35,10 +149,7 @@ trait Llvm2_Filesystem
 		$text = $this->buffer_type($key);
 		$bytes = compact_buffer::bytes($key);
 		$ops = $this->text_ops();
-		$this->root_error_ops();
-		$alloc_failed = self::diagnostic('allocation_failed');
-		$status = self::pack_owner('%error.state', '%owner', false);
-		$find = $this->external('find_byte');
+		$this->filesystem_common_helpers();
 		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
 		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
 		$open_file = $this->external('filesystem_open');
@@ -46,8 +157,6 @@ trait Llvm2_Filesystem
 		$read_error = $this->external('filesystem_read_error');
 		$close_file = $this->external('filesystem_close');
 		$mode = $this->literal('rb');
-		$empty_c = $this->literal('');
-		$empty_text = $this->text_input('');
 		$nul = $this->text_input('fs_get: path contains a NUL byte');
 		$open = $this->text_input('fs_get: cannot open file');
 		$read = $this->text_input('fs_get: cannot read file');
@@ -58,18 +167,10 @@ entry:
   %fresh = alloca $text, align 8
   %chunk = alloca [8193 x i8], align 16
   %chunk.view = alloca {ptr,i64,i64}, align 8
-  %path = call {ptr,i64,i64} $ops.view(ptr %path.owner)
-  %path.size = extractvalue {ptr,i64,i64} %path, 1
-  %path.empty = icmp eq i64 %path.size, 0
-  br i1 %path.empty, label %open, label %validate
-validate:
-  %path.data = extractvalue {ptr,i64,i64} %path, 0
-  %path.length = sub nuw i64 %path.size, 1
-  %nul.byte = call $find(ptr %path.data, i32 0, i64 %path.length)
-  %path.valid = icmp eq ptr %nul.byte, null
+  %c.path = call ptr @filesystem.path(ptr %path.owner)
+  %path.valid = icmp ne ptr %c.path, null
   br i1 %path.valid, label %open, label %error
 open:
-  %c.path = phi ptr [$empty_c, %entry], [%path.data, %validate]
   %file = call $open_file(ptr %c.path, ptr $mode)
   %opened = icmp ne ptr %file, null
   br i1 %opened, label %start, label %error
@@ -123,14 +224,9 @@ close.large:
   call void $ops.drop(ptr %fresh)
   br label %error
 error:
-  %message = phi ptr [$nul, %validate], [$open, %open], [$read, %close.read.error], [$large, %close.large]
-  %owner = call ptr @root.error.make(ptr %message, ptr $empty_text, i64 0)
-  %allocated = icmp ne ptr %owner, null
-  br i1 %allocated, label %failed, label %allocate.failed
-failed:
-$status  ret i64 %error.state
-allocate.failed:
-  ret i64 $alloc_failed
+  %message = phi ptr [$nul, %entry], [$open, %open], [$read, %close.read.error], [$large, %close.large]
+  %error.state = call i64 @filesystem.error(ptr %message)
+  ret i64 %error.state
 }
 
 IR;

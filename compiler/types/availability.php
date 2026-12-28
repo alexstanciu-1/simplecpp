@@ -31,6 +31,7 @@ final class type_availability
 	private array $runtime_datetime_clock = [];
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_filesystem_read = null;
+	private ?runtime_function $runtime_filesystem_write = null;
 	private ?runtime_function $runtime_datetime_utc_error = null;
 	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
@@ -190,16 +191,20 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
-	/** Only the installation publisher supplies the private Linux read adapter. */
-	public function bind_runtime_filesystem_read(): void
+	/** Only the installation publisher supplies the private Linux byte adapters. */
+	public function bind_runtime_filesystem_access(): void
 	{
-		$result = type_registry::specialize('result', type_string::instance());
-		if ($this->library !== 'runtime-filesystem' || $this->runtime_filesystem_read !== null || $result === null) {
+		$text = type_string::instance();
+		$read = type_registry::specialize('result', $text);
+		$write = type_registry::specialize('result', type_int64::instance());
+		if ($this->library !== 'runtime-filesystem' || $this->runtime_filesystem_read !== null || $read === null || $write === null) {
 			throw new \LogicException('Expected an unbound Runtime 2 filesystem publisher');
 		}
-		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [type_string::instance()],
-			$result, 'filesystem.read', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-read');
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-read');
+		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [$text],
+			$read, 'filesystem.read', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-read');
+		$this->runtime_filesystem_write = new runtime_function('filesystem_write_bytes', [$text, $text],
+			$write, 'filesystem.write', '', const_reference_mask: 3, synchronous_reader: true, service_name: 'filesystem-write');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-access');
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */
@@ -491,8 +496,8 @@ final class type_availability
 	{
 		$json = $this->runtime_json_exports[$source->symbol] ?? null;
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
-		$lexical = $this->runtime_filesystem[$source->name()] ?? null;
-		if ($lexical !== null && $arity === 1 && $source === $lexical[0]) return $lexical[1];
+		$filesystem = $this->runtime_filesystem[$source->name()] ?? null;
+		if ($filesystem !== null && $arity === count($source->parameters) && $source === $filesystem[0]) return $filesystem[1];
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
@@ -521,8 +526,13 @@ final class type_availability
 		if ($this->runtime_datetime_utc_calendar !== null && $flavor === flavor::php && $key === 'func:datetime_utc_calendar') {
 			return $this->runtime_datetime_utc_calendar;
 		}
-		if ($this->runtime_filesystem_read !== null && $flavor === flavor::php && $key === 'func:filesystem_read_bytes') {
-			return $this->runtime_filesystem_read;
+		if ($flavor === flavor::php) {
+			$filesystem = match ($key) {
+				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,
+				'func:filesystem_write_bytes' => $this->runtime_filesystem_write,
+				default => null,
+			};
+			if ($filesystem !== null) return $filesystem;
 		}
 		if ($this->runtime_datetime_utc_error !== null && $flavor === flavor::php && $key === 'func:utc_failure') {
 			return $this->runtime_datetime_utc_error;
@@ -531,7 +541,7 @@ final class type_availability
 			$name = match ($key) {
 				'func:basename', 'func:dirname' => $flavor === flavor::php ? 'fs_' . substr($key, 5) : null,
 				'func:file_get_contents' => $flavor === flavor::php ? 'file_get_contents' : null,
-				'func:fs_basename', 'func:fs_dirname', 'func:fs_get' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];

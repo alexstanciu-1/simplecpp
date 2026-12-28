@@ -63,41 +63,45 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Select the installed lexical and read exports.
+	/** Select the installed lexical and byte access exports.
 	 * @return list<array{runtime_function,library_function}>
 	 */
 	public static function runtime_filesystem(library_package $package): array
 	{
+		$text = type_string::instance();
 		$operations = ['basename', 'dirname'];
-		$read_roles = [
-			'fs_get' => ['read_bytes', 'result'],
-			'file_get_contents' => ['read_bytes_or_false', 'result_or_false'],
+		$read_services = ['authored-result-string', 'filesystem-read'];
+		$access = [
+			'fs_get' => ['read_bytes', [$text], type_registry::specialize('result', $text), $read_services],
+			'file_get_contents' => ['read_bytes_or_false', [$text], type_registry::specialize('result_or_false', $text), $read_services],
+			'fs_put' => ['write_bytes', [$text, $text], type_registry::specialize('result', type_int64::instance()),
+				['authored-result-int', 'filesystem-write']],
 		];
-		$read_count = count($package->exports) - count($operations);
-		$type = type_string::instance();
+		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		if ($read_count < 0 || $read_count > count($read_roles) || $package->records
+		if ($access_count < 0 || $access_count > count($access) || $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name) {
 			$export = $package->exports['func:filesystem\\' . $name] ?? null;
-			if (!($export instanceof library_function) || $export->parameters !== [$type] || $export->is_reference(0)
-				|| !$export->is_const_reference(0) || $export->return_type_def() !== $type) throw $invalid;
-			$source = new runtime_function('fs_' . $name, [$type], $type, $export->symbol, '',
+			if (!($export instanceof library_function) || $export->parameters !== [$text] || $export->is_reference(0)
+				|| !$export->is_const_reference(0) || $export->return_type_def() !== $text) throw $invalid;
+			$source = new runtime_function('fs_' . $name, [$text], $text, $export->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-filesystem', synchronous_reader: true);
 			$bindings[] = [$source, $export];
 		}
-		foreach (array_slice($read_roles, 0, $read_count, true) as $name => [$export, $carrier]) {
-			$result = type_registry::specialize($carrier, $type);
-			$read = $package->exports['func:filesystem\\' . $export] ?? null;
-			if (!($read instanceof library_function) || $result === null || $read->parameters !== [$type] || $read->is_reference(0)
-				|| !$read->is_const_reference(0) || $read->return_type_def() !== $result
-				|| array_diff(['authored-result-string', 'filesystem-read'], $package->services ?? [])) {
-				throw new \RuntimeException('Incompatible Runtime 2 filesystem read export');
+		foreach (array_slice($access, 0, $access_count, true) as $name => [$export, $parameters, $result, $services]) {
+			$target = $package->exports['func:filesystem\\' . $export] ?? null;
+			$operation = $name === 'fs_put' ? 'write' : 'read';
+			$invalid = new \RuntimeException("Incompatible Runtime 2 filesystem $operation export");
+			if (!($target instanceof library_function) || $result === null || $target->parameters !== $parameters
+				|| $target->return_type_def() !== $result || array_diff($services, $package->services ?? [])) throw $invalid;
+			foreach ($parameters as $slot => $_) {
+				if ($target->is_reference($slot) || !$target->is_const_reference($slot)) throw $invalid;
 			}
-			$source = new runtime_function($name, [$type], $result, $read->symbol, '',
-				const_reference_mask: 1, required_module: 'runtime-filesystem', synchronous_reader: true);
-			$bindings[] = [$source, $read];
+			$source = new runtime_function($name, $parameters, $result, $target->symbol, '',
+				const_reference_mask: (1 << count($parameters)) - 1, required_module: 'runtime-filesystem', synchronous_reader: true);
+			$bindings[] = [$source, $target];
 		}
 		return $bindings;
 	}

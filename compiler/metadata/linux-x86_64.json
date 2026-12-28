@@ -145,6 +145,7 @@
     "datetime-clock",
     "datetime-utc-calendar",
     "filesystem-read",
+    "filesystem-write",
     "scalar-globals",
     "checked-word",
     "checked-floor",
@@ -204,6 +205,7 @@
     "datetime_gmtime_r": ["gmtime_r", "ptr", ["ptr", "ptr"]],
     "filesystem_open": ["fopen", "ptr", ["ptr", "ptr"]],
     "filesystem_read": ["fread", "i64", ["ptr", "i64", "i64", "ptr"]],
+    "filesystem_write": ["fwrite", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_read_error": ["ferror", "i32", ["ptr"]],
     "filesystem_close": ["fclose", "i32", ["ptr"]],
     "write": [

@@ -18,7 +18,7 @@ folder.mkdir(exist_ok=True)
 flags = ['-O1', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']
 replacements = dict(malloc='checked_malloc', free='checked_free',
                     fopen='checked_fopen', fclose='checked_fclose',
-                    fread='checked_fread', ferror='checked_ferror')
+                    fread='checked_fread', fwrite='checked_fwrite', ferror='checked_ferror')
 
 def run(*arguments):
     subprocess.run(arguments, check=True, timeout=30)
@@ -54,16 +54,19 @@ wrapper.write_text(rollback.PROBE.partition('define i32 @main(')[0] + r'''
 declare ptr @fopen(ptr, ptr)
 declare i32 @fclose(ptr)
 declare i64 @fread(ptr, i64, i64, ptr)
+declare i64 @fwrite(ptr, i64, i64, ptr)
 declare i32 @ferror(ptr)
 declare ptr @getenv(ptr)
 declare i32 @atoi(ptr)
 @fail.name = private constant [11 x i8] c"R2_FAIL_AT\00"
 @read.name = private constant [11 x i8] c"R2_READ_AT\00"
+@write.name = private constant [15 x i8] c"R2_WRITE_FAULT\00"
+@write.fault = private global i32 0
 @read.limit = private global i64 0
 @read.forced = private global i1 false
 @opened = private global i64 0
 @closed = private global i64 0
-@read.calls = private global i64 0
+@io.calls = private global i64 0
 
 define ptr @checked_fopen(ptr %path, ptr %mode) {
   %file = call ptr @fopen(ptr %path, ptr %mode)
@@ -79,12 +82,26 @@ define i32 @checked_fclose(ptr %file) {
   %count = add i64 %prior, 1
   store i64 %count, ptr @closed
   %status = call i32 @fclose(ptr %file)
-  ret i32 %status
+  %mode = load i32, ptr @write.fault
+  %fail = icmp eq i32 %mode, 2
+  %reported = select i1 %fail, i32 -1, i32 %status
+  ret i32 %reported
+}
+define i64 @checked_fwrite(ptr %data, i64 %size, i64 %count, ptr %file) {
+  %prior = load i64, ptr @io.calls
+  %calls = add i64 %prior, 1
+  store i64 %calls, ptr @io.calls
+  %mode = load i32, ptr @write.fault
+  %short = icmp eq i32 %mode, 1
+  %half = lshr i64 %count, 1
+  %limit = select i1 %short, i64 %half, i64 %count
+  %n = call i64 @fwrite(ptr %data, i64 %size, i64 %limit, ptr %file)
+  ret i64 %n
 }
 define i64 @checked_fread(ptr %data, i64 %size, i64 %count, ptr %file) {
-  %prior = load i64, ptr @read.calls
+  %prior = load i64, ptr @io.calls
   %calls = add i64 %prior, 1
-  store i64 %calls, ptr @read.calls
+  store i64 %calls, ptr @io.calls
   %limit = load i64, ptr @read.limit
   %fail = icmp eq i64 %calls, %limit
   br i1 %fail, label %simulate, label %real
@@ -113,12 +130,15 @@ define i32 @main(i32 %argc, ptr %argv) {
   %xp = call i32 @atoi(ptr %x)
   %j = zext i32 %xp to i64
   store i64 %j, ptr @read.limit
+  %w = call ptr @getenv(ptr @write.name)
+  %mode = call i32 @atoi(ptr %w)
+  store i32 %mode, ptr @write.fault
   %status = call i32 @subject(i32 %argc, ptr %argv)
   call i64 @write(i32 2, ptr @acquired, i64 8)
   call i64 @write(i32 2, ptr @outstanding, i64 8)
   call i64 @write(i32 2, ptr @opened, i64 8)
   call i64 @write(i32 2, ptr @closed, i64 8)
-  call i64 @write(i32 2, ptr @read.calls, i64 8)
+  call i64 @write(i32 2, ptr @io.calls, i64 8)
   ret i32 %status
 }
 ''')
@@ -126,16 +146,17 @@ executable = folder/'probe'
 run('clang', '-Wno-override-module', *flags, *units, wrapper, archive, '-o', executable)
 
 env = dict(os.environ, ASAN_OPTIONS='halt_on_error=1:detect_leaks=1', UBSAN_OPTIONS='halt_on_error=1')
-def observe(args, allocate_at, read_at):
+def observe(args, allocate_at, read_at, write_fault):
     result = subprocess.run([executable,*args], capture_output=True, timeout=10,
-                            env=dict(env, R2_FAIL_AT=str(allocate_at), R2_READ_AT=str(read_at)))
+                            env=dict(env, R2_FAIL_AT=str(allocate_at), R2_READ_AT=str(read_at),
+                                     R2_WRITE_FAULT=str(write_fault)))
     expect_error = b'allocation_failed\n' if allocate_at else b''
     raw = result.stderr
     assert len(raw) >= 40 and raw[:-40] == expect_error, (args, allocate_at, read_at, result.returncode, result.stdout[:80], raw[:600])
-    calls, live, opened, closed, reads = struct.unpack('<qqqqq', raw[-40:])
+    calls, live, opened, closed, io_calls = struct.unpack('<qqqqq', raw[-40:])
     assert live == 0 and opened == closed and calls >= allocate_at and result.returncode == int(allocate_at!=0), (
-        args, allocate_at, read_at, calls, live, opened, closed, reads, result.returncode, result.stdout[:80])
-    return calls, opened, reads, result.stdout
+        args, allocate_at, read_at, calls, live, opened, closed, io_calls, result.returncode, result.stdout[:80])
+    return calls, opened, io_calls, result.stdout
 
 inputs = root/'input'
 binary = inputs/'data'
@@ -148,22 +169,40 @@ cases = [
     ('directory-read-error', [inputs], 0, 1, 1, b'error:keep:fs_get: cannot read file|done|keep'),
     ('injected-late-read-error', [binary], 2, 1, 2, b'error:keep:fs_get: cannot read file|done|keep'),
 ]
+if fixture == 'put':
+    target = folder/'output'
+    failure = b'fs_put: cannot write complete file|done|-37'
+    cases = [
+        ('empty', [target, 'empty'], 0, 1, 1, b'ok:0|done|0'),
+        ('binary', [target, 'binary'], 0, 1, 1, b'ok:16000|done|16000'),
+        ('nul-path', [target, 'nul'], 0, 0, 0, b'fs_put: path contains a NUL byte|done|-37'),
+        ('open-error', [folder/'absent-parent/child', 'binary'], 0, 0, 0, b'fs_put: cannot open file|done|-37'),
+        ('short-write', [target, 'binary'], 1, 1, 1, failure),
+        ('close-error', [target, 'binary'], 2, 1, 1, failure),
+    ]
+    content = {'empty': b'', 'binary': b'A\0B\xff'*4000,
+               'short-write': b'A\0B\xff'*2000, 'close-error': b'A\0B\xff'*4000}
+
 injections = 0
 protected = 0
 failed_with_open = 0
-for name, args, read_at, expected_opens, expected_reads, expected in cases:
+for name, args, fault, expected_opens, expected_calls, expected in cases:
+    read_at, write_fault = (0, fault) if fixture == 'put' else (fault, 0)
     if fixture == 'php-alias' and expected.startswith(b'error:'):
         expected = b'false|done|keep'
-    attempts, opened, reads, output = observe(args, 0, read_at)
-    assert (opened, reads, output) == (expected_opens, expected_reads, expected), (name, opened, reads, output[:100])
+    attempts, opened, io_calls, output = observe(args, 0, read_at, write_fault)
+    assert (opened, io_calls, output) == (expected_opens, expected_calls, expected), (name, opened, io_calls, output[:100])
+    if fixture == 'put' and name in content:
+        assert target.read_bytes() == content[name], name
     for fail_at in range(1, attempts+1):
-        _, opened, reads, output = observe(args, fail_at, read_at)
-        allowed = (b'', b'|done|keep')
+        _, opened, _, output = observe(args, fail_at, read_at, write_fault)
+        kept = b'|done|-37' if fixture == 'put' else b'|done|keep'
+        allowed = (b'', kept)
         if expected.startswith(b'error:'):
             # Reading an owned error message may fail after the preceding echo operands.
             allowed += (b'error:keep:|done|keep',)
         assert output in allowed, (name, fail_at, opened, reads, output[:100])
-        protected += output.endswith(b'|done|keep')
+        protected += output.endswith(kept)
         failed_with_open += opened
     injections += attempts
     print(fixture, name, attempts, 'allocation failures, each closed once if opened and left zero live blocks', flush=True)

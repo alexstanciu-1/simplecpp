@@ -1,0 +1,5 @@
+namespace filesystem;
+
+export function write_bytes(const string &$path, const string &$data): result<int> {
+    return filesystem_write_bytes($path, $data);
+}

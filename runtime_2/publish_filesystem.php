@@ -23,13 +23,13 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/filesystem', $work);
-		$session->type_availability->bind_runtime_filesystem_read();
+		$session->type_availability->bind_runtime_filesystem_access();
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load("$catalog/filesystem", 'runtime-filesystem', $generation, Llvm2_Target::abi());
-	if (count(Authored_Roles::runtime_filesystem($package)) !== 4) {
-		throw new \RuntimeException('Expected both Runtime 2 filesystem read exports');
+	if (count(Authored_Roles::runtime_filesystem($package)) !== 5) {
+		throw new \RuntimeException('Expected the Runtime 2 filesystem byte access exports');
 	}
 	$runtime['modules']['filesystem'] = 'filesystem';
 	Library_Build::write($manifest, json_encode($runtime, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");

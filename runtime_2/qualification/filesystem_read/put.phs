@@ -1,0 +1,21 @@
+$args = cli_arguments();
+if (count($args) < 3) { return 64; }
+$path string = $args[1];
+$mode string = $args[2];
+if ($mode === "nul") { $path .= "\0ignored"; }
+$data string = $mode === "empty" ? "" : str_repeat("A\0B" . chr(255), 4000);
+$count int = -37;
+try {
+    $result = fs_put($path, $data);
+    take($count, $error, $ok) = $result;
+    if (is_success($result) !== $ok) { return 65; }
+    if ($ok) {
+        if ($error || $count !== strlen($data)) { return 66; }
+        echo "ok:",$count;
+    } else {
+        if (!$error || $error->get_file() !== "" || $error->get_line() !== 0 || $count !== -37) { return 67; }
+        echo $error->get_message();
+    }
+} finally {
+    echo "|done|",$count;
+}

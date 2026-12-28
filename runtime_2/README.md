@@ -160,11 +160,11 @@ digits and reports NaN and infinity as owned checked errors. See the [ordinary J
 Republish the archive when staging this compiler.
 
 
-## Opt-in Linux filesystem read
+## Opt-in Linux filesystem byte access
 
 A disposable stage can publish the existing lexical names, general
-`fs_get(path): result<string>` and PHP `file_get_contents(path): result_or_false<string>`
-from the same verified archive. Publish canonical text first, then run
+`fs_get(path): result<string>`, PHP `file_get_contents(path): result_or_false<string>` and
+general `fs_put(path, data): result<int>` from the same verified archive. Publish canonical text first, then run
 `php8.5 publish_filesystem.php` in the stage. The project requests the
 existing `runtime::filesystem` module. PHP, JS and Python also require
 `general_api` to call general names. Use `is_success` or `take` to distinguish a
@@ -186,7 +186,8 @@ python3 -B "$repo/runtime_2/qualification/filesystem_read/check.py" read-verific
 ```
 
 The packaged read uses the existing tagged text result and qualified Linux
-libc signatures. See the [planning note](../specs/planning/v0.2_release/runtime_2_filesystem_lexical.md#general-file-read)
+libc signatures. The writer returns the exact byte count through the existing
+tagged integer result after the complete write and close succeed. See the [planning note](../specs/planning/v0.2_release/runtime_2_filesystem_lexical.md#general-file-read)
 for the current physical and source boundaries.
 
 ## Opt-in installed string fields
