@@ -546,6 +546,25 @@ only the two required system companions, with no application C++ or fallback.
 See the [lifecycle](runtime_2_mysqli_lifecycle.md) and
 [transaction](runtime_2_mysqli_transactions.md) evidence.
 
+On `06db296e3`, the installed regex gate passed detached debug and release
+for plain named PHP replacement callbacks over scalar, vector and both
+keyed subject types. Late engine errors and throwing callbacks retained the
+prior result and published the exact invocation count. Previous numbered
+packages still served their original clients. The publication is
+`33b91c0c05fdb53d5f9211e4e712b78eb1657bfd53ec5780d61520ce9b67dee3`.
+
+On `deb5e70d9`, mysqli added installed prepare, zero-argument execute,
+readonly diagnostics and close. Native preview and installed debug and
+release agreed on re-execution and invalidation through aliases. All eight
+observed statements closed once and before their connections. Injected
+registration failure preserved the prior statement through finally and
+retired the unpublished token. Detached loading and exact previous
+transaction and lifecycle pins passed. The publication is
+`614f79747f1c3c6a3386b26cc3aa60a015d3d84aa4eedc0cf6f128acc60e5d02`
+with archive
+`ddf1c7c94441fa07e8c9f15352e6bfb08e294ee212747babbb0d39b125ff7b4a`.
+See the [prepared statement evidence](runtime_2_mysqli_statements.md).
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
