@@ -277,35 +277,55 @@ function contains(const StringStorage &$input,const StringStorage &$pattern):int
     return 0;
 }
 function replace_matches(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
-                     const StringStorage &$input,bool $first):void {
+                     const StringStorage &$input,bool $first,bool $fold,int &$count):void {
     $n=size_of($input);
     $width=size_of($pattern);
+    $matches=0;
     $at=0;
     $start=0;
     while ($width>0 && $at<=$n-$width) {
-        if (StringStorage::match_at($input,$pattern,$at)===1) {
+        if ($fold ? order_window($input,$pattern,$width,true,$at)===0 : StringStorage::match_at($input,$pattern,$at)===1) {
             $out->append($input,$start,$at-$start);
             $out->append_all($replacement);
             $at=$at+$width;
             $start=$at;
+            ++$matches;
             if ($first) {break;}
         } else {++$at;}
     }
     $out->append($input,$start,$n-$start);
+    $count=$matches;
 }
 
 function replace_all(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
                      const StringStorage &$input):void {
-    replace_matches($out,$pattern,$replacement,$input,false);
+    $count=0;
+    replace_matches($out,$pattern,$replacement,$input,false,false,$count);
 }
 function replace_every(StringStorage &$out,const StringStorage &$input,const StringStorage &$pattern,
                        const StringStorage &$replacement):void {
-    replace_matches($out,$pattern,$replacement,$input,false);
+    $count=0;
+    replace_matches($out,$pattern,$replacement,$input,false,false,$count);
 }
 function replace_once(StringStorage &$out,const StringStorage &$input,const StringStorage &$pattern,
                       const StringStorage &$replacement):void {
-    replace_matches($out,$pattern,$replacement,$input,true);
+    $count=0;
+    replace_matches($out,$pattern,$replacement,$input,true,false,$count);
 }
+function replace_folded(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
+                        const StringStorage &$input):void {
+    $count=0;
+    replace_matches($out,$pattern,$replacement,$input,false,true,$count);
+}
+function replace_counted(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
+                         const StringStorage &$input,int &$count):void {
+    replace_matches($out,$pattern,$replacement,$input,false,false,$count);
+}
+function replace_folded_counted(StringStorage &$out,const StringStorage &$pattern,const StringStorage &$replacement,
+                                const StringStorage &$input,int &$count):void {
+    replace_matches($out,$pattern,$replacement,$input,false,true,$count);
+}
+
 
 function slice_end(StringStorage &$out,const StringStorage &$s,int $offset,int $end):void {
     $n=size_of($s);

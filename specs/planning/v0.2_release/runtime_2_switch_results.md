@@ -177,3 +177,14 @@ of incomplete padding and five failure exits. The publisher rejected an
 ambiguous service alias for padding. PHP checks an empty pattern even when
 the requested width is short. C++ and JS methods retain their original
 behavior. Distinct call bindings share the underlying padding loop.
+
+### Writable text outputs
+
+Existing runtime argument lowering already passes a writable integer place.
+The standalone publisher now validates its word type and reference mode
+independently from the string output place. Both counted replacements use
+the same prepared arguments and authored search loop. Tests covered reordered
+named arguments, forwarding, case folding, aliasing and a zero match count.
+The prior destination and count survived two injected failures. A provider
+with the output changed to by-value was rejected before publication. Ordinary
+record fields remain invalid as writable arguments to these functions.

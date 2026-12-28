@@ -10,6 +10,7 @@ def binding(root, build, check):
     try:
         for bad, reason in [
             (original.replace('byte,23,64', 'byte,22,64'), 'Incompatible canonical text layout'),
+            (original.replace('const StringStorage &$input,int &$count','const StringStorage &$input,int $count'), 'Incompatible text role replace'),
             (original.replace('function truth(const ', 'function truth('), 'Incompatible text role truth'),
             (original+'\nfunction cycle(string $s):int{return 0;}', 'canonical-string')
         ]:
@@ -34,6 +35,7 @@ def strings(case, verify_ir, inject):
     byte_algorithms(case,verify_ir,inject)
     comparison_windows(case)
     line_algorithms(case)
+    counted_replacement(case,verify_ir,inject)
     decimals(case)
     binary64(case,verify_ir,inject)
     formatted(case,verify_ir,inject)
@@ -416,3 +418,23 @@ def line_algorithms(case):
         ('wordwrap("a",0,"+",true)','wordwrap(): Argument #4 ($cut_long_words) cannot be true when argument #2 ($width) is 0')
     ]):
         case('text_line_failure_'+str(index),'try{echo '+text+';}finally{echo "F";}',1,'F',error+'\n')
+
+
+def counted_replacement(case, verify_ir, inject):
+    case('text_counted',r'''
+        function replace_folds(string $s,int &$n):string {
+            return str_ireplace(count:$n,subject:$s,search:"aa",replace:"b");
+        }
+        $n=9;$s="aAAaa";$s=replace_folds($s,$n);echo $s,$n;
+        echo str_replace("aa","b","aAAaa",$n),$n;
+        echo str_ireplace("","x","abc",$n),$n;
+        echo str_ireplace("b\0","!","aB\0cb\0"),str_replace("a","z","a");
+    ''',out='bba2aAAb1abc0a!c!z')
+    case('text_counted_rollback','''
+        $count=7;$s="aAaA";
+        try{$s=str_ireplace("a","123456789012345678901234",$s,$count);}
+        finally{echo strlen($s),":",$count;}
+    ''',out='96:4')
+    for nth in (1,2):
+        verify_ir('text_counted_rollback',1,'4:7','allocation_failed\n',
+                  lambda ir:inject(ir,nth),provider=True)

@@ -44,6 +44,7 @@ foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
     if ($fn instanceof ast_function_declaration) $functions[$fn->name()] = $fn;
 }
 $signatures = $contract['roles'];
+$wordReferences = [];
 $calls = [];
 foreach ($contract['binding']['string_functions'] as $binding) {
     if (!isset($binding['roles'])) continue;
@@ -57,7 +58,13 @@ foreach ($contract['binding']['string_functions'] as $binding) {
         foreach ($roles as $offset => $role) {
             $count = $required + $offset;
             $expected = match ($binding['result']) {'string'=>['place'], 'bool_t','int64'=>[]};
-            foreach (array_slice($parameters, 0, $count) as $param) {
+            foreach (array_slice($parameters, 0, $count) as $slot => $param) {
+                if (in_array($slot, $adapter['reference_parameters'] ?? [], true)) {
+                    if ($param !== 'int64') throw new \RuntimeException("Unsupported text output $role");
+                    $wordReferences[$role][count($expected)] = true;
+                    $expected[] = 'place';
+                    continue;
+                }
                 $expected[] = match ($param) {'string'=>'view', 'int64','bool_t'=>'value'};
             }
             if (isset($signatures[$role]) && $signatures[$role] !== $expected) throw new \RuntimeException("Conflicting role $role");
@@ -80,10 +87,11 @@ foreach ($signatures as $name=>$inputs) {
     foreach ($inputs as $i=>$input) {
         $param = $fn->parameters[$i];
         $mode = match ($input) {'value'=>passing_mode::value, 'place'=>passing_mode::reference, 'view'=>passing_mode::readonly_reference};
+        $word = $input === 'value' || isset($wordReferences[$name][$i]);
         if ($param->mode !== $mode || $param->effective_default() !== null
-            || ($input === 'value' && $param->type_def() !== type_registry::integer()))
+            || ($word && $param->type_def() !== type_registry::integer()))
             throw new \RuntimeException("Invalid argument mode or type for $name");
-        if (($s->parameter_types[$i] ?? 'i64') !== ($input === 'value' ? 'i64' : $layout->name))
+        if (($s->parameter_types[$i] ?? 'i64') !== ($word ? 'i64' : $layout->name))
             throw new \RuntimeException("Invalid parameter for $name");
     }
     $roles[$name] = ['name'=>'r2.' . $s->name, 'inputs'=>$s->inputs, 'void'=>$s->void];

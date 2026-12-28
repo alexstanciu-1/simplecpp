@@ -488,6 +488,15 @@
           "roles": ["pad_right_spaces", "pad_php_right", "pad_php"],
           "required_parameters": 2
         },
+        "str_ireplace": {
+          "implementation": "replace_folded",
+          "parameters": ["string", "string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_ireplace", "symbol": "r2.replace_folded", "header": "", "parameter_names": ["search", "replace", "subject", "count"], "parameters": ["string", "string", "string", "int64"], "required_parameters": 3, "reference_parameters": [3], "roles": ["replace_folded", "replace_folded_counted"]}
+          },
+          "roles": ["replace_folded"]
+        },
         "ord": {
           "implementation": "first_byte",
           "parameters": ["string"],
@@ -744,7 +753,7 @@
           "parameters": ["string", "string", "string"],
           "result": "string",
           "adapters": {
-            "php": {"name": "str_replace", "symbol": "r2.replace_all", "header": "", "parameter_names": ["search", "replace", "subject"]},
+            "php": {"name": "str_replace", "symbol": "r2.replace_all", "header": "", "parameter_names": ["search", "replace", "subject", "count"], "parameters": ["string", "string", "string", "int64"], "required_parameters": 3, "reference_parameters": [3], "roles": ["replace_all", "replace_counted"]},
             "cpp": {"name": "replace_all", "symbol": "r2.replace_every", "header": "", "roles": ["replace_every"]},
             "js": {"name": "replaceAll", "symbol": "r2.replace_every", "header": "", "roles": ["replace_every"]}
           },
