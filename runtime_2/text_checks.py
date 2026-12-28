@@ -55,6 +55,18 @@ def strings(case, verify_ir, inject):
     verify_ir('text_concat',1,'','allocation_failed\n',lambda ir:inject(ir,3),provider=True)
     case('text_cancel','function f(int $n):string {try {return "'+long+'";}finally{echo 9/$n;}}echo f(0);',1,'','division_by_zero\n')
     case('text_args','function f(string $s):string {$s.="!";return $s;} $s="'+long+'";echo f($s);echo $s;',out=long+'!'+long)
+    case('text_return_loop_copy', '''
+        function returned(int $limit):string {
+            $out string = "";
+            while ($limit > 0) {
+                $out .= "a string large enough to hold a heap allocation";
+                return $out;
+            }
+            return "";
+        }
+        $held string = "old";
+        try {$held = returned(1);} finally {echo $held;}
+    ''', out='a string large enough to hold a heap allocation')
     case('text_fields','struct S {public string $t;} class Box {public string $s;} $v S;$v->t="hi";$b=new Box();$b->s="'+long+'";echo $v->t;echo $b->s;',out='hi'+long)
     case('text_alias','$s="'+long+'";$t=$s;$s.=$s;echo $s;echo $t;',out=long*3)
     case('text_mutation','function change(string &$s):string {$s="new";return "!";} $s="old"; $s.=change($s);echo $s;',out='old!')

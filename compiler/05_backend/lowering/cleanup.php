@@ -494,10 +494,13 @@ final class Cleanup_Planner
 				$stop = $this->destination($step->yes->depth);
 				$other_stop = $this->destination($step->no->depth);
 			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
-				$unwind = $step->may_throw() ? (end($this->handlers) ?: null) : null;
+				$may_throw = $step->may_throw();
+				$unwind = $may_throw ? (end($this->handlers) ?: null) : null;
 				// Depth zero is still inside the function. Only a local handler retains its prefix.
 				$stop = $step instanceof lowered_exit || $unwind === null ? null : $this->destination($unwind->depth);
-				if ($step instanceof lowered_exit && $unwind !== null) $other_stop = $this->destination($unwind->depth);
+				if ($step instanceof lowered_exit && $may_throw) {
+					$other_stop = $unwind === null ? null : $this->destination($unwind->depth);
+				}
 				// A nonthrowing transfer needs no edge if every remaining guard belongs to its receiver.
 				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {
 					while ($stop !== $live && $live->local->receiver === $step->value && $other_stop === $live) {
