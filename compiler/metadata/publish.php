@@ -30,23 +30,33 @@ try {
 	// The scalar carrier ABI already stores these as a presence word and
 	// the qualified payload. No native header or implementation is linked.
 	$policy = $metadata->split_carriers;
-	fields($policy, ['split_payloads', 'homogeneous_coalescing', 'operand_participation', 'payload_writes', 'peer_equality']);
-	$payloads = names(at($policy, 'split_payloads'));
-	$coalescing = names(at($policy, 'homogeneous_coalescing'));
-	requireThat(!array_diff($coalescing, $payloads), 'Unknown homogeneous nullable payload');
-	$carriers = [];
-	foreach ($payloads as $payload) {
-		requireThat(isset($metadata->types->$payload) ? $metadata->types->$payload->signed || $metadata->types->$payload->bits < 64
-			: in_array($payload, ['bool_t', 'float64'], true), "Not a scalar carrier payload $payload");
-		$carriers[] = CARRIER_FAMILIES['nullable'] + [
-			'family' => 'nullable', 'name' => 'nullable_' . $payload, 'payload' => $payload, 'header' => '',
-			'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => true,
-			'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
-			'homogeneous_coalescing' => in_array($payload, $coalescing, true),
-		];
+	fields($policy, ['split_payloads', 'homogeneous_coalescing', 'operand_participation', 'payload_writes', 'peer_equality', 'sentinels']);
+	$carriers = $families = $sentinels = [];
+	foreach (object($policy->sentinels) as $state => $mapping) {
+		requireThat(in_array($state, ['true', 'false'], true), 'Invalid sentinel state');
+		literals($mapping, ['literal' => $state . '_sentinel', 'factory' => 'from_' . $state]);
+		$sentinels[$state] = object($mapping);
+	}
+	foreach (object($policy->split_payloads) as $family => $rows) {
+		requireThat(isset(CARRIER_FAMILIES[$family]) && $family !== 'result', 'Invalid split carrier family');
+		$families[$family] = CARRIER_FAMILIES[$family];
+		$payloads = names($rows);
+		$coalescing = names($policy->homogeneous_coalescing->$family ?? []);
+		requireThat(!array_diff($coalescing, $payloads), 'Unknown homogeneous payload');
+		foreach ($payloads as $payload) {
+			$word = isset($metadata->types->$payload) ? $metadata->types->$payload->signed || $metadata->types->$payload->bits < 64
+				: in_array($payload, ['bool_t', 'float64'], true);
+			requireThat($word && ($family === 'nullable' || $payload === 'int64'), "Not a split carrier payload $payload");
+			$carriers[] = $families[$family] + [
+				'family' => $family, 'name' => $family . '_' . $payload, 'payload' => $payload, 'header' => '',
+				'presence' => ['value' => 'has_value', 'true' => 'is_true'], 'payload_access' => 'value', 'instance_field' => $family === 'nullable',
+				'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
+				'homogeneous_coalescing' => in_array($payload, $coalescing, true),
+			];
+		}
 	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
-		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => ['nullable' => CARRIER_FAMILIES['nullable']],
+		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 	] + $facts['text']['binding']);
 	$files['fundamentals.json'] = json_encode([
 		'catalog' => hash_file('sha256', __DIR__ . '/fundamental.json'),

@@ -175,3 +175,39 @@ def split_words(case, module, app):
         $z ?bool=true;echo $z;$z=false;echo $z;$z=null;echo $z,"!";
         $x=null;try{echo $x+1;}finally{echo "F";}
     ''',1,'truetruefalsetruetruefalse!F','carrier_no_value\n')
+
+
+def sentinels(case, build, module, app):
+    api = app/'maybe.phs'
+    api.write_text('''
+        function maybe(int $v):result_or_false<int>{
+            if($v<0)return false_sentinel;return $v;
+        }
+        function flag(int $v):result_or_bool<int>{
+            if($v==0)return 0;if($v==1)return true_sentinel;return false_sentinel;
+        }
+        function checked(int $v):result_or_false<int>{return 7/$v;}
+    ''')
+    old = module.copy()
+    try:
+        module.update(entry='main.phs',sources=['main.phs',api.name])
+        case('sentinel_slots','''
+            function forward(int $n):result_or_false<int>{return maybe($n);}
+            $v int=6;$a=take($v)=forward(-1);echo $a,$v;
+            $b=take($v)=forward(0);echo $b,$v;
+            $r=forward(-1);echo is_success($r),(int)$r;
+            $s=forward(7);echo is_success($s),(int)$s;
+        ''',out='false6true0false0true7')
+        case('sentinel_states','''
+            echo flag(0),flag(1),flag(2);
+            echo flag(1)===true,flag(0)===true,flag(2)===false,flag(0)===false;
+            if(!flag(2))echo "F";if(flag(1))echo "T";
+            try{echo is_success(checked(0));}finally{echo "!";}
+        ''',1,'0truefalsetruefalsetruefalseFT!','division_by_zero\n')
+        build('function bad():result_or_false<bool>{return false;}',reject='Boolean payload overlaps')
+        build('function bad():result_or_false<string>{return "x";}',reject='Unavailable runtime specialization')
+        build('function bad(result_or_false<int> $n):int{return 0;}',reject='Result parameters are unavailable')
+    finally:
+        module.clear()
+        module.update(old)
+        api.unlink()

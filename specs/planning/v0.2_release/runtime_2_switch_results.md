@@ -304,3 +304,20 @@ confirmed that string-owning and destructible payloads do not silently
 become unconditional. One generic definition served both nullable integer
 and nullable byte. A managed conditional member needs a presence-aware
 physical operation before it can share this route.
+
+### Split integer sentinels
+
+The two existing integer sentinel layouts use ordinary structured value
+returns with the unchanged propagation word. A projected sentinel remains
+an ordinary alternative, never a tagged throw. The split-only catalog
+explicitly withholds aggregate result publication to prevent unresolved
+results falling through into native wrapper construction. Full SDK
+publication retains aggregate support.
+
+Cross-unit tests passed for forwarding, zero versus false, both boolean
+sentinels, strict observations, propagation through finally and extraction
+to a previously unplaced integer. A first-use `take` had captured the SSA
+value before branching gave it storage. Capturing the output after
+materialization preserves the old value on a miss. Three permanent
+negative probes distinguish overlapping bool payloads, unpublished payloads
+and forbidden result parameters.

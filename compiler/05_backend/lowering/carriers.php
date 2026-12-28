@@ -961,13 +961,14 @@ trait Lowered_Carriers
 	/** Take evaluates its input once and preserves an existing destination on a miss. */
 	private function take_value(ast_take_expression $take): string
 	{
+		// Branching materializes SSA locals. Capture the writable places afterwards.
+		$this->begin_flow();
 		$slots = [];
 		foreach ($take->slots as $binding) {
 			$id = spl_object_id($binding);
 			$slots[] = $this->aliases[$binding->declaration_key()] ?? $this->locals[$id] ?? $this->optional_records[$id]->storage
 				?? Scalar_Lowering::unsupported($take);
 		}
-		$this->begin_flow();
 		$status = $this->function->place();
 		$this->scoped(function () use ($take, $slots, $status) {
 			$source = $this->evaluate_carrier($take->input);

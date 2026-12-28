@@ -108,7 +108,9 @@
   "split_carriers": {
     "operand_participation": {
       "families": [
-        "nullable"
+        "nullable",
+        "result_or_false",
+        "result_or_bool"
       ],
       "carrier": "payload_type",
       "plain": "own_type"
@@ -135,24 +137,54 @@
       "operators": {
         "equal": "not_equal",
         "identical": "not_identical"
+      },
+      "result_observations": {
+        "families": [
+          "result_or_false",
+          "result_or_bool"
+        ],
+        "strict_null": "active_value"
       }
     },
-    "split_payloads": [
-      "int8",
-      "int16",
-      "int32",
-      "int64",
-      "uint8",
-      "uint16",
-      "uint32",
-      "float64",
-      "bool_t"
-    ],
-    "homogeneous_coalescing": [
-      "int64",
-      "float64",
-      "bool_t"
-    ]
+    "split_payloads": {
+      "nullable": [
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "uint8",
+        "uint16",
+        "uint32",
+        "float64",
+        "bool_t"
+      ],
+      "result_or_false": [
+        "int64"
+      ],
+      "result_or_bool": [
+        "int64"
+      ]
+    },
+    "homogeneous_coalescing": {
+      "nullable": [
+        "int64",
+        "float64",
+        "bool_t"
+      ],
+      "result_or_false": [
+        "int64"
+      ]
+    },
+    "sentinels": {
+      "false": {
+        "literal": "false_sentinel",
+        "factory": "from_false"
+      },
+      "true": {
+        "literal": "true_sentinel",
+        "factory": "from_true"
+      }
+    }
   },
   "compiler": {
     "capability_flags": {
