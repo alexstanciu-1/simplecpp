@@ -1027,20 +1027,30 @@ final class lowered_generator
 		return $text . '    complete; close [' . implode(', ', $live) . "]\n";
 	}
 
-	/** The inline scalar frame has room for one integer capture and two state indexes. */
+	/** The inline scalar frame has one word for a capture or local, and two state indexes. */
 	public function fits_scalar_frame(): bool
 	{
 		$captures = $this->contract->capture_types;
+		$local_word = !$captures && $this->word_count() === 1 && !$this->owner_count()
+			&& !$this->text_count() && !$this->has_handles();
 		if (($captures !== [] && $captures !== ['i64']) || $this->contract->key_type !== null
-			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || $this->word_count()
+			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || ($this->word_count() && !$local_word)
 			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
-			if (!$local instanceof generator_finalizer || $local->operation->arguments || !$local->operation->signature->void) return false;
+			if (!$local instanceof generator_finalizer || !$local->operation->signature->void) return false;
+			$operation = $local->operation;
+			if (!$operation->arguments) continue;
+			if (!$local_word || count($operation->arguments) !== 1 || !self::scalar_local_slot($operation->arguments[0] ?? null)
+				|| $operation->signature->inputs !== ['place'] || $operation->signature->parameter_types !== ['i64']) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
 			if ($step === generator_scalar_step::capture && $captures === ['i64']) continue;
 			if ($step instanceof generator_call_statement && $step->call->fits_scalar_resume($captures === ['i64'])) continue;
+			if ($local_word && (
+				self::scalar_local_word($step)
+				|| ($step instanceof generator_word_write && self::scalar_local_slot($step->slot) && self::scalar_local_word($step->value))
+				|| ($step instanceof generator_test && self::scalar_local_word($step->left) && self::scalar_local_word($step->right)))) continue;
 			if ($step instanceof generator_operation && !$captures && $this->contract->value_type === 'i64') {
 				$signature = $step->signature;
 				if ($step->arguments || $signature->inputs || $signature->void || $signature->output !== 'i64'
@@ -1052,6 +1062,18 @@ final class lowered_generator
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}
 		return true;
+	}
+
+	private static function scalar_local_slot(mixed $value): bool
+	{
+		return $value instanceof generator_word_slot && !$value->parameter && $value->index === 0 && $value->storage === 'i64';
+	}
+
+	private static function scalar_local_word(mixed $value): bool
+	{
+		return is_int($value) || self::scalar_local_slot($value) || ($value instanceof generator_word_binary
+			&& in_array($value->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
+			&& self::scalar_local_word($value->left) && self::scalar_local_word($value->right));
 	}
 }
 

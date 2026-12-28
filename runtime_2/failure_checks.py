@@ -223,6 +223,32 @@ echo relay(3);'''
         move_cursor(move($cursor));
         foreach ($cursor as $value) {echo "unexpected";}
     ''',out='1GFG')
+    case('scalar_cursor_local_regions','''
+        struct InnerGuard {public function __destruct(){echo "D";}}
+        function repeat_regions():Iterator<int> {
+            $i = 0;
+            try {
+                while ($i < 4) {
+                    $i++;
+                    try {
+                        $guard InnerGuard;
+                        yield $i;
+                        if ($i === 1) {continue;}
+                        if ($i === 3) {break;}
+                        echo "X";
+                    } finally {echo "F", $i;}
+                }
+                yield 9;
+            } finally {echo "O";}
+        }
+        foreach (repeat_regions() as $v) {echo $v;}
+        foreach (repeat_regions() as $v) {echo $v;break;}
+        echo "|";
+        $cursor=repeat_regions();
+        foreach ($cursor as $v) {echo $v;break;}
+        echo "R";
+        foreach ($cursor as $v) {echo $v;}
+    ''',out='1DF12XDF23DF39O1DF1O|1RDF12XDF23DF39O')
     case('scalar_cursor_lexical_guard_failed_yield','''
         struct Outer {public function __destruct(){echo "O";}}
         struct Inner {public function __destruct(){echo "I";}}

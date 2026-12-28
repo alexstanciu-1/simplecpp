@@ -70,7 +70,12 @@ IR;
 				$this->imports[$signature->name] = $signature;
 				$target = $this->function_address($signature);
 				$failure = "%failure.$index";
-				$cleanups .= "  $failure = call i64 $target()\n";
+				$arguments = '';
+				if ($local->operation->arguments) {
+					$cleanups .= "  %local.$index = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
+					$arguments = "ptr %local.$index";
+				}
+				$cleanups .= "  $failure = call i64 $target($arguments)\n";
 			}
 			$cleanups .= "  br label %merge\n";
 			$incoming[] = "[$failure, %cleanup.$index]";
@@ -108,6 +113,8 @@ IR;
 			. "  %active = getelementptr $frame, ptr %frame, i32 0, i32 1\n";
 		if ($generator->contract->capture_type !== null) {
 			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n  %capture = load i64, ptr %input\n";
+		} elseif ($generator->word_count()) {
+			$text .= "  %local.word = getelementptr $frame, ptr %frame, i32 0, i32 2\n";
 		}
 		$text .= "  %resume = load i32, ptr %frame\n  switch i32 %resume, label %closed [\n";
 		foreach ($generator->states as $i => $state) $text .= "    i32 $i, label %resume.$i\n";
@@ -129,11 +136,24 @@ IR;
 					$this->cursor_resume_call($step->call, $name, $text);
 					continue;
 				}
+				if ($step instanceof generator_word_write) {
+					$value = $this->cursor_local_word($step->value, "write.$id", $text);
+					$text .= "  store i64 $value, ptr %local.word\n";
+					continue;
+				}
 				if ($step instanceof generator_jump) {
 					$text .= $this->cursor_jump($step, $name, $id);
+				} elseif ($step instanceof generator_test) {
+					$left = $this->cursor_local_word($step->left, "left.$id", $text);
+					$right = $this->cursor_local_word($step->right, "right.$id", $text);
+					$text .= "  %test.$id = icmp $step->predicate i64 $left, $right\n"
+						. "  br i1 %test.$id, label %resume.{$step->yes->state}, label %resume.{$step->no->state}\n";
 				} elseif ($step instanceof generator_operation) {
 					$text .= $this->cursor_computed_value($step, $name, $id);
 					$text .= $this->cursor_yield($generator->contract, $id, "%value.$id", $i + 1);
+				} elseif ($step instanceof generator_word_slot || $step instanceof generator_word_binary) {
+					$value = $this->cursor_local_word($step, "yield.$id", $text);
+					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1);
 				} elseif (is_int($step) || $step === generator_scalar_step::capture) {
 					$value = is_int($step) ? (string)$step : '%capture';
 					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1);
@@ -167,6 +187,25 @@ done:
 }
 
 IR;
+	}
+
+	/** Render an already qualified word expression in its prepared evaluation order. */
+	private function cursor_local_word(int|generator_word_slot|generator_word_binary $value, string $id, string &$text): string
+	{
+		if (is_int($value)) return (string)$value;
+		if ($value instanceof generator_word_slot) {
+			$text .= "  %word.$id = load i64, ptr %local.word\n";
+		} else {
+			$left = $this->cursor_local_word($value->left, "left.$id", $text);
+			$right = $this->cursor_local_word($value->right, "right.$id", $text);
+			$op = match ($value->op) {
+				scalar_opcode::add => 'add',
+				scalar_opcode::subtract => 'sub',
+				scalar_opcode::multiply => 'mul',
+			};
+			$text .= "  %word.$id = $op nsw i64 $left, $right\n";
+		}
+		return "%word.$id";
 	}
 
 	/** The byte check finishes before the yielded output or next resume index is published. */
