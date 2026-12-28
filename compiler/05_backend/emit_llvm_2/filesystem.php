@@ -201,6 +201,53 @@ $failure$return}
 IR;
 	}
 
+	/** Deliver two scalar fields from one qualified stat object to the authored provider. */
+	private function filesystem_stat_words(lowered_runtime_call $step, string $id): string
+	{
+		$path = $step->arguments[0]->value;
+		if ($step->result?->type !== 'i64' || count($step->arguments) !== 3
+			|| ($step->declaration[0] ?? null) !== 'filesystem-measure'
+			|| !$path instanceof scalar_place || $path->type !== 'string') {
+			throw new \LogicException('Unqualified Runtime 2 filesystem stat call');
+		}
+		$args = ['ptr ' . self::operand($path)];
+		foreach (array_slice($step->arguments, 1) as $argument) {
+			$word = $argument->value;
+			if ($argument->kind !== 'int_ref' || !$word instanceof scalar_place || $word->type !== 'i64') {
+				throw new \LogicException('Unqualified Runtime 2 filesystem stat output');
+			}
+			$args[] = 'ptr ' . self::operand($word);
+		}
+		if (!isset($this->globals[$step->operation])) {
+			$layout = Llvm2_Target::filesystem_status();
+			$this->filesystem_lookup_helper($layout);
+			$bytes = $layout['stat_bytes'];
+			$this->globals[$step->operation] = <<<IR
+define internal i1 @filesystem.stat_words(ptr %owner, ptr %mtime.out, ptr %size.out) {
+entry:
+  %status = alloca [$bytes x i8], align {$layout['stat_alignment']}
+  %ok = call i1 @filesystem.lookup(ptr %owner, ptr %status, i32 0)
+  br i1 %ok, label %success, label %failed
+success:
+  %mtime.addr = getelementptr inbounds i8, ptr %status, i64 {$layout['mtime_seconds_offset']}
+  %size.addr = getelementptr inbounds i8, ptr %status, i64 {$layout['size_offset']}
+  %mtime = load i64, ptr %mtime.addr, align {$layout['word_alignment']}
+  %size = load i64, ptr %size.addr, align {$layout['word_alignment']}
+  store i64 %mtime, ptr %mtime.out
+  store i64 %size, ptr %size.out
+  ret i1 true
+failed:
+  ret i1 false
+}
+
+IR;
+		}
+		$input = implode(', ', $args);
+		$output = self::operand($step->result);
+		return "  $id = call i1 @filesystem.stat_words($input)\n"
+			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
+	}
+
 	/** Predicates borrow a validated path and publish only a Boolean. */
 	private function filesystem_status(lowered_runtime_call $step, string $id): string
 	{

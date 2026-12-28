@@ -351,6 +351,10 @@ final class type_availability
 			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name, [$text], $write,
 				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-measure');
 		}
+		$word = type_int64::instance();
+		$this->runtime_filesystem_operations['func:filesystem_path_stat_words'] = new runtime_function('filesystem_path_stat_words',
+			[$text, $word, $word], type_bool::instance(), 'filesystem.stat_words', '', reference_mask: 6,
+			const_reference_mask: 1, service_name: 'filesystem-measure');
 		foreach (['rename' => [$text, $text], 'mkdir' => [$text], 'rmdir' => [$text],
 			'remove' => [$text], 'unlink' => [$text], 'touch' => [$text], 'copy' => [$text, $text]] as $kind => $parameters) {
 			$name = 'filesystem_path_' . $kind;
@@ -362,7 +366,6 @@ final class type_availability
 			$read, 'filesystem.realpath', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-realpath');
 		$this->runtime_filesystem_operations['func:filesystem_scan_framed'] = new runtime_function('filesystem_scan_framed', [$text],
 			$read, 'filesystem.scan_framed', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-scan-bridge');
-		$word = type_int64::instance();
 		$this->runtime_filesystem_operations['func:filesystem_read_snapshot'] = new runtime_function('filesystem_read_snapshot', [$text, $word, $word],
 			$read, 'filesystem.snapshot', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-snapshot');
 		$this->runtime_filesystem_operations['func:filesystem_stage_path'] = new runtime_function('filesystem_stage_path', [$text],
