@@ -17,6 +17,7 @@ def modules(check, build, module, helper):
         echo $a->to_string(),(string)$b,"$c",$d->to_string(),$e->to_string();
     ''',out='-127-32768-99655354294967295',name='width_text')
     nullable_word_globals(check, build, helper)
+    nullable_shared_owner_globals(check, build, helper)
     unsigned_word_fingerprint(check, build, module, helper)
     module.pop('dependencies')
     build(source, 'width', reject='requires module runtime-numeric')
@@ -87,6 +88,70 @@ def nullable_word_globals(check, build, helper):
         folder = helper.parent.parent/'owned_text_globals/gen'
         ir = '\n'.join(file.read_text() for file in folder.glob('llvm-*.ll'))
         assert '@llvm.global_dtors' in ir and '@llvm.global_ctors' not in ir
+    finally:
+        helper.write_text(original)
+
+
+def nullable_shared_owner_globals(check, build, helper):
+    """The declaring unit retires its owners after ordinary entry and tagged unwind."""
+    original = helper.read_text()
+    try:
+        helper.write_text("""
+            class Payload {
+                public int $n;
+                public function __construct(int $n) {$this->n=$n;}
+                public virtual function n():int {return $this->n;}
+                public function __destruct() {echo "D",$this->n;}
+            }
+            class Exact extends Payload {}
+            class Slots {
+                public static string $label = "M";
+                public static ?Payload $first = null;
+                public static ?Payload $second = null;
+            }
+            function populate():void {
+                Slots::$first = new Exact(1);
+                Slots::$second = new Exact(2);
+            }
+            function reject_owner():Payload {throw new Exception("rollback");}
+        """)
+        source = """
+            if (Slots::$first !== null || Slots::$second !== null) {return 7;}
+            populate();
+            $local = Slots::$first;
+            Slots::$first = Slots::$first;
+            Slots::$label = "long enough to allocate a heap-owned text global";
+            $old = weak($local);
+            Slots::$first = new Exact(3);
+            if (lock($old) !== $local) {return 8;}
+            $local = null;
+            if (lock($old) !== null) {return 9;}
+            Slots::$second = null;
+            if (Slots::$second !== null) {return 10;}
+            Slots::$second = new Exact(4);
+            if (cli_argc() > 1) {
+                try {Slots::$second=reject_owner();}
+                finally {echo "F",Slots::$first->n(),Slots::$second->n();}
+            }
+            echo "N",Slots::$first->n(),Slots::$second->n();
+        """
+        report = check(source, out='D1D2N34D4D3', name='nullable_shared_owner_globals')
+        run = subprocess.run([report['executable'], 'fail'], capture_output=True, timeout=5)
+        assert (run.returncode, run.stdout, run.stderr) == (1, b'D1D2F34D4D3', b'rollback\n'), run
+        folder = helper.parent.parent/'nullable_shared_owner_globals/gen'
+        units = [file.read_text() for file in folder.glob('llvm-*.ll')]
+        assert sum(unit.count('@llvm.global_dtors =') for unit in units) == 1
+        assert not any('@llvm.global_ctors' in unit for unit in units)
+        ir = '\n'.join(units)
+        for slot in ('g_Q_5_Slots_member_5_first', 'g_Q_5_Slots_member_6_second'):
+            assert ir.count(f'@r2.{slot} = hidden global ptr null, align 8') == 1, slot
+            assert ir.count(f'@r2.{slot} = external hidden global ptr\n') == 1, slot
+        assert '%control = type { i32, i32, i32, ptr }' in ir
+        helper.write_text('class Callables {public static function<int(int)> $slot;}')
+        build('return 0;', 'callable_static_denied', reject='Unavailable in runtime_2: globals')
+        helper.write_text(original)
+        build('class Payload {} global $owner ?Payload = null;', 'namespace_owner_denied',
+              reject='Unknown or unsupported type: Payload')
     finally:
         helper.write_text(original)
 

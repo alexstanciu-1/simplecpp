@@ -45,9 +45,14 @@ final class Runtime_Requirements
 		$this->need($role);
 	}
 
-	/** Program-lifetime words and owned text have separate storage obligations. */
-	public function global_storage(string $slot): void
+	/** Program-lifetime storage uses the capability for the prepared value family. */
+	public function global_storage(string $slot, bool $nullable_shared_owner = false): void
 	{
+		if ($nullable_shared_owner && $this->provides('nullable-shared-owner-globals')) {
+			$this->need('nullable-shared-owner-globals');
+			$this->need('storage:shared');
+			return;
+		}
 		if (lowered_layout::owned_text_global_name($slot) && $this->provides('owned-text-globals')) {
 			$this->need('owned-text-globals');
 			$this->need('canonical-string');
@@ -70,7 +75,7 @@ final class Runtime_Requirements
 			} elseif ($closure->signature->caller_vector_segment) $this->body($closure);
 			else $this->need('closures');
 		}
-		foreach ($body->globals as $global) $this->global_storage($global->type);
+		foreach ($body->globals as $global) $this->global_storage($global->type, $global->nullable_shared_owner_global);
 		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
 		foreach ($body->places as $place) {
 			if ($place->sparse) $this->need('sparse-storage');

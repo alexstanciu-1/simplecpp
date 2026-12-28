@@ -415,7 +415,8 @@ final class lowered_global
 	 * @param array<string,lowered_layout> $layouts */
 	public function __construct(public private(set) string $name, public private(set) int|string|null $initial,
 		public private(set) string $type = 'i64', public private(set) array $words = [],
-		public private(set) array $layouts = [], public private(set) ?scalar_signature $initializer = null)
+		public private(set) array $layouts = [], public private(set) ?scalar_signature $initializer = null,
+		public private(set) bool $nullable_shared_owner = false)
 	{
 	}
 
@@ -1465,10 +1466,15 @@ final class Lowered_Declarations
 		}
 		if ($global->parent instanceof ast_record_declaration && $type instanceof boxed_type_definition && $type->supports_default_static_property() && ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))
 			return new lowered_global('g_' . self::symbol($global->name()), null, $type->name);
-		if ($global->parent instanceof ast_record_declaration && (($type instanceof owned_callable_type && $global->initializer === null)
-			|| ($type instanceof shared_record_type_definition && !$type->required
-				&& ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))))
-			return new lowered_global('g_' . self::symbol($global->name()), null, 'shared');
+		if ($global->parent instanceof ast_record_declaration) {
+			if ($type instanceof shared_record_type_definition && !$type->required
+				&& ($global->initializer === null || $global->initializer->type_def() === type_null::instance())) {
+				return new lowered_global('g_' . self::symbol($global->name()), null, 'shared', nullable_shared_owner: true);
+			}
+			if ($type instanceof owned_callable_type && $global->initializer === null) {
+				return new lowered_global('g_' . self::symbol($global->name()), null, 'shared');
+			}
+		}
 		if ($global->initializer !== null && $type === type_float64::instance()) {
 			$value = $type->evaluate_constant($global->initialization(), $global->initializer);
 			if (!is_float($value)) Scalar_Lowering::unsupported($global);

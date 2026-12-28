@@ -84,7 +84,7 @@ final class Llvm2_Renderer
 		if (isset($unit->requirements->all()['canonical-string'])) Llvm2_Target::text();
 		$text = '';
 		$defined = [];
-		$text_globals = [];
+		$owned_globals = [];
 		$this->visibility = $unit->visibility;
 		foreach ($unit->operations as $name => $body) {
 			$defined[$this->identity($body->signature)] = true;
@@ -97,10 +97,10 @@ final class Llvm2_Renderer
 				continue;
 			}
 			if ($symbol instanceof lowered_global) {
-				if (lowered_layout::owned_text_global_name($symbol->type)) {
-					$this->globals[$symbol->name] = $this->global_text_definition($symbol);
-					$text_globals[] = $symbol;
-				} else $this->globals[$symbol->name] = $this->global_definition($symbol);
+				$this->globals[$symbol->name] = $this->global_definition($symbol);
+				if ($symbol->nullable_shared_owner || lowered_layout::owned_text_global_name($symbol->type)) {
+					$owned_globals[] = $symbol;
+				}
 				continue;
 			}
 			if ($symbol instanceof lowered_constant_table || $symbol instanceof lowered_destructor || $symbol instanceof structured_record_symbol || $symbol instanceof lowered_constant) continue;
@@ -113,7 +113,7 @@ final class Llvm2_Renderer
 			$text .= $this->body($fn);
 			$text .= $this->closure_bodies($fn, $defined);
 		}
-		if ($text_globals) $text .= $this->global_text_cleanup($text_globals);
+		if ($owned_globals) $text .= $this->global_cleanup($owned_globals);
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
 			$text .= 'declare ' . $this->signature($signature) . "\n";
 		}
@@ -133,9 +133,11 @@ final class Llvm2_Renderer
 		return $text;
 	}
 
-	/** Emit prepared scalar constants without a runtime constructor or finalizer. */
+	/** Emit prepared startup values without a runtime constructor. */
 	private function global_definition(lowered_global $global): string
 	{
+		if ($global->nullable_shared_owner) return "@r2.$global->name = hidden global ptr null, align 8\n";
+		if (lowered_layout::owned_text_global_name($global->type)) return $this->global_text_definition($global);
 		if ($global->initializer === null && !is_string($global->initial)) {
 			if (lowered_layout::nullable_word_name($global->type)) {
 				$layout = lowered_layout::scalar_carrier($global->type);
@@ -150,6 +152,24 @@ final class Llvm2_Renderer
 			}
 		}
 		throw new \RuntimeException("runtime_2 unsupported global $global->name");
+	}
+
+	/** Retire values from the defining unit after source entry and unwinding have finished.
+	 * @param list<lowered_global> $globals
+	 */
+	private function global_cleanup(array $globals): string
+	{
+		$this->globals['global_dtors'] = "@llvm.global_dtors = appending global [1 x {i32, ptr, ptr}] [{i32, ptr, ptr} {i32 65535, ptr @r2.globals.finish, ptr null}]\n";
+		$text = "define internal void @r2.globals.finish() {\n";
+		foreach (array_reverse($globals) as $global) {
+			$address = "@r2.$global->name";
+			$text .= match ($global->type) {
+				'shared' => $this->reset_owner($address, '%' . $global->name),
+				'string' => "  call void " . $this->text_ops() . ".drop(ptr $address)\n",
+				'nullable_string' => "  call void " . $this->nullable_ops($global->type) . ".drop(ptr $address)\n",
+			};
+		}
+		return $text . "  ret void\n}\n";
 	}
 
 	private function external(string $role): string
@@ -254,6 +274,7 @@ final class Llvm2_Renderer
 			$type = match (true) {
 				lowered_layout::nullable_word_name($place->type) => $this->record_type(lowered_layout::scalar_carrier($place->type)),
 				lowered_layout::owned_text_global_name($place->type) => $this->global_text_type($place->type),
+				$place->nullable_shared_owner_global => 'ptr',
 				default => 'i64',
 			};
 			$this->globals[$name] ??= "@r2.$name = external hidden global $type\n";

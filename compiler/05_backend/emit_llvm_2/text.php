@@ -141,20 +141,6 @@ trait Llvm2_Text
 		return "@r2.$global->name = hidden global $type [$initial], align 8\n";
 	}
 
-	/** The defining unit retires its current values after source entry and unwinding have finished.
-	 * @param list<lowered_global> $globals
-	 */
-	private function global_text_cleanup(array $globals): string
-	{
-		$this->globals['global_text_dtors'] = "@llvm.global_dtors = appending global [1 x {i32, ptr, ptr}] [{i32, ptr, ptr} {i32 65535, ptr @r2.global_text.finish, ptr null}]\n";
-		$text = "define internal void @r2.global_text.finish() {\n";
-		foreach (array_reverse($globals) as $global) {
-			$ops = $global->type === 'string' ? $this->text_ops() : $this->nullable_ops($global->type);
-			$text .= "  call void $ops.drop(ptr @r2.$global->name)\n";
-		}
-		return $text . "  ret void\n}\n";
-	}
-
 	/** Read-only static storage. No writable owner or cleanup ever refers to this address. */
 	private function literal(string $bytes): string
 	{

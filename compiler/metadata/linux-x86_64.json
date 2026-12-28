@@ -175,6 +175,7 @@
     "filesystem-realpath",
     "scalar-globals",
     "owned-text-globals",
+    "nullable-shared-owner-globals",
     "checked-word",
     "checked-floor",
     "checked-power",
