@@ -232,7 +232,8 @@ HELP;
 			if (!@touch("$work/.scpp-owned")) throw new \RuntimeException("Cannot initialize $work");
 		}
 		if (is_link($work) || is_link("$work/.scpp-owned") || !is_file("$work/.scpp-owned")) throw new \RuntimeException("Foreign cache directory $work");
-		$result = Program_Command::compile($root, $facts, "$work/generated", "$work/native", new program_options(false, []), $config, $check);
+		$result = Program_Command::compile($root, $facts, "$work/generated", "$work/native", new program_options(false, []), $config, $check,
+			installed_library_fields: $runtime_2);
 		if ($check) return null;
 		$dir = "$root/build/$profile";
 		self::directory("$root/build");

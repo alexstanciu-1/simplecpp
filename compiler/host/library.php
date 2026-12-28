@@ -15,7 +15,7 @@ final class Library_Build
 
 	/** CONSTRUCTOR */
 	public function __construct(private native_toolchain_configuration $config, private string $facts,
-		private string $cache, private bool $llvm)
+		private string $cache, private bool $llvm, private bool $installed_library_fields = false)
 	{
 		if ($config->llvm_independent && !$llvm) {
 			throw new \RuntimeException('Independent LLVM requires --ir-llvm');
@@ -34,7 +34,7 @@ final class Library_Build
 		$collections = $this->config->runtime_2 && ($this->config->runtime_sources || !$explicit)
 			? compilation_session::runtime_collections_generation($explicit) : null;
 		$loader = new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2, $collections,
-			installed_runtime_defaults: $this->config->runtime_2 && !$explicit);
+			installed_runtime_defaults: $this->config->runtime_2 && !$explicit, installed_library_fields: $this->installed_library_fields);
 		$session = $loader->load($path, $output);
 		if ($this->config->runtime_2) {
 			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);

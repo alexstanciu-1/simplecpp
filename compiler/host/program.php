@@ -49,12 +49,12 @@ final class Program_Command
 	 * @return array<string,mixed>|project_build_report|null
 	 */
 	public static function compile(string $path, string $facts, string $generated, string $native, program_options $options,
-		native_toolchain_configuration $config, bool $check = false): array|project_build_report|null
+		native_toolchain_configuration $config, bool $check = false, bool $installed_library_fields = false): array|project_build_report|null
 	{
 		require_once __DIR__ . '/library.php';
 		$config->bind_sdk($facts, $native);
-		return $config->with_storage(static function () use ($path, $facts, $generated, $native, $options, $config, $check) {
-			$libraries = new Library_Build($config, $facts, $generated . '/dependencies', $options->llvm);
+		return $config->with_storage(static function () use ($path, $facts, $generated, $native, $options, $config, $check, $installed_library_fields) {
+			$libraries = new Library_Build($config, $facts, $generated . '/dependencies', $options->llvm, $installed_library_fields);
 			$session = $libraries->session($path, $generated);
 			if ($check) {
 				(new Program_Frontend())->prepare($session, Native_Target::load($facts));

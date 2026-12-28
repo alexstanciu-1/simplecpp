@@ -71,7 +71,7 @@ final class Module_Loader
 	/** @param array<string,mixed> $standard_collections */
 	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
 		private array $standard_collections = [], private bool $implicit_runtime = true, private ?string $runtime_collections_generation = null,
-		private bool $installed_runtime_defaults = false)
+		private bool $installed_runtime_defaults = false, private bool $installed_library_fields = false)
 	{
 		// An explicit module request may use the target's catalog even without automatic activation.
 		$this->runtime = $runtime ?? ($implicit_runtime ? dirname(__DIR__, 2) . '/runtime' : null);
@@ -97,15 +97,26 @@ final class Module_Loader
 		$library = ($app['kind'] ?? '') === 'library';
 		if ($library && (isset($app['entry']) || isset($app['generator']))) throw new \RuntimeException('A library has no executable entry or source generator');
 		$runtime = $library || !$this->implicit_runtime ? null : $this->manifest_path($this->runtime);
-		if (!$library && $this->installed_runtime_defaults && $this->runtime !== null && is_file($this->runtime . '/module.json')) {
+		if ($this->installed_runtime_defaults && (!$library || $this->installed_library_fields)
+			&& $this->runtime !== null && is_file($this->runtime . '/module.json')) {
 			$catalog = $this->manifest_path($this->runtime);
 			$document = $this->document($catalog);
 			$defaults = $this->strings($document['defaults'] ?? [], 'defaults');
-			$this->runtime_fields_selected = in_array('fields', $defaults, true);
-			$this->runtime_workers_selected = in_array('worker-probe', $defaults, true);
+			$this->runtime_fields_selected = (!$library || $entry !== 'runtime-fields') && in_array('fields', $defaults, true);
+			$this->runtime_workers_selected = !$library && in_array('worker-probe', $defaults, true);
 			if ($this->runtime_fields_selected || $this->runtime_workers_selected) {
-				$runtime = $catalog;
-				$this->register($catalog, $document);
+				if ($this->register($catalog, $document) !== 'runtime') {
+					throw new \RuntimeException('Built-in runtime manifest must be named runtime');
+				}
+				if (!$library) {
+					$runtime = $catalog;
+				} else {
+					// Source libraries inherit Core text collection operations from the selected SDK.
+					if (($this->documents[$catalog]->modules['fields'] ?? null) !== 'fields') {
+						throw new \RuntimeException('Expected an installed Runtime 2 fields archive');
+					}
+					$this->read($this->manifest_path(dirname($catalog) . '/fields'));
+				}
 			}
 		}
 		if ($runtime !== null && $this->read($runtime) !== 'runtime') {
