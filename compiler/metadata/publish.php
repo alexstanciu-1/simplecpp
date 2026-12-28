@@ -148,6 +148,7 @@ try {
 		'authored_aggregate_results' => $authored_results,
 		'authored_enum_results' => in_array('authored-result-enum', $facts['services'], true),
 		'authored_record_results' => in_array('authored-result-record', $facts['services'], true),
+		'authored_nullable_record_sentinels' => in_array('authored-sentinel-nullable-record', $facts['services'], true),
 		'authored_owner_results' => in_array('authored-result-owner', $facts['services'], true),
 		'authored_unique_results' => in_array('authored-unique-results', $facts['services'], true),
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,

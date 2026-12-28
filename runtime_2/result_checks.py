@@ -719,6 +719,84 @@ finally {{echo "K",$calls,$existing[0];}}
         source.unlink()
 
 
+def nullable_record_sentinels(case, work, module):
+    source = work/'app/nullable_record_sentinel_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''class Note {
+    public int $id;
+    public function __destruct() { echo "G", $this->id; }
+}
+struct Part {
+    public ?string $text;
+    public int $id;
+    public ?Note $note;
+}
+struct Parcel { public ?Part $part; }
+function make_sentinel(int $state): result_or_bool<?Parcel> {
+    echo "S";
+    if ($state < -1) { return false_sentinel; }
+    if ($state < 0) { return true_sentinel; }
+    if ($state === 0) { return null; }
+    $leaf Part;
+    $leaf->id=$state;
+    $note = new Note();
+    $note->id=$state;
+    $leaf->note=$note;
+    $leaf->text="a persistent label that outlives the source";
+    $item Parcel;
+    $item->part=move($leaf);
+    $answer ?Parcel = move($item);
+    return move($answer);
+}
+function relay_sentinel(int $state, int $divisor): result_or_bool<?Parcel> {
+    try { return make_sentinel($state); }
+    finally { echo "F",8/$divisor; }
+}
+function old_parcel(): Parcel {
+    $old Parcel;
+    $leaf Part;
+    $leaf->id=8;
+    $note = new Note();
+    $note->id=8;
+    $leaf->note=$note;
+    $leaf->text="preserved";
+    $old->part=move($leaf);
+    return $old;
+}
+''')
+    setup = '''$dest ?Parcel = old_parcel();
+'''
+    try:
+        case('authored_nullable_record_sentinel', setup + '''$failure=relay_sentinel(-1,2);
+if (is_success($failure) || $failure !== true || $failure === null) { return 1; }
+if (!(false === make_sentinel(-2))) { return 2; }
+if (take($dest)=$failure) { return 3; }
+if ($dest->part->id !== 8) { return 4; }
+if (!(take($dest)=relay_sentinel(0,2))) { return 5; }
+if ($dest !== null) { return 6; }
+$none=relay_sentinel(0,2);
+if (!is_success($none) || $none !== null || $none === false) { return 7; }
+if (!(take($dest)=relay_sentinel(3,2))) { return 8; }
+if ($dest->part->id !== 3 || $dest->part->text !== "a persistent label that outlives the source") { return 9; }
+echo "K";
+''',
+             out='SF4SSF4G8SF4SF4KG3')
+        case('authored_nullable_record_sentinel_cancel', setup + '''
+try { take($dest)=relay_sentinel(4,0); }
+finally { echo "K", $dest->part->id; }
+''', 1, 'SFG4K8G8', 'division_by_zero\n')
+        case('authored_nullable_record_sentinel_checked', setup + '''
+try { $staged ?Parcel = relay_sentinel(-1,2); $dest=$staged; }
+catch (Exception $failure) { echo "?"; }
+finally { echo "K", $dest->part->id; }
+''', 1, 'SF4K8G8', 'carrier_no_value\n')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
+
 def root_value_throws(case, verify_ir, inject, work, module, build):
     source = work/'app/root_value_throw_provider.phs'
     original = module.copy()

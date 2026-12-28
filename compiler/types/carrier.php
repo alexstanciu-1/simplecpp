@@ -816,6 +816,16 @@ final class aggregate_result_type_definition extends result_type_definition
 			&& defined(type_registry::class . '::AUTHORED_UNIQUE_RESULTS') && type_registry::AUTHORED_UNIQUE_RESULTS;
 	}
 
+	/** The staged bool sentinel carries a nullable authored inline struct. */
+	public static function authored_nullable_record_sentinel(string $family, type_definition $payload): bool
+	{
+		if ($family !== 'result_or_bool' || !$payload instanceof nullable_record_type_definition
+			|| !defined(type_registry::class . '::AUTHORED_NULLABLE_RECORD_SENTINELS')
+			|| !type_registry::AUTHORED_NULLABLE_RECORD_SENTINELS) return false;
+		$record = $payload->payload_type;
+		return $record->declaration->kind === record_kind::structure && $record->application === null;
+	}
+
 	/** Check the published result shape without replacing the applied collection identity. */
 	public static function authored_collection(string $family, type_definition $type): bool
 	{
