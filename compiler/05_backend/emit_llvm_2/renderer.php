@@ -39,6 +39,7 @@ require_once __DIR__ . '/process_child.php';
 require_once __DIR__ . '/io_stdout.php';
 require_once __DIR__ . '/io_unix.php';
 require_once __DIR__ . '/fcgi.php';
+require_once __DIR__ . '/ui.php';
 require_once __DIR__ . '/regex.php';
 require_once __DIR__ . '/io_stream_owner.php';
 require_once __DIR__ . '/regex_repeat.php';
@@ -77,7 +78,7 @@ final class Llvm2_Renderer
 	use Llvm2_Process_Peak_Rss;
 	use Llvm2_Process_Current_Rss, Llvm2_Process_Shell, Llvm2_Process_Child;
 	use Llvm2_Io_Stdout;
-	use Llvm2_Io_Unix, Llvm2_Fcgi;
+	use Llvm2_Io_Unix, Llvm2_Fcgi, Llvm2_Ui;
 	use Llvm2_Regex;
 	use Llvm2_Io_Stream_Owner;
 	use Llvm2_Regex_Repeat;
@@ -903,6 +904,9 @@ final class Llvm2_Renderer
 		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::FCGI_HOST) {
 			return $this->fcgi($step, $id);
+		}
+		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::UI_GTK) {
+			return $this->ui_gtk($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'io.stdout_write') return $this->io_stdout_write($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->declaration[0] ?? null, ['io-stream-owner-proof', Runtime_Requirements::IO_STREAM, Runtime_Requirements::IO_STDIO], true)) {

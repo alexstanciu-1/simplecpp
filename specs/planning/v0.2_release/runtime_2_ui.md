@@ -39,3 +39,17 @@ registration size and the poll cost are part of the future performance replay.
 
 Wrong-thread final release through managed aliases, ordinary SDK publication
 and all installed UI roles remain to be qualified against GTK.
+
+## Private archive with real GTK windows
+
+A private archive built the authored queue and GTK adapter together. Its
+single scalar proof export exercised the internal UI roles through the
+installed launcher. Both debug and release returned the expected failed
+creation with no display. Under a private Xvfb display, both created and
+closed two windows, reported the close events in order, and rejected showing
+closed windows and opening a window after exit. The executable selected GTK,
+GObject and GLib and contained no application C++ or fallback artifacts.
+
+Private publication `dd617381926fa4ddf3c9223e749e3622482bf8758eea63d9e31c7bb608ed96f1`
+uses archive `b37c80c5f796abaf8f528a65affe12e724810f8ba8d7398d8808b90109b4ac6a`.
+The ordinary `ui` catalog and public handle carriers remain to be published.

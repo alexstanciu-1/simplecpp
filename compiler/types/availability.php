@@ -58,6 +58,8 @@ final class type_availability
 	private array $runtime_fcgi = [];
 	/** @var array<string,runtime_function> */
 	private array $runtime_fcgi_host = [];
+	/** @var array<string,runtime_function> Private operations for authored GTK 3 state. */
+	private array $runtime_ui_host = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified public file-stream roles. */
 	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
@@ -455,6 +457,30 @@ final class type_availability
 				$result, "io.unix_$role", '', reference_mask: $write, const_reference_mask: $borrow,
 				synchronous_reader: true, fresh_owner: $role === 'receive', service_name: Runtime_Requirements::IO_UNIX);
 		}
+	}
+
+	/** Keep GTK operations confined to the authored UI provider. */
+	public function bind_runtime_ui_host(): void
+	{
+		if ($this->library !== 'runtime-ui' || $this->runtime_ui_host) {
+			throw new \LogicException('Expected an authorized Runtime 2 GTK publisher');
+		}
+		$word = type_int64::instance();
+		$text = type_string::instance();
+		$unit = type_void::instance();
+		$bool = type_bool::instance();
+		foreach ([
+			'initialize'=>[[], $bool], 'owner'=>[[], $bool], 'require_owner'=>[[], $unit],
+			'title_valid'=>[[$text], $bool], 'window'=>[[$text, $word, $word], $word],
+			'show'=>[[$word], $unit], 'close'=>[[$word], $unit], 'closed_at'=>[[$word], $word],
+			'drop'=>[[$word], $unit], 'poll'=>[[], $unit],
+		] as $role => [$inputs, $result]) {
+			$name = "ui_host_$role";
+			$this->runtime_ui_host["func:$name"] = new runtime_function($name, $inputs, $result, "ui.$role", '',
+				const_reference_mask: ($inputs[0] ?? null) === $text ? 1 : 0, synchronous_reader: true,
+				service_name: Runtime_Requirements::UI_GTK);
+		}
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|' . Runtime_Requirements::UI_GTK);
 	}
 
 	/** Keep raw request pointers confined to the authored FastCGI provider. */
@@ -1545,6 +1571,7 @@ final class type_availability
 			if ($fcgi !== null) return $fcgi[0];
 		}
 		if ($flavor === flavor::php && isset($this->runtime_fcgi_host[$key])) return $this->runtime_fcgi_host[$key];
+		if ($flavor === flavor::php && isset($this->runtime_ui_host[$key])) return $this->runtime_ui_host[$key];
 		if ($flavor === flavor::php) {
 			$filesystem = match ($key) {
 				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,

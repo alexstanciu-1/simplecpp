@@ -13,6 +13,7 @@ final class Runtime_Requirements
 	public const string IO_STDIO = 'io-standard-streams-v1';
 	public const string IO_UNIX = 'io-unix-endpoints-v1';
 	public const string FCGI_HOST = 'fcgi-host-v1';
+	public const string UI_GTK = 'ui-gtk3-v1';
 	public const string PROCESS_SHELL = 'process-shell-pipe-v1';
 	public const string ARCHIVE_STDOUT = 'archive-stdout-v1';
 	public const string PROCESS_CHILD = 'process-child-posix-v1';
