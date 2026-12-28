@@ -29,3 +29,25 @@ On joined source commit `38b127fd8`, WSL passed the installed async, fixed and r
 The remaining review gates include the published core and wide support matrix,
 the outstanding R01–R05 and RT1 rows, and dev002 qualification of a fully
 composed candidate. Dev002 paused the exact `840231daf` replay at the installed fields boundary. Eight focused gates and 34 reviewed gates passed with zero recorded failures. This is a partial run.
+
+## Functionality work from `8f8c630e4`
+
+Three isolated WSL lanes are active. Wide runtime services start with I/O
+and process, including the ordering of `echo` and writes to stdout. The
+second Wide lane starts with regex and tracks the dependency and API
+requirements of the remaining modules. The SDK lane owns normal publication
+of boxed `mixed` and `dynamic`, followed by cooperative async activation.
+The coordinator tracks integration, existing R04 and sparse checkpoints, and
+the preview coverage inventory. A shared ABI, descriptor, or publication
+change has one owner at a time.
+
+Each slice needs a normal installed entry point, focused success and failure
+checks, and an exact source and provider pin in its handoff. Run a focused
+composition check when slices share a provider or ABI. The Wide inventory
+continues to require all twelve published modules and their preview APIs.
+
+Full dev002 qualification stays paused during functionality work. Once the
+required Core and Wide witnesses can run, freeze one joined commit and
+qualify that pin with the full matrices, sanitizer and rollback checks,
+matched performance comparison, and switch and recovery rehearsal. Bring
+the resulting Alpha go/no-go to review before any production change.
