@@ -140,6 +140,7 @@
     "storage:pending",
     "protected-exits",
     "scalar-generator",
+    "caller-vector-segment",
     "storage:cursor_frame",
     "managed-storage",
     "compact-buffers",
@@ -286,7 +287,9 @@
     "result_no_error": 59,
     "result_requires_real_error": 60,
     "text builder byte length overflow": 61,
-    "environment name must not contain NUL": 62
+    "environment name must not contain NUL": 62,
+    "Segment bounds": 63,
+    "Segment index": 64
   },
   "nullable_storage": {
     "nullable_string": {

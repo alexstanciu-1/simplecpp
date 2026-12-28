@@ -57,7 +57,10 @@ final class Runtime_Requirements
 		$this->layouts($body->layouts);
 		$this->signature($body->signature, $body->layouts);
 		foreach ($body->signatures as $callee) $this->signature($callee, $body->layouts);
-		if ($body->closures) $this->need('closures');
+		foreach ($body->closures as $closure) {
+			if ($closure->signature->caller_vector_segment) $this->body($closure);
+			else $this->need('closures');
+		}
 		foreach ($body->globals as $global) $this->global_storage($global->type);
 		if (array_diff_key($body->owned_layouts, $body->layouts)) $this->need('managed-storage');
 		foreach ($body->places as $place) {
@@ -143,7 +146,8 @@ final class Runtime_Requirements
 			$this->need('authored-result-int');
 		} else $this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
 		foreach ($signature->parameter_types as $index => $storage) {
-			$this->storage($storage, $layouts, $signature->buffers[$index] ?? null);
+			if ($storage === 'segment' && $signature->caller_vector_segment) $this->need('caller-vector-segment');
+			else $this->storage($storage, $layouts, $signature->buffers[$index] ?? null);
 		}
 		if ($signature->async || $signature->callbacks || $signature->native_headers
 			|| $signature->variadic !== null || ($signature->shared && !$this->provides('generic-storage'))) $this->need('extended-signature', $signature->name);

@@ -599,10 +599,24 @@ final class ast_inline_job extends ast_call_expression
 /** A joined group owns its written worker calls, without resolving a function named parallel. */
 final class ast_parallel_expression extends ast_call_expression
 {
+	public private(set) bool $caller_vector_segment = false;
+
 	/** @param ast_expression[] $jobs */
 	public function __construct(int $start, int $end, array $jobs /** list<ast_expression> */, ?ast_expression $workers)
 	{
 		parent::__construct($start, $end, 'parallel', null, $jobs, $workers);
+	}
+
+	public function settle_caller_vector_segment(type_definition $result): void
+	{
+		$this->settle_mt('mt_join', $result);
+		$this->caller_vector_segment = true;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->caller_vector_segment = false;
 	}
 }
 

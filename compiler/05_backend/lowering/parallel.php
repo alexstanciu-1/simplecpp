@@ -142,7 +142,8 @@ trait Lowered_Parallel
 			}
 		}
 		$jobs = [];
-		foreach ($batch->arguments as $call) $jobs[] = $this->parallel_job($call);
+		$caller_segment = $batch instanceof ast_parallel_expression && $batch->caller_vector_segment;
+		foreach ($batch->arguments as $call) $jobs[] = $this->parallel_job($call, caller_segment: $caller_segment);
 		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers);
 	}
 
@@ -183,7 +184,7 @@ trait Lowered_Parallel
 	 * Collect the worker entry, grants and bound scalar arguments.
 	 * @return array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}
 	 */
-	private function parallel_job(ast_call_expression $call, ?string $index = null): array
+	private function parallel_job(ast_call_expression $call, ?string $index = null, bool $caller_segment = false): array
 	{
 		$grants = [];
 		$values = [];
@@ -223,14 +224,14 @@ trait Lowered_Parallel
 			}
 			$grants[] = [$vector, $offset, $length, $segment->read_only, $record, $kind];
 		}
-		$worker = $call instanceof ast_inline_job ? $this->inline_segment_worker($call)
+		$worker = $call instanceof ast_inline_job ? $this->inline_segment_worker($call, $caller_segment)
 			: ($this->signatures[spl_object_id($call->implementation())] ?? Scalar_Lowering::unsupported($call));
 		$this->function->signatures[$worker->name] = $worker;
 		return [$worker, $grants, $values];
 	}
 
 	/** A capture-free job body is emitted as a private callable with explicit grant parameters. */
-	private function inline_segment_worker(ast_inline_job $job): scalar_signature
+	private function inline_segment_worker(ast_inline_job $job, bool $caller_segment): scalar_signature
 	{
 		$lambda = $job->receiver;
 		if ($lambda->captures || array_diff($job->binding_kinds, ['read', 'write', 'value', 'each'])) Scalar_Lowering::unsupported($job);
@@ -238,7 +239,7 @@ trait Lowered_Parallel
 		$count = count($lambda->parameters);
 		$types = [];
 		foreach ($job->binding_kinds as $i => $kind) if ($kind === 'read' || $kind === 'write') $types[$i] = 'segment';
-		$entry = new scalar_signature($name, array_fill(0, $count, 'value'), null, false, $types);
+		$entry = new scalar_signature($name, array_fill(0, $count, 'value'), null, false, $types, caller_vector_segment: $caller_segment);
 		$worker = new self($this->signatures, $this->declarations);
 		$this->function->closures[] = $worker->closure_body($lambda, $entry);
 		return $entry;

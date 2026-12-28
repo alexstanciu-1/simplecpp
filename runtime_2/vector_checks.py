@@ -48,6 +48,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         from nullable_vector_checks import verify as nullable_vectors
         nullable_vectors(case,verify_ir,inject,work,root,module,check,build)
         standard(case,verify_ir,inject,work,build)
+        caller_segments(case,verify_ir,inject,work,build)
         collection_names(case,work,build,check,module)
         composition(case,verify_ir,inject,work,build,check)
         from composition_checks import selected_destinations, owner_policies, mutation_trace
@@ -142,6 +143,66 @@ def edits(check,build,root,work):
     bodies(work,'vector_edit',0)
     # A user-authored copy gets no physical storage grant.
     build(source.replace('RuntimeVector','CopyVector')+' echo 1;',reject='Unknown buffer method construct_repeated')
+
+def caller_segments(case, verify_ir, inject, work, build):
+    source='''
+        function keep<T>(T $value):T {return $value;}
+        function rebase(vector<int> &$items, int &$index):int {
+            echo "B"; $items = [5,7,9]; $index=0; return 100;
+        }
+        $items vector<int> = [2,3];
+        $index=1;
+        $out vector<int> = parallel {
+            job (value: $before=$index, read: $span=segment($items,$index,2),
+                 value: $after=rebase($items,$index)) {
+                return keep<int>($span[$before]) + count($span) + $after;
+            }
+        };
+        $items->clear();
+        echo $index,"|",$out[0];
+    '''
+    case('caller_segment_snapshot',source,out='B0|111')
+    invalid=source.replace('$index,2','$index,3')
+    case('caller_segment_reached_bounds',invalid,1,'B','Segment bounds\n')
+    ir='\n'.join(path.read_text() for path in (work/'caller_segment_snapshot'/'gen').glob('llvm-*.ll'))
+    assert sum(line.startswith('define i64 @fn_g.keep(') for line in ir.splitlines()) == 1
+    assert 'call i64 @fn_g.keep(ptr' in ir and 'define internal { i64, i64 } @caller.segment.' in ir
+    assert not any(token in ir for token in ('@pthread','@scpp_segments_join','__cxa_'))
+    rollback='''
+        function run(int $offset, int $length, int $index):void {
+            $items vector<int> = [2,3,7];
+            $out vector<int> = [99];
+            try {
+                $out = parallel {
+                    job (read: $span=segment($items,$offset,$length), value: $i=$index) {
+                        return $span[$i];
+                    }
+                };
+            } finally { echo $items[1],"|",$out[0]; }
+        }
+    '''
+    case('caller_segment_commit',rollback+'run(1,2,1);',out='3|7')
+    for name,args,diagnostic in [
+        ('negative_length','0,-1,0','Segment bounds'),
+        ('negative_offset','-1,1,0','Segment bounds'),
+        ('overflow_length','2,9223372036854775807,0','Segment bounds'),
+        ('past_backing','4,0,0','Segment bounds'),
+        ('outside_grant','1,1,1','Segment index'),
+        ('empty_grant','3,0,0','Segment index'),
+    ]:
+        case('caller_segment_'+name,rollback+'run('+args+');',1,'3|99',diagnostic+'\n')
+    worker_failure=rollback.replace('return $span[$i];', 'return $span[0]/$i;')
+    case('caller_segment_worker_failure',worker_failure+'run(1,2,0);',1,'3|99','division_by_zero\n')
+    # The caller owns the first local allocation when the authored vector inputs come from their provider.
+    verify_ir('caller_segment_commit',1,'3|99',FAILURE,lambda ir:inject(ir,1))
+    owner='$items vector<int> = [3];'
+    job='job (read: $s=segment($items,0,1)) {return $s[0];}'
+    build(owner+'$out = parallel {'+job+job+'};',reject='requires one inline job with one read-only vector segment')
+    build(owner+'$out = parallel {'+job.replace('read:', 'write:')+'};',
+          reject='requires one inline job with one read-only vector segment')
+    build(owner+'$out = parallel {'+job.replace('return $s[0];', 'echo $s[0]; return 1;')+'};',
+          reject='MT safety:')
+
 
 def standard(case, verify_ir, inject, work, build):
     case('standard_vector','''

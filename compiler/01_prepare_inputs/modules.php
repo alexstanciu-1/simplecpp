@@ -124,6 +124,7 @@ final class compilation_session
 	{
 		return [
 			'bindings'=>self::RUNTIME_COLLECTIONS,
+			'caller_vector_segment'=>in_array('caller-vector-segment', Llvm2_Target::facts()['services'], true),
 			'fill_factories'=>['vector_filled'=>'vector'],
 			'requirements'=>['vector'=>[
 				'element_access'=>true, 'writable_iteration'=>true,

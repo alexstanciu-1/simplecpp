@@ -9,6 +9,15 @@ final class Mt_Provisioning
 	/** Resolve worker targets and range operands against settled contracts. */
 	public static function batch(ast_call_expression $batch, scope $symbols, Dependency_Watches $dependencies, ast_function_body $caller, \Closure $prepare, \Closure $with_index): void
 	{
+		$caller_segment = $batch instanceof ast_parallel_expression && $batch->root()->type_availability->caller_vector_segment;
+		if ($caller_segment) {
+			$job = $batch->arguments[0] ?? null;
+			if ($batch->receiver !== null || count($batch->arguments) !== 1 || !$job instanceof ast_inline_job
+				|| $job->iteration !== null || count(array_keys($job->binding_kinds, 'read', true)) !== 1
+				|| array_diff($job->binding_kinds, ['read', 'value'])) {
+				self::reject($batch, 'This runtime requires one inline job with one read-only vector segment');
+			}
+		}
 		if ($batch->arguments === []) self::reject($batch, 'Expected at least one segment worker');
 		if ($batch instanceof ast_parallel_expression && $batch->receiver !== null) {
 			$prepare($batch->receiver);
@@ -19,17 +28,20 @@ final class Mt_Provisioning
 				$inputs = [];
 				if (!in_array('write', $launch->binding_kinds, true) && !in_array('read', $launch->binding_kinds, true))
 					self::reject($launch, 'Inline job requires at least one segment binding');
-				$bind = function () use ($launch, $prepare, &$inputs): void {
+				$bind = function () use ($launch, $prepare, $caller_segment, &$inputs): void {
 					foreach ($launch->arguments as $slot => $input) {
 						if ($launch->binding_kinds[$slot] === 'each') continue;
 						if ($launch->binding_kinds[$slot] === 'value') {
 							$prepare($input);
 							if ($launch->suspending_operands) self::reject($input, 'Await a scalar before binding it to an inline job');
 							$type = $input->type_def();
+						if ($caller_segment && $type !== type_int64::instance()) {
+							self::reject($input, 'Caller job value binding requires int');
+						}
 							if (!thread_access::transferable($type))
 								self::reject($input, 'Inline job value binding requires a numeric or boolean scalar');
 							$inputs[] = $type;
-						} else $inputs[] = self::grant($input, $prepare, read_only: $launch->binding_kinds[$slot] === 'read');
+						} else $inputs[] = self::grant($input, $prepare, read_only: $launch->binding_kinds[$slot] === 'read', caller_segment: $caller_segment);
 					}
 				};
 				if ($launch->iteration !== null) {
@@ -67,16 +79,21 @@ final class Mt_Provisioning
 			$launch->settle_function($symbol, $conversions);
 		}
 		if ($batch->suspending_operands) self::reject($batch, 'Await batch inputs before the parallel block');
-		$result = type_registry::mt_join_result();
-		if ($batch->root()->type_availability->segment_storage) {
-			$result = Type_Resolution::standard_collection('vector', $result->element_type, null, $batch, $symbols, $caller, $dependencies);
+		if ($caller_segment) {
+			$result = Type_Resolution::standard_collection('vector', type_int64::instance(), null, $batch, $symbols, $caller, $dependencies);
+			$batch->settle_caller_vector_segment($result ?? throw new \LogicException('Missing canonical vector publication'));
+		} else {
+			$result = type_registry::mt_join_result();
+			if ($batch->root()->type_availability->segment_storage) {
+				$result = Type_Resolution::standard_collection('vector', $result->element_type, null, $batch, $symbols, $caller, $dependencies);
+			}
+			$batch->settle_mt('mt_join', $result);
 		}
-		$batch->settle_mt('mt_join', $result);
 		$dependencies->worker_batch($caller, $batch);
 	}
 
 	/** Infer inline parameters from the admitted element or match a declared worker parameter. */
-	private static function grant(ast_expression $range, \Closure $prepare, ?type_definition $expected = null, bool $read_only = false): segment_type
+	private static function grant(ast_expression $range, \Closure $prepare, ?type_definition $expected = null, bool $read_only = false, bool $caller_segment = false): segment_type
 	{
 		if ($range::class !== ast_call_expression::class || $range->name !== 'segment'
 			|| $range->qualifier === call_qualifier::local || $range->member_separator !== null || $range->receiver !== null || !in_array(count($range->arguments), [2, 3], true))
@@ -85,6 +102,18 @@ final class Mt_Provisioning
 		$read_only = $expected instanceof segment_type ? $expected->read_only : $read_only;
 		$prepare($owner, writable_segment: !$read_only);
 		$container = $owner->type_def();
+		if ($caller_segment) {
+			if (!$container instanceof record_type_definition || $container->application?->origin->standard_family !== 'vector'
+				|| $container->application->arguments !== [type_int64::instance()] || $owner::class !== ast_name_expression::class
+				|| $owner->local_binding() === null || ast_writable_element::origin($owner->local_binding()) !== null) {
+				self::reject($owner, 'Caller job requires a read segment of a local vector<int>');
+			}
+			if (count($range->arguments) !== 3) self::reject($range, 'Caller job requires explicit segment offset and length');
+			self::bounds($range, $prepare);
+			$type = new segment_type(type_int64::instance(), true);
+			$range->settle_mt('segment', $type);
+			return $type;
+		}
 		$installed = $container instanceof record_type_definition && $range->root()->type_availability->segment_storage;
 		if ($installed) {
 			// The published type grants each mode independently. Keep the actual owner for storage.
@@ -110,16 +139,22 @@ final class Mt_Provisioning
 			$prepare($coordinates);
 			if (!($coordinates->type_def() instanceof type_segment_range)) self::reject($coordinates, 'Expected a segment_range value');
 			if ($range->suspending_operands) self::reject($coordinates, 'Await the range before binding it to a segment');
-		} else foreach (array_slice($range->arguments, 1) as $bound) {
-			$prepare($bound);
-			if ($bound->type_def() !== type_int64::instance() || !($bound instanceof ast_integer_expression
-				|| ($bound::class === ast_name_expression::class && $bound->local_binding() !== null)))
-				self::reject($bound, 'Segment bounds require int locals or literals');
-		}
+		} else self::bounds($range, $prepare);
 		$borrow = $read_only ? $container->read_segment_borrow() : $container->write_segment_borrow();
 		if ($installed && $key === null) $borrow = '::scpp::mt::job::borrow_storage';
 		$range->settle_mt('segment', $expected, $borrow);
 		return $expected;
+	}
+
+	private static function bounds(ast_call_expression $range, \Closure $prepare): void
+	{
+		foreach (array_slice($range->arguments, 1) as $bound) {
+			$prepare($bound);
+			if ($bound->type_def() !== type_int64::instance() || !($bound instanceof ast_integer_expression
+				|| ($bound::class === ast_name_expression::class && $bound->local_binding() !== null))) {
+				self::reject($bound, 'Segment bounds require int locals or literals');
+			}
+		}
 	}
 
 	private static function reject(ast_node $site, string $message): never

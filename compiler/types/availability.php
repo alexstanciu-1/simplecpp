@@ -35,6 +35,8 @@ final class type_availability
 	public private(set) array $position_index_keys = type_registry::POSITION_INDEX_KEYS;
 	/** The provider supplies the job bridge and owns the joined list result. */
 	public private(set) bool $segment_storage = false;
+	/** The installed vector can grant a read segment for one caller-executed job. */
+	public private(set) bool $caller_vector_segment = false;
 	/** @var array<string,array<int,string>> Qualified output-slot symbols by binding and arity. */
 	public private(set) array $collection_io = [];
 	/** @var array<string,array<int,string>> Ordinary export keys by generated binding and supplied arity. */
@@ -146,8 +148,10 @@ final class type_availability
 	{
 		if ($this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->private_collection_symbols = true;
+		$this->caller_vector_segment = $profile['caller_vector_segment'] ?? false;
 		$this->bind_collection_roles($profile, $explicit);
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|private-collection-symbols');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|private-collection-symbols'
+			. ($this->caller_vector_segment ? '|caller-vector-segment' : ''));
 	}
 
 	/** Bind the selected families and fingerprint their shared access contracts. @param array<string,mixed> $profile */

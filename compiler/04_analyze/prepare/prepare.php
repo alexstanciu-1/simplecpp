@@ -4485,7 +4485,9 @@ final class Preparation
 			return;
 		}
 		if ($call instanceof ast_parallel_expression) {
-			if (!type_registry::HAS_MT_SEGMENTS) throw new diagnostic($call->source(), $call->byte_start(), 'MT segments unavailable in this runtime');
+			if (!type_registry::HAS_MT_SEGMENTS && !$call->root()->type_availability->caller_vector_segment) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'MT segments unavailable in this runtime');
+			}
 			$this->joined_batch($call, $initializing);
 			return;
 		}

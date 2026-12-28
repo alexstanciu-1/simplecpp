@@ -18,6 +18,7 @@ require_once __DIR__ . '/text_result.php';
 require_once __DIR__ . '/word_result.php';
 require_once __DIR__ . '/root_error.php';
 require_once __DIR__ . '/generators.php';
+require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/entry.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
@@ -40,6 +41,7 @@ final class Llvm2_Renderer
 	use Llvm2_Descriptors;
 	use Llvm2_Composition;
 	use Llvm2_Generators;
+	use Llvm2_Parallel;
 	use Llvm2_Entry;
 
 	/** PROPERTIES */
@@ -103,6 +105,11 @@ final class Llvm2_Renderer
 			$fn = $symbol->body;
 			$defined[$fn->signature->name] = true;
 			$text .= $this->body($fn);
+			foreach ($fn->closures as $closure) {
+				if (!$closure->signature->caller_vector_segment) continue;
+				$defined[$closure->signature->name] = true;
+				$text .= $this->body($closure);
+			}
 		}
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
 			$text .= 'declare ' . $this->signature($signature) . "\n";
@@ -195,7 +202,12 @@ final class Llvm2_Renderer
 		$this->pending = [];
 		$this->entry = $fn->signature->name === '@entry';
 		$this->delivery = $this->result_layout($fn->signature);
-		$text = ($visible ? 'define available_externally ' : 'define ') . $this->signature($fn->signature) . " {\nentry:\n";
+		$linkage = match (true) {
+			$fn->signature->caller_vector_segment => 'internal ',
+			$visible => 'available_externally ',
+			default => '',
+		};
+		$text = "define $linkage" . $this->signature($fn->signature) . " {\nentry:\n";
 		if ($this->entry) {
 			$this->globals['argc'] = "@r2.argc = hidden global i32 0, align 4\n";
 			$this->globals['argv'] = "@r2.argv = hidden global ptr null, align 8\n";
@@ -363,6 +375,9 @@ final class Llvm2_Renderer
 	{
 		$id = '%' . $step->result;
 		$args = $step->arguments;
+		if ($this->function->signature->caller_vector_segment && ($step->op === scalar_opcode::segment_read || $step->op === scalar_opcode::segment_size)) {
+			return $this->caller_segment_read($step, $id);
+		}
 		if (in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_move_replace], true)
 			&& $args[0]->type === 'text_builder') {
 			return $this->transfer($args[1], self::operand($args[0]), $step->op === scalar_opcode::collection_move_replace, "$id.builder");
@@ -586,6 +601,7 @@ final class Llvm2_Renderer
 	/** Emit owner operations and checked arithmetic with the current cleanup edge. */
 	private function operation(object $step): string
 	{
+		if ($step instanceof lowered_parallel_join) return $this->caller_vector_join($step);
 		if ($step instanceof lowered_cursor_open) {
 			if ($step->arguments || !in_array($step->contract->capture_types, [[], ['i64']], true)) throw new \LogicException('Unsupported scalar cursor capture');
 			$type = $this->cursor_frame();
@@ -721,7 +737,7 @@ final class Llvm2_Renderer
 			$slot = $s->parameter_types[$i] ?? 'i64';
 			$transport = match ($kind) {
 				'value' => match (true) {
-					isset($s->owner_payloads[$i]), $slot === 'string' => 'ptr',
+					isset($s->owner_payloads[$i]), $slot === 'string', $s->caller_vector_segment && $slot === 'segment' => 'ptr',
 					isset($this->records[$slot]) => $this->record_type($this->records[$slot]),
 					default => 'i64',
 				},
