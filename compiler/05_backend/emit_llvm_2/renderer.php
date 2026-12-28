@@ -585,15 +585,20 @@ final class Llvm2_Renderer
 	private function operation(object $step): string
 	{
 		if ($step instanceof lowered_cursor_open) {
-			if ($step->capture !== null || $step->arguments) throw new \LogicException('Scalar cursor cannot capture');
+			if ($step->arguments || !in_array($step->contract->capture_types, [[], ['i64']], true)) throw new \LogicException('Unsupported scalar cursor capture');
 			$type = $this->cursor_frame();
-			return "  store $type zeroinitializer, ptr %{$step->frame->name}\n";
+			$frame = self::operand($step->frame);
+			$open = "  store $type zeroinitializer, ptr $frame\n";
+			if ($step->capture === null) return $open;
+			$id = '%capture.' . $this->next++;
+			$value = self::operand($step->capture);
+			return $open . "  $id = getelementptr $type, ptr $frame, i32 0, i32 2\n  store i64 $value, ptr $id\n";
 		}
 		if ($step instanceof lowered_cursor_move) {
 			$type = $this->cursor_frame();
 			$id = '%cursor.move.' . $this->next++;
 			return "  $id = load $type, ptr %{$step->source->name}\n  store $type $id, ptr %{$step->destination->name}\n"
-				. "  store $type {i64 -1, i64 0}, ptr %{$step->source->name}\n";
+				. "  store $type {i32 -1, i32 0, i64 0}, ptr %{$step->source->name}\n";
 		}
 		$id = '%op.' . $this->next++;
 		if ($step instanceof lowered_owner_construct && !$step->source && $step->to->type === 'sequence') {

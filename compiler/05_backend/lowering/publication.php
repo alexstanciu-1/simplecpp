@@ -143,8 +143,11 @@ final class Lowering_Publication
 					if ($decl->is_destructor()) continue;
 					if (generator_type_definition::produces($decl)) {
 						$type = $decl->return_type_def();
-						$scalar_frame = $unit->requirements->provides('scalar-generator') && !$decl->parameters
-							&& $type->iteration_key_type() === null && $type->iteration_value_type() === type_int64::instance();
+						$capture = $decl->parameters[0] ?? null;
+						$scalar_frame = $unit->requirements->provides('scalar-generator') && $type->iteration_key_type() === null
+							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true)
+							&& ($capture === null || (count($decl->parameters) === 1 && $capture->mode === passing_mode::value
+								&& $capture->type_def() === type_int64::instance()));
 						$unit->requirements->require_at($scalar_frame ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',

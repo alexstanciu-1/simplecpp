@@ -1026,14 +1026,18 @@ final class lowered_generator
 		return $text . '    complete; close [' . implode(', ', $live) . "]\n";
 	}
 
-	/** The inline scalar frame holds a resume index and a live finalizer index. */
+	/** The inline scalar frame has room for one integer capture and two state indexes. */
 	public function fits_scalar_frame(): bool
 	{
-		if ($this->contract->capture_types || $this->contract->key_type !== null || $this->contract->value_type !== 'i64' || $this->word_count()) return false;
+		$captures = $this->contract->capture_types;
+		if (($captures !== [] && $captures !== ['i64']) || $this->contract->key_type !== null
+			|| !in_array($this->contract->value_type, ['i64', 'u8'], true) || $this->word_count()
+			|| max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if (!$local instanceof generator_finalizer || $local->operation->arguments || !$local->operation->signature->void) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
+			if ($step === generator_scalar_step::capture && $captures === ['i64']) continue;
 			if (!is_int($step) && !$step instanceof lowered_output && !$step instanceof generator_finalizer
 				&& !$step instanceof generator_jump && $step !== generator_exit::complete) return false;
 		}

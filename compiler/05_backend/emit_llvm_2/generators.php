@@ -11,7 +11,10 @@ trait Llvm2_Generators
 
 	private function cursor_frame(): string
 	{
-		$this->globals['cursor-frame'] = "%r2.cursor.frame = type {i64, i64}\n";
+		if ((Llvm2_Target::facts()['scalar_cursor'] ?? null) !== [
+			'size' => 16, 'alignment' => 8, 'resume_offset' => 0, 'finalizer_offset' => 4, 'integer_capture_offset' => 8,
+		]) throw new \LogicException('Unqualified scalar cursor layout');
+		$this->globals['cursor-frame'] = "%r2.cursor.frame = type {i32, i32, i64}\n";
 		return '%r2.cursor.frame';
 	}
 
@@ -35,21 +38,21 @@ trait Llvm2_Generators
 	private function cursor_drain(lowered_generator $generator, string $name, string $frame): string
 	{
 		if (!$generator->locals) {
-			return "define internal i64 @cursor_drain_$name(ptr %frame, i64 %stop, i64 %initial) {\n  ret i64 %initial\n}\n";
+			return "define internal i64 @cursor_drain_$name(ptr %frame, i32 %stop, i64 %initial) {\n  ret i64 %initial\n}\n";
 		}
 		$text = <<<IR
-define internal i64 @cursor_drain_$name(ptr %frame, i64 %stop, i64 %initial) {
+define internal i64 @cursor_drain_$name(ptr %frame, i32 %stop, i64 %initial) {
 entry:
   %active = getelementptr $frame, ptr %frame, i32 0, i32 1
   br label %test
 test:
-  %until = phi i64 [%stop, %entry], [%limit, %advance]
+  %until = phi i32 [%stop, %entry], [%limit, %advance]
   %pending = phi i64 [%initial, %entry], [%result, %advance]
-  %current = load i64, ptr %active
-  %done = icmp eq i64 %current, %until
+  %current = load i32, ptr %active
+  %done = icmp eq i32 %current, %until
   br i1 %done, label %finish, label %dispatch
 dispatch:
-  switch i64 %current, label %invalid [
+  switch i32 %current, label %invalid [
 IR;
 		$incoming = [];
 		$cleanups = '';
@@ -58,8 +61,8 @@ IR;
 			$signature = $local->operation->signature;
 			$this->imports[$signature->name] = $signature;
 			$target = $this->function_address($signature);
-			$text .= "\n    i64 $index, label %finally.$index";
-			$cleanups .= "finally.$index:\n  store i64 {$local->parent}, ptr %active\n"
+			$text .= "\n    i32 $index, label %finally.$index";
+			$cleanups .= "finally.$index:\n  store i32 {$local->parent}, ptr %active\n"
 				. "  %failure.$index = call i64 $target()\n  br label %merge\n";
 			$incoming[] = "[%failure.$index, %finally.$index]";
 		}
@@ -74,7 +77,7 @@ preserve:
   br label %advance
 advance:
   %result = phi i64 [%failure, %replace], [%pending, %preserve]
-  %limit = phi i64 [0, %replace], [%until, %preserve]
+  %limit = phi i32 [0, %replace], [%until, %preserve]
   br label %test
 finish:
   ret i64 %pending
@@ -93,9 +96,12 @@ IR;
 		$frame = $this->cursor_frame();
 		$text = $this->cursor_drain($generator, $name, $frame);
 		$text .= "define {i64, i64} @fn_Q_cursor_next_$name(ptr %frame, ptr %out) {\nentry:\n"
-			. "  %active = getelementptr $frame, ptr %frame, i32 0, i32 1\n"
-			. "  %resume = load i64, ptr %frame\n  switch i64 %resume, label %closed [\n";
-		foreach ($generator->states as $i => $state) $text .= "    i64 $i, label %resume.$i\n";
+			. "  %active = getelementptr $frame, ptr %frame, i32 0, i32 1\n";
+		if ($generator->contract->capture_type !== null) {
+			$text .= "  %input = getelementptr $frame, ptr %frame, i32 0, i32 2\n  %capture = load i64, ptr %input\n";
+		}
+		$text .= "  %resume = load i32, ptr %frame\n  switch i32 %resume, label %closed [\n";
+		foreach ($generator->states as $i => $state) $text .= "    i32 $i, label %resume.$i\n";
 		$text .= "  ]\n";
 		foreach ($generator->states as $i => $state) {
 			$text .= "resume.$i:\n";
@@ -103,7 +109,7 @@ IR;
 			foreach ($state as $j => $step) {
 				$id = "$i.$j";
 				if ($step instanceof generator_finalizer) {
-					$text .= "  store i64 {$step->live}, ptr %active\n";
+					$text .= "  store i32 {$step->live}, ptr %active\n";
 					continue;
 				}
 				if ($step instanceof lowered_output) {
@@ -112,9 +118,9 @@ IR;
 				}
 				if ($step instanceof generator_jump) {
 					$text .= $this->cursor_jump($step, $name, $id);
-				} elseif (is_int($step)) {
-					$next = $i + 1;
-					$text .= "  store i64 $step, ptr %out\n  store i64 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+				} elseif (is_int($step) || $step === generator_scalar_step::capture) {
+					$value = is_int($step) ? (string)$step : '%capture';
+					$text .= $this->cursor_yield($generator->contract, $id, $value, $i + 1);
 				} else $text .= "  br label %complete\n";
 				$continues = false;
 				break;
@@ -125,16 +131,16 @@ IR;
 		$terminate = $this->external('terminate');
 		return $text . <<<IR
 complete:
-  store i64 -1, ptr %frame
-  %status = call i64 @cursor_drain_$name(ptr %frame, i64 0, i64 0)
+  store i32 -1, ptr %frame
+  %status = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 0)
   %done = insertvalue {i64, i64} zeroinitializer, i64 %status, 1
   ret {i64, i64} %done
 closed:
   ret {i64, i64} zeroinitializer
 }
 define void @cursor_close_$name(ptr %frame) {
-  store i64 -1, ptr %frame
-  %status = call i64 @cursor_drain_$name(ptr %frame, i64 0, i64 0)
+  store i32 -1, ptr %frame
+  %status = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 0)
   %failed = icmp ne i64 %status, 0
   br i1 %failed, label %terminate, label %done
 terminate:
@@ -147,6 +153,24 @@ done:
 IR;
 	}
 
+	/** The byte check finishes before the yielded output or next resume index is published. */
+	private function cursor_yield(lowered_cursor_contract $contract, string $id, string $value, int $next): string
+	{
+		$text = '';
+		$storage = 'i64';
+		if ($contract->value_type === 'u8') {
+			$error = self::diagnostic('integer_cast_out_of_range');
+			$text = "  %valid.$id = icmp ule i64 $value, 255\n"
+				. "  br i1 %valid.$id, label %yield.ok.$id, label %yield.fail.$id\nyield.fail.$id:\n"
+				. "  %status.$id = call i64 @cursor_drain_{$contract->name}(ptr %frame, i32 0, i64 $error)\n"
+				. $this->cursor_advance_failed($id) . "yield.ok.$id:\n"
+				. "  %narrow.$id = trunc i64 $value to i8\n";
+			$value = "%narrow.$id";
+			$storage = 'i8';
+		}
+		return $text . "  store $storage $value, ptr %out\n  store i32 $next, ptr %frame\n  ret {i64, i64} {i64 1, i64 0}\n";
+	}
+
 	private function cursor_output(lowered_output $step, string $name, string $id): string
 	{
 		$this->output_helper();
@@ -155,7 +179,7 @@ IR;
 		$error = self::diagnostic('output_failed');
 		return "  %written.$id = call i1 @output(ptr $bytes, i64 $length)\n"
 			. "  br i1 %written.$id, label %output.ok.$id, label %output.fail.$id\noutput.fail.$id:\n"
-			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i64 0, i64 $error)\n"
+			. "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 0, i64 $error)\n"
 			. $this->cursor_advance_failed($id) . "output.ok.$id:\n";
 	}
 
@@ -163,7 +187,7 @@ IR;
 	{
 		$target = $step->target;
 		if (!$step->drops) return "  br label %resume.{$target->state}\n";
-		return "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i64 {$target->live}, i64 0)\n"
+		return "  %status.$id = call i64 @cursor_drain_$name(ptr %frame, i32 {$target->live}, i64 0)\n"
 			. "  %ok.$id = icmp eq i64 %status.$id, 0\n"
 			. "  br i1 %ok.$id, label %resume.{$target->state}, label %jump.fail.$id\njump.fail.$id:\n"
 			. $this->cursor_advance_failed($id);
@@ -171,7 +195,7 @@ IR;
 
 	private function cursor_advance_failed(string $id): string
 	{
-		return "  store i64 -1, ptr %frame\n"
+		return "  store i32 -1, ptr %frame\n"
 			. "  %result.$id = insertvalue {i64, i64} zeroinitializer, i64 %status.$id, 1\n"
 			. "  ret {i64, i64} %result.$id\n";
 	}

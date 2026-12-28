@@ -79,6 +79,7 @@
     "complete_offset": 8,
     "finish_offset": 16
   },
+  "scalar_cursor": {"size": 16, "alignment": 8, "resume_offset": 0, "finalizer_offset": 4, "integer_capture_offset": 8},
   "cli_helpers": {
     "argument_count": {
       "result": "int64",

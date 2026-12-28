@@ -198,6 +198,26 @@ echo relay(3);'''
         $cursor=opened();finish(move($cursor));
         foreach($cursor as $value){echo "unexpected";}
     ''',out='123F')
+    case('scalar_cursor_integer_capture','''
+        function word():int {echo "A";return -19;}
+        function values(int $captured):Iterator<int> {
+            try {yield $captured;yield $captured;} finally {echo "F";}
+        }
+        function forward(cursor<values> $cursor):cursor<values> {return move($cursor);}
+        $cursor=values(word()); echo "|";
+        foreach ($cursor as $value) {echo $value;break;}
+        $moved=forward(move($cursor));
+        foreach ($cursor as $value) {echo "unexpected";}
+        foreach ($moved as $value) {echo $value;}
+    ''',out='A|-19-19F')
+    checked_output = '''function checked_output(int $n): Iterator<byte> {
+        try { yield $n; }
+        finally { echo "G"; }
+    }'''
+    case('scalar_cursor_byte_capture', checked_output + 'foreach (checked_output(255) as $v) {echo (int)$v;}',out='255G')
+    for label, argument in [('upper',256), ('lower',-1)]:
+        case('scalar_cursor_byte_' + label, checked_output + f'foreach (checked_output({argument}) as $v) {{echo "unexpected";}}',
+             1,'G','integer_cast_out_of_range\n')
 
     from buffer_checks import buffers
     buffers(case, build, verify_ir, inject)

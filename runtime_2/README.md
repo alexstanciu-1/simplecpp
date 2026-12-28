@@ -291,13 +291,14 @@ standard launcher.
 
 ## Inline scalar cursors
 
-The first Runtime 2 cursor frame carries the resume index and the live
-finalizer index. It consumes the shared lowered plan for captureless
-`Iterator<int>` producers with constant yields, byte output and protected
-scopes. Consumer advance uses the ordinary tagged failure return.
+The 16-byte Runtime 2 scalar cursor frame carries two 32-bit state indexes
+and one 64-bit integer capture. It consumes the shared lowered plan for
+`Iterator<int>` and `Iterator<byte>` producers with constant or captured
+integer yields, byte output and protected scopes. Consumer advance checks
+byte width before publishing output and uses the ordinary tagged failure return.
 Borrow, move and returned-frame transfer preserve the cursor position.
 Finalization drains activated scopes, including after a failing
 finalizer. Abandonment uses the nonthrowing destruction boundary.
 
-Captured and live local values, keyed and managed yields, broader resume
+Additional captures, live local values, keyed and managed yields, broader resume
 operations, and async execution still need separate qualification.
