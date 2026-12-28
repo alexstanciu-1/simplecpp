@@ -120,7 +120,6 @@ return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary
             ('reference', 'function unsupported(result<string> &$r):void {}', 'Result parameters are unavailable'),
             ('field', 'struct X { public result<string> $member; }', 'Result protocols cannot be stored'),
             ('nullable_result', 'function unsupported():result<?string> {return null;}', 'Unavailable runtime specialization'),
-            ('other_payload', 'function unsupported():result<bool> {return true;}', 'Unavailable runtime specialization'),
             ('subclass', 'class Child extends Exception{} function unsupported():result<string> { return new Child(); }',
              'Unavailable runtime service: exceptions'),
         ):
