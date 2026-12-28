@@ -104,3 +104,28 @@ passed locally, including rollback on a failing compound write. The independent
 raw-word smoke test passed 159 integer and 170 floating checks. The complete
 seeded comparison belongs to R2-22. Floating power still needs a qualified
 implementation or a decision on an external math service.
+
+### Additional dense owner policies
+
+Two prior denials were specific to a 32-bit header assumption, even though
+the owner projection and in-memory field size were already available. Direct
+children in the existing member table now also accept a statically bound owner
+using the same range callbacks as the canonical text owner. The erased compact
+field path remains shared. No additional member fields, public operations or
+counter widths were added. Physical policy wrappers remain in the IR.
+
+A single generic identity returned all three owner layouts (inline byte,
+inline int and wide inline string). A mixed-width record used three shared
+vector operations. A nested wide byte owner survived clearing its source.
+Three injected acquisition failures left the outer count zero and both source
+elements live. Three focused local ASan/LSan probes passed. Oversized nested
+owners are still denied. Initializing a projected record from arbitrary
+noncompact owner fields remains separate from copying a completed record.
+
+Fallible static string initialization remains gated. The reference renderer
+uses global constructors. The standalone contract requires that only the
+outer entry report tagged failures after cleanup. For example, a global
+initialized to a 23-byte literal can fail before the first source effect.
+A terminal call from a global constructor would bypass cleanup. Review an
+entry-owned startup list versus a startup failure handoff before adding this
+lifetime to the installed package contract.

@@ -38,10 +38,11 @@ IR;
 		if (compact_buffer::trivial($slot)) return null;
 		$name = '@element.' . $slot;
 		if (isset($this->globals[$name])) return $name;
-		if ($slot !== 'string') return $this->physical_descriptor("element_$slot");
-		$ops = $this->text_ops();
-		$copy = $this->byte_copy($ops);
-		$width = (new lowered_element_layout($slot))->stride;
+		$key = $slot === 'string' ? $this->text_key() : compact_buffer::nested_owner($slot);
+		if ($key === null || compact_buffer::erased_owner($key)) return $this->physical_descriptor("element_$slot");
+		$ops = $this->buffer_ops($key);
+		$copy = $this->owner_copy($key, $ops);
+		$width = compact_buffer::bytes($key);
 		$this->globals[$name] = <<<IR
 define internal void $name.retire(ptr %context, ptr %base, i64 %count) {
 entry:

@@ -78,12 +78,22 @@ final class compact_buffer
 			?? throw new \LogicException("Missing physical provider for $type->name");
 	}
 
-	/** A compact 32-bit owner already has the descriptor shape of a single dense field at offset zero. */
+	/** Recover the complete owner policy before selecting its element provider. */
+	public static function nested_owner(string $slot): ?string
+	{
+		return str_starts_with($slot, 'compact_') ? substr($slot, 8) : null;
+	}
+
 	public static function dense_child(string $slot): ?string
 	{
-		if (!str_starts_with($slot, 'compact_')) return null;
-		$key = substr($slot, 8);
-		return self::wide($key) || self::extent($key) ? null : self::child($key);
+		$key = self::nested_owner($slot);
+		return $key === null ? null : self::child($key);
+	}
+
+	/** Only a header without inline storage and with 32-bit counters uses erased dense field operations. */
+	public static function erased_owner(string $key): bool
+	{
+		return !self::wide($key) && !self::extent($key);
 	}
 
 	public static function trivial(string $slot): bool

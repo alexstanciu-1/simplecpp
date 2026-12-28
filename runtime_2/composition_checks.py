@@ -168,3 +168,44 @@ def enum_storage(case,work,build):
         enum Data{case Pair(string);case Empty;}
         $v vector<Data>=[Data::Pair("owned")];
     ''',reject='Unsupported composed storage')
+
+
+def owner_policies(case, verify_ir, inject, work):
+    case('owner_policies','''
+        function echo_owner<T>(T $x):T{return $x;}
+        $a buffer<byte,4>;$a->construct_next((byte)255);
+        $b buffer<int,4>;$b->construct_next(-7);
+        $c buffer<string,2,64>;$c->construct_next("abcdefghijklmnopqrstuvwxyz");
+        $aa=echo_owner<buffer<byte,4>>($a);
+        $bb=echo_owner<buffer<int,4>>($b);
+        $cc=echo_owner<buffer<string,2,64>>($c);
+        $a->clear();$b->clear();$c->clear();
+        echo (int)$aa->read_initialized(0),$bb->read_initialized(0),$cc->read_initialized(0);
+    ''',out='255-7'+LONG)
+    bodies(work,'owner_policies',1)
+    case('owner_field','''
+        struct Entry{public byte $flag;public buffer<int,4> $keys;public buffer<string,1,64> $live;public int $id;}
+        $e Entry;$e->flag=(byte)255;$e->keys->construct_next(42);$e->id=71;
+        $e->live->construct_next("abcdefghijklmnopqrstuvwxyz");
+        $e->live->grow_to(3);$e->live->construct_next("published");
+        $v vector<Entry>;$v[]=$e;$e->live->clear();$e->keys->clear();
+        $row=$v[0];$v->clear();
+        echo (int)$row->flag,$row->keys->read_initialized(0),$row->live->read_initialized(0),
+            $row->live->read_initialized(1),$row->id;
+    ''',out='25542'+LONG+'published71')
+    bodies(work,'owner_field',3)
+    case('owner_wide','''
+        struct B {public buffer<buffer<byte,0,64>> $items;} $v B;
+        $v->items->grow_to(1);$b buffer<byte,0,64>;$b->grow_to(1);$b->construct_next((byte)42);
+        $v->items->construct_next($b);$b->clear();$temp=$v->items->read_initialized(0);$v->items->clear();
+        echo (int)$temp->read_initialized(0);
+    ''',out='42')
+    case('owner_policy_failure','''
+        $x buffer<string,1,64>;$x->grow_to(2);
+        $x->construct_next("abcdefghijklmnopqrstuvwxyz");
+        $x->construct_next("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        $y buffer<buffer<string,1,64>>;$y->grow_to(1);
+        try{$y->construct_next($x);}finally{echo $y->initialized_count(),$x->initialized_count();}
+    ''',out='12')
+    for n in (5,6,7):
+        verify_ir('owner_policy_failure',1,'02',FAILURE,lambda ir:inject(ir,n))

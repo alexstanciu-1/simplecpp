@@ -42,12 +42,11 @@ trait Llvm2_Composition
 		$this->visiting[$slot] = true;
 		$bytes = 0;
 		$alignment = 1;
-		foreach ($r->physical_fields() as $field => [$kind, $mode, $extent]) {
+		foreach ($r->physical_fields() as $field => [$kind, $mode]) {
 			if ($mode !== lowered_layout::DIRECT_FIELD) {
-				if ($mode !== 32 || $extent) {
-					throw new \RuntimeException("Unsupported composed buffer $slot.$field");
-				}
-				$member = new lowered_slot_layout(sequence_header::compact->size(), 8);
+				$key = $r->buffer_slot($field);
+				if (!$key || !in_array($mode, [32, 64], true)) throw new \RuntimeException("Unsupported composed buffer $slot.$field");
+				$member = new lowered_slot_layout(compact_buffer::bytes($key), 8);
 			} elseif ($this->supports_slot($kind)) {
 				$member = $this->geometry($kind);
 			} else throw new \RuntimeException("Unsupported composed field $slot.$field ($kind)");
@@ -91,9 +90,12 @@ trait Llvm2_Composition
 			$r = $this->records[$slot];
 			$type = $this->record_type($r);
 			$this->globals[$name] = '';
-			foreach ($r->physical_fields() as $field => [$kind, $mode]) {
-				$child = $this->physical_descriptor("element_$kind");
-				$dense = $mode === lowered_layout::DIRECT_FIELD ? 'false' : 'true';
+			foreach ($r->physical_fields() as $field => [$kind]) {
+				$key = $r->buffer_slot($field);
+				$dense = $key !== null && compact_buffer::erased_owner($key);
+				// Inline and wide fields use their own checked owner operations as an ordinary direct child.
+				$child = $this->physical_descriptor($key !== null && !$dense ? "element_compact_$key" : "element_$kind");
+				$dense = $dense ? 'true' : 'false';
 				$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$r->indices[$field]}) to i64)";
 				$fields[] = "%member { i64 $offset, ptr $child, i1 $dense }";
 			}

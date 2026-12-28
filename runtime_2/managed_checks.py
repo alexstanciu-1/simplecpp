@@ -15,7 +15,7 @@ def qualify(build, root):
             build(source, reject='Missing or damaged canonical-string')
     finally:
         package.write_bytes(data)
-    build('struct B {public buffer<buffer<byte,0,64>> $items;} $v B;echo 42;',reject='buffer-element:compact_wide_u8')
+    build('struct B {public buffer<buffer<byte,2040,64>> $items;} $v B;echo 42;',reject='Inline buffer exceeds local storage budget')
 
 def values(case, verify_ir, inject):
     case('managed_empty','''
