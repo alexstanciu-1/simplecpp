@@ -4743,6 +4743,14 @@ final class Preparation
 					$this->collection_membership($call);
 					return;
 				}
+				if ($runtime === runtime_factory::entry_arguments) {
+					$vector = Type_Resolution::standard_collection('vector', type_string::instance(), null,
+						$call, $this->symbols, $this->owner, $this->dependencies);
+					if ($vector === null) throw new diagnostic($call->source(), $call->byte_start(), 'cli_arguments requires the canonical vector provider');
+					$this->runtime_call($call, new runtime_function('cli_arguments', [], $vector, 'entry.arguments', '',
+						fresh_owner: true, service_name: 'entry-arguments'));
+					return;
+				}
 				if ($runtime instanceof runtime_factory) {
 					$this->collection_transform($call, $runtime, $initializing);
 					return;

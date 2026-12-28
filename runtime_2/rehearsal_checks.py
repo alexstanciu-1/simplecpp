@@ -56,6 +56,26 @@ def launcher_archive(work, command, save):
     assert (executable.stat().st_mtime_ns, executable.read_bytes()) == previous
 
 
+def launcher_arguments(work, command, save):
+    app = work/'launcher arguments'
+    app.mkdir()
+    save(app/'module.json', dict(name='args', general_api=True, entry='main.phs', sources=['main.phs', 'helper.phs']))
+    (app/'helper.phs').write_text('function snapshot():vector<string> {return cli_arguments();}')
+    (app/'main.phs').write_text('''
+        cli_arguments();
+        $first = snapshot();
+        $second = cli_arguments();
+        if (count($first) !== 4 || count($first) !== cli_argument_count() || $first[0] !== $second[0]) {return 1;}
+        $first[1] = "changed";
+        echo $second[1], "|", $second[2], "|", $second[3];
+    ''')
+    long = b'an argument longer than inline text with raw bytes \xff'
+    result = subprocess.run([*command, 'run', app, '--', long, b'', b'--release'],
+                            capture_output=True, timeout=30)
+    assert (result.returncode, result.stdout, result.stderr) == (0, long + b'||--release', b''), result
+    assert not list(app.rglob('*.cpp'))
+
+
 def units(work, name):
     return {p.name:p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll')}
 

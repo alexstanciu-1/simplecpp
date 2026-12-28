@@ -69,6 +69,10 @@ trait Scalar_Calls
 			$this->scoped(fn() => $site->type_def() === type_string::instance() ? $this->string_operand($site) : $this->call($site));
 			return;
 		}
+		if ($site->runtime_binding()?->symbol === 'entry.arguments') {
+			$this->scoped(fn() => $this->record_source($site));
+			return;
+		}
 		if ($site->collection_call) {
 			$this->scoped(fn() => $this->call($site->collection_call));
 			return;
@@ -294,6 +298,13 @@ trait Scalar_Calls
 		if (($factory = $site->runtime_binding()) instanceof prepared_collection_factory) {
 			if (!$destination) return $this->record_source($factory->construction);
 			$this->initialize_record($destination, $factory->construction);
+			return $destination;
+		}
+		if ($site->runtime_binding()?->symbol === 'entry.arguments') {
+			if ($destination === null) return $this->record_source($site);
+			$this->requirements?->require_at('entry-arguments', $site);
+			$owner = $this->collection_prefix($destination);
+			$this->function->instructions[] = new lowered_runtime_call('entry.arguments', '', [], $owner, native_access::output_slot);
 			return $destination;
 		}
 		if ($destination !== null && ($binding = $site->runtime_binding()) instanceof Collection_IO) {

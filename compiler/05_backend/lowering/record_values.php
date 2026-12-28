@@ -274,7 +274,8 @@ trait Lowered_Record_Values
 	{
 		$consume = $write->replacement === replacement_mode::consume;
 		$value = $consume ? $this->reference($write->value->operand) : $this->record_source($write->value);
-		$consume = $consume || self::fresh_collection_result($write->value);
+		$consume = $consume || self::fresh_collection_result($write->value)
+			|| ($write->value instanceof ast_call_expression && $write->value->runtime_binding()?->symbol === 'entry.arguments');
 		if (!$consume && $this->function->layouts[$value->type]->has_fallible_copy($this->function->layouts)) {
 			$value = $this->stage_record($value);
 			$consume = true;

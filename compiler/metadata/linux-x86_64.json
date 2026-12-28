@@ -86,6 +86,13 @@
       "keys": ["php:func:cli_argc", "general:func:cli_argument_count"],
       "symbol": "entry.argument_count",
       "header": ""
+    },
+    "arguments": {
+      "result": "vector_string",
+      "parameters": [],
+      "keys": ["general:func:cli_arguments"],
+      "symbol": "entry.arguments",
+      "header": ""
     }
   },
   "services": [
@@ -103,6 +110,7 @@
     "binary64-arithmetic",
     "binary64-text",
     "entry",
+    "entry-arguments",
     "scalar-globals",
     "checked-word",
     "checked-floor",
@@ -153,6 +161,7 @@
     "canonical-string"
   ],
   "external": {
+    "c_string_length": ["strlen", "i64", ["ptr"]],
     "write": [
       "write",
       "i64",

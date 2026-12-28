@@ -18,6 +18,7 @@ require_once __DIR__ . '/text_result.php';
 require_once __DIR__ . '/word_result.php';
 require_once __DIR__ . '/root_error.php';
 require_once __DIR__ . '/generators.php';
+require_once __DIR__ . '/entry.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -39,6 +40,7 @@ final class Llvm2_Renderer
 	use Llvm2_Descriptors;
 	use Llvm2_Composition;
 	use Llvm2_Generators;
+	use Llvm2_Entry;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -196,7 +198,8 @@ final class Llvm2_Renderer
 		$text = ($visible ? 'define available_externally ' : 'define ') . $this->signature($fn->signature) . " {\nentry:\n";
 		if ($this->entry) {
 			$this->globals['argc'] = "@r2.argc = hidden global i32 0, align 4\n";
-			$text .= "  store i32 %argc, ptr @r2.argc, align 4\n";
+			$this->globals['argv'] = "@r2.argv = hidden global ptr null, align 8\n";
+			$text .= "  store i32 %argc, ptr @r2.argc, align 4\n  store ptr %argv, ptr @r2.argv, align 8\n";
 		}
 		foreach ($fn->globals as $name => $place) {
 			$this->globals[$name] ??= "@r2.$name = external hidden global i64\n";
@@ -625,6 +628,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.arguments') return $this->entry_arguments($step->result, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_text($step, $id)) !== null) return $text;

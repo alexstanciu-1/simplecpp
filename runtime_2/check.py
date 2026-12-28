@@ -65,8 +65,9 @@ assert not list(launcher.rglob('*.cpp'))
 launcher_source.write_text('$hash hash<int,int>;echo $hash->position(0);')
 hidden = subprocess.run([*launcher_command,'check',launcher],capture_output=True,timeout=10)
 assert hidden.returncode and b'Unknown method' in hidden.stderr, hidden
-from rehearsal_checks import launcher_archive
+from rehearsal_checks import launcher_archive, launcher_arguments
 launcher_archive(work, launcher_command, save)
+launcher_arguments(work, launcher_command, save)
 check('return 0;', name='empty')
 module.update(entry='main.phs',sources=['main.phs','helper.phs'])
 helper = app/'helper.phs'
@@ -203,7 +204,7 @@ for path in objects:
     for line in inspect('nm','-u',path).splitlines():
         if line.strip().startswith('U '):
             symbol=line.split()[-1]
-            assert symbol in ('dprintf','write','_Exit','malloc','free','memcmp','memmove','memcpy','memset','bcmp') or symbol.startswith(('fn_', 'r2.')), (path, symbol)
+            assert symbol in ('dprintf','write','_Exit','malloc','free','memcmp','memmove','memcpy','memset','bcmp','strlen') or symbol.startswith(('fn_', 'r2.')), (path, symbol)
             imports.add(symbol)
 assert not any(f.suffix in ('.cpp','.cc','.cxx','.hpp') for f in work.rglob('*'))
 assert {'dprintf','write','fn_compute'} <= imports, imports

@@ -43,6 +43,11 @@ function prepareCliHelpers(mixed $publication, array &$plan): void {
 function compilerCliCases(array $runtime, array $types): array {
     $cases = [];
     foreach ($runtime['cli_helpers'] ?? [] as $name => $op) {
+        if (($op['symbol'] ?? null) === 'entry.arguments') {
+            requireThat($op['result'] === 'vector_string' && $op['parameters'] === [], 'Invalid Runtime 2 argument snapshot signature');
+            foreach ($op['keys'] as $key) $cases[] = "\t\t\t'$key' => runtime_factory::entry_arguments,";
+            continue;
+        }
         $inputs = array_map(static fn($t) => "type_{$types[$t]}::instance()", $op['parameters']);
         $symbol = $op['symbol'] ?? "::scpp::cli::$name";
         foreach ($op['keys'] as $key) {
