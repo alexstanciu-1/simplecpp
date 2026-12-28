@@ -62,6 +62,8 @@ final class Library_Build
 			if (($structural = $loader->runtime_json_structural_package()) !== null) {
 				$session->type_availability->bind_runtime_json_structural($structural);
 				$session->entry->dependencies['runtime-json-structural'] = $session->modules['runtime-json-structural'];
+			} elseif ($json !== null && inline_box_type_definition::has_private_json_probe()) {
+				$this->preflight_json_structural($loader, $session);
 			}
 			if (($filesystem = $loader->runtime_filesystem_package()) !== null) {
 				$session->type_availability->bind_runtime_filesystem($filesystem);
@@ -144,6 +146,25 @@ final class Library_Build
 			}
 		}
 		return $session;
+	}
+
+	private function preflight_json_structural(Module_Loader $loader, compilation_session $session): void
+	{
+		try {
+			$package = $loader->verify_implicit_runtime_json_structural();
+			foreach ($package->providers as $name => $generation) {
+				if ($name === $session->entry->name || (isset($session->library_providers[$name]) && $session->library_providers[$name] !== $generation)) {
+					throw new \RuntimeException("Conflicting library generation: $name");
+				}
+			}
+			if ($package->services === null) throw new \RuntimeException('Republish Runtime 2 JSON structural reader with physical service requirements');
+			$requirements = new Runtime_Requirements();
+			foreach ($package->services as $service) $requirements->need($service);
+			$requirements->validate($session->services, 'library runtime-json-structural', 'runtime_2');
+			$session->bind_implicit_json_structural($package);
+		} catch (\RuntimeException $error) {
+			$session->type_availability->bind_unavailable_runtime_json_structural($error->getMessage());
+		}
 	}
 
 	/** Resolve each source package once and retain the same interface as an installed consumer. */
@@ -308,11 +329,19 @@ final class Library_Build
 				}
 			}
 			if (array_any($exports, library_value::uses_boxed_values(...))) $requirements[library_value::BOXED_SERVICE] = true;
+			$requires = $session->library_providers;
+			$structural = $session->implicit_json_structural;
+			if ($structural !== null && array_any($units, static fn(structured_unit $unit): bool => $unit->requirements->uses_json_structural)) {
+				$requires += $structural->providers;
+				ksort($requires);
+				foreach ($structural->services as $role) $requirements[$role] = true;
+			} else $structural = null;
 			$services = array_keys($requirements);
 			sort($services, SORT_STRING);
 			$rebuilt = $this->archive($dir, $objects);
 			$files = ["$dir/provider.a", ...($session->native_abi?->libraries ?? [])];
 			foreach ($session->entry->dependencies as $dependency) array_push($files, ...$dependency->artifacts);
+			if ($structural !== null) array_push($files, ...$structural->artifacts);
 			// A C++ consumer also needs the native operations referenced by an LLVM provider.
 			if ($needs_support && !$this->config->bootstrap) $files[] = ($this->config->sdk ?? dirname($this->facts, 2)) . '/libscpp_llvm_support.a';
 			if (!$session->runtime_2 && $this->llvm && $session->independent_llvm && ($needs_support || $this->config->sdk === null)) {
@@ -324,7 +353,6 @@ final class Library_Build
 				$archives[hash_file('sha256', $file)] = $file;
 			}
 			$name = $session->entry->name;
-			$requires = $session->library_providers;
 			if ($session->runtime_2 && ($worker_host || array_any($records, Library_Inline_Record::requires_collections(...))
 				|| array_any($exports, static fn(array $row) => library_value::requires_collections($row['result'] ?? '')
 				|| array_any(array_column($row['parameters'] ?? [], 'type'), library_value::requires_collections(...))))) {

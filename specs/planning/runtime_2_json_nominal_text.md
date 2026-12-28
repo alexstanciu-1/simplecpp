@@ -2,12 +2,17 @@
 
 Doc Status: planning
 
-The opt-in v4 staged launcher can qualify PHP `json_decode_as<Row>(text)`
-when its project selects both `runtime::json` and `runtime::json-structural`.
-The companion has its own verified archive and matching collection generation.
-A project selecting only `runtime::json` can still use the already published
-scalar and boxed roles. Preserving existing JSON-only project manifests is an
-Alpha activation requirement.
+The opt-in v4 staged launcher qualifies PHP `json_decode_as<Row>(text)`
+with the same `runtime::json` manifest selection used by the preview.
+The compiler verifies the separately published structural companion and its
+collection generation. It records the verified identity or failure with the
+incremental inputs. Only an emitted nominal decode adds the companion to the
+link, or to an ordinary library's detached dependency closure.
+A nominal call reports the companion's validation failure during preparation.
+Scalar and boxed callers continue using the ordinary JSON archive when the
+companion is missing, damaged, or incompatible. Explicit
+`runtime::json-structural` selection remains an eager staged compatibility
+control and still requires `runtime::json`.
 
 This slice accepts concrete inline data structs with a generated constructor,
 text inputs, and the existing omitted-field policy. A readonly text input with
@@ -40,4 +45,5 @@ Run [the installed qualification](../../runtime_2/qualification/json_document/ch
 with a checkout containing the built native preview JSON and core archives. It
 compares the detached debug and release applications, checks the boundary
 between schema mask words, and verifies allocation rollback, the independently
-selected JSON package, and warm recovery after a stale companion pin.
+selected JSON package, and warm recovery from missing, damaged and incompatible companions. It checks
+warm relinking to another verified generation and a detached ordinary wrapper.

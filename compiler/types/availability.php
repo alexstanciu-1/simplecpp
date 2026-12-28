@@ -218,6 +218,13 @@ final class type_availability
 			$package->providers, $reader->physical_signature()], JSON_THROW_ON_ERROR));
 	}
 
+	/** Only a prepared nominal use reports an unavailable optional companion. */
+	public function bind_unavailable_runtime_json_structural(string $error): void
+	{
+		$this->runtime_json_structural = new json_decoder_contract('', nominal_text_error: $error);
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|json-structural-unavailable|' . $error);
+	}
+
 	/** Bind the admitted source roles selected by the installed Runtime 2 catalog. */
 	public function bind_runtime_filesystem(library_package $package): void
 	{

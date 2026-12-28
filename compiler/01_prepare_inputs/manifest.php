@@ -364,14 +364,7 @@ final class Module_Loader
 			if ($artifacts || $document['defaults'] || get_object_vars($document['modules'])) throw new \RuntimeException('Authored dependencies require a single published interface');
 			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '', $this->value_abi)
 				: ($this->source_library ?? throw new \RuntimeException('Use build for source library dependencies'))($path, $name);
-			if (str_starts_with($this->value_abi ?? '', 'runtime_2-') && isset($package->providers['collections'])) {
-				if ($this->runtime_collections_generation === null) {
-					throw new \RuntimeException("Unavailable Runtime 2 collections provider for $name");
-				}
-				if ($package->providers['collections'] !== $this->runtime_collections_generation) {
-					throw new \RuntimeException("Incompatible Runtime 2 collections generation for $name");
-				}
-			}
+			$this->verify_runtime_collections($name, $package);
 			$this->packages[$name] = $package;
 			$artifacts = $package->artifacts;
 			// The package carries its complete link closure. Imports stay private to its provider.
@@ -391,6 +384,17 @@ final class Module_Loader
 		$this->paths[$name] = $path;
 		$this->definitions[$name] = $definition;
 		return $name;
+	}
+
+	private function verify_runtime_collections(string $name, library_package $package): void
+	{
+		if (!str_starts_with($this->value_abi ?? '', 'runtime_2-') || !isset($package->providers['collections'])) return;
+		if ($this->runtime_collections_generation === null) {
+			throw new \RuntimeException("Unavailable Runtime 2 collections provider for $name");
+		}
+		if ($package->providers['collections'] !== $this->runtime_collections_generation) {
+			throw new \RuntimeException("Incompatible Runtime 2 collections generation for $name");
+		}
 	}
 
 	/** Expand activation independently of dependency edges; the common graph loader checks actual cycles. */
@@ -472,6 +476,28 @@ final class Module_Loader
 			throw new \RuntimeException('Runtime 2 JSON structural reading requires runtime::json');
 		}
 		return $this->installed_runtime_package('json-structural', 'JSON structural reader');
+	}
+
+	/** Verify the optional installed companion without adding names or changing the module graph. */
+	public function verify_implicit_runtime_json_structural(): library_package
+	{
+		$catalog = $this->manifest_path($this->runtime);
+		$name = 'runtime-json-structural';
+		$root = dirname($catalog) . '/json-structural';
+		if (!in_array('json', $this->runtime_requested, true)
+			|| ($this->documents[$catalog]->modules['json-structural'] ?? null) !== 'json-structural') {
+			throw new \RuntimeException('Missing installed Runtime 2 JSON structural reader');
+		}
+		$path = $this->manifest_path("$root/module.json");
+		if ($path !== "$root/module.json") throw new \RuntimeException('Expected an installed Runtime 2 JSON structural reader');
+		$manifest = $this->document($path);
+		if (($manifest['name'] ?? null) !== $name || ($manifest['kind'] ?? null) !== 'archive'
+			|| !is_string($manifest['publication'] ?? null) || count($manifest) !== 3) {
+			throw new \RuntimeException('Invalid installed Runtime 2 JSON structural reader manifest');
+		}
+		$package = library_package::load($root, $name, $manifest['publication'], $this->value_abi);
+		$this->verify_runtime_collections($name, $package);
+		return $package;
 	}
 
 	public function runtime_filesystem_package(): ?library_package

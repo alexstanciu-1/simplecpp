@@ -4014,8 +4014,12 @@ final class Preparation
 		$type = Type_Resolution::named($type_site, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies);
 		$record = Resolved_Value::declared_record($type);
 		if ($record === null || $record->default_type() !== $type
-			|| ($contract->nominal_text !== null && $record->application?->origin->standard_family !== null)) {
+			|| (($contract->nominal_text !== null || $contract->nominal_text_error !== null)
+				&& $record->application?->origin->standard_family !== null)) {
 			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'json_decode_as requires a concrete data record type');
+		}
+		if ($contract->nominal_text_error !== null) {
+			throw new diagnostic($call->source(), $call->byte_start(), $contract->nominal_text_error);
 		}
 		$reader = $contract->nominal_text === null ? null : $this->project_runtime_call($call, $contract->nominal_text);
 		return $this->decode_binding($record->declaration, $contract, $type_site, false, $reader);

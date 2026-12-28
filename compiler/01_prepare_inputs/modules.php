@@ -48,6 +48,8 @@ final class compilation_session
 	private ?source_unit $field_functions = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
+	/** A verified installed companion can contribute archives only when nominal decoding is emitted. */
+	public private(set) ?library_package $implicit_json_structural = null;
 	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
 	public private(set) array $optimization = [];
 	/** @var array<string,array> Private fixed operations of the selected SDK archive. */
@@ -194,6 +196,12 @@ final class compilation_session
 		}
 		$this->entry->dependencies[$name] = $module;
 		$this->modules[$name] = $module;
+	}
+
+	public function bind_implicit_json_structural(library_package $package): void
+	{
+		$this->type_availability->bind_runtime_json_structural($package);
+		$this->implicit_json_structural = $package;
 	}
 
 	public function select_scalar_target(): void

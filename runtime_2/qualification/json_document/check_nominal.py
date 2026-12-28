@@ -130,6 +130,107 @@ def allocations(runtime, project, archive, provider, work, sanitize):
     print(f'{total} counted denials leave zero live blocks; {preserved} observe the old Row in finally', flush=True)
 
 
+def publish_wrapper(sdk, work, companion_pin):
+    provider = work/'source-wrapper'
+    provider.mkdir()
+    (provider/'module.json').write_text(json.dumps(dict(name='wrapper', kind='library', sources=['wrapper.phs'],
+        dependencies={'runtime': {'modules': ['json']}})))
+    (provider/'wrapper.phs').write_text(ROW + r"""
+export function read_label(const string &$input): result<string> {
+    $decoded=read_row($input);
+    if (!is_success($decoded)) return $decoded->error();
+    $row Row=$decoded;
+    return $row->label;
+}
+""")
+    published = Path(os.fsdecode(run([sdk/'scpp', 'build', provider]).stdout.strip()))
+    package = work/'detached wrapper'
+    shutil.copytree(published, package)
+    shutil.rmtree(provider)
+    pin = json.loads((package/'module.json').read_text())['publication']
+    interface = json.loads((package/pin/'interface.json').read_text())
+    assert interface['requires']['runtime-json-structural'] == companion_pin
+    client = work/'wrapper-client'
+    client.mkdir()
+    (client/'module.json').write_text(json.dumps(dict(name='client', entry='main.phs',
+        dependencies={'wrapper': {'path': str(package)}})))
+    (client/'main.phs').write_text(r"""$text='{"label":"wrapper-owned text"}'; echo read_label($text);""")
+    return client
+
+
+def verify_activation(sdk, work, package, pin, archive, interface, app, reference):
+    scalar = project(work, 'independent-scalar-json', 'echo json_encode("value");', ['json'])
+    boxed = project(work, 'independent-boxed-json', 'echo is_success(json_decode("null"))?"ok":"bad";', ['json'])
+    wrapper = publish_wrapper(sdk, work, pin)
+    assets = sdk/'runtime_2/json'
+    base_pin = json.loads((assets/'module.json').read_text())['publication']
+    base_interface = json.loads((assets/base_pin/'interface.json').read_text())
+    [base_archive] = base_interface['archives']
+
+    def verify_independent():
+        for project, output in [(scalar, b'"value"'), (boxed, b'ok')]:
+            assert run([binary(sdk, project)]).stdout == output
+            manifest = json.loads((project/'.scpp/debug/compiler/generated/llvm-manifest.json').read_text())
+            assert manifest['link_inputs'] == [str(assets/base_pin/(base_archive+'.a'))], manifest
+        assert run([binary(sdk, wrapper)]).stdout == b'wrapper-owned text'
+
+    verify_independent()
+    selector = package/'module.json'
+    original = selector.read_bytes()
+    nominal_manifest = app/'.scpp/debug/compiler/generated/llvm-manifest.json'
+
+    # The same callable signature in a new verified generation changes the warm link inputs.
+    contents = json.dumps(interface, separators=(',', ':')).encode()
+    replacement = hashlib.sha256(contents).hexdigest()
+    shutil.copytree(archive.parent, package/replacement)
+    (package/replacement/'interface.json').write_bytes(contents)
+    try:
+        selector.write_text(json.dumps({**json.loads(original), 'publication': replacement}))
+        compare(binary(sdk, app), reference, VALUES[:2])
+        links = json.loads(nominal_manifest.read_text())['link_inputs']
+        assert str(package/replacement/archive.name) in links and str(archive) not in links, links
+        verify_independent()
+    finally:
+        selector.write_bytes(original)
+    compare(binary(sdk, app), reference, VALUES[:2])
+    healthy = nominal_manifest.read_bytes()
+    assert str(archive) in json.loads(healthy)['link_inputs']
+
+    def check_recovery(path, damaged, expected):
+        before = path.read_bytes()
+        try:
+            if damaged is None:
+                path.unlink()
+            else:
+                path.write_bytes(damaged)
+            rejects(sdk, app, expected)
+            assert nominal_manifest.read_bytes() == healthy
+            verify_independent()
+        finally:
+            path.write_bytes(before)
+        compare(binary(sdk, app), reference, VALUES[:2])
+        assert nominal_manifest.read_bytes() == healthy
+
+    check_recovery(selector, None, b'Missing module manifest')
+    check_recovery(selector, b'{', b'Invalid module JSON')
+    check_recovery(selector, json.dumps({**json.loads(original), 'publication': '0'*64}).encode(), b'Stale library interface')
+    check_recovery(archive, archive.read_bytes()+b'damaged', b'Missing or stale archive')
+    interface['requires']['collections'] = 'a'*64
+    contents = json.dumps(interface, indent=4).encode()
+    mismatched = hashlib.sha256(contents).hexdigest()
+    shutil.copytree(archive.parent, package/mismatched)
+    (package/mismatched/'interface.json').write_bytes(contents)
+    check_recovery(selector, json.dumps({**json.loads(original), 'publication': mismatched}).encode(),
+                   b'Incompatible Runtime 2 collections generation')
+
+    catalog = sdk/'runtime_2/module.json'
+    without_companion = json.loads(catalog.read_bytes())
+    del without_companion['modules']['json-structural']
+    check_recovery(catalog, json.dumps(without_companion).encode(), b'Missing installed Runtime 2 JSON structural reader')
+    print('JSON-only scalar and boxed links and the detached wrapper survive missing, damaged and incompatible companions', flush=True)
+    print('Warm nominal builds relink a new valid generation and preserve their bundle across failed pins', flush=True)
+
+
 def qualify(preview, work, sanitize):
     sdk = work/'staging'
     run(['bash', REPO/'runtime_2/stage.sh', sdk])
@@ -156,7 +257,7 @@ def qualify(preview, work, sanitize):
 
     both = ['json', 'json-structural']
     reference = native(preview, project(work, 'nominal-reference', ENTRY, ['json'], ROW), work)
-    app = project(work, 'nominal-installed', ENTRY, both, ROW)
+    app = project(work, 'nominal-installed', ENTRY, ['json'], ROW)
     debug = binary(installed, app)
     release = binary(installed, app, 'release')
     for candidate in (debug, release):
@@ -171,36 +272,18 @@ def qualify(preview, work, sanitize):
     wide_cases = [b'{"f63":"left","f64":"right"}', b'{"f64":"right"}',
                   b'{"f63":"left","f64":"right","\\u006663"?}', b'{"f63":"left","f64":"right","f64"?}']
     wide_reference = native(preview, project(work, 'wide-reference', wide_entry, ['json'], wide_row), work)
-    wide = project(work, 'wide-installed', wide_entry, both, wide_row)
+    wide = project(work, 'wide-installed', wide_entry, ['json'], wide_row)
     compare(binary(installed, wide), wide_reference, wide_cases)
     print('Two nominal schema mask words preserve required fields and duplicate precedence', flush=True)
 
-    rejects(installed, project(work, 'requires-companion', ENTRY, ['json'], ROW), b'Type arguments require an authored generic')
+    explicit = project(work, 'explicit-companion', ENTRY, both, ROW)
+    compare(binary(installed, explicit), reference, VALUES[:3])
     rejects(installed, project(work, 'requires-json', ENTRY, ['json-structural'], ROW), b'requires runtime::json')
-    rejects(installed, project(work, 'no-vector-root', 'json_decode_as<vector<Row>>("[]");', both, ROW),
+    rejects(installed, project(work, 'no-vector-root', 'json_decode_as<vector<Row>>("[]");', ['json'], ROW),
             b'requires a concrete data record type')
-    rejects(installed, project(work, 'no-nullable-input', ENTRY, both, ROW.replace('string $note', '?string $note')),
+    rejects(installed, project(work, 'no-nullable-input', ENTRY, ['json'], ROW.replace('string $note', '?string $note')),
             b'No JSON decoder for Row::$note')
-    scalar = project(work, 'independent-json', 'echo json_encode("value"),"|",is_success(json_decode("null"))?"ok":"bad";', ['json'])
-    assert run([binary(installed, scalar)]).stdout == b'"value"|ok'
-    manifest = package/'module.json'
-    original = manifest.read_bytes()
-    try:
-        manifest.write_text(json.dumps({**json.loads(original), 'publication': '0'*64}))
-        rejects(installed, app, b'Stale library interface')
-        assert run([binary(installed, scalar)]).stdout == b'"value"|ok'
-        interface['requires']['collections'] = 'a'*64
-        contents = json.dumps(interface, indent=4).encode()
-        mismatched = hashlib.sha256(contents).hexdigest()
-        shutil.copytree(archive.parent, package/mismatched)
-        (package/mismatched/'interface.json').write_bytes(contents)
-        manifest.write_text(json.dumps({**json.loads(original), 'publication': mismatched}))
-        rejects(installed, app, b'Incompatible Runtime 2 collections generation')
-        assert run([binary(installed, scalar)]).stdout == b'"value"|ok'
-    finally:
-        manifest.write_bytes(original)
-    compare(binary(installed, app), reference, VALUES[:2])
-    print('JSON-only consumers survive stale and incompatible companion pins, and nominal recovery passes', flush=True)
+    verify_activation(installed, work, package, pin, archive, interface, app, reference)
 
 
 if __name__ == '__main__':

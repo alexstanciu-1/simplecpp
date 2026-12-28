@@ -132,6 +132,13 @@ final class Llvm_Bundle
 			[$cooperative_archive] = Llvm2_Cooperative_Archive::archive($cooperative_pin);
 			$links[] = $cooperative_archive;
 		} else $cooperative_pin = null;
+		$structural = $program->session?->implicit_json_structural;
+		if ($structural !== null && array_any($output->sources, static fn(llvm_source_output $unit): bool =>
+			$unit->requirements->uses_json_structural)) {
+			foreach ($structural->artifacts as $archive) {
+				if (!in_array($archive, $links, true)) $links[] = $archive;
+			}
+		}
 		$bindings = null;
 		if ($output->bindings !== null) {
 			$bindings = 'runtime_bindings.cpp';

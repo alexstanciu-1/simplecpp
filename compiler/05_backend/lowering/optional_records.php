@@ -300,6 +300,7 @@ trait Lowered_Optional_Records
 	/** The private reader validates all text inputs before constructing a nominal value. */
 	private function decode_json_text_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
+		$this->requirements?->use_json_structural();
 		$reader = $binding->nominal_text;
 		$type = $binding->target;
 		$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true, contract: $binding->contract);

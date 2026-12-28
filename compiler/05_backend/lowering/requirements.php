@@ -19,6 +19,7 @@ final class Runtime_Requirements
 	/** PROPERTIES */
 	/** @var array<string,string> */
 	private array $uses = [];
+	public private(set) bool $uses_json_structural = false;
 
 	/** CONSTRUCTOR */
 	/** @param array<string,string>|null $available Verified service map shared by the generation. */
@@ -27,6 +28,11 @@ final class Runtime_Requirements
 	}
 
 	/** METHODS */
+	public function use_json_structural(): void
+	{
+		$this->uses_json_structural = true;
+	}
+
 	/** Only select a direct instruction when the target explicitly publishes it. */
 	public function provides(string $role): bool
 	{
