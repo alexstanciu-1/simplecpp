@@ -1,0 +1,102 @@
+function nullable_numbered(vector<?string> $row): string {
+    $out = "";
+    foreach ($row as $value) {
+        $out .= isset($value) ? "[" . (string)$value . "]" : "<null>";
+    }
+    return $out;
+}
+
+function nullable_named(hash<?string,string> $row): string {
+    $out = "";
+    foreach ($row as $key => $value) {
+        $out .= $key . ":" . (isset($value) ? "[" . (string)$value . "]" : "<null>");
+    }
+    return $out;
+}
+
+function nullable_witness(vector<?string> $row): string {
+    $first = $row[0];
+    if (isset($first) && (string)$first === "b") {throw new Exception("nullable callback refused");}
+    return "A";
+}
+
+function erase_nullable(hash<?string,string> $row): string {
+    return "";
+}
+
+function text_vector(const vector<string> &$values): string {
+    $out = "";
+    foreach ($values as $value) {$out .= "[" . $value . "]";}
+    return $out;
+}
+
+function integer_hash_text(const hash<string,int> &$values): string {
+    $out = "";
+    foreach ($values as $key => $value) {$out .= (string)$key . ":[" . $value . "]";}
+    return $out;
+}
+
+function string_hash_text(const hash<string,string> &$values): string {
+    $out = "";
+    foreach ($values as $key => $value) {$out .= $key . ":[" . $value . "]";}
+    return $out;
+}
+
+$flags = PREG_UNMATCHED_AS_NULL;
+$pattern = "/(?<lead>x)?(?<empty>)(é)(?<tail>z)?/u";
+$output = "prior";
+$count = 1;
+take($output, $ok) = preg_replace_callback(callback: nullable_numbered(...), subject: "αé", pattern: $pattern,
+                                      count: $count, limit: $count, flags: $flags);
+if (!$ok || $output !== "α[é]<null>[][é]<null>" || $count !== 1) {return 1;}
+take($output, $ok) = preg_replace_callback($pattern, nullable_named(...), "αé", -1, $count, $flags);
+if (!$ok || $output !== "α0:[é]lead:<null>1:<null>empty:[]2:[]3:[é]tail:<null>4:<null>" || $count !== 1) {return 2;}
+
+take($output, $ok) = preg_replace_callback("/(?J)(?<x>a)(?<x>b)?()/", nullable_named(...), "aab", -1, $count, $flags);
+if (!$ok || $output !== "0:[a]x:[a]1:[a]2:<null>3:[]0:[ab]x:[b]1:[a]2:[b]3:[]" || $count !== 2) {return 3;}
+take($output, $ok) = preg_replace_callback("/(?J)(?<x>a)?(?<x>b)?(c)/", nullable_named(...), "c", -1, $count, $flags);
+if (!$ok || $output !== "0:[c]x:<null>1:<null>2:<null>3:[c]" || $count !== 1) {return 4;}
+take($output, $ok) = preg_replace_callback("/(?<point>)/u", fn(hash<?string,string> $row): string => '$1',
+                                          "é", -1, $count, $flags);
+if (!$ok || $output !== '$1é$1' || $count !== 2) {return 5;}
+take($output, $ok) = preg_replace_callback("/[/", nullable_numbered(...), "a", 0, $count, $flags);
+if ($ok || $output !== '$1é$1' || $count !== 0) {return 6;}
+
+$v vector<string> = ["aba", "x", "aa", ""];
+$list vector<string> = ["prior"];
+$vector_render function<string(vector<?string>)> = fn(vector<?string> $row): string => '$0';
+$hash_render function<string(hash<?string,string>)> = fn(hash<?string,string> $row): string => '$0';
+take($list, $ok) = preg_replace_callback("/(a)(b)?/", $vector_render, $v, 1, $count, $flags);
+if (!$ok || text_vector($list) !== '[$0a][x][$0a][]' || $count !== 2) {return 7;}
+take($list, $ok) = preg_replace_callback("/(?<x>a)(b)?/", $hash_render, $v, 1, $count, $flags);
+if (!$ok || text_vector($list) !== '[$0a][x][$0a][]' || $count !== 2) {return 8;}
+
+$i hash<string,int> = [31 => "aa", -7 => "x", 2 => "a"];
+$indexed hash<string,int> = [9 => "prior"];
+take($indexed, $ok) = preg_replace_callback("/(?<x>a)/", erase_nullable(...), $i, -1, $count, $flags);
+if (!$ok || integer_hash_text($indexed) !== "31:[]-7:[x]2:[]" || $count !== 3) {return 9;}
+take($indexed, $ok) = preg_replace_callback("/(a)/", $vector_render, $i, 1, $count, $flags);
+if (!$ok || integer_hash_text($indexed) !== '31:[$0a]-7:[x]2:[$0]' || $count !== 2) {return 10;}
+$t hash<string,string> = ["z" => "a", "skip" => "x", "a" => "aa"];
+$keyed hash<string,string> = ["prior" => "value"];
+take($keyed, $ok) = preg_replace_callback("/(?<x>a)/", erase_nullable(...), $t, 1, $count, $flags);
+if (!$ok || string_hash_text($keyed) !== "z:[]skip:[x]a:[a]" || $count !== 2) {return 11;}
+take($keyed, $ok) = preg_replace_callback("/(a)/", $vector_render, $t, 1, $count, $flags);
+if (!$ok || string_hash_text($keyed) !== 'z:[$0]skip:[x]a:[$0a]' || $count !== 2) {return 12;}
+
+$failure = "0abbbbbbbbbbbbbbbbbbbbbbbbbb!";
+$partial = "/(*LIMIT_MATCH=100)(?<x>a|(?:b+)+$)/";
+$late vector<string> = ["aa", $failure, "aaa"];
+take($list, $ok) = preg_replace_callback($partial, nullable_named(...), $late, -1, $count, $flags);
+if ($ok || text_vector($list) !== '[$0a][x][$0a][]' || $count !== 3) {return 13;}
+$throwing hash<string,string> = ["z" => "aa", "a" => "ab", "unused" => "aa"];
+try {
+    take($keyed, $ok) = preg_replace_callback("/[ab]/", nullable_witness(...), $throwing, -1, $count, $flags);
+    return 14;
+} catch (Exception $error) {
+    if ($error->get_message() !== "nullable callback refused" || $count !== 4
+        || string_hash_text($keyed) !== 'z:[$0]skip:[x]a:[$0a]') {return 15;}
+}
+
+echo "verified";
+return 0;

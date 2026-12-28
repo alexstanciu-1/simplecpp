@@ -3842,27 +3842,29 @@ final class Preparation
 			&& count($operands) >= 3 && count($operands) <= 6) {
 			$subject = $operands[$slots === null ? 2 : array_search(2, $slots, true)];
 			$callback = $operands[$slots === null ? 1 : array_search(1, $slots, true)];
-			$named = false;
+			$callback_identity = null;
 			if ($callback instanceof ast_lambda_expression) {
 				$annotation = $callback->parameters[0]->type_reference ?? null;
 				if ($annotation === null) throw new diagnostic($callback->source(), $callback->byte_start(), 'Mixed regex callback rows are unavailable');
-				if ($availability->allows_named_regex_callbacks()) {
-					$row = Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent, $this->dependencies, watcher: $this->owner);
-					$named = Library_Regex_Callback::named_row($row);
-				}
-			} elseif ($availability->allows_named_regex_callbacks()) {
+				$row = Type_Resolution::signature($annotation, $this->symbols, $this->owner->parent, $this->dependencies, watcher: $this->owner);
+				$callback_identity = Library_Regex_Callback::row_identity($row);
+			} else {
 				if ($callback instanceof ast_callable_reference) $this->callback_reference($callback, null);
 				else $this->value($callback);
 				$prepared_php_callback = $callback;
 				$type = $callback->type_def();
 				$signature = $type instanceof owned_callable_type || $type instanceof lambda_type_definition ? $type->signature : $type;
-				$named = $signature instanceof callback_type_definition && Library_Regex_Callback::named_signature($signature);
+				if ($signature instanceof callback_type_definition) $callback_identity = Library_Regex_Callback::signature_identity($signature);
+			}
+			$callback_identity ??= Library_Regex_Callback::NUMBERED;
+			if (!$availability->has_php_regex_callback_row($callback_identity)) {
+				throw new diagnostic($callback->source(), $callback->byte_start(), 'Unsupported capture row for preg_replace_callback');
 			}
 			$context = $subject instanceof ast_collection_expression && !$subject instanceof ast_keyed_collection_expression
 				? $this->runtime_collection(library_collection::for_identity('vector<string>'), $subject) : null;
 			$this->value($subject, destination: $context);
 			$prepared = $subject;
-			$runtime = $availability->php_regex_callback_subject($subject->type_def(), $named)
+			$runtime = $availability->php_regex_callback_subject($subject->type_def(), $callback_identity)
 				?? throw new diagnostic($subject->source(), $subject->byte_start(), 'Unsupported subject type for preg_replace_callback');
 		}
 		$prepared ??= $call->receiver;
@@ -4513,10 +4515,9 @@ final class Preparation
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a value input');
 			}
 			if ($index !== $variadic && !Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
-				$named_regex = $result === type_string::instance() && count($lambda->parameters) === 1 && !$lambda->returns_reference
-					&& $parameter->mode === passing_mode::value && Library_Regex_Callback::named_row($type)
-					&& $lambda->root()->type_availability->allows_named_regex_callbacks();
-				if (!$named_regex) throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
+				$regex_row = $result === type_string::instance() && count($lambda->parameters) === 1 && !$lambda->returns_reference
+					&& $parameter->mode === passing_mode::value && $lambda->root()->type_availability->allows_scoped_regex_callback($type);
+				if (!$regex_row) throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
 			}
 			$parameter->settle_type($type);
 			if ($index !== $variadic && ($optional || $parameter->default_value !== null)) {

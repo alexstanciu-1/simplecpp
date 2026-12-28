@@ -53,6 +53,19 @@ final class library_collection extends type_definition
 		return $instances[$identity] ??= new self($identity, $family, $value, $key === null ? null : $key::instance());
 	}
 
+	/** These placeholders belong only to the exact nullable regex callback signatures. */
+	public static function nullable_regex_row(string $kind): ?self
+	{
+		static $rows = [];
+		if (nullable_type_definition::reserved_layout('nullable_string') === null) return null;
+		$text = type_nullable_string::instance();
+		return match ($kind) {
+			'vector<nullable<string>>' => $rows[$kind] ??= new self($kind, 'vector', $text, null),
+			'hash<nullable<string>,string>' => $rows[$kind] ??= new self($kind, 'hash', $text, type_string::instance()),
+			default => null,
+		};
+	}
+
 	/** Keep the nominal argument from the selected declaration in this exact placeholder. */
 	public static function regex_offset_vector(type_definition $element): ?self
 	{
@@ -89,20 +102,40 @@ final class library_collection extends type_definition
 	}
 }
 
-/** Only the installed plain regex capture entry points borrow an owned callable. */
+/** Only the installed typed regex capture entry points borrow an owned callable. */
 final class Library_Regex_Callback
 {
 	public const string NUMBERED = 'function<string(vector<string>)>';
 	public const string NAMED = 'function<string(hash<string,string>)>';
-	private const array ROWS = [self::NUMBERED=>'vector<string>', self::NAMED=>'hash<string,string>'];
+	public const string NULLABLE_NUMBERED = 'function<string(vector<nullable<string>>)>';
+	public const string NULLABLE_NAMED = 'function<string(hash<nullable<string>,string>)>';
+	private const array ROWS = [
+		self::NUMBERED=>'vector<string>', self::NAMED=>'hash<string,string>',
+		self::NULLABLE_NUMBERED=>'vector<nullable<string>>', self::NULLABLE_NAMED=>'hash<nullable<string>,string>',
+	];
+	private const array PREFIXES = [
+		self::NUMBERED=>'', self::NAMED=>'named_', self::NULLABLE_NUMBERED=>'nullable_', self::NULLABLE_NAMED=>'nullable_named_',
+	];
 	private const array SUBJECTS = ['scalar', 'vector', 'int_keys', 'string_keys'];
 
 	public static function slot(?string $module, string $key, int $index, bool $runtime_2): ?string
 	{
 		if (!$runtime_2 || $module !== 'runtime-regex' || $index !== 1 || !str_starts_with($key, 'regex\\callback_')) return null;
-		$subject = substr($key, strlen('regex\\callback_'));
-		if (in_array($subject, self::SUBJECTS, true)) return self::NUMBERED;
-		return str_starts_with($subject, 'named_') && in_array(substr($subject, 6), self::SUBJECTS, true) ? self::NAMED : null;
+		$operation = substr($key, strlen('regex\\callback_'));
+		foreach (self::PREFIXES as $identity => $prefix) {
+			if (str_starts_with($operation, $prefix) && in_array(substr($operation, strlen($prefix)), self::SUBJECTS, true)) return $identity;
+		}
+		return null;
+	}
+
+	public static function prefix(string $identity): string
+	{
+		return self::PREFIXES[$identity];
+	}
+
+	public static function recognizes(string $identity): bool
+	{
+		return isset(self::ROWS[$identity]);
 	}
 
 	public static function type(type_definition $row): owned_callable_type
@@ -112,32 +145,42 @@ final class Library_Regex_Callback
 
 	public static function placeholder(string $identity): ?owned_callable_type
 	{
-		$row = self::ROWS[$identity] ?? null;
-		return $row === null ? null : self::type(library_collection::for_identity($row));
+		$kind = self::ROWS[$identity] ?? null;
+		if ($kind === null) return null;
+		$row = library_collection::for_identity($kind) ?? library_collection::nullable_regex_row($kind);
+		return $row === null ? null : self::type($row);
 	}
 
-	public static function named_row(?type_definition $type): bool
+	public static function row_identity(?type_definition $type): ?string
 	{
-		return $type !== null && library_collection::authored($type)?->name === self::ROWS[self::NAMED];
+		if ($type === null) return null;
+		$plain = library_collection::authored($type)?->name;
+		if ($plain === self::ROWS[self::NUMBERED]) return self::NUMBERED;
+		if ($plain === self::ROWS[self::NAMED]) return self::NAMED;
+		$application = $type instanceof record_type_definition ? $type->application : null;
+		$origin = $application?->origin;
+		$family = $origin?->standard_family;
+		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
+		$text = type_nullable_string::instance();
+		$identity = match (true) {
+			$family === 'vector' && $application->arguments === [$text] => self::NULLABLE_NUMBERED,
+			$family === 'hash' && $application->arguments === [$text, type_string::instance()] => self::NULLABLE_NAMED,
+			default => null,
+		};
+		return $identity !== null && self::placeholder($identity) !== null ? $identity : null;
 	}
 
-	public static function named_signature(callback_type_definition $signature): bool
+	public static function signature_identity(callback_type_definition $signature): ?string
 	{
-		return self::by_value_text_renderer($signature) && self::named_row($signature->inputs[0]);
+		if ($signature->result !== type_string::instance() || count($signature->inputs) !== 1
+			|| $signature->input_mode(0) !== passing_mode::value || $signature->reference_origin !== null
+			|| $signature->variadic_slot !== null) return null;
+		return self::row_identity($signature->inputs[0]);
 	}
 
 	public static function prepared(type_definition $type, string $identity): bool
 	{
-		$row = self::ROWS[$identity] ?? null;
-		return $row !== null && $type instanceof owned_callable_type && self::by_value_text_renderer($type->signature)
-			&& library_collection::authored($type->signature->inputs[0])?->name === $row;
-	}
-
-	private static function by_value_text_renderer(callback_type_definition $signature): bool
-	{
-		return $signature->result === type_string::instance() && count($signature->inputs) === 1
-			&& $signature->input_mode(0) === passing_mode::value && $signature->reference_origin === null
-			&& $signature->variadic_slot === null;
+		return $type instanceof owned_callable_type && self::signature_identity($type->signature) === $identity;
 	}
 }
 
@@ -276,7 +319,7 @@ enum library_value: string
 	/** Determine the collection dependency from the installed signature identity. */
 	public static function requires_collections(string $identity): bool
 	{
-		return library_collection::for_identity($identity) !== null || in_array($identity, [Library_Regex_Offset::RESULT, Library_Regex_Callback::NUMBERED, Library_Regex_Callback::NAMED], true)
+		return library_collection::for_identity($identity) !== null || ($identity === Library_Regex_Offset::RESULT || Library_Regex_Callback::recognizes($identity))
 			|| self::tryFrom($identity)?->collection_result_family() !== null;
 	}
 

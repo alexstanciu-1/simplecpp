@@ -436,11 +436,25 @@ def verify(stage, work):
             'name': 'callback', 'mode': 'readonly_reference', 'type': 'function<string(hash<string,string>)>',
         }, row
         named_callback_rows.append(row['symbol'])
+    nullable_callback_rows = []
+    for shape, callback_type in (
+        ('nullable', 'function<string(vector<nullable<string>>)>'),
+        ('nullable_named', 'function<string(hash<nullable<string>,string>)>'),
+    ):
+        for family, result_type in (
+            ('scalar', 'result_or_false<string>'), ('vector', 'result_or_false<vector<string>>'),
+            ('int_keys', 'result_or_false<hash<string,int64>>'), ('string_keys', 'result_or_false<hash<string,string>>'),
+        ):
+            row = metadata['functions'][f'regex\\callback_{shape}_{family}']
+            assert row['abi'] == 'ordinary-v2' and row['result'] == result_type, row
+            assert row['parameters'][1] == {'name': 'callback', 'mode': 'readonly_reference', 'type': callback_type}, row
+            nullable_callback_rows.append(row['symbol'])
     with replaced(stage / 'regex/callbacks.phs', b'# Detached archive build'):
         for name, general, symbols in (
             ('callback_numbered', True, [callback_rows['scalar']]),
             ('preg_callback_numbered', False, list(callback_rows.values())),
             ('preg_callback_named', False, named_callback_rows),
+            ('preg_callback_nullable', False, nullable_callback_rows),
         ):
             callback_app = work / name
             callback_app.mkdir()
@@ -450,8 +464,15 @@ def verify(stage, work):
                 build(stage, callback_app, profile, pin, symbols)
 
         callback_source = (HERE / 'callback_numbered_failure.phs').read_bytes()
+        nullable_source = callback_source.replace(b'vector<string>', b'vector<?string>')
         for name, source, error in (
             ('callback_bad_flags', callback_source, b'capture flags do not match callback row\n'),
+            ('nullable_callback_wrong_flags', nullable_source.replace(b', $count, 256)', b', $count, 768)'),
+             b'capture flags do not match callback row\n'),
+            ('nullable_callback_default_flags', nullable_source.replace(b', $count, 256)', b', $count)'),
+             b'capture flags do not match callback row\n'),
+            ('nullable_callback_bad_limit', nullable_source.replace(b', $count, 256)', b', $count, PREG_UNMATCHED_AS_NULL)'),
+             b'regex limit must be -1 or nonnegative\n'),
             ('named_callback_bad_flags', callback_source.replace(b'vector<string>', b'hash<string,string>'),
              b'capture flags do not match callback row\n'),
             ('callback_bad_limit', callback_source.replace(b', $count, 256)', b', $count, 0)'),
@@ -482,6 +503,17 @@ def verify(stage, work):
         'const function<string(vector<string>)> &$callback): string {return ""; }\n')
     denied = invoke(stage / 'scpp', 'build', unqualified)
     assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
+
+    nullable_library = work / 'unqualified_nullable_collection'
+    nullable_library.mkdir()
+    (nullable_library / 'module.json').write_text(json.dumps({
+        'name': 'unqualified_nullable_collection', 'kind': 'library', 'sources': ['main.phs'],
+        'dependencies': {'runtime': {'modules': ['regex']}},
+    }))
+    for shape in ('vector<?string>', 'hash<?string,string>'):
+        (nullable_library / 'main.phs').write_text(f'export function cells(const {shape} &$row): int {{return count($row);}}')
+        denied = invoke(stage / 'scpp', 'build', nullable_library)
+        assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
 
     option_source = (HERE / 'split_option_failure.phs').read_bytes()
     for name, source, error in (
@@ -612,7 +644,7 @@ def verify(stage, work):
          b'filter_scalar_rule_literal'),
         (b'$rules hash<string,int>; rule_values_int($rules, -1, -1); return 0;', b'rule_values_int'),
         (b'preg_replace_callback("/a/", fn($row) => "x", "a"); return 0;', b'Mixed regex callback rows are unavailable'),
-        (b'preg_replace_callback("/a/", fn(hash<?string,string> $row) => "x", "a"); return 0;', b'Lambda requires supported'),
+        (b'preg_replace_callback("/a/", fn(vector<regex_offset_capture> $row) => "x", "a"); return 0;', b'Lambda requires supported'),
         (b'regex_replace_callback("/a/", fn(hash<string,string> $row) => "x", "a"); return 0;', b'callback'),
         (b'$patterns vector<string> = ["/a/"]; preg_replace_callback($patterns, fn(vector<string> $row) => "x", "a"); return 0;',
          b'preg_replace_callback'),
@@ -620,7 +652,7 @@ def verify(stage, work):
         (b'$suffix = "x"; preg_replace_callback("/a/", fn(vector<string> $row) => $row[0].$suffix, "a"); return 0;',
          b'Unavailable runtime service: closures'),
         (b'preg_replace_callback_array([],"a"); return 0;', b'preg_replace_callback_array'),
-        (b'regex_require_plain_callback_flags(true); return 0;', b'regex_require_plain_callback_flags'),
+        (b'regex_require_callback_flags(true); return 0;', b'regex_require_callback_flags'),
     ):
         with replaced(main, source):
             reject(expected)
@@ -648,6 +680,12 @@ def verify(stage, work):
             reject(b'Unsupported callback signature component')
     with replaced(main, b'$renderer function<int(hash<string,string>)>; return 0;'):
         reject(b'Unsupported callback signature component')
+    with replaced(main, b'$renderer function<string(vector<?string>)>; return 0;'):
+        with replaced(manifest, json.dumps(without_regex).encode()):
+            reject(b'Unsupported callback signature component')
+    with replaced(main, b'$flags = PREG_UNMATCHED_AS_NULL; return 0;'):
+        with replaced(manifest, json.dumps(without_regex).encode()):
+            reject(b'PREG_UNMATCHED_AS_NULL')
     with replaced(main, b'preg_split("/,/", "a,b"); return 0;\n'):
         with replaced(manifest, json.dumps(without_regex).encode()):
             reject(b'preg_split')

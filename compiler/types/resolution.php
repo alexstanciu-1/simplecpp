@@ -220,11 +220,11 @@ final class Type_Resolution
 				$variadic = count($types) - 1;
 			}
 			if (!$part instanceof ast_variadic_type_reference && !self::callback_component($type, $part instanceof ast_callable_reference_component ? $part->mode : passing_mode::value)) {
-				$named_regex = $syntax->name === 'function' && count($types) === 1 && $types[0] === type_string::instance()
+				$regex_row = $syntax->name === 'function' && count($types) === 1 && $types[0] === type_string::instance()
 					&& $part->next_sibling === null && !$part instanceof ast_callable_reference_component
-					&& !$syntax->first_child instanceof ast_callable_reference_component && Library_Regex_Callback::named_row($type)
-					&& $syntax->root()->type_availability->allows_named_regex_callbacks();
-				if (!$named_regex) throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
+					&& !$syntax->first_child instanceof ast_callable_reference_component
+					&& $syntax->root()->type_availability->allows_scoped_regex_callback($type);
+				if (!$regex_row) throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
 			}
 			if ($part instanceof ast_callable_reference_component) {
 				if ($part->mode === passing_mode::readonly_reference && ($types === [] || $type === type_void::instance())) {
