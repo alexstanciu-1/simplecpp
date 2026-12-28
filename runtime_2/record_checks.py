@@ -277,30 +277,41 @@ def alternatives(case, verify_ir, inject):
     verify_ir('buffer_replace',1,'12','allocation_failed\n',lambda text:inject(text,3))
 
 
-def owner_units(case, module, app, verify_ir, inject):
-    """The producer and consumer must agree about ownership on either exit."""
+def lexical_owner_closures(case, config):
+    import json
+
     lexical_owner = '''
         class Owner {public int $id=1;}
         $first=new Owner();$last=new Owner();$last->id=9;
         $values vector<Owner>=[$first];
     '''
-    case('lexical_owner_recapture',lexical_owner + '''
-        foreach($values as $key=>&$current){
-            $outer=function() use (&$current,$last):void {
-                $inner=function() use (&$current,$last):void {$current=$last;};$inner();
-            };
-            $key=4;$outer();break;
-        }
-        echo $values[0]->id,"|",$first->id;
-    ''',out='9|1')
-    case('lexical_owner_unwind',lexical_owner + '''
-        try {foreach($values as &$current){
-            $outer=function() use (&$current,$last):void {
-                $current=$last;throw new Exception("stop");
-            };$outer();
-        }} catch(Exception $failure){echo $failure->get_message(),"|",$values[0]->id;}
-        $values[]=$first;echo "|",$values[1]->id;
-    ''',out='stop|9|1')
+    original = config.read_bytes()
+    try:
+        options = dict(json.loads(original), runtime_sources=['collections'])
+        config.write_text(json.dumps(options))
+        case('lexical_owner_recapture',lexical_owner + '''
+            foreach($values as $key=>&$current){
+                $outer=function() use (&$current,$last):void {
+                    $inner=function() use (&$current,$last):void {$current=$last;};$inner();
+                };
+                $key=4;$outer();break;
+            }
+            echo $values[0]->id,"|",$first->id;
+        ''',out='9|1')
+        case('lexical_owner_unwind',lexical_owner + '''
+            try {foreach($values as &$current){
+                $outer=function() use (&$current,$last):void {
+                    $current=$last;throw new Exception("stop");
+                };$outer();
+            }} catch(Exception $failure){echo $failure->get_message(),"|",$values[0]->id;}
+            $values[]=$first;echo "|",$values[1]->id;
+        ''',out='stop|9|1')
+    finally:
+        config.write_bytes(original)
+
+
+def owner_units(case, module, app, verify_ir, inject):
+    """The producer and consumer must agree about ownership on either exit."""
     provider = app/'ownership.phs'
     provider.write_text('''
         class Node {public int $n;public function __destruct(){echo $this->n;}}

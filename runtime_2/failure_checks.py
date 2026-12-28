@@ -126,11 +126,12 @@ yes:
     tables(case,verify_ir,inject,work,module,check)
     from record_checks import verify as records
     records(case, verify_ir, inject)
-    from record_checks import references, owner_descriptors, owner_units, private_unique, weak_owners
+    from record_checks import lexical_owner_closures, references, owner_descriptors, owner_units, private_unique, weak_owners
     private_unique(case,build,module,work/'app')
     from record_checks import virtual_units
     virtual_units(case,module,work/"app",verify_ir,inject)
     references(case,module,work/"app")
+    lexical_owner_closures(case,work/'config.json')
     owner_units(case,module,work/"app",verify_ir,inject)
     owner_descriptors(case,module,work/'app')
     weak_owners(case,module,work/"app",verify_ir,inject,build)
