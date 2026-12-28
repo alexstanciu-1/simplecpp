@@ -51,6 +51,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         clean_scalar_vectors(case,work,module)
         typed_membership(case,work,module,build)
         synchronous_vector_callbacks(case,work,module,build)
+        capture_free_vector_callables(case,build)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
         fixed_caller_batches(case,verify_ir,inject,work,build)
@@ -235,12 +236,52 @@ finally { echo "K",$dest[0]; }
 ''', 1, 'BFK17', 'division_by_zero\n')
         build('forward_fold(fn($x)=>$x[0],makeEntry(...));',
               reject='Runtime 2 typed callbacks require a named synchronous target')
-        build('$make function<vector<int>(int)>=fn($i)=>[$i]; $value=$make(7);',
+        build('$base vector<int>=[2]; $make function<vector<int>(int)>=fn($i)=>[$base[0]+$i];',
               reject='Unavailable runtime service: closures')
     finally:
         module.clear()
         module.update(original_module)
         source.unlink()
+
+
+def capture_free_vector_callables(case, build):
+    setup = '''function checked_word(int $amount):int {
+    echo "V";
+    return 8/$amount;
+}
+$make function<vector<int>(int)>=fn($i)=>[$i];
+$copy function<vector<int>(vector<int>)>=fn($v)=>$v;
+$initial=$make(7);
+$next=$copy($initial);
+$initial[0]=0;
+if ($next[0] !== 7 || $initial[0] !== 0) {return 1;}
+$one function<vector<int>(int)>=fn($i)=>[$i,checked_word($i)];
+'''
+    delayed = '''$two function<vector<int>(int)>=function(int $i):vector<int> {
+    $out vector<int>=[$i];
+    try {return $out;}
+    finally {echo "F",8/$i;}
+};
+'''
+    case('capture_free_vector_callables', setup + delayed + '''$three function<vector<int>(vector<int>)>=function(vector<int> $v):vector<int> {
+    $v[0]=9;
+    return $v;
+};
+if ($one(2)[1]!==4 || $two(2)[0]!==2) {return 4;}
+$changed=$three($next);
+if ($changed[0]!==9 || $next[0]!==7) {return 5;}
+echo "ok";
+''', out='VF4ok')
+    case('capture_free_vector_arrow_rollback', setup + '''
+try { $next=$one(0); }
+finally { echo "K",$next[0]; }
+''', 1, 'VK7', 'division_by_zero\n')
+    case('capture_free_vector_block_rollback', setup + delayed + '''
+try { $next=$two(0); }
+finally { echo "K",$next[0]; }
+''', 1, 'FK7', 'division_by_zero\n')
+    build('$make function<vector<string>(int)>=fn($i)=>[(string)$i];',
+          reject='Unavailable runtime service: closures')
 
 
 def exercise(case, verify_ir, inject, work, build):

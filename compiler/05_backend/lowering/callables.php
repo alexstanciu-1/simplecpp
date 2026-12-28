@@ -426,23 +426,50 @@ trait Lowered_Closures
 			$adapter->return_value = $target->return_origin !== null ? new scalar_place($result, $target->output) : $result;
 			$adapter->return_kind = $target->return_origin !== null ? scalar_return::reference : ($target->void ? scalar_return::absent : scalar_return::integer);
 		}
-		$this->function->closures[] = $adapter;
-		$this->function->signatures[$name] = $entry;
+		$this->bind_capture_free_callable($slot, $adapter, $header, $initialize);
+	}
+
+	/** Store a capture-free entry in the ordinary callable header. */
+	private function bind_capture_free_callable(scalar_place $slot, scalar_function $body, lowered_layout $header, bool $initialize): void
+	{
+		$entry = $body->signature;
+		$this->function->closures[] = $body;
+		$this->function->signatures[$entry->name] = $entry;
 		$payload = $this->function->place($header->name);
 		$this->function->instructions[] = new lowered_method_binding($this->function->field($payload, '@method_invoke'), $entry);
 		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $payload);
 	}
 
+	/** The two vector shapes use the synchronous entry ABI with no capture storage. */
+	private function capture_free_vector_callable(ast_lambda_expression $expression): bool
+	{
+		$type = $expression->type_def();
+		$signature = $type->signature;
+		return $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && !$type->has_capture
+			&& library_collection::authored($signature->result)?->name === 'vector<int64>'
+			&& ($signature->inputs === [type_int64::instance()] || $signature->inputs === [$signature->result])
+			&& Lowered_Callables::synchronous_named($signature, collections: true, owned: true);
+	}
+
 	/** Place immutable scalar captures and the entry point together in the returned allocation. */
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize): void
 	{
-		$this->requirements?->require_at('closures', $e);
+		$capture_free = $this->capture_free_vector_callable($e);
+		if (!$capture_free) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($e->type_def()->signature->result)
 			&& !in_array($e->type_def()->signature->result, [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($e);
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$header = $this->callable_header($contract);
+		if ($capture_free) {
+			$entry = new scalar_signature($name, [...$contract->inputs, 'place'], null, false,
+				$contract->parameter_types + [count($contract->inputs) => $header->name], $contract->output,
+				record_result: true, synchronous_named_callable: true);
+			$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
+			$this->bind_capture_free_callable($slot, $worker->closure_body($e, $entry, $header, $header), $header, $initialize);
+			return;
+		}
 		$fields = [lowered_layout::BASE => $header->name];
 		$sequence_elements = [];
 		$records = [];
