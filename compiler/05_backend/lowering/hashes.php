@@ -337,7 +337,9 @@ trait Lowered_Hashes
 					$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
 					++$this->next_guard;
 					$this->bound_call($read, $signature, $text, $owner);
-					$this->function->instructions[] = new lowered_nullable_string_write($out, $text);
+					if (carrier_storage::reserved_layout($out->type) !== null) {
+						$this->function->define(scalar_opcode::nullable_take, [$out, $text]);
+					} else $this->function->instructions[] = new lowered_nullable_string_write($out, $text);
 				} else {
 					$word = $this->bound_call($read, $signature, null, $owner);
 					$this->function->store($this->function->field($out, 'payload'), $word);

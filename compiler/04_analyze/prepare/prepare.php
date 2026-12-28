@@ -4820,7 +4820,8 @@ final class Preparation
 						return;
 					}
 					if (($lookup === 'shared_lookup' && $value instanceof shared_record_type_definition)
-						|| ($lookup === 'copied_lookup' && self::copied_lookup_available($value, $type->application->arguments[1]))) {
+						|| ($lookup === 'copied_lookup' && self::copied_lookup_available($value, $type->application->arguments[1],
+							$call->root()->type_availability))) {
 						$call->settle_runtime($this->map_lookup($call, $receiver, $call->arguments[1], $initializing));
 						return;
 					}
@@ -5824,8 +5825,10 @@ final class Preparation
 	}
 
 	/** Read only the published lookup permission. Never use a legacy implementation or storage layout. */
-	private static function copied_lookup_available(type_definition $value, type_definition $key): bool
+	private static function copied_lookup_available(type_definition $value, type_definition $key, type_availability $profile): bool
 	{
+		if (in_array($value->name, $profile->collection_projections['hash']['copied_lookup_payloads'] ?? [], true)
+			&& type_registry::resolve($value->name) === $value) return Type_Resolution::nullable_value($value) !== null;
 		if ($value instanceof record_type_definition && ($family = $value->application?->origin->standard_family)) {
 			$value = type_registry::specialize($family, ...$value->application->arguments);
 			if (!$value) return false;

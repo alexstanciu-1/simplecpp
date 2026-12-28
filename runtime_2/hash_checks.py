@@ -214,6 +214,59 @@ def walks(case,work,root,build,check):
     for op in ('$h->clear();','$h->remove(1);','$h[2]=3;'):
         build('$h hash<int,int> = [1=>5];foreach($h as &$x){'+op+'}',reject='Cannot structurally mutate')
 
+def copied_text(case,verify_ir,inject,build):
+    case('hash_find_text_states', '''
+        function find_key(string $key):string {echo "K";return $key;}
+        $h hash<string,string>=["hit"=>"abcdefghijklmnopqrstuvwxyz","empty"=>""];
+        $found=hash_find($h,find_key("hit"));$empty=hash_find($h,find_key("empty"));
+        $missing=hash_find($h,find_key("absent"));$h["hit"]="changed";$h->clear();
+        echo isset($found),"|",$found??"missing","|",isset($empty),"|",$empty??"missing","|",
+            isset($missing),"|",$missing??"missing";
+    ''',out='KKKtrue|abcdefghijklmnopqrstuvwxyz|true||false|missing')
+    case('hash_find_text_receiver', '''
+        class Bag{public hash<string,string> $items;}
+        function release(?Bag &$bag):string {$bag=null;return "x";}
+        $bag ?Bag=new Bag();$bag->items["x"]="abcdefghijklmnopqrstuvwxyz";
+        $value=hash_find($bag->items,release($bag));echo isset($bag),"|",$value??"missing";
+    ''',out='false|abcdefghijklmnopqrstuvwxyz')
+    case('hash_find_text_integer_key', '''
+        function make():hash<string,int>{return [1=>"abcdefghijklmnopqrstuvwxyz"];}
+        function find():?string {return hash_find(make(),1);}
+        echo find()??"missing";
+    ''',out='abcdefghijklmnopqrstuvwxyz')
+    build('$h hash<string,int>;hash_find($h,1.0);',reject='hash_find requires int')
+    build('$h hash<int,string>;hash_find($h,"key");',reject='published optional lookup')
+
+    replacement = '''
+        function start_hash_copy():void {}
+        function finish_hash_copy():void {}
+        $h hash<string,string>=["hit"=>"abcdefghijklmnopqrstuvwxyz"];
+        $old ?string="012345678901234567890123456789";
+        try {start_hash_copy();$old=hash_find($h,"KEY");finish_hash_copy();}
+        finally {echo $old??"missing","|",$h["hit"];}
+    '''
+    hit = 'abcdefghijklmnopqrstuvwxyz|abcdefghijklmnopqrstuvwxyz'
+    old = '012345678901234567890123456789|abcdefghijklmnopqrstuvwxyz'
+    miss = 'missing|abcdefghijklmnopqrstuvwxyz'
+    case('hash_find_text_hit',replacement.replace('KEY','hit'),out=hit)
+    case('hash_find_text_miss',replacement.replace('KEY','absent'),out=miss)
+
+    def inject_lookup(ir,limit):
+        import re
+        # Setup and observation allocate too. Fail only the acquisitions during the lookup.
+        def reset(match):
+            count = 0 if match[2]=='start' else limit+1
+            return match[1]+f'  store i64 {count}, ptr @calls\n'
+        injected = inject(ir,limit).replace('@calls = private global i64 0',f'@calls = private global i64 {limit+1}')
+        transformed, n = re.subn(r'(  %[^ ]+ = call i64 @fn_(start|finish)_hash_copy\(\)\n)',reset,injected)
+        assert n==2,n
+        return transformed
+
+    verify_ir('hash_find_text_hit',1,old,FAILURE,lambda ir:inject_lookup(ir,1))
+    verify_ir('hash_find_text_hit',0,hit,'',lambda ir:inject_lookup(ir,2))
+    verify_ir('hash_find_text_miss',0,miss,'',lambda ir:inject_lookup(ir,1))
+
+
 def reads(case,work,root,build,check):
     case('map_fallback','''
         function key(int $i):int{echo $i;return $i;}

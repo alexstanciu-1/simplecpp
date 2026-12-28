@@ -60,9 +60,10 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         edits(check,build,root,work)
         from text_checks import fields
         fields(case,verify_ir,inject,work,check,build)
-        from hash_checks import keys,maps,places,walks,reads
+        from hash_checks import keys,maps,places,walks,reads,copied_text
         keys(case,work,root,build)
         maps(case,verify_ir,inject,work,root,build,check)
+        copied_text(case,verify_ir,inject,build)
         for group in (places,walks,reads):
             group(case,work,root,build,check)
     finally:

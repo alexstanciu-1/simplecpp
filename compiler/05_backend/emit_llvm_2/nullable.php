@@ -203,7 +203,14 @@ IR;
 				$ops = $this->nullable_ops($slot->type);
 				return "  $id.ok = call i1 $ops.assign(ptr $a, ptr $b)\n" . $this->guard("$id.ok", 'allocation_failed');
 			case scalar_opcode::nullable_take:
-				return '  call void ' . $this->nullable_ops($slot->type) . ".take(ptr $a, ptr $b)\n";
+				$ops = $this->nullable_ops($slot->type);
+				if ($slot->type !== 'nullable_string') return "  call void $ops.take(ptr $a, ptr $b)\n";
+				// The disjoint source is an acquired ordinary text value and keeps its ordinary cleanup.
+				$text = $this->text_ops();
+				$bytes = type_registry::NULLABLE_STORAGE[$slot->type]['size'];
+				return "  call void $ops.drop(ptr $a)\n"
+					. "  call void @llvm.memcpy.p0.p0.i64(ptr $a, ptr $b, i64 $bytes, i1 false)\n"
+					. "  call void $text.init(ptr $b)\n";
 			case scalar_opcode::collection_move_replace:
 				return '  call void ' . $this->nullable_ops($slot->type) . ".move(ptr $a, ptr $b)\n";
 			default:

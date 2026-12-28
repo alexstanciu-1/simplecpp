@@ -135,7 +135,10 @@ final class compilation_session
 				],
 			], 'hash'=>[
 				'element_access'=>true, 'writable_iteration'=>true,
-				'projection'=>['values'=>'values', 'keys'=>'keys', 'direct_coalesce'=>true, 'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position']],
+				'projection'=>[
+					'values'=>'values', 'keys'=>'keys', 'direct_coalesce'=>true, 'copied_lookup_payloads'=>['string'],
+					'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position'],
+				],
 				'operations'=>[
 					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],
 					'position'=>['int', 1], 'insert_initial'=>['void', 1, 0],

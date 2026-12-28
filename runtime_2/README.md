@@ -211,6 +211,11 @@ hit. The fallback runs only for a missing key. Eligible maps can be stored in
 vectors and other maps. See the [map checks](hash_checks.py) and
 [R2-15 qualification](../specs/planning/v0.2_release/runtime_2_r215_results.md).
 
+`hash_find` on an authored hash with string values returns an owned nullable
+string. A found empty string is present. A missing key yields absence. If
+acquiring a found value fails, the ordinary failure path preserves the
+previous destination.
+
 Run `python3 measure_hash.py hash_measurements` in the staged installation
 on dev002 for checked integer and string map workloads.
 
