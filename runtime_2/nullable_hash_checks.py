@@ -116,8 +116,13 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     build('$v ?hash<?string,string> = null;echo isset($v);',reject='Nullable hash element lifetime is outside the compact pilot')
     build('class Item{} $v ?hash<weak<Item>,int> = null;',
           reject='Nullable hash element lifetime is outside the compact pilot')
-    build('function f(const ?hash<int,byte> &$v):bool {return isset($v);}',
-          reject='Nullable records require a synchronous by-value parameter')
+    case('nullable_hash_readonly_slot', '''
+        function bound(const ?hash<int,byte> &$v):bool {return isset($v);}
+        $slot ?hash<int,byte> = null;
+        echo bound($slot), "|";
+        $slot = [(byte)7 => 11];
+        echo bound($slot);
+    ''',out='false|true')
     case('nullable_hash_shared_values', '''
         class Tracked {
             public int $id;

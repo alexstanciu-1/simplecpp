@@ -185,8 +185,12 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     build('$v ?vector<?int> =null;echo isset($v);',reject='Nullable vector element lifetime is outside the compact pilot')
     build('class Item{} $v ?vector<weak<Item>> =null;',
           reject='Nullable vector element lifetime is outside the compact pilot')
-    build('function f(const ?vector<int> &$v):bool {return isset($v);}',
+    build('struct R {public int $x;} function clear(?R &$v):void {$v=null;}',
           reject='Nullable records require a synchronous by-value parameter')
+    build('function clear(const ?vector<int> &$v):void {$v=null;}',
+          reject='Cannot write through read-only')
+    build('async function clear(?vector<int> &$v):void {$v=null;}',
+          reject='Nullable records require a by-value parameter')
     case('nullable_vector_shared_values', '''
         class Tracked {
             public int $id;
@@ -205,6 +209,20 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     saved = module.copy()
     helper = work/'app/nullable_vector_provider.phs'
     provider = '''
+        function replace_rows(const ?vector<string> &$view, ?vector<string> &$slot, ?vector<string> $snapshot):int {
+            if (count($view) !== 1) return 1;
+            $slot = null;
+            if (isset($view)) return 2;
+            $slot = ["after"];
+            if ($view[0] !== "after" || $snapshot[0] !== "original payload larger than inline storage") return 3;
+            return 0;
+        }
+        function replace_map(?hash<int,string> &$slot):void {$slot = ["key" => 37];}
+        function relay_map(?hash<int,string> &$slot):void {replace_map($slot);}
+        function clear_map(?hash<int,string> &$slot):void {
+            $slot = null;
+            throw new Exception("cleared");
+        }
         function relay(?vector<int> $v):?vector<int> {return $v;}
         function moved(?vector<int> $v):?vector<int> {
             if(isset($v)) $v[]=13;
@@ -223,6 +241,16 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
     try:
         module.update(entry='main.phs',sources=['main.phs',helper.name])
         helper.write_text(provider)
+        case('nullable_collection_slot_borrows', '''
+            class Bucket {public ?hash<int,string> $map;}
+            $rows ?vector<string> = ["original payload larger than inline storage"];
+            if (replace_rows($rows, $rows, $rows) !== 0 || $rows[0] !== "after") return 4;
+            $bucket = new Bucket();
+            relay_map($bucket->map);
+            if ($bucket->map["key"] !== 37) return 5;
+            try {clear_map($bucket->map);return 6;}
+            catch (Exception $error) {echo $error->get_message(), "|", isset($bucket->map), "|", $rows[0];}
+        ''',out='cleared|false|after')
         case('nullable_vector_delivery',source,out='Ffalse|1|2|13')
         case('nullable_vector_cancel', '''
             $old vector<string> =["old allocation abcdefghijklmnopqrstuvwxyz"];$v ?vector<string> =move($old);

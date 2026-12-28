@@ -138,7 +138,7 @@ trait Lowered_Optional_Records
 		return $guards;
 	}
 
-	/** Bind the private caller snapshot. Explicit writes can reset it, but scope exit belongs to the caller. */
+	/** Bind the caller snapshot or exact borrowed slot. The caller owns cleanup in both cases. */
 	private function bind_optional_record_parameter(ast_parameter_declaration $parameter, int $index /** uint32 */): void
 	{
 		$type = $parameter->type_def();
