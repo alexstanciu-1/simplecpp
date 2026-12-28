@@ -2805,7 +2805,8 @@ final class Preparation
 			} else {
 				$payload = Type_Resolution::local($syntax->target, $this->symbols, $this->owner, $this->dependencies);
 			}
-			if (($source = $syntax->root()->type_availability->process_channel_operation($payload, 'open', $syntax->source()->flavor)) !== null) {
+			if ($payload !== null
+				&& ($source = $syntax->root()->type_availability->process_channel_operation($payload, 'open', $syntax->source()->flavor)) !== null) {
 				if ($syntax->named !== null || $syntax->unpacked) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Invalid runtime constructor arguments');
 				}
