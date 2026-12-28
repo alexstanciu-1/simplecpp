@@ -85,6 +85,34 @@ IR;
 		}
 	}
 
+	/** Both fixed-prefix descendant owners and the existing exact-root owner carry language errors. */
+	private function language_error_membership(): void
+	{
+		if (isset($this->globals['root.error.is_language'])) return;
+		$this->root_error_declaration();
+		$this->owner_membership();
+		$key = $this->owner_key('exception', 'prefix');
+		$this->globals['root.error.is_language'] = <<<IR
+define internal i1 @root.error.is_language(ptr %owner) {
+entry:
+  %absent = icmp eq ptr %owner, null
+  br i1 %absent, label %miss, label %inspect
+inspect:
+  %finish = call ptr @owner.finish(ptr %owner)
+  %root = icmp eq ptr %finish, @root.error.finish
+  br i1 %root, label %match, label %derived
+derived:
+  %prefix = call i1 @owner.includes(ptr %owner, ptr $key)
+  ret i1 %prefix
+match:
+  ret i1 true
+miss:
+  ret i1 false
+}
+
+IR;
+	}
+
 	/** The reporter can inspect the immutable view without an installed canonical text provider. */
 	private function report_root_error(string $write): string
 	{
@@ -136,13 +164,19 @@ IR;
 	}
 
 	/** The catch binding keeps a separate strong hold while the pending value can still be rethrown. */
-	private function match_root_error(scalar_place $pending, scalar_place $binding, string $id): string
+	private function match_language_error(scalar_place $pending, scalar_place $binding, ?string $type, string $id): string
 	{
-		$this->root_error_declaration();
-		$this->ownership();
+		$this->language_error_membership();
 		$state = self::operand($pending);
 		$destination = self::operand($binding);
 		$label = substr($id, 1);
+		$test = "  br i1 $id.language, label %$label.bind, label %$label.miss\n";
+		if ($type !== null) {
+			$key = $this->owner_key('type', $type);
+			$test = "  br i1 $id.language, label %$label.type, label %$label.miss\n$label.type:\n"
+				. "  $id.matches = call i1 @owner.includes(ptr $id.owner, ptr $key)\n"
+				. "  br i1 $id.matches, label %$label.bind, label %$label.miss\n";
+		}
 		$assign = $this->replace_root_error($destination, "$id.owner", "$id.old", true);
 		return <<<IR
   $id.state = load i64, ptr $state
@@ -152,10 +186,8 @@ IR;
 $label.inspect:
   $id.raw = and i64 $id.state, -4
   $id.owner = inttoptr i64 $id.raw to ptr
-  $id.finish = call ptr @owner.finish(ptr $id.owner)
-  $id.root = icmp eq ptr $id.finish, @root.error.finish
-  br i1 $id.root, label %$label.bind, label %$label.miss
-$label.bind:
+  $id.language = call i1 @root.error.is_language(ptr $id.owner)
+{$test}$label.bind:
 {$assign}  br label %$label.join
 $label.miss:
   br label %$label.join

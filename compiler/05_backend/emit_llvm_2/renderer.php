@@ -613,7 +613,7 @@ final class Llvm2_Renderer
 			case scalar_opcode::error_init:
 				return "  store i64 0, ptr $a\n";
 			case scalar_opcode::pending_matches:
-				return $this->match_root_error($args[0], $args[1], $id);
+				return $this->match_language_error($args[0], $args[1], $args[2] ?? null, $id);
 			case scalar_opcode::pending_rethrow:
 				$state = '%resume.' . $this->next++;
 				return "  $state = load i64, ptr $a\n  store i64 0, ptr $a\n" . $this->propagate($state);

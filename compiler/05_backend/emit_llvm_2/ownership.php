@@ -260,7 +260,8 @@ IR;
 			. "  %{$step->result->name} = getelementptr i8, ptr $id.target, i64 0\n";
 	}
 
-	private function typed_owner_access(lowered_object_access $step, string $id): string
+	/** Publish the existing descriptor-table lookup for all nominal owner tests. */
+	private function owner_membership(): void
 	{
 		$this->ownership();
 		$this->globals['owner.includes'] ??= <<<'IR'
@@ -293,6 +294,11 @@ miss:
 }
 
 IR;
+	}
+
+	private function typed_owner_access(lowered_object_access $step, string $id): string
+	{
+		$this->owner_membership();
 		$key = $this->owner_key('type', $step->target);
 		$owner = self::operand($step->owner);
 		$text = "  $id.owner = load ptr, ptr $owner\n  $id.match = call i1 @owner.includes(ptr $id.owner, ptr $key)\n";

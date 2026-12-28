@@ -207,13 +207,16 @@ trait Lowered_Handlers
 	/** Lower the catch dispatch and its enclosing cleanup boundaries. */
 	private function handlers(ast_try_statement $s): void
 	{
-		$root = $s->handlers && $this->requirements?->provides('authored-root-catch')
-			&& array_all($s->handlers, static fn($handler) => $handler->binding->type_def() === type_registry::exception());
+		$has_derived = array_any($s->handlers, static fn($handler) => $handler->binding->type_def() !== type_registry::exception());
+		$tagged = $s->handlers && $this->requirements?->provides('authored-root-catch')
+			&& (!$has_derived || $this->requirements->provides('authored-derived-exception'));
 		$role = match (true) {
-			$root => 'authored-root-catch',
+			$tagged && $has_derived => 'authored-derived-exception',
+			$tagged => 'authored-root-catch',
 			!$s->handlers && $this->requirements?->provides('protected-exits') => 'protected-exits',
 			default => 'exceptions',
 		};
+		if ($tagged && $has_derived) $this->requirements->need('authored-root-catch');
 		$this->requirements?->require_at($role, $s);
 		if (!$s->handlers) {
 			$this->scoped(fn() => $this->block_statements($s->body));
@@ -227,12 +230,15 @@ trait Lowered_Handlers
 		$this->function->instructions[] = $dispatch;
 		foreach ($s->handlers as $handler) {
 			$next = $this->label('next_catch');
-			$this->scoped(function () use ($handler, $pending, $done, $next, $root) {
+			$this->scoped(function () use ($handler, $pending, $done, $next, $tagged) {
 				$type = $handler->binding->type_def();
 				if (self::error_type($type) !== 'exception') Scalar_Lowering::unsupported($handler);
 				$name = $type instanceof shared_record_type_definition ? $type->payload->declaration->name() : '';
 				$slot = $this->locals[spl_object_id($handler->binding)] = $this->native_value_slot('exception');
-				$args = $root ? [$pending, $slot] : [$pending, $this->string_literal_slot($name), $slot];
+				if (!$tagged) $args = [$pending, $this->string_literal_slot($name), $slot];
+				elseif ($type instanceof shared_record_type_definition) {
+					$args = [$pending, $slot, Lowered_Declarations::symbol($type->payload->name)];
+				} else $args = [$pending, $slot];
 				$match = $this->function->define(scalar_opcode::pending_matches, $args);
 				$arm = $this->label('catch_body');
 				$this->function->instructions[] = new lowered_branch('ne', $match, 0, $arm, $next);
