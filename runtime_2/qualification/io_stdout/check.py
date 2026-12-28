@@ -101,8 +101,9 @@ if ($ok || $count !== 37) { return 4; }
 ''', deps)
 formatter_source = work/'formatter-source'
 formatter_source.mkdir()
-(formatter_source/'module.json').write_text(json.dumps(dict(name='runtime-fields', kind='library', sources=['fields.phs'])))
+(formatter_source/'module.json').write_text(json.dumps(dict(name='runtime-fields', kind='library', sources=['fields.phs', 'csv_format.phs'])))
 shutil.copyfile(repo/'runtime_2/fields/write.phs', formatter_source/'fields.phs')
+shutil.copyfile(repo/'runtime_2/fields/csv_format.phs', formatter_source/'csv_format.phs')
 formatter = work/'formatter'
 _, _, formatter_archive = publish(repo/'runtime_2/qualification/csv_row/publish.php',
                                   formatter_source, work/'formatter-build', formatter)

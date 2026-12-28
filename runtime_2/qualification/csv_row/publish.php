@@ -16,7 +16,7 @@ try {
 	$report = $config->with_storage(static function () use ($config, $facts, $source, $work, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session($source, $work);
-		$session->authorize_field_failures($session->entry->sources['fields.phs']);
+		$session->authorize_field_failures($session->entry->sources['csv_format.phs']);
 		return $libraries->publish($session, $work, $output);
 	});
 	echo $report['interface'], "\n";

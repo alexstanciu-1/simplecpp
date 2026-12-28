@@ -28,12 +28,21 @@ try {
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
 	$work = __DIR__ . '/io-build';
+	$source = "$work/source";
 	$output = "$catalog/io";
+	if (!is_dir($source) && !mkdir($source, 0777, true)) throw new \RuntimeException('Cannot stage the Runtime 2 I/O sources');
+	foreach (['module.json'=>__DIR__ . '/io/module.json', 'stream.phs'=>__DIR__ . '/io/stream.phs',
+		'csv.phs'=>__DIR__ . '/io/csv.phs', 'csv_format.phs'=>__DIR__ . '/fields/csv_format.phs'] as $name => $input) {
+		$contents = @file_get_contents($input);
+		if ($contents === false) throw new \RuntimeException("Missing Runtime 2 I/O source $name");
+		Library_Build::write("$source/$name", $contents);
+	}
 	$config->bind_sdk($facts, $output);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
+	$report = $config->with_storage(static function () use ($config, $facts, $source, $work, $output) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
-		$session = $libraries->session(__DIR__ . '/io', $work);
+		$session = $libraries->session($source, $work);
 		$session->bind_io_stream();
+		$session->authorize_field_failures($session->entry->sources['csv_format.phs']);
 		$session->type_availability->bind_runtime_io_stream_owner();
 		return $libraries->publish($session, $work, $output);
 	});

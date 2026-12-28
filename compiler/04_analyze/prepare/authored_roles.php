@@ -70,7 +70,7 @@ final class Authored_Roles
 		$stream = Library_Opaque_Record::installed_type('file_stream', $package->nominal_headers);
 		$count = count($package->exports);
 		if ($stream === null || $package->records !== ['file_stream'=>['storage'=>Library_Opaque_Record::STORAGE]]
-			|| !in_array($count, [2, 7, 10, 13], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
+			|| !in_array($count, [2, 7, 10, 13, 18], true) || !in_array(Runtime_Requirements::IO_STREAM, $package->services ?? [], true)) throw $invalid;
 		$text = type_string::instance();
 		$integer = type_int64::instance();
 		$truth = type_bool::instance();
@@ -91,13 +91,25 @@ final class Authored_Roles
 				'stream_seek_at'=>['stream'=>$stream, 'offset'=>$integer, 'origin'=>$integer],
 			]],
 		];
-		if ($count === 13) $extra += [
+		if ($count >= 13) $extra += [
 			'io_read'=>[$read_result, ['stream_read'=>['stream'=>$stream, 'length'=>$integer]]],
 			'io_read_line'=>[$read_result, [
 				'stream_read_line_default'=>['stream'=>$stream],
 				'stream_read_line_width'=>['stream'=>$stream, 'width'=>$integer],
 			]],
 		];
+		$fields = library_value::strings->canonical(true);
+		if ($count === 18) {
+			if (!isset($package->providers['collections'])) throw $invalid;
+			$csv = ['stream'=>$stream, 'fields'=>$fields, 'separator'=>$text, 'enclosure'=>$text, 'escape'=>$text, 'eol'=>$text];
+			$extra['fputcsv'] = [$write_result, [
+				'stream_csv'=>array_slice($csv, 0, 2),
+				'stream_csv_separator'=>array_slice($csv, 0, 3),
+				'stream_csv_enclosure'=>array_slice($csv, 0, 4),
+				'stream_csv_escape'=>array_slice($csv, 0, 5),
+				'stream_csv_full'=>$csv,
+			]];
+		}
 		$operations = [
 			'io_open'=>[aggregate_result_type_definition::of('result_or_false', $stream), ['stream_open'=>['path'=>$text, 'mode'=>$text]]],
 			'io_close'=>[$truth, ['stream_close'=>['stream'=>$stream]]],
@@ -112,7 +124,7 @@ final class Authored_Roles
 					|| $target->return_type_def() !== $result || $target->parameter_names !== array_keys($slots)) throw $invalid;
 				$readonly = 0;
 				foreach ($parameters as $slot => $type) {
-					$borrow = $type === $text || $type === $stream;
+					$borrow = $type === $text || $type === $stream || $type === $fields;
 					if ($target->is_const_reference($slot) !== $borrow || $target->is_reference($slot)) throw $invalid;
 					if ($borrow) $readonly |= 1 << $slot;
 				}
@@ -120,7 +132,7 @@ final class Authored_Roles
 			}
 			$source = new runtime_function($name, $parameters, $result, $target->symbol, '',
 				required_parameters: array_key_first($targets), const_reference_mask: $readonly,
-				required_module: 'runtime-io', synchronous_reader: true);
+				required_module: 'runtime-io', parameter_names: $name === 'fputcsv' ? array_keys($slots) : null, synchronous_reader: true);
 			$bindings[$name] = [$source, $targets];
 		}
 		return $bindings;

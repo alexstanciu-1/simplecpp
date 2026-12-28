@@ -458,7 +458,7 @@ final class type_availability
 		if (!$this->allows('runtime-io') || $this->runtime_io) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		$bindings = Authored_Roles::runtime_io($package);
 		foreach (['io_open', 'io_close', 'io_write', 'io_tell', 'io_flush', 'io_eof', 'io_error', 'io_seek', 'io_rewind', 'io_read', 'io_read_line',
-			'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind', 'fread', 'fgets'] as $name) {
+			'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind', 'fread', 'fgets', 'fputcsv'] as $name) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		}
 		$file = $package->nominal_headers['file_stream'];
@@ -1049,6 +1049,7 @@ final class type_availability
 				'func:rewind' => $flavor === flavor::php ? 'io_rewind' : null,
 				'func:fread' => $flavor === flavor::php ? 'io_read' : null,
 				'func:fgets' => $flavor === flavor::php ? 'io_read_line' : null,
+				'func:fputcsv' => $flavor === flavor::php ? 'fputcsv' : null,
 				'func:io_open', 'func:io_close', 'func:io_write', 'func:io_tell', 'func:io_flush', 'func:io_eof', 'func:io_error',
 				'func:io_seek', 'func:io_rewind', 'func:io_read', 'func:io_read_line' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,

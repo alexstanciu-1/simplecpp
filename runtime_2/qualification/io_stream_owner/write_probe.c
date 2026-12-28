@@ -65,6 +65,10 @@ int fclose(FILE *stream) {
 }
 
 __attribute__((destructor)) static void verify(void) {
+    if (mode_is("guard")) {
+        if (writes || queries || flushes || closes != 1 || tracked) abort();
+        return;
+    }
     if (writes != 1 || queries != ((mode_is("zero") || mode_is("error")) ? 2 : 1)
         || flushes != 1 || closes != 1 || tracked) abort();
 }

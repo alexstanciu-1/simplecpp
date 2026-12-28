@@ -57,10 +57,12 @@ assert set(metadata['functions']) == {
     'stream_open', 'stream_close', 'stream_write', 'stream_tell', 'stream_flush', 'stream_eof', 'stream_error',
     'stream_seek_at', 'stream_seek_default', 'stream_rewind',
     'stream_read', 'stream_read_line_default', 'stream_read_line_width',
+    'stream_csv', 'stream_csv_separator', 'stream_csv_enclosure', 'stream_csv_escape', 'stream_csv_full',
 }
 for role in ('stream_seek_at', 'stream_seek_default'):
     assert metadata['functions'][role]['result'] == 'nullable<int64>'
 assert metadata['records'] == {'file_stream': {'storage': 'nullable-shared-owner-v3'}}
+assert len(metadata['requires']['collections']) == 64
 assert 'io-stream-owner-v1' in metadata['services']
 assert facts.read_bytes() == base_facts
 assert json.loads(catalog.read_text())['modules'] == base_catalog['modules'] | {'io': 'io'}
@@ -69,6 +71,7 @@ hook = work/'trace.so'
 run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'interpose.c', '-o', hook)
 source = stage/'io'
 source.rename(work/'detached-io')
+(stage/'fields'/'csv_format.phs').rename(work/'detached-csv-format.phs')
 checks = []
 for general, open_name, close_name in ((False, 'fopen', 'fclose'), (True, 'io_open', 'io_close')):
     suffix = 'general' if general else 'php'
@@ -165,6 +168,87 @@ for mode, flags in [('debug', ()), ('release', ('--release',))]:
     ):
         run(executable, probe, stdout=expected, extra_env={'LD_PRELOAD':str(write_hook), 'SCPP_STREAM_WRITE_PROBE':probe})
         assert written.read_bytes() == bytes_on_disk, (mode, probe)
+
+csv_output = work/'csv-output'
+csv = project('file-csv', f'''
+function mutate(vector<string> &$row): string {{
+    $row = ["changed"];
+    return ",";
+}}
+$path string={json.dumps(str(csv_output))};
+$stream file_stream=fopen($path,"wb");
+$empty vector<string> = [];
+$comma vector<string> = ["a,b","c\\0"];
+$semicolon vector<string> = ["x;y","z"];
+$quotes vector<string> = ["a'b"];
+$duo vector<string> = ["left","right"];
+if (fputcsv($stream,$empty) !== 1 || fputcsv($stream,$comma) !== 9
+    || fputcsv($stream,$semicolon,";") !== 8 || fputcsv($stream,$quotes,";","'") !== 7
+    || fputcsv($stream,$quotes,";","'","") !== 7
+    || fputcsv($stream,$duo,":","'","","") !== 10) {{ return 1; }}
+$row vector<string> = ["snapshot"];
+if (fputcsv(fields: $row, stream: $stream, separator: mutate($row)) !== 9
+    || $row[0] !== "changed" || !fclose($stream)) {{ return 2; }}
+echo "verified";
+''')
+csv_counts = project('csv-write-counts', f'''
+$args=cli_arguments();
+$path string={json.dumps(str(written))};
+$stream file_stream=fopen($path,"wb");
+$row vector<string> = [];
+if ($args[1] !== "empty") {{ $row[] = "A\\0B"; }}
+$count int=193;
+take($count,$ok)=fputcsv($stream,$row,",","\\\"","\\\\","");
+$position int=194;
+take($position,$at)=ftell($stream);
+if (!$at) {{ return 3; }}
+echo $ok,":",$count,"|",$position,"|",fflush($stream),"|",feof($stream),"|",io_error($stream);
+if (!fclose($stream)) {{ return 4; }}
+''', general=True)
+guards = project('csv-guards-before-write', f'''
+function mark(string &$trace, string $next, string $value): string {{
+    $trace .= $next;
+    return $value;
+}}
+$args=cli_arguments();
+$path string={json.dumps(str(written))};
+$stream file_stream=fopen($path,"wb");
+$row vector<string> = ["a,b"];
+$count int=193;
+$trace string="";
+try {{
+    take($count,$ok)=fputcsv($stream,$row,mark($trace,"1",$args[1]),mark($trace,"2",$args[2]),
+        mark($trace,"3",$args[3]),mark($trace,"4","\\r\\n"));
+}} finally {{
+    echo $trace,"|",$count;
+    fclose($stream);
+}}
+''', general=True)
+for profile, flags in [('debug', ()), ('release', ('--release',))]:
+    run(launcher, 'run', *flags, csv, stdout=b'verified')
+    manifest = json.loads((csv/'.scpp'/profile/'compiler/generated/llvm-manifest.json').read_text())
+    assert manifest['link_inputs'] == [str(archive)], manifest
+    assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    assert csv_output.read_bytes() == b"\n\"a,b\",c\0\n\"x;y\";z\n'a''b'\n'a''b'\nleft:rightsnapshot\n"
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, csv_counts).strip()))
+    for probe, expected, bytes_on_disk in (
+        ('normal', b'true:3|3|true|false|false', b'A\0B'),
+        ('short', b'true:2|2|true|false|false', b'A\0'),
+        ('zero', b'true:0|0|true|false|false', b''),
+        ('error', b'false:193|0|true|false|true', b''),
+        ('empty', b'true:0|0|true|false|false', b''),
+    ):
+        run(executable, probe, stdout=expected, extra_env={'LD_PRELOAD':str(write_hook), 'SCPP_STREAM_WRITE_PROBE':probe})
+        assert written.read_bytes() == bytes_on_disk
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, guards).strip()))
+    for values, expected in (
+        (('', '', 'xx'), b'CSV separator must be one byte\n'),
+        ((',', '', 'xx'), b'CSV enclosure must be one byte\n'),
+        ((',', 'Q', 'xx'), b'CSV escape must be empty or one byte\n'),
+    ):
+        run(executable, *values, code=1, stdout=b'1234|193', error=expected,
+            extra_env={'LD_PRELOAD':str(write_hook), 'SCPP_STREAM_WRITE_PROBE':'guard'})
+        assert written.read_bytes() == b''
 
 alias_program = project('byte-aliases', f'''
 $path string={json.dumps(str(work/'alias-output'))};
@@ -308,4 +392,4 @@ try:
 finally:
     archive.write_bytes(contents)
 run(launcher, 'run', first, stdout=b'verified')
-print(f'Installed I/O lifecycle, byte, line and position operations passed in debug and release, generation {pin}, archive {digest}.')
+print(f'Installed I/O lifecycle, byte, line, position and CSV operations passed in debug and release, generation {pin}, archive {digest}.')

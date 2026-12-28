@@ -272,11 +272,15 @@ final class compilation_session
 		$this->runtime_worker_lifetime = $unit;
 	}
 
-	/** The fields publisher grants catalogued diagnostics only to its algorithm unit. */
+	/** Trusted publishers grant field diagnostics to the algorithm unit. */
 	public function authorize_field_failures(source_unit $unit): void
 	{
-		if (!$this->runtime_2 || $this->field_functions !== null || $unit->module !== $this->entry
-			|| $this->type_availability->library !== 'runtime-fields' || $unit->path !== 'fields.phs') {
+		$allowed = match ($this->type_availability->library) {
+			'runtime-fields' => in_array($unit->path, ['fields.phs', 'csv_format.phs'], true),
+			'runtime-io' => $unit->path === 'csv_format.phs',
+			default => false,
+		};
+		if (!$this->runtime_2 || $this->field_functions !== null || $unit->module !== $this->entry || !$allowed) {
 			throw new \LogicException('Expected an unbound Runtime 2 fields algorithm unit');
 		}
 		$this->field_functions = $unit;

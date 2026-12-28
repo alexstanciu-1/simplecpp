@@ -34,8 +34,9 @@ def succeeded(result):
 
 source = root/'source'
 source.mkdir()
-(source/'module.json').write_text(json.dumps(dict(name='runtime-fields', kind='library', sources=['fields.phs'])))
+(source/'module.json').write_text(json.dumps(dict(name='runtime-fields', kind='library', sources=['fields.phs', 'csv_format.phs'])))
 shutil.copyfile(repo/'runtime_2/fields/write.phs', source/'fields.phs')
+shutil.copyfile(repo/'runtime_2/fields/csv_format.phs', source/'csv_format.phs')
 output = root/'archive'
 published = Path(succeeded(invoke(here/'publish.php', site, source, root/'build', output)).decode().strip())
 generation = published.parent.name

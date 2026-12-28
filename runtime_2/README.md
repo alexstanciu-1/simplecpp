@@ -269,9 +269,11 @@ Select `io` in `dependencies.runtime.modules`. This publication covers
 `io_flush`, `io_eof`, `io_error`, `io_read`, and `io_read_line`. PHP names
 include `fopen`, `fclose`,
 `fwrite`, `fputs`, `ftell`, `fseek`, `rewind`, `fflush`, `feof`, `fread`,
-and `fgets`. The archive publishes the opaque `file_stream` handle and
-preserves shared close state and final release. CSV and standard stream
-wrappers remain under development.
+`fgets`, and all five `fputcsv` arities. CSV uses the installed collections
+profile and formats the complete row before issuing one ordinary stream write.
+The archive publishes the opaque `file_stream` handle and preserves shared
+close state and final release. Standard stream wrappers and Unix endpoints
+remain under development.
 
 The same opt-in archive provides `fs_read_snapshot(path, expected_mtime, expected_size): result<string>`.
 It checks one Linux descriptor against the path's identity and metadata, caps
