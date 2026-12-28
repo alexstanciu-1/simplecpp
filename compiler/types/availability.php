@@ -32,8 +32,8 @@ final class type_availability
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
-	/** @var array<string,runtime_function> Private checked pathname predicates. */
-	private array $runtime_filesystem_status = [];
+	/** @var array<string,runtime_function> Private checked pathname queries. */
+	private array $runtime_filesystem_queries = [];
 	private ?runtime_function $runtime_datetime_utc_error = null;
 	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
@@ -212,10 +212,15 @@ final class type_availability
 			$write, 'filesystem.write', '', const_reference_mask: 3, synchronous_reader: true, service_name: 'filesystem-write');
 		foreach (['exists', 'is_file', 'is_dir', 'is_link'] as $kind) {
 			$name = 'filesystem_path_' . $kind;
-			$this->runtime_filesystem_status['func:' . $name] = new runtime_function($name, [$text], type_bool::instance(),
+			$this->runtime_filesystem_queries['func:' . $name] = new runtime_function($name, [$text], type_bool::instance(),
 				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-status');
 		}
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-access-and-status');
+		foreach (['size', 'mtime'] as $kind) {
+			$name = 'filesystem_path_' . $kind;
+			$this->runtime_filesystem_queries['func:' . $name] = new runtime_function($name, [$text], $write,
+				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-measure');
+		}
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-access-and-metadata');
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */
@@ -545,7 +550,7 @@ final class type_availability
 			$filesystem = match ($key) {
 				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,
 				'func:filesystem_write_bytes' => $this->runtime_filesystem_write,
-				default => $this->runtime_filesystem_status[$key] ?? null,
+				default => $this->runtime_filesystem_queries[$key] ?? null,
 			};
 			if ($filesystem !== null) return $filesystem;
 		}
@@ -557,9 +562,10 @@ final class type_availability
 				'func:file_exists' => $flavor === flavor::php ? 'fs_exists' : null,
 				'func:basename', 'func:dirname', 'func:is_file', 'func:is_dir', 'func:is_link'
 					=> $flavor === flavor::php ? 'fs_' . substr($key, 5) : null,
-				'func:file_get_contents', 'func:file_put_contents' => $flavor === flavor::php ? substr($key, 5) : null,
+				'func:file_get_contents', 'func:file_put_contents', 'func:filesize', 'func:filemtime'
+					=> $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
-				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link'
+				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link', 'func:fs_size', 'func:fs_mtime'
 					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};

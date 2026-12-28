@@ -1,0 +1,23 @@
+namespace filesystem;
+
+export function size(const string &$path): result<int> {
+    return filesystem_path_size($path);
+}
+
+export function mtime(const string &$path): result<int> {
+    return filesystem_path_mtime($path);
+}
+
+export function size_or_false(const string &$path): result_or_false<int> {
+    $word int;
+    take($word, $error, $present) = size($path);
+    if (!$present) { return false_sentinel; }
+    return $word;
+}
+
+export function mtime_or_false(const string &$path): result_or_false<int> {
+    $word int;
+    take($word, $error, $present) = mtime($path);
+    if (!$present) { return false_sentinel; }
+    return $word;
+}

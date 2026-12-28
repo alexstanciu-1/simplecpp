@@ -19,3 +19,10 @@ _Static_assert(offsetof(struct stat, st_mode) == 24 && sizeof(((struct stat *)0)
 _Static_assert(_Alignof(mode_t) == 4, "mode alignment");
 _Static_assert(AT_FDCWD == -100 && AT_SYMLINK_NOFOLLOW == 256, "lookup flags");
 _Static_assert(S_IFMT == 61440 && S_IFREG == 32768 && S_IFDIR == 16384 && S_IFLNK == 40960, "mode values");
+
+_Static_assert(offsetof(struct stat, st_size) == 48, "size offset");
+_Static_assert(sizeof(off_t) == 8 && _Alignof(off_t) == 8 && (off_t)-1 < 0, "signed file size");
+_Static_assert(__builtin_types_compatible_p(__typeof__(((struct stat *)0)->st_size), off_t), "exact size type");
+_Static_assert(offsetof(struct stat, st_mtim) + offsetof(struct timespec, tv_sec) == 88, "mtime seconds offset");
+_Static_assert(sizeof(time_t) == 8 && _Alignof(time_t) == 8 && (time_t)-1 < 0, "signed seconds");
+_Static_assert(__builtin_types_compatible_p(__typeof__(((struct stat *)0)->st_mtime), time_t), "exact seconds type");

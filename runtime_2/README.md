@@ -174,7 +174,10 @@ archive in the selected stage's catalog. The same archive provides
 `fs_exists`, `fs_is_file`, `fs_is_dir` and `fs_is_link` with their PHP aliases.
 The predicates borrow their paths and return booleans. On the qualified Linux
 x86-64 glibc profile, the private boundary uses `fstatat` and keeps the status
-buffer in the provider.
+buffer in the provider. The scalar `fs_size` and `fs_mtime` calls and PHP aliases
+`filesize` and `filemtime` reuse this host lookup and return checked signed integers.
+Size accepts regular targets. Modification time uses the signed whole-second
+field and also accepts other successful lookups, including directories.
 
 To exercise initial module denial, publication, warm archive recovery, the
 preview pathname oracle, the unchanged queue fixture and sanitizer rollback, run

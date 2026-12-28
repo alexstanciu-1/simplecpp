@@ -41,6 +41,15 @@ put_alias.mkdir()
 (put_alias/'module.json').write_text(json.dumps(module))
 shutil.copyfile(here/'put_alias.phs', put_alias/'main.phs')
 
+metadata_fixtures = []
+for name in ('metadata_checked', 'metadata_alias'):
+    fixture = work/name
+    fixture.mkdir()
+    (fixture/'module.json').write_text(json.dumps(module))
+    shutil.copyfile(here/(name+'.phs'), fixture/'main.phs')
+    metadata_fixtures.append(fixture)
+
+
 def run(command, code=0, stdout=None, error=b''):
     child = subprocess.run(command, cwd=stage, env=env, capture_output=True, timeout=30)
     assert child.returncode == code and (stdout is None or child.stdout == stdout) and child.stderr == error, (
@@ -270,6 +279,102 @@ def verify_predicates(inputs, archive):
     print(f'{len(cases)} preview pathname rows matched for both general and PHP predicates, with qualified fstatat', flush=True)
 
 
+
+def verify_metadata(inputs, archive):
+    paths = inputs/'predicates'
+    (paths/'file').write_bytes(b'A\0B')
+    (paths/'empty').touch()
+    with (paths/'large').open('wb') as sparse:
+        sparse.truncate(5368709137)
+    high = os.fsencode(paths/'raw-') + b'\xff'
+    with open(high, 'wb') as raw:
+        raw.write(b'raw!')
+    for path, ns in ((paths/'file', -500_000_000), (paths/'empty', 999_999_999),
+                     (paths/'large', 2_147_483_648_987_654_321), (paths/'dir', 321_001_000_000),
+                     (paths/'file-link', 44_000_000_000), (paths/'fifo', 456_500_000_000),
+                     (high, -7_000_000_001)):
+        os.utime(path, ns=(ns, ns), follow_symlinks=False)
+
+    # Frozen preview scalar outcomes. None in a result column means ordinary failure.
+    cases = [
+        ('file', 3, -1), ('empty', 0, 0), ('large', 5368709137, 2147483648),
+        ('file-link', 3, -1), ('hard-link', 3, -1), ('dir', None, 321),
+        ('dir-link', None, 321), ('dir-link/', None, 321), ('fifo', None, 456),
+        (None, 4, -8),
+    ] + [(path, None, None) for path in
+         ('dangling', 'loop', 'missing', 'file/', 'file-link/', 'file/child', '', 'file\0ignored')]
+
+    def path_expression(name):
+        prefix = str(paths) + '/'
+        if name is None:
+            return json.dumps(prefix + 'raw-') + ' . chr(255)'
+        if not name:
+            return '""'
+        return json.dumps(prefix + name).replace('\\u0000', r'\0')
+
+    (paths/'sealed').chmod(0)
+    try:
+        # Privileged runners can continue through the unreadable intermediate directory.
+        if not os.access(paths/'sealed/child', os.F_OK):
+            cases.append(('sealed/child', None, None))
+        for label, names, use_general in (('php', ('filesize', 'filemtime'), False), ('general', ('fs_size', 'fs_mtime'), True)):
+            app = work/('metadata-'+label)
+            app.mkdir()
+            (app/'module.json').write_text(json.dumps(dict(module, general_api=use_general)))
+            functions = []
+            for name in names:
+                probe = f'''function test_{name}(const string &$path): void {{
+    $observed = {name}($path);
+    $prior = -37;
+'''
+                if use_general:
+                    probe += '''    take($prior, $error, $present) = $observed;
+    if (is_success($observed) !== $present || (!$present && $prior !== -37)) { echo "invalid"; return; }
+    if ($present) { if ($error) {echo "invalid"; return;} echo $prior; }
+    else { if (!$error) {echo "invalid"; return;} echo $error->get_message(), "[", $error->get_file(), "]:", $error->get_line(); }
+}
+'''
+                else:
+                    probe += '''    take($prior, $present) = $observed;
+    if ($present !== is_success($observed) || ($observed === false) === $present
+        || (!$present && $prior !== -37)) { echo "invalid"; return; }
+    if ($present) { echo $prior; } else { echo "false"; }
+}
+'''
+                functions.append(probe)
+            statements = []
+            expected = []
+            failures = ('fs_size: cannot determine file size[]:0', 'fs_mtime: cannot stat path[]:0') if use_general else ('false', 'false')
+            for path, size, seconds in cases:
+                statements.append(f'$path = {path_expression(path)};')
+                statements.append(f'test_{names[0]}($path); echo "|"; test_{names[1]}($path); echo "\\n";')
+                expected.append('|'.join(str(result) if result is not None else failure
+                                         for result, failure in zip((size,seconds), failures))+'\n')
+            (app/'main.phs').write_text('\n'.join(functions + statements))
+            launch(app, stdout=''.join(expected).encode())
+            generated = app/'.scpp/debug/compiler/generated'
+            manifest = json.loads((generated/'llvm-manifest.json').read_text())
+            assert manifest['link_inputs'] == [str(archive)] and not any(
+                manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    finally:
+        (paths/'sealed').chmod(0o700)
+
+    pathname = path_expression('file')
+    check_source('metadata-no-module', f'echo filesize({pathname});', 'Unknown function: filesize', dependencies={})
+    check_source('metadata-no-general', f'echo fs_mtime({pathname});', 'Unknown function: fs_mtime', general_api=False)
+    check_source('metadata-ordinary', f'echo filesize({pathname});', 'Unknown function: filesize',
+                 dependencies={'runtime-filesystem': {'path': str(package)}})
+    check_source('metadata-private', f'echo filesystem_path_mtime({pathname});', 'Unknown function: filesystem_path_mtime')
+    check_source('metadata-private-export', fr'echo filesystem\size({pathname});', r'Unknown function: filesystem\size')
+    check_source('metadata-stamp-unbound', f'fs_file_stamp({pathname});', 'Unknown function: fs_file_stamp')
+    for flavor in ('cpp', 'js', 'py'):
+        call = f'filemtime({pathname})'
+        check_source('metadata-php-denied-'+flavor, call if flavor == 'py' else call+';',
+                     'Unknown function: filemtime', suffix=flavor)
+    print(f'{len(cases)} preview pathname rows matched for general and PHP scalar metadata roles', flush=True)
+
+
+
 catalog = stage/'runtime_2/module.json'
 package = stage/'runtime_2/filesystem'
 original_catalog = catalog.read_bytes()
@@ -288,7 +393,7 @@ def verify_installed():
     generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
-    assert len(metadata['functions']) == 10 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert len(metadata['functions']) == 14 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
@@ -302,7 +407,12 @@ def verify_installed():
     put_alias_row = metadata['functions'][r'filesystem\write_bytes_or_false']
     assert put_alias_row['parameters'] == put_row['parameters']
     assert put_alias_row['result'] == 'result_or_false<int64>' and put_alias_row['abi'] == 'ordinary-v2'
-    assert 'filesystem-status' in metadata['services']
+    assert {'filesystem-status', 'filesystem-measure'} <= set(metadata['services'])
+    for name in ('size', 'mtime'):
+        for suffix, carrier in (('', 'result<int64>'), ('_or_false', 'result_or_false<int64>')):
+            measurement = metadata['functions']['filesystem\\' + name + suffix]
+            assert measurement['parameters'] == row['parameters']
+            assert measurement['result'] == carrier and measurement['abi'] == 'ordinary-v2'
     for name in ('exists', 'is_file', 'is_dir', 'is_link'):
         predicate = metadata['functions']['filesystem\\' + name]
         assert predicate['parameters'] == row['parameters']
@@ -379,6 +489,9 @@ def verify_installed():
         verify_write(inputs, archive, put_row)
         verify_php_write(inputs, archive, put_alias_row)
         verify_predicates(inputs, archive)
+        verify_metadata(inputs, archive)
+        for fixture in metadata_fixtures:
+            launch(fixture, empty, 'size', stdout=b'ok:0|done|0')
 
         generated = program/'.scpp/debug/compiler/generated'
         manifest = json.loads((generated/'llvm-manifest.json').read_text())
@@ -430,18 +543,21 @@ def verify_installed():
         try:
             shutil.copytree(wrong/'bin', package)
             deny(program, 'Incompatible Runtime 2 filesystem read export', empty)
-            shutil.rmtree(package)
-            wrong_predicate = json.loads((installed/generation/'interface.json').read_text())
-            wrong_dir = wrong_predicate['functions'][r'filesystem\is_dir']
-            wrong_dir.update(result='int64', abi='managed-v1')
-            modified = json.dumps(wrong_predicate).encode()
-            pin = hashlib.sha256(modified).hexdigest()
-            wrong_generation = package/pin
-            wrong_generation.mkdir(parents=True)
-            (wrong_generation/'interface.json').write_bytes(modified)
-            shutil.copyfile(installed/generation/archive.name, wrong_generation/archive.name)
-            (package/'module.json').write_text(json.dumps(dict(name='runtime-filesystem', kind='archive', publication=pin)))
-            deny(work/'predicate-archive-recovery', 'Incompatible Runtime 2 filesystem predicate export')
+            for name, result, abi, operation in (
+                (r'filesystem\is_dir', 'int64', 'managed-v1', 'predicate'),
+                (r'filesystem\mtime_or_false', 'result<int64>', 'ordinary-v2', 'metadata'),
+            ):
+                shutil.rmtree(package)
+                malformed = json.loads((installed/generation/'interface.json').read_text())
+                malformed['functions'][name].update(result=result, abi=abi)
+                modified = json.dumps(malformed).encode()
+                pin = hashlib.sha256(modified).hexdigest()
+                wrong_generation = package/pin
+                wrong_generation.mkdir(parents=True)
+                (wrong_generation/'interface.json').write_bytes(modified)
+                shutil.copyfile(installed/generation/archive.name, wrong_generation/archive.name)
+                (package/'module.json').write_text(json.dumps(dict(name='runtime-filesystem', kind='archive', publication=pin)))
+                deny(work/'predicate-archive-recovery', f'Incompatible Runtime 2 filesystem {operation} export')
         finally:
             if package.exists():
                 shutil.rmtree(package)
@@ -450,7 +566,7 @@ def verify_installed():
         launch(work/'predicate-archive-recovery', stdout=b'false')
         verify_queue(inputs)
         if '--sanitize' in sys.argv[2:]:
-            for fixture in (program, php_alias, put, put_alias):
+            for fixture in (program, php_alias, put, put_alias, *metadata_fixtures):
                 subprocess.run([sys.executable, '-B', here/'ownership.py', work, fixture.name],
                                cwd=stage, env=env, check=True, timeout=90)
     finally:

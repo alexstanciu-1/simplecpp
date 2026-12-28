@@ -1,0 +1,22 @@
+function lookup(const string &$path, bool $size): result<int> {
+    if ($size) { return fs_size($path); }
+    return fs_mtime($path);
+}
+
+$args = cli_arguments();
+if (count($args) < 3) { return 64; }
+$path string = $args[1];
+if (count($args) > 3) { $path .= "\0ignored"; }
+$prior = -37;
+try {
+    take($prior, $error, $present) = lookup($path, $args[2] === "size");
+    if ($present) {
+        if ($error) { return 65; }
+        echo "ok:", $prior;
+    } else {
+        if (!$error || $prior !== -37) { return 66; }
+        echo $error->get_message(), "[", $error->get_file(), "]:", $error->get_line();
+    }
+} finally {
+    echo "|done|", $prior;
+}

@@ -40,13 +40,8 @@ trait Llvm2_Filesystem
 			throw new \LogicException('Unqualified Runtime 2 filesystem write');
 		}
 		if (!isset($this->globals['filesystem.write'])) $this->filesystem_write_helper();
-		$delivery = Llvm2_Return::compact_word();
-		$type = $delivery->type();
-		$label = substr($id, 1);
-		return "  $id = call $type @filesystem.write(ptr " . self::operand($path) . ", ptr " . self::operand($data) . ")\n"
-			. $delivery->check($id)
-			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-			. $this->propagate($delivery->state($id)) . "$label.ok:\n  store $type $id, ptr " . self::operand($result) . "\n";
+		return $this->filesystem_word_call('filesystem.write',
+			'ptr ' . self::operand($path) . ', ptr ' . self::operand($data), $result, $id);
 	}
 
 	private function filesystem_write_helper(): void
@@ -101,6 +96,87 @@ $failure$return}
 IR;
 	}
 
+	/** Publish only a completed scalar result. Propagation leaves its destination inactive. */
+	private function filesystem_word_call(string $target, string $arguments, scalar_place $result, string $id): string
+	{
+		$delivery = Llvm2_Return::compact_word();
+		$type = $delivery->type();
+		$label = substr($id, 1);
+		return "  $id = call $type @$target($arguments)\n"
+			. $delivery->check($id)
+			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
+			. $this->propagate($delivery->state($id)) . "$label.ok:\n  store $type $id, ptr " . self::operand($result) . "\n";
+	}
+
+	private function filesystem_measure(lowered_runtime_call $step, string $id): string
+	{
+		$path = $step->arguments[0]->value;
+		$result = $step->result;
+		if ($result?->type !== 'result_int64' || !$path instanceof scalar_place || $path->type !== 'string') {
+			throw new \LogicException('Unqualified Runtime 2 filesystem metadata operation');
+		}
+		$size = match ($step->operation) {
+			'filesystem.size' => true,
+			'filesystem.mtime' => false,
+			default => throw new \LogicException('Unknown Runtime 2 filesystem metadata operation'),
+		};
+		if (!isset($this->globals[$step->operation])) $this->filesystem_measure_helper($step->operation, $size);
+		return $this->filesystem_word_call($step->operation, 'ptr ' . self::operand($path), $result, $id);
+	}
+
+	/** Each scalar observes one following stat lookup and owns its ordinary error. */
+	private function filesystem_measure_helper(string $target, bool $size): void
+	{
+		$layout = Llvm2_Target::filesystem_status();
+		$this->filesystem_lookup_helper($layout);
+		$this->filesystem_error_helper();
+		$bytes = $layout['stat_bytes'];
+		$align = $layout['stat_alignment'];
+		$offset = $layout[$size ? 'size_offset' : 'mtime_seconds_offset'];
+		$word_align = $layout['word_alignment'];
+		$diagnostic = $this->text_input($size ? 'fs_size: cannot determine file size' : 'fs_mtime: cannot stat path');
+		$check_type = '';
+		$check_word = "  br label %success\n";
+		if ($size) {
+			$mode_offset = $layout['mode_offset'];
+			$mode_align = $layout['mode_bytes'];
+			$mask = $layout['type_mask'];
+			$regular = $layout['regular'];
+			$check_type = <<<IR
+  %mode.addr = getelementptr inbounds i8, ptr %stat, i64 $mode_offset
+  %mode = load i32, ptr %mode.addr, align $mode_align
+  %type = and i32 %mode, $mask
+  %regular = icmp eq i32 %type, $regular
+  br i1 %regular, label %measure, label %error
+measure:
+
+IR;
+			$check_word = "  %nonnegative = icmp sge i64 %value, 0\n  br i1 %nonnegative, label %success, label %error\n";
+		}
+		$delivery = Llvm2_Return::compact_word();
+		$type = $delivery->type();
+		$success = $delivery->send('0', '%value');
+		$failure = $delivery->send('%error.state', '0');
+		$return = $delivery->finish();
+		$this->globals[$target] = <<<IR
+define internal $type @$target(ptr %owner) {
+entry:
+  %stat = alloca [$bytes x i8], align $align
+  %ok = call i1 @filesystem.lookup(ptr %owner, ptr %stat, i32 0)
+  br i1 %ok, label %found, label %error
+found:
+$check_type  %value.addr = getelementptr inbounds i8, ptr %stat, i64 $offset
+  %value = load i64, ptr %value.addr, align $word_align
+$check_word
+success:
+$success
+error:
+  %error.state = call i64 @filesystem.error(ptr $diagnostic)
+$failure$return}
+
+IR;
+	}
+
 	/** Predicates borrow a validated path and publish only a Boolean. */
 	private function filesystem_status(lowered_runtime_call $step, string $id): string
 	{
@@ -128,24 +204,17 @@ IR;
 	/** Keep the platform stat object in the helper's stack frame. */
 	private function filesystem_status_helper(array $layout): void
 	{
-		$this->filesystem_path_helper();
-		$host = $this->external('filesystem_fstatat');
+		$this->filesystem_lookup_helper($layout);
 		$bytes = $layout['stat_bytes'];
 		$align = $layout['stat_alignment'];
 		$offset = $layout['mode_offset'];
 		$mode_align = $layout['mode_bytes'];
-		$cwd = $layout['current_directory'];
 		$mask = $layout['type_mask'];
 		$this->globals['filesystem.status'] = <<<IR
 define internal i1 @filesystem.status(ptr %owner, i32 %flags, i32 %expected) {
 entry:
   %status = alloca [$bytes x i8], align $align
-  %path = call ptr @filesystem.path(ptr %owner)
-  %valid = icmp ne ptr %path, null
-  br i1 %valid, label %lookup, label %failed
-lookup:
-  %code = call $host(i32 $cwd, ptr %path, ptr %status, i32 %flags)
-  %ok = icmp eq i32 %code, 0
+  %ok = call i1 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags)
   br i1 %ok, label %found, label %failed
 found:
   %mode.addr = getelementptr inbounds i8, ptr %status, i64 $offset
@@ -155,6 +224,30 @@ found:
   %match = icmp eq i32 %type, %expected
   %result = or i1 %any, %match
   ret i1 %result
+failed:
+  ret i1 false
+}
+
+IR;
+	}
+
+	/** Reject NUL paths before observing one host status object. */
+	private function filesystem_lookup_helper(array $layout): void
+	{
+		if (isset($this->globals['filesystem.lookup'])) return;
+		$this->filesystem_path_helper();
+		$host = $this->external('filesystem_fstatat');
+		$cwd = $layout['current_directory'];
+		$this->globals['filesystem.lookup'] = <<<IR
+define internal i1 @filesystem.lookup(ptr %owner, ptr %status, i32 %flags) {
+entry:
+  %path = call ptr @filesystem.path(ptr %owner)
+  %valid = icmp ne ptr %path, null
+  br i1 %valid, label %lookup, label %failed
+lookup:
+  %code = call $host(i32 $cwd, ptr %path, ptr %status, i32 %flags)
+  %ok = icmp eq i32 %code, 0
+  ret i1 %ok
 failed:
   ret i1 false
 }
