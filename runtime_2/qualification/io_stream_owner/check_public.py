@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -450,6 +451,62 @@ for profile, flags in [('debug', ()), ('release', ('--release',))]:
         seen = subprocess.run([executable], stdout=stdout, stderr=subprocess.PIPE, timeout=10)
         assert (seen.returncode, seen.stderr) == (19, b''), seen
 
+provider = project('archived-echo-provider', '''
+export function archived_echo(int $word, bool $truth): int {
+    echo "archive:", $word, $truth, ":";
+    return 0;
+}
+export function archived_short(): int {
+    try { echo "broken"; }
+    finally { echo ":archive-finally"; }
+    return 0;
+}
+''', enabled=False)
+provider_config = json.loads((provider/'module.json').read_text())
+(provider/'module.json').write_text(json.dumps(provider_config | {'kind':'library'}))
+published = Path(os.fsdecode(run(launcher, 'build', provider).strip()))
+detached = work/'archived-echo'
+shutil.copytree(published, detached)
+shutil.rmtree(provider)
+published_pin = json.loads((detached/'module.json').read_text())['publication']
+info = json.loads((detached/published_pin/'interface.json').read_text())
+assert 'archive-stdout-v1' in info['services'], info
+[echo_digest] = info['archives']
+echo_archive = detached/published_pin/(echo_digest + '.a')
+
+archived_output = project('archived-output-client', '', general=True)
+manifest_path = archived_output/'module.json'
+config = json.loads(manifest_path.read_text())
+for with_io in (False, True):
+    deps = {'archived-echo-provider': {'path':str(detached)}}
+    if with_io:
+        deps |= config['dependencies']
+    manifest_path.write_text(json.dumps(config | {'dependencies':deps}))
+    main = archived_output/'main.phs'
+    first_output = '$stream = io_stdout(); if (io_write($stream,"first:") !== 6) { return 1; }' if with_io else 'echo "first:";'
+    main.write_text(first_output + '\narchived_echo(-42,true);\necho "last";\n')
+    for profile, flags in [('debug', ()), ('release', ('--release',))]:
+        run(launcher, 'run', *flags, archived_output, stdout=b'first:archive:-42true:last')
+        generated = archived_output/'.scpp'/profile/'compiler/generated'
+        manifest = json.loads((generated/'llvm-manifest.json').read_text())
+        expected = {str(echo_archive), str(archive)} if with_io else {str(echo_archive)}
+        assert set(manifest['link_inputs']) == expected, manifest
+        assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+        ir = ''.join(path.read_text() for path in generated.glob('*.ll'))
+        assert 'define hidden i64 @r2.stdout.bytes' in ir and 'define hidden i64 @r2.stdout.word' in ir
+        assert ('@fwrite' in ir) == with_io
+
+main.write_text('''
+echo "before:";
+try { archived_short(); }
+catch (Exception $error) { return 18; }
+finally { echo ":application-finally"; }
+''')
+for flags in [(), ('--release',)]:
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, archived_output).strip()))
+    run(executable, code=1, stdout=b'before:br:archive-finally:application-finally', error=b'echo: stdout write failed\n',
+        extra_env={'LD_PRELOAD':str(ordering_hook), 'SCPP_FORCE_SHORT_ECHO':'1'})
+
 first = checks[0][0]
 contents = archive.read_bytes()
 try:
@@ -460,4 +517,4 @@ try:
 finally:
     archive.write_bytes(contents)
 run(launcher, 'run', first, stdout=b'verified')
-print(f'Installed I/O lifecycle, byte, line, position, CSV and standard stream operations passed in debug and release, generation {pin}, archive {digest}.')
+print(f'Installed I/O lifecycle, byte, line, position, CSV, standard stream and detached stdout operations passed in debug and release, generation {pin}, archive {digest}.')

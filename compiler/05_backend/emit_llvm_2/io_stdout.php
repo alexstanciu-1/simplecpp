@@ -21,6 +21,14 @@ trait Llvm2_Io_Stdout
 	/** Format any signed or unsigned LP64 word with room for its terminating byte. */
 	private function stdout_word(string $format, string $word): string
 	{
+		$this->stdout_word_helper();
+		$id = '%echo.word.' . $this->next++;
+		return "  $id = call i1 @stdout.word(ptr @$format, i64 $word)\n"
+			. $this->output_guard($id);
+	}
+
+	private function stdout_word_helper(): void
+	{
 		$this->output_helper();
 		if (!isset($this->globals['stdout.word'])) {
 			$format_word = $this->external('stdout_format_word',
@@ -41,9 +49,47 @@ invalid:
 
 IR;
 		}
-		$id = '%echo.word.' . $this->next++;
-		return "  $id = call i1 @stdout.word(ptr @$format, i64 $word)\n"
-			. $this->output_guard($id);
+	}
+
+	/** The final application supplies the same output policy to all its archives. */
+	private function publish_stdout_dispatch(): void
+	{
+		$this->output_helper();
+		$buffered = $this->buffered_output();
+		$message = $buffered ? 'echo: stdout write failed' : 'output_failed';
+		$diagnostics = Llvm2_Target::facts()['diagnostics'] + Llvm2_Target::io_stdio_output_diagnostic();
+		$failure = ($diagnostics[$message] << 2) | 3;
+		$this->globals['r2.stdout.bytes'] = <<<IR
+define hidden i64 @r2.stdout.bytes(ptr %bytes, i64 %size) {
+  %written = call i1 @output(ptr %bytes, i64 %size)
+  %status = select i1 %written, i64 0, i64 $failure
+  ret i64 %status
+}
+
+IR;
+		if ($buffered) {
+			$this->stdout_word_helper();
+			$body = "  %written = call i1 @stdout.word(ptr %format, i64 %word)\n"
+				. "  %status = select i1 %written, i64 0, i64 $failure\n  ret i64 %status\n";
+		} else {
+			$decimal = $this->external('decimal');
+			$body = "  call $decimal(i32 1, ptr %format, i64 %word)\n  ret i64 0\n";
+		}
+		$this->globals['r2.stdout.word'] = "define hidden i64 @r2.stdout.word(ptr %format, i64 %word) {\n$body}\n";
+	}
+
+	private function archive_stdout_call(string $kind, string $arguments, string $id, bool $cleanup = false): string
+	{
+		$this->requirements->need(Runtime_Requirements::ARCHIVE_STDOUT, 'echo');
+		$name = 'r2.stdout.' . $kind;
+		$this->globals[$name] = "declare hidden i64 @$name(ptr, i64)\n";
+		$label = substr($id, 1) . '.output';
+		$text = "  $id.status = call i64 @$name($arguments)\n"
+			. "  $id.written = icmp eq i64 $id.status, 0\n"
+			. "  br i1 $id.written, label %$label.ok, label %$label.fail\n$label.fail:\n";
+		$failure = $cleanup ? '  call ' . $this->external('terminate') . "(i32 1)\n  unreachable\n"
+			: $this->propagate("$id.status");
+		return $text . $failure . "$label.ok:\n";
 	}
 
 	/** Flush returns success. The error query reads the existing flag without clearing it. */

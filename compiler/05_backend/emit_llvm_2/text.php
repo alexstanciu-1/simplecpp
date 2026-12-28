@@ -318,6 +318,7 @@ IR;
 
 	private function output_bytes(string $data, string $n, string $id, bool $cleanup = false): string
 	{
+		if ($this->archive) return $this->archive_stdout_call('bytes', "ptr $data, i64 $n", $id, $cleanup);
 		$this->output_helper();
 		$text = "  $id.written = call i1 @output(ptr $data, i64 $n)\n";
 		if (!$cleanup) return $text . $this->output_guard("$id.written");

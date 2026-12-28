@@ -85,7 +85,8 @@ final class Llvm2_Renderer
 	private ?generic_visibility $visibility;
 
 	/** CONSTRUCTOR */
-	public function __construct(private bool $provider = false, private ?llvm2_sparse_scope $trusted_sparse = null)
+	public function __construct(private bool $provider = false, private ?llvm2_sparse_scope $trusted_sparse = null,
+		private bool $archive = false, private bool $publish_stdout = false)
 	{
 	}
 
@@ -152,6 +153,7 @@ final class Llvm2_Renderer
 			$text .= $this->closure_bodies($fn, $defined);
 		}
 		if ($owned_globals) $text .= $this->global_cleanup($owned_globals);
+		if ($this->publish_stdout) $this->publish_stdout_dispatch();
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
 			$text .= ($signature->async ? 'declare hidden ' : 'declare ') . $this->signature($signature) . "\n";
 		}
@@ -755,6 +757,9 @@ final class Llvm2_Renderer
 		$name = $unsigned ? 'unsigned.decimal' : 'decimal';
 		$format = $unsigned ? '%lu' : '%ld';
 		$this->globals[$name] = "@$name = private constant [4 x i8] c\"$format\\00\"\n";
+		if ($this->archive) {
+			return $this->archive_stdout_call('word', "ptr @$name, i64 $a", '%echo.word.' . $this->next++);
+		}
 		if ($this->buffered_output()) return $this->stdout_word($name, $a);
 		return '  call ' . $this->external('decimal') . "(i32 1, ptr @$name, i64 $a)\n";
 	}

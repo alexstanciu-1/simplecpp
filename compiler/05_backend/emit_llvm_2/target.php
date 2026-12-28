@@ -27,6 +27,7 @@ final class Llvm2_Target
 	public static function services(): array
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
+		$services[Runtime_Requirements::ARCHIVE_STDOUT] = 'llvm';
 		$services[Runtime_Requirements::REGEX_PREG_NUMBERED] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_SHELL] = 'llvm';
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {

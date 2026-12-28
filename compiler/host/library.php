@@ -252,7 +252,7 @@ final class Library_Build
 				$throw = $path === $value_errors?->key ? 'scpp_sdk_value_error' : null;
 				$exception = $throw === null ? null : 'scpp_sdk_exception_value_error';
 				if ($session->runtime_2) {
-					$contents = (new Llvm2_Renderer())->render($unit, $path);
+					$contents = (new Llvm2_Renderer(archive: true))->render($unit, $path);
 				} else {
 					$emitter = $this->llvm
 						? new Scalar_Llvm(true, $throw ?? ($runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw'),

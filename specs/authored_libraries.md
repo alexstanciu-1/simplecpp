@@ -87,6 +87,14 @@ interface. The installed declaration provides no default constructor.
 The existing tagged carrier distinguishes ordinary false from a successful
 empty handle.
 
+Runtime 2 archives whose echo operations use `archive-stdout-v1` call the
+final executable's stdout byte and word entry points. The executable
+selects the installed standard stream policy or the Core descriptor policy
+for all participating archives. The call returns zero on success or the
+existing tagged diagnostic state, so archive cleanup and caller unwinding
+both run before the entry reports a failure. No runtime stdout policy is
+embedded in the archive.
+
 Verify the canonical string ABI and, for collection signatures, the exact pinned standard collections generation. Resolve each collection role against the consumer's validated declaration. A matching name, user-defined list or native checkout vector cannot substitute for that provider. An incompatible or missing provider must fail before use. For example, PHP flavor admits `export function pick(const vector<string> &$values, int $index): string { return $values[$index]; }` with the qualified standard vector.
 
 Generate a versioned public declaration interface from prepared declarations. Bind it to the target, physical call convention, module-qualified symbols, link requirements and matching archive. On the initial LP64 target each published word is a signed 64-bit integer with the platform C calling convention. This is a compiler-owned ABI. Keep implementation bodies out of the public declaration interface. Private helpers remain private even when distributed as specialization inputs. Never transfer native privileges. Internal symbol identities must not collide across providers. Resolve private native bindings only in their authorized SDK units under the [native contract](native_abi.md).

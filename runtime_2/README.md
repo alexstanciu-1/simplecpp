@@ -276,9 +276,10 @@ close state and final release. `io_stdin`, `io_stdout`, and `io_stderr`
 each return a fresh wrapper for the corresponding process stream. Explicitly
 closing a writable wrapper flushes it. Dropping a wrapper leaves the process
 stream available. Application source compiled with this I/O generation
-shares buffered stdout between `echo` and explicit stream writes. Independently
-built libraries that use descriptor output still need an ordering qualification
-and a shared output policy. Unix endpoints remain under development.
+shares buffered stdout between `echo` and explicit stream writes. An archive
+built with `archive-stdout-v1` uses the final executable's stdout policy for
+its echo operations. Older archives with inline descriptor writes need
+republication to share that ordering. Unix endpoints remain under development.
 
 The same opt-in archive provides `fs_read_snapshot(path, expected_mtime, expected_size): result<string>`.
 It checks one Linux descriptor against the path's identity and metadata, caps
