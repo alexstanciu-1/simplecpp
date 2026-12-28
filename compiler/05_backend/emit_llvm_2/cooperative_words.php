@@ -51,6 +51,7 @@ IR;
 		$kinds = implode(', ', array_map(fn(string $kind): string => match (true) {
 			$kind === 'text' => $this->buffer_type($this->text_key()),
 			$kind === 'result_int64' => '{i64, i64}',
+			$kind === 'result_string' => $this->text_result_type(),
 			isset($this->records[$kind]) => $this->record_type($this->records[$kind]),
 			default => $kind,
 		}, $slots));
@@ -156,7 +157,7 @@ IR;
 	private function direct_word_task(scalar_signature $s): bool
 	{
 		return $s->async && (($s->output === 'i64' && !$s->task_slot)
-			|| (in_array($s->output, ['unique', 'result_int64'], true) && $s->direct_task_staging()));
+			|| (in_array($s->output, ['unique', 'string', 'result_int64', 'result_string'], true) && $s->direct_task_staging()));
 	}
 
 	private function word_frame_operation(scalar_instruction $step): string

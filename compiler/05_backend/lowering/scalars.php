@@ -280,7 +280,8 @@ final class Scalar_Lowering
 		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_word || $storage === carrier_storage::result_text);
 		$native_value_result = ($storage === carrier_storage::native_scalar || ($fn->is_async && Scalar_Function_Lowering::string_hash($result))
 			|| (!$fn->is_async && ($result instanceof type_result_vector_string || vector_storage_kind::of($result)?->scalar_wrapper()))
-			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
+			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result)
+				&& !($storage === carrier_storage::result_text && async_task_binding::cooperative_words()))
 			|| $result instanceof native_module_value
 			|| (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::published_text_collection($result)
 				|| Scalar_Function_Lowering::native_module_carrier($result)

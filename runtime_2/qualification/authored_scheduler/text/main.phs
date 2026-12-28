@@ -1,0 +1,17 @@
+async function relay_text(int $mode):result<string> {
+    try {return await produce_text($mode);}
+    finally {echo "C";}
+}
+$mode = (cli_argc() - 1) % 3;
+$nested = cli_argc() > 3;
+$destination = "retained original destination longer than inline";
+try {
+    if ($nested) {
+        take($destination,$error,$ok) = async_wait(relay_text($mode));
+        echo $ok ? "ok" : $error->get_message();
+    } else {
+        take($destination,$error,$ok) = async_wait(produce_text($mode));
+        echo $ok ? "ok" : $error->get_message();
+    }
+} catch (Exception $failure) {echo $failure->get_message();}
+finally {echo "|",$destination;}

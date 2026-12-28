@@ -266,6 +266,9 @@ final class Llvm2_Renderer
 		}
 		if ($kind === scalar_return::result && $value instanceof scalar_place && $value->type === 'result_string') {
 			$ops = $this->text_result_ops();
+			if ($this->function->signature->direct_task_staging()) {
+				return "  call void $ops.move(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
+			}
 			return "  $id = call i64 $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send($id);
 		}
 		if ($kind === scalar_return::result && $value instanceof scalar_place && lowered_word_result::tryFrom($value->type) !== null) {

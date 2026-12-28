@@ -43,17 +43,18 @@ final class lowered_task_frame_plan
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'unique', 'exception' => 'ptr',
 				'string' => 'text',
-				'result_int64' => 'result_int64',
+				'result_int64', 'result_string' => $place->type,
 				default => throw new \RuntimeException("Private direct task has no typed frame slot for $place->type"),
 			};
 			$role = match ($place->type) {
 				'pending' => 'pending_failure',
-				'shared', 'unique', 'exception', 'string', 'result_int64' => 'owned_local',
+				'shared', 'unique', 'exception', 'string', 'result_int64', 'result_string' => 'owned_local',
 				default => 'local',
 			};
 			$bytes = match ($kind) {
 				'text' => lowered_slot_layout::TEXT_WORDS * 8,
 				'result_int64' => 16,
+				'result_string' => (1 + lowered_slot_layout::TEXT_WORDS) * 8,
 				default => 8,
 			};
 			$this->places[$place->name] = $this->add_slot($kind, $role, $bytes);

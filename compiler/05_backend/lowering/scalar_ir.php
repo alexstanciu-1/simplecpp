@@ -632,7 +632,7 @@ final class scalar_signature
 	public function direct_task_staging(): bool
 	{
 		return $this->async && $this->task_slot
-			&& ($this->owner_result() || $this->output === lowered_word_result::integer->value);
+			&& ($this->owner_result() || in_array($this->output, ['string', 'result_string', lowered_word_result::integer->value], true));
 	}
 
 	/** Synchronous authored producers construct into a private fresh output. */

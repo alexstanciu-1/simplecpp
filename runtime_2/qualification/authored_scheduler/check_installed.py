@@ -71,6 +71,33 @@ def check_manifest(project, profile, archive, pin):
         run(verifier, '-passes=verify', '-disable-output', unit)
 
 
+
+def check_text_delivery(launcher, work, profile, flags, archive, pin):
+    text = work / 'text'
+    if not text.exists():
+        shutil.copytree(ROOT / 'text', text)
+    payload = b'A\0B' * 24
+    prior = b'retained original destination longer than inline'
+    outcomes = (b'ok|' + payload, b'ordinary failure|' + prior, b'replacement|' + prior)
+    for mode in range(6):
+        result = run(launcher, 'run', text, *flags, '--', *(['mode'] * mode))
+        prefix = b'SFRC' if mode >= 3 else b'SFR'
+        assert (result.stdout, result.stderr) == (prefix + outcomes[mode % 3], b''), (profile, mode, result)
+    check_manifest(text, profile, archive, pin)
+    product = installed_build(launcher, text, *flags)
+    assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', run('readelf', '-d', product).stdout) == [b'libc.so.6']
+
+    ordinary = work / 'text-finally'
+    if not ordinary.exists():
+        ordinary.mkdir()
+        (ordinary / 'module.json').write_text('{"name":"finally-text","entry":"main.phs","sources":["main.phs"]}\n')
+        fixture = REPO / 'compiler/tests/fixtures/lowered_ir/suspension/finally.phs'
+        shutil.copyfile(fixture, ordinary / 'main.phs')
+    for mode, output in enumerate((b'DIRO' + payload, b'DIRO' + payload, b'DIROinstead')):
+        result = run(launcher, 'run', ordinary, *flags, '--', *(['mode'] * mode))
+        assert (result.stdout, result.stderr) == (output, b''), (profile, mode, result)
+
+
 def check_host_fault(launcher, work):
     project = work / 'retirement'
     shutil.copytree(ROOT / 'retirement', project)
@@ -126,6 +153,7 @@ def qualify(work):
         assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', run('readelf', '-d', native).stdout) == [b'libc.so.6']
         dynamic = run('readelf', '--dyn-syms', '--wide', native).stdout
         assert b'scpp_r2_word_' not in dynamic and b'fn_Q_export' not in dynamic, dynamic
+        check_text_delivery(launcher, work, profile, flags, archive, pin + '\n')
 
     ordinary = work / 'ordinary'
     ordinary.mkdir()

@@ -1,0 +1,13 @@
+async function produce_text(int $mode):result<string> {
+    await async_sleep_ms(1);
+    echo "S";
+    try {
+        if ($mode === 1) return new Exception("ordinary failure");
+        return str_repeat("A\0B", 24);
+    } finally {
+        echo "F";
+        await async_sleep_ms(1);
+        echo "R";
+        if ($mode === 2) throw new Exception("replacement");
+    }
+}
