@@ -844,6 +844,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.date_calendar') return $this->datetime_date_calendar($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.realtime_parts') return $this->datetime_realtime_parts($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'datetime-clock') return $this->datetime_clock($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.mktime') return $this->datetime_mktime($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['datetime.utc_calendar', 'datetime.local_calendar'], true)) {
 			return $this->datetime_calendar($step, $id);
 		}

@@ -18,8 +18,11 @@ CHECK_FIELD(tm_hour, 8);
 CHECK_FIELD(tm_mday, 12);
 CHECK_FIELD(tm_mon, 16);
 CHECK_FIELD(tm_year, 20);
+CHECK_FIELD(tm_isdst, 32);
 
 _Static_assert(_Generic(&gmtime_r, struct tm *(*)(const time_t *, struct tm *): 1, default: 0),
 	"Unexpected gmtime_r signature");
 _Static_assert(_Generic(&localtime_r, struct tm *(*)(const time_t *, struct tm *): 1, default: 0),
 	"Unexpected localtime_r signature");
+_Static_assert(_Generic(&mktime, time_t (*)(struct tm *): 1, default: 0),
+	"Unexpected mktime signature");

@@ -84,6 +84,7 @@ metadata_path = archive/generation/'interface.json'
 metadata = json.loads(metadata_path.read_text())
 assert set(metadata['functions']) == {
     r'datetime\parse_iso_utc', r'datetime\format_iso_utc', r'datetime\format_local', r'datetime\format_local_now',
+    r'datetime\parse_common_local',
 }
 assert len(metadata['archives']) == 1 and 'datetime-local-calendar' in metadata['services']
 local_role = metadata['functions'][r'datetime\format_local']
@@ -165,7 +166,7 @@ artifacts = allocation/'.scpp/debug/compiler/generated'
 (probe/'gen').symlink_to(artifacts, target_is_directory=True)
 capture = subprocess.check_output(['ar', 't', product], text=True)
 members = [stage/'datetime-build/library-llvm'/Path(name).with_suffix('.ll') for name in capture.splitlines()]
-assert len(members) == 4 and all(member.is_file() for member in members)
+assert len(members) == 5 and all(member.is_file() for member in members)
 counted = rollback.compile_probe(probe, probe, '--sanitize' in sys.argv[2:], provider_units=members)
 base_env = dict(os.environ, TZ='UTC0')
 normal = subprocess.run([allocation_exe], env=base_env, capture_output=True, check=True, timeout=5)
@@ -196,7 +197,8 @@ for index, (expression, diagnostic) in enumerate((
         ('dt_now()', b'dt_now'),
         (r'datetime\format_local_now("Y")', br'datetime\format_local_now'),
         (r'\datetime_realtime_parts()', br'\datetime_realtime_parts'),
-        ('dt_parse("1970-01-01")', b'dt_parse'),
+        (r'datetime\parse_common_local("1970-01-01")', br'datetime\parse_common_local'),
+        (r'\datetime_mktime()', br'\datetime_mktime'),
         ('strtotime("today")', b'strtotime'),
 )):
     check(project(f'closed-{index}', f'{expression};'), failure=b'Unknown function: ' + diagnostic)

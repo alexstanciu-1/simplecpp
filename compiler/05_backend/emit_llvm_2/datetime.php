@@ -65,6 +65,67 @@ failure:
 IR;
 	}
 
+	/** Convert the prepared fields to native time and project the host normalization for the ambiguous -1 case. */
+	private function datetime_mktime(lowered_runtime_call $step, string $id): string
+	{
+		$result = $step->result;
+		if (count($step->arguments) !== 6 || $result?->type !== 'i64'
+			|| ($step->declaration[0] ?? null) !== 'datetime-local-calendar') {
+			throw new \LogicException('Unqualified Runtime 2 mktime call');
+		}
+		$args = [];
+		foreach ($step->arguments as $argument) {
+			$place = $argument->value;
+			if ($argument->kind !== 'int_ref' || !$place instanceof scalar_place || $place->type !== 'i64') {
+				throw new \LogicException('Unqualified Runtime 2 mktime component');
+			}
+			$args[] = 'ptr ' . self::operand($place);
+		}
+		if (!isset($this->globals['datetime.mktime'])) $this->datetime_mktime_helper();
+		$arguments = implode(', ', $args);
+		return "  $id = call i64 @datetime.mktime($arguments)\n"
+			. "  store i64 $id, ptr " . self::operand($result) . "\n";
+	}
+
+	/** Initialize a complete struct tm using the geometry checked by utc_abi.c. */
+	private function datetime_mktime_helper(): void
+	{
+		$layout = Llvm2_Target::datetime_mktime();
+		$this->globals['mktime'] = "declare i64 @mktime(ptr)\n";
+		$parameters = [];
+		$store = $load = '';
+		foreach ($layout['tm_offsets'] as $name => $offset) {
+			$parameters[] = "ptr %$name";
+			$store .= "  %$name.addr = getelementptr inbounds i8, ptr %calendar, i64 $offset\n"
+				. "  %$name.word = load i64, ptr %$name\n"
+				. "  %$name.int = trunc i64 %$name.word to i32\n"
+				. "  store i32 %$name.int, ptr %$name.addr, align 4\n";
+			$load .= "  %$name.normalized = load i32, ptr %$name.addr, align 4\n"
+				. "  %$name.wide = sext i32 %$name.normalized to i64\n"
+				. "  store i64 %$name.wide, ptr %$name\n";
+		}
+		$arguments = implode(', ', $parameters);
+		$geometry = '[' . $layout['tm_bytes'] . ' x i8]';
+		$alignment = $layout['tm_alignment'];
+		$this->globals['datetime.mktime'] = <<<IR
+define internal i64 @datetime.mktime($arguments) {
+entry:
+  %calendar = alloca $geometry, align $alignment
+  store $geometry zeroinitializer, ptr %calendar, align $alignment
+  %daylight = getelementptr inbounds i8, ptr %calendar, i64 {$layout['tm_isdst_offset']}
+  store i32 -1, ptr %daylight, align 4
+{$store}  %epoch = call i64 @mktime(ptr %calendar)
+  %ambiguous = icmp eq i64 %epoch, -1
+  br i1 %ambiguous, label %normalized, label %done
+normalized:
+{$load}  br label %done
+done:
+  ret i64 %epoch
+}
+
+IR;
+	}
+
 	/** Materialize the C calendar projection into the authored integer slots. */
 	private function datetime_date_calendar(lowered_runtime_call $step, string $id): string
 	{

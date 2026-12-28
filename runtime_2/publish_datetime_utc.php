@@ -46,12 +46,13 @@ try {
 		$session->type_availability->bind_runtime_datetime_utc_calendar();
 		$session->type_availability->bind_runtime_datetime_local_calendar();
 		$session->type_availability->bind_runtime_datetime_local_now();
+		$session->type_availability->bind_runtime_datetime_mktime();
 		$session->type_availability->bind_runtime_datetime_utc_error();
 		return $libraries->publish($session, $work, $output);
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load($output, 'runtime-datetime-utc', $generation, Llvm2_Target::abi());
-	if (count(Authored_Roles::runtime_datetime($package)) !== 4) {
+	if (count(Authored_Roles::runtime_datetime($package)) !== 5) {
 		throw new \RuntimeException('Expected the staged Runtime 2 datetime exports');
 	}
 	if ($activate) {

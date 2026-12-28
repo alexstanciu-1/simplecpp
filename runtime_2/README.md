@@ -496,7 +496,7 @@ publish the verified datetime archive and add its optional catalog entry. An
 application selects it with `"dependencies":{"runtime":{"modules":["datetime"]}}`.
 Datetime selection also enables numeric types. The stage exposes
 `dt_parse_iso_utc`, `dt_format_iso_utc`, `dt_format(format, timestamp)`,
-and `dt_format_now(format)` in C++ flavor. PHP, JavaScript and Python
+`dt_format_now(format)`, and `dt_parse(text)` in C++ flavor. PHP, JavaScript and Python
 flavors require `general_api`. The
 [host-local formatter](../specs/datetime_module.md#host-local-behavior)
 borrows the pattern and returns an owned string. Its separate archive member
@@ -524,8 +524,18 @@ probe with ASan and UBSan.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/catalog_check.py" catalog-verification
 ```
 
-Datetime remains opt-in in the staged catalog. Common local parsing
-and PHP strtotime remain separate Runtime 2 work.
+`dt_parse(text)` accepts YYYY-MM-DD, YYYY-MM-DD HH:MM:SS,
+YYYY-MM-DDTHH:MM:SS and the fixed UTC Z form. Local dates use the host's
+timezone and the host's DST normalization and overlap choice. The
+parser returns a checked integer result. Run the focused stage
+qualification with `--native` to compare the preview's parser source.
+
+```bash
+python3 -B "$repo/runtime_2/qualification/datetime_utc/local_parse_check.py" "$stage" "$work" --native
+```
+
+Datetime remains opt-in in the staged catalog. PHP `strtotime`
+remains separate Runtime 2 work.
 
 ## Staged datetime clocks
 

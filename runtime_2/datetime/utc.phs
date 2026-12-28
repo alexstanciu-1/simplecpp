@@ -21,6 +21,30 @@ function month_days(int $year, int $month): int {
     return 31;
 }
 
+// Both parser entry points validate the separators and width before reading these fields.
+function read_calendar_components(const string &$text, bool $date_only, int &$year, int &$month,
+    int &$day, int &$hour, int &$minute, int &$second): int {
+    $year = decimal_component($text, 0, 4);
+    $month = decimal_component($text, 5, 2);
+    $day = decimal_component($text, 8, 2);
+    $hour = $date_only ? 0 : decimal_component($text, 11, 2);
+    $minute = $date_only ? 0 : decimal_component($text, 14, 2);
+    $second = $date_only ? 0 : decimal_component($text, 17, 2);
+
+    if ($year < 0 || $month < 0 || $day < 0 || $hour < 0 || $minute < 0 || $second < 0) {return 1;}
+    if ($month < 1 || $month > 12) {return 2;}
+    if ($day < 1 || $day > month_days($year, $month)) {return 3;}
+    if ($hour > 23 || $minute > 59 || $second > 59) {return 4;}
+    return 0;
+}
+
+function calendar_failure(int $problem): Exception {
+    if ($problem === 1) {return utc_failure("datetime value contains a non-numeric component");}
+    if ($problem === 2) {return utc_failure("datetime month is out of range");}
+    if ($problem === 3) {return utc_failure("datetime day is out of range");}
+    return utc_failure("datetime time component is out of range");
+}
+
 export function parse_iso_utc(const string &$text): result<int> {
     // Match the exact ASCII separators before reading the numeric components.
     if (strlen($text) !== 20 || $text[4] !== (byte)45 || $text[7] !== (byte)45 ||
@@ -29,21 +53,14 @@ export function parse_iso_utc(const string &$text): result<int> {
         return utc_failure("expected ISO-8601 UTC value in YYYY-MM-DDTHH:MM:SSZ form");
     }
 
-    $year = decimal_component($text, 0, 4);
-    $month = decimal_component($text, 5, 2);
-    $day = decimal_component($text, 8, 2);
-    $hour = decimal_component($text, 11, 2);
-    $minute = decimal_component($text, 14, 2);
-    $second = decimal_component($text, 17, 2);
-
-    if ($year < 0 || $month < 0 || $day < 0 || $hour < 0 || $minute < 0 || $second < 0) {
-        return utc_failure("datetime value contains a non-numeric component");
-    }
-    if ($month < 1 || $month > 12) {return utc_failure("datetime month is out of range");}
-    if ($day < 1 || $day > month_days($year, $month)) {return utc_failure("datetime day is out of range");}
-    if ($hour > 23 || $minute > 59 || $second > 59) {
-        return utc_failure("datetime time component is out of range");
-    }
+    $year = 0;
+    $month = 0;
+    $day = 0;
+    $hour = 0;
+    $minute = 0;
+    $second = 0;
+    $problem = read_calendar_components($text, false, $year, $month, $day, $hour, $minute, $second);
+    if ($problem !== 0) {return calendar_failure($problem);}
 
     // Count the leap days before the given year, including the leap day of year zero.
     $leap4 int = ($year + 3) / 4;

@@ -192,6 +192,9 @@ final class Authored_Roles
 			$operations['dt_format_now'] = ['format_local_now', [$text], $text, 1, ['format']];
 			$services[] = 'datetime-clock';
 		}
+		if (isset($package->exports['func:datetime\\parse_common_local'])) {
+			$operations['dt_parse'] = ['parse_common_local', [$text], $parsed, 1, ['text']];
+		}
 		if (count($package->exports) !== count($operations) || $package->records || $parsed === null
 			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];

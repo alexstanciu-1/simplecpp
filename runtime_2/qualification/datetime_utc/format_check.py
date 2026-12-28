@@ -34,6 +34,7 @@ interface = json.loads((archive/generation/'interface.json').read_text())
 assert {file.suffix for file in archive.rglob('*') if file.is_file()} == {'.a', '.json'}
 assert set(interface['functions']) == {
     r'datetime\format_iso_utc', r'datetime\parse_iso_utc', r'datetime\format_local', r'datetime\format_local_now',
+    r'datetime\parse_common_local',
 }
 formatter = interface['functions'][r'datetime\format_iso_utc']
 assert (formatter['result'], formatter['abi']) == ('string', 'managed-v1')

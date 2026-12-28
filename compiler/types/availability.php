@@ -37,6 +37,7 @@ final class type_availability
 	private ?array $runtime_datetime_date = null;
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_datetime_local_calendar = null;
+	private ?runtime_function $runtime_datetime_mktime = null;
 	/** @var array<string,runtime_function> Private process observation bindings. */
 	private array $runtime_process_rss = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Staged PHP RSS aliases. */
@@ -402,6 +403,18 @@ final class type_availability
 			array_fill(0, 7, type_int64::instance()), type_bool::instance(), 'datetime.local_calendar', '',
 			reference_mask: 0x7e, service_name: 'datetime-local-calendar');
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-local-calendar');
+	}
+
+	/** The local parser may convert validated components through the host timezone. */
+	public function bind_runtime_datetime_mktime(): void
+	{
+		if ($this->library !== 'runtime-datetime-utc' || $this->runtime_datetime_mktime !== null) {
+			throw new \LogicException('Expected an unbound Runtime 2 local datetime parser');
+		}
+		$word = type_int64::instance();
+		$this->runtime_datetime_mktime = new runtime_function('datetime_mktime', array_fill(0, 6, $word),
+			$word, 'datetime.mktime', '', reference_mask: 0x3f, service_name: 'datetime-local-calendar');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-mktime');
 	}
 
 	/** The local now formatter shares the existing checked realtime host read. */
@@ -790,6 +803,7 @@ final class type_availability
 		if ($flavor === flavor::php && isset($this->runtime_regex_engine[$key])) return $this->runtime_regex_engine[$key];
 		if ($flavor === flavor::php && $key === 'func:datetime_utc_calendar') return $this->runtime_datetime_utc_calendar;
 		if ($flavor === flavor::php && $key === 'func:datetime_local_calendar') return $this->runtime_datetime_local_calendar;
+		if ($flavor === flavor::php && $key === 'func:datetime_mktime') return $this->runtime_datetime_mktime;
 		if ($flavor === flavor::php && isset($this->runtime_io_stdout[$key])) return $this->runtime_io_stdout[$key];
 		if ($flavor === flavor::php && isset($this->runtime_io_stream_owner[$key])) return $this->runtime_io_stream_owner[$key];
 		if ($flavor === flavor::php) {

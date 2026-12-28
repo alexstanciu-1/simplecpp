@@ -1,0 +1,44 @@
+namespace datetime;
+
+// Admit fixed ASCII local forms and the exact fixed UTC delegate.
+export function parse_common_local(const string &$text): result<int> {
+    $length = strlen($text);
+    if ($length === 20 && $text[19] === (byte)90) {
+        return parse_iso_utc($text);
+    }
+    $date_only = $length === 10;
+    if ((!$date_only && $length !== 19) || $text[4] !== (byte)45 || $text[7] !== (byte)45 ||
+        (!$date_only && (($text[10] !== (byte)32 && $text[10] !== (byte)84) ||
+        $text[13] !== (byte)58 || $text[16] !== (byte)58))) {
+        return utc_failure("unsupported datetime format");
+    }
+
+    $year = 0;
+    $month = 0;
+    $day = 0;
+    $hour = 0;
+    $minute = 0;
+    $second = 0;
+    $problem = read_calendar_components($text, $date_only, $year, $month, $day, $hour, $minute, $second);
+    if ($problem !== 0) {return calendar_failure($problem);}
+
+    $year -= 1900;
+    $month -= 1;
+    $epoch = \datetime_mktime($year, $month, $day, $hour, $minute, $second);
+    if ($epoch !== -1) {return $epoch;}
+
+    // mktime can also return -1 for a real instant. Compare against what it normalized.
+    $round_year = 0;
+    $round_month = 0;
+    $round_day = 0;
+    $round_hour = 0;
+    $round_minute = 0;
+    $round_second = 0;
+    if (!\datetime_local_calendar($epoch, $round_year, $round_month, $round_day,
+        $round_hour, $round_minute, $round_second) ||
+        $year !== $round_year || $month !== $round_month || $day !== $round_day ||
+        $hour !== $round_hour || $minute !== $round_minute || $second !== $round_second) {
+        return utc_failure("datetime value cannot be represented as local time");
+    }
+    return $epoch;
+}

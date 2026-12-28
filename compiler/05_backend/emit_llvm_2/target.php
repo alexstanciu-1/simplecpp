@@ -147,6 +147,12 @@ final class Llvm2_Target
 		return self::datetime_utc();
 	}
 
+	/** Extend the existing local geometry by the field qualified in the datetime publisher's C probe. */
+	public static function datetime_mktime(): array
+	{
+		return self::datetime_local() + ['tm_isdst_offset' => 32];
+	}
+
 	/** Verify the opaque pthread objects and fixed POSIX entry points used by the private bridge.
 	 * @return array{thread_bytes:int,thread_alignment:int,mutex_bytes:int,mutex_alignment:int,condition_bytes:int,condition_alignment:int,online_processors:int}
 	 */
