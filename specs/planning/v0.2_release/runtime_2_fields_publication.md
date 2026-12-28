@@ -10,8 +10,10 @@ module grant. Its `fs_get` dependency still requires the installed filesystem
 module and the existing explicit activation in its source manifest.
 
 The provider reuses the authored fields algorithms from the development
-source. It publishes only three ordinary archive signatures, with readonly
-text or canonical vector parameters and a by-value integer limit. The current
+source. The initial split and vector join use three ordinary archive signatures
+with readonly text or canonical vector parameters and a by-value integer
+limit. The CSV reader adds four readonly fixed-arity signatures on base
+`e59d96545`. The current
 source preparation selects the fixed arity and preserves written evaluation
 order. It supplies contextual vector construction for PHP list literals.
 Canonical names resolve only from the selected installation's catalog.
@@ -43,7 +45,7 @@ without changing the tagged error representation. A source-catchable
 | PHP `implode(separator, parts)` | Two arguments. Vector and string-valued hash with signed integer or string keys. Preserve iteration order, empties and NUL. Named arguments are rejected. | Canonical vector and contextual list literals. Hash borrowing needs a qualified archive signature for these canonical hash applications. |
 | C++ `text.split(separator[, cap])`, `join(parts, separator)` | Subject first. Optional cap truncates fields without retaining a remainder. Zero yields an empty vector and a negative cap raises `Split limit must be nonnegative`. Empty separator takes precedence. | Private algorithm and separate source member/free role work remain. |
 | JS `text.split(separator[, cap])`, `parts.join(separator)` | Subject first. Explicit cap converts to its low 32 bits and truncates without keeping a remainder. Empty separator is rejected before cap application. | Source member roles and cap wrapper remain. |
-| PHP `str_getcsv(record[, separator, enclosure, escape])` | Four positional arities. Defaults are comma, double quote and backslash. Empty escape disables escaping. Validate separator, enclosure and escape widths in that order. Blank record gives one empty field. Preserve quoted and other empty fields, doubled enclosures, embedded line breaks and NUL. Named arguments are rejected. | Earlier relocated ordinary CSV proof. Source-role publication and validation parity remain. |
+| PHP `str_getcsv(record[, separator, enclosure, escape])` | Four positional arities. Defaults are comma, double quote and backslash. Empty escape disables escaping. Validate separator, enclosure and escape widths in that order. Blank record gives one empty field. Preserve quoted and other empty fields, doubled enclosures, embedded line breaks and NUL. Named arguments are rejected. | All four fixed arities. Reuses the authored reader and trusted catalog-failure behavior. |
 | PHP `fputcsv(stream, fields[, separator, enclosure, escape, eol])` | Five positional arities in the explicit I/O module. Evaluate supplied arguments before ordered control validation. Format the entire row before stream writability and one ordinary write. Keep short counts, including zero, and failure. The default ending is newline. | Requires installed file stream and ordinary write, independently of `fs_get`. The matched preview stage used here lacks `runtime::io`; its fixture was not executed. |
 
 Other syntax policies remain scoped to their owning names. In particular, PHP
@@ -66,7 +68,11 @@ python3 -B "$repo/runtime_2/qualification/fields/check.py" fields-verification
 The runner covers initial absence, the two frozen PHP rows, literal and owned
 arguments, caps and negative limits, raw bytes, the exact ValueError
 observation, nominal arity and named denials, package validation and warm
-recovery. It then installs the filesystem archive in the same disposable
+recovery. The CSV fixtures compare length-framed bytes for all four arities
+and preserve the existing diagnostic and destination through finally for
+ordered invalid controls. Add `--preview /path/to/installed/scpp` to run the
+same CSV byte, control failure and named-denial fixtures through a matched
+installed preview launcher. It then installs the filesystem archive in the same disposable
 catalog and runs the unchanged queue-report with both archives. The shipping
 catalog remains independent of this opt-in.
 
@@ -75,3 +81,10 @@ single allocation failures. Thirteen cases preserved the prior vector and
 seven preserved the prior string through `finally`. No emitted allocations
 remained live. The focused run used the actual provider and launcher LLVM
 units.
+
+The staged CSV archive matched the preview on 15 curated byte observations,
+six invalid-control observations, named-argument denial, and a separate
+96-case seeded byte-and-control comparison.
+A counted sanitizer run through the archive and caller observed 19 allocation
+failures with zero outstanding blocks. Seventeen failures preserved the
+previous vector through finally.

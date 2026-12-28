@@ -110,13 +110,17 @@ final class Authored_Roles
 			required_parameters: 2, const_reference_mask: 3, synchronous_reader: true);
 		$join = new runtime_function('implode', [$text, $list], $text, 'fields.implode', '',
 			const_reference_mask: 3, synchronous_reader: true);
+		$csv = new runtime_function('str_getcsv', [$text, $text, $text, $text], $list, 'fields.str_getcsv', '',
+			required_parameters: 1, const_reference_mask: 15, synchronous_reader: true);
 		$operations = [
 			[$split, $roles['php:func:explode']],
 			[$join, $roles['overload:2:vector<string>:php:func:implode']],
+			[$csv, $roles['php:func:str_getcsv']],
 		];
+		$export_count = array_sum(array_map(static fn(array $operation): int => count($operation[1]), $operations));
 		$invalid = new \RuntimeException('Incompatible Runtime 2 PHP fields exports');
 		$services = $package->services ?? [];
-		if ($package->records || count($package->exports) !== 3 || !isset($package->providers['collections'])
+		if ($package->records || count($package->exports) !== $export_count || !isset($package->providers['collections'])
 			|| !in_array('canonical-string', $services, true) || in_array('authored-root-throw', $services, true)) throw $invalid;
 		$bindings = [];
 		foreach ($operations as [$source, $names]) {

@@ -182,8 +182,8 @@ for the current physical and source boundaries.
 ## Opt-in installed PHP fields
 
 In a disposable stage with canonical text, run `php8.5 publish_fields.php`
-to install the PHP `explode` and vector `implode` roles under the launcher's
-canonical collection profile. The publisher preserves other selected stage
+to install PHP `explode`, vector `implode`, and `str_getcsv` under the
+launcher's canonical collection profile. The publisher preserves other selected stage
 modules, including the optional filesystem archive. The unchanged PHP
 queue-report exercises both archives through the launcher.
 

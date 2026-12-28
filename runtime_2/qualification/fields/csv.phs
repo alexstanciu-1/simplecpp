@@ -1,0 +1,23 @@
+function show(vector<string> $fields): void {
+    echo count($fields), ":";
+    foreach ($fields as $field) {
+        echo strlen($field), ":", $field;
+    }
+    echo "\n";
+}
+
+show(str_getcsv(""));
+show(str_getcsv("\r\n"));
+show(str_getcsv(",\"\",a,,\r\n"));
+show(str_getcsv("\"a\"\"b\",\"x\r\ny\",z\r\n"));
+show(str_getcsv("   \"a,b\"tail,  c\r\n"));
+show(str_getcsv("a\0b," . chr(255) . ",\"c\0d\"\r\n"));
+show(str_getcsv("a\0\0b", "\0"));
+show(str_getcsv("a" . chr(255) . "b", chr(255)));
+show(str_getcsv("'a;b';'';c\r\n", ";", "'"));
+show(str_getcsv(chr(254) . "x;y" . chr(254) . ";z", ";", chr(254)));
+show(str_getcsv("\"a\\\"b\",c", ",", "\""));
+show(str_getcsv("\"a\\\"b\",c", ",", "\"", ""));
+show(str_getcsv("\"a~~\"\"b\",c", ",", "\"", "~"));
+show(str_getcsv("\"unterminated\r\n"));
+show(str_getcsv("a\r,b\n,c\r\n"));

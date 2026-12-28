@@ -11,3 +11,20 @@ export function split_php_limit(const string &$separator, const string &$string,
 export function implode_strings(const string &$separator, const vector<string> &$array): string {
     return \implode($separator, $array);
 }
+
+export function csv(const string &$input): vector<string> {
+    return \str_getcsv($input);
+}
+
+export function csv_separator(const string &$input, const string &$separator): vector<string> {
+    return \str_getcsv($input, $separator);
+}
+
+export function csv_enclosure(const string &$input, const string &$separator, const string &$enclosure): vector<string> {
+    return \str_getcsv($input, $separator, $enclosure);
+}
+
+export function csv_fields(const string &$input, const string &$separator, const string &$enclosure,
+    const string &$escape): vector<string> {
+    return \str_getcsv($input, $separator, $enclosure, $escape);
+}

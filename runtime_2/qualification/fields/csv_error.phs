@@ -1,0 +1,17 @@
+function mark(int &$trace, int $step, string $value): string {
+    $trace = $trace * 10 + $step;
+    return $value;
+}
+
+$args = cli_arguments();
+$old vector<string> = ["old"];
+$trace int = 0;
+try {
+    $old = str_getcsv(mark($trace, 1, "a,b"), mark($trace, 2, $args[1]),
+        mark($trace, 3, $args[2]), mark($trace, 4, $args[3]));
+} catch (Exception $failure) {
+    echo "caught:", $failure->get_message(), "\n";
+} finally {
+    echo "finally:", $trace, ":", $old[0], "\n";
+}
+return 0;

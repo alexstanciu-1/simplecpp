@@ -1,17 +1,21 @@
-"""Qualify the optional Runtime 2 PHP split and vector join archive in a fresh stage."""
+"""Qualify the optional Runtime 2 PHP fields archive in a fresh stage."""
 
+import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 
 here = Path(__file__).resolve().parent
 repo = here.parents[2]
 stage = Path.cwd()
-work = Path(sys.argv[1]).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('work', type=Path)
+parser.add_argument('--preview', type=lambda path: Path(path).resolve(), help='matched installed preview scpp launcher')
+options = parser.parse_args()
+work = options.work.resolve()
 work.mkdir()
 php = os.getenv('PHP', 'php8.5')
 env = dict(os.environ, XDEBUG_MODE='off')
@@ -30,10 +34,10 @@ def call(*args, expected=b'', code=0, diagnostic=None, stderr=b''):
         print(result.stderr.decode().strip(), flush=True)
     return result.stdout
 
-def create(name, program, dependencies=None):
+def create(name, program, dependencies=None, *, general_api=False):
     project = work/name
     project.mkdir()
-    manifest = dict(name='app', sources=['main.phs'], dependencies=dependencies or {})
+    manifest = dict(name='app', sources=['main.phs'], dependencies=dependencies or {}, general_api=general_api)
     (project/'module.json').write_text(json.dumps(manifest))
     (project/'main.phs').write_text(program)
     return project
@@ -50,11 +54,67 @@ def inspect_archive():
     body = interface.read_bytes()
     assert hashlib.sha256(body).hexdigest() == manifest['publication']
     metadata = json.loads(body)
-    assert set(metadata['functions']) == {r'fields\split_php', r'fields\split_php_limit', r'fields\implode_strings'}
+    assert set(metadata['functions']) == {
+        r'fields\split_php', r'fields\split_php_limit', r'fields\implode_strings',
+        r'fields\csv', r'fields\csv_separator', r'fields\csv_enclosure', r'fields\csv_fields',
+    }
     assert 'collections' in metadata['requires']
     archive, = [interface.parent/(digest+'.a') for digest in metadata['archives']]
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
     return metadata, archive
+
+def verify_csv():
+    program = (here/'csv.phs').read_text()
+    expected = (
+        b'1:0:\n'
+        b'1:0:\n'
+        b'5:0:0:1:a0:0:\n'
+        b'3:3:a"b4:x\r\ny1:z\n'
+        b'2:7:a,btail3:  c\n'
+        b'3:3:a\x00b1:\xff3:c\x00d\n'
+        b'3:1:a0:1:b\n'
+        b'2:1:a1:b\n'
+        b'3:3:a;b0:1:c\n'
+        b'2:3:x;y1:z\n'
+        b'2:4:a\\"b1:c\n'
+        b'2:4:a\\b"1:c\n'
+        b'2:5:a~~"b1:c\n'
+        b'1:14:unterminated\r\n\n'
+        b'3:1:a1:b1:c\n'
+    )
+    launch(create('csv-bytes', program), expected=expected)
+
+    invalid = (here/'csv_error.phs').read_text()
+    error = create('csv-control-error', invalid, general_api=True)
+    records = [
+        (('', '', 'xx'), 'CSV separator must be one byte'),
+        (('é', '"', '\\'), 'CSV separator must be one byte'),
+        ((',', '', 'xx'), 'CSV enclosure must be one byte'),
+        ((',', 'qq', 'xx'), 'CSV enclosure must be one byte'),
+        ((',', '"', 'xx'), 'CSV escape must be empty or one byte'),
+        ((',', '"', 'é'), 'CSV escape must be empty or one byte'),
+    ]
+    for args, message in records:
+        launch(error, *args, code=1, expected=b'finally:1234:old\n', stderr=message.encode()+b'\n')
+
+    named = 'str_getcsv(input: "a,b");'
+    named_error = 'Named arguments require a direct source function'
+    deny('csv-named', named, named_error)
+    deny('csv-zero-arity', 'str_getcsv();', 'Argument count mismatch for function: str_getcsv')
+    deny('csv-extra-arity', 'str_getcsv("a", ",", "x", "", "y");', 'Argument count mismatch for function: str_getcsv')
+    deny('csv-private-export', r'fields\csv("a,b");', r'Unknown function: fields\csv')
+
+    if options.preview is not None:
+        oracle = create('preview-csv-bytes', program)
+        call(options.preview, 'run', oracle, expected=expected)
+        oracle_error = create('preview-csv-control-error', invalid, general_api=True)
+        for args, message in records:
+            call(options.preview, 'run', oracle_error, '--', *args,
+                 code=1, expected=b'finally:1234:old\n', stderr=message.encode()+b'\n')
+        call(options.preview, 'run', create('preview-csv-named', named), code=1, diagnostic=named_error)
+        print('Matched preview CSV byte, control failure and named-argument oracle passed', flush=True)
+    print('All four installed CSV arities, exact byte cases and ordered control failures passed', flush=True)
+
 
 def verify_queue(archive):
     queue = work/'queue'
@@ -75,6 +135,7 @@ def verify_queue(archive):
 frozen_split = create('frozen-split', '$v=explode(",","a,,b,");echo count($v),$v[2];')
 frozen_join = create('frozen-join', '$v vector<string> = ["a","","b"];echo implode(",",$v);')
 launch(frozen_split, code=1, diagnostic='Unknown function: explode')
+deny('csv-unselected', 'str_getcsv("a,b");', 'Unknown function: str_getcsv')
 error = create('value-error', (here/'value_error.phs').read_text())
 
 try:
@@ -112,7 +173,7 @@ try:
         deny('join-arity', 'implode(["a","b"]);', 'Argument count mismatch for function: implode')
         deny('split-arity', 'explode(",");', 'Argument count mismatch for function: explode')
         deny('private-export', r'fields\split_php(",", "a,b");', r'Unknown function: fields\split_php')
-        deny('csv-held', 'str_getcsv("a,b");', 'Unknown function: str_getcsv')
+        verify_csv()
 
         archive_bytes = archive.read_bytes()
         try:
@@ -125,7 +186,7 @@ try:
         launch(frozen_split, expected=b'4b')
 
         wrong = json.loads(json.dumps(metadata))
-        wrong['functions'][r'fields\split_php_limit']['result'] = 'string'
+        wrong['functions'][r'fields\csv_fields']['result'] = 'string'
         body = json.dumps(wrong).encode()
         digest = hashlib.sha256(body).hexdigest()
         generation = package/digest
