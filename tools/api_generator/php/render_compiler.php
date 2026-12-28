@@ -735,6 +735,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         requireThat($runtime === null, 'Inline box profile requires a standalone compiler publication');
         $inlineBoxes = inlineBoxProfile($intrinsics['inline_boxed_scalars'], $definitions, $conversions, $kinds);
         if ($intrinsics['private_boxed_tables'] ?? false) $inlineBoxes['private_tables'] = true;
+        if ($intrinsics['private_boxed_string_keys'] ?? false) $inlineBoxes['private_string_keys'] = true;
         $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false);
     }
     $runtimeTypes = [];

@@ -316,7 +316,12 @@ final class Llvm2_Target
 
 	public static function abi(): string
 	{
-		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
+		$target = hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');
+		// The keyed profile changes row-word meaning while keeping the ordinary slot geometry.
+		if (inline_box_type_definition::has_private_string_keys()) {
+			$target = hash('sha256', $target . ':boxed-string-keys-v2');
+		}
+		return 'runtime_2-' . $target;
 	}
 
 	/** Load only the compiler installation's private, sealed module. @return array<string,mixed> */

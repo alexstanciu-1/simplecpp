@@ -486,6 +486,15 @@ trait Lowered_Boxes
 			box_plan: new lowered_box_plan(append: $key === null, require_leaf: $compound));
 	}
 
+	/** A reached bracket operation consumes a text key before any later source effect. */
+	private function boxed_index_key(ast_expression $key): scalar_place|int|string
+	{
+		if (inline_box_type_definition::has_private_string_keys() && $key->operand_type() === type_string::instance()) {
+			return $this->string_operand($key, $key->operand_conversion());
+		}
+		return $this->hash_key($key);
+	}
+
 	/** Lower an indexed write through the receiver's boxed storage. */
 	private function box_set(ast_index_assignment $statement): void
 	{
@@ -509,7 +518,7 @@ trait Lowered_Boxes
 			if (boxed_type_definition::integer_input($input)) {
 				// Complete the RHS before evaluating and validating the key as one argument.
 				$value = $this->value($statement->value);
-				$key = $this->hash_key($statement->index);
+				$key = $this->boxed_index_key($statement->index);
 				$this->function->define($key instanceof scalar_place ? scalar_opcode::box_set : scalar_opcode::box_set_index, [$slot, $key, $value]);
 				return;
 			}
@@ -517,9 +526,10 @@ trait Lowered_Boxes
 				|| in_array($input, [type_bool::instance(), type_float64::instance(), type_string::instance()], true)
 				|| $statement->value instanceof ast_keyword_expression && $input === type_null::instance()) {
 				$value = $this->boxed_input($target, $statement->value, $statement->conversion());
-				$key = $this->hash_key($statement->index);
+				$key = $this->boxed_index_key($statement->index);
 				if ($target instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
-					$this->function->define(scalar_opcode::box_set_index, [$slot, $key, $value]);
+					$op = $key instanceof scalar_place ? scalar_opcode::box_set : scalar_opcode::box_set_index;
+					$this->function->define($op, [$slot, $key, $value]);
 					return;
 				}
 				$body = $target->lower_cpp_write('target', $target->lower_cpp_key($statement->index, 'key'), 'value');
@@ -799,7 +809,7 @@ trait Lowered_Boxes
 		if (!$operand instanceof ast_index_expression) return $this->reference($operand);
 		$source = $this->box_operand($operand->receiver);
 		$value = $this->function->place($kind->value);
-		$key = $this->hash_key($operand->index);
+		$key = $this->boxed_index_key($operand->index);
 		$this->function->define($key instanceof scalar_place ? scalar_opcode::box_lookup : scalar_opcode::box_lookup_index, [$source, $key, $value]);
 		$this->function->instructions[] = new lowered_cleanup_local($kind, $value);
 		++$this->next_guard;
@@ -922,7 +932,7 @@ trait Lowered_Boxes
 		if ($operand->index->type_def() === type_int64::instance()) return $this->function->define(scalar_opcode::box_read_index, [$this->reference($operand->receiver), $this->value($operand->index)]);
 		if ($operand->index->type_def() !== type_string::instance()) Scalar_Lowering::unsupported($operand);
 		$result = $this->function->place();
-		$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::box_read, [$this->reference($operand->receiver), $this->hash_key($operand->index)])));
+		$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::box_read, [$this->reference($operand->receiver), $this->boxed_index_key($operand->index)])));
 		return $this->function->load($result);
 	}
 }

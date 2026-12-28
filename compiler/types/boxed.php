@@ -518,6 +518,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return type_registry::INLINE_BOXED_SCALARS['private_tables'] ?? false;
 	}
 
+	public static function has_private_string_keys(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_string_keys'] ?? false;
+	}
+
 	protected function flavor_mask(ast_node $site): int /** uint8 */
 	{
 		return 0;
@@ -586,9 +591,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	public function prepare_key(ast_expression $key): void
 	{
 		if (!self::has_private_tables()) throw new diagnostic($key->source(), $key->byte_start(), 'Boxed indexing requires a container provider');
-		if ($key->source()->flavor !== flavor::php || $key->type_def() !== type_int64::instance()) {
-			throw new diagnostic($key->source(), $key->byte_start(), 'Private boxed table indexing requires a PHP-flavor integer key');
-		}
+		$type = $key->type_def();
+		if ($key->source()->flavor === flavor::php
+			&& ($type === type_int64::instance() || (self::has_private_string_keys() && $type === type_string::instance()))) return;
+		$accepted = self::has_private_string_keys() ? 'integer or string key' : 'integer key';
+		throw new diagnostic($key->source(), $key->byte_start(), "Private boxed table indexing requires a PHP-flavor $accepted");
 	}
 
 	public function membership_error(type_definition $needle): ?string
