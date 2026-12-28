@@ -104,7 +104,7 @@ final class Authored_Roles
 	{
 		$roles = self::catalog('managed-v1');
 		$text = type_string::instance();
-		$list = library_vector_string::instance();
+		$list = library_value::strings->canonical(runtime_2: true);
 		$word = type_int64::instance();
 		$split = new runtime_function('explode', [$text, $text, $word], $list, 'fields.explode', '',
 			required_parameters: 2, const_reference_mask: 3, synchronous_reader: true);
