@@ -50,6 +50,8 @@ with archive
 The native and detached installed replays passed in both build profiles,
 and the two earlier archives replayed the combined consumer before
 restoring the new pair. All 140 reader allocation denials retired every
-allocation.
+allocation. The joined default, boxed v4 and materialized v5 stages each
+ran the standalone and combined consumers. The reader archive bytes
+matched across all three SDK selections.
 
 Generated `Record::decode(reader)` and the frozen preview matrix remain open.

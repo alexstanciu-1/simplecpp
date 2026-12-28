@@ -717,6 +717,31 @@ covers 24 combinations in both installed profiles and release of
 the captured state on callback or later-rule failure.
 [Regex evidence](../runtime_2_checked_scalar_regex.md)
 
+Through `89b3783d1`, opt-in boxed v5 preserves the compact 24-byte layout
+and adds removal, JSON array compaction, cardinality, and membership
+operations including `isset` and `undefined`. Its focused installed
+suite matched native preview for the qualified source forms. All 103
+injected allocation denials retired every allocation. The earlier v4 and
+v5 JSON generations reproduced their exact bytes. Ordinary boxed profile
+activation is still open. [Boxed evidence](../runtime_2_boxed_materialized_proof.md)
+
+On `c4d1cba29`, the installed mysqli selection gained shared typed batch
+owners and single-row execution. Native preview and installed Debug and
+Release agree on column snapshots, NULL and empty values, rollback and
+transaction retry. The row fixture sent ten binds and executes without
+entering Connector/C array mode. The earlier ID-slice archive runs its
+original client. [Batch evidence](runtime_2_mysqli_batch_row.md)
+
+On `bbba3cb15`, the JSON document builder uses the same authored
+structural cursor as the pull reader. Both companions can be installed
+independently, and the previous pair still runs through the current
+launcher. The document replacement fixture now has 128 acquisition
+points, up from 114. All retired cleanly under fault injection, and
+76 denials preserved the original document through `finally`. The
+standalone reader again passed 140 denials. Generated record decoding
+from a started cursor still needs implementation.
+[Shared traversal evidence](../runtime_2_json_document_public.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
