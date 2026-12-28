@@ -396,8 +396,11 @@ def sentinels(case, build, module, app):
             if(!flag(2))echo "F";if(flag(1))echo "T";
             try{echo is_success(checked(0));}finally{echo "!";}
         ''',1,'0truefalsetruefalsetruefalseFT!','division_by_zero\n')
+        case('sentinel_text_return', '''
+            function reply():result_or_false<string>{return "x";}
+            $value=reply();echo is_success($value),"|",$value;
+        ''',out='true|x')
         build('function bad():result_or_false<bool>{return false;}',reject='Boolean payload overlaps')
-        build('function bad():result_or_false<string>{return "x";}',reject='Unavailable runtime specialization')
         build('function bad(result_or_false<int> $n):int{return 0;}',reject='Result parameters are unavailable')
     finally:
         module.clear()

@@ -116,6 +116,55 @@ def launcher_environment(work, command, save):
     invalid = invoke(dict(env, SCPP_RUNTIME_2_TEST_ENV='valid prefix'))
     assert (invalid.returncode, invalid.stdout, invalid.stderr) == (1, b'keep', b'environment name must not contain NUL\n'), invalid
 
+    save(app/'module.json', dict(name='environment', general_api=True, entry='main.phs',
+                                 sources=['main.phs', 'environment.phs']))
+    (app/'environment.phs').write_text("""
+        function authored_text(int $mode):result_or_false<string> {
+            echo "P";
+            if ($mode < 0) return false_sentinel;
+            if ($mode === 0) return "";
+            return "managed payload from an authored producer";
+        }
+        function forward_environment(const string &$name):result_or_false<string> {
+            try {echo "E"; return env_get($name);}
+            finally {echo "F";}
+        }
+        function cancel_pending(int $divisor):result_or_false<string> {
+            try {return authored_text(1);}
+            finally {echo "X"; echo 1/$divisor;}
+        }
+    """)
+    source.write_text(r'''
+        $name="SCPP_RUNTIME_2_TEST_ENV";
+        $r=forward_environment($name);
+        $held string=""; take($held, $found)=$r;
+        $missing="SCPP_RUNTIME_2_TEST_ENV\0suffix";
+        $stay string = "";
+        try {
+            $no=authored_text(-1); echo $no===false;
+            $empty=authored_text(0); echo is_success($empty),"/",(string)$empty;
+            take($stay)=authored_text(1); echo "|",$stay,"|";
+            echo $found,"/",$held,"|";
+            take($stay)=forward_environment($missing);
+        } finally {echo $stay;}
+    ''')
+    for value, held in [(None, b'false/'), (b'', b'true/'),
+                        (b'a retained environment value \xff', b'true/a retained environment value \xff')]:
+        run = invoke(env if value is None else dict(env, SCPP_RUNTIME_2_TEST_ENV=value))
+        expected = (b'EFPtruePtrue/P|managed payload from an authored producer|' + held
+                    + b'|EFmanaged payload from an authored producer')
+        assert (run.returncode, run.stdout, run.stderr) == (1, expected, b'environment name must not contain NUL\n'), run
+
+    source.write_text("""
+        $held string = "";
+        take($held)=authored_text(1);
+        try {take($held)=cancel_pending(0);}
+        finally {echo "|",$held;}
+    """)
+    cancelled = invoke(env)
+    assert (cancelled.returncode, cancelled.stdout, cancelled.stderr) == (
+        1, b'PPX|managed payload from an authored producer', b'division_by_zero\n'), cancelled
+
 
 def units(work, name):
     return {p.name:p.read_bytes() for p in (work/name/'gen').glob('llvm-*.ll')}

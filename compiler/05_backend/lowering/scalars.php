@@ -297,6 +297,7 @@ final class Scalar_Lowering
 			$record_hash !== null => $record_table?->name ?? $record_hash->value,
 			$sequence_result => 'sequence',
 			$vector_result !== null => $vector_result,
+			!$fn->is_async && Scalar_Function_Lowering::reserved_text_sentinel($result) => Scalar_Function_Lowering::native_value_name($result),
 			$native_result => substr(ltrim($result->cpp_type(), ':'), strlen('scpp::')),
 			$output_plan?->direct !== null => $output_plan->direct,
 			$text_storage !== null => $text_storage,

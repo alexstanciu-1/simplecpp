@@ -28,7 +28,7 @@ trait Lowered_Native_Values
 	}
 
 	/** The false-only protocol keeps its source identity and reuses the reserved text state privately. */
-	private static function reserved_text_sentinel(type_definition $type): bool
+	public static function reserved_text_sentinel(type_definition $type): bool
 	{
 		return carrier_storage::reserved_layout('nullable_string') !== null && $type instanceof carrier_type_definition
 			&& $type->family === 'result_or_false' && $type->payload_type === type_string::instance();
@@ -393,6 +393,13 @@ trait Lowered_Native_Values
 		}
 		if (self::boxed_carrier($target) && ($conversion & value_conversion::EXTRACT)) {
 			$this->write_carrier_conversion($slot, $target, $source, $conversion);
+			return;
+		}
+		if (self::reserved_text_sentinel($target) && $conversion !== value_conversion::identity) {
+			if ($conversion === value_conversion::sentinel_carrier) $value = null;
+			elseif ($conversion & value_conversion::WRAP) $value = $this->string_operand($source, $conversion & ~value_conversion::WRAP);
+			else Scalar_Lowering::unsupported($source);
+			$this->function->instructions[] = new lowered_nullable_string_write($slot, $value);
 			return;
 		}
 		if (self::native_payload_carrier($target) && $conversion !== value_conversion::identity) {

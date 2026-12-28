@@ -63,7 +63,9 @@ including slot zero. With the canonical collection provider, the general
 `vector<string>`. It preserves raw argument bytes and leaves the destination
 unchanged if acquisition fails. `env_get` and PHP `getenv` read the current
 process environment. Each success owns a copy, and a present empty value is
-distinct from the false sentinel. A name with an embedded NUL fails before
+distinct from the false sentinel. Authored synchronous functions can return
+strings or the false sentinel and forward these results across source units.
+A name with an embedded NUL fails before
 lookup. Typed `ValueError` matching remains part of exception qualification.
 Enum membership uses the full input word before narrowing. Synchronous guard failures
 propagate through ordinary calls, including indirect shared returns, and run
