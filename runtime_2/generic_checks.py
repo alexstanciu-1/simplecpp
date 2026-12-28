@@ -2,12 +2,12 @@
 import re
 from managed_checks import LONG, FAILURE
 
-def bodies(work, name, count):
+def bodies(work, name, count, *, ordinary=()):
     ir = ''.join(p.read_text() for p in (work/name/'gen').glob('llvm-*.ll'))
     definitions = re.findall(r'^define i64 @fn_g\.([^ (]+)', ir, re.M)
     assert len(definitions) == len(set(definitions)) == count, definitions
-    concrete = re.findall(r'^define [^@\n]+@fn_(?!g\.|runtime_hash_next_index\()([^ (]+)', ir, re.M)
-    assert not concrete, concrete
+    other = re.findall(r'^define [^@\n]+@fn_(?!g\.|runtime_hash_next_index\()([^ (]+)', ir, re.M)
+    assert sorted(other) == sorted(ordinary), other
     return ir
 
 def projections(case, verify_ir, inject, work):
@@ -136,7 +136,7 @@ def incremental(check,build,work,module,app):
     helper.write_text('function unused():void {}')
     check('function ident<T>(T $x):T {return $x;} $b buffer<string>; $c=ident<buffer<string>>($b);echo $c->capacity();',
           out='0',name='compact_empty')
-    bodies(work,'compact_empty',1)
+    bodies(work,'compact_empty',1,ordinary=('unused',))
     module.pop('entry')
     module['sources']=['main.phs']
 
