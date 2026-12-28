@@ -89,6 +89,24 @@ final class Llvm2_Target
 		return $usage;
 	}
 
+	/** Match the verified page query and fixed-format Linux stream observation.
+	 * @return array{page_size_selector:int,word_size:int,word_alignment:int}
+	 */
+	public static function process_current_rss(): array
+	{
+		$facts = self::facts();
+		$layout = $facts['process_current_rss'] ?? null;
+		$external = $facts['external'];
+		if ($layout !== ['page_size_selector' => 30, 'word_size' => 8, 'word_alignment' => 8]
+			|| ($external['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
+			|| ($external['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
+			|| ($external['process_current_sysconf'] ?? null) !== ['sysconf', 'i64', ['i32']]
+			|| ($external['process_current_scan'] ?? null) !== ['__isoc99_fscanf', 'i32', ['ptr', 'ptr', '...']]) {
+			throw new \RuntimeException('Incompatible Runtime 2 current RSS facts');
+		}
+		return $layout;
+	}
+
 	/** Match the qualified glibc stat object and fstatat call on the Linux x86-64 target.
 	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
 	 */
@@ -169,6 +187,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/returns.php')
 			. hash_file('sha256', __DIR__ . '/datetime.php')
 			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
+			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
 			. hash_file('sha256', __DIR__ . '/word_result.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')

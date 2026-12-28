@@ -132,11 +132,12 @@ Run `python3 -B binary64.py SITE/verify/precision_stream --grouped` for the
 same words at three precisions. The independent Decimal oracle rounds half
 away from zero using exact digits beyond the shortest fixed decimal.
 
-To qualify the opt-in peak RSS process package, start with a fresh stage whose
+To qualify the opt-in process RSS package, start with a fresh stage whose
 metadata and canonical text have been published. The check copies that stage,
 publishes and activates the process archive in the copy, and uses the public
-PHP role with the provider source detached. It compares ordinary host failures,
-flag effects, missing and malformed packages, and the libc-only link plan.
+PHP roles with the provider source detached. It checks host ordering and
+partial-scan behavior, flag effects, missing and malformed packages, and the
+separate libc-only link plans.
 
 ```bash
 python3 -B "$q/process_peak_rss/check.py" "$site" "$work/peak-rss"
