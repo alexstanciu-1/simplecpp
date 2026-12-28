@@ -134,6 +134,10 @@
     "word_size": 8,
     "word_alignment": 8
   },
+  "regex_pcre2": {
+    "code_unit_bits": 8,
+    "no_match": -1
+  },
   "filesystem_directory": {
     "record_length_offset": 16,
     "record_length_bytes": 2,
@@ -256,6 +260,7 @@
     "scalar-generator",
     "caller-vector-segment",
     "worker-batch-dispatch",
+    "regex-pcre2",
     "lexical-owner-closures",
     "synchronous-named-callables",
     "owned-collection-readers",
@@ -332,6 +337,12 @@
     "process_current_sysconf": ["sysconf", "i64", ["i32"]],
     "process_current_scan": ["__isoc99_fscanf", "i32", ["ptr", "ptr", "..."]],
     "process_peak_getrusage": ["getrusage", "i32", ["i32", "ptr"]],
+    "regex_compile": ["pcre2_compile_8", "ptr", ["ptr", "i64", "i32", "ptr", "ptr", "ptr"]],
+    "regex_match_data": ["pcre2_match_data_create_8", "ptr", ["i32", "ptr"]],
+    "regex_match": ["pcre2_match_8", "i32", ["ptr", "ptr", "i64", "i64", "i32", "ptr", "ptr"]],
+    "regex_match_bounds": ["pcre2_get_ovector_pointer_8", "ptr", ["ptr"]],
+    "regex_match_data_free": ["pcre2_match_data_free_8", "void", ["ptr"]],
+    "regex_code_free": ["pcre2_code_free_8", "void", ["ptr"]],
     "filesystem_scan_open": ["opendir", "ptr", ["ptr"]],
     "filesystem_scan_next": ["readdir", "ptr", ["ptr"]],
     "filesystem_scan_close": ["closedir", "i32", ["ptr"]],

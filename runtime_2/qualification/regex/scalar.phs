@@ -1,0 +1,41 @@
+$end int = 77;
+$start int = 88;
+$hit bool = false;
+take($hit, $error, $ok) = regex_test("/(?<first>a)(b)/i", "_AB");
+if (!$ok || !$hit) {return 1;}
+take($hit, $error, $ok) = regex_test("/x/", "_AB");
+if (!$ok || $hit) {return 2;}
+take($start, $error, $ok) = regex_find_span("/(?<first>a)(b)/i", "_AB", 1, $end);
+if (!$ok || $start !== 1 || $end !== 3) {return 3;}
+take($start, $error, $ok) = regex_find_span("/x/", "_AB", 0, $end);
+if (!$ok || $start !== -1 || $end !== 3) {return 4;}
+take($start, $error, $ok) = regex_find_span("/[/", "_AB", 0, $end);
+if ($ok || $start !== -1 || $end !== 3 || $error->get_message() !== "regex_find_span: invalid pattern") {return 5;}
+$hit = true;
+$invalid = "?";
+$invalid[0] = (byte)255;
+take($hit, $error, $ok) = regex_test("/./u", $invalid);
+if ($ok || !$hit || $error->get_message() !== "regex_test: matching failed") {return 6;}
+take($start, $error, $ok) = regex_find_span("/[/", "_AB", -1, $end);
+if ($ok || $start !== -1 || $end !== 3 || $error->get_message() !== "regex_find_span: offset outside subject") {return 7;}
+$binary_pattern = "/a_b/";
+$binary_subject = "_a_b";
+$binary_pattern[2] = (byte)0;
+$binary_subject[2] = (byte)0;
+take($start, $error, $ok) = regex_find_span($binary_pattern, $binary_subject, 0, $end);
+if (!$ok || $start !== 1 || $end !== 4) {return 8;}
+take($start, $error, $ok) = regex_find_span("{a{2}}", "baa", 0, $end);
+if (!$ok || $start !== 1 || $end !== 3) {return 9;}
+take($start, $error, $ok) = regex_find_span("/a*/", "", 0, $end);
+if (!$ok || $start !== 0 || $end !== 0) {return 10;}
+$end = 1;
+take($start, $error, $ok) = regex_find_span("/b/", "ab", $end, $end);
+if (!$ok || $start !== 1 || $end !== 2) {return 11;}
+take($start, $error, $ok) = regex_find_span("/a/z", "ab", 0, $end);
+if ($ok || $start !== 1 || $end !== 2 || $error->get_message() !== "regex_find_span: invalid pattern") {return 12;}
+take($start, $error, $ok) = regex_find_span("/./u", "é", 2, $end);
+if (!$ok || $start !== -1 || $end !== 2) {return 13;}
+take($start, $error, $ok) = regex_find_span("/./u", "é", 1, $end);
+if ($ok || $start !== -1 || $end !== 2 || $error->get_message() !== "regex_find_span: matching failed") {return 14;}
+echo "verified";
+return 0;

@@ -293,6 +293,38 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Verify the first checked scalar regex archive and preserve writable span delivery.
+	 * @return array<string,array{runtime_function,library_function}> */
+	public static function runtime_regex(library_package $package): array
+	{
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$expected = [
+			'regex_test' => ['test', [$text, $text], library_value::boolean_result->canonical(true), ['pattern', 'subject']],
+			'regex_find_span' => ['find_span', [$text, $text, $word, $word], library_value::word_result->canonical(true),
+				['pattern', 'subject', 'offset', 'end']],
+		];
+		$invalid = new \RuntimeException('Incompatible Runtime 2 checked scalar regex exports');
+		if (count($package->exports) !== count($expected) || count($package->artifacts) !== 2 || $package->records
+			|| array_diff(['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'], $package->services ?? [])) throw $invalid;
+		$bindings = [];
+		foreach ($expected as $name => [$operation, $parameters, $result, $names]) {
+			$export = $package->exports['func:regex\\' . $operation] ?? null;
+			$writable = count($parameters) === 4 ? 8 : 0;
+			if (!$export instanceof library_function || $export->parameters !== $parameters
+				|| $export->return_type_def() !== $result || $export->parameter_names !== $names) throw $invalid;
+			foreach ($parameters as $i => $type) {
+				if ($export->is_reference($i) !== (bool)($writable & (1 << $i))
+					|| $export->is_const_reference($i) !== ($type === $text)) throw $invalid;
+			}
+			$source = new runtime_function($name, $parameters, $result, $export->symbol, '',
+				reference_mask: $writable, const_reference_mask: 3, required_module: 'runtime-regex',
+				parameter_names: $names, synchronous_reader: true);
+			$bindings[$name] = [$source, $export];
+		}
+		return $bindings;
+	}
+
 	/** Select the fixed arities of the installed fields roles.
 	 * @return array<string,array{runtime_function,array<int,library_function>}>
 	 */

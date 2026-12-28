@@ -1,0 +1,79 @@
+namespace regex;
+
+function options(const string &$pattern, int $first): int {
+    $options = 0;
+    $size = strlen($pattern);
+    // The installation probe checks these PCRE2 compile flags.
+    for ($i = $first; $i < $size; ++$i) {
+        $flag = match ((int)$pattern[$i]) {
+            105 => 8,
+            109 => 1024,
+            115 => 32,
+            117 => 655360,
+            120 => 128,
+            65 => 2147483648,
+            68 => 16,
+            85 => 262144,
+            default => -1,
+        };
+        if ($flag < 0) {return -1;}
+        $options = $options | $flag;
+    }
+    return $options;
+}
+
+function pattern_body(const string &$pattern, int &$length): int {
+    $size = strlen($pattern);
+    if ($size < 2) {return -1;}
+    $open = (int)$pattern[0];
+    if ($open === 0 || $open === 92 || $open === 32 || ($open >= 9 && $open <= 13)
+        || ($open >= 48 && $open <= 57) || ($open >= 65 && $open <= 90) || ($open >= 97 && $open <= 122)) {
+        return -1;
+    }
+    $close = match ($open) {40 => 41, 91 => 93, 123 => 125, 60 => 62, default => $open};
+    $depth = 1;
+    for ($i = 1; $i < $size; ++$i) {
+        $byte = (int)$pattern[$i];
+        if ($byte === 92) {++$i; continue;}
+        if ($open !== $close && $byte === $open) {++$depth;}
+        if ($byte !== $close) {continue;}
+        --$depth;
+        if ($depth === 0) {
+            $length = $i - 1;
+            return options($pattern, $i + 1);
+        }
+    }
+    return -1;
+}
+
+function search(const string &$pattern, const string &$subject, int $offset, int &$start, int &$end): int {
+    $length = 0;
+    $options = pattern_body($pattern, $length);
+    if ($options < 0) {return 2;}
+    return \regex_pcre2_search($pattern, $subject, $length, $options, $offset, $start, $end);
+}
+
+export function test(const string &$pattern, const string &$subject): result<bool> {
+    $start = 0;
+    $end = 0;
+    $status = search($pattern, $subject, 0, $start, $end);
+    if ($status === 2) {return new Exception("regex_test: invalid pattern");}
+    if ($status === 0 || $status === 1) {return $status === 1;}
+    return new Exception("regex_test: matching failed");
+}
+
+export function find_span(const string &$pattern, const string &$subject, int $offset, int &$end): result<int> {
+    if ($offset < 0 || $offset > strlen($subject)) {
+        return new Exception("regex_find_span: offset outside subject");
+    }
+    $start = 0;
+    $exclusive = 0;
+    $status = search($pattern, $subject, $offset, $start, $exclusive);
+    if ($status === 2) {return new Exception("regex_find_span: invalid pattern");}
+    if ($status === 0) {return -1;}
+    if ($status === 1) {
+        $end = $exclusive;
+        return $start;
+    }
+    return new Exception("regex_find_span: matching failed");
+}

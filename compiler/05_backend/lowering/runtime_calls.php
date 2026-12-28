@@ -613,7 +613,7 @@ trait Lowered_Runtime_Calls
 		}
 		ksort($args);
 		if ($fn->symbol === 'entry.environment') $this->requirements?->require_at('entry-environment', $site);
-		if (in_array($fn->service_name, ['process-peak-rss', 'process-current-rss'], true)) {
+		if (in_array($fn->service_name, ['process-peak-rss', 'process-current-rss', 'regex-pcre2'], true)) {
 			$this->requirements?->require_at($fn->service_name, $site);
 		}
 		if ($fn->service_name === 'io-stdout-byte-sink') $this->requirements?->require_at('io-stdout-byte-sink', $site);

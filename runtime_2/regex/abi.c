@@ -1,0 +1,51 @@
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
+#include <stdio.h>
+
+typedef pcre2_code *(*compile_fn)(PCRE2_SPTR, PCRE2_SIZE, uint32_t, int *, PCRE2_SIZE *, pcre2_compile_context *);
+typedef pcre2_match_data *(*new_data_fn)(uint32_t, pcre2_general_context *);
+typedef int (*match_fn)(const pcre2_code *, PCRE2_SPTR, PCRE2_SIZE, PCRE2_SIZE, uint32_t, pcre2_match_data *, pcre2_match_context *);
+typedef PCRE2_SIZE *(*bounds_fn)(pcre2_match_data *);
+typedef void (*free_data_fn)(pcre2_match_data *);
+typedef void (*free_code_fn)(pcre2_code *);
+
+#define REQUIRE(symbol, type) _Static_assert(_Generic(&(symbol), type: 1, default: 0), #symbol)
+REQUIRE(pcre2_compile, compile_fn);
+REQUIRE(pcre2_match_data_create, new_data_fn);
+REQUIRE(pcre2_match, match_fn);
+REQUIRE(pcre2_get_ovector_pointer, bounds_fn);
+REQUIRE(pcre2_match_data_free, free_data_fn);
+REQUIRE(pcre2_code_free, free_code_fn);
+
+_Static_assert(sizeof(PCRE2_UCHAR) == 1 && sizeof(PCRE2_SIZE) == 8 && _Alignof(PCRE2_SIZE) == 8, "PCRE2 bytes and offsets");
+_Static_assert(sizeof(int) == 4 && sizeof(uint32_t) == 4 && PCRE2_ERROR_NOMATCH == -1, "PCRE2 status words");
+_Static_assert(PCRE2_CASELESS == 8 && PCRE2_MULTILINE == 1024 && PCRE2_DOTALL == 32, "PCRE2 modifiers i, m, s");
+_Static_assert((PCRE2_UTF | PCRE2_UCP) == 655360 && PCRE2_EXTENDED == 128, "PCRE2 modifiers u, x");
+_Static_assert(PCRE2_ANCHORED == 2147483648u && PCRE2_DOLLAR_ENDONLY == 16 && PCRE2_UNGREEDY == 262144, "PCRE2 modifiers A, D, U");
+
+int main(void) {
+    char version[64];
+    int major, minor;
+    int size = pcre2_config(PCRE2_CONFIG_VERSION, NULL);
+    if (size <= 0 || size > (int)sizeof version
+        || pcre2_config(PCRE2_CONFIG_VERSION, version) < 0
+        || sscanf(version, "%d.%d", &major, &minor) != 2 || major != PCRE2_MAJOR || minor != PCRE2_MINOR) return 1;
+    int error;
+    PCRE2_SIZE error_offset;
+    const PCRE2_UCHAR pattern[] = "(?<name>a)(b)";
+    const PCRE2_UCHAR hit[] = {'_', 'a', 'b', 0};
+    pcre2_code *code = pcre2_compile(pattern, sizeof(pattern) - 1, 0, &error, &error_offset, NULL);
+    if (!code) return 2;
+    pcre2_match_data *data = pcre2_match_data_create(1, NULL);
+    if (!data) {
+        pcre2_code_free(code);
+        return 3;
+    }
+    int rc = pcre2_match(code, hit, sizeof hit, 1, 0, data, NULL);
+    const PCRE2_SIZE *pair = pcre2_get_ovector_pointer(data);
+    int matches = rc == 0 && pair[0] == 1 && pair[1] == 3;
+    rc = pcre2_match(code, hit, sizeof hit, 2, 0, data, NULL);
+    pcre2_match_data_free(data);
+    pcre2_code_free(code);
+    return matches && rc == PCRE2_ERROR_NOMATCH ? 0 : 4;
+}

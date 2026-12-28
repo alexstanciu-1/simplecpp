@@ -37,6 +37,15 @@ rejections never count as successful executions. Inventory references include
 guards and annotations. Missing explicit mentions can still use a shared path.
 Use the separate integrated runner for sanitizers, libraries and incremental tests.
 
+Run the checked scalar regex check in a fresh stage with canonical text
+published and the local PCRE2-8 development archive available. It publishes
+the provider, checks both ordinary launcher profiles and verifies recovery
+after a damaged engine archive.
+
+```bash
+python3 -B "$q/regex/check.py" "$stage" "$work/regex"
+```
+
 Run `replay.py run MATRIX SITE DEST --select '^text\.(split|join)$' --fields`
 in a separate output directory to exercise the optional installed source package.
 This uses the frozen sources and expected output. Keep this supplemental result

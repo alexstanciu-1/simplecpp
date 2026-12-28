@@ -135,6 +135,29 @@ The private storage operations belong to the verified provider source.
 General sparse collections, managed element descriptors and archive
 publication remain outside this profile.
 
+## Installed checked scalar regex
+
+With the staged compiler and canonical text published, use the local
+PCRE2-8 development headers and static archive to publish the regex provider.
+
+```bash
+php8.5 publish_regex.php
+```
+
+An application requests `"dependencies":{"runtime":{"modules":["regex"]}}`
+and uses the general API for `regex_test` and `regex_find_span`. A successful
+test returns a checked boolean. A successful span returns the start byte and
+writes the exclusive end. A miss returns −1 and preserves the end. Invalid
+patterns, invalid offsets and matching failures return the checked error
+and preserve the end. Both operations accept length-delimited strings.
+
+The authored Simple C++ archive owns delimiter parsing and result policy.
+The LLVM boundary borrows the byte spans and owns the PCRE2 handles for one
+search. The publication probe verifies the linked PCRE2-8 ABI and ships the
+engine as a separately pinned static archive. Capture collections, PHP
+`preg_*`, quoting, splitting, grep, substitutions and callbacks require
+further qualification. See [the Regex qualification note](../specs/planning/runtime_2_checked_scalar_regex.md).
+
 ## Caller-executed vector segment
 
 With the canonical collection provider, an unqualified `parallel` block

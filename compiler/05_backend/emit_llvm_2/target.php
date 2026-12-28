@@ -58,6 +58,24 @@ final class Llvm2_Target
 		return $stdout;
 	}
 
+	/** Require the PCRE2-8 size, status and function contracts verified by the publisher. */
+	public static function regex_pcre2(): void
+	{
+		$facts = self::facts();
+		$external = [
+			'regex_compile'=>['pcre2_compile_8', 'ptr', ['ptr', 'i64', 'i32', 'ptr', 'ptr', 'ptr']],
+			'regex_match_data'=>['pcre2_match_data_create_8', 'ptr', ['i32', 'ptr']],
+			'regex_match'=>['pcre2_match_8', 'i32', ['ptr', 'ptr', 'i64', 'i64', 'i32', 'ptr', 'ptr']],
+			'regex_match_bounds'=>['pcre2_get_ovector_pointer_8', 'ptr', ['ptr']],
+			'regex_match_data_free'=>['pcre2_match_data_free_8', 'void', ['ptr']],
+			'regex_code_free'=>['pcre2_code_free_8', 'void', ['ptr']],
+		];
+		if (($facts['regex_pcre2'] ?? null) !== ['code_unit_bits'=>8, 'no_match'=>-1]
+			|| array_intersect_key($facts['external'], $external) !== $external) {
+			throw new \RuntimeException('Incompatible Runtime 2 PCRE2 API facts');
+		}
+	}
+
 	/** Match the emitted LLVM control layout to the versioned target contract. */
 	public static function owner_control(): void
 	{

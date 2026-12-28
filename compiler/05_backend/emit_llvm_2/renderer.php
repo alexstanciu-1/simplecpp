@@ -33,6 +33,7 @@ require_once __DIR__ . '/filesystem_stage.php';
 require_once __DIR__ . '/process_peak_rss.php';
 require_once __DIR__ . '/process_current_rss.php';
 require_once __DIR__ . '/io_stdout.php';
+require_once __DIR__ . '/regex.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -65,6 +66,7 @@ final class Llvm2_Renderer
 	use Llvm2_Process_Peak_Rss;
 	use Llvm2_Process_Current_Rss;
 	use Llvm2_Io_Stdout;
+	use Llvm2_Regex;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -829,6 +831,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.environment') return $this->entry_environment($step->result, $step->arguments[0]->value, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'process.current_rss_pages') return $this->process_current_rss_pages($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'process.peak_rss_kib') return $this->process_peak_rss_kib($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'regex.pcre2_search') return $this->regex_search($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'cooperative.resume_frame') return $this->cooperative_resume_frame($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.sleep_chunk') return $this->datetime_sleep_chunk($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.date_calendar') return $this->datetime_date_calendar($step, $id);

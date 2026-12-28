@@ -1,0 +1,5 @@
+{
+    "name": "runtime-regex",
+    "kind": "library",
+    "sources": ["scalar.phs"]
+}

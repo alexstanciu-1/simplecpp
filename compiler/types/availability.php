@@ -43,6 +43,9 @@ final class type_availability
 	private array $runtime_process_usage = [];
 	/** @var array<string,runtime_function> Private operations on the selected standard output stream. */
 	private array $runtime_io_stdout = [];
+	/** @var array<string,array{runtime_function,library_function}> Verified regex roles by general spelling. */
+	private array $runtime_regex = [];
+	private ?runtime_function $runtime_regex_engine = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
@@ -266,6 +269,32 @@ final class type_availability
 			'func:io_host_stdout_error' => new runtime_function('io_host_stdout_error', [],
 				type_bool::instance(), 'io.stdout_error', '', service_name: 'io-stdout-byte-sink'),
 		];
+	}
+
+	/** Grant the private PCRE2-8 boundary to the qualified regex publisher. */
+	public function bind_runtime_regex_engine(): void
+	{
+		if ($this->library !== 'runtime-regex' || $this->runtime_regex_engine !== null) {
+			throw new \LogicException('Expected an unbound private Runtime 2 regex publisher');
+		}
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$this->runtime_regex_engine = new runtime_function('regex_pcre2_search', [$text, $text, $word, $word, $word, $word, $word],
+			$word, 'regex.pcre2_search', '', reference_mask: 96, const_reference_mask: 3, service_name: 'regex-pcre2');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-regex-pcre2');
+	}
+
+	/** Publish checked scalar regex names from the selected ordinary archive. */
+	public function bind_runtime_regex(library_package $package): void
+	{
+		$conflict = new \RuntimeException('Conflicting Runtime 2 regex provider');
+		if (!$this->allows('runtime-regex') || $this->runtime_regex) throw $conflict;
+		$bindings = Authored_Roles::runtime_regex($package);
+		foreach ($bindings as $name => $_) {
+			if (isset($this->imports['func:' . $name])) throw $conflict;
+		}
+		$this->runtime_regex = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
 	/** Only the installation publisher supplies the private Linux filesystem adapters. */
@@ -684,6 +713,8 @@ final class type_availability
 		}
 		$process = $this->runtime_process_usage[$source->name()] ?? null;
 		if ($process !== null && $source === $process[0]) return $process[1][$arity] ?? null;
+		$regex = $this->runtime_regex[$source->name()] ?? null;
+		if ($regex !== null && $source === $regex[0] && $arity === count($source->parameters)) return $regex[1];
 		$datetime = $this->runtime_datetime[$source->name()] ?? null;
 		if ($datetime !== null && $arity === $source->required_parameters && $source === $datetime[0]) return $datetime[1];
 		$fields = $this->runtime_field_exports[$source->symbol] ?? null;
@@ -714,6 +745,7 @@ final class type_availability
 			return $this->runtime_datetime_clock[$key];
 		}
 		if ($flavor === flavor::php && isset($this->runtime_process_rss[$key])) return $this->runtime_process_rss[$key];
+		if ($flavor === flavor::php && $key === 'func:regex_pcre2_search') return $this->runtime_regex_engine;
 		if ($flavor === flavor::php && $key === 'func:datetime_utc_calendar') return $this->runtime_datetime_utc_calendar;
 		if ($flavor === flavor::php && $key === 'func:datetime_local_calendar') return $this->runtime_datetime_local_calendar;
 		if ($flavor === flavor::php && isset($this->runtime_io_stdout[$key])) return $this->runtime_io_stdout[$key];
@@ -742,6 +774,10 @@ final class type_availability
 				default => null,
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
+		}
+		if ($this->runtime_regex && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
+			$regex = $this->runtime_regex[substr($key, 5)] ?? null;
+			if ($regex !== null) return $regex[0];
 		}
 		if ($this->runtime_process_usage && $flavor === flavor::php && str_starts_with($key, 'func:')) {
 			$process = $this->runtime_process_usage[substr($key, 5)] ?? null;

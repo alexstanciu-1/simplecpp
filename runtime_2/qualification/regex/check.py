@@ -1,0 +1,109 @@
+"""Verify the explicitly installed Runtime 2 scalar PCRE2-8 archive."""
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+HERE = Path(__file__).parent
+
+
+def invoke(*arguments):
+    return subprocess.run(arguments, capture_output=True, timeout=10, env=dict(os.environ, XDEBUG_MODE='off'))
+
+
+@contextmanager
+def replaced(path, contents):
+    saved = path.read_bytes()
+    path.write_bytes(contents)
+    try:
+        yield
+    finally:
+        path.write_bytes(saved)
+
+
+def build(stage, app, profile, pin, exports):
+    flags = ['--release'] if profile == 'release' else []
+    result = invoke(stage / 'scpp', 'build', app, *flags)
+    assert result.returncode == 0, result.stderr
+    program = Path(result.stdout.decode().strip())
+    generated = app / '.scpp' / profile / 'compiler/generated'
+    manifest = generated / 'llvm-manifest.json'
+    data = json.loads(manifest.read_bytes())
+    assert data['format'] == 'scpp-llvm-text-v1', data
+    assert not any(data[key] for key in ('support_sources', 'native_sources', 'bindings', 'helper_calls')), data
+    expected = stage / f'runtime_2/regex/{pin}'
+    archives = [Path(path) for path in data['link_inputs']]
+    assert len(archives) == 2 and all(path.parent == expected for path in archives), archives
+    ir = '\n'.join((generated / path).read_text() for path in data['sources'].values())
+    for symbol in exports:
+        assert '@' + symbol + '(' in ir, symbol
+    assert 'pcre2_compile_8' not in ir
+    dynamic = invoke('readelf', '-d', program)
+    assert dynamic.returncode == 0, dynamic
+    assert re.findall(rb'\(NEEDED\).*?\[(.*?)\]', dynamic.stdout) == [b'libc.so.6'], dynamic
+    run = invoke(program)
+    assert (run.returncode, run.stdout, run.stderr) == (0, b'verified', b''), run
+    return manifest, program
+
+
+def verify(stage, work):
+    app = work / 'app'
+    app.mkdir(parents=True)
+    manifest = app / 'module.json'
+    config = {
+        'name': 'regex_probe', 'entry': 'main.phs', 'sources': ['main.phs'], 'general_api': True,
+        'dependencies': {'runtime': {'modules': ['regex']}},
+    }
+    manifest.write_text(json.dumps(config))
+    main = app / 'main.phs'
+    main.write_bytes((HERE / 'scalar.phs').read_bytes())
+
+    def reject(expected):
+        run = invoke(stage / 'scpp', 'build', app)
+        assert run.returncode == 1 and expected in run.stderr, run
+
+    package = stage / 'runtime_2/regex'
+    assert not (package / 'module.json').exists(), 'Expected a stage without the regex provider'
+    reject(b'Unknown submodule: runtime::regex')
+    published = invoke('php', stage / 'publish_regex.php')
+    assert published.returncode == 0, published.stderr
+    pin = published.stdout.decode().strip()
+    product = package / pin
+    metadata = json.loads((product / 'interface.json').read_bytes())
+    assert 'regex-pcre2' in metadata['services'], metadata
+    assert len(metadata['archives']) == 2
+    implementation, engine = [product / f'{digest}.a' for digest in metadata['archives']]
+    for path in (implementation, engine):
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == path.stem
+    imports = invoke('nm', '-u', implementation)
+    assert imports.returncode == 0 and b'U pcre2_compile_8' in imports.stdout and b'U pcre2_match_8' in imports.stdout
+    exports = [metadata['functions']['regex\\' + name]['symbol'] for name in ('test', 'find_span')]
+    debug, program = build(stage, app, 'debug', pin, exports)
+    build(stage, app, 'release', pin, exports)
+    prior = debug.read_bytes()
+
+    without_regex = dict(config, dependencies={'runtime': {'modules': ['numeric']}})
+    with replaced(manifest, json.dumps(without_regex).encode()):
+        reject(b'regex_test')
+    with replaced(manifest, json.dumps(dict(config, general_api=False)).encode()):
+        reject(b'regex_test')
+    with replaced(main, b'$start = 0; $end = 0; regex_pcre2_search("/a/", "a", 1, 0, 0, $start, $end); return 0;\n'):
+        reject(b'regex_pcre2_search')
+    with replaced(main, b'$captures vector<string>; preg_match("/a/", "a", $captures); return 0;\n'):
+        reject(b'preg_match')
+    with replaced(engine, engine.read_bytes() + b' '):
+        reject(b'Missing or stale archive for runtime-regex')
+        assert debug.read_bytes() == prior
+        previous = invoke(program)
+        assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b''), previous
+    restored, _ = build(stage, app, 'debug', pin, exports)
+    assert json.loads(restored.read_bytes())['artifacts'] == json.loads(prior)['artifacts']
+    print('Installed scalar regex hit, miss, checked failure and restoration passed')
+
+
+if __name__ == '__main__':
+    verify(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
