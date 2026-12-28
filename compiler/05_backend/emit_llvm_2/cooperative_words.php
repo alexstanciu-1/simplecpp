@@ -155,7 +155,7 @@ IR;
 
 	private function direct_word_task(scalar_signature $s): bool
 	{
-		return $s->async && !$s->void && (($s->output === 'i64' && !$s->task_slot)
+		return $s->async && (($s->output === 'i64' && !$s->task_slot)
 			|| (in_array($s->output, ['unique', 'result_int64'], true) && $s->direct_task_staging()));
 	}
 

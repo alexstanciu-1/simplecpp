@@ -171,6 +171,36 @@ def check_word_result(stage, work, archive, adapter, handles):
             assert b'acquired=%d read=0 retired=%d' % (frames, frames) in result.stderr, result
 
 
+def check_full_managed_fixture(stage, work, archive, adapter, handles):
+    source_digests = {
+        'main.phs': '12d2cc66ecb00b672234083e2c8556083ad3e433177d2691f4ea3c93ca33679b',
+        'module.json': '14fbba01711ae0b2e52c2ff836b44e3205e81ba9fa1718c93b990d977122ffb4',
+        'producer.phs': '9667f9e609beba5f2e48bce3ce9f67d1e1b055749416b89666a5ac6f6b6a7ebe',
+    }
+    for file, digest in source_digests.items():
+        assert hashlib.sha256((ROOT / 'full' / file).read_bytes()).hexdigest() == digest
+    success = b'N1N2F00R00D1V2[10]D2|11'
+    replaced = b'N1N2F00R00D2C[replacement]V1[01]D1|11'
+    returned = b'FRV[returned]|41'
+    escaped = b'FRC[escaping]|41'
+    outputs = (success, replaced, success, replaced, returned, escaped, returned, escaped)
+    frame_counts = (2, 2, 1, 1, 2, 2, 1, 1)
+    units = emit_extra(stage, work, 'full')
+    for opt in ('-O1', '-O2'):
+        program = work / ('full-managed' + opt)
+        compile_executable(program, [opt], units, adapter, handles, archive)
+        for mode, (output, frames) in enumerate(zip(outputs, frame_counts, strict=True)):
+            args = [program, *(['mode'] * mode)]
+            result = run(args)
+            assert result.stdout == output, result
+            assert b'acquired=%d read=%d retired=%d' % (frames, frames, frames) in result.stderr, result
+            if mode in (0, 4):
+                result = run(args, env={'SCPP_WORD_FRAME_FAIL_AT': '1'}, check=False)
+                assert (result.returncode, result.stdout) == (1, b''), result
+                assert b'allocation_failed' in result.stderr.splitlines(), result
+                assert b'attempts=1 acquired=0 read=0 retired=0' in result.stderr, result
+
+
 def check_retirement(stage, work, archive, adapter, handles):
     program = work / 'retirement-test'
     compile_executable(program, ['-O1'], emit_extra(stage, work, 'retirement'), adapter, handles, archive)
@@ -195,10 +225,11 @@ def qualify(stage, work):
     check_extra(stage, work, archive, adapter, handles)
     check_managed(stage, work, archive, adapter, handles)
     check_word_result(stage, work, archive, adapter, handles)
+    check_full_managed_fixture(stage, work, archive, adapter, handles)
     check_retirement(stage, work, archive, adapter, handles)
     check_wait_error(work, archive, symbols)
     reject(stage, work / 'protected', b'Unavailable in runtime_2: cooperative-word-frames')
-    print('Managed and result delivery, 108 heap denials, nested waits, and focused host failure retirement passed.')
+    print('Full managed fixture, 108 heap denials, nested waits, and focused host failure retirement passed.')
 
 
 def check_wait_error(work, archive, symbols):
