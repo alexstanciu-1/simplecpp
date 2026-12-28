@@ -114,9 +114,12 @@ final class Authored_Roles
 			['filesystem-scan-bridge', 'authored-result-vector-string']];
 		$access['scandir'] = ['scan_names_or_false', [$text], library_value::false_strings->canonical(true),
 			['filesystem-scan-bridge', 'authored-sentinel-vector-string']];
+		$scan_count = count($access);
+		$access['fs_read_snapshot'] = ['read_snapshot', [$text, $word, $word], type_registry::specialize('result', $text),
+			['filesystem-snapshot', 'authored-result-string']];
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, count($access)];
+		$complete_counts = [$predicate_count, $measure_count, $mutation_count, $removal_count, $resolve_count, $platform_count, $scan_count, count($access)];
 		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, $complete_counts, true))
 			|| $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
@@ -138,17 +141,22 @@ final class Authored_Roles
 				'filesystem-mutation' => 'path mutation',
 				'filesystem-realpath' => 'canonical path',
 				'filesystem-scan-bridge' => 'directory scan',
+				'filesystem-snapshot' => 'snapshot read',
 				'authored-result-int' => 'write',
 				default => 'read',
 			};
 			$invalid = new \RuntimeException("Incompatible Runtime 2 filesystem $operation export");
 			if (!($target instanceof library_function) || $result === null || $target->parameters !== $parameters
 				|| $target->return_type_def() !== $result || array_diff($services, $package->services ?? [])) throw $invalid;
-			foreach ($parameters as $slot => $_) {
-				if ($target->is_reference($slot) || !$target->is_const_reference($slot)) throw $invalid;
+			if ($name === 'fs_read_snapshot' && $target->parameter_names !== ['path', 'expected_mtime', 'expected_size']) throw $invalid;
+			$const_reference_mask = 0;
+			foreach ($parameters as $slot => $parameter) {
+				$borrow = $parameter === $text;
+				if ($target->is_reference($slot) || $target->is_const_reference($slot) !== $borrow) throw $invalid;
+				if ($borrow) $const_reference_mask |= 1 << $slot;
 			}
 			$source = new runtime_function($name, $parameters, $result, $target->symbol, '',
-				const_reference_mask: (1 << count($parameters)) - 1, required_module: 'runtime-filesystem', synchronous_reader: true);
+				const_reference_mask: $const_reference_mask, required_module: 'runtime-filesystem', synchronous_reader: true);
 			$bindings[] = [$source, $target];
 		}
 		return $bindings;

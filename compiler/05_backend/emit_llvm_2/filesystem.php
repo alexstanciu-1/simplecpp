@@ -15,25 +15,36 @@ trait Llvm2_Filesystem
 			'filesystem.read' => 'filesystem-read',
 			'filesystem.realpath' => 'filesystem-realpath',
 			'filesystem.scan_framed' => 'filesystem-scan-bridge',
+			'filesystem.snapshot' => 'filesystem-snapshot',
 		};
 		if ($result?->type !== 'result_string' || !$path instanceof scalar_place || $path->type !== 'string'
 			|| ($step->declaration[0] ?? null) !== $service) {
 			throw new \LogicException('Unqualified Runtime 2 filesystem text operation');
+		}
+		$input = 'ptr ' . self::operand($path);
+		if ($step->operation === 'filesystem.snapshot') {
+			if (count($step->arguments) !== 3) throw new \LogicException('Unqualified Runtime 2 filesystem snapshot arguments');
+			foreach (array_slice($step->arguments, 1) as $argument) {
+				if ($argument->kind !== 'int' || $argument->value instanceof scalar_place) {
+					throw new \LogicException('Unqualified Runtime 2 filesystem snapshot word');
+				}
+				$input .= ', i64 ' . self::operand($argument->value);
+			}
 		}
 		if (!isset($this->globals[$step->operation])) {
 			match ($step->operation) {
 				'filesystem.read' => $this->filesystem_read_helper(),
 				'filesystem.realpath' => $this->filesystem_realpath_helper(),
 				'filesystem.scan_framed' => $this->filesystem_scan_bridge_helper(),
+				'filesystem.snapshot' => $this->filesystem_snapshot_helper(),
 			};
 		}
 		$type = $this->text_result_type();
 		$destination = self::operand($result);
-		$input = self::operand($path);
 		$label = substr($id, 1);
 		$delivery = Llvm2_Return::text_result();
 		return "  $id.payload = getelementptr $type, ptr $destination, i32 0, i32 1\n"
-			. "  $id = call i64 @{$step->operation}(ptr $id.payload, ptr $input)\n"
+			. "  $id = call i64 @{$step->operation}(ptr $id.payload, $input)\n"
 			. $delivery->check($id)
 			. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 			. $this->propagate($id) . "$label.ok:\n  store i64 $id, ptr $destination\n";

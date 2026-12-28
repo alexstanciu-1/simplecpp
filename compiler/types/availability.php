@@ -277,7 +277,10 @@ final class type_availability
 			$read, 'filesystem.realpath', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-realpath');
 		$this->runtime_filesystem_operations['func:filesystem_scan_framed'] = new runtime_function('filesystem_scan_framed', [$text],
 			$read, 'filesystem.scan_framed', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-scan-bridge');
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-scan');
+		$word = type_int64::instance();
+		$this->runtime_filesystem_operations['func:filesystem_read_snapshot'] = new runtime_function('filesystem_read_snapshot', [$text, $word, $word],
+			$read, 'filesystem.snapshot', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-snapshot');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-snapshot');
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */
@@ -658,7 +661,7 @@ final class type_availability
 					=> $flavor === flavor::php ? substr($key, 5) : null,
 				'func:fs_basename', 'func:fs_dirname', 'func:fs_get', 'func:fs_put',
 				'func:fs_exists', 'func:fs_is_file', 'func:fs_is_dir', 'func:fs_is_link', 'func:fs_size', 'func:fs_mtime',
-				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan'
+				'func:fs_rename', 'func:fs_mkdir', 'func:fs_rmdir', 'func:fs_remove', 'func:fs_realpath', 'func:fs_is_windows', 'func:fs_scan', 'func:fs_read_snapshot'
 					=> $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};

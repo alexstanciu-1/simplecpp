@@ -1,0 +1,5 @@
+namespace filesystem;
+
+export function read_snapshot(const string &$path, int $expected_mtime, int $expected_size): result<string> {
+    return filesystem_read_snapshot($path, $expected_mtime, $expected_size);
+}

@@ -67,6 +67,19 @@ cd "$site"
 python3 -B "$checkout/runtime_2/qualification/json_document/check_lexical.py" "$work/json-lexical"
 ```
 
+Run the Linux x86-64 filesystem snapshot check in a fresh stage with canonical
+text published. It installs the optional filesystem archive, detaches its
+sources, and links the ordinary compiler output with a C fault witness. The
+witness checks argument order, exact errors, bounded reads, descriptor retirement,
+and rollback during acquisition and extraction. Pass `--native-reference` with
+a directory containing the matching preview fixtures at `native-out/run` and
+`native-fail-out/run` to compare each ordinary trace and the preview's allocation
+diagnostic.
+
+```bash
+python3 -B "$q/filesystem_snapshot/check.py" "$stage" "$work/filesystem-snapshot"
+```
+
 The separate binary64 qualification uses the emitted stream fixture from the
 installed checks. It replaces only the test entry point to supply exact bit
 patterns. The generated writer and its actual provider execute normally.

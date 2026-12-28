@@ -145,6 +145,27 @@ final class Llvm2_Target
 		return $status;
 	}
 
+	/** Match the descriptor, identity and signed read contract tested by the publisher. */
+	public static function filesystem_snapshot(): array
+	{
+		$facts = self::facts();
+		$snapshot = $facts['filesystem_snapshot'] ?? null;
+		$external = $facts['external'];
+		if ($snapshot !== [
+			'device_offset' => 0, 'inode_offset' => 8, 'identity_alignment' => 8,
+			'open_readonly' => 0, 'open_close_on_exec' => 524288, 'open_no_follow' => 131072,
+			'open_nonblocking' => 2048, 'errno_alignment' => 4, 'interrupted' => 4,
+		] || ($external['filesystem_snapshot_open'] ?? null) !== ['open', 'i32', ['ptr', 'i32', '...']]
+			|| ($external['filesystem_snapshot_lstat'] ?? null) !== ['lstat', 'i32', ['ptr', 'ptr']]
+			|| ($external['filesystem_snapshot_fstat'] ?? null) !== ['fstat', 'i32', ['i32', 'ptr']]
+			|| ($external['filesystem_snapshot_read'] ?? null) !== ['read', 'i64', ['i32', 'ptr', 'i64']]
+			|| ($external['filesystem_snapshot_close'] ?? null) !== ['close', 'i32', ['i32']]
+			|| ($external['filesystem_snapshot_errno'] ?? null) !== ['__errno_location', 'ptr', []]) {
+			throw new \RuntimeException('Incompatible private Runtime 2 filesystem snapshot facts');
+		}
+		return $snapshot + self::filesystem_status();
+	}
+
 	/** Linux mkdir starts at 0777 and leaves the process umask to libc. */
 	public static function filesystem_mkdir_mode(): int
 	{
@@ -210,6 +231,7 @@ final class Llvm2_Target
 			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
 			. hash_file('sha256', __DIR__ . '/filesystem.php')
 			. hash_file('sha256', __DIR__ . '/filesystem_scan_bridge.php')
+			. hash_file('sha256', __DIR__ . '/filesystem_snapshot.php')
 			. hash_file('sha256', __DIR__ . '/word_result.php')
 			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
 			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));

@@ -24,6 +24,12 @@ try {
 	if ($probe->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 directory iteration ABI\n" . $probe->stderr);
 	}
+	Llvm2_Target::filesystem_snapshot();
+	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+		'-fsyntax-only', __DIR__ . '/filesystem/snapshot_abi.c'], __DIR__);
+	if ($probe->exit_code !== 0) {
+		throw new \RuntimeException("Incompatible Runtime 2 filesystem snapshot ABI\n" . $probe->stderr);
+	}
 
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
 	$facts = "$root/metadata/linux-x86_64.json";
@@ -38,7 +44,7 @@ try {
 	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load("$catalog/filesystem", 'runtime-filesystem', $generation, Llvm2_Target::abi());
-	if (count(Authored_Roles::runtime_filesystem($package)) !== 24) {
+	if (count(Authored_Roles::runtime_filesystem($package)) !== 25) {
 		throw new \RuntimeException('Expected the Runtime 2 staged filesystem exports');
 	}
 	$runtime['modules']['filesystem'] = 'filesystem';

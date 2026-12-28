@@ -1,0 +1,14 @@
+function path_once(string $path): string { echo "P"; return $path; }
+function second(int $time): int { echo "M"; return $time; }
+function third(int $size): int { echo "S"; return $size; }
+
+$args = cli_arguments();
+$path = $args[1];
+if (count($args) > 4) { $path .= "\0ignored"; }
+$prior string = "prior";
+take($prior, $error, $ok) = fs_read_snapshot(path_once($path), second((int)$args[2]), third((int)$args[3]));
+if ($ok) {
+    echo "|success:", strlen($prior), ":", $prior;
+} else {
+    echo "|", $error->get_message(), "[", $error->get_file(), "]:", $error->get_line(), "|", $prior;
+}
