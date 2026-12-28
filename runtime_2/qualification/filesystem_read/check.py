@@ -435,7 +435,15 @@ reject([compiler, stage/'compiler/main.php', 'build', spoof, facts, work/'spoof-
 def verify_installed():
     # Also verify the actual libc profile of the Linux host runner without linking C.
     run(['clang', '-target', 'x86_64-pc-linux-gnu', '-std=c17', '-fsyntax-only', here/'stdio_abi.c'])
-    generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
+    publisher = [compiler, stage/'publish_filesystem.php']
+    saved_catalog = catalog.with_suffix('.saved.json')
+    catalog.rename(saved_catalog)
+    try:
+        run(publisher, code=1, stdout=b'', error=b'Expected the staged Runtime 2 catalog\n')
+        assert not catalog.exists()
+    finally:
+        saved_catalog.rename(catalog)
+    generation = run(publisher).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
     assert {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])

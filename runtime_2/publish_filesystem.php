@@ -12,7 +12,8 @@ require_once "$root/05_backend/emit_llvm_2/target.php";
 try {
 	$catalog = __DIR__ . '/runtime_2';
 	$manifest = "$catalog/module.json";
-	$runtime = json_decode(file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
+	$contents = @file_get_contents($manifest);
+	$runtime = $contents === false ? null : json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
 	if (($runtime['name'] ?? null) !== 'runtime' || !is_array($runtime['modules'] ?? null)) {
 		throw new \RuntimeException('Expected the staged Runtime 2 catalog');
 	}

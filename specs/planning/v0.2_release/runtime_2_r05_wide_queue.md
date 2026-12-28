@@ -1,0 +1,87 @@
+# Runtime 2 R05 Wide queue replay
+
+Doc Status: planning
+
+The [R05 release replay](r05_results.md) used preview Wide generation
+`e3a81297b6c9d5d89c9b15ff0a06d63fd4869186101ffca177be176a3997ba7a`.
+The [category11 preset](../../../CMakePresets.json) selects exactly
+`numeric`, `datetime`, `json`, `regex`, `filesystem`, `io`, `process`,
+`curl`, `mysqli`, `ui`, `webview` and `fcgi`. The stage's implicit
+fields support sits outside this list.
+
+A focused replay from `e438086a85070f660558bfa69e2b14fdfa651e71` on
+Linux x86-64 WSL used the existing staged publishers.
+
+```bash
+bash runtime_2/stage.sh "$stage"
+php8.5 "$stage/compiler/metadata/publish.php" "$stage/compiler/generated"
+php8.5 "$stage/publish_text.php"
+php8.5 "$stage/publish_fields.php"
+php8.5 "$stage/publish_filesystem.php"
+```
+
+The unchanged [queue-report](../../../examples/queue-report/module.json)
+explicitly requests `filesystem`. It reads through `fs_get` and splits
+fields through stock `explode`. Before filesystem activation, both the
+Core catalog and its launcher give `Unknown submodule: runtime::filesystem`.
+A filesystem catalog without the fields default rejects `explode`.
+Restoring both grants recovers the same project.
+
+The public launcher ran from outside the checkout with spaces in the
+installation and caller paths. Both debug and release matched the fixture
+output for the included snapshot, usage with no argument, absent input and
+empty input. The publisher source directories were then moved aside and
+the queue and original preview numeric fixture ran against the existing
+archives in both modes. The numeric fixture matched the signed and
+unsigned narrow values and the full-width text hash. Each queue link
+manifest contained only the two archives below, with no application
+C++, native adapter or fallback inputs. Both products needed only libc.
+
+| Provider | Publication | Archive SHA-256 |
+| --- | --- | --- |
+| Fields | `58196e776f79d04006f6496c683658e83ee1dd784600b76bbb4cc62878461bc3` | `41bbde68e7d818ef99f58f7f43e8f9a22c427fb82b95b85e367722413e810664` |
+| Filesystem | `097ad750962a6a751c9383501e79c354c4c33ae2a49af911288dd6a458003fb4` | `94d33988cb75964ff5c95e14ed376b20dd8348db789a7ada2c8234e375859013` |
+
+Deleting either selected archive rejected both a warm and cold queue.
+Corrupting either archive rejected the warm release queue. The original
+publishers rebuilt each removed or damaged artifact at the same path
+with the same bytes and generation. A missing catalog manifest had
+caused the filesystem publisher to exit with an uncaught PHP type
+error. It now exits with its existing catalog diagnostic before
+publication. Restoring the exact catalog and invoking the publisher
+recovers the original filesystem generation. The [filesystem
+qualifier](../../../runtime_2/qualification/filesystem_read/check.py)
+includes this check.
+
+## Remaining Wide selection
+
+An additional consumer selected all five available public modules
+with their existing publishers, including `--activate` for UTC,
+clock, PHP date and process. It composed the fields split, filesystem
+checked read, JSON string encoding, UTC formatting, PHP date and
+current RSS in the same debug and release consumer. The separate numeric fixture
+used the stock declaration grant. An exact twelve-module request
+still fails at `regex`, and the seven absent aliases were each
+rejected individually. The launcher also denied calls to
+`fs_file_stamp`, `copy`, `touch`, `dt_parse`, `dt_format_now`, `strtotime`,
+`json_decode`, `json_parse`, `process_start` and `shell_exec` with their
+respective modules selected.
+
+| Preview module | Available in the stage | Remaining published API |
+| --- | --- | --- |
+| `numeric` | Stock declaration grant, narrow words and full-width hash fixture | Full preview numeric operation matrix needs its separate replay. |
+| `filesystem` | 26 authored exports covering byte I/O, lexical paths, selected predicates and mutations, scalar metadata, realpath, scan, snapshot and reservation | `fs_file_stamp` and nominal `file_stamp`, `fs_copy` / `copy`, `fs_touch` / `touch`, and the file pin and lock handle APIs. |
+| `datetime` | UTC parse and format, explicit local format, clocks, sleep, PHP `date`, `time`, `microtime` | `dt_format_now`, `dt_parse`, and PHP `strtotime`. |
+| `json` | PHP `json_encode` for exact scalar and nullable scalar inputs | Boxed encoders and decoders, structural codecs, the document/node API and pull reader. |
+| `process` | PHP `memory_get_usage` and `memory_get_peak_usage` | Child start through close, PHP `shell_exec`, channel and fragment APIs. |
+| `regex` | Alias absent | `regex_test`, PHP `preg_*`, captures, replacements and callbacks. |
+| `io` | Alias absent | File streams and handle operations, including `fopen`, `fclose` and `fputcsv`. |
+| `curl` | Alias absent | Transfer handles, configuration, execution, information and cleanup. |
+| `mysqli` | Alias absent | Connections, statements, result sets, transactions and batch APIs. |
+| `ui` | Alias absent | Application and window handles, event and control APIs. |
+| `webview` | Alias absent | Webview handles, navigation, evaluation and lifecycle APIs. |
+| `fcgi` | Alias absent | Request, response, header, and session operations. |
+
+The [preview module qualification](llvm_module_profiles.md) records
+the corresponding preview scope. The focused WSL replay leaves the
+full Wide and language-flavor matrices to the release qualification.
