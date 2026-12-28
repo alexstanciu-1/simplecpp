@@ -1,0 +1,9 @@
+function argument(): int {
+    echo "A";
+    return 40;
+}
+echo "B";
+$x int = 7;
+try { $x = await parent(argument(), cli_argc() === 2); }
+catch (Exception $failure) { echo "C[", $failure->get_message(), "]"; }
+echo "|", $x;

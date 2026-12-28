@@ -1,0 +1,7 @@
+async function child(int $seed, bool $fail): int {
+    echo "c";
+    await async_sleep_ms(2);
+    echo "d";
+    if ($fail) { throw new Exception("child"); }
+    return $seed + 2;
+}

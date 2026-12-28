@@ -1,0 +1,7 @@
+async function test_ready(int $delay):int {
+    echo "S";
+    await async_sleep_ms($delay);
+    echo "R";
+    return 9;
+}
+echo async_wait(test_ready(cli_argc() - 2));

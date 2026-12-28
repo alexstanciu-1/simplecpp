@@ -576,3 +576,26 @@ finalizer. Abandonment uses the nonthrowing destruction boundary.
 
 Additional captures, live local values, keyed and managed yields, broader resume
 operations, and async execution still need separate qualification.
+
+## Cooperative word frame qualification
+
+The `cooperative-word-v1` profile qualifies private direct async calls with
+an `int` result and owned `int` or `bool` inputs. Use it only with the
+qualification runner, which emits the application with LLVM 2 and links the
+private C driver. The ordinary launcher does not grant the frame service.
+
+From the repository root, stage a fresh compiler and run the profile.
+
+```bash
+stage=$(mktemp -d)/standalone
+bash runtime_2/stage.sh "$stage"
+(
+  cd "$stage"
+  php8.5 compiler/metadata/publish.php "$PWD/compiler/generated" --profile=cooperative-word-v1
+  php8.5 publish_text.php
+)
+python3 -B runtime_2/qualification/cooperative_words/check.py "$stage"
+```
+
+Pass `--default-stage PATH` for the additional default-catalog rejection
+check. See the [private layout and driver review](../specs/planning/runtime_2_cooperative_word_frames.md#qualification-profile-review).
