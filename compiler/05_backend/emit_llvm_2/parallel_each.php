@@ -10,7 +10,7 @@ trait Llvm2_Parallel_Each
 	{
 		$this->globals['r2.each.types'] = <<<'IR'
 %r2.each = type { ptr, ptr, ptr, ptr, ptr, i64 }
-%r2.each.entry = type { ptr, i64, i64 }
+%r2.each.entry = type { ptr, i64, i64, ptr, i64 }
 %r2.each.job = type { ptr, ptr, { i64, i64 }, i64, [0 x %r2.each.grant] }
 %r2.each.grant = type { ptr, i64, i64, i1 }
 %r2.each.chunk = type { ptr, ptr }
@@ -53,6 +53,9 @@ next:
   br i1 %done, label %exit, label %drop
 drop:
   %following = load ptr, ptr %current
+  %data.addr = getelementptr %r2.each.entry, ptr %current, i32 0, i32 3
+  %data = load ptr, ptr %data.addr
+  call $release(ptr %data)
   call $release(ptr %current)
   br label %next
 exit:
@@ -61,13 +64,10 @@ exit:
 
 define internal void @r2.each.release(ptr %batch) {
 entry:
-  %jobs.addr = getelementptr %r2.each, ptr %batch, i32 0, i32 2
   %table.addr = getelementptr %r2.each, ptr %batch, i32 0, i32 4
   %entries = load ptr, ptr %batch
-  %jobs = load ptr, ptr %jobs.addr
   %table = load ptr, ptr %table.addr
   call void @r2.each.release_list(ptr %entries)
-  call void @r2.each.release_list(ptr %jobs)
   call $release(ptr %table)
   ret void
 }
@@ -114,8 +114,61 @@ IR;
 			. $this->each_batch_allocate($id, '%r2.each.entry')
 			. "  $id.count = getelementptr %r2.each.entry, ptr $id, i32 0, i32 1\n"
 			. "  $id.limit = getelementptr %r2.each.entry, ptr $id, i32 0, i32 2\n"
+			. "  $id.data = getelementptr %r2.each.entry, ptr $id, i32 0, i32 3\n"
+			. "  $id.initialized = getelementptr %r2.each.entry, ptr $id, i32 0, i32 4\n"
 			. "  store i64 $count, ptr $id.count\n  store i64 $workers, ptr $id.limit\n"
+			. "  store ptr null, ptr $id.data\n  store i64 0, ptr $id.initialized\n"
 			. $this->each_batch_append($batch, $id, 0);
+	}
+
+	/** Allocate stable storage once, before publishing any job from the written entry. */
+	private function each_batch_job_slot(string $batch, string $id, string $layout): string
+	{
+		$allocate = $this->external('allocate');
+		$maximum = PHP_INT_MAX;
+		$this->globals['r2.each.slot'] = <<<IR
+define internal ptr @r2.each.slot(ptr %entry.record, i64 %stride) {
+entry:
+  %count.addr = getelementptr %r2.each.entry, ptr %entry.record, i32 0, i32 1
+  %data.addr = getelementptr %r2.each.entry, ptr %entry.record, i32 0, i32 3
+  %initialized.addr = getelementptr %r2.each.entry, ptr %entry.record, i32 0, i32 4
+  %count = load i64, ptr %count.addr
+  %index = load i64, ptr %initialized.addr
+  %space = icmp ult i64 %index, %count
+  br i1 %space, label %load, label %failed
+load:
+  %data = load ptr, ptr %data.addr
+  %needs.storage = icmp eq ptr %data, null
+  br i1 %needs.storage, label %check, label %slot
+check:
+  %limit = udiv i64 $maximum, %stride
+  %fits = icmp ule i64 %count, %limit
+  br i1 %fits, label %allocate, label %failed
+allocate:
+  %size = mul nuw i64 %count, %stride
+  %storage = call $allocate(i64 %size)
+  %ready = icmp ne ptr %storage, null
+  br i1 %ready, label %publish, label %failed
+publish:
+  store ptr %storage, ptr %data.addr
+  br label %slot
+slot:
+  %base = phi ptr [ %data, %load ], [ %storage, %publish ]
+  %offset = mul nuw i64 %index, %stride
+  %job = getelementptr i8, ptr %base, i64 %offset
+  %next = add nuw i64 %index, 1
+  store i64 %next, ptr %initialized.addr
+  ret ptr %job
+failed:
+  ret ptr null
+}
+
+IR;
+		$stride = "ptrtoint (ptr getelementptr ($layout, ptr null, i32 1) to i64)";
+		return "  $id.entry.addr = getelementptr %r2.each, ptr $batch, i32 0, i32 1\n"
+			. "  $id.entry = load ptr, ptr $id.entry.addr\n"
+			. "  $id = call ptr @r2.each.slot(ptr $id.entry, i64 $stride)\n"
+			. "  $id.valid = icmp ne ptr $id, null\n" . $this->guard("$id.valid", 'allocation_failed');
 	}
 
 	private function each_batch_snapshot(lowered_parallel_join $step): string
@@ -132,7 +185,7 @@ IR;
 		$pair = '{ i64, i64 }';
 		$thunk_body = '';
 		$args = [];
-		$text = $this->each_batch_allocate($id, $layout)
+		$text = $this->each_batch_job_slot($batch, $id, $layout)
 			. "  $id.thunk = getelementptr %r2.each.job, ptr $id, i32 0, i32 1\n"
 			. "  $id.state = getelementptr %r2.each.job, ptr $id, i32 0, i32 2\n"
 			. "  $id.grants = getelementptr %r2.each.job, ptr $id, i32 0, i32 3\n"

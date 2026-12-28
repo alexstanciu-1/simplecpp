@@ -103,6 +103,14 @@ def check(stage, work):
     assert len(manifest['link_inputs']) == 1
     print('zero-job group skips dispatch and wait lookup', flush=True)
 
+    huge = SOURCE.replace('CAP', '4').replace('SIBLING', '')
+    source.write_text(huge.replace('$parts = 3;', '$parts = 9223372036854775807;'))
+    run(build)
+    overflow = run([product], check=False, env={'SCPP_MT_WAIT': 'invalid'})
+    assert (overflow.returncode, overflow.stdout, overflow.stderr) == (
+        1, b'1;2;20;|4,8,12:2:1:3', b'allocation_failed\n'), overflow
+    print('oversized typed snapshot fails before any worker dispatch', flush=True)
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

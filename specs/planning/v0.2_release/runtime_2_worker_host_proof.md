@@ -138,3 +138,14 @@ and no starts on cap-one/one-job or admission rejection cases.
 The slice retains the existing canonical integer-vector and explicit
 offset/length preparation contract. Two-argument `segment_range` grants,
 other element families, and process-wide pool lifetime are independent.
+
+The allocation follow-up gives each nonempty written entry one typed slab.
+The first actual snapshot uses the already validated entry count and checks
+the physical stride product before allocation. Appending later snapshots
+uses slots in the same slab, so existing descriptor pointers remain stable
+without per-iteration acquisition. The entry owns the slab even if only
+partially initialized. No job state can be live before the whole batch is
+admitted, and the post-join result pass still consumes every tagged state
+before any result allocation. The oversized bound control
+`9223372036854775807` reports `allocation_failed` after the first capture,
+preserves the prior destination, and never reaches wait mode selection.
