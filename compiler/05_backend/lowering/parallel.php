@@ -36,17 +36,19 @@ final readonly class lowered_parallel_join implements lowered_operation
 	public scalar_place $output;
 	public int|string $workers;
 	public ?scalar_place $batch;
+	public bool $threaded;
 	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}> */
 	public array $jobs;
 
 	/** CONSTRUCTOR */
 	/** @param list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}> $jobs */
-	public function __construct(scalar_place $output, array $jobs, int|string $workers, ?scalar_place $batch = null)
+	public function __construct(scalar_place $output, array $jobs, int|string $workers, ?scalar_place $batch = null, bool $threaded = false)
 	{
 		$this->output = $output;
 		$this->jobs = $jobs;
 		$this->workers = $workers;
 		$this->batch = $batch;
+		$this->threaded = $threaded;
 	}
 
 	/** METHODS */
@@ -120,8 +122,8 @@ trait Lowered_Parallel
 	/** Materialize job descriptors and join the workers before exposing their results. */
 	private function parallel_join(scalar_place $output, ast_call_expression $batch): void
 	{
-		$workers = $batch->receiver === null ? 0 : ($batch->caller_vector_segment ? 1
-			: $this->function->define(scalar_opcode::worker_limit, [$this->value($batch->receiver)]));
+		$workers = $batch->runtime_worker_batch ? 2 : ($batch->receiver === null ? 0 : ($batch->caller_vector_segment ? 1
+			: $this->function->define(scalar_opcode::worker_limit, [$this->value($batch->receiver)])));
 		foreach ($batch->arguments as $call) {
 			if ($call instanceof ast_inline_job && $call->iteration !== null) {
 				$this->begin_flow();
@@ -144,7 +146,7 @@ trait Lowered_Parallel
 		$jobs = [];
 		$caller_segment = $batch->caller_vector_segment;
 		foreach ($batch->arguments as $call) $jobs[] = $this->parallel_job($call, caller_segment: $caller_segment);
-		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers);
+		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers, threaded: $batch->runtime_worker_batch);
 	}
 
 	/** Evaluate a worker's arguments and add its descriptor to the batch. */

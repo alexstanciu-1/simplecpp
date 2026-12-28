@@ -67,11 +67,17 @@ function publish_command(WorkerFrame &$frame, int $command): void {
     synchronization_ok(host_mutex_unlock($frame));
 }
 
-// The private entry trampoline borrows the frame through join. The word transfer witnesses dispatch.
+// Command 3 borrows a compiler-owned job table until idle is published.
 function worker_loop(WorkerFrame &$frame): void {
-    while (wait_command($frame, 0) === 1) {
-        $frame->output = $frame->input;
+    $command = wait_command($frame, 0);
+    while ($command !== 2) {
+        if ($command === 1) {
+            $frame->output = $frame->input;
+        } else {
+            host_run_job($frame->input, $frame->output);
+        }
         publish_command($frame, 0);
+        $command = wait_command($frame, 0);
     }
 }
 
@@ -155,6 +161,7 @@ function stop_workers(PoolSlots &$pool, vector<WorkerNode> &$nodes): void {
     for ($slot = 0; $slot < $count; $slot++) {
         $node = $nodes[$slot];
         wait_command($node->frame, 1);
+        wait_command($node->frame, 3);
         publish_command($node->frame, 2);
     }
     for ($slot = 0; $slot < $count; $slot++) {
@@ -163,4 +170,34 @@ function stop_workers(PoolSlots &$pool, vector<WorkerNode> &$nodes): void {
     }
     $nodes->clear();
     $pool->retire_started();
+}
+// This entry is called only by compiler-generated code. The table remains on that caller's stack.
+function run_jobs(int $jobs, int $count, int $cap, bool $active): int {
+    $pool PoolSlots;
+    $nodes vector<WorkerNode>;
+    $lease buffer<int>;
+    try {
+        $limit = smaller($count, $cap) - 1;
+        $status = reserve_workers($pool, $nodes, $limit, $limit, $active, $lease);
+        if ($status !== 0) { return $status; }
+        $background = $lease->initialized_count();
+        for ($i = 0; $i < $background; $i++) {
+            $node = $nodes[$lease->read_initialized($i)];
+            $node->frame->input = $jobs;
+            $node->frame->output = $i + 1;
+            publish_command($node->frame, 3);
+        }
+        host_run_job($jobs, 0);
+        for ($i = $background + 1; $i < $count; $i++) {
+            host_run_job($jobs, $i);
+        }
+        for ($i = 0; $i < $background; $i++) {
+            $node = $nodes[$lease->read_initialized($i)];
+            wait_command($node->frame, 3);
+        }
+        $pool->release_leases($lease);
+    } finally {
+        stop_workers($pool, $nodes);
+    }
+    return 0;
 }

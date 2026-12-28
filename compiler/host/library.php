@@ -34,7 +34,7 @@ final class Library_Build
 		$collections = $this->config->runtime_2 && ($this->config->runtime_sources || !$explicit)
 			? compilation_session::runtime_collections_generation($explicit) : null;
 		$loader = new Module_Loader($catalog, $this->dependency(...), $abi, $standard, !$this->config->runtime_2, $collections,
-			installed_runtime_fields: $this->config->runtime_2 && !$explicit);
+			installed_runtime_defaults: $this->config->runtime_2 && !$explicit);
 		$session = $loader->load($path, $output);
 		if ($this->config->runtime_2) {
 			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);
@@ -81,6 +81,9 @@ final class Library_Build
 				$session->attach_collections($fields, $explicit);
 				if ($session->runtime_collections_generation !== $collections) {
 					throw new \RuntimeException('Runtime 2 collections provider changed during input selection');
+				}
+				if (($workers = $loader->runtime_workers_package()) !== null) {
+					$session->type_availability->bind_runtime_worker_batch($workers);
 				}
 				if (($installed_fields = $loader->runtime_fields_package()) !== null) {
 					if ($fields) throw new \RuntimeException('Conflicting Runtime 2 fields providers');
@@ -235,6 +238,7 @@ final class Library_Build
 				$stubs = file_get_contents($host_path);
 				$source = Llvm2_Worker_Binding::ir(file_get_contents($loop_path), $stubs, module: $session->entry->name);
 				self::write($host_path, $source);
+				$requirements['worker-batch-dispatch'] = true;
 				$bytes_emitted += strlen($source) - strlen($stubs);
 			}
 			if ($this->llvm && !$session->runtime_2) {
@@ -268,8 +272,8 @@ final class Library_Build
 			}
 			$name = $session->entry->name;
 			$requires = $session->library_providers;
-			if ($session->runtime_2 && array_any($exports, static fn(array $row) => library_value::requires_collections($row['result'] ?? '')
-				|| array_any(array_column($row['parameters'] ?? [], 'type'), library_value::requires_collections(...)))) {
+			if ($session->runtime_2 && ($worker_host || array_any($exports, static fn(array $row) => library_value::requires_collections($row['result'] ?? '')
+				|| array_any(array_column($row['parameters'] ?? [], 'type'), library_value::requires_collections(...))))) {
 				$requires['collections'] = $session->runtime_collections_generation
 					?? throw new \LogicException('Missing prepared Runtime 2 collections generation');
 				ksort($requires);

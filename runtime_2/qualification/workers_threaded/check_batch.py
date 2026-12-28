@@ -1,0 +1,100 @@
+"""Qualify the installed Runtime 2 compiler path for a fixed two-job batch."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import tempfile
+
+from check import run
+
+
+WORKERS = """function increment(segment<int> $a): int {$a[0]=$a[0]+1; return $a[0];}
+function fail_index(read_segment<int> $a): int {return $a[1];}
+"""
+
+START = """$items vector<int> = [4,8];
+$alias=&$items;
+$out vector<int> = [99];
+try {$out = """
+
+END = """;}
+finally {echo $items[0],$items[1],"|",$out[0];}
+"""
+
+
+def check(stage, work):
+    stage = Path(shutil.copytree(stage, work / 'installation', symlinks=True))
+    app = work / 'consumer'
+    app.mkdir()
+    source = app / 'main.phs'
+    (app / 'jobs.phs').write_text(WORKERS)
+    (app / 'module.json').write_text(json.dumps(
+        dict(name='consumer', entry='main.phs', sources=['main.phs', 'jobs.phs'])))
+    launch = ['php8.5', stage / 'scpp', 'run', app]
+    success = 'mt_join(increment(segment($items,1,1)),increment(segment($alias,0,1)))'
+    source.write_text(START + success + END + 'echo "|",$out[1];\n')
+    denied = run(launch, check=False)
+    assert denied.returncode and b'requires one job with one read-only vector segment' in denied.stderr, denied
+
+    generation = run(['php8.5', stage / 'publish_worker_probe.php', '--activate']).stdout.decode().strip()
+    package = stage / 'runtime_2/worker-probe' / generation
+    interface = json.loads((package / 'interface.json').read_text())
+    assert 'worker-batch-dispatch' in interface['services'] and len(interface['archives']) == 1
+    assert list(interface['functions']) == ['runtime_workers\\worker_word_probe']
+    archive = package / (interface['archives'][0] + '.a')
+    (stage / 'workers').rename(work / 'removed-sources')
+
+    for policy in ('sleep', 'active'):
+        cases = [
+            (success, 0, b'59|9|5', b''),
+            ('parallel (workers: 2) {increment(segment($items,1,1));increment(segment($alias,0,1));}',
+             0, b'59|9|5', b''),
+            ('mt_join(fail_index(segment($items,0,1)),increment(segment($alias,1,1)))',
+             1, b'49|99', b'Segment index\n'),
+            ('mt_join(increment(segment($items,0,1)),fail_index(segment($alias,0,1)))',
+             1, b'48|99', b'Overlapping read and write segments\n'),
+            ('mt_join(increment(segment($items,0,1)),fail_index(segment($alias,2,1)))',
+             1, b'48|99', b'Segment bounds\n'),
+        ]
+        for body, code, out, error in cases:
+            source.write_text(START + body + END + ('echo "|",$out[1];\n' if not code else ''))
+            result = run(launch, check=False, env={'SCPP_MT_WAIT': policy})
+            assert (result.returncode, result.stdout, result.stderr) == (code, out, error), result
+        print(f'{policy}: both entry points, sibling write before failed delivery, overlap and bounds', flush=True)
+
+    source.write_text(START + success + END + 'echo "|",$out[1];\n')
+    invalid = run(launch, check=False, env={'SCPP_MT_WAIT': 'invalid'})
+    assert (invalid.returncode, invalid.stdout, invalid.stderr) == (1, b'48|99', b'SCPP_MT_WAIT must be sleep or active\n'), invalid
+    generated = app / '.scpp/debug/compiler/generated'
+    manifest = json.loads((generated / 'llvm-manifest.json').read_text())
+    assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    assert manifest['link_inputs'] == [str(archive)]
+    consumer = (generated / manifest['sources']['consumer/main.phs']).read_text()
+    assert consumer.count('define internal void @submit.segment.batch.') == 2
+    assert consumer.count('store { i64, i64 } %result, ptr %context') == 2
+    product = app / '.scpp/debug/compiler/native/program'
+    symbols = run(['readelf', '--dyn-syms', '--wide', product]).stdout
+    assert all(symbol in symbols for symbol in (b'pthread_create@GLIBC_2.34', b'pthread_join@GLIBC_2.34'))
+    libraries = run(['readelf', '-d', product]).stdout
+    assert libraries.count(b'(NEEDED)') == 1 and b'[libc.so.6]' in libraries
+
+    source.write_text('runtime_workers\\run_jobs(0, 0, 0, false);\n')
+    private = run(launch, check=False)
+    assert private.returncode and not private.stdout and b'Unknown function: runtime_workers' in private.stderr, private
+    source.write_text(START + success + END + 'echo "|",$out[1];\n')
+
+    saved = archive.rename(work / 'detached-archive.a')
+    missing = run(launch, check=False)
+    assert missing.returncode and not missing.stdout and b'Missing or stale archive' in missing.stderr, missing
+    saved.rename(archive)
+    recovered = run(launch, env={'SCPP_MT_WAIT': 'sleep'})
+    assert recovered.stdout == b'59|9|5' and not recovered.stderr, recovered
+    print('invalid wait mode, no native fallback, missing archive rejection and warm recovery', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='scpp-installed-worker-batch-') as name:
+        check(args.stage.resolve(), Path(name))

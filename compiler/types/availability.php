@@ -62,6 +62,7 @@ final class type_availability
 	public private(set) bool $segment_storage = false;
 	/** The installed vector can grant a read segment for one caller-executed job. */
 	public private(set) bool $caller_vector_segment = false;
+	public private(set) bool $runtime_worker_batch = false;
 	/** @var array<string,array<int,string>> Qualified output-slot symbols by binding and arity. */
 	public private(set) array $collection_io = [];
 	/** @var array<string,array<int,string>> Ordinary export keys by generated binding and supplied arity. */
@@ -421,6 +422,21 @@ final class type_availability
 			type_string::instance(), 'r2.format_json_binary64', '', php_exact_inputs: 1, fresh_owner: true,
 			service_name: 'r2.format_json_binary64');
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-json-float-format');
+	}
+
+	/** An ordinary project dependency cannot enable compiler-private dispatch. */
+	public function bind_runtime_worker_batch(library_package $package): void
+	{
+		$probe = $package->exports['func:runtime_workers\\worker_word_probe'] ?? null;
+		if ($this->runtime_worker_batch || !$this->caller_vector_segment || count($package->exports) !== 1 || $package->records
+			|| !in_array('worker-batch-dispatch', $package->services ?? [], true)
+			|| !$probe instanceof library_function || $probe->parameters !== [type_int64::instance(), type_bool::instance()]
+			|| $probe->return_type_def() !== type_int64::instance() || $probe->is_reference(0) || $probe->is_const_reference(0)
+			|| $probe->is_reference(1) || $probe->is_const_reference(1)) {
+			throw new \RuntimeException('Incompatible Runtime 2 worker archive');
+		}
+		$this->runtime_worker_batch = true;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
 	/** Source providers share the collection contract without publishing native entry points. @param array<string,mixed> $profile */

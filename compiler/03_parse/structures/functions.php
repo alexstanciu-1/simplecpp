@@ -305,6 +305,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) ?string $mt_operation = null;
 	/** Prepared fact: one checked read-only vector grant executes on the caller. */
 	public private(set) bool $caller_vector_segment = false;
+	public private(set) bool $runtime_worker_batch = false;
 	/** Prepared fact: native entry point for a segment borrowed by a worker. */
 	public private(set) ?string $segment_borrow = null;
 
@@ -359,10 +360,11 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->settle_value($type, null);
 	}
 
-	public function settle_caller_vector_segment(type_definition $result): void
+	public function settle_caller_vector_segment(type_definition $result, bool $runtime_worker_batch): void
 	{
 		$this->settle_mt('mt_join', $result);
 		$this->caller_vector_segment = true;
+		$this->runtime_worker_batch = $runtime_worker_batch;
 	}
 
 	public function settle_cardinality(collection_cardinality $operation, type_definition $result, bool $project = false): void
@@ -551,7 +553,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->receiver_access = null;
 		$this->interface_dispatch = false;
 		$this->mt_operation = null;
-		$this->caller_vector_segment = false;
+		$this->caller_vector_segment = $this->runtime_worker_batch = false;
 		$this->segment_borrow = null;
 		$this->cardinality = null;
 		$this->project_cardinality = false;

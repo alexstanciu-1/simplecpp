@@ -44,7 +44,7 @@ def emit(stage, work):
     glue.write_bytes(run(['php8.5', FIXTURE / 'emit_bridge.php', stage,
                           files['main.phs'], files['pool_loop.phs'], files['pool_host.phs']]).stdout)
     symbols = re.findall(rb'define hidden [^\n]+ @__wrap_([^\(]+)\(', glue.read_bytes())
-    assert len(symbols) == 14 and len(set(symbols)) == 14
+    assert len(symbols) == 15 and len(set(symbols)) == 15
     return [*files.values(), glue], [symbol.decode() for symbol in symbols]
 
 

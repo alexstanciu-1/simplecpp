@@ -15,3 +15,4 @@ function host_load(const WorkerFrame &$frame): int { return $frame->command; }
 function host_store(WorkerFrame &$frame, int $next): void { $frame->command = $next; }
 function host_pause(): void {}
 function host_stop_process(): void {}
+function host_run_job(int $jobs, int $index): void {}

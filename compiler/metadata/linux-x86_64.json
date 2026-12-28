@@ -250,6 +250,7 @@
     "protected-exits",
     "scalar-generator",
     "caller-vector-segment",
+    "worker-batch-dispatch",
     "lexical-owner-closures",
     "synchronous-named-callables",
     "owned-collection-readers",
@@ -311,6 +312,7 @@
     "filesystem_read": ["fread", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_write": ["fwrite", "i64", ["ptr", "i64", "i64", "ptr"]],
     "filesystem_read_error": ["ferror", "i32", ["ptr"]],
+    "worker_wait_match": ["strcmp", "i32", ["ptr", "ptr"]],
     "worker_thread_start": ["pthread_create", "i32", ["ptr", "ptr", "ptr", "ptr"]],
     "worker_thread_join": ["pthread_join", "i32", ["i64", "ptr"]],
     "worker_mutex_init": ["pthread_mutex_init", "i32", ["ptr", "ptr"]],
@@ -393,6 +395,7 @@
       ]
     ]
   },
+  "worker_startup_status": {"resource_unavailable": 11, "operation_not_permitted": 1},
   "return_abi": "tagged-word-v1",
   "diagnostics": {
     "Entry return is outside native int range": 1,
@@ -400,6 +403,10 @@
     "shift_count_out_of_range": 3,
     "modulo_by_zero": 4,
     "division_by_zero": 5,
+    "SCPP_MT_WAIT must be sleep or active": 183,
+    "Private worker startup failed": 184,
+    "thread constructor failed: Resource temporarily unavailable": 185,
+    "thread constructor failed: Operation not permitted": 186,
     "allocation_failed": 6,
     "empty_owner": 7,
     "buffer_index_out_of_range": 8,

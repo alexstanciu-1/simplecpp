@@ -66,3 +66,30 @@ The archive exposes only the scalar `runtime_workers\\worker_word_probe(int,bool
 php8.5 /absolute/stage/publish_worker_probe.php /absolute/worker-probe-archive
 python3 -B runtime_2/qualification/workers_threaded/check_installed.py /absolute/stage
 ```
+
+## Installed two-job segment batch
+
+The separate staged `publish_worker_probe.php --activate` path installs and
+pins the worker archive. The loader enables the private batch service only
+after checking the installed archive's capability, collection generation and
+ordinary word-probe signature. The dispatch entry and job trampoline stay
+outside the source-visible archive exports.
+
+The first slice admits two fixed canonical integer-vector jobs from `mt_join`
+or `parallel (workers: 2)`. Existing single-job and explicit one-worker
+routes are retained. The renderer evaluates and admits the grants before
+submission. A compiler-generated stack activation holds the complete table
+and typed argument contexts. Each thunk writes the existing `{ i64, i64 }`
+value and tagged state pair to its own context. The authored pool reserves a
+background lane, publishes a table borrow through release, runs the caller
+job, acquires completion and joins before returning. The renderer then applies
+the existing submission-order failure selection, losing-state release and
+checked destination publication. Producer and consumer units link the
+selected archive and libc.
+
+Run `python3 runtime_2/qualification/workers_threaded/check_batch.py "$stage"`
+after creating and publishing the standalone compiler catalog. Its isolated
+copy runs both wait modes and entry points, joined sibling writes, prior
+destination preservation, rejected bounds and overlap, wait-mode denial,
+archive removal and warm recovery. Pool reuse between separate batches,
+runtime-sized `each` entries and wider worker admission remain separate.

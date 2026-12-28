@@ -65,12 +65,13 @@ final class Module_Loader
 	/** Aliases the entry directly requested from the trusted Runtime 2 catalog. @var list<string> */
 	private array $runtime_requested = [];
 	private bool $runtime_fields_selected = false;
+	private bool $runtime_workers_selected = false;
 
 	/** CONSTRUCTOR */
 	/** @param array<string,mixed> $standard_collections */
 	public function __construct(?string $runtime = null, private ?\Closure $source_library = null, private ?string $value_abi = null,
 		private array $standard_collections = [], private bool $implicit_runtime = true, private ?string $runtime_collections_generation = null,
-		private bool $installed_runtime_fields = false)
+		private bool $installed_runtime_defaults = false)
 	{
 		// An explicit module request may use the target's catalog even without automatic activation.
 		$this->runtime = $runtime ?? ($implicit_runtime ? dirname(__DIR__, 2) . '/runtime' : null);
@@ -90,17 +91,19 @@ final class Module_Loader
 		$this->entry_manifest = $manifest;
 		$this->dependency_roots = [];
 		$this->runtime_requested = [];
-		$this->runtime_fields_selected = false;
+		$this->runtime_fields_selected = $this->runtime_workers_selected = false;
 		$app = $this->document($manifest);
 		$entry = $this->register($manifest, $app);
 		$library = ($app['kind'] ?? '') === 'library';
 		if ($library && (isset($app['entry']) || isset($app['generator']))) throw new \RuntimeException('A library has no executable entry or source generator');
 		$runtime = $library || !$this->implicit_runtime ? null : $this->manifest_path($this->runtime);
-		if (!$library && $this->installed_runtime_fields && $this->runtime !== null && is_file($this->runtime . '/module.json')) {
+		if (!$library && $this->installed_runtime_defaults && $this->runtime !== null && is_file($this->runtime . '/module.json')) {
 			$catalog = $this->manifest_path($this->runtime);
 			$document = $this->document($catalog);
-			$this->runtime_fields_selected = in_array('fields', $this->strings($document['defaults'] ?? [], 'defaults'), true);
-			if ($this->runtime_fields_selected) {
+			$defaults = $this->strings($document['defaults'] ?? [], 'defaults');
+			$this->runtime_fields_selected = in_array('fields', $defaults, true);
+			$this->runtime_workers_selected = in_array('worker-probe', $defaults, true);
+			if ($this->runtime_fields_selected || $this->runtime_workers_selected) {
 				$runtime = $catalog;
 				$this->register($catalog, $document);
 			}
@@ -486,6 +489,11 @@ final class Module_Loader
 	public function runtime_fields_package(): ?library_package
 	{
 		return $this->runtime_fields_selected ? $this->installed_runtime_package('fields', 'fields') : null;
+	}
+
+	public function runtime_workers_package(): ?library_package
+	{
+		return $this->runtime_workers_selected ? $this->installed_runtime_package('worker-probe', 'worker') : null;
 	}
 
 	/** A project path or an ordinary dependency cannot select an installation role. */

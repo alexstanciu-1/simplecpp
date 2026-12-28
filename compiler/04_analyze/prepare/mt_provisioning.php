@@ -17,15 +17,18 @@ final class Mt_Provisioning
 		$caller_segment = $batch->root()->type_availability->caller_vector_segment;
 		$fixed_caller_batch = $caller_segment && $batch instanceof ast_parallel_expression
 			&& $batch->receiver instanceof ast_integer_expression && $batch->receiver->integer() === 1;
-		if ($caller_segment && !$fixed_caller_batch && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
+		$threaded_batch = $caller_segment && $batch->root()->type_availability->runtime_worker_batch
+			&& ($batch->receiver === null || ($batch->receiver instanceof ast_integer_expression && $batch->receiver->integer() === 2))
+			&& count($batch->arguments) === 2;
+		if ($caller_segment && !$fixed_caller_batch && !$threaded_batch && ($batch->receiver !== null || count($batch->arguments) !== 1)) {
 			self::reject($batch, 'This runtime requires one job with one read-only vector segment');
 		}
 		foreach ($batch->arguments as $launch) {
 			if ($launch instanceof ast_inline_job) {
-				if ($fixed_caller_batch && $launch->iteration !== null) {
+				if (($fixed_caller_batch || $threaded_batch) && $launch->iteration !== null) {
 					self::reject($launch, 'Caller-executed batches require fixed jobs');
 				}
-				if ($caller_segment && !$fixed_caller_batch && ($launch->iteration !== null
+				if ($caller_segment && !$fixed_caller_batch && !$threaded_batch && ($launch->iteration !== null
 					|| count(array_keys($launch->binding_kinds, 'read', true)) !== 1 || array_diff($launch->binding_kinds, ['read', 'value']))) {
 					self::reject($launch, 'This runtime requires one job with one read-only vector segment');
 				}
@@ -79,7 +82,7 @@ final class Mt_Provisioning
 				if (count($worker->parameters) !== 1 || !$segment instanceof segment_type || !$segment->is_caller_vector()) {
 					self::reject($launch, 'Named caller job requires one vector segment of int');
 				}
-				if (!$fixed_caller_batch && !$segment->read_only) {
+				if (!$fixed_caller_batch && !$threaded_batch && !$segment->read_only) {
 					self::reject($launch, 'Writable vector segments require explicit workers: 1');
 				}
 			}
@@ -94,7 +97,7 @@ final class Mt_Provisioning
 		if ($batch->suspending_operands) self::reject($batch, 'Await batch inputs before the parallel block');
 		if ($caller_segment) {
 			$result = Type_Resolution::standard_collection('vector', type_int64::instance(), null, $batch, $symbols, $caller, $dependencies);
-			$batch->settle_caller_vector_segment($result ?? throw new \LogicException('Missing canonical vector publication'));
+			$batch->settle_caller_vector_segment($result ?? throw new \LogicException('Missing canonical vector publication'), $threaded_batch);
 		} else {
 			$result = type_registry::mt_join_result();
 			if ($batch->root()->type_availability->segment_storage) {

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/worker_binding.php';
+
 /** The standalone target's fixed caller-executed read segment. */
 trait Llvm2_Parallel
 {
@@ -28,7 +30,7 @@ trait Llvm2_Parallel
 	/** The grant first borrows the current owner after all offsets and scalar values have been evaluated. */
 	private function caller_vector_join(lowered_parallel_join $step): string
 	{
-		if ($step->batch === null && $step->workers === 1) return $this->caller_fixed_batch($step);
+		if ($step->batch === null && ($step->threaded || $step->workers === 1)) return $this->caller_fixed_batch($step);
 		if ($step->batch !== null || $step->workers !== 0 || count($step->jobs) !== 1) {
 			throw new \LogicException('Expected one caller-executed segment job');
 		}
@@ -114,18 +116,158 @@ trait Llvm2_Parallel
 			}
 			foreach ($values as $value) $args[] = 'i64 ' . self::operand($value);
 			$helper = $this->caller_segment_invoke($worker);
-			$calls[] = [$helper, implode(', ', $args)];
+			$calls[] = [$helper, $args];
 		}
 		$id = '%segment.batch.' . $this->next++;
 		$label = substr($id, 1);
-		$jobs = [];
-		foreach ($calls as $i => [$helper, $args]) {
-			$job = "$id.job.$i";
-			$text .= "  $job = call { i64, i64 } $helper($args)\n";
-			$jobs[] = $job;
+		$jobs = array_map(static fn(int $i): string => "$id.job.$i", array_keys($calls));
+		if ($step->threaded) {
+			$text .= $this->threaded_batch_call($id, self::operand($step->workers), $calls, $jobs);
+		} else {
+			foreach ($calls as $i => [$helper, $args]) {
+				$arguments = implode(', ', $args);
+				$text .= "  {$jobs[$i]} = call { i64, i64 } $helper($arguments)\n";
+			}
 		}
 		$text .= $this->caller_batch_delivery($jobs, $out, $id, $label);
 		return $text;
+	}
+
+	/** The submit helper keeps reservation, all contexts and the job table inside one stack activation.
+	 * @param list<array{string,list<string>}> $calls
+	 * @param list<string> $jobs
+	 */
+	private function threaded_batch_call(string $id, string $workers, array $calls, array $jobs): string
+	{
+		$this->requirements->need('worker-batch-dispatch');
+		$shape = Llvm2_Worker_Binding::JOB;
+		$count = count($jobs);
+		$pair = '{ i64, i64 }';
+		$batch = "{ $pair, [$count x $pair] }";
+		$submit = '@submit.' . substr($id, 1);
+		$dispatch = '@' . Llvm2_Worker_Binding::dispatch_symbol();
+		$this->globals[$dispatch] = "declare $pair $dispatch(i64, i64, i64, i64)\n";
+		$body = "  %table = alloca [$count x $shape], align 8\n";
+		$inputs = ["i64 $id.active", "i64 $workers"];
+		$parameters = ['i64 %active', 'i64 %cap'];
+		foreach ($calls as $i => [$worker, $arguments]) {
+			[$thunk, $layout] = $this->threaded_job($submit . '.job.' . $i, $pair, $worker, $arguments);
+			$context = "%context.$i";
+			$body .= "  $context = alloca $layout, align 8\n"
+				. "  %result.$i = getelementptr $layout, ptr $context, i32 0, i32 0\n"
+				. "  store $pair zeroinitializer, ptr %result.$i, align 8\n"
+				. "  %thunk.$i = getelementptr $shape, ptr %table, i32 $i, i32 0\n"
+				. "  %payload.$i = getelementptr $shape, ptr %table, i32 $i, i32 1\n"
+				. "  store ptr $thunk, ptr %thunk.$i, align 8\n"
+				. "  store ptr $context, ptr %payload.$i, align 8\n";
+			foreach ($arguments as $j => $argument) {
+				[$type] = explode(' ', $argument, 2);
+				$name = "%input.$i.$j";
+				$field = $j + 1;
+				$parameters[] = "$type $name";
+				$inputs[] = $argument;
+				$body .= "  %field.$i.$j = getelementptr $layout, ptr $context, i32 0, i32 $field\n"
+					. "  store $type $name, ptr %field.$i.$j, align 8\n";
+			}
+		}
+		$body .= "  %jobs = ptrtoint ptr %table to i64\n"
+			. "  %dispatch = call $pair $dispatch(i64 %jobs, i64 $count, i64 %cap, i64 %active)\n"
+			. "  %batch = insertvalue $batch zeroinitializer, $pair %dispatch, 0\n";
+		$result = '%batch';
+		foreach ($jobs as $i => $job) {
+			$body .= "  %delivered.$i = load $pair, ptr %result.$i, align 8\n"
+				. "  %assembled.$i = insertvalue $batch $result, $pair %delivered.$i, 1, $i\n";
+			$result = "%assembled.$i";
+		}
+		$signature = implode(', ', $parameters);
+		$this->globals[$submit] = "define internal $batch $submit($signature) {\nentry:\n{$body}  ret $batch $result\n}\n";
+		$args = implode(', ', $inputs);
+		$label = substr($id, 1);
+		$text = $this->threaded_wait_mode($id) . "  $id.completed = call $batch $submit($args)\n"
+			. "  $id.dispatch = extractvalue $batch $id.completed, 0\n"
+			. "  $id.state = extractvalue $pair $id.dispatch, 1\n"
+			. "  $id.start.failed = icmp ne i64 $id.state, 0\n"
+			. "  br i1 $id.start.failed, label %$label.start.fail, label %$label.start.ok\n$label.start.fail:\n"
+			. $this->propagate("$id.state")
+			. "$label.start.ok:\n  $id.status = extractvalue $pair $id.dispatch, 0\n"
+			. $this->threaded_start_status($id);
+		foreach ($jobs as $i => $job) $text .= "  $job = extractvalue $batch $id.completed, 1, $i\n";
+		return $text;
+	}
+
+	private function threaded_wait_mode(string $id): string
+	{
+		Llvm2_Target::worker_host();
+		$environment = $this->external('environment');
+		$match = $this->external('worker_wait_match');
+		$this->globals['r2.worker.wait_mode'] = <<<IR
+@r2.worker.wait_key = private constant [13 x i8] c"SCPP_MT_WAIT\\00"
+@r2.worker.wait_sleep = private constant [6 x i8] c"sleep\\00"
+@r2.worker.wait_active = private constant [7 x i8] c"active\\00"
+
+define internal i64 @r2.worker.wait_mode() {
+entry:
+  %value = call $environment(ptr @r2.worker.wait_key)
+  %absent = icmp eq ptr %value, null
+  br i1 %absent, label %sleep, label %match
+match:
+  %active.code = call $match(ptr %value, ptr @r2.worker.wait_active)
+  %active = icmp eq i32 %active.code, 0
+  br i1 %active, label %spin, label %check.sleep
+spin:
+  ret i64 1
+check.sleep:
+  %sleep.code = call $match(ptr %value, ptr @r2.worker.wait_sleep)
+  %is.sleep = icmp eq i32 %sleep.code, 0
+  br i1 %is.sleep, label %sleep, label %invalid
+sleep:
+  ret i64 0
+invalid:
+  ret i64 -1
+}
+
+IR;
+		return "  $id.active = call i64 @r2.worker.wait_mode()\n"
+			. "  $id.wait.valid = icmp sge i64 $id.active, 0\n"
+			. $this->checked("$id.wait.valid", 'SCPP_MT_WAIT must be sleep or active');
+	}
+
+	private function threaded_start_status(string $id): string
+	{
+		$facts = Llvm2_Target::facts()['worker_startup_status'];
+		$result = '';
+		foreach ([
+			'resource_unavailable' => 'thread constructor failed: Resource temporarily unavailable',
+			'operation_not_permitted' => 'thread constructor failed: Operation not permitted',
+		] as $kind => $message) {
+			$result .= "  $id.start.$kind = icmp ne i64 $id.status, {$facts[$kind]}\n"
+				. $this->checked("$id.start.$kind", $message);
+		}
+		return $result . "  $id.started = icmp eq i64 $id.status, 0\n"
+			. $this->checked("$id.started", 'Private worker startup failed');
+	}
+
+	/** The thunk owns only its assigned result slot and borrows the caller's staged arguments. */
+	private function threaded_job(string $thunk, string $pair, string $worker, array $arguments): array
+	{
+		$fields = [$pair];
+		$args = [];
+		$body = '';
+		foreach ($arguments as $i => $argument) {
+			[$type] = explode(' ', $argument, 2);
+			$fields[] = $type;
+			$args[] = "$type %arg.$i";
+		}
+		$layout = '{ ' . implode(', ', $fields) . ' }';
+		foreach (array_slice($fields, 1) as $i => $type) {
+			$field = $i + 1;
+			$body .= "  %field.$i = getelementptr $layout, ptr %context, i32 0, i32 $field\n"
+				. "  %arg.$i = load $type, ptr %field.$i, align 8\n";
+		}
+		$params = implode(', ', $args);
+		$this->globals[$thunk] = "define internal void $thunk(ptr %context) {\nentry:\n{$body}"
+			. "  %result = call $pair $worker($params)\n  store $pair %result, ptr %context, align 8\n  ret void\n}\n";
+		return [$thunk, $layout];
 	}
 
 	/** Select the first failure only after every job has released its borrow.

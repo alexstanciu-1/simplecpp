@@ -79,6 +79,8 @@ final class Llvm2_Target
 		$facts = self::facts();
 		$layout = $facts['worker_host'] ?? null;
 		$expected = [
+			'environment' => ['getenv', 'ptr', ['ptr']],
+			'worker_wait_match' => ['strcmp', 'i32', ['ptr', 'ptr']],
 			'worker_thread_start' => ['pthread_create', 'i32', ['ptr', 'ptr', 'ptr', 'ptr']],
 			'worker_thread_join' => ['pthread_join', 'i32', ['i64', 'ptr']],
 			'worker_mutex_init' => ['pthread_mutex_init', 'i32', ['ptr', 'ptr']],
@@ -95,7 +97,9 @@ final class Llvm2_Target
 		if ($layout !== [
 			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => 40, 'mutex_alignment' => 8,
 			'condition_bytes' => 48, 'condition_alignment' => 8, 'online_processors' => 84,
-		]) throw new \RuntimeException('Incompatible private Runtime 2 worker storage');
+		] || ($facts['worker_startup_status'] ?? null) !== ['resource_unavailable'=>11, 'operation_not_permitted'=>1]) {
+			throw new \RuntimeException('Incompatible private Runtime 2 worker storage');
+		}
 		foreach ($expected as $role => $binding) {
 			if (($facts['external'][$role] ?? null) !== $binding) {
 				throw new \RuntimeException("Incompatible private Runtime 2 worker binding: $role");

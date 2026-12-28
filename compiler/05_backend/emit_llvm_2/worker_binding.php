@@ -8,6 +8,14 @@ require_once __DIR__ . '/worker_host.php';
 /** Bind the closed authored worker host unit to compiler-owned Linux operations. */
 final class Llvm2_Worker_Binding
 {
+	public const string MODULE = 'runtime-worker-probe';
+	public const string JOB = '{ ptr, ptr }';
+
+	public static function dispatch_symbol(): string
+	{
+		return self::worker_function('run_jobs', self::MODULE);
+	}
+
 	/** Verify the emitted authoring contract before attaching physical code to the stub entries. */
 	public static function ir(string $worker, string $stubs, bool $wrap = false, ?string $caller = null, ?string $module = null): string
 	{
@@ -36,6 +44,8 @@ final class Llvm2_Worker_Binding
 		$store = self::worker_function('host_store', $module);
 		$pause = self::worker_function('host_pause', $module);
 		$stop = self::worker_function('host_stop_process', $module);
+		$run = self::worker_function('host_run_job', $module);
+		$job = self::JOB;
 		$pair = '{ i64, i64 }';
 		self::checked_text($worker, "define i64 @$loop(ptr %p0)");
 		self::checked_text($stubs, "define $pair @$start(ptr %p0, ptr %p1)");
@@ -44,6 +54,9 @@ final class Llvm2_Worker_Binding
 		self::checked_text($stubs, "define i64 @$store(ptr %p0, i64 %p1)");
 		self::checked_text($stubs, "define i64 @$pause()");
 		self::checked_text($stubs, "define i64 @$stop()");
+		self::checked_text($stubs, "define i64 @$run(i64 %p0, i64 %p1)");
+		$dispatch = self::worker_function('run_jobs', $module);
+		self::checked_text($worker, "define $pair @$dispatch(i64 %p0, i64 %p1, i64 %p2, i64 %p3)");
 		foreach ([$load, $store] as $access) {
 			$prefix = $access === $load ? "define $pair" : 'define i64';
 			$body = strstr($stubs, "$prefix @$access(");
@@ -104,6 +117,17 @@ entry:
 define hidden i64 @{$prefix}$pause() {
 entry:
   call void @llvm.x86.sse2.pause()
+  ret i64 0
+}
+
+define hidden i64 @{$prefix}$run(i64 %jobs, i64 %index) {
+entry:
+  %base = inttoptr i64 %jobs to ptr
+  %job = getelementptr $job, ptr %base, i64 %index
+  %thunk = load ptr, ptr %job, align 8
+  %context.addr = getelementptr $job, ptr %job, i32 0, i32 1
+  %context = load ptr, ptr %context.addr, align 8
+  call void %thunk(ptr %context)
   ret i64 0
 }
 
