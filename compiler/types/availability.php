@@ -304,6 +304,8 @@ final class type_availability
 				$word, 'regex.pcre2_repeat_open', '', reference_mask: 24, const_reference_mask: 1, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_repeat_next' => new runtime_function('regex_pcre2_repeat_next', [$text, $word, $word, $word, $word, $word],
 				$text, 'regex.pcre2_repeat_next', '', reference_mask: 32, const_reference_mask: 1, fresh_owner: true, service_name: 'regex-pcre2'),
+			'func:regex_pcre2_repeat_names' => new runtime_function('regex_pcre2_repeat_names', [$word, $word, $word],
+				$text, 'regex.pcre2_repeat_names', '', reference_mask: 6, fresh_owner: true, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_repeat_close' => new runtime_function('regex_pcre2_repeat_close', [$word, $word],
 				type_void::instance(), 'regex.pcre2_repeat_close', '', service_name: 'regex-pcre2'),
 		];

@@ -25,8 +25,10 @@ beyond the last participating capture. Repeated names keep their first
 insertion position and use the value of the last entry in the name table.
 That value can be empty when its group did not participate.
 
-General `regex_match_all` collects numbered rows in encounter order. Each row
-ends at the last participating capture. After an empty match it retries at the
+General `regex_match_all` and `regex_match_all_named` collect rows in encounter
+order. Numbered entries in each row end at the last participating capture.
+Named rows use the same insertion order and alias rules as `regex_match_named`.
+After an empty match the repeated search retries at the
 same byte, anchored and requiring a nonempty match. When that retry misses, it
 advances one byte, skipping UTF continuation bytes when the compiled pattern
 uses UTF. An engine error discards any rows already collected.

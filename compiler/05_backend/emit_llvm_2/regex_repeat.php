@@ -11,6 +11,7 @@ trait Llvm2_Regex_Repeat
 		$shape = match ($step->operation) {
 			'regex.pcre2_repeat_open' => [5, 'i64'],
 			'regex.pcre2_repeat_next' => [6, 'string'],
+			'regex.pcre2_repeat_names' => [3, 'string'],
 			'regex.pcre2_repeat_close' => [2, null],
 		};
 		if ($step->header !== '' || [count($step->arguments), $step->result?->type] !== $shape
@@ -30,12 +31,19 @@ trait Llvm2_Regex_Repeat
 			return "  $id = call i64 $open(ptr $pattern, i64 $length, i64 $flags, ptr $code, ptr $data)\n"
 				. "  store i64 $id, ptr %{$step->result->name}\n";
 		}
-		[$subject, $code, $data, $offset, $flags, $status] = $args;
-		$next = $this->regex_repeat_next_helper();
 		$out = self::operand($step->result);
 		$ops = $this->text_ops();
 		$label = substr($id, 1);
-		return "  $id = call i64 $next(ptr $out, ptr $subject, i64 $code, i64 $data, i64 $offset, i64 $flags, ptr $status)\n"
+		if ($step->operation === 'regex.pcre2_repeat_names') {
+			[$code, $stride, $status] = $args;
+			$names = $this->regex_repeat_names_helper();
+			$call = "$names(ptr $out, i64 $code, ptr $stride, ptr $status)";
+		} else {
+			[$subject, $code, $data, $offset, $flags, $status] = $args;
+			$next = $this->regex_repeat_next_helper();
+			$call = "$next(ptr $out, ptr $subject, i64 $code, i64 $data, i64 $offset, i64 $flags, ptr $status)";
+		}
+		return "  $id = call i64 $call\n"
 			. "  $id.failed = icmp ne i64 $id, 0\n  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 			. "  call void $ops.drop(ptr $out)\n" . $this->propagate($id) . "$label.ok:\n";
 	}
@@ -149,4 +157,50 @@ done:
 IR;
 		return $name;
 	}
+
+	/** Copy the validated name table once while the authored caller owns the pattern. */
+	private function regex_repeat_names_helper(): string
+	{
+		$name = '@regex.pcre2.repeat.names';
+		if (isset($this->globals[$name])) return $name;
+		$shape = $this->regex_name_shape();
+		$ops = $this->text_ops();
+		$oom = self::diagnostic('allocation_failed');
+		$this->globals['regex-empty'] = "@regex.empty = private constant i8 0\n";
+		$this->globals[$name] = <<<IR
+define internal i64 $name(ptr %out, i64 %code.word, ptr %out.stride, ptr %status) {
+entry:
+  call void $ops.init(ptr %out)
+  %compiled = inttoptr i64 %code.word to ptr
+  store i64 0, ptr %status
+  br label %name.shape
+{$shape}reserve:
+  store i64 %stride, ptr %out.stride
+  %empty = icmp eq i64 %names.width, 0
+  br i1 %empty, label %done, label %allocate
+allocate:
+  %used = add nuw i64 %names.width, 1
+  %reserved = call i1 $ops.grow(ptr %out, i64 %used)
+  br i1 %reserved, label %copy, label %oom
+copy:
+  %view = call {ptr,i64,i64} $ops.view(ptr %out)
+  %target = extractvalue {ptr,i64,i64} %view, 0
+  call void @llvm.memcpy.p0.p0.i64(ptr %target, ptr %names.source, i64 %names.width, i1 false)
+  %terminal = getelementptr i8, ptr %target, i64 %names.width
+  store i8 0, ptr %terminal
+  call void $ops.publish(ptr %out, i64 %used)
+  br label %done
+invalid.capture:
+  store i64 1, ptr %status
+  br label %done
+oom:
+  ret i64 $oom
+done:
+  ret i64 0
+}
+
+IR;
+		return $name;
+	}
+
 }

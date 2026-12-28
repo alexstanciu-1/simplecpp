@@ -722,6 +722,7 @@ final class Lowered_Declarations
 					'vector<string>' => 'authored-sentinel-vector-string',
 					'hash<string,string>' => 'authored-sentinel-hash-string',
 					'vector<vector<string>>' => 'authored-sentinel-vector-string-rows',
+					'vector<hash<string,string>>' => 'authored-sentinel-vector-named-rows',
 				};
 			}
 			if (Generic_Policy::projected_locals()) {

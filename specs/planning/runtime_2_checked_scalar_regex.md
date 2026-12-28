@@ -8,8 +8,10 @@ The project explicitly requests the installed regex module and selects the
 general names. No default activation is involved. The next installed slice
 adds both arities of the general `regex_match` as
 `result_or_false<vector<string>>` and both arities of `regex_match_named` as
-`result_or_false<hash<string,string>>`. The repeated numbered slice adds both
-arities of `regex_match_all` as `result_or_false<vector<vector<string>>>`.
+`result_or_false<hash<string,string>>`. The repeated slice adds both
+arities of `regex_match_all` as `result_or_false<vector<vector<string>>>`
+and both arities of `regex_match_all_named` as
+`result_or_false<vector<hash<string,string>>>`.
 
 The Simple C++ provider owns delimiter pairing, escape and modifier parsing,
 offset validation and checked result publication. A hit commits the
@@ -43,7 +45,11 @@ The authored loop owns the zero-length retry, UTF continuation-byte skipping,
 row assembly, and decision to return false after an engine error. Its
 `finally` closes the handles on success, failure and exception unwinding.
 The ordinary archive carrier admits the exact standard nested string vector
-and resolves both vector applications in the consuming collections generation.
+and resolves every application in the consuming collections generation.
+The named variant takes the same offset snapshots and reads the validated
+name table once on the first hit. It shares the authored repeat progression
+and named-row assembly. The ordinary named matrix requires both the vector
+and hash bindings from the selected collections provider.
 
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
@@ -59,10 +65,11 @@ these capture cases and byte offsets. An independent native preview witness
 also agrees on named keys, their order, and all values in the named cases.
 Installed controls reject incompatible name-table metadata, a private bridge
 call from the application and a mismatched collections generation. The loader
-still accepts the earlier scalar, numbered and named packages at their
-original pins. The repeated fixture agrees with the native preview matrix
-implementation, including an engine error after an earlier hit and the
-distinction between a miss and an empty match.
+still accepts the earlier scalar, single-match numbered and named, and
+repeated numbered packages at their original pins. The repeated fixtures
+agree with the matching native preview operations, including an engine error
+after an earlier hit, ordered name aliases, duplicates, and the difference
+between a miss and an empty match.
 
 ## Remaining preview rows
 

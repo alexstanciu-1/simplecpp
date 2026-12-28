@@ -162,6 +162,9 @@ try {
 	if (isset($authored_results['result_or_false<vector<string>>']) && isset($nullable_storage['nullable_vector'])) {
 		$authored_results['result_or_false<vector<vector<string>>>'] = true;
 	}
+	if (isset($authored_results['result_or_false<vector<vector<string>>>'], $authored_results['result_or_false<hash<string,string>>'])) {
+		$authored_results['result_or_false<vector<hash<string,string>>>'] = true;
+	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'cooperative_word_frames' => $cooperative_words,
 		'authored_string_cardinality' => in_array('canonical-string', $facts['services'], true),

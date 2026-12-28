@@ -78,7 +78,10 @@ def verify(stage, work):
     assert 'authored-sentinel-vector-string' in metadata['services'], metadata
     assert 'authored-sentinel-hash-string' in metadata['services'], metadata
     assert 'authored-sentinel-vector-string-rows' in metadata['services'], metadata
+    assert 'authored-sentinel-vector-named-rows' in metadata['services'], metadata
     assert re.fullmatch('[a-f0-9]{64}', metadata['requires']['collections']), metadata
+    selected = invoke('php', HERE / 'collection_selection.php', stage)
+    assert selected.returncode == 0, selected.stderr
     assert len(metadata['archives']) == 2
     implementation, engine = [product / f'{digest}.a' for digest in metadata['archives']]
     for path in (implementation, engine):
@@ -126,6 +129,19 @@ def verify(stage, work):
     build(stage, repeated, 'debug', pin, repeat_exports)
     build(stage, repeated, 'release', pin, repeat_exports)
 
+    repeated_named = work / 'repeated_named'
+    repeated_named.mkdir()
+    (repeated_named / 'module.json').write_bytes(manifest.read_bytes())
+    (repeated_named / 'main.phs').write_bytes((HERE / 'repeated_named.phs').read_bytes())
+    repeated_named_exports = []
+    for name in ('repeated_named', 'repeated_named_from'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<vector<hash<string,string>>>' and row['abi'] == 'ordinary-v2', row
+        repeated_named_exports.append(row['symbol'])
+    repeated_named_debug, repeated_named_program = build(stage, repeated_named, 'debug', pin, repeated_named_exports)
+    prior_repeated_named = repeated_named_debug.read_bytes()
+    build(stage, repeated_named, 'release', pin, repeated_named_exports)
+
     without_regex = dict(config, dependencies={'runtime': {'modules': ['numeric']}})
     with replaced(manifest, json.dumps(without_regex).encode()):
         reject(b'regex_test')
@@ -143,6 +159,10 @@ def verify(stage, work):
         reject(b'Unavailable runtime specialization')
     with replaced(main, b'$code = 0; $data = 0; regex_pcre2_repeat_open("/a/", 1, 0, $code, $data); return 0;\n'):
         reject(b'regex_pcre2_repeat_open')
+    with replaced(main, b'$row result_or_false<vector<hash<string,int>>>; return 0;\n'):
+        reject(b'Unavailable runtime specialization')
+    with replaced(main, b'$stride = 0; $status = 0; regex_pcre2_repeat_names(0, $stride, $status); return 0;\n'):
+        reject(b'regex_pcre2_repeat_names')
     with replaced(main, b'$captures vector<string>; preg_match("/a/", "a", $captures); return 0;\n'):
         reject(b'preg_match')
     capture_facts = stage / 'compiler/metadata/regex_pcre2_captures.json'
@@ -179,6 +199,11 @@ def verify(stage, work):
         assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
         assert named_debug.read_bytes() == prior_named
         previous = invoke(named_program)
+        assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
+        rejected = invoke(stage / 'scpp', 'build', repeated_named)
+        assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected
+        assert repeated_named_debug.read_bytes() == prior_repeated_named
+        previous = invoke(repeated_named_program)
         assert (previous.returncode, previous.stdout, previous.stderr) == (0, b'verified', b'')
     with replaced(engine, engine.read_bytes() + b' '):
         reject(b'Missing or stale archive for runtime-regex')

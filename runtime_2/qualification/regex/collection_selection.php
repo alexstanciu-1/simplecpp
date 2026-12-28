@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require $argv[1] . '/compiler/boot.php';
+require_once $argv[1] . '/compiler/05_backend/emit_llvm_2/target.php';
+
+$root = $argv[1] . '/runtime_2/regex';
+$manifest = json_decode(file_get_contents("$root/module.json"), true, flags: JSON_THROW_ON_ERROR);
+$package = library_package::load($root, 'runtime-regex', $manifest['publication'], Llvm2_Target::abi());
+$row = $package->exports['func:regex\\repeated_named'];
+if (!$row->needs_collections() || $row->supports_collections(['vector'=>'List']) || $row->supports_collections(['hash'=>'Dict'])
+	|| !$row->supports_collections(['vector'=>'List', 'hash'=>'Dict'])) {
+	throw new \RuntimeException('Expected the named rows to bind both standard collection families');
+}

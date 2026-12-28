@@ -33,6 +33,9 @@ final class Llvm2_Target
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<vector<vector<string>>>'])) {
 			$services['authored-sentinel-vector-string-rows'] = 'llvm';
 		}
+		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<vector<hash<string,string>>>'])) {
+			$services['authored-sentinel-vector-named-rows'] = 'llvm';
+		}
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$services['inline-boxed-scalars'] = 'llvm';
 			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';

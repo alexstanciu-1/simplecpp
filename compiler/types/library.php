@@ -25,10 +25,11 @@ final class Link_Identity
 /** Archive declaration placeholder resolved against the consuming collection generation. */
 final class library_collection extends type_definition
 {
-	/** @var array<string,array{string,class-string<type_definition>|'vector<string>',?class-string<type_definition>}> */
+	/** @var array<string,array{string,class-string<type_definition>|'vector<string>'|'hash<string,string>',?class-string<type_definition>}> */
 	private const array SHAPES = [
 		'vector<string>' => ['vector', type_string::class, null],
 		'vector<vector<string>>' => ['vector', 'vector<string>', null],
+		'vector<hash<string,string>>' => ['vector', 'hash<string,string>', null],
 		'vector<int64>' => ['vector', type_int64::class, null],
 		'hash<string,int64>' => ['hash', type_string::class, type_int64::class],
 		'hash<string,string>' => ['hash', type_string::class, type_string::class],
@@ -46,7 +47,7 @@ final class library_collection extends type_definition
 		$shape = self::SHAPES[$identity] ?? null;
 		if ($shape === null) return null;
 		[$family, $element, $key] = $shape;
-		$value = $element === 'vector<string>' ? self::for_identity($element) : $element::instance();
+		$value = isset(self::SHAPES[$element]) ? self::for_identity($element) : $element::instance();
 		return $instances[$identity] ??= new self($identity, $family, $value, $key === null ? null : $key::instance());
 	}
 
@@ -100,6 +101,7 @@ enum library_value: string
 	case false_strings = 'result_or_false<vector<string>>';
 	case false_string_hash = 'result_or_false<hash<string,string>>';
 	case false_string_rows = 'result_or_false<vector<vector<string>>>';
+	case false_named_rows = 'result_or_false<vector<hash<string,string>>>';
 
 	/** Input and output admission are independent properties of an ordinary signature. */
 	public function admits(passing_mode $mode): bool
@@ -110,7 +112,7 @@ enum library_value: string
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating, self::dynamic_box => $mode === passing_mode::value,
 			self::mixed_box => $mode === passing_mode::value || $mode === passing_mode::reference,
-			self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_string_hash, self::false_string_rows => false,
+			self::word_result, self::boolean_result, self::sentinel_word, self::sentinel_text, self::text_result, self::checked_strings, self::false_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => false,
 			self::optional_word, self::optional_bool, self::optional_float, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
@@ -177,7 +179,7 @@ enum library_value: string
 	{
 		return match ($this) {
 			self::checked_strings => 'result',
-			self::false_strings, self::false_string_hash, self::false_string_rows => 'result_or_false',
+			self::false_strings, self::false_string_hash, self::false_string_rows, self::false_named_rows => 'result_or_false',
 			default => null,
 		};
 	}
@@ -277,6 +279,8 @@ enum library_value: string
 				library_collection::for_identity('hash<string,string>')),
 			self::false_string_rows => aggregate_result_type_definition::of($this->collection_result_family(),
 				library_collection::for_identity('vector<vector<string>>')),
+			self::false_named_rows => aggregate_result_type_definition::of($this->collection_result_family(),
+				library_collection::for_identity('vector<hash<string,string>>')),
 			self::strings => $runtime_2 ? library_collection::for_identity($this->value) : type_vector_string::instance(),
 		};
 	}
@@ -324,8 +328,11 @@ final class library_function extends runtime_function
 	{
 		foreach ([...$this->parameters, $this->return_type_def()] as $type) {
 			if ($type instanceof aggregate_result_type_definition) $type = $type->payload_type;
+			while ($type instanceof library_collection) {
+				if (!isset($bindings[$type->family])) return false;
+				$type = $type->element;
+			}
 			$family = match (true) {
-				$type instanceof library_collection => $type->family,
 				$type instanceof vector_type_definition => 'vector',
 				$type instanceof hash_type_definition => 'hash',
 				default => null,

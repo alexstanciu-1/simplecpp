@@ -1,0 +1,35 @@
+namespace regex;
+
+export function repeated_named_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<hash<string,string>>> {
+    $rows vector<hash<string,string>> = [];
+    $names = "";
+    $stride = -1;
+    $size = strlen($subject);
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+    $flags = 0;
+    try {
+        for (;;) {
+            $status = 0;
+            $offsets = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $bytes = strlen($offsets);
+            if ($bytes === 0) {break;}
+            if ($stride < 0) {
+                $names = \regex_pcre2_repeat_names($code, $stride, $status);
+                if ($status !== 0) {return false_sentinel;}
+            }
+            $row = make_named_row($offsets, $subject, $bytes, $names, 0, $stride);
+            $rows[] = $row;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    return move($rows);
+}
+
+export function repeated_named(const string &$pattern, const string &$subject): result_or_false<vector<hash<string,string>>> {
+    return repeated_named_from($pattern, $subject, 0);
+}
