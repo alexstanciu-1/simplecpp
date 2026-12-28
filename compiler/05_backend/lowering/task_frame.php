@@ -28,7 +28,7 @@ final class lowered_task_frame_plan
 			['kind' => 'i32', 'offset' => 48, 'role' => 'resume'],
 			['kind' => 'i32', 'offset' => 52, 'role' => 'active_cleanup'],
 		];
-		if ($body->signature->owner_result()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
+		if ($body->signature->direct_task_staging()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
 		foreach ($body->signature->inputs as $index => $mode) {
 			if ($mode !== 'value') throw new \RuntimeException('Private direct task requires word value parameters');
 			$this->places["capture.$index"] = $this->add_slot('i64', 'capture');
@@ -43,14 +43,20 @@ final class lowered_task_frame_plan
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'unique', 'exception' => 'ptr',
 				'string' => 'text',
+				'result_int64' => 'result_int64',
 				default => throw new \RuntimeException("Private direct task has no typed frame slot for $place->type"),
 			};
 			$role = match ($place->type) {
 				'pending' => 'pending_failure',
-				'shared', 'unique', 'exception', 'string' => 'owned_local',
+				'shared', 'unique', 'exception', 'string', 'result_int64' => 'owned_local',
 				default => 'local',
 			};
-			$this->places[$place->name] = $this->add_slot($kind, $role, $kind === 'text' ? lowered_slot_layout::TEXT_WORDS * 8 : 8);
+			$bytes = match ($kind) {
+				'text' => lowered_slot_layout::TEXT_WORDS * 8,
+				'result_int64' => 16,
+				default => 8,
+			};
+			$this->places[$place->name] = $this->add_slot($kind, $role, $bytes);
 		}
 		foreach ($body->instructions as $step) {
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;

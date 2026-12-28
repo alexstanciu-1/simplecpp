@@ -174,7 +174,9 @@ final class Runtime_Requirements
 		} elseif ($signature->output === 'result_string' && !$signature->async && $signature->return_origin === null
 			&& !$signature->shared && $this->provides('authored-result-string')) {
 			$this->authored_text_result();
-		} elseif (($word = lowered_word_result::tryFrom($signature->output)) !== null && !$signature->async && $signature->return_origin === null
+		} elseif (($word = lowered_word_result::tryFrom($signature->output)) !== null
+			&& (!$signature->async || (async_task_binding::cooperative_words() && $signature->direct_task_staging()))
+			&& $signature->return_origin === null
 			&& !$signature->shared && $this->provides($word->service())) {
 			$this->need($word->service());
 		} else $this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);

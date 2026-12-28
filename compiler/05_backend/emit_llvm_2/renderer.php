@@ -261,6 +261,10 @@ final class Llvm2_Renderer
 			return "  $id = call i64 $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send($id);
 		}
 		if ($kind === scalar_return::result && $value instanceof scalar_place && lowered_word_result::tryFrom($value->type) !== null) {
+			if ($this->function->signature->direct_task_staging()) {
+				return "  $id = load {i64, i64}, ptr $v\n" . $this->word_result_reset($v)
+					. $this->drops() . "  store {i64, i64} $id, ptr %out\n" . $this->delivery->send('0');
+			}
 			$transfer = "  $id = load {i64, i64}, ptr $v\n"
 				. "  $id.payload = extractvalue {i64, i64} $id, 0\n  $id.state = extractvalue {i64, i64} $id, 1\n"
 				. $this->word_result_reset($v);
@@ -896,8 +900,9 @@ final class Llvm2_Renderer
 		$layout = $this->result_layout($s);
 		$type = $s->async ? 'ptr' : $layout->type();
 		if ($s->record_result && $arguments === null) $out = 'result';
-		if ($layout->indirect && $out === '') throw new \RuntimeException('runtime_2 missing indirect storage');
-		$args = $layout->indirect ? ["ptr %$out"] : [];
+		$indirect = $layout->indirect || $s->direct_task_staging();
+		if ($indirect && $out === '') throw new \RuntimeException('runtime_2 missing indirect storage');
+		$args = $indirect ? ["ptr %$out"] : [];
 		foreach ($s->inputs as $i => $kind) {
 			$slot = $s->parameter_types[$i] ?? 'i64';
 			$transport = match ($kind) {

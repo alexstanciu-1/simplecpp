@@ -137,6 +137,40 @@ def check_managed(stage, work, archive, adapter, handles):
                 assert attempts >= denial and live == retired, result
 
 
+def check_word_result(stage, work, archive, adapter, handles):
+    outputs = (
+        b'FRV[returned]|41', b'FRC[escaping]|41',
+        b'FRV[returned]|41', b'FRC[escaping]|41',
+        b'FRV7T|7', b'FRV7T|7',
+    )
+    acquired = (4, 4, 5, 5, 1, 2)
+    observed_errors = (0, 1, 0, 2, 0, 0)
+    units = emit_extra(stage, work, 'word_result')
+    producer = next(unit.read_text() for unit in units if '@fn_produce_result.resume(' in unit.read_text())
+    assert 'define hidden ptr @fn_produce_result(ptr %out, i64 %p0)' in producer
+    assert re.search(r'store \{i64, i64\} %exit\.\d+, ptr %out', producer)
+    for opt in ('-O1', '-O2'):
+        program = work / ('word-result' + opt)
+        compile_executable(program, [opt], units, adapter, handles, archive)
+        for mode, (output, total, reads) in enumerate(zip(outputs, acquired, observed_errors, strict=True)):
+            args = [program, *(['mode'] * mode)]
+            result = run(args)
+            assert result.stdout == output, result
+            assert b'heap attempts=%d acquired=%d retired=%d' % (total, total, total) in result.stderr, result
+            assert result.stderr.count(b'read tagged failure') == reads, result
+            for denial in range(1, total + 1):
+                env = {'SCPP_WORD_HEAP_FAIL_AT': str(denial)}
+                result = run(args, env=env, check=False)
+                assert result.returncode == 1 and b'allocation_failed' in result.stderr.splitlines(), result
+                assert b'V[' not in result.stdout and b'C[' not in result.stdout and b'V7' not in result.stdout, result
+                _, live, retired = map(int, re.search(rb'heap attempts=(\d+) acquired=(\d+) retired=(\d+)', result.stderr).groups())
+                assert live == retired, result
+        for mode, frames in ((0, 1), (1, 1), (2, 2), (3, 2)):
+            result = run([program, *(['mode'] * mode)], env={'SCPP_SCHEDULER_HOST_TEST': 'error'}, check=False)
+            assert (result.returncode, result.stdout) == (65, b'F'), result
+            assert b'acquired=%d read=0 retired=%d' % (frames, frames) in result.stderr, result
+
+
 def check_retirement(stage, work, archive, adapter, handles):
     program = work / 'retirement-test'
     compile_executable(program, ['-O1'], emit_extra(stage, work, 'retirement'), adapter, handles, archive)
@@ -160,10 +194,11 @@ def qualify(stage, work):
             print(case, opt, 'passed with authored scheduler', flush=True)
     check_extra(stage, work, archive, adapter, handles)
     check_managed(stage, work, archive, adapter, handles)
+    check_word_result(stage, work, archive, adapter, handles)
     check_retirement(stage, work, archive, adapter, handles)
     check_wait_error(work, archive, symbols)
     reject(stage, work / 'protected', b'Unavailable in runtime_2: cooperative-word-frames')
-    print('Managed delivery, 66 heap denials, nested waits, and focused host failure retirement passed.')
+    print('Managed and result delivery, 108 heap denials, nested waits, and focused host failure retirement passed.')
 
 
 def check_wait_error(work, archive, symbols):

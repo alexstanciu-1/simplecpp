@@ -50,6 +50,7 @@ IR;
 		$slots = array_column($plan->slots, 'kind');
 		$kinds = implode(', ', array_map(fn(string $kind): string => match (true) {
 			$kind === 'text' => $this->buffer_type($this->text_key()),
+			$kind === 'result_int64' => '{i64, i64}',
 			isset($this->records[$kind]) => $this->record_type($this->records[$kind]),
 			default => $kind,
 		}, $slots));
@@ -70,7 +71,7 @@ initialize:
   store ptr $name.destroy, ptr %destroy.entry
 
 IR;
-		if ($s->owner_result()) {
+		if ($s->direct_task_staging()) {
 			$slot = $plan->places['output.slot'];
 			$text .= "  %output.slot = getelementptr $type, ptr %frame, i32 0, i32 $slot\n";
 			$text .= "  store ptr %out, ptr %output.slot\n";
@@ -107,7 +108,7 @@ IR;
 			$text .= "  %$name = getelementptr $type, ptr %frame, i32 0, i32 $index\n";
 		}
 		if (!$resume) return $text;
-		if ($this->function->signature->owner_result()) $text .= "  %out = load ptr, ptr %output.slot\n";
+		if ($this->function->signature->direct_task_staging()) $text .= "  %out = load ptr, ptr %output.slot\n";
 		foreach ($this->function->signature->inputs as $index => $mode) {
 			$text .= "  %p$index = load i64, ptr %capture.$index\n";
 		}
@@ -155,7 +156,7 @@ IR;
 	private function direct_word_task(scalar_signature $s): bool
 	{
 		return $s->async && !$s->void && (($s->output === 'i64' && !$s->task_slot)
-			|| ($s->output === 'unique' && $s->task_slot && $s->owner_result()));
+			|| (in_array($s->output, ['unique', 'result_int64'], true) && $s->direct_task_staging()));
 	}
 
 	private function word_frame_operation(scalar_instruction $step): string
@@ -200,6 +201,6 @@ IR;
 			. $layout->check($result)
 			. "  br i1 $result.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
 			. $this->propagate($layout->state($result)) . "$label.ok:\n"
-			. ($s->owner_result() ? '' : $layout->read($result, $step->result));
+			. ($s->direct_task_staging() ? '' : $layout->read($result, $step->result));
 	}
 }

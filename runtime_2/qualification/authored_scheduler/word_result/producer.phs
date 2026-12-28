@@ -1,0 +1,16 @@
+async function produce_result(bool $escape): result<int> {
+    try {
+        if ($escape) throw new Exception("escaping");
+        if (cli_argc() === 5 || cli_argc() === 6) return 7;
+        return new Exception("returned");
+    }
+    finally {
+        echo "F";
+        await async_sleep_ms(2);
+        echo "R";
+    }
+}
+
+async function relay_result(bool $escape): result<int> {
+    return await produce_result($escape);
+}

@@ -627,6 +627,13 @@ final class scalar_signature
 		return $this->owner_result_payload !== null && $this->return_origin === null;
 	}
 
+	/** Borrow a fresh caller slot until successful direct task completion. */
+	public function direct_task_staging(): bool
+	{
+		return $this->async && $this->task_slot
+			&& ($this->owner_result() || $this->output === lowered_word_result::integer->value);
+	}
+
 	/** Synchronous authored producers construct into a private fresh output. */
 	public function constructs_native_result(): bool
 	{
