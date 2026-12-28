@@ -150,9 +150,11 @@ trait Llvm2_Parallel
 		$body = "  %table = alloca [$count x $shape], align 8\n";
 		$inputs = ["i64 $id.active", "i64 $workers"];
 		$parameters = ['i64 %active', 'i64 %cap'];
+		$serial = '';
 		foreach ($calls as $i => [$worker, $arguments]) {
 			[$thunk, $layout] = $this->threaded_job($submit . '.job.' . $i, $pair, $worker, $arguments);
 			$context = "%context.$i";
+			$serial .= "  call void $thunk(ptr $context)\n";
 			$body .= "  $context = alloca $layout, align 8\n"
 				. "  %result.$i = getelementptr $layout, ptr $context, i32 0, i32 0\n"
 				. "  store $pair zeroinitializer, ptr %result.$i, align 8\n"
@@ -170,9 +172,14 @@ trait Llvm2_Parallel
 					. "  store $type $name, ptr %field.$i.$j, align 8\n";
 			}
 		}
-		$body .= "  %jobs = ptrtoint ptr %table to i64\n"
+		$body .= "  %serial = icmp eq i64 %cap, 1\n"
+			. "  br i1 %serial, label %serial.run, label %parallel.run\nserial.run:\n"
+			. $serial . "  br label %deliver\nparallel.run:\n"
+			. "  %jobs = ptrtoint ptr %table to i64\n"
 			. "  %dispatch = call $pair $dispatch(i64 %jobs, i64 $count, i64 %cap, i64 %active)\n"
-			. "  %batch = insertvalue $batch zeroinitializer, $pair %dispatch, 0\n";
+			. "  br label %deliver\ndeliver:\n"
+			. "  %state = phi $pair [ zeroinitializer, %serial.run ], [ %dispatch, %parallel.run ]\n"
+			. "  %batch = insertvalue $batch zeroinitializer, $pair %state, 0\n";
 		$result = '%batch';
 		foreach ($jobs as $i => $job) {
 			$body .= "  %delivered.$i = load $pair, ptr %result.$i, align 8\n"
@@ -183,7 +190,7 @@ trait Llvm2_Parallel
 		$this->globals[$submit] = "define internal $batch $submit($signature) {\nentry:\n{$body}  ret $batch $result\n}\n";
 		$args = implode(', ', $inputs);
 		$label = substr($id, 1);
-		$text = $this->threaded_wait_mode($id) . "  $id.completed = call $batch $submit($args)\n"
+		$text = $this->threaded_wait_mode($id, $workers) . "  $id.completed = call $batch $submit($args)\n"
 			. "  $id.dispatch = extractvalue $batch $id.completed, 0\n"
 			. "  $id.state = extractvalue $pair $id.dispatch, 1\n"
 			. "  $id.start.failed = icmp ne i64 $id.state, 0\n"
@@ -195,7 +202,7 @@ trait Llvm2_Parallel
 		return $text;
 	}
 
-	private function threaded_wait_mode(string $id): string
+	private function threaded_wait_mode(string $id, string $workers): string
 	{
 		Llvm2_Target::worker_host();
 		$environment = $this->external('environment');
@@ -205,8 +212,11 @@ trait Llvm2_Parallel
 @r2.worker.wait_sleep = private constant [6 x i8] c"sleep\\00"
 @r2.worker.wait_active = private constant [7 x i8] c"active\\00"
 
-define internal i64 @r2.worker.wait_mode() {
+define internal i64 @r2.worker.wait_mode(i64 %workers) {
 entry:
+  %serial = icmp eq i64 %workers, 1
+  br i1 %serial, label %sleep, label %environment
+environment:
   %value = call $environment(ptr @r2.worker.wait_key)
   %absent = icmp eq ptr %value, null
   br i1 %absent, label %sleep, label %match
@@ -227,7 +237,7 @@ invalid:
 }
 
 IR;
-		return "  $id.active = call i64 @r2.worker.wait_mode()\n"
+		return "  $id.active = call i64 @r2.worker.wait_mode(i64 $workers)\n"
 			. "  $id.wait.valid = icmp sge i64 $id.active, 0\n"
 			. $this->checked("$id.wait.valid", 'SCPP_MT_WAIT must be sleep or active');
 	}

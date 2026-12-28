@@ -504,6 +504,11 @@ final class Llvm2_Renderer
 			&& in_array($step->op, [scalar_opcode::segment_read, scalar_opcode::segment_size, scalar_opcode::segment_write], true)) {
 			return $this->caller_segment_access($step, $id);
 		}
+		if ($step->op === scalar_opcode::worker_limit) {
+			$cap = self::operand($args[0]);
+			return "  $id = add i64 $cap, 0\n  $id.positive = icmp sgt i64 $id, 0\n"
+				. $this->checked("$id.positive", 'Group workers must be positive');
+		}
 		if ((in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_move_replace], true)
 			&& in_array($args[0]->type, ['text_builder', 'string_parts_builder'], true))
 			|| ($step->op === scalar_opcode::collection_assign && $args[0]->type === 'string_parts_builder')) {

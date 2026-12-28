@@ -122,8 +122,11 @@ trait Lowered_Parallel
 	/** Materialize job descriptors and join the workers before exposing their results. */
 	private function parallel_join(scalar_place $output, ast_call_expression $batch): void
 	{
-		$workers = $batch->runtime_worker_batch ? 2 : ($batch->receiver === null ? 0 : ($batch->caller_vector_segment ? 1
-			: $this->function->define(scalar_opcode::worker_limit, [$this->value($batch->receiver)])));
+		$workers = match (true) {
+			$batch->receiver === null => $batch->runtime_worker_batch ? 2 : 0,
+			$batch->caller_vector_segment && !$batch->runtime_worker_batch => 1,
+			default => $this->function->define(scalar_opcode::worker_limit, [$this->value($batch->receiver)]),
+		};
 		foreach ($batch->arguments as $call) {
 			if ($call instanceof ast_inline_job && $call->iteration !== null) {
 				$this->begin_flow();

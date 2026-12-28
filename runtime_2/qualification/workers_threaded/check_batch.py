@@ -62,6 +62,25 @@ def check(stage, work):
             assert (result.returncode, result.stdout, result.stderr) == (code, out, error), result
         print(f'{policy}: both entry points, sibling write before failed delivery, overlap and bounds', flush=True)
 
+    capped = '''function get_cap(int &$calls, int $value): int {$calls += 1; return $value;}
+$calls = 0;
+$cap = VALUE;
+'''
+    body = 'parallel (workers: get_cap($calls,$cap)) {increment(segment($items,1,1));increment(segment($alias,0,1));}'
+    for value, wait, code, out, error in [
+        (1, 'invalid', 0, b'59|9|1|5', b''),
+        (2, 'active', 0, b'59|9|1|5', b''),
+        (8, 'sleep', 0, b'59|9|1|5', b''),
+        (0, 'active', 1, b'48|99|1', b'Group workers must be positive\n'),
+        (-1, 'sleep', 1, b'48|99|1', b'Group workers must be positive\n'),
+    ]:
+        source.write_text(capped.replace('VALUE', str(value)) + START + body
+                          + END.replace('$out[0];', '$out[0],"|",$calls;')
+                          + ('echo "|",$out[1];\n' if not code else ''))
+        result = run(launch, check=False, env={'SCPP_MT_WAIT': wait})
+        assert (result.returncode, result.stdout, result.stderr) == (code, out, error), result
+    print('runtime cap evaluated once, serial cap ignores wait policy, invalid cap preserves destination', flush=True)
+
     source.write_text(START + success + END + 'echo "|",$out[1];\n')
     invalid = run(launch, check=False, env={'SCPP_MT_WAIT': 'invalid'})
     assert (invalid.returncode, invalid.stdout, invalid.stderr) == (1, b'48|99', b'SCPP_MT_WAIT must be sleep or active\n'), invalid

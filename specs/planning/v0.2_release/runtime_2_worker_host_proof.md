@@ -93,3 +93,11 @@ copy runs both wait modes and entry points, joined sibling writes, prior
 destination preservation, rejected bounds and overlap, wait-mode denial,
 archive removal and warm recovery. Pool reuse between separate batches,
 runtime-sized `each` entries and wider worker admission remain separate.
+
+The follow-up uses the prepared positive worker limit for a two-job block.
+The limit expression evaluates once before the entries. A dynamic cap of one
+runs the thunks directly on the caller, with no scheduler reservation or wait
+configuration lookup. Caps of two or more use the same staged contexts and
+the authored archive. The focused check covers caps 1, 2, 8, 0 and -1, with
+source evaluation counts and the unchanged destination on a rejected cap.
+Runtime-sized entry expansion is a separate lowering path.
