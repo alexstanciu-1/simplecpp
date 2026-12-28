@@ -188,7 +188,7 @@ controls = [
     ('no-selection', 'curl_init();', (), False, b'curl_init'),
     ('general-denied', 'curl_request_init();', ('curl',), False, b'curl_request_init'),
     ('private-denied', 'curl_native_global_init();', ('curl',), True, b'curl_native_global_init'),
-    ('reset-denied', 'curl_reset(curl_init());', ('curl',), True, b'curl_exec'),
+    ('reset-denied', 'curl_reset(curl_init());', ('curl',), True, b'curl_reset'),
     ('init-arity', 'curl_init("a", "b");', ('curl',), False, b'Argument count mismatch'),
     ('close-arity', 'curl_request_close();', ('curl',), True, b'Argument count mismatch'),
     ('invalid-default', '$handle curl_handle;', ('curl',), False, b'requires an initializer'),
