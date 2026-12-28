@@ -18,12 +18,12 @@ its own approval and qualification.
 | R05 launcher | Catalog-independent help and version, with normal compile diagnostics | The relocated launcher reported a missing type registry through the JSON diagnostic and resumed execution after restoring the same registry. Full Core and Wide parity remain open. |
 | Core publication | Verified Core fields generation bound for ordinary installed source libraries | The relocated generic client passed from source and detached archive. The selected fields generation was verified, and corrupt or mismatched archives failed before execution and recovered after restoration. Full Core and Wide matrix qualification remains open. |
 | Wide queue | Existing fields and explicit filesystem publication | The relocated four-mode preview queue passed in debug and release. Recovering the staged catalog preserved the filesystem generation. The five-module composite witness passed. Four required aliases and additional API coverage remain open in the [Wide report](runtime_2_r05_wide_queue.md). |
-| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Quote, JIT capability and plain split passed through both flavors. PHP offset-record split also passed. Other PHP capture profiles and general regex operations remain open. |
+| Wide regex | Explicit `runtime::regex` selection for checked scalar operations and numbered and named single and repeated matches and observed columns | The installed launcher passed hit, miss, false, row and column values, ordered keys and archive recovery. PHP `preg_match` passes with numbered and named outputs. PHP `preg_match_all` passes with numbered and named outputs in set and pattern order. Quote, JIT capability and plain split passed through both flavors. PHP offset-record split and the typed grep and filter profiles also passed. Scalar and boxed variants, replacements, callbacks and other capture profiles remain open. |
 | Wide datetime | Installed `dt_format_now`, `dt_parse`, and separately published PHP `strtotime` through normal `datetime` selection | Local parsing matches preview timezone and epoch `-1` behavior. `strtotime` adds the verified system math dependency only when needed. Alpha retains the approved catchable `dt_format_now` failures. |
 | Wide stdout | Normal `runtime::io` installs owned and borrowed file-stream handles | The installed launcher passed text and word echo ordering across source units, byte and line I/O, shared alias closure, flush failure and all five CSV write arities. Detached archives built with the new stdout contract share the executable’s output policy. Legacy echo archives need republication. Unix endpoint I/O remains open. |
 | Wide curl | Explicit installed lifecycle, typed options, shared diagnostics and checked general transfer | Detached debug and release applications passed transfer, response ownership, allocation failure and recovery. PHP transfer, reset and strerror also passed. Boxed options and information APIs remain open. |
 | Wide process | Installed RSS observations, PHP `shell_exec` and the managed child lifecycle | Binary capture, launch failure versus exit 127, timeout, stop, descriptor cleanup and snapshot rollback passed. Persistent channel and fragment APIs remain open. |
-| Wide JSON | Installed scalar encode and opt-in v4 boxed decode | Mixed and dynamic decoders passed through the normal `runtime::json` grant on v4. Normal boxed profile activation, boxed encode, structural codecs and document APIs remain open. |
+| Wide JSON | Installed scalar encode and opt-in v4 boxed and nominal text decode | Mixed, dynamic, and nominal text decoders passed through the normal `runtime::json` grant on v4. Normal boxed profile activation, additional nominal field types, boxed and structural encode, and document APIs remain open. |
 | Text optimization | Opt-in canonical text archive with the IR fallback retained | The dev002 run with base `a6cc51e5f` and archive `76141a0e3` recorded 63 passes, one failed standalone gate and 16 dependent skips. The corrected base `2606b2041` with archive commit `7568c8947` finished on dev002 with all 80 gates passing and no skips. The passing suite includes 923 sanitizer runs, the portable text fallback and archive parity, artifact audits and the launcher comparison. |
 
 Use the [staging instructions](../../../runtime_2/README.md) to create a fresh
@@ -375,7 +375,7 @@ publication is
 `b04b569270f86bf0a8aca3f27d23e7e9158ddf7437e689e4708ec869c56abb58`
 with archive
 `93732d167d4e81ea9424f53ebcdf5d3d104b7a9f98369cbf7c4103107c574e5a`.
-The advisory lock family remains open.
+The advisory lock family was qualified in the following checkpoint.
 
 On `8892f11d2` and `e03d2514e`, the installed process archive added the
 managed child lifecycle. Native-matched debug and release checks covered
@@ -391,6 +391,46 @@ read binary input from a pin and supplied those bytes to a managed child.
 The retained output matched after closing the child. Both profiles linked
 only the selected filesystem and process archives with no application C++
 or fallback.
+
+On `5085344c5` and `d5f27445b`, installed regex added packed General
+grep and filter, indexed PHP grep, and PHP filter for typed vectors and
+integer- or string-keyed hashes. The joined debug and release checks
+exercised key and replacement-count ordering, prior output on a late
+engine failure and archive recovery. In isolation, a host observer
+verified staged output and engine-handle retirement. The joined
+publication is
+`5aed61726ea7edeedf9074098b3d9ceea59f398f467c3a4674b2b17971cf498d`.
+
+On `661627dc8`, the installed filesystem archive added the advisory lock
+family. Debug and release qualified a real blocked waiter, shared readers,
+contention, alias invalidation, continuous acquisition through transfer,
+and the distinct try and wait symlink behavior. Injected allocation failure
+during transfer preserved the old acquisition and destination. Unlock
+failure kept the token available for retry. A close error after unlock left
+the token released. The inherited-token control rejected explicit release
+and transfer and closed the descriptor without unlocking it. The prior
+pin archive still read in both profiles. The joined publication is
+`2908ced65f02d98cecb00245fc80c1f5461e4d558149e1b8653d2833ee978f59`
+with archive
+`e6330d55eb4d08b161ed21c520638e333e97eb5b48e35f4c8e40ad599c4aa36f`.
+
+On `9c323f936` and `fbd757a0c`, nominal `json_decode_as<Record>`
+for managed text fields and defaults became available through the
+normal `runtime::json` grant on the opt-in v4 SDK. The compiler links the
+verified structural companion when it emits a nominal decoder. A damaged,
+missing or incompatible companion leaves scalar and boxed callers usable.
+Warm nominal failures preserved the previous valid bundle and restoring
+the companion recovered the build. Debug and release each matched 43
+native cases. The gate reported zero live blocks on 39 acquisition
+denials, with 31 prior-record observations through finally. The structural
+publication is `a27c0b4b2096f6347385828e3fb7af9be98c1f431049dfb2746e462d1751417c`
+with archive
+`20ac1b430a68fb1d0cbb5dff05871e599ec8d5fa6f2904df2173d22c3d109c8d`.
+A joined client with only the ordinary JSON grant acquired a filesystem
+lock, pinned and decoded a file, and applied regex grep to the resulting
+fields. Both profiles linked the selected archives with detached provider
+sources and no application C++ or fallback. Additional nominal field
+types and selector publication remain separate work.
 
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
