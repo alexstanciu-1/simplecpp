@@ -30,6 +30,7 @@ enum library_value: string
 	case boolean = 'bool';
 	case optional_word = 'nullable<int64>';
 	case optional_bool = 'nullable<bool_t>';
+	case optional_float = 'nullable<float64>';
 	case optional_text = 'nullable<string>';
 	case word_result = 'result<int64>';
 	case sentinel_word = 'result_or_false<int64>';
@@ -47,13 +48,13 @@ enum library_value: string
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating => $mode === passing_mode::value,
 			self::word_result, self::sentinel_word, self::sentinel_text, self::text_result => false,
-			self::optional_word, self::optional_bool, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
+			self::optional_word, self::optional_bool, self::optional_float, self::optional_text, self::text, self::strings => $mode === passing_mode::readonly_reference,
 		};
 	}
 
 	public function output(): bool
 	{
-		return $this !== self::floating && $this !== self::optional_word && $this !== self::optional_bool && $this !== self::optional_text;
+		return !in_array($this, [self::floating, self::optional_word, self::optional_bool, self::optional_float, self::optional_text], true);
 	}
 
 	public function extended(): bool
@@ -98,7 +99,7 @@ enum library_value: string
 			return Type_Resolution::published_collection($type) === self::strings->canonical() ? self::strings : self::provider($type);
 		}
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
-		if (!$runtime_2 && in_array($value, [self::text_result, self::word_result, self::optional_bool], true)) return null;
+		if (!$runtime_2 && in_array($value, [self::text_result, self::word_result, self::optional_bool, self::optional_float], true)) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
 	}
 
@@ -118,7 +119,10 @@ enum library_value: string
 	public static function parameter(string $identity, passing_mode $mode, bool $runtime_2 = false): ?type_definition
 	{
 		$value = self::tryFrom($identity);
-		if ($value) return ($runtime_2 || $value !== self::optional_bool) && $value->admits($mode) ? $value->canonical() : null;
+		if ($value) {
+			if (!$runtime_2 && ($value === self::optional_bool || $value === self::optional_float)) return null;
+			return $value->admits($mode) ? $value->canonical() : null;
+		}
 		if ($mode !== passing_mode::readonly_reference
 			|| !preg_match('/^([a-z_]+)<([a-z0-9_]+)(?:,([a-z0-9_]+))?>$/D', $identity, $parts)) return null;
 		$element = type_registry::resolve(type_registry::scalar_source_spelling($parts[2]));
@@ -139,6 +143,7 @@ enum library_value: string
 			self::floating => type_float64::instance(),
 			self::optional_word => type_nullable_int64::instance(),
 			self::optional_bool => type_nullable_bool_t::instance(),
+			self::optional_float => type_nullable_float64::instance(),
 			self::optional_text => type_nullable_string::instance(),
 			self::word_result => type_registry::specialize('result', type_registry::integer())
 				?? throw new \LogicException('Missing canonical integer result'),

@@ -22,6 +22,7 @@ try {
 		['export function answer(bool $flag): bool { return !$flag; }', null],
 		['export function answer(const ?int &$n): int { return $n ?? 1; }', null],
 		['export function answer(const ?bool &$b): bool { return $b ?? false; }', 'Unsupported export parameter'],
+		['export function answer(const ?float &$f): int { return (int)($f ?? 0.0); }', 'Unsupported export parameter'],
 		['export function answer(const ?string &$s): string { return $s ?? ""; }', null],
 		['export function answer(): result_or_false<int> { return 0; }', null],
 		['export function answer(): result<int> { return 0; }', 'Unsupported export'],
@@ -123,6 +124,7 @@ try {
 	}
 	foreach ([['result'=>'bool'], ['result'=>'result<string>', 'abi'=>'ordinary-v2'],
 		['abi'=>'ordinary-v2', 'parameters'=>[['type'=>'nullable<bool_t>']]],
+		['abi'=>'ordinary-v2', 'parameters'=>[['type'=>'nullable<float64>']]],
 		['abi'=>'unknown'], ['symbol'=>'fn_other'], ['parameters'=>null],
 		['parameters'=>[['mode'=>'value']]], ['parameters'=>[['name'=>'i']]], ['parameters'=>[['type'=>'vector<int>']]],
 		['parameters'=>[1=>['mode'=>'readonly_reference']]], ['parameters'=>[['default'=>1]]]] as $mutation) {

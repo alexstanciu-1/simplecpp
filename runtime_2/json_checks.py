@@ -77,10 +77,10 @@ finally:
     (stage/'json-detached').rename(source)
 build('private-export', grant, r'echo json\encode_string("value");', 'Unknown function: json\\encode_string')
 build('decode-unavailable', grant, 'echo json_decode("null");', 'Unknown function: json_decode')
+build('private-float-formatter', grant, 'echo json_finite_decimal(0.5);', 'Unknown function: json_finite_decimal')
+compile_project(source, 'untrusted-json-source', 'Unknown function: json_finite_decimal')
 for name, text, reject in [
-    ('pending-float', 'echo json_encode(0.5);', 'Unsupported first argument type for json_encode'),
     ('untyped-null', 'echo json_encode(null);', 'Unsupported first argument type for json_encode'),
-    ('pending-nullable-float', '$v ?float=1.25; echo json_encode($v);', 'Unsupported first argument type for json_encode'),
     ('unlisted-narrow', 'echo json_encode((byte)42);', 'Unsupported first argument type for json_encode'),
 ]:
     build(name, grant, text, reject)
@@ -112,15 +112,36 @@ program = build('nullable-bool', grant, flags, expected_archives=[archive])
 observe(program, b'null|false|true|call:null|call:false|call:true')
 build('ordinary-nullable-bool-role-absent', ordinary, flags, 'Unknown function: json_encode')
 
-# Keep the admitted statements and expected spellings from the preview witness.
-scalars = r'''$x ?int=null; $none string=json_encode($x); $x=0; $zero string=json_encode($x);
-$t ?string=""; $text string=json_encode($t);
-if($none!=="null" || $zero!=="0" || $text!=="\"\""){return 6;}
-$i string=json_encode(3); $u string=json_encode(true); $q string=json_encode("a\0b");
-if($i!=="3" || $u!=="true" || $q!=="\"a\\u0000b\""){return 7;}
+float_stream = r'''function render(float $value): void {
+    $nullable ?float=$value;
+    $direct string="direct";
+    $optional string="optional";
+    take($direct,$error,$ok)=json_encode($value);
+    take($optional,$nullableError,$nullableOk)=json_encode($nullable);
+    if ($ok && $nullableOk && !$error && !$nullableError) {
+        echo $direct,"|",$optional,"\n";
+    } else {
+        $message string="json_encode: non-finite float is not supported";
+        if (!$ok && !$nullableOk && $error && $nullableError && $direct==="direct" && $optional==="optional"
+            && $error->get_message()===$message && $nullableError->get_message()===$message) {
+            echo "failed|failed\n";
+        } else { echo "unexpected\n"; }
+    }
+}
+render(0.1); render(-0.0); render(5e-324); render(1e-4); render(1e-5); render(1e16); render(1e17);
+$absent ?float=null;
+echo json_encode($absent),"\n";
+$large=1.0e308*2.0;
+render($large); render(-$large); render($large-$large); render(1.25);
 return 0;'''
-program = build('preview-scalars-available', grant, scalars, expected_archives=[archive])
-observe(program, b'')
+program = build('json-binary64-stream', grant, float_stream, expected_archives=[archive])
+observations = [format(value, '.17g') for value in (0.1, -0.0, 5e-324, 1e-4, 1e-5, 1e16, 1e17)]
+expected = ''.join(f'{value}|{value}\n' for value in observations)
+observe(program, (expected + 'null\n' + 'failed|failed\n'*3 + '1.25|1.25\n').encode())
+
+scalars = (stage/'json_scalars.phs').read_text()
+program = build('preview-scalars', grant, scalars, expected_archives=[archive])
+observe(program, b'-42|true|-0.5')
 
 boundaries = r'''function choose(bool $present): ?string {
     if (!$present) {return null;}
@@ -164,6 +185,16 @@ nullable_allocation = allocation_case.replace('$input string', '$input ?string')
 program = build('nullable-allocation', grant, nullable_allocation, expected_archives=[archive])
 observe(program, br'true"length to allocate and quote A\u0000B\\C"')
 
+float_allocation = r'''$input ?float=-1.7976931348623157e308;
+$output string="keep";
+try {
+    take($output,$error,$ok)=json_encode($input);
+    if (!$ok || $error) {return 1;}
+} finally { echo isset($input),$output; }
+return 0;'''
+program = build('float-allocation', grant, float_allocation, expected_archives=[archive])
+observe(program, b'true-1.7976931348623157e+308')
+
 # A trusted grant inside a published library carries the archive after relocation.
 wrapper = work/'source-library'
 wrapper.mkdir()
@@ -177,7 +208,8 @@ for name, signature, reject in [
     compile_project(wrapper, name, reject)
 (wrapper/'codec.phs').write_text(
     'export function wrapped(const string &$input): result<string> { return json_encode($input); }\n'
-    'export function wrapped_flag(const ?bool &$input): result<string> { return json_encode($input); }')
+    'export function wrapped_flag(const ?bool &$input): result<string> { return json_encode($input); }\n'
+    'export function wrapped_number(const ?float &$input): result<string> { return json_encode($input); }')
 report = compile_project(wrapper, 'publish-wrapper')
 wrapper.rename(work/'detached-library')
 relocation = work/'relocated-wrapper'
@@ -223,10 +255,12 @@ try:
 $flag ?bool=null;
 echo "|", wrapped_flag($flag);
 $flag=false; echo "|", wrapped_flag($flag);
-$flag=true; echo "|", wrapped_flag($flag);'''
+$flag=true; echo "|", wrapped_flag($flag);
+$number ?float=null; echo "|", wrapped_number($number);
+$number=0.1; echo "|", wrapped_number($number);'''
     relocated = build('consumer', wrapper_dependencies, consumer,
                       expected_archives=[wrapper_interface.parent/(digest+'.a') for digest in wrapper_artifacts])
-    observe(relocated, b'"value"|null|false|true')
+    observe(relocated, b'"value"|null|false|true|null|0.10000000000000001')
     build('consumer', wrapper_dependencies, preview, 'Unknown function: json_encode')
 finally:
     detached.rename(package)

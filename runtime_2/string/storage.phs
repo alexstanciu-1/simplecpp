@@ -490,6 +490,78 @@ function format_binary64(StringStorage &$out,int $bits):void {
     decimal_render($out,$exact,$rank,$exponent,$digits);
 }
 
+// JSON has already rejected nonfinite inputs. Round the exact digits to the
+// classic general-format precision, then select notation using the rounded exponent.
+function format_json_binary64(StringStorage &$out, int $bits): void {
+    $biased = ($bits >> 52) & 2047;
+    $mantissa = $bits & 4503599627370495;
+    if ($bits < 0) { $out->push((byte)45); }
+    if ($biased === 0 && $mantissa === 0) {
+        $out->push((byte)48);
+        return;
+    }
+    $power = -1076;
+    if ($biased > 0) {
+        $mantissa += 4503599627370496;
+        $power = $biased - 1077;
+    }
+    $exact buffer<int,88>;
+    decimal_expand($exact, 4 * $mantissa, $power);
+    $rank = $exact->initialized_count() * 9;
+    while (decimal_digit($exact, $rank - 1) === 0) { --$rank; }
+    $exponent = $rank - 1 + ($power < 0 ? $power : 0);
+    $kept = $rank > 17 ? $rank - 17 : 0;
+    $rounded = 0;
+    for ($place = $rank - 1; $place >= $kept; --$place) {
+        $rounded = $rounded * 10 + decimal_digit($exact, $place);
+    }
+    $discarded = decimal_digit($exact, $kept - 1);
+    // An exact tie increments only an odd retained significand.
+    if ($discarded > 5 || ($discarded === 5 && ($rounded % 2 !== 0 || decimal_trailing($exact) < $kept - 1))) {
+        ++$rounded;
+        if ($rounded === 100000000000000000) {
+            $rounded = $rounded / 10;
+            ++$exponent;
+        }
+    }
+    while ($rounded % 10 === 0) { $rounded = $rounded / 10; }
+    $digits StringStorage;
+    format_decimal($digits, $rounded);
+    $count = $digits->length();
+
+    if ($exponent < -4 || $exponent >= 17) {
+        $out->append($digits, 0, 1);
+        if ($count > 1) {
+            $out->push((byte)46);
+            $out->append($digits, 1, $count - 1);
+        }
+        $out->push((byte)101);
+        if ($exponent < 0) {
+            $out->push((byte)45);
+            $exponent = 0 - $exponent;
+        } else {
+            $out->push((byte)43);
+        }
+        if ($exponent < 10) { $out->push((byte)48); }
+        format_decimal($out, $exponent);
+    } else if ($exponent < 0) {
+        $out->push((byte)48);
+        $out->push((byte)46);
+        for ($place = -1; $place > $exponent; --$place) { $out->push((byte)48); }
+        $out->append_all($digits);
+    } else {
+        $point = $exponent + 1;
+        if ($count > $point) {
+            $out->append($digits, 0, $point);
+            $out->push((byte)46);
+            $out->append($digits, $point, $count - $point);
+        } else {
+            $out->append_all($digits);
+            for ($place = $count; $place < $point; ++$place) { $out->push((byte)48); }
+        }
+    }
+}
+
 function first_byte(const StringStorage &$s):int {
     if (size_of($s)===0) {return 0;}
     return read_at($s,0);

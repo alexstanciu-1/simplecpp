@@ -307,6 +307,7 @@
       "decimal_value": ["view"],
       "format_decimal": ["place", "value"],
       "format_binary64": ["place", "value"],
+      "format_json_binary64": ["place", "value"],
       "write_at": ["place", "value", "value"],
       "compare_bytes": ["view", "view"],
       "append_text": ["place", "view"],

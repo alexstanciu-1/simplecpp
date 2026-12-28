@@ -115,11 +115,12 @@ PHP=php8.5 python3 json_checks.py json-verification
 A project requests `"dependencies":{"runtime":{"modules":["json"]}}` to
 call PHP `json_encode(value): result<string>`. The trusted installation
 catalog selects one checked Runtime 2 archive. The operation supports exact
-`int`, `bool`, `string`, `?int`, `?bool` and `?string` inputs. Text and nullable
+`int`, `bool`, `float`, `string`, `?int`, `?bool`, `?float` and `?string` inputs. Text and nullable
 operands can be temporaries and remain live through the synchronous read.
 An absent nullable encodes as successful `"null"`; present values use their
 scalar rule. JSON strings escape the required bytes and preserve all other
-bytes. See the [ordinary JSON scalar contract](../specs/json_module.md#direct-typed-scalar-encoding).
+bytes. Float encoding uses classic general format with up to 17 significant
+digits and reports NaN and infinity as owned checked errors. See the [ordinary JSON scalar contract](../specs/json_module.md#direct-typed-scalar-encoding).
 Republish the archive when staging this compiler.
 
 

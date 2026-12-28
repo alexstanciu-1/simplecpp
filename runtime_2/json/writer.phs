@@ -45,3 +45,14 @@ export function encode_nullable_string(const ?string &$value): result<string> {
     $text string = $value ?? "";
     return encode_string($text);
 }
+
+export function encode_float64(float $value): result<string> {
+    // Infinity minus itself and every NaN compare unequal to zero.
+    if (($value - $value) !== 0.0) { return new Exception("json_encode: non-finite float is not supported"); }
+    return json_finite_decimal($value);
+}
+
+export function encode_nullable_float64(const ?float &$value): result<string> {
+    if (!isset($value)) { return "null"; }
+    return encode_float64((float)$value);
+}

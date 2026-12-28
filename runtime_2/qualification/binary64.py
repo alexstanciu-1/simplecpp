@@ -1,6 +1,7 @@
 """Exercise the actual compiled output routine on raw words independent of literal parsing."""
 import argparse
 from decimal import Decimal, ROUND_HALF_UP, localcontext
+import json
 import math
 from pathlib import Path
 import random
@@ -59,7 +60,28 @@ def grouped(bits):
     return '|'.join(answers)
 
 
-def exercise(directory, values, oracle=expected):
+def json_expected(bits):
+    value = struct.unpack('<d',struct.pack('<Q',bits))[0]
+    if not math.isfinite(value):
+        return 'failed|failed'
+    text = format(value, '.17g')
+    return f'{text}|{text}'
+
+
+def json_boundaries():
+    # Keep both signs, extreme subnormals, and values on either side of the
+    # rounded exponent thresholds and exact ties to even.
+    valid = (0.1, 1e-4, 1e-5, 1e16, 1e17, 1e23,
+             1.00000762939453125, 1.00002288818359375, 2.2250738585072014e-308)
+    boundaries = [0, 1, (1<<52)-1, 0x7fefffffffffffff, 0x7ff0000000000000,
+                  0x7ff0000000000001, 0x7ff8000000000000]
+    for number in valid:
+        bits = struct.unpack('<Q', struct.pack('<d', number))[0]
+        boundaries.extend((bits-1, bits, bits+1))
+    return boundaries + [bits | (1<<63) for bits in boundaries]
+
+
+def exercise(directory, values, oracle=expected, archives=()):
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         units = []
@@ -99,7 +121,7 @@ success:
         if changed != 1:
             raise ValueError('Expected a binary64 driver fixture from the installed checks')
         program = root/'test'
-        subprocess.run(['clang','-O1',*units,'-o',program],check=True)
+        subprocess.run(['clang','-O1',*units,*archives,'-o',program],check=True)
         result = subprocess.run([program],capture_output=True,check=True,timeout=120)
         actual = result.stdout.decode('ascii').splitlines()
         if result.stderr or len(actual) != len(values):
@@ -115,7 +137,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture',type=Path)
     parser.add_argument('--smoke',action='store_true')
-    parser.add_argument('--grouped',action='store_true',help='Use the precision_stream fixture and number_format oracle')
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument('--grouped',action='store_true',help='Use the precision_stream fixture and number_format oracle')
+    profiles.add_argument('--json',action='store_true',help='Use the json-binary64-stream fixture and classic general-format oracle')
     args = parser.parse_args()
     values = list(words())
-    exercise(args.fixture,values[::511] if args.smoke else values, grouped if args.grouped else expected)
+    if args.json:
+        manifest = json.loads((args.fixture/'gen/llvm-manifest.json').read_text())
+        archive, = map(Path, manifest['link_inputs'])
+        assert archive.parent.parent.name == 'json' and archive.is_file(), archive
+        samples = values[::127] if args.smoke else values
+        exercise(args.fixture, list(dict.fromkeys([*json_boundaries(), *samples])), json_expected, [archive])
+    else:
+        exercise(args.fixture, values[::511] if args.smoke else values, grouped if args.grouped else expected)

@@ -48,6 +48,15 @@ and a seeded sample. Use `--smoke` for the focused check.
 python3 -B "$q/binary64.py" "$work/verification/binary64_stream"
 ```
 
+The installed JSON checks produce a separate `json-binary64-stream` fixture.
+The same driver exercises its linked archive against classic general format
+with 17 significant digits and observes the checked error path for nonfinite
+values.
+
+```bash
+python3 -B "$q/binary64.py" "$work/json-verification/json-binary64-stream" --json --smoke
+```
+
 Use the installed mixed-language division fixture for an independent raw-word
 cross-check. This links the emitted units into a disposable shared library
 and calls the actual functions with their normal direct scalar return ABI.

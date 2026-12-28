@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
-require_once "$root/host/program.php";
+require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 
 try {
@@ -16,8 +16,16 @@ try {
 		throw new \RuntimeException('Expected the staged Runtime 2 catalog');
 	}
 	$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>'clang', 'flags'=>['-O1']]);
-	$report = Program_Command::compile(__DIR__ . '/json', "$root/metadata/linux-x86_64.json", __DIR__ . '/json-build',
-		"$catalog/json", new program_options(false, []), $config);
+	$facts = "$root/metadata/linux-x86_64.json";
+	$work = __DIR__ . '/json-build';
+	$output = "$catalog/json";
+	$config->bind_sdk($facts, $output);
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $output) {
+		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
+		$session = $libraries->session(__DIR__ . '/json', $work);
+		$session->type_availability->bind_runtime_json_float_format();
+		return $libraries->publish($session, $work, $output);
+	});
 	$generation = basename(dirname($report['interface']));
 	$package = library_package::load("$catalog/json", 'runtime-json', $generation, Llvm2_Target::abi());
 	Authored_Roles::runtime_json($package);

@@ -47,7 +47,8 @@ $signatures = $contract['roles'];
 $wordReferences = [];
 $viewTypes = [];
 $results = [];
-$calls = [];
+// Only the trusted JSON publisher can resolve this declaration.
+$calls = ['r2.format_json_binary64'=>[1=>'format_json_binary64']];
 foreach ($contract['binding']['string_functions'] as $binding) {
     if (!isset($binding['roles'])) continue;
     $adapters = $binding['adapters'] ?? [$binding];

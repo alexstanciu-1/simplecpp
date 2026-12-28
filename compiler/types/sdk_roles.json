@@ -498,8 +498,10 @@
             "string": "json\\encode_string",
             "int64": "json\\encode_int64",
             "bool": "json\\encode_bool",
+            "float64": "json\\encode_float64",
             "nullable<int64>": "json\\encode_nullable_int64",
             "nullable<bool_t>": "json\\encode_nullable_bool",
+            "nullable<float64>": "json\\encode_nullable_float64",
             "nullable<string>": "json\\encode_nullable_string"
         }
     },

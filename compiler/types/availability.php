@@ -20,6 +20,7 @@ final class type_availability
 	/** @var array<string,library_function|library_generic> */
 	private array $imports = [];
 	private ?runtime_overloads $runtime_json = null;
+	private ?runtime_function $runtime_json_float_format = null;
 	/** @var array<string,library_function> Verified targets indexed by the installed source binding's symbol. */
 	private array $runtime_json_exports = [];
 	/** @var array<string,array<int,true>> Missing provider roles by supplied arity. -1 covers a complete binding. */
@@ -126,6 +127,18 @@ final class type_availability
 		}
 		$this->runtime_json = new runtime_overloads([1=>$variants], required_module: 'runtime-json');
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	/** The installation publisher supplies this internal formatter to the JSON archive sources. */
+	public function bind_runtime_json_float_format(): void
+	{
+		if ($this->library !== 'runtime-json' || $this->runtime_json_float_format !== null) {
+			throw new \LogicException('Expected an unbound Runtime 2 JSON publisher');
+		}
+		$this->runtime_json_float_format = new runtime_function('json_finite_decimal', [type_float64::instance()],
+			type_string::instance(), 'r2.format_json_binary64', '', php_exact_inputs: 1, fresh_owner: true,
+			service_name: 'r2.format_json_binary64');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-json-float-format');
 	}
 
 	/** Source providers share the collection contract without publishing native entry points. @param array<string,mixed> $profile */
@@ -345,6 +358,9 @@ final class type_availability
 			if ($binding !== null) return $binding;
 		}
 		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
+		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
+			return $this->runtime_json_float_format;
+		}
 		$call = runtime_functions::free($key, $flavor);
 		if ($call !== null || !($this->general_api || $flavor === flavor::cpp)) return $call;
 		return $this->fill_factories[$key] ?? runtime_functions::resolve('general:' . $key);
