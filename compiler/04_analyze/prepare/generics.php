@@ -905,7 +905,11 @@ final class Generic_Capabilities
 		$implicit = $flags === self::IMPLICIT_ELEMENT;
 		$flags = self::closure($flags);
 		$missing = self::missing($type, $flags, $flavor);
-		if ($missing === null) return;
+		if ($missing === null) {
+			if ($type->supports_generic_binding()) return;
+			throw new diagnostic($site->source(), $site->byte_start(),
+				"$subject has no published generic value transport: " . $type->diagnostic_name());
+		}
 
 		$requirement = ($implicit && ($missing === 'Element')) ? 'implicit Element' : $missing;
 		$reason = match ($missing) {

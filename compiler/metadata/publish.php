@@ -12,10 +12,12 @@ foreach (['input', 'publication', 'scalars', 'families', 'render', 'render_compi
 try {
 	requireThat(PHP_VERSION_ID >= 80500 && PHP_INT_SIZE === 8, 'The compiler requires 64-bit PHP 8.5 or later');
 	$profile = $argv[2] ?? '';
-	requireThat(($argc === 2 || ($argc === 3 && $profile === '--profile=cooperative-word-v1'))
+	$cooperative_words = $profile === '--profile=cooperative-word-v1';
+	$boxed_tables = $profile === '--profile=private-boxed-table-v1';
+	$inline_boxes = $boxed_tables || $profile === '--profile=inline-boxed-scalars-v1';
+	requireThat(($argc === 2 || ($argc === 3 && ($cooperative_words || $inline_boxes)))
 		&& str_starts_with($argv[1], '/') && basename($argv[1]) === 'generated',
-		'Usage: php publish.php /absolute/output/compiler/generated [--profile=cooperative-word-v1]');
-	$cooperative_words = $profile !== '';
+		'Usage: php publish.php /absolute/output/compiler/generated [--profile=cooperative-word-v1|--profile=inline-boxed-scalars-v1|--profile=private-boxed-table-v1]');
 	requireThat(!is_link($argv[1]) && (!is_dir($argv[1]) || is_file($argv[1] . '/fundamentals.json')
 		|| count(scandir($argv[1])) === 2), 'Refusing to overwrite an unrelated generated catalog');
 	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
@@ -160,7 +162,8 @@ try {
 		'authored_owner_results' => in_array('authored-result-owner', $facts['services'], true),
 		'authored_unique_results' => in_array('authored-unique-results', $facts['services'], true),
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
-		'nullable_storage' => $nullable_storage,
+		'nullable_storage' => $nullable_storage, 'inline_boxed_scalars' => $inline_boxes ? $facts['inline_boxed_scalars'] : null,
+		'private_boxed_tables' => $boxed_tables,
 		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),
 		'text_builders' => [
 			'text_builder' => ['header' => '', 'operations' => $builder['operations']],
@@ -176,6 +179,9 @@ try {
 	if ($cooperative_words) {
 		$stamp['profile'] = 'cooperative-word-v1';
 		$stamp['registry'] = hash('sha256', $files['types/registry.php']);
+	}
+	if ($inline_boxes) {
+		$stamp['inline_boxed_scalars'] = hash('sha256', $files['types/boxed.php'] . $files['types/registry.php']);
 	}
 	$files['fundamentals.json'] = json_encode($stamp, JSON_THROW_ON_ERROR);
 	publish($files, $argv[1], false, ['php', 'json']);

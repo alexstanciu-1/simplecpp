@@ -307,7 +307,7 @@ trait Lowered_String_Output
 		} elseif ($conversion === value_conversion::identity && !$value instanceof ast_interpolation_name) {
 			$this->initialize_string($place, $value);
 			return;
-		} elseif ($conversion === value_conversion::unbox_explicit && !$interpolation) {
+		} elseif ($conversion === value_conversion::unbox_explicit && (!$interpolation || $this->requirements?->provides('inline-boxed-scalars'))) {
 			$this->function->define(scalar_opcode::box_to_string, [$this->box_operand($value), $place]);
 		} else {
 			$this->function->instructions[] = match ($conversion) {
@@ -880,6 +880,14 @@ trait Lowered_String_Output
 					$this->function->define(scalar_opcode::echo_php_bool, [$this->function->load($payload)]);
 				}
 			});
+			return;
+		}
+		if ($type instanceof boxed_type_definition && $this->requirements?->provides('inline-boxed-scalars')) {
+			$this->requirements->need('inline-boxed-scalars');
+			$owned = $this->function->place('string');
+			$this->function->define(scalar_opcode::box_to_string, [$slot, $owned]);
+			$this->guard_native_slot($owned);
+			$this->function->instructions[] = new lowered_string_echo($owned);
 			return;
 		}
 		$parameters = [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)];

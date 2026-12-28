@@ -76,10 +76,14 @@ trait Lowered_Boxes
 		$limit = $this->function->place();
 		$params = [new cpp_adapter_parameter($type, 'source', cpp_adapter_mode::const_reference)];
 		$args = [new lowered_runtime_argument($kind->value, $source)];
+		$private_table = $type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables();
 		$iteration = $type->iteration();
-		$init = $iteration->lower_cpp_iteration_storage(false) . $iteration->lower_cpp_iteration_initialize('source') . ' (void)iteration_position; return iteration_limit;';
-		$recipe = new cpp_inline_adapter('iteration_limit', $params, $word, $init, false, headers: $type->cpp_headers());
-		$this->numeric_recipe($recipe, $args, $limit);
+		if ($private_table) $this->function->instructions[] = new lowered_runtime_call('iteration_limit', '', $args, $limit);
+		else {
+			$init = $iteration->lower_cpp_iteration_storage(false) . $iteration->lower_cpp_iteration_initialize('source') . ' (void)iteration_position; return iteration_limit;';
+			$recipe = new cpp_inline_adapter('iteration_limit', $params, $word, $init, false, headers: $type->cpp_headers());
+			$this->numeric_recipe($recipe, $args, $limit);
+		}
 		$limit_value = $this->function->load($limit);
 		$params[] = new cpp_adapter_parameter($word, 'iteration_position', cpp_adapter_mode::reference);
 		$args[] = new lowered_runtime_argument('int_ref', $position);
@@ -97,16 +101,20 @@ trait Lowered_Boxes
 			$args[] = new lowered_runtime_argument($output_kind->value . '_ref', $slot);
 		}
 		$key = $s->key === null ? null : 'key';
-		$body = ($key === null ? '' : 'scpp::int64 iteration_key_index{}; scpp::string iteration_key_text{}; ')
-			. 'return ' . $iteration->lower_cpp_iteration_next('source', 'value', $key) . ';';
-		$recipe = new cpp_inline_adapter('iteration_next', $params, type_bool::instance(), $body, false, headers: array_merge($type->cpp_headers(), $s->key?->type_def()->cpp_headers() ?? []));
+
 		$id = spl_object_id($s);
 		$test = $this->continues[$id] = $this->label('next');
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$item = $this->label('item');
 		$this->function->instructions[] = $test;
 		$ready = $this->function->place();
-		$this->numeric_recipe($recipe, $args, $ready);
+		if ($private_table) $this->function->instructions[] = new lowered_runtime_call('iteration_next', '', $args, $ready);
+		else {
+			$body = ($key === null ? '' : 'scpp::int64 iteration_key_index{}; scpp::string iteration_key_text{}; ')
+				. 'return ' . $iteration->lower_cpp_iteration_next('source', 'value', $key) . ';';
+			$recipe = new cpp_inline_adapter('iteration_next', $params, type_bool::instance(), $body, false, headers: array_merge($type->cpp_headers(), $s->key?->type_def()->cpp_headers() ?? []));
+			$this->numeric_recipe($recipe, $args, $ready);
+		}
 		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($ready), 0, $item, $end);
 		$this->function->instructions[] = $item;
 		if ($s->destination !== $s->value) {
@@ -193,7 +201,12 @@ trait Lowered_Boxes
 	/** Initialize the local box and register its cleanup in the current scope. */
 	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
 	{
-		$source = self::moved_source($local->initializer) ?? $local->initializer;
+		$moved = self::moved_source($local->initializer);
+		if ($moved !== null && $local->type_def() instanceof inline_box_type_definition) {
+			$this->locals[spl_object_id($local)] = $this->box_operand($local->initializer);
+			return;
+		}
+		$source = $moved ?? $local->initializer;
 		if ($local->initialization() === value_conversion::box_nullable) {
 			$this->locals[spl_object_id($local)] = $this->box_nullable($local->type_def(), $source);
 			return;
@@ -505,6 +518,10 @@ trait Lowered_Boxes
 				|| $statement->value instanceof ast_keyword_expression && $input === type_null::instance()) {
 				$value = $this->boxed_input($target, $statement->value, $statement->conversion());
 				$key = $this->hash_key($statement->index);
+				if ($target instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
+					$this->function->define(scalar_opcode::box_set_index, [$slot, $key, $value]);
+					return;
+				}
 				$body = $target->lower_cpp_write('target', $target->lower_cpp_key($statement->index, 'key'), 'value');
 				$recipe = new cpp_inline_adapter($target->name . '_set_' . $input->name, [
 					new cpp_adapter_parameter($target, 'target', cpp_adapter_mode::reference),
@@ -680,6 +697,16 @@ trait Lowered_Boxes
 	{
 		$operand = $this->awaited_operand($operand);
 		$kind = self::box_kind($operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+		if ($operand->type_def() instanceof inline_box_type_definition && ($moved = self::moved_source($operand)) !== null) {
+			$source = $this->reference($moved);
+			$slot = $this->empty_box($kind);
+			$this->function->define(scalar_opcode::box_copy, [$slot, $source]);
+			if (inline_box_type_definition::has_private_tables()) {
+				$null = $this->empty_box($kind);
+				$this->function->define(scalar_opcode::box_assign, [$source, $null]);
+			} else $this->function->define(scalar_opcode::box_null, [$source]);
+			return $slot;
+		}
 		if ($operand instanceof ast_binary_expression && $operand->operator === binary_operator::coalesce
 			&& $operand->left instanceof ast_index_expression && ($type = $operand->type_def()) instanceof boxed_type_definition) {
 			return $this->coalesce_boxed_entry($operand, $operand->left, $type, $kind);

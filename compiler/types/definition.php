@@ -1452,6 +1452,12 @@ abstract class type_definition
 		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
 	}
 
+	/** Local by-value copy alone does not require the generic value transport. */
+	public function supports_generic_binding(): bool
+	{
+		return true;
+	}
+
 	/** Concrete providers require published copy evidence unless a layout supplies its own proof. */
 	public function supports_collection_copy(): bool
 	{
@@ -1915,6 +1921,9 @@ abstract class type_definition
 		}
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
+			if ($this instanceof boxed_type_definition && !$this->supports_box_carrier_input()) {
+				throw new diagnostic($value->source(), $value->byte_start(), 'Boxing a carrier requires a box carrier-input provider');
+			}
 			if ($source === $this) return $this->prepare_identity($value);
 			if ($value->source()->flavor === flavor::php && $this instanceof boxed_type_definition
 				&& ($payload = Resolved_Value::implicit_nullable_payload($source)) !== null && $this->accepts_scalar($payload)) {

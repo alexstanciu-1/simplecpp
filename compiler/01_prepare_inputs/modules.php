@@ -187,8 +187,7 @@ final class compilation_session
 	{
 		$this->runtime_2 = true;
 		$this->independent_llvm = true;
-		$this->bind_value_abi(Llvm2_Target::abi(), generation: Llvm2_Target::identity(),
-			services: array_fill_keys(Llvm2_Target::facts()['services'], 'llvm'));
+		$this->bind_value_abi(Llvm2_Target::abi(), generation: Llvm2_Target::identity(), services: Llvm2_Target::services());
 	}
 
 	/** Enable the separately linked word-frame runner without publishing an application service. */

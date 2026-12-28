@@ -563,6 +563,14 @@ their canonical names. Provider implementation symbols and internal
 methods stay private. The staged launcher is separate from the checkout's
 standard launcher.
 
+## Opt-in boxed scalar profile
+
+A staged compiler can publish separate `mixed` and `dynamic` bindings for inline
+null, bool, int64 and binary64. Pass `--profile=inline-boxed-scalars-v1` to
+`compiler/metadata/publish.php` in the stage, then publish canonical text.
+The profile qualifies synchronous box transport, explicit int64 and string
+casts, and its PHP output forms. See the [profile and focused checks](../specs/planning/runtime_2_inline_boxed_scalar_profile.md).
+
 ## Inline scalar cursors
 
 The 16-byte Runtime 2 scalar cursor frame carries two 32-bit state indexes

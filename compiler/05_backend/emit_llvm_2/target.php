@@ -20,6 +20,17 @@ final class Llvm2_Target
 		return $facts;
 	}
 
+	/** Attach intrinsic physical services only when the opt-in catalog publishes the families. @return array<string,string> */
+	public static function services(): array
+	{
+		$services = array_fill_keys(self::facts()['services'], 'llvm');
+		if (type_registry::INLINE_BOXED_SCALARS !== null) {
+			$services['inline-boxed-scalars'] = 'llvm';
+			foreach (array_keys(type_registry::BOXED_STORAGE) as $family) $services["storage:$family"] = 'llvm';
+		}
+		return $services;
+	}
+
 	/** Match the emitted LLVM control layout to the versioned target contract. */
 	public static function owner_control(): void
 	{
@@ -268,6 +279,11 @@ final class Llvm2_Target
 			$published['profile'] = 'cooperative-word-v1';
 			$published['registry'] = hash_file('sha256', $root . '/generated/types/registry.php');
 		}
+		if (type_registry::INLINE_BOXED_SCALARS !== null) {
+			$box_catalog = $root . '/generated/types/boxed.php';
+			$published['inline_boxed_scalars'] = hash('sha256', file_get_contents($box_catalog)
+				. file_get_contents($root . '/generated/types/registry.php'));
+		}
 		if (!$stamp || json_decode($stamp, true) !== $published) {
 			throw new \RuntimeException('Republish the standalone runtime_2 compiler catalog');
 		}
@@ -276,6 +292,8 @@ final class Llvm2_Target
 			. (@file_get_contents("$root/generated/text.json.sha256") ?: '')
 			. hash_file('sha256', __DIR__ . '/ownership.php')
 			. hash_file('sha256', __DIR__ . '/numeric.php')
+			. hash_file('sha256', __DIR__ . '/boxed.php')
+			. hash_file('sha256', __DIR__ . '/boxed_tables.php')
 			. hash_file('sha256', __DIR__ . '/text.php')
 			. hash_file('sha256', __DIR__ . '/nullable.php')
 			. hash_file('sha256', __DIR__ . '/managed.php')

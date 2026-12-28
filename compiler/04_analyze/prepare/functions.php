@@ -324,6 +324,9 @@ final class Function_Preparation
 					throw new diagnostic($declaration->source(), $start,
 						'Unknown or unsupported return type: ' . $syntax?->spelling(), $start, $syntax?->byte_end());
 				}
+				if ($type instanceof inline_box_type_definition && ($declaration->returns_reference || $declaration->has_virtual_dispatch())) {
+					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Inline boxed scalar returns require direct by-value delivery');
+				}
 				if ($type instanceof nullable_record_type_definition && $declaration->returns_reference) {
 					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Nullable records require a by-value return');
 				}
@@ -400,6 +403,9 @@ final class Function_Preparation
 					$syntax = $parameter->type_reference;
 					$start = $syntax->byte_start();
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
+				}
+				if ($parameter_type instanceof inline_box_type_definition && ($is_producer || $declaration->has_virtual_dispatch())) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Inline boxed scalar parameters require direct synchronous delivery');
 				}
 				Type_Resolution::require_parameter($parameter_type, $parameter);
 				if ($parameter_type instanceof nullable_record_type_definition && $parameter->mode !== passing_mode::value) {

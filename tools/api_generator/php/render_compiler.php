@@ -9,6 +9,7 @@ require_once __DIR__ . '/render_compiler_vectors.php';
 require_once __DIR__ . '/render_compiler_carriers.php';
 require_once __DIR__ . '/render_compiler_hashes.php';
 require_once __DIR__ . '/boxed_dispatch.php';
+require_once __DIR__ . '/inline_boxes.php';
 require_once __DIR__ . '/json_handles.php';
 
 /** Key-preserving subsets retain the source type or specialize a family with the traversed value and key. */
@@ -729,6 +730,13 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     if (isset($runtime['boxed_dispatch'])) {
         $files['types/boxed.php'] = compilerBoxedDefinitions($runtime, $cases, $metadata->boxed);
     }
+    $inlineBoxes = null;
+    if (isset($intrinsics['inline_boxed_scalars'])) {
+        requireThat($runtime === null, 'Inline box profile requires a standalone compiler publication');
+        $inlineBoxes = inlineBoxProfile($intrinsics['inline_boxed_scalars'], $definitions, $conversions, $kinds);
+        if ($intrinsics['private_boxed_tables'] ?? false) $inlineBoxes['private_tables'] = true;
+        $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false);
+    }
     $runtimeTypes = [];
     foreach ($definitions as $identity => $definition) $runtimeTypes[$identity] = $definition['class'];
     foreach ($runtime['vectors'] ?? [] as $vector) {
@@ -804,6 +812,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             if (!isset($visible->$name)) continue;
             $keys = array_map(static fn($flavor) => var_export("$flavor:$source:$name", true), ['php', 'cpp', 'js']);
             $runtimeCases[] = "\t\t\t" . implode(', ', $keys) . " => type_{$collection['name']}::instance()->runtime_method('$name'),";
+        }
+    }
+
+    if ($inlineBoxes['private_tables'] ?? false) {
+        foreach (array_keys($inlineBoxes['families']) as $family) {
+            $runtimeCases[] = "\t\t\t'php:$family:clear' => \$bindings[\$key] ??= new runtime_function('clear', [type_$family::instance()], type_void::instance(), 'clear', '', reference_mask: 1, receiver_method: true),";
         }
     }
 
@@ -1080,7 +1094,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@string_provider@' => var_export($providers['value_abi']['string'], true),
         '@boxed_storage@' => var_export(array_map(static fn(array $family): array =>
             ['size'=>$family['size'], 'alignment'=>$family['alignment']],
-            array_column($runtime['boxed']['families'] ?? [], null, 'name')), true),
+            array_column($runtime['boxed']['families'] ?? [], null, 'name')) + ($inlineBoxes === null ? []
+                : array_fill_keys(array_keys($inlineBoxes['families']), $inlineBoxes['geometry'])), true),
+        '@inline_boxed_scalars@' => var_export($inlineBoxes, true),
         '@native_storage@' => var_export($nativeStorage, true),
         '@builder_operations@' => var_export(array_map(static fn(array $record): array => array_keys($record['operations']), $textBuilders), true),
         '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $textBuilders), true),

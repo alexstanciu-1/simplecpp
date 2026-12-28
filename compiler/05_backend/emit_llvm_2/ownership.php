@@ -579,6 +579,12 @@ IR;
 			} elseif ($action->destructor === builtin_drop::nullable_owner) {
 				$ops = $this->nullable_ops($action->receiver->type);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
+			} elseif ($action->destructor instanceof builtin_drop && isset(type_registry::BOXED_STORAGE[$action->destructor->value])) {
+				$this->inline_box_type($action->destructor->value);
+				if (inline_box_type_definition::has_private_tables()) {
+					$this->private_boxed_tables();
+					$text .= "  call void @boxed.reset(ptr %$action->name)\n";
+				}
 			} elseif ($action->destructor instanceof builtin_drop && isset(type_registry::NULLABLE_STORAGE[$action->destructor->value])) {
 				$ops = $this->nullable_ops($action->destructor->value);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";

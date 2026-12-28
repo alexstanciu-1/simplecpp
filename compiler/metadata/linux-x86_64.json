@@ -466,7 +466,21 @@
     "negative text builder reserve": 69,
     "negative string parts reserve": 70,
     "string parts byte length overflow": 71,
-    "vector": 72
+    "vector": 72,
+    "boxed_scalar_kind": 73,
+    "packed_integer_key_limit": 74,
+    "boxed_expected_container": 75,
+    "dynamic_requires_container": 76
+  },
+  "inline_boxed_scalars": {
+    "version": 1,
+    "geometry": {"size": 24, "alignment": 8},
+    "tags": {"null_t": 0, "bool_t": 1, "int64": 2, "float64": 3},
+    "families": {
+      "mixed": {"echo": ["php"], "interpolation": ["php"]},
+      "dynamic": {"echo": ["php"], "interpolation": []}
+    },
+    "extraction": {"explicit_cast": ["int64", "string"]}
   },
   "nullable_storage": {
     "nullable_string": {

@@ -40,6 +40,24 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return $flavor === flavor::php ? text_output_transport::tagged : null;
 	}
 
+	/** The full publication permits contextual table and tuple construction. */
+	public function supports_box_literals(): bool
+	{
+		return true;
+	}
+
+	/** The existing PHP interpolation rule belongs to the mixed family. */
+	public function supports_box_interpolation(flavor $flavor): bool
+	{
+		return $flavor === flavor::php && $this instanceof type_mixed;
+	}
+
+	/** The full publication can normalize a carrier before boxing its active scalar value. */
+	public function supports_box_carrier_input(): bool
+	{
+		return true;
+	}
+
 	/** @return string[] */
 	public function output_headers(): array /** list<string> */
 	{
@@ -479,5 +497,132 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public static function integer_input(type_definition $source): bool
 	{
 		return $source->integer_fits_int64() && type_registry::is_numeric_scalar($source);
+	}
+}
+
+/** A standalone slot carrying one of the Runtime 2 inline scalar kinds. */
+abstract class inline_box_type_definition extends boxed_type_definition
+{
+	protected function container_output_label(): string
+	{
+		throw new \LogicException('Unpublished box container');
+	}
+
+	protected function bootstraps_null_write(): bool
+	{
+		return self::has_private_tables() && $this->name === 'mixed';
+	}
+
+	public static function has_private_tables(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_tables'] ?? false;
+	}
+
+	protected function flavor_mask(ast_node $site): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** A complete local binding supplies neither Element lifecycle evidence nor carrier storage. */
+	public function storage_facts(): int /** uint32 */
+	{
+		return Value_Storage::STORABLE;
+	}
+
+	public function supports_generic_binding(): bool
+	{
+		return false;
+	}
+
+	/** The inline mixed provider transfers an owned slot to its canonical null state. */
+	public function supports_value_move(): bool
+	{
+		return $this->name === 'mixed';
+	}
+
+	public function supports_box_literals(): bool
+	{
+		return self::has_private_tables();
+	}
+
+	public function supports_box_carrier_input(): bool
+	{
+		return false;
+	}
+
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	public function text_output(flavor $flavor): ?text_output_transport
+	{
+		return in_array($flavor->name, type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['echo'], true)
+			? text_output_transport::tagged : null;
+	}
+
+	public function supports_box_interpolation(flavor $flavor): bool
+	{
+		return in_array($flavor->name, type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['interpolation'], true);
+	}
+
+	public function accepts_scalar(type_definition $source): bool
+	{
+		$kind = $source->scalar_kind();
+		return self::integer_input($source) || ($kind !== null && $kind !== value_kind::integer
+			&& ($this->possible_kinds() & $kind->value) !== 0);
+	}
+
+	public function admits_extraction(type_definition $target, conversion_context $context): bool
+	{
+		return in_array($target->name, type_registry::INLINE_BOXED_SCALARS['extraction'][$context->name] ?? [], true);
+	}
+
+	public function possible_kinds(): int /** uint16 */
+	{
+		return type_registry::INLINE_BOXED_SCALARS['domain'];
+	}
+
+	public function prepare_key(ast_expression $key): void
+	{
+		if (!self::has_private_tables()) throw new diagnostic($key->source(), $key->byte_start(), 'Boxed indexing requires a container provider');
+		if ($key->source()->flavor !== flavor::php || $key->type_def() !== type_int64::instance()) {
+			throw new diagnostic($key->source(), $key->byte_start(), 'Private boxed table indexing requires a PHP-flavor integer key');
+		}
+	}
+
+	public function membership_error(type_definition $needle): ?string
+	{
+		return 'Boxed membership requires a container provider';
+	}
+
+	public function supports_instance_field(): bool
+	{
+		return false;
+	}
+
+	public function supports_static_property(): bool
+	{
+		return false;
+	}
+
+	public function unary_result(unary_operator $operator): ?type_definition
+	{
+		return null;
+	}
+
+	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
+	{
+		return null;
+	}
+
+	public function prepare_binary(ast_binary_expression $value): void
+	{
+		throw new diagnostic($value->source(), $value->byte_start(), 'Boxed operators are unavailable in the inline scalar profile');
+	}
+
+	public function box_cpp(ast_expression $syntax, string $value): string
+	{
+		throw new \LogicException('Inline scalar profile requires LLVM 2');
 	}
 }

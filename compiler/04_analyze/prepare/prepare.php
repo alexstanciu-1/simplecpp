@@ -330,6 +330,7 @@ final class Preparation
 			}
 			elseif ($statement instanceof ast_local_declaration) {
 				$this->declaration($statement);
+				$this->require_inline_box_body($statement->type_def(), $statement);
 				if ($generator instanceof generator_type_definition && $statement->type_def() instanceof generator_type_definition) {
 					throw new diagnostic($source, $statement->byte_start(), 'Nested cursor locals are deferred');
 				}
@@ -379,6 +380,9 @@ final class Preparation
 				$receiver = $statement->target->receiver;
 				$prepared_root = $this->prepare_index_mutation($statement);
 				$collection = $receiver->member_type();
+				if ($collection instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
+					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table writes require simple indexed assignment');
+				}
 				if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
 					&& ($collection instanceof conditional_index_store_type || $statement->store_call)) {
 					$root = $prepared_root ?? $receiver;
@@ -448,6 +452,10 @@ final class Preparation
 					}
 				}
 				$type = $receiver->prepare_collection_borrow();
+				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
+					&& (!$receiver instanceof ast_name_expression || $prepared_root !== null)) {
+					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table writes require named local or parameter storage');
+				}
 				$this->require_index_write_available($receiver);
 				if ($statement instanceof ast_computed_member_assignment && (!($type instanceof named_key_access_type)
 					|| ($receiver instanceof ast_index_expression && !($prepared_root?->type_def() instanceof boxed_type_definition))
@@ -498,6 +506,9 @@ final class Preparation
 					Readonly_Access::write($root, true);
 				}
 				$type = $statement->receiver->prepare_collection_borrow();
+				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
+					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table append requires a separate provider');
+				}
 				if ($prepared_root && (Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) $this->prepare_projection($statement->receiver);
 				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
 					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
@@ -1265,6 +1276,10 @@ final class Preparation
 		}
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
 		$type = $source_type->iteration();
+		if ($source_type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
+			&& ($source->flavor !== flavor::php || $suspended || !$statement->source_value instanceof ast_name_expression)) {
+			throw new diagnostic($source, $statement->byte_start(), 'Private boxed table traversal requires a named synchronous PHP-flavor collection');
+		}
 		$statement->traversal(null, null, null);
 		if ($roles & Generic_Capabilities::COLLECTION) {
 			$input = $statement->source_value;
@@ -2243,6 +2258,13 @@ final class Preparation
 				? $syntax->lexical_root()->tokens->tokens[$syntax->start]->kind === token_kind::lbrace : $flavor === flavor::js;
 			$type = type_registry::resolve($dynamic ? 'dynamic' : 'mixed');
 		}
+		if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
+			&& ($flavor !== flavor::php || !$syntax instanceof ast_collection_expression || $syntax::class !== ast_collection_expression::class || $syntax->elements)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private boxed table literals require an empty PHP-flavor collection');
+		}
+		if ($type instanceof boxed_type_definition && !$type->supports_box_literals()) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Boxed literal requires a container provider');
+		}
 		if ($syntax instanceof ast_collection_expression) {
 			if ($syntax instanceof ast_tuple_expression && !($type instanceof boxed_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Tuple requires a mixed or dynamic destination');
@@ -2967,6 +2989,7 @@ final class Preparation
 			if ($type === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());
 			}
+			$this->require_inline_box_body($type, $syntax);
 			$source = $syntax->operand->project_result_payload();
 			if ($type instanceof type_string) {
 				$syntax->settle_text_cast($type, $this->prepare_text_format($syntax->operand, text_use::explicit_cast));
@@ -3993,7 +4016,7 @@ final class Preparation
 		if ($type instanceof carrier_type_definition) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Interpolation requires a scalar local or parameter');
 		}
-		$conversion = $flavor === flavor::php && $type instanceof type_mixed
+		$conversion = $type instanceof boxed_type_definition && $type->supports_box_interpolation($flavor)
 			? $string->prepare_conversion($site, conversion_context::explicit_cast)
 			: $string->prepare_scalar_conversion($site, conversion_context::explicit_cast);
 		return new prepared_text_format(conversion: $conversion);
@@ -5020,6 +5043,7 @@ final class Preparation
 			$arguments = [$prepared->type_def()];
 		}
 		foreach (array_values($template->generic_parameters) as $position => $flags) {
+			if (self::inline_mixed_move_binding($template, $arguments[$position], $flags)) continue;
 			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags, $template instanceof library_generic ? $call->source()->flavor : $template->source()->flavor);
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
@@ -5029,6 +5053,19 @@ final class Preparation
 		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
 		$call->settle_function($target, $conversions);
 		$this->element_contract?->owner_use($call->type_def());
+	}
+
+	/** Allow concrete source moves without supplying an erased descriptor or a generic record layout. */
+	private static function inline_mixed_move_binding(ast_function_declaration $template, type_definition $type, int $flags /** int64 */): bool
+	{
+		if (!$type instanceof inline_box_type_definition || !$type->supports_value_move() || $flags !== Generic_Capabilities::MOVE
+			|| $template instanceof library_generic || $template->parent instanceof ast_record_declaration || $template->exported
+			|| $template->is_async || $template->returns_reference || $template->variadic_slot() !== null
+			|| count($template->generic_arguments) !== 1) return false;
+		$binder = array_values($template->generic_arguments)[0];
+		$source = $template->parameters[0] ?? null;
+		return $source?->type_def() === $binder && $template->return_type_def() === $binder
+			&& array_all($template->parameters, static fn(ast_parameter_declaration $parameter) => $parameter->mode === passing_mode::value);
 	}
 
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
@@ -5249,6 +5286,16 @@ final class Preparation
 		return $this->dependencies === null ? null : $this->owner;
 	}
 
+	/** An inline box may be live only in the qualified ordinary body transport. */
+	private function require_inline_box_body(type_definition $type, ast_node $site): void
+	{
+		if (!$type instanceof inline_box_type_definition) return;
+		$function = $this->owner->parent;
+		if ($function->is_async || generator_type_definition::produces($function) || $this->enclosing_lambda !== null) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Inline boxed scalar storage requires a synchronous body without yields or callbacks');
+		}
+	}
+
 	/** Shared positional admission, conversions and reference invalidation for source calls. */
 	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null, ?ast_expression $inferred = null, ?generic_call_binding $binding = null): void
 	{
@@ -5259,6 +5306,7 @@ final class Preparation
 		if ($function->is_destructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Explicit destructor invocation is forbidden');
 		$context = $this->owner->parent->parent;
 		$result = $binding?->return_type_def() ?? $function->return_type_def();
+		$this->require_inline_box_body($result, $call);
 		if ($result instanceof record_type_definition) $this->require_inline_cleanup($result, $call);
 		$receiver = null;
 		if ($function->is_protected && !$function->is_static) {
@@ -5723,6 +5771,7 @@ final class Preparation
 	/** Prepare one declared by-value argument for native and source calls, including guarded object conversions. */
 	private function value_argument(ast_expression $argument, type_definition $type, string $label = ''): int /** uint16 */
 	{
+		$this->require_inline_box_body($type, $argument);
 		if ($type instanceof record_type_definition) $this->require_inline_cleanup($type, $argument);
 		if ($type instanceof class_union_type_definition) $this->watch_union_source($argument);
 		if ($type instanceof intersection_type_definition && $argument instanceof ast_name_expression

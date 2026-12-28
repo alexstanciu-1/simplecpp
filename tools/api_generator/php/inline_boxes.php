@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+namespace Scpp\Api;
+
+/** Project the target's inline transport from the validated ordinary conversion and type plans. */
+function inlineBoxProfile(array $profile, array $definitions, array $conversions, array $kinds): array {
+    fields((object)$profile, ['version', 'geometry', 'tags', 'families', 'extraction']);
+    requireThat($profile['version'] === 1 && $profile['geometry'] === ['size' => 24, 'alignment' => 8],
+        'Unqualified inline box geometry');
+    $tags = $profile['tags'];
+    requireThat(array_keys($tags) === ['null_t', 'bool_t', 'int64', 'float64']
+        && $tags['null_t'] === 0 && count(array_unique($tags)) === count($tags)
+        && array_all($tags, static fn($tag): bool => is_int($tag) && $tag >= 0 && $tag <= 255),
+        'Unqualified inline box tag domain');
+    $domain = 0;
+    $kindBits = array_flip(array_keys($kinds));
+    foreach (array_keys($tags) as $identity) {
+        $kind = $definitions[$identity]['strategy'] ?? null;
+        requireThat(is_string($kind) && isset($kindBits[$kind]) && $kinds[$kind] === 'scalar', "Inactive boxed scalar kind $identity");
+        $domain |= 1 << $kindBits[$kind];
+    }
+    $families = $profile['families'];
+    requireThat(array_keys($families) === ['mixed', 'dynamic'], 'Unqualified inline box families');
+    foreach ($families as $name => $policy) {
+        fields((object)$policy, ['echo', 'interpolation']);
+        requireThat($policy['echo'] === ['php'] && $policy['interpolation'] === ($name === 'mixed' ? ['php'] : []),
+            "Unqualified inline box output policy for $name");
+    }
+    $extraction = $profile['extraction'];
+    requireThat($extraction === ['explicit_cast' => ['int64', 'string']], 'Unqualified inline box extraction contexts');
+    $casts = ['int64' => 'identity'];
+    $text = [];
+    foreach ($conversions as $row) {
+        if (!isset($tags[$row['from']]) || !in_array('explicit_cast', $row['contexts'], true)) continue;
+        if ($row['to'] === 'int64') $casts[$row['from']] = $row['operation'];
+        if ($row['to'] === 'string' && $row['operation'] === 'format_text') $text[$row['from']] = true;
+    }
+    requireThat($casts === ['int64' => 'identity', 'bool_t' => 'boolean_integer', 'float64' => 'floating_integer']
+        && array_diff_key($tags, $text) === [], 'Missing qualified inline box scalar conversion action');
+    return $profile + ['domain' => $domain, 'casts' => $casts, 'text' => $text];
+}
+
+/** Register the canonical identities only in a catalog that selected the inline scalar profile. */
+function renderInlineBoxTypes(array $families, array &$cases, bool $tables = false): string {
+    $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n";
+    foreach (array_keys($families) as $name) {
+        $cases[] = "\t\t\t'$name' => type_{$name}::instance(),";
+        $interfaces = $tables ? ' implements default_reset_type, iterable_type' : '';
+        $traversal = $tables ? compilerTraversalMethods([
+            'mode' => 'borrow_live_wrapper_physical', 'visibility' => 'compiler_internal',
+            'limit_method' => 'iteration_limit', 'next_method' => 'iteration_next',
+        ], 'self::instance()', 'type_mixed::instance()', true) : '';
+        $code .= <<<PHP_CODE
+
+/** Canonical $name family in the inline scalar profile. */
+final class type_$name extends inline_box_type_definition$interfaces
+{
+$traversal
+	private static ?self \$instance = null;
+
+	public static function instance(): self
+	{
+		return self::\$instance ??= new self('$name');
+	}
+}
+
+PHP_CODE;
+    }
+    return $code;
+}

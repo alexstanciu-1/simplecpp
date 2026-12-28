@@ -5,6 +5,8 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/cooperative_words.php';
 require_once __DIR__ . '/numeric.php';
+require_once __DIR__ . '/boxed.php';
+require_once __DIR__ . '/boxed_tables.php';
 require_once __DIR__ . '/keys.php';
 require_once __DIR__ . '/composition.php';
 require_once __DIR__ . '/descriptors.php';
@@ -45,6 +47,7 @@ final class Llvm2_Renderer
 	use Llvm2_Word_Result;
 	use Llvm2_Root_Error;
 	use Llvm2_Numeric;
+	use Llvm2_Inline_Boxes, Llvm2_Private_Boxed_Tables;
 	use Llvm2_Keys;
 	use Llvm2_Descriptors;
 	use Llvm2_Composition;
@@ -85,7 +88,7 @@ final class Llvm2_Renderer
 		if ($unit->operations || $unit->shared_imports || $unit->descriptors) {
 			$this->descriptor_types();
 		}
-		$services = array_flip($facts['services']);
+		$services = Llvm2_Target::services();
 		if ($unit->requirements->provides(Runtime_Requirements::COOPERATIVE_WORDS)) {
 			$services[Runtime_Requirements::COOPERATIVE_WORDS] = true;
 		}
@@ -205,6 +208,20 @@ final class Llvm2_Renderer
 			. $this->guard($id, $entry ? 'Entry return is outside native int range' : 'integer_cast_out_of_range');
 	}
 
+	/** Convert binary64 bits only after proving the requested integer range. */
+	private function float_to_integer(string $id, string $a, int $bits /** uint8 */, bool $signed): string
+	{
+		// Exclude NaN and out-of-word values before fptosi. Narrow only after truncation toward zero.
+		$this->requirements->need('checked-word');
+		$text = "  $id.fp = bitcast i64 $a to double\n"
+			. "  $id.lo = fcmp oge double $id.fp, 0xC3E0000000000000\n"
+			. "  $id.hi = fcmp olt double $id.fp, 0x43E0000000000000\n"
+			. "  $id.ok = and i1 $id.lo, $id.hi\n"
+			. $this->guard("$id.ok", 'integer_cast_out_of_range')
+			. "  $id = fptosi double $id.fp to i64\n";
+		return $text . ($bits === 64 ? '' : $this->bounds($id, $bits, $signed, false));
+	}
+
 	/** Direct inline records carry their actual LLVM type beside the ordinary failure word. */
 	private function result_layout(scalar_signature $s): Llvm2_Return
 	{
@@ -218,6 +235,15 @@ final class Llvm2_Renderer
 	{
 		$v = self::operand($value);
 		$id = '%exit.' . $this->next++;
+		if ($kind === scalar_return::result && $value instanceof scalar_place && $this->function->signature->boxed_result()) {
+			$type = $this->inline_box_type($value->type);
+			if (inline_box_type_definition::has_private_tables()) {
+				$this->private_boxed_tables();
+				return "  call void @boxed.copy(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
+			}
+			return "  $id = load $type, ptr $v\n" . $this->drops()
+				. "  store $type $id, ptr %out\n" . $this->delivery->send('0');
+		}
 		if ($kind === scalar_return::result && $value instanceof scalar_place && isset(type_registry::NULLABLE_STORAGE[$value->type])) {
 			$ops = $this->nullable_ops($value->type);
 			return "  call void $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
@@ -347,6 +373,11 @@ final class Llvm2_Renderer
 				$text .= "  %$place->name = alloca $type, align $alignment\n";
 				continue;
 			}
+			if ($box = type_registry::BOXED_STORAGE[$place->type] ?? null) {
+				$type = $this->inline_box_type($place->type);
+				$text .= "  %$place->name = alloca $type, align {$box['alignment']}\n";
+				continue;
+			}
 			if ($nullable = type_registry::NULLABLE_STORAGE[$place->type] ?? null) {
 				$type = $this->nullable_type($place->type);
 				$text .= "  %$place->name = alloca $type, align {$nullable['alignment']}\n";
@@ -464,6 +495,7 @@ final class Llvm2_Renderer
 		$id = '%' . $step->result;
 		$args = $step->arguments;
 		if (in_array($step->op, [scalar_opcode::wait_child, scalar_opcode::await_child, scalar_opcode::timer], true)) return $this->word_frame_operation($step);
+		if ($step->op->is_boxed()) return $this->inline_box_instruction($step);
 		if ($this->function->signature->caller_vector_segment
 			&& in_array($step->op, [scalar_opcode::segment_read, scalar_opcode::segment_size, scalar_opcode::segment_write], true)) {
 			return $this->caller_segment_access($step, $id);
@@ -582,15 +614,7 @@ final class Llvm2_Renderer
 				if ($args[1] === 8 && !$args[2]) $this->requirements->need('checked-byte');
 				return $this->bounds($a, $args[1], (bool)$args[2], false) . "  $id = add i64 $a, 0\n";
 			case scalar_opcode::float_to_integer:
-				// Exclude NaN and out-of-word values before fptosi. Narrow only after truncation toward zero.
-				$this->requirements->need('checked-word');
-				$text = "  $id.fp = bitcast i64 $a to double\n"
-					. "  $id.lo = fcmp oge double $id.fp, 0xC3E0000000000000\n"
-					. "  $id.hi = fcmp olt double $id.fp, 0x43E0000000000000\n"
-					. "  $id.ok = and i1 $id.lo, $id.hi\n"
-					. $this->guard("$id.ok", 'integer_cast_out_of_range')
-					. "  $id = fptosi double $id.fp to i64\n";
-				return $text . ($args[1] === 64 ? '' : $this->bounds($id, $args[1], (bool)$args[2], false));
+				return $this->float_to_integer($id, $a, $args[1], (bool)$args[2]);
 			case scalar_opcode::truncate_integer:
 			case scalar_opcode::shift_left:
 			case scalar_opcode::shift_right:
@@ -785,6 +809,8 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-mutation') return $this->filesystem_mutation($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
+		if ($step instanceof lowered_runtime_call && inline_box_type_definition::has_private_tables()
+			&& ($text = $this->private_boxed_call($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_text($step, $id)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && $step->enum_cases !== null) return $this->enum_projection($step, $id);

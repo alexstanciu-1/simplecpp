@@ -122,6 +122,9 @@ final class Type_Resolution
 			if ($element === null || ($second !== null && $key === null)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown yield output type');
 			}
+			if ($element instanceof inline_box_type_definition || $key instanceof inline_box_type_definition) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline boxed scalars have no published yield transport');
+			}
 			if ($element instanceof record_type_definition || $key instanceof record_type_definition) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline struct yield outputs are deferred');
 			}
@@ -272,7 +275,7 @@ final class Type_Resolution
 		if ($mode === passing_mode::value && self::authored_callback_collection($type)) return true;
 		if ($type instanceof record_type_definition) $type = self::published_collection($type) ?? $type;
 		return $type !== null && !($type instanceof generator_type_definition || ($type instanceof record_type_definition && $mode !== passing_mode::readonly_reference)
-			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition);
+			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition || $type instanceof inline_box_type_definition);
 	}
 
 	/** Select storage for a nominal record without changing its declaration or the default for other uses. */
