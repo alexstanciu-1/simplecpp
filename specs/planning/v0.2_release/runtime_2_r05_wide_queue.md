@@ -70,7 +70,7 @@ respective modules selected.
 | Preview module | Available in the stage | Remaining published API |
 | --- | --- | --- |
 | `numeric` | Stock declaration grant, narrow words and full-width hash fixture | Full preview numeric operation matrix needs its separate replay. |
-| `filesystem` | 27 authored exports covering byte I/O, lexical paths, selected predicates and mutations, scalar metadata, realpath, scan, snapshot, reservation and touch | `fs_file_stamp` and nominal `file_stamp`, `fs_copy` / `copy`, and the file pin and lock handle APIs. |
+| `filesystem` | 28 authored exports covering byte I/O, lexical paths, selected predicates and mutations, scalar metadata, realpath, scan, snapshot, reservation, touch and copy | `fs_file_stamp` and nominal `file_stamp`, and the file pin and lock handle APIs. |
 | `datetime` | UTC parse and format, explicit local format, clocks, sleep, PHP `date`, `time`, `microtime` | `dt_format_now`, `dt_parse`, and PHP `strtotime`. |
 | `json` | PHP `json_encode` for exact scalar and nullable scalar inputs | Boxed encoders and decoders, structural codecs, the document/node API and pull reader. |
 | `process` | PHP `memory_get_usage` and `memory_get_peak_usage` | Child start through close, PHP `shell_exec`, channel and fragment APIs. |

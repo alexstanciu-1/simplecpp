@@ -62,6 +62,19 @@ The application manifest declared no native sources or fallback inputs.
 The detached boxed archive probe on the same staged compiler also passed,
 including all 15 counted allocation failures and profile rejection and recovery.
 
+On `20f1bf196`, the installed filesystem archive added `fs_copy` and PHP
+`copy`. Publication `d2ccc7cde5573e17ddc3bcb936b439e480d1d3d283b9f54ef989f297de3306c1`
+contains archive `fc219f740835fba288c9314279d2a521175493a8472f1cec7240ddcc464f8f6c`.
+The focused installed filesystem suite passed, including relocation and archive
+recovery. Debug and release passed both aliases without native application
+inputs. The copy witness covered binary and empty content, symlink following,
+identical files and hard links, nonregular files, and invalid paths. Clang
+with libc++ confirmed the preview permission distinction between newly created
+files under umask and overwritten files. A separate injected I/O probe passed
+interrupted reads and writes, short writes and zero-write failure in both
+profiles. The scalar regex probe also passed against the updated target with
+publication `e5cea853547769d58331d838a06ef87d5ca0c0c3e50e2864b3dc7cd87f72a7f7`.
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,
