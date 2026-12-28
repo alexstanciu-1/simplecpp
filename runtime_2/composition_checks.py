@@ -297,8 +297,22 @@ def optional_storage(case,work,build):
         $v hash<?Row,string>;$v["x"]=$p;$v["y"]=$e;
         echo $v["x"]->v;try{echo $v["y"]->v;}finally{echo "F";}
     ''',1,'7F','carrier_no_value\n')
-    for field in ('public string $v;', 'public int $v;public function __destruct(){echo "D";}'):
-        build('struct Row{'+field+'}$x Row;$z ?Row=$x;$v vector<?Row>;$v[]=$z;',reject='Unsupported composed storage')
+    case('optional_managed_vector','''
+        struct Row {public string $v;}
+        $x Row;
+        $x->v="a managed member longer than inline text";
+        $z ?Row=$x;
+        $e ?Row=null;
+        $v vector<?Row>;
+        $v[]=$e;$v[]=$z;
+        $x->v="replaced";$z=$x;
+        $other=$v;
+        $v[1]=$e;
+        echo isset($other[0]),"|",isset($v[1]),"|",$other[1]->v;
+    ''',out='false|false|a managed member longer than inline text')
+    build('struct Row{public int $v;public function __destruct(){echo "D";}}'
+          '$x Row;$z ?Row=$x;$v vector<?Row>;$v[]=$z;',reject='Unsupported composed storage')
+
 
 
 def acquired_owners(case):
