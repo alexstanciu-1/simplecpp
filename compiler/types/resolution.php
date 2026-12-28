@@ -586,8 +586,12 @@ final class Type_Resolution
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
 		}
 		if ($published !== null) return $published;
+		$record_payload = $element instanceof nullable_record_type_definition ? $element->payload_type : $element;
+		$authored_record = $family === 'result' && $record_payload instanceof record_type_definition
+			&& $record_payload->application?->origin->standard_family === null
+			&& defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') && type_registry::AUTHORED_RECORD_RESULTS;
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
-			&& (type_registry::HAS_AGGREGATE_RESULTS || (defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
+			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || (defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
 				&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $element->name . '>'])))
 			&& $element->result_protocol() === null && aggregate_result_type_definition::eligible($element)
 			&& self::published_collection_carrier($family, $element)) {

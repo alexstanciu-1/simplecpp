@@ -55,6 +55,34 @@ function nullable_text_sentinel_forward(int $mode):result_or_bool<?string> {
     try {return nullable_text_sentinel($mode);}
     finally {echo "F";}
 }
+struct ResultItem {
+    public int $id;
+    public string $text;
+    public function __destruct(){echo "D",$this->id;}
+}
+function make_result_item(int $mode):result<ResultItem> {
+    if ($mode === 0) return new Exception("candidate failed");
+    $item ResultItem;
+    $item->id=$mode;
+    $item->text="the text exceeds the inline allocation threshold";
+    return $item;
+}
+function relay_result_item(int $mode, int $divisor):result<ResultItem> {
+    try {return make_result_item($mode);}
+    finally {echo "F",8/$divisor;}
+}
+function maybe_result_item(int $mode):result<?ResultItem> {
+    if ($mode === 0) return new Exception("candidate failed");
+    if ($mode === -1) return null;
+    $item ResultItem;
+    $item->id=$mode;
+    $item->text="the text exceeds the inline allocation threshold";
+    return $item;
+}
+function relay_maybe_result_item(int $mode, int $divisor):result<nullable<ResultItem>> {
+    try {return maybe_result_item($mode);}
+    finally {echo "F",8/$divisor;}
+}
 '''
 
 ERROR = 'long authored diagnostic containing a raw\0byte'
@@ -155,6 +183,32 @@ echo "ok";
         ):
             case('authored_nullable_text_peer_'+label, f'echo {expr};',
                  code=1, out=out, err='carrier_no_value\n')
+        case('authored_record_result', '''$item ResultItem; $item->id=1;
+take($item,$err,$ok)=relay_result_item(7,2);
+echo "S",$item->id,"|",$item->text;
+''', out='D7F4D7S7|the text exceeds the inline allocation thresholdD7')
+        case('authored_record_result_failure', '''$item ResultItem; $item->id=1;
+take($item,$err,$ok)=relay_result_item(0,2);
+echo "E",$item->id,"|",$err->get_message();
+''', out='F4E1|candidate failedD1')
+        case('authored_record_result_cancel', '''$item ResultItem; $item->id=1;
+try {take($item,$err,$ok)=relay_result_item(7,0);}
+finally {echo "X",$item->id;}
+''', code=1, out='D7FD7X1D1', err='division_by_zero\n')
+        case('authored_nullable_record_result', '''$item ?ResultItem=null;
+take($item,$err,$ok)=relay_maybe_result_item(7,2);
+echo "S",$item->id,"|",$item->text;
+take($item,$err,$ok)=relay_maybe_result_item(0,2);
+if ($ok || !$err || $item->id !== 7) return 1;
+echo "|E",$err->get_message();
+take($item,$err,$ok)=relay_maybe_result_item(-1,2);
+if (!$ok || $err) return 2;
+echo "N",isset($item);
+''', out='D7F4D7S7|the text exceeds the inline allocation thresholdF4|Ecandidate failedF4D7Nfalse')
+        case('authored_nullable_record_result_cancel', '''$item ?ResultItem=null;
+try {take($item,$err,$ok)=relay_maybe_result_item(7,0);}
+finally {echo "X",isset($item);}
+''', code=1, out='D7FD7Xfalse', err='division_by_zero\n')
         producer = [path.read_text() for path in (work/'authored_text_result'/'gen').glob('llvm-*.ll')]
         joined = '\n'.join(producer)
         assert 'define i64 @fn_authored_text(ptr %out, i64 %p0)' in joined

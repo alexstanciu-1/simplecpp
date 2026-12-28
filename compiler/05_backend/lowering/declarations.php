@@ -697,6 +697,12 @@ final class Lowered_Declarations
 					default => null,
 				};
 			}
+			$record_payload = $type instanceof nullable_record_type_definition ? $type->payload_type : $type;
+			if (Generic_Policy::projected_locals() && isset($fields['error']) && $record_payload instanceof record_type_definition
+				&& !self::collection_record($record_payload) && defined(type_registry::class . '::AUTHORED_RECORD_RESULTS')
+				&& type_registry::AUTHORED_RECORD_RESULTS) {
+				$checked_result_service = 'authored-result-record';
+			}
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
 				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null,
 				checked_result_service: $checked_result_service);

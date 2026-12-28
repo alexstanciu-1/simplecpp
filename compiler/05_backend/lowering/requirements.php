@@ -115,7 +115,8 @@ final class Runtime_Requirements
 				$this->need('optional-records', 'composed layout');
 			} elseif ($layout->union_words && $this->provides('restricted-union')) {
 				$this->need('restricted-union', 'composed layout');
-			} elseif ($layout->provider || $layout->union_words || $layout->optional_payload !== null) {
+			} elseif ($layout->provider || $layout->union_words
+				|| ($layout->optional_payload !== null && $layout->checked_result_service === null)) {
 				$this->need('storage:' . $layout->name, 'composed layout');
 			}
 			foreach ($layout->fields as $field => $kind) {

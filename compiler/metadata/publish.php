@@ -140,6 +140,7 @@ try {
 	}
 	$files = renderCompiler($metadata, $facts, kinds: $kinds, intrinsics: [
 		'authored_aggregate_results' => $authored_results,
+		'authored_record_results' => in_array('authored-result-record', $facts['services'], true),
 		'cli_helpers' => $facts['cli_helpers'], 'carriers' => $carriers, 'carrier_families' => $families, 'carrier_sentinels' => $sentinels,
 		'nullable_storage' => $nullable_storage,
 		'numeric_word_fingerprint' => in_array('numeric-word-fingerprint', $facts['services'], true),
