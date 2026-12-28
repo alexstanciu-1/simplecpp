@@ -41,9 +41,10 @@ def vectors(case, verify_ir, inject, work, root, build, check):
         exercise(case,verify_ir,inject,work,build)
         standard(case,verify_ir,inject,work,build)
         composition(case,verify_ir,inject,work,build,check)
-        from composition_checks import selected_destinations, owner_policies
+        from composition_checks import selected_destinations, owner_policies, mutation_trace
         owner_policies(case,verify_ir,inject,work)
         selected_destinations(case)
+        mutation_trace(case,work)
         from factory_checks import factories,chains
         factories(case,verify_ir,inject,work,check)
         chains(case,check,build,work)

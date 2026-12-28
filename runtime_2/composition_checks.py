@@ -209,3 +209,64 @@ def owner_policies(case, verify_ir, inject, work):
     ''',out='12')
     for n in (5,6,7):
         verify_ir('owner_policy_failure',1,'02',FAILURE,lambda ir:inject(ir,n))
+
+
+def mutation_trace(case, work):
+    """Compare every mutation and periodic ordered snapshots with independent containers."""
+    rows = {}
+    trace = []
+    state = 17
+    for i in range(384):
+        state = (state*48271) % 2147483647
+        key = 'key-' + str(state%83) + '-'*24
+        val = 'x'*(i%47)+str(i)
+        op = state%11
+        if op == 0:
+            trace.append('true' if key in rows else 'false')
+            rows.pop(key,None)
+        elif op == 1 and key in rows:
+            rows[key] = [val]*(i%4)
+        elif op == 2 and rows:
+            rows[key] = list(next(iter(rows.values())))
+        elif op == 3:
+            rows.pop(key,None)
+            rows[key] = [val]
+        else:
+            old = rows.get(key,[])
+            rows[key] = old+[val]
+        trace.append(f'{len(rows)}/{len(rows.get(key,[]))};')
+        if i%31 == 0 or i == 383:
+            for k, entries in rows.items():
+                trace.append(k+':'+','.join(entries)+'.')
+    case('nested_mutations',r'''
+        $rows hash<vector<string>,string>;
+        $state=17;
+        for($i=0;$i<384;++$i) {
+            $state=($state*48271)%2147483647;
+            $key="key-".(string)($state%83).str_repeat("-",24);
+            $val=str_repeat("x",$i%47).(string)$i;
+            $op=$state%11;
+            $empty vector<string>;
+            if($op===0){echo $rows->remove($key);}
+            else if($op===1 && $rows->has($key)){
+                $empty->resize($i%4,$val);$rows[$key]=$empty;
+            }else if($op===2 && count($rows)>0){
+                $rows[$key]=$rows->value_at(0);
+            }else if($op===3){
+                $rows->remove($key);$rows[$key]=[$val];
+            }else{
+                $old=$rows[$key]??$empty;
+                $old[]=$val;$rows[$key]=$old;
+            }
+            $entries=$rows[$key]??$empty;
+            echo count($rows),"/",count($entries),";";
+            if($i%31===0 || $i===383){
+                foreach($rows as $k=>$values){
+                    echo $k,":";
+                    foreach($values as $index=>$text){if($index!==0){echo ",";}echo $text;}
+                    echo ".";
+                }
+            }
+        }
+    ''',out=''.join(trace))
+    bodies(work,'nested_mutations',15)

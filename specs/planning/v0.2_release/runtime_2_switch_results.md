@@ -199,3 +199,14 @@ records, invalid controls and rollback. An injected allocation failure left
 the previous vector intact. The split and join controls still passed after
 the additional definition. Stream operations and automatic registration
 remain outside this profile.
+
+### Mutation and rollback stress
+
+A deterministic 384-step map of string vectors agreed with an independent
+ordered model after every operation, with full snapshots at intervals.
+There were 15 owned shared definitions and no concrete generic functions.
+The new whole-program rollback probe counts all emitted allocation calls,
+including those in separate providers. First and last failures passed for
+CSV, managed return and displaced record fixtures. All four managed return
+failure positions passed local ASan and leak checks. The final sweep is
+reserved for dev002.

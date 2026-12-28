@@ -58,3 +58,18 @@ to run the small set locally.
 ```bash
 python3 -B "$q/quotients.py" "$work/verification/division_words"
 ```
+
+For the cross-unit acquisition sweep, use the staged integrated runner's
+output directory. Run this after the integrated checks, outside timed runs.
+
+```bash
+python3 -B "$q/rollback.py" "$work/verification" --sanitize
+```
+
+The driver redirects allocator calls only in temporary copies of emitted IR.
+One counter spans all units, including the text provider. The control must
+reproduce the original executable bytes on stdout. Each injected acquisition
+must fail with the expected diagnostic and return with zero outstanding blocks.
+Use a fixture name and `--smoke` for the first and last failure only. Scope
+the sweep to successful programs whose allocations are all mandatory. This
+supplements the semantic checks that assert exact partial output.

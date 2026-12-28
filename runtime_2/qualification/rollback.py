@@ -1,0 +1,121 @@
+"""Inject one acquisition failure across all units of a staged success fixture."""
+import argparse
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import tempfile
+
+
+# Count only requests made by the emitted IR, independent of the test process,
+# sanitizers and libc. Keep every unit separate. Preserve the subject's argc.
+PROBE = r'''
+@acquired = private global i64 0
+@outstanding = private global i64 0
+@fail = private global i64 0
+declare ptr @malloc(i64)
+declare void @free(ptr)
+declare i64 @write(i32, ptr, i64)
+declare i32 @subject(i32, ptr)
+define ptr @checked_malloc(i64 %bytes) {
+  %before = load i64, ptr @acquired
+  %after = add i64 %before, 1
+  store i64 %after, ptr @acquired
+  %limit = load i64, ptr @fail
+  %deny = icmp eq i64 %limit, %after
+  br i1 %deny, label %error, label %allocate
+allocate:
+  %p = call ptr @malloc(i64 %bytes)
+  %null = icmp eq ptr %p, null
+  br i1 %null, label %error, label %publish
+publish:
+  %n = load i64, ptr @outstanding
+  %live = add i64 %n, 1
+  store i64 %live, ptr @outstanding
+  ret ptr %p
+error:
+  ret ptr null
+}
+define void @checked_free(ptr %p) {
+  %null = icmp eq ptr %p, null
+  br i1 %null, label %done, label %drop
+drop:
+  %n = load i64, ptr @outstanding
+  %live = sub i64 %n, 1
+  store i64 %live, ptr @outstanding
+  call void @free(ptr %p)
+  br label %done
+done:
+  ret void
+}
+define i32 @main(i32 %argc, ptr %argv) {
+  %args = zext i32 %argc to i64
+  %nth = sub i64 %args, 1
+  store i64 %nth, ptr @fail
+  %status = call i32 @subject(i32 1, ptr %argv)
+  %n = call i64 @write(i32 2, ptr @acquired, i64 8)
+  %live = call i64 @write(i32 2, ptr @outstanding, i64 8)
+  ret i32 %status
+}
+'''
+
+
+def compile_probe(path, dest, sanitize):
+    units = []
+    entries = 0
+    for original in sorted((path/'gen').glob('llvm-*.ll')):
+        text = original.read_text()
+        entries += text.count('define i32 @main(')
+        text = text.replace('define i32 @main(', 'define i32 @subject(')
+        text = text.replace('@malloc(', '@checked_malloc(').replace('@free(', '@checked_free(')
+        if sanitize:
+            text, n = re.subn(r'^(define [^\n]*?\)(?: [\w.]+)*) \{', r'\1 sanitize_address {', text, flags=re.M)
+            assert n == len(re.findall(r'^define ',text,re.M)), original
+        unit = dest/original.name
+        unit.write_text(text)
+        units.append(unit)
+    assert entries == 1, path
+    wrapper = dest/'probe.ll'
+    wrapper.write_text(PROBE)
+    exe = dest/'test'
+    flags = ['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
+    subprocess.run(['clang','-Wno-override-module','-O1',*flags,*units,wrapper,'-o',exe],check=True)
+    return exe
+
+
+def run(exe, nth):
+    result = subprocess.run([exe]+['x']*nth, capture_output=True, timeout=10,
+                            env=dict(os.environ,ASAN_OPTIONS='halt_on_error=1:detect_leaks=1'))
+    log = result.stderr
+    if len(log)<16 or log[:-16] != (b'allocation_failed\n' if nth else b''):
+        raise AssertionError((nth,result.returncode,result.stdout[:80],log[:500]))
+    calls, live = struct.unpack('<qq',log[-16:])
+    assert live == 0 and result.returncode == int(nth!=0) and calls >= nth, (nth,calls,live,result.returncode)
+    return calls, result.stdout
+
+
+def verify(path, smoke=False, sanitize=False):
+    with tempfile.TemporaryDirectory() as temp:
+        exe = compile_probe(path, Path(temp), sanitize)
+        total, answer = run(exe,0)
+        expected = subprocess.run([path/'bin/program'],capture_output=True,check=True,timeout=10)
+        assert not expected.stderr and answer == expected.stdout and total>0, path
+        trials = sorted({1,total}) if smoke else range(1,total+1)
+        for nth in trials:
+            run(exe,nth)
+        print(path.name,total,'acquisitions,',len(trials),'injected, no outstanding blocks',flush=True)
+        return len(trials)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('work', type=Path)
+    parser.add_argument('fixtures',nargs='*')
+    parser.add_argument('--smoke',action='store_true')
+    parser.add_argument('--sanitize',action='store_true')
+    args=parser.parse_args()
+    fixtures = args.fixtures or ['owner_delivery','owner_order_0','owner_field','owner_policy_failure',
+                                 'nested_record_replace','enum_replace','text_counted_rollback',
+                                 'field_rollback','csv_rollback']
+    print('Total injections',sum(verify(args.work/name,args.smoke,args.sanitize) for name in fixtures))
