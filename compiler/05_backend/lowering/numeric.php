@@ -18,17 +18,23 @@ trait Lowered_Numeric
 		if ($conversion === value_conversion::decimal_literal) return $target->evaluate_constant($conversion, $source);
 		$out = $this->function->place();
 		$this->scoped(function () use ($source, $conversion, $target, $out) {
-			$text = type_string::instance();
 			if ($conversion & value_conversion::EXTRACT) {
 				$slot = $this->function->place('string');
 				$this->initialize_string($slot, $source, value_conversion::EXTRACT | value_conversion::identity);
 			} else $slot = $this->string_operand($source);
-			$body = $target->lower_cpp_conversion(value_conversion::decimal_text, 'input', source_type: $text);
-			$recipe = new cpp_inline_adapter('from_string', [new cpp_adapter_parameter($text, 'input', cpp_adapter_mode::const_reference)],
-				$target, "return $body;", false, headers: $target->conversion_headers($conversion));
-			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $slot)], $out);
+			$this->write_decimal_slot($target, $slot, $conversion, $out);
 		});
 		return $this->function->load($out);
+	}
+
+	/** Consume a staged text slot through the same recipe as a source decimal conversion. */
+	private function write_decimal_slot(type_definition $target, scalar_place $slot, int $conversion, scalar_place $out): void
+	{
+		$text = type_string::instance();
+		$body = $target->lower_cpp_conversion(value_conversion::decimal_text, 'input', source_type: $text);
+		$recipe = new cpp_inline_adapter('from_string', [new cpp_adapter_parameter($text, 'input', cpp_adapter_mode::const_reference)],
+			$target, "return $body;", false, headers: $target->conversion_headers($conversion));
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $slot)], $out);
 	}
 
 	/** Apply scalar conversion before passing the operand to a word operation. */

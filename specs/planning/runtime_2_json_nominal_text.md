@@ -47,3 +47,40 @@ compares the detached debug and release applications, checks the boundary
 between schema mask words, and verifies allocation rollback, the independently
 selected JSON package, and warm recovery from missing, damaged and incompatible companions. It checks
 warm relinking to another verified generation and a detached ordinary wrapper.
+
+## Bool and signed int64 fields
+
+The opt-in structural companion adds a distinct
+`json_nominal\decode_primitive_fields` export for generated inline data
+constructors with text, bool, or exact signed int64 fields. It borrows the
+same four ordinary archive inputs and returns the same
+`result<vector<string>>` as `decode_fields`. The last input carries the
+existing required bit in bit 0 and the field kind in the remaining bits.
+Text retains kind 0, bool uses kind 1, and signed int64 uses kind 2. A
+text-only nominal caller still selects `decode_fields`. The compiler can
+accept the previous one-export companion for text-only records. Older
+single-export verifiers need their previous companion generation.
+
+Defaults and missing required fields use declaration order. Duplicate names
+still fail in input order. Bool stages the JSON literals as one byte, `0` or `1`.
+The signed integer path validates the grammar and signed bounds before
+staging the decimal token, normalizing negative zero to `0`. Float,
+narrow integer, nullable field and nested schema admission are outside
+this slice. Lowering constructs the record after successful validation of
+every field and uses the existing checked result and cleanup paths.
+
+The 24-byte staging slot is unchanged. Normalized bool and signed integer
+tokens fit inline in the existing 23-byte text capacity. Local counted
+probes observed 26 total acquisitions for successful 1-, 19-, and 20-byte
+signed tokens, with zero blocks left live in each case. The staged bool
+and int64 text currently goes through the consumer's ordinary decimal
+parser once for each constructor input, including defaults. Measure the
+cost of this reparse and staging traffic during frozen performance
+qualification using matched primitive and text record workloads.
+
+The installed qualification matches 112 primitive cases with the native
+preview in debug, release, and explicit-companion builds. Cross-unit
+allocation fault checks covered owned success, late overflow after text
+staging, and short success. All 118 denials left zero live blocks under
+ASan, UBSan, and LSan. The previous enclosing value was visible on all
+81 denied allocations that reached the protected finally.

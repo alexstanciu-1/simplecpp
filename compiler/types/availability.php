@@ -220,8 +220,8 @@ final class type_availability
 		if ($this->runtime_json === null || $this->runtime_json_structural !== null || isset($this->imports['func:json_decode_as'])) {
 			throw new \RuntimeException('Conflicting Runtime 2 JSON structural reader');
 		}
-		$reader = Authored_Roles::runtime_json_structural($package);
-		$this->runtime_json_structural = new json_decoder_contract('', nominal_text: $reader);
+		[$reader, $primitives] = Authored_Roles::runtime_json_structural($package);
+		$this->runtime_json_structural = new json_decoder_contract('', nominal_text: $reader, nominal_primitives: $primitives);
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest,
 			$package->providers, $reader->physical_signature()], JSON_THROW_ON_ERROR));
 	}

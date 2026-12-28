@@ -17,10 +17,27 @@ function value_start(int $byte): bool {
 
 export function decode_fields(const string &$input, const vector<string> &$names, const vector<string> &$defaults,
         const vector<int> &$required): result<vector<string>> {
+    foreach ($required as $flag) {
+        if ($flag < 0 || $flag > 1) return fail(0,"","invalid text schema");
+    }
+    return decode($input,$names,$defaults,$required);
+}
+
+// Kind 0 is text, 1 is bool, and 2 is signed int64. Bit 0 marks a required field.
+export function decode_primitive_fields(const string &$input, const vector<string> &$names, const vector<string> &$defaults,
+        const vector<int> &$schema): result<vector<string>> {
+    foreach ($schema as $field) {
+        if ($field < 0 || $field > 5) return fail(0,"","invalid primitive schema");
+    }
+    return decode($input,$names,$defaults,$schema);
+}
+
+function decode(const string &$input, const vector<string> &$names, const vector<string> &$defaults,
+        const vector<int> &$schema): result<vector<string>> {
     $empty="";
     $length=strlen($input);
     $n=count($names);
-    if ($n !== count($defaults) || $n !== count($required)) return fail(0,"","invalid text schema");
+    if ($n !== count($defaults) || $n !== count($schema)) return fail(0,"","invalid text schema");
     $failure=\json_document_internal\invalid_utf8_offset($input);
     if ($failure >= 0) return fail($failure,"","invalid UTF-8");
     $at=0;
@@ -64,12 +81,33 @@ export function decode_fields(const string &$input, const vector<string> &$names
             if ($index === $n) return fail($at,$path,"unknown field");
             \json_document_internal\consume_space($input,$at,$length);
             $byte=byte_at($input,$at,$length);
-            if ($byte !== 34) return fail($at,$path,value_start($byte) ? "expected string" : "unexpected character");
+            $kind=$schema[$index] >> 1;
             $end=$at;
-            $reason=0;
             $error=$at;
-            $value=\json_document_internal\scan_quoted($input,$at,$end,$error,$reason);
-            if ($reason !== 0) return fail($error,$path,\json_document_internal\document_failure_detail(40+$reason,$empty));
+            $value string="";
+            if ($kind === 0) {
+                if ($byte !== 34) return fail($at,$path,value_start($byte) ? "expected string" : "unexpected character");
+                $reason=0;
+                $value=\json_document_internal\scan_quoted($input,$at,$end,$error,$reason);
+                if ($reason !== 0) return fail($error,$path,\json_document_internal\document_failure_detail(40+$reason,$empty));
+            } elseif ($kind === 1) {
+                if ($byte !== 116 && $byte !== 102) return fail($at,$path,value_start($byte) ? "expected boolean" : "unexpected character");
+                $literal=$byte === 116 ? "true" : "false";
+                $width=strlen($literal);
+                if ($length-$at < $width || substr($input,$at,$width) !== $literal) return fail($at,$path,"invalid literal");
+                $end=$at+$width;
+                $value=$byte === 116 ? "1" : "0";
+            } else {
+                if ($byte !== 45 && !\json_document_internal\is_digit($byte)) return fail($at,$path,value_start($byte) ? "expected number" : "unexpected character");
+                $reason=\json_document_internal\scan_number($input,$at,$end,$error);
+                if ($reason !== 0) return fail($error,$path,\json_document_internal\document_failure_detail(30+$reason,$empty));
+                // No signed int64 token can occupy more than 20 bytes.
+                if ($end-$at > 20) return fail($at,$path,"expected signed 64-bit integer spelling");
+                $value=substr($input,$at,$end-$at);
+                $integer=0;
+                if (\json_document_internal\read_signed_integer($value,$integer) !== 0) return fail($at,$path,"expected signed 64-bit integer spelling");
+                if ($integer === 0) $value="0";
+            }
             $fields[$index]=$value;
 
             $at=$end;
@@ -88,7 +126,7 @@ export function decode_fields(const string &$input, const vector<string> &$names
         $word=$i >> 6;
         $position=$i & 63;
         $bit=$position === 63 ? (-9223372036854775807-1) : 1 << $position;
-        if ($required[$i] !== 0 && ($seen[$word] & $bit) === 0) return fail($at,"","missing required field: " . $names[$i]);
+        if (($schema[$i] & 1) !== 0 && ($seen[$word] & $bit) === 0) return fail($at,"","missing required field: " . $names[$i]);
     }
     return move($fields);
 }

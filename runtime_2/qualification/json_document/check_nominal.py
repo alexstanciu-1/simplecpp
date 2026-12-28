@@ -50,6 +50,47 @@ VALUES = [
 ]
 OWNED = b'{"note":"a long optional note with \\u0065scapes and binary \\u0000","label":"a long owned primary text with \\uD83D\\uDE00"}'
 
+PRIMITIVE_ROW = '''data struct Row {
+    public readonly string $label;
+    public readonly int $required;
+    public readonly bool $flag;
+    public string $note="no note";
+    public int $weight=-17;
+    public bool $active=true;
+    public int $zero;
+    public bool $zeroFlag;
+}
+function read_row(const string &$input): result<Row> { return json_decode_as<Row>($input); }
+'''
+PRIMITIVE_ENTRY = r'''data struct Envelope { public Row $row; public string $owner; }
+$args=cli_arguments();
+$input string=$args[1];
+$dest Row={label:"previous owning nested label before decoding",required:19,flag:false,note:"previous owning nested note before decoding",weight:42,active:false};
+$outer Envelope={row:$dest,owner:"previous owning envelope before decoding"};
+$why Exception;
+$ok=false;
+$finished=false;
+try {
+  take($dest,$why,$ok)=read_row($input);
+  if ($ok) $outer->row=move($dest);
+  $finished=true;
+} finally {
+  if (!$finished) { echo "rollback:",$outer->owner,"|",$outer->row->label,"|",$outer->row->note; }
+}
+if (!$ok) echo $why->get_message(),"|",$why->get_file(),"|",$why->get_line(),"|";
+echo $outer->owner,"|",$outer->row->label,"|",$outer->row->note,"|",$outer->row->required,"|",
+     $outer->row->flag?"true":"false","|",$outer->row->weight,"|",$outer->row->active?"true":"false","|",
+     $outer->row->zero,"|",$outer->row->zeroFlag?"true":"false";
+'''
+
+PRIMITIVE_OWNED = (b'{"label":"owned value longer than inline","required":-9223372036854775808,'
+                   b'"flag":false,"note":"new owning note after escaped \\u0064igit"}')
+PRIMITIVE_OVERFLOW = (b'{"label":"owned value longer than inline","note":"new owning note after escaped \\u0064igit",'
+                      b'"flag":false,"required":9223372036854775808}')
+PRIMITIVE_SHORT = b'{"label":"short","required":0,"flag":false}'
+PRIMITIVE_ROLLBACK = (b'rollback:previous owning envelope before decoding|previous owning nested label before decoding'
+                      b'|previous owning nested note before decoding')
+
 
 def run(args, *, check=True, input=None):
     result = subprocess.run(args, input=input, capture_output=True, timeout=30, env={**os.environ, 'XDEBUG_MODE': 'off'})
@@ -102,7 +143,9 @@ def rejects(sdk, app, expected):
     assert result.returncode and expected in result.stderr and b'Fatal error' not in result.stderr, result
 
 
-def allocations(runtime, project, archive, provider, work, sanitize):
+def allocations(runtime, project, archive, provider, work, sanitize, *, label='text', cases=None, partial_output=b'read|'):
+    if cases is None:
+        cases = [(OWNED, b'read|rollback:previous|previous note')]
     manifest = json.loads((project/'.scpp/debug/compiler/generated/llvm-manifest.json').read_text())
     assert str(archive) in manifest['link_inputs']
     assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
@@ -110,24 +153,31 @@ def allocations(runtime, project, archive, provider, work, sanitize):
     assert libraries.count(b'(NEEDED)') == 1 and b'[libc.so.6]' in libraries
 
     ir = [provider/(Path(member).stem+'.ll') for member in run(['ar', 't', archive]).stdout.decode().splitlines()]
-    probe = work/'rollback'
+    probe = work/('rollback-'+label)
     probe.mkdir()
     (probe/'gen').symlink_to(project/'.scpp/debug/compiler/generated')
-    rollback.PROBE = rollback.PROBE.replace('sub i64 %args, 1', 'sub i64 %args, 2').replace(
-        '@subject(i32 1, ptr %argv)', '@subject(i32 2, ptr %argv)')
-    executable = rollback.compile_probe(probe, probe, sanitize, ir)
-    normal = run([executable, OWNED])
-    total, live = struct.unpack('<qq', normal.stderr)
-    assert total and live == 0 and normal.stdout == run([runtime, OWNED]).stdout
-    preserved = 0
-    for ordinal in range(1, total+1):
-        failed = run([executable, OWNED]+['x']*ordinal, check=False)
-        assert failed.returncode == 1 and failed.stderr[:-16] == b'allocation_failed\n', (ordinal, failed)
-        attempts, live = struct.unpack('<qq', failed.stderr[-16:])
-        assert live == 0 and attempts >= ordinal, (ordinal, attempts, live)
-        preserved += failed.stdout.endswith(b'rollback:previous|previous note')
-    assert preserved > 0
-    print(f'{total} counted denials leave zero live blocks; {preserved} observe the old Row in finally', flush=True)
+    original = rollback.PROBE
+    try:
+        rollback.PROBE = original.replace('sub i64 %args, 1', 'sub i64 %args, 2').replace(
+            '@subject(i32 1, ptr %argv)', '@subject(i32 2, ptr %argv)')
+        executable = rollback.compile_probe(probe, probe, sanitize, ir)
+    finally:
+        rollback.PROBE = original
+    for value, previous in cases:
+        normal = run([executable, value])
+        total, live = struct.unpack('<qq', normal.stderr)
+        assert total and live == 0 and normal.stdout == run([runtime, value]).stdout
+        preserved = 0
+        for ordinal in range(1, total+1):
+            failed = run([executable, value]+['x']*ordinal, check=False)
+            assert failed.returncode == 1 and failed.stderr[:-16] == b'allocation_failed\n', (ordinal, failed)
+            attempts, live = struct.unpack('<qq', failed.stderr[-16:])
+            assert live == 0 and attempts >= ordinal, (ordinal, attempts, live)
+            assert failed.stdout in (b'', partial_output, previous), (ordinal, failed.stdout)
+            preserved += failed.stdout == previous
+        assert preserved > 0
+        print(f'{label}: {total} counted denials, zero live blocks, {preserved} preserved the previous value in finally',
+              flush=True)
 
 
 def publish_wrapper(sdk, work, companion_pin):
@@ -231,6 +281,54 @@ def verify_activation(sdk, work, package, pin, archive, interface, app, referenc
     print('Warm nominal builds relink a new valid generation and preserve their bundle across failed pins', flush=True)
 
 
+def verify_primitives(preview, installed, work, package, legacy_selector, archive, provider, sanitize):
+    reference = native(preview, project(work, 'primitive-reference', PRIMITIVE_ENTRY, ['json'], PRIMITIVE_ROW), work)
+    app = project(work, 'primitive-installed', PRIMITIVE_ENTRY, ['json'], PRIMITIVE_ROW)
+    cases = [PRIMITIVE_OWNED, PRIMITIVE_OVERFLOW, PRIMITIVE_SHORT, b'{}', b'{"label":"x","required":0}',
+             b'{"label":"x","flag":true}', b'{"label":"x","flag":true,"required":1,"\\u0072equired"?}',
+             b'{"label":"x","flag":true,"unknown":?}', b'{"label":"binary\\u0000text","flag":true,"required":0}',
+             b'{"label":"x","required":-']
+    numbers = ('0', '-0', '9223372036854775807', '-9223372036854775808', '9223372036854775808',
+               '-9223372036854775809', '0e+0', '00', '-00', '0.12', '-0.1', '-', '-x', '9e-', '9.',
+               '', 'null', 'true', '"1"', '1a', '9'*600)
+    for field in ('required', 'weight', 'zero'):
+        prefix = '{"label":"x","flag":false,' + ('"required":0,' if field != 'required' else '')
+        cases.extend(f'{prefix}"{field}":{value}}}'.encode() for value in numbers)
+    for field in ('flag', 'active', 'zeroFlag'):
+        prefix = '{"label":"x","required":0,' + ('"flag":false,' if field != 'flag' else '')
+        cases.extend(f'{prefix}"{field}":{value}}}'.encode() for value in
+                     ('true', 'false', 'trueish', 'false0', 'tru', 'fals', 'trUe', '', 'null', '12', '"true"', '[]', '?'))
+
+    debug = binary(installed, app)
+    explicit = project(work, 'explicit-primitive', PRIMITIVE_ENTRY, ['json', 'json-structural'], PRIMITIVE_ROW)
+    for candidate in (debug, binary(installed, app, 'release'), binary(installed, explicit)):
+        compare(candidate, reference, cases)
+    print(f'{len(cases)} primitive cases match in debug, release, and explicit-companion builds', flush=True)
+    allocations(debug, app, archive, provider, work, sanitize, label='primitive', partial_output=b'',
+                cases=[(value, PRIMITIVE_ROLLBACK) for value in (PRIMITIVE_OWNED, PRIMITIVE_OVERFLOW, PRIMITIVE_SHORT)])
+
+    old_text = project(work, 'legacy-text-companion', ENTRY, ['json'], ROW)
+    text_ref = native(preview, old_text, work)
+    selector = package/'module.json'
+    current = selector.read_bytes()
+    try:
+        selector.write_bytes(legacy_selector)
+        compare(binary(installed, old_text), text_ref, [*VALUES, OWNED])
+        rejects(installed, app, b'no primitive schema export')
+    finally:
+        selector.write_bytes(current)
+    compare(binary(installed, app), reference, cases[:3])
+    print('Legacy text-only companion preserves text decoding and primitive clients recover on warm repin', flush=True)
+
+    for name, field, modules in [
+            ('narrow', 'int32 $field', ['json', 'numeric']), ('float', 'float $field', ['json']),
+            ('nullable', '?bool $field', ['json']), ('nested', 'Other $field', ['json'])]:
+        schema = ('data struct Other { public bool $ok; } '
+                  f'data struct Rejected {{ public {field}; public bool $primitive; }}')
+        app = project(work, 'primitive-reject-'+name, '$value=json_decode_as<Rejected>("{}");', modules, schema)
+        rejects(installed, app, b'requires supported scalar data struct inputs' if name == 'nested' else b'No JSON decoder for Rejected::$field')
+
+
 def qualify(preview, work, sanitize):
     sdk = work/'staging'
     run(['bash', REPO/'runtime_2/stage.sh', sdk])
@@ -238,6 +336,15 @@ def qualify(preview, work, sanitize):
     run(['php8.5', sdk/'publish_text.php'])
     run(['php8.5', sdk/'publish_json.php'])
     main_pin_before = (sdk/'runtime_2/json/module.json').read_bytes()
+    # Publish a legitimate old-shape companion without the additional export.
+    source = sdk/'json/nominal_text.phs'
+    current_source = source.read_text()
+    source.write_text(current_source.replace('export function decode_primitive_fields', 'function decode_primitive_fields'))
+    try:
+        run(['php8.5', sdk/'publish_json_structural.php'])
+        legacy_selector = (sdk/'runtime_2/json-structural/module.json').read_bytes()
+    finally:
+        source.write_text(current_source)
     run(['php8.5', sdk/'publish_json_structural.php'])
     assert (sdk/'runtime_2/json/module.json').read_bytes() == main_pin_before
     provider_ir = work/'provider-ir'
@@ -252,8 +359,14 @@ def qualify(preview, work, sanitize):
     [digest] = interface['archives']
     archive = package/pin/(digest+'.a')
     assert 'collections' in interface['requires']
-    [signature] = interface['functions'].values()
-    assert signature['abi'] == 'ordinary-v2' and signature['result'] == 'result<vector<string>>'
+    functions = interface['functions']
+    assert set(functions) == {'json_nominal\\decode_fields', 'json_nominal\\decode_primitive_fields'}
+    legacy = json.loads((package/json.loads(legacy_selector)['publication']/'interface.json').read_text())
+    assert legacy['functions'] == {'json_nominal\\decode_fields': functions['json_nominal\\decode_fields']}
+    for signature in functions.values():
+        assert signature['abi'] == 'ordinary-v2' and signature['result'] == 'result<vector<string>>'
+        assert [(parameter['type'], parameter['mode']) for parameter in signature['parameters']] == [
+            (kind, 'readonly_reference') for kind in ('string', 'vector<string>', 'vector<string>', 'vector<int64>')]
 
     both = ['json', 'json-structural']
     reference = native(preview, project(work, 'nominal-reference', ENTRY, ['json'], ROW), work)
@@ -284,6 +397,7 @@ def qualify(preview, work, sanitize):
     rejects(installed, project(work, 'no-nullable-input', ENTRY, ['json'], ROW.replace('string $note', '?string $note')),
             b'No JSON decoder for Row::$note')
     verify_activation(installed, work, package, pin, archive, interface, app, reference)
+    verify_primitives(preview, installed, work, package, legacy_selector, archive, provider_ir, sanitize)
 
 
 if __name__ == '__main__':

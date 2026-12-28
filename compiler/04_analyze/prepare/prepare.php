@@ -4036,20 +4036,32 @@ final class Preparation
 		if ($contract->nominal_text_error !== null) {
 			throw new diagnostic($call->source(), $call->byte_start(), $contract->nominal_text_error);
 		}
-		$reader = $contract->nominal_text === null ? null : $this->project_runtime_call($call, $contract->nominal_text);
-		return $this->decode_binding($record->declaration, $contract, $type_site, false, $reader);
+		$reader = null;
+		$primitive = false;
+		if ($contract->nominal_text !== null && $record->declaration->data_constructor !== null) {
+			$fields = $record->declaration->data_constructor->parameters;
+			$primitive = array_any($fields, static fn($field): bool => in_array($field->storage_type(),
+				[type_int64::instance(), type_bool::instance()], true));
+			$target = $primitive ? $contract->nominal_primitives : $contract->nominal_text;
+			if ($target === null) {
+				throw new diagnostic($type_site->source(), $type_site->byte_start(), 'Installed Runtime 2 JSON structural reader has no primitive schema export');
+			}
+			$reader = $this->project_runtime_call($call, $target);
+		}
+		return $this->decode_binding($record->declaration, $contract, $type_site, false, $reader, $primitive);
 	}
 
 	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor,
-		?library_function $nominal_text = null): runtime_function
+		?library_function $nominal_text = null, bool $primitive = false): runtime_function
 	{
 		$records = $lists = [];
 		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records,
 			json: true, lists: $lists, nominal_text: $nominal_text !== null);
+		$leaves = $primitive ? [type_string::instance(), type_bool::instance(), type_int64::instance()] : [type_string::instance()];
 		if ($nominal_text !== null && ($node->kind !== record_kind::structure || $node->definition->base() !== null
 			|| $node->method('__destruct') !== null || array_any($node->data_constructor->parameters,
-				static fn($field): bool => $field->storage_type() !== type_string::instance()))) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON structural reading supports data structs with text inputs');
+				static fn($field): bool => !in_array($field->storage_type(), $leaves, true)))) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON structural reading requires supported scalar data struct inputs');
 		}
 		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text);
 	}
@@ -6300,7 +6312,8 @@ final class Preparation
 				}
 				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json, $lists, $nominal_text);
 			}
-			elseif ($leaf->structural_reader() === null && !($nominal_text && $type === type_string::instance())) {
+			elseif ($leaf->structural_reader() === null
+				&& !($nominal_text && in_array($type, [type_string::instance(), type_bool::instance(), type_int64::instance()], true))) {
 				throw new diagnostic($site->source(), $site->byte_start(), ($json ? 'No JSON decoder for ' : 'No structural decoder for ') . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
 			}
 		}

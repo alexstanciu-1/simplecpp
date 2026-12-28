@@ -354,11 +354,15 @@ final class record_encode_function extends runtime_function
 /** Published scalar and sequence readers for a typed record destination. */
 final class json_decoder_contract extends runtime_overloads
 {
+	public private(set) ?library_function $nominal_primitives;
+
 	/** @param array<class-string<type_definition>,string> $sequences */
 	public function __construct(public private(set) string $header, public private(set) array $sequences /** array<class-string<type_definition>,string> */ = [],
-		public private(set) ?library_function $nominal_text = null, public private(set) ?string $nominal_text_error = null)
+		public private(set) ?library_function $nominal_text = null, public private(set) ?string $nominal_text_error = null,
+		?library_function $nominal_primitives = null)
 	{
 		parent::__construct([], required_module: 'runtime-json');
+		$this->nominal_primitives = $nominal_primitives;
 	}
 }
 
