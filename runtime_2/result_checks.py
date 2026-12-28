@@ -325,13 +325,16 @@ if (authored_text(0)) { return 98; }
 return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary', err='carrier_no_value\n')
         module['sources'].append(source.name)
 
+        case('authored_text_derived_failure', '''
+class Child extends Exception {}
+function failed_text():result<string> {return new Child();}
+echo failed_text()->error()->get_message();
+''', out='Exception')
         for name, denied, witness in (
             ('parameter', 'function unsupported(result<string> $r):void {}', 'Result parameters are unavailable'),
             ('reference', 'function unsupported(result<string> &$r):void {}', 'Result parameters are unavailable'),
             ('field', 'struct X { public result<string> $member; }', 'Result protocols cannot be stored'),
             ('nested_result', 'function unsupported():result<result<string>> {return null;}', 'Unavailable runtime specialization'),
-            ('subclass', 'class Child extends Exception{} function unsupported():result<string> { return new Child(); }',
-             'Unavailable runtime service: exceptions'),
         ):
             build(denied, name=f'deny_authored_text_{name}', reject=witness)
     finally:
@@ -1015,8 +1018,10 @@ finally {echo "F";}
 ''', 1, 'F', 'inactive_union_member\n')
         verify_ir('root_value_intrinsic_failure',1,'F','allocation_failed\n',
                   lambda ir: inject(ir,1))
-        build('class Child extends Exception {} try {throw new Child();} catch (Exception $error) {}',
-              name='deny_root_value_descendant', reject='Unavailable runtime service: exceptions')
+        case('root_value_descendant', '''
+class Child extends Exception {}
+try {throw new Child();} catch (Exception $error) {echo $error->get_message();}
+''', out='Exception')
         build('try {} catch (Exception $error) {} finally {throw;}',
               name='deny_root_value_rethrow_outside_handler', reject='Bare throw requires an enclosing catch body')
     finally:
@@ -1653,11 +1658,14 @@ finally {echo $kept ?? 0;}
         signature = 'i64 @fn_relay_nullable_word(ptr %result, i64 %p0, %ir_nullable_int64 %p1)'
         assert 'define '+signature in ir and 'declare '+signature in ir
         assert 'call i64 @fn_relay_nullable_word(ptr ' in ir
+        case('checked_nullable_int_derived_failure', '''
+class Child extends Exception {}
+function failed_nullable_int():result<?int> {return new Child();}
+echo failed_nullable_int()->error()->get_message();
+''', out='Exception')
         for label, rejected, reason in (
             ('parameter', 'function no(result<?int> $r):void {}', 'Result parameters are unavailable'),
             ('field', 'struct R {public result<?int> $member;}', 'Result protocols cannot be stored'),
-            ('descendant', 'class Child extends Exception{} function no():result<?int>{return new Child();}',
-             'Unavailable runtime service: exceptions'),
         ):
             build(rejected, name='deny_checked_nullable_int_'+label, reject=reason)
     finally:

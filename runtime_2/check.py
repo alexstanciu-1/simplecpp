@@ -171,7 +171,7 @@ check('struct N{public int $x=8;} $u unique<N>=new N();echo $u->x;',out='8',name
 check('global $s string="x";echo $s;',out='x',name='inline_initialized_global_text')
 build('global $s string="abcdefghijklmnopqrstuvwxyz";echo $s;',reject='owned text global startup')
 check('try {echo 7;} catch(Exception $e){echo 8;}',out='7',name='root_catch_no_failure')
-build('class Child extends Exception{} try {echo 7;} catch(Child $e){echo 8;}',reject='Unavailable runtime service: exceptions')
+check('class Child extends Exception{} try {echo 7;} catch(Child $e){echo 8;}',out='7',name='derived_catch_no_failure')
 check('$error=new Exception("deferred"); throw $error;',1,err='deferred\n',name='root_throw_named')
 assert binary.read_bytes()==image
 check(good,out='42')
