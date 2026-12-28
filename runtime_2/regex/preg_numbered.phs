@@ -1,0 +1,21 @@
+namespace regex;
+
+export function preg_numbered_from(const string &$pattern, const string &$subject, vector<string> &$matches,
+                                 int $flags, int $offset): result_or_false<int> {
+    \regex_require_plain_match_flags($flags === 0);
+    $row vector<string> = [];
+    take($row, $present) = numbered_from($pattern, $subject, $offset);
+    $status = count($row) === 0 ? 0 : 1;
+    $matches = move($row);
+    if (!$present) {return false_sentinel;}
+    return $status;
+}
+
+export function preg_numbered_flags(const string &$pattern, const string &$subject, vector<string> &$matches,
+                                  int $flags): result_or_false<int> {
+    return preg_numbered_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_numbered(const string &$pattern, const string &$subject, vector<string> &$matches): result_or_false<int> {
+    return preg_numbered_from($pattern, $subject, $matches, 0, 0);
+}

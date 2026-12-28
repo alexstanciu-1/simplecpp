@@ -1,0 +1,16 @@
+function invalid_flags(int &$trace): int {
+    ++$trace;
+    return 256;
+}
+$row vector<string> = ["prior"];
+$count = 77;
+$trace = 0;
+try {
+    take($count, $ok) = preg_match("/[/", "bad", $row, invalid_flags($trace), 7);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $row[0], ":", $count, ":", $trace;
+}
+return 0;

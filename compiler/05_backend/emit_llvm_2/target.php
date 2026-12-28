@@ -27,6 +27,7 @@ final class Llvm2_Target
 	public static function services(): array
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
+		$services[Runtime_Requirements::REGEX_PREG_NUMBERED] = 'llvm';
 		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {
 			$services['authored-sentinel-hash-string'] = 'llvm';
 		}
@@ -56,6 +57,18 @@ final class Llvm2_Target
 			|| ($facts['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]
 			|| array_intersect($codes, $facts['diagnostics']) || array_intersect_key($codes, $facts['diagnostics'])) {
 			throw new \RuntimeException('Incompatible Runtime 2 file stream ABI');
+		}
+		return $codes;
+	}
+
+	/** Keep PHP regex validation diagnostics outside the base target ABI.
+	 * @return array<string,int> */
+	public static function regex_preg_diagnostics(): array
+	{
+		$codes = ['unsupported match flags'=>272];
+		$target = self::facts()['diagnostics'];
+		if (array_intersect($codes, $target) || array_intersect_key($codes, $target)) {
+			throw new \RuntimeException('Incompatible Runtime 2 preg diagnostics');
 		}
 		return $codes;
 	}

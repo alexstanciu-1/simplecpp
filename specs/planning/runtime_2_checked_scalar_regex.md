@@ -57,6 +57,17 @@ group, fills earlier cells with empty strings, and appends empty cells where a
 later match lacks a capture. It builds no columns for a miss and discards the
 whole draft on an engine error.
 
+The PHP slice publishes the three-, four-, and five-argument `preg_match`
+forms with an exact writable `vector<string>` and `result_or_false<int>`.
+It validates flags before touching the destination, computes into an authored
+draft, and commits the row once. A hit returns one, including an empty full
+match. A miss returns zero with an empty vector. A regex failure returns the
+false alternative and clears the vector. The provider reports unsupported
+flags through a scoped diagnostic with the preview text. That diagnostic
+bypasses a language `Exception` catch and runs `finally`, as the preview
+`ValueError` does. Only the trusted provider's three exact endpoints use the
+writable canonical vector slot.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -71,8 +82,9 @@ these capture cases and byte offsets. An independent native preview witness
 also agrees on named keys, their order, and all values in the named cases.
 Installed controls reject incompatible name-table metadata, a private bridge
 call from the application and a mismatched collections generation. The loader
-still accepts the earlier scalar, numbered and named single-match, and both
-row-oriented repeated packages at their original pins. The repeated fixtures
+still accepts the earlier scalar, numbered and named single-match, both
+row-oriented repeated packages and pattern-order packages at their original
+pins. The repeated fixtures
 agree with the matching native preview operations, including an engine error
 after an earlier hit, ordered name aliases, duplicates, and the difference
 between a miss and an empty match.
@@ -82,7 +94,7 @@ between a miss and an empty match.
 | Area | Remaining work |
 | --- | --- |
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
-| PHP capture delivery | `preg_match`, `preg_match_all` and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
+| PHP capture delivery | The two-argument, named, offset, nullable and boxed `preg_match` forms, `preg_match_all` and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Quoting and capabilities | `regex_quote`, `preg_quote`, `regex_jit_available`, `preg_jit_available` and the pinned grapheme provider. |
 | Collections | General and PHP split, grep and filter, including split offsets and the exact keyed, packed, boxed and scalar result forms. |
 | Replacement | Text expansion, PHP collection and count overloads, and typed or boxed callback rows and callback tables. Preserve count and failure ordering. |

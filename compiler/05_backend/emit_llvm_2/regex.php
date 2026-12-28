@@ -6,6 +6,18 @@ namespace scpp\compiler;
 /** Borrow canonical byte spans and own both PCRE2 handles through one checked search. */
 trait Llvm2_Regex
 {
+	/** Materialize the non-root diagnostic selected by the authored PHP flag check. */
+	private function regex_require_plain_match_flags(lowered_runtime_call $step, string $id): string
+	{
+		if ($step->header !== '' || count($step->arguments) !== 1 || $step->result !== null
+			|| ($step->declaration[0] ?? null) !== Runtime_Requirements::REGEX_PREG_NUMBERED) {
+			throw new \LogicException('Invalid PCRE2 PHP flag binding');
+		}
+		$valid = self::operand($step->arguments[0]->value);
+		$code = Llvm2_Target::regex_preg_diagnostics()['unsupported match flags'];
+		return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", 'unsupported match flags', $code);
+	}
+
 	/** Translate only the publisher's normalized pattern body and its two writable outputs. */
 	private function regex_search(lowered_runtime_call $step, string $id): string
 	{

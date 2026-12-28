@@ -383,7 +383,7 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 regex exports');
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
-		if (!in_array($count, [2, 4, 6, 8, 10, 12], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15], true) || count($package->artifacts) !== 2 || $package->records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
 				library_value::false_strings->canonical(true), ['pattern', 'subject', 'offset']];
@@ -404,14 +404,24 @@ final class Authored_Roles
 				library_value::false_named_rows->canonical(true), ['pattern', 'subject', 'offset']];
 			$services[] = 'authored-sentinel-vector-named-rows';
 		}
-		if ($count === 12) {
+		if ($count >= 12) {
 			$expected['regex_match_all_pattern_order'] = [[2=>'pattern_order', 3=>'pattern_order_from'], [$text, $text, $word],
 				library_value::false_string_rows->canonical(true), ['pattern', 'subject', 'offset']];
+		}
+		if ($count === 15) {
+			$expected['preg_match'] = [[3=>'preg_numbered', 4=>'preg_numbered_flags', 5=>'preg_numbered_from'],
+				[$text, $text, library_value::strings->canonical(true), $word, $word],
+				library_value::sentinel_word->canonical(true), ['pattern', 'subject', 'matches', 'flags', 'offset']];
+			$services[] = Runtime_Requirements::REGEX_PREG_NUMBERED;
 		}
 		if (array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($expected as $name => [$operations, $parameters, $result, $names]) {
-			$writable = count($parameters) === 4 ? 8 : 0;
+			$writable = match ($name) {
+				'regex_find_span' => 8,
+				'preg_match' => 4,
+				default => 0,
+			};
 			$targets = [];
 			foreach ($operations as $arity => $operation) {
 				$export = $package->exports['func:regex\\' . $operation] ?? null;

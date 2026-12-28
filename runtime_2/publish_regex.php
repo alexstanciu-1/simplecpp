@@ -18,6 +18,7 @@ try {
 	Llvm2_Target::regex_pcre2_captures();
 	Llvm2_Target::regex_pcre2_names();
 	Llvm2_Target::regex_pcre2_repeat();
+	Llvm2_Target::regex_preg_diagnostics();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$found = Native_Build::execute([$clang, "--target=$target", '-print-file-name=libpcre2-8.a'], __DIR__);

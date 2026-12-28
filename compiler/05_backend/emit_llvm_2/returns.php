@@ -242,6 +242,7 @@ IR;
 		$blocks = '';
 		$diagnostics = Llvm2_Target::facts()['diagnostics'];
 		if ($this->requirements->provides(Runtime_Requirements::IO_STREAM)) $diagnostics += Llvm2_Target::io_stream_diagnostics();
+		if ($this->requirements->provides(Runtime_Requirements::REGEX_PREG_NUMBERED)) $diagnostics += Llvm2_Target::regex_preg_diagnostics();
 		foreach ($diagnostics + ['Unhandled exception' => 0] as $message => $code) {
 			$label = $code ? "diagnostic.$code" : 'unknown';
 			$n = strlen($message) + 1;

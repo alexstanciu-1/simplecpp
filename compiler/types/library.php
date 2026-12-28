@@ -210,12 +210,15 @@ enum library_value: string
 	}
 
 	/** Encode a qualified application by its published identity. Never export a native container. */
-	public static function input(type_definition $type, passing_mode $mode, bool $runtime_2 = false): ?string
+	public static function input(type_definition $type, passing_mode $mode, bool $runtime_2 = false, bool $writable_strings = false): ?string
 	{
 		if ($type instanceof record_type_definition) {
 			if ($provider = self::provider($type)) return $provider->admits($mode) ? $provider->value : null;
 			if ($runtime_2) {
 				$collection = library_collection::authored($type);
+				if ($writable_strings && $mode === passing_mode::reference && $collection?->name === self::strings->value) {
+					return self::strings->value;
+				}
 				return $mode === passing_mode::readonly_reference && !($collection?->element instanceof library_collection) ? $collection?->name : null;
 			}
 			$published = Type_Resolution::published_collection($type);
@@ -226,11 +229,14 @@ enum library_value: string
 	}
 
 	/** Accept only canonical applications in the active metadata, with arguments in declaration order. */
-	public static function parameter(string $identity, passing_mode $mode, bool $runtime_2 = false): ?type_definition
+	public static function parameter(string $identity, passing_mode $mode, bool $runtime_2 = false, bool $writable_strings = false): ?type_definition
 	{
 		$value = self::tryFrom($identity);
 		if ($value) {
 			if ($value->boxed() && !self::boxed_archive($runtime_2)) return null;
+			if ($runtime_2 && $writable_strings && $value === self::strings && $mode === passing_mode::reference) {
+				return $value->canonical(true);
+			}
 			if (!$runtime_2 && ($value === self::optional_bool || $value === self::optional_float)) return null;
 			return $value->admits($mode) ? $value->canonical($runtime_2) : null;
 		}
@@ -375,9 +381,9 @@ final class library_function extends runtime_function
 		return $managed ? self::MANAGED_ABI : null;
 	}
 
-	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2): ?string
+	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2, bool $writable_strings = false): ?string
 	{
-		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2);
+		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2, $writable_strings);
 		if ($input !== null || $parameter->mode !== passing_mode::readonly_reference) return $input;
 		$record = Library_Opaque_Record::record($parameter->type_def(), $owner, $runtime_2);
 		return $record === null ? null : 'opaque<' . $record->name() . '>';
@@ -391,8 +397,10 @@ final class library_function extends runtime_function
 		$nominal = Library_Inline_Record::result($fn->return_type_def(), $module, $runtime_2);
 		$opaque = Library_Opaque_Record::result($fn->return_type_def(), $module, $runtime_2);
 		$has_opaque = $opaque !== null;
-		foreach ($fn->parameters as $p) {
-			$type = self::prepared_input($p, $module, $runtime_2);
+		foreach ($fn->parameters as $index => $p) {
+			$writable = $fn->root()->type_availability->publishes_numbered_preg()
+				&& self::regex_preg_matches_slot($module, $fn->name(), $index, $runtime_2);
+			$type = self::prepared_input($p, $module, $runtime_2, $writable);
 			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
@@ -437,7 +445,7 @@ final class library_function extends runtime_function
 		if ($result?->collection_result_family() !== null && (!$runtime_2
 			|| !isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$result->value]))) throw $invalid;
 		$labels = $parameters = $modes = [];
-		foreach ($row['parameters'] as $slot) {
+		foreach ($row['parameters'] as $index => $slot) {
 			$label = $slot['name'] ?? null;
 			$mode = match ($slot['mode'] ?? null) {
 				'value' => passing_mode::value,
@@ -445,7 +453,8 @@ final class library_function extends runtime_function
 				'readonly_reference' => passing_mode::readonly_reference,
 				default => null,
 			};
-			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode, $runtime_2) : null;
+			$writable = self::regex_preg_matches_slot($module, $key, $index, $runtime_2);
+			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode, $runtime_2, $writable) : null;
 			if ($type === null && $opaque_abi && $mode === passing_mode::readonly_reference && is_string($slot['type'] ?? null)
 				&& preg_match('/^opaque<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $slot['type'], $payload)) {
 				$type = Library_Opaque_Record::installed_type($payload[1], $nominal);
@@ -475,6 +484,13 @@ final class library_function extends runtime_function
 		$symbol = self::identity($module, $key);
 		if (($row['symbol'] ?? null) !== 'fn_' . $symbol) throw new \RuntimeException("Invalid link symbol for $key");
 		return new self($key, $symbol, $parameters, $nominal_result ?? $result->canonical($runtime_2), array_keys($labels), $modes);
+	}
+
+	/** Only the qualified PHP string capture endpoints may write the canonical vector slot. */
+	public static function regex_preg_matches_slot(?string $module, string $key, int $index, bool $runtime_2): bool
+	{
+		return $runtime_2 && $module === 'runtime-regex' && $index === 2
+			&& in_array($key, ['regex\\preg_numbered', 'regex\\preg_numbered_flags', 'regex\\preg_numbered_from'], true);
 	}
 
 	/** The clock archive has one fixed ordinary void endpoint. */

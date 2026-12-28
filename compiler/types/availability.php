@@ -298,6 +298,8 @@ final class type_availability
 		$text = type_string::instance();
 		$word = type_int64::instance();
 		$this->runtime_regex_engine = [
+			'func:regex_require_plain_match_flags' => new runtime_function('regex_require_plain_match_flags', [type_bool::instance()],
+				type_void::instance(), 'regex.require_plain_match_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_pcre2_search' => new runtime_function('regex_pcre2_search', [$text, $text, $word, $word, $word, $word, $word],
 				$word, 'regex.pcre2_search', '', reference_mask: 96, const_reference_mask: 3, service_name: 'regex-pcre2'),
 			'func:regex_pcre2_numbered' => new runtime_function('regex_pcre2_numbered', [$text, $text, $word, $word, $word, $word],
@@ -314,6 +316,12 @@ final class type_availability
 				type_void::instance(), 'regex.pcre2_repeat_close', '', service_name: 'regex-pcre2'),
 		];
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-regex-pcre2');
+	}
+
+	/** Only the publisher's source units may declare the private writable regex slot. */
+	public function publishes_numbered_preg(): bool
+	{
+		return $this->library === 'runtime-regex' && $this->runtime_regex_engine !== [];
 	}
 
 	/** Publish verified regex names and arities from the selected ordinary archive. */
@@ -941,9 +949,10 @@ final class type_availability
 			};
 			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
 		}
-		if ($this->runtime_regex && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
-			$regex = $this->runtime_regex[substr($key, 5)] ?? null;
-			if ($regex !== null) return $regex[0];
+		if ($this->runtime_regex && str_starts_with($key, 'func:')) {
+			$name = substr($key, 5);
+			$visible = $name === 'preg_match' ? $flavor === flavor::php : ($this->general_api || $flavor === flavor::cpp);
+			if ($visible && isset($this->runtime_regex[$name])) return $this->runtime_regex[$name][0];
 		}
 		if ($this->runtime_process_usage && $flavor === flavor::php && str_starts_with($key, 'func:')) {
 			$process = $this->runtime_process_usage[substr($key, 5)] ?? null;

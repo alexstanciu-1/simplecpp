@@ -75,6 +75,7 @@ def verify(stage, work):
     product = package / pin
     metadata = json.loads((product / 'interface.json').read_bytes())
     assert 'regex-pcre2' in metadata['services'], metadata
+    assert 'regex-preg-numbered-v1' in metadata['services'], metadata
     assert 'authored-sentinel-vector-string' in metadata['services'], metadata
     assert 'authored-sentinel-hash-string' in metadata['services'], metadata
     assert 'authored-sentinel-vector-string-rows' in metadata['services'], metadata
@@ -155,6 +156,42 @@ def verify(stage, work):
     prior_columns = column_debug.read_bytes()
     build(stage, pattern_order, 'release', pin, column_exports)
 
+    preg = work / 'preg'
+    preg.mkdir()
+    preg_config = dict(config, general_api=False)
+    (preg / 'module.json').write_text(json.dumps(preg_config))
+    (preg / 'main.phs').write_bytes((HERE / 'preg_numbered.phs').read_bytes())
+    preg_exports = []
+    for name in ('preg_numbered', 'preg_numbered_flags', 'preg_numbered_from'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<int64>' and row['abi'] == 'ordinary-v2', row
+        assert row['parameters'][2] == {'name':'matches', 'mode':'reference', 'type':'vector<string>'}, row
+        preg_exports.append(row['symbol'])
+    build(stage, preg, 'debug', pin, preg_exports)
+    build(stage, preg, 'release', pin, preg_exports)
+
+    flags_failure = work / 'preg_flags_failure'
+    flags_failure.mkdir()
+    (flags_failure / 'module.json').write_text(json.dumps(preg_config))
+    (flags_failure / 'main.phs').write_bytes((HERE / 'preg_flags_failure.phs').read_bytes())
+    for flags in ([], ['--release']):
+        result = invoke(stage / 'scpp', 'build', flags_failure, *flags)
+        assert result.returncode == 0, result.stderr
+        failure = invoke(Path(result.stdout.decode().strip()))
+        assert (failure.returncode, failure.stdout, failure.stderr) == (1, b'prior:77:1', b'unsupported match flags\n'), failure
+
+    lookalike = work / 'writable_lookalike'
+    lookalike.mkdir()
+    (lookalike / 'module.json').write_text(json.dumps({
+        'name':'runtime-regex', 'kind':'library', 'sources':['provider.phs'],
+    }))
+    (lookalike / 'provider.phs').write_text(
+        'namespace regex;\nexport function preg_numbered(const string &$pattern, const string &$subject, '
+        'vector<string> &$matches): result_or_false<int> {$matches = []; return 0;}\n'
+    )
+    denied = invoke(stage / 'scpp', 'build', lookalike)
+    assert denied.returncode == 1 and b'Unsupported export parameter' in denied.stderr, denied
+
     without_regex = dict(config, dependencies={'runtime': {'modules': ['numeric']}})
     with replaced(manifest, json.dumps(without_regex).encode()):
         reject(b'regex_test')
@@ -176,8 +213,17 @@ def verify(stage, work):
         reject(b'Unavailable runtime specialization')
     with replaced(main, b'$stride = 0; $status = 0; regex_pcre2_repeat_names(0, $stride, $status); return 0;\n'):
         reject(b'regex_pcre2_repeat_names')
+    with replaced(main, b'$captures hash<string,string>; preg_match("/a/", "a", $captures); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'$captures vector<int>; preg_match("/a/", "a", $captures); return 0;\n'):
+        reject(b'Reference argument requires exact storage type')
+    with replaced(main, b'preg_match("/a/", "a"); return 0;\n'):
+        reject(b'Argument count mismatch')
+    with replaced(main, b'regex_require_plain_match_flags(true); return 0;\n'):
+        reject(b'regex_require_plain_match_flags')
     with replaced(main, b'$captures vector<string>; preg_match("/a/", "a", $captures); return 0;\n'):
-        reject(b'preg_match')
+        with replaced(manifest, json.dumps(without_regex).encode()):
+            reject(b'preg_match')
     capture_facts = stage / 'compiler/metadata/regex_pcre2_captures.json'
     package_stamp = (package / 'module.json').read_bytes()
     incompatible = dict(json.loads(capture_facts.read_bytes()), offset_bytes=4)
