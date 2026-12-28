@@ -158,7 +158,64 @@ echo "ok";
 ''', out='WRRok')
         build('forward_fold(fn($x)=>$x["k"],make_table(...));',
               reject='Runtime 2 typed callbacks require a named synchronous target')
-        build('$read function<int(hash<int,string>)>=function(hash<int,string> $x):int {return $x["k"];};',
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
+
+def inline_owned_hash_reader(case, work, module, build):
+    source = work/'app/inline_owned_hash_reader_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''function apply_owned(function<int(hash<int,string>)> $read,hash<int,string> $data):int {
+    echo "O";
+    return $read($data);
+}
+''')
+    setup = r'''$original hash<int,string> = ["k"=>3, "a binary \0 key beyond inline capacity"=>7];
+$answer=19;
+'''
+    try:
+        case('inline_owned_hash_reader_unused',
+             '$read function<int(hash<int,string>)>=function(hash<int,string> $x):int {return $x["k"];};')
+        case('inline_owned_hash_reader', setup + r'''$read function<int(hash<int,string>)>=function(hash<int,string> $copy):int {
+    $copy["k"]=12;
+    $copy["added"]=9;
+    echo "S";
+    return $copy["k"] + $copy["a binary \0 key beyond inline capacity"];
+};
+if ($read($original)!==19 || apply_owned($read,$original)!==19
+    || $original["k"]!==3 || $original["a binary \0 key beyond inline capacity"]!==7
+    || isset($original["added"]) || count($original)!==2) {return 1;}
+foreach ($original as $key=>$value) { echo strlen($key),"/",$value," "; }
+echo "ok";
+''', out='SOS1/3 37/7 ok')
+        case('inline_owned_hash_reader_guard', setup + '''
+try {
+    $answer=apply_owned(function(hash<int,string> $copy):int {
+        $copy["k"]=12;
+        $copy["added"]=9;
+        echo "B";
+        return 8/0;
+    },$original);
+} finally { echo "K",$original["k"],"/",$answer; }
+''', 1, 'OBK3/19', 'division_by_zero\n')
+        case('inline_owned_hash_reader_throw', setup + '''
+try {
+    $answer=apply_owned(function(hash<int,string> $copy):int {
+        $copy["k"]=12;
+        $copy["added"]=9;
+        echo "B";
+        throw new Exception("hash callback refused");
+    },$original);
+    return 2;
+} catch (Exception $failure) { echo "C",$failure->get_message(); }
+  finally { echo "K",$original["k"],"/",$answer; }
+''', out='OBChash callback refusedK3/19')
+        build('$suffix=1; $read function<int(hash<int,string>)>=fn($copy)=>$copy["k"]+$suffix;',
+              reject='Unavailable runtime service: closures')
+        build('$read function<int(const hash<int,string>&)>=fn(const &$copy)=>$copy["k"];',
               reject='Unavailable runtime service: closures')
     finally:
         module.clear()

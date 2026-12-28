@@ -15,8 +15,7 @@ final class Lowered_Callables
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
 		foreach ($type->inputs as $i => $input) {
 			$mode = $type->input_mode($i);
-			if ($mode === passing_mode::readonly_reference && $collections && Type_Resolution::authored_callback_collection($input)
-				&& $input->application->origin->standard_family === 'hash') continue;
+			if ($mode === passing_mode::readonly_reference && $collections && Type_Resolution::authored_callback_hash($input)) continue;
 			if ($mode !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
 		}
 		return $type->result === type_void::instance() || self::synchronous_value($type->result, $collections)
@@ -440,15 +439,17 @@ trait Lowered_Closures
 		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $payload);
 	}
 
-	/** Qualified integer-vector callables use the synchronous entry ABI with no capture storage. */
-	private function capture_free_vector_callable(ast_lambda_expression $expression): bool
+	/** Qualified collection callables use the synchronous entry ABI with no capture storage. */
+	private function capture_free_collection_callable(ast_lambda_expression $expression): bool
 	{
 		$type = $expression->type_def();
 		$signature = $type->signature;
 		if (!$this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->has_capture
 			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true)) return false;
 		if ($signature->result === type_int64::instance()) {
-			return count($signature->inputs) === 1 && library_collection::authored($signature->inputs[0])?->name === 'vector<int64>';
+			if (count($signature->inputs) !== 1 || $signature->input_mode(0) !== passing_mode::value) return false;
+			$input = $signature->inputs[0];
+			return library_collection::authored($input)?->name === 'vector<int64>' || Type_Resolution::authored_callback_hash($input);
 		}
 		return library_collection::authored($signature->result)?->name === 'vector<int64>'
 			&& ($signature->inputs === [type_int64::instance()] || $signature->inputs === [$signature->result]);
@@ -457,7 +458,7 @@ trait Lowered_Closures
 	/** Place immutable scalar captures and the entry point together in the returned allocation. */
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize): void
 	{
-		$capture_free = $this->capture_free_vector_callable($e);
+		$capture_free = $this->capture_free_collection_callable($e);
 		if (!$capture_free) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
@@ -466,6 +467,7 @@ trait Lowered_Closures
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$header = $this->callable_header($contract);
 		if ($capture_free) {
+			$this->register_callback_layouts($e->type_def()->signature);
 			$entry = new scalar_signature($name, [...$contract->inputs, 'place'], null, false,
 				$contract->parameter_types + [count($contract->inputs) => $header->name], $contract->output,
 				record_result: $contract->record_result, synchronous_named_callable: true);

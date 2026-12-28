@@ -252,9 +252,16 @@ final class Type_Resolution
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
 		if (in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)) return true;
+		return !$vectors_only && self::authored_callback_hash($type);
+	}
+
+	/** The qualified word hash keeps its compiler-selected source origin. */
+	public static function authored_callback_hash(type_definition $type): bool
+	{
+		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
 		$application = $type->application;
 		$origin = $application?->origin;
-		return !$vectors_only && $origin?->standard_family === 'hash'
+		return $origin?->standard_family === 'hash'
 			&& $origin->root()->type_availability->source_collection === 'hash'
 			&& $application->arguments === [type_int64::instance(), type_string::instance()];
 	}
