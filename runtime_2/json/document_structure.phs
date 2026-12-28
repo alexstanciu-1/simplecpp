@@ -1,0 +1,91 @@
+namespace json_document_internal;
+
+function consume_space(const string &$input, int &$offset, int $length): void {
+    while ($offset < $length) {
+        $byte = (int)$input[$offset];
+        if ($byte !== 32 && $byte !== 9 && $byte !== 10 && $byte !== 13) { return; }
+        ++$offset;
+    }
+}
+
+// Document failure codes separate structure, number syntax and quoted string syntax.
+// Codes 16–24 are limit, UTF-8, depth, missing value, literal, trailing input,
+// delimiter, duplicate key and missing colon. Number and string reasons start at 30 and 40.
+function scan_document_value(const string &$input, int $length, int $remaining,
+    int &$offset, int &$error_offset): int {
+    consume_space($input, $offset, $length);
+    if ($offset === $length) { $error_offset = $offset; return 19; }
+    $byte = (int)$input[$offset];
+    if ($byte === 123 || $byte === 91) {
+        if ($remaining === 0) { $error_offset = $offset; return 18; }
+        return scan_document_members($input, $length, $remaining - 1, $byte === 123, $offset, $error_offset);
+    }
+    $next = $offset;
+    if ($byte === 34) {
+        $reason = 0;
+        scan_quoted($input, $offset, $next, $error_offset, $reason);
+        if ($reason !== 0) { return 40 + $reason; }
+    } else if ($byte === 45 || is_digit($byte)) {
+        $reason = scan_number($input, $offset, $next, $error_offset);
+        if ($reason !== 0) { return 30 + $reason; }
+    } else {
+        $literal = match ($byte) { 102 => "false", 110 => "null", 116 => "true", default => "" };
+        $width = strlen($literal);
+        if ($width === 0) { $error_offset = $offset; return 19; }
+        if ($length - $offset < $width || substr($input, $offset, $width) !== $literal) {
+            $error_offset = $offset;
+            return 20;
+        }
+        $next += $width;
+    }
+    $offset = $next;
+    return 0;
+}
+
+function scan_document_members(const string &$input, int $length, int $remaining, bool $object,
+    int &$offset, int &$error_offset): int {
+    $keys hash<int,string>;
+    $close = $object ? 125 : 93;
+    ++$offset;
+    $first = true;
+    while ($offset < $length) {
+        consume_space($input, $offset, $length);
+        if ($offset < $length && (int)$input[$offset] === $close) { ++$offset; return 0; }
+        if (!$first) {
+            if ($offset === $length || (int)$input[$offset] !== 44) { $error_offset = $offset; return 22; }
+            ++$offset;
+            consume_space($input, $offset, $length);
+        }
+        $first = false;
+        if ($object) {
+            $start = $offset;
+            $reason = 0;
+            $key string = scan_quoted($input, $start, $offset, $error_offset, $reason);
+            if ($reason !== 0) { return 40 + $reason; }
+            if (isset($keys[$key])) { $error_offset = $start; return 23; }
+            $keys[$key] = $start;
+            consume_space($input, $offset, $length);
+            if ($offset === $length) { $error_offset = $offset; return 41; }
+            if ((int)$input[$offset] !== 58) { $error_offset = $offset; return 24; }
+            ++$offset;
+        }
+        $status = scan_document_value($input, $length, $remaining, $offset, $error_offset);
+        if ($status !== 0) { return $status; }
+    }
+    $error_offset = $offset;
+    if (!$first) { return 22; }
+    return $object ? 41 : 19;
+}
+
+function scan_document(const string &$input, int $max_depth, int &$error_offset): int {
+    if ($max_depth < 1 || $max_depth > 256) { $error_offset = 0; return 16; }
+    $invalid = invalid_utf8_offset($input);
+    if ($invalid >= 0) { $error_offset = $invalid; return 17; }
+    $length = strlen($input);
+    $offset = 0;
+    $status = scan_document_value($input, $length, $max_depth, $offset, $error_offset);
+    if ($status !== 0) { return $status; }
+    consume_space($input, $offset, $length);
+    if ($offset !== $length) { $error_offset = $offset; return 21; }
+    return 0;
+}

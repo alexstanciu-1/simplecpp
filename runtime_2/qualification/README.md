@@ -45,11 +45,11 @@ diagnostics without activating the I/O module.
 python3 -B "$q/csv_row/check.py" "$site" "$work/csv-row"
 ```
 
-Run the private JSON document lexical check from a fresh staged compiler with
+Run the private JSON document reader check from a fresh staged compiler with
 target metadata and canonical text published. The test publishes an ordinary
 proof archive and removes its sources. It checks malformed UTF-8 against
-Python's strict decoder, and verifies raw number spans, quoted string bytes
-and syntax offsets.
+Python's strict decoder, and verifies raw number spans, quoted string bytes,
+duplicate decoded keys, syntax offsets and nesting limits.
 
 ```bash
 cd "$site"

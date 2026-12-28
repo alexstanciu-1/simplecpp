@@ -25,7 +25,8 @@ def run(args):
 provider = work/'source'
 provider.mkdir()
 (provider/'module.json').write_text(json.dumps({
-    'name': 'json-validator-proof', 'kind': 'library', 'sources': ['validate.phs', 'number.phs', 'quoted.phs'],
+    'name': 'json-validator-proof', 'kind': 'library',
+    'sources': ['validate.phs', 'number.phs', 'quoted.phs', 'structure.phs'],
 }))
 source = (repo/'runtime_2/json/document_utf8.phs').read_text()
 (provider/'validate.phs').write_text(source + '''
@@ -52,6 +53,14 @@ export function quoted_witness(const string &$input): string {
     $reason = -30;
     $value string = scan_quoted($input, 2, $end, $error, $reason);
     return (string)$reason . "|" . (string)$end . "|" . (string)$error . "|" . (string)strlen($value) . ":" . $value;
+}
+''')
+source = (repo/'runtime_2/json/document_structure.phs').read_text()
+(provider/'structure.phs').write_text(source + '''
+export function document_witness(const string &$input, int $depth): string {
+    $error = -20;
+    $status = scan_document($input, $depth, $error);
+    return (string)$status . "|" . (string)$error;
 }
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
@@ -84,6 +93,9 @@ for ($i = 2; $i < count($args); ++$i) {
     $value string = $args[$i];
     if ($args[1] === "number") { echo json_document_internal\number_witness($value), "\n"; }
     else if ($args[1] === "quoted") { echo json_document_internal\quoted_witness($value); }
+    else if ($args[1] === "document") { echo json_document_internal\document_witness($value, 128), "\n"; }
+    else if ($args[1] === "deep") { echo json_document_internal\document_witness($value, 256), "\n"; }
+    else if ($args[1] === "limit") { echo json_document_internal\document_witness($value, 257), "\n"; }
     else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
@@ -177,3 +189,25 @@ observations = run([exe, 'quoted', *quoted_cases])
 assert observations == b''.join(expected), observations
 assert run([exe, 'quoted-nul']) == b'3|-10|4|0:'
 print(f'{len(quoted_cases)} quoted string cases and raw NUL rejection passed through the relocated archive')
+
+documents = [b'\ttrue\r\n', b'false', b'null', b'"payload"', b'1e9999', b'[]', b'{}',
+             b'['*128 + b'0' + b']'*128, br'{"a\u0000b": 0,"a": 1}', b'[{},[null,false],{"in":[]}]']
+for index in range(60):
+    document = {str(index): [rng.randint(-10**30, 10**30), True, [None, rng.choice(samples)]],
+                'sibling': [{str(index): False}, {str(index): rng.randrange(100)}]}
+    documents.append(json.dumps(document, ensure_ascii=bool(index % 2)).encode())
+syntax_rows = [
+    (b'', 19, 0), (b'\t\n', 19, 2), (b'  x', 19, 2), (b' trux', 20, 1),
+    (b'null false', 21, 5), (b'[false 1]', 22, 7), (b'[false,]', 19, 7),
+    (b'{"a":0,}', 42, 7), (b'{"a"', 41, 4), (b'{"a"0}', 24, 4),
+    (b'["unt', 51, 1), (b'[-]', 31, 2), (b'01', 32, 1), (b'[1.]', 33, 3), (b'1e+', 34, 3),
+    (br'{"a":0,"\u0061":1}', 23, 7), (br'{"a\u0000b":0,"a\u0000b":1}', 23, 14),
+    ('{"é":0,"é":1}'.encode(), 23, 8), (b'x\xec\x80', 17, 1), (b'['*129 + b']'*129, 18, 128),
+]
+seen = run([exe, 'document', *documents, *(value for value, _, _ in syntax_rows)]).splitlines()
+expected = [b'0|-20']*len(documents) + [b'%d|%d' % (status, offset) for _, status, offset in syntax_rows]
+for case, got, wanted in zip([*documents, *(value for value, _, _ in syntax_rows)], seen, expected, strict=True):
+    assert got == wanted, (case, got, wanted)
+assert run([exe, 'deep', b'['*256 + b'null' + b']'*256, b'['*257 + b']'*257]).splitlines() == [b'0|-20', b'18|256']
+assert run([exe, 'limit', b'false\xff']) == b'16|0\n'
+print(f'{len(documents) + len(syntax_rows) + 3} document structure, duplicate key and depth checks passed')
