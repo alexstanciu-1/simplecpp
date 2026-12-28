@@ -1258,7 +1258,7 @@ enum default_construction
 			$type instanceof shared_record_type_definition && $type->required => self::deferred,
 			$type instanceof record_handle_definition, $type instanceof owned_callable_type, $type instanceof type_exception, $type instanceof text_builder_type => self::empty,
 			$type instanceof record_type_definition => match (true) {
-				$type->declaration instanceof ast_payload_enum_declaration => self::unavailable,
+				$type->declaration->archive_opaque || $type->declaration instanceof ast_payload_enum_declaration => self::unavailable,
 				$type->requires_constructor_inputs() => self::deferred,
 				default => self::record,
 			},

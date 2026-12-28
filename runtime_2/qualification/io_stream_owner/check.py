@@ -36,7 +36,16 @@ generation = interface.parent.name
 assert hashlib.sha256(interface.read_bytes()).hexdigest() == generation
 metadata = json.loads(interface.read_bytes())
 digest, = metadata['archives']
-assert set(metadata['functions']) == {'lifecycle_probe', 'alias_close_probe', 'invalid_mode_probe'}
+assert set(metadata['functions']) == {
+    'lifecycle_probe', 'alias_close_probe', 'invalid_mode_probe', 'stream_open', 'stream_close', 'stream_unopened',
+}
+assert metadata['records'] == {'file_stream': {'storage': 'nullable-shared-owner-v3'}}
+assert metadata['functions']['stream_open']['result'] == 'result_or_false<file_stream>'
+assert metadata['functions']['stream_close']['parameters'] == [
+    {'name': 'stream', 'mode': 'readonly_reference', 'type': 'opaque<file_stream>'},
+]
+assert all(metadata['functions'][key]['abi'] == 'ordinary-opaque-record-v1'
+           for key in ('stream_open', 'stream_close', 'stream_unopened'))
 assert 'io-stream-owner-proof' in metadata['services']
 assert 'authored-false-inline-record' in metadata['services']
 ir = '\n'.join(path.read_text() for path in (build/'library-llvm').glob('*.ll'))
@@ -77,6 +86,37 @@ try {{ alias_close_probe($path, false); }}
 catch (Exception $failure) {{ echo "unexpected"; }}
 finally {{ echo "finally"; }}
 ''', 1, b'finally', b'stream is closed\n', 'empty'),
+    ('opaque-lifecycle', f'''
+$original string={path};
+$missing string={json.dumps(str(missing))};
+$created string={json.dumps(str(created))};
+$rb string="rb";
+$wb string="w+b";
+$stream file_stream=open_stream($original,$rb);
+$alias=$stream;
+take($stream,$ok)=open_stream($missing,$rb);
+if ($ok || !stream_close($alias)) {{ return 17; }}
+take($last,$ok)=open_stream($created,$wb);
+if (!$ok) {{ return 18; }}
+echo "typed|false|closed|drop";
+''', 0, b'typed|false|closed|drop', None, 'lifecycle'),
+    ('opaque-closed', f'''
+$path string={path};
+$mode string="rb";
+$stream file_stream=open_stream($path,$mode);
+$alias=$stream;
+if (!stream_close($alias)) {{ return 18; }}
+try {{ stream_close($stream); }}
+catch (Exception $failure) {{ echo "unexpected"; }}
+finally {{ echo "finally"; }}
+''', 1, b'finally', b'stream is closed\n', 'closed'),
+    ('opaque-unopened', '''
+take($stream,$ok)=stream_unopened();
+if (!$ok) { return 19; }
+try { stream_close($stream); }
+catch (Exception $failure) { echo "unexpected"; }
+finally { echo "finally"; }
+''', 1, b'finally', b'stream is closed\n', 'empty'),
     ('invalid-mode', f'''
 $path string = {path};
 try {{ invalid_mode_probe($path); }}
@@ -91,7 +131,12 @@ with tempfile.TemporaryDirectory(prefix='scpp-stream-owner-') as interposer:
     for name, program, status, stdout, stderr, trace in cases:
         app = work/name
         app.mkdir()
-        (app/'module.json').write_text(json.dumps(dict(name=name, sources=['main.phs'], dependencies=deps)))
+        (app/'module.json').write_text(json.dumps(dict(name=name, sources=['main.phs', 'open.phs'], dependencies=deps)))
+        (app/'open.phs').write_text('''
+function open_stream(const string &$path, const string &$mode): result_or_false<file_stream> {
+    return stream_open($path, $mode);
+}
+''')
         (app/'main.phs').write_text(program)
         for mode, flags in [('debug', ()), ('release', ('--release',))]:
             invoke(stage/'scpp', 'run', *flags, app, expected=status, output=stdout, failure=stderr)
@@ -102,6 +147,32 @@ with tempfile.TemporaryDirectory(prefix='scpp-stream-owner-') as interposer:
             [product] = (compiler/'native'/'llvm-generations').glob('*/program')
             invoke(product, expected=status, output=stdout, failure=stderr,
                    extra_env={'LD_PRELOAD':str(hook), 'SCPP_STREAM_TRACE':trace})
+
+for name, source, error in (
+        ('opaque-no-default', '$stream file_stream;', b'DefaultConstructible'),
+        ('opaque-no-projection', '$stream file_stream=stream_unopened(); echo $stream->owner;', b'private'),
+):
+    app = work/name
+    app.mkdir()
+    (app/'module.json').write_text(json.dumps(dict(name=name, sources=['main.phs'], dependencies=deps)))
+    (app/'main.phs').write_text(source)
+    invoke(stage/'scpp', 'build', app, expected=1, failure=error)
+
+manifest_path = relocated/'module.json'
+valid_manifest = manifest_path.read_bytes()
+invalid_metadata = dict(metadata, records={'file_stream': {'storage': 'inline-readonly-words-v1', 'fields': ['token']}})
+invalid_bytes = json.dumps(invalid_metadata).encode()
+invalid_generation = hashlib.sha256(invalid_bytes).hexdigest()
+invalid_package = relocated/invalid_generation
+invalid_package.mkdir()
+(invalid_package/'interface.json').write_bytes(invalid_bytes)
+shutil.copyfile(archive, invalid_package/archive.name)
+manifest_path.write_text(json.dumps(dict(json.loads(valid_manifest), publication=invalid_generation)))
+try:
+    invoke(stage/'scpp', 'build', work/'opaque-lifecycle', expected=1, failure=b'Invalid parameter in stream_close')
+finally:
+    manifest_path.write_bytes(valid_manifest)
+invoke(stage/'scpp', 'run', work/'opaque-lifecycle', output=b'typed|false|closed|drop')
 
 assert original.read_bytes() == b'unchanged' and not missing.exists() and created.read_bytes() == b''
 assert catalog.read_bytes() == original_catalog

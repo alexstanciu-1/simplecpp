@@ -113,3 +113,28 @@ identity, a layout or lifetime contract mismatch, and a stale provider before
 replacing the prior consumer build. Use the same published function signature
 for producer and consumer so a nominal return cannot silently become an
 unqualified pointer or an arbitrary structurally equivalent record.
+
+## Detached nominal checkpoint
+
+The opaque record profile now carries `result_or_false<file_stream>`
+across an installed signature and accepts a synchronous readonly
+`file_stream` borrow for close. The descriptor exposes one nullable
+shared owner without publishing the provider's state class or methods.
+The archived producer supplies the final-release descriptor. Simple C++
+implements mode validation, alias state and cleanup with the existing
+qualified libc bridge.
+
+The selected proof installed publication
+`eb383448d81837d5db7def34b138fb2f1f1ca8edb786dcf317edc3aec67573e4`,
+archive `31b50432385225860d00b54352ef8ca58cc23566fdbe046e34b1427771c139c7`.
+Relocated debug and release applications forwarded the typed result across
+source units, retained an alias after a failed open, observed explicit
+close through both handles, and released a final live stream exactly
+once. The interposer also checked a returned, successful unopened
+handle. Construction without an initializer, access to the private
+owner and mismatched archive record metadata were rejected. Restoring
+the matching publication recovered the installed build.
+
+Public `runtime::io` needs normal catalog activation, the public names
+and the remaining stream operations. This checkpoint exercises nominal
+transport through the existing private file-stream target.

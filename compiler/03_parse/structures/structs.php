@@ -152,6 +152,8 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	public private(set) bool $is_final;
 	public private(set) bool $is_readonly;
 	public private(set) bool $is_data;
+	/** An installed declaration publishes ownership and copying without a source constructor. */
+	public private(set) bool $archive_opaque = false;
 	public private(set) bool $is_restricted_union;
 	/** Source family of this instantiated data struct, if any. */
 	public private(set) ?ast_generic_record_declaration $generic_origin = null;
@@ -229,8 +231,15 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 		return declaration_duplicate_category::type_declaration;
 	}
 
+	public function mark_archive_opaque(): void
+	{
+		$this->archive_opaque = true;
+	}
+
 	public function symbol_key(): string
 	{
+		$types = $this->parent->type_availability ?? null;
+		if (isset($types->layout_products[$this->short_name])) return 'layout:' . $this->name();
 		return 'class:' . $this->name();
 	}
 

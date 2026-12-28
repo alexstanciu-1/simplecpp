@@ -58,6 +58,18 @@ same installed declaration. Lowering derives the record layout and uses
 the existing destination-first tagged result convention. An unsuccessful
 result preserves a live destination during checked extraction.
 
+The Runtime 2 opaque-record profile publishes a synchronous readonly
+borrow of a producer-owned value with one private nullable shared owner,
+or delivers that value in `result_or_false<T>`. The
+`ordinary-opaque-record-v1` signature references the package's
+`nullable-shared-owner-v3` declaration. The consumer may copy, move and
+release the handle through the qualified shared owner operations, with
+final release performed by the provider's control descriptor. The
+private payload, field and provider methods remain outside the consumer
+interface. The installed declaration provides no default constructor.
+The existing tagged carrier distinguishes ordinary false from a successful
+empty handle.
+
 Verify the canonical string ABI and, for collection signatures, the exact pinned standard collections generation. Resolve each collection role against the consumer's validated declaration. A matching name, user-defined list or native checkout vector cannot substitute for that provider. An incompatible or missing provider must fail before use. For example, PHP flavor admits `export function pick(const vector<string> &$values, int $index): string { return $values[$index]; }` with the qualified standard vector.
 
 Generate a versioned public declaration interface from prepared declarations. Bind it to the target, physical call convention, module-qualified symbols, link requirements and matching archive. On the initial LP64 target each published word is a signed 64-bit integer with the platform C calling convention. This is a compiler-owned ABI. Keep implementation bodies out of the public declaration interface. Private helpers remain private even when distributed as specialization inputs. Never transfer native privileges. Internal symbol identities must not collide across providers. Resolve private native bindings only in their authorized SDK units under the [native contract](native_abi.md).

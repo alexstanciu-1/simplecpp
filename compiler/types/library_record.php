@@ -26,6 +26,13 @@ final class Library_Record
 			if ($tagged && $family instanceof ast_function_declaration && $family->exported && !$family->generic_parameters) {
 				$record = Library_Inline_Record::result($family->return_type_def(), $file->type_availability->library, true);
 				if ($record !== null) $records[$record->name()] = Library_Inline_Record::header($record);
+				$owner = $file->type_availability->library;
+				$opaque = Library_Opaque_Record::result($family->return_type_def(), $owner, true);
+				if ($opaque !== null) $records[$opaque->name()] = ['storage'=>Library_Opaque_Record::STORAGE];
+				foreach ($family->parameters as $parameter) {
+					$opaque = Library_Opaque_Record::record($parameter->type_def(), $owner, true);
+					if ($opaque !== null) $records[$opaque->name()] = ['storage'=>Library_Opaque_Record::STORAGE];
+				}
 			}
 			if (!$family instanceof ast_generic_record_declaration || !$family->exported) continue;
 			$fields = $methods = $binders = [];

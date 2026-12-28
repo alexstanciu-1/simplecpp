@@ -37,6 +37,11 @@ struct file_stream {
         if ($this->state === null) { return io_host_stream_close(0); }
         return $this->state->close();
     }
+
+    public static function close_handle(const file_stream &$stream): bool {
+        if ($stream->state === null) { return io_host_stream_close(0); }
+        return $stream->state->close();
+    }
 }
 
 function open_probe(const string &$path, const string &$mode): result_or_false<file_stream> {
@@ -92,10 +97,22 @@ export function alias_close_probe(const string &$path, bool $closed): bool {
         $alias = $stream;
         if (!$alias->close()) { return false; }
     }
-    return $stream->close();
+    return file_stream::close_handle($stream);
 }
 
 export function invalid_mode_probe(const string &$path): bool {
     $mode string = "x";
     return is_success(open_probe($path, $mode));
+}
+
+export function stream_open(const string &$path, const string &$mode): result_or_false<file_stream> {
+    return open_probe($path, $mode);
+}
+
+export function stream_close(const file_stream &$stream): bool {
+    return file_stream::close_handle($stream);
+}
+
+export function stream_unopened(): result_or_false<file_stream> {
+    return unopened();
 }

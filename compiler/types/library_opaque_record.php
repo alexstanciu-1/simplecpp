@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** An opaque value carries one nullable shared owner with provider-defined final release. */
+final class Library_Opaque_Record
+{
+	public const string ABI = 'ordinary-opaque-record-v1';
+	public const string STORAGE = 'nullable-shared-owner-v3';
+
+	/** The public value owns a shared link but exposes none of the provider's members. */
+	public static function record(type_definition $type, ?string $owner, bool $runtime_2): ?ast_record_declaration
+	{
+		if (!$runtime_2 || $owner === null || !$type instanceof record_type_definition) return null;
+		$record = $type->declaration;
+		if ($record->root()->type_availability->library !== $owner || $record->namespace !== null
+			|| $record->kind !== record_kind::structure || $record->generic_origin !== null || $record->is_data
+			|| $record->base_reference !== null || $record->interface_references || $record->is_restricted_union
+			|| isset($record->methods['__destruct']) || count($record->fields) !== 1) return null;
+		$field = array_values($record->fields)[0];
+		$slot = $field->storage_type();
+		if (!$field->is_private || $field->initializer !== null || !$slot instanceof shared_record_type_definition || $slot->required
+			|| $slot->payload->declaration->root()->type_availability->library !== $owner) return null;
+		return $record;
+	}
+
+	public static function result(type_definition $type, ?string $owner, bool $runtime_2): ?ast_record_declaration
+	{
+		return $type instanceof aggregate_result_type_definition && $type->family === 'result_or_false'
+			? self::record($type->payload_type, $owner, $runtime_2) : null;
+	}
+
+	/** Reconstitute only a private owner slot, with no published payload subtype or members. */
+	public static function read(string $module, string $name, array $row): ast_file_node
+	{
+		if ($row !== ['storage'=>self::STORAGE]) throw new \RuntimeException("Invalid Runtime 2 opaque record interface: $name");
+		Library_Record::identifier($name);
+		$identity = hash('sha256', "$module/$name");
+		$owner = 'ArchiveOwner_' . $identity;
+		$text = "class $owner {}\nstruct $name { private ?$owner \$owner; }";
+		$source = new source_file('interface_' . $identity . '.phs', $text, flavor::php);
+		$file = (new Source_Frontend())->collect($source, null, (new type_availability())->with_record_layout([$owner=>true]));
+		$record = $file->declaration_nodes[1];
+		$record->mark_archive_opaque();
+		return $file;
+	}
+
+	public static function installed_type(string $name, array $nominal): ?record_type_definition
+	{
+		$record = ($nominal[$name] ?? null)?->declaration_nodes[1] ?? null;
+		return $record instanceof ast_record_declaration && $record->archive_opaque ? $record->definition : null;
+	}
+}

@@ -1830,7 +1830,7 @@ final class Preparation
 			};
 			$local->supply_default($value);
 		} elseif ($operation === default_construction::unavailable) {
-			if ($type instanceof record_type_definition) $this->construction($site, $type, $name);
+			if ($type instanceof record_type_definition && !$type->declaration->archive_opaque) $this->construction($site, $type, $name);
 			throw new diagnostic($site->source(), $site->byte_start(), 'Local type requires an initializer or DefaultConstructible: ' . $type->name);
 		} else {
 			$site->settle_storage($type, $operation === default_construction::deferred);

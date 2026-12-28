@@ -818,7 +818,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Default construction must satisfy the effective authored or synthesized contract. */
 	public function requires_constructor_inputs(): bool
 	{
-		if ($this->declaration instanceof ast_payload_enum_declaration) return true;
+		if ($this->declaration->archive_opaque || $this->declaration instanceof ast_payload_enum_declaration) return true;
 		$constructor = $this->constructor();
 		if ($constructor !== null) return !$constructor->accepts_argument_count(0);
 		foreach ($this->declaration->data_constructor?->parameters ?? [] as $field) {

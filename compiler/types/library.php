@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/library_inline_record.php';
+require_once __DIR__ . '/library_opaque_record.php';
 
 /** Injective symbol encoding shared by interface validation and emission. */
 final class Link_Identity
@@ -367,19 +368,38 @@ final class library_function extends runtime_function
 		return $managed ? self::MANAGED_ABI : null;
 	}
 
+	public static function prepared_input(ast_parameter_declaration $parameter, ?string $owner, bool $runtime_2): ?string
+	{
+		$input = library_value::input($parameter->type_def(), $parameter->mode, $runtime_2);
+		if ($input !== null || $parameter->mode !== passing_mode::readonly_reference) return $input;
+		$record = Library_Opaque_Record::record($parameter->type_def(), $owner, $runtime_2);
+		return $record === null ? null : 'opaque<' . $record->name() . '>';
+	}
+
 	/** @return array<string,mixed> */
 	public static function header(string $module, ast_function_declaration $fn, bool $runtime_2 = false): array
 	{
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 		$nominal = Library_Inline_Record::result($fn->return_type_def(), $module, $runtime_2);
+		$opaque = Library_Opaque_Record::result($fn->return_type_def(), $module, $runtime_2);
+		$has_opaque = $opaque !== null;
 		foreach ($fn->parameters as $p) {
-			$type = library_value::input($p->type_def(), $p->mode, $runtime_2);
+			$type = self::prepared_input($p, $module, $runtime_2);
+			$has_opaque = $has_opaque || str_starts_with($type, 'opaque<');
 			$parameters[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'type'=>$type];
 		}
-		$result_type = $nominal === null ? $result->value : 'result<' . $nominal->name() . '>';
+		$result_type = match (true) {
+			$nominal !== null => 'result<' . $nominal->name() . '>',
+			$opaque !== null => 'result_or_false<' . $opaque->name() . '>',
+			default => $result->value,
+		};
 		$row = ['parameters'=>$parameters, 'result'=>$result_type, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
-		$abi = $nominal === null ? self::abi($result, $parameters) : Library_Inline_Record::ABI;
+		$abi = match (true) {
+			$has_opaque => Library_Opaque_Record::ABI,
+			$nominal !== null => Library_Inline_Record::ABI,
+			default => self::abi($result, $parameters),
+		};
 		if ($abi !== null) $row['abi'] = $abi;
 		return $row;
 	}
@@ -390,9 +410,18 @@ final class library_function extends runtime_function
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
 		$nominal_result = null;
-		if ($runtime_2 && ($row['abi'] ?? null) === Library_Inline_Record::ABI && is_string($row['result'] ?? null)
+		$opaque_abi = $runtime_2 && ($row['abi'] ?? null) === Library_Opaque_Record::ABI;
+		if ($runtime_2 && (($row['abi'] ?? null) === Library_Inline_Record::ABI || $opaque_abi) && is_string($row['result'] ?? null)
 			&& preg_match('/^result<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
-			if (isset($nominal[$payload[1]])) $nominal_result = $nominal[$payload[1]]->declaration_nodes[0]->definition->record_result();
+			if (isset($nominal[$payload[1]]) && Library_Opaque_Record::installed_type($payload[1], $nominal) === null) $nominal_result = $nominal[$payload[1]]->declaration_nodes[0]->definition->record_result();
+		}
+		$has_opaque = false;
+		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^result_or_false<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
+			$opaque = Library_Opaque_Record::installed_type($payload[1], $nominal);
+			if ($opaque !== null) {
+				$nominal_result = aggregate_result_type_definition::of('result_or_false', $opaque);
+				$has_opaque = true;
+			}
 		}
 		if (($nominal_result === null && !$result?->output()) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
 			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
@@ -410,6 +439,11 @@ final class library_function extends runtime_function
 				default => null,
 			};
 			$type = $mode && is_string($slot['type'] ?? null) ? library_value::parameter($slot['type'], $mode, $runtime_2) : null;
+			if ($type === null && $opaque_abi && $mode === passing_mode::readonly_reference && is_string($slot['type'] ?? null)
+				&& preg_match('/^opaque<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $slot['type'], $payload)) {
+				$type = Library_Opaque_Record::installed_type($payload[1], $nominal);
+				$has_opaque = $has_opaque || $type !== null;
+			}
 			if (!$type || count($slot) !== 3
 				|| !is_string($label) || !preg_match('/^[a-zA-Z_$][a-zA-Z_$0-9]*$/D', $label) || isset($labels[$label])) {
 				throw new \RuntimeException("Invalid parameter in $key");
@@ -425,7 +459,11 @@ final class library_function extends runtime_function
 			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
 				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])) throw $invalid;
 		if ($module !== 'runtime-fields' && ($has_builder || $result?->canonical($runtime_2) instanceof text_builder_type)) throw $invalid;
-		$abi = $nominal_result === null ? self::abi($result, $row['parameters']) : Library_Inline_Record::ABI;
+		$abi = match (true) {
+			$has_opaque => Library_Opaque_Record::ABI,
+			$nominal_result !== null => Library_Inline_Record::ABI,
+			default => self::abi($result, $row['parameters']),
+		};
 		if (($row['abi'] ?? null) !== $abi || count($row) !== ($abi === null ? 3 : 4)) throw $invalid;
 		$symbol = self::identity($module, $key);
 		if (($row['symbol'] ?? null) !== 'fn_' . $symbol) throw new \RuntimeException("Invalid link symbol for $key");
@@ -530,6 +568,8 @@ final class library_package
 			if (!$runtime_2) continue;
 			if (($record['storage'] ?? null) === Library_Inline_Record::STORAGE) {
 				$nominal[$key] = Library_Inline_Record::read($name, $key, $record);
+			} elseif (($record['storage'] ?? null) === Library_Opaque_Record::STORAGE) {
+				$nominal[$key] = Library_Opaque_Record::read($name, $key, $record);
 			} else Library_Record::validate_tagged_record($name, $key, $record);
 		}
 		$exports = $artifacts = [];
