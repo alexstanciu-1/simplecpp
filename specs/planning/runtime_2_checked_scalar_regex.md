@@ -169,6 +169,21 @@ cleanup. Scalar calls count replacements as they complete, while collection
 calls accumulate each row's count before handing off that row. A failed
 collection return retires completed rows and preserves the prior destination.
 
+The installed PHP rewrite rows also accept ordered patterns from a canonical
+string vector or either canonical string hash. Replacements can be one string
+or an independently ordered canonical collection. Hash inputs provide values
+in iteration order, and only the paired prefix of a replacement collection
+participates. Arguments retain their source evaluation order before the
+archive readers prepare these ordered values. The same typed subject and
+result carriers deliver scalar, vector and keyed results.
+
+The authored provider compiles each pattern on first use and retains its
+PCRE2 handles across rows. Every row receives the full limit for every rule.
+A later invalid pattern or match error preserves the count through the
+failed rule and drops the staged result. Filter retains an entry when any
+replacement occurred, including when a later rule restores its original text.
+An empty subject collection still validates the patterns.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -197,7 +212,7 @@ between a miss and an empty match.
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
-| Collections | Boxed PHP grep, filter and replace, plus ordered pattern and replacement collections. |
+| Collections | Boxed PHP grep, filter and replace. |
 | Replacement | Typed and boxed callback rows and callback tables. Preserve count and failure ordering. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.

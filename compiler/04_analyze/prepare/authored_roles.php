@@ -755,7 +755,7 @@ final class Authored_Roles
 	}
 
 	/** Verify the checked scalar rows and optional capture carriers.
-	 * @return array<string,array{runtime_function,array<int,library_function>}> */
+	 * @return array{array<string,array{runtime_function,array<int,library_function>}>,array} */
 	public static function runtime_regex(library_package $package): array
 	{
 		$text = type_string::instance();
@@ -769,7 +769,7 @@ final class Authored_Roles
 		$services = ['regex-pcre2', 'canonical-string', 'authored-result-bool', 'authored-result-int'];
 		$count = count($package->exports);
 		$records = $count >= 36 ? [Library_Regex_Offset::NAME=>Library_Regex_Offset::HEADER] : [];
-		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64], true)
+		if (!in_array($count, [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 27, 30, 33, 36, 38, 49, 64, 82], true)
 			|| count($package->artifacts) !== 2 || $package->records !== $records) throw $invalid;
 		if ($count >= 4) {
 			$expected['regex_match'] = [[2=>'numbered', 3=>'numbered_from'], [$text, $text, $word],
@@ -912,7 +912,48 @@ final class Authored_Roles
 				parameter_names: $names, synchronous_reader: true);
 			$bindings[$name] = [$source, $targets];
 		}
-		return $bindings;
+		return [$bindings, $count >= 82 ? self::runtime_regex_rules($package) : []];
+	}
+
+	/** Verify the ordered rule entry points and the two canonical hash readers. */
+	private static function runtime_regex_rules(library_package $package): array
+	{
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$list = library_collection::for_identity('vector<string>');
+		$integer_keys = library_collection::for_identity('hash<string,int64>');
+		$string_keys = library_collection::for_identity('hash<string,string>');
+		$find = static function(string $name, array $parameters, type_definition $result, array $labels, int $readonly, int $writable) use ($package): library_function {
+			$export = $package->exports['func:regex\\' . $name] ?? null;
+			$invalid = new \RuntimeException('Incompatible Runtime 2 ordered regex rule export');
+			if (!$export instanceof library_function || $export->parameters !== $parameters
+				|| $export->return_type_def() !== $result || $export->parameter_names !== $labels) throw $invalid;
+			foreach ($parameters as $slot => $_) {
+				if ($export->is_reference($slot) !== (bool)($writable & (1 << $slot))
+					|| $export->is_const_reference($slot) !== (bool)($readonly & (1 << $slot))) throw $invalid;
+			}
+			return $export;
+		};
+		$readers = [
+			$integer_keys->name => $find('rule_values_int', [$integer_keys, $word, $word], $list, ['source', 'limit', 'stop'], 1, 0),
+			$string_keys->name => $find('rule_values_string', [$string_keys, $word, $word], $list, ['source', 'limit', 'stop'], 1, 0),
+		];
+		$operations = [];
+		foreach (['filter', 'replace'] as $mode) {
+			foreach ([
+				'scalar' => [$text, $mode === 'filter' ? library_value::optional_text : library_value::sentinel_text],
+				'vector' => [$list, $mode === 'filter' ? library_value::false_indexed_strings : library_value::false_strings],
+				'int_keys' => [$integer_keys, library_value::false_indexed_strings],
+				'string_keys' => [$string_keys, library_value::false_string_hash],
+			] as $family => [$subject, $result]) {
+				foreach (['literal'=>$text, 'list'=>$list] as $kind => $replacement) {
+					$name = $mode . '_' . $family . '_rule_' . $kind;
+					$operations['preg_' . $mode][$subject->name][$kind] = $find($name, [$list, $replacement, $subject, $word, $word],
+						$result->canonical(true), ['pattern', 'replacement', 'subject', 'limit', 'count'], 7, 16);
+				}
+			}
+		}
+		return [$operations, $readers];
 	}
 
 	/** Select the fixed arities of the installed fields roles.

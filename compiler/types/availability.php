@@ -58,6 +58,8 @@ final class type_availability
 	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
 	private array $runtime_regex = [];
+	/** @var array{array, array}|array{} Verified ordered rule writers and collection readers. */
+	private array $runtime_regex_rules = [];
 	private ?runtime_archive_collection_overloads $runtime_preg_grep = null;
 	private ?runtime_archive_collection_overloads $runtime_preg_filter = null;
 	private ?runtime_archive_collection_overloads $runtime_preg_replace = null;
@@ -567,7 +569,7 @@ final class type_availability
 	{
 		$conflict = new \RuntimeException('Conflicting Runtime 2 regex provider');
 		if (!$this->allows('runtime-regex') || $this->runtime_regex) throw $conflict;
-		$bindings = Authored_Roles::runtime_regex($package);
+		[$bindings, $rules] = Authored_Roles::runtime_regex($package);
 		foreach ($bindings as [$source]) {
 			if (isset($this->imports['func:' . $source->name()])) throw $conflict;
 		}
@@ -576,24 +578,26 @@ final class type_availability
 		}
 		$this->bind_nominal_headers('runtime-regex', $package);
 		$this->runtime_regex = $bindings;
+		$this->runtime_regex_rules = $rules;
 		$grep = $bindings['preg_grep'][0] ?? null;
 		if ($grep !== null) {
 			$this->runtime_preg_grep = new runtime_archive_collection_overloads([2=>['vector<string>'=>$grep]], 1, named_binding: $grep);
 		}
 		$this->runtime_preg_filter = self::regex_subject_overloads($bindings, self::REGEX_PREG_FILTER_VARIANTS);
-		$this->runtime_preg_replace = self::regex_subject_overloads($bindings, self::REGEX_PREG_REPLACE_VARIANTS);
+		$replace_list = $this->runtime_regex_rules === [] ? null : library_collection::for_identity('vector<string>');
+		$this->runtime_preg_replace = self::regex_subject_overloads($bindings, self::REGEX_PREG_REPLACE_VARIANTS, $replace_list);
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
 	/** Bind the admitted exact subjects at each published arity. */
-	private static function regex_subject_overloads(array $bindings, array $roles): ?runtime_archive_collection_overloads
+	private static function regex_subject_overloads(array $bindings, array $roles, ?library_collection $list_context = null): ?runtime_archive_collection_overloads
 	{
 		$variants = [];
 		foreach ($roles as $subject => $role) {
 			if (isset($bindings[$role])) $variants[$subject] = $bindings[$role][0];
 		}
 		return $variants === [] ? null : new runtime_archive_collection_overloads(
-			[3=>$variants, 4=>$variants, 5=>$variants], 2, named_binding: reset($variants));
+			[3=>$variants, 4=>$variants, 5=>$variants], 2, list_context: $list_context, named_binding: reset($variants));
 	}
 
 	/** Only the trusted stream publisher admits tokens for its shared payload. */
@@ -1227,6 +1231,17 @@ final class type_availability
 		$key = self::REGEX_PREG_VARIANTS[$output->name] ?? null;
 		$target = $key !== null ? ($this->runtime_regex[$key][0] ?? null) : null;
 		return $target?->name() === $name ? $target : null;
+	}
+
+	/** @return array{array<string,library_function>,array<string,library_function>}|null */
+	public function ordered_regex_rule_exports(runtime_function $source): ?array
+	{
+		if ($this->runtime_regex_rules === []) return null;
+		[$operations, $readers] = $this->runtime_regex_rules;
+		$subjects = $operations[$source->name()] ?? null;
+		if ($subjects === null || $this->authored_export($source, 5) === null) return null;
+		$variants = $subjects[$source->parameters[2]->name] ?? null;
+		return $variants === null ? null : [$variants, $readers];
 	}
 
 	/** Return the selected authored target without exposing its private name through ordinary lookup. */

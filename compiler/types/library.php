@@ -447,7 +447,8 @@ final class library_function extends runtime_function
 		return match ($module) {
 			'runtime-io' => $key === 'endpoint_read_line',
 			'runtime-regex' => in_array($key,
-				['regex\\filter_scalar', 'regex\\filter_scalar_limit', 'regex\\filter_scalar_count'], true),
+				['regex\\filter_scalar', 'regex\\filter_scalar_limit', 'regex\\filter_scalar_count',
+					'regex\\filter_scalar_rule_literal', 'regex\\filter_scalar_rule_list'], true),
 			default => false,
 		};
 	}

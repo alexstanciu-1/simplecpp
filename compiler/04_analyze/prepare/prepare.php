@@ -3695,6 +3695,56 @@ final class Preparation
 		return $rule_types[$type::class] ?? type_string::instance();
 	}
 
+	/** Resolve a rule literal to the same canonical storage as a declared collection. */
+	private function ordered_regex_rule_operand(ast_expression $operand): type_definition
+	{
+		$text = type_string::instance();
+		if ($operand instanceof ast_keyed_collection_expression) {
+			$first = $operand->entries[0]->key;
+			$this->value($first);
+			$identity = match ($first->type_def()) {
+				$text => 'hash<string,string>',
+				type_int64::instance() => 'hash<string,int64>',
+				default => throw new diagnostic($first->source(), $first->byte_start(), 'Rewrite rule keys must be int or string'),
+			};
+			$this->literal($operand, $this->runtime_collection(library_collection::for_identity($identity), $operand), null, $first);
+		} else {
+			$context = $operand instanceof ast_collection_expression
+				? $this->runtime_collection(library_collection::for_identity('vector<string>'), $operand) : $text;
+			$this->value($operand, destination: $context);
+		}
+		$type = $operand->value_type();
+		$collection = library_collection::authored($type);
+		return $collection !== null && in_array($collection->name, ['vector<string>', 'hash<string,int64>', 'hash<string,string>'], true)
+			? $type : $text;
+	}
+
+	/** Prepare typed rule operands and select the installed writer for their normalized shape. */
+	private function ordered_regex_rule_call(ast_call_expression $call, array $operands, ?array $slots, array $exports): array
+	{
+		[$writers, $readers] = $exports;
+		$text = type_string::instance();
+		$types = $prepared = $projections = [];
+		foreach ($operands as $index => $operand) {
+			$slot = $slots[$index] ?? $index;
+			if ($slot >= 2) continue;
+			$type = $this->ordered_regex_rule_operand($operand);
+			$types[$slot] = $type;
+			$prepared[$index] = true;
+			$collection = library_collection::authored($type);
+			if ($collection !== null && isset($readers[$collection->name])) {
+				$projections[$slot] = $this->project_runtime_call($call, $readers[$collection->name]);
+			}
+		}
+		if ($types[0] === $text) {
+			if ($types[1] !== $text) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'A replacement collection requires a pattern collection');
+			}
+			return [null, null, [], $prepared];
+		}
+		return [$writers[$types[1] === $text ? 'literal' : 'list'], $projections, $types, $prepared];
+	}
+
 	/** Resolve only the selected declaration in this source generation. */
 	private function runtime_collection(vector_type_definition|hash_type_definition|library_collection $type, ast_node $site, ?type_definition $element = null): record_type_definition
 	{
@@ -3859,11 +3909,18 @@ final class Preparation
 		}
 		// Check the generated value-call contract before settling the selected ordinary implementation.
 		$source_binding = $runtime instanceof Collection_IO ? $runtime->binding : $runtime;
-		$alias = $availability->authored_export($runtime, count($operands));
+		$rule_alias = $rule_readers = null;
+		$rule_inputs = $prepared_rule_operands = [];
+		if (($rule_exports = $availability->ordered_regex_rule_exports($runtime)) !== null) {
+			[$rule_alias, $rule_readers, $rule_inputs, $prepared_rule_operands] =
+				$this->ordered_regex_rule_call($call, $operands, $slots, $rule_exports);
+		}
+		$alias = $rule_alias ?? $availability->authored_export($runtime, count($operands));
 		if ($alias !== null) {
 			$target = $this->project_runtime_call($call, $alias);
 			$sink = Authored_Roles::sink($runtime);
 			$inputs = $sink ? [$runtime->parameters[0], ...$target->parameters] : $target->parameters;
+			foreach ($rule_inputs as $slot => $type) $inputs[$slot] = $type;
 			$runtime = $runtime->with_inputs($inputs, $runtime->header);
 		}
 		$writes = [];
@@ -3926,7 +3983,7 @@ final class Preparation
 				$type = $runtime->parameters[$slot];
 				if ($argument instanceof ast_name_expression) $borrows[] = $argument;
 			}
-			elseif (!$tail_input && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
+			elseif (!$tail_input && !isset($prepared_rule_operands[$index]) && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
 				$this->value($argument, allow_callback: $type instanceof callback_type_definition, destination: $labels === [] || $typed ? $type : null);
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
@@ -3993,7 +4050,8 @@ final class Preparation
 			return;
 		}
 		if ($alias !== null) $runtime = $target;
-		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions), $alias !== null);
+		$call->settle_runtime($runtime, $conversions, self::stable_reads($call, $runtime, $operands, $conversions), $alias !== null,
+			regex_rule_readers: $rule_readers);
 		if ($runtime instanceof runtime_byte_operation) {
 			if ($this->enclosing_lambda !== null) throw new diagnostic($call->source(), $call->byte_start(), 'Byte observation cannot escape through a closure');
 			runtime_byte_operation::check($this->owner, $call);

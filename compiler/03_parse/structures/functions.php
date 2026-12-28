@@ -311,6 +311,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 
 	/** Prepared fact: formatter borrows the original trailing operands without reparenting them. */
 	private ?ast_collection_call $formatted_input = null;
+	/** @var array<int,library_function>|null A non-null plan supplies the ordered rule defaults. */
+	public private(set) ?array $regex_rule_readers = null;
 	/** Prepared fact: native non-owning target binding or direct producer operand; null before preparation or after reset. */
 	private ?prepared_call_target $function_symbol = null;
 	/** @var int[] Prepared fact: approved positional conversions; empty before preparation or after reset. */
@@ -469,11 +471,12 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 
 	/** @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments. */
 	public function settle_runtime(runtime_function $function, array $conversions /** list<uint16> */ = [], int $stable_reads /** uint32 */ = 0,
-		bool $library_alias = false, ?ast_collection_call $formatted_input = null): void
+		bool $library_alias = false, ?ast_collection_call $formatted_input = null, ?array $regex_rule_readers = null): void
 	{
 		$this->stable_reads = $stable_reads;
 		$this->library_alias = $library_alias;
 		$this->formatted_input = $formatted_input;
+		$this->regex_rule_readers = $regex_rule_readers;
 		$this->settle_value($function->return_type_def(), null);
 		$this->function_symbol = $function;
 		$this->conversions = $conversions;
@@ -561,6 +564,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->stable_reads = 0;
 		$this->library_alias = false;
 		$this->formatted_input = null;
+		$this->regex_rule_readers = null;
 		$this->conversions = [];
 	}
 }

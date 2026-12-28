@@ -1022,6 +1022,7 @@ trait Scalar_Calls
 			$tail = null;
 		}
 		$target = $site instanceof ast_call_expression && $site->has_direct_signature() ? $site->implementation() : $constructor;
+		$rule_readers = $site instanceof ast_call_expression ? $site->regex_rule_readers : null;
 		$alias = $target instanceof library_function && $site->library_alias;
 		if ($alias) $operands = $site->runtime_operands($target);
 		$callable = $site instanceof ast_call_expression
@@ -1049,7 +1050,8 @@ trait Scalar_Calls
 			$conversion = $i === $pack_slot ? value_conversion::identity : $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
-			$parameter_type = $target instanceof library_function ? $target->parameters[$slot] : ($binding?->parameter_type($slot) ?? $parameter?->type_def());
+			$parameter_type = $rule_readers[$slot]->parameters[0] ?? ($target instanceof library_function
+				? $target->parameters[$slot] : ($binding?->parameter_type($slot) ?? $parameter?->type_def()));
 			if ($target instanceof library_function && $parameter_type instanceof inline_box_type_definition) {
 				$args[$slot] = $signature->inputs[$slot] === 'snapshot'
 					? $this->boxed_input($parameter_type, $operand, $conversion) : $this->reference($operand);
@@ -1062,7 +1064,7 @@ trait Scalar_Calls
 			}
 			// Flavor aliases pass values to a synchronous reader. Preserve each value before later effects.
 			if ($alias && $signature->inputs[$slot] !== 'place' && !$parameter_type instanceof carrier_type_definition) {
-				$input = $target->parameters[$slot];
+				$input = $parameter_type;
 				$stable = $i === array_key_last($operands) || ($site->stable_reads & (1 << $i));
 				if ($input instanceof record_type_definition) {
 					if ($conversion & value_conversion::EXTRACT) {
@@ -1373,6 +1375,7 @@ trait Scalar_Calls
 			}
 		}
 		if ($staged_records) $this->move_staged_arguments($staged_records, $args);
+		if ($rule_readers !== null) $this->ordered_rule_arguments($args, $rule_readers, $target);
 		if ($tail !== null && !isset($args[$tail])) $args[$tail] = $this->function->define(scalar_opcode::pack, $elements);
 		$default_source = $callable instanceof lambda_type_definition ? $site->callable_binding()->initializer : $target;
 		$ordered = [];
@@ -1403,6 +1406,31 @@ trait Scalar_Calls
 			else Scalar_Lowering::unsupported($site);
 		}
 		return $ordered;
+	}
+
+	/** Normalize owned rule operands after source evaluation, using the verified archive readers. */
+	private function ordered_rule_arguments(array &$args, array $readers, library_function $writer): void
+	{
+		$args[3] ??= -1;
+		if (!isset($args[4])) {
+			$args[4] = $this->function->place();
+			$this->function->store($args[4], 0);
+		}
+		foreach ([0, 1] as $slot) {
+			$reader = $readers[$slot] ?? null;
+			if ($reader === null) continue;
+			$stop = -1;
+			if ($slot === 1) {
+				$patterns = $this->collection_prefix($args[0], $writer->parameters[0]);
+				$count = $this->function->place();
+				$this->function->instructions[] = new collection_leaf('count', $patterns, output: $count, buffer: $patterns->buffer);
+				$stop = $this->function->load($count);
+			}
+			$this->declarations->layout($reader->parameters[0], $this->function, true);
+			$result = $this->empty_collection_record($reader->return_type_def());
+			$this->function->define(scalar_opcode::call, [$args[$slot], $args[3], $stop], Scalar_Lowering::library_signature($reader), $result);
+			$args[$slot] = $result;
+		}
 	}
 
 	/** Check that the native handle representation can implement the prepared argument conversion. */

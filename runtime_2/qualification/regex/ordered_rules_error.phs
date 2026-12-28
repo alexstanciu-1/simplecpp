@@ -1,0 +1,14 @@
+$prior = str_repeat("prior", 20);
+$output ?string = $prior;
+$rules vector<string> = ["/x/", "/(*LIMIT_MATCH=100)(a|(?:b+)+$)/"];
+$count = 97;
+try {
+    try {
+        $output = preg_filter($rules, "X", "xabbbbbbbbbbbbbbbbbbbbbbbbbb!", -1, $count);
+    } catch (Exception $error) {
+        echo "caught";
+    }
+} finally {
+    if (isset($output) && (string)$output === $prior) {echo "prior:", $count;}
+}
+return 0;

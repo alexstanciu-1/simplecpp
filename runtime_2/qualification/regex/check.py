@@ -376,6 +376,44 @@ def verify(stage, work):
                 failure = invoke(Path(result.stdout.decode().strip()))
                 assert (failure.returncode, failure.stdout, failure.stderr) == (1, expected_output, expected_error), failure
 
+    rule_exports = []
+    for mode in ('filter', 'replace'):
+        for family in ('scalar', 'vector', 'int_keys', 'string_keys'):
+            for kind in ('literal', 'list'):
+                row = metadata['functions'][f'regex\\{mode}_{family}_rule_{kind}']
+                assert row['abi'] == 'ordinary-v2' and len(row['parameters']) == 5, row
+                rule_exports.append(row['symbol'])
+    for family in ('int', 'string'):
+        row = metadata['functions'][f'regex\\rule_values_{family}']
+        assert row['abi'] == 'ordinary-v2' and row['result'] == 'vector<string>', row
+        rule_exports.append(row['symbol'])
+    with replaced(stage / 'regex/rules.phs', b'# Detached archive build'):
+        rules_app = work / 'ordered_rules'
+        rules_app.mkdir()
+        (rules_app / 'module.json').write_text(json.dumps(preg_config))
+        (rules_app / 'main.phs').write_bytes((HERE / 'ordered_rules.phs').read_bytes())
+        for profile in ('debug', 'release'):
+            build(stage, rules_app, profile, pin, rule_exports)
+
+        failure_source = (HERE / 'ordered_rules_error.phs').read_bytes()
+        valid_pattern = b'/(*LIMIT_MATCH=100)(a|(?:b+)+$)/'
+        for name, source, expected_output, expected_error in (
+            ('rules_engine_error', failure_source, b'prior:2', b'preg_filter: matching failed\n'),
+            ('rules_pattern_error', failure_source.replace(valid_pattern, b'/[/'), b'prior:1',
+             b'preg_filter: invalid pattern\n'),
+            ('rules_limit_error', failure_source.replace(valid_pattern, b'/[/').replace(b', -1, $count', b', -2, $count'),
+             b'prior:97', b'regex limit must be -1 or nonnegative\n'),
+        ):
+            rule_error = work / name
+            rule_error.mkdir()
+            (rule_error / 'module.json').write_text(json.dumps(preg_config))
+            (rule_error / 'main.phs').write_bytes(source)
+            for failure_flags in ([], ['--release']):
+                result = invoke(stage / 'scpp', 'build', rule_error, *failure_flags)
+                assert result.returncode == 0, result.stderr
+                failure = invoke(Path(result.stdout.decode().strip()))
+                assert (failure.returncode, failure.stdout, failure.stderr) == (1, expected_output, expected_error), failure
+
     unqualified = work / 'unqualified_optional_text'
     unqualified.mkdir()
     (unqualified / 'main.phs').write_text('namespace regex; export function filter_scalar(): ?string {return null;}\n')
@@ -503,14 +541,17 @@ def verify(stage, work):
         (b'preg_grep("/a/", ["a"]); return 0;', b'preg_grep'),
         (b'regex_pcre2_repeat_test("a", 0, 0); return 0;', b'regex_pcre2_repeat_test'),
         (b'preg_filter("/a/", "b", ["a"]); return 0;', b'preg_filter'),
-        (b'$input vector<string>; $rules vector<string>; preg_filter($rules, "b", $input); return 0;', b'preg_filter'),
+        (b'$input vector<string>; $rules vector<int>; preg_filter($rules, "b", $input); return 0;', b'preg_filter'),
         (b'$input vector<string>; preg_filter("/a/", "b", $input, 1, 0); return 0;', b'Reference argument'),
         (b'$input vector<string>; preg_filter_indexed("/a/", "b", $input); return 0;', b'preg_filter_indexed'),
         (b'regex_require_filter_pattern(true); return 0;', b'regex_require_filter_pattern'),
-        (b'preg_replace("/a/", "b", ["a"]); return 0;', b'preg_replace'),
-        (b'$rules vector<string>; preg_replace($rules, "b", "a"); return 0;', b'preg_replace'),
+        (b'preg_filter(["/a/"], "b", ["a"]); return 0;', b'preg_filter'),
+        (b'$rules vector<string>; preg_replace("/a/", $rules, "a"); return 0;', b'A replacement collection requires a pattern collection'),
         (b'preg_replace("/a/", "b", "a", 1, 0); return 0;', b'Reference argument'),
         (b'preg_replace_scalar("/a/", "b", "a"); return 0;', b'preg_replace_scalar'),
+        (b'$rules vector<string>; $count = 0; filter_scalar_rule_literal($rules, "b", "a", -1, $count); return 0;',
+         b'filter_scalar_rule_literal'),
+        (b'$rules hash<string,int>; rule_values_int($rules, -1, -1); return 0;', b'rule_values_int'),
     ):
         with replaced(main, source):
             reject(expected)
