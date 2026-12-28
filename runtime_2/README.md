@@ -290,7 +290,10 @@ stream available. Application source compiled with this I/O generation
 shares buffered stdout between `echo` and explicit stream writes. An archive
 built with `archive-stdout-v1` uses the final executable's stdout policy for
 its echo operations. Older archives with inline descriptor writes need
-republication to share that ordering. Unix endpoints remain under development.
+republication to share that ordering. The Linux Unix endpoint roles use
+retained `unix_listener` and `unix_connection` handles. They cover listening,
+accepting, connecting, binary line reads, timeouts, complete writes and
+idempotent closure. A listener removes only the socket entry it bound.
 
 The same opt-in archive provides `fs_read_snapshot(path, expected_mtime, expected_size): result<string>`.
 It checks one Linux descriptor against the path's identity and metadata, caps

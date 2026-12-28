@@ -438,13 +438,35 @@ final class library_function extends runtime_function
 		return $record === null ? null : 'opaque<' . $record->name() . '>';
 	}
 
-	/** Admit the qualified nullable text return only on the scalar PHP filter roles. */
+	/** Admit nullable text only on the two qualified module surfaces. */
 	public static function admits_result(?library_value $result, ?string $module, string $key, bool $runtime_2): bool
 	{
-		return $result?->output($runtime_2) || ($runtime_2 && $module === 'runtime-regex'
-			&& $result === library_value::optional_text && in_array($key,
-				['regex\\filter_scalar', 'regex\\filter_scalar_limit', 'regex\\filter_scalar_count'], true)
-			&& nullable_type_definition::reserved_layout('nullable_string') !== null);
+		if ($result?->output($runtime_2)) return true;
+		if (!$runtime_2 || $result !== library_value::optional_text
+			|| nullable_type_definition::reserved_layout('nullable_string') === null) return false;
+		return match ($module) {
+			'runtime-io' => $key === 'endpoint_read_line',
+			'runtime-regex' => in_array($key,
+				['regex\\filter_scalar', 'regex\\filter_scalar_limit', 'regex\\filter_scalar_count'], true),
+			default => false,
+		};
+	}
+
+	/** @param list<type_definition> $parameters @param list<passing_mode> $modes */
+	public static function unix_void_endpoint(string $key, array $parameters, array $modes): bool
+	{
+		$connection = $parameters[0] ?? null;
+		if (!$connection instanceof record_type_definition || ($modes[0] ?? null) !== passing_mode::readonly_reference) return false;
+		$tail = array_slice($parameters, 1);
+		return match ($key) {
+			'endpoint_close_listener' => $connection->name === 'unix_listener' && !$tail,
+			'endpoint_close_connection' => $connection->name === 'unix_connection' && !$tail,
+			'endpoint_set_timeout' => $connection->name === 'unix_connection' && $tail === [type_int64::instance()]
+				&& ($modes[1] ?? null) === passing_mode::value,
+			'endpoint_write_all' => $connection->name === 'unix_connection' && $tail === [type_string::instance()]
+				&& ($modes[1] ?? null) === passing_mode::readonly_reference,
+			default => false,
+		};
 	}
 
 	/** @return array<string,mixed> */
@@ -547,7 +569,8 @@ final class library_function extends runtime_function
 		if ($result === library_value::unit && !$has_builder
 			&& !self::process_channel_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
-				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])) throw $invalid;
+				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])
+			&& !($opaque_abi && $module === 'runtime-io' && self::unix_void_endpoint($key, $parameters, $modes))) throw $invalid;
 		if ($module !== 'runtime-fields' && ($has_builder || $result?->canonical($runtime_2) instanceof text_builder_type)) throw $invalid;
 		$abi = match (true) {
 			$has_opaque => Library_Opaque_Record::ABI,

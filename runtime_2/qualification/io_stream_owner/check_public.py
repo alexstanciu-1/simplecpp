@@ -61,13 +61,17 @@ assert set(metadata['functions']) == {
     'stream_read', 'stream_read_line_default', 'stream_read_line_width',
     'stream_csv', 'stream_csv_separator', 'stream_csv_enclosure', 'stream_csv_escape', 'stream_csv_full',
     'stream_standard_input', 'stream_standard_output', 'stream_standard_error',
+    'endpoint_listen', 'endpoint_listening', 'endpoint_close_listener', 'endpoint_connect', 'endpoint_accept',
+    'endpoint_connected', 'endpoint_close_connection', 'endpoint_read_line', 'endpoint_set_timeout', 'endpoint_write_all',
 }
 for role in ('stream_seek_at', 'stream_seek_default'):
     assert metadata['functions'][role]['result'] == 'nullable<int64>'
-assert metadata['records'] == {'file_stream': {'storage': 'nullable-shared-owner-v3'}}
+assert metadata['records'] == {name: {'storage': 'nullable-shared-owner-v3'}
+                               for name in ('file_stream', 'unix_listener', 'unix_connection')}
 assert len(metadata['requires']['collections']) == 64
 assert 'io-stream-owner-v1' in metadata['services']
 assert 'io-standard-streams-v1' in metadata['services']
+assert 'io-unix-endpoints-v1' in metadata['services']
 assert facts.read_bytes() == base_facts
 assert json.loads(catalog.read_text())['modules'] == base_catalog['modules'] | {'io': 'io'}
 

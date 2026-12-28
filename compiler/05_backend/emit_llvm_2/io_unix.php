@@ -45,6 +45,8 @@ trait Llvm2_Io_Unix
 		foreach ($modes as $index => $mode) {
 			$argument = $step->arguments[$index];
 			$value = $argument->value;
+			$kind = $mode === 'path' || $mode === 'bytes' ? 'string' : $mode;
+			if ($argument->kind !== $kind) throw new \LogicException('Invalid Unix endpoint operand');
 			if ($mode === 'path' || $mode === 'bytes') {
 				if (!$value instanceof scalar_place || $value->type !== 'string') throw new \LogicException('Expected Unix endpoint text');
 				$view = "$id.part$index";
@@ -119,8 +121,8 @@ IR;
 		$status = self::operand($step->arguments[1]->value);
 		$label = substr($id, 1);
 		return "  $id.state = call i64 @io.unix_receive(ptr $out, i64 $fd, ptr $status)\n"
-			. "  $id.ok = icmp eq i64 $id.state, 0\n"
-			. "  br i1 $id.ok, label %$label.ok, label %$label.fail\n$label.fail:\n"
+			. "  $id.success = icmp eq i64 $id.state, 0\n"
+			. "  br i1 $id.success, label %$label.ok, label %$label.fail\n$label.fail:\n"
 			. "  call void $ops.drop(ptr $out)\n"
 			. $this->propagate("$id.state") . "$label.ok:\n";
 	}

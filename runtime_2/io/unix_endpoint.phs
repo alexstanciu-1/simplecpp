@@ -85,6 +85,10 @@ class UnixConnectionState {
             $length = $end - $start;
             $line .= substr($this->pending, $start, $length);
             $this->cursor = $end;
+            if ($end === $available) {
+                $this->pending = "";
+                $this->cursor = 0;
+            }
             $remaining -= $length;
             if ($newline) { break; }
         }

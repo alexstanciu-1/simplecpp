@@ -399,10 +399,15 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
+	public function publishes_unix_endpoints(): bool
+	{
+		return isset($this->runtime_io_stream_owner['func:unix_host_listen']);
+	}
+
 	/** Admit raw Unix descriptors only to the library that owns the endpoint states. */
 	public function bind_runtime_unix_endpoints(): void
 	{
-		if ($this->library !== 'runtime-io' || !$this->runtime_io_stream_owner) {
+		if ($this->library !== 'runtime-io' || !$this->runtime_io_stream_owner || $this->publishes_unix_endpoints()) {
 			throw new \LogicException('Expected an authorized Runtime 2 Unix endpoint publisher');
 		}
 		$text = type_string::instance();
