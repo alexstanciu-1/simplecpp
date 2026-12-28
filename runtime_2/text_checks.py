@@ -11,6 +11,7 @@ def binding(root, build, check):
         for bad, reason in [
             (original.replace('byte,23,64', 'byte,22,64'), 'Incompatible canonical text layout'),
             (original.replace('const StringStorage &$input,int &$count','const StringStorage &$input,int $count'), 'Incompatible text role replace'),
+            (original.replace('result_or_false<int>', 'result_or_bool<int>'), 'Incompatible text result'),
             (original.replace('function truth(const ', 'function truth('), 'Incompatible text role truth'),
             (original+'\nfunction cycle(string $s):int{return 0;}', 'canonical-string')
         ]:
@@ -34,6 +35,7 @@ def strings(case, verify_ir, inject):
     byte_writes(case)
     byte_algorithms(case,verify_ir,inject)
     comparison_windows(case)
+    positions(case,verify_ir,inject)
     line_algorithms(case)
     counted_replacement(case,verify_ir,inject)
     decimals(case)
@@ -479,3 +481,31 @@ def csv_fields(case,verify_ir,inject):
     def fail_csv(ir):
         return inject(ir,1) if 'define i64 @fn_str_getcsv(' in ir else ir
     verify_ir('csv_rollback',1,'1old','allocation_failed\n',fail_csv,provider=True)
+
+
+def positions(case,verify_ir,inject):
+    case('search_offsets',r'''
+        $s="Ab\0Ab";
+        echo strpos($s,"A"),strrpos($s,"A"),stripos($s,"a"),strripos($s,"a");
+        echo strpos($s,"b",-3),strrpos($s,"A",-3),stripos($s,"B",1),strripos($s,"B",2);
+        echo strpos($s,"\0"),strripos($s,"\0a"),strpos($s,"",5),strrpos($s,"",-1);
+        echo strpos("",""),strrpos("",""),is_success(strpos("","x"));
+        echo strrpos($s,"A",4)===false,strpos($s,"A",0)===false;
+    ''',out='03034014225400falsetruefalse')
+    case('search_forward','''
+        function signed(string $s):result_or_false<int>{return strpos($s,"x");}
+        function hay():string{echo "H";return "abc";}function needle():string{echo "N";return "b";}
+        function offset():int{echo "O";return -2;}
+        echo (int)strpos(hay(),needle(),offset());
+        $at=9;$ok=take($at)=signed("abc");echo $ok,$at;
+        $found=take($at)=signed("xyz");echo $found,$at;
+    ''',out='HNO1false9true0')
+    source = '''
+        function bound(int $at):void {
+            $s="abcdefghijklmnopqrstuvwxyz";try{echo strripos($s,"z",$at);}finally{echo "F";}
+        }
+    '''
+    case('search_live',source+'bound(-1);',out='25F')
+    verify_ir('search_live',1,'','allocation_failed\n',lambda ir:inject(ir,1),provider=True)
+    for name,value in [('low','-9223372036854775808'),('high','27')]:
+        case('search_'+name,source+'bound('+value+');',1,'F','Search offset outside subject\n')

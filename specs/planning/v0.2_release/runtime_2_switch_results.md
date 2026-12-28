@@ -321,3 +321,18 @@ value before branching gave it storage. Capturing the output after
 materialization preserves the old value on a miss. Three permanent
 negative probes distinguish overlapping bool payloads, unpublished payloads
 and forbidden result parameters.
+
+### Search results
+
+Authored forward, reverse and ASCII-folded signed-offset searches reuse
+the same byte window as C++ and JavaScript surface methods. PHP publishes
+the ordinary split integer result so an offset of zero remains a success.
+The verified text role records the physical output, rejects an incompatible
+sentinel protocol and shares the application's direct structured return
+transport. No additional import is needed.
+
+Five grouped programs passed for both arities of the four searches, embedded
+zeros, empty patterns, suffix and negative windows, once-only operand order,
+take, strict comparisons, both invalid offset bounds and an injected failure.
+The mixed-flavor member group and damaged-role checks passed. The focused
+`text.find` replay passed against the original expectation.

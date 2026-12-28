@@ -45,6 +45,7 @@ foreach ($program->files as $file) foreach ($file->declaration_nodes as $fn) {
 }
 $signatures = $contract['roles'];
 $wordReferences = [];
+$results = [];
 $calls = [];
 foreach ($contract['binding']['string_functions'] as $binding) {
     if (!isset($binding['roles'])) continue;
@@ -57,7 +58,10 @@ foreach ($contract['binding']['string_functions'] as $binding) {
         if (count($roles) !== $arity - $required + 1) throw new \RuntimeException("Incomplete text call $service");
         foreach ($roles as $offset => $role) {
             $count = $required + $offset;
-            $expected = match ($binding['result']) {'string'=>['place'], 'bool_t','int64'=>[]};
+            $result = $adapter['result'] ?? $binding['result'];
+            if (isset($results[$role]) && $results[$role] !== $result) throw new \RuntimeException("Conflicting result $role");
+            $results[$role] = $result;
+            $expected = $result === 'string' ? ['place'] : [];
             foreach (array_slice($parameters, 0, $count) as $slot => $param) {
                 if (in_array($slot, $adapter['reference_parameters'] ?? [], true)) {
                     if ($param !== 'int64') throw new \RuntimeException("Unsupported text output $role");
@@ -79,11 +83,20 @@ $roles = [];
 foreach ($signatures as $name=>$inputs) {
     $fn = $functions[$name] ?? throw new \RuntimeException("Missing text role $name");
     $s = $unit->symbols["func:$name"]->contract;
+    $result = $results[$name] ?? null;
+    $type = $s->void ? type_void::instance() : type_registry::integer();
+    $output = 'i64';
+    if ($result !== null && !in_array($result, ['string','int64','bool_t'], true)) {
+        $type = $fn->return_type_def();
+        if (carrier_storage::of($type) !== carrier_storage::split || $type->family . '_' . $type->payload_type->name !== $result)
+            throw new \RuntimeException("Incompatible text result $name");
+        $output = carrier_storage::direct_name($type);
+    }
     if ($fn->is_async || count($fn->parameters) !== count($inputs)
-        || $fn->return_type_def() !== ($s->void ? type_void::instance() : type_registry::integer()))
+        || $fn->return_type_def() !== $type)
         throw new \RuntimeException("Invalid declaration of $name");
     if ($s->inputs !== $inputs || $s->void !== in_array('place', $inputs, true)
-        || $s->return_origin !== null || $s->output !== 'i64') throw new \RuntimeException("Incompatible text role $name");
+        || $s->return_origin !== null || $s->output !== $output) throw new \RuntimeException("Incompatible text role $name");
     foreach ($inputs as $i=>$input) {
         $param = $fn->parameters[$i];
         $mode = match ($input) {'value'=>passing_mode::value, 'place'=>passing_mode::reference, 'view'=>passing_mode::readonly_reference};
@@ -94,7 +107,7 @@ foreach ($signatures as $name=>$inputs) {
         if (($s->parameter_types[$i] ?? 'i64') !== ($word ? 'i64' : $layout->name))
             throw new \RuntimeException("Invalid parameter for $name");
     }
-    $roles[$name] = ['name'=>'r2.' . $s->name, 'inputs'=>$s->inputs, 'void'=>$s->void];
+    $roles[$name] = ['name'=>'r2.' . $s->name, 'inputs'=>$s->inputs, 'void'=>$s->void, 'output'=>$output];
 }
 $ir = (new Llvm2_Renderer(true))->render($unit, 'string/storage.phs');
 if (isset($unit->requirements->all()['canonical-string'])) throw new \RuntimeException('Recursive string dependency');

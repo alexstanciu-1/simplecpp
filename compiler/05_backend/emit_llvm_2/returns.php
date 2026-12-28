@@ -76,9 +76,9 @@ final class Llvm2_Return
 		return new self('i64', alternatives: true);
 	}
 
-	public static function direct(bool $void): self
+	public static function direct(bool $void, string $payload = 'i64'): self
 	{
-		return new self($void ? null : 'i64');
+		return new self($void ? null : $payload);
 	}
 
 	public static function layout(scalar_signature $s, ?string $direct_record = null): self
@@ -86,7 +86,7 @@ final class Llvm2_Return
 		if ($s->shared) return self::direct(true);
 		if ($s->return_origin !== null) return new self('ptr');
 		if ($s->string_result() || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
-		return $direct_record !== null ? new self($direct_record) : self::direct($s->void);
+		return self::direct($s->void, $direct_record ?? 'i64');
 	}
 }
 

@@ -655,10 +655,17 @@ function scan_position(const StringStorage &$input,const StringStorage &$pattern
         $at=0;
     }
     if ($clamp && $at>$n) {$at=$n;}
-    $last=$n-size_of($pattern);
+    return search_bytes($input,$pattern,$at,$reverse,false);
+}
+function search_bytes(const StringStorage &$s,const StringStorage &$pattern,int $at,
+                      bool $reverse,bool $fold):int {
+    $width=size_of($pattern);
+    $last=size_of($s)-$width;
     if ($reverse && $at>$last) {$at=$last;}
     while ($at>=0 && $at<=$last) {
-        if (StringStorage::match_at($input,$pattern,$at)===1) {return $at;}
+        if ($fold ? order_window($s,$pattern,$width,true,$at)===0 : StringStorage::match_at($s,$pattern,$at)===1) {
+            return $at;
+        }
         if ($reverse) {--$at;} else {++$at;}
     }
     return -1;
@@ -1114,4 +1121,42 @@ function wrap_width(StringStorage &$out,const StringStorage &$input,int $width):
 }
 function wrap_default(StringStorage &$out,const StringStorage &$input):void {
     wrap_width($out,$input,75);
+}
+
+// PHP interprets a nonnegative reverse offset as a lower bound. A negative
+// offset limits the last start position. Keep a miss distinct from index zero.
+function signed_position(const StringStorage &$s,const StringStorage &$pattern,
+                         int $at,bool $reverse,bool $fold):result_or_false<int> {
+    $n=size_of($s);
+    $suffix=$reverse && $at>=0;
+    if ($at<0) {$at+=$n;}
+    if ($at<0 || $at>$n) {throw new Exception("Search offset outside subject");}
+    $start=$suffix ? $n : $at;
+    $found=search_bytes($s,$pattern,$start,$reverse,$fold);
+    if ($found<0 || ($suffix && $found<$at)) {return false_sentinel;}
+    return $found;
+}
+function first_position(const StringStorage &$s,const StringStorage &$pattern):result_or_false<int> {
+    return signed_position($s,$pattern,0,false,false);
+}
+function first_position_from(const StringStorage &$s,const StringStorage &$pattern,int $at):result_or_false<int> {
+    return signed_position($s,$pattern,$at,false,false);
+}
+function first_folded_position(const StringStorage &$s,const StringStorage &$pattern):result_or_false<int> {
+    return signed_position($s,$pattern,0,false,true);
+}
+function first_folded_position_from(const StringStorage &$s,const StringStorage &$pattern,int $at):result_or_false<int> {
+    return signed_position($s,$pattern,$at,false,true);
+}
+function last_position(const StringStorage &$s,const StringStorage &$pattern):result_or_false<int> {
+    return signed_position($s,$pattern,0,true,false);
+}
+function last_position_from(const StringStorage &$s,const StringStorage &$pattern,int $at):result_or_false<int> {
+    return signed_position($s,$pattern,$at,true,false);
+}
+function last_folded_position(const StringStorage &$s,const StringStorage &$pattern):result_or_false<int> {
+    return signed_position($s,$pattern,0,true,true);
+}
+function last_folded_position_from(const StringStorage &$s,const StringStorage &$pattern,int $at):result_or_false<int> {
+    return signed_position($s,$pattern,$at,true,true);
 }

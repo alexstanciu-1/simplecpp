@@ -41,6 +41,13 @@ trait Llvm2_Text
 		return $view;
 	}
 
+	/** Published split values follow the same ABI as local structured returns. */
+	private function text_output_type(string $slot): string
+	{
+		if ($slot === 'i64') return $slot;
+		return $this->record_type($this->records[$slot] ?? throw new \RuntimeException("Missing text result layout $slot"));
+	}
+
 	/** Call a prepared provider signature. A failed second append retires the unpublished prefix.
 	 * @param list<string> $args
 	 */
@@ -49,7 +56,7 @@ trait Llvm2_Text
 		$this->text_key();
 		$s = Llvm2_Target::text()['roles'][$role];
 		if (count($args) !== count($s['inputs']) || $s['void'] !== ($result === '')) throw new \LogicException("Invalid text arguments for $role");
-		$layout = Llvm2_Return::direct($s['void']);
+		$layout = Llvm2_Return::direct($s['void'], $this->text_output_type($s['output']));
 		$types = $values = [];
 		foreach ($s['inputs'] as $i => $mode) {
 			$type = $mode === 'value' ? 'i64' : 'ptr';
@@ -89,7 +96,10 @@ trait Llvm2_Text
 		if ($role === null) return null;
 		$args = array_map(static fn($arg) => self::operand($arg->value), $step->arguments);
 		if ($step->result->type === 'string') return $this->fresh_text($step->result, $role, $args);
-		return $this->text_call($role, $args, substr($id, 1)) . "  store i64 $id, ptr %{$step->result->name}\n";
+		$slot = Llvm2_Target::text()['roles'][$role]['output'];
+		if ($slot !== $step->result->type) throw new \RuntimeException("Mismatched text result $role");
+		$type = $this->text_output_type($slot);
+		return $this->text_call($role, $args, substr($id, 1)) . "  store $type $id, ptr %{$step->result->name}\n";
 	}
 
 	/** Scalar formatting consumes the normalized word produced by ordinary lowering. */

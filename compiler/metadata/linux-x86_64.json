@@ -225,11 +225,12 @@
     "CSV separator must be one byte": 47,
     "CSV enclosure must be one byte": 48,
     "CSV escape must be empty or one byte": 49,
-    "carrier_no_value": 50
+    "carrier_no_value": 50,
+    "Search offset outside subject": 51
   },
   "text": {
     "record": "StringStorage",
-    "failures": ["string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range", "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range", "negative_string_repeat", "string_repeat_too_large", "Search position must be nonnegative", "Substring count requires a nonempty needle", "Substring count offset outside subject", "Substring count length outside subject", "Byte comparison limit must be nonnegative", "str_increment(): Argument #1 ($string) must not be empty", "str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters", "str_pad(): Argument #3 ($pad_string) must not be empty", "str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH", "chunk_split(): Argument #2 ($length) must be greater than 0", "wordwrap(): Argument #3 ($break) must not be empty", "wordwrap(): Argument #4 ($cut_long_words) cannot be true when argument #2 ($width) is 0", "CSV separator must be one byte", "CSV enclosure must be one byte", "CSV escape must be empty or one byte"],
+    "failures": ["string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range", "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range", "negative_string_repeat", "string_repeat_too_large", "Search position must be nonnegative", "Substring count requires a nonempty needle", "Substring count offset outside subject", "Substring count length outside subject", "Byte comparison limit must be nonnegative", "str_increment(): Argument #1 ($string) must not be empty", "str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters", "str_pad(): Argument #3 ($pad_string) must not be empty", "str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH", "chunk_split(): Argument #2 ($length) must be greater than 0", "wordwrap(): Argument #3 ($break) must not be empty", "wordwrap(): Argument #4 ($cut_long_words) cannot be true when argument #2 ($width) is 0", "CSV separator must be one byte", "CSV enclosure must be one byte", "CSV escape must be empty or one byte", "Search offset outside subject"],
     "field": "bytes",
     "inline": 23,
     "counter_bits": 64,
@@ -293,6 +294,7 @@
           "parameters": ["string", "string", "int64"],
           "result": "int64",
           "adapters": {
+            "php": {"name": "strpos", "symbol": "r2.first_position", "header": "", "result": "result_or_false_int64", "roles": ["first_position", "first_position_from"]},
             "cpp": {"name": "find", "symbol": "r2.find_first", "header": ""},
             "js": {"name": "indexOf", "symbol": "r2.index_from", "header": "", "roles": ["find_first", "index_from"]}
           },
@@ -304,10 +306,27 @@
           "parameters": ["string", "string", "int64"],
           "result": "int64",
           "adapters": {
+            "php": {"name": "strrpos", "symbol": "r2.last_position", "header": "", "result": "result_or_false_int64", "roles": ["last_position", "last_position_from"]},
             "cpp": {"name": "rfind", "symbol": "r2.find_last", "header": ""},
             "js": {"name": "lastIndexOf", "symbol": "r2.index_before", "header": "", "roles": ["find_last", "index_before"]}
           },
           "roles": ["find_last", "find_before"],
+          "required_parameters": 2
+        },
+        "stripos": {
+          "implementation": "first_folded_position",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {"php": {"name": "stripos", "symbol": "r2.first_folded_position", "header": "", "result": "result_or_false_int64", "roles": ["first_folded_position", "first_folded_position_from"]}},
+          "roles": ["first_folded_position", "first_folded_position_from"],
+          "required_parameters": 2
+        },
+        "strripos": {
+          "implementation": "last_folded_position",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {"php": {"name": "strripos", "symbol": "r2.last_folded_position", "header": "", "result": "result_or_false_int64", "roles": ["last_folded_position", "last_folded_position_from"]}},
+          "roles": ["last_folded_position", "last_folded_position_from"],
           "required_parameters": 2
         },
         "pad_start": {
