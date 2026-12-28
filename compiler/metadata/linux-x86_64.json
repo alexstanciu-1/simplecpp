@@ -237,6 +237,8 @@
     "filesystem_rename": ["rename", "i32", ["ptr", "ptr"]],
     "filesystem_mkdir": ["mkdir", "i32", ["ptr", "i32"]],
     "filesystem_rmdir": ["rmdir", "i32", ["ptr"]],
+    "filesystem_remove": ["remove", "i32", ["ptr"]],
+    "filesystem_unlink": ["unlink", "i32", ["ptr"]],
     "filesystem_close": ["fclose", "i32", ["ptr"]],
     "write": [
       "write",

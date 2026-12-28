@@ -238,6 +238,8 @@ IR;
 			'filesystem.rename' => 'filesystem_rename',
 			'filesystem.mkdir' => 'filesystem_mkdir',
 			'filesystem.rmdir' => 'filesystem_rmdir',
+			'filesystem.remove' => 'filesystem_remove',
+			'filesystem.unlink' => 'filesystem_unlink',
 			default => throw new \LogicException('Unknown Runtime 2 filesystem mutation'),
 		};
 		$rename = $step->operation === 'filesystem.rename';

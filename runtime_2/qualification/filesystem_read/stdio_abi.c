@@ -33,3 +33,6 @@ _Static_assert(__builtin_types_compatible_p(__typeof__(&mkdir), int (*)(const ch
 _Static_assert(__builtin_types_compatible_p(__typeof__(&rmdir), int (*)(const char *)), "rmdir type");
 _Static_assert(sizeof(mode_t) == 4 && (mode_t)-1 > 0, "unsigned 32-bit mode_t");
 _Static_assert((S_IRWXU | S_IRWXG | S_IRWXO) == 0777, "preview directory permissions");
+
+_Static_assert(__builtin_types_compatible_p(__typeof__(&remove), int (*)(const char *)), "remove type");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&unlink), int (*)(const char *)), "unlink type");

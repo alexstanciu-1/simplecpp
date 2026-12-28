@@ -100,9 +100,12 @@ final class Authored_Roles
 		foreach (['rename' => [$text, $text], 'mkdir' => [$text], 'rmdir' => [$text]] as $name => $parameters) {
 			$access['fs_' . $name] = [$name, $parameters, $bool, ['filesystem-mutation']];
 		}
+		$mutation_count = count($access);
+		$access['fs_remove'] = ['remove', [$text], $bool, ['filesystem-mutation']];
+		$access['unlink'] = ['unlink', [$text], $bool, ['filesystem-mutation']];
 		$access_count = count($package->exports) - count($operations);
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, [$predicate_count, $measure_count, count($access)], true))
+		if ($access_count < 0 || ($access_count > $byte_count && !in_array($access_count, [$predicate_count, $measure_count, $mutation_count, count($access)], true))
 			|| $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 
+import deletion
 import path_mutation
 
 here = Path(__file__).resolve().parent
@@ -395,7 +396,7 @@ def verify_installed():
     generation = run([compiler, stage/'publish_filesystem.php']).decode().strip()
     interface = package/generation/'interface.json'
     metadata = json.loads(interface.read_text())
-    assert len(metadata['functions']) == 17 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
+    assert len(metadata['functions']) == 19 and {'filesystem-read', 'authored-result-string', 'canonical-string'} <= set(metadata['services'])
     row = metadata['functions'][r'filesystem\read_bytes']
     assert row['parameters'] == [dict(name='path', mode='readonly_reference', type='string')]
     assert row['result'] == 'result<string>' and row['abi'] == 'ordinary-v2'
@@ -410,7 +411,7 @@ def verify_installed():
     assert put_alias_row['parameters'] == put_row['parameters']
     assert put_alias_row['result'] == 'result_or_false<int64>' and put_alias_row['abi'] == 'ordinary-v2'
     assert {'filesystem-status', 'filesystem-measure', 'filesystem-mutation'} <= set(metadata['services'])
-    for name in ('rename', 'mkdir', 'rmdir'):
+    for name in ('rename', 'mkdir', 'rmdir', 'remove', 'unlink'):
         mutation = metadata['functions']['filesystem\\' + name]
         assert mutation['abi'] == 'ordinary-v2' and mutation['result'] == 'bool'
         expected = ['source', 'destination'] if name == 'rename' else ['path']
@@ -498,6 +499,7 @@ def verify_installed():
         verify_predicates(inputs, archive)
         verify_metadata(inputs, archive)
         path_mutation.verify(work, module, archive, launch, check_source)
+        deletion.verify(work, module, archive, launch, check_source)
         for fixture in metadata_fixtures:
             launch(fixture, empty, 'size', stdout=b'ok:0|done|0')
 
@@ -555,6 +557,7 @@ def verify_installed():
                 (r'filesystem\is_dir', 'int64', 'managed-v1', 'predicate'),
                 (r'filesystem\mtime_or_false', 'result<int64>', 'ordinary-v2', 'metadata'),
                 (r'filesystem\mkdir', 'int64', 'managed-v1', 'path mutation'),
+                (r'filesystem\unlink', 'int64', 'managed-v1', 'path mutation'),
             ):
                 shutil.rmtree(package)
                 malformed = json.loads((installed/generation/'interface.json').read_text())
