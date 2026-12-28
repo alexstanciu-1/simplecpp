@@ -134,8 +134,9 @@ enum library_value: string
 		return array_any($types, static fn($type): bool => is_string($type) && self::tryFrom($type)?->boxed() === true);
 	}
 
-	public function output(): bool
+	public function output(bool $runtime_2 = false): bool
 	{
+		if ($runtime_2 && $this === self::optional_word) return true;
 		return !in_array($this, [self::floating, self::optional_word, self::optional_bool, self::optional_float, self::optional_text], true);
 	}
 
@@ -440,7 +441,7 @@ final class library_function extends runtime_function
 				$has_opaque = true;
 			}
 		}
-		if (($nominal_result === null && !$result?->output()) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
+		if (($nominal_result === null && !$result?->output($runtime_2)) || ($result?->boxed() && !library_value::boxed_archive($runtime_2))
 			|| (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result,
 			library_value::word_result, library_value::boolean_result], true))
 			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;

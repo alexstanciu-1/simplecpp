@@ -53,7 +53,12 @@ metadata = json.loads(interface.read_bytes())
 archive = output/pin/(digest + '.a')
 assert hashlib.sha256(interface.read_bytes()).hexdigest() == pin
 assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
-assert set(metadata['functions']) == {'stream_open', 'stream_close', 'stream_write', 'stream_tell', 'stream_flush', 'stream_eof', 'stream_error'}
+assert set(metadata['functions']) == {
+    'stream_open', 'stream_close', 'stream_write', 'stream_tell', 'stream_flush', 'stream_eof', 'stream_error',
+    'stream_seek_at', 'stream_seek_default', 'stream_rewind',
+}
+for role in ('stream_seek_at', 'stream_seek_default'):
+    assert metadata['functions'][role]['result'] == 'nullable<int64>'
 assert metadata['records'] == {'file_stream': {'storage': 'nullable-shared-owner-v3'}}
 assert 'io-stream-owner-v1' in metadata['services']
 assert facts.read_bytes() == base_facts
@@ -186,6 +191,46 @@ finally {{ echo "finally"; }}
     run(launcher, 'run', app, code=1, stdout=b'finally', error=diagnostic)
 assert original.read_bytes() == b'unchanged'
 
+seek_hook = work/'seek-probe.so'
+run('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'seek_probe.c', '-o', seek_hook)
+seek_path = work/'seek-observed'
+seek_path.write_bytes(b'0123456789')
+observed = project('file-seek-state', f'''
+$path string={json.dumps(str(seek_path))};
+$stream file_stream=fopen($path,"rb");
+$alias=$stream;
+if (!feof($alias) || fseek($stream, 0, 3) !== null || !feof($alias)) {{ return 1; }}
+if (fseek($stream, -1) !== null || !feof($alias)) {{ return 2; }}
+if (!rewind($alias) || feof($stream) || ftell($stream) !== 0) {{ return 3; }}
+if (!fclose($alias)) {{ return 4; }}
+echo "verified";
+''')
+seek_cases = project('file-seek-origins', f'''
+$path string={json.dumps(str(seek_path))};
+$stream file_stream=io_open($path,"rb");
+$alias=$stream;
+if (fseek($stream, 2) !== 0 || ftell($alias) !== 2) {{ return 1; }}
+if (io_seek($alias, 2, SEEK_CUR) !== 0 || ftell($stream) !== 4) {{ return 2; }}
+if (io_seek($alias, -1, SEEK_END) !== 0 || ftell($stream) !== 9) {{ return 3; }}
+if (fseek($alias, 0, 3) !== null || ftell($alias) !== 9) {{ return 4; }}
+if (!io_rewind($alias) || ftell($stream) !== 0) {{ return 5; }}
+if (fseek($stream, -1, SEEK_SET) !== null || ftell($stream) !== 0) {{ return 6; }}
+if (!fclose($stream)) {{ return 7; }}
+echo "verified";
+''', general=True)
+pipe = project('pipe-seek', '''
+$stream file_stream=fopen("/dev/stdin","rb");
+if (fseek($stream, 0) !== null || rewind($stream) || !fclose($stream)) { return 1; }
+echo "verified";
+''')
+for mode, flags in [('debug', ()), ('release', ('--release',))]:
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, observed).strip()))
+    run(executable, stdout=b'verified', extra_env={'LD_PRELOAD':str(seek_hook)})
+    run(launcher, 'run', *flags, seek_cases, stdout=b'verified')
+    executable = Path(os.fsdecode(run(launcher, 'build', *flags, pipe).strip()))
+    seen = subprocess.run([executable], input=b'x', capture_output=True, timeout=30)
+    assert (seen.returncode, seen.stdout, seen.stderr) == (0, b'verified', b''), seen
+
 first = checks[0][0]
 contents = archive.read_bytes()
 try:
@@ -196,4 +241,4 @@ try:
 finally:
     archive.write_bytes(contents)
 run(launcher, 'run', first, stdout=b'verified')
-print(f'Installed I/O lifecycle and byte operations passed in debug and release, generation {pin}, archive {digest}.')
+print(f'Installed I/O lifecycle, byte and position operations passed in debug and release, generation {pin}, archive {digest}.')

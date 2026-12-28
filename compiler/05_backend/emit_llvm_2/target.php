@@ -79,6 +79,8 @@ final class Llvm2_Target
 	{
 		return [
 			'io_tell'=>['ftell', 'i64', ['ptr']],
+			'io_seek'=>['fseek', 'i32', ['ptr', 'i64', 'i32']],
+			'io_clear'=>['clearerr', 'void', ['ptr']],
 			'io_flush'=>['fflush', 'i32', ['ptr']],
 			'io_eof'=>['feof', 'i32', ['ptr']],
 		];

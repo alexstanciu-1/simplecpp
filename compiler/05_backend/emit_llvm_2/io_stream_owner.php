@@ -20,6 +20,11 @@ trait Llvm2_Io_Stream_Owner
 			$valid = self::operand($step->arguments[0]->value);
 			return "  $id.valid = icmp ne i64 $valid, 0\n" . $this->guard("$id.valid", $message, $diagnostics[$message] ?? null);
 		}
+		if ($step->operation === 'io.stream_clear') {
+			$token = self::operand($step->arguments[0]->value);
+			$host = $this->external('io_clear', Llvm2_Target::io_stream_external());
+			return "  $id.file = inttoptr i64 $token to ptr\n  call $host(ptr $id.file)\n";
+		}
 		if ($step->result?->type !== 'i64') throw new \LogicException('Expected a stream owner proof result slot');
 		$result = self::operand($step->result);
 		$value = $step->arguments[0]->value;
@@ -35,6 +40,14 @@ trait Llvm2_Io_Stream_Owner
 		if ($value instanceof scalar_place) throw new \LogicException('Expected a file stream token');
 		$token = self::operand($value);
 		if ($step->operation === 'io.stream_write') return $this->io_stream_write($step, $token, $result, $id);
+		if ($step->operation === 'io.stream_seek') {
+			$offset = self::operand($step->arguments[1]->value);
+			$origin = self::operand($step->arguments[2]->value);
+			$host = $this->external('io_seek', Llvm2_Target::io_stream_external());
+			return "  $id.file = inttoptr i64 $token to ptr\n  $id.origin = trunc i64 $origin to i32\n"
+				. "  $id.status = call $host(ptr $id.file, i64 $offset, i32 $id.origin)\n"
+				. "  $id.ok = icmp eq i32 $id.status, 0\n  $id.word = zext i1 $id.ok to i64\n  store i64 $id.word, ptr $result\n";
+		}
 		[$role, $predicate, $bindings] = match ($step->operation) {
 			'io.stream_close' => ['filesystem_close', 'eq', null],
 			'io.stream_error' => ['filesystem_read_error', 'ne', null],

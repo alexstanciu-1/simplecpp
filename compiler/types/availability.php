@@ -48,7 +48,7 @@ final class type_availability
 	private array $runtime_io_stdout = [];
 	/** @var array<string,runtime_function> Private filesystem operations for the stream owner proof. */
 	private array $runtime_io_stream_owner = [];
-	/** @var array<string,array{runtime_function,library_function}> Verified public file-stream roles. */
+	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified public file-stream roles. */
 	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
 	private array $runtime_regex = [];
@@ -408,6 +408,10 @@ final class type_availability
 				type_void::instance(), 'io.stream_require_writable', '', service_name: $service),
 			'func:io_host_stream_write' => new runtime_function('io_host_stream_write', [$word, $text],
 				$word, 'io.stream_write', '', const_reference_mask: 2, synchronous_reader: true, service_name: $service),
+			'func:io_host_stream_seek' => new runtime_function('io_host_stream_seek', [$word, $word, $word],
+				$truth, 'io.stream_seek', '', service_name: $service),
+			'func:io_host_stream_clear' => new runtime_function('io_host_stream_clear', [$word],
+				type_void::instance(), 'io.stream_clear', '', service_name: $service),
 			'func:io_host_stream_tell' => new runtime_function('io_host_stream_tell', [$word],
 				$word, 'io.stream_tell', '', service_name: $service),
 			'func:io_host_stream_flush' => new runtime_function('io_host_stream_flush', [$word],
@@ -424,8 +428,8 @@ final class type_availability
 	{
 		if (!$this->allows('runtime-io') || $this->runtime_io) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		$bindings = Authored_Roles::runtime_io($package);
-		foreach (['io_open', 'io_close', 'io_write', 'io_tell', 'io_flush', 'io_eof', 'io_error',
-			'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof'] as $name) {
+		foreach (['io_open', 'io_close', 'io_write', 'io_tell', 'io_flush', 'io_eof', 'io_error', 'io_seek', 'io_rewind',
+			'fopen', 'fclose', 'fwrite', 'fputs', 'ftell', 'fflush', 'feof', 'fseek', 'rewind'] as $name) {
 			if (isset($this->imports['func:' . $name])) throw new \RuntimeException('Conflicting Runtime 2 I/O provider');
 		}
 		$file = $package->nominal_headers['file_stream'];
@@ -905,7 +909,7 @@ final class type_availability
 		$json = $this->runtime_json_exports[$source->symbol] ?? null;
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
 		$io = $this->runtime_io[$source->name()] ?? null;
-		if ($io !== null && $arity === count($source->parameters) && $source === $io[0]) return $io[1];
+		if ($io !== null && $source === $io[0]) return $io[1][$arity] ?? null;
 		$filesystem = $this->runtime_filesystem[$source->name()] ?? null;
 		if ($filesystem !== null && $arity === count($source->parameters) && $source === $filesystem[0]) return $filesystem[1];
 		if ($this->runtime_datetime_date !== null && $source === $this->runtime_datetime_date[0]) {
@@ -980,7 +984,10 @@ final class type_availability
 				'func:ftell' => $flavor === flavor::php ? 'io_tell' : null,
 				'func:fflush' => $flavor === flavor::php ? 'io_flush' : null,
 				'func:feof' => $flavor === flavor::php ? 'io_eof' : null,
-				'func:io_open', 'func:io_close', 'func:io_write', 'func:io_tell', 'func:io_flush', 'func:io_eof', 'func:io_error' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				'func:fseek' => $flavor === flavor::php ? 'io_seek' : null,
+				'func:rewind' => $flavor === flavor::php ? 'io_rewind' : null,
+				'func:io_open', 'func:io_close', 'func:io_write', 'func:io_tell', 'func:io_flush', 'func:io_eof', 'func:io_error',
+				'func:io_seek', 'func:io_rewind' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
 				default => null,
 			};
 			if ($name !== null) return $this->runtime_io[$name][0] ?? null;
@@ -1050,6 +1057,15 @@ final class type_availability
 				default => null,
 			};
 			if ($order !== null) return new runtime_integer_constant($key, $order, 'runtime-regex');
+		}
+		if (isset($this->runtime_io['io_seek']) && ($flavor === flavor::php || $flavor === flavor::cpp || $this->general_api)) {
+			$origin = match ($key) {
+				'const:SEEK_SET' => 0,
+				'const:SEEK_CUR' => 1,
+				'const:SEEK_END' => 2,
+				default => null,
+			};
+			if ($origin !== null) return new runtime_integer_constant($key, $origin, 'runtime-io');
 		}
 		$constant = $flavor === flavor::php ? runtime_constants::integer($key) : null;
 		if ($constant === null && ($this->general_api || $flavor === flavor::cpp)) $constant = runtime_constants::integer('general:' . $key);

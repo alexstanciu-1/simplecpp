@@ -39,6 +39,7 @@ digest, = metadata['archives']
 assert set(metadata['functions']) == {
     'lifecycle_probe', 'alias_close_probe', 'invalid_mode_probe', 'stream_open', 'stream_close', 'stream_unopened',
     'stream_write', 'stream_tell', 'stream_flush', 'stream_eof', 'stream_error',
+    'stream_seek_at', 'stream_seek_default', 'stream_rewind',
 }
 assert metadata['records'] == {'file_stream': {'storage': 'nullable-shared-owner-v3'}}
 assert metadata['functions']['stream_open']['result'] == 'result_or_false<file_stream>'

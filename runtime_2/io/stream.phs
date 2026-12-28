@@ -111,3 +111,18 @@ export function stream_eof(const file_stream &$stream): bool {
 export function stream_error(const file_stream &$stream): bool {
     return io_host_stream_error(file_stream::open_token($stream));
 }
+
+export function stream_seek_at(const file_stream &$stream, int $offset, int $origin): ?int {
+    $token = file_stream::open_token($stream);
+    if ($origin < 0 || $origin > 2 || !io_host_stream_seek($token, $offset, $origin)) { return null; }
+    io_host_stream_clear($token);
+    return 0;
+}
+
+export function stream_seek_default(const file_stream &$stream, int $offset): ?int {
+    return stream_seek_at($stream, $offset, 0);
+}
+
+export function stream_rewind(const file_stream &$stream): bool {
+    return stream_seek_default($stream, 0) !== null;
+}

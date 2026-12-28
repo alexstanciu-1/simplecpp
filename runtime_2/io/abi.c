@@ -11,3 +11,7 @@ _Static_assert(__builtin_types_compatible_p(__typeof__(&ftell), long (*)(FILE *)
 _Static_assert(__builtin_types_compatible_p(__typeof__(&fflush), int (*)(FILE *)), "fflush");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&feof), int (*)(FILE *)), "feof");
 _Static_assert(__builtin_types_compatible_p(__typeof__(&ferror), int (*)(FILE *)), "ferror");
+
+_Static_assert(SEEK_SET == 0 && SEEK_CUR == 1 && SEEK_END == 2, "stream origins");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&fseek), int (*)(FILE *, long, int)), "fseek");
+_Static_assert(__builtin_types_compatible_p(__typeof__(&clearerr), void (*)(FILE *)), "clearerr");

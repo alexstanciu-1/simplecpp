@@ -35,6 +35,11 @@ Additional ordinary signatures use the same validated interface. Validate each o
 - A nullable int64 or string input is a synchronous readonly reference. Respect absence without reading an inactive payload.
 - A result_or_false of int64 or string may be returned through the ordinary carrier delivery convention. Preserve the active alternative independently of payload truth. Only a live payload needs cleanup. Return the split integer alternative directly. Deliver the managed alternative by assignment into a caller-owned live empty carrier passed first. Both backends use that explicit destination for the managed alternative. Whole-result inputs remain forbidden.
 
+Runtime 2 also admits `nullable<int64>` as an ordinary result. The
+`ordinary-v2` interface uses the existing signed word and explicit presence
+layout inside the tagged call return. An absent result does not expose a
+payload, and present zero remains distinct from absence.
+
 For a managed result the physical return is void. Place the destination address first, followed by one slot per parameter in declaration order. A readonly borrow is synchronous and cannot escape. Preserve each selected owner through the call. The caller takes ownership of a completed result only on success. On failure unwind constructed state exactly once, preserve any live destination being replaced and propagate the original failure. Use the existing target's checked failures and exception ABI. The producer must check its lowered entry against the same physical contract used for imported calls.
 
 Ordinary exports may borrow a published standard collection as a synchronous readonly input. Identify the application by its standard family and ordered canonical arguments, resolve it against the exact pinned provider and use its ordinary record storage. Revalidate each argument and mode on import. Do not infer identity from record shape or collection capabilities alone. Preserve earlier vector<string> rows and result permissions. Other collection results and writable collection parameters require separate qualification.
