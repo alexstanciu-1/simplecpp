@@ -415,3 +415,134 @@ finally {{ echo $kept; }}''', 1, out, err, name='installed_word_' + mode)
     finally:
         module.clear()
         module.update(saved)
+
+
+def verify_installed_sentinel_text(check, build, work, module):
+    """Use the ordinary false-or-text result row through a detached Runtime 2 archive."""
+    import hashlib
+    import json
+    import os
+    from pathlib import Path
+    import shutil
+    import subprocess
+
+    producer = work/'sentinel-text-library'
+    producer.mkdir()
+    (producer/'module.json').write_text(json.dumps(dict(
+        name='library_label', kind='library', sources=['label.phs'], general_api=True)))
+    (producer/'label.phs').write_text(r'''
+export function lookup_label(const ?string &$label, bool $fail):result_or_false<string> {
+    if ($label === null) { return false_sentinel; }
+    $copy = ($label ?? "") . "!";
+    if ($fail) { throw new Exception("label rollback"); }
+    return move($copy);
+}
+export function archive_env(const string &$name):result_or_false<string> {
+    try {echo "E"; return env_get($name);}
+    finally {echo "F";}
+}
+''')
+    heap = 'heap text across the installed Runtime 2 sentinel archive'
+    client = f'''$kept string = "keep";
+$label ?string = null;
+$none = lookup_label(fail:false, label:$label);
+take($kept, $ok) = $none;
+if ($ok || $none !== false || $kept !== "keep") {{return 1;}}
+$label = "";
+take($kept, $ok) = lookup_label($label, false);
+if (!$ok || $kept !== "!") {{return 2;}}
+$label = "{heap}";
+take($kept, $ok) = lookup_label($label, false);
+$label = null;
+if (!$ok || $kept !== "{heap}!") {{return 3;}}
+echo $kept;'''
+    saved = module.copy()
+    module['dependencies'] = {'library_label': {'path': '../sentinel-text-library'}}
+    try:
+        check(client, out=heap+'!', name='source_sentinel_text')
+        report = build('', 'sentinel_text_package', producer)
+        original = Path(report['interface'])
+        metadata = json.loads(original.read_text())
+        rows = metadata['functions']
+        for name, parameters in [('lookup_label', [
+            dict(name='label', mode='readonly_reference', type='nullable<string>'),
+            dict(name='fail', mode='value', type='bool')]),
+            ('archive_env', [dict(name='name', mode='readonly_reference', type='string')])]:
+            row = rows[name]
+            assert row['result'] == 'result_or_false<string>' and row['abi'] == 'ordinary-v2'
+            assert row['parameters'] == parameters
+        assert metadata['requires'] == {}
+        assert metadata['target'] == 'Linux-x86_64-lp64-tagged-v1'
+        assert {'canonical-string', 'entry-environment'} <= set(metadata['services'])
+
+        archive = work/'relocated sentinel text'
+        original.parent.parent.rename(archive)
+        producer.rename(work/'detached-sentinel-text-library')
+        assert {file.suffix for file in archive.rglob('*') if file.is_file()} == {'.a', '.json'}
+        module['dependencies']['library_label']['path'] = '../relocated sentinel text'
+
+        cold = check(client, out=heap+'!', name='installed_sentinel_text')
+        warm = check(client, out=heap+'!', name='installed_sentinel_text')
+        assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
+        check(f'''$label ?string = "{heap}"; $kept string = "keep";
+try {{take($kept) = lookup_label($label, true); return 99;}}
+finally {{echo $kept, "|", $label ?? "absent";}}''', 1, 'keep|'+heap,
+              'label rollback\n', name='installed_sentinel_throw')
+        check(r'''$name = "SCPP_R2_FWD\0suffix"; $kept string = "keep";
+try {take($kept) = archive_env($name); return 99;}
+finally {echo $kept;}''', 1, 'EFkeep', 'environment name must not contain NUL\n', name='installed_sentinel_guard')
+
+        env_report = build('''$name="SCPP_R2_FWD"; $kept string="keep";
+try {take($kept, $ok)=archive_env($name); echo $ok,"|";}
+finally {echo $kept;}''', 'installed_sentinel_env')
+        env = dict(os.environ)
+        env.pop('SCPP_R2_FWD', None)
+        for value, out in [(None, b'EFfalse|keep'), (b'', b'EFtrue|'),
+                           (b'raw archived environment payload \xff', b'EFtrue|raw archived environment payload \xff')]:
+            run = subprocess.run([env_report['native']['executable']], capture_output=True, timeout=5,
+                                 env=env if value is None else dict(env, SCPP_R2_FWD=value))
+            assert (run.returncode, run.stdout, run.stderr) == (0, out, b''), run
+
+        generation = archive/original.parent.name
+        [owned] = generation.glob('*.a')
+        manifest = json.loads((work/'installed_sentinel_text/gen/llvm-manifest.json').read_text())
+        assert manifest['link_inputs'] == [str(owned)]
+        for name, function, signature in [('installed_sentinel_text', 'lookup_label', 'ptr %out, ptr %p0, i64 %p1'),
+                                           ('installed_sentinel_env', 'archive_env', 'ptr %out, ptr %p0')]:
+            symbol = rows[function]['symbol']
+            joined = ''.join(path.read_text() for path in (work/name/'gen').glob('llvm-*.ll'))
+            assert f'declare i64 @{symbol}({signature})' in joined
+            assert f'call i64 @{symbol}(ptr ' in joined and f'define i64 @{symbol}(' not in joined
+
+        symbol = rows['lookup_label']['symbol']
+        ir = ''.join(path.read_text() for path in (work/'sentinel_text_package/gen/library-llvm').glob('*.ll'))
+        assert f'define i64 @{symbol}(ptr %out, ptr %p0, i64 %p1)' in ir
+        assert 'call void @nullable.nullable_string.deliver(ptr %out,' in ir
+
+        product = Path(warm['executable'])
+        initial = product.read_bytes()
+        contents = owned.read_bytes()
+        try:
+            owned.write_bytes(contents[:-1] + bytes([contents[-1] ^ 1]))
+            build(client, 'installed_sentinel_text', reject='Missing or stale archive for library_label')
+            assert product.read_bytes() == initial
+        finally:
+            owned.write_bytes(contents)
+
+        wrong = work/'wrong_sentinel_text_abi'
+        stale = dict(metadata, functions=dict(rows, lookup_label=dict(rows['lookup_label'], abi='managed-v1')))
+        data = json.dumps(stale).encode()
+        digest = hashlib.sha256(data).hexdigest()
+        shutil.copytree(generation, wrong/digest)
+        (wrong/digest/'interface.json').write_bytes(data)
+        (wrong/'module.json').write_text(json.dumps(dict(name='library_label', kind='archive', publication=digest)))
+        module['dependencies']['library_label']['path'] = '../'+wrong.name
+        build(client, 'installed_sentinel_text', reject='Invalid exported signature')
+        assert product.read_bytes() == initial
+
+        module['dependencies']['library_label']['path'] = '../relocated sentinel text'
+        check(client, out=heap+'!', name='installed_sentinel_text')
+        assert product.read_bytes() == initial
+    finally:
+        module.clear()
+        module.update(saved)

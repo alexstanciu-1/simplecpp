@@ -195,8 +195,9 @@ rehearsal_checks.ordinary_vector_archive(work,root,module,check,build,save)
 from result_checks import verify_installed
 verify_installed(check,build,work,module)
 rehearsal_checks.provider(work,root,check,build)
-from result_checks import verify_installed_words
+from result_checks import verify_installed_sentinel_text, verify_installed_words
 verify_installed_words(check,build,work,module)
+verify_installed_sentinel_text(check,build,work,module)
 for path in work.rglob('program'):
     # Sanitizer executables have distinct names and are inspected separately.
     if not path.is_file(): continue
