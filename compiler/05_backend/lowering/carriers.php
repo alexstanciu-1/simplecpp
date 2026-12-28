@@ -391,6 +391,11 @@ trait Lowered_Carriers
 		if ($operand->storage === carrier_storage::split) {
 			$input = $type->payload_type;
 			$word = $this->carrier_word($operand, $source->nullable_present);
+			if ($type instanceof nullable_type_definition && $input === type_int64::instance() && $target === type_string::instance()
+				&& $conversion === (value_conversion::EXTRACT | value_conversion::format_int64)) {
+				$this->function->instructions[] = new lowered_string_format($out, 'int64', $word);
+				return;
+			}
 			if ($this->split_sentinel($type)) {
 				$payload_conversion = $conversion & ~value_conversion::EXTRACT;
 				$formatter = match ($payload_conversion) {

@@ -720,6 +720,14 @@ function empty_nullable_error(): result<?int> {
     $error Exception;
     return $error;
 }
+function traced_nullable_word(int $mode, ?int $value):result<?int> {
+    echo "R";
+    return relay_nullable_word($mode,$value);
+}
+function traced_nullable(?int $value):?int {
+    echo "N";
+    return $value;
+}
 """)
     try:
         case('checked_nullable_int_states', f"""
@@ -743,6 +751,26 @@ if ($ok || $kept !== 25 || !$error || $error->get_line() !== 2) return 6;
 relay_nullable_word(1,null);
 echo "ok";
 """, out='F4F4ok')
+        case('checked_nullable_int_format', """
+$min int=-9223372036854775807-1;
+$max int=9223372036854775807;
+echo (string)traced_nullable(0), "|", (string)traced_nullable($min), "|";
+echo (string)traced_nullable_word(0,$max), "|";
+$zero=traced_nullable_word(0,0);
+$assigned string="prior";
+$assigned=(string)$zero;
+echo $assigned, "|", (string)traced_nullable_word(0,$min);
+""", out='N0|N-9223372036854775808|R9223372036854775807|R0|R-9223372036854775808')
+        for label, expression, trace, diagnostic in (
+            ('nullable_absent', 'traced_nullable(null)', 'N', 'carrier_no_value'),
+            ('result_absent', 'traced_nullable_word(2,25)', 'R', 'carrier_no_value'),
+            ('result_error', 'traced_nullable_word(1,25)', 'R', error),
+        ):
+            case('checked_nullable_int_format_'+label, f"""
+$kept string="previous value stays owned and readable";
+try {{$kept=(string){expression};}}
+finally {{echo $kept;}}
+""", 1, trace+'previous value stays owned and readable', diagnostic+'\n')
         case('checked_nullable_int_raise', '''
 function later():int {echo "later"; return 1;}
 $kept int=17;$miss=relay_nullable_word(1,null);
