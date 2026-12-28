@@ -69,6 +69,22 @@ def maps(case,verify_ir,inject,work,root,build,check):
         try{$s=$h[0]??fallback();echo $s;}finally{echo count($h);}
     ''',out='abcdefghijklmnopqrstuvwxyz1')
     verify_ir('hit_copy',1,'1',FAILURE,lambda ir:inject(ir,3))
+    case('nullable_text_elements','''
+        $long="a text value longer than inline storage";
+        $map hash<?string,string> =["empty"=>"", "null"=>null, "heap"=>$long];
+        $list vector<?string> =[null, "", $long];
+        $copy=$map;$items=$list;
+        $map["heap"]=null;$list[2]=null;
+        echo isset($copy["empty"]),isset($copy["null"]),isset($copy["absent"]),
+            "|",$copy["heap"]??"absent","|",$map["heap"]??"absent","|",
+            isset($items[0]),isset($items[1]),"|",$items[2]??"absent","|",$list[2]??"absent";
+    ''',out='truefalsefalse|a text value longer than inline storage|absent|falsetrue|a text value longer than inline storage|absent')
+    case('nullable_text_map_replace','''
+        $stored hash<?string,string> = ["heap"=>"previous text longer than inline storage"];
+        $next hash<?string,string> = ["first"=>null, "second"=>"replacement text longer than inline storage"];
+        try {echo "start|"; $stored=$next; echo "copied|";}
+        finally {echo count($stored),"|",$stored["heap"]??"absent","|",$next["second"]??"absent";}
+    ''',out='start|copied|2|absent|replacement text longer than inline storage')
     case('map_growth','''
         $h hash<int,int>;for($i=0;$i<500;$i++){$h->put($i,$i+3);}
         for($i=0;$i<500;$i+=2){$h->remove($i);}

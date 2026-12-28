@@ -139,6 +139,7 @@
     "buffer-element:i64",
     "buffer-element:f64",
     "buffer-element:string",
+    "buffer-element:nullable_string",
     "text-truth",
     "canonical-string"
   ],

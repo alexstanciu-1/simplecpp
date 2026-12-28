@@ -104,6 +104,7 @@ def verify(path, smoke=False, sanitize=False):
         if path.name in ('unique_private_one','unique_private_moves'):
             assert total == 1, (path,total)
         trials = sorted({1,total}) if smoke else range(1,total+1)
+        nullable_replace_failed = False
         for nth in trials:
             _, output = run(exe,nth)
             # A staged replacement can retire the incoming owner first. Once
@@ -119,6 +120,11 @@ def verify(path, smoke=False, sanitize=False):
                 assert total % 2 == 0, total
                 old = b'1F8abcdefghijklmnopqrstuvwxyzD8'
                 assert output == (b'' if nth <= total//2 else old), (nth,output)
+            elif path.name == 'nullable_text_map_replace' and output.startswith(b'start|') and not output.startswith(b'start|copied|'):
+                assert output == b'start|1|previous text longer than inline storage|replacement text longer than inline storage', (nth,output)
+                nullable_replace_failed = True
+        if path.name == 'nullable_text_map_replace' and not smoke:
+            assert nullable_replace_failed, path
         print(path.name,total,'acquisitions,',len(trials),'injected, no outstanding blocks',flush=True)
         return len(trials)
 
@@ -134,5 +140,5 @@ if __name__ == '__main__':
                                  'nested_record_replace','enum_replace','text_counted_rollback',
                                  'field_rollback','csv_rollback','filled_owned','keyed_release',
                                  'filled_release','filled_map_delivery','projected_discard','independent_slots',
-                                 'unique_private_one','unique_private_moves','unique_private_replace']
+                                 'unique_private_one','unique_private_moves','unique_private_replace','nullable_text_map_replace']
     print('Total injections',sum(verify(args.work/name,args.smoke,args.sanitize) for name in fixtures))
