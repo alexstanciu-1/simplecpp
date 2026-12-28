@@ -45,6 +45,16 @@ diagnostics without activating the I/O module.
 python3 -B "$q/csv_row/check.py" "$site" "$work/csv-row"
 ```
 
+Run the private JSON document UTF-8 check from a fresh staged compiler with
+target metadata and canonical text published. The test publishes an ordinary
+proof archive, removes its sources, and compares the first malformed sequence
+against Python's strict decoder. The shipping JSON module has no new exports.
+
+```bash
+cd "$site"
+python3 -B "$checkout/runtime_2/qualification/json_document/check_utf8.py" "$work/json-utf8"
+```
+
 The separate binary64 qualification uses the emitted stream fixture from the
 installed checks. It replaces only the test entry point to supply exact bit
 patterns. The generated writer and its actual provider execute normally.
