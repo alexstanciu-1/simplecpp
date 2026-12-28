@@ -1,0 +1,30 @@
+$args = cli_arguments();
+$url string = $args[1];
+$missing string = $args[2];
+$empty string = $args[3];
+$kind string = $args[4];
+$handle curl_handle = curl_init($url);
+$alias = $handle;
+$body string = curl_exec($alias);
+$first = $body;
+if ($body !== "capture\0binary\0with heap payload across detached sources"
+    || curl_errno($handle) !== 0 || curl_error($handle) !== "") { return 1; }
+
+$next string = $kind === "easy" ? $url : $missing;
+if (!curl_setopt($handle, CURLOPT_URL, $next)) { return 2; }
+take($body, $ok) = curl_exec($alias);
+if ($ok || $body !== $first || curl_errno($handle) === 0 || curl_error($handle) === "") { return 3; }
+if ($kind === "easy") {
+    if (curl_errno($handle) !== 2 || curl_error($alias) !== "curl easy initialization failed") { return 4; }
+    echo "false|prior";
+    return 0;
+}
+echo curl_errno($alias), "|", curl_error($alias), "|";
+if (!curl_setopt($alias, CURLOPT_URL, $empty)) { return 5; }
+take($body, $ok) = curl_exec($handle);
+if (!$ok || $body !== "" || curl_errno($alias) !== 0 || curl_error($handle) !== "") { return 6; }
+if (!curl_close($handle)) { return 7; }
+take($body, $ok) = curl_exec($alias);
+if ($ok || $body !== "" || curl_errno($handle) !== 43 || curl_error($alias) !== "invalid or closed curl handle") { return 8; }
+if ($first !== "capture\0binary\0with heap payload across detached sources") { return 9; }
+echo $first, "|empty|false";

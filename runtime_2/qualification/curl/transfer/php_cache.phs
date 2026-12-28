@@ -1,0 +1,19 @@
+    public function verify_empty_cache(): bool {
+        return $this->response === null;
+    }
+
+    public function verify_snapshot_cache(const curl_response &$response): bool {
+        $cached = $this->response;
+        if ($cached === null || $cached->status_code !== $response->status_code
+            || $cached->body !== $response->body || $cached->effective_url !== $response->effective_url
+            || $cached->content_type !== $response->content_type || $cached->total_time_ms !== $response->total_time_ms
+            || $cached->header_size !== $response->header_size || $cached->request_size !== $response->request_size
+            || $cached->redirect_count !== $response->redirect_count) { return false; }
+        $old vector<string> = $cached->headers;
+        $actual vector<string> = $response->headers;
+        if (count($old) !== count($actual)) { return false; }
+        for ($i = 0; $i < count($old); ++$i) {
+            if ($old[$i] !== $actual[$i]) { return false; }
+        }
+        return true;
+    }

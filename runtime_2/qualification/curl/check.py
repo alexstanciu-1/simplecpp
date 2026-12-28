@@ -86,6 +86,8 @@ if options:
                     diagnostic_code='int64', diagnostic_text='string')
 if transfer:
     results['lifecycle_execute'] = 'result<curl_response>'
+if 'lifecycle_php_execute' in meta['functions']:
+    results['lifecycle_php_execute'] = 'result_or_false<string>'
 assert {key:row['result'] for key,row in meta['functions'].items()} == results, meta['functions']
 assert {row['abi'] for row in meta['functions'].values()} == {'ordinary-opaque-record-v1'}
 digest, = meta['archives']
@@ -186,7 +188,7 @@ controls = [
     ('no-selection', 'curl_init();', (), False, b'curl_init'),
     ('general-denied', 'curl_request_init();', ('curl',), False, b'curl_request_init'),
     ('private-denied', 'curl_native_global_init();', ('curl',), True, b'curl_native_global_init'),
-    ('exec-denied', 'curl_exec(curl_init());', ('curl',), True, b'curl_exec'),
+    ('reset-denied', 'curl_reset(curl_init());', ('curl',), True, b'curl_exec'),
     ('init-arity', 'curl_init("a", "b");', ('curl',), False, b'Argument count mismatch'),
     ('close-arity', 'curl_request_close();', ('curl',), True, b'Argument count mismatch'),
     ('invalid-default', '$handle curl_handle;', ('curl',), False, b'requires an initializer'),

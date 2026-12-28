@@ -788,10 +788,15 @@ prior checked destination. The private libcurl capture releases the easy
 handle before delivery. Authored code owns and releases the projected response
 fields with the pinned string and vector providers.
 
+PHP `curl_exec(handle)` uses the same transfer and cached response. Its
+`result_or_false<string>` carries the owned body on success, including
+an empty body, and false on a libcurl failure. Failed extraction preserves
+the caller's previous string.
+
 The verified archive selects the system `libcurl.so.4` through the same
-fixed linker policy as the strtotime math library. PHP exec, request header
-vectors, boxed options, reset, strerror and info queries are separate
-publication slices.
+fixed linker policy as the strtotime math library. Request header vectors,
+boxed options, reset, strerror and info queries are separate publication
+slices.
 
 Run the on-demand `runtime_2/qualification/curl/check.py` with the paths to
 a fresh staged SDK and a new work directory. Its optional native executable

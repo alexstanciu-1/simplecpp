@@ -20,6 +20,8 @@ parser.add_argument('work', type=Path)
 parser.add_argument('--native', type=Path)
 parser.add_argument('--native-failure', type=Path)
 parser.add_argument('--native-http', type=Path)
+parser.add_argument('--native-php', type=Path)
+parser.add_argument('--prior-general', type=Path)
 parser.add_argument('--loopback', action='store_true')
 args = parser.parse_args()
 stage, work = args.stage.resolve(), args.work.resolve()
@@ -86,6 +88,12 @@ assert re.fullmatch('[a-f0-9]{64}', meta['requires']['collections'])
 print('curl transfer', generation, archive.stem, meta['requires']['collections'], flush=True)
 fixture = app('installed transfer')
 failure_fixture = app('allocation and native failure', 'failure.phs')
+php_exec = 'lifecycle_php_execute' in meta['functions']
+if php_exec:
+    row = meta['functions']['lifecycle_php_execute']
+    assert row['result'] == 'result_or_false<string>' and row['abi'] == 'ordinary-opaque-record-v1'
+    assert row['parameters'] == [{'name':'handle', 'mode':'readonly_reference', 'type':'opaque<curl_handle>'}]
+    php_fixture = app('php transfer', 'php.phs')
 
 
 class Server(BaseHTTPRequestHandler):
@@ -138,6 +146,10 @@ with away(source, work/'authoring source'), tempfile.TemporaryDirectory(prefix='
     if args.native_failure:
         assert run(args.native_failure.resolve(), files[0], stderr=b'easy 1/1 capture 0/0\n',
                    extra_env=fail_init | {'SCOPED_CURL_CAPTURE_COUNTER':''}) == b'checked|prior'
+    expected_php = run(args.native_php.resolve(), *files, 'file') if args.native_php and php_exec else None
+    if expected_php:
+        assert run(args.native_php.resolve(), *files, 'easy', stderr=b'easy 1/1 capture 0/0\n',
+                   extra_env=fail_init | {'SCOPED_CURL_CAPTURE_COUNTER':''}) == b'false|prior'
     for mode in ('debug', 'release'):
         exe = build(fixture, archive, mode)
         outcome = run(exe, *files, stderr=b'easy 3/3 capture 3/3\n', extra_env=trace)
@@ -148,6 +160,15 @@ with away(source, work/'authoring source'), tempfile.TemporaryDirectory(prefix='
         assert run(denied, files[0], stderr=b'easy 1/1 capture 2/2\n', extra_env=fail_init) == b'checked|prior'
         assert run(denied, files[0], code=1, stderr=b'output-denied\nallocation_failed\neasy 2/2 capture 2/2\n',
                    extra_env=fail_text) == b'prior'
+
+        if php_exec:
+            php_product = build(php_fixture, archive, mode)
+            php_outcome = run(php_product, *files, 'file', stderr=b'easy 3/3 capture 3/3\n', extra_env=trace)
+            if expected_php is not None:
+                assert php_outcome == expected_php, php_outcome
+            assert php_outcome.endswith(body + b'|empty|false')
+            assert run(php_product, *files, 'easy', stderr=b'easy 1/1 capture 2/2\n',
+                       extra_env=fail_init) == b'false|prior'
 
     if args.loopback:
         http = app('loopback transport', 'http.phs')
@@ -209,9 +230,64 @@ for name, text, failure in (
     ('readonly', '$h curl_handle=curl_request_init(); $r curl_response=curl_request_exec($h); $r->body="no";', b'readonly'),
     ('no-default', '$r curl_response;', b'DefaultConstructible'),
     ('no-literal', '$r curl_response=["body"=>"made"];', b'Archived field projection requires a provider value'),
-    ('php-role', '$h curl_handle=curl_init(); curl_exec($h);', b'Unknown function: curl_exec'),
     ('capture-private', 'curl_capture_word(1, 0);', b'Unknown function: curl_capture_word'),
 ):
     run(launch, 'check', app(name, replacement=text), code=1, stderr=failure)
 assert run(launch, 'run', fixture, '--', *files) == outcome
+if php_exec:
+    default_php = app('normal PHP', replacement='''
+$h curl_handle = curl_init();
+if (is_success(curl_exec($h)) || curl_error($h) !== "curl URL is required") { return 1; }
+echo "false";
+''', config={'name':'curl_php_default', 'sources':['main.phs'], 'dependencies':{'runtime':{'modules':['curl']}}})
+    assert run(launch, 'run', default_php) == b'false'
+    assert run(launch, 'run', php_fixture, '--', *files, 'file') == php_outcome
+    if args.prior_general:
+        prior = args.prior_general.resolve()
+        metadata = (prior/'module.json').read_bytes()
+        pin = json.loads(metadata)['publication']
+        assert pin == '420bb956b1f77378ebd19cd78e20df260762c71329f59fc83769a53c159ca316'
+        shutil.copytree(prior/pin, pkg/pin)
+        try:
+            interface.write_bytes(metadata)
+            assert run(launch, 'run', fixture, '--', *files) == outcome
+            run(launch, 'check', default_php, code=1, stderr=b'Unknown function: curl_exec')
+        finally:
+            interface.write_bytes(selected)
+        assert run(launch, 'run', php_fixture, '--', *files, 'file') == php_outcome
+
+    # A disposable authoring variant reads the private cache after each PHP
+    # transfer and keeps the same ordinary export inventory.
+    lifecycle = source/'lifecycle.phs'
+    transfer = source/'transfer.phs'
+    original_lifecycle, original_transfer = lifecycle.read_text(), transfer.read_text()
+    cache_probe = (here/'php_cache.phs').read_text()
+    old_php = '''    if (!$ok) { return false_sentinel; }
+    return $response->body;'''
+    new_php = '''    $owner = curl_handle::owner($handle);
+    if (!$ok) {
+        if ($owner !== null && !$owner->verify_empty_cache()) {
+            throw curl_lifecycle_failure("failed PHP transfer retained its cached response");
+        }
+        return false_sentinel;
+    }
+    if ($owner === null || !$owner->verify_snapshot_cache($response)) {
+        throw curl_lifecycle_failure("successful PHP transfer did not cache its response");
+    }
+    return $response->body;'''
+    assert original_transfer.count(old_php) == 1
+    try:
+        lifecycle.write_text(original_lifecycle.replace('    private function clear_error()', cache_probe + '    private function clear_error()', 1))
+        transfer.write_text(original_transfer.replace(old_php, new_php))
+        probe = run(php, stage/'publish_curl.php', '--activate').decode().strip()
+        assert probe != generation
+        assert run(launch, 'run', php_fixture, '--', *files, 'file') == php_outcome
+    finally:
+        lifecycle.write_text(original_lifecycle)
+        transfer.write_text(original_transfer)
+        interface.write_bytes(selected)
+    assert run(launch, 'run', php_fixture, '--', *files, 'file') == php_outcome
+else:
+    run(launch, 'check', app('php-role', replacement='$h curl_handle=curl_init(); curl_exec($h);'),
+        code=1, stderr=b'Unknown function: curl_exec')
 print('curl detached response, rollback, cleanup and invalid metadata verified')

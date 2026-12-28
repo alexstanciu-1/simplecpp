@@ -46,3 +46,9 @@ export function lifecycle_execute(const curl_handle &$handle): result<curl_respo
     if ($state === null) { return curl_lifecycle_failure("invalid or closed curl handle"); }
     return $state->execute();
 }
+
+export function lifecycle_php_execute(const curl_handle &$handle): result_or_false<string> {
+    take($response, $failure, $ok) = lifecycle_execute($handle);
+    if (!$ok) { return false_sentinel; }
+    return $response->body;
+}
