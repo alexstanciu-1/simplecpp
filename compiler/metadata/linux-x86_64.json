@@ -229,6 +229,10 @@
         "string": "bytes"
       },
       "explicit_formatters": {
+        "float64": {
+          "symbol": "r2.format_binary64",
+          "header": ""
+        },
         "int64": {
           "symbol": "r2.format_decimal",
           "header": ""

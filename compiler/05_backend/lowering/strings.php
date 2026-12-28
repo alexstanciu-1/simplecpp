@@ -204,8 +204,12 @@ trait Lowered_String_Output
 	}
 
 	/** Use the conversion selected for a typed destination, cast or interpolation. */
-	private function converted_text(scalar_place $place, ast_expression $input, int $conversion, bool $interpolation = false): lowered_runtime_call
+	private function converted_text(scalar_place $place, ast_expression $input, int $conversion, bool $interpolation = false): lowered_runtime_call|lowered_string_format
 	{
+		if ($conversion === value_conversion::format_float64 && $this->requirements?->provides('binary64-text')) {
+			$this->requirements->need('binary64-text');
+			return new lowered_string_format($place, 'binary64', $this->float_operand($input));
+		}
 		$type = $input->type_def();
 		$boxed = self::box_kind($type) !== null;
 		if ($conversion === value_conversion::format_null_t) {

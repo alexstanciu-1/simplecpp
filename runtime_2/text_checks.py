@@ -34,6 +34,7 @@ def strings(case, verify_ir, inject):
     byte_algorithms(case,verify_ir,inject)
     decimals(case)
     binary64(case,verify_ir,inject)
+    formatted(case,verify_ir,inject)
     algorithms(case,verify_ir,inject)
     long = 'abcdefghijklmnopqrstuvwxyz'
     case('text_spill', '$s="old";try{$s.="'+long+'";}finally{echo $s;}',out='old'+long)
@@ -248,3 +249,17 @@ def byte_algorithms(case, verify_ir, inject):
     ''',out='66')
     for count in (1,2):
         verify_ir('text_url_rollback',1,'22','allocation_failed\n',lambda text:inject(text,count),provider=True)
+
+
+def formatted(case,verify_ir,inject):
+    case('text_binary64',r'''
+        function produce():float {echo 1;return 1.25;}
+        function render(float $n):string {return (string)$n;}
+        $n=-0.0;$q=1e23;$i=1e300;$i*=$i;
+        echo render(produce()),"[$n|{$q}|$i]",(string)($i-$i),render(-$i);
+    ''',out='11.25[-0|1e+23|inf]nan-inf')
+    case('text_binary64_replace','''
+        function extreme():float {echo 1;return -1.7976931348623157e308;}
+        $s="old";try{$s=(string)extreme();}finally{echo $s;}
+    ''',out='1-1.7976931348623157e+308')
+    verify_ir('text_binary64_replace',1,'1old','allocation_failed\n',lambda text:inject(text,1),provider=True)
