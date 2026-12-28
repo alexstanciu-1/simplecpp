@@ -541,8 +541,8 @@ final class Authored_Roles
 		$integer = type_int64::instance();
 		$bool = type_bool::instance();
 		$exports = count($package->exports);
-		$invalid = new \RuntimeException($exports === 12 ? 'Incompatible Runtime 2 process lifecycle exports'
-			: 'Incompatible Runtime 2 process RSS exports');
+		$invalid = new \RuntimeException('Incompatible Runtime 2 process RSS exports');
+		$invalid_child = new \RuntimeException('Incompatible Runtime 2 process lifecycle exports');
 		$operations = ['memory_get_usage' => 'current_rss', 'memory_get_peak_usage' => 'peak_rss'];
 		$services = ['process-current-rss', 'process-peak-rss'];
 		if ($exports >= 5) array_push($services, Runtime_Requirements::PROCESS_SHELL, 'canonical-string');
@@ -557,8 +557,8 @@ final class Authored_Roles
 				]],
 			];
 		}
-		if (!in_array($exports, [4, 5, 12], true) || $package->records !== $records
-			|| array_diff($services, $package->services ?? [])) throw $invalid;
+		if ($package->records !== $records) throw $exports === 12 ? $invalid_child : $invalid;
+		if (!in_array($exports, [4, 5, 12], true) || array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name => $operation) {
 			$key = 'func:process\\' . $operation;
@@ -585,7 +585,7 @@ final class Authored_Roles
 			$bindings['shell_exec'] = [$source, [1=>$export]];
 		}
 		if ($exports === 12) {
-			$bindings += self::runtime_managed_process($package, $invalid);
+			$bindings += self::runtime_managed_process($package, $invalid_child);
 		}
 		return $bindings;
 	}
