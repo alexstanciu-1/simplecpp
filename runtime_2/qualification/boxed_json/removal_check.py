@@ -31,6 +31,21 @@ try {
 if ($done) echo json_encode($left),"|",json_encode($right);
 '''
 PREVIOUS = b'{"0":10,"a heap-backed key to remove":"a heap-backed value to release","after":30}'
+ARRAY_ROLLBACK = r'''
+$left mixed=null;
+take($left,$error,$ok)=json_decode_mixed("[10,\"heap-owned removed array value\",\"heap-owned suffix array value\",30]");
+$right=$left;
+$done=false;
+echo "begin|";
+try {
+    $right->remove(1);
+    $done=true;
+} finally {
+    if (!$done) echo json_encode($left),"|",json_encode($right);
+}
+if ($done) echo json_encode($left),"|",json_encode($right);
+'''
+ARRAY_PREVIOUS = b'[10,"heap-owned removed array value","heap-owned suffix array value",30]'
 
 
 def native_reference(preview, project, work):
@@ -44,43 +59,71 @@ def native_reference(preview, project, work):
     return check.run([reference]).stdout
 
 
+def fault_program(sdk, work, name, source, dependencies, expected, sanitize, providers=()):
+    fixtures = app(work, name, source, dependencies, general=True)
+    observe(sdk, fixtures, expected)
+    probe = work/f'audit-{name}'
+    probe.mkdir()
+    (probe/'gen').symlink_to(fixtures/'.scpp/debug/compiler/generated')
+    return check.rollback.compile_probe(probe, probe, sanitize, providers)
+
+
 def audit(sdk, work, provider, sanitize):
     archive = package_at(sdk/'runtime_2/json')[2]
-    fixtures = app(work, 'remove-rollback', ROLLBACK, JSON, general=True)
-    expected = b'begin|' + PREVIOUS + b'|{"0":10,"after":30}'
-    observe(sdk, fixtures, expected)
-    generated = fixtures/'.scpp/debug/compiler/generated'
     members = check.run(['ar', 't', archive]).stdout.decode().splitlines()
     providers = [provider/(Path(unit).stem+'.ll') for unit in members]
-    probe = work/'audit'
-    probe.mkdir()
-    (probe/'gen').symlink_to(generated)
-    test = check.rollback.compile_probe(probe, probe, sanitize, providers)
-    total, output = check.rollback.run(test, 0)
-    assert output == expected
-    preserved = []
-    for ordinal in range(1, total+1):
-        _, output = check.rollback.run(test, ordinal)
-        if output == b'begin|' + PREVIOUS + b'|' + PREVIOUS:
-            preserved.append(ordinal)
-    assert len(preserved) == 2, preserved
+    for name, source, previous, remaining in (
+        ('keyed', ROLLBACK, PREVIOUS, b'{"0":10,"after":30}'),
+        ('array', ARRAY_ROLLBACK, ARRAY_PREVIOUS, b'[10,"heap-owned suffix array value",30]'),
+    ):
+        expected = b'begin|' + previous + b'|' + remaining
+        test = fault_program(sdk, work, name+'-rollback', source, JSON, expected, sanitize, providers)
+        total, output = check.rollback.run(test, 0)
+        assert output == expected
+        preserved = []
+        for ordinal in range(1, total+1):
+            _, output = check.rollback.run(test, ordinal)
+            if output == b'begin|' + previous + b'|' + previous:
+                preserved.append(ordinal)
+        assert len(preserved) == 2, preserved
+        print(f'{name}: {total} denials, zero live blocks. Mixed detach rollback at requests {preserved}.', flush=True)
 
-    # A missing text key in a shared mixed owner does not allocate or detach.
-    for name in ('baseline', 'missing'):
-        erase = '$alias->remove("absent");' if name == 'missing' else ''
-        body = r'$value mixed=[]; $value["shared"]=10; $alias=$value;' + erase + 'echo (int)$alias["shared"];'
-        no_json = app(work, name, body, {}, general=True)
-        observe(sdk, no_json, b'10')
-        probe = work/f'audit-{name}'
-        probe.mkdir()
-        (probe/'gen').symlink_to(no_json/'.scpp/debug/compiler/generated')
-        observed, output = check.rollback.run(check.rollback.compile_probe(probe, probe, sanitize), 0)
-        assert observed > 0 and output == b'10'
-        if name == 'baseline':
-            baseline = observed
-        else:
-            assert observed == baseline, (observed, baseline)
-    print(f'{total} denials, zero live blocks. Mixed detach rollback at requests {preserved}. Missing key allocates zero.', flush=True)
+    for name, setup, absent, dependencies, units in (
+        ('keyed', r'$value mixed=[]; $value["shared"]=10;', '"absent"', {}, ()),
+        ('array', r'$value mixed=null; take($value,$error,$ok)=json_decode_mixed("[10]");', '1', JSON, providers),
+    ):
+        output = b'10'
+        read = r'echo (int)$alias["shared"];' if name == 'keyed' else r'echo (int)$alias[0];'
+        body = setup + '$alias=$value;'
+        original = fault_program(sdk, work, name+'-baseline', body+read, dependencies, output, sanitize, units)
+        missing = fault_program(sdk, work, name+'-missing', body+f'$alias->remove({absent});'+read,
+                                dependencies, output, sanitize, units)
+        baseline = check.rollback.run(original, 0)
+        assert baseline[0] > 0 and baseline[1] == output and check.rollback.run(missing, 0) == baseline
+        print(f'{name}: missing key allocates zero.', flush=True)
+
+    dynamic = r'$value dynamic=null; take($value,$error,$ok)=json_decode("[10,20]"); $alias=$value;'
+    read = r'echo (int)$value[0];'
+    original = fault_program(sdk, work, 'dynamic-array-baseline', dynamic+read, JSON, b'10', sanitize, providers)
+    removed = fault_program(sdk, work, 'dynamic-array-alias', dynamic+'$alias->remove(1);'+read, JSON, b'10', sanitize, providers)
+    assert check.rollback.run(removed, 0) == check.rollback.run(original, 0)
+    print('array: a successful dynamic alias removal allocates zero.', flush=True)
+
+
+def detached_array(sdk, preview, work, archive):
+    project = app(work, 'array-removal', (FIXTURE/'array.phs').read_text(), JSON, general=True)
+    reference_work = work/'array-preview'
+    reference_work.mkdir()
+    reference = native_reference(preview, project, reference_work)
+    assert b'[11,{"nested":true},44]|0:1:2:' in reference and reference.endswith(b'|true|[]|[60]|[]'), reference
+    for mode in ('debug', 'release'):
+        options = ['--release'] if mode == 'release' else []
+        result = check.run([sdk/'scpp', 'run', project, *options])
+        assert (result.stdout, result.stderr) == (reference, b''), result
+        bundle = json.loads((project/f'.scpp/{mode}/compiler/generated/llvm-manifest.json').read_text())
+        assert bundle['link_inputs'] == [str(archive)], bundle
+        assert not any(bundle[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls')), bundle
+    print('Decoded arrays reindex and retain array identity in installed Debug and Release.', flush=True)
 
 
 def detached_mutator(sdk, earlier, work):
@@ -136,6 +179,7 @@ def qualify(preview, work, sanitize):
         assert bundle['link_inputs'] == [str(archive)], bundle
         assert not any(bundle[key] for key in ('native_sources', 'support_sources', 'bindings', 'helper_calls')), bundle
     print('Detached installed Debug and Release match C++ preview for PHP, C++ and JS source calls.', flush=True)
+    detached_array(sdk, preview, work, archive)
 
     temporary = app(work, 'temporary-receiver', r'''
 function view(dynamic $value): result<dynamic> { return $value; }
@@ -156,7 +200,7 @@ echo ((dynamic)view($container))->remove("key"),"|",json_encode($container);
 
     for name, body, diagnostic in (
         ('array-text', r'$value dynamic=(dynamic)json_decode("[1]"); $value->remove("0");', b'json_array_string_key'),
-        ('array-reindex', r'$value dynamic=(dynamic)json_decode("[1]"); $value->remove(0);', b'json_array_remove_requires_reindex'),
+        ('array-negative', r'$value dynamic=(dynamic)json_decode("[1]"); $value->remove(-1);', b'packed_integer_key_limit'),
         ('invalid-key', r'$value mixed=[]; $value->remove("2147483648");', b'packed_integer_key_limit'),
         ('scalar-receiver', r'$value mixed=1; $value->remove("key");', b'boxed_expected_container'),
     ):

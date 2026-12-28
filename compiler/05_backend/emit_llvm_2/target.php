@@ -150,6 +150,7 @@ final class Llvm2_Target
 	{
 		if (!inline_box_type_definition::has_private_json_probe()) return [];
 		$codes = ['json_array_string_key'=>288, 'json_array_sparse_key'=>289];
+		// Earlier archives in the materialized-table profile can still report this guard.
 		if (inline_box_type_definition::has_private_materialized()) $codes['json_array_remove_requires_reindex'] = 290;
 		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics()
 			+ self::io_stdio_output_diagnostic() + self::regex_preg_diagnostics();

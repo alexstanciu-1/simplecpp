@@ -991,7 +991,6 @@ IR;
 	private function private_materialized_tables(string $marker, string $kind_error, string $allocation_error, string $key_error): array
 	{
 		$array_string_error = self::diagnostic('json_array_string_key');
-		$array_remove_error = self::diagnostic('json_array_remove_requires_reindex');
 		$memmove = '@llvm.memmove.p0.p0.i64';
 		$this->globals['memmove'] ??= "declare void $memmove(ptr, ptr, i64, i1 immarg)\n";
 		$helpers = <<<IR
@@ -1029,12 +1028,16 @@ lookup:
   %old.size.slot = getelementptr %boxed.table, ptr %old.table, i32 0, i32 1
   %size = load i64, ptr %old.size.slot
   %old.rows = load ptr, ptr %old.table
-  %index = call i64 @boxed.find(ptr %old.rows, i64 %size, i64 %key, ptr %text)
-  %missing = icmp eq i64 %index, %size
-  br i1 %missing, label %miss, label %check.array
-check.array:
-  br i1 %array, label %requires.reindex, label %prepare
+  br i1 %array, label %dense.find, label %keyed.find
+dense.find:
+  %outside = icmp uge i64 %key, %size
+  br i1 %outside, label %miss, label %prepare
+keyed.find:
+  %found = call i64 @boxed.find(ptr %old.rows, i64 %size, i64 %key, ptr %text)
+  %missing = icmp eq i64 %found, %size
+  br i1 %missing, label %miss, label %prepare
 prepare:
+  %index = phi i64 [%key, %dense.find], [%found, %keyed.find]
   %count = load i32, ptr %owner
   %shared = icmp ugt i32 %count, 1
   %detach = and i1 %mixed, %shared
@@ -1060,12 +1063,31 @@ drop:
   call void @release(ptr %key.owner)
   %value = getelementptr %boxed.row, ptr %entry, i32 0, i32 1
   call void @boxed.reset(ptr %value)
-  %suffix = getelementptr %boxed.row, ptr %entry, i64 1
   %new.size = sub i64 %size, 1
+  br i1 %array, label %dense.test, label %move.keyed
+dense.test:
+  %position = phi i64 [%index, %drop], [%next, %move.dense]
+  %complete = icmp eq i64 %position, %new.size
+  br i1 %complete, label %commit, label %move.dense
+move.dense:
+  ; Transfer the surviving owned value and write its new canonical integer key.
+  %next = add i64 %position, 1
+  %from = getelementptr %boxed.row, ptr %rows, i64 %next, i32 1
+  %element = load %boxed.value, ptr %from
+  %encoded = shl i64 %position, 1
+  %keyed = insertvalue %boxed.row zeroinitializer, i64 %encoded, 0
+  %moved = insertvalue %boxed.row %keyed, %boxed.value %element, 1
+  %into = getelementptr %boxed.row, ptr %rows, i64 %position
+  store %boxed.row %moved, ptr %into
+  br label %dense.test
+move.keyed:
+  %suffix = getelementptr %boxed.row, ptr %entry, i64 1
   %tail = sub i64 %new.size, %index
   %offset = getelementptr %boxed.row, ptr null, i64 %tail
   %bytes = ptrtoint ptr %offset to i64
   call void $memmove(ptr %entry, ptr %suffix, i64 %bytes, i1 false)
+  br label %commit
+commit:
   %size.slot = getelementptr %boxed.table, ptr %table, i32 0, i32 1
   store i64 %new.size, ptr %size.slot
   %ordinary = icmp eq i64 %shape, 0
@@ -1087,8 +1109,6 @@ invalid.key:
   ret {i64,i64} {i64 $key_error, i64 0}
 invalid.array.text:
   ret {i64,i64} {i64 $array_string_error, i64 0}
-requires.reindex:
-  ret {i64,i64} {i64 $array_remove_error, i64 0}
 }
 IR;
 		$commit = <<<IR
