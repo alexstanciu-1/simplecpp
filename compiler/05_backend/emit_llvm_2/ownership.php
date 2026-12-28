@@ -28,7 +28,7 @@ trait Llvm2_Ownership
 	private function member_type(lowered_layout $layout, string $field): string
 	{
 		$kind = $layout->fields[$field];
-		return self::narrow($kind) ?? match ($kind) {
+		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'f64' => 'i64',
 			'shared', 'method' => 'ptr',
 			'sequence' => $this->buffer_type($layout->buffer_slot($field)),

@@ -81,6 +81,7 @@
   },
   "services": [
     "storage:i64",
+    "storage:fixed-bytes",
     "storage:f64",
     "binary64-arithmetic",
     "binary64-text",

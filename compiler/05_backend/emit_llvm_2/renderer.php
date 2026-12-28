@@ -194,7 +194,7 @@ final class Llvm2_Renderer
 			if ($place->global || $place->aggregate) {
 				throw new \RuntimeException("runtime_2 unsupported storage $place->type");
 			}
-			$type = self::narrow($place->type) ?? match ($place->type) {
+			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type) ?? match ($place->type) {
 				'i64', 'f64', 'pending' => 'i64',
 				'shared' => 'ptr',
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
@@ -318,6 +318,21 @@ final class Llvm2_Renderer
 		$a = self::operand($args[0] ?? 0);
 		$b = self::operand($args[1] ?? 0);
 		switch ($step->op) {
+			case scalar_opcode::bytes_index:
+				// Logical extent is independent of row stride, including the backing byte for an empty row.
+				return "  $id.valid = icmp ult i64 $b, $args[2]\n" . $this->checked("$id.valid", 'sequence_index_out_of_range')
+					. "  $id.offset = mul nuw i64 $b, $args[3]\n  $id = getelementptr i8, ptr $a, i64 $id.offset\n";
+			case scalar_opcode::byte_load:
+				return "  $id.byte = load i8, ptr $a\n  $id = zext i8 $id.byte to i64\n";
+			case scalar_opcode::byte_store:
+				$byte = '%byte.' . $this->next++;
+				return "  $byte = trunc i64 $b to i8\n  store i8 $byte, ptr $a\n";
+			case scalar_opcode::bytes_zero:
+				$this->globals['memset'] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n";
+				return "  call void @llvm.memset.p0.i64(ptr $a, i8 0, i64 $b, i1 false)\n";
+			case scalar_opcode::bytes_copy:
+				$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+				return "  call void @llvm.memmove.p0.p0.i64(ptr $a, ptr $b, i64 $args[2], i1 false)\n";
 			case scalar_opcode::carrier_checked:
 				return "  $id.live = icmp ne i64 $a, 0\n" . $this->guard("$id.live", 'carrier_no_value')
 					. "  $id = add i64 $b, 0\n";
@@ -569,6 +584,11 @@ final class Llvm2_Renderer
 	private static function narrow(string $slot): ?string
 	{
 		return in_array($slot, lowered_layout::NARROW_WORDS, true) ? 'i' . substr($slot, 1) : null;
+	}
+
+	private static function fixed_bytes(string $slot): ?string
+	{
+		return preg_match('/^bytes_([0-9]+)$/D', $slot, $size) ? "[$size[1] x i8]" : null;
 	}
 
 	private static function operand(int|string|scalar_place $value): string

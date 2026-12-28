@@ -345,3 +345,13 @@ inline byte mask covers the complete domain. The ordinary all-flavor binding
 also publishes checked single-byte construction separately from PHP low-byte
 conversion. All three builds passed for 256 values, both endpoint failures,
 embedded zero, absent and negative lengths and signed word extrema.
+
+### Fixed byte storage
+
+Four grouped programs passed for nested extents, record layout and copying,
+destructuring, iteration, writes and both bounds through finally. The
+prepared physical width determines inline storage. The existing per-axis
+extent and stride drive address formation only after the unsigned check,
+including logically empty rows with a backing byte. Traversal no longer
+calls absent native vector factories while classifying fixed arrays.
+The separate native membership function is still unpublished.

@@ -21,6 +21,7 @@ def modules(check, build, module, helper):
 
 
 def verify(case):
+    fixed_bytes(case)
     power = 'function power(int $a,int $b):int{return $a**$b;} '
     case('powers', power+'''
         $n byte = 3; $n **= 4;
@@ -211,3 +212,25 @@ def sentinels(case, build, module, app):
         module.clear()
         module.update(old)
         api.unlink()
+
+
+def fixed_bytes(case):
+    case('fixed_storage', '''
+        struct Frame {public fixed_array<byte,17> $a; public int $b;}
+        $s Frame; $s->a[0]=1; $s->a[16]=8; $s->b=97; $b=$s; $s->a[16]=7;
+        echo (int)$b->a[0],(int)$b->a[16],$b->b,layout_field_sizeof(Frame,a);
+        $a fixed_array<fixed_array<byte,2>,2>=[[1,2],[3,4]]; $copy=$a; $a[0][1]=9;
+        foreach($copy as $row){[$x,$y]=$row; echo (int)$x,(int)$y;}
+        echo (int)$a[0][1];
+        $empty fixed_array<fixed_array<byte,0>,2>=[[],[]];
+        foreach($empty as $k=>$v){echo $k,count($v);}
+    ''',0,'189717123490010','')
+    case('fixed_negative', '''
+        function ix():int{echo 1;return -1;} $a fixed_array<byte,2>=[3,4];
+        try {echo (int)$a[ix()];} finally {echo 5;}
+    ''',1,'15','sequence_index_out_of_range\n')
+    case('fixed_extent', '''
+        $a fixed_array<fixed_array<byte,2>,2>=[[1,2],[3,4]];
+        $a[0][2]=7;
+    ''',1,'','sequence_index_out_of_range\n')
+    case('fixed_empty','$a fixed_array<byte,0>=[]; echo (int)$a[0];',1,'','sequence_index_out_of_range\n')
