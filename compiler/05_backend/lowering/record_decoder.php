@@ -119,7 +119,7 @@ final class Record_Decode_Publication
 			$list = $lists[$input->name] ?? null;
 			$sequence = $list !== null || $input instanceof native_sequence_type;
 			$leaf = $list ? $list->element : ($sequence ? $input->write_type() : $input);
-			$reader = $leaf->structural_reader();
+			$reader = $contract?->nominal_text !== null && $input === type_string::instance() ? 'read_string' : $leaf->structural_reader();
 			$record_element = $list && $leaf instanceof record_type_definition
 				? $declarations->collect_layout($leaf, $layouts)->name : ($owner->sequence_elements[$name] ?? null);
 			$owner_record = null;

@@ -1,0 +1,217 @@
+"""Qualify the installed nominal text decoder and companion with the native preview."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parents[2]
+sys.path.insert(0, str(ROOT.parent))
+import rollback
+
+
+ROW = '''data struct Row { public readonly string $label; public string $note="no note"; }
+function read_row(const string &$input): result<Row> { return json_decode_as<Row>($input); }
+'''
+ENTRY = r'''
+function once(const string &$input): string { echo "read|"; return $input; }
+$args=cli_arguments();
+$input string=$args[1];
+$dest Row={label:"previous",note:"previous note"};
+$why Exception;
+$ok=false;
+$finished=false;
+try {
+    $incoming=once($input);
+    take($dest,$why,$ok)=read_row($incoming);
+    $finished=true;
+} finally {
+    if (!$finished) { echo "rollback:",$dest->label,"|",$dest->note; }
+}
+$input="replaced after decoding";
+if (!$ok) echo $why->get_message(),"|",$why->get_file(),"|",$why->get_line(),"|";
+echo $dest->label,"|",$dest->note;
+'''
+VALUES = [
+    b'{"label":"managed content that exceeds inline storage"}', b'{"note":"","label":"binary\\u0000text"}',
+    b'{}', b'{"note":"found before missing"}', b'{"label":null}', b'{"label":7}', b'{"label":"valid","note":null}',
+    b'{"field":?}', b'{"a":1,"label":"valid"}', b'{"label":"valid","\\u006cabel"?}', b'{"label":"valid","note"?}',
+    b'{"label":"valid"} trailing', b'[]', b'{"label":"\xff"}', b'', b'{', b'{"label":', b'{"label":"v",}',
+    b'{"label":"v" ?', b'{"label":"v","note":"v" ', b'{"label":"v","note":"x\\q"}', b'{"label":"v","note":"\\uD800"}',
+    b'{"label":"v","note":"x', b'{"label":"v","note"', b'{"label":"v" , ', b'{"label":"v", 12}', b'{"lab\\uSAVE":"v"}',
+    b'{} trailing', b'  true ', b'?', b'{"label":"v","note":"\\ud83d\\ude00"}', b'{"x"?}', b'{"x"}', b'{"x"', b'{"x":   7}',
+    b'{"x"  :    7}', b'{"x":', b'{"x":}', b'{"label":"v",', b'{"label":"v"', b'{"label":"v","note"', b'{"la\\u0000bel":"v"}',
+]
+OWNED = b'{"note":"a long optional note with \\u0065scapes and binary \\u0000","label":"a long owned primary text with \\uD83D\\uDE00"}'
+
+
+def run(args, *, check=True, input=None):
+    result = subprocess.run(args, input=input, capture_output=True, timeout=30, env={**os.environ, 'XDEBUG_MODE': 'off'})
+    if check and result.returncode:
+        raise RuntimeError(f'{args} failed: {result.stderr.decode()}')
+    return result
+
+
+def project(work, key, entry, modules, row=None):
+    app = work/key
+    app.mkdir()
+    sources = ['main.phs']
+    if row:
+        (app/'row.phs').write_text(row)
+        sources.append('row.phs')
+    (app/'module.json').write_text(json.dumps(dict(name=key, entry='main.phs', general_api=True, sources=sources,
+        dependencies={'runtime': {'modules': modules}})))
+    (app/'main.phs').write_text(entry)
+    return app
+
+
+def native(preview, project, work):
+    generated = work/(project.name+'-native')
+    report = json.loads(run(['php8.5', preview/'compiler/tests/incremental_executable.php', project, generated],
+                            input=b'"run"\n').stdout)
+    assert 'error' not in report, report
+    bundle = json.loads(Path(report['manifest']).read_text())
+    target = work/(project.name+'-reference')
+    run(['clang++-18', '-std=c++23', '-O0', '-stdlib=libc++', '-I', preview/'runtime/generated/public',
+         *[generated/path for path in bundle['translation_units']], *bundle['link_inputs'], '-o', target])
+    return target
+
+
+def binary(sdk, app, mode='debug'):
+    flags = ['--release'] if mode == 'release' else []
+    run([sdk/'scpp', 'build', app, *flags])
+    return app/f'.scpp/{mode}/compiler/native/program'
+
+
+def compare(runtime, reference, inputs):
+    for value in inputs:
+        actual = run([runtime, value], check=False)
+        expected = run([reference, value], check=False)
+        assert (actual.returncode, actual.stdout, actual.stderr) == (
+            expected.returncode, expected.stdout, expected.stderr), (value, actual, expected)
+
+
+def rejects(sdk, app, expected):
+    result = run([sdk/'scpp', 'build', app], check=False)
+    assert result.returncode and expected in result.stderr and b'Fatal error' not in result.stderr, result
+
+
+def allocations(runtime, project, archive, provider, work, sanitize):
+    manifest = json.loads((project/'.scpp/debug/compiler/generated/llvm-manifest.json').read_text())
+    assert str(archive) in manifest['link_inputs']
+    assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
+    libraries = run(['readelf', '-d', runtime]).stdout
+    assert libraries.count(b'(NEEDED)') == 1 and b'[libc.so.6]' in libraries
+
+    ir = [provider/(Path(member).stem+'.ll') for member in run(['ar', 't', archive]).stdout.decode().splitlines()]
+    probe = work/'rollback'
+    probe.mkdir()
+    (probe/'gen').symlink_to(project/'.scpp/debug/compiler/generated')
+    rollback.PROBE = rollback.PROBE.replace('sub i64 %args, 1', 'sub i64 %args, 2').replace(
+        '@subject(i32 1, ptr %argv)', '@subject(i32 2, ptr %argv)')
+    executable = rollback.compile_probe(probe, probe, sanitize, ir)
+    normal = run([executable, OWNED])
+    total, live = struct.unpack('<qq', normal.stderr)
+    assert total and live == 0 and normal.stdout == run([runtime, OWNED]).stdout
+    preserved = 0
+    for ordinal in range(1, total+1):
+        failed = run([executable, OWNED]+['x']*ordinal, check=False)
+        assert failed.returncode == 1 and failed.stderr[:-16] == b'allocation_failed\n', (ordinal, failed)
+        attempts, live = struct.unpack('<qq', failed.stderr[-16:])
+        assert live == 0 and attempts >= ordinal, (ordinal, attempts, live)
+        preserved += failed.stdout.endswith(b'rollback:previous|previous note')
+    assert preserved > 0
+    print(f'{total} counted denials leave zero live blocks; {preserved} observe the old Row in finally', flush=True)
+
+
+def qualify(preview, work, sanitize):
+    sdk = work/'staging'
+    run(['bash', REPO/'runtime_2/stage.sh', sdk])
+    run(['php8.5', sdk/'compiler/metadata/publish.php', sdk/'compiler/generated', '--profile=private-boxed-json-proof-v1'])
+    run(['php8.5', sdk/'publish_text.php'])
+    run(['php8.5', sdk/'publish_json.php'])
+    main_pin_before = (sdk/'runtime_2/json/module.json').read_bytes()
+    run(['php8.5', sdk/'publish_json_structural.php'])
+    assert (sdk/'runtime_2/json/module.json').read_bytes() == main_pin_before
+    provider_ir = work/'provider-ir'
+    shutil.copytree(sdk/'json-structural-build/library-llvm', provider_ir)
+    installed = work/'detached SDK'
+    sdk.rename(installed)
+    for name in ('json-build', 'json-structural-build', 'json'):
+        shutil.rmtree(installed/name)
+    package = installed/'runtime_2/json-structural'
+    pin = json.loads((package/'module.json').read_text())['publication']
+    interface = json.loads((package/pin/'interface.json').read_text())
+    [digest] = interface['archives']
+    archive = package/pin/(digest+'.a')
+    assert 'collections' in interface['requires']
+    [signature] = interface['functions'].values()
+    assert signature['abi'] == 'ordinary-v2' and signature['result'] == 'result<vector<string>>'
+
+    both = ['json', 'json-structural']
+    reference = native(preview, project(work, 'nominal-reference', ENTRY, ['json'], ROW), work)
+    app = project(work, 'nominal-installed', ENTRY, both, ROW)
+    debug = binary(installed, app)
+    release = binary(installed, app, 'release')
+    for candidate in (debug, release):
+        compare(candidate, reference, [*VALUES, OWNED])
+    print(f'{len(VALUES)+1} nominal cases match in debug and release', flush=True)
+    allocations(debug, app, archive, provider_ir, work, sanitize)
+
+    fields = ''.join(f'public string $f{i};' if i < 63 else f'public readonly string $f{i};' for i in range(65))
+    wide_row = f'data struct Row {{ {fields} }}\n' + ROW.split('\n')[1] + '\n'
+    wide_entry = ENTRY.replace('label:"previous",note:"previous note"', 'f63:"previous",f64:"previous note"').replace(
+        '->label','->f63').replace('->note','->f64')
+    wide_cases = [b'{"f63":"left","f64":"right"}', b'{"f64":"right"}',
+                  b'{"f63":"left","f64":"right","\\u006663"?}', b'{"f63":"left","f64":"right","f64"?}']
+    wide_reference = native(preview, project(work, 'wide-reference', wide_entry, ['json'], wide_row), work)
+    wide = project(work, 'wide-installed', wide_entry, both, wide_row)
+    compare(binary(installed, wide), wide_reference, wide_cases)
+    print('Two nominal schema mask words preserve required fields and duplicate precedence', flush=True)
+
+    rejects(installed, project(work, 'requires-companion', ENTRY, ['json'], ROW), b'Type arguments require an authored generic')
+    rejects(installed, project(work, 'requires-json', ENTRY, ['json-structural'], ROW), b'requires runtime::json')
+    rejects(installed, project(work, 'no-vector-root', 'json_decode_as<vector<Row>>("[]");', both, ROW),
+            b'requires a concrete data record type')
+    rejects(installed, project(work, 'no-nullable-input', ENTRY, both, ROW.replace('string $note', '?string $note')),
+            b'No JSON decoder for Row::$note')
+    scalar = project(work, 'independent-json', 'echo json_encode("value"),"|",is_success(json_decode("null"))?"ok":"bad";', ['json'])
+    assert run([binary(installed, scalar)]).stdout == b'"value"|ok'
+    manifest = package/'module.json'
+    original = manifest.read_bytes()
+    try:
+        manifest.write_text(json.dumps({**json.loads(original), 'publication': '0'*64}))
+        rejects(installed, app, b'Stale library interface')
+        assert run([binary(installed, scalar)]).stdout == b'"value"|ok'
+        interface['requires']['collections'] = 'a'*64
+        contents = json.dumps(interface, indent=4).encode()
+        mismatched = hashlib.sha256(contents).hexdigest()
+        shutil.copytree(archive.parent, package/mismatched)
+        (package/mismatched/'interface.json').write_bytes(contents)
+        manifest.write_text(json.dumps({**json.loads(original), 'publication': mismatched}))
+        rejects(installed, app, b'Incompatible Runtime 2 collections generation')
+        assert run([binary(installed, scalar)]).stdout == b'"value"|ok'
+    finally:
+        manifest.write_bytes(original)
+    compare(binary(installed, app), reference, VALUES[:2])
+    print('JSON-only consumers survive stale and incompatible companion pins, and nominal recovery passes', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('preview', type=Path)
+    parser.add_argument('--sanitize', action='store_true')
+    parser.add_argument('--work', type=Path)
+    args = parser.parse_args()
+    if args.work:
+        args.work.mkdir()
+        qualify(args.preview.resolve(), args.work.resolve(), args.sanitize)
+    else:
+        with tempfile.TemporaryDirectory(prefix='scpp-json-nominal-') as name:
+            qualify(args.preview.resolve(), Path(name), args.sanitize)

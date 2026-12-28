@@ -22,6 +22,8 @@ final class type_availability
 	/** @var array<string,library_function|library_generic> */
 	private array $imports = [];
 	private ?runtime_overloads $runtime_json = null;
+	private ?json_decoder_contract $runtime_json_structural = null;
+	private ?runtime_function $runtime_json_structural_error = null;
 	/** @var array<string,runtime_function> Verified boxed source names for the opt-in v4 package. */
 	private array $runtime_json_decoders = [];
 	private ?runtime_function $runtime_json_float_format = null;
@@ -203,6 +205,17 @@ final class type_availability
 		}
 		$this->runtime_json = new runtime_overloads([1=>$variants], required_module: 'runtime-json');
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	public function bind_runtime_json_structural(library_package $package): void
+	{
+		if ($this->runtime_json === null || $this->runtime_json_structural !== null || isset($this->imports['func:json_decode_as'])) {
+			throw new \RuntimeException('Conflicting Runtime 2 JSON structural reader');
+		}
+		$reader = Authored_Roles::runtime_json_structural($package);
+		$this->runtime_json_structural = new json_decoder_contract('', nominal_text: $reader);
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest,
+			$package->providers, $reader->physical_signature()], JSON_THROW_ON_ERROR));
 	}
 
 	/** Bind the admitted source roles selected by the installed Runtime 2 catalog. */
@@ -849,6 +862,17 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-boxed-json-v4|' . $library);
 	}
 
+	public function bind_runtime_json_structural_source(): void
+	{
+		if ($this->library !== 'runtime-json-structural' || $this->runtime_json_structural_error !== null
+			|| !inline_box_type_definition::has_private_json_probe()) {
+			throw new \LogicException('Expected an unbound Runtime 2 JSON structural reader publisher');
+		}
+		$this->runtime_json_structural_error = new runtime_function('json_structural_error', [type_string::instance()],
+			type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true);
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-json-structural-text');
+	}
+
 	/** The installation publisher supplies this internal formatter to the JSON archive sources. */
 	public function bind_runtime_json_float_format(): void
 	{
@@ -1167,6 +1191,10 @@ final class type_availability
 		}
 
 		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
+		if ($flavor === flavor::php && $key === 'func:json_decode_as' && $this->runtime_json_structural !== null) {
+			return $this->runtime_json_structural;
+		}
+		if ($flavor === flavor::php && $key === 'func:json_structural_error') return $this->runtime_json_structural_error;
 		if (isset($this->runtime_json_decoders[$key]) && ($this->general_api || $flavor === flavor::cpp
 			|| ($flavor === flavor::php && $key === 'func:json_decode'))) return $this->runtime_json_decoders[$key];
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {

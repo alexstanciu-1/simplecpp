@@ -82,6 +82,27 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Admit the exact installed text-only nominal scanner. */
+	public static function runtime_json_structural(library_package $package): library_function
+	{
+		$target = $package->exports['func:json_nominal\\decode_fields'] ?? null;
+		$texts = library_collection::for_identity('vector<string>');
+		$words = library_collection::for_identity('vector<int64>');
+		if (!inline_box_type_definition::has_private_json_probe() || count($package->exports) !== 1 || $package->records
+			|| !$target instanceof library_function || $target->parameters !== [type_string::instance(), $texts, $texts, $words]
+			|| $target->return_type_def() !== library_value::checked_strings->canonical(runtime_2: true)
+			|| !isset($package->providers['collections'])
+			|| !in_array('authored-result-vector-string', $package->services ?? [], true)) {
+			throw new \RuntimeException('Incompatible Runtime 2 JSON structural reader');
+		}
+		foreach (array_keys($target->parameters) as $index) {
+			if (!$target->is_const_reference($index) || $target->is_reference($index)) {
+				throw new \RuntimeException('Incompatible Runtime 2 JSON structural reader');
+			}
+		}
+		return $target;
+	}
+
 	/** Publish only the validated handle and synchronous stream entry points. */
 	public static function runtime_io(library_package $package): array
 	{

@@ -1,0 +1,94 @@
+namespace json_nominal;
+
+function fail(int $offset, string $path, string $detail): Exception {
+    $message string=": byte " . (string)$offset . " at $" . $path . ": " . $detail;
+    return \json_structural_error($message);
+}
+
+function byte_at(const string &$input, int $offset, int $length): int {
+    if ($offset === $length) return -1;
+    return (int)$input[$offset];
+}
+
+function value_start(int $byte): bool {
+    return $byte === 34 || $byte === 91 || $byte === 123 || $byte === 110 || $byte === 116
+        || $byte === 102 || $byte === 45 || \json_document_internal\is_digit($byte);
+}
+
+export function decode_fields(const string &$input, const vector<string> &$names, const vector<string> &$defaults,
+        const vector<int> &$required): result<vector<string>> {
+    $empty="";
+    $length=strlen($input);
+    $n=count($names);
+    if ($n !== count($defaults) || $n !== count($required)) return fail(0,"","invalid text schema");
+    $failure=\json_document_internal\invalid_utf8_offset($input);
+    if ($failure >= 0) return fail($failure,"","invalid UTF-8");
+    $at=0;
+    \json_document_internal\consume_space($input,$at,$length);
+    $byte=byte_at($input,$at,$length);
+    if ($byte !== 123) return fail($at,"",value_start($byte) ? "expected object" : "unexpected character");
+
+    $seen vector<int>=[];
+    for ($i=0; $i<$n; $i+=64) { $seen[]=0; }
+    $fields vector<string>=$defaults;
+    ++$at;
+    \json_document_internal\consume_space($input,$at,$length);
+    if (byte_at($input,$at,$length) !== 125) {
+        while (true) {
+            $start=$at;
+            $end=$start;
+            $reason=0;
+            $error=$start;
+            $name=\json_document_internal\scan_quoted($input,$start,$end,$error,$reason);
+            if ($reason !== 0) return fail($error,"",\json_document_internal\document_failure_detail(40+$reason,$empty));
+            $raw=substr($input,$start,$end-$start);
+            $path string="[" . $raw . "]";
+            $index=0;
+            while ($index<$n && $name !== $names[$index]) { ++$index; }
+            // The decoded declaration index is checked before consuming the following colon.
+            if ($index < $n) {
+                $word=$index >> 6;
+                $position=$index & 63;
+                $bit=$position === 63 ? (-9223372036854775807-1) : 1 << $position;
+                $prior=$seen[$word];
+                if (($prior & $bit) !== 0) return fail($start,$path,"duplicate object key " . $raw);
+                $seen[$word]=$prior | $bit;
+            }
+
+            $at=$end;
+            \json_document_internal\consume_space($input,$at,$length);
+            $byte=byte_at($input,$at,$length);
+            if ($byte !== 58) return fail($at,$path,$byte === -1 ? "unexpected end of input" : "expected ':'");
+            ++$at;
+            // An unknown name is rejected at the value boundary, before reading its value.
+            if ($index === $n) return fail($at,$path,"unknown field");
+            \json_document_internal\consume_space($input,$at,$length);
+            $byte=byte_at($input,$at,$length);
+            if ($byte !== 34) return fail($at,$path,value_start($byte) ? "expected string" : "unexpected character");
+            $end=$at;
+            $reason=0;
+            $error=$at;
+            $value=\json_document_internal\scan_quoted($input,$at,$end,$error,$reason);
+            if ($reason !== 0) return fail($error,$path,\json_document_internal\document_failure_detail(40+$reason,$empty));
+            $fields[$index]=$value;
+
+            $at=$end;
+            \json_document_internal\consume_space($input,$at,$length);
+            $byte=byte_at($input,$at,$length);
+            if ($byte === 125) break;
+            if ($byte !== 44) return fail($at,"","expected comma or container end");
+            ++$at;
+            \json_document_internal\consume_space($input,$at,$length);
+        }
+    }
+    ++$at;
+    \json_document_internal\consume_space($input,$at,$length);
+    if ($at !== $length) return fail($at,"","trailing non-whitespace after JSON value");
+    for ($i=0; $i<$n; ++$i) {
+        $word=$i >> 6;
+        $position=$i & 63;
+        $bit=$position === 63 ? (-9223372036854775807-1) : 1 << $position;
+        if ($required[$i] !== 0 && ($seen[$word] & $bit) === 0) return fail($at,"","missing required field: " . $names[$i]);
+    }
+    return move($fields);
+}

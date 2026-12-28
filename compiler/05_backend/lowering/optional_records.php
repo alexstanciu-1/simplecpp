@@ -245,6 +245,10 @@ trait Lowered_Optional_Records
 	/** Lower the prepared schema and publish only a completed decoder result. */
 	private function decode_json_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
+		if ($binding->nominal_text !== null) {
+			$this->decode_json_text_record($source, $binding, $result);
+			return;
+		}
 		$schemas = $drops = $owned_children = $owner_inputs = $inline_inputs = $factories = [];
 		if ($binding->target->declaration->kind === record_kind::structure) $inline_inputs[$binding->target->name] = true;
 		foreach ($binding->schemas as $type) {
@@ -291,6 +295,63 @@ trait Lowered_Optional_Records
 		}
 		$this->function->instructions[] = new lowered_json_record_decode($slot->payload->type, $schemas, $drops,
 			$input, $slot->payload, $slot->present, $slot->error, $factories, $cursor);
+	}
+
+	/** The private reader validates all text inputs before constructing a nominal value. */
+	private function decode_json_text_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
+	{
+		$reader = $binding->nominal_text;
+		$type = $binding->target;
+		$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true, contract: $binding->contract);
+		$input = $this->string_operand($source->arguments[0], $source->conversion(0));
+		$names = $this->json_schema_vector($reader->parameters[1], array_column($schema->fields, 'name'));
+		$defaults = $this->json_schema_vector($reader->parameters[2], array_map(static fn($field): string => $field->default ?? '', $schema->fields));
+		$required = $this->json_schema_vector($reader->parameters[3], array_map(static fn($field): int => (int)$field->required, $schema->fields));
+		$stage = $this->optional_record_storage($reader->return_type_def(), $source);
+		$signature = Scalar_Lowering::library_signature($reader);
+		$this->function->define(scalar_opcode::call, [$input, $names, $defaults, $required], $signature, $stage->storage);
+		$slot = $this->optional_record_parts($result);
+		$this->begin_flow();
+		$this->short_selection($this->optional_record_presence($stage), function () use ($schema, $type, $stage, $slot, $reader) {
+			[$storage, $buffer] = $this->json_vector_items($stage->payload, $reader->return_type_def()->payload_type);
+			$values = [];
+			foreach ($schema->fields as $index => $field) {
+				$element = $this->function->temporary_place('string');
+				$this->function->instructions[] = new collection_leaf('buffer_index', $storage, $index, buffer: $this->buffer_layout(type_string::instance()));
+				$this->sequence_op(sequence_action::select, $buffer, $storage, $element, $index);
+				$values[$field->name] = $element;
+			}
+			$record = $this->record_slot($type);
+			$this->initialize_fields($record, $type, $values);
+			$this->publish_optional_record($slot, $record);
+		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
+	}
+
+	/** Materialize an ordered schema through the same provider-owned buffer as an ordinary vector.
+	 * @param list<int|string> $items */
+	private function json_schema_vector(record_type_definition $type, array $items): scalar_place
+	{
+		$slot = $this->record_layout_slot($this->declarations->collect_layout($type, $this->function->layouts));
+		[$storage, $buffer] = $this->json_vector_items($slot, $type);
+		$layout = $this->buffer_layout($buffer->element_type);
+		$this->function->instructions[] = new collection_leaf('reserve', $storage, count($items), buffer: $layout);
+		foreach ($items as $item) {
+			if (is_string($item)) $value = $this->string_literal_slot($item);
+			else {
+				$value = $this->function->place();
+				$this->function->store($value, $item);
+			}
+			$this->function->instructions[] = new collection_leaf('append', $storage, input: $value, buffer: $layout);
+		}
+		return $slot;
+	}
+
+	/** @return array{scalar_place,buffer_type_definition} */
+	private function json_vector_items(scalar_place $slot, record_type_definition $type): array
+	{
+		$member = $type->declaration->root()->type_availability->collection_projections['vector']['values'];
+		$buffer = $type->declaration->fields[$member]->type_def();
+		return [$this->function->field($slot, $member), $buffer];
 	}
 
 	/** @param array<string,lowered_record_decoder> $schemas @param array<string,lowered_destructor> $drops @param array<string,scalar_signature> $factories */

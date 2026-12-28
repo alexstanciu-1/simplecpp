@@ -4013,17 +4013,26 @@ final class Preparation
 		$type_site = $call->generic_arguments[0];
 		$type = Type_Resolution::named($type_site, $this->symbols, $this->owner->scope->namespace, $this->owner, $this->dependencies);
 		$record = Resolved_Value::declared_record($type);
-		if ($record === null || $record->default_type() !== $type) {
+		if ($record === null || $record->default_type() !== $type
+			|| ($contract->nominal_text !== null && $record->application?->origin->standard_family !== null)) {
 			throw new diagnostic($type_site->source(), $type_site->byte_start(), 'json_decode_as requires a concrete data record type');
 		}
-		return $this->decode_binding($record->declaration, $contract, $type_site, false);
+		$reader = $contract->nominal_text === null ? null : $this->project_runtime_call($call, $contract->nominal_text);
+		return $this->decode_binding($record->declaration, $contract, $type_site, false, $reader);
 	}
 
-	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor): runtime_function
+	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor,
+		?library_function $nominal_text = null): runtime_function
 	{
 		$records = $lists = [];
-		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records, json: true, lists: $lists);
-		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists);
+		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records,
+			json: true, lists: $lists, nominal_text: $nominal_text !== null);
+		if ($nominal_text !== null && ($node->kind !== record_kind::structure || $node->definition->base() !== null
+			|| $node->method('__destruct') !== null || array_any($node->data_constructor->parameters,
+				static fn($field): bool => $field->storage_type() !== type_string::instance()))) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Installed Runtime 2 JSON structural reading supports data structs with text inputs');
+		}
+		return new record_decode_function($node->definition, $contract, $cursor, $records, $lists, $nominal_text);
 	}
 
 	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
@@ -6233,7 +6242,8 @@ final class Preparation
 	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records
 	 * @param array<string,structural_collection> $lists */
 	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
-		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false, array &$lists /** array<string,structural_collection> */ = []): void
+		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false,
+		array &$lists /** array<string,structural_collection> */ = [], bool $nominal_text = false): void
 	{
 		if (isset($records[$record->name])) return;
 		$records[$record->name] = $record;
@@ -6264,9 +6274,9 @@ final class Preparation
 					}
 					$dependencies?->watch($symbols->entry($nested->declaration->symbol_key()), $owner, dependency_use::record_result->value);
 				}
-				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json, $lists);
+				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json, $lists, $nominal_text);
 			}
-			elseif ($leaf->structural_reader() === null) {
+			elseif ($leaf->structural_reader() === null && !($nominal_text && $type === type_string::instance())) {
 				throw new diagnostic($site->source(), $site->byte_start(), ($json ? 'No JSON decoder for ' : 'No structural decoder for ') . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
 			}
 		}

@@ -465,6 +465,15 @@ final class Module_Loader
 		return in_array('json', $this->runtime_requested, true) ? $this->installed_runtime_package('json', 'JSON') : null;
 	}
 
+	public function runtime_json_structural_package(): ?library_package
+	{
+		if (!in_array('json-structural', $this->runtime_requested, true)) return null;
+		if (!in_array('json', $this->runtime_requested, true)) {
+			throw new \RuntimeException('Runtime 2 JSON structural reading requires runtime::json');
+		}
+		return $this->installed_runtime_package('json-structural', 'JSON structural reader');
+	}
+
 	public function runtime_filesystem_package(): ?library_package
 	{
 		return in_array('filesystem', $this->runtime_requested, true) ? $this->installed_runtime_package('filesystem', 'filesystem') : null;

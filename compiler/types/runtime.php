@@ -354,7 +354,8 @@ final class record_encode_function extends runtime_function
 final class json_decoder_contract extends runtime_overloads
 {
 	/** @param array<class-string<type_definition>,string> $sequences */
-	public function __construct(public private(set) string $header, public private(set) array $sequences /** array<class-string<type_definition>,string> */ = [])
+	public function __construct(public private(set) string $header, public private(set) array $sequences /** array<class-string<type_definition>,string> */ = [],
+		public private(set) ?library_function $nominal_text = null)
 	{
 		parent::__construct([], required_module: 'runtime-json');
 	}
@@ -366,7 +367,8 @@ final class record_decode_function extends runtime_function
 	/** @param array<string,record_type_definition> $schemas
 	 * @param array<string,structural_collection> $lists */
 	public function __construct(public private(set) record_type_definition $target, public private(set) json_decoder_contract $contract, public private(set) bool $cursor,
-		public private(set) array $schemas, public private(set) array $lists /** array<string,structural_collection> */)
+		public private(set) array $schemas, public private(set) array $lists /** array<string,structural_collection> */,
+		public private(set) ?library_function $nominal_text = null)
 	{
 		$result = $target->record_result();
 		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$cursor ? type_json_pull_reader::instance() : type_string::instance()],
