@@ -27,9 +27,11 @@ function checked_text(int $mode):int {
         $result = forward_text(3);
         $text string = "keep";
         try { $extracted string = $result; $text = $extracted; }
+        catch (Exception $error) {echo "unexpected catch";}
         finally { echo $text, "/", $result->error()->get_line(); }
     } else {
         try { $text string = forward_text(3); }
+        catch (Exception $error) {echo "unexpected catch";}
         finally { echo "temporary"; }
     }
     return 99;
@@ -154,8 +156,8 @@ finally {{ echo $kept; }}
 return 99;''', code=1, out=marker + 'keep', err='division_by_zero\n')
 
         # The scalar entry unit has no canonical string signature or carrier.
-        case('authored_text_retain', 'return checked_text(0);', code=1, out='keep/5', err=ERROR + '\n')
-        case('authored_text_consume', 'return checked_text(1);', code=1, out='temporary', err=ERROR + '\n')
+        case('authored_text_retain', 'return checked_text(0);', code=1, out='keep/5', err='carrier_no_value\n')
+        case('authored_text_consume', 'return checked_text(1);', code=1, out='temporary', err='carrier_no_value\n')
         case('authored_text_no_error', 'forward_text(1)->error(); return 99;',
              code=1, err='result_no_error\n')
         case('authored_text_operators', f'''$left = forward_text(1);
@@ -271,7 +273,7 @@ echo authored_text(0), authored_text(1), authored_text(3);
 echo match (authored_text(3)) { "" => "empty", default => "default" };
 if (authored_text(1)) { echo "true"; }
 if (authored_text(0)) { return 98; }
-return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary', err=ERROR + '\n')
+return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary', err='carrier_no_value\n')
         module['sources'].append(source.name)
 
         for name, denied, witness in (
@@ -1102,10 +1104,13 @@ def verify_installed(check, build, work, module):
 export function archived_reply(const string &$input):result<string> {
     if ($input === "miss") { return stored_error(); }
     if ($input === "guard") { return (string)(1 / (strlen($input) - 5)); }
+    if ($input === "extract") {
+        $text string = stored_error();
+        return $text;
+    }
     if ($input === "propagate") {
         try {
-            $text string = stored_error();
-            return $text;
+            throw stored_error()->error();
         } finally { echo "producer"; }
     }
     return $input;
@@ -1154,6 +1159,7 @@ return 0;'''
         warm = check(client, out=heap, name='installed_text_result')
         assert not warm['linked'] and not warm['compiled'] and warm['reused'] == len(cold['compiled'])
         for mode, out, err in (('guard', 'keep', 'division_by_zero\n'),
+                               ('extract', 'keep', 'carrier_no_value\n'),
                                ('propagate', 'producerkeep', error + '\n')):
             check(f'''$input string = "{mode}";
 $kept string = "keep";

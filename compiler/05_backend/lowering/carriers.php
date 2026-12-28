@@ -637,11 +637,8 @@ trait Lowered_Carriers
 	/** A checked extraction writes only after the source has produced a present string. */
 	private function extract_string(scalar_place $destination, ast_expression $source): void
 	{
-		$consume = $this->authored_text_result() && self::string_result_carrier($source->type_def())
-			&& $source instanceof ast_call_expression && $source->reference_origin() === null
-			&& !isset($this->staged_operands[spl_object_id($source)]);
 		$carrier = $this->native_payload_operand($source);
-		$this->function->define(scalar_opcode::result_copy_payload, $consume ? [$destination, $carrier, 1] : [$destination, $carrier]);
+		$this->function->define(scalar_opcode::result_copy_payload, [$destination, $carrier]);
 	}
 
 	/** Materialize once. An outer protocol check precedes projection of a nested nullable or owner. */

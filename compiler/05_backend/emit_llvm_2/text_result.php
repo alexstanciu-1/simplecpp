@@ -143,12 +143,12 @@ IR;
 			case scalar_opcode::collection_move_replace:
 				return "  call void $ops.move(ptr $a, ptr $b)\n";
 			case scalar_opcode::result_payload:
-				return (($args[1] ?? 0) === 1 ? '' : $this->check_text_result($a, $tmp, false))
+				return (($args[1] ?? 0) === 1 ? '' : $this->check_text_result($a, $tmp))
 					. "  $id = getelementptr $type, ptr $a, i32 0, i32 1\n";
 			case scalar_opcode::result_copy_payload:
 				$key = $this->text_key();
 				$copy = $this->owner_copy($key, $this->buffer_ops($key));
-				return $this->check_text_result($b, $tmp, $flag)
+				return $this->check_text_result($b, $tmp)
 					. "  $tmp.payload = getelementptr $type, ptr $b, i32 0, i32 1\n"
 					. "  $tmp.copied = call i1 $copy(ptr $a, ptr $tmp.payload)\n"
 					. $this->guard("$tmp.copied", 'allocation_failed');
@@ -157,14 +157,11 @@ IR;
 		}
 	}
 
-	private function check_text_result(string $slot, string $id, bool $consume): string
+	/** Checked payload access reports the missing value and leaves error observation to the carrier. */
+	private function check_text_result(string $slot, string $id): string
 	{
-		$label = substr($id, 1);
-		$hold = $consume ? "  store i64 3, ptr $slot\n" : self::text_result_error("$id.state", "$id.owner")
-			. "  call void @retain(ptr $id.owner)\n";
 		return "  $id.state = load i64, ptr $slot\n  $id.live = icmp eq i64 $id.state, 0\n"
-			. "  br i1 $id.live, label %$label.ok, label %$label.error\n$label.error:\n"
-			. $hold . self::throw_result("$id.failure", "$id.state") . $this->propagate("$id.failure") . "$label.ok:\n";
+			. $this->guard("$id.live", 'carrier_no_value');
 	}
 
 	private static function text_result_error(string $state, string $owner): string
