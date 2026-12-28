@@ -422,3 +422,7 @@ table passed against its PHP reference. Five grouped runs covered embedded
 zeros, enum traversal, same-size same-mtime edits, negative indices and
 rollback on a failed long-string copy. The fault injector now ignores
 non-allocating units and still requires an actual edit for every trial.
+
+### Standard collection clients
+
+Freeze a separate 22-program SDK replay with `replay.py freeze FILE --standard` (SHA-256 `b8fc4df1d1d985c5624b138d33f426b6f3abdd20202232b20840698d0d49ce1c`). The 127-case matrix remains byte-identical. Recognize selected authored collection families during PHP root-name and import resolution even when the concrete native registry omits those names. The original main nesting fixture, namespace aliases, grouped growth and traversal run unchanged locally. Explicit source installation still makes provider implementation names visible, unlike a private installed SDK. Keep that collision visible in the replay.

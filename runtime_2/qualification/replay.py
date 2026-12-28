@@ -31,9 +31,24 @@ def release_cases():
                out='last|payload|false|7|fifth|last', requires='generic-storage')
 
 
-def freeze(path):
+def ordinary_clients():
+    """Unchanged success fixtures and exact outputs from standard_collections/{run,defaults,independent}.py."""
+    from cases import example
+    expected = dict(main='101ok',surface='050fallback19missabc1falseok',aliases='98',
+                    names='4',hidden='1923',reference_snapshots='LLLLLLMMR',results='0',
+                    defaults='ACCCNok',nested_defaults='message1ok',ref_defaults='SRok')
+    for name in ('carriers','capture','frames','destructure','suspended_destructure',
+                 'suspended_iteration','task_snapshots','callable_collections',
+                 'grouped_growth','fresh','foreach','enum_cases'):
+        expected[name]='ok'
+    for name,out in expected.items():
+        client = FIXTURES/'standard_collections'/(name+'.phs')
+        yield example('sdk.'+name,'standard collections',client.read_text(),out,collections=True)
+
+
+def freeze(path, standard=False):
     from cases import cases
-    rows = list(cases()) + list(release_cases())
+    rows = list(ordinary_clients()) if standard else list(cases()) + list(release_cases())
     assert len({r['id'] for r in rows}) == len(rows)
     with path.open('x') as out:
         for row in rows:
@@ -149,7 +164,9 @@ if __name__ == '__main__':
         sys.exit('Qualification requires enabled assertions')
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest='mode',required=True)
-    modes.add_parser('freeze').add_argument('matrix',type=Path)
+    capture = modes.add_parser('freeze')
+    capture.add_argument('matrix',type=Path)
+    capture.add_argument('--standard',action='store_true',help='Separate unchanged standard collection clients')
     run = modes.add_parser('run')
     for argument in ('matrix','site','dest'):
         run.add_argument(argument,type=Path)
@@ -158,7 +175,7 @@ if __name__ == '__main__':
     modes.add_parser('compare').add_argument('paths',nargs=2,type=Path)
     args = parser.parse_args()
     if args.mode == 'freeze':
-        freeze(args.matrix)
+        freeze(args.matrix,args.standard)
     elif args.mode == 'run':
         replay(args)
     else:

@@ -391,7 +391,7 @@ final class Type_Resolution
 		$name = $syntax->name;
 		$file = $syntax->lexical_root();
 		$target = str_starts_with($name, '\\') ? substr($name, 1) : $file->imported_type_target($name);
-		if ($target === null || !self::registered_builtin($target)) return $name;
+		if ($target === null || !self::registered_builtin($target, $file->type_availability)) return $name;
 		if ($symbols !== null) {
 			$entry = $symbols->entry('class:' . $target);
 			if ($watcher instanceof ast_function_declaration) $watcher->watch_signature($dependencies);
@@ -402,9 +402,10 @@ final class Type_Resolution
 	}
 
 	/** Recognize registered concrete names and generic families without forming a specialization. */
-	public static function registered_builtin(string $name): bool
+	public static function registered_builtin(string $name, ?type_availability $availability = null): bool
 	{
-		return type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null;
+		return isset($availability->standard_collections[$name])
+			|| type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null;
 	}
 
 	/** Preserve established one- and two-argument diagnostics for builtins and user declarations. */
