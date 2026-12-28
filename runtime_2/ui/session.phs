@@ -22,6 +22,8 @@ class UiWindow {
         if ($app !== null) { $app->collect_closed(); }
     }
 
+    public function live_host_token(): int { return $this->active() ? $this->widget : 0; }
+
     public function close_order(): int {
         return $this->widget === 0 ? 0 : ui_host_closed_at($this->widget);
     }

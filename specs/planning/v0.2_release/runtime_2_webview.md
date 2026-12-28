@@ -29,3 +29,27 @@ not expose the Simple C++ command bridge or the native message handler.
 The authored Webview owner and events, app-owned pages and ordinary SDK
 publication remain open. This isolated proof is a dependency and website host
 check for the published module.
+
+## Website owner and callback transport
+
+The authored website owner retains its window, validates the requested URI and
+stages a fresh view before retiring the previous one. Failure to acquire a
+replacement leaves the previous view active. An alias observes closure, and
+a delivered event retains the same authored owner. The host captures only
+copied URI, message and event kind values from WebKit signals. The authored
+code turns them into observations and retires each transport token with a
+finally edge. Closing drains observed callbacks before detaching the widget.
+
+A staged LLVM 2 application tested the owner in debug and release with a
+deterministic toolkit substitute. It verified failed staging, alias close,
+ordered observations from the old and new view, a retained delivered event,
+and exact retirement of two views and four transport events. A separate real
+WebKitGTK callback replay under Xvfb observed navigation started and finished
+in order with the same loopback URL and continued to verify the absent website
+command bridge. The replay waits for the title notification separately from
+the finished signal because they can arrive in either order.
+
+The pending integration must merge website observations with UI window events,
+qualify one installed shared owner path and preserve the existing public
+application-page and message contracts. The private website owner does not
+publish those APIs.
