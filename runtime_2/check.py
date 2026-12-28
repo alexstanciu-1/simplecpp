@@ -45,6 +45,23 @@ def check(source, code=0, out='', err='', name='test'):
     return report
 
 assert not any((root/x).exists() for x in ('runtime','runtime_next','build'))
+launcher = work/'launcher_collections'
+launcher.mkdir()
+save(launcher/'module.json',module)
+launcher_source = launcher/'main.phs'
+launcher_source.write_text('''
+    class RuntimeVector {public int $id=7;}
+    $item=new RuntimeVector();$list vector<RuntimeVector>=[$item];
+    $map hash<int,string>=["key"=>9];echo $list[0]->id,"|",$map["key"];
+''')
+launcher_command = [os.getenv('PHP','php'), root/'scpp']
+for _ in range(2):
+    launched = subprocess.run([*launcher_command,'run',launcher],capture_output=True,timeout=30)
+    assert (launched.returncode,launched.stdout,launched.stderr) == (0,b'7|9',b''), launched
+assert not list(launcher.rglob('*.cpp'))
+launcher_source.write_text('$hash hash<int,int>;echo $hash->position(0);')
+hidden = subprocess.run([*launcher_command,'check',launcher],capture_output=True,timeout=10)
+assert hidden.returncode and b'Unknown method' in hidden.stderr, hidden
 check('return 0;', name='empty')
 module.update(entry='main.phs',sources=['main.phs','helper.phs'])
 helper = app/'helper.phs'

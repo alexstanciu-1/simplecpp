@@ -129,11 +129,11 @@ final class type_availability
 	}
 
 	/** Source providers share the collection contract without publishing native entry points. @param array<string,mixed> $profile */
-	public function bind_source_collections(array $profile): void
+	public function bind_source_collections(array $profile, bool $explicit): void
 	{
 		if ($this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->private_collection_symbols = true;
-		$this->bind_collection_roles($profile, true);
+		$this->bind_collection_roles($profile, $explicit);
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|private-collection-symbols');
 	}
 
@@ -166,7 +166,7 @@ final class type_availability
 	/** Expose the legacy spelling only in a host-selected source collection profile. */
 	public function source_collection_alias(string $name): ?string
 	{
-		if (!$this->private_collection_symbols) return null;
+		if (!$this->private_collection_symbols || !$this->explicit_collections) return null;
 		$family = array_search($name, $this->standard_collections, true);
 		return $family === false ? null : $family;
 	}

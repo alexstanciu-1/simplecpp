@@ -275,8 +275,11 @@ catalog and canonical text before using it.
 The installation entry selects the existing Runtime 2 build profile.
 Commands and application manifests have the same arguments and authority
 as the standard launcher. The staged launcher uses the compiler's
-target facts and the existing sealed provider. It does not publish an
-SDK distribution or change the checkout's standard launcher.
+target facts and the existing sealed text provider. Ordinary applications
+also receive the installed authored `vector` and `hash` providers under
+their canonical names. Provider implementation symbols and internal
+methods stay private. The staged launcher is separate from the checkout's
+standard launcher.
 
 ## Inline scalar cursors
 

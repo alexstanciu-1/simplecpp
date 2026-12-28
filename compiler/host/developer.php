@@ -211,7 +211,7 @@ HELP;
 	{
 		$flags = $profile === 'debug' ? ['-O0', '-g'] : ['-O2'];
 		if ($runtime_2) {
-			$config = Native_Build::consumer(['runtime_provider'=>'runtime_2', 'cxx'=>'clang', 'flags'=>$flags]);
+			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>$flags], default_collections: true);
 			$facts = dirname(__DIR__) . '/metadata/linux-x86_64.json';
 		} else {
 			$config = Native_Build::consumer(['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++', ...$flags]]);

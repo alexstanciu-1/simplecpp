@@ -22,6 +22,7 @@ final class native_toolchain_configuration
 	public private(set) bool $runtime_2 = false;
 	/** @var list<string> Validated, ordered source packages from the compiler installation. */
 	public private(set) array $runtime_sources = [];
+	public private(set) bool $runtime_2_default_collections = false;
 	public private(set) bool $bootstrap = false;
 	public private(set) ?string $llvm_imports;
 	public private(set) ?string $sdk = null;
@@ -55,7 +56,7 @@ final class native_toolchain_configuration
 	}
 
 	/** METHODS */
-	public static function scalar_target(array $config): self
+	public static function scalar_target(array $config, bool $default_collections = false): self
 	{
 		require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
 		$sources = $config['runtime_sources'] ?? [];
@@ -72,6 +73,7 @@ final class native_toolchain_configuration
 		$result->llvm_independent = true;
 		$result->runtime_2 = true;
 		$result->runtime_sources = $sources;
+		$result->runtime_2_default_collections = $default_collections;
 		return $result;
 	}
 

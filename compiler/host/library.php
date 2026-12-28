@@ -48,8 +48,9 @@ final class Library_Build
 				// Include the verified role's archive when publishing a library that uses it.
 				$session->entry->dependencies['runtime-json'] = $session->modules['runtime-json'];
 			}
-			if ($this->config->runtime_sources && $session->type_availability->library === null) {
-				$session->attach_collections(in_array('fields', $this->config->runtime_sources, true));
+			if (($this->config->runtime_sources || $this->config->runtime_2_default_collections) && $session->type_availability->library === null) {
+				$session->attach_collections(in_array('fields', $this->config->runtime_sources, true),
+					explicit: !$this->config->runtime_2_default_collections);
 			}
 		}
 		if ($sdk !== null) {

@@ -4567,7 +4567,7 @@ final class Preparation
 						$family = $record->declaration->generic_origin;
 						if ($family?->standard_family !== null && !$call instanceof ast_collection_call) {
 							$profile = $call->root()->type_availability;
-							if (!$profile->explicit_collections && $family->method($name)
+							if (!$profile->explicit_collections && $profile->source_collection === null && $family->method($name)
 								&& !isset($profile->collection_methods[$family->standard_family][$name])) {
 								throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->diagnostic_name() . '::' . $name);
 							}

@@ -117,7 +117,7 @@ final class compilation_session
 	}
 
 	/** Add only installed sources. Keep host grants attached to the original source objects. */
-	public function attach_collections(bool $fields = false): void
+	public function attach_collections(bool $fields = false, bool $explicit = true): void
 	{
 		$name = 'r2_collections';
 		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
@@ -141,10 +141,9 @@ final class compilation_session
 				],
 				'operations'=>[
 					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],
-					'position'=>['int', 1], 'insert_initial'=>['void', 1, 0],
-				],
+				] + ($explicit ? ['position'=>['int', 1], 'insert_initial'=>['void', 1, 0]] : ['has'=>['bool', 1]]),
 			]],
-		]);
+		], $explicit);
 		foreach (array_keys($bindings) as $family) {
 			$unit = new source_unit($module, "$family.phs", flavor::php, true);
 			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
