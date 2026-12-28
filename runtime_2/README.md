@@ -511,8 +511,9 @@ without a `general_api` grant. A present timestamp, including zero and
 negative values, selects that UTC instant. Omission or null samples the
 realtime clock once.
 
-The private publisher compiles the bundled timelib UTC calendar and weekday
-units as C. Authored code formats PHP tokens and preserves arbitrary bytes,
+Alpha retains the bundled timelib UTC calendar and weekday units and the
+private calendar projection. The date publisher compiles all three as C to
+LLVM IR. Authored code formats PHP tokens and preserves arbitrary bytes,
 including NUL and the final unpaired escape. The date archive is independent
 of the optional clock archive, and the calendar is linked only when a date
 export is used.
@@ -530,10 +531,12 @@ without a `general_api` grant. The optional boolean is evaluated once and
 either value selects the same observation. An unavailable measurement
 returns zero.
 
-Current RSS opens `/proc/self/statm`, samples the system page size, and
-reads the resident-page field using a fixed private C17 scanner. A converted
-field remains usable after a later stream error. The implementation converts
-pages to bytes and closes each acquired stream once. Peak RSS uses
+Alpha retains the existing current RSS path. LLVM 2 calls libc
+`__isoc99_fscanf` with the fixed format `%*s %lld` to read the resident-page
+field from `/proc/self/statm`. The process publisher compiles the C ABI probe
+to LLVM IR for inspection. A converted field remains usable after a later
+stream error. The implementation converts pages to bytes using the sampled
+page size and closes each acquired stream once. Peak RSS uses
 `getrusage(RUSAGE_SELF)` and converts KiB to bytes.
 
 This opt-in package is a partial process profile limited to the two RSS
