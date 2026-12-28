@@ -14,7 +14,10 @@ def verify(check, build, work, root, sanitized=False, *, module):
                 matched = True
             assert not any(token in ir for token in ('landingpad', 'personality', 'invoke ', '__cxa_', 'swifterror'))
             if sanitized:
-                ir = re.sub(r'^(define .+\)) \{$', r'\1 sanitize_address {', ir, flags=re.M)
+                # Include nounwind key helpers, visibility copies and one-line bodies.
+                expected = len(re.findall(r'^define ',ir,flags=re.M))
+                ir, count = re.subn(r'^(define [^\n]*?\)(?: [\w.]+)*) \{',r'\1 sanitize_address {',ir,flags=re.M)
+                assert count == expected, (name,source,count,expected)
             test = directory/('fixture'+str(len(tests))+'.ll')
             test.write_text(ir)
             tests.append(test)

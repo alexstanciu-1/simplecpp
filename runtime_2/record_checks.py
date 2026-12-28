@@ -215,6 +215,9 @@ def references(case, module, app):
     finally:
         module.clear()
         module.update(old)
+        # Keep the generated-source audit independent of the C++-flavor input.
+        for path in files:
+            path.unlink()
 
 
 def alternatives(case, verify_ir, inject):

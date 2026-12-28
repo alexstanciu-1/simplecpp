@@ -55,7 +55,7 @@ def diagnostic(row, code, reason):
     if re.search('Unavailable runtime specialization|Type does not accept arguments|Unknown or unsupported type:|'
                  'Unknown function:|requires module|dependency|provider|SDK|catalog',first,re.I):
         return 'publication'
-    if re.search('Missing binary64 operation|unsupported (?:instruction|operation|.*lowering)|'
+    if re.search('Missing binary64 operation|unsupported (?:instruction|operation|composed \w+|.*lowering)|'
                  'lowering|runtime_2|LLVM',first,re.I):
         return 'implementation-gap'
     return 'source-diagnostic'
