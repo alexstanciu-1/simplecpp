@@ -4381,6 +4381,12 @@ final class Preparation
 	{
 		if ($this->enclosing_lambda !== null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Await requires a function body outside a lambda');
 		if (!$this->owner->parent->is_async) return;
+		$parent = $syntax->parent;
+		if (async_task_binding::cooperative_words() && !($parent instanceof ast_local_declaration
+			|| $parent instanceof ast_return_statement || $parent instanceof ast_discard_statement
+			|| $parent instanceof ast_assignment_statement && $parent::class === ast_assignment_statement::class)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private direct task await requires a standalone delivery');
+		}
 		for ($context = $syntax->parent; $context instanceof ast_expression || $context instanceof ast_match_arm
 			|| $context instanceof ast_keyed_entry; $context = $context->parent) {
 			if ($context instanceof ast_comparison_chain || $context instanceof ast_match_expression || $context instanceof ast_collection_expression || $context instanceof ast_keyed_collection_expression) {

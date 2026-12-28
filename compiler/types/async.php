@@ -72,7 +72,8 @@ trait concrete_async_task
 	public function async_task(): ?async_task_binding
 	{
 		if ($this->task_binding !== null) return $this->task_binding;
-		if (!type_registry::HAS_ASYNC_FRAMES || !$this->supports_async_storage()) return null;
+		$direct_unique = async_task_binding::cooperative_words() && $this instanceof unique_record_type_definition;
+		if ((!type_registry::HAS_ASYNC_FRAMES && !$direct_unique) || !$this->supports_async_storage()) return null;
 		return $this->task_binding = new async_task_binding($this->async_task_identity());
 	}
 }

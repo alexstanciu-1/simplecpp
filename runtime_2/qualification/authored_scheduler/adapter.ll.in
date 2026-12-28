@@ -9,6 +9,8 @@ declare void @scpp_r2_word_destroy(ptr)
 declare void @probe_event(i32)
 declare void @probe_read(i64)
 declare void @probe_invalid(i64) noreturn
+declare void @probe_abandon()
+declare void @probe_wait_failed() noreturn
 
 declare { i64, i64 } @authored_timer_ready(i64)
 declare { i64, i64 } @authored_arm_timer(ptr, ptr, i64, i64)
@@ -141,7 +143,37 @@ deliver:
   %result = call { i64, i64 } @scpp_r2_word_read(ptr %root)
   ret { i64, i64 } %result
 blocked:
-  ; This legacy frame cannot yet unwind an in-flight suspension.
+  %host.failed = icmp eq i64 %outcome, 2
+  br i1 %host.failed, label %retire, label %invalid
+retire:
+  %token.pending = load i64, ptr %loop
+  %pending = inttoptr i64 %token.pending to ptr
+  call void @retire_chain(ptr %pending, ptr %root)
+  call void @probe_wait_failed()
+  unreachable
+invalid:
   call void @probe_invalid(i64 %outcome)
+  unreachable
+}
+
+; The private fixture observes retirement before ending the failed wait.
+; The generated producer owns the cleanup cases. This bridge only walks links.
+define internal void @retire_chain(ptr %pending, ptr %root) {
+  br label %select
+select:
+  %current = phi ptr [%pending, %0], [%parent, %retire]
+  %present = icmp ne ptr %current, null
+  br i1 %present, label %retire, label %invalid
+retire:
+  %parent.token = load i64, ptr %current
+  %parent = inttoptr i64 %parent.token to ptr
+  %finished = icmp eq ptr %current, %root
+  call void @probe_abandon()
+  call void @scpp_r2_word_destroy(ptr %current)
+  br i1 %finished, label %done, label %select
+done:
+  ret void
+invalid:
+  call void @probe_invalid(i64 1)
   unreachable
 }

@@ -272,15 +272,15 @@ final class Llvm2_Renderer
 		$this->records += $fn->layouts;
 		$this->pending = [];
 		$this->entry = $fn->signature->name === '@entry';
-		$this->delivery = $this->result_layout($fn->signature);
+		$this->delivery = $fn->task_frame !== null ? Llvm2_Return::direct(false) : $this->result_layout($fn->signature);
 		$linkage = match (true) {
 			$internal => 'internal ',
 			$visible => 'available_externally ',
 			$fn->signature->async => 'hidden ',
 			default => '',
 		};
-		$text = "define $linkage" . $this->signature($fn->signature) . ($fn->signature->async ? ' presplitcoroutine' : '') . " {\nentry:\n";
-		if ($fn->signature->async) $text .= $this->word_frame_begin();
+		$direct_task = $fn->task_frame !== null;
+		$text = $direct_task ? $this->word_frame_begin() : "define $linkage" . $this->signature($fn->signature) . " {\nentry:\n";
 		if ($this->entry) {
 			$this->globals['argc'] = "@r2.argc = hidden global i32 0, align 4\n";
 			$this->globals['argv'] = "@r2.argv = hidden global ptr null, align 8\n";
@@ -307,7 +307,7 @@ final class Llvm2_Renderer
 			$fixed = ($record->scratch_places - $count) * Generic_Capabilities::SLOT_BYTES;
 			$iteration_limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
 		}
-		foreach ($fn->places as $place) {
+		foreach ($direct_task ? [] : $fn->places as $place) {
 			if ($layout = $fn->projected_storage[$place->name] ?? null) {
 				$type = $this->record_type($fn->layouts[$layout]);
 				$text .= "  %$place->name = alloca $type, align 8\n";
@@ -366,6 +366,7 @@ final class Llvm2_Renderer
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
 		}
+		if ($direct_task) $text .= $this->word_frame_dispatch();
 		$open = true;
 		foreach (Llvm_Structured::instructions($fn->instructions) as $step) {
 			$this->edge = $step instanceof lowered_cleanup_edge ? $step : null;
@@ -453,7 +454,8 @@ final class Llvm2_Renderer
 		$this->edge = null;
 		if ($open) $text .= $this->leave($fn->return_kind, $fn->return_value ?? 0);
 		$terminal = $fn->signature->async ? $this->word_frame_terminal() : null;
-		return $text . ($this->entry ? $this->reporter() : $this->delivery->finish($terminal)) . "}\n";
+		return $text . ($this->entry ? $this->reporter() : $this->delivery->finish($terminal)) . "}\n"
+			. ($direct_task ? $this->word_frame_destroy() : '');
 	}
 
 	/** Split fallible calls before exposing their ordinary result. */

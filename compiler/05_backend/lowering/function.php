@@ -16,6 +16,7 @@ require_once __DIR__ . '/carriers.php';
 require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/handlers.php';
 require_once __DIR__ . '/boxed.php';
+require_once __DIR__ . '/task_frame.php';
 require_once __DIR__ . '/calls.php';
 require_once __DIR__ . '/callables.php';
 require_once __DIR__ . '/methods.php';
@@ -359,6 +360,7 @@ final class Scalar_Function_Lowering
 			Exact_Ownership::settle($this->function, $this->requirements?->provides('private-exact-unique') ?? false);
 			(new Cleanup_Planner())->finish($this->function);
 		}
+		if ($this->function->signature->async && async_task_binding::cooperative_words()) $this->function->publish_task_frame();
 		return $this->function;
 	}
 
@@ -980,7 +982,7 @@ final class Scalar_Function_Lowering
 	{
 		$id = spl_object_id($binding);
 		$target = $this->locals[$id] ?? null;
-		if ($this->has_flow && $target === null) $target = $this->locals[$id] = $this->function->place(Lowered_Declarations::addressable_word($binding->type_def()) ?? 'i64');
+		if (($this->has_flow || ($this->function->signature->async && async_task_binding::cooperative_words())) && $target === null) $target = $this->locals[$id] = $this->function->place(Lowered_Declarations::addressable_word($binding->type_def()) ?? 'i64');
 		if ($target instanceof scalar_place) $this->function->store($target, $value);
 		else {
 			$this->locals[$id] = $value;

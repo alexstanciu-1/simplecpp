@@ -1,0 +1,2 @@
+if (cli_argc() === 1) echo async_wait(child());
+else echo async_wait(parent());

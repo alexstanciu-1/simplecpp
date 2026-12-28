@@ -737,6 +737,7 @@ final class scalar_function
 	public array $destructors = [];
 	public bool $structured_control = false;
 	public ?lowered_region $region = null;
+	public private(set) ?lowered_task_frame_plan $task_frame = null;
 	public scalar_return $return_kind;
 	public int|string|scalar_place $return_value;
 
@@ -747,6 +748,12 @@ final class scalar_function
 	}
 
 	/** METHODS */
+	public function publish_task_frame(): void
+	{
+		if ($this->task_frame !== null) throw new \LogicException('Task frame was already planned');
+		$this->task_frame = new lowered_task_frame_plan($this);
+	}
+
 	/** Checked integer words share the same exceptional edge in ordinary and generic calculations. */
 	public function quotient(int|string $left, int|string $right, bool $remainder): string
 	{
@@ -885,6 +892,14 @@ final class scalar_function
 			static fn($field, $type) => "$field:$type", array_keys($layout->fields), $layout->fields)) . " }\n";
 		foreach ($this->constants as $name => $value) $text .= "  embeds $name = $value\n";
 		foreach ($this->globals as $place) $text .= "  uses storage $place->name\n";
+		if ($this->task_frame !== null) {
+			$plan = $this->task_frame;
+			$text .= '  task.frame ' . $plan->size . ' align ' . lowered_task_frame_plan::ALIGNMENT . "\n";
+			foreach ($plan->slots as $slot) $text .= "    $slot[role]:$slot[kind] at $slot[offset]\n";
+			foreach ($plan->suspensions as $point) {
+				$text .= '    retire.' . $point['resume'] . ' ' . lowered_cleanup_edge::names($point['cleanup']) . "\n";
+			}
+		}
 		foreach ($this->places as $place) $text .= "  $place->name = slot.$place->type\n";
 		foreach ($this->closures as $closure) $text .= "closure {\n" . preg_replace('/^(.+)/m', '  $1', $closure->dump()) . "}\n";
 		return $text . $this->dump_steps($this->instructions) . $this->dump_exit($this->return_kind, $this->return_value ?? 0);

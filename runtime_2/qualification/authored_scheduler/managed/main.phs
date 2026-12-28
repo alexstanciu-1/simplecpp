@@ -1,0 +1,18 @@
+$mode = cli_argc();
+if ($mode <= 4) {
+    $prior unique<Delivered> = new Delivered(1);
+    try {
+        if ($mode <= 2) $prior = async_wait(produce_value($mode === 2));
+        else $prior = async_wait(relay_value($mode === 4));
+    }
+    catch (Exception $failure) {
+        echo "C[", $failure->get_message(), "]";
+    }
+    echo "V", $prior->id, "[", \$old_drops, \$new_drops, "]";
+}
+else {
+    $prior int = 41;
+    try {$prior = async_wait(pending_error($mode === 6));}
+    catch (Exception $failure) {echo "C[", $failure->get_message(), "]";}
+    echo "|", $prior;
+}

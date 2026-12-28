@@ -421,6 +421,16 @@ final class lowered_cleanup_edge
 		return $actions;
 	}
 
+	/** Abandoning a suspended frame retires every armed lexical slot.
+	 * @return list<lowered_cleanup_local>
+	 */
+	public function suspension_actions(): array
+	{
+		$actions = [];
+		for ($node = $this->live; $node !== null; $node = $node->previous) $actions[] = $node->local;
+		return $actions;
+	}
+
 	/** STATIC METHODS */
 	private static function transfers(lowered_cleanup_local $local, scalar_place $target): bool
 	{

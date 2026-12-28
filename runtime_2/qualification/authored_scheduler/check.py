@@ -51,24 +51,34 @@ def publish(stage, work):
 
 
 def compile_executable(path, flags, units, adapter, handles, archive):
+    verifier = shutil.which('opt-18') or shutil.which('opt')
+    assert verifier, 'Expected LLVM opt to check direct-frame SSA'
+    for unit in (*units, adapter, handles):
+        source = unit.read_text()
+        assert 'llvm.coro.' not in source and 'presplitcoroutine' not in source
+        run([verifier, '-passes=verify', '-disable-output', unit])
     run(['clang', *flags, '-Wno-override-module', '-fvisibility=hidden', '-fuse-ld=lld',
          *units, handles, adapter, ROOT / 'audit.c', archive, '-Wl,--exclude-libs,ALL',
-         '-Wl,--wrap=free,--wrap=clock_nanosleep', '-o', path])
+         '-Wl,--wrap=malloc,--wrap=free,--wrap=clock_nanosleep', '-o', path])
     dependencies = run(['readelf', '-d', path]).stdout
     assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', dependencies) == [b'libc.so.6'], dependencies
     symbols = run(['readelf', '--dyn-syms', '--wide', path]).stdout
     assert b'scpp_r2_word_' not in symbols and b'fn_Q_export' not in symbols
 
 
-def check_extra(stage, work, archive, adapter, handles):
-    project = work / 'timers'
-    shutil.copytree(ROOT / 'timers', project)
-    emitted = run(['php8.5', WORDS / 'emit.php', stage, project, work / 'timers-ir'])
+def emit_extra(stage, work, name):
+    project = work / name
+    shutil.copytree(ROOT / name, project)
+    emitted = run(['php8.5', WORDS / 'emit.php', stage, project, work / (name + '-ir')])
     manifest_path = Path(emitted.stdout.decode().strip())
     manifest = json.loads(manifest_path.read_text())
     assert not any(manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings', 'link_inputs'))
+    return [manifest_path.parent / f for f in manifest['sources'].values()]
+
+
+def check_extra(stage, work, archive, adapter, handles):
     program = work / 'extra-timers'
-    compile_executable(program, ['-O1'], [manifest_path.parent / f for f in manifest['sources'].values()], adapter, handles, archive)
+    compile_executable(program, ['-O1'], emit_extra(stage, work, 'timers'), adapter, handles, archive)
 
     result = run([program], env={'SCPP_SCHEDULER_HOST_TEST': 'ok'})
     assert result.stdout == b'SR17', result
@@ -84,6 +94,60 @@ def check_extra(stage, work, archive, adapter, handles):
     assert b'attempts=2 acquired=2 read=2 retired=2' in result.stderr
 
 
+def check_managed(stage, work, archive, adapter, handles):
+    outputs = (
+        b'N1N2F00R00D1V2[10]D2',
+        b'N1N2F00R00D2C[replacement]V1[01]D1',
+        b'N1N2F00R00D1V2[10]D2',
+        b'N1N2F00R00D2C[replacement]V1[01]D1',
+        b'N2F2R2D2C[original]|41',
+        b'N2F2R2D2C[replacement]|41',
+    )
+    acquired = (3, 6, 4, 7, 5, 8)
+    recoveries = {
+        (1, 3): b'N1F00R00C[replacement]V1[00]D1',
+        (3, 4): b'N1F00R00C[replacement]V1[00]D1',
+        (5, 2): outputs[5],
+        (5, 3): outputs[5],
+        (5, 4): outputs[5],
+    }
+    units = emit_extra(stage, work, 'managed')
+    producer = next(unit.read_text() for unit in units if '@fn_produce_value.resume(' in unit.read_text())
+    assert '%r2.task.frame.produce_value = type' in producer
+    assert 'define internal void @fn_produce_value.destroy(' in producer
+    assert 'store i32 1, ptr %task.active' in producer
+    for opt in ('-O1', '-O2'):
+        program = work / ('managed' + opt)
+        compile_executable(program, [opt], units, adapter, handles, archive)
+        for mode, (output, total) in enumerate(zip(outputs, acquired, strict=True)):
+            args = [program, *(['mode'] * mode)]
+            result = run(args)
+            assert result.stdout == output, result
+            assert b'heap attempts=%d acquired=%d retired=%d' % (total, total, total) in result.stderr, result
+            for denial in range(1, total + 1):
+                env = {'SCPP_WORD_HEAP_FAIL_AT': str(denial)}
+                result = run(args, env=env, check=False)
+                recovery = recoveries.get((mode, denial))
+                if recovery is not None:
+                    assert (result.returncode, result.stdout) == (0, recovery), result
+                else:
+                    assert result.returncode == 1 and b'allocation_failed' in result.stderr.splitlines(), result
+                    assert b'V2' not in result.stdout, result
+                attempts, live, retired = map(int, re.search(rb'heap attempts=(\d+) acquired=(\d+) retired=(\d+)', result.stderr).groups())
+                assert attempts >= denial and live == retired, result
+
+
+def check_retirement(stage, work, archive, adapter, handles):
+    program = work / 'retirement-test'
+    compile_executable(program, ['-O1'], emit_extra(stage, work, 'retirement'), adapter, handles, archive)
+    for count, args, expected in ((1, [], b'N2FD2'), (2, ['parent'], b'N1N2FD2D1')):
+        result = run([program, *args], env={'SCPP_SCHEDULER_HOST_TEST': 'error'}, check=False)
+        assert (result.returncode, result.stdout) == (65, expected), result
+        assert b'abandoned=%d' % count in result.stderr, result
+        assert b'acquired=%d read=0 retired=%d' % (count, count) in result.stderr, result
+        assert b'private scheduler wait failed' in result.stderr, result
+
+
 def qualify(stage, work):
     archive, adapter, handles, symbols = publish(stage, work)
     for case, scenarios in SCENARIOS.items():
@@ -95,9 +159,11 @@ def qualify(stage, work):
                 verify(executable, scenario)
             print(case, opt, 'passed with authored scheduler', flush=True)
     check_extra(stage, work, archive, adapter, handles)
+    check_managed(stage, work, archive, adapter, handles)
+    check_retirement(stage, work, archive, adapter, handles)
     check_wait_error(work, archive, symbols)
     reject(stage, work / 'protected', b'Unavailable in runtime_2: cooperative-word-frames')
-    print('Nested waits, split timers, EINTR restart, permanent host failure state, and ordinary launcher denial passed.')
+    print('Managed delivery, 66 heap denials, nested waits, and focused host failure retirement passed.')
 
 
 def check_wait_error(work, archive, symbols):

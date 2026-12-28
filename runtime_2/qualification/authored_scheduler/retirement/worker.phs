@@ -1,0 +1,21 @@
+struct Marker {
+    public int $id;
+    public function __construct(int $id) {$this->id = $id; echo "N", $id;}
+    public function __destruct() {echo "D", $this->id;}
+}
+
+async function child(): int {
+    try {throw new Exception("old");}
+    finally {
+        $leaf unique<Marker> = new Marker(2);
+        echo "F";
+        await async_sleep_ms(2);
+        echo "R", $leaf->id;
+    }
+}
+
+async function parent(): int {
+    $branch unique<Marker> = new Marker(1);
+    $answer = await child();
+    return $answer + $branch->id;
+}

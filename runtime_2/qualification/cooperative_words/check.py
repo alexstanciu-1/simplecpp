@@ -52,7 +52,8 @@ def emit(stage, work, case):
         assert 'call ptr @fn_child(' in parent and 'call ptr @fn_parent(' in entry
         assert 'call {i64, i64} @scpp_r2_word_read(' in parent
         assert 'call {i64, i64} @scpp_r2_word_wait(' in entry
-        assert 'presplitcoroutine' in child and 'presplitcoroutine' in parent
+        assert 'llvm.coro.' not in child + parent and 'presplitcoroutine' not in child + parent
+        assert 'define internal void @fn_child.resume(' in child and 'define internal void @fn_parent.destroy(' in parent
     return units.values()
 
 

@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Fixed storage and lexical retirement for the private direct word task. */
+final class lowered_task_frame_plan
+{
+	/** @var list<array{kind:string,offset:int,role:string}> */
+	public private(set) array $slots = [];
+	/** @var array<string,int> */
+	public private(set) array $places = [];
+	/** @var array<int,array{resume:int,child:?int,cleanup:list<lowered_cleanup_local>}> */
+	public private(set) array $suspensions = [];
+	public private(set) int $size = 56;
+	public const int ALIGNMENT = 8;
+
+	public function __construct(scalar_function $body)
+	{
+		// The first four fields match the existing scheduler's private terminal view.
+		$this->slots = [
+			['kind' => 'i64', 'offset' => 0, 'role' => 'parent'],
+			['kind' => 'i64', 'offset' => 8, 'role' => 'word'],
+			['kind' => 'i64', 'offset' => 16, 'role' => 'failure'],
+			['kind' => 'i64', 'offset' => 24, 'role' => 'done'],
+			['kind' => 'ptr', 'offset' => 32, 'role' => 'resume_entry'],
+			['kind' => 'ptr', 'offset' => 40, 'role' => 'destroy_entry'],
+			['kind' => 'i32', 'offset' => 48, 'role' => 'resume'],
+			['kind' => 'i32', 'offset' => 52, 'role' => 'active_cleanup'],
+		];
+		if ($body->signature->owner_result()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
+		foreach ($body->signature->inputs as $index => $mode) {
+			if ($mode !== 'value') throw new \RuntimeException('Private direct task requires word value parameters');
+			$this->places["capture.$index"] = $this->add_slot('i64', 'capture');
+		}
+		foreach ($body->places as $place) {
+			$record = $body->layouts[$place->type] ?? null;
+			if ($record !== null && $record->fields && !array_diff($record->fields, ['i64', 'f64'])) {
+				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', count($record->fields) * 8);
+				continue;
+			}
+			$kind = match ($place->type) {
+				'i64', 'u64', 'f64', 'pending' => 'i64',
+				'shared', 'unique', 'exception' => 'ptr',
+				'string' => 'text',
+				default => throw new \RuntimeException("Private direct task has no typed frame slot for $place->type"),
+			};
+			$role = match ($place->type) {
+				'pending' => 'pending_failure',
+				'shared', 'unique', 'exception', 'string' => 'owned_local',
+				default => 'local',
+			};
+			$this->places[$place->name] = $this->add_slot($kind, $role, $kind === 'text' ? lowered_slot_layout::TEXT_WORDS * 8 : 8);
+		}
+		foreach ($body->instructions as $step) {
+			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
+			$operation = $edge?->step ?? $step;
+			if (!$operation instanceof scalar_instruction
+				|| !in_array($operation->op, [scalar_opcode::timer, scalar_opcode::await_child], true)) continue;
+			$this->suspensions[spl_object_id($operation)] = [
+				'resume' => count($this->suspensions) + 1,
+				'child' => $operation->op === scalar_opcode::await_child ? $this->add_slot('ptr', 'awaited_child') : null,
+				'cleanup' => $edge?->suspension_actions() ?? [],
+			];
+		}
+	}
+
+	private function add_slot(string $kind, string $role, int $size = 8): int
+	{
+		$index = count($this->slots);
+		$this->slots[] = ['kind' => $kind, 'offset' => $this->size, 'role' => $role];
+		$this->size += $size;
+		return $index;
+	}
+}
