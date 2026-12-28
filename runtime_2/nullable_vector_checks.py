@@ -152,7 +152,7 @@ def verify(case, verify_ir, inject, work, root, module, check, build):
         for ($i=0; $i<2; $i++) {$value[]=$i;}
         try {echo $value[1]; $text string = failure();}
         finally {echo isset($value);}
-    ''',1,'1trueU','owned failure outside the inline text extent\n')
+    ''',1,'1trueU','carrier_no_value\n')
     case('nullable_vector_move', '''
         $items vector<int>;$items->reserve(2);$items[]=42;
         $a ?vector<int> =move($items);$b ?vector<int> =move($a);$b=move($b);
