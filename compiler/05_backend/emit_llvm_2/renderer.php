@@ -20,6 +20,7 @@ require_once __DIR__ . '/root_error.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/entry.php';
+require_once __DIR__ . '/filesystem.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
@@ -43,6 +44,7 @@ final class Llvm2_Renderer
 	use Llvm2_Generators;
 	use Llvm2_Parallel;
 	use Llvm2_Entry;
+	use Llvm2_Filesystem;
 
 	/** PROPERTIES */
 	private int $next /** uint32 */ = 0;
@@ -654,6 +656,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.arguments') return $this->entry_arguments($step->result, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.environment') return $this->entry_environment($step->result, $step->arguments[0]->value, $id);
+		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.read') return $this->filesystem_read($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_builder($step)) !== null) return $text;
 		if ($step instanceof lowered_runtime_call && ($text = $this->published_text($step, $id)) !== null) return $text;

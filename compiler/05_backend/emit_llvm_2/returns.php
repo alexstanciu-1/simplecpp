@@ -76,6 +76,12 @@ final class Llvm2_Return
 		return new self('i64', alternatives: true);
 	}
 
+	/** Ordinary failure leaves the indirect text payload inactive. */
+	public static function text_result(): self
+	{
+		return new self(null, true, alternatives: true);
+	}
+
 	public static function direct(bool $void, string $payload = 'i64'): self
 	{
 		return new self($void ? null : $payload);
@@ -86,7 +92,7 @@ final class Llvm2_Return
 		if ($s->shared) return self::direct(true);
 		if ($s->return_origin !== null) return new self('ptr');
 		if (lowered_word_result::tryFrom($s->output) !== null) return self::compact_word();
-		if ($s->output === 'result_string') return new self(null, true, alternatives: true);
+		if ($s->output === 'result_string') return self::text_result();
 		if ($s->string_result() || $s->output === 'text_builder' || isset(type_registry::NULLABLE_STORAGE[$s->output]) || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
 		return self::direct($s->void, $direct_record ?? 'i64');
 	}

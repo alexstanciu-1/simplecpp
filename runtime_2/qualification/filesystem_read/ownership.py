@@ -1,0 +1,168 @@
+"""Use emitted provider and launcher IR to count allocation and stream rollback."""
+
+from pathlib import Path
+import os
+import re
+import struct
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import rollback
+
+stage = Path.cwd()
+root = Path(sys.argv[1]).resolve()
+folder = root/'instrumented'
+folder.mkdir(exist_ok=True)
+flags = ['-O1', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']
+replacements = dict(malloc='checked_malloc', free='checked_free',
+                    fopen='checked_fopen', fclose='checked_fclose',
+                    fread='checked_fread', ferror='checked_ferror')
+
+def run(*arguments):
+    subprocess.run(arguments, check=True, timeout=30)
+
+def transform(path, name):
+    text = path.read_text()
+    text, definitions = re.subn(r'^(define [^\n]*?\)(?: [\w.]+)*) \{', r'\1 sanitize_address {', text, flags=re.M)
+    assert definitions == len(re.findall(r'^define ', text, re.M)), path
+    for native, test in replacements.items():
+        text = text.replace(f'@{native}(', f'@{test}(')
+    text = text.replace('define i32 @main(', 'define i32 @subject(')
+    output = folder/f'{name}.ll'
+    output.write_text(text)
+    return output
+
+sources = sorted((stage/'filesystem-build/library-llvm').glob('*.ll'))
+assert sources
+provider_objects = []
+for number, file in enumerate(sources):
+    ir = transform(file, f'provider-{number}')
+    obj = ir.with_suffix('.o')
+    run('clang', *flags, '-c', ir, '-o', obj)
+    provider_objects.append(obj)
+archive = folder/'instrumented-filesystem.a'
+run('ar', 'rcs', archive, *provider_objects)
+
+app = root/'observe/.scpp/debug/compiler/generated'
+units = [transform(file, f'app-{number}') for number,file in enumerate(sorted(app.glob('llvm-*.ll')))]
+assert sum('define i32 @subject(' in unit.read_text() for unit in units) == 1
+
+wrapper = folder/'counter.ll'
+wrapper.write_text(rollback.PROBE.partition('define i32 @main(')[0] + r'''
+declare ptr @fopen(ptr, ptr)
+declare i32 @fclose(ptr)
+declare i64 @fread(ptr, i64, i64, ptr)
+declare i32 @ferror(ptr)
+declare ptr @getenv(ptr)
+declare i32 @atoi(ptr)
+@fail.name = private constant [11 x i8] c"R2_FAIL_AT\00"
+@read.name = private constant [11 x i8] c"R2_READ_AT\00"
+@read.limit = private global i64 0
+@read.forced = private global i1 false
+@opened = private global i64 0
+@closed = private global i64 0
+@read.calls = private global i64 0
+
+define ptr @checked_fopen(ptr %path, ptr %mode) {
+  %file = call ptr @fopen(ptr %path, ptr %mode)
+  %ok = icmp ne ptr %file, null
+  %prior = load i64, ptr @opened
+  %delta = zext i1 %ok to i64
+  %count = add i64 %prior, %delta
+  store i64 %count, ptr @opened
+  ret ptr %file
+}
+define i32 @checked_fclose(ptr %file) {
+  %prior = load i64, ptr @closed
+  %count = add i64 %prior, 1
+  store i64 %count, ptr @closed
+  %status = call i32 @fclose(ptr %file)
+  ret i32 %status
+}
+define i64 @checked_fread(ptr %data, i64 %size, i64 %count, ptr %file) {
+  %prior = load i64, ptr @read.calls
+  %calls = add i64 %prior, 1
+  store i64 %calls, ptr @read.calls
+  %limit = load i64, ptr @read.limit
+  %fail = icmp eq i64 %calls, %limit
+  br i1 %fail, label %simulate, label %real
+simulate:
+  store i1 true, ptr @read.forced
+  ret i64 0
+real:
+  %n = call i64 @fread(ptr %data, i64 %size, i64 %count, ptr %file)
+  ret i64 %n
+}
+define i32 @checked_ferror(ptr %file) {
+  %forced = load i1, ptr @read.forced
+  br i1 %forced, label %simulate, label %real
+simulate:
+  ret i32 1
+real:
+  %value = call i32 @ferror(ptr %file)
+  ret i32 %value
+}
+define i32 @main(i32 %argc, ptr %argv) {
+  %f = call ptr @getenv(ptr @fail.name)
+  %fp = call i32 @atoi(ptr %f)
+  %i = zext i32 %fp to i64
+  store i64 %i, ptr @fail
+  %x = call ptr @getenv(ptr @read.name)
+  %xp = call i32 @atoi(ptr %x)
+  %j = zext i32 %xp to i64
+  store i64 %j, ptr @read.limit
+  %status = call i32 @subject(i32 %argc, ptr %argv)
+  call i64 @write(i32 2, ptr @acquired, i64 8)
+  call i64 @write(i32 2, ptr @outstanding, i64 8)
+  call i64 @write(i32 2, ptr @opened, i64 8)
+  call i64 @write(i32 2, ptr @closed, i64 8)
+  call i64 @write(i32 2, ptr @read.calls, i64 8)
+  ret i32 %status
+}
+''')
+executable = folder/'probe'
+run('clang', '-Wno-override-module', *flags, *units, wrapper, archive, '-o', executable)
+
+env = dict(os.environ, ASAN_OPTIONS='halt_on_error=1:detect_leaks=1', UBSAN_OPTIONS='halt_on_error=1')
+def observe(args, allocate_at, read_at):
+    result = subprocess.run([executable,*args], capture_output=True, timeout=10,
+                            env=dict(env, R2_FAIL_AT=str(allocate_at), R2_READ_AT=str(read_at)))
+    expect_error = b'allocation_failed\n' if allocate_at else b''
+    raw = result.stderr
+    assert len(raw) >= 40 and raw[:-40] == expect_error, (args, allocate_at, read_at, result.returncode, result.stdout[:80], raw[:600])
+    calls, live, opened, closed, reads = struct.unpack('<qqqqq', raw[-40:])
+    assert live == 0 and opened == closed and calls >= allocate_at and result.returncode == int(allocate_at!=0), (
+        args, allocate_at, read_at, calls, live, opened, closed, reads, result.returncode, result.stdout[:80])
+    return calls, opened, reads, result.stdout
+
+inputs = root/'input'
+binary = inputs/'data'
+data = binary.read_bytes()
+cases = [
+    ('empty', [inputs/'empty'], 0, 1, 1, b'ok:0:|done|delivered'),
+    ('binary', [binary], 0, 1, 3, f'ok:{len(data)}:'.encode()+data+b'|done|delivered'),
+    ('nul-path', [binary, 'nul'], 0, 0, 0, b'error:keep:fs_get: path contains a NUL byte|done|keep'),
+    ('open-error', [inputs/'absent'], 0, 0, 0, b'error:keep:fs_get: cannot open file|done|keep'),
+    ('directory-read-error', [inputs], 0, 1, 1, b'error:keep:fs_get: cannot read file|done|keep'),
+    ('injected-late-read-error', [binary], 2, 1, 2, b'error:keep:fs_get: cannot read file|done|keep'),
+]
+injections = 0
+protected = 0
+failed_with_open = 0
+for name, args, read_at, expected_opens, expected_reads, expected in cases:
+    attempts, opened, reads, output = observe(args, 0, read_at)
+    assert (opened, reads, output) == (expected_opens, expected_reads, expected), (name, opened, reads, output[:100])
+    for fail_at in range(1, attempts+1):
+        _, opened, reads, output = observe(args, fail_at, read_at)
+        allowed = (b'', b'|done|keep')
+        if expected.startswith(b'error:'):
+            # Reading an owned error message may fail after the preceding echo operands.
+            allowed += (b'error:keep:|done|keep',)
+        assert output in allowed, (name, fail_at, opened, reads, output[:100])
+        protected += output.endswith(b'|done|keep')
+        failed_with_open += opened
+    injections += attempts
+    print(name, attempts, 'allocation failures, each closed once if opened and left zero live blocks', flush=True)
+print(injections, 'counted allocation failures;', protected, 'preserved the destination through finally;',
+      failed_with_open, 'required balanced stream cleanup; all cases ASan/UBSan/LSan clean', flush=True)

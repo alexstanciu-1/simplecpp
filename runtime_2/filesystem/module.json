@@ -1,0 +1,5 @@
+{
+    "name": "runtime-filesystem",
+    "kind": "library",
+    "sources": ["lexical.phs", "read.phs"]
+}

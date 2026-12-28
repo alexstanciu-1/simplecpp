@@ -123,6 +123,7 @@
     "entry",
     "entry-arguments",
     "entry-environment",
+    "filesystem-read",
     "scalar-globals",
     "checked-word",
     "checked-floor",
@@ -178,6 +179,10 @@
     "c_string_length": ["strlen", "i64", ["ptr"]],
     "find_byte": ["memchr", "ptr", ["ptr", "i32", "i64"]],
     "environment": ["getenv", "ptr", ["ptr"]],
+    "filesystem_open": ["fopen", "ptr", ["ptr", "ptr"]],
+    "filesystem_read": ["fread", "i64", ["ptr", "i64", "i64", "ptr"]],
+    "filesystem_read_error": ["ferror", "i32", ["ptr"]],
+    "filesystem_close": ["fclose", "i32", ["ptr"]],
     "write": [
       "write",
       "i64",

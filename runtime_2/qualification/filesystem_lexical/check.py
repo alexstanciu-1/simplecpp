@@ -77,7 +77,7 @@ build('missing-grant', grant, preview, 'Unknown submodule: runtime::filesystem')
 provider = work/'source-library'
 provider.mkdir()
 (provider/'module.json').write_text(json.dumps(dict(name=module_name, kind='library', sources=['provider.phs'])))
-shutil.copyfile(here/'provider.phs', provider/'provider.phs')
+shutil.copyfile(repo/'runtime_2/filesystem/lexical.phs', provider/'provider.phs')
 report = run_build(provider, work/'publish')
 provider.rename(work/'detached-source')
 shutil.copytree(work/'publish/bin', package)
@@ -156,7 +156,7 @@ observe(program, b'long directory component whose entirely owned basename output
 wrong = work/'wrong-library'
 wrong.mkdir()
 shutil.copyfile(work/'detached-source/module.json', wrong/'module.json')
-source = (here/'provider.phs').read_text()
+source = (repo/'runtime_2/filesystem/lexical.phs').read_text()
 (wrong/'provider.phs').write_text(source.replace('basename(const string &$path): string', 'basename(const string &$path): int')
                                  .replace('return substr($path, $begin);', 'return $begin;'))
 run_build(wrong, work/'wrong-publish')

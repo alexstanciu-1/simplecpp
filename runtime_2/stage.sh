@@ -15,7 +15,7 @@ cp runtime_2/json_checks.py runtime_2/result_checks.py runtime_2/nullable_checks
 mkdir "$dest/runtime_2"
 cp runtime_2/module.json runtime_2/numeric.module.json "$dest/runtime_2/"
 cp -r runtime_2/collections "$dest/runtime_2/"
-cp -r runtime_2/string runtime_2/publish_text.php runtime_2/json runtime_2/publish_json.php "$dest/"
+cp -r runtime_2/string runtime_2/publish_text.php runtime_2/json runtime_2/publish_json.php runtime_2/filesystem runtime_2/publish_filesystem.php "$dest/"
 mkdir -p "$dest/tools/api_generator"
 cp -r tools/api_generator/php "$dest/tools/api_generator/"
 mkdir "$dest/tools/api_generator/templates"

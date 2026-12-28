@@ -149,6 +149,33 @@ digits and reports NaN and infinity as owned checked errors. See the [ordinary J
 Republish the archive when staging this compiler.
 
 
+## Opt-in Linux filesystem read
+
+A disposable stage can publish the existing lexical filesystem names and
+general `fs_get(path): result<string>` from the same verified archive. Publish
+canonical text first, then run `php8.5 publish_filesystem.php` in the stage.
+The project requests the existing `runtime::filesystem` module, and PHP, JS
+and Python also require `general_api` to call general names. The checked
+publisher registers the archive in the selected stage's catalog.
+
+To exercise initial module denial, publication, warm archive recovery, the
+unchanged queue fixture with development fields, and sanitizer rollback, run
+the qualification instead of invoking the publisher separately.
+
+```bash
+repo="$PWD"
+stage=$(mktemp -d)/standalone
+bash runtime_2/stage.sh "$stage"
+cd "$stage"
+php8.5 compiler/metadata/publish.php "$PWD/compiler/generated"
+php8.5 publish_text.php
+python3 -B "$repo/runtime_2/qualification/filesystem_read/check.py" read-verification --sanitize
+```
+
+The packaged read uses the existing tagged text result and qualified Linux
+libc signatures. See the [planning note](../specs/planning/v0.2_release/runtime_2_filesystem_lexical.md#general-file-read)
+for the current physical and source boundaries.
+
 ## R2-5 managed dense elements
 
 The same installation and verification commands cover string buffers, including

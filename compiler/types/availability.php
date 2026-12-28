@@ -23,8 +23,9 @@ final class type_availability
 	private ?runtime_function $runtime_json_float_format = null;
 	/** @var array<string,library_function> Verified targets indexed by the installed source binding's symbol. */
 	private array $runtime_json_exports = [];
-	/** @var array<string,array{runtime_function,library_function}> Verified lexical operations by their PHP spelling. */
+	/** @var array<string,array{runtime_function,library_function}> Verified filesystem operations by their general spelling. */
 	private array $runtime_filesystem = [];
+	private ?runtime_function $runtime_filesystem_read = null;
 	/** @var array<string,array<int,true>> Missing provider roles by supplied arity. -1 covers a complete binding. */
 	private array $unavailable_roles = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
@@ -133,7 +134,7 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
-	/** Bind the lexical source roles selected by the installed Runtime 2 catalog. */
+	/** Bind the admitted source roles selected by the installed Runtime 2 catalog. */
 	public function bind_runtime_filesystem(library_package $package): void
 	{
 		if (!$this->allows('runtime-filesystem') || $this->runtime_filesystem) {
@@ -142,7 +143,8 @@ final class type_availability
 		$bindings = $signatures = [];
 		foreach (Authored_Roles::runtime_filesystem($package) as [$source, $target]) {
 			$name = $source->name();
-			if (isset($this->imports['func:' . $name]) || isset($this->imports['func:fs_' . $name])) {
+			$php = match ($name) {'fs_basename' => 'basename', 'fs_dirname' => 'dirname', default => null};
+			if (isset($this->imports['func:' . $name]) || ($php !== null && isset($this->imports['func:' . $php]))) {
 				throw new \RuntimeException('Conflicting Runtime 2 filesystem provider');
 			}
 			$bindings[$name] = [$source, $target];
@@ -150,6 +152,18 @@ final class type_availability
 		}
 		$this->runtime_filesystem = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	/** Only the installation publisher supplies the private Linux read adapter. */
+	public function bind_runtime_filesystem_read(): void
+	{
+		$result = type_registry::specialize('result', type_string::instance());
+		if ($this->library !== 'runtime-filesystem' || $this->runtime_filesystem_read !== null || $result === null) {
+			throw new \LogicException('Expected an unbound Runtime 2 filesystem publisher');
+		}
+		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [type_string::instance()],
+			$result, 'filesystem.read', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-read');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-read');
 	}
 
 	/** The installation publisher supplies this internal formatter to the JSON archive sources. */
@@ -388,12 +402,16 @@ final class type_availability
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
 			return $this->runtime_json_float_format;
 		}
+		if ($this->runtime_filesystem_read !== null && $flavor === flavor::php && $key === 'func:filesystem_read_bytes') {
+			return $this->runtime_filesystem_read;
+		}
 		if ($this->runtime_filesystem) {
-			$lexical = $flavor === flavor::php && str_starts_with($key, 'func:') ? ($this->runtime_filesystem[substr($key, 5)] ?? null) : null;
-			if ($lexical === null && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:fs_')) {
-				$lexical = $this->runtime_filesystem[substr($key, 8)] ?? null;
-			}
-			if ($lexical !== null) return $lexical[0];
+			$name = match ($key) {
+				'func:basename', 'func:dirname' => $flavor === flavor::php ? 'fs_' . substr($key, 5) : null,
+				'func:fs_basename', 'func:fs_dirname', 'func:fs_get' => $this->general_api || $flavor === flavor::cpp ? substr($key, 5) : null,
+				default => null,
+			};
+			if ($name !== null && isset($this->runtime_filesystem[$name])) return $this->runtime_filesystem[$name][0];
 		}
 		$call = runtime_functions::free($key, $flavor);
 		if ($call !== null || !($this->general_api || $flavor === flavor::cpp)) return $call;

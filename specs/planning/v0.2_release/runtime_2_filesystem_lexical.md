@@ -12,7 +12,7 @@ bytes, and embedded NUL all follow the target's lexical path behavior.
 
 ## Private archive evidence
 
-The [qualification provider](../../../runtime_2/qualification/filesystem_lexical/provider.phs)
+The [qualification provider](../../../runtime_2/filesystem/lexical.phs)
 uses scoped readonly text, byte indexing, and text slicing. The
 [qualification runner](../../../runtime_2/qualification/filesystem_lexical/check.py)
 publishes the two managed exports, detaches the producing source, relocates the
@@ -81,3 +81,41 @@ A diagnostic variant with the fixture bytes supplied directly reached
 development build with the separately selected authored fields provider then
 matched the expected snapshot. Installed fields publication still needs a
 public-launcher check for the unchanged example.
+
+## General file read
+
+Candidate base `279a9fbd7` adds `fs_get` to the optional staged filesystem
+archive. The authored readonly wrapper publishes `result<string>` through
+the ordinary interface. The Linux adapter uses metadata-declared `fopen`,
+`fread`, `ferror`, and `fclose` and keeps the opaque stream private. Runtime 2
+currently disables the separate installed SDK's native ABI loader. That
+loader's admitted inputs and scalar return also cannot carry an opaque
+stream across an authored loop iteration. An authored read loop needs a
+qualified private handle lifetime and a foreign write that publishes only the
+initialized bytes into an admitted owner. The Linux adapter currently owns
+those two operations and appends only the initialized span through the
+canonical text provider.
+
+Success includes an empty file and publishes canonical text through the
+existing indirect tagged result. Ordinary open and read errors carry one
+exact-root error and leave text inactive. A read-side error discards a partial
+read. Allocation propagation preserves the destination and releases local
+text and any open stream. The path is checked for an embedded NUL before
+acquisition. The size preflight reserves the canonical text sentinel. The
+read closes its stream and follows the preview behavior for the read-only
+close status.
+
+The optional publisher registers the archive in a disposable stage. The
+shipping module catalog does not activate this package. The PHP
+`file_get_contents` source alias remains outside the slice. The unchanged
+queue example uses the staged general read and passes with the development
+fields provider. The ordinary launcher still diagnoses the missing installed
+`explode` binding.
+
+The focused staged run covered all four source flavors, exact binary and
+empty reads, warm archive recovery, absent authority and signature mismatch.
+All 61 counted allocation injections passed ASan, UBSan and LSan. Seventeen
+exercised the old destination through `finally`, and eleven exercised file
+closure during allocation failure. A second-chunk read failure retired its
+first completed chunk before publishing an ordinary error. The lexical and
+installed JSON checks passed with the updated target catalog.

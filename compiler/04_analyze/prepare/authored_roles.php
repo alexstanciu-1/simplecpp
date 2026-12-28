@@ -63,7 +63,7 @@ final class Authored_Roles
 		return $bindings;
 	}
 
-	/** Select only the installed filesystem archive's two lexical text exports.
+	/** Select the installed lexical exports and the optional general read role.
 	 * @return list<array{runtime_function,library_function}>
 	 */
 	public static function runtime_filesystem(library_package $package): array
@@ -71,16 +71,28 @@ final class Authored_Roles
 		$operations = ['basename', 'dirname'];
 		$type = type_string::instance();
 		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
-		if (count($package->exports) !== count($operations) || $package->records
+		if (!in_array(count($package->exports), [count($operations), count($operations) + 1], true) || $package->records
 			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name) {
 			$export = $package->exports['func:filesystem\\' . $name] ?? null;
 			if (!($export instanceof library_function) || $export->parameters !== [$type] || $export->is_reference(0)
 				|| !$export->is_const_reference(0) || $export->return_type_def() !== $type) throw $invalid;
-			$source = new runtime_function($name, [$type], $type, $export->symbol, '',
+			$source = new runtime_function('fs_' . $name, [$type], $type, $export->symbol, '',
 				const_reference_mask: 1, required_module: 'runtime-filesystem', synchronous_reader: true);
 			$bindings[] = [$source, $export];
+		}
+		if (count($package->exports) > count($operations)) {
+			$result = type_registry::specialize('result', $type);
+			$read = $package->exports['func:filesystem\\read_bytes'] ?? null;
+			if (!($read instanceof library_function) || $result === null || $read->parameters !== [$type] || $read->is_reference(0)
+				|| !$read->is_const_reference(0) || $read->return_type_def() !== $result
+				|| array_diff(['authored-result-string', 'filesystem-read'], $package->services ?? [])) {
+				throw new \RuntimeException('Incompatible Runtime 2 filesystem read export');
+			}
+			$source = new runtime_function('fs_get', [$type], $result, $read->symbol, '',
+				const_reference_mask: 1, required_module: 'runtime-filesystem', synchronous_reader: true);
+			$bindings[] = [$source, $read];
 		}
 		return $bindings;
 	}

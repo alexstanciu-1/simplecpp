@@ -1,0 +1,5 @@
+namespace filesystem;
+
+export function read_bytes(const string &$path): result<string> {
+    return filesystem_read_bytes($path);
+}
