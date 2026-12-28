@@ -154,6 +154,7 @@
     "dense-element-contracts",
     "composed-elements",
     "buffer-element:shared",
+    "buffer-element:weak",
     "storage:element",
     "generic-storage",
     "buffer-element:i8",

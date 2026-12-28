@@ -35,6 +35,28 @@ def projections(case, verify_ir, inject, work):
     ''',out='1ab25515529def')
     ir=bodies(work,'shared_whole',3)
     assert 'define i64 @fn_g.ignore(ptr %p0, ptr %out)' in ir
+    case('weak_element_lifetime','''
+        function weak_copy<T>(T $a,T $b):T {$saved T=$a;$saved=$b;return $saved;}
+        class Observed {public int $id=7;public function __destruct(){echo "D";}}
+        $owner ?Observed=new Observed();
+        $absent ?Observed=null;
+        $empty=weak($absent);
+        $watch=weak($owner);
+        $again=weak_copy<weak<Observed>>($empty,$watch);
+        $again=weak_copy<weak<Observed>>($again,$again);
+        $items buffer<weak<Observed>,2>;
+        $items->construct_next($watch);
+        $copy=$items;
+        $watch=$empty;
+        if(lock($again)->id!==7 || lock($copy->read_initialized(0))->id!==7){return 1;}
+        echo "L";
+        $owner=null;
+        if(lock($again)!==null || lock($copy->read_initialized(0))!==null){return 2;}
+        if(lock(weak_copy<weak<Observed>>($again,$empty))!==null){return 3;}
+        $again=$empty;
+        echo "E";
+    ''',out='LDE')
+    verify_ir('weak_element_lifetime',0,'LDE','')
     case('shared_relay','''
         function pick<A,B,C>(A $a,B $b,C $c):C{return $c;}
         function via<A,B,C>(A $a,B $b,C $c):A{return pick<B,C,A>($b,$c,$a);}

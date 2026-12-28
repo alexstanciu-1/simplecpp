@@ -85,10 +85,8 @@ trait Llvm2_Composition
 		$fields = [];
 		$this->descriptor_types();
 		$this->compound_ops();
-		if ($slot === 'shared') {
-			$this->ownership();
-			$this->strong_ops();
-			$life = '@strong';
+		if ($slot === 'shared' || $slot === 'weak') {
+			$life = $this->owner_element_ops($slot === 'weak');
 		} elseif (($element = compact_buffer::dense_child($slot)) !== null) {
 			$life = '@compound';
 			$child = $this->physical_descriptor("element_$element");
@@ -309,11 +307,16 @@ done:
 IR;
 	}
 
-	/** Strong slots share the ordinary owner control and final-release operations. */
-	private function strong_ops(): void
+	/** Shared and weak elements use the retain and release for their own count. */
+	private function owner_element_ops(bool $weak): string
 	{
-		$this->globals['strong'] = <<<'IR'
-define internal i1 @strong.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count) {
+		if ($weak) $this->weak_ownership();
+		else $this->ownership();
+		$life = $weak ? '@weak.element' : '@strong';
+		$retain = $weak ? '@retain.weak' : '@retain';
+		$release = $weak ? '@release.weak' : '@release';
+		$this->globals[$life] ??= <<<IR
+define internal i1 $life.acquire(ptr %ctx, ptr %dst, ptr %src, i64 %count) {
 entry:
   br label %test
 test:
@@ -323,7 +326,7 @@ test:
 copy:
   %from = getelementptr ptr, ptr %src, i64 %i
   %owner = load ptr, ptr %from
-  call void @retain(ptr %owner)
+  call void $retain(ptr %owner)
   %to = getelementptr ptr, ptr %dst, i64 %i
   store ptr %owner, ptr %to
   %next = add nuw i64 %i, 1
@@ -331,7 +334,7 @@ copy:
 done:
   ret i1 true
 }
-define internal void @strong.retire(ptr %ctx, ptr %base, i64 %count) {
+define internal void $life.retire(ptr %ctx, ptr %base, i64 %count) {
 entry:
   br label %test
 test:
@@ -342,12 +345,13 @@ drop:
   %i = sub nuw i64 %left, 1
   %p = getelementptr ptr, ptr %base, i64 %i
   %owner = load ptr, ptr %p
-  call void @release(ptr %owner)
+  call void $release(ptr %owner)
   br label %test
 done:
   ret void
 }
 
 IR;
+		return $life;
 	}
 }
