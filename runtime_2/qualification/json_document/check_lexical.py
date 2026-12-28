@@ -166,6 +166,56 @@ export function integer_witness(const string &$input): string {
     if ($ok) { return (string)$number; }
     return (string)$number . "|" . $error->get_message();
 }
+
+export function kinds_and_members_witness(const string &$input): string {
+    $draft ?DocumentDraft = null;
+    $offset = -20;
+    if (read_document_draft($input, 128, $offset, $draft, null) !== 0 || $draft === null) { return "parse error"; }
+    $root DocumentView;
+    $root->owner = $draft;
+    $kind string = document_view_kind($root);
+    $count int = document_view_size($root);
+    $first string = document_view_key($root, 0);
+    $empty string = document_view_key($root, 1);
+    $last string = document_view_key($root, 2);
+    if ($kind !== "object" || $count !== 4 || $first !== "items" || $empty !== "" || $last !== "last") {
+        return "object order error";
+    }
+
+    $value DocumentView;
+    $null_kind string = "";
+    if (!is_success(document_view_member($root, $empty, $value))) { return "empty key error"; }
+    take($null_kind) = document_view_kind($value);
+    if ($null_kind !== "null") { return "null kind error"; }
+
+    $items DocumentView;
+    if (!is_success(document_view_member($root, $first, $items))) { return "items member error"; }
+    take($kind) = document_view_kind($items);
+    take($count) = document_view_size($items);
+    if ($kind !== "array" || $count !== 4 || !document_view_child($items, 2, $value)) { return "array error"; }
+    $text string = document_view_string($value);
+
+    $nested DocumentView;
+    $nested_key string = "nested";
+    $missing string = "missing";
+    $zero_key string = "\\0key";
+    $found bool = false;
+    take($found) = document_view_has($root, $zero_key);
+    if ($found || !is_success(document_view_member($root, $nested_key, $nested))) { return "lookup error"; }
+    take($found) = document_view_has($nested, $zero_key);
+    if (!$found || !is_success(document_view_member($nested, $last, $value))) { return "nested lookup error"; }
+    $integer int = document_view_integer($value);
+    if ($integer !== 7) { return "scoped key error"; }
+    $result = document_view_member($nested, $missing, $value);
+    if (is_success($result) || $result->error()->get_message() !== "json document: missing object member") { return "missing key error"; }
+    take($integer) = document_view_integer($value);
+    if ($integer !== 7) { return "member rollback error"; }
+    $bad = document_view_key($root, -1);
+    if (is_success($bad) || $bad->error()->get_message() !== "json document: object index out of range") { return "index error"; }
+    $small = document_view_size($value);
+    if (is_success($small) || $small->error()->get_message() !== "json document: expected array or object") { return "scalar size error"; }
+    return $text . "|" . (string)$integer;
+}
 ''')
 published = Path(os.fsdecode(run([*command, 'build', provider]).strip()))
 archive = work/'relocated archive'
@@ -206,6 +256,7 @@ for ($i = 2; $i < count($args); ++$i) {
     else if ($args[1] === "view") { echo json_document_internal\retained_view_witness($value), "\n"; }
     else if ($args[1] === "report") { echo json_document_internal\report_witness($value), "\n"; }
     else if ($args[1] === "integer") { echo json_document_internal\integer_witness($value), "\n"; }
+    else if ($args[1] === "members") { echo json_document_internal\kinds_and_members_witness($value), "\n"; }
     else { echo json_document_internal\checked_offset($value), "\n"; }
 }
 ''')
@@ -380,6 +431,9 @@ integer_rows = [
 ]
 assert run([exe, 'integer', *(value for value, _ in integer_rows)]).splitlines() == [expected for _, expected in integer_rows]
 print(f'{len(integer_rows)} lexical int64 extraction and checked-failure cases passed')
+scoped = br'{"items":[1e+009,false,"A\u0000B",{"empty":[]}],"":null,"last":true,"nested":{"last":7,"\u0000key":false}}'
+assert run([exe, 'members', scoped]) == b'A\0B|7\n'
+print('Object order, scoped member lookup, scalar access and failed lookup rollback passed')
 
 
 if '--sanitize' in sys.argv[2:]:

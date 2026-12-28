@@ -9,6 +9,7 @@ class DocumentDraft {
     public vector<int> $child_offsets;
     public vector<int> $child_counts;
     public vector<int> $children;
+    public hash<int,string> $members;
 }
 
 // Store only the failing path. Successful traversal has no path text to retire.
@@ -29,6 +30,10 @@ function note_document_index(?DocumentDiagnostic $diagnostic, int $index): void 
     if ($diagnostic !== null) { $diagnostic->path = "[" . (string)$index . "]" . $diagnostic->path; }
 }
 
+function document_member_key(int $parent, const string &$key): string {
+    return (string)$parent . ":" . $key;
+}
+
 // Kinds are null, false, true, number, string, array, object in that order.
 function append_document_entry(?DocumentDraft $draft, int $parent, int $kind,
     const string &$key, const string &$value): int {
@@ -38,6 +43,10 @@ function append_document_entry(?DocumentDraft $draft, int $parent, int $kind,
     $draft->kinds[] = $kind;
     $draft->keys[] = $key;
     $draft->values[] = $value;
+    if ($parent >= 0 && $draft->kinds[$parent] === 6) {
+        $member = document_member_key($parent, $key);
+        $draft->members[$member] = $index;
+    }
     return $index;
 }
 
@@ -201,6 +210,49 @@ struct DocumentView {
     public int $index;
 }
 
+function document_view_kind(DocumentView $view): result<string> {
+    $owner = $view->owner;
+    if ($owner === null) { return new Exception("json document: null node"); }
+    $kind = $owner->kinds[$view->index];
+    if ($kind < 0 || $kind > 6) { return new Exception("json document: invalid node kind"); }
+    return match ($kind) {
+        0 => "null", 1, 2 => "boolean", 3 => "number", 4 => "string", 5 => "array",
+        default => "object"
+    };
+}
+
+function document_view_size(DocumentView $view): result<int> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] < 5) { return new Exception("json document: expected array or object"); }
+    return $owner->child_counts[$view->index];
+}
+
+function document_view_key(DocumentView $view, int $position): result<string> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 6) { return new Exception("json document: expected object"); }
+    $entry = document_child($owner, $view->index, $position);
+    if ($entry < 0) { return new Exception("json document: object index out of range"); }
+    return $owner->keys[$entry];
+}
+
+function document_view_has(DocumentView $view, const string &$key): result<bool> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 6) { return new Exception("json document: expected object"); }
+    $member = document_member_key($view->index, $key);
+    return isset($owner->members[$member]);
+}
+
+function document_view_member(DocumentView $view, const string &$key, DocumentView &$output): result<bool> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 6) { return new Exception("json document: expected object"); }
+    $member = document_member_key($view->index, $key);
+    if (!isset($owner->members[$member])) { return new Exception("json document: missing object member"); }
+    $entry = $owner->members[$member];
+    $output->owner = $owner;
+    $output->index = $entry;
+    return true;
+}
+
 function document_view_child(DocumentView $parent, int $position, DocumentView &$output): bool {
     $owner = $parent->owner;
     if ($owner === null) { return false; }
@@ -209,6 +261,12 @@ function document_view_child(DocumentView $parent, int $position, DocumentView &
     $output->owner = $owner;
     $output->index = $entry;
     return true;
+}
+
+function document_view_string(DocumentView $view): result<string> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 4) { return new Exception("json document: expected string"); }
+    return $owner->values[$view->index];
 }
 
 function document_view_number(DocumentView $view): result<string> {
