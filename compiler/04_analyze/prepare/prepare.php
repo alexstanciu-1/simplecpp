@@ -233,6 +233,7 @@ final class Preparation
 		$generator = generator_type_definition::produces($function) ? $function->return_type_def() : null;
 		$completion = statement_completion::fallthrough;
 		$has_projection = false;
+		$previous = null;
 		foreach ($syntax as $statement)
 		{
 			$this->statement_visits++;
@@ -289,7 +290,7 @@ final class Preparation
 				$next = $this->foreach_loop($statement, $source, $target, $function);
 			}
 			elseif ($statement instanceof ast_for_statement) {
-				$next = $this->for_loop($statement, $source, $target, $function);
+				$next = $this->for_loop($statement, $source, $target, $function, $previous);
 			}
 			elseif ($statement instanceof ast_loop_statement) {
 				$next = $this->loop($statement, $source, $target, $function);
@@ -597,6 +598,7 @@ final class Preparation
 				&& $statement->initializer->op === '__runtime_sparse_read') $has_projection = true;
 			if ($this->element_contract && !$this->element_contract->observe($statement)) $this->element_contract = null;
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
+			$previous = $statement;
 		}
 		if ($has_projection && $this->element_contract) Iteration_Observation::projections($syntax);
 		return $completion;
@@ -1380,12 +1382,12 @@ final class Preparation
 
 	/** Prepare initialization once in its own lexical frame, then reuse the repeating-region worker. */
 	private function for_loop(ast_for_statement $statement, source_file $source, ?entry_target $target,
-		statement_return_target $function): int /** uint8 */
+		statement_return_target $function, ?ast_statement $previous): int /** uint8 */
 	{
 		$this->local_frames[] = [];
 		try {
 			$this->sequence($statement->initializers, $source, $target, $function);
-			return $this->loop($statement, $source, $target, $function);
+			return $this->loop($statement, $source, $target, $function, $previous);
 		}
 		finally {
 			array_pop($this->local_frames);
@@ -1394,9 +1396,10 @@ final class Preparation
 
 	/** Prepare each repeating region once with unknown incoming values; no iteration or fixed-point analysis. */
 	private function loop(ast_loop_statement $statement, source_file $source, ?entry_target $target,
-		statement_return_target $function): int /** uint8 */
+		statement_return_target $function, ?ast_statement $previous = null): int /** uint8 */
 	{
 		$post_test = $statement instanceof ast_do_while_statement;
+		$entry_guards = $statement instanceof ast_for_statement ? $this->guards : [];
 		$storage_exit = [];
 		$test = null;
 		$this->forget_values();
@@ -1450,6 +1453,7 @@ final class Preparation
 		}
 		if ($statement instanceof ast_for_statement) {
 			$this->sequence($statement->updates, $source, $target, $function);
+			$this->prove_loop_append_presence($statement, $entry_guards, $previous);
 			$this->forget_values();
 		}
 		if ($this->outward !== []) $completion |= $this->arriving($statement);
@@ -1475,6 +1479,71 @@ final class Preparation
 		}
 		return $post_test && ($completion & ~$terminal) === 0 ? $completion
 			: (($completion & $terminal) | statement_completion::fallthrough);
+	}
+
+	/** The sole write to the carrier's payload is a standard vector append. Scalar tests, updates and the
+	 * captured append input cannot replace the carrier. The body has no exceptional edge back to the test.
+	 * @param array<int,ast_expression|narrowed_record_view> $entry_guards */
+	private function prove_loop_append_presence(ast_for_statement $loop, array $entry_guards, ?ast_statement $previous): void
+	{
+		$body = $loop->body->statements;
+		if (count($body) !== 1 || !($append = $body[0]) instanceof ast_append_statement
+			|| $append->receiver::class !== ast_name_expression::class || $append->receiver->member_borrow === null
+			|| !($local = $append->receiver->local_binding()) instanceof ast_local_declaration
+			|| !$this->stable_guard_slot($local)) return;
+		$type = $local->type_def();
+		$application = $type instanceof nullable_record_type_definition ? $type->payload_type->application : null;
+		$call = $append->collection_call;
+		if ($application?->origin->standard_family !== 'vector' || $application->arguments !== [type_registry::integer()]
+			|| $call === null || $call->receiver !== $append->receiver || $call->name !== 'append' || $call->interface_dispatch
+			|| !self::append_loop_integer_input($append->value) || $call->conversion(0) !== value_conversion::identity) return;
+		// The guard table records a present successor even if the source test was negated.
+		$guard = $entry_guards[$local->storage_id()] ?? null;
+		$positive = true;
+		$guarded = $guard instanceof ast_expression
+			&& $this->nullable_presence_guard($guard, $positive)?->storage_id() === $local->storage_id();
+		if (!$guarded && !self::reserve_before_append_loop($previous, $loop, $local)) return;
+		foreach ($loop->conditions as $test) {
+			if ($test::class !== ast_binary_expression::class || $test->type_def() !== type_bool::instance()
+				|| !($test->operator->ordering() || in_array($test->operator, [binary_operator::equal, binary_operator::not_equal,
+					binary_operator::identical, binary_operator::not_identical], true))
+				|| !self::append_loop_integer_input($test->left) || !self::append_loop_integer_input($test->right)
+				|| $test->execution_type() !== type_registry::integer()
+				|| $test->left_conversion !== value_conversion::identity || $test->right_conversion !== value_conversion::identity) return;
+		}
+		foreach ($loop->updates as $update) {
+			if ($update::class !== ast_update_statement::class) return;
+			$counter = $update->local_def();
+			if (!$counter instanceof ast_local_declaration || $counter->type_def() !== type_registry::integer()
+				|| !$this->stable_guard_slot($counter)) return;
+		}
+		$append->prove_receiver_presence();
+	}
+
+	/** Only normal completion of an adjacent checked reserve reaches the loop initialization. */
+	private static function reserve_before_append_loop(?ast_statement $previous, ast_for_statement $loop,
+		ast_local_declaration $local): bool
+	{
+		$call = $previous instanceof ast_call_statement ? $previous->value : null;
+		if ($call === null || $call->name !== 'reserve' || $call->interface_dispatch
+			|| $call->receiver_access !== record_access::checked_inline
+			|| !$call->receiver instanceof ast_name_expression || !$call->receiver->refers_to($local)
+			|| count($call->arguments) !== 1 || !self::append_loop_integer_input($call->arguments[0])
+			|| $call->conversion(0) !== value_conversion::identity) return false;
+		foreach ($loop->initializers as $initializer) {
+			if ($initializer::class !== ast_local_declaration::class || $initializer->type_def() !== type_registry::integer()
+				|| !self::append_loop_integer_input($initializer->initializer)
+				|| $initializer->initialization() !== value_conversion::identity) return false;
+		}
+		return true;
+	}
+
+	/** Reading a canonical integer literal or lexical slot has no effects on owner storage. */
+	private static function append_loop_integer_input(ast_expression $input): bool
+	{
+		if ($input::class === ast_integer_expression::class) return $input->type_def() === type_registry::integer();
+		return $input::class === ast_name_expression::class
+			&& $input->local_binding()?->type_def() === type_registry::integer();
 	}
 
 	/** Establish a binding only after its initializer succeeds; collection grants no forward visibility. */

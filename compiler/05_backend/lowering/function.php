@@ -590,8 +590,9 @@ final class Scalar_Function_Lowering
 					$this->fresh_append($statement, $reader);
 				} elseif (($call->receiver instanceof ast_index_expression || $call->receiver->member_borrow !== null)
 					&& (Collection_Roles::mask($call->receiver->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) {
-					$this->scoped(function () use ($call) {
-						$select = $this->collection_destination($call->receiver);
+					$present = $statement instanceof ast_append_statement && $statement->receiver_present;
+					$this->scoped(function () use ($call, $present) {
+						$select = $this->collection_destination($call->receiver, $present);
 						$signature = $this->published_direct_signature($call);
 						$args = $this->arguments($call, $signature, true);
 						$this->emit_bound_call($call, $signature, null, $select(), null, null, $args);

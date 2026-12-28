@@ -256,6 +256,8 @@ final class ast_append_statement extends ast_statement
 	/** PREP FACTS */
 	/** Prepared fact: inactive destination, valid only under a successful capacity check. */
 	public private(set) ?string $fresh_field = null;
+	/** Prepared fact: the direct nullable receiver is present after evaluation of the append argument. */
+	public private(set) bool $receiver_present = false;
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
 	public ?ast_storage_root $prepared_root = null;
 	/** Prepared fact: checked element conversion; null until preparation succeeds or after reset. */
@@ -277,6 +279,11 @@ final class ast_append_statement extends ast_statement
 		$this->fresh_field = $field;
 	}
 
+	public function prove_receiver_presence(): void
+	{
+		$this->receiver_present = true;
+	}
+
 	public function settle_append(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
 	{
 		$this->conversion = $conversion;
@@ -292,6 +299,7 @@ final class ast_append_statement extends ast_statement
 	{
 		$this->collection_call = null;
 		$this->fresh_field = null;
+		$this->receiver_present = false;
 		$this->conversion = null;
 		$this->prepared_root = null;
 	}

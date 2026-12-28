@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -24,8 +25,90 @@ def metadata(root, work):
     assert not (install/'compiler/generated').exists()
 
 
+def verify_append_presence(case, verify_ir, inject, work, check, build):
+    def ir(name):
+        return [item.read_bytes() for item in sorted((work/name/'gen').glob('llvm-*.ll'))]
+
+    def presence_calls(name):
+        app = b'\n'.join(ir(name)).decode()
+        body, = re.findall(r'define [^\n]+ @fn_append_range\([^\n]+\{\n(.*?)\n\}', app, re.S)
+        return len(re.findall(r'call i1 @nullable\.[\w.]+\.present\(', body))
+
+    name = 'nullable_vector_append_presence'
+    source = '''
+        function argument(int $value):int {return $value;}
+        function append_range(int $limit):int {
+            $items vector<int>; $value ?vector<int> = move($items);
+            if (!isset($value)) return -1;
+            $value->reserve($limit);
+            for ($element=0; $element<$limit; $element++) {$value[]=$element;}
+            return $value->size();
+        }
+        echo append_range(0),"|",append_range(3);
+    '''
+    check(source, out='0|3', name=name)
+    # The source guard and the reserve and size checks still observe presence.
+    assert presence_calls(name) == 3
+    checked = source.replace('$value[]=$element;', '$value[]=argument($element);')
+    assert check(checked, out='0|3', name=name)['linked']
+    assert presence_calls(name) == 4
+    build(checked.replace('argument($element)', '$missing'), name=name, reject='missing')
+    recovered = check(checked, out='0|3', name=name)
+    clean_name = name + '_clean'
+    clean = check(checked, out='0|3', name=clean_name)
+    assert ir(name) == ir(clean_name)
+    assert Path(recovered['executable']).read_bytes() == Path(clean['executable']).read_bytes()
+    assert check(source, out='0|3', name=name)['linked']
+    assert presence_calls(name) == 3
+
+    reserve_only = source.replace('if (!isset($value)) return -1;', '')
+    check(reserve_only, out='0|3', name=name)
+    # Reserve's checked fallthrough is the sole proof in this variant.
+    assert presence_calls(name) == 2
+    absent = reserve_only.replace('move($items);', 'null;')
+    check(absent,1,'','carrier_no_value\n',name=name)
+    cleared = reserve_only.replace('$element=0;', '$element=0, $value=null;')
+    check(cleared,1,'','carrier_no_value\n',name=name)
+    assert presence_calls(name) == 3
+
+    case('nullable_vector_append_presence_failure', '''
+        $items vector<int>; $value ?vector<int> = move($items);
+        try {
+            if (!isset($value)) return 0;
+            for ($element=0; $element<1; $element++) {$value[]=$element;}
+        } finally {echo isset($value),"|",$value->size();}
+    ''', out='true|1')
+    verify_ir('nullable_vector_append_presence_failure',1,'true|0','allocation_failed\n',lambda text:inject(text,1),provider=True)
+
+    case('nullable_vector_append_reset_by_rhs', '''
+        class Box{public ?vector<int> $slot;}
+        function clear_slot(Box $alias):int {echo "R"; $alias->slot=null; return 3;}
+        $box=new Box(); $items vector<int> =[2]; $box->slot=move($items);
+        try {
+            if (!isset($box->slot)) return 0;
+            for ($i=0; $i<2; $i++) {$box->slot[]=clear_slot($box);}
+        } finally {echo "F|",isset($box->slot);}
+    ''',1,'RF|false','carrier_no_value\n')
+    case('nullable_vector_append_reset_on_backedge', '''
+        $items vector<int>; $value ?vector<int> = move($items);
+        try {
+            if (!isset($value)) return 0;
+            for ($i=0; $i<3; $i++) {
+                echo $i; $value[]=$i;
+                if ($i===1) {$value=null; continue;}
+            }
+        } finally {echo "F";}
+    ''',1,'012F','carrier_no_value\n')
+    case('nullable_vector_append_absent_zero_trip', '''
+        $value ?vector<int> = null;
+        for ($i=0; $i<0; $i++) {$value[]=$i;}
+        echo "done";
+    ''', out='done')
+
+
 def verify(case, verify_ir, inject, work, root, module, check, build):
     metadata(root, work)
+    verify_append_presence(case, verify_ir, inject, work, check, build)
     case('nullable_vector_zero', '''
         $none ?vector<int> =null;$empty vector<int>;
         $v ?vector<int> =$empty;$copy ?vector<int> =$v;$moved ?vector<int> =move($copy);

@@ -34,7 +34,7 @@ trait Lowered_Collections
 	}
 
 	/** Save the owner and selectors in source order. Rebuild interior addresses only at the point of use. */
-	private function collection_destination(ast_expression $receiver): \Closure
+	private function collection_destination(ast_expression $receiver, bool $proved_present = false): \Closure
 	{
 		[$receiver, $path] = $this->collection_path($receiver);
 		$root = $receiver->member_borrow && $receiver->type_def() instanceof nullable_record_type_definition
@@ -42,8 +42,12 @@ trait Lowered_Collections
 			: ($receiver->member_borrow ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver));
 		$saved = [];
 		foreach ($path as $entry) $saved[] = [$entry, $this->hash_key($entry->index)];
-		return function () use ($root, $saved) {
-			$owner = $root instanceof lowered_optional_record ? $this->live_collection($root) : $root;
+		return function () use ($root, $saved, $proved_present) {
+			$owner = $root;
+			if ($root instanceof lowered_optional_record) {
+				$proved_root = $proved_present && !$saved && $this->function->layouts[$root->storage->type]->reserved_owner !== null;
+				$owner = $proved_root ? $root->payload : $this->live_collection($root);
+			}
 			foreach ($saved as [$entry, $key]) {
 				$owner = $this->provider_slot($owner, $entry, $key);
 				if ($entry->member_borrow && $entry->type_def() instanceof nullable_record_type_definition) {
