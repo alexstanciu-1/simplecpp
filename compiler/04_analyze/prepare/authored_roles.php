@@ -507,6 +507,45 @@ final class Authored_Roles
 			required_parameters: 1, const_reference_mask: 3, required_module: 'runtime-datetime-strtotime', synchronous_reader: true), $targets];
 	}
 
+	/** Qualify the exact FastCGI operations before exposing the general roles. */
+	public static function runtime_fcgi(library_package $package): array
+	{
+		$invalid = new \RuntimeException('Incompatible Runtime 2 FastCGI exports');
+		$listener = Library_Opaque_Record::installed_type('fcgi_listener', $package->nominal_headers);
+		$exchange = Library_Opaque_Record::installed_type('fcgi_exchange', $package->nominal_headers);
+		$request = ($package->nominal_headers[Library_Inline_Record::FCGI_REQUEST] ?? null)?->declaration_nodes[0]->definition;
+		$opaque = ['storage'=>Library_Opaque_Record::STORAGE];
+		if ($listener === null || $exchange === null || $request === null || $package->records !== [
+			'fcgi_exchange'=>$opaque, 'fcgi_listener'=>$opaque, 'fcgi_request'=>Library_Inline_Record::FCGI_REQUEST_HEADER,
+		] || !isset($package->providers['collections']) || !in_array(Runtime_Requirements::FCGI_HOST, $package->services ?? [], true)) throw $invalid;
+		$text = type_string::instance();
+		$word = type_int64::instance();
+		$unit = type_void::instance();
+		$roles = [
+			'fcgi_listen'=>[[$text, $word], ['path', 'max_body_bytes'], $listener, 1],
+			'fcgi_accept'=>[[$listener, $word], ['listener', 'idle_ms'], $exchange->nullable_type(), 1],
+			'fcgi_request_read'=>[[$exchange], ['exchange'], $request, 1],
+			'fcgi_response_header'=>[[$exchange, $text, $text], ['exchange', 'name', 'value'], $unit, 7],
+			'fcgi_reply'=>[[$exchange, $word, $text], ['exchange', 'status', 'body'], $unit, 5],
+			'fcgi_abandon'=>[[$exchange], ['exchange'], $unit, 1],
+			'fcgi_close'=>[[$listener], ['listener'], $unit, 1],
+		];
+		if (count($package->exports) !== count($roles)) throw $invalid;
+		$bindings = [];
+		foreach ($roles as $name => [$inputs, $labels, $result, $borrow]) {
+			$export = $package->exports['func:' . $name] ?? null;
+			if (!$export instanceof library_function || $export->parameters !== $inputs
+				|| $export->parameter_names !== $labels || $export->return_type_def() !== $result) throw $invalid;
+			foreach ($inputs as $slot => $_) {
+				if ($export->is_reference($slot) || $export->is_const_reference($slot) !== (bool)($borrow & (1 << $slot))) throw $invalid;
+			}
+			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
+				const_reference_mask: $borrow, required_module: 'runtime-fcgi', synchronous_reader: true, parameter_names: $labels);
+			$bindings[$name] = [$source, $export];
+		}
+		return $bindings;
+	}
+
 	/** Verify both arities of each opening role and the shared opaque close operand. */
 	public static function runtime_curl(library_package $package): array
 	{

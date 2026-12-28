@@ -30,6 +30,8 @@ final class Library_Opaque_Record
 		if ($type instanceof aggregate_result_type_definition && in_array($type->family, ['result', 'result_or_false'], true)) {
 			$type = $type->payload_type;
 		}
+		if ($owner === 'runtime-fcgi' && $type instanceof nullable_record_type_definition
+			&& $type->resolved_payload()->name === 'fcgi_exchange') $type = $type->resolved_payload();
 		return self::record($type, $owner, $runtime_2);
 	}
 

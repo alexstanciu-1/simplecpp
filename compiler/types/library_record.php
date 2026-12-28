@@ -26,6 +26,7 @@ final class Library_Record
 			if ($tagged && $family instanceof ast_function_declaration && $family->exported && !$family->generic_parameters) {
 				$record = Library_Inline_Record::result($family->return_type_def(), $file->type_availability->library, true)
 					?? Library_Inline_Record::process_fragment_result($family, $file->type_availability->library, true)
+					?? Library_Inline_Record::fcgi_request_result($family, $file->type_availability->library, true)
 					?? Library_Regex_Offset::result($family, true);
 				if ($record !== null) $records[$record->name()] = Library_Inline_Record::header($record);
 				$owner = $file->type_availability->library;

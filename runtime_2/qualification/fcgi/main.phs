@@ -1,0 +1,24 @@
+$args = cli_arguments();
+$path = $args[1];
+$listener = fcgi_listen($path, 4);
+$alias = $listener;
+if (fcgi_accept($listener, 0) !== null) { return 1; }
+$pending = fcgi_accept($listener, 3000);
+if ($pending === null) { return 2; }
+$exchange fcgi_exchange = $pending;
+$other = $exchange;
+try { fcgi_close($alias); return 3; } catch (Exception $expected) {}
+$snapshot = serve($exchange);
+try { $snapshot = fcgi_request_read($other); return 4; } catch (Exception $expected) {}
+if ($snapshot->method !== "POST" || $snapshot->path !== "/mounted" || $snapshot->query_string !== "key=s"
+    || $snapshot->body !== "a\0b" || $snapshot->header_names[0] !== "content-length" || $snapshot->header_names[1] !== "x-sample"
+    || $snapshot->header_values[0] !== "3" || $snapshot->header_values[1] !== "abc") { return 5; }
+if (fcgi_accept($listener, 3000) !== null) { return 6; }
+$last = fcgi_accept($listener, 3000);
+if ($last === null) { return 7; }
+$abandoned fcgi_exchange = $last;
+fcgi_abandon($abandoned);
+lapse($alias);
+fcgi_close($alias);
+fcgi_close($listener);
+echo "verified";

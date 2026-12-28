@@ -90,12 +90,14 @@ struct scpp_fcgi_request *scpp_fcgi_host_accept(int64_t fd) {
 }
 
 const char *scpp_fcgi_host_parameter(struct scpp_fcgi_request *request, const char *name) {
-    return FCGX_GetParam(name, request->native.envp);
+    const char *value = FCGX_GetParam(name, request->native.envp);
+    return value ? value : "";
 }
 
 // The caller enumerates from zero and stops at the first null entry.
 const char *scpp_fcgi_host_environment(struct scpp_fcgi_request *request, uint64_t index) {
-    return request->native.envp ? request->native.envp[index] : NULL;
+    const char *entry = request->native.envp ? request->native.envp[index] : NULL;
+    return entry ? entry : "";
 }
 
 int64_t scpp_fcgi_host_read(struct scpp_fcgi_request *request) {

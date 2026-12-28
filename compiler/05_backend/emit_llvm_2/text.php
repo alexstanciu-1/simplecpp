@@ -195,6 +195,20 @@ trait Llvm2_Text
 			. $rollback . $this->propagate($layout->state($id)) . "$label.ok:\n" . $layout->read($id, $result);
 	}
 
+	/** Borrow a sized foreign byte range for a subsequent canonical text copy. */
+	private function foreign_byte_range(string $id, string $address, string $count): string
+	{
+		return <<<IR
+  $id.used = add nuw i64 $count, 1
+  $id.range.start = insertvalue {ptr,i64,i64} poison, ptr $address, 0
+  $id.range.used = insertvalue {ptr,i64,i64} $id.range.start, i64 $id.used, 1
+  $id.range = insertvalue {ptr,i64,i64} $id.range.used, i64 $id.used, 2
+  $id.view = alloca {ptr,i64,i64}, align 8
+  store {ptr,i64,i64} $id.range, ptr $id.view, align 8
+
+IR;
+	}
+
 	/** Initialize a private result and retire any partial contents on failure.
 	 * @param list<string> $args */
 	private function fresh_text(scalar_place $place, string $role, array $args): string

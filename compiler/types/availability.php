@@ -54,6 +54,10 @@ final class type_availability
 	private array $runtime_io_stdout = [];
 	/** @var array<string,runtime_function> Private filesystem operations for the stream owner proof. */
 	private array $runtime_io_stream_owner = [];
+	/** @var array<string,array{runtime_function,library_function}> Verified public FastCGI roles. */
+	private array $runtime_fcgi = [];
+	/** @var array<string,runtime_function> */
+	private array $runtime_fcgi_host = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified public file-stream roles. */
 	private array $runtime_io = [];
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified regex roles by general spelling. */
@@ -451,6 +455,37 @@ final class type_availability
 		}
 	}
 
+	/** Keep raw request pointers confined to the authored FastCGI provider. */
+	public function bind_runtime_fcgi_host(): void
+	{
+		if ($this->library !== 'runtime-fcgi' || $this->runtime_fcgi_host) {
+			throw new \LogicException('Expected an authorized Runtime 2 FastCGI publisher');
+		}
+		$word = type_int64::instance();
+		$text = type_string::instance();
+		$unit = type_void::instance();
+		$roles = [
+			'listen'=>[[$text, $word, $word], $word, 6, 1],
+			'close'=>[[$word, $text, $word, $word], $unit, 0, 2],
+			'ready'=>[[$word, $word], $word, 0, 0],
+			'accept'=>[[$word], $word, 0, 0],
+			'parameter'=>[[$word, $text], $text, 0, 2],
+			'environment'=>[[$word, $word], $text, 0, 0],
+			'read'=>[[$word], $word, 0, 0],
+			'body'=>[[$word, $word], $text, 0, 0],
+			'write'=>[[$word, $text], type_bool::instance(), 0, 2],
+			'flush'=>[[$word], $word, 0, 0],
+			'finish'=>[[$word], $unit, 0, 0],
+		];
+		foreach ($roles as $role => [$parameters, $result, $write, $borrow]) {
+			$name = "fcgi_host_$role";
+			$this->runtime_fcgi_host["func:$name"] = new runtime_function($name, $parameters, $result, "fcgi.$role", '',
+				reference_mask: $write, const_reference_mask: $borrow, synchronous_reader: true,
+				fresh_owner: $result === $text, service_name: Runtime_Requirements::FCGI_HOST);
+		}
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|' . Runtime_Requirements::FCGI_HOST);
+	}
+
 	/** Only the isolated byte-sink publisher requests this private host operation. */
 	public function bind_runtime_io_stdout(): void
 	{
@@ -552,6 +587,19 @@ final class type_availability
 				service_name: $service),
 		];
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-curl-lifecycle');
+	}
+
+	public function bind_runtime_fcgi(library_package $package): void
+	{
+		$conflict = new \RuntimeException('Conflicting Runtime 2 FastCGI provider');
+		if (!$this->allows('runtime-fcgi') || $this->runtime_fcgi) throw $conflict;
+		$bindings = Authored_Roles::runtime_fcgi($package);
+		foreach ($bindings as $name => $_) {
+			if (isset($this->imports['func:' . $name])) throw $conflict;
+		}
+		$this->bind_nominal_headers('runtime-fcgi', $package);
+		$this->runtime_fcgi = $bindings;
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
 	/** Publish verified curl lifecycle roles from the selected ordinary archive. */
@@ -1290,6 +1338,8 @@ final class type_availability
 		if ($this->runtime_datetime_strtotime !== null && $source === $this->runtime_datetime_strtotime[0]) {
 			return $this->runtime_datetime_strtotime[1][$arity] ?? null;
 		}
+		$fcgi = $this->runtime_fcgi[$source->name()] ?? null;
+		if ($fcgi !== null && $source === $fcgi[0] && count($source->parameters) === $arity) return $fcgi[1];
 		$process = $this->runtime_process_usage[$source->name()] ?? null;
 		if ($process !== null && $source === $process[0]) return $process[1][$arity] ?? null;
 		$curl = $this->runtime_curl[$source->name()] ?? null;
@@ -1362,6 +1412,11 @@ final class type_availability
 		if ($flavor === flavor::php && $key === 'func:datetime_mktime') return $this->runtime_datetime_mktime;
 		if ($flavor === flavor::php && isset($this->runtime_io_stdout[$key])) return $this->runtime_io_stdout[$key];
 		if ($flavor === flavor::php && isset($this->runtime_io_stream_owner[$key])) return $this->runtime_io_stream_owner[$key];
+		if ($this->runtime_fcgi && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:')) {
+			$fcgi = $this->runtime_fcgi[substr($key, 5)] ?? null;
+			if ($fcgi !== null) return $fcgi[0];
+		}
+		if ($flavor === flavor::php && isset($this->runtime_fcgi_host[$key])) return $this->runtime_fcgi_host[$key];
 		if ($flavor === flavor::php) {
 			$filesystem = match ($key) {
 				'func:filesystem_read_bytes' => $this->runtime_filesystem_read,

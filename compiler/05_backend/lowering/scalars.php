@@ -57,7 +57,8 @@ final class Scalar_Lowering
 		$name = $fn instanceof library_function ? $fn->symbol : library_function::identity($fn->root()->type_availability->library, $fn->name());
 		$result = $fn->return_type_def();
 		$native = $result instanceof text_builder_type || carrier_storage::of($result) === carrier_storage::native_scalar;
-		$record = $result instanceof aggregate_result_type_definition || Lowered_Declarations::managed_record($result);
+		$record = $result instanceof aggregate_result_type_definition || $result instanceof nullable_record_type_definition
+			|| Lowered_Declarations::managed_record($result);
 		if ($native) $headers = array_merge($result->cpp_headers(), $headers);
 		return new scalar_signature($name, $inputs, null, $result === type_void::instance(), $types, self::library_storage($result),
 			owner_payloads: $owners, native_headers: array_unique($headers), record_result: $record,
@@ -67,7 +68,9 @@ final class Scalar_Lowering
 	/** Admission has already checked the canonical provider for every managed type. */
 	private static function library_storage(type_definition $type): string
 	{
-		if ($type instanceof aggregate_result_type_definition) return Lowered_Declarations::optional_record_name($type);
+		if ($type instanceof aggregate_result_type_definition || $type instanceof nullable_record_type_definition) {
+			return Lowered_Declarations::optional_record_name($type);
+		}
 		if ($type === type_void::instance()) return 'i64';
 		if ($type instanceof text_builder_type || $type instanceof inline_box_type_definition) return $type->name;
 		if ($type instanceof owned_callable_type) return 'shared';

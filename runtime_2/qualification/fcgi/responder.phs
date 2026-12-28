@@ -1,0 +1,12 @@
+function serve(const fcgi_exchange &$exchange): fcgi_request {
+    $snapshot = fcgi_request_read($exchange);
+    fcgi_response_header($exchange, "Set-Cookie", "first=1");
+    fcgi_response_header($exchange, "Set-Cookie", "second=2");
+    fcgi_reply($exchange, 201, $snapshot->body);
+    return move($snapshot);
+}
+
+function lapse(const fcgi_listener &$listener): void {
+    $exchange = fcgi_accept($listener, 3000);
+    if ($exchange === null) { throw new Exception("expected an exchange"); }
+}

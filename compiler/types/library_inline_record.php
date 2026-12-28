@@ -17,6 +17,11 @@ final class Library_Inline_Record
 	public const string JSON_STAGE = 'scpp_json_nominal_sequence_stage';
 	public const array JSON_STAGE_HEADER = ['storage'=>self::MANAGED_STORAGE,
 		'fields'=>[['text','vector<string>'],['words','vector<int64>'],['spans','vector<int64>']]];
+	public const string FCGI_REQUEST = 'fcgi_request';
+	public const array FCGI_REQUEST_HEADER = ['storage'=>self::MANAGED_STORAGE, 'fields'=>[
+		['method', 'string'], ['path', 'string'], ['query_string', 'string'], ['body', 'string'],
+		['header_names', 'vector<string>'], ['header_values', 'vector<string>'],
+	]];
 	private const array FIELD_TYPES = ['int64'=>'int', 'bool_t'=>'bool', 'string'=>'string', 'vector<string>'=>'vector<string>'];
 
 	/** Get the producer-owned record whose layout the ordinary result exposes. */
@@ -41,6 +46,20 @@ final class Library_Inline_Record
 			|| $offset->name() !== 'offset' || $offset->mode !== passing_mode::value || $offset->type_def() !== type_int64::instance()) return null;
 		$record = self::producer_record($type, $owner);
 		return $record !== null && self::header($record) === self::PROCESS_FRAGMENT_HEADER ? $record : null;
+	}
+
+	/** Only the FastCGI request endpoint publishes this direct snapshot. */
+	public static function fcgi_request_result(ast_function_declaration $fn, ?string $owner, bool $runtime_2): ?ast_record_declaration
+	{
+		$type = $fn->return_type_def();
+		if (!$runtime_2 || $owner !== 'runtime-fcgi' || $fn->name() !== 'fcgi_request_read'
+			|| $type->name !== self::FCGI_REQUEST || count($fn->parameters) !== 1) return null;
+		[$exchange] = $fn->parameters;
+		if ($exchange->name() !== 'exchange' || $exchange->mode !== passing_mode::readonly_reference
+			|| $exchange->type_def()->name !== 'fcgi_exchange'
+			|| Library_Opaque_Record::record($exchange->type_def(), $owner, true) === null) return null;
+		$record = self::producer_record($type, $owner);
+		return $record !== null && self::header($record) === self::FCGI_REQUEST_HEADER ? $record : null;
 	}
 
 	/** Verify the fields and ownership behind an ordinary inline projection. */

@@ -40,5 +40,25 @@ The isolated staging throws `Exception` with the preview's messages. The native
 preview throws `ValueError` for validation. The Runtime 2 configuration used
 here has no `ValueError` constructor. The constructor lookup now reports an
 ordinary source diagnostic on that input. Typed diagnostic parity still needs
-qualification. Provider publication and tests against the composed stack through
-the installed launcher are pending.
+qualification.
+
+## Installed publication
+
+`publish_fcgi.php --activate` verifies, builds and installs the FastCGI archive.
+The ordinary general API selects the `fcgi` module. Exact record metadata
+qualifies the request snapshot and its collection dependency. The nullable
+exchange reuses lowering's nullable record layout and the two public handles
+reuse the opaque shared owner layout. Host pointer and byte conversion is
+private to the producer. The application manifest selects the verified archive
+and `libfcgi.so.0` with no application C++ or fallback.
+
+Publication `57c915ec72868acaecf51f93f8cca01a83aac6bf64afba463313ad462a5acd57`
+uses archive `412e44d0f7f81fab27abc257a469b8539d650d66c9a897ac2ac4813378442916`
+and collections `15cc22dae34325b3da943ec2353a57093141d1b2a9ea95d121c995400aede5ac`.
+The [installed gate](../../../runtime_2/qualification/fcgi/check.py) runs
+cross-source debug and release applications with the provider sources detached.
+It checks binary bodies, mounted paths, query and header projection, duplicate
+Cookie headers, rollback on a read through a retired alias, oversized-body drain,
+explicit abandon, last-owner fallback, listener alias closure and path removal.
+It also denies a missing general API grant and tampered snapshot field order,
+and verifies recovery after restoring the generation.

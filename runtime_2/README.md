@@ -813,6 +813,15 @@ To exercise the unchanged eight-mode managed fixture through the ordinary
 launcher, follow the [private staged scheduler installation](../specs/planning/runtime_2_installed_cooperative_archive.md).
 It keeps the compiler grant and its verified archive explicitly selected.
 
+## Installed FastCGI
+
+On Linux x86-64, run `php8.5 publish_fcgi.php --activate` in the staged SDK
+with canonical text published and the libfcgi development headers available.
+Set `SCPP_FCGI_INCLUDE` to the header directory for an extracted development
+package. Select `runtime::fcgi` with the general API to use the seven roles in
+the [FastCGI contract](../specs/fastcgi_module.md). The installed launcher links
+the verified archive with the system `libfcgi.so.0` only upon selection.
+
 ## Installed curl handles and options
 
 Run the curl publisher with `--activate` in a staged Linux x86-64 SDK with

@@ -80,7 +80,7 @@ trait Llvm2_Process_Child
 			$this->globals[$host] = "declare ptr @$host(ptr)\n";
 			$count = self::operand($step->arguments[1]->value);
 			return $text . "  $id.bytes = call ptr @$host(ptr $id.child)\n"
-				. "  $id.count = add i64 $count, 0\n" . $this->process_child_range($id)
+				. "  $id.count = add i64 $count, 0\n" . $this->foreign_byte_range($id, "$id.bytes", "$id.count")
 				. $this->fresh_text($out, 'append_text', ["$id.view"]);
 		}
 		if ($host === 'strerror') {
@@ -88,7 +88,7 @@ trait Llvm2_Process_Child
 			$errno = self::operand($step->arguments[0]->value);
 			$length = $this->external('c_string_length');
 			return "  $id.errno = trunc i64 $errno to i32\n  $id.bytes = call ptr @strerror(i32 $id.errno)\n"
-				. "  $id.count = call $length(ptr $id.bytes)\n" . $this->process_child_range($id)
+				. "  $id.count = call $length(ptr $id.bytes)\n" . $this->foreign_byte_range($id, "$id.bytes", "$id.count")
 				. $this->fresh_text($out, 'append_text', ["$id.view"]);
 		}
 		if ($host === 'scpp_child_reap') {
@@ -134,7 +134,7 @@ $label.copy:
   $id.count = load i64, ptr $id.length, align 8
 
 IR;
-		return $text . $this->process_child_range($id) . <<<IR
+		return $text . $this->foreign_byte_range($id, "$id.bytes", "$id.count") . <<<IR
   $id.state = call i64 $append(ptr $target, ptr $id.view)
   call $release(ptr $id.bytes)
   $id.failed = icmp ne i64 $id.state, 0
@@ -146,16 +146,4 @@ IR
 			. $this->propagate("$id.state") . "$label.done:\n";
 	}
 
-	private function process_child_range(string $id): string
-	{
-		return <<<IR
-  $id.used = add nuw i64 $id.count, 1
-  $id.range.start = insertvalue {ptr,i64,i64} poison, ptr $id.bytes, 0
-  $id.range.used = insertvalue {ptr,i64,i64} $id.range.start, i64 $id.used, 1
-  $id.range = insertvalue {ptr,i64,i64} $id.range.used, i64 $id.used, 2
-  $id.view = alloca {ptr,i64,i64}, align 8
-  store {ptr,i64,i64} $id.range, ptr $id.view, align 8
-
-IR;
-	}
 }

@@ -512,7 +512,8 @@ final class library_function extends runtime_function
 		$parameters = [];
 		$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 		$nominal = Library_Inline_Record::result($fn->return_type_def(), $module, $runtime_2);
-		$fragment = Library_Inline_Record::process_fragment_result($fn, $module, $runtime_2);
+		$inline = Library_Inline_Record::process_fragment_result($fn, $module, $runtime_2)
+			?? Library_Inline_Record::fcgi_request_result($fn, $module, $runtime_2);
 		$offset_element = Library_Regex_Offset::result($fn, $runtime_2);
 		$opaque = Library_Opaque_Record::result($fn->return_type_def(), $module, $runtime_2);
 		$has_opaque = $opaque !== null;
@@ -528,10 +529,10 @@ final class library_function extends runtime_function
 		}
 		$result_type = match (true) {
 			$nominal !== null => 'result<' . $nominal->name() . '>',
-			$fragment !== null => 'inline<' . $fragment->name() . '>',
+			$inline !== null => 'inline<' . $inline->name() . '>',
 			$offset_element !== null => Library_Regex_Offset::RESULT,
 			$opaque !== null => ($fn->return_type_def() instanceof aggregate_result_type_definition
-				? $fn->return_type_def()->family : 'opaque') . '<' . $opaque->name() . '>',
+				? $fn->return_type_def()->family : ($fn->return_type_def() instanceof nullable_record_type_definition ? 'nullable' : 'opaque')) . '<' . $opaque->name() . '>',
 			default => $result->value,
 		};
 		$row = ['parameters'=>$parameters, 'result'=>$result_type, 'symbol'=>'fn_' . self::identity($module, $fn->name())];
@@ -567,7 +568,20 @@ final class library_function extends runtime_function
 			$nominal_result = ($nominal[Library_Inline_Record::PROCESS_FRAGMENT] ?? null)?->declaration_nodes[0]->definition;
 			if ($nominal_result === null) throw $invalid;
 		}
-		$has_opaque = false;
+		$fcgi_request = $opaque_abi && $module === 'runtime-fcgi' && $key === 'fcgi_request_read'
+			&& ($row['result'] ?? null) === 'inline<fcgi_request>';
+		if ($fcgi_request) {
+			$nominal_result = ($nominal[Library_Inline_Record::FCGI_REQUEST] ?? null)?->declaration_nodes[0]->definition;
+			if ($nominal_result === null) throw $invalid;
+		}
+		$fcgi_accept = $opaque_abi && $module === 'runtime-fcgi' && $key === 'fcgi_accept'
+			&& ($row['result'] ?? null) === 'nullable<fcgi_exchange>';
+		$has_opaque = $fcgi_accept;
+		if ($fcgi_accept) {
+			$opaque = Library_Opaque_Record::installed_type('fcgi_exchange', $nominal);
+			if ($opaque === null) throw $invalid;
+			$nominal_result = $opaque->nullable_type();
+		}
 		if ($opaque_abi && is_string($row['result'] ?? null) && preg_match('/^(opaque|result|result_or_false)<([a-zA-Z_][a-zA-Z_0-9]*)>$/D', $row['result'], $payload)) {
 			$opaque = Library_Opaque_Record::installed_type($payload[2], $nominal);
 			if ($opaque !== null) {
@@ -617,10 +631,17 @@ final class library_function extends runtime_function
 			|| $modes !== [passing_mode::readonly_reference, passing_mode::value, passing_mode::value]
 			|| $parameters !== [Library_Opaque_Record::installed_type('fragment_session', $nominal),
 				type_int64::instance(), type_int64::instance()])) throw $invalid;
+		if ($fcgi_request && (!$has_opaque || array_keys($labels) !== ['exchange']
+			|| $modes !== [passing_mode::readonly_reference]
+			|| $parameters !== [Library_Opaque_Record::installed_type('fcgi_exchange', $nominal)])) throw $invalid;
+		if ($fcgi_accept && (array_keys($labels) !== ['listener', 'idle_ms']
+			|| $modes !== [passing_mode::readonly_reference, passing_mode::value]
+			|| $parameters !== [Library_Opaque_Record::installed_type('fcgi_listener', $nominal), type_int64::instance()])) throw $invalid;
 		// The SDK owns the managed record ABI. A public library cannot opt into
 		// the private delivery convention by editing its interface.
 		$has_builder = array_any($parameters, static fn($type) => $type instanceof text_builder_type);
 		if ($result === library_value::unit && !$has_builder
+			&& !($opaque_abi && self::fcgi_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes))
 			&& !self::process_void_endpoint($module, $key, $runtime_2, $parameters, array_keys($labels), $modes)
 			&& !(self::datetime_sleep_endpoint($module, $key, $runtime_2) && $parameters === [type_int64::instance()]
 				&& $modes === [passing_mode::value] && array_keys($labels) === ['millis'])
@@ -663,6 +684,27 @@ final class library_function extends runtime_function
 	public static function datetime_sleep_endpoint(?string $module, string $name, bool $runtime_2): bool
 	{
 		return $runtime_2 && $module === 'runtime-datetime-clock' && $name === 'datetime\\sleep_millis';
+	}
+
+	/** FastCGI close and response roles use a checked ordinary return without a value slot. */
+	public static function fcgi_void_endpoint(?string $module, string $key, bool $runtime_2,
+		array $parameters, array $labels, array $modes): bool
+	{
+		$handle = $parameters[0] ?? null;
+		if (!$runtime_2 || $module !== 'runtime-fcgi' || !$handle instanceof record_type_definition
+			|| (!$handle->declaration->archive_opaque && Library_Opaque_Record::record($handle, $module, true) === null)) return false;
+		$owner = $handle->name;
+		$borrow = passing_mode::readonly_reference;
+		$text = type_string::instance();
+		return match ($key) {
+			'fcgi_close' => $owner === 'fcgi_listener' && $labels === ['listener'] && $modes === [$borrow],
+			'fcgi_abandon' => $owner === 'fcgi_exchange' && $labels === ['exchange'] && $modes === [$borrow],
+			'fcgi_response_header' => $owner === 'fcgi_exchange' && $labels === ['exchange', 'name', 'value']
+				&& $modes === [$borrow, $borrow, $borrow] && array_slice($parameters, 1) === [$text, $text],
+			'fcgi_reply' => $owner === 'fcgi_exchange' && $labels === ['exchange', 'status', 'body']
+				&& $modes === [$borrow, passing_mode::value, $borrow] && array_slice($parameters, 1) === [type_int64::instance(), $text],
+			default => false,
+		};
 	}
 
 	/** The process stream void calls use a checked ordinary return without a value slot. */
@@ -779,6 +821,8 @@ final class library_package
 				&& $record !== Library_Inline_Record::PROCESS_FRAGMENT_HEADER) {
 				throw new \RuntimeException('Incompatible Runtime 2 function fragment fields');
 			}
+			if ($name === 'runtime-fcgi' && $key === Library_Inline_Record::FCGI_REQUEST
+				&& $record !== Library_Inline_Record::FCGI_REQUEST_HEADER) throw new \RuntimeException('Incompatible Runtime 2 FastCGI request fields');
 			if ($name === Library_Regex_Offset::OWNER && $key === Library_Regex_Offset::NAME) {
 				$nominal[$key] = Library_Regex_Offset::read($record);
 			} elseif (in_array($record['storage'] ?? null, [Library_Inline_Record::STORAGE, Library_Inline_Record::MANAGED_STORAGE], true)) {

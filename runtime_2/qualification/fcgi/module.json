@@ -1,0 +1,1 @@
+{"name":"fcgi_test","sources":["main.phs","responder.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["fcgi"]}}}

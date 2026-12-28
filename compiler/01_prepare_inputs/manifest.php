@@ -521,6 +521,11 @@ final class Module_Loader
 		return in_array('regex', $this->runtime_requested, true) ? $this->installed_runtime_package('regex', 'regex') : null;
 	}
 
+	public function runtime_fcgi_package(): ?library_package
+	{
+		return in_array('fcgi', $this->runtime_requested, true) ? $this->installed_runtime_package('fcgi', 'FastCGI') : null;
+	}
+
 	public function runtime_curl_package(): ?library_package
 	{
 		return in_array('curl', $this->runtime_requested, true) ? $this->installed_runtime_package('curl', 'curl lifecycle') : null;
