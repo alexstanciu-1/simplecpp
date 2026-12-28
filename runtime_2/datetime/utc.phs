@@ -1,0 +1,56 @@
+namespace datetime;
+
+function decimal_component(const string &$text, int $start, int $width): int {
+    $value = 0;
+    $end = $start + $width;
+    for ($i = $start; $i < $end; ++$i) {
+        $digit = (int)$text[$i] - 48;
+        if ($digit < 0 || $digit > 9) {return -1;}
+        $value = $value * 10 + $digit;
+    }
+    return $value;
+}
+
+function leap_year(int $year): bool {
+    return $year % 400 === 0 || ($year % 4 === 0 && $year % 100 !== 0);
+}
+
+function month_days(int $year, int $month): int {
+    if ($month === 2) {return leap_year($year) ? 29 : 28;}
+    if ($month === 4 || $month === 6 || $month === 9 || $month === 11) {return 30;}
+    return 31;
+}
+
+export function parse_iso_utc(const string &$text): result<int> {
+    // Match the exact ASCII separators before reading the numeric components.
+    if (strlen($text) !== 20 || $text[4] !== (byte)45 || $text[7] !== (byte)45 ||
+        $text[10] !== (byte)84 || $text[13] !== (byte)58 || $text[16] !== (byte)58 ||
+        $text[19] !== (byte)90) {
+        return new Exception("expected ISO-8601 UTC value in YYYY-MM-DDTHH:MM:SSZ form");
+    }
+
+    $year = decimal_component($text, 0, 4);
+    $month = decimal_component($text, 5, 2);
+    $day = decimal_component($text, 8, 2);
+    $hour = decimal_component($text, 11, 2);
+    $minute = decimal_component($text, 14, 2);
+    $second = decimal_component($text, 17, 2);
+
+    if ($year < 0 || $month < 0 || $day < 0 || $hour < 0 || $minute < 0 || $second < 0) {
+        return new Exception("datetime value contains a non-numeric component");
+    }
+    if ($month < 1 || $month > 12) {return new Exception("datetime month is out of range");}
+    if ($day < 1 || $day > month_days($year, $month)) {return new Exception("datetime day is out of range");}
+    if ($hour > 23 || $minute > 59 || $second > 59) {
+        return new Exception("datetime time component is out of range");
+    }
+
+    // Count the leap days before the given year, including the leap day of year zero.
+    $leap4 int = ($year + 3) / 4;
+    $leap100 int = ($year + 99) / 100;
+    $leap400 int = ($year + 399) / 400;
+    $daysBeforeEpoch = 719528;
+    $days = 365 * $year + $leap4 - $leap100 + $leap400 - $daysBeforeEpoch + $day - 1;
+    for ($i = 1; $i < $month; ++$i) {$days += month_days($year, $i);}
+    return 86400 * $days + 3600 * $hour + 60 * $minute + $second;
+}

@@ -330,6 +330,26 @@ clients. The extra source can raise catalogued failures. It has no private
 buffer grant. The ordered pair is required. Automatic publication, overloaded
 map joins, and the complete PHP surface remain separate work.
 
+## Authored UTC parser archive
+
+The [UTC parser](datetime/utc.phs) is a private ordinary archive provider.
+It uses canonical text and the tagged `result<int>` return. A focused
+qualification runs it from source and again from a relocated archive.
+
+```bash
+repo="$PWD"
+stage=$(mktemp -d)/standalone
+bash runtime_2/stage.sh "$stage"
+cd "$stage"
+php8.5 compiler/metadata/publish.php "$PWD/compiler/generated"
+php8.5 publish_text.php
+python3 -B "$repo/runtime_2/qualification/datetime_utc/check.py" utc-verification
+```
+
+The check covers the four-digit UTC parser and ordinary archive transport.
+The datetime catalog still needs its numeric dependency, the public parse
+binding, native-compatible error origin and the remaining module operations.
+
 ## Public launcher proof
 
 The Runtime 2 stage includes its own `scpp` launcher. Publish the compiler
