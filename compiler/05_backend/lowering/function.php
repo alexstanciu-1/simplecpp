@@ -730,14 +730,16 @@ final class Scalar_Function_Lowering
 				$operand = $statement->operation->operand;
 				// Shared storage still uses binder descriptors. A literal root error has no binder-dependent acquisition.
 				$requirements = $this->requirements ?? $this->shared_throw_requirements;
+				$shared_literal = $this->shared_throw_requirements === null
+					|| (($operand instanceof ast_new_expression || self::datetime_utc_error($operand) !== null)
+						&& (!$operand->arguments || $operand->arguments[0] instanceof ast_string_expression));
 				if ($requirements?->provides('authored-root-throw') && $requirements->provides('canonical-string')
-					&& ($operand instanceof ast_new_expression || self::datetime_utc_error($operand) !== null)
-					&& $operand->type_def() === type_registry::exception() && !$operand->lexical_root()->type_availability->catalog_failures
-					&& ($this->shared_throw_requirements === null || !$operand->arguments || $operand->arguments[0] instanceof ast_string_expression)) {
+					&& $operand->type_def() instanceof type_exception && !$operand->lexical_root()->type_availability->catalog_failures
+					&& $shared_literal) {
 					$requirements->need('authored-root-throw');
 					$requirements->need('canonical-string');
 					$this->scoped(function () use ($operand, $requirements) {
-						$this->function->instructions[] = new lowered_root_throw($this->error_value($operand, 'exception', requirements: $requirements));
+						$this->function->instructions[] = new lowered_root_throw($this->error_value($operand, 'exception', requirements: $requirements, snapshot: true));
 					});
 					continue;
 				}

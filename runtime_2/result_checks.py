@@ -130,6 +130,91 @@ return checked_text(1);''', code=1, out='inline' + ERROR + 'defaulttruetemporary
         source.unlink()
 
 
+def root_value_throws(case, verify_ir, inject, work, module, build):
+    source = work/'app/root_value_throw_provider.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    message = 'heap message from exact-root factory'
+    source.write_text(r'''
+use Exception as RootFailure;
+function throw_factory_value():void {
+    try { throw RootFailure::make(throw_factory_message()); }
+    finally { echo "P"; }
+}
+function throw_factory_message():string {
+    echo "E";
+    return "heap message from exact-root factory";
+}
+''')
+    try:
+        # Keep the diagnostic's ordinary caller-held value alive while throwing from another unit.
+        case('root_value_factory', f'''
+$kept=Exception::make("keep");
+try {{throw_factory_value();}}
+catch (Exception $caught) {{
+    if ($caught->get_file() !== "app/root_value_throw_provider.phs" || $caught->get_line() !== 4
+        || $caught->get_message() !== "{message}") return 1;
+    echo "C";
+}}
+finally {{echo $kept->get_message();}}
+''', out='EPCkeep')
+        # Fail the owner allocation and the message and origin copies within the producer.
+        for allocation in (1, 2, 3):
+            verify_ir('root_value_factory',1,'EPkeep','allocation_failed\n',
+                      lambda ir: inject(ir,allocation) if 'define i64 @fn_throw_factory_value(' in ir else ir, provider=True)
+
+        case('root_value_named', '''
+$original=Exception::make("old");
+try {
+    try {throw $original;}
+    catch (Exception $caught) {
+        echo $original->get_message(),":",$caught->get_message(),":";
+        $caught=Exception::make("new");
+        throw $caught;
+    }
+    finally {echo "F:";}
+} catch (Exception $outside) {echo $outside->get_message(),":";}
+echo $original->get_message();
+''', out='old:old:F:new:old')
+        case('root_value_nullable', '''
+$held ?Exception=Exception::make("optional");
+try {throw $held;}
+catch (Exception $error) {echo $error->get_message(),":";}
+echo $held->get_message();
+''', out='optional:optional')
+        for label, declaration in [('plain','$error Exception;'),('nullable','$error ?Exception=null;')]:
+            case('root_value_absent_'+label, declaration+'''
+try {throw $error;}
+catch (Exception $caught) {echo "unexpected";}
+finally {echo "F";}
+''', 1, 'F', 'absent_exception\n')
+        case('root_value_lexical_rethrow', '''
+try {throw Exception::make("first");}
+catch (Exception $error) {
+    $error=Exception::make("replacement");
+    try {throw Exception::make("second");}
+    finally {throw;}
+}
+''', 1, '', 'first\n')
+        case('root_value_intrinsic_failure', '''
+union Choice {public int $number; public byte $byte;}
+$value Choice;
+try {echo $value->number;}
+catch (Exception $error) {echo "unexpected";}
+finally {echo "F";}
+''', 1, 'F', 'inactive_union_member\n')
+        verify_ir('root_value_intrinsic_failure',1,'F','allocation_failed\n',
+                  lambda ir: inject(ir,1))
+        build('class Child extends Exception {} try {throw new Child();} catch (Exception $error) {}',
+              name='deny_root_value_descendant', reject='Unavailable runtime service: exceptions')
+        build('try {} catch (Exception $error) {} finally {throw;}',
+              name='deny_root_value_rethrow_outside_handler', reject='Bare throw requires an enclosing catch body')
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()
+
+
 def verify_installed(check, build, work, module):
     """Use the ordinary package publisher and remove the producer before replay."""
     import hashlib

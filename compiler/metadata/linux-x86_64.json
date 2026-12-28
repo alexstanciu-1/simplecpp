@@ -325,7 +325,8 @@
     "Segment index": 64,
     "Overlapping read and write segments": 65,
     "Overlapping exclusive segments": 66,
-    "Split limit must be nonnegative": 67
+    "Split limit must be nonnegative": 67,
+    "absent_exception": 68
   },
   "nullable_storage": {
     "nullable_string": {

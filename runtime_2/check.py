@@ -170,7 +170,7 @@ check('struct N{public int $x=8;} $u unique<N>=new N();echo $u->x;',out='8',name
 build('global $s string="x";echo $s;',reject='Unavailable in runtime_2: globals in main.phs')
 check('try {echo 7;} catch(Exception $e){echo 8;}',out='7',name='root_catch_no_failure')
 build('class Child extends Exception{} try {echo 7;} catch(Child $e){echo 8;}',reject='Unavailable runtime service: exceptions')
-build('$error=new Exception("deferred"); throw $error;',reject='Unavailable runtime service: exceptions')
+check('$error=new Exception("deferred"); throw $error;',1,err='deferred\n',name='root_throw_named')
 assert binary.read_bytes()==image
 check(good,out='42')
 clean = check(good,out='42',name='clean')

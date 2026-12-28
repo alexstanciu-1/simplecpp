@@ -116,7 +116,9 @@ IR;
 	{
 		$slot = self::operand($step->owner);
 		$id = '%root.throw.' . $this->next++;
-		return "  $id.owner = load ptr, ptr $slot\n  store ptr null, ptr $slot\n"
+		return "  $id.owner = load ptr, ptr $slot\n  $id.present = icmp ne ptr $id.owner, null\n"
+			. $this->guard("$id.present", 'absent_exception')
+			. "  store ptr null, ptr $slot\n"
 			. self::pack_owner("$id.state", "$id.owner", true) . $this->propagate("$id.state");
 	}
 

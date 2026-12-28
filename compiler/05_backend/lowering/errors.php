@@ -130,7 +130,7 @@ trait Lowered_Errors
 
 	/** Materialize the selected exception or result in an addressable slot. */
 	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity,
-		?Runtime_Requirements $requirements = null): scalar_place
+		?Runtime_Requirements $requirements = null, bool $snapshot = false): scalar_place
 	{
 		$e = $this->awaited_operand($e);
 		$source = $e->type_def();
@@ -145,8 +145,18 @@ trait Lowered_Errors
 		}
 		$word = lowered_word_result::tryFrom($type);
 		$same = self::error_type($source) === $type || ($type === 'result_string' && self::string_result_carrier($source));
-		if ($e instanceof ast_this_expression && $type === 'exception' && $this->exception_receiver !== null) return $this->exception_receiver;
-		if (($e instanceof ast_name_expression && $same) || ($type === 'exception' && $source instanceof type_exception && $e instanceof ast_field_expression)) return $this->reference($e);
+		$borrowed = match (true) {
+			$e instanceof ast_this_expression && $type === 'exception' => $this->exception_receiver,
+			$e instanceof ast_name_expression && $same,
+			$type === 'exception' && $source instanceof type_exception && $e instanceof ast_field_expression => $this->reference($e),
+			default => null,
+		};
+		if ($borrowed !== null) {
+			if (!$snapshot) return $borrowed;
+			$slot = $this->native_value_slot($type);
+			$this->function->define(scalar_opcode::error_assign, [$slot, $borrowed]);
+			return $slot;
+		}
 		$slot = $this->native_value_slot($type);
 		if ($type === 'exception' && $source === type_null::instance()) {
 			$this->value($e);

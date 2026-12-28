@@ -108,9 +108,10 @@ yes:
 }
 '''.replace('LIMIT',str(limit))
     builders(case, verify_ir, inject, build)
-    from result_checks import checked_nullable_int, int32_words, nullable_int_sentinel, scalar_words
+    from result_checks import checked_nullable_int, int32_words, nullable_int_sentinel, root_value_throws, scalar_words
     from result_checks import verify as authored_results, words as word_results
     authored_results(case,work,module,build)
+    root_value_throws(case,verify_ir,inject,work,module,build)
     word_results(case,verify_ir,inject,work,module,build)
     scalar_words(case,verify_ir,inject,work,module,build)
     int32_words(case,verify_ir,inject,work,module,build)
