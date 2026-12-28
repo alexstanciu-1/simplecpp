@@ -16,7 +16,10 @@ final class Lowered_Callables
 		if ($type->variadic_slot !== null || $type->reference_origin !== null) return false;
 		foreach ($type->inputs as $i => $input) {
 			$mode = $type->input_mode($i);
-			if ($mode === passing_mode::readonly_reference && $collections && Type_Resolution::authored_callback_hash($input)) continue;
+			if ($mode === passing_mode::readonly_reference && $collections
+				&& (Type_Resolution::authored_callback_hash($input)
+					|| ($owned && $type->result === type_int64::instance() && count($type->inputs) === 1
+						&& Generic_Policy::projected_locals() && library_collection::authored($input)?->name === 'vector<int64>'))) continue;
 			if ($mode !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
 		}
 		return $type->result === type_void::instance() || self::synchronous_value($type->result, $collections)
@@ -448,7 +451,7 @@ trait Lowered_Closures
 		if (!$this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->has_capture
 			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true)) return false;
 		if ($signature->result === type_int64::instance()) {
-			if (count($signature->inputs) !== 1 || $signature->input_mode(0) !== passing_mode::value) return false;
+			if (count($signature->inputs) !== 1) return false;
 			$input = $signature->inputs[0];
 			return library_collection::authored($input)?->name === 'vector<int64>' || Type_Resolution::authored_callback_hash($input);
 		}

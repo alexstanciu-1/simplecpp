@@ -53,6 +53,7 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         synchronous_vector_callbacks(case,work,module,build)
         capture_free_vector_callables(case,build)
         inline_owned_vector_reader(case,build)
+        readonly_collection_callables(case,build)
         caller_segments(case,verify_ir,inject,work,build)
         named_caller_segments(case,verify_ir,inject,work,build,module)
         fixed_caller_batches(case,verify_ir,inject,work,build)
@@ -318,6 +319,35 @@ try {
 ''', 1, 'OBK17/19', 'division_by_zero\n')
     build(setup + '$offset=2; echo apply_owned(fn($list)=>$list[0]+$offset,$saved);',
           reject='Unavailable runtime service: closures')
+
+
+def readonly_collection_callables(case, build):
+    setup = '''$vectorRead function<int(const vector<int>&)>=fn(const &$x)=>$x[0];
+$mapRead function<int(const hash<int,string>&)>=fn(const &$x)=>$x["k"];
+$values vector<int> = [7];
+$items hash<int,string> = ["k"=>3];
+$result = 19;
+'''
+    case('readonly_collection_callables', setup + '''if ($vectorRead($values)!==7 || $mapRead($items)!==3) { return 1; }
+$values[0]=13;
+$items["k"]=15;
+if ($vectorRead($values)!==13 || $mapRead($items)!==15) { return 2; }
+echo "ok";
+''', out='ok')
+    case('readonly_vector_callable_bounds', setup + '''
+$values->clear();
+try { $result=$vectorRead($values); }
+finally { echo "V",count($values),"/",$result; }
+''', 1, 'V0/19', 'sequence_index_out_of_range\n')
+    case('readonly_hash_callable_lookup', setup + '''
+$items->clear();
+try { $result=$mapRead($items); }
+finally { echo "H",count($items),"/",$result; }
+''', 1, 'H0/19', 'hash_missing_key\n')
+    build('$bias=1; $read function<int(const vector<int>&)>=fn(const &$values)=>$values[0]+$bias;',
+          reject='Unavailable runtime service: closures')
+    build('$read function<int(const vector<int>&)>=function(const vector<int> &$values):int {$values[0]=4;return 0;};',
+          reject='read-only')
 
 
 def exercise(case, verify_ir, inject, work, build):

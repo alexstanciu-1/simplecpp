@@ -215,7 +215,7 @@ try {
 ''', out='OBChash callback refusedK3/19')
         build('$suffix=1; $read function<int(hash<int,string>)>=fn($copy)=>$copy["k"]+$suffix;',
               reject='Unavailable runtime service: closures')
-        build('$read function<int(const hash<int,string>&)>=fn(const &$copy)=>$copy["k"];',
+        build('$bias=1; $read function<int(const hash<int,string>&)>=fn(const &$copy)=>$copy["k"]+$bias;',
               reject='Unavailable runtime service: closures')
     finally:
         module.clear()
