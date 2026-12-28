@@ -575,12 +575,38 @@ def installed_preview_forwarding(check, build, work, module):
         assert '@physical.text_builder = private constant %physical {i64 24, i64 8' in ir
         assert '@physical.ir_optional_record_Hotel = private constant %physical {i64 64, i64 8' in ir
         assert not check(source, out=out, name=name)['linked']
+        installed_root_exception(check, work, leaf_metadata, legacy)
         installed_nullable_vector(check, work, leaf_metadata, relay_metadata)
     finally:
         module.clear()
         module.update(saved)
 
 
+
+
+def installed_root_exception(check, work, leaf, legacy):
+    name = 'installed_root_exception'
+    start = legacy.index('$e = Exception::make("hello");')
+    end = legacy.index('return 8; }', start) + len('return 8; }')
+    source = 'use function Values\\identity as keep;\n' + legacy[start:end] + r'''
+        $e = Exception::make("replacement");
+        $original = Exception::make("managed\0message longer than the inline text limit");
+        $kept = keep($original);
+        $original = Exception::make("new");
+        $kept = keep($kept);
+        $borrowed = Values\borrowed<Exception>($kept);
+        $kept = Exception::make("last");
+        echo $f->get_message(), "|", $e->get_message(), "|", $borrowed->get_message(),
+            "|", $original->get_message(), "|", $kept->get_message();
+    '''
+    out = 'hello|replacement|managed\0message longer than the inline text limit|new|last'
+    check(source, out=out, name=name)
+    ir = bodies(work, name, 0)
+    assert '@physical.shared = private constant %physical {i64 8, i64 8, ptr @strong.acquire, ptr @strong.retire' in ir
+    for function in ('identity', 'borrowed'):
+        symbol = leaf['functions']['Values\\' + function]['abi']['symbol']
+        assert f'call i64 @{symbol}(ptr @physical.shared,' in ir
+    assert not check(source, out=out, name=name)['linked']
 
 
 def installed_nullable_vector(check, work, leaf, relay):

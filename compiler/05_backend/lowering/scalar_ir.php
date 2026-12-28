@@ -522,6 +522,12 @@ final class scalar_signature
 			$this->descriptors[] = $projection === generic_projection::storage ? $kind : 'element_' . $kind;
 			return;
 		}
+		// The exact Runtime 2 error slot owns the same strong control pointer as a shared slot.
+		if (Generic_Policy::projected_locals() && $type === type_registry::exception()
+			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery], true)) {
+			$this->descriptors[] = 'element_shared';
+			return;
+		}
 		$this->descriptors[] = match ($projection) {
 			generic_projection::hashing => 'key_hash_' . generic_call_binding::equality_provider($type),
 			generic_projection::equality => ($this->shared->record?->has_sparse() && (generic_call_binding::equality_provider($type) === 'word'))
