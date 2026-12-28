@@ -155,10 +155,10 @@ final class Lowering_Publication
 							&& in_array($type->iteration_key_type(), [null, type_int64::instance()], true)
 							&& in_array($type->iteration_value_type(), [type_int64::instance(), type_uint8::instance()], true);
 						$private_snapshot = $collection_frame && $capture_type instanceof record_type_definition
-							? $this->cursor_snapshot_kind($capture_type, $decl) : null;
-						$borrowed_vector = $collection_frame && $capture_type instanceof shared_record_type_definition
-							&& $this->has_integer_vector_field($capture_type->payload);
-						$unit->requirements->require_at(($scalar_frame || $private_snapshot !== null || $borrowed_vector) ? 'scalar-generator' : 'generator', $decl);
+							? $this->cursor_collection_kind($capture_type, $decl) : null;
+						$borrowed_collection = $collection_frame && $capture_type instanceof shared_record_type_definition
+							&& $this->has_pinnable_collection_field($capture_type->payload, $decl);
+						$unit->requirements->require_at(($scalar_frame || $private_snapshot !== null || $borrowed_collection) ? 'scalar-generator' : 'generator', $decl);
 						$value_type = match (true) {
 							$type->iteration_value_type() === type_string::instance() => 'string',
 							$type->iteration_value_type() === type_uint8::instance() => 'u8',
@@ -197,7 +197,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_vector);
+						}, $value_type, $captures, $record_collection, $private_snapshot, $borrowed_collection);
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;
@@ -345,7 +345,7 @@ final class Lowering_Publication
 
 	/** Accept only installed projection members backed by the qualified compact integer layouts.
 	 * The hash's independently checked key and value reads do not inherit vector extent elision. */
-	private function cursor_snapshot_kind(record_type_definition $type, ast_function_declaration $producer): ?cursor_snapshot_kind
+	private function cursor_collection_kind(record_type_definition $type, ast_function_declaration $producer): ?cursor_snapshot_kind
 	{
 		$application = $type->application;
 		$family = $application?->origin->standard_family;
@@ -374,16 +374,13 @@ final class Lowering_Publication
 		return $kind;
 	}
 
-	private function integer_vector(?type_definition $type): bool
+	/** The existing pin transports a shared receiver holding a qualified integer collection. */
+	private function has_pinnable_collection_field(record_type_definition $receiver, ast_function_declaration $producer): bool
 	{
-		return $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
-			&& $type->application->arguments === [type_int64::instance()];
-	}
-
-	/** Only a receiver with a canonical integer-vector field can enter the pinning slice. */
-	private function has_integer_vector_field(record_type_definition $receiver): bool
-	{
-		foreach ($receiver->declaration->fields as $field) if ($this->integer_vector($field->type_def())) return true;
+		foreach ($receiver->declaration->fields as $field) {
+			$type = $field->type_def();
+			if ($type instanceof record_type_definition && $this->cursor_collection_kind($type, $producer) !== null) return true;
+		}
 		return false;
 	}
 

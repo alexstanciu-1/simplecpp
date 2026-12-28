@@ -29,13 +29,13 @@ final class lowered_cursor_contract
 	public private(set) ?generator_record_collection $record_collection;
 	/** The canonical collection snapshot owned by the sole by-value parameter, if qualified. */
 	public private(set) ?cursor_snapshot_kind $private_snapshot;
-	/** The sole parameter owns a shared receiver from which traversal pins a vector field. */
-	public private(set) bool $borrowed_vector;
+	/** The sole parameter owns a shared receiver from which traversal pins a collection field. */
+	public private(set) bool $borrowed_collection;
 
 	/** CONSTRUCTOR */
 	/** @param list<string> $capture_types */
 	public function __construct(string $name, ?string $key_type, string $value_type, array $capture_types,
-		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_vector = false)
+		?generator_record_collection $record_collection = null, ?cursor_snapshot_kind $private_snapshot = null, bool $borrowed_collection = false)
 	{
 		$this->name = $name;
 		$this->capture_type = $capture_types[0] ?? null;
@@ -48,7 +48,7 @@ final class lowered_cursor_contract
 		}
 		$this->record_collection = $record_collection;
 		$this->private_snapshot = $private_snapshot;
-		$this->borrowed_vector = $borrowed_vector;
+		$this->borrowed_collection = $borrowed_collection;
 	}
 
 	/** METHODS */
@@ -72,10 +72,10 @@ final class lowered_cursor_contract
 		return in_array($kind, ['shared', 'weak', 'unique'], true) ? builtin_drop::from($kind) : null;
 	}
 
-	/** The LLVM cursor owns a private collection snapshot or a shared vector receiver. */
+	/** The LLVM cursor owns a private collection snapshot or a shared collection receiver. */
 	public function collection_frame(): bool
 	{
-		return $this->private_snapshot !== null || $this->borrowed_vector;
+		return $this->private_snapshot !== null || $this->borrowed_collection;
 	}
 
 	/** STATIC METHODS */
@@ -106,7 +106,7 @@ final class lowered_cursor_frame_plan
 			['kind' => 'i32', 'offset' => 4, 'role' => 'active_cleanup'],
 		];
 		$collection = $producer->contract->collection_frame();
-		$pin = $producer->contract->borrowed_vector;
+		$pin = $producer->contract->borrowed_collection;
 		if ($collection) $this->slots[] = ['kind' => 'ptr', 'offset' => 8, 'role' => 'owned_capture'];
 		if ($pin) $this->slots[] = ['kind' => 'ptr', 'offset' => 16, 'role' => 'iteration_pin'];
 		$first_local = count($this->slots);
@@ -812,7 +812,7 @@ final class lowered_generator
 	 * Pin this receiver until its traversal exits, including transfers to an enclosing loop.
 	 * @param array<int,object|int> $state
 	 */
-	private function field_vector_loop(ast_foreach_statement $s, ast_field_expression $source, ast_parameter_declaration $capture,
+	private function field_collection_loop(ast_foreach_statement $s, ast_field_expression $source, ast_parameter_declaration $capture,
 		Lowered_Declarations $declarations, array &$state, int $parent): void
 	{
 		$layout = $declarations->collect_layout($capture->type_def()->payload, $this->layouts);
@@ -969,7 +969,7 @@ final class lowered_generator
 				&& ($src = $s->source_value) instanceof ast_field_expression && ($s->item_call || $src->type_def() === type_vector_int64::instance())
 				&& $src->receiver instanceof ast_name_expression && $src->receiver->local_binding() === $capture
 				&& $s->value::class === ast_produced_binding::class && !$s->keys_only && $s->conversion === value_conversion::identity) {
-				$this->field_vector_loop($s, $src, $capture, $declarations, $state, $live);
+				$this->field_collection_loop($s, $src, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $element === null
 				&& $s->value::class === ast_produced_binding::class
 				&& ($s->conversion === value_conversion::identity || ($s->conversion === value_conversion::unbox_assignment
@@ -1213,21 +1213,21 @@ final class lowered_generator
 		return true;
 	}
 
-	/** Qualify prepared operations borrowing a checked collection snapshot or a pinned vector receiver. */
+	/** Qualify prepared operations borrowing a checked collection snapshot or a pinned shared receiver. */
 	public function fits_integer_collection_frame(): bool
 	{
 		if (!$this->contract->collection_frame() || $this->contract->capture_types !== ['shared']
 			|| !in_array($this->contract->key_type, [null, 'i64'], true)
 			|| !in_array($this->contract->value_type, ['i64', 'u8'], true)
-			|| $this->owner_count() !== (int)$this->contract->borrowed_vector || $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
+			|| $this->owner_count() !== (int)$this->contract->borrowed_collection || $this->text_count() || $this->has_handles() || max(count($this->states), count($this->locals)) > 0x7FFFFFFF) return false;
 		foreach ($this->locals as $local) {
 			if ($local instanceof lowered_destructor && !$local->needs_receiver()) continue;
-			if ($this->vector_pin($local)) continue;
+			if ($this->collection_pin($local)) continue;
 			if (!$local instanceof generator_finalizer || !$local->operation->signature->void
 				|| !$this->collection_operation($local->operation)) return false;
 		}
 		foreach ($this->states as $state) foreach ($state as $step) {
-			if ($step instanceof generator_owner_write && $this->vector_pin($step->target) && $step->activate !== null
+			if ($step instanceof generator_owner_write && $this->collection_pin($step->target) && $step->activate !== null
 				&& ($this->locals[$step->activate - 1] ?? null) === $step->target
 				&& $step->source instanceof generator_owner_value && $step->source->slot === null && $step->source->require) continue;
 			if ($step instanceof generator_key && !$step->format_integer && $this->collection_word($step->value)) continue;
@@ -1240,9 +1240,9 @@ final class lowered_generator
 		return true;
 	}
 
-	private function vector_pin(mixed $slot): bool
+	private function collection_pin(mixed $slot): bool
 	{
-		return $this->contract->borrowed_vector && $slot instanceof generator_owner_slot && !$slot->parameter
+		return $this->contract->borrowed_collection && $slot instanceof generator_owner_slot && !$slot->parameter
 			&& $slot->iteration_pin && $slot->kind === builtin_drop::shared && $slot->index === 0;
 	}
 
@@ -1267,7 +1267,7 @@ final class lowered_generator
 			|| $signature->output !== 'i64' || $signature->return_origin !== null || $signature->indirect_result() || $signature->shared) return false;
 		foreach ($operation->arguments as $index => $argument) {
 			$kind = $signature->parameter_types[$index] ?? null;
-			if ($kind === 'shared' && ($argument === null || $this->vector_pin($argument))) continue;
+			if ($kind === 'shared' && ($argument === null || $this->collection_pin($argument))) continue;
 			if (!$this->collection_word_slot($argument) || $kind !== 'i64') return false;
 		}
 		return true;

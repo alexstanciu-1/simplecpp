@@ -73,12 +73,13 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         from text_checks import fields
         fields(case,verify_ir,inject,work,check,build)
         from hash_checks import clean_scalar_hashes, escaping_collection_reader, inline_owned_hash_reader
-        from hash_checks import keys,maps,places,walks,reads,copied_text,synchronous_hash_callbacks,cursor_snapshot
+        from hash_checks import keys,maps,places,walks,reads,copied_text,synchronous_hash_callbacks,cursor_snapshot,live_hash_cursor
         escaping_collection_reader(case,work,module,build)
         inline_owned_hash_reader(case,work,module,build)
         synchronous_hash_callbacks(case,work,module,build)
         clean_scalar_hashes(case,work,module)
         cursor_snapshot(case, work, module)
+        live_hash_cursor(case, work, module)
         keys(case,work,root,build)
         maps(case,verify_ir,inject,work,root,build,check)
         from nullable_hash_checks import verify as nullable_hashes

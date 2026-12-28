@@ -104,6 +104,97 @@ observe(true);
         source.unlink()
 
 
+def live_hash_cursor(case, work, module):
+    """Keep live limits and checked reads on the selected shared hash field."""
+    source = work / 'app/live_hash_cursor_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text(r"""struct Holder {
+    public hash<int,int> $entries;
+}
+
+struct MapGuard {
+    public function __destruct() {
+        echo "D";
+    }
+}
+
+function live_entries(shared<Holder> $owner): Iterator<int,int> {
+    try {
+        foreach ($owner->entries as $key => $value) {
+            try {
+                $guard MapGuard;
+                yield $key => $value;
+            }
+            finally {
+                echo "I", $value;
+            }
+        }
+    }
+    finally {
+        echo "O", count($owner->entries);
+    }
+}
+""")
+    label = 'authored_live_hash_cursor'
+    try:
+        case(label, r"""function mutate(hash<int,int> &$entries, bool $grow): void {
+    echo "M";
+    $entries->reserve(64);
+    if (!$entries->remove(1000000000) || !$entries->remove(0)) {
+        throw new Exception("missing removal");
+    }
+    $entries[-9] = 80;
+    if ($grow) {
+        $entries[1000000000] = 60;
+        $entries[0] = 70;
+        $entries[200] = 90;
+    }
+}
+
+function run(bool $abandon, bool $grow): void {
+    $source = new Holder();
+    $source->entries = [10 => 5, 1000000000 => 6, 0 => 7, -9 => 8];
+    $alias = $source;
+    $cursor = live_entries($source);
+    $alias->entries[10] = 50;
+    foreach ($cursor as $key => $value) {
+        echo "[", $key, "=", $value, "]";
+        break;
+    }
+    echo "A";
+    mutate($alias->entries, $grow);
+    if ($abandon) {
+        return;
+    }
+    $source = new Holder();
+    foreach ($cursor as $key => $value) {
+        echo "[", $key, "=", $value, "]";
+    }
+    echo "|", count($alias->entries), ":", $alias->entries[-9];
+}
+run(false, false);
+echo "|";
+run(true, false);
+echo "|";
+run(false, true);
+""", out='[10=50]AMDI50[-9=80]DI80O2|2:80|[10=50]AMDI50O2|[10=50]AMDI50[-9=80]DI80[1000000000=60]DI60[0=70]DI70O5|5:80')
+        gen = work / label / 'gen'
+        manifest = json.loads((gen / 'llvm-manifest.json').read_text())
+        provider = (gen / manifest['sources'][source.name]).read_text()
+        advance = provider.split('define {i64, i64} @fn_Q_cursor_next_live_entries(', 1)[1].split('\n}', 1)[0]
+        assert advance.count('icmp slt i64') == 2, advance
+        assert advance.count('@fn_Q_cursor_operation_live_entries_1(ptr %iteration.pin)') == 2, advance
+        for read in ('key_at', 'value_at'):
+            assert 'RuntimeHash_member_' + str(len(read)) + '_' + read + '(' in provider
+        assert 'call void @retain(ptr %pin.owner.' in advance
+        assert re.search(r'call void @release\(ptr %pin\.owner\.\d+\)', provider)
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
+
 def clean_scalar_hashes(case, work, module):
     source = work/'app/clean_scalar_hash_provider.phs'
     original_module = module.copy()

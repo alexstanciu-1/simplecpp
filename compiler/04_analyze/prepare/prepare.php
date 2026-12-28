@@ -1225,6 +1225,15 @@ final class Preparation
 		$type->prepare_condition($operand);
 	}
 
+	/** Admit only the installed integer vector and integer map profiles for a shared-field pin. */
+	private function pinnable_integer_collection(record_type_definition $type, int $roles /** uint32 */): bool
+	{
+		$integer = type_registry::integer();
+		$family = $type->application?->origin->standard_family;
+		return ($family === 'vector' && ($roles & Generic_Capabilities::POSITIONAL) && $type->application->arguments === [$integer])
+			|| ($family === 'hash' && ($roles & Generic_Capabilities::MAP) && $type->application->arguments === [$integer, $integer]);
+	}
+
 	/** Resolve produced types and ordinary assignments once; no iteration-dependent analysis or snapshots. */
 	private function foreach_loop(ast_foreach_statement $statement, source_file $source, ?entry_target $target,
 		statement_return_target $function): int /** uint8 */
@@ -1260,9 +1269,8 @@ final class Preparation
 		if ($roles & Generic_Capabilities::COLLECTION) {
 			$input = $statement->source_value;
 			$standard = $projected && $source_type instanceof record_type_definition && $source_type->application?->origin->standard_family !== null;
-			// Match the existing yielding integer-vector field traversal on a captured shared receiver.
-			$pinned = $standard && ($roles & Generic_Capabilities::POSITIONAL) && generator_type_definition::produces($function)
-				&& $source_type->application->arguments === [type_registry::integer()] && $input instanceof ast_field_expression
+			$pinned = $standard && generator_type_definition::produces($function)
+				&& $this->pinnable_integer_collection($source_type, $roles) && $input instanceof ast_field_expression
 				&& $input->receiver instanceof ast_name_expression && $input->receiver->type_def() instanceof shared_record_type_definition
 				&& isset($function->parameters[0]) && $input->receiver->local_binding() === $function->parameters[0];
 			$named = $input instanceof ast_name_expression && $input->local_binding();

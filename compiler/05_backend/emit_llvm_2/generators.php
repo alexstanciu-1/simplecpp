@@ -156,7 +156,7 @@ IR;
 			if (!$collection) $text .= "  %capture = load i64, ptr %input\n";
 		}
 		$first_local = $collection ? 3 : 2;
-		if ($generator->contract->borrowed_vector) {
+		if ($generator->contract->borrowed_collection) {
 			$text .= "  %iteration.pin = getelementptr $frame, ptr %frame, i32 0, i32 3\n";
 			++$first_local;
 		}
