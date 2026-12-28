@@ -696,6 +696,27 @@ Both profiles replayed earlier pins and passed the detached table
 witness with JSON documents also installed.
 [Regex evidence](../runtime_2_checked_scalar_regex.md)
 
+On `37291a30c`, PHP `mysqli_stmt::execute_id_slice` installs the
+qualified integer-vector and scalar-tail path. The detached modes
+matched native ordering, binary and NULL binds, retry diagnostics and
+cursor use after vector release. The prior retained-parameter pin
+replays its original fixture. [ID-slice evidence](runtime_2_mysqli_id_slice.md)
+
+On `7fb57e936`, the installed standalone JSON pull reader exposes its
+factory and fourteen checked methods. The exact fixture matched native
+preview across PHP, C++, JS and Python source calls. The detached modes
+used the reader on its own and then alongside the document companion.
+All 140 isolated allocation denials left zero live blocks. Generated
+record decoding from an installed cursor and shared document traversal
+remain open. [Reader evidence](../runtime_2_json_pull_reader.md)
+
+On `79054ed9c`, inline typed PHP regex closures can retain value
+snapshots of integer, Boolean and text captures. The same published
+archive serves direct, ordered and table call forms. Worker evidence
+covers 24 combinations in both installed profiles and release of
+the captured state on callback or later-rule failure.
+[Regex evidence](../runtime_2_checked_scalar_regex.md)
+
 Full dev002 qualification stays paused during functionality work. Once the
 required Core and Wide witnesses can run, freeze one joined commit and
 qualify that pin with the full matrices, sanitizer and rollback checks,

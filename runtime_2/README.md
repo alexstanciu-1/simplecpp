@@ -245,6 +245,13 @@ an existing destination available when extraction fails. See the
 [document contract](../specs/json_module.md#document-and-node-publication).
 
 
+Run `php8.5 publish_json_document.php --pull-reader` to install the
+standalone pull reader for the same `runtime::json` request. The
+`json_pull_reader_create()` factory returns a shared cursor handle.
+After a successful `start`, consume the selected value and finish with
+`finish_document()`. Errors end the cursor. See the [reader contract](../specs/json_module.md#pull-reader-publication).
+
+
 ## Opt-in Linux filesystem
 
 A disposable stage can publish the existing lexical names, general

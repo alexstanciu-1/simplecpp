@@ -27,6 +27,9 @@ The detached CLI fixture links the reader and scalar archives with libc.
 A separate application uses the document and reader APIs together in both
 build profiles.
 
+The joined sanitizer replay instrumented the emitted reader and its
+consumer. All 140 injected allocation failures left zero live blocks.
+
 | Artifact | SHA-256 |
 | --- | --- |
 | Reader publication | `e3ba47f53b94ae3096cb80c9a874658095f46a69c73c13dfb23021baa4a8679d` |

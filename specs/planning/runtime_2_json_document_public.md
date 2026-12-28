@@ -40,6 +40,7 @@ prior document through `finally`.
 | Document archive | `42c3a4943c1a2c607def9a2a40fa8762f2ce6967ed0d85a0f81d474dad234f2c` |
 | Scalar JSON publication | `e599b98cc82cd46ac10cecdc6d448e0f267b5860593f43edd6aa5f5be01c214c` |
 
-The public pull reader and full typed consumer matrix, including nominal
-casts and generic element providers for imported handles, still need
-their own installed witnesses.
+The [standalone pull reader](runtime_2_json_pull_reader.md) also has an
+installed witness. Generated record decoding from a started cursor, shared
+structural traversal, and the typed document consumer matrix, including
+nominal casts and generic element providers, remain open.
