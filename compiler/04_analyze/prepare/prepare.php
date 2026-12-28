@@ -1830,7 +1830,7 @@ final class Preparation
 			};
 			$local->supply_default($value);
 		} elseif ($operation === default_construction::unavailable) {
-			if ($type instanceof record_type_definition && !$type->declaration->archive_opaque) $this->construction($site, $type, $name);
+			if ($type instanceof record_type_definition && !$type->declaration->archive_construction_forbidden()) $this->construction($site, $type, $name);
 			throw new diagnostic($site->source(), $site->byte_start(), 'Local type requires an initializer or DefaultConstructible: ' . $type->name);
 		} else {
 			$site->settle_storage($type, $operation === default_construction::deferred);
@@ -5392,6 +5392,9 @@ final class Preparation
 		$allocated = $payload !== null && $payload !== $type;
 		if ($allocated && $site instanceof ast_struct_default) $payload = null;
 		if (!$site instanceof ast_base_initialization) $payload?->require_complete_value($site, $allocated);
+		if ($payload?->declaration->archive_projection) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Archived field projection requires a provider value');
+		}
 		if ($payload?->declaration instanceof ast_payload_enum_declaration) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Construct a payload enum through a named case');
 		}

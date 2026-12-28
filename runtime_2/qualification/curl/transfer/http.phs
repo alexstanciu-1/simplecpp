@@ -1,0 +1,23 @@
+$args = cli_arguments();
+$base string = $args[1];
+$handle curl_handle = curl_request_init($base . "/redirect");
+$alias = $handle;
+$redirect curl_response = curl_request_exec($alias);
+if ($redirect->status_code !== 302 || $redirect->redirect_count !== 0 || $redirect->body !== "") { return 1; }
+if (!curl_setopt($handle, CURLOPT_FOLLOWLOCATION, true)) { return 2; }
+$response curl_response = curl_request_exec($alias);
+if ($response->status_code !== 418 || $response->redirect_count !== 1 || $response->body !== "http\0error"
+    || $response->effective_url !== ($base . "/status") || $response->content_type !== "application/octet-stream"
+    || $response->total_time_ms < 0 || $response->header_size <= 0 || $response->request_size <= 0
+    || curl_errno($handle) !== 0) { return 3; }
+$headers vector<string> = $response->headers;
+foreach ($headers as $line) { echo strlen($line), ":", $line, "|"; }
+$headers[0] = "changed";
+$again vector<string> = $response->headers;
+if ($again[0] !== "HTTP/1.1 302 Found") { return 4; }
+if (!curl_setopt($handle, CURLOPT_URL, $base . "/echo") || !curl_setopt($alias, CURLOPT_POSTFIELDS, "post\0body\0")
+    || !curl_setopt($alias, CURLOPT_CUSTOMREQUEST, "PATCH") || !curl_setopt($handle, CURLOPT_USERAGENT, "Local test agent")) { return 5; }
+$echo curl_response = curl_request_exec($alias);
+if ($echo->status_code !== 200 || $echo->body !== "post\0body\0" || $echo->redirect_count !== 0) { return 6; }
+if (!curl_close($alias) || $response->body !== "http\0error" || $redirect->status_code !== 302) { return 7; }
+echo "http|owned";

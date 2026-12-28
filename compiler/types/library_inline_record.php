@@ -3,11 +3,13 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Declaration-only ABI profile for checked results of trivial readonly word records. */
+/** Declaration-only ABI profile for checked results of closed readonly word and managed records. */
 final class Library_Inline_Record
 {
 	public const string ABI = 'ordinary-inline-record-v1';
 	public const string STORAGE = 'inline-readonly-words-v1';
+	public const string MANAGED_STORAGE = 'inline-readonly-managed-v1';
+	private const array FIELD_TYPES = ['int64'=>'int', 'string'=>'string', 'vector<string>'=>'vector<string>'];
 
 	/** Get the producer-owned record whose layout the ordinary result exposes. */
 	public static function result(type_definition $result, ?string $owner, bool $runtime_2): ?ast_record_declaration
@@ -20,34 +22,64 @@ final class Library_Inline_Record
 			|| $record->base_reference !== null || $record->interface_references || $record->methods || $record->constants
 			|| $record->static_properties || $record->is_restricted_union || !$record->fields) return null;
 		foreach ($record->fields as $field) {
-			if ($field->storage_type() !== type_int64::instance() || !$field->is_readonly || $field->is_private
+			if (self::field_type($field->storage_type()) === null || !$field->is_readonly || $field->is_private
 				|| $field->is_protected || $field->is_private_set || $field->initializer !== null) return null;
 		}
 		return $record;
 	}
 
+	/** Admit only the canonical field ownership actions already supported by inline storage. */
+	private static function field_type(type_definition $type): ?string
+	{
+		if ($type === type_int64::instance()) return 'int64';
+		if ($type === type_string::instance()) return 'string';
+		return library_collection::authored($type)?->name === 'vector<string>' ? 'vector<string>' : null;
+	}
+
 	/** Use an ordered list because field order determines the lowered record layout. */
 	public static function header(ast_record_declaration $record): array
 	{
-		return ['storage'=>self::STORAGE, 'fields'=>array_keys($record->fields)];
+		$fields = [];
+		foreach ($record->fields as $name => $field) $fields[] = [$name, self::field_type($field->storage_type())];
+		if (array_all($fields, static fn(array $field): bool => $field[1] === 'int64')) {
+			return ['storage'=>self::STORAGE, 'fields'=>array_column($fields, 0)];
+		}
+		return ['storage'=>self::MANAGED_STORAGE, 'fields'=>$fields];
+	}
+
+	public static function requires_collections(array $row): bool
+	{
+		return ($row['storage'] ?? null) === self::MANAGED_STORAGE
+			&& array_any($row['fields'], static fn(array $field): bool => $field[1] === 'vector<string>');
 	}
 
 	/** Materialize one type shared by the imported signature and consumer symbol publication. */
 	public static function read(string $module, string $name, array $row): ast_file_node
 	{
 		$invalid = new \RuntimeException("Invalid Runtime 2 inline record interface: $name");
-		if (count($row) !== 2 || ($row['storage'] ?? null) !== self::STORAGE
+		$storage = $row['storage'] ?? null;
+		if (count($row) !== 2 || !in_array($storage, [self::STORAGE, self::MANAGED_STORAGE], true)
 			|| !is_array($row['fields'] ?? null) || !array_is_list($row['fields']) || !$row['fields']) throw $invalid;
 		Library_Record::identifier($name);
 		$fields = [];
+		$managed = false;
 		foreach ($row['fields'] as $field) {
-			if (!is_string($field) || isset($fields[$field])) throw $invalid;
-			$fields[$field] = 'public readonly int $' . Library_Record::identifier($field) . ';';
+			if ($storage === self::STORAGE) {
+				[$key, $type] = [$field, 'int64'];
+			} else {
+				if (!is_array($field) || !array_is_list($field) || count($field) !== 2) throw $invalid;
+				[$key, $type] = $field;
+			}
+			if (!is_string($key) || isset($fields[$key]) || !is_string($type) || !isset(self::FIELD_TYPES[$type])) throw $invalid;
+			$managed = $managed || $type !== 'int64';
+			$fields[$key] = 'public readonly ' . self::FIELD_TYPES[$type] . ' $' . Library_Record::identifier($key) . ';';
 		}
+		if (($storage === self::MANAGED_STORAGE) !== $managed) throw $invalid;
 		$path = 'interface_' . hash('sha256', "$module/$name") . '.phs';
 		$source = new source_file($path, "data struct $name {" . implode('', $fields) . '}', flavor::php);
 		$file = (new Source_Frontend())->collect($source, null, new type_availability());
 		if (count($file->declaration_nodes) !== 1 || !$file->declaration_nodes[0] instanceof ast_record_declaration) throw $invalid;
+		if ($managed) $file->declaration_nodes[0]->mark_archive_projection();
 		return $file;
 	}
 }

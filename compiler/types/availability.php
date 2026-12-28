@@ -360,6 +360,15 @@ final class type_availability
 				fresh_owner: true, service_name: $service),
 			'func:curl_lifecycle_failure' => new runtime_function('curl_lifecycle_failure', [$text],
 				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
+			'func:curl_capture_run' => new runtime_function('curl_capture_run',
+				[$text, $text, $text, $text, $word, $word, $word, $word, $word, $word], $word, 'curl.capture_run', '',
+				const_reference_mask: 15, synchronous_reader: true, service_name: $service),
+			'func:curl_capture_word' => new runtime_function('curl_capture_word', [$word, $word], $word, 'curl.capture_word', '',
+				service_name: $service),
+			'func:curl_capture_text' => new runtime_function('curl_capture_text', [$word, $word], $text, 'curl.capture_text', '',
+				fresh_owner: true, service_name: $service),
+			'func:curl_capture_drop' => new runtime_function('curl_capture_drop', [$word], type_void::instance(), 'curl.capture_drop', '',
+				service_name: $service),
 		];
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-curl-lifecycle');
 	}
@@ -714,6 +723,19 @@ final class type_availability
 			type_segment_range::instance(), 'worker.balanced_range', '', parameter_names: ['length', 'parts', 'part'],
 			service_name: 'worker-batch-dispatch');
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
+	}
+
+	/** Generated managed-field declarations resolve vector<string> through the verified consumer. */
+	public function bind_archive_vector_field(type_availability $consumer): void
+	{
+		$binding = $consumer->standard_collections['vector'] ?? null;
+		if ($binding === null || !$consumer->private_collection_symbols
+			|| ($this->standard_collections && $this->standard_collections !== ['vector'=>$binding])) {
+			throw new \RuntimeException('Expected an installed Runtime 2 vector provider for archive fields');
+		}
+		$this->standard_collections = ['vector'=>$binding];
+		$this->private_collection_symbols = true;
+		$this->explicit_collections = $consumer->explicit_collections;
 	}
 
 	/** Source providers share the collection contract without publishing native entry points. @param array<string,mixed> $profile */

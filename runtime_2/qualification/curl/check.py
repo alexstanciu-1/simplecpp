@@ -69,7 +69,10 @@ package = stage/'runtime_2/curl'
 interface = package/generation/'interface.json'
 meta = json.loads(interface.read_bytes())
 assert hashlib.sha256(interface.read_bytes()).hexdigest() == generation
-assert meta['records'] == {'curl_handle': {'storage':'nullable-shared-owner-v3'}}
+transfer = 'lifecycle_execute' in meta['functions']
+records = meta['records']
+assert records['curl_handle'] == {'storage':'nullable-shared-owner-v3'}
+assert set(records) == ({'curl_handle', 'curl_response'} if transfer else {'curl_handle'})
 assert 'curl-lifecycle-companion' in meta['services']
 results = {
     'lifecycle_open':'result<curl_handle>', 'lifecycle_open_url':'result<curl_handle>',
@@ -81,6 +84,8 @@ if options:
     results |= dict(option_text='result<bool_t>', option_integer='result<bool_t>', option_boolean='result<bool_t>',
                     option_php_text='bool', option_php_integer='bool', option_php_boolean='bool',
                     diagnostic_code='int64', diagnostic_text='string')
+if transfer:
+    results['lifecycle_execute'] = 'result<curl_response>'
 assert {key:row['result'] for key,row in meta['functions'].items()} == results, meta['functions']
 assert {row['abi'] for row in meta['functions'].values()} == {'ordinary-opaque-record-v1'}
 digest, = meta['archives']
@@ -89,8 +94,9 @@ assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
 undefined = execute('nm', '-u', archive)
 for symbol in (b'curl_global_init', b'curl_easy_strerror', b'pthread_once'):
     assert b'U ' + symbol in undefined, undefined
-for symbol in (b'curl_easy_init', b'curl_easy_cleanup', b'curl_global_cleanup'):
-    assert b'U ' + symbol not in undefined, undefined
+assert b'U curl_global_cleanup' not in undefined, undefined
+for symbol in (b'curl_easy_init', b'curl_easy_cleanup'):
+    assert (b'U ' + symbol in undefined) == transfer, undefined
 print('curl lifecycle', generation, digest, flush=True)
 
 source = stage/'curl'
@@ -101,7 +107,7 @@ try:
         execute('clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared', here/'interpose.c', '-o', hook)
         hook_env = {'LD_PRELOAD':str(hook)}
         # Pin the physical owner for both lifecycle layouts. The library type remains opaque.
-        track_env = hook_env | {'SCOPED_CURL_OWNER_BYTES':'208' if options else '56'}
+        track_env = hook_env | {'SCOPED_CURL_OWNER_BYTES':'344' if transfer else ('208' if options else '56')}
         if native is not None:
             assert execute(native, 'witness') == witness
             assert execute(native, 'witness', extra_env=hook_env, stderr=b'global\n') == witness

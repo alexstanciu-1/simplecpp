@@ -600,8 +600,11 @@ final class library_package
 		foreach ($records as $key => $record) {
 			if (!is_string($key) || !is_array($record)) throw new \RuntimeException("Invalid record interface in $name");
 			if (!$runtime_2) continue;
-			if (($record['storage'] ?? null) === Library_Inline_Record::STORAGE) {
+			if (in_array($record['storage'] ?? null, [Library_Inline_Record::STORAGE, Library_Inline_Record::MANAGED_STORAGE], true)) {
 				$nominal[$key] = Library_Inline_Record::read($name, $key, $record);
+				if (Library_Inline_Record::requires_collections($record) && !isset($meta['requires']['collections'])) {
+					throw new \RuntimeException("Missing Runtime 2 collection generation for $key");
+				}
 			} elseif (($record['storage'] ?? null) === Library_Opaque_Record::STORAGE) {
 				$nominal[$key] = Library_Opaque_Record::read($name, $key, $record);
 			} else Library_Record::validate_tagged_record($name, $key, $record);

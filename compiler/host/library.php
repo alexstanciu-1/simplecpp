@@ -160,13 +160,13 @@ final class Library_Build
 	 * @return array<string,mixed>
 	 */
 	public function publish(compilation_session $session, string $work, string $output, ?\Closure $provider = null, bool $runtime_guards = false,
-		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false, array $strtotime_ir = [], ?string $curl_ir = null): array
+		?source_unit $value_errors = null, array $date_ir = [], bool $worker_host = false, array $strtotime_ir = [], array $curl_ir = []): array
 	{
 		$worker_source = $worker_loop = $worker_schedule = null;
 		if ($worker_host) {
 			$manifest = realpath(dirname(__DIR__, 2) . '/workers/pool.module.json');
 			if (!$session->runtime_2 || !$manifest || $session->entry->manifest !== $manifest
-				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir || $strtotime_ir || $curl_ir !== null
+				|| $session->entry->name !== 'runtime-worker-probe' || $provider !== null || $date_ir || $strtotime_ir || $curl_ir !== []
 				|| array_keys($session->entry->sources) !== ['pool_export.phs', 'pool_host.phs', 'pool_lifetime.phs', 'pool_loop.phs', 'pool_slots.phs', 'schedule.phs']) {
 				throw new \RuntimeException('Expected the trusted Runtime 2 worker publisher');
 			}
@@ -192,7 +192,7 @@ final class Library_Build
 		}
 		$curl_provider = $session->runtime_2 && $session->entry->name === 'runtime-curl'
 			&& $session->type_availability->runtime_function('func:curl_native_global_init', flavor::php) !== null;
-		if (($curl_ir !== null) !== $curl_provider || ($curl_provider && ($provider !== null || $curl_ir === ''))) {
+		if (($curl_ir !== []) !== $curl_provider || ($curl_provider && ($provider !== null || array_keys($curl_ir) !== ['lifecycle', 'capture']))) {
 			throw new \RuntimeException('Expected private Runtime 2 curl lifecycle support');
 		}
 		if ($this->config->llvm_independent && (!$session->independent_llvm || ($provider !== null) || $runtime_guards)) {
@@ -289,7 +289,7 @@ final class Library_Build
 					}
 				}
 			}
-			foreach (['date'=>$date_ir, 'strtotime'=>$strtotime_ir, 'curl'=>$curl_ir === null ? [] : ['lifecycle'=>$curl_ir]]
+			foreach (['date'=>$date_ir, 'strtotime'=>$strtotime_ir, 'curl'=>$curl_ir]
 				as $family => $companions) {
 				foreach ($companions as $name => $contents) {
 					$base = hash('sha256', "private-runtime-2-$family:$name");
@@ -316,7 +316,8 @@ final class Library_Build
 			}
 			$name = $session->entry->name;
 			$requires = $session->library_providers;
-			if ($session->runtime_2 && ($worker_host || array_any($exports, static fn(array $row) => library_value::requires_collections($row['result'] ?? '')
+			if ($session->runtime_2 && ($worker_host || array_any($records, Library_Inline_Record::requires_collections(...))
+				|| array_any($exports, static fn(array $row) => library_value::requires_collections($row['result'] ?? '')
 				|| array_any(array_column($row['parameters'] ?? [], 'type'), library_value::requires_collections(...))))) {
 				$requires['collections'] = $session->runtime_collections_generation
 					?? throw new \LogicException('Missing prepared Runtime 2 collections generation');

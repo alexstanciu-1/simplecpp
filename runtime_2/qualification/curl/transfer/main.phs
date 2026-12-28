@@ -1,0 +1,38 @@
+function response_headers(const curl_response &$response): void {
+    $headers vector<string> = $response->headers;
+    foreach ($headers as $line) { echo strlen($line), ":", $line, "|"; }
+}
+
+$args = cli_arguments();
+$url string = $args[1];
+$missing string = $args[2];
+$empty string = $args[3];
+$handle curl_handle = curl_request_init($url);
+$alias = $handle;
+$response curl_response = curl_request_exec($alias);
+$first = $response;
+if ($response->status_code !== 0 || $response->body !== "capture\0binary\0with heap payload across detached sources"
+    || $response->effective_url !== $url || curl_errno($handle) !== 0 || curl_error($handle) !== ""
+    || $response->total_time_ms < 0 || $response->redirect_count !== 0) { return 11; }
+echo $response->status_code, "|", $response->body, "|", $response->header_size, "|", $response->request_size, "|",
+    $response->content_type, "|";
+response_headers($response);
+
+if (!curl_setopt($alias, CURLOPT_URL, $missing)) { return 12; }
+take($response, $failure, $ok) = curl_request_exec($handle);
+if ($ok || $response->body !== $first->body || curl_errno($alias) === 0 || $failure->get_message() === ""
+    || curl_error($alias) !== $failure->get_message() || $failure->get_file() !== "" || $failure->get_line() !== 0) { return 13; }
+echo curl_errno($alias), "|", $failure->get_message(), "|";
+
+if (!curl_setopt($handle, CURLOPT_URL, $empty)) { return 14; }
+take($response, $failure, $ok) = curl_request_exec($alias);
+if (!$ok || $response->body !== "" || $response->effective_url !== $empty || curl_errno($handle) !== 0) { return 15; }
+if (!curl_close($alias)) { return 16; }
+take($response, $failure, $ok) = curl_request_exec($handle);
+if ($ok || $failure->get_message() !== "invalid or closed curl handle" || $response->effective_url !== $empty
+    || $first->body !== "capture\0binary\0with heap payload across detached sources") { return 17; }
+
+$no_url curl_handle = curl_request_init();
+take($response, $failure, $ok) = curl_request_exec($no_url);
+if ($ok || $failure->get_message() !== "curl URL is required" || curl_errno($no_url) !== 43) { return 18; }
+echo "detached|rollback";

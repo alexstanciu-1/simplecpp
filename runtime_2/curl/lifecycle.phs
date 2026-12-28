@@ -12,16 +12,58 @@ class CurlLifecycleState {
     public private(set) int $verify_host = 2;
     public private(set) int $code = 0;
     public private(set) string $message = "";
+    private ?curl_response $response;
 
     private function clear_error(): void {
         $this->code = 0;
         $this->message = "";
     }
 
-    private function invalid(string $message): result<bool> {
-        $this->code = 43;
+    private function record_failure(int $code, const string &$message): void {
+        $this->code = $code;
         $this->message = $message;
+        $this->response = null;
+    }
+
+    private function invalid(string $message): result<bool> {
+        $this->record_failure(43, $message);
         return curl_lifecycle_failure($message);
+    }
+
+    private function transfer_failure(int $code, string $message): result<curl_response> {
+        $this->record_failure($code, $message);
+        return curl_lifecycle_failure($message);
+    }
+
+    public function execute(): result<curl_response> {
+        if ($this->closed) { return $this->transfer_failure(43, "invalid or closed curl handle"); }
+        if ($this->url === "") { return $this->transfer_failure(43, "curl URL is required"); }
+
+        $capture = new CurlTransferCapture();
+        $url = $this->url;
+        $method = $this->method;
+        $agent = $this->agent;
+        $body = $this->postfields ?? "";
+        $capture->capture($url, $method, $agent, $body,
+            $this->post || $this->postfields !== null ? 1 : 0, $this->timeout, $this->connect_timeout,
+            $this->follow ? 1 : 0, $this->verify_peer ? 1 : 0, $this->verify_host);
+        $status = $capture->word(0);
+        if ($status !== 0) { return $this->transfer_failure($status, $capture->text(0)); }
+
+        $response curl_response = [
+            "status_code"=>$capture->word(1),
+            "headers"=>response_headers($capture->text(2)),
+            "body"=>$capture->text(1),
+            "effective_url"=>$capture->text(3),
+            "content_type"=>$capture->text(4),
+            "total_time_ms"=>$capture->word(5),
+            "header_size"=>$capture->word(2),
+            "request_size"=>$capture->word(3),
+            "redirect_count"=>$capture->word(4),
+        ];
+        $this->response = $response;
+        $this->clear_error();
+        return move($response);
     }
 
     public function set_text(int $option, const string &$value): result<bool> {
@@ -69,6 +111,7 @@ class CurlLifecycleState {
         $this->follow = false;
         $this->verify_peer = true;
         $this->verify_host = 2;
+        $this->response = null;
         $this->clear_error();
         $this->closed = true;
         return true;

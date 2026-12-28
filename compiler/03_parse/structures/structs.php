@@ -154,6 +154,8 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	public private(set) bool $is_data;
 	/** An installed declaration publishes ownership and copying without a source constructor. */
 	public private(set) bool $archive_opaque = false;
+	/** The installed field projection exposes reads and copies of provider-constructed values. */
+	public private(set) bool $archive_projection = false;
 	public private(set) bool $is_restricted_union;
 	/** Source family of this instantiated data struct, if any. */
 	public private(set) ?ast_generic_record_declaration $generic_origin = null;
@@ -234,6 +236,16 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	public function mark_archive_opaque(): void
 	{
 		$this->archive_opaque = true;
+	}
+
+	public function mark_archive_projection(): void
+	{
+		$this->archive_projection = true;
+	}
+
+	public function archive_construction_forbidden(): bool
+	{
+		return $this->archive_opaque || $this->archive_projection;
 	}
 
 	public function symbol_key(): string

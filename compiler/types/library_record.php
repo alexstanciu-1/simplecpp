@@ -278,6 +278,9 @@ final class Library_Record
 		$files = [];
 		foreach ($session->type_availability->records as $name => [$module,$row]) {
 			if (($file = $session->type_availability->nominal_headers[$name] ?? null) !== null) {
+				if (Library_Inline_Record::requires_collections($row)) {
+					$file->type_availability->bind_archive_vector_field($session->type_availability);
+				}
 				if ($sink !== null) foreach ($file->published_declarations() as $declaration) $sink->discovered($declaration);
 				$files[$file->source()->path] = $file;
 				continue;

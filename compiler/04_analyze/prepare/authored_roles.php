@@ -377,9 +377,17 @@ final class Authored_Roles
 		$invalid = new \RuntimeException('Incompatible Runtime 2 curl lifecycle exports');
 		$handle = Library_Opaque_Record::installed_type('curl_handle', $package->nominal_headers);
 		$services = ['canonical-string', 'authored-result-record', 'authored-false-inline-record', 'curl-lifecycle-companion'];
-		if ($handle === null || !in_array(count($package->exports), [6, 14], true)
-			|| $package->records !== ['curl_handle'=>['storage'=>Library_Opaque_Record::STORAGE]]
-			|| array_diff($services, $package->services ?? [])) throw $invalid;
+		$exports = count($package->exports);
+		$records = ['curl_handle'=>['storage'=>Library_Opaque_Record::STORAGE]];
+		if ($exports === 15) {
+			$records['curl_response'] = ['storage'=>Library_Inline_Record::MANAGED_STORAGE, 'fields'=>[
+				['status_code', 'int64'], ['headers', 'vector<string>'], ['body', 'string'], ['effective_url', 'string'],
+				['content_type', 'string'], ['total_time_ms', 'int64'], ['header_size', 'int64'],
+				['request_size', 'int64'], ['redirect_count', 'int64'],
+			]];
+		}
+		if ($handle === null || !in_array($exports, [6, 14, 15], true)
+			|| $package->records !== $records || array_diff($services, $package->services ?? [])) throw $invalid;
 		$text = type_string::instance();
 		$bool = type_bool::instance();
 		$roles = [
@@ -405,7 +413,7 @@ final class Authored_Roles
 				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
 			$bindings[$name] = [$source, $targets, $php];
 		}
-		if (count($package->exports) === 6) return $bindings;
+		if ($exports === 6) return $bindings;
 
 		$integer = type_int64::instance();
 		$checked = type_registry::specialize('result', $bool);
@@ -431,6 +439,13 @@ final class Authored_Roles
 					required_module: 'runtime-curl', synchronous_reader: true, fresh_owner: $result === $text);
 				$bindings[$name] = [$source, [1=>$export], $php];
 			}
+		}
+		if ($exports === 15) {
+			$response = $package->nominal_headers['curl_response']->declaration_nodes[0]->definition->record_result();
+			$export = self::curl_export($package, 'lifecycle_execute', [$handle], ['handle'], $response, 1, $invalid);
+			$source = new runtime_function('curl_request_exec', [$handle], $response, $export->symbol, '',
+				const_reference_mask: 1, required_module: 'runtime-curl', synchronous_reader: true);
+			$bindings['curl_request_exec'] = [$source, [1=>$export], false];
 		}
 		return $bindings;
 	}

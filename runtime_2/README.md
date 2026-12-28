@@ -777,13 +777,27 @@ Successful updates clear the diagnostics. Failed validation preserves the
 previous option and records the error on the shared handle. The supported
 `CURLOPT_*` constants follow the published forms and values.
 
-The verified archive selects the system `libcurl.so.4` through the same fixed
-linker policy as the strtotime math library. Transfer execution, header
-vectors and boxed options, reset, strerror, info operations and response types
-remain outside this slice.
+The cumulative archive also delivers `curl_request_exec(handle)` as a
+checked `curl_response`. The response owns the body, received header lines,
+effective URL and content type alongside the numeric transfer fields.
+Snapshots survive handle closure and later transfers. A libcurl failure
+updates the shared diagnostics. A failed transfer preserves the caller's
+prior checked destination. The private libcurl capture releases the easy
+handle before delivery. Authored code owns and releases the projected response
+fields with the pinned string and vector providers.
+
+The verified archive selects the system `libcurl.so.4` through the same
+fixed linker policy as the strtotime math library. PHP exec, request header
+vectors, boxed options, reset, strerror and info queries are separate
+publication slices.
 
 Run the on-demand `runtime_2/qualification/curl/check.py` with the paths to
 a fresh staged SDK and a new work directory. Its optional native executable
 arguments replay the same fixtures through the native preview. Pass
 `--prior-lifecycle` with the exact earlier archive directory to check its
 lifecycle roles and its denial of the cumulative option names.
+
+Use `runtime_2/qualification/curl/transfer/check.py` for the detached
+transfer fixture, host failure and rollback checks. The default fixture
+uses local files. Select `--loopback` to also exercise HTTP status,
+redirects and binary request bodies on a local server.

@@ -20,11 +20,14 @@ try {
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
 	$companion = Llvm2_Target::system_companion('runtime_curl_library', $clang, __DIR__);
-	$host = __DIR__ . '/curl/lifecycle.c';
-	$host_ir = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		'-O1', '-fvisibility=hidden', '-S', '-emit-llvm', $host, '-o', '-'], __DIR__);
-	if ($host_ir->exit_code !== 0 || $host_ir->stdout === '') {
-		throw new \RuntimeException("Incompatible Runtime 2 curl lifecycle ABI\n" . $host_ir->stderr);
+	$host_ir = [];
+	foreach (['lifecycle', 'capture'] as $source) {
+		$compiled = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+			'-O1', '-fvisibility=hidden', '-S', '-emit-llvm', __DIR__ . "/curl/$source.c", '-o', '-'], __DIR__);
+		if ($compiled->exit_code !== 0 || $compiled->stdout === '') {
+			throw new \RuntimeException("Incompatible Runtime 2 curl $source ABI\n" . $compiled->stderr);
+		}
+		$host_ir[$source] = $compiled->stdout;
 	}
 	$work = __DIR__ . '/curl-build';
 	$prepared = "$work/package";
@@ -36,7 +39,7 @@ try {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session(__DIR__ . '/curl/module.json', $work);
 		$session->type_availability->bind_runtime_curl_engine();
-		return $libraries->publish($session, $work, $prepared, curl_ir: $host_ir->stdout);
+		return $libraries->publish($session, $work, $prepared, curl_ir: $host_ir);
 	});
 	$pin = basename(dirname($report['interface']));
 	$package = library_package::load($prepared, 'runtime-curl', $pin, Llvm2_Target::abi());

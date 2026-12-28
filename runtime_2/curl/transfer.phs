@@ -1,0 +1,48 @@
+data struct curl_response {
+    public readonly int $status_code;
+    public readonly vector<string> $headers;
+    public readonly string $body;
+    public readonly string $effective_url;
+    public readonly string $content_type;
+    public readonly int $total_time_ms;
+    public readonly int $header_size;
+    public readonly int $request_size;
+    public readonly int $redirect_count;
+}
+
+class CurlTransferCapture {
+    private int $token = 0;
+
+    public function capture(const string &$url, const string &$method, const string &$agent, const string &$body,
+        int $post, int $timeout, int $connect, int $follow, int $verify_peer, int $verify_host): void {
+        $this->token = curl_capture_run($url, $method, $agent, $body, $post, $timeout, $connect, $follow, $verify_peer, $verify_host);
+    }
+
+    public function __destruct() {
+        if ($this->token !== 0) { curl_capture_drop($this->token); }
+    }
+
+    public function word(int $selector): int { return curl_capture_word($this->token, $selector); }
+    public function text(int $selector): string { return curl_capture_text($this->token, $selector); }
+}
+
+function response_headers(string $framed): vector<string> {
+    $headers vector<string> = [];
+    $size = strlen($framed);
+    for ($at = 0; $at < $size; ) {
+        $count = 0;
+        for ($byte = 7; $byte >= 0; --$byte) {
+            $count = ($count << 8) | (int)$framed[$at + $byte];
+        }
+        $at += 8;
+        $headers[] = substr($framed, $at, $count);
+        $at += $count;
+    }
+    return move($headers);
+}
+
+export function lifecycle_execute(const curl_handle &$handle): result<curl_response> {
+    $state = curl_handle::owner($handle);
+    if ($state === null) { return curl_lifecycle_failure("invalid or closed curl handle"); }
+    return $state->execute();
+}
