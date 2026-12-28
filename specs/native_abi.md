@@ -155,7 +155,10 @@ binary64 bits respectively. Success carries state zero, including successful
 false and negative zero. Ordinary failure carries the owned exact-root
 exception with tag `10` and a zero placeholder payload. Publish the result to
 the caller's slot only after checking bit zero. The boolean and float forms
-cover local bindings and synchronous authored calls.
+cover local bindings and synchronous authored calls. With the numeric
+module, authored `result<int32>` uses the same slot and status words.
+Its payload is the signed int32 value extended to that word. Complete any
+checked conversion before publishing the success state.
 
 The synchronous authored `result_or_false<float>` uses the ordinary split
 carrier. A presence word distinguishes the active float from the false

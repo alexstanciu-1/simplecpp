@@ -166,6 +166,7 @@ enum builtin_drop: string
 	case result_or_bool_vector_string = 'result_or_bool_vector_string';
 	case result_string = 'result_string';
 	case result_int64 = 'result_int64';
+	case result_int32 = 'result_int32';
 	case exception = 'exception';
 	case pending = 'pending';
 	case mixed = 'mixed';

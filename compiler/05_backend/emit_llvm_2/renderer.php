@@ -273,7 +273,7 @@ final class Llvm2_Renderer
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
 				'result_string' => $this->text_result_type(),
-				'result_int64', 'result_bool_t', 'result_float64' => '{i64, i64}',
+				'result_int64', 'result_int32', 'result_bool_t', 'result_float64' => '{i64, i64}',
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'cursor_frame' => $this->cursor_frame(),
 				'text_builder' => $this->buffer_type($this->builder_key()),

@@ -418,6 +418,91 @@ $held float=1.25; try {take($held)=relay_float(0);} finally {echo $held;}
         source.unlink()
 
 
+def int32_words(case, verify_ir, inject, work, module, build):
+    source = work/'app/checked_int32_provider.phs'
+    original = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name],
+                  dependencies=dict(runtime=dict(modules=['numeric'])))
+    source.write_text(r'''
+function checked_narrow(): result<int32> { return 3; }
+function small():result<int32> { return 23; }
+function make_int32(int $value):result<int32> {
+    if ($value === 17) return new Exception("int32 failed");
+    return (int32)$value;
+}
+function forward_int32(int $value):result<int32> {
+    try{return make_int32($value);}
+    finally{echo "F";}
+}
+function cancel_int32(int $divisor):result<int32> {
+    $pending=make_int32(17);
+    try{return $pending;}
+    finally{echo "X";echo 1/$divisor;}
+}
+''')
+    try:
+        # Keep the frozen narrow producer and comparison with result<int>.
+        case('checked_int32_values', '''
+function checked_count():result<int> {return 3;}
+$a=checked_count();
+if (checked_narrow() != $a || $a != checked_narrow() || checked_narrow() === $a) { return 77; }
+if (!(take($i) = small())) { return 20; }
+if ($i != 23) { return 21; }
+$kept int32=0;
+take($kept,$error,$ok)=forward_int32(-2147483648);
+if (!$ok || $error || (int)$kept !== -2147483648) return 1;
+echo $kept,"|";
+take($kept,$error,$ok)=forward_int32(2147483647);
+if (!$ok || $error || (int)$kept !== 2147483647) return 2;
+echo $kept,"|";
+$failed=forward_int32(17);
+take($kept,$error,$ok)=$failed;
+if ($ok || !$error || (int)$kept !== 2147483647) return 3;
+echo $failed->error()->get_message();
+''', out='F-2147483648|F2147483647|Fint32 failed')
+        for name, value in [('too_small',-2147483649), ('too_large',2147483648)]:
+            case('checked_int32_'+name, f'''
+$held int32=5;
+try {{take($held)=forward_int32({value});}}
+finally {{echo $held;}}
+''', 1, 'F5', 'integer_cast_out_of_range\n')
+        case('checked_int32_extract', '''
+$held int32=5;
+try {$held=(int32)forward_int32(17);}
+finally {echo $held;}
+''', 1, 'F5', 'int32 failed\n')
+        case('checked_int32_cancel', '''
+$held int32=5;
+try {take($held)=cancel_int32(0);}
+finally {echo $held;}
+''', 1, 'X5', 'division_by_zero\n')
+        case('checked_int32_acquisition', '''
+$held int32=5;
+try {take($held)=forward_int32(17);}
+finally {echo $held;}
+''', out='F5')
+        verify_ir('checked_int32_acquisition',1,'F5','allocation_failed\n',lambda ir:inject(ir,1),provider=True)
+
+        ir = ''.join(path.read_text() for path in (work/'checked_int32_values/gen').glob('llvm-*.ll'))
+        assert 'define { i64, i64 } @fn_make_int32(i64 %p0)' in ir
+        assert 'declare { i64, i64 } @fn_forward_int32(i64 %p0)' in ir
+        producer_ir = ir.split('define { i64, i64 } @fn_make_int32(',1)[1].split('\n}',1)[0]
+        assert 'icmp sge i64' in producer_ir and ', -2147483648' in producer_ir
+        assert 'icmp sle i64' in producer_ir and ', 2147483647' in producer_ir
+        assert 'call { i64, i64 } @fn_forward_int32(i64 2147483647)' in ir
+        assert 'trunc i64 %call.' in ir
+        build('function unsupported(result<int32> $r):void {}', name='deny_checked_int32_param',
+              reject='Result parameters are unavailable')
+        build('function missing():result<int16>{return 1;}', name='deny_checked_int16_width',
+              reject='Unavailable runtime specialization: result<int16>')
+        module.pop('dependencies')
+        build('echo 0;', name='deny_checked_int32_no_numeric', reject='Type int32 requires module runtime-numeric')
+    finally:
+        module.clear()
+        module.update(original)
+        source.unlink()
+
+
 def verify_installed_words(check, build, work, module):
     """Use a relocated ordinary archive for checked word results."""
     import hashlib
