@@ -71,6 +71,8 @@ final class Llvm2_Target
 			'unsupported match flags'=>272,
 			'preg_match_all named rows require PREG_SET_ORDER'=>273,
 			'preg_match_all named columns require PREG_PATTERN_ORDER'=>274,
+			'regex limit must be -1 or nonnegative'=>275,
+			'regex_split offset captures are unsupported'=>276,
 		];
 		$target = self::facts()['diagnostics'];
 		if (array_intersect($codes, $target) || array_intersect_key($codes, $target)) {

@@ -1,0 +1,15 @@
+function option(int &$trace, int $number, int $value): int {
+    $trace = 10 * $trace + $number;
+    return $value;
+}
+$out vector<string> = ["prior"];
+$trace = 0;
+try {
+    take($out, $ok) = preg_split("/[/", "bad", option($trace, 1, -2), option($trace, 2, PREG_SPLIT_OFFSET_CAPTURE));
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $out[0], ":", $trace;
+}
+return 0;

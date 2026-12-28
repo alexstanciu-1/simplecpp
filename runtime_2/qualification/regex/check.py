@@ -246,6 +246,41 @@ def verify(stage, work):
             build(stage, utility_app, 'debug', pin, utilities_exports)
             build(stage, utility_app, 'release', pin, utilities_exports)
 
+    split_exports = []
+    for name in ('split', 'split_limit', 'split_flags'):
+        row = metadata['functions']['regex\\' + name]
+        assert row['result'] == 'result_or_false<vector<string>>' and row['abi'] == 'ordinary-v2', row
+        split_exports.append(row['symbol'])
+    split_source = (HERE / 'split.phs').read_bytes()
+    split_checks = []
+    with replaced(stage / 'regex/split.phs', b'# Detached archive build'):
+        for name, general, source in (
+            ('split', True, split_source), ('php_split', False, split_source.replace(b'regex_split(', b'preg_split(')),
+        ):
+            split_app = work / name
+            split_app.mkdir()
+            (split_app / 'module.json').write_text(json.dumps(dict(config, general_api=general)))
+            (split_app / 'main.phs').write_bytes(source)
+            split_debug, split_program = build(stage, split_app, 'debug', pin, split_exports)
+            split_checks.append((split_app, split_debug, split_program, split_debug.read_bytes()))
+            build(stage, split_app, 'release', pin, split_exports)
+
+    option_source = (HERE / 'split_option_failure.phs').read_bytes()
+    for name, source, error in (
+        ('split_bad_limit', option_source, b'regex limit must be -1 or nonnegative\n'),
+        ('split_bad_flags', option_source.replace(b'option($trace, 1, -2)', b'option($trace, 1, -1)'),
+            b'regex_split offset captures are unsupported\n'),
+    ):
+        option_app = work / name
+        option_app.mkdir()
+        (option_app / 'module.json').write_text(json.dumps(preg_config))
+        (option_app / 'main.phs').write_bytes(source)
+        for option_flags in ([], ['--release']):
+            result = invoke(stage / 'scpp', 'build', option_app, *option_flags)
+            assert result.returncode == 0, result.stderr
+            failure = invoke(Path(result.stdout.decode().strip()))
+            assert (failure.returncode, failure.stdout, failure.stderr) == (1, b'prior:12', error), failure
+
     plain_flags_error = b'unsupported match flags\n'
     for fixture, output, error in (
         ('preg_flags_failure', b'prior:77:1', plain_flags_error),
@@ -340,6 +375,13 @@ def verify(stage, work):
         reject(b'regex_require_plain_match_flags')
     with replaced(main, b'regex_pcre2_jit_available(); return 0;\n'):
         reject(b'regex_pcre2_jit_available')
+    with replaced(main, b'regex_require_split_limit(true); return 0;\n'):
+        reject(b'regex_require_split_limit')
+    with replaced(main, b'preg_split_offsets("/,/", "a,b"); return 0;\n'):
+        reject(b'preg_split_offsets')
+    with replaced(main, b'preg_split("/,/", "a,b"); return 0;\n'):
+        with replaced(manifest, json.dumps(without_regex).encode()):
+            reject(b'preg_split')
     with replaced(main, b'regex_quote("a"); return 0;\n'):
         with replaced(manifest, json.dumps(dict(config, general_api=False)).encode()):
             reject(b'regex_quote')
@@ -415,6 +457,7 @@ def verify(stage, work):
         for case_app, case_debug, case_program, manifest_before in (
             (preg_rows, preg_rows_debug, preg_rows_program, prior_preg_rows),
             (preg_columns, preg_columns_debug, preg_columns_program, prior_preg_columns),
+            *split_checks,
         ):
             rejected = invoke(stage / 'scpp', 'build', case_app)
             assert rejected.returncode == 1 and b'collections' in rejected.stderr, rejected

@@ -55,6 +55,7 @@ final class type_availability
 	private const array REGEX_PHP_ALIASES = [
 		'preg_quote' => 'regex_quote',
 		'preg_jit_available' => 'regex_jit_available',
+		'preg_split' => 'regex_split',
 	];
 	private const array REGEX_PREG_VARIANTS = [
 		'hash<string,string>' => 'preg_match_named',
@@ -322,6 +323,10 @@ final class type_availability
 				type_void::instance(), 'regex.require_named_rows_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_require_named_columns_order' => new runtime_function('regex_require_named_columns_order', [type_bool::instance()],
 				type_void::instance(), 'regex.require_named_columns_order', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_split_limit' => new runtime_function('regex_require_split_limit', [type_bool::instance()],
+				type_void::instance(), 'regex.require_split_limit', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
+			'func:regex_require_split_flags' => new runtime_function('regex_require_split_flags', [type_bool::instance()],
+				type_void::instance(), 'regex.require_split_flags', '', service_name: Runtime_Requirements::REGEX_PREG_NUMBERED),
 			'func:regex_pcre2_jit_available' => new runtime_function('regex_pcre2_jit_available', [],
 				type_bool::instance(), 'regex.pcre2_jit_available', '', service_name: 'regex-pcre2'),
 			'func:regex_pcre2_search' => new runtime_function('regex_pcre2_search', [$text, $text, $word, $word, $word, $word, $word],
@@ -1169,6 +1174,15 @@ final class type_availability
 				default => null,
 			};
 			if ($value !== null) return new runtime_integer_constant($key, $value, 'runtime-curl');
+		}
+		if ($flavor === flavor::php && isset($this->runtime_regex['regex_split'])) {
+			$flag = match ($key) {
+				'const:PREG_SPLIT_NO_EMPTY' => 1,
+				'const:PREG_SPLIT_DELIM_CAPTURE' => 2,
+				'const:PREG_SPLIT_OFFSET_CAPTURE' => 4,
+				default => null,
+			};
+			if ($flag !== null) return new runtime_integer_constant($key, $flag, 'runtime-regex');
 		}
 		$constant = $flavor === flavor::php ? runtime_constants::integer($key) : null;
 		if ($constant === null && ($this->general_api || $flavor === flavor::cpp)) $constant = runtime_constants::integer('general:' . $key);

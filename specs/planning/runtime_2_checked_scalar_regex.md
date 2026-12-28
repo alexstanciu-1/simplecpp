@@ -108,6 +108,15 @@ it. A private atomic state publishes the first probe's result to subsequent
 callers. The versioned optional facts qualify the query prototypes and
 selectors independently of the base target ABI.
 
+The General `regex_split` and PHP `preg_split` aliases share an authored
+falseable string-vector split. It validates the limit, then the capture flags,
+before compiling the pattern. It reuses the repeat bridge's UTF and zero-width
+progression. A limit of one validates the pattern and skips matching. Only
+emitted ordinary fields count toward a positive limit. Captured delimiters
+can add cells beyond that limit, and the zero and minus-one limits allow
+unlimited fields. The provider keeps binary bytes and discards partially
+collected fields on a regex failure.
+
 The publisher checks the target C headers, modifier values, linked engine
 version and match-pair behavior. The C probe runs only at installation time.
 Ordinary module publication seals the authored and PCRE2-8 archives,
@@ -136,7 +145,7 @@ between a miss and an empty match.
 | Capture returns | `regex_match_all_named` and `regex_match_all_pattern_order`. Preserve the false alternative, successful empty collection, participating empty capture and trailing unmatched distinction. |
 | PHP capture delivery | The two-argument, offset, nullable and boxed `preg_match` forms, the cell-specific and boxed `preg_match_all` forms and the fixed-order helpers. Qualify numeric order, named aliases and duplicate names, row and column modes, nullable and offset cells, boxed output and clearing only according to the preview failure contract. |
 | Capabilities | The pinned grapheme provider. |
-| Collections | General and PHP split, grep and filter, including split offsets and the exact keyed, packed, boxed and scalar result forms. |
+| Collections | Split offset captures, and General and PHP grep and filter with the exact keyed, packed, boxed and scalar result forms. |
 | Replacement | Text expansion, PHP collection and count overloads, and typed or boxed callback rows and callback tables. Preserve count and failure ordering. |
 
 The source-flavor matrix and the composed Wide replay are separate gates.
