@@ -27,6 +27,8 @@ final class type_availability
 	private array $runtime_filesystem = [];
 	/** @var array<string,array{runtime_function,library_function}> Verified UTC functions by general spelling. */
 	private array $runtime_datetime = [];
+	/** @var array<string,runtime_function> Private checked clock endpoints and error constructor. */
+	private array $runtime_datetime_clock = [];
 	private ?runtime_function $runtime_datetime_utc_calendar = null;
 	private ?runtime_function $runtime_filesystem_read = null;
 	private ?runtime_function $runtime_datetime_utc_error = null;
@@ -214,6 +216,31 @@ final class type_availability
 			array_fill(0, 7, type_int64::instance()), type_bool::instance(), 'datetime.utc_calendar', '',
 			reference_mask: 0x7e, service_name: 'datetime-utc-calendar');
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-utc-calendar');
+	}
+
+	/** Admit checked Linux clock reads only while publishing the private clock archive. */
+	public function bind_runtime_datetime_clock(): void
+	{
+		if ($this->library !== 'runtime-datetime-clock' || !$this->allows('runtime-numeric') || $this->runtime_datetime_clock) {
+			throw new \LogicException('Expected an unbound Runtime 2 datetime clock publisher');
+		}
+		$word = type_int64::instance();
+		$operations = [
+			'now_unix_seconds' => $word,
+			'now_unix_millis' => $word,
+			'monotonic_millis' => $word,
+			'monotonic_micros' => type_uint64::instance(),
+			'monotonic_nanos' => type_uint64::instance(),
+		];
+		$bindings = ['func:datetime_clock_failure' => new runtime_function('datetime_clock_failure', [type_string::instance()],
+			type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true)];
+		foreach ($operations as $operation => $type) {
+			$name = 'datetime_clock_' . $operation;
+			$bindings['func:' . $name] = new runtime_function($name, [$word], $type, 'datetime.clock.' . $operation, '',
+				reference_mask: 1, service_name: 'datetime-clock');
+		}
+		$this->runtime_datetime_clock = $bindings;
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-clock');
 	}
 
 	/** Bind the installed fields archive only after selecting its pinned collection family. */
@@ -480,6 +507,9 @@ final class type_availability
 		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
 			return $this->runtime_json_float_format;
+		}
+		if ($flavor === flavor::php && isset($this->runtime_datetime_clock[$key])) {
+			return $this->runtime_datetime_clock[$key];
 		}
 		if ($this->runtime_datetime_utc_calendar !== null && $flavor === flavor::php && $key === 'func:datetime_utc_calendar') {
 			return $this->runtime_datetime_utc_calendar;

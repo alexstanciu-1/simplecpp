@@ -111,6 +111,14 @@
     "tm_alignment": 8,
     "tm_offsets": {"year": 20, "month": 16, "day": 12, "hour": 8, "minute": 4, "second": 0}
   },
+  "datetime_clock": {
+    "realtime": 0,
+    "monotonic": 1,
+    "timespec_bytes": 16,
+    "timespec_alignment": 8,
+    "seconds_offset": 0,
+    "nanos_offset": 8
+  },
   "services": [
     "authored-result-string",
     "authored-result-int",
@@ -134,6 +142,7 @@
     "entry",
     "entry-arguments",
     "entry-environment",
+    "datetime-clock",
     "datetime-utc-calendar",
     "filesystem-read",
     "scalar-globals",
@@ -191,6 +200,7 @@
     "c_string_length": ["strlen", "i64", ["ptr"]],
     "find_byte": ["memchr", "ptr", ["ptr", "i32", "i64"]],
     "environment": ["getenv", "ptr", ["ptr"]],
+    "datetime_clock_gettime": ["clock_gettime", "i32", ["i32", "ptr"]],
     "datetime_gmtime_r": ["gmtime_r", "ptr", ["ptr", "ptr"]],
     "filesystem_open": ["fopen", "ptr", ["ptr", "ptr"]],
     "filesystem_read": ["fread", "i64", ["ptr", "i64", "i64", "ptr"]],

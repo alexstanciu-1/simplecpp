@@ -379,8 +379,25 @@ origin, and archive recovery.
 python3 -B "$repo/runtime_2/qualification/datetime_utc/catalog_check.py" catalog-verification
 ```
 
-The shipping catalog still has no datetime entry. Clocks, sleep, local-time
-operations and timelib remain open Runtime 2 work.
+The shipping catalog still has no datetime entry. Public clock and sleep
+roles, local-time operations and timelib remain open Runtime 2 work.
+
+## Private datetime clocks
+
+The private Linux clock archive includes wall seconds, wall milliseconds,
+and monotonic millisecond, microsecond and nanosecond operations. The
+publisher checks the target `clock_gettime` and `timespec` ABI. Each operation
+samples once and checks conversion to the exact signed or unsigned result
+width. It reports a host read error, invalid host sample or duration overflow
+before publishing a value.
+
+```bash
+php8.5 publish_datetime_clock.php "$PWD/datetime-clock-archive"
+python3 -B "$repo/runtime_2/qualification/datetime_utc/clock_check.py" clock-verification
+```
+
+These clocks use an explicit ordinary archive dependency. The staged UTC
+activation selects only the two fixed UTC operations.
 
 ## Public launcher proof
 

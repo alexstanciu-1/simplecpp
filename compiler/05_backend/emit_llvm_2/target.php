@@ -44,6 +44,22 @@ final class Llvm2_Target
 		return $calendar;
 	}
 
+	/** Match the clock ABI probe and the external declaration used by the private clock archive.
+	 * @return array{realtime:int,monotonic:int,timespec_bytes:int,timespec_alignment:int,seconds_offset:int,nanos_offset:int}
+	 */
+	public static function datetime_clock(): array
+	{
+		$facts = self::facts();
+		$clock = $facts['datetime_clock'] ?? null;
+		if ($clock !== [
+			'realtime' => 0, 'monotonic' => 1, 'timespec_bytes' => 16, 'timespec_alignment' => 8,
+			'seconds_offset' => 0, 'nanos_offset' => 8,
+		] || ($facts['external']['datetime_clock_gettime'] ?? null) !== ['clock_gettime', 'i32', ['i32', 'ptr']]) {
+			throw new \RuntimeException('Incompatible runtime_2 host clock layout');
+		}
+		return $clock;
+	}
+
 	public static function abi(): string
 	{
 		return 'runtime_2-' . hash_file('sha256', __DIR__ . '/../../metadata/linux-x86_64.json');

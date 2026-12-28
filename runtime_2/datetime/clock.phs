@@ -1,0 +1,48 @@
+namespace datetime;
+
+function check_clock_status(int $status): void {
+	if ($status === 1) {
+		throw \datetime_clock_failure("datetime host clock read failed");
+	}
+	if ($status === 2) {
+		throw \datetime_clock_failure("datetime host clock sample is invalid");
+	}
+	if ($status !== 0) {
+		throw \datetime_clock_failure("datetime duration is outside target range");
+	}
+}
+
+export function now_unix_seconds(): int {
+	$status = 0;
+	$value = \datetime_clock_now_unix_seconds($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function now_unix_millis(): int {
+	$status = 0;
+	$value = \datetime_clock_now_unix_millis($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function monotonic_millis(): int {
+	$status = 0;
+	$value = \datetime_clock_monotonic_millis($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function monotonic_micros(): uint64 {
+	$status = 0;
+	$value = \datetime_clock_monotonic_micros($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function monotonic_nanos(): uint64 {
+	$status = 0;
+	$value = \datetime_clock_monotonic_nanos($status);
+	check_clock_status($status);
+	return $value;
+}

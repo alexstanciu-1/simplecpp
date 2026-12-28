@@ -72,6 +72,7 @@ enum library_value: string
 	case bytes_builder = 'text_builder';
 	case parts_builder = 'string_parts_builder';
 	case word = 'int64';
+	case unsigned_word = 'uint64';
 	case floating = 'float64';
 	case boolean = 'bool';
 	case optional_word = 'nullable<int64>';
@@ -89,7 +90,7 @@ enum library_value: string
 	public function admits(passing_mode $mode): bool
 	{
 		return match ($this) {
-			self::unit => false,
+			self::unit, self::unsigned_word => false,
 			self::bytes_builder, self::parts_builder => $mode === passing_mode::reference || $mode === passing_mode::readonly_reference,
 			self::word => $mode === passing_mode::value || $mode === passing_mode::reference,
 			self::boolean, self::floating => $mode === passing_mode::value,
@@ -147,7 +148,7 @@ enum library_value: string
 		}
 		if ($type instanceof library_collection) return $runtime_2 ? self::tryFrom($type->name) : null;
 		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
-		if (!$runtime_2 && in_array($value, [self::text_result, self::word_result, self::optional_bool, self::optional_float], true)) return null;
+		if (!$runtime_2 && in_array($value, [self::unsigned_word, self::text_result, self::word_result, self::optional_bool, self::optional_float], true)) return null;
 		return $value !== self::strings && $value?->canonical() === $type ? $value : null;
 	}
 
@@ -190,6 +191,7 @@ enum library_value: string
 			self::bytes_builder => type_text_builder::instance(),
 			self::parts_builder => type_string_parts_builder::instance(),
 			self::word => type_registry::integer(),
+			self::unsigned_word => type_uint64::instance(),
 			self::floating => type_float64::instance(),
 			self::optional_word => type_nullable_int64::instance(),
 			self::optional_bool => type_nullable_bool_t::instance(),
@@ -308,7 +310,7 @@ final class library_function extends runtime_function
 	{
 		$invalid = new \RuntimeException("Invalid exported signature in $module for $key");
 		$result = is_string($row['result'] ?? null) ? library_value::tryFrom($row['result']) : null;
-		if (!$result?->output() || (!$runtime_2 && in_array($result, [library_value::text_result, library_value::word_result], true))
+		if (!$result?->output() || (!$runtime_2 && in_array($result, [library_value::unsigned_word, library_value::text_result, library_value::word_result], true))
 			|| !is_array($row['parameters'] ?? null) || !array_is_list($row['parameters'])) throw $invalid;
 		$labels = $parameters = $modes = [];
 		foreach ($row['parameters'] as $slot) {
