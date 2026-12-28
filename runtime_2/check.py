@@ -91,7 +91,9 @@ client = 'echo widen(17); return widen(256);'
 # Re-seal stale interfaces so rejection tests the ABI check, independently of digest validation.
 import hashlib, shutil
 original = Path(package['interface'])
-for key, override, reason in [('target','Linux-x86_64-lp64-scalar-v1','Incompatible library'),
+for key, override, reason in [('services',sorted(metadata['services']+['not-installed']),
+                               'Unavailable in runtime_2: not-installed in library rangecheck'),
+                              ('target','Linux-x86_64-lp64-scalar-v1','Incompatible library'),
                               ('value_abis',{'scalar':'runtime_2-old'},'Incompatible canonical value ABI')]:
     stale = work/('stale-'+key)
     data = json.dumps(dict(metadata, **{key:override})).encode()
@@ -132,6 +134,9 @@ check('try {return 1;} finally {echo 5;}',1,'5',name='finally')
 bad = work/'bad.json'
 save(bad,dict(json.loads(facts.read_text()),pointer_bytes=4))
 build(good,reject='Incompatible runtime_2 target',target=bad)
+build('class N{} $p=new N();$w=weak($p);',reject='Unavailable in runtime_2: storage:weak (physical storage) in main.phs')
+build('struct N{public int $x;} $u unique<N>=new N();',reject='Unavailable in runtime_2: storage:unique (physical storage) in main.phs')
+build('global $s string="x";echo $s;',reject='Unavailable in runtime_2: globals in main.phs')
 build('try {echo 7;} catch(Exception $e){echo 8;}',reject='main.phs:1:1: Unavailable runtime service: exceptions')
 build('throw new Exception("deferred");',reject='main.phs:1:1: Unavailable runtime service: exceptions')
 assert binary.read_bytes()==image

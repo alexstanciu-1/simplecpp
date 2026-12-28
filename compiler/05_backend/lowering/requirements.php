@@ -127,13 +127,13 @@ final class Runtime_Requirements
 	}
 
 	/** @param array<string,string>|null $services Verified role to resource mapping. */
-	public function validate(?array $services, string $unit): void
+	public function validate(?array $services, string $unit, string $target = 'the scalar bootstrap SDK'): void
 	{
 		if ($services === null) return;
 		foreach ($this->uses as $role => $origin) {
 			if (isset($services[$role])) continue;
 			$detail = $origin === '' ? '' : " ($origin)";
-			throw new \RuntimeException("Unavailable in the scalar bootstrap SDK: $role$detail in $unit");
+			throw new \RuntimeException("Unavailable in $target: $role$detail in $unit");
 		}
 	}
 }

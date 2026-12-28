@@ -46,7 +46,7 @@ final class Llvm2_Renderer
 
 	/** METHODS */
 	/** Emit one verified unit and declare only foreign references. */
-	public function render(structured_unit $unit): string
+	public function render(structured_unit $unit, string $source): string
 	{
 		$facts = Llvm2_Target::facts();
 		$this->requirements = $unit->requirements;
@@ -62,7 +62,7 @@ final class Llvm2_Renderer
 			unset($services['canonical-string']);
 			$services['exceptions'] = true;
 		}
-		$unit->requirements->validate($services, implode(', ', array_keys($unit->symbols)));
+		$unit->requirements->validate($services, $source, 'runtime_2');
 		if (isset($unit->requirements->all()['canonical-string'])) Llvm2_Target::text();
 		$text = '';
 		$defined = [];

@@ -23,12 +23,12 @@ final class llvm_source_output
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
 	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
 	 */
-	public function __construct(structured_unit $unit, array $optimization = [], array $fixed = [], bool $independent = false, bool $runtime_2 = false)
+	public function __construct(structured_unit $unit, array $optimization = [], array $fixed = [], bool $independent = false, bool $runtime_2 = false, string $source = '')
 	{
 		if ($runtime_2) {
 			require_once __DIR__ . '/../emit_llvm_2/renderer.php';
 			$this->requirements = $unit->requirements;
-			$this->text = (new Llvm2_Renderer())->render($unit);
+			$this->text = (new Llvm2_Renderer())->render($unit, $source);
 			$this->parts = $this->provider_calls = $this->helper_calls = [];
 			$this->source_path = false;
 			return;
@@ -101,7 +101,7 @@ final class llvm_program_output
 		$units = $selected ? (new Lowering_Publication($program, $plans))->finish($selected) : [];
 		$this->emitted_sources = array_keys($units);
 		foreach ($program->files as $path => $_) {
-			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [], $this->fixed, $this->independent, $program->session?->runtime_2 ?? false) : $previous->sources[$path];
+			$this->sources[$path] = isset($units[$path]) ? new llvm_source_output($units[$path], $program->session?->optimization ?? [], $this->fixed, $this->independent, $program->session?->runtime_2 ?? false, $path) : $previous->sources[$path];
 			$this->sources[$path]->requirements->validate($program->session?->services, $path);
 			if ($this->sources[$path]->source_path) $this->source_path = true;
 		}

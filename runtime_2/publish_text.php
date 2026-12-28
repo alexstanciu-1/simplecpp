@@ -96,7 +96,7 @@ foreach ($signatures as $name=>$inputs) {
     }
     $roles[$name] = ['name'=>'r2.' . $s->name, 'inputs'=>$s->inputs, 'void'=>$s->void];
 }
-$ir = (new Llvm2_Renderer(true))->render($unit);
+$ir = (new Llvm2_Renderer(true))->render($unit, 'string/storage.phs');
 if (isset($unit->requirements->all()['canonical-string'])) throw new \RuntimeException('Recursive string dependency');
 $package = json_encode(['abi'=>Llvm2_Target::abi(), 'key'=>$key, 'roles'=>$roles, 'calls'=>$calls, 'ir'=>$ir], JSON_THROW_ON_ERROR);
 $file = "$root/generated/text.json";

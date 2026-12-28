@@ -241,3 +241,10 @@ one demand, failed edit, clean-equivalent recovery and a no-op rebuild.
 An accompanying delivery function uses one shared body across the same
 two type tuples. This repairs existing fallback identity without selecting
 any new concrete route. A separate four-argument check passed too.
+
+### Service denial diagnostics
+
+Standalone failures now identify Runtime 2 and the affected source path or
+library. The bootstrap SDK keeps its own diagnostics. Focused controls passed
+for missing ownership and global services, a re-sealed library requesting an
+unavailable service, stale interface and ABI metadata, and a valid rebuild.
