@@ -69,7 +69,9 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         edits(check,build,root,work)
         from text_checks import fields
         fields(case,verify_ir,inject,work,check,build)
-        from hash_checks import clean_scalar_hashes, inline_owned_hash_reader, keys,maps,places,walks,reads,copied_text,synchronous_hash_callbacks
+        from hash_checks import clean_scalar_hashes, escaping_collection_reader, inline_owned_hash_reader
+        from hash_checks import keys,maps,places,walks,reads,copied_text,synchronous_hash_callbacks
+        escaping_collection_reader(case,work,module,build)
         inline_owned_hash_reader(case,work,module,build)
         synchronous_hash_callbacks(case,work,module,build)
         clean_scalar_hashes(case,work,module)

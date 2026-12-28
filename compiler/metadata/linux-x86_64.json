@@ -213,6 +213,7 @@
     "caller-vector-segment",
     "lexical-owner-closures",
     "synchronous-named-callables",
+    "owned-collection-readers",
     "synchronous-named-callbacks",
     "storage:cursor_frame",
     "managed-storage",

@@ -223,6 +223,48 @@ try {
         source.unlink()
 
 
+def escaping_collection_reader(case, work, module, build):
+    source = work/'app/escaping_collection_reader_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''function make_reader():function<string(int)> {
+    $labels vector<string>=["this is a very long captured string", "another original label"];
+    $details hash<string,string>=["a"=>"also beyond the inline string limit", "b"=>"a second preserved map entry"];
+    $reader function<string(int)>=fn($i)=>$labels[$i].$details["a"];
+    $labels[0]="replaced";
+    $details["a"]="replaced";
+    echo "F";
+    return $reader;
+}
+''')
+    setup = '''$reader=make_reader();
+$alias=$reader;
+unset($reader);
+$text="original output";
+'''
+    try:
+        case('escaping_collection_reader', setup + '''$first=$alias(0);
+$second=$alias(1);
+if ($first !== "this is a very long captured stringalso beyond the inline string limit"
+    || $second !== "another original labelalso beyond the inline string limit") { return 1; }
+$again=$alias;
+unset($alias);
+if ($again(0) !== $first) { return 2; }
+unset($again);
+echo "ok";
+''', out='Fok')
+        case('escaping_collection_reader_failure', setup + '''
+try { $text=$alias(9); }
+finally { echo "K",$text; }
+''', 1, 'FKoriginal output', 'sequence_index_out_of_range\n')
+        build('$labels vector<string>=["a"]; $f function<string(int)>=fn($i)=>$labels[$i];',
+              reject='Unavailable runtime service: closures')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
+
 def owned_row_staging(case, verify_ir, work):
     name = 'map_owned_row_staging'
     source = '''

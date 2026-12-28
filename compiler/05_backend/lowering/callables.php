@@ -7,6 +7,7 @@ namespace scpp\compiler;
 final class Lowered_Callables
 {
 	public const string SYNCHRONOUS_NAMED = 'synchronous-named-callables';
+	public const string COLLECTION_READER = 'owned-collection-readers';
 	public const string SYNCHRONOUS_CALLBACK = 'synchronous-named-callbacks';
 
 	/** Named adapters may use the ordinary synchronous word and record-owner transport. */
@@ -455,11 +456,36 @@ trait Lowered_Closures
 			&& ($signature->inputs === [type_int64::instance()] || $signature->inputs === [$signature->result]);
 	}
 
-	/** Place immutable scalar captures and the entry point together in the returned allocation. */
+	/** A staged collection reader returns owning text through the ordinary tagged call. */
+	private static function collection_reader_signature(callback_type_definition $type): bool
+	{
+		return $type->result === type_string::instance() && $type->inputs === [type_int64::instance()]
+			&& $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null;
+	}
+
+	/** Only the qualified pair of immutable snapshots may use the existing owned environment. */
+	private function collection_reader_body(ast_lambda_expression $e): bool
+	{
+		$type = $e->type_def();
+		if (!$this->requirements?->provides(Lowered_Callables::COLLECTION_READER)
+			|| !$this->requirements->provides(Lowered_Callables::SYNCHRONOUS_NAMED) || $type->borrows_receiver
+			|| !self::collection_reader_signature($type->signature) || count($e->captures) !== 2) return false;
+		$kinds = [];
+		foreach ($e->captures as $capture) {
+			if ($capture->by_reference) return false;
+			$kinds[] = library_collection::authored($capture->type_def())?->name;
+		}
+		sort($kinds);
+		return $kinds === ['hash<string,string>', 'vector<string>'];
+	}
+
+	/** Place immutable captures and the entry point together in the returned allocation. */
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize): void
 	{
 		$capture_free = $this->capture_free_collection_callable($e);
-		if (!$capture_free) $this->requirements?->require_at('closures', $e);
+		$collection_reader = $this->collection_reader_body($e);
+		if ($collection_reader) $this->requirements->need(Lowered_Callables::COLLECTION_READER);
+		elseif (!$capture_free) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($e->type_def()->signature->result)
@@ -503,8 +529,9 @@ trait Lowered_Closures
 			};
 		}
 		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields, sequence_elements: $sequence_elements, owned_member: (bool)$records);
-		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage);
-		$worker = new self($this->signatures, $this->declarations);
+		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage,
+			synchronous_named_callable: $collection_reader);
+		$worker = new self($this->signatures, $this->declarations, requirements: $collection_reader ? $this->requirements : null);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
 		$managed = $env->has_native_fields() || in_array('shared', $fields, true);
@@ -539,8 +566,11 @@ trait Lowered_Closures
 	{
 		$type = $binding->type_def()->signature;
 		if ($this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)) {
-			if (!Lowered_Callables::synchronous_named($type, collections: true, owned: true)) Scalar_Lowering::unsupported($site);
-			$this->requirements->need(Lowered_Callables::SYNCHRONOUS_NAMED);
+			if (Lowered_Callables::synchronous_named($type, collections: true, owned: true)) {
+				$this->requirements->need(Lowered_Callables::SYNCHRONOUS_NAMED);
+			} elseif ($this->requirements->provides(Lowered_Callables::COLLECTION_READER) && self::collection_reader_signature($type)) {
+				$this->requirements->need(Lowered_Callables::COLLECTION_READER);
+			} else Scalar_Lowering::unsupported($site);
 		}
 		$contract = Lowered_Callables::signature($type, $site, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
