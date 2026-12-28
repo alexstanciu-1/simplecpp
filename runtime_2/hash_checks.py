@@ -41,6 +41,54 @@ function scan_bits(int $x):void {
     finally:
         unit.write_bytes(before)
 
+def clean_scalar_hashes(case, work, module):
+    source = work/'app/clean_scalar_hash_provider.phs'
+    original_module = module.copy()
+    module.update(entry='main.phs', sources=['main.phs', source.name])
+    source.write_text('''function reset_texts(hash<string,string> &$items): void {
+    clean($items);
+}
+function cleaned_copy(hash<string,string> $items): int {
+    clean($items);
+    return count($items);
+}
+''')
+    try:
+        case('authored_scalar_hash_default_reset', r'''$key = "z\0 long heap-owned key for the old hash";
+$value = "long heap-owned value for the old hash";
+$items hash<string,string> = [$key => $value, "b" => "no", "a" => "also"];
+$copy=$items;
+$alias=&$items;
+if (cleaned_copy($items) !== 0 || count($items) !== 3) { return 1; }
+reset_texts($alias);
+if (count($items) !== 0 || isset($items[$key])) { return 2; }
+clean($alias);
+$items["second"]="new";
+$items[$key]="refilled";
+if ($alias[$key] !== "refilled" || $copy[$key] !== $value || count($copy) !== 3) { return 3; }
+foreach ($copy as $name => $old) { echo strlen($name),"/",strlen($old)," "; }
+foreach ($items as $name => $new) { echo $new," "; }
+$words hash<int,string> = ["w" => 17];
+$word_snapshot=$words;
+clean($words);
+if (count($words)!==0 || $word_snapshot["w"]!==17) {return 4;}
+$texts hash<string,int> = [2 => $value];
+$text_snapshot=$texts;
+clean($texts);
+if (count($texts)!==0 || $text_snapshot[2]!==$value) {return 5;}
+$integers hash<int,int> = [7 => 13];
+$old_integer=$integers;
+clean($integers);
+$integers[7]=19;
+if ($integers[7]!==19 || $old_integer[7]!==13) {return 6;}
+echo "ok";
+''', out='39/38 1/2 1/4 new refilled ok')
+    finally:
+        module.clear()
+        module.update(original_module)
+        source.unlink()
+
+
 def owned_row_staging(case, verify_ir, work):
     name = 'map_owned_row_staging'
     source = '''

@@ -48,6 +48,7 @@ final class type_registry
 	public const bool AUTHORED_NULLABLE_RECORD_SENTINELS = @authored_nullable_record_sentinels@;
 	public const bool AUTHORED_FALSE_INLINE_RECORDS = @authored_false_inline_records@;
 	public const bool AUTHORED_SCALAR_VECTOR_RESET = @authored_scalar_vector_reset@;
+	public const bool AUTHORED_SCALAR_HASH_RESET = @authored_scalar_hash_reset@;
 	public const bool AUTHORED_OWNER_RESULTS = @authored_owner_results@;
 	public const bool AUTHORED_UNIQUE_RESULTS = @authored_unique_results@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;

@@ -65,7 +65,8 @@ def vectors(case, verify_ir, inject, work, root, build, check,module):
         edits(check,build,root,work)
         from text_checks import fields
         fields(case,verify_ir,inject,work,check,build)
-        from hash_checks import keys,maps,places,walks,reads,copied_text
+        from hash_checks import clean_scalar_hashes, keys,maps,places,walks,reads,copied_text
+        clean_scalar_hashes(case,work,module)
         keys(case,work,root,build)
         maps(case,verify_ir,inject,work,root,build,check)
         from nullable_hash_checks import verify as nullable_hashes

@@ -465,10 +465,14 @@ final class ast_clean_statement extends ast_reset_statement
 		$type = $local->type_def();
 		$application = $type instanceof record_type_definition ? $type->application : null;
 		$origin = $application?->origin;
-		$element = $application->arguments[0] ?? null;
-		$authored = defined(type_registry::class . '::AUTHORED_SCALAR_VECTOR_RESET') && type_registry::AUTHORED_SCALAR_VECTOR_RESET
-			&& $origin?->standard_family === 'vector' && $origin->root()->type_availability->source_collection === 'vector'
-			&& $element instanceof default_reset_type && $element->scalar_kind() !== null;
+		$family = $origin?->standard_family;
+		$default_reset = match ($family) {
+			'vector' => defined(type_registry::class . '::AUTHORED_SCALAR_VECTOR_RESET') && type_registry::AUTHORED_SCALAR_VECTOR_RESET,
+			'hash' => defined(type_registry::class . '::AUTHORED_SCALAR_HASH_RESET') && type_registry::AUTHORED_SCALAR_HASH_RESET,
+			default => false,
+		};
+		$authored = $default_reset && $origin->root()->type_availability->source_collection === $family
+			&& array_all($application->arguments, static fn(type_definition $part) => $part instanceof default_reset_type && $part->scalar_kind() !== null);
 		if (!$authored && !$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->diagnostic_name());
 		}

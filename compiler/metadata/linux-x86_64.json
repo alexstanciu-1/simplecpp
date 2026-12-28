@@ -218,6 +218,7 @@
     "managed-storage",
     "compact-buffers",
     "default-reset-scalar-vector",
+    "default-reset-scalar-hash",
     "storage:i8",
     "storage:u8",
     "storage:i16",
