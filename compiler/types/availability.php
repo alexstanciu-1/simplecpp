@@ -23,6 +23,8 @@ final class type_availability
 	private ?runtime_function $runtime_json_float_format = null;
 	/** @var array<string,library_function> Verified targets indexed by the installed source binding's symbol. */
 	private array $runtime_json_exports = [];
+	/** @var array<string,array{runtime_function,library_function}> Verified lexical operations by their PHP spelling. */
+	private array $runtime_filesystem = [];
 	/** @var array<string,array<int,true>> Missing provider roles by supplied arity. -1 covers a complete binding. */
 	private array $unavailable_roles = [];
 	/** @var array<string,array> Direct dependencies' declaration-only record headers. */
@@ -128,6 +130,25 @@ final class type_availability
 			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
 		}
 		$this->runtime_json = new runtime_overloads([1=>$variants], required_module: 'runtime-json');
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
+	}
+
+	/** Bind the lexical source roles selected by the installed Runtime 2 catalog. */
+	public function bind_runtime_filesystem(library_package $package): void
+	{
+		if (!$this->allows('runtime-filesystem') || $this->runtime_filesystem) {
+			throw new \RuntimeException('Conflicting Runtime 2 filesystem provider');
+		}
+		$bindings = $signatures = [];
+		foreach (Authored_Roles::runtime_filesystem($package) as [$source, $target]) {
+			$name = $source->name();
+			if (isset($this->imports['func:' . $name]) || isset($this->imports['func:fs_' . $name])) {
+				throw new \RuntimeException('Conflicting Runtime 2 filesystem provider');
+			}
+			$bindings[$name] = [$source, $target];
+			$signatures[] = [$source->physical_signature(), $target->physical_signature()];
+		}
+		$this->runtime_filesystem = $bindings;
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers, $signatures], JSON_THROW_ON_ERROR));
 	}
 
@@ -347,6 +368,8 @@ final class type_availability
 	{
 		$json = $this->runtime_json_exports[$source->symbol] ?? null;
 		if ($json !== null && $arity === 1 && $source === $this->runtime_json->by_arity[1][$json->parameters[0]::class]) return $json;
+		$lexical = $this->runtime_filesystem[$source->name()] ?? null;
+		if ($lexical !== null && $arity === 1 && $source === $lexical[0]) return $lexical[1];
 		$alias = $this->authored_aliases[$source->role_key()][$arity] ?? null;
 		return $alias === null ? null : $this->imports[$alias];
 	}
@@ -364,6 +387,13 @@ final class type_availability
 		if ($this->runtime_json !== null && $flavor === flavor::php && $key === 'func:json_encode') return $this->runtime_json;
 		if ($this->runtime_json_float_format !== null && $flavor === flavor::php && $key === 'func:json_finite_decimal') {
 			return $this->runtime_json_float_format;
+		}
+		if ($this->runtime_filesystem) {
+			$lexical = $flavor === flavor::php && str_starts_with($key, 'func:') ? ($this->runtime_filesystem[substr($key, 5)] ?? null) : null;
+			if ($lexical === null && ($this->general_api || $flavor === flavor::cpp) && str_starts_with($key, 'func:fs_')) {
+				$lexical = $this->runtime_filesystem[substr($key, 8)] ?? null;
+			}
+			if ($lexical !== null) return $lexical[0];
 		}
 		$call = runtime_functions::free($key, $flavor);
 		if ($call !== null || !($this->general_api || $flavor === flavor::cpp)) return $call;

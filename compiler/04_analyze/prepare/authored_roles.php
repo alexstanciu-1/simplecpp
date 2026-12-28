@@ -63,6 +63,28 @@ final class Authored_Roles
 		return $bindings;
 	}
 
+	/** Select only the installed filesystem archive's two lexical text exports.
+	 * @return list<array{runtime_function,library_function}>
+	 */
+	public static function runtime_filesystem(library_package $package): array
+	{
+		$operations = ['basename', 'dirname'];
+		$type = type_string::instance();
+		$invalid = new \RuntimeException('Incompatible Runtime 2 filesystem lexical exports');
+		if (count($package->exports) !== count($operations) || $package->records
+			|| !in_array('canonical-string', $package->services ?? [], true)) throw $invalid;
+		$bindings = [];
+		foreach ($operations as $name) {
+			$export = $package->exports['func:filesystem\\' . $name] ?? null;
+			if (!($export instanceof library_function) || $export->parameters !== [$type] || $export->is_reference(0)
+				|| !$export->is_const_reference(0) || $export->return_type_def() !== $type) throw $invalid;
+			$source = new runtime_function($name, [$type], $type, $export->symbol, '',
+				const_reference_mask: 1, required_module: 'runtime-filesystem', synchronous_reader: true);
+			$bindings[] = [$source, $export];
+		}
+		return $bindings;
+	}
+
 	/** Only the authorized module operation may project its trailing arguments into a formatter. */
 	public static function sink(runtime_function $source): ?runtime_function
 	{

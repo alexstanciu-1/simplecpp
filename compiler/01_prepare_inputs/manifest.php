@@ -62,8 +62,8 @@ final class Module_Loader
 	/** @var bool[] */
 	private array $dependency_roots /** array<string,bool> */ = [];
 	private ?string $output_directory = null;
-	/** The entry directly requested JSON from the trusted Runtime 2 catalog. */
-	private bool $runtime_json_requested = false;
+	/** Aliases the entry directly requested from the trusted Runtime 2 catalog. @var list<string> */
+	private array $runtime_requested = [];
 
 	/** CONSTRUCTOR */
 	/** @param array<string,mixed> $standard_collections */
@@ -87,7 +87,7 @@ final class Module_Loader
 		$manifest = $this->manifest_path($path);
 		$this->entry_manifest = $manifest;
 		$this->dependency_roots = [];
-		$this->runtime_json_requested = false;
+		$this->runtime_requested = [];
 		$app = $this->document($manifest);
 		$entry = $this->register($manifest, $app);
 		$library = ($app['kind'] ?? '') === 'library';
@@ -405,7 +405,7 @@ final class Module_Loader
 					$modules = $this->strings(array_key_exists('modules', $options) ? $options['modules'] : [], 'modules');
 					if ($dependency === 'runtime' && $path === $this->entry_manifest && $this->runtime !== null
 						&& str_starts_with($this->value_abi ?? '', 'runtime_2-') && $target === realpath($this->runtime . '/module.json')) {
-						$this->runtime_json_requested = in_array('json', $modules, true);
+						$this->runtime_requested = $modules;
 					}
 					$queue[] = new module_activation_request($target, $modules);
 				}
@@ -426,17 +426,28 @@ final class Module_Loader
 		}
 	}
 
-	/** A project path or an ordinary dependency cannot select an installation role. */
 	public function runtime_json_package(): ?library_package
 	{
-		if (!$this->runtime_json_requested) return null;
+		return $this->installed_runtime_package('json', 'JSON');
+	}
+
+	public function runtime_filesystem_package(): ?library_package
+	{
+		return $this->installed_runtime_package('filesystem', 'filesystem');
+	}
+
+	/** A project path or an ordinary dependency cannot select an installation role. */
+	private function installed_runtime_package(string $alias, string $label): ?library_package
+	{
+		if (!in_array($alias, $this->runtime_requested, true)) return null;
 		$catalog = $this->manifest_path($this->runtime);
-		$path = dirname($catalog) . '/json/module.json';
-		if (($this->documents[$catalog]->modules['json'] ?? null) !== 'json'
-			|| ($this->paths['runtime-json'] ?? null) !== $path || !isset($this->packages['runtime-json'])) {
-			throw new \RuntimeException('Expected an installed Runtime 2 JSON archive');
+		$name = 'runtime-' . $alias;
+		$path = dirname($catalog) . '/' . $alias . '/module.json';
+		if (($this->documents[$catalog]->modules[$alias] ?? null) !== $alias
+			|| ($this->paths[$name] ?? null) !== $path || !isset($this->packages[$name])) {
+			throw new \RuntimeException("Expected an installed Runtime 2 $label archive");
 		}
-		return $this->packages['runtime-json'];
+		return $this->packages[$name];
 	}
 
 	private function relative(string $root, string $path): string

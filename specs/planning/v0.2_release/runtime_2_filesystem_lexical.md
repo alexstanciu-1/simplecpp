@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-The Linux x86-64 proof uses composed pin `e977e2ac68e11c7331b96e3ea7262d18a5bbc932`.
+The private Linux x86-64 proof used composed pin `e977e2ac68e11c7331b96e3ea7262d18a5bbc932`. The staged source binding uses composed base `f1703da96`.
 The [filesystem contract](../../filesystem_module.md) publishes
 `fs_basename` and `fs_dirname` with PHP spellings `basename` and `dirname`.
 Both accept a readonly string and return an owned string. The preview
@@ -36,30 +36,35 @@ bash runtime_2/stage.sh "$proof/site"
 cd "$proof/site"
 php8.5 compiler/metadata/publish.php "$PWD/compiler/generated"
 php8.5 publish_text.php
+php8.5 publish_json.php
 python3 -B "$repo/runtime_2/qualification/filesystem_lexical/check.py" "$proof/checks"
 ```
 
 The runner restores the original stage module catalog and leaves the staged
 archive for inspection. Use a fresh stage on each run.
 
-## Publication requirements
+## Staged source binding
 
-The existing trusted module catalog can select and validate the relocated
-installation package once its `filesystem` entry is added in a test stage.
-Digest damage denies linking and restoring the archive recovers it. The pin
-has an installed JSON-specific source binding and has no filesystem-specific
-binding. A project-supplied ordinary package leaves canonical filesystem
-names unavailable. Its explicit qualified calls require a named local or
-parameter, so they cannot implement the published literal witness.
+The compiler uses the existing explicit `runtime::filesystem` activation and
+trusted archive checks to bind the two exact readonly canonical-string
+signatures. The source roles prepare a synchronous temporary borrow for
+expressions. General names are available in C++ flavor and wherever the
+existing `general_api` flag grants them. PHP spellings stay PHP-only. An
+ordinary dependency still requires a named local or parameter for readonly
+inputs and supplies only its ordinary qualified names.
 
-A production binding would reuse explicit `runtime::filesystem` activation,
-the current flavor and general-API rules, and the trusted installation
-archive checks. The narrow addition would associate only the existing
-source names with the two exact readonly canonical-string signatures and
-prepare synchronous temporary borrows for expressions. The unchanged PHP
-and general-spelling witnesses, no-import and independent project-package
-denials, and missing, damaged, and restored installed packages remain the
-source publication checks.
+The qualification runner installs the archive in the disposable catalog. It
+runs the existing PHP and general literal witnesses, general spellings in all
+four flavors, and an exact import and rooted call. It rejects missing
+activation, a foreign runtime manifest, private archive names, a catalog entry
+redirected away from the trusted package location, and a valid archive with a
+mismatched return type. It verifies the launcher's link
+manifest and reuses the same warm project across missing and damaged archives,
+restoration, an activation edit, and a source edit. A combined caller exercises
+the installed JSON and filesystem archives with canonical text. Standalone
+JSON and the canonical text publisher and incremental library checks also
+pass in WSL. The shipping catalog and stage publication procedure are
+independent of this proof.
 
 ## Queue-report
 
